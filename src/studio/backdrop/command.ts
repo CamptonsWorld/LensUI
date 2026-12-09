@@ -5,6 +5,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { setPendingPrompt } from "./store";
+import { setPendingStudioView } from "../../wallpapers/open";
 
 const STUBS = new WeakSet<object>();
 
@@ -31,5 +32,6 @@ export const isBackdropStub = (t: object | null | undefined) => !!t && STUBS.has
 export function runBackdropSlash(words: string): void {
   const text = words.trim();
   if (text) setPendingPrompt(text.slice(0, 200));
+  setPendingStudioView("backdrop");
   invoke("open_surface", { label: "studio" }).catch(() => invoke("toggle_surface", { label: "studio" }).catch(() => {}));
 }

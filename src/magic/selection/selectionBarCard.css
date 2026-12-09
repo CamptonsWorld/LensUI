@@ -72,3 +72,55 @@
 .sbc-app:hover { color: var(--lens-fg); background: rgb(var(--lens-ink) / 0.1); }
 .sbc-app-form { display: inline-flex; }
 .sbc-app-input { width: 120px; height: 24px; }
+
+/* The bar itself over a dark page and a light one (DESIGN.md §4.3: the hero is the real thing).
+   The two pages are pictures of someone else's app, so their colours are fixed, not Lens tokens. */
+.sbc-preview { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 10px 0 6px; }
+.sbc-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  overflow: hidden;
+}
+.sbc-page.is-dark { background: #000; color: #e7e9ea; }
+.sbc-page.is-light { background: #fff; color: #0f1419; }
+.sbc-page-text { margin: 0; font: 500 12.5px/18px "Segoe UI Variable", system-ui, sans-serif; white-space: nowrap; }
+.sbc-page.is-dark .sbc-page-sel { background: #264f78; }
+.sbc-page.is-light .sbc-page-sel { background: #b3d4fc; }
+.sbc-page-bar { max-width: 100%; }
+/* A bar too long for a narrow window is cut by its page, as a real one is by the screen edge. */
+.sbc-page-bar { max-width: 100%; }
+
+/* More options: one row; the rest of the page opens under it (DESIGN.md §4.3). */
+.sbc-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  margin: 10px 0 2px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(var(--lens-ink) / 0.035);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.sbc-more:hover, .sbc-more:focus-visible { background: var(--lens-bg-hover); outline: none; }
+.sbc-more-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--lens-fg-secondary); font-weight: 500; }
+.sbc-more[aria-expanded="true"] .sbc-more-hint svg { transform: rotate(180deg); }
+.sbc-more-hint svg { transition: transform var(--lens-dur-fast) var(--lens-ease-out); }
+.sbc-more-body { display: flex; flex-direction: column; animation: sbc-more-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+@keyframes sbc-more-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+:root[data-motion="reduce"] .sbc-more-body { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .sbc-more-body { animation: none; } }

@@ -30,8 +30,15 @@ pub struct UpdateSettings {
     pub mode: String,
     /// Unix ms of the last automatic check.
     pub last_check_ms: u64,
-    /// "main" (every push to main, the default during the beta) | "stable" (published releases).
+    /// "stable" (published releases, the default for new installs) | "main" (every push to main).
+    /// An updates.json saved before channels existed keeps "main", the old beta default, so
+    /// copies already following main stay on it.
+    #[serde(default = "legacy_channel")]
     pub channel: String,
+}
+
+fn legacy_channel() -> String {
+    "main".into()
 }
 
 impl Default for UpdateSettings {
@@ -39,8 +46,18 @@ impl Default for UpdateSettings {
         Self {
             mode: "notify".into(),
             last_check_ms: 0,
-            channel: "main".into(),
+            channel: default_channel().into(),
         }
+    }
+}
+
+/// New installs follow releases. A main-channel build (main-channel.yml sets
+/// LENS_DEFAULT_CHANNEL=main when it compiles) keeps following main, so the dev link still
+/// updates itself nightly.
+fn default_channel() -> &'static str {
+    match option_env!("LENS_DEFAULT_CHANNEL") {
+        Some("main") => "main",
+        _ => "stable",
     }
 }
 
@@ -574,15 +591,21 @@ mod tests {
     }
 
     #[test]
-    fn channels_normalize_and_main_is_the_beta_default() {
+    fn channels_normalize_and_new_installs_get_releases() {
         assert_eq!(normalize_channel("stable"), "stable");
         assert_eq!(normalize_channel("main"), "main");
         assert_eq!(normalize_channel("nightly"), "main");
-        assert_eq!(UpdateSettings::default().channel, "main");
+        assert_eq!(UpdateSettings::default().channel, default_channel());
+        if option_env!("LENS_DEFAULT_CHANNEL").is_none() {
+            assert_eq!(default_channel(), "stable", "a new install of a release follows releases");
+        }
+        let saved: UpdateSettings = serde_json::from_str(r#"{"mode":"notify","lastCheckMs":5,"channel":"main"}"#).unwrap();
+        assert_eq!(saved.channel, "main", "a copy that chose main stays on main");
         let old: UpdateSettings = serde_json::from_str(r#"{"mode":"auto","lastCheckMs":5}"#).unwrap();
-        assert_eq!(old.channel, "main", "an updates.json from before channels gets the default");
+        assert_eq!(old.channel, "main", "an updates.json from before channels keeps the old beta default");
         let wf = include_str!("../../.github/workflows/main-channel.yml");
         assert!(wf.contains("main-build"), "the workflow publishes where MAIN_ENDPOINT reads");
+        assert!(wf.contains("LENS_DEFAULT_CHANNEL: main"), "a fresh install of a main build follows main");
         assert!(MAIN_ENDPOINT.ends_with("/releases/download/main-build/latest.json"));
     }
 

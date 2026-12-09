@@ -2,10 +2,12 @@ import React, { useEffect, useState } from "react";
 import { messagesApi } from "../messages/api";
 import type { AppDto, MessagesSettings } from "../messages/model";
 import { AppGlyph } from "../messages/Inbox";
+import { BeeperLink } from "../messages/BeeperLink";
 import { oops, quiet } from "../ui/oops";
 
 /** Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens
- *  reads only the unread badge. Matrix is the one place Lens can read and send (with approval). */
+ *  reads only the unread badge. Matrix and the Beeper link are where Lens can read and send (with
+ *  approval). */
 export function MessagesCard() {
   const [s, setS] = useState<MessagesSettings | null>(null);
   const [apps, setApps] = useState<AppDto[]>([]);
@@ -101,6 +103,15 @@ export function MessagesCard() {
         <div className="cc-label">Alert keywords</div>
         <div className="cc-desc">Your name, project names — a message containing one counts as a mention.</div>
         <input className="cc-input" aria-label="Alert keywords" style={{ width: "100%", boxSizing: "border-box", marginTop: 6 }} defaultValue={list(s.keywords)} onBlur={(e) => save({ keywords: parse(e.target.value) })} />
+      </div>
+
+      <div className="lm-beeper-section" id="messages-beeper">
+        <div className="cc-label">Beeper link</div>
+        <div className="cc-desc">
+          If you use Beeper, Lens can show its chats (WhatsApp, Telegram, Signal, Instagram, Messenger and more) with their real messages, and send replies after you hold Send. Lens talks
+          only to the Beeper on this PC, with a token you make in Beeper and can remove there. Nothing goes to Lens or anyone else.
+        </div>
+        <BeeperLink onLinked={() => void messagesApi.settings().then(setS).catch(quiet)} onUnlinked={() => void messagesApi.settings().then(setS).catch(quiet)} />
       </div>
 
       <div style={{ marginTop: 16 }}>

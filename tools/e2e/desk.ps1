@@ -58,6 +58,7 @@ public static class Desk {
   public static string Work() { RECT r; SystemParametersInfoW(0x30, 0, out r, 0); return "{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}"; }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern int SetWindowLongW(IntPtr h, int i, int v);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int cx, uint f);
   /// Turns a window into a stand-in full-screen game: no caption or frame, covering the primary
@@ -254,6 +255,17 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             $out = '{"ok":true}'
           } else { $out = '{"ok":false,"error":"no notepad window"}' }
         }
+      }
+      "winmax" {
+        # Maximises the window with this exact title and brings it to the front (Lens Browser).
+        # [NullString]::Value, not $null: PowerShell turns $null into "" for a string parameter.
+        $h = [Desk]::FindWindowW([NullString]::Value, $line.Substring(7))
+        if ($h -ne [IntPtr]::Zero) { [void][Desk]::ShowWindow($h, 3); [void][Desk]::SetForegroundWindow($h); $out = '{"ok":true}' } else { $out = '{"ok":false,"error":"no such window"}' }
+      }
+      "winclose" {
+        # Asks the window with this exact title to close (WM_CLOSE), like its close button.
+        $h = [Desk]::FindWindowW([NullString]::Value, $line.Substring(9))
+        if ($h -ne [IntPtr]::Zero) { [void][Desk]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); $out = '{"ok":true}' } else { $out = '{"ok":false,"error":"no such window"}' }
       }
       "game" {
         # A stand-in for a full-screen game: Notepad made borderless over the primary display.

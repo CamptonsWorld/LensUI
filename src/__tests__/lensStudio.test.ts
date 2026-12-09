@@ -1,0 +1,142 @@
+// Lens Studio, the everything editor (docs/plans/lens-studio.md): every look setting has a part, the
+// draft only takes values the checks allow, Lens Magic's recipes and AI answers stay inside those
+// checks, desks round-trip, and Lens Chat's options come from Lens Chat's own list.
+import { describe, expect, test } from "bun:test";
+import { LOOK_SETTINGS, cleanValue, lookSetting, partOf } from "../studio/editor/catalogue";
+import { CHAT_CONTROLS, CHAT_GROUPS } from "../studio/editor/chatLook";
+import { changesBetween, fromAI, packChanges, packDockOffer, withChanges } from "../studio/editor/model";
+import { PARTS, SIMPLE } from "../studio/editor/parts";
+import { QUICK_ASKS, fromRecipes } from "../studio/editor/recipes";
+import { parseAnswer, settingsBrief } from "../studio/editor/magic";
+import { deskFile, deskValues } from "../studio/editor/desks";
+import { themeParts } from "../themes/lenstheme";
+import { THEME_PACKS } from "../themes/packs";
+import { LOOK_CONTROLS, MAKER_MORE, MAKER_SIMPLE } from "../chat/themes/chatThemes";
+
+describe("catalogue", () => {
+  test("every look setting Lens Control knows lands in a part", () => {
+    expect(LOOK_SETTINGS.length).toBeGreaterThan(60);
+    const homeless = LOOK_SETTINGS.filter((s) => !s.part).map((s) => s.path);
+    expect(homeless).toEqual([]);
+  });
+
+  test("every part a setting lands in is on the rail", () => {
+    const ids = new Set(PARTS.map((p) => p.id));
+    for (const s of LOOK_SETTINGS) expect(ids.has(s.part)).toBe(true);
+    expect(PARTS.map((p) => p.id)).toEqual(["looks", "desktop", "dock", "windows", "chat", "icons", "colour", "motion", "share"]);
+  });
+
+  test("Simple only shows real settings", () => {
+    for (const [part, controls] of Object.entries(SIMPLE)) {
+      for (const c of controls ?? []) {
+        const s = lookSetting(c.path);
+        expect(s, `${part}: ${c.path}`).toBeDefined();
+        expect(s!.part).toBe(part as never);
+      }
+    }
+  });
+
+  test("motion settings sit in Motion, not Dock", () => {
+    expect(partOf("dock.magnification")).toBe("motion");
+    expect(partOf("dock.iconSize")).toBe("dock");
+    expect(partOf("theme.preset")).toBe("looks");
+  });
+
+  test("cleanValue keeps good values and refuses bad ones", () => {
+    const en = LOOK_SETTINGS.find((s) => s.schema.enum?.length);
+    expect(en).toBeDefined();
+    expect(cleanValue(en!.path, en!.schema.enum![0])).toEqual(en!.schema.enum![0]);
+    expect(cleanValue(en!.path, "surely-not-a-choice")).toBeNull();
+    const num = LOOK_SETTINGS.find((s) => s.schema.type === "number" && typeof s.schema.maximum === "number");
+    if (num) expect(cleanValue(num.path, 1e9)).toBe(num.schema.maximum);
+    expect(cleanValue("dock.style", { evil: true })).toBeNull();
+  });
+});
+
+describe("the draft", () => {
+  test("withChanges refuses settings Studio doesn't edit and bad values", () => {
+    const m = withChanges({}, { "ai.apiKey": "x", "dock.style": "nope", "dock.position": "left" });
+    expect(m.values["dock.position"]).toBe("left");
+    expect(m.values["ai.apiKey"]).toBeUndefined();
+    expect(m.refused.map((r) => r.path).sort()).toEqual(["ai.apiKey", "dock.style"]);
+  });
+
+  test("changesBetween lists only what moved", () => {
+    expect(changesBetween({ a: 1, b: [1] }, { a: 1, b: [1], c: true })).toEqual([{ path: "c", from: undefined, to: true }]);
+  });
+
+  test("a look never moves the Dock; it only offers one", () => {
+    for (const p of THEME_PACKS) {
+      const ch = packChanges(p.id);
+      for (const k of Object.keys(ch)) expect(["dock.style", "dock.position", "dock.iconSize"]).not.toContain(k);
+      const offer = packDockOffer(p.id);
+      if (offer) for (const k of Object.keys(offer)) expect(k.startsWith("dock.")).toBe(true);
+    }
+  });
+});
+
+describe("Lens Magic", () => {
+  test("every quick ask has a recipe, and every recipe passes the checks", () => {
+    for (const ask of QUICK_ASKS) {
+      const s = fromRecipes(ask.toLowerCase(), {});
+      expect(s, ask).not.toBeNull();
+      const m = withChanges({}, s!.changes);
+      expect(m.refused, ask).toEqual([]);
+    }
+  });
+
+  test("an AI can't suggest a careful setting, even if it tries", () => {
+    expect(fromAI({ "theme.customCss": "body{}", "dock.position": "left" })).toEqual({ "dock.position": "left" });
+  });
+
+  test("an AI answer is read only from its JSON, and bad settings are refused later", () => {
+    const got = parseAnswer('Sure!\n```json\n{"say":"Warmer.","changes":{"theme.customAccent":"#F97316","rm -rf":"/"}}\n```');
+    expect(got?.say).toBe("Warmer.");
+    expect(withChanges({}, got!.changes).refused.map((r) => r.path)).toEqual(["rm -rf"]);
+    expect(parseAnswer("no json here")).toBeNull();
+  });
+
+  test("the brief names every look setting and every chat option", () => {
+    const brief = settingsBrief();
+    for (const s of LOOK_SETTINGS.filter((x) => !x.hidden && !x.careful)) expect(brief).toContain(s.path);
+    expect(brief).not.toContain("theme.customCss");
+    for (const c of CHAT_CONTROLS) expect(brief).toContain(`chat.${c.key}`);
+  });
+});
+
+describe("desks", () => {
+  test("a desk is a .lenstheme with a desk part, and opens back as the same draft", () => {
+    const values = { "dock.position": "left", "theme.customAccent": "#F97316" };
+    const file = deskFile("Night coding", values);
+    expect(file.lenstheme).toBe(1);
+    expect(themeParts(file)).toContain("desk");
+    const back = deskValues(JSON.parse(JSON.stringify(file)), {});
+    expect(back?.values).toEqual(values);
+    expect(back?.skipped).toBe(0);
+  });
+
+  test("a desk file can't carry anything but look settings", () => {
+    const back = deskValues({ lenstheme: 1, desk: { v: 1, values: { "ai.apiKey": "x", "dock.position": "top" } } }, {});
+    expect(back?.values).toEqual({ "dock.position": "top" });
+    expect(back?.skipped).toBe(1);
+    expect(deskValues({ lenstheme: 1 }, {})).toBeNull();
+  });
+});
+
+describe("Lens Chat part", () => {
+  test("Studio draws every chat look option Lens Chat lists", () => {
+    expect(CHAT_CONTROLS).toBe(LOOK_CONTROLS);
+    const keys = new Set(CHAT_CONTROLS.map((c) => c.key as string));
+    for (const k of [...MAKER_SIMPLE, ...MAKER_MORE]) if (k !== "colors") expect(keys.has(k as string), k as string).toBe(true);
+    for (const c of CHAT_CONTROLS) expect(CHAT_GROUPS).toContain(c.group);
+  });
+
+  test("chat values pass Lens Chat's own checks", () => {
+    const choice = CHAT_CONTROLS.find((c) => c.kind === "choice");
+    if (choice && choice.kind === "choice") {
+      expect(withChanges({}, { [`chat.${choice.key}`]: choice.values[0] }).refused).toEqual([]);
+      expect(withChanges({}, { [`chat.${choice.key}`]: "not-an-option" }).refused.length).toBe(1);
+    }
+    expect(withChanges({}, { "chat.notAThing": 1 }).refused.length).toBe(1);
+  });
+});

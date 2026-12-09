@@ -17,6 +17,7 @@ pub mod merge;
 pub mod model;
 pub mod oauth;
 pub mod ratelimit;
+pub mod reader;
 pub mod redact;
 pub mod rss;
 pub mod vault;
@@ -49,6 +50,12 @@ pub struct FeedsSettings {
     pub column_width: u32,
     pub show_media: bool,
     pub hide_nsfw: bool,
+    /// Channels with no feed Lens may read ("instagram", "reddit", …): the Feeds column shows a
+    /// chip for each that opens the site side by side in Lens Browser (docs/FEEDS.md, "Routes").
+    pub side: Vec<String>,
+    /// Sites whose posts Lens reads from the person's own tab (`reader::SITES` ids). Empty
+    /// unless they switch one on in Settings › Feeds › Read from my own tabs.
+    pub readers: Vec<String>,
 }
 
 impl Default for FeedsSettings {
@@ -65,8 +72,22 @@ impl Default for FeedsSettings {
             column_width: 352,
             show_media: true,
             hide_nsfw: true,
+            side: Vec::new(),
+            readers: Vec::new(),
         }
     }
+}
+
+/// Side-by-side channel ids: short lowercase names, each once, at most 16.
+fn clean_side(ids: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        let ok = !id.is_empty() && id.len() <= 24 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if ok && !out.contains(&id) && out.len() < 16 {
+            out.push(id);
+        }
+    }
+    out
 }
 
 impl FeedsSettings {
@@ -76,6 +97,8 @@ impl FeedsSettings {
         self.column_width = self.column_width.clamp(300, 420);
         self.quiet_start_min %= 1440;
         self.quiet_end_min %= 1440;
+        self.side = clean_side(std::mem::take(&mut self.side));
+        self.readers = reader::clean(std::mem::take(&mut self.readers));
         self.mutes.retain(|m| !m.trim().is_empty() && m.len() <= 80);
         self.mutes.truncate(300);
         self
@@ -282,13 +305,28 @@ pub struct Resp {
 /// Executes a request. Bearer credentials come straight from the vault into the header; errors
 /// are redacted before they go anywhere.
 pub fn execute(req: &api::Req, ua: &str, if_modified_since: Option<&str>) -> Result<Resp, String> {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::limited(3))
-        .user_agent(ua)
-        .https_only(true)
-        .build()
-        .map_err(|_| "Couldn't start a network request.".to_string())?;
+    execute_on(req, ua, if_modified_since, false)
+}
+
+/// The one exception to https-only: a documented API another app runs on this PC (the Beeper
+/// link). The address must sit under `base`, a fixed loopback address in the code, never a
+/// setting. No redirect is followed and no proxy is used, so the call cannot leave the PC.
+pub fn execute_local(req: &api::Req, base: &str) -> Result<Resp, String> {
+    let on_this_pc = base.starts_with("http://localhost:") || base.starts_with("http://127.0.0.1:");
+    if !on_this_pc || !req.url.starts_with(&format!("{base}/")) {
+        return Err("That address isn't on this PC.".into());
+    }
+    execute_on(req, UA, None, true)
+}
+
+fn execute_on(req: &api::Req, ua: &str, if_modified_since: Option<&str>, local: bool) -> Result<Resp, String> {
+    let builder = reqwest::blocking::Client::builder().user_agent(ua);
+    let builder = if local {
+        builder.timeout(std::time::Duration::from_secs(6)).redirect(reqwest::redirect::Policy::none()).no_proxy()
+    } else {
+        builder.timeout(std::time::Duration::from_secs(20)).redirect(reqwest::redirect::Policy::limited(3)).https_only(true)
+    };
+    let client = builder.build().map_err(|_| "Couldn't start a network request.".to_string())?;
     let mut rb = match req.method {
         "POST" => client.post(&req.url),
         "PUT" => client.put(&req.url),
@@ -343,6 +381,11 @@ fn bsky_renew(src: &SourceCfg) -> Result<(), String> {
 
 /// Fetches one source (blocking; call from a worker thread). Respects the limiter.
 pub fn fetch_source(src: &SourceCfg) -> Result<Vec<FeedItem>, String> {
+    // A tab-reader source has nothing to fetch: its posts arrive when the person looks at the
+    // site (`reader::watch`). A refresh keeps what has been read so far.
+    if reader::site_of_source(&src.id).is_some() {
+        return Ok(state().lock().map_err(|_| "busy")?.items.get(&src.id).cloned().unwrap_or_default());
+    }
     let kind = Source::parse(&src.kind).ok_or("Unknown source type.")?;
     let now = now_ms();
     {
@@ -373,6 +416,7 @@ pub fn fetch_source(src: &SourceCfg) -> Result<Vec<FeedItem>, String> {
             (api::x_home(src.account.as_deref().unwrap_or_default(), 25.min(cap - used), &key), UA)
         }
         Source::Rss | Source::YouTube => return Err("Add a feed address.".into()),
+        Source::Instagram | Source::Facebook | Source::Threads => return Err("This channel has no feed Lens can fetch.".into()),
     };
     let resp = match execute(&req, ua, if kind == Source::GitHub { ims.as_deref() } else { None }) {
         Ok(r) => r,
@@ -460,6 +504,7 @@ pub fn parse_body(kind: Source, body: &str, feed: &str, now: i64) -> Result<Vec<
                 Source::Reddit => api::parse_reddit_listing(&v, feed).0,
                 Source::GitHub => api::parse_github_notifications(&v, feed),
                 Source::X => api::parse_x_timeline(&v, feed),
+                Source::Instagram | Source::Facebook | Source::Threads => Vec::new(),
                 Source::Rss | Source::YouTube => unreachable!(),
             })
         }

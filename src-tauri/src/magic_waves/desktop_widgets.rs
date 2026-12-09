@@ -217,8 +217,9 @@ pub fn hidden_reason(f: &HostFacts) -> Option<&'static str> {
 pub enum ZPlace {
     /// Below every app window, just above the desktop (the normal place).
     Bottom,
-    /// Above the desktop when the desktop itself is in front (Show desktop, Win+D), so widgets
-    /// don't vanish with the windows; still never topmost.
+    /// Directly above the desktop window when the desktop itself is in front (Show desktop, Win+D,
+    /// or a click on the bare desktop), so widgets don't vanish with the windows; never above an
+    /// app window that is still showing, and never topmost.
     AboveDesktop,
     /// Edit mode: in front, taking the keyboard, until Done.
     Front,

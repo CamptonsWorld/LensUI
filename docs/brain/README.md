@@ -1,10 +1,10 @@
 # Lens project brain
 
-**This folder is living.** Read [IDENTITY.md](IDENTITY.md) first. This folder is the fastest way to understand Lens as it stands on `main`. Read it before you change anything. It was written on 22 November 2026 against `main` at `5a4a5b2` ("Lens at work", #39). The tables under `generated/` are rebuilt by `node tools/brain/refresh.mjs`, and a weekly workflow (`.github/workflows/brain.yml`) opens a PR when they drift.
+**This folder is living.** Read [IDENTITY.md](IDENTITY.md) first. This folder is the fastest way to understand Lens as it stands on `main`. Read it before you change anything. It was first written on 22 November 2026 and brought up to date on 8 December 2026 against `main` at `94c8f12` (Pets hidden until tested, #143), ahead of 0.7.0. [DOCS.md](DOCS.md) maps every doc in the repo. The tables under `generated/` are rebuilt by `node tools/brain/refresh.mjs`, and a weekly workflow (`.github/workflows/brain.yml`) opens a PR when they drift.
 
 ## What Lens is
 
-Lens is a Windows 10/11 desktop layer: a dock, a top bar, a launcher, quick settings, notifications, wallpapers and cursors that sit on top of (or replace) Explorer's shell. Around that core it has grown an AI layer: a Command palette that can do things on the PC, push-to-talk voice, a Shelf for gathering context, Snip, a magic menu, a built-in browser with an agent, Claude Desktop and Claude Code control over MCP, and an approval/safety system that keeps every agent action visible and reversible. The visual language is "Obsidian Monochrome" (see `DESIGN.md`), and the safety contract for every agent is `AGENTS.md`.
+Lens is a Windows 10/11 desktop layer: a dock, a top bar, a launcher, quick settings, notifications, wallpapers and cursors that sit on top of (or replace) Explorer's shell. Around that core it has grown an AI layer: a Command palette that can do things on the PC, push-to-talk voice, a Shelf for gathering context, Snip, a magic menu, a built-in browser with an agent, Claude Desktop and Claude Code control over MCP, voice and camera gestures, Lens Mobile as a phone remote, Lens Music, and an approval/safety system that keeps every agent action visible and reversible. The default look is "Obsidian" matte monochrome, with materials (finishes, Liquid Glass) and layouts the person chooses (see `DESIGN.md`), and the safety contract for every agent is `AGENTS.md`.
 
 It is a Tauri v2 app: Rust (windows 0.58 crate) in `src-tauri/`, React 19 + Vite + TypeScript in `src/`, built and tested with bun. Nothing else runs on the user's machine: no services, no drivers. Everything Lens changes in Windows is recorded and undone by **Settings › About › Remove all Lens changes**.
 
@@ -12,11 +12,11 @@ It is a Tauri v2 app: Rust (windows 0.58 crate) in `src-tauri/`, React 19 + Vite
 
 | | |
 |---|---|
-| Source and docs | ~1,000 files, ~226k lines (`generated/loc.md`) |
-| IPC commands | 564 in 40 command modules (`generated/commands.md`) |
-| Windows | 21 declared in `tauri.conf.json` + 7 built at runtime; 27 frontend routes (`generated/windows.md`) |
-| Tests | 630 bun tests in 35 files, 781 Rust `#[test]`s, real-Windows E2E (fluidity, visuals, a11y, soak), visual parity, nightly property tests |
-| Open PRs | #40 AAA polish wave 1, #30 Site v2 (`generated/prs.md`) |
+| Source and docs | ~2,400 files, ~525k lines (`generated/loc.md`); 284 Markdown docs ([DOCS.md](DOCS.md)) |
+| IPC commands | 893 in 70 command modules (`generated/commands.md`) |
+| Windows | 43 declared in `tauri.conf.json` plus some built at runtime; 49 frontend routes (`generated/windows.md`) |
+| Tests | ~2,800 bun tests in 221 files, ~2,000 Rust `#[test]`s, real-Windows E2E (fluidity, visuals, a11y, soak), visual parity, nightly property tests |
+| Open PRs | See `generated/prs.md` (rebuilt weekly with `gh`). The repo moved to `CamptonsWorld/LensUI` on 2 December 2026 and PR numbers restarted there. |
 
 ## One-page architecture
 
@@ -28,7 +28,7 @@ flowchart LR
     REG[HKCU registry]:::os
   end
   subgraph Rust["src-tauri (one process)"]
-    LIB[lib.rs: 564 commands]
+    LIB[lib.rs: ~890 commands]
     APP[app/: setup, tray, watcher, integration]
     HOOKS[win_*: hooks, DWM, tiler, cursors, wallpaper…]
     AI[ai/ + control/ + agentsafe/ + presence/]
@@ -60,6 +60,7 @@ Three things to hold in your head:
 
 | File | Read it when |
 |---|---|
+| [DOCS.md](DOCS.md) | You need to find a doc, or know whether one is living, reference or history. |
 | [IDENTITY.md](IDENTITY.md) | Always first: the mission (free, open source, local-first, reversible), naming, brand and aesthetic, motion and copy rules, and the safety contract on one page. |
 | [COMBINATOR.md](COMBINATOR.md) | The long-running plan: Lens as the open-source combinator (link, bridge, rebuild light, learn), the licence rules, the Lens by Campton brand, the twice-weekly open-source scan and the horizons to 2027. Catalogue in [`docs/combinator/`](../combinator/). |
 | [MODULES.md](MODULES.md) | The deep plan for modular Lens: a mandatory kernel, modules with requires/adjacent/enhances links, editions (Lens Dock first) built from the monorepo, generated mirror repos, coexistence and upgrades, and the checks that keep full Lens unbroken at every phase. |

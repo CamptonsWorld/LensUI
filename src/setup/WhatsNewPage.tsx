@@ -108,6 +108,11 @@ export const WhatsNewPage: React.FC<{ version: string; seenVersion: string; note
           </button>
         </div>
       )}
+      {visible.length > 0 && hidden.size > 0 && (
+        <button data-weight="light" type="button" className="tour-new-reshow" onClick={() => setHidden(new Set())}>
+          {hidden.size === 1 ? "Show the one you hid" : `Show the ${hidden.size} you hid`}
+        </button>
+      )}
       {visible.length > 0 && (
         <ul className="tour-new-grid" aria-label="New in this update" data-count={Math.min(visible.length, 6)}>
           {visible.map((h, i) => {

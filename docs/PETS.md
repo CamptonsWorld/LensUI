@@ -1,5 +1,8 @@
 # Lens Pets
 
+> **Not in Lens yet.** Pets are hidden in every build until they are complete and tested
+> (docs/plans/pets.md §7.3). Developers can build with `LENS_PETS=1` to try them.
+
 A small pixel pet that lives on your desktop. It sits on the Dock's rim, naps on the Top Bar and walks along the tops of windows. It can also show what Lens Magic is doing: it thinks while Magic works, looks up when Magic needs your OK, and is pleased when Magic is done. Pets are **off by default**. A pet stays on this PC. The only thing that can leave is the words you type in Describe, and only if you pick a cloud AI and press Send.
 
 ## Getting a pet

@@ -34,10 +34,39 @@ pub fn feeds_get_settings() -> Result<FeedsSettings, String> {
 
 #[tauri::command]
 pub fn feeds_set_settings(settings: FeedsSettings) -> Result<FeedsSettings, String> {
-    let s = settings.sanitize();
+    let mut s = settings.sanitize();
+    // The tab readers have one door, `feeds_reader_set`, so a settings save can't switch one on.
+    s.readers = lock()?.settings.readers.clone();
     feeds::write_json(&feeds::dir().join("settings.json"), &s)?;
     lock()?.settings = s.clone();
     Ok(s)
+}
+
+/// Settings › Feeds › Read from my own tabs: switches the tab reader on or off for one site
+/// (`feeds::reader`). On adds the site's source; off removes it and forgets what was read.
+#[tauri::command]
+pub fn feeds_reader_set(app: AppHandle, site: String, on: bool) -> Result<FeedsSettings, String> {
+    let site = feeds::reader::site(&site).ok_or("Lens has no reader for that site.")?;
+    let id = feeds::reader::source_id(site);
+    let settings = {
+        let mut st = lock()?;
+        st.settings.readers.retain(|s| s != site.id);
+        st.sources.retain(|s| s.id != id);
+        st.items.remove(&id);
+        st.status.remove(&id);
+        if on {
+            st.settings.readers.push(site.id.to_string());
+            st.sources.push(feeds::reader::source_cfg(site));
+        }
+        st.settings = st.settings.clone().sanitize();
+        feeds::write_json(&feeds::dir().join("settings.json"), &st.settings)?;
+        save_sources(&st)?;
+        st.settings.clone()
+    };
+    if on {
+        feeds::reader::watch(&app);
+    }
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -80,6 +109,11 @@ pub fn feeds_source_remove(id: String) -> Result<Vec<SourceView>, String> {
         st.sources.retain(|s| s.id != id);
         st.items.remove(&id);
         st.status.remove(&id);
+        // Removing a tab-reader source switches its reader off too.
+        if let Some(site) = feeds::reader::site_of_source(&id) {
+            st.settings.readers.retain(|s| s != site.id);
+            feeds::write_json(&feeds::dir().join("settings.json"), &st.settings)?;
+        }
         save_sources(&st)?;
     }
     feeds_sources_list()

@@ -1,0 +1,15 @@
+# Lens report relay. Setup: tools/report-relay/README.md
+name = "lens-report-relay"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "report.lensdesktop.com", custom_domain = true }]
+
+[vars]
+INBOX_REPO = "CamptonsWorld/LensUI-reports"
+
+# 5 reports a minute from one address. GITHUB_TOKEN is a secret: `wrangler secret put GITHUB_TOKEN`.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }

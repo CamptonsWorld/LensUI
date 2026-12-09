@@ -40,7 +40,7 @@ export function allSurfaces() {
 }
 
 // Test-only sheets and click-through overlays have nothing to press.
-const SKIP = new Set(["iconsheet", "orbsheet", "cursorfx", "lyricsline", "gestures"]);
+const SKIP = new Set(["iconsheet", "orbsheet", "cursorfx", "lyricsline", "gestures", "gesturehud"]);
 // Window sizes for surfaces lib.mjs does not list (the real window sizes, roughly).
 const SIZES = {
   setup: [1100, 760], magic: [420, 520], snip: [1280, 800], lensmagic: [480, 680], magicstart: [640, 560],

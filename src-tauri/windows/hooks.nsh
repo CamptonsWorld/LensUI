@@ -28,7 +28,19 @@ Var LensWasRunning
   Pop $LensWasRunning ; 0 = running
 !macroend
 
+!include "WinVer.nsh"
+
+; Lens needs Windows 10 or 11 (WebView2 and the window APIs Lens uses are not on Windows 7 or 8.1).
+; Without this check the installer finished and Lens then failed to start with no clear reason.
+!macro LENS_REQUIRE_WINDOWS_10
+  ${IfNot} ${AtLeastWin10}
+    MessageBox MB_ICONSTOP|MB_OK "Lens needs Windows 10 or Windows 11. This PC runs an older version of Windows, so nothing was installed." /SD IDOK
+    Abort
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro LENS_REQUIRE_WINDOWS_10
   !insertmacro LENS_FIND_RUNNING
 !macroend
 

@@ -45,7 +45,7 @@ for (const preset of ["obsidian", "alabaster-daylight"]) {
     if (saddle.bg === paper.bg) fails.push(`${tag}: Saddle did not repaint the panel`);
     if (!saddle.body.includes("de-groove")) fails.push(`${tag}: rim not on body`);
     if (!/rgb\(2[45][0-9], /.test(saddle.fg)) fails.push(`${tag}: Saddle text is not light (${saddle.fg})`);
-    await set(page, "frost", "none");
+    await set(page, "liquid", "none");
     const frost = await paint(page, w.panel);
     if (frost.accent) fails.push(`${tag}: a theme-coloured finish kept a fitted accent`);
     if (frost.body.includes("de-groove") || frost.body.includes("df-saddle")) fails.push(`${tag}: old classes left behind (${frost.body})`);

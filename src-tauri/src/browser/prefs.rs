@@ -37,6 +37,50 @@ impl PageAccess {
     }
 }
 
+/// The Google apps a tile can be (mirrors `GOOGLE_APPS` in src/browser/googleApps.ts).
+pub const GOOGLE_APPS: [&str; 10] = ["docs", "sheets", "slides", "forms", "drive", "gmail", "calendar", "meet", "keep", "photos"];
+/// Google numbers signed-in accounts 0, 1, 2… in sign-in order; the picker offers this many.
+pub const GOOGLE_ACCOUNTS: u8 = 5;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GoogleAppsPrefs {
+    /// The Google tiles show in the + list.
+    pub on: bool,
+    /// Which apps, in the catalogue's order.
+    pub apps: Vec<String>,
+    /// "home" (the app's own list of your files) or "new" (a new blank file).
+    pub opens: String,
+    /// Recent Google files, from Lens's history on this PC.
+    pub recent: bool,
+    /// Which signed-in Google account (0 = the first).
+    pub account: u8,
+}
+
+impl Default for GoogleAppsPrefs {
+    fn default() -> Self {
+        Self {
+            on: false,
+            apps: ["docs", "sheets", "slides", "drive", "gmail", "calendar"].iter().map(|s| s.to_string()).collect(),
+            opens: "home".into(),
+            recent: true,
+            account: 0,
+        }
+    }
+}
+
+impl GoogleAppsPrefs {
+    /// Unknown apps out, nothing twice, values in range.
+    pub fn repair(&mut self) {
+        let mut seen = std::collections::HashSet::new();
+        self.apps.retain(|a| GOOGLE_APPS.contains(&a.as_str()) && seen.insert(a.clone()));
+        if self.opens != "home" && self.opens != "new" {
+            self.opens = "home".into();
+        }
+        self.account = self.account.min(GOOGLE_ACCOUNTS - 1);
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct BrowserPrefs {
@@ -75,6 +119,9 @@ pub struct BrowserPrefs {
     pub permission_defaults: BTreeMap<String, String>,
     /// Settings › Languages: learning words while you browse and translating pages (learn.rs).
     pub learn: super::learn::LearnPrefs,
+    /// Settings › Profile › Google apps: Google tiles and recent Google files in the + list
+    /// (src/browser/googleApps.ts). Off by default; Lens never contacts Google for it.
+    pub google_apps: GoogleAppsPrefs,
 }
 
 impl Default for BrowserPrefs {
@@ -99,6 +146,7 @@ impl Default for BrowserPrefs {
             swipe_nav: true,
             permission_defaults: BTreeMap::new(),
             learn: super::learn::LearnPrefs::default(),
+            google_apps: GoogleAppsPrefs::default(),
         }
     }
 }
@@ -108,6 +156,7 @@ impl BrowserPrefs {
     pub fn repair(&mut self) {
         let d = BrowserPrefs::default();
         self.learn.repair();
+        self.google_apps.repair();
         if !TRACKING_LEVELS.contains(&self.tracking_level.as_str()) {
             self.tracking_level = d.tracking_level;
         }
@@ -450,6 +499,22 @@ pub mod dialogs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn google_apps_start_off_and_repair() {
+        let p: BrowserPrefs = serde_json::from_str("{}").unwrap();
+        assert!(!p.google_apps.on, "Google apps are off until the person turns them on");
+        assert_eq!(p.google_apps.apps.len(), 6);
+        let mut p: BrowserPrefs = serde_json::from_str(r#"{"googleApps":{"on":true,"apps":["docs","docs","nope","gmail"],"opens":"odd","account":40}}"#).unwrap();
+        p.repair();
+        assert!(p.google_apps.on);
+        assert_eq!(p.google_apps.apps, vec!["docs", "gmail"]);
+        assert_eq!(p.google_apps.opens, "home");
+        assert_eq!(p.google_apps.account, GOOGLE_ACCOUNTS - 1);
+        assert!(p.google_apps.recent, "a missing field takes its default");
+        let back = serde_json::to_value(&p).unwrap();
+        assert_eq!(back["googleApps"]["apps"][1], "gmail");
+    }
 
     #[test]
     fn old_files_load_with_the_defaults() {

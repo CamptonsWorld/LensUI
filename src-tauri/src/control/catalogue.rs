@@ -83,6 +83,9 @@ pub const RULES: &[Rule] = &[
     r("gestures", "Camera gestures", C::ChangeSettings, L),
     r("gestures.enabled", "Camera gestures", C::Destructive, B),
     r("gestures.when", "Camera gestures", C::Destructive, B),
+    // These two decide whose hand counts, so loosening them asks first.
+    r("gestures.alwaysLooking", "Camera gestures", C::ChangeSettings, K),
+    r("gestures.calibration", "Camera gestures", C::ChangeSettings, K),
     // Never writable by an AI: its own permissions, AI privacy and keys, bookkeeping.
     r("mcp", "AI access", C::Destructive, B),
     r("ai", "AI access", C::Destructive, B),
@@ -117,6 +120,8 @@ pub const RULES: &[Rule] = &[
     r("selectionBar.hotkeys", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.searchHotkey", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.webResults", "Selection bar", C::ChangeSettings, K),
+    // The selection bar migration's own mark (config.rs, `SelectionBarConfig::migrated`).
+    r("selectionBar.lookVersion", "Internal", C::Destructive, B),
     // Lens Pets (docs/plans/pets.md): how the pet behaves is a low-risk settings change (not part of
     // a saved look). Which pet is adopted is only ever the person's choice in Lens: an AI app makes
     // previews instead.
@@ -151,8 +156,10 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.reach", "Where the pet roams", "Where the pet roams on its own: On the Dock (walks the Dock and hides with it), Along the bottom (the bottom of the desktop and the Dock) or Everywhere (windows, the Top Bar, every display it may visit).", r#"{"enum":["dock","bottom","everywhere"]}"#),
     ("pet.notify", "Pet bubbles", "What the pet tells you with a one-line bubble: Nothing, From Lens (Lens's own notifications) or Everything (also apps asking for attention and other apps' notifications).", r#"{"enum":["off","lens","all"]}"#),
     ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on the main display.", r#"{"enum":["home","all"]}"#),
-    ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Cut, Copy, Paste, Magic Search and your actions. Off by default.", r#"{}"#),
-    ("selectionBar.labels", "Button labels", "Icons only, labels on hover, or always labels on the selection bar.", r#"{"enum":["off","hover","always"]}"#),
+    ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Copy, Search and your actions, with Paste and Cut where they'd work. Off by default.", r#"{}"#),
+    ("selectionBar.labels", "Button labels", "What the selection bar's buttons show: icons only (off), icons with a name when you point at one (hover), icons and words (always) or words only (text).", r#"{"enum":["off","hover","always","text"]}"#),
+    ("selectionBar.tone", "Bar colours", "The selection bar's colours: against the page (auto: a light bar over a dark page, a dark bar over a light one), the Lens theme (lens), always light or always dark.", r#"{"enum":["auto","lens","light","dark"]}"#),
+    ("selectionBar.size", "Bar size", "How big the selection bar and its buttons are.", r#"{"enum":["small","regular","large"]}"#),
     ("selectionBar.showCut", "Cut button", "Shows Cut on the selection bar when the text can be edited.", r#"{}"#),
     ("selectionBar.showCopy", "Copy button", "Shows Copy on the selection bar.", r#"{}"#),
     ("selectionBar.showPaste", "Paste button", "Shows Paste on the selection bar when the text can be edited and there is text to paste.", r#"{}"#),
@@ -192,7 +199,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("theme.accentStrength", "Accent strength", "How much of your accent colour Lens's own surfaces show: switches, marks and focus rings (subtle), also selected items and main buttons (balanced), or stronger tints (vivid).", r#"{"enum":["subtle","balanced","vivid"]}"#),
     ("theme.locale", "Language", "Lens interface language.", r#"{"enum":["auto","en","es","fr","de","pt-BR","it","nl","pl","tr","ja","ko","zh-CN"]}"#),
     ("dock.style", "Dock style", "The Dock's shape: floating, slim, taskbar, studio, minimal, split, islands or unified.", r#"{"enum":["floating","slim","taskbar","studio","minimal","split","islands","unified"]}"#),
-    ("dock.finish", "Dock finish", "What the Dock plate and icon tiles are made of, with any Dock style: matte (default), classic (the original glossy look), or a material such as paper, navy, frost, brushed, neon, grove (oak) or saddle (leather).", r#"{"enum":["matte","classic","paper","slate","navy","plum","frost","shelf","bare","hairline","daylight","prism","neon","pods","bezel","clay","tint","gel","brushed","carbon","grove","saddle","porcelain","enamel"]}"#),
+    ("dock.finish", "Dock finish", "What the Dock plate and icon tiles are made of, with any Dock style: matte (default), classic (the original glossy look), or a material such as paper, navy, liquid (clear glass over the wallpaper), brushed, neon, grove (oak) or saddle (leather).", r#"{"enum":["matte","classic","paper","slate","navy","plum","liquid","shelf","bare","hairline","daylight","prism","neon","pods","bezel","clay","tint","gel","brushed","carbon","grove","saddle","porcelain","enamel"]}"#),
     ("dock.edge", "Dock edge treatment", "A rim layered over the Dock finish: none, chamfer, pillow, trench, groove or razor.", r#"{"enum":["none","chamfer","pillow","trench","groove","razor"]}"#),
     ("dock.position", "Dock edge", "Which screen edge the Dock sits on.", r#"{"enum":["bottom","top","left","right"]}"#),
     ("dock.alignment", "Dock alignment", "Centre or left-align apps in the Taskbar style.", r#"{"enum":["center","left"]}"#),
@@ -214,7 +221,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("topBar.pointerHalo", "Pointer halo", "A see-through ring at the pointer where clicks pass through the top bar. Never shown while Windows' transparency effects are off.", "{}"),
     ("topBar.orbOpensHome", "Orb opens Home (retired)", "Retired with the old Dashboard window: ignored. The Lens orb always opens Lens Browser, and Home is its new tab.", "{}"),
     ("topBar.homeFullScreen", "Full-screen Home (retired)", "Retired with the old Dashboard window: ignored. Home is Lens Browser's new tab.", "{}"),
-    ("windowControls.style", "Window button style", "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots or pills.", r#"{"enum":["traffic-classic","traffic-muted","minimal-dots","accent-pills"]}"#),
+    ("windowControls.style", "Window button style", "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots, pills, or Windows-style (Lens leaves Windows' own buttons on other apps).", r#"{"enum":["traffic-classic","traffic-muted","minimal-dots","accent-pills","caption"]}"#),
     ("settingsMode", "Settings detail", "Simple shows the core settings with previews; Advanced shows every option.", r#"{"enum":["","simple","advanced"]}"#),
     ("windowControls.order", "Window button order", "Order of the window buttons.", r#"{"enum":["yellow-green-red","green-yellow-red","red-yellow-green"]}"#),
     ("windowControls.position", "Window button side", "Which side window buttons sit on. Left is used where a title bar is free there; apps with tabs or tools in the title bar keep them on the right.", r#"{"enum":["top-right","top-left"]}"#),
@@ -224,7 +231,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("windowControls.frameStyle", "Window frame", "The frame style drawn around app windows.", r#"{"enum":["accent-glow","obsidian-hairline","neon","none"]}"#),
     ("iconStyle.theme", "Icon style", "How app icons are styled.", r#"{"enum":["obsidian-squircle","frosted-glass","monochrome","accent-duotone","native"]}"#),
     ("iconStyle.shape", "Icon shape", "The shape of icon backplates.", r#"{"enum":["squircle","rounded","circle","borderless"]}"#),
-    ("folderStyle.theme", "Folder colour", "Colour theme for folder icons.", r#"{"enum":["accent","obsidian","cobalt","emerald","amber","rose","minimal","neon"]}"#),
+    ("folderStyle.theme", "Folder colour", "Colour theme for folder icons.", r#"{"enum":["accent","obsidian","cobalt","emerald","amber","rose","violet","frost","ember","minimal","neon"]}"#),
     ("folderStyle.globalExplorerOverride", "Style all Explorer folders", "Applies the folder theme to every folder in File Explorer (reversible, asks first).", "{}"),
     ("func.hideNativeTaskbar", "Hide Windows taskbar", "Hides the Windows taskbar while Lens runs (restored when Lens quits).", "{}"),
     ("func.runOnStartup", "Start with Windows", "Starts Lens when you sign in.", "{}"),

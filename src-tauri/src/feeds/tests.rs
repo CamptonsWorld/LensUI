@@ -361,3 +361,102 @@ fn html_and_entities() {
     assert!(safe_url("javascript:alert(1)").is_none());
     assert!(safe_url("https://ok.test/a b").is_none());
 }
+
+// ------------------------------------------------------------------------------ tab reader
+
+#[test]
+fn reader_sites_match_only_their_own_https_hosts() {
+    use super::reader::{site, site_for_url};
+    assert_eq!(site_for_url("https://x.com/home").map(|s| s.id), Some("x"));
+    assert_eq!(site_for_url("https://WWW.Reddit.com/r/desks/").map(|s| s.id), Some("reddit"));
+    assert_eq!(site_for_url("https://www.threads.com/@a/post/b").map(|s| s.id), Some("threads"));
+    for bad in ["http://x.com/home", "https://x.com.evil.test/", "https://evil.test/x.com", "https://x.com@evil.test/", "https://x.com:8443/", "https://notx.com/", "https://www.linkedin.com/feed/", "https://www.tiktok.com/", "x.com"] {
+        assert!(site_for_url(bad).is_none(), "{bad}");
+    }
+    assert!(site("linkedin").is_none() && site("tiktok").is_none(), "left out on purpose");
+    assert_eq!(reader::site_of_source("reader:instagram").map(|s| s.id), Some("instagram"));
+    assert!(reader::site_of_source("x:me").is_none());
+}
+
+#[test]
+fn reader_settings_keep_only_known_sites_once() {
+    let s = FeedsSettings { readers: vec!["reddit".into(), "linkedin".into(), "x".into(), "x".into(), "<script>".into()], ..Default::default() }.sanitize();
+    assert_eq!(s.readers, vec!["x".to_string(), "reddit".to_string()]);
+    assert!(FeedsSettings::default().readers.is_empty(), "off until asked for");
+}
+
+#[test]
+fn reader_script_call_is_built_from_the_site_list_alone() {
+    let x = reader::site("x").unwrap();
+    let call = reader::call(x);
+    assert!(call.starts_with("(") && call.ends_with(&format!(")(\"x\",{})", reader::MAX_READ)));
+    // Passive: the script has no way to ask the site for anything or to act on the page.
+    for banned in ["fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", ".click(", "scroll", "dispatchEvent", "setAttribute", "innerHTML", "appendChild", "localStorage", "cookie", "location.assign", "location.replace", "window.open"] {
+        assert!(!reader::SCRIPT.contains(banned), "{banned}");
+    }
+}
+
+#[test]
+fn reader_reply_is_checked_before_it_becomes_a_post() {
+    let x = reader::site("x").unwrap();
+    let inner = serde_json::json!({ "v": 1, "site": "x", "posts": [
+        { "id": "1", "url": "https://x.com/a/status/1", "author": "A", "handle": "@a", "text": "  hello  ", "ts": 1_795_399_000_000i64, "image": "https://pbs.twimg.com/m.jpg", "repostedBy": "B" },
+        { "id": "1", "url": "https://x.com/a/status/1", "text": "same id twice" },
+        { "id": "2", "url": "https://evil.test/a/status/2", "text": "a link off the site" },
+        { "id": "3", "url": "javascript:alert(1)", "text": "not a link" },
+        { "id": "4", "url": "https://x.com/a/status/4", "text": "", "title": "" },
+        { "id": "5", "url": "https://x.com/a/status/5", "text": "no time, bad image", "ts": 0, "image": "http://plain.test/i.jpg" },
+        { "id": "", "url": "https://x.com/a/status/6", "text": "no id" },
+        { "id": "7", "url": "https://x.com/a/status/7", "text": "far future", "ts": 9_999_999_999_999i64 }
+    ] });
+    // The engine hands the script's JSON string over encoded twice; both shapes are read.
+    for raw in [inner.to_string(), serde_json::to_string(&inner.to_string()).unwrap()] {
+        let items = reader::parse_read(x, &raw, NOW).unwrap();
+        assert_eq!(items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), vec!["1", "5", "7"]);
+        let first = &items[0];
+        assert_eq!((first.source, first.text.as_str(), first.author_handle.as_deref(), first.ts), (Source::X, "hello", Some("@a"), 1_795_399_000_000));
+        assert_eq!(first.media.len(), 1);
+        assert_eq!(first.reposted_by.as_deref(), Some("B"));
+        assert_eq!(first.feed, "reader:x");
+        assert_eq!((items[1].ts, items[1].media.len(), items[1].author.as_str()), (NOW, 0, "X"));
+        assert_eq!(items[2].ts, NOW, "a time in the far future is not believed");
+    }
+    assert!(reader::parse_read(x, &serde_json::json!({ "v": 1, "site": "reddit", "posts": [] }).to_string(), NOW).is_err(), "answer for another site");
+    assert!(reader::parse_read(x, &serde_json::json!({ "v": 2, "site": "x", "posts": [] }).to_string(), NOW).is_err());
+    assert!(reader::parse_read(x, "not json", NOW).is_err());
+    assert_eq!(reader::parse_read(x, &serde_json::json!({ "v": 1, "site": "x" }).to_string(), NOW).unwrap().len(), 0);
+    let many: Vec<_> = (0..200).map(|i| serde_json::json!({ "id": i.to_string(), "url": format!("https://x.com/a/status/{i}"), "text": "t" })).collect();
+    assert_eq!(reader::parse_read(x, &serde_json::json!({ "v": 1, "site": "x", "posts": many }).to_string(), NOW).unwrap().len(), reader::MAX_READ);
+}
+
+#[test]
+fn reader_keeps_first_seen_times_newest_first_and_a_cap() {
+    let x = reader::site("x").unwrap();
+    let read = |ids: &[&str], now: i64| {
+        let posts: Vec<_> = ids.iter().map(|i| serde_json::json!({ "id": i, "url": format!("https://x.com/a/status/{i}"), "text": format!("post {i}") })).collect();
+        reader::parse_read(x, &serde_json::json!({ "v": 1, "site": "x", "posts": posts }).to_string(), now).unwrap()
+    };
+    let (kept, added) = reader::merge_read(Vec::new(), read(&["1", "2"], NOW));
+    assert_eq!((kept.len(), added), (2, 2));
+    // The same posts read again a minute later are not new and keep the time they were first seen.
+    let (kept, added) = reader::merge_read(kept, read(&["2", "3"], NOW + 60_000));
+    assert_eq!(added, 1);
+    assert_eq!(kept.iter().map(|k| (k.id.as_str(), k.ts)).collect::<Vec<_>>(), vec![("3", NOW + 60_000), ("1", NOW), ("2", NOW)]);
+    let lots: Vec<String> = (0..reader::MAX_READ).map(|i| format!("n{i}")).collect();
+    let mut all = kept;
+    for round in 0..10 {
+        let ids: Vec<String> = lots.iter().map(|l| format!("{l}r{round}")).collect();
+        all = reader::merge_read(all, read(&ids.iter().map(String::as_str).collect::<Vec<_>>(), NOW + 120_000 + round)).0;
+    }
+    assert_eq!(all.len(), reader::KEEP);
+}
+
+#[test]
+fn a_reader_source_is_a_normal_source_with_nothing_to_fetch() {
+    let cfg = reader::source_cfg(reader::site("threads").unwrap());
+    assert_eq!((cfg.id.as_str(), cfg.kind.as_str(), cfg.enabled), ("reader:threads", "threads", true));
+    assert!(validate_source(&cfg).is_ok());
+    assert!(cfg.vault_key.is_none() && cfg.url.is_none());
+    assert_eq!(Source::parse("threads"), Some(Source::Threads));
+    assert_eq!(Source::Instagram.default_kind(), Kind::People);
+}

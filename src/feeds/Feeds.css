@@ -68,6 +68,8 @@
   white-space: nowrap;
 }
 .lf-chip.off { opacity: 0.42; }
+.lf-side { align-items: center; }
+.lf-side-label { font-size: 11px; font-weight: 650; color: var(--lens-fg); margin-right: 2px; }
 .lf-chip:focus-visible { outline: 2px solid var(--lens-fg); }
 
 .lf-dot {
@@ -282,3 +284,38 @@
   .lf-ico.spin svg { animation: none; }
 }
 :root[data-motion="reduce"] .lf-ico.spin svg { animation: none; }
+
+/* Settings › Feeds › Read from my own tabs */
+.feeds-readers {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--lens-border);
+  display: grid;
+  gap: 6px;
+}
+.feeds-readers-tag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.feeds-readers-risk {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+}
+.feeds-readers-row {
+  gap: 8px;
+}
+.feeds-readers-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.feeds-readers-name {
+  font-size: 12.5px;
+}

@@ -11,8 +11,8 @@ export interface Line {
   me?: boolean;
 }
 
-/** An open conversation. Only Matrix rooms show lines and a reply box (official API); every
- *  other messenger shows its badge and an Open button into its own web-app space. */
+/** An open conversation. Matrix rooms and Beeper chats show lines and a reply box (documented
+ *  APIs); every other messenger shows its badge and an Open button into its own web-app space. */
 export function ConversationView({ c, lines = [], catchUp, onBack, onOpenApp, onCatchUp, onReview, pending, onApprove, onDeny }: {
   c: Conversation;
   lines?: Line[];
@@ -37,7 +37,7 @@ export function ConversationView({ c, lines = [], catchUp, onBack, onOpenApp, on
         </span>
         <span className="lf-spacer" />
         <button data-weight="medium" className="lf-ico" aria-label="AI catch-up" onClick={() => onCatchUp?.(c)}><Sparkles size={15} /></button>
-        <button data-weight="medium" className="lf-ico" aria-label={`Open ${c.title}`} onClick={() => onOpenApp?.(c)}><ExternalLink size={15} /></button>
+        {c.url ? <button data-weight="medium" className="lf-ico" aria-label={`Open ${c.title}`} onClick={() => onOpenApp?.(c)}><ExternalLink size={15} /></button> : null}
       </header>
       {catchUp ? (
         <div className="lf-digest">
@@ -55,8 +55,8 @@ export function ConversationView({ c, lines = [], catchUp, onBack, onOpenApp, on
           ))
         ) : (
           <div className="lf-empty">
-            {c.canReply ? "No recent messages." : `${c.unread ? `${c.unread} unread. ` : ""}Read and reply in ${c.title} — Lens keeps it in its own space and only shows the badge.`}
-            {!c.canReply ? <div style={{ marginTop: 10 }}><button data-weight="heavy" className="lf-btn primary" onClick={() => onOpenApp?.(c)}>Open {c.title}</button></div> : null}
+            {c.canReply || c.source === "beeper" ? "No recent messages." : `${c.unread ? `${c.unread} unread. ` : ""}Read and reply in ${c.title} — Lens keeps it in its own space and only shows the badge.`}
+            {!c.canReply && c.source !== "beeper" ? <div style={{ marginTop: 10 }}><button data-weight="heavy" className="lf-btn primary" onClick={() => onOpenApp?.(c)}>Open {c.title}</button></div> : null}
           </div>
         )}
       </div>

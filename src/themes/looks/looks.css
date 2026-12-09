@@ -403,6 +403,10 @@ html:root[data-look-controls="block"] .dock-stage:is(.df-classic, .df-matte) .do
   border: 2px solid var(--look-shadow-color, var(--lens-fg));
   box-shadow: 3px 3px 0 var(--look-shadow-color, var(--lens-fg));
 }
+/* App names on a gel tile take the tile's dark ink, not the bar's (white on a blue or glass bar). */
+html:root[data-look-controls="gel"] .dock-stage:is(.df-classic, .df-matte).is-bar .dock-item.has-label > .dock-label {
+  color: #18181b;
+}
 html:root[data-look-controls="gel"] .dock-stage:is(.df-classic, .df-matte) .dock-item,
 html:root[data-look-controls="gel"] .dock-stage:is(.df-classic, .df-matte) .dock-item.dock-item.is-focused {
   color: #18181b;

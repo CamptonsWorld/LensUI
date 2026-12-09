@@ -19,12 +19,14 @@ import { PASSWORD_EXPORTS, SENDS } from "../setupFlow";
 import { openSettingsAt } from "../../update/useLensUpdate";
 import { hslHex } from "../CustomisePanel";
 import { SettingsNav } from "./SettingsNav";
+import { frameSettings } from "../settingsSave";
 import {
   ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, EXTRAS, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
   cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
   LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
 import { languageName, learnCsv } from "../learn";
+import { GOOGLE_ACCOUNTS, GOOGLE_APPS, googlePrefs, toggleApp, turnOn, type GoogleAppsPrefs } from "../googleApps";
 import "./settings.css";
 
 export interface SettingsPageProps {
@@ -87,10 +89,14 @@ function Seg<T extends string>({ value, options, label, onChange }: { value: T; 
   );
 }
 
-function Pick<T extends string | number>({ value, options, label, onChange }: { value: T; options: [T, string][]; label: string; onChange(v: T): void }) {
+/** `other` names a value in use that isn't one of the choices (set in Lens Settings, by Lens, or in an
+ *  older build), so the box shows what is really set, not its first choice. */
+function Pick<T extends string | number>({ value, options, label, onChange, other }: { value: T; options: [T, string][]; label: string; onChange(v: T): void; other?(v: T): string }) {
+  const known = options.some(([v]) => v === value);
   return (
     <select className="lens-pill-input is-small" aria-label={label} value={String(value)} onChange={(e) => onChange((typeof value === "number" ? Number(e.target.value) : e.target.value) as T)}>
       {options.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}
+      {known || !other ? null : <option value={String(value)}>{other(value)}</option>}
     </select>
   );
 }
@@ -258,6 +264,7 @@ function ProfilePane(p: SettingsPageProps) {
         <Row label="Sync" sub="Off. Your tabs, history, sign-ins and saved passwords stay on this PC, in this space only." words="sync cloud account backup" />
         <Row label="Lens account" sub="There's nothing to sign in to. Lens Browser works fully without an account." words="sign in cloud login" />
       </Group>
+      <GoogleAppsGroup s={p.view.state.settings} save={p.save} />
       <Group title="Spaces">
         <Row label="Switch space" sub="Each space keeps its own tabs, sign-ins, cookies and saved passwords." words="profiles accounts switch" stack>
           <ul className="lbs-list" aria-label="Spaces">
@@ -288,6 +295,59 @@ function ProfilePane(p: SettingsPageProps) {
         </Row>
       </Group>
     </Pane>
+  );
+}
+
+// ---- Profile › Google apps ---------------------------------------------------------------------
+
+const ACCOUNT_NAMES = ["First", "Second", "Third", "Fourth", "Fifth"];
+
+/**
+ * Google apps in the + list (src/browser/googleApps.ts, docs/plans/google-apps.md). Off until you
+ * turn it on. One switch first; which apps and recent files once it's on; how tiles open and which
+ * Google account under More options (DESIGN §4.3).
+ */
+export function GoogleAppsGroup({ s, save, more }: { s: BrowserSettings; save(patch: Patch): void; more?: boolean }) {
+  const g = googlePrefs(s.googleApps);
+  const put = (next: GoogleAppsPrefs) => save({ googleApps: next });
+  return (
+    <Group title="Google apps">
+      <Row
+        label="Google apps in the + list"
+        sub={g.on
+          ? "On: Docs, Sheets, Slides and the others you pick sit in the list under +, and each opens in a tab with the Google account you're signed in to here."
+          : "Off. Turn on to open Google Docs, Sheets, Slides, Drive, Gmail and more as a tab from the list under +."}
+        words="google docs sheets slides drive gmail calendar meet forms keep photos workspace sign in account new tab list plus"
+      >
+        <Toggle label="Google apps in the + list" on={g.on} onChange={(on) => put(on ? turnOn(s.googleApps) : { ...g, on: false })} />
+      </Row>
+      {g.on ? (
+        <>
+          <Row label="Apps" sub="Shown in this order. Each opens in a new tab." words="google docs sheets slides drive gmail calendar meet forms keep photos" stack>
+            <div className="lbs-inline" role="group" aria-label="Google apps to show">
+              {GOOGLE_APPS.map((a) => (
+                <button key={a.id} type="button" data-weight="light" aria-pressed={g.apps.includes(a.id)} className={`lens-raised is-small${g.apps.includes(a.id) ? " is-on" : " is-quiet"}`} onClick={() => put(toggleApp(g, a.id))}>
+                  {g.apps.includes(a.id) ? <Check size={12} aria-hidden /> : null} {a.name}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label="Recent Google files" sub="Up to three Docs, Sheets, Slides, Forms or Drive files you opened lately in Lens Browser. Lens finds them in its own history on this PC and asks Google for nothing." words="google recent files history docs">
+            <Toggle label="Recent Google files" on={g.recent} onChange={(on) => put({ ...g, recent: on })} />
+          </Row>
+          <details className="lbs-more" open={more}>
+            <summary>More options</summary>
+            <Row label="A tile opens" sub={g.opens === "new" ? "A new blank file, email, event or call. Drive, Keep and Photos open as usual." : "The app's own list of your files, newest first."} words="google new blank file home">
+              <Seg label="A Google tile opens" value={g.opens} options={[{ id: "home", label: "Your files" }, { id: "new", label: "A new file" }]} onChange={(opens) => put({ ...g, opens })} />
+            </Row>
+            <Row label="Google account" sub="Signed in to more than one Google account here? Google counts them in the order you signed in." words="google account authuser second work school">
+              <Pick label="Google account" value={g.account} options={Array.from({ length: GOOGLE_ACCOUNTS }, (_, i): [number, string] => [i, i === 0 ? "First signed in (usual)" : `${ACCOUNT_NAMES[i]} signed in`])} onChange={(account) => put({ ...g, account })} />
+            </Row>
+            <Row label="What Lens sends" sub="Nothing. A tile is an ordinary link to Google. Google sees what it sees from any browser; Lens never signs in for you or reads your Google files." words="privacy google data" />
+          </details>
+        </>
+      ) : null}
+    </Group>
   );
 }
 
@@ -355,6 +415,8 @@ const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n ==
 function SearchPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
   const known = ENGINES.some(([u]) => u === s.searchUrl);
   const [own, setOwn] = useState(known ? "" : s.searchUrl.replace(/\{q\}/g, "%s"));
+  // The box follows the setting when it changes elsewhere (Reset, an import, Lens Settings).
+  useEffect(() => setOwn(known ? "" : s.searchUrl.replace(/\{q\}/g, "%s")), [known, s.searchUrl]);
   const ownUrl = customEngine(own);
   const ai = s.ai;
   return (
@@ -709,13 +771,13 @@ function TabsPane(p: SettingsPageProps) {
     <Pane id="tabs">
       <Group title="Memory">
         <Row label="Tabs sleep after" sub="A sleeping tab keeps its place and frees its memory. Tabs playing sound stay awake." words="sleeping memory saver">
-          <Pick label="Tabs sleep after" value={s.sleepAfterMin} options={SLEEP_AFTER.map((m) => [m, minutesLabel(m)] as [number, string])} onChange={(v) => p.save({ sleepAfterMin: v })} />
+          <Pick label="Tabs sleep after" value={s.sleepAfterMin} other={minutesLabel} options={SLEEP_AFTER.map((m) => [m, minutesLabel(m)] as [number, string])} onChange={(v) => p.save({ sleepAfterMin: v })} />
         </Row>
         <Row label="Tabs awake at most" sub="The ones you used longest ago sleep first." words="memory limit">
-          <Pick label="Tabs awake at most" value={s.maxLiveTabs} options={AWAKE_AT_MOST.map((n) => [n, String(n)] as [number, string])} onChange={(v) => p.save({ maxLiveTabs: v })} />
+          <Pick label="Tabs awake at most" value={s.maxLiveTabs} other={String} options={AWAKE_AT_MOST.map((n) => [n, String(n)] as [number, string])} onChange={(v) => p.save({ maxLiveTabs: v })} />
         </Row>
         <Row label="Archive tabs not opened for" sub="Archived tabs leave the sidebar and wait in History. Pinned tabs stay." words="archive auto close">
-          <Pick label="Archive tabs not opened for" value={s.archiveAfterDays ?? 14} options={ARCHIVE_AFTER.map((d) => [d, daysLabel(d)] as [number, string])} onChange={(v) => p.save({ archiveAfterDays: v })} />
+          <Pick label="Archive tabs not opened for" value={s.archiveAfterDays ?? 14} other={daysLabel} options={ARCHIVE_AFTER.map((d) => [d, daysLabel(d)] as [number, string])} onChange={(v) => p.save({ archiveAfterDays: v })} />
         </Row>
       </Group>
       <Group title="Video">
@@ -752,12 +814,12 @@ function TabsPane(p: SettingsPageProps) {
 function AccessPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
   const a = pref(s, "pageAccess");
   const set = (k: keyof typeof a, on: boolean) => save({ pageAccess: { ...a, [k]: on } });
-  const zoom = ZOOMS.includes(s.defaultZoom) ? s.defaultZoom : 1;
+  const zoom = Number.isFinite(s.defaultZoom) && s.defaultZoom > 0 ? s.defaultZoom : 1;
   return (
     <Pane id="access">
       <Group title="Reading">
         <Row label="Page zoom" sub="How big pages open. Sites you zoom yourself keep their own size." words="text size font bigger">
-          <Pick label="Page zoom" value={zoom} options={ZOOMS.map((z) => [z, `${Math.round(z * 100)} %`] as [number, string])} onChange={(v) => save({ defaultZoom: v })} />
+          <Pick label="Page zoom" value={zoom} other={(z) => `${Math.round(z * 100)} %`} options={ZOOMS.map((z) => [z, `${Math.round(z * 100)} %`] as [number, string])} onChange={(v) => save({ defaultZoom: v })} />
         </Row>
         <Row label="Underline links" sub="Every link on a page gets an underline, so links stand out without colour." words="links">
           <Toggle label="Underline links" on={a.underlineLinks} onChange={(on) => set("underlineLinks", on)} />
@@ -976,11 +1038,11 @@ function ResetPane(p: SettingsPageProps) {
   return (
     <Pane id="reset">
       <Group>
-        <Row label="Put browser settings back" sub="Every setting returns to how Lens Browser came. Your tabs, spaces, bookmarks, history and rules stay." words="restore defaults factory">
+        <Row label="Put browser settings back" sub="Every setting returns to how Lens Browser came. Your tabs, spaces, bookmarks, history, rules and saved words stay." words="restore defaults factory">
           {sure ? (
             <div className="lbs-inline">
               <span className="lbs-row-sub">Put every browser setting back?</span>
-              <Btn primary onClick={() => { setSure(false); if (p.live) void settingsReset().then(p.onView).then(() => p.flash("Browser settings are back to how they came.")).catch((e) => p.flash(String(e))); }}>Reset settings</Btn>
+              <Btn primary onClick={() => { setSure(false); frameSettings.drop(); if (p.live) void settingsReset().then(p.onView).then(() => p.flash("Browser settings are back to how they came.")).catch((e) => p.flash(String(e))); }}>Reset settings</Btn>
               <Btn onClick={() => setSure(false)}>Cancel</Btn>
             </div>
           ) : <Btn onClick={() => setSure(true)}>Reset…</Btn>}

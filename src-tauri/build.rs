@@ -1,4 +1,6 @@
 fn main() {
+    // win_update::default_channel reads this at compile time (main-channel.yml sets it).
+    println!("cargo:rerun-if-env-changed=LENS_DEFAULT_CHANNEL");
     let windows_msvc = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     // Windows gives the main thread a 1 MB stack. Tauri runs synchronous commands there, and in
     // debug builds `save_config_cmd` (a large LensConfig, copied a few times, plus everything it

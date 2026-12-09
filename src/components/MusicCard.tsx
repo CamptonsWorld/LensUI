@@ -7,7 +7,7 @@ import { DEFAULT_REDIRECTS, RedirectList, useSpotifyConnect } from "../music/spo
 import "../music/music.css";
 import type { LensConfig } from "../types/lens";
 import { saveMiniPrefs, useMiniPrefs } from "../music/miniPrefs";
-import { MusicDiscordRows, MusicEqualizerRows, MusicImmersiveRows, MusicRemoteRows, MusicImmersiveTweaks, MusicLyricExtras, MusicSetup } from "../music/MusicSettingsExtras";
+import { MusicAppearance, MusicAppearanceTweaks, MusicDiscordRows, MusicEqualizerRows, MusicImmersiveRows, MusicRemoteRows, MusicImmersiveTweaks, MusicLyricExtras, MusicSetup } from "../music/MusicSettingsExtras";
 
 const DEFAULT: MusicConfig = {
   enabled: false,
@@ -45,6 +45,8 @@ const DEFAULT: MusicConfig = {
   remoteIdleMin: 10,
   spotifyOfferDone: false,
   spotifyOverlay: false,
+  catalog: false,
+  lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true,
 };
 
 const Toggle: React.FC<{ on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }> = ({ on, label, onChange, disabled }) => (
@@ -70,6 +72,7 @@ interface Props {
 export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
   const [cfg, setCfg] = useState<MusicConfig>(DEFAULT);
   const [error, setError] = useState<string | null>(null);
+  const [cleared, setCleared] = useState<"history" | "catalog" | null>(null);
   const [spotify, setSpotify] = useState<SpotifyStatus | null>(null);
   const [clientId, setClientId] = useState("");
   const [lastfm, setLastfm] = useState<LastfmStatus | null>(null);
@@ -115,11 +118,20 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
       <div className="cc-label" style={{ marginTop: 16 }}>Mini player</div>
       <div className="cc-chip-grid">
         {(["dock", "topbar", "off"] as const).map((m) => (
-          <button key={m} type="button" disabled={off} className={`cc-chip ${cfg.miniPlayer === m ? "active" : ""}`} onClick={() => save({ miniPlayer: m })}>
+          <button key={m} type="button" disabled={off} className={`cc-chip ${cfg.miniPlayer === m ? "active" : ""}`}
+            onClick={() => {
+              save({ miniPlayer: m });
+              if (m !== "off") saveMiniPrefs({ folded: false }); // picking a place shows it there
+            }}>
             {m === "dock" ? "In the Dock" : m === "topbar" ? "In the Top Bar" : "Hidden"}
           </button>
         ))}
       </div>
+      {mini.folded && cfg.miniPlayer !== "off" && !off && (
+        <Row label="Hidden for now" desc={`A small note in the ${cfg.miniPlayer === "topbar" ? "Top Bar" : "Dock"} brings it back too.`}>
+          <button type="button" data-weight="light" className="cc-btn cc-btn-ghost" onClick={() => saveMiniPrefs({ folded: false })}>Show it</button>
+        </Row>
+      )}
       <Row label="Visualizer" desc="Small bars beside the title that move with the sound.">
         <Toggle on={mini.visualizer} label="Visualizer" disabled={off} onChange={(v) => saveMiniPrefs({ visualizer: v })} />
       </Row>
@@ -170,6 +182,8 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
       </div>
 
 
+      <MusicAppearance cfg={cfg} save={save} off={off} />
+
       <Row label="Theme follows the music" desc="Fades your accent towards the artwork's colour while something plays, then back. Never during games or full-screen apps, and nothing is saved.">
         <Toggle on={cfg.themeFollows} label="Theme follows the music" disabled={off} onChange={(v) => save({ themeFollows: v })} />
       </Row>
@@ -196,10 +210,17 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
         </>
       )}
 
-      <Row label="Recently played in Lens" desc="Keeps the last 100 songs on this PC so the Now Playing window can list them.">
+      <Row label="Recently played in Lens" desc="Keeps the last 100 songs on this PC. The Now Playing window builds its list and its library (Home, Songs, Albums, Artists) from them, so Clear empties both.">
         <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-          <button type="button" className="cc-btn cc-btn-ghost" disabled={off} onClick={() => music.clearHistory().catch((e) => setError(String(e)))}>Clear</button>
+          <button type="button" className="cc-btn cc-btn-ghost" disabled={off} onClick={() => music.clearHistory().then(() => setCleared("history")).catch((e) => setError(String(e)))}>{cleared === "history" ? "Cleared" : "Clear"}</button>
           <Toggle on={cfg.history} label="Recently played" disabled={off} onChange={(v) => save({ history: v })} />
+        </span>
+      </Row>
+
+      <Row label="Fill in artist and album pages" desc="Adds artist photos, a short bio, every album with its year and full track lists from MusicBrainz, Wikipedia and the Cover Art Archive. Sends only artist and album names. Answers stay on this PC.">
+        <span className="lm-set-pair">
+          <button type="button" className="cc-btn cc-btn-ghost" disabled={off} onClick={() => music.clearCatalog().then(() => setCleared("catalog")).catch((e) => setError(String(e)))}>{cleared === "catalog" ? "Cleared" : "Clear"}</button>
+          <Toggle on={cfg.catalog} label="Fill in artist and album pages" disabled={off} onChange={(v) => save({ catalog: v })} />
         </span>
       </Row>
 
@@ -299,6 +320,7 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
         <summary className="cc-label lm-settings-head">Tweaks</summary>
         <div className="cc-desc">Advanced options, grouped. The defaults suit most people.</div>
         <div className="lm-tweaks-group">Look</div>
+        <MusicAppearanceTweaks cfg={cfg} save={save} off={off} />
       <Row label="Dither texture" desc="Lens's halftone grain over the artwork-coloured background.">
         <Toggle on={cfg.dither} label="Dither texture" disabled={off} onChange={(v) => save({ dither: v })} />
       </Row>

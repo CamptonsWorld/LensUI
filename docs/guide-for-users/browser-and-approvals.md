@@ -14,7 +14,7 @@ When an AI proposes an action, Lens shows a card with what it will do, its risk,
 
 **Where:** Settings › Lens Magic
 
-Claude Desktop and Claude Code can drive Lens through its MCP connection. They get the same approval cards. Turn the connection off any time in AI & Command.
+Claude Desktop and Claude Code can drive Lens through its MCP connection. They get the same approval cards. Turn the connection off any time in Settings › Lens Magic.
 
 ## 3. The browser side panel
 

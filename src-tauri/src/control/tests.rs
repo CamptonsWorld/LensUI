@@ -627,22 +627,45 @@ fn audit_appends_reads_newest_first_and_rotates() {
 #[test]
 fn mcp_tool_list_snapshot() {
     let names: Vec<String> = tools::mcp_tool_defs().iter().map(|d| d["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(
-        names,
-        vec![
-            "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
-            "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
-            "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
-            "lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do",
-        ]
-    );
+    let mut want = vec![
+        "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
+        "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
+        "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
+        "lens_browser_reload", "lens_browser_console", "lens_browser_split",
+    ];
+    // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
+    if crate::pets::available() {
+        want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"]);
+    }
+    want.extend(["lens_studio_open", "lens_studio_draft", "lens_studio_propose"]);
+    assert_eq!(names, want);
     for d in tools::mcp_tool_defs() {
         assert_eq!(d["inputSchema"]["type"], "object");
         assert_eq!(d["annotations"]["destructiveHint"], false);
         assert!(d["description"].as_str().unwrap().len() > 30);
     }
     let r: Vec<String> = super::lens::resources().iter().map(|x| x["uri"].as_str().unwrap().to_string()).collect();
-    assert_eq!(r, vec!["lens://settings/catalogue", "lens://theme/current", "lens://shelf/items", "lens://pet/spec"]);
+    let mut want = vec!["lens://settings/catalogue", "lens://theme/current", "lens://shelf/items"];
+    if crate::pets::available() {
+        want.push("lens://pet/spec");
+    }
+    assert_eq!(r, want);
+}
+
+/// Pets are hidden until they ship: AI apps and Lens Magic can't see or call the pet tools, and the
+/// pet settings stay out of Lens Control (docs/plans/pets.md, "Release gate").
+#[test]
+fn pets_stay_hidden_until_they_ship() {
+    if crate::pets::available() {
+        return; // a LENS_PETS=1 build
+    }
+    assert!(tools::shown().all(|t| !tools::is_pet_tool(t.name)));
+    assert!(tools::TOOLS.iter().any(|t| tools::is_pet_tool(t.name)), "the pet tools are still built");
+    for name in ["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"] {
+        assert_eq!(tools::parse(name, &json!({})).err().as_deref(), Some(crate::pets::HIDDEN), "{name}");
+    }
+    assert!(super::lens::shown_entries(catalogue::build(&super::lens::default_stores())).iter().all(|e| !e.path.starts_with("pet.")));
+    assert!(!crate::ai::feature_map_text().contains("Desktop pet"));
 }
 
 #[test]
@@ -793,6 +816,9 @@ impl Desktop for WithBrowser {
             ] }),
             BrowserCall::Read { .. } => json!("# Story\nBody text."),
             BrowserCall::Transcript { .. } => json!("[00:01] hello"),
+            BrowserCall::Console { .. } => json!("Console of https://news.example/story: 0 line(s) shown"),
+            BrowserCall::Reload { .. } => json!({ "reloaded": "t1", "url": self.url, "hard": false, "loaded": true }),
+            BrowserCall::Split { .. } => json!({ "opened": "http://localhost:5173/", "tab": "t9", "beside": "t1" }),
             _ => json!("done"),
         })
     }
@@ -832,6 +858,104 @@ fn browser_parsing_and_needs() {
     assert_eq!(fill.similar.unwrap()["label"], "fill fields on reserve.example");
     assert!(br::looks_like_card("5500-0000-0000-0004"));
     assert!(!br::looks_like_card("Table for 4 at 8"));
+}
+
+#[test]
+fn build_loop_tools_parse_gate_and_describe() {
+    // Reload: the active tab unless one is named; hard skips the cache.
+    assert!(matches!(bcall("lens_browser_reload", json!({})), Call::Browser(BrowserCall::Reload { tab: None, hard: false })));
+    assert!(matches!(bcall("lens_browser_reload", json!({ "tab": "t2", "hard": true })), Call::Browser(BrowserCall::Reload { tab: Some(ref t), hard: true }) if t == "t2"));
+    let reload = br::needs(&BrowserCall::Reload { tab: None, hard: true }, Some("http://localhost:5173/"));
+    assert_eq!((reload.capability, reload.risk, reload.reversible), (Capability::Browse, Risk::Low, true));
+    assert!(reload.summary.contains("without the cache"), "{}", reload.summary);
+    // Console: a read, 50 lines by default, 1-200, all or errors.
+    assert!(matches!(bcall("lens_browser_console", json!({})), Call::Browser(BrowserCall::Console { limit: 50, errors_only: false, .. })));
+    assert!(matches!(bcall("lens_browser_console", json!({ "limit": 200, "level": "errors" })), Call::Browser(BrowserCall::Console { limit: 200, errors_only: true, .. })));
+    for bad in [json!({ "limit": 0 }), json!({ "limit": 201 }), json!({ "limit": "ten" }), json!({ "level": "warn" })] {
+        assert!(tools::parse("lens_browser_console", &bad).is_err(), "{bad}");
+    }
+    let console = br::needs(&BrowserCall::Console { tab: None, limit: 50, errors_only: false }, Some("https://news.example/a"));
+    assert_eq!((console.capability, console.risk), (Capability::ReadPages, Risk::Low));
+    // Split: the same address rules as lens_browser_navigate.
+    assert!(matches!(bcall("lens_browser_split", json!({ "input": "http://localhost:3000" })), Call::Browser(BrowserCall::Split { tab: None, ref input }) if input == "http://localhost:3000"));
+    for bad in ["file:///c:/site/index.html", "javascript:alert(1)", "data:text/html,hi", "about:blank", "edge://settings"] {
+        assert!(tools::parse("lens_browser_split", &json!({ "input": bad })).is_err(), "{bad}");
+    }
+    assert!(tools::parse("lens_browser_split", &json!({})).is_err());
+    let split = br::needs(&BrowserCall::Split { tab: None, input: "news.example".into() }, None);
+    assert_eq!((split.capability, split.risk, split.reversible), (Capability::Browse, Risk::Low, true));
+    // Reads are read-only for MCP; the two that change the browser are not (and never destructive).
+    for (name, read_only) in [("lens_browser_console", true), ("lens_browser_reload", false), ("lens_browser_split", false)] {
+        let d = tools::mcp_tool_defs().into_iter().find(|d| d["name"] == name).unwrap();
+        assert_eq!(d["annotations"]["readOnlyHint"], read_only, "{name}");
+        assert_eq!(d["annotations"]["destructiveHint"], false, "{name}");
+        assert_eq!(tools::internal_risk(name), Some(if read_only { Risk::Low } else { Risk::Confirm }));
+    }
+    assert_eq!(tools::describe("lens_browser_split", &json!({ "input": "localhost:5173" })), "Open localhost:5173 beside the page");
+}
+
+#[test]
+fn console_text_is_bounded_and_keeps_the_newest_lines() {
+    let data = json!({ "url": "http://localhost:5173/", "dropped": 3, "lines": [
+        { "level": "log", "text": "ready", "at": 0.12, "source": "" },
+        { "level": "warn", "text": "slow image", "at": 0.5, "source": "" },
+        { "level": "error", "text": "Uncaught TypeError: x is not a function\n    at app.js:12:5", "at": 1.25, "source": "http://localhost:5173/app.js:12:5" },
+        { "level": "<script>", "text": "odd\u{7}level", "at": -4.0 }
+    ] });
+    let t = br::console_text(&data);
+    assert!(t.starts_with("Console of http://localhost:5173/: 4 line(s) shown, 1 error(s), 1 warning(s)"), "{t}");
+    assert!(t.contains("3 older line(s) were let go"));
+    assert!(t.contains("[error +1.25s] Uncaught TypeError: x is not a function\n    at app.js:12:5 (http://localhost:5173/app.js:12:5)"), "{t}");
+    assert!(t.contains("[log +0.00s] oddlevel"), "unknown levels read as log, control characters go: {t}");
+    assert!(br::console_text(&json!({ "url": "https://a.example/", "lines": [] })).ends_with("Nothing logged since the page loaded."));
+    assert!(br::console_text(&json!(null)).contains("0 line(s)"));
+    // 200 lines of 1,000 characters each: cut to the cap, newest kept.
+    let many: Vec<Value> = (0..200).map(|i| json!({ "level": "log", "text": format!("{:04}{}", i, "x".repeat(996)), "at": i })).collect();
+    let big = br::console_text(&json!({ "url": "https://a.example/", "lines": many }));
+    assert!(big.chars().count() < br::CONSOLE_TEXT_MAX + 400, "{}", big.chars().count());
+    assert!(big.contains("(older lines cut)") && big.contains("0199x") && !big.contains("] 0000x"));
+}
+
+#[test]
+fn build_loop_console_is_private_on_banks_like_a_read() {
+    let e = engine();
+    let console = bcall("lens_browser_console", json!({}));
+    let bank = wb("https://www.mybank.example/accounts", None, true);
+    assert_eq!(tools::execute(&e, &bank, "claude-code", &console).unwrap().structured.unwrap()["access"], "none");
+    let ok = wb("https://news.example/story", Some("Work"), true);
+    let r = tools::execute(&e, &ok, "claude-code", &console).unwrap();
+    assert_eq!(r.structured.unwrap()["source"], "https://news.example/story");
+    let reload = tools::execute(&e, &ok, "claude-code", &bcall("lens_browser_reload", json!({}))).unwrap();
+    let r = reload.structured.unwrap();
+    assert_eq!(r["result"]["url"], "https://news.example/story");
+    assert_eq!(r["source"], "https://news.example/story");
+}
+
+#[test]
+fn build_loop_reload_and_split_keep_hidden_tabs_hidden() {
+    let e = engine();
+    let reload = bcall("lens_browser_reload", json!({}));
+    let split = bcall("lens_browser_split", json!({ "input": "http://localhost:5173" }));
+    for tab in [wb("https://www.mybank.example/accounts", None, true), wb("https://diary.example", Some("Private"), true)] {
+        // Reload still runs, but its answer doesn't say where the tab is.
+        let o = tools::execute(&e, &tab, "claude-code", &reload).unwrap();
+        let s = o.structured.unwrap();
+        assert_eq!(s["result"]["reloaded"], "t1");
+        assert!(s["result"].get("url").is_none(), "{s}");
+        assert!(s["source"].is_null(), "{s}");
+        assert!(!o.text.contains("mybank") && !o.text.contains("diary"), "{}", o.text);
+        // Split refuses: an agent's page never opens beside a bank or a private Space's tab.
+        let o = tools::execute(&e, &tab, "claude-code", &split).unwrap();
+        assert_eq!(o.structured.as_ref().unwrap()["access"], "none");
+        assert!(o.text.starts_with("I can't access that."), "{}", o.text);
+    }
+    // Lens's own assistant isn't an outside AI app: it keeps the address.
+    let private = wb("https://diary.example", Some("Private"), true);
+    let own = tools::execute(&e, &private, "internal", &reload).unwrap().structured.unwrap();
+    assert_eq!(own["result"]["url"], "https://diary.example");
+    let ok = wb("https://news.example/story", Some("Work"), true);
+    let s = tools::execute(&e, &ok, "claude-code", &split).unwrap().structured.unwrap();
+    assert_eq!(s["result"]["tab"], "t9");
 }
 
 #[test]
@@ -936,18 +1060,56 @@ fn every_mutating_lens_tool_needs_confirmation_in_app() {
     }
 }
 
+/// Lens Studio (docs/plans/lens-studio.md): an app opens it, reads the draft and suggests changes;
+/// a suggestion only carries look settings with allowed values (never custom CSS), and nothing
+/// reaches the desktop through these tools.
+#[test]
+fn studio_tools_suggest_and_never_apply() {
+    assert!(matches!(tools::parse("lens_studio_open", &Value::Null), Ok(Call::StudioOpen(None))));
+    assert!(matches!(tools::parse("lens_studio_open", &json!({ "part": "Dock" })), Ok(Call::StudioOpen(Some("dock")))));
+    assert!(tools::parse("lens_studio_open", &json!({ "part": "kernel" })).is_err());
+    assert!(matches!(tools::parse("lens_studio_draft", &json!({})), Ok(Call::StudioDraft)));
+    assert!(tools::parse("lens_studio_propose", &json!({})).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": {} })).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": { "chat.bubbles": { "x": 1 } } })).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": { "chat.no-dash": "x" } })).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": { "../etc": 1 } })).is_err());
+    let many: Map<String, Value> = (0..101).map(|i| (format!("chat.k{i}"), json!(true))).collect();
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": many })).is_err());
+
+    let e = engine();
+    let d = Fake::new("studio");
+    let call = tools::parse("lens_studio_propose", &json!({ "changes": { "dock.position": "left", "theme.customAccent": "#F97316", "chat.bubbles": "soft" }, "note": "Warm" })).unwrap();
+    let a = tools::assess(&e, &d, "Claude Desktop", &call).unwrap();
+    assert_eq!(a.capabilities, vec![Capability::ChangeLook]);
+    assert_eq!(a.risk, Risk::Low);
+    assert_eq!(a.preview["details"][0]["value"], "Warm");
+    for bad in [json!({ "theme.customCss": "body{}" }), json!({ "dock.position": "sideways" }), json!({ "hotCorners.enabled": true }), json!({ "nope.nothing": 1 })] {
+        let c = tools::parse("lens_studio_propose", &json!({ "changes": bad })).unwrap();
+        assert!(tools::assess(&e, &d, "Claude Desktop", &c).is_err(), "{bad}");
+        assert!(tools::execute(&e, &d, "Claude Desktop", &c).is_err(), "{bad}");
+    }
+    // Without the Lens app there is no Studio; the settings are untouched either way.
+    let before = e.get(&d, &["dock.position".to_string()]).unwrap();
+    assert!(tools::execute(&e, &d, "Claude Desktop", &call).is_err());
+    assert_eq!(e.get(&d, &["dock.position".to_string()]).unwrap(), before);
+    assert_eq!(tools::describe("lens_studio_open", &json!({ "part": "chat" })), "Open Lens Studio on chat");
+    assert_eq!(super::safety::facts(&call, None).action, "settings_write");
+    assert!(tools::internal_risk("lens_studio_propose") == Some(Risk::Confirm));
+}
+
 #[test]
 fn pet_tools_parse_and_never_replace_the_adopted_pet() {
     let spec = json!({ "v": 1, "name": "Dusk", "body": "moth", "size": 32, "colors": { "body": "#c9b8e8", "accent": "#2f8f8a" }, "seed": 1 });
-    assert!(matches!(tools::parse("lens_pet_list", &Value::Null), Ok(Call::PetList)));
-    assert!(matches!(tools::parse("lens_pet_create", &json!({ "spec": spec })), Ok(Call::PetCreate(_))));
-    assert!(tools::parse("lens_pet_create", &json!({ "spec": "a moth" })).is_err());
-    assert!(tools::parse("lens_pet_create", &json!({})).is_err());
-    match tools::parse("lens_pet_set_level", &json!({ "level": "Lively" })) {
+    assert!(matches!(tools::parse_any("lens_pet_list", &Value::Null), Ok(Call::PetList)));
+    assert!(matches!(tools::parse_any("lens_pet_create", &json!({ "spec": spec })), Ok(Call::PetCreate(_))));
+    assert!(tools::parse_any("lens_pet_create", &json!({ "spec": "a moth" })).is_err());
+    assert!(tools::parse_any("lens_pet_create", &json!({})).is_err());
+    match tools::parse_any("lens_pet_set_level", &json!({ "level": "Lively" })) {
         Ok(Call::Set { changes }) => assert_eq!(changes["pet.level"], "lively"),
         other => panic!("{other:?}"),
     }
-    assert!(tools::parse("lens_pet_set_level", &json!({ "level": "extreme" })).is_err());
+    assert!(tools::parse_any("lens_pet_set_level", &json!({ "level": "extreme" })).is_err());
     // Setting the level goes through the catalogue (one approval, one undo); the adopted pet can't
     // be changed by an AI app at all.
     let e = engine();
@@ -958,17 +1120,17 @@ fn pet_tools_parse_and_never_replace_the_adopted_pet() {
 
 #[test]
 fn pet_chat_tools_parse_clean_and_cap() {
-    match tools::parse("lens_pet_say", &json!({ "text": "  Tests pass.\u{7} Open the PR?  " })) {
+    match tools::parse_any("lens_pet_say", &json!({ "text": "  Tests pass.\u{7} Open the PR?  " })) {
         Ok(Call::PetSay(t)) => assert_eq!(t, "Tests pass.  Open the PR?"),
         other => panic!("{other:?}"),
     }
-    assert!(tools::parse("lens_pet_say", &json!({ "text": "   " })).is_err());
-    assert!(tools::parse("lens_pet_say", &json!({})).is_err());
-    match tools::parse("lens_pet_listen", &json!({ "wait": 90 })) {
+    assert!(tools::parse_any("lens_pet_say", &json!({ "text": "   " })).is_err());
+    assert!(tools::parse_any("lens_pet_say", &json!({})).is_err());
+    match tools::parse_any("lens_pet_listen", &json!({ "wait": 90 })) {
         Ok(Call::PetListen(d)) => assert_eq!(d, std::time::Duration::from_secs(crate::pets::chat::MAX_WAIT_S)),
         other => panic!("{other:?}"),
     }
-    assert!(matches!(tools::parse("lens_pet_listen", &Value::Null), Ok(Call::PetListen(d)) if d.is_zero()));
+    assert!(matches!(tools::parse_any("lens_pet_listen", &Value::Null), Ok(Call::PetListen(d)) if d.is_zero()));
     // Talking through the pet changes nothing on the PC: both are reads for the grants.
     assert_eq!(tools::spec("lens_pet_say").map(|t| t.read_only), Some(true));
     assert_eq!(tools::spec("lens_pet_listen").map(|t| t.read_only), Some(true));
@@ -976,11 +1138,11 @@ fn pet_chat_tools_parse_clean_and_cap() {
 
 #[test]
 fn pet_do_takes_only_known_moves() {
-    match tools::parse("lens_pet_do", &json!({ "move": " Tuck " })) {
+    match tools::parse_any("lens_pet_do", &json!({ "move": " Tuck " })) {
         Ok(Call::PetDo(m)) => assert_eq!(m, "tuck"),
         other => panic!("unexpected {other:?}"),
     }
-    assert!(tools::parse("lens_pet_do", &json!({ "move": "rm -rf" })).is_err());
-    assert!(tools::parse("lens_pet_do", &json!({})).is_err());
+    assert!(tools::parse_any("lens_pet_do", &json!({ "move": "rm -rf" })).is_err());
+    assert!(tools::parse_any("lens_pet_do", &json!({})).is_err());
     assert_eq!(tools::spec("lens_pet_do").map(|t| t.read_only), Some(true));
 }

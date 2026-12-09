@@ -32,6 +32,7 @@ import { AskPanel } from "../ai/AskPanel";
 import { aiRunIntent } from "../ai/client";
 import { parseNaturalLanguageActions } from "../utils/nlActionRouter";
 import "./CommandPaletteSurface.css";
+import { oops } from "../ui/oops";
 
 interface RecentFileItem {
   name: string;
@@ -287,7 +288,7 @@ export const CommandPaletteSurface: React.FC = () => {
         isWin: true,
         run: () => {
           hide();
-          invoke("focus_window_cmd", { hwnd: w.hwnd });
+          invoke("focus_window_cmd", { hwnd: w.hwnd }).catch(oops("switch to that window"));
         },
       });
     }
@@ -300,7 +301,7 @@ export const CommandPaletteSurface: React.FC = () => {
         path: rf.path,
         run: () => {
           hide();
-          invoke("launch_app_cmd", { path: rf.path });
+          invoke("launch_app_cmd", { path: rf.path }).catch(oops(`open ${rf.name}`));
         },
       });
     }
@@ -319,7 +320,7 @@ export const CommandPaletteSurface: React.FC = () => {
           hint: a.iconHint,
           run: () => {
             hide();
-            invoke("launch_app_cmd", { path: a.path });
+            invoke("launch_app_cmd", { path: a.path }).catch(oops(`open ${a.name}`));
           },
         });
       }
@@ -330,7 +331,7 @@ export const CommandPaletteSurface: React.FC = () => {
       isSettings: true,
       run: () => {
         hide();
-        invoke("open_surface", { label: "settings" });
+        invoke("open_surface", { label: "settings" }).catch(oops("open Settings"));
       },
     });
     return cards.slice(0, 6);
@@ -451,7 +452,7 @@ export const CommandPaletteSurface: React.FC = () => {
                       className="pal-folder-card"
                       onClick={() => {
                         hide();
-                        invoke("launch_app_cmd", { path: folder.path });
+                        invoke("launch_app_cmd", { path: folder.path }).catch(oops(`open ${folder.name}`));
                       }}
                     >
                       <MatteFolderSvg color={folder.color} />

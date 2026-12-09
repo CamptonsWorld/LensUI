@@ -398,7 +398,6 @@ impl IdentityStore {
 
     /// Signs a challenge from a site or app with this device's key, for sign-in. The caller
     /// (Lens Browser, TribeCode) must already have the person's yes for that site.
-    #[allow(dead_code)] // Lens Browser sign-in (0.7 wave 4) calls it; tests cover it now.
     pub fn sign_challenge(&self, audience: &str, challenge: &str) -> Result<Value, String> {
         let doc = self.read_public().ok_or("There's no Lens ID on this PC yet.")?;
         let dev = self.key(DEVICE_FILE)?;
@@ -476,6 +475,33 @@ pub fn identity_card() -> Result<String, String> {
 #[tauri::command]
 pub fn identity_card_read(text: String) -> Result<Value, String> {
     read_card(&text).map(|c| json!({ "id": c["id"], "shortId": c["id"].as_str().map(short_id), "profile": c["profile"] }))
+}
+
+/// Lens's own servers a sign-in proof may be made for (Lens Forum and the chat relay share one
+/// address; docs/LENS_SERVER.md). Sites in Lens Browser go through their own consent card, not this.
+pub const OWN_AUDIENCES: &[&str] = &["https://community.lensdesktop.com"];
+
+/// Whether `audience` is one of Lens's own servers. A debug build also allows a server running on
+/// this PC (`bun tools/lens-server/local.mjs`), so the screens can be built with nothing live.
+pub fn own_audience(audience: &str) -> bool {
+    if OWN_AUDIENCES.contains(&audience) {
+        return true;
+    }
+    cfg!(debug_assertions)
+        && audience.strip_prefix("http://127.0.0.1:").map_or(false, |port| !port.is_empty() && port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Signs a sign-in challenge from one of Lens's own servers with this device's key. Refuses any
+/// other audience, so a page can never use it to sign in somewhere as this person.
+#[tauri::command]
+pub fn identity_sign_in(audience: String, challenge: String) -> Result<Value, String> {
+    if !own_audience(&audience) {
+        return Err("Lens only signs in to its own forum and chat this way.".into());
+    }
+    if challenge.is_empty() || challenge.len() > 512 || challenge.chars().any(|c| c.is_control()) {
+        return Err("That sign-in request isn't valid.".into());
+    }
+    IdentityStore::system().sign_challenge(&audience, &challenge)
 }
 
 #[cfg(test)]
