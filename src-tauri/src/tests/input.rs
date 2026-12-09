@@ -183,3 +183,13 @@ fn the_named_protected_keys_all_reach_windows() {
     let labels: std::collections::HashSet<&str> = PROTECTED_KEYS.iter().map(|k| k.0).collect();
     assert_eq!(labels.len(), PROTECTED_KEYS.len());
 }
+
+#[test]
+fn a_maximised_window_is_not_fullscreen() {
+    // With the taskbar hidden a maximised window covers its monitor; it must not pause the hooks.
+    let me = include_str!("../input.rs").replace("\r\n", "\n");
+    let f = &me[me.find("fn foreground_blocks_input()").unwrap()..];
+    let f = &f[..f.find("\n    fn ").unwrap()];
+    let zoomed = f.rfind("IsZoomed(fg).as_bool() {\n                return false;").expect("a maximised window returns false");
+    assert!(zoomed < f.find("covers_monitor(").unwrap(), "the maximised check comes before the covers-the-monitor check");
+}
