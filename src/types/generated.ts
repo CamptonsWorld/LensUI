@@ -621,6 +621,11 @@ export interface BarShow {
   pastePreview: boolean;
   editable: boolean;
   smart: SmartDto | null;
+  /**
+   * "light" or "dark": what the screen around the selection looks like, when the bar's tone
+   * is "auto" (it is then drawn in the opposite). `None` when it wasn't looked at.
+   */
+  backdrop: string | null;
 }
 
 /** Rust: `coreapps::battery::BatteryPack` */
@@ -4881,8 +4886,23 @@ export interface SearchUsage {
 export interface SelectionBarConfig {
   /** The bar after a finished text selection. Off by default. */
   enabled: boolean;
-  /** Button labels: "off" (icons only), "hover", "always". */
+  /**
+   * Button labels: "off" (icons only), "hover" (icons, a name when pointed at), "always"
+   * (icons and words, the default) or "text" (words only).
+   */
   labels: string;
+  /**
+   * The bar's colours: "auto" (against what is behind it: a light bar over a dark page, a dark
+   * one over a light page), "lens" (the Lens theme), "light" or "dark".
+   */
+  tone: string;
+  /** "small", "regular" or "large". */
+  size: string;
+  /**
+   * Which defaults this file was written under (see [`SelectionBarConfig::migrated`]). A file
+   * from before the field reads as 0.
+   */
+  lookVersion: number;
   showCut: boolean;
   showCopy: boolean;
   showPaste: boolean;

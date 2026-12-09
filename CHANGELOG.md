@@ -184,6 +184,49 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **Selection bar on web pages.** The bar never appeared after selecting text on a web page (Lens
+  Browser, Chrome, Edge and apps built like them). Lens asked the wrong part of the page for the
+  selection. Not yet checked on a real PC.
+- **The Dock's "Finish" is now called "Material".** Same setting, clearer name: it is what the Dock
+  is made of, and it no longer reads like the Finish button that closes setup. The setting path stays
+  `dock.finish`.
+- **A new Dock starts compact and calm.** The default Floating Dock now has 34 px icons and hides
+  when a window covers it (Smart); magnification stays off and opening an app gives a quick lift.
+  The website's live Dock starts the same way. Docks you have already set keep their own choices.
+- **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
+  click on any artist page, or Settings › Music) and the songs Spotify or any other player shows in
+  Windows' media controls lead to full pages: the artist's photo with its credit, a short bio from
+  Wikipedia, every album and EP with its year and cover, and each album's full track list with the
+  songs you played marked. It comes from MusicBrainz, Wikipedia and the Cover Art Archive. Lens sends
+  only artist and album names, keeps the answers on this PC, and looks up the song that's playing in
+  the background so its pages open at once. Lens never reads Spotify's sign-in or files.
+- **Lens Music: a library and Immersive looks.** Home, Songs, Albums and Artists, plus pages for
+  each artist and album and Pins in the sidebar, all from what you played on this PC. Immersive
+  gains Full picture, Lyrics only and Cover only (press M to switch).
+- **Lens Music, refined.** Bigger text and wider side columns, room between the keys, a
+  reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
+  roomier seek line, and a rounded window. Played before now lists music only: browser videos and
+  clips are left out.
+- **The installer stops on Windows 7 and 8.1** with a clear message instead of a broken install.
+- **Updates show a real "What's new"** taken from this file, and each release says how it was built.
+- **New installs update from releases only.** A fresh install checks once a day for published
+  releases. Copies already following every update to main stay there, and the main-build
+  installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
+- **Lens is lighter at rest.** Slow work no longer holds Lens up, feature windows are built only
+  when you open them, idle pages sleep, wallpaper sync runs in the background, and Quit leaves at
+  once and cleanly.
+- **The Lens pin matches Chrome's size**, and the start-up bar never blinks: every Dock appears
+  together.
+- **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
+  straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
+  no longer flies in at an angle from the gear, and opening search no longer widens the Dock or
+  moves its icons: the search box sits at the top of the panel and the Dock stays exactly as it was.
+- **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
+- **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
+- **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
+- **The privacy step is clearer.** Blocking ads and trackers is one switch.
+- **Lens Browser has one tidy header.** Lens's window buttons sit top-right, in your Window Buttons style, and that row moves the window. Make it yours › Window › Windows title bar brings the old frame back.
+- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
 - **The website's live Dock looks like Lens.** Pointing at an icon no longer draws a white glow round
   it, and the Islands and Minimal Docks no longer show stray white lines. Both came from the site's
   demo styling, not from Lens.
@@ -257,46 +300,15 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **Settings' Report, Guide and Close** are one row of round buttons.
 
 ### Changed
-- **The Dock's "Finish" is now called "Material".** Same setting, clearer name: it is what the Dock
-  is made of, and it no longer reads like the Finish button that closes setup. The setting path stays
-  `dock.finish`.
-- **A new Dock starts compact and calm.** The default Floating Dock now has 34 px icons and hides
-  when a window covers it (Smart); magnification stays off and opening an app gives a quick lift.
-  The website's live Dock starts the same way. Docks you have already set keep their own choices.
-- **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
-  click on any artist page, or Settings › Music) and the songs Spotify or any other player shows in
-  Windows' media controls lead to full pages: the artist's photo with its credit, a short bio from
-  Wikipedia, every album and EP with its year and cover, and each album's full track list with the
-  songs you played marked. It comes from MusicBrainz, Wikipedia and the Cover Art Archive. Lens sends
-  only artist and album names, keeps the answers on this PC, and looks up the song that's playing in
-  the background so its pages open at once. Lens never reads Spotify's sign-in or files.
-- **Lens Music: a library and Immersive looks.** Home, Songs, Albums and Artists, plus pages for
-  each artist and album and Pins in the sidebar, all from what you played on this PC. Immersive
-  gains Full picture, Lyrics only and Cover only (press M to switch).
-- **Lens Music, refined.** Bigger text and wider side columns, room between the keys, a
-  reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
-  roomier seek line, and a rounded window. Played before now lists music only: browser videos and
-  clips are left out.
-- **The installer stops on Windows 7 and 8.1** with a clear message instead of a broken install.
-- **Updates show a real "What's new"** taken from this file, and each release says how it was built.
-- **New installs update from releases only.** A fresh install checks once a day for published
-  releases. Copies already following every update to main stay there, and the main-build
-  installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
-- **Lens is lighter at rest.** Slow work no longer holds Lens up, feature windows are built only
-  when you open them, idle pages sleep, wallpaper sync runs in the background, and Quit leaves at
-  once and cleanly.
-- **The Lens pin matches Chrome's size**, and the start-up bar never blinks: every Dock appears
-  together.
-- **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
-  straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
-  no longer flies in at an angle from the gear, and opening search no longer widens the Dock or
-  moves its icons: the search box sits at the top of the panel and the Dock stays exactly as it was.
-- **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
-- **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
-- **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
-- **The privacy step is clearer.** Blocking ads and trackers is one switch.
-- **Lens Browser has one tidy header.** Lens's window buttons sit top-right, in your Window Buttons style, and that row moves the window. Make it yours › Window › Windows title bar brings the old frame back.
-- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
+- **Selection bar: a simpler bar that stands out.** The bar that appears after you select text
+  now has words on its buttons: Copy, Search, Ask Lens, Translate, Explain and More. Paste joins
+  where there is something to paste into. Every AI button is answered by Lens, with the AI you set
+  up in Lens. The bar is light over a dark page and dark over a light one. Settings › Lens Magic ›
+  Selection bar shows the bar as you change it: colours, what the buttons show, size, which
+  buttons and their order. Cut and Add to Shelf moved off the bar; Cut is a switch under More
+  options and Save to Shelf is under ⋯, where it replaces Micro-save (both saved to the Shelf).
+  "Load into context" reads Send to the AI there. If you had changed the bar's look, yours is kept.
+  Not yet checked on a real PC.
 
 ### Removed
 

@@ -67,7 +67,7 @@ export const AiCommandPage: React.FC<PageProps> = ({ section, config, updateConf
       <Section id="magic" title="Magic right-click" summary="Ctrl+Alt+right-click anywhere" defaultOpen={section === "magic"} forceOpen={section === "magic"}>
         <MagicCard config={config} />
       </Section>
-      <Section id="selectionbar" title="Selection bar" summary="Select text → Cut, Copy, Paste, Magic Search, your actions" defaultOpen={section === "selectionbar"} forceOpen={section === "selectionbar"}>
+      <Section id="selectionbar" title="Selection bar" summary="Select text → Copy, Search, Ask Lens, your actions" defaultOpen={section === "selectionbar"} forceOpen={section === "selectionbar"}>
         <SelectionBarCard config={config} updateConfig={updateConfig} advanced={!config || effectiveMode(config) !== "simple"} />
       </Section>
       <Section id="snip" title="Lens Snip" summary="Capture, redact, pin, paste to Claude" defaultOpen={section === "snip"} forceOpen={section === "snip"}>

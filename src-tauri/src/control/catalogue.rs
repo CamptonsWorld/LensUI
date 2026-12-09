@@ -120,6 +120,8 @@ pub const RULES: &[Rule] = &[
     r("selectionBar.hotkeys", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.searchHotkey", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.webResults", "Selection bar", C::ChangeSettings, K),
+    // The selection bar migration's own mark (config.rs, `SelectionBarConfig::migrated`).
+    r("selectionBar.lookVersion", "Internal", C::Destructive, B),
     // Lens Pets (docs/plans/pets.md): how the pet behaves is a low-risk settings change (not part of
     // a saved look). Which pet is adopted is only ever the person's choice in Lens: an AI app makes
     // previews instead.
@@ -154,8 +156,10 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.reach", "Where the pet roams", "Where the pet roams on its own: On the Dock (walks the Dock and hides with it), Along the bottom (the bottom of the desktop and the Dock) or Everywhere (windows, the Top Bar, every display it may visit).", r#"{"enum":["dock","bottom","everywhere"]}"#),
     ("pet.notify", "Pet bubbles", "What the pet tells you with a one-line bubble: Nothing, From Lens (Lens's own notifications) or Everything (also apps asking for attention and other apps' notifications).", r#"{"enum":["off","lens","all"]}"#),
     ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on the main display.", r#"{"enum":["home","all"]}"#),
-    ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Cut, Copy, Paste, Magic Search and your actions. Off by default.", r#"{}"#),
-    ("selectionBar.labels", "Button labels", "Icons only, labels on hover, or always labels on the selection bar.", r#"{"enum":["off","hover","always"]}"#),
+    ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Copy, Search and your actions, with Paste and Cut where they'd work. Off by default.", r#"{}"#),
+    ("selectionBar.labels", "Button labels", "What the selection bar's buttons show: icons only (off), icons with a name when you point at one (hover), icons and words (always) or words only (text).", r#"{"enum":["off","hover","always","text"]}"#),
+    ("selectionBar.tone", "Bar colours", "The selection bar's colours: against the page (auto: a light bar over a dark page, a dark bar over a light one), the Lens theme (lens), always light or always dark.", r#"{"enum":["auto","lens","light","dark"]}"#),
+    ("selectionBar.size", "Bar size", "How big the selection bar and its buttons are.", r#"{"enum":["small","regular","large"]}"#),
     ("selectionBar.showCut", "Cut button", "Shows Cut on the selection bar when the text can be edited.", r#"{}"#),
     ("selectionBar.showCopy", "Copy button", "Shows Copy on the selection bar.", r#"{}"#),
     ("selectionBar.showPaste", "Paste button", "Shows Paste on the selection bar when the text can be edited and there is text to paste.", r#"{}"#),

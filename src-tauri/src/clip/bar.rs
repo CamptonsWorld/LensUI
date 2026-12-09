@@ -430,6 +430,47 @@ pub fn clamp_away(px: u32) -> u32 {
     px.clamp(40, 600)
 }
 
+// ---- what is behind the bar ---------------------------------------------------------------------
+
+/// Half-size of the patch of screen looked at around the end of the selection (physical px).
+pub const BACKDROP_HALF: (i32, i32) = (120, 48);
+
+/// Is the screen around the selection light or dark? `pixels` are 0x00RRGGBB. The median
+/// brightness decides, so the text itself, the selection highlight and a picture's edge don't
+/// swing it. `None` for an empty capture. The pixels are looked at once and dropped: nothing is
+/// kept, stored or sent, and only "light" or "dark" leaves this function.
+pub fn backdrop_of(pixels: &[u32]) -> Option<&'static str> {
+    if pixels.is_empty() {
+        return None;
+    }
+    // Perceived brightness 0..=255 (Rec. 601 weights, integer maths), as a histogram.
+    let mut hist = [0u32; 256];
+    for p in pixels {
+        let (r, g, b) = ((p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF);
+        hist[((r * 299 + g * 587 + b * 114) / 1000).min(255) as usize] += 1;
+    }
+    let half = (pixels.len() as u32).div_ceil(2);
+    let mut seen = 0u32;
+    let median = hist
+        .iter()
+        .position(|n| {
+            seen += n;
+            seen >= half
+        })
+        .unwrap_or(0);
+    Some(if median >= 128 { "light" } else { "dark" })
+}
+
+/// The patch to look at for a selection that ended at `release`, kept inside `work`.
+pub fn backdrop_patch(release: (i32, i32), work: Rect) -> Rect {
+    let (hw, hh) = BACKDROP_HALF;
+    let w = (hw * 2).min(work.w.max(1));
+    let h = (hh * 2).min(work.h.max(1));
+    let x = (release.0 - hw).clamp(work.x, (work.x + work.w - w).max(work.x));
+    let y = (release.1 - hh).clamp(work.y, (work.y + work.h - h).max(work.y));
+    Rect::new(x, y, w, h)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -650,5 +691,37 @@ mod tests {
         // A read someone asked for doesn't wait longer; a worker that went away isn't waited for.
         assert_eq!(retry_after_timeout(false, 1, false, false), None);
         assert_eq!(retry_after_timeout(true, 1, true, false), None);
+    }
+
+    #[test]
+    fn backdrop_is_the_median_brightness() {
+        assert_eq!(backdrop_of(&[]), None);
+        assert_eq!(backdrop_of(&[0x00FF_FFFF; 100]), Some("light"));
+        assert_eq!(backdrop_of(&[0x0009_090B; 100]), Some("dark"));
+        // A dark page with white text and a blue selection highlight is still a dark page.
+        let mut page = vec![0x0000_0000u32; 700];
+        page.extend(vec![0x00FF_FFFF; 120]);
+        page.extend(vec![0x0026_4F78; 180]);
+        assert_eq!(backdrop_of(&page), Some("dark"));
+        // A white page with black text and a pale highlight is still a light page.
+        let mut page = vec![0x00FF_FFFF; 650];
+        page.extend(vec![0x0011_1111; 150]);
+        page.extend(vec![0x00B3_D4FC; 200]);
+        assert_eq!(backdrop_of(&page), Some("light"));
+        // Saturated colours go by how bright they look: yellow is light, deep blue is dark.
+        assert_eq!(backdrop_of(&[0x00FF_E000; 10]), Some("light"));
+        assert_eq!(backdrop_of(&[0x0000_20C0; 10]), Some("dark"));
+    }
+
+    #[test]
+    fn backdrop_patch_stays_on_the_screen() {
+        let work = Rect::new(0, 0, 1920, 1040);
+        assert_eq!(backdrop_patch((960, 500), work), Rect::new(840, 452, 240, 96));
+        assert_eq!(backdrop_patch((5, 5), work), Rect::new(0, 0, 240, 96));
+        assert_eq!(backdrop_patch((1918, 1039), work), Rect::new(1680, 944, 240, 96));
+        // A second monitor to the left has negative coordinates.
+        assert_eq!(backdrop_patch((-1900, 20), Rect::new(-1920, 0, 1920, 1080)), Rect::new(-1920, 0, 240, 96));
+        // A work area smaller than the patch.
+        assert_eq!(backdrop_patch((50, 50), Rect::new(0, 0, 100, 60)), Rect::new(0, 0, 100, 60));
     }
 }
