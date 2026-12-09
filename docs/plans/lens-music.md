@@ -129,6 +129,18 @@ Left out, because they need a music service's catalogue or account, not what Len
 
 **Filled in from open databases (2026-12-08, opt-in "Fill in artist and album pages"):** the artist page gains a photo (Wikimedia Commons, credited), a short bio (Wikipedia), who they are and genre tags, and every album, EP and single with its year and cover (MusicBrainz, Cover Art Archive), each marked "Played" when it played here. The album page gains the year, kind, length and the full track list with played songs bright and the rest dim. Artists and albums Lens never saw play open as pages too (from a discography). Before the switch is on, each page offers it in one card. How it works and what it never touches: docs/MUSIC.md › Artist and album pages. Lens playlists aren't built: Lens can't play a list itself, only control the player.
 
+## Fit and finish (2026-12-09)
+
+Asked by ORION in a row of short notes. All in `src/music/musicAlign.css` (loaded after music.css) unless named.
+- **One top line.** Search, the stage's row, the side column's pills and the window buttons share one centre line (`--lm-top-line`); the brand, the player bar's keys and the sleep pill share the foot line.
+- **No buttons in the stage's top row.** Lyrics and the side column moved to the player bar; Sidebar (S), full screen (F) and the mini player (M) are keys and items on a right-click of the stage (its View menu). Back still shows on an artist or album page. The hero's Lyrics chip opens lyrics.
+- **Left pane:** Home, Liked, Recent ("Played before" is now Recent everywhere), Library (Songs, Albums, Artists) and Pins below. Bottom left is only the Lens orb; it opens Music's settings.
+- **Player bar fits any width** (a container query on the bar): the keys keep their width and only the song card shrinks. Then the volume slider folds into its icon (it opens above it on hover or focus), Shuffle, Repeat, Lyrics, the side column and Sound output move into More, the cover leaves the card, and last the card.
+- **Hover tips** on every icon button (`data-tip`, `src/ui/ui.css`); top-row tips open below, right-end tips open leftwards.
+- **Corners:** Windows 11 rounds the window itself (DWMWCP_ROUND, `round_music_window` in app/setup.rs) and the web view's background is see-through; the page uses the same 8 px. Fixes a light wedge outside the old 10 px corner.
+- **Resize:** invisible 6 px edges and 14 px corners (`src/music/ResizeEdges.tsx`) call Windows' own resize (`startResizeDragging`, capability `capabilities/music.json`), so Snap still works. Off when maximised or full screen.
+- Needs the real PC: the corner (DPI 125/150 %), resize at the edges, and that Tauri's own resize strips don't double up.
+
 ## Open questions for Campton
 
 - A floating mini player is a new always-on-top window. Should it be on by default when the Dock mini player is off, or only when chosen?

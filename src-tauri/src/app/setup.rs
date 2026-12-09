@@ -236,11 +236,36 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
     }
 }
 
+/// Lens Music is a transparent, shadowless window whose page draws its own 8 px rounded edge.
+/// Windows 11 rounds the window itself to the same 8 px, so nothing square (a light wedge at the
+/// corners) can show outside the page's edge, and the web view paints no background of its own.
+/// Maximised or full screen, Windows squares the corners again by itself (docs/MUSIC.md §2).
+fn round_music_window(win: &tauri::WebviewWindow) {
+    let _ = win.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+    #[cfg(windows)]
+    if let Ok(raw) = win.fast_hwnd() {
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+        let corner = DWMWCP_ROUND;
+        // SAFETY: a live window handle and the attribute's own 4-byte value.
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                raw,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &corner as *const _ as *const _,
+                std::mem::size_of_val(&corner) as u32,
+            );
+        }
+    }
+}
+
 /// What position_dock_and_bars does for a surface at startup, for one freshly built window.
 pub(crate) fn first_open_setup(app: &AppHandle, label: &str, win: &tauri::WebviewWindow) {
     // Launcher and Overview never had the native backdrop applied; keep them as they were.
     if label != "launcher" && label != "overview" {
         apply_win11_obsidian_backdrop(win, true);
+    }
+    if label == "nowplaying" {
+        round_music_window(win);
     }
     let Some(state) = app.try_state::<AppState>() else {
         return;

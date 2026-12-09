@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { NowPlayingView } from "./NowPlaying";
+import { ResizeEdges } from "./ResizeEdges";
 import { useLensState } from "../hooks/useLensState";
 import { oops, quiet } from "../ui/oops";
+import "../ui/ui.css";
+import "./musicAlign.css";
 
 /** The `nowplaying` window (docs/MUSIC.md §2). */
 export const NowPlayingSurface: React.FC = () => {
@@ -30,6 +33,7 @@ export const NowPlayingSurface: React.FC = () => {
       windowControls={config?.windowControls}
       onMode={(m) => void win.setFullscreen(m === "fullscreen").catch(oops("change full screen"))}
     />
+    <ResizeEdges off={square} />
     </div>
   );
 };

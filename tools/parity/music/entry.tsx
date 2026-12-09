@@ -7,6 +7,8 @@ import "../../../src/styles/raised.css";
 import "../../../src/surfaces/ControlCenterSurface.css";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { NowPlayingView } from "../../../src/music/NowPlaying";
+import "../../../src/ui/ui.css";
+import "../../../src/music/musicAlign.css";
 import { MiniPlayer } from "../../../src/music/MiniPlayer";
 import { MusicCard } from "../../../src/components/MusicCard";
 import { nowPlayingScene } from "../../../src/music/scene";

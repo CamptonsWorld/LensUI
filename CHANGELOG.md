@@ -44,6 +44,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Settings.
 - **Site studio in Lens Browser.** Design a one-page site on this PC and save it as HTML or a zip
   to Downloads. Nothing is uploaded.
+- **Lens Music fits any window size.** Drag its edges and corners to resize it. The player bar
+  makes room as the window narrows: the volume folds into its icon and the less used keys move into
+  More, so nothing overlaps. Every icon button says what it does when you point at it. The left pane
+  reads Home, Liked and Recent, with your library below, and the Lens orb at the bottom left opens
+  Music's settings. Lyrics and the side column now sit on the player bar. Right-click the stage for
+  the sidebar, full screen and the mini player. The corners are round with no light edge showing.
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
   see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the

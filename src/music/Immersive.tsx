@@ -350,11 +350,11 @@ export const ImmersiveView: React.FC<Props> = (p) => {
             )}
           </div>
           <div className="lm-imm-transport">
-            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Previous" disabled={!now.controls.prev} onClick={() => void music.control("prev")}><SkipBack size={22} fill="currentColor" /></button>
-            <button type="button" data-weight="heavy" className="lm-imm-btn lm-imm-play" aria-label={model.playing ? "Pause" : "Play"} disabled={!(model.playing ? now.controls.pause : now.controls.play)} onClick={() => void music.control("play_pause")}>
+            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Previous" data-tip="Previous" disabled={!now.controls.prev} onClick={() => void music.control("prev")}><SkipBack size={22} fill="currentColor" /></button>
+            <button type="button" data-weight="heavy" className="lm-imm-btn lm-imm-play" aria-label={model.playing ? "Pause" : "Play"} data-tip={model.playing ? "Pause" : "Play"} disabled={!(model.playing ? now.controls.pause : now.controls.play)} onClick={() => void music.control("play_pause")}>
               {model.playing ? <Pause size={26} fill="currentColor" /> : <Play size={26} fill="currentColor" />}
             </button>
-            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Next" disabled={!now.controls.next} onClick={() => void music.control("next")}><SkipForward size={22} fill="currentColor" /></button>
+            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Next" data-tip="Next" disabled={!now.controls.next} onClick={() => void music.control("next")}><SkipForward size={22} fill="currentColor" /></button>
           </div>
           <div className="lm-imm-side lm-imm-side-end">
             <span className="lm-imm-looks" role="radiogroup" aria-label="Look (M)">
