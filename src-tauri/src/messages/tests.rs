@@ -252,7 +252,7 @@ fn beeper_token_is_checked_and_problems_are_plain() {
     assert_eq!(beeper::clean_token("  abcDEF123456  ").unwrap(), "abcDEF123456");
     assert!(beeper::clean_token("short").is_err());
     assert!(beeper::clean_token("has a space inside").is_err());
-    assert!(beeper::clean_token("line\nbreak-token").is_ok());
+    assert!(beeper::clean_token("line\nbreak-token").is_err());
     assert!(beeper::clean_token("line\nbreak token\n").is_err());
     assert!(beeper::problem(0).contains("isn't open"));
     assert!(beeper::problem(401).contains("token"));
