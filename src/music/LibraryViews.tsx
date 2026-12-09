@@ -50,7 +50,7 @@ const Credits: React.FC<{ artist: string; nav: LibNav }> = ({ artist, nav }) => 
 const SongRows: React.FC<{ songs: LibSong[]; nav: LibNav; likes: LikedSong[]; meta: "plays" | "recent"; showAlbum?: boolean }> = ({ songs, nav, likes, meta, showAlbum }) => (
   <div className="lm-list-rows lm-lib-rows" role="list">
     {songs.map((s, i) => (
-      <div key={s.key} role="listitem" className="lm-row" {...dragSong(songFromLib(s))}>
+      <div key={s.key} role="listitem" className={`lm-row${meta === "plays" ? " is-nometa" : ""}`} {...dragSong(songFromLib(s))}>
         <span className="lm-row-i lm-mono">{i + 1}</span>
         <Art src={s.art} className="lm-row-art" />
         <span className="lm-row-title">{s.title}{isLiked(likes, s.title, s.artist) && <Heart size={12} fill="currentColor" className="lm-row-heart" aria-label="Liked" />}</span>
@@ -59,7 +59,8 @@ const SongRows: React.FC<{ songs: LibSong[]; nav: LibNav; likes: LikedSong[]; me
             ? <button type="button" data-weight="light" className="lm-link" onClick={() => nav.album(s.album, s.artist)}>{s.album}</button>
             : <Credits artist={s.artist} nav={nav} />}
         </span>
-        <span className="lm-row-meta">{meta === "plays" ? <><b>{playsLabel(s.plays)}</b><span>{agoLabel(s.lastMs)}</span></> : <><b>{s.source}</b><span>{agoLabel(s.lastMs)}</span></>}</span>
+        {/* No play count or "last played" on library rows (ORION, 12-09: "remove this feature"). */}
+        {meta === "recent" && <span className="lm-row-meta"><b>{s.source}</b><span>{agoLabel(s.lastMs)}</span></span>}
         <span className="lm-row-dur lm-mono">{s.durationMs > 0 ? formatTime(s.durationMs) : ""}</span>
         <span />
       </div>
@@ -263,10 +264,9 @@ export const AlbumPage: React.FC<{ album: LibAlbum; likes: LikedSong[]; nav: Lib
                 <React.Fragment key={`${r.disc}-${r.n}-${i}`}>
                   {multiDisc && r.n === 1 && r.disc > 0 && <div className="lm-cat-disc">Disc {r.disc}</div>}
                   {r.disc === 0 && (i === 0 || rows[i - 1].disc !== 0) && <div className="lm-cat-disc">Also played from this album</div>}
-                  <div role="listitem" className={`lm-row${r.song ? " is-played" : " is-unplayed"}`}>
+                  <div role="listitem" className={`lm-row is-nometa${r.song ? " is-played" : " is-unplayed"}`}>
                     <span className="lm-row-i lm-mono">{r.n || ""}</span>
                     <span className="lm-row-title">{r.title}{r.song && isLiked(likes, r.song.title, r.song.artist) && <Heart size={12} fill="currentColor" className="lm-row-heart" aria-label="Liked" />}</span>
-                    <span className="lm-row-meta">{r.song ? <><b>{playsLabel(r.song.plays)}</b><span>{agoLabel(r.song.lastMs)}</span></> : null}</span>
                     <span className="lm-row-dur lm-mono">{r.lengthMs > 0 ? formatTime(r.lengthMs) : ""}</span>
                   </div>
                 </React.Fragment>

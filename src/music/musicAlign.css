@@ -230,3 +230,8 @@
 :root .lm-np .lm-bar-link { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 3px; }
 :root .lm-np .lm-bar-link:hover { color: var(--lm-ink); text-decoration: underline; text-underline-offset: 2px; }
 :root .lm-np .lm-bar-link:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+
+/* Library song rows carry no play count or "last played" column (ORION, 12-09). */
+:root .lm-np:not(.lm-mode-compact) .lm-row.is-nometa { grid-template-columns: 24px 40px minmax(0, 1.6fr) minmax(0, 1fr) 52px 32px; }
+:root .lm-np:not(.lm-mode-compact) .lm-cat-tracks .lm-row.is-nometa { grid-template-columns: 24px minmax(0, 1fr) 52px; }
+@media (max-width: 860px) { :root .lm-np:not(.lm-mode-compact) .lm-row.is-nometa:not(.lm-cat-tracks .lm-row) { grid-template-columns: 24px 40px minmax(0, 1fr) 52px 32px; } }
