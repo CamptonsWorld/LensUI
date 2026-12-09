@@ -37,7 +37,7 @@ fn off_by_default_and_matches_the_frontend_defaults() {
             "opacity": 100, "hideOnHover": false, "throwStrength": 100, "gravity": 100, "rideWindows": true,
             "dayNight": true, "touchZones": true, "fpsCap": 0, "off": [], "bubblesPerHour": 12, "bubbleSeconds": 7,
             "apps": { "enabled": false, "music": true, "timer": true, "browser": true, "voice": true },
-            "agentPets": false, "agentShow": "one"
+            "agentPets": false
         })
     );
     assert!(wanted(&on()));
@@ -307,7 +307,7 @@ fn only_a_new_press_off_the_pet_counts_as_outside() {
 fn the_advanced_controls_are_clamped_and_unknown_behaviours_are_dropped() {
     let v = json!({
         "opacity": 3, "throwStrength": 250, "gravity": 1, "fpsCap": 2, "bubblesPerHour": 200, "bubbleSeconds": 90,
-        "off": ["walk", "idle", "rm -rf", "walk", "climb"], "apps": "nope", "agentShow": "everyone", "rideWindows": false
+        "off": ["walk", "idle", "rm -rf", "walk", "climb"], "apps": "nope", "rideWindows": false
     });
     let c: PetConfig = serde_json::from_value(v).unwrap();
     let c = c.sanitized();
@@ -316,7 +316,6 @@ fn the_advanced_controls_are_clamped_and_unknown_behaviours_are_dropped() {
     assert_eq!(c.off, vec!["walk".to_string(), "climb".to_string()], "known names only, once each, in Lens's order");
     assert_eq!(c.apps, crate::config::PetApps::default(), "a wrong shape falls back to the defaults");
     assert!(!c.apps.enabled, "Lens apps reactions are off until switched on");
-    assert_eq!(c.agent_show, crate::config::PetAgentShow::One);
     assert!(!c.ride_windows);
     // A file written before these settings existed keeps the pet exactly as it was.
     let old: PetConfig = serde_json::from_value(json!({ "enabled": true, "level": "lively" })).unwrap();

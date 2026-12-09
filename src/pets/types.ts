@@ -166,9 +166,8 @@ export interface PetSettings {
   bubbleSeconds: number;
   /** Which Lens apps it joins in with (§15). Nothing until `enabled`. */
   apps: PetApps;
-  /** AI apps may bring a pet of their own (§16). */
+  /** AI apps connected to Lens may show what they are doing through the pet (§16). Only the person sets it. */
   agentPets: boolean;
-  agentShow: "one" | "each";
 }
 
 export interface PetApps {
@@ -222,5 +221,4 @@ export const DEFAULT_PET_SETTINGS: PetSettings = {
   bubbleSeconds: 7,
   apps: DEFAULT_PET_APPS,
   agentPets: false,
-  agentShow: "one",
 };

@@ -11,6 +11,7 @@ import type { MagicPresence, PetEnv, PetLevel, PetPose, PetSettings, PetSpec, Pe
 import { generateFrames } from "../art/generate";
 import { petZoom } from "../art/render";
 import { command, newPetState, petRng, step, type Intent, type PetCommand, type PetState, type Rng } from "../life/behaviour";
+import { pickPresence, type AgentStatus } from "../life/agentLink";
 import type { AppCue } from "../life/apps";
 import { bubbleText, MAGIC_STALE_MS, magicPose } from "../life/magicLink";
 import { effectiveLevel, LEVEL_BUDGET, type EffectiveLevel, type Visibility } from "../life/visibility";
@@ -36,6 +37,8 @@ export interface DeskFacts {
   magic: MagicPresence | null;
   /** Wall clock, ms (the same clock as MagicPresence.at). */
   now: number;
+  /** What the connected AI apps say they are doing (pet://agents), for when the person lets them show (§16). */
+  agents?: readonly AgentStatus[];
   /** What a Lens app asks of the pet right now (src/pets/life/apps.ts appCue), or nothing. */
   cue?: AppCue | null;
   /** The Dock slid away (auto-hide): a pet on it sinks with it (pets.md §12.2). */
@@ -181,9 +184,15 @@ export function chosenLevel(settings: PetSettings, desk: Desk, now: number): Pet
   return settled(desk, now) ? lowerLevel(base) : base;
 }
 
+/** Lens Magic while it is busy, else the lead AI app when the person lets AI apps show on the pet. */
+export function presenceOf(facts: DeskFacts): MagicPresence | null {
+  const s = facts.settings;
+  return pickPresence(facts.magic, facts.agents ?? [], facts.now, { magicBody: s.magicBody, agentPets: !!s.agentPets });
+}
+
 export function deskVisibility(facts: DeskFacts, desk: Desk): Visibility {
   const s = facts.settings;
-  const magicWaiting = s.magicBody && facts.magic?.state === "waiting";
+  const magicWaiting = presenceOf(facts)?.state === "waiting";
   return effectiveLevel(chosenLevel(s, desk, facts.now), facts.env, { pauseOnBattery: s.pauseOnBattery, magicWaiting });
 }
 
@@ -264,7 +273,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const scale = facts.world.scale > 0.1 ? facts.world.scale : 1;
   const { zoom, w, h } = deskBox(desk.spec, scale, settings.zoom);
   const box: Box = { w, h };
-  const magic = settings.magicBody ? facts.magic : null;
+  const magic = presenceOf(facts);
 
   if (!desk.state) desk.state = newPetState(world, box);
   desk.lastWorld = world;

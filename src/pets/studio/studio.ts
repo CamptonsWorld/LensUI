@@ -95,7 +95,7 @@ export function petSettingsOf(saved: Partial<PetSettings> | null | undefined): P
     bubbleSeconds: num(s.bubbleSeconds, 7, 3, 20),
     off: PET_BEHAVIOURS.filter((b) => Array.isArray(s.off) && s.off.includes(b)),
     apps: { ...DEFAULT_PET_APPS, ...(s.apps && typeof s.apps === "object" ? s.apps : {}) },
-    agentShow: s.agentShow === "each" ? "each" : "one",
+    agentPets: s.agentPets === true,
   };
 }
 

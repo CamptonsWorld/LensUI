@@ -22,6 +22,7 @@ import { STARTER_PETS, starterById } from "../pets/art/starters";
 import { AI_EVENT, presenceFromEvent } from "../pets/life/magicLink";
 import { AWAY_MS } from "../pets/life/visibility";
 import { NoticeQueue, newAttention, wants, type Notice } from "../pets/life/notices";
+import { AGENTS_EVENT, agentsFromEvent, nextLapse, type AgentStatus } from "../pets/life/agentLink";
 import { appCue, musicSignal, PERCH_EVENT, timerSignal, type AppSignals } from "../pets/life/apps";
 import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
 import {
@@ -134,6 +135,8 @@ export const PetSurface: React.FC = () => {
     hover: null as { x: number; y: number; down: boolean; since: number } | null,
     /** What the Lens apps are doing, as far as the pet may know (src/pets/life/apps.ts). */
     apps: {} as AppSignals,
+    agents: [] as AgentStatus[],
+    agentTimer: 0,
     musicSpot: null as { centre: number; width: number } | null,
     timersDone: 0,
     downloadsDone: null as Set<string> | null,
@@ -296,7 +299,7 @@ export const PetSurface: React.FC = () => {
       const tickNow = Date.now();
       if (L.apps.music && L.apps.music.spot !== L.musicSpot) L.apps.music = { ...L.apps.music, spot: L.musicSpot };
       const cue = appCue(L.settings.apps, L.apps, tickNow, L.dockShown ? L.world.dock : null);
-      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: tickNow, dockHidden: !L.dockShown, cue }, { ...L.pointer, ...hover });
+      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: tickNow, dockHidden: !L.dockShown, cue, agents: L.agents }, { ...L.pointer, ...hover });
       if (!!f.note !== L.note) setNote((L.note = !!f.note));
       L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
       L.frame = f;
@@ -466,6 +469,14 @@ export const PetSurface: React.FC = () => {
       }),
       listen<{ state?: unknown }>("lens://voice/state", (e) => {
         L.apps.listening = e.payload?.state === "listening";
+        poke();
+      }),
+      // AI apps (pets.md §16): what each connected app says it is doing. Shown only when the person lets them.
+      listen<unknown>(AGENTS_EVENT, (e) => {
+        L.agents = agentsFromEvent(e.payload);
+        window.clearTimeout(L.agentTimer);
+        const lapse = nextLapse(L.agents, Date.now());
+        if (lapse !== null) L.agentTimer = window.setTimeout(poke, lapse + 50);
         poke();
       }),
       listen<{ id?: unknown }>("pet://preview", (e) => {

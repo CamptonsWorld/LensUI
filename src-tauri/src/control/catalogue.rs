@@ -127,6 +127,8 @@ pub const RULES: &[Rule] = &[
     // previews instead.
     r("pet", "Desktop pet", C::ChangeSettings, L),
     r("pet.active", "Desktop pet", C::Destructive, B),
+    // Whether AI apps may show on the pet is the person's consent: an AI app can't give it to itself.
+    r("pet.agentPets", "Desktop pet", C::Destructive, B),
 ];
 
 /// (path, label, description, extra schema). Schema keys are merged into the inferred schema.
@@ -172,8 +174,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.apps.timer", "Pet and timers", "The pet sits up for the last minute of a timer and is pleased when it ends.", r#"{}"#),
     ("pet.apps.browser", "Pet and Lens Browser", "The pet is pleased when a download finishes.", r#"{}"#),
     ("pet.apps.voice", "Pet and Lens Voice", "The pet looks up while Lens is listening.", r#"{}"#),
-    ("pet.agentPets", "AI apps may bring a pet", "AI apps connected to Lens may ask to show a pet of their own. Each one asks you first.", r#"{}"#),
-    ("pet.agentShow", "Pets from AI apps", "One pet that shows whichever AI needs you most, or a pet each (up to four).", r#"{"enum":["one","each"]}"#),
+    ("pet.agentPets", "AI apps may bring a pet", "AI apps connected to Lens may show what they are doing through your pet (thinking, needs you, done). Only you can switch this on.", r#"{}"#),
     ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Copy, Search and your actions, with Paste and Cut where they'd work. Off by default.", r#"{}"#),
     ("selectionBar.labels", "Button labels", "What the selection bar's buttons show: icons only (off), icons with a name when you point at one (hover), icons and words (always) or words only (text).", r#"{"enum":["off","hover","always","text"]}"#),
     ("selectionBar.tone", "Bar colours", "The selection bar's colours: against the page (auto: a light bar over a dark page, a dark bar over a light one), the Lens theme (lens), always light or always dark.", r#"{"enum":["auto","lens","light","dark"]}"#),

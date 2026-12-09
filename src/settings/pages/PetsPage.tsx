@@ -13,6 +13,7 @@ import { effectiveMode } from "../simple/mode";
 import type { PageProps } from "./common";
 import { BEHAVIOUR_LABEL, PET_BEHAVIOURS, type PetApps, type PetEnv, type PetLevel, type PetSettings, type PetSpec } from "../../pets/types";
 import { STARTER_PETS, starterById } from "../../pets/art/starters";
+import { AGENTS_EVENT, agentsFromEvent, agentsLine, type AgentStatus } from "../../pets/life/agentLink";
 import { calmLine, effectiveLevel } from "../../pets/life/visibility";
 import { PetCanvas } from "../../pets/studio/PetCanvas";
 import { PetStudio } from "../../pets/studio/PetStudio";
@@ -136,6 +137,11 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
   const [env, setEnv] = useState<PetEnv | null>(null);
   const [draft, setDraft] = useState<PetSpec>(() => ({ ...STARTER_PETS[0] }));
   const [adopting, setAdopting] = useState(false);
+  const [agents, setAgents] = useState<AgentStatus[]>([]);
+  useEffect(() => {
+    const un = listen<unknown>(AGENTS_EVENT, (e) => setAgents(agentsFromEvent(e.payload))).catch(() => () => {});
+    return () => void un.then((f) => f());
+  }, []);
   const [appHint, setAppHint] = useState<keyof PetApps | null>(null);
   const [studioNotice, setStudioNotice] = useState<Notice | null>(null);
   const [shelfNotice, setShelfNotice] = useState<Notice | null>(null);
@@ -372,6 +378,15 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
             </div>
           </Row>
         )}
+      </Section>
+
+      <Section id="ai" title="AI apps" summary={settings.agentPets ? "May show on your pet" : "Off"} forceOpen={section === "ai"}>
+        <Row
+          label="AI apps may show on your pet"
+          desc={settings.agentPets ? agentsLine(agents, Date.now()) : "Apps you connected to Lens, like Claude Code, can show what they are doing through your pet: thinking, working, needs you, done. They send a state and a few plain words, nothing else."}
+        >
+          <Toggle label="AI apps may show on your pet" checked={settings.agentPets} onChange={(v) => patch({ agentPets: v })} />
+        </Row>
       </Section>
 
       <MoreOptions enabled={effectiveMode(config) === "simple"} open={moreOpen} onToggle={setMoreOpen} summary="Battery, where it walks, size, how it feels, bubbles">

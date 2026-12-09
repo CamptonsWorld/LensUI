@@ -1268,17 +1268,6 @@ impl Default for PetApps {
     }
 }
 
-/// How pets that AI apps bring are shown (docs/plans/pets.md §16).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum PetAgentShow {
-    /// One pet shows whichever AI needs you most.
-    #[default]
-    One,
-    /// Each AI's own pet, up to four at once.
-    Each,
-}
-
 /// The behaviours that can be switched off one by one (`PetConfig::off`). The names are the
 /// engine's intents (src/pets/life/behaviour.ts); "idle" is not here because it can't be off.
 pub const PET_BEHAVIOURS: &[&str] = &[
@@ -1362,11 +1351,10 @@ pub struct PetConfig {
     /// Which Lens apps it joins in with. Off as a whole by default.
     #[serde(default, deserialize_with = "lenient")]
     pub apps: PetApps,
-    /// AI apps connected to Lens may bring a pet of their own (each asks once). Off by default.
+    /// AI apps connected to Lens may show what they are doing through the pet (docs/plans/pets.md
+    /// §16). Off by default, and only the person can switch it on (the catalogue blocks it for AI apps).
     #[serde(default)]
     pub agent_pets: bool,
-    #[serde(default, deserialize_with = "lenient")]
-    pub agent_show: PetAgentShow,
 }
 
 fn yes() -> bool {
@@ -1426,7 +1414,6 @@ impl Default for PetConfig {
             bubble_seconds: pet_bubble_secs(),
             apps: PetApps::default(),
             agent_pets: false,
-            agent_show: PetAgentShow::One,
         }
     }
 }
