@@ -26,11 +26,13 @@
 //! moment it is created, whoever builds it. The subclass sits in front of tao, so it sees every
 //! one of those messages first:
 //!
-//! - `WM_NCCALCSIZE`: tao's answer is kept only when it is "no frame" or tao's own thin shadow
-//!   border ([`keeps_insets`]); anything bigger (a caption, a classic border) becomes no frame.
-//!   Maximised and minimised windows are left to tao. No race: Windows asks on every resize.
-//! - `WM_NCPAINT`, `WM_NCUAHDRAWCAPTION`, `WM_NCUAHDRAWFRAME`: nothing to draw.
-//! - `WM_NCACTIVATE`: activation goes on; lParam -1 tells Windows not to repaint the caption.
+//! - `WM_NCCALCSIZE`: tao's answer is kept only when it is "no frame", or tao's own thin shadow
+//!   border while DWM draws it ([`keeps_border`]); anything else (a caption, a classic border, a
+//!   border nobody paints) becomes no frame. Maximised and minimised windows are left to tao. No
+//!   race: Windows asks on every resize, and again when DWM starts or stops drawing the border.
+//! - With no border: `WM_NCPAINT`, `WM_NCUAHDRAWCAPTION`, `WM_NCUAHDRAWFRAME` draw nothing, and
+//!   `WM_NCACTIVATE` activates without a caption repaint (lParam -1). A border DWM draws is left to
+//!   Windows, as Chromium does.
 //! - `WM_SETTEXT`, `WM_SETICON`: the title and icon change without painting a caption.
 //! - Windows 11's border colour is set to none.
 //! - Desktop surfaces (no resize, no shadow: Dock, Top Bar, flyouts) also lose the caption bits
@@ -107,6 +109,14 @@ pub(crate) fn keeps_insets(insets: [i32; 4], resize_border: i32, top_max: i32) -
     l >= 0 && t >= 0 && r >= 0 && b >= 0 && l <= resize_border && r <= resize_border && b <= resize_border && t <= top_max
 }
 
+/// Whether a frameless window keeps the border tao asked for. Only while Windows draws it (DWM
+/// non-client rendering on): then it is the invisible area that carries the shadow. With DWM's
+/// rendering off nobody paints it, and Lens Browser showed it as an 8 px white frame all round
+/// (Campton, 2026-12-09: insets 8/1/8/8, DWMWA_NCRENDERING_ENABLED 0). Then the window has none.
+pub(crate) fn keeps_border(insets: [i32; 4], resize_border: i32, top_max: i32, dwm_draws_it: bool) -> bool {
+    insets == [0, 0, 0, 0] || (dwm_draws_it && keeps_insets(insets, resize_border, top_max))
+}
+
 /// The guard on every Lens window, including windows built later (extra Docks, Lens Browser,
 /// snips, lyrics). Registered once in `lib.rs`.
 pub(crate) fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
@@ -161,14 +171,14 @@ fn apply<R: Runtime>(_window: &tauri::Window<R>, _kind: Kind) {}
 
 #[cfg(windows)]
 mod imp {
-    use super::{allowed_style, keeps_insets, Kind};
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR};
+    use super::{allowed_style, keeps_border, Kind};
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_NCRENDERING_ENABLED};
     use windows::Win32::Graphics::Gdi::{RedrawWindow, HRGN, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE};
     use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
     use windows::Win32::UI::WindowsAndMessaging::{
-        DefWindowProcW, GetWindowLongPtrW, IsIconic, IsZoomed, SetWindowLongPtrW, SetWindowPos, GWL_STYLE,
-        NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        DefWindowProcW, GetClientRect, GetWindowLongPtrW, GetWindowRect, IsIconic, IsZoomed, SetWindowLongPtrW, SetWindowPos, GWL_STYLE,
+        NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, STYLESTRUCT, SWP_FRAMECHANGED, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
         SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY,
         WM_NCPAINT, WM_SETICON, WM_SETTEXT, WM_STYLECHANGING, WM_DWMCOMPOSITIONCHANGED, WM_THEMECHANGED,
     };
@@ -177,6 +187,8 @@ mod imp {
     const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
     const WM_NCUAHDRAWFRAME: u32 = 0x00AF;
     const WS_CAPTION: u32 = 0x00C0_0000;
+    /// Sent when DWM starts or stops drawing a window's non-client area.
+    const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
     const WS_VISIBLE: u32 = 0x1000_0000;
     /// Windows 11: draw no window border.
     const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
@@ -237,8 +249,16 @@ mod imp {
         }
         match m {
             WM_NCCALCSIZE => calc_size(h, w, l),
-            WM_NCPAINT | WM_NCUAHDRAWCAPTION | WM_NCUAHDRAWFRAME => LRESULT(0),
-            WM_NCACTIVATE => next(h, m, w, LPARAM(-1)),
+            // With a border Windows draws (the shadow area), Windows paints it as usual; with none,
+            // nothing is drawn, so no caption can be painted over the window's content.
+            WM_NCPAINT | WM_NCUAHDRAWCAPTION | WM_NCUAHDRAWFRAME if !has_border(h) => LRESULT(0),
+            WM_NCACTIVATE if !has_border(h) => next(h, m, w, LPARAM(-1)),
+            WM_DWMNCRENDERINGCHANGED => {
+                // Windows started or stopped drawing the border: measure it again (posted).
+                let r = next(h, m, w, l);
+                reframe(h);
+                r
+            }
             WM_SETTEXT | WM_SETICON => without_redraw(h, || next(h, m, w, l)),
             WM_STYLECHANGING if w.0 as i32 == GWL_STYLE.0 && l.0 != 0 => {
                 let st = &mut *(l.0 as *mut STYLESTRUCT);
@@ -267,12 +287,41 @@ mod imp {
         let dpi = GetDpiForWindow(h).max(96);
         let border = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
         let top_max = ((dpi as f32 / 96.0).round() as i32).max(1);
-        if keeps_insets(insets, border, top_max) {
+        if keeps_border(insets, border, top_max, dwm_draws_border(h)) {
             return r;
         }
         // A caption or a classic border: the client area is the whole window.
         *rect = proposed;
         LRESULT(0)
+    }
+
+    /// Whether the window has a non-client area right now.
+    unsafe fn has_border(h: HWND) -> bool {
+        let (mut wr, mut cr) = (RECT::default(), RECT::default());
+        if GetWindowRect(h, &mut wr).is_err() || GetClientRect(h, &mut cr).is_err() {
+            return false;
+        }
+        wr.right - wr.left != cr.right - cr.left || wr.bottom - wr.top != cr.bottom - cr.top
+    }
+
+    /// Whether DWM draws the window's non-client area.
+    unsafe fn dwm_draws_border(h: HWND) -> bool {
+        let mut on = BOOL(0);
+        DwmGetWindowAttribute(h, DWMWA_NCRENDERING_ENABLED, &mut on as *mut BOOL as *mut _, std::mem::size_of::<BOOL>() as u32).is_ok()
+            && on.as_bool()
+    }
+
+    /// Asks Windows to measure the frame again, posted so nothing waits on it.
+    unsafe fn reframe(h: HWND) {
+        let _ = SetWindowPos(
+            h,
+            HWND::default(),
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
+        );
     }
 
     /// Runs `f` with the window marked hidden for a moment, so `DefWindowProc` can't paint a
@@ -362,6 +411,15 @@ mod tests {
         assert!(!keeps_insets([14, 54, 14, 14], 14, 2));
         assert!(!keeps_insets([20, 0, 20, 20], 14, 2), "wider than any resize border");
         assert!(!keeps_insets([-1, 0, 0, 0], 8, 1));
+    }
+
+    #[test]
+    fn a_border_windows_does_not_draw_is_dropped() {
+        // Lens Browser, 2026-12-09: 8/1/8/8 with DWM's rendering off showed as a white frame.
+        assert!(!keeps_border([8, 1, 8, 8], 8, 1, false));
+        assert!(keeps_border([8, 1, 8, 8], 8, 1, true), "Now Playing: DWM draws it, the shadow stays");
+        assert!(keeps_border([0, 0, 0, 0], 8, 1, false), "no border is always fine");
+        assert!(!keeps_border([8, 31, 8, 8], 8, 1, true), "a caption never stays");
     }
 
     // The guard that keeps the frame from coming back.
