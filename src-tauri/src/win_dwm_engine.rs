@@ -1014,8 +1014,9 @@ mod layer_tests {
 
     #[test]
     fn layers_go_on_and_come_off_in_one_place_each() {
-        let src = include_str!("win_dwm_engine.rs");
-        let code: String = src.split("#[cfg(test)]\nmod layer_tests").next().unwrap_or(src).to_string();
+        // A Windows checkout may carry CRLF: compare on LF.
+        let src = include_str!("win_dwm_engine.rs").replace('\r', "");
+        let code: String = src.split("#[cfg(test)]\nmod layer_tests").next().unwrap_or(&src).to_string();
         assert_eq!(code.matches("| WS_EX_LAYERED").count(), 1, "a layer goes on only in style_hwnd, after may_layer");
         assert!(code.contains("alpha < 252 && (ours || may_layer(ex))"));
         assert_eq!(code.matches("& !EX_LAYERED").count() + code.matches("& !WS_EX_LAYERED").count(), 1, "a layer comes off only in unlayer");
