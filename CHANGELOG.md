@@ -14,6 +14,8 @@ everything made since 0.5.1. The installer isn't code-signed yet: if Windows say
 protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
 
 ### Added
+- **Lyric cards.** In Lens Music's lyrics, press Lyric card or right-click a line to copy a square
+  picture of it over the song's cover, ready to paste anywhere. Made on your PC.
 - **Choose how Lens Music looks.** Settings › Music › Appearance: take the accent from the cover or
   your theme, a background from the cover, your theme or plain, and the size of everything. Under
   Tweaks: the type, cover corners, song row spacing, and which panes it opens with.

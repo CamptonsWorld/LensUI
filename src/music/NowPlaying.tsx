@@ -9,7 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import {
   ArrowDownUp, ArrowLeft, ChevronDown, Disc as DiscIcon, Home, LibraryBig, UserRound, Copy, Disc3, Ellipsis, Expand, History, Heart, Languages, ListMusic, Maximize2, MessageSquareQuote, Minimize2, Moon, Mic2, Music2,
-  PanelLeft, Pause, Play, Plus, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
+  ImageDown, PanelLeft, Pause, Play, Plus, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
 } from "lucide-react";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { ImmersiveView, type ImmersiveFrom, type Rect } from "./Immersive";
@@ -30,6 +30,7 @@ import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView } fro
 import { emptyAlbum, emptyArtist, findAlbum, findArtist, libraryAlbums, libraryArtists, librarySongs, loadPins, pinId, togglePin, type LibSong, type Pin } from "./library";
 import { SearchBox } from "./SearchBox";
 import { lookAttrs } from "./looks";
+import { cardLines, drawCard, shareCard } from "./lyricCard";
 import "./looks.css";
 import { forgetCatalog } from "./catalog";
 import { AddToPlaylistItems, PlaylistPage, PlaylistRail, dragSong, songFromLib, usePlaylists, type SongRef } from "./PlaylistViews";
@@ -538,7 +539,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
         {view === "lyrics" ? (
           <Lyrics result={lyrics} position={position} offset={totalOffset} canSeek={now.controls.seek} enabled={!!cfg?.lyrics} onEnable={fixed ? undefined : enableLyrics}
             songOffset={songOffset} onNudge={nudge} onResetNudge={resetNudge}
-            translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={lyricView} onView={changeView} />
+            translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={lyricView} onView={changeView}
+            song={{ title: now.title, artist: now.artist, art: now.artwork ?? null }} />
         ) : (
           <SongList kind={view as "history" | "liked"} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} store={plStore} update={plUpdate} onPlaylist={openPlaylist} />
         )}
@@ -787,8 +789,12 @@ const Lyrics: React.FC<{
   result: LyricsResult | null; position: number; offset: number; canSeek: boolean; enabled: boolean; onEnable?: () => void;
   songOffset: number; onNudge: (steps: number) => void; onResetNudge: () => void;
   translateOn: boolean; translation: Translation; translated: string[] | null; view: LyricsView; onView: (v: LyricsView) => void;
-}> = ({ result, position, offset, canSeek, enabled, onEnable, songOffset, onNudge, onResetNudge, translateOn, translation, translated, view, onView }) => {
+  /** For lyric cards: the song and its cover. */
+  song: { title: string; artist: string; art: string | null };
+}> = ({ result, position, offset, canSeek, enabled, onEnable, songOffset, onNudge, onResetNudge, translateOn, translation, translated, view, onView, song }) => {
   const box = useRef<HTMLDivElement>(null);
+  const [cardNote, setCardNote] = useState<string | null>(null);
+  useEffect(() => setCardNote(null), [song.title]);
   const lines = result?.lines ?? [];
   const synced = !!result?.synced;
   const cur = synced ? currentLine(lines, position, offset) : -1;
@@ -826,6 +832,18 @@ const Lyrics: React.FC<{
   if (result.instrumental) return <div className="lm-lyrics lm-lyrics-empty">Instrumental</div>;
   if (!result.found) return <div className="lm-lyrics lm-lyrics-empty">{result.note ?? "No lyrics for this track."}</div>;
   const hasTranslation = !!translated?.some((t) => t);
+  // A lyric card of this line (and the next when it's short): copied, or saved when it can't be.
+  const makeCard = (at: number) => {
+    const shown = lines.map((l, i) => (view === "translated" && translated?.[i]?.trim() ? translated[i]!.trim() : l.text));
+    const picked = cardLines(shown, at);
+    if (!picked.length) return setCardNote("That line has no words to put on a card.");
+    setCardNote("Making the card…");
+    const accent = getComputedStyle(box.current ?? document.body).getPropertyValue("--lens-accent-ui").trim() || "#ffffff";
+    drawCard({ lines: picked, title: song.title, artist: song.artist }, song.art, accent)
+      .then((b) => shareCard(b, `${song.title} - lyric card`))
+      .then((how) => setCardNote(how === "copied" ? "Lyric card copied. Paste it anywhere." : "Lyric card saved to your Downloads folder."))
+      .catch((e) => setCardNote(String(e instanceof Error ? e.message : e)));
+  };
   const tools = (
     <div className="lm-lyric-tools" role="toolbar" aria-label="Lyrics options">
       {synced && (
@@ -837,6 +855,9 @@ const Lyrics: React.FC<{
         </span>
       )}
       <span className="lm-spacer" />
+      <button type="button" data-weight="medium" className="lens-raised is-small" onClick={() => makeCard(Math.max(0, cur))}>
+        <ImageDown size={13} aria-hidden /> Lyric card
+      </button>
       {translateOn && !hasTranslation && (
         <button type="button" data-weight="medium" className="lens-raised is-small" disabled={translation.status === "working" || translation.status === "asking"} onClick={() => void translation.translate()}>
           <Languages size={13} aria-hidden /> {translation.status === "working" ? "Translating…" : `Translate into ${translation.language}`}
@@ -861,6 +882,7 @@ const Lyrics: React.FC<{
         </div>
       )}
       {translation.error && <div className="lm-note" role="alert">{translation.error}</div>}
+      {cardNote && <div className="lm-note" role="status">{cardNote} <span className="lm-note-hint">Right-click any line for a card of it.</span></div>}
     </div>
     <section className="lm-lyrics" ref={box} aria-label="Lyrics" aria-live="off">
       {lines.map((l, i) => {
@@ -869,7 +891,8 @@ const Lyrics: React.FC<{
         return (
           <button key={i} type="button" data-weight="light" data-i={i} data-state={synced ? lineState(i, cur) : "plain"}
             className="lm-line" style={synced ? lineStyle(i, cur) : undefined}
-            disabled={!synced || !canSeek} onClick={() => music.control("seek", l.startMs)}>
+            disabled={!synced || !canSeek} onClick={() => music.control("seek", l.startMs)}
+            onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), makeCard(i))}>
             {text}
             {view === "both" && t && t !== l.text.trim() && <span className="lm-line-sub">{t}</span>}
           </button>

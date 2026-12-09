@@ -160,6 +160,11 @@ The left pane's search suggests as you type (`src/music/searchSuggest.ts`, `Sear
 
 Settings › Music › Appearance (`src/music/looks.ts`, `looks.css`, config `look*` in `music/mod.rs`). Simple: Accent from the cover (the old "Artwork colours" switch), Background (the cover blurred, your theme's accent on a dark base, or plain), Size (small, normal, large: the whole window, by CSS zoom). Advanced, in Tweaks › Look: Type (Lens, Windows, Rounded), Cover corners (rounded, square, round), Song rows (comfortable, compact), and whether the left pane and right column show when the window opens. The default look sets no attribute, so the window is unchanged for anyone who doesn't touch them; a test checks every other choice has CSS. Text stays light on every background (each is a dark surface). The Music window reads the settings again whenever it comes forward.
 
+## Lyric cards (2026-12-09)
+
+A standout: Lyric card in the lyrics toolbar (the line being sung) or right-click any line. Draws a 1080 px square on this PC (`src/music/lyricCard.ts`): the cover blurred behind, the cover small at the top, the line (and the next when it's short) in the rounded face, the title in the accent, the artist, "Lens Music". Copied to the clipboard; saved to Downloads when the clipboard won't take a picture. Nothing is uploaded.
+Not built from the plan: "Year so far" (Lens keeps only the last 100 songs, so a year's numbers would be wrong) and a sleep fade-out (needs a volume ramp in Rust's sleep timer; next Rust round).
+
 ## Open questions for Campton
 
 - A floating mini player is a new always-on-top window. Should it be on by default when the Dock mini player is off, or only when chosen?
