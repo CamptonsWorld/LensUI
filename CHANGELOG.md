@@ -80,14 +80,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
   notes. Lens offers "Keep this in mind?" when something is worth remembering, and you choose.
 - **Lens Chat.** Chats with named characters, each with its own AI, in Lens's matte style, plus
   projects, files, coding and setup slides.
-- **Lens Pets.** A desktop pet that is Lens Magic's body: make your own in the Pet maker, chat with
-  it, try looks in the Pet lab, and let it sit behind the Dock.
 - **Your desktop as one row.** Folders, apps, pictures and documents line up at the top left; pin
   anything to it.
 - **Lens Snip, calmer.** A quieter editor, one key to snip, and an option to use it instead of
   Snipping Tool.
 - **Camera gestures (preview).** Pinch to change the volume, add your own actions, and see hints.
-  Off until you turn it on.
+  Off until you turn it on. A card above the Dock shows what Lens sees and names each move it ran.
+  Lens draws your hand as a stick figure, never your picture, uses your USB webcam by default and
+  lets you pick the camera. Only your hand counts: someone walking past does nothing, "Where you
+  sit" teaches Lens your spot, and "Always looking" skips the wake palm.
 - **The Guide keeps up by itself.** Every feature is in the Guide and Lens Magic knows them all.
   Spotlight tours show you around, and a one-minute desktop tour is offered at the end of setup.
 - **"Start Lens?" at sign-in.** A card in the Dock's finish asks before Lens takes over; Lens loads
@@ -109,6 +110,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
   shows the twelve looks in their own colours, and Wallpapers lists the living wallpapers and
   Backdrop Lab presets. ArtCraft's apps are credited to storytold. Text across the store is full
   strength. Not yet checked on a real PC.
+- **Lens Browser's chat answers in full.** Replies are plain text under your message, with copy,
+  retry, read aloud, Shelf and Markdown. Tasks on a page start only when you ask Lens to act, and
+  what a task may do lives in Lens Browser's Settings › AI › Tasks on pages. Answers run longer, so
+  code isn't cut off, and Claude Code can be the engine.
+- **Check a site you're building in Lens Browser.** Claude Code and other agents on this PC can
+  reload a tab, read its console and open it side by side, over MCP or `lens browse`.
+- **Lens apps open as tabs in Lens Browser.** Notes, Timer, Calculator, Color, Clipboard, Feeds
+  and Monitor open in a tab, the Store as a Lens Store tab. Drag tabs in the pane to reorder them,
+  and pin sites at the start or the end of the row.
+- **Lens Browser's orb comes alive** like the website's logo, and the new-tab search sits in the
+  page.
+- **Settings › Lens Magic in three groups:** Start here, Everyday, and the sections for AI apps and
+  experts under one row.
 - **Lens Mobile runs your whole PC.** Your phone now shows your desktop live: tap to click, drag
   windows, pinch to zoom, and turn the phone sideways for the whole screen. Chat sends messages to
   Lens, which can act on the PC for you, and Agents lists what Lens, Claude, TribeCode and other
@@ -193,6 +207,16 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Update checks can't get stuck.** A connection that stalled during a check used to stop every later check until Lens restarted. A check now gives up after 30 seconds and tries again at the next one.
 - **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
+- **Every phone button in Lens Mobile works.** Lens Browser, Lens Apps and Lens's pins open from
+  the phone, Overview and Desktop answer at once, and Lens's own windows are in the phone's lists.
+- **Lens Arcade no longer freezes.** It asked for the phone list thousands of times a second. Search,
+  the palette, the Top Bar and Quick settings now say when an app fails to open.
+- **Lens Browser's settings save only what you changed,** so an older window can't undo a newer
+  change. One gear sits at the bottom left.
+- **Lens Browser's tabs never vanish** with the tab row off, the pane's address is roomier, the
+  Library closes with Escape, and the white corner arc is gone.
+- **Settings' Report, Guide and Close** are one row of round keys.
+
 ### Changed
 - **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
   click on any artist page, or Settings › Music) and the songs Spotify or any other player shows in
@@ -208,6 +232,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
   roomier seek line, and a rounded window. Played before now lists music only: browser videos and
   clips are left out.
+- **The installer stops on Windows 7 and 8.1** with a clear message instead of a broken install.
+- **Updates show a real "What's new"** taken from this file, and each release says how it was built.
 - **New installs update from releases only.** A fresh install checks once a day for published
   releases. Copies already following every update to main stay there, and the main-build
   installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
