@@ -1851,7 +1851,7 @@
       "label": "Always looking",
       "path": "gestures.alwaysLooking",
       "reversible": true,
-      "risk": "low",
+      "risk": "confirm",
       "schema": {
         "type": "boolean"
       },
@@ -1866,7 +1866,7 @@
       "label": "Calibration",
       "path": "gestures.calibration",
       "reversible": true,
-      "risk": "low",
+      "risk": "confirm",
       "schema": {},
       "store": "config"
     },

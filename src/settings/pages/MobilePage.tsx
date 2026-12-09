@@ -94,7 +94,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
         <HeroTile icon={<Camera size={15} aria-hidden />} label="Camera gestures" value={!g.enabled ? "Off" : gs.watching ? "Camera on" : "Waiting"} active={g.enabled}>
           <Toggle label="Camera gestures" checked={g.enabled} onChange={switchGestures} />
         </HeroTile>
-        <HeroTile icon={<Gamepad2 size={15} aria-hidden />} label="Lens Arcade" value="3 games" onClick={() => mobile.openArcade().catch((e) => setErr(String(e)))} />
+        <HeroTile icon={<Gamepad2 size={15} aria-hidden />} label="Lens Arcade" value="3 games" onClick={() => mobile.openArcade().catch(oops("open Lens Arcade"))} />
       </Hero>
 
       <Section id="phone" title="Lens Mobile" summary={info?.on ? `On at ${info.address}` : "Off"} forceOpen={section === "phone"}>
@@ -225,7 +225,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             {g.calibration ? "Recalibrate" : "Set where you sit"}
           </button>
         </Row>
-        <Row label="Always looking" desc="No open-palm wake: a hand where you sit works at once. Lens still ignores a hand passing by.">
+        <Row label="Always looking" desc={g.calibration ? "No open-palm wake: a hand where you sit works at once. Lens still ignores a hand passing by." : "No open-palm wake. Where you sit isn't set yet, so any hand in view works at once. Set it first."}>
           <Toggle label="Always looking" checked={!!g.alwaysLooking} disabled={!g.enabled} onChange={(v) => setGestures({ alwaysLooking: v })} />
         </Row>
         <Row label="Sensitivity" desc="How small a move Lens reacts to.">
@@ -309,7 +309,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             ["duel", "Paddle Duel", "Two phones, one ball. First to 7."],
             ["says", "Lens Says", "Copy the moves. Teaches the gestures."],
           ].map(([id, name, line]) => (
-            <button key={id} type="button" className={`lmob-game lmob-game-${id}`} onClick={() => mobile.openArcade(id).catch((e) => setErr(String(e)))}>
+            <button key={id} type="button" className={`lmob-game lmob-game-${id}`} onClick={() => mobile.openArcade(id).catch(oops("open Lens Arcade"))}>
               <i aria-hidden />
               <b>{name}</b>
               <span>{line}</span>

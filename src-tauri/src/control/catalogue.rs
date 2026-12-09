@@ -83,6 +83,9 @@ pub const RULES: &[Rule] = &[
     r("gestures", "Camera gestures", C::ChangeSettings, L),
     r("gestures.enabled", "Camera gestures", C::Destructive, B),
     r("gestures.when", "Camera gestures", C::Destructive, B),
+    // These two decide whose hand counts, so loosening them asks first.
+    r("gestures.alwaysLooking", "Camera gestures", C::ChangeSettings, K),
+    r("gestures.calibration", "Camera gestures", C::ChangeSettings, K),
     // Never writable by an AI: its own permissions, AI privacy and keys, bookkeeping.
     r("mcp", "AI access", C::Destructive, B),
     r("ai", "AI access", C::Destructive, B),

@@ -25,6 +25,7 @@ import { Section, StateNote } from "../ui/primitives";
 import { SectionGroup } from "../ui/SectionGroup";
 import type { PageProps } from "./common";
 import { oops } from "../../ui/oops";
+import { effectiveMode } from "../simple/mode";
 import { MeetMagic } from "../../lensmagic/MeetMagic";
 import { engineLabel } from "../../lensmagic/engine";
 import { openSettingsAt } from "../../update/useLensUpdate";
@@ -61,7 +62,7 @@ export const AiCommandPage: React.FC<PageProps> = ({ section, config, updateConf
         <MagicCard config={config} />
       </Section>
       <Section id="selectionbar" title="Selection bar" summary="Select text → Cut, Copy, Paste, Magic Search, your actions" defaultOpen={section === "selectionbar"} forceOpen={section === "selectionbar"}>
-        <SelectionBarCard config={config} updateConfig={updateConfig} advanced={config?.settingsMode !== "simple"} />
+        <SelectionBarCard config={config} updateConfig={updateConfig} advanced={!config || effectiveMode(config) !== "simple"} />
       </Section>
       <Section id="snip" title="Lens Snip" summary="Capture, redact, pin, paste to Claude" defaultOpen={section === "snip"} forceOpen={section === "snip"}>
         <SnipCard />
@@ -86,7 +87,7 @@ export const AiCommandPage: React.FC<PageProps> = ({ section, config, updateConf
       title="For AI apps and experts"
       summary="Connections, AI apps (MCP), permissions, agent safety and five more"
       fold
-      simple={config?.settingsMode === "simple"}
+      simple={!!config && effectiveMode(config) === "simple"}
       ids={MAGIC_EXPERT_SECTIONS}
       section={section}
     >

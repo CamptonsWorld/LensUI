@@ -112,7 +112,7 @@ export const ALL_PAGES: PageDef[] = [
     controls: ["Dock style", "Screen edge", "Auto-hide"],
     keywords: ["dock", "taskbar", "top bar", "menu bar", "magnification", "auto hide", "pin", "launcher", "clock", "tray", "labels", "slim", "floating", "islands", "unified"],
     sections: [
-      { id: "style", label: "Dock style", keywords: ["floating", "slim", "taskbar", "studio", "minimal", "split", "islands", "unified", "one pill"] },
+      { id: "style", label: "Dock style", keywords: ["floating", "slim", "taskbar", "studio", "minimal", "split", "islands", "unified", "one pill", "desktop layout", "layout", "mac-style", "windows-style", "linux-style", "classic windows", "finish", "liquid", "liquid glass", "glass", "material"] },
       { id: "behaviour", label: "Behaviour", keywords: ["auto hide", "previews", "lock"] },
       {
         id: "advanced",
@@ -211,7 +211,7 @@ export const ALL_PAGES: PageDef[] = [
     keywords: ["phone", "mobile", "remote", "trackpad", "touchpad", "keyboard", "qr code", "pair", "iphone", "android", "presenter", "slides", "gesture", "gestures", "webcam", "hand", "arcade", "games", "controller"],
     sections: [
       { id: "phone", label: "Lens Mobile", keywords: ["pair", "qr code", "phone", "remote"] },
-      { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap", "always looking", "calibrate", "recalibrate", "where you sit"] },
+      { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap", "always looking", "calibrate", "recalibrate", "where you sit", "sensitivity", "swipe direction", "practice", "usb webcam"] },
       { id: "arcade", label: "Lens Arcade", keywords: ["games", "arcade", "play", "controller"] },
     ],
   },
