@@ -220,9 +220,9 @@ await promise("editor", "The editor is a normal window with markup and blur, und
   }
   if (await ed.locator('button[aria-label="Undo"]').isDisabled()) throw new Error("drawing left nothing to undo");
   await ed.locator('button[aria-label="Undo"]').click();
-  await ed.locator('section[aria-label="Magic"]').waitFor({ timeout: 3000 });
-  await ed.waitForFunction(() => !document.querySelector('section[aria-label="Magic"]')?.textContent?.includes("Reading"), null, { timeout: 15000 }).catch(() => {});
-  const magic = (await ed.locator('section[aria-label="Magic"]').textContent()) || "";
+  await ed.locator('section[aria-label="Lens Magic"]').waitFor({ timeout: 3000 });
+  await ed.waitForFunction(() => !document.querySelector('section[aria-label="Lens Magic"]')?.textContent?.includes("Reading"), null, { timeout: 15000 }).catch(() => {});
+  const magic = (await ed.locator('section[aria-label="Lens Magic"]').textContent()) || "";
   await ed.screenshot({ path: join(outDir, "snip-editor.png") });
   await d("clipclear");
   await ed.keyboard.press("1"); // Copy

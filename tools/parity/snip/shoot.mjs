@@ -15,6 +15,7 @@ const SCENES = {
   select: [1280, 800],
   "select-window": [1280, 800],
   studio: [1280, 800],
+  "studio-clean": [1280, 800],
   "studio-livetext": [1280, 800],
   "studio-crop": [1280, 800],
   "studio-claude": [1280, 800],
