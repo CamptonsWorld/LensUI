@@ -7,7 +7,9 @@ import {
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
 import { useScopedAccent } from "../themes/useScopedAccent";
-import { browserAccentLook, SCHEME_TOKENS } from "./accentLook";
+import { browserAccentLook } from "./accentLook";
+import { browserPalette } from "./palette";
+import { themeAccentInput } from "../themes/accentTokens";
 import { shelfAdd } from "../shelf/contract";
 import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
@@ -33,7 +35,7 @@ import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
 import { addressInPane, frameBox, frameVars, layoutOf, paneWidth } from "./layout";
 import { newTabOf } from "./newTabPrefs";
-import { lookClasses, lookOf, lookVars } from "./look";
+import { lookClasses, lookOf } from "./look";
 import { youOf } from "./you";
 import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
 import { coreApp, iconUrl as coreIconUrl } from "../coreapps/registry";
@@ -140,6 +142,8 @@ export interface BrowserInitial {
   signins?: string[];
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
+  /** Parity: Appearance opens with More options showing (true) or folded (false). */
+  lookMore?: boolean;
   /** Parity: the new tab's Customise sheet starts open. */
   lookOpen?: boolean;
   /** Parity: show the new-tab page. */
@@ -1972,9 +1976,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   // The address, keys and window buttons at the top of the left pane (no top row while it's open).
   const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
-  const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
+  // Every colour the browser paints itself with, from one place (palette.ts): its own light or
+  // dark, the theme's frame, your colours. Null tone: it wears Lens's theme as it is.
+  const lensLook = themeAccentInput();
+  const colours = browserPalette(appearance, { surface: lensLook?.surface, card: lensLook?.card });
   const rootStyle = {
-    ...schemeVars,
+    ...colours.vars,
     ...(appearance.accent ? { "--lens-accent": appearance.accent } : {}),
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
@@ -1982,7 +1989,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     "--lb-side": `${sidePrefs.mode === "stack" ? 56 : paneWidth(liveSide ?? sidePrefs.width, inPane)}px`,
     ...cssVars(geo),
     ...frameVars(lay),
-    ...lookVars(look),
   } as React.CSSProperties;
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
   const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
@@ -2344,9 +2350,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     <div
       ref={rootRef}
       data-guide-id="browser"
-      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
+      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${colours.tone ? ` lb-scheme-${colours.tone}` : ""}${appearance.accent ? " lb-own-accent" : ""}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
       style={rootStyle}
-      data-lb-scheme={appearance.scheme}
+      data-lb-scheme={colours.tone ?? "auto"}
       onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
@@ -2584,7 +2590,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
                 onSwitchSpace={(id) => void apply(spaceSwitch(id))}
                 onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
                 onRenameSpace={(id, name, color) => void apply(spaceSet(id, name, color))}
-                look={<CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} />}
+                look={<CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} moreOpen={initial?.lookMore} />}
                 importer={<ImportPanel seed={initial?.importSeed} searchUrl={s.settings.searchUrl} onChanged={() => live && void browserState().then(setView).catch(quiet)} />}
                 ai={<AiPanel value={ai} onChange={(v) => saveSettings({ ai: v })} status={initial ? initial.aiStatus ?? null : undefined} />}
                 about={initial?.about}

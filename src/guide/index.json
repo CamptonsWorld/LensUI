@@ -12822,17 +12822,17 @@
   {
    "id": "doc.lens-browser.19",
    "kind": "doc",
-   "title": "Lens Browser: Make it yours",
-   "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
+   "title": "Lens Browser: Appearance",
+   "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours. Three cards first, each with a line saying what it changes: Theme : Follow Lens / Light / Dark and the theme gallery. Colours the whole browser: the frame, Lens pages, cards and words. Each picture is a tiny browser drawn from the theme's real colours. Accent : Follow Lens, eight colours, or Your own (the 2D field: x = hue, y = vivid → deep; arrow keys move it). Colours the tab you're on, switches and focus rings. Layout : the layout presets. Everything else is under More options on the same page (DESIGN P8): Your colours (Frame, Pages, Cards, Text, Quiet text, Lines, each with a line saying what it paints), Texture and type (Dither, Grain 0–100, density, typeface Lens / System / Mono / Serif), Tabs (vertical / horizontal with five horizontal styles: Curved, Joined, Compact, Dynamic, Me",
    "path": [
     "Docs",
     "Lens Browser",
-    "Make it yours"
+    "Appearance"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/LENS_BROWSER.md",
-    "heading": "Make it yours"
+    "heading": "Appearance"
    },
    "source": "docs/LENS_BROWSER.md"
   },

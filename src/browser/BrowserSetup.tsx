@@ -435,7 +435,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col is-wide">
             <span className="lb-setup-icon" aria-hidden data-reveal><Palette size={26} /></span>
             {h1(TITLES.theme)}
-            <p className="lb-setup-lead" data-reveal>Click one to try it. Everything else about colour is under More, and in Make it yours later.</p>
+            <p className="lb-setup-lead" data-reveal>Click one to try it. Everything else about colour is under More, and in Settings › Appearance later.</p>
             <div data-reveal><ThemeGallery value={draft.theme} onPick={(t) => setDraft((d) => withTheme(d, t))} /></div>
             <details className="lb-setup-more" data-reveal>
               <summary>Backdrop, colours, keys and lines</summary>

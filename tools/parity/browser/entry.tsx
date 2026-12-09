@@ -851,4 +851,19 @@ function Demo() {
   return <BrowserSurface key={step} initial={initial.mockPage ? initial : { ...initial, mockPage: <DemoPage /> }} />;
 }
 
+// ?appearance=<JSON>: lays these Appearance fields over the scene's own, so a check can turn one
+// control at a time and look at what changed (tools/parity/browser/appearance.mjs).
+// Appearance scenes show More options open (what they were made to check); ?more=0 folds it, and
+// the "settings" scene shows the tab as it first opens.
+for (const [name, sc] of Object.entries(scenes)) {
+  if (sc && sc.lookMore === undefined) scenes[name] = { ...sc, lookMore: p.has("more") ? p.get("more") !== "0" : name !== "settings" };
+}
+const appearanceOver = p.get("appearance");
+if (appearanceOver && scenes[scene]?.view) {
+  const sc = scenes[scene];
+  const st = sc.view.state;
+  const cur = { ...DEFAULT_APPEARANCE, ...((st.settings as any).appearance ?? {}) };
+  scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={scenes[scene] ?? scenes.frame} />);

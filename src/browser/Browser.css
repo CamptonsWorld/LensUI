@@ -1209,8 +1209,8 @@
 /* A dark falloff so the glow reads as light from behind the search box, never as a coloured page. */
 .lb-glow::after { inset: -20%; border-radius: 0; background: radial-gradient(ellipse 60% 45% at 50% 18%, transparent 0 40%, var(--lens-bg-base) 85%); will-change: auto; }
 .lb-glow-quiet { --lb-glow-k: 0.18; }
-:root[data-scheme="light"] .lb-glow { --lb-glow-k: 0.2; }
-:root[data-scheme="light"] .lb-glow-quiet { --lb-glow-k: 0.12; }
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-glow, .lb-root[data-lb-scheme="light"] .lb-glow { --lb-glow-k: 0.2; }
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-glow-quiet, .lb-root[data-lb-scheme="light"] .lb-glow-quiet { --lb-glow-k: 0.12; }
 @keyframes lb-glow-drift {
   from { transform: translateX(-52%) translateY(0) rotate(-4deg) scale(1); }
   to { transform: translateX(-48%) translateY(3%) rotate(4deg) scale(1.08); }
