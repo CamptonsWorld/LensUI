@@ -85,6 +85,8 @@ pub enum Cmd {
     Decide { id: String, ok: bool, token: Option<String> },
     /// What agents are doing and what waits for the person.
     Agents,
+    /// Closes, minimises or maximises one open window (the phone's window lists).
+    Window { id: String, action: &'static str },
 }
 
 impl Cmd {
@@ -95,6 +97,8 @@ impl Cmd {
             Cmd::Move { .. } | Cmd::Button { .. } | Cmd::Click { .. } | Cmd::Scroll { .. } | Cmd::Text(_) => true,
             // The screen, Lens's chat and the agents act as the person at the PC.
             Cmd::Frame { .. } | Cmd::Point { .. } | Cmd::Ask { .. } | Cmd::Stop(_) | Cmd::Decide { .. } | Cmd::Agents => true,
+            // Closing someone's window is acting as them at the PC, not a remote.
+            Cmd::Window { .. } => true,
             Cmd::Key { key, mods } => !(is_slide_key(*key) && *mods == Mods::default()),
             _ => false,
         }
@@ -277,6 +281,15 @@ pub fn parse(msg: &[u8]) -> Option<Cmd> {
             token: v.get("token").and_then(token_id),
         },
         "agents" => Cmd::Agents,
+        "win" => Cmd::Window {
+            id: short_id(v.get("id")?)?,
+            action: match v.get("a")?.as_str()? {
+                "close" => "close",
+                "minimize" => "minimize",
+                "maximize" => "maximize",
+                _ => return None,
+            },
+        },
         _ => return None,
     })
 }
@@ -323,6 +336,11 @@ mod tests {
         assert_eq!(p(r#"{"t":"stop"}"#), Some(Cmd::Stop(None)));
         assert_eq!(p(r#"{"t":"stop","id":"ai-123-4"}"#), Some(Cmd::Stop(Some("ai-123-4".into()))));
         assert_eq!(p(r#"{"t":"stop","id":"ai 1"}"#), None);
+        assert_eq!(p(r#"{"t":"win","id":"w123","a":"close"}"#), Some(Cmd::Window { id: "w123".into(), action: "close" }));
+        assert_eq!(p(r#"{"t":"win","id":"w123","a":"minimize"}"#), Some(Cmd::Window { id: "w123".into(), action: "minimize" }));
+        assert_eq!(p(r#"{"t":"win","id":"w123","a":"kill"}"#), None);
+        assert_eq!(p(r#"{"t":"win","id":"w-1","a":"close"}"#), None);
+        assert!(p(r#"{"t":"win","id":"w1","a":"close"}"#).unwrap().needs_full());
         assert_eq!(p(r#"{"t":"decide","id":"lens-9-2","ok":true,"token":"abc123"}"#), Some(Cmd::Decide { id: "lens-9-2".into(), ok: true, token: Some("abc123".into()) }));
         assert_eq!(p(r#"{"t":"decide","id":"lens-9-2"}"#), None);
         assert_eq!(p(r#"{"t":"agents"}"#), Some(Cmd::Agents));

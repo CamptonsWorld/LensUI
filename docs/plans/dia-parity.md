@@ -153,3 +153,12 @@ Campton (18:41): "in this area show relevant other options like 'files' or media
 - Type check clean, voice lint clean, all `src/__tests__` pass.
 - Screenshots (parity harness, `?ask=1` mock answers): `/mnt/project-files/dia-parity/shots/`.
 - Not yet tried on a real PC: reading other tabs through WebView2, History search, Downloads save, file picker.
+
+## Message options (2026-12-09)
+
+Campton, verbatim (00:55 UTC): "in lens chat in the browser add underneath optons to the messages" and "with this spacing, no thumbs u p or down or redo though, our own" (with a picture of another chat app's row: thumbs up, thumbs down, redo, copy, more).
+
+**Built.** One row of 16 px outline icons on a 32 px step under each message (`.lb-reply-actions`, ask.css), the first icon lined up with the words. No thumbs and no redo: Lens has nothing to send a rating to, and Retry is gone from the row.
+- Under Lens's reply, always shown: Copy, Read aloud (when the player is there), Add to Shelf, More. More opens a menu (up when the reply sits low): Copy as plain text (`plainOf`), Ask about this (puts “About ‘first words…’:” in the chat box, `quoteOf`), Save to Downloads (.md).
+- Under your own message, shown when you point at it or tab to it: Copy and Edit in the chat box (the words go back in the box to change and send again).
+- AskComposer takes `fill {seq, text}` for both. `plainOf`/`quoteOf` in `ask/export.ts`, tested in browserAsk.test.ts.

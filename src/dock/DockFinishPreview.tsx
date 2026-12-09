@@ -25,7 +25,7 @@ export const DockFinishPreview: React.FC<{
     <div
       className={`dfp dfp-s${size} ${dockFinishClasses(info.id)} ${dockEdgeClasses(edge)} ${selected ? "is-selected" : ""} ${className}`}
       role="img"
-      aria-label={`${info.label} Dock finish`}
+      aria-label={`${info.label} Dock material`}
       data-dock-finish={info.id}
     >
       <div className="dfp-plate">

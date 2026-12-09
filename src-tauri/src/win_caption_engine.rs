@@ -407,7 +407,8 @@ pub fn open_windows_snap(hwnd: isize) {
 /// Everything the engine takes from settings: `windowControls` (on/off, order, style, side and
 /// the per-app exclusion list) and the theme's corner radius.
 pub fn set_caption_engine_config(controls: &crate::config::WindowControlsConfig, border_radius: u32) {
-    ENGINE_ENABLED.store(controls.enabled, Ordering::SeqCst);
+    // Windows-style buttons are Windows' own: nothing to paint over other apps.
+    ENGINE_ENABLED.store(controls.enabled && !paint::keeps_native_buttons(&controls.style), Ordering::SeqCst);
     HOLD_ENABLED.store(controls.hold_to_size, Ordering::SeqCst);
     CUSTOM_OPT_IN.store(controls.custom_title_bars, Ordering::SeqCst);
     ORDER.store(order_code(&controls.order), Ordering::SeqCst);
@@ -503,7 +504,7 @@ unsafe fn is_cloaked(hwnd: HWND) -> bool {
 }
 
 /// One screen capture of a rectangle, as 0x00RRGGBB pixels row by row (`None` if it failed).
-unsafe fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u32>> {
+pub(crate) unsafe fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u32>> {
     if w <= 0 || h <= 0 {
         return None;
     }

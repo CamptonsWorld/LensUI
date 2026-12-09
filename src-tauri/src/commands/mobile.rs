@@ -5,6 +5,7 @@
 use crate::app::fastwin::FastWin as _;
 use crate::mobile::{self, MobileInfo};
 use crate::AppState;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 pub(crate) const ARCADE: &str = "arcade";
@@ -143,9 +144,27 @@ fn arcade_open(app: &AppHandle) -> bool {
     app.get_webview_window(ARCADE).and_then(|w| w.fast_is_visible().ok()).unwrap_or(false)
 }
 
-static PRACTICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PRACTICE: AtomicBool = AtomicBool::new(false);
+/// The camera permission handler is on the gestures window (gestures::allow_camera_for).
+static CAMERA_ANSWERED: AtomicBool = AtomicBool::new(false);
+/// The camera the gestures setup is trying right now (before Finish saves it).
+static CAMERA_TRY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// The plan pusher thread is running.
+static PUSHING: AtomicBool = AtomicBool::new(false);
 
-#[derive(serde::Serialize)]
+/// Windows that host Practice: Settings › Hands-free and the gestures setup.
+pub(crate) const PRACTICE_HOSTS: [&str; 2] = ["settings", "featuresetup"];
+
+/// Practice is on (Settings' Practice or the gestures setup has the camera).
+pub(crate) fn practice_on() -> bool {
+    PRACTICE.load(Ordering::SeqCst)
+}
+
+pub(crate) fn camera_answered(on: bool) {
+    CAMERA_ANSWERED.store(on, Ordering::SeqCst);
+}
+
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WatchPlan {
     /// The camera may be on.
@@ -155,29 +174,91 @@ pub(crate) struct WatchPlan {
     pub sensitivity: u8,
     /// The Top Bar chip may show hints.
     pub hints: bool,
+    /// Practice (Settings or the gestures setup) is on: the page sends hand points. Sent here too,
+    /// because a gestures window built for Practice misses the practice event sent before it existed.
+    pub practice: bool,
+    /// The camera's device id ("" for Windows' default): the one being tried in the setup, or the
+    /// saved one.
+    pub camera: String,
+    /// The test trace is on (`LENS_GESTURE_TRACE=1`): the window sends what it sees to `gestures_trace`.
+    pub trace: bool,
+    /// Where the person sits (moves count only from a hand that fits it); None: not calibrated.
+    pub calibration: Option<crate::gestures::GestureCalibration>,
+    /// No open-palm wake: a hand where the person sits works at once.
+    pub always_looking: bool,
 }
 
-/// Whether the camera may be on now (the gestures window asks every couple of seconds).
+/// Practice only counts while the window that asked for it is on screen. Settings can be hidden
+/// (and then suspended, so its page never says "stop"), and the camera must not stay on behind it.
+fn practice_live(app: &AppHandle) -> bool {
+    if !practice_on() {
+        return false;
+    }
+    let shown = PRACTICE_HOSTS.iter().any(|l| app.get_webview_window(l).and_then(|w| w.fast_is_visible().ok()).unwrap_or(false));
+    if !shown {
+        PRACTICE.store(false, Ordering::SeqCst);
+    }
+    shown
+}
+
+fn plan(app: &AppHandle) -> WatchPlan {
+    let g = crate::config::snapshot().gestures.clone();
+    let practice = practice_live(app);
+    let arcade = g.enabled && arcade_open(app);
+    let games = arcade || practice;
+    // Media is only asked about when it matters ("While media plays").
+    let media = g.enabled && g.when == "media" && !games && crate::win_media::get_media_now_playing().is_playing;
+    let watch = CAMERA_ANSWERED.load(Ordering::SeqCst) && crate::gestures::should_watch(&g, media, arcade, crate::gestures::locked_now(), practice);
+    let trying = if practice { CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()).clone() } else { None };
+    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice, camera: trying.unwrap_or(g.camera), trace: crate::gestures::trace_path().is_some(), calibration: g.calibration, always_looking: g.always_looking }
+}
+
+/// Whether the camera may be on now (the gestures window asks every couple of seconds, and Lens
+/// also tells it at once when the answer changes, since a hidden window's timers run late).
 #[tauri::command]
-pub(crate) fn gestures_should_watch(app: AppHandle, state: State<AppState>) -> WatchPlan {
-    let g = cfg(&state).gestures;
-    let media = crate::win_media::get_media_now_playing().is_playing;
-    let games = arcade_open(&app) || PRACTICE.load(std::sync::atomic::Ordering::SeqCst);
-    WatchPlan { watch: crate::gestures::should_watch(&g, media, games, false), games, sensitivity: g.sensitivity, hints: g.hints }
+pub(crate) fn gestures_should_watch(app: AppHandle) -> WatchPlan {
+    plan(&app)
 }
 
-/// Builds (or closes) the hidden gestures window to match the setting.
+/// While the gestures window exists, sends it the plan whenever it changes. A hidden WebView2
+/// page's timers can slow to once a minute, so the page can't be left to poll by itself.
+fn push_plans(app: &AppHandle) {
+    if PUSHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    let spawned = std::thread::Builder::new().name("lens-gestures-plan".into()).spawn(move || {
+        let mut last: Option<WatchPlan> = None;
+        while app.get_webview_window(GESTURES).is_some() {
+            let p = plan(&app);
+            if last.as_ref() != Some(&p) {
+                let _ = app.emit_to(GESTURES, "lens://gestures/plan", p.clone());
+                last = Some(p);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+        }
+        PUSHING.store(false, Ordering::SeqCst);
+    });
+    if spawned.is_err() {
+        PUSHING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Builds (or closes) the hidden gestures window to match the setting and Practice.
 pub(crate) fn watch_gestures(app: &AppHandle) {
-    let on = crate::config::snapshot().gestures.enabled;
+    let on = crate::config::snapshot().gestures.enabled || practice_on();
     if on {
         if app.get_webview_window(GESTURES).is_none() {
+            camera_answered(false);
             if let Ok(w) = ensure(app, GESTURES) {
                 crate::gestures::allow_camera_for(&w);
             }
         }
+        push_plans(app);
     } else if let Some(w) = app.get_webview_window(GESTURES) {
         // Closing the window ends the camera stream at once.
         let _ = w.destroy();
+        camera_answered(false);
         let _ = app.emit(EVT_GESTURE_STATE, serde_json::json!({ "watching": false, "awake": false }));
     }
 }
@@ -188,15 +269,35 @@ pub(crate) fn gestures_apply(app: AppHandle) {
     std::thread::spawn(move || watch_gestures(&app));
 }
 
-/// The practice view in Settings is open (the camera may run while it is).
+/// Practice is open in Settings or the gestures setup: the camera may run while it is on screen,
+/// even before gestures are switched on. Moves do nothing there.
 #[tauri::command]
 pub(crate) fn gestures_practice(app: AppHandle, on: bool) {
-    PRACTICE.store(on, std::sync::atomic::Ordering::SeqCst);
+    PRACTICE.store(on, Ordering::SeqCst);
+    if !on {
+        *CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
     let _ = app.emit_to(GESTURES, "lens://gestures/practice", on);
+    std::thread::spawn(move || watch_gestures(&app));
+}
+
+/// The gestures setup (or Practice) tries a camera before Finish saves it. `None` goes back to
+/// the saved one. Only a device id string reaches the gestures window; nothing else changes.
+#[tauri::command]
+pub(crate) fn gestures_try_camera(id: Option<String>) {
+    *CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()) = id.filter(|s| s.len() <= 256);
+}
+
+/// From the gestures window: the cameras it can see (`[{ id, label }]`), for the camera pickers.
+#[tauri::command]
+pub(crate) fn gestures_cameras(app: AppHandle, cameras: Vec<serde_json::Value>) {
+    let list: Vec<serde_json::Value> = cameras.into_iter().take(16).collect();
+    let _ = app.emit("lens://gestures/cameras", list);
 }
 
 /// From the gestures window: the camera/wake state, passed on to the Top Bar and Settings.
-/// `level` is the volume while a pinch slides; `hint` asks the chip to show the moves now.
+/// `level` is the volume while a pinch slides; `hint` asks the chip to show the moves now; `rate`
+/// is how many checks a second the camera really gets (Practice and the setup show it).
 #[tauri::command]
 pub(crate) fn gestures_state(
     app: AppHandle,
@@ -206,8 +307,14 @@ pub(crate) fn gestures_state(
     note: Option<String>,
     level: Option<u32>,
     hint: Option<bool>,
+    rate: Option<u32>,
+    cost: Option<u32>,
+    cue: Option<serde_json::Value>,
+    fired: Option<serde_json::Value>,
 ) {
-    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint });
+    // `cue`: a move under way or one that didn't count; `fired`: the gesture that just ran.
+    // Both are small fixed-shape objects from the gestures window, passed on for the chip.
+    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint, "rate": rate, "cost": cost, "cue": cue, "fired": fired });
     let _ = app.emit(EVT_GESTURE_STATE, v);
 }
 
@@ -221,16 +328,73 @@ pub(crate) fn gestures_hand(app: AppHandle, x: f32, y: f32, pinch: bool, present
     }
 }
 
+/// What a gesture did: its action, whether it went, and why not when it didn't.
+#[derive(serde::Serialize, Clone, Debug)]
+pub(crate) struct Fired {
+    pub action: String,
+    pub ok: bool,
+    pub note: Option<String>,
+}
+
 /// From the gestures window: a recognised gesture. In a game it goes to the Arcade only;
-/// otherwise it runs its low-risk action. Returns the action's name for the on-screen label.
+/// otherwise it runs its low-risk action. Returns what it did, for the gesture HUD and the chip.
 #[tauri::command]
-pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: String) -> Option<String> {
+pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: String) -> Option<Fired> {
     let _ = app.emit(EVT_GESTURE, serde_json::json!({ "gesture": gesture }));
-    if arcade_open(&app) || PRACTICE.load(std::sync::atomic::Ordering::SeqCst) {
+    if arcade_open(&app) || practice_on() {
         return None;
     }
     let g = cfg(&state).gestures;
-    let action = crate::gestures::action_for(&g, &gesture)?;
+    let Some(action) = crate::gestures::action_for(&g, &gesture) else {
+        crate::gestures::trace(&[format!("FIRE {gesture} -> none (off or unmapped)")]);
+        return None;
+    };
+    let note = run_gesture_action(&app, action).err();
+    crate::gestures::trace(&[format!("FIRE {gesture} -> {action} ok={} note={:?}", note.is_none(), note)]);
+    Some(Fired { action: action.to_string(), ok: note.is_none(), note })
+}
+
+/// Lines from the gestures window for the test trace (ignored unless `LENS_GESTURE_TRACE=1`).
+#[tauri::command]
+pub(crate) fn gestures_trace(lines: Vec<String>) {
+    crate::gestures::trace(&lines);
+}
+
+/// Runs a gesture's action without waiting on any page: each one goes straight to Windows or to
+/// the Lens window it opens, so it works whether or not the Dock is on screen. `Err` says, in
+/// words, why it can't go right now.
+fn run_gesture_action(app: &AppHandle, action: &str) -> Result<(), String> {
+    match action {
+        "overview" => {
+            let h = app.clone();
+            app.run_on_main_thread(move || crate::commands::surfaces::toggle_surface(h, "overview".into())).map_err(|_| "Overview couldn't open.".to_string())?;
+        }
+        "show_desktop" => {
+            std::thread::spawn(crate::win_hotcorners::toggle_show_desktop);
+        }
+        "desktop_next" | "desktop_prev" => {
+            let next = action == "desktop_next";
+            // Lens workspaces switch (and add desktops) themselves; Windows' own desktops only
+            // move between the ones there are, so say so instead of doing nothing.
+            if !crate::win_workspaces::get_workspace_status().enabled {
+                if let Some(vd) = crate::win_workspaces::read_virtual_desktops() {
+                    if let Some(why) = crate::gestures::desktop_blocked(next, vd.ids.len(), vd.current) {
+                        return Err(why.to_string());
+                    }
+                }
+            }
+            mobile::lens_action(app, action);
+        }
+        "play_pause" | "next_track" | "prev_track" if !crate::win_media::get_media_now_playing().has_session => {
+            // No player Windows knows about: the media key would go nowhere, so say so.
+            return Err("Nothing is playing. Start music or a video first.".to_string());
+        }
+        other => run_simple_action(app, other),
+    }
+    Ok(())
+}
+
+fn run_simple_action(app: &AppHandle, action: &str) {
     match action {
         "play_pause" => crate::win_media::media_control_action("play_pause", None),
         "next_track" => crate::win_media::media_control_action("next", None),
@@ -249,9 +413,8 @@ pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: Str
                 crate::commands::voice::voice_ptt(a, false);
             });
         }
-        a => mobile::lens_action(&app, a),
+        a => mobile::lens_action(app, a),
     }
-    Some(action.to_string())
 }
 
 /// Live volume from pinch-and-slide: each step is 2 %, at most 10 steps a call. Returns the new
@@ -259,19 +422,42 @@ pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: Str
 #[tauri::command]
 pub(crate) async fn gestures_adjust(app: AppHandle, steps: i32) -> Option<u32> {
     let g = cfg(&app.state::<AppState>()).gestures;
-    if !g.enabled || g.off.iter().any(|o| o == "pinch") || arcade_open(&app) || PRACTICE.load(std::sync::atomic::Ordering::SeqCst) {
+    // In the setup and Practice the volume really moves too: it's safe, visible and easy to undo,
+    // and it's the one move whose result you can't judge from a tick.
+    let practice = practice_on();
+    if arcade_open(&app) || (!practice && (!g.enabled || g.off.iter().any(|o| o == "pinch"))) {
+        crate::gestures::trace(&[format!("ADJUST steps={steps} -> refused (enabled={} practice={practice})", g.enabled)]);
         return None;
     }
+    // One at a time: two steps read at once would both start from the same level.
+    static ONE: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
+    let _one = ONE.lock().await;
     let (now, _) = crate::commands::system::get_volume_cmd().await;
     let level = crate::gestures::adjust_level(now, steps);
-    crate::commands::system::set_volume_cmd(level).await.ok()?;
-    Some(level)
+    let res = crate::commands::system::set_volume_cmd(level).await;
+    let (after, _) = crate::commands::system::get_volume_cmd().await;
+    crate::gestures::trace(&[format!("ADJUST steps={steps} from={now} to={level} read_back={after} err={:?}", res.as_ref().err())]);
+    res.ok()?;
+    Some(after)
 }
 
 /// Hand points for the practice view (only while it's open; never stored).
 #[tauri::command]
 pub(crate) fn gestures_points(app: AppHandle, points: Vec<f32>) {
-    if PRACTICE.load(std::sync::atomic::Ordering::SeqCst) && points.len() <= 63 {
-        let _ = app.emit_to("settings", "lens://gestures/points", points);
+    if practice_on() && points.len() <= 63 {
+        for host in PRACTICE_HOSTS {
+            let _ = app.emit_to(host, "lens://gestures/points", points.clone());
+        }
+    }
+}
+
+/// Body points for the stick figure in the setup and Practice (33 points of x, y and how sure the
+/// model is; only while one is open; never stored).
+#[tauri::command]
+pub(crate) fn gestures_body(app: AppHandle, points: Vec<f32>) {
+    if practice_on() && points.len() <= 99 {
+        for host in PRACTICE_HOSTS {
+            let _ = app.emit_to(host, "lens://gestures/body", points.clone());
+        }
     }
 }

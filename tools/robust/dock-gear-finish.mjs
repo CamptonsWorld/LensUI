@@ -18,7 +18,7 @@ const CASES = [
   ["paper", "none"],
   ["saddle", "groove"],
   ["navy", "razor"],
-  ["frost", "pillow"],
+  ["liquid", "pillow"],
   ["classic", "chamfer"],
 ];
 const server = await serve();

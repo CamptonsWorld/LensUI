@@ -23,6 +23,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write # build provenance attestation
+  attestations: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -52,7 +54,7 @@ jobs:
           if ($env:TAURI_SIGNING_PRIVATE_KEY -and $env:TAURI_UPDATER_PUBKEY) {
             "LENS_SIGNED=1" >> $env:GITHUB_ENV
           } else {
-            Write-Host "::warning::Updater signing key not configured (TAURI_SIGNING_PRIVATE_KEY / TAURI_UPDATER_PUBKEY). Building unsigned installers as a pre-release without in-app updates. See docs/RELEASING.md."
+            Write-Host "::warning::Updater signing key not configured (TAURI_SIGNING_PRIVATE_KEY / TAURI_UPDATER_PUBKEY). Building unsigned installers as a draft release without in-app updates. See docs/RELEASING.md."
             "LENS_SIGNED=0" >> $env:GITHUB_ENV
           }
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
@@ -151,7 +153,16 @@ jobs:
           $sig = (Get-Content "$($nsis.FullName).sig" -Raw).Trim()
           $name = [uri]::EscapeDataString((& $served $nsis.Name))
           if ($name -match '%') { throw "Installer name '$name' still needs escaping; GitHub may rename it." }
+          # The Updates card shows these notes under "What's new", so ship the real CHANGELOG
+          # section for this version (between its "## [x.y.z]" heading and the next "## ").
           $notes = "See CHANGELOG.md for $env:TAG."
+          $log = Get-Content CHANGELOG.md -Raw
+          $m = [regex]::Match($log, "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |\z)")
+          if ($m.Success -and $m.Groups[1].Value.Trim()) {
+            $notes = $m.Groups[1].Value.Trim()
+          } else {
+            Write-Host "::warning::CHANGELOG.md has no section for $version; latest.json notes fall back to a pointer."
+          }
           $latest = [ordered]@{
             version   = $version
             notes     = $notes
@@ -167,6 +178,14 @@ jobs:
           Get-FileHash release/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
             Set-Content -Path release/SHA256SUMS.txt -Encoding utf8NoBOM
           Get-ChildItem release
+
+      # Build provenance (SLSA) for every file people download: `gh attestation verify <file>
+      # --repo CamptonsWorld/LensUI` proves it was built by this workflow from this tag. Free for
+      # public repositories; costs nothing at run time.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "release/*"
 
       # winget manifests for this installer (docs/RELEASING.md "winget"), attached to the release
       # and submitted to microsoft/winget-pkgs by hand.

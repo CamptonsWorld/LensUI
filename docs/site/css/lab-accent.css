@@ -1,6 +1,6 @@
 /* The Theme lab's accent layer. js/desk.js links this into every real surface on the lab's desk (the
    dock, the top bar, each window and pop-out) so the accent you pick shows where Lens can carry it:
-   the dock's running marks and hover, the selected tab, selected items and switches, primary buttons,
+   the dock's running marks, the selected tab, selected items and switches, primary buttons,
    icon-button and window-button hover, and focus rings (the desk's own glow and the wash on a pick
    live in site.css). The surfaces already paint these from
    --lens-accent; here they take it at full strength so a pick is obvious at a glance. The page sets
@@ -13,15 +13,12 @@
 :root.lab-still { transition: none; }
 @media (prefers-reduced-motion: reduce) { :root:not(.lab-motion) { transition: none; } }
 
-/* Dock: every running mark in the accent (the focused one full width, as in Lens), accent hover. */
+/* Dock: every running mark in the accent (the focused one full width, as in Lens). Hover and the
+   Dock's outline are left to the Dock's own CSS, so the demo looks exactly as it does in Lens: no
+   accent glow on hover, and no accent outline (on Islands it drew white lines across the whole
+   strip; on Minimal it showed a plate Lens keeps hidden until you point at the Dock). */
 .dock-indicator, .dock-stage.is-bar .dock-indicator { background: var(--lens-accent) !important; }
 .dock-indicator:not(.focused) { --dock-ind-k: 0.5; }
-.dock-item:hover, .dock-item:focus-visible {
-  background: color-mix(in srgb, var(--lens-accent) 22%, transparent) !important;
-  border-color: color-mix(in srgb, var(--lens-accent) 70%, transparent) !important;
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--lens-accent) 60%, transparent), 0 6px 18px color-mix(in srgb, var(--lens-accent) 30%, transparent) !important;
-}
-.dock-pill { outline: 1px solid color-mix(in srgb, var(--lens-accent) 40%, transparent); outline-offset: -1px; }
 .dock-search-mag-btn:hover, .dock-launcher-btn:hover { color: var(--lens-accent) !important; }
 
 /* Top bar and icon buttons everywhere: hover in the accent. */

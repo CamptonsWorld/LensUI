@@ -11,8 +11,9 @@ import type { ThemePack } from "../packs";
  * is contrast-checked by src/__tests__/themeLooks.test.ts and the pack contrast audit, and each look
  * is compared with its gallery art by tools/parity/looks (docs/THEME_LOOKS.md).
  *
- * `dockStyle` is the Dock the look was drawn with. A theme never changes the Dock's style by itself;
- * Settings offers it as one click ("Use this look's Dock").
+ * `dockStyle` is the Dock the look was drawn with and `layout` the desktop layout it evokes
+ * (src/themes/layouts.ts). A theme never moves anything by itself; Settings offers each as one click
+ * with Undo. The Windows and 90s looks use Windows-style caption buttons (`controlStyle: "caption"`).
  */
 
 type Def = Omit<ThemePack, "tier" | "accentMode" | "tint" | "aliases"> & { aliases?: string[] };
@@ -35,6 +36,7 @@ export const LOOK_PACKS: ThemePack[] = [
     frameStyle: "neon",
     controlStyle: "accent-pills",
     dockStyle: "split",
+    layout: "linux",
     glass: 0.8,
     blur: 24,
     aliases: ["neon tiles", "tiling", "rice", "tiling rice"],
@@ -68,6 +70,7 @@ export const LOOK_PACKS: ThemePack[] = [
     frameStyle: "obsidian-hairline",
     controlStyle: "minimal-dots",
     dockStyle: "taskbar",
+    layout: "linux-panel",
     glass: 1,
     blur: 0,
     aliases: ["ember terminal", "terminal", "terminal rice"],
@@ -105,6 +108,7 @@ export const LOOK_PACKS: ThemePack[] = [
     frameStyle: "obsidian-hairline",
     controlStyle: "traffic-muted",
     dockStyle: "floating",
+    layout: "linux",
     glass: 0.62,
     blur: 36,
     aliases: ["frost glass", "frosted", "glassy"],
@@ -122,7 +126,7 @@ export const LOOK_PACKS: ThemePack[] = [
       barFrom: "#4C566A",
       barTo: "#3B4252",
       barInk: "light",
-      dock: { finish: "frost" },
+      dock: { finish: "liquid" },
       wallpaper: "look-frost-bloom",
     },
   }),
@@ -141,6 +145,7 @@ export const LOOK_PACKS: ThemePack[] = [
     frameStyle: "obsidian-hairline",
     controlStyle: "minimal-dots",
     dockStyle: "floating",
+    layout: "linux",
     glass: 0.98,
     blur: 16,
     aliases: ["quiet hills", "calm", "rounded"],
@@ -174,8 +179,9 @@ export const LOOK_PACKS: ThemePack[] = [
     iconShape: "rounded",
     folderTheme: "amber",
     frameStyle: "accent-glow",
-    controlStyle: "traffic-muted",
+    controlStyle: "caption",
     dockStyle: "taskbar",
+    layout: "windows-classic",
     glass: 0.9,
     blur: 24,
     aliases: ["sky glass", "glossy glass", "aero"],
@@ -214,8 +220,9 @@ export const LOOK_PACKS: ThemePack[] = [
     iconShape: "rounded",
     folderTheme: "amber",
     frameStyle: "accent-glow",
-    controlStyle: "traffic-classic",
+    controlStyle: "caption",
     dockStyle: "taskbar",
+    layout: "windows-classic",
     glass: 1,
     blur: 0,
     aliases: ["meadow blue", "chunky", "friendly"],
@@ -250,8 +257,9 @@ export const LOOK_PACKS: ThemePack[] = [
     iconShape: "rounded",
     folderTheme: "accent",
     frameStyle: "obsidian-hairline",
-    controlStyle: "traffic-muted",
+    controlStyle: "caption",
     dockStyle: "taskbar",
+    layout: "windows",
     glass: 0.86,
     blur: 30,
     aliases: ["silk bloom", "soft modern", "fluent"],
@@ -286,6 +294,7 @@ export const LOOK_PACKS: ThemePack[] = [
     frameStyle: "obsidian-hairline",
     controlStyle: "traffic-classic",
     dockStyle: "floating",
+    layout: "mac",
     glass: 0.97,
     blur: 12,
     aliases: ["gel candy", "glossy gel", "aqua", "pinstripe"],
@@ -323,6 +332,7 @@ export const LOOK_PACKS: ThemePack[] = [
     frameStyle: "obsidian-hairline",
     controlStyle: "traffic-classic",
     dockStyle: "floating",
+    layout: "mac",
     glass: 0.74,
     blur: 40,
     aliases: ["dune studio", "studio", "dusk"],
@@ -336,6 +346,7 @@ export const LOOK_PACKS: ThemePack[] = [
       barTo: "#2A2440",
       barInk: "light",
       inks: ["#FF9F6E", "#E86A92", "#FFD6A5"],
+      dock: { finish: "liquid" },
       wallpaper: "look-dune-dusk",
     },
   }),
@@ -399,8 +410,9 @@ export const LOOK_PACKS: ThemePack[] = [
     iconShape: "rounded",
     folderTheme: "amber",
     frameStyle: "obsidian-hairline",
-    controlStyle: "traffic-muted",
+    controlStyle: "caption",
     dockStyle: "taskbar",
+    layout: "windows-classic",
     glass: 1,
     blur: 0,
     aliases: ["bevel 95", "90s", "bevels", "retro grey"],

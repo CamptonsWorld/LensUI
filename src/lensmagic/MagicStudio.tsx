@@ -34,6 +34,7 @@ import { DEFAULT_AI_CONFIG, type AiConfig, type AgentSkinId } from "../ai/contra
 import { MAGIC_LIVING_NOTE } from "./brand";
 import { LIVING_FILE, livingGet, livingReset, livingSet, sizeMeter } from "./livingNotes";
 import "./meetMagic.css";
+import { PETS_ON } from "../features";
 
 const allIds = (s: MagicStore) => [...s.routines.map((r) => r.id), ...s.skills.map((k) => k.id)];
 
@@ -329,7 +330,9 @@ export const AgentLook: React.FC = () => {
           <div className="ms-title">How Lens shows its work</div>
           <div className="cc-desc">
             {skin === "workroom"
-              ? "A little pixel room where Lens works on each step. If you have a pet, it takes the seat."
+              ? PETS_ON
+                ? "A little pixel room where Lens works on each step. If you have a pet, it takes the seat."
+                : "A little pixel room where Lens works on each step."
               : "A calm card with the Lens orb, the steps and the answer."}
           </div>
         </div>

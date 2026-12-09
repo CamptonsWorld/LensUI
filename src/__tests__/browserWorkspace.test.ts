@@ -18,8 +18,8 @@ const mem = () => {
 };
 
 describe("the + flyout", () => {
-  test("makes a tab, doc, task list, folder and space, in Lens's own words", () => {
-    expect(CREATE_ITEMS.map((i) => i.kind)).toEqual(["tab", "doc", "tasks", "folder", "space"]);
+  test("makes a tab, doc, task list, site, folder and space, in Lens's own words", () => {
+    expect(CREATE_ITEMS.map((i) => i.kind)).toEqual(["tab", "doc", "tasks", "site", "folder", "space"]);
     // Never another browser's names for things.
     for (const i of CREATE_ITEMS) expect(i.label).not.toMatch(/easel|boost|little arc/i);
   });
@@ -164,8 +164,8 @@ describe("sizing the left pane", () => {
     expect(SIDEBAR_WIDTH.max).toBeGreaterThanOrEqual(440);
     // The pane's edge is the shared PaneGrip (layouts work, PR 85), within SIDEBAR_WIDTH.
     expect(surface).toMatch(/<PaneGrip[\s\S]{0,200}range=\{SIDEBAR_WIDTH\}/);
-    // The "+" keeps a row of its own when the foot's buttons are off (the default layout).
-    expect(sidebar).toMatch(/props\.showFoot === false && props\.make/);
+    // The gear and the "+" keep a slim row when the foot's other buttons are off (the default layout).
+    expect(sidebar.includes("props.showFoot === false && (gear || props.make)")).toBe(true);
   });
   test("motion respects reduced motion", () => {
     expect(css).toContain("prefers-reduced-motion");

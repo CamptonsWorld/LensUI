@@ -4,6 +4,14 @@ Wave 1 of W9. This covers what similar products do, which networks Lens can legi
 
 > Network terms and API prices change often. Every row below was checked against each provider's own developer documentation while this wave was built (November 2026). Re-check before shipping a connector, and treat the provider's terms as the source of truth over this file.
 
+> **Checked again 2026-12-08** ([plans/social-feed-inbox.md](plans/social-feed-inbox.md)). Reddit
+> stopped serving RSS on 13 November 2026 and ends its public Data API in March 2027, so the Reddit
+> rows below have no official future and Reddit now opens side by side. X reads cost $0.005 a post
+> on pay-per-use. The Threads API still has no home feed or direct messages. Beeper Desktop now has
+> a local API, which is the planned route to real message text. Campton chose on 2026-12-08 to add
+> a passive, opt-in tab reader for closed networks; "no reading of page content" in §4 holds until
+> that reader ships, and afterwards holds for every site the person has not switched it on for.
+
 ## 1. Products we learned from
 
 | Product | Licence | What it does well | What we took (ideas unless stated) |
@@ -78,7 +86,7 @@ Legend — **API**: official API, used. **Embed**: official embed widget. **Web 
 
 ## 4. Legal and safety notes
 
-- **Terms first.** Lens only uses official APIs, official embeds, open feed formats, or the service's own web app with the user signed in themselves. It never scrapes (X, Instagram, LinkedIn, TikTok), never automates a user account outside an API (Discord self-bots, WhatsApp Web automation), and never reads message content from web-app spaces — only the unread count the page already shows in its title.
+- **Terms first.** Lens only uses official APIs, official embeds, open feed formats, or the service's own web app with the user signed in themselves. It never fetches a closed network's pages or private endpoints by itself, never automates a user account outside an API (Discord self-bots, WhatsApp Web automation), and never reads message content from web-app spaces — only the unread count the page already shows in its title. One exception, decided 2026-12-08 and off unless the person switches it on per site: "Read from my own tabs" copies the posts already drawn in the tab the person is looking at (X, Instagram, Facebook, Reddit, Threads), without scrolling, reloading, clicking or posting. Those sites' terms do not allow it, and Settings says so. See [plans/social-feed-inbox.md](plans/social-feed-inbox.md).
 - **Your keys, your bill.** X API access is paid and billed to whoever owns the key. Lens shows the estimated cost per refresh, enforces a daily read cap the user sets, and makes the free official embed the default.
 - **Nothing sent in your name without you.** Every post or message is a two-step flow: the backend registers the exact draft and returns an approval id; only the approval card's press-and-hold approves it; the draft is consumed exactly once and expires after two minutes. Voice "new post" only opens the composer.
 - **Credential hygiene (AGENTS.md §3).** Tokens and app passwords are sealed with Windows DPAPI as `conn-*.bin` files under `%APPDATA%\LensUI\secrets\`, never sent to the frontend, never in `Debug` output, and errors pass through `redact()` (bearer tokens, `access_token=`, JWTs, app-password shapes). Removing a source deletes its vault entry.

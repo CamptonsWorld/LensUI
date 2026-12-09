@@ -27,6 +27,99 @@
 
   const clip = (s, n) => (s && s.length > n ? s.slice(0, n) : s || "");
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+
+  // ---- Console for agents (lens_browser_console, docs/plans/browser-build-loop-tools.md) ----
+  // The page's last 200 console lines and uncaught errors since it loaded, each cut to 1,000
+  // characters. They stay in the page until an agent asks; nothing is sent anywhere. Values are
+  // shown shallowly (10 keys or items, one level), so logging a big object costs next to nothing.
+  const DOC_ID = Math.random().toString(36).slice(2, 10);
+  const CON_MAX = 200;
+  const CON_TEXT = 1000;
+  const conLines = [];
+  let conDropped = 0;
+  let conBusy = false;
+  const perfNow = W.performance && W.performance.now ? W.performance.now.bind(W.performance) : () => 0;
+  const conShort = (v, depth) => {
+    if (v === null) return "null";
+    const t = typeof v;
+    if (t === "string") return clip(v, CON_TEXT);
+    if (t === "function") return `function ${v.name || "anonymous"}`;
+    if (t !== "object") return String(v);
+    if (v instanceof Error) {
+      const stack = typeof v.stack === "string" ? v.stack.split("\n").slice(1, 6).join("\n") : "";
+      return `${v.name || "Error"}: ${v.message || ""}${stack ? "\n" + stack : ""}`;
+    }
+    if (W.Element && v instanceof W.Element) return `<${v.tagName.toLowerCase()}${v.id ? "#" + v.id : ""}>`;
+    // Typed arrays, Maps, Sets by size; at most 10 own data keys; getters and Proxy get traps never run.
+    if (ArrayBuffer.isView(v)) return `${conTag(v)}(${v.length ?? v.byteLength})`;
+    if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength})`;
+    if (v instanceof Map || v instanceof Set) return `${v instanceof Map ? "Map" : "Set"}(${v.size})`;
+    const out = [];
+    let more = false;
+    if (Array.isArray(v)) {
+      const d = conDesc(v, "length");
+      const len = d && typeof d.value === "number" ? d.value : 0;
+      if (depth > 0) return `Array(${len})`;
+      for (let i = 0; i < Math.min(len, 10); i++) out.push(conVal(conDesc(v, String(i))));
+      return `[${out.join(", ")}${len > 10 ? ", …" : ""}]`;
+    }
+    if (depth > 0) return "{…}";
+    try {
+      for (const k in v) {
+        if (out.length >= 10) { more = true; break; }
+        const d = conDesc(v, k);
+        if (d !== undefined) out.push(`${k}: ${conVal(d)}`); // undefined: inherited
+      }
+    } catch (_) { more = true; }
+    if (more) out.push("…");
+    return `{${out.join(", ")}}`;
+  };
+  // An own property's descriptor (null when a Proxy trap throws), shown without running a getter.
+  const conDesc = (v, k) => { try { return Object.getOwnPropertyDescriptor(v, k); } catch (_) { return null; } };
+  const conVal = (d) => { try { return d === null ? "(unreadable)" : !d ? "undefined" : "value" in d ? conShort(d.value, 1) : "(getter)"; } catch (_) { return "(unreadable)"; } };
+  const conTag = (v) => { try { return Object.prototype.toString.call(v).slice(8, -1); } catch (_) { return "TypedArray"; } };
+  const conPush = (level, text, source) => {
+    if (conBusy) return;
+    conBusy = true;
+    try {
+      conLines.push({ level, text: clip(String(text), CON_TEXT), at: Math.round(perfNow()) / 1000, source: clip(source || "", 300) });
+      if (conLines.length > CON_MAX) { conLines.shift(); conDropped++; }
+    } catch (_) { /* a value that throws when read is left out */ } finally { conBusy = false; }
+  };
+  const conArgs = (args) => { try { return args.map((a) => conShort(a, 0)).join(" "); } catch (_) { return "(a value Lens couldn't read)"; } };
+  if (W.console) {
+    for (const level of ["log", "info", "warn", "error", "debug"]) {
+      const orig = W.console[level];
+      if (typeof orig !== "function") continue;
+      try {
+        W.console[level] = function (...args) {
+          if (!conBusy) {
+            let text = "";
+            conBusy = true;
+            try { text = conArgs(args); } finally { conBusy = false; }
+            conPush(level, text, "");
+          }
+          return orig.apply(this, args);
+        };
+      } catch (_) { /* a locked console stays as it is */ }
+    }
+  }
+  W.addEventListener("error", (e) => {
+    const el = e.target;
+    if (el && el !== W && el.tagName) {
+      conPush("error", `Failed to load ${el.tagName.toLowerCase()} ${clip(String(el.currentSrc || el.src || el.href || ""), 500)}`, "resource");
+    } else {
+      const where = e.filename ? `${e.filename}:${e.lineno || 0}:${e.colno || 0}` : "";
+      conPush("error", `Uncaught ${e.error ? conArgs([e.error]) : e.message || "error"}`, where);
+    }
+  }, true);
+  W.addEventListener("unhandledrejection", (e) => conPush("error", `Uncaught (in promise) ${conArgs([e.reason])}`, ""), true);
+  // The newest `limit` lines (all, or errors only) and which document this is.
+  const conRead = (c) => {
+    const n = Math.max(0, Math.min(CON_MAX, Math.floor(Number(c.limit)) || 50));
+    const list = c.errors ? conLines.filter((l) => l.level === "error") : conLines;
+    return { doc: DOC_ID, url: location.href, ready: D.readyState, total: conLines.length, dropped: conDropped, lines: n ? list.slice(-n) : [] };
+  };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
@@ -1542,6 +1635,9 @@
     describe: (c) => describe(Number(c.ref)),
     act: (c) => act(c.action || {}),
     status: () => status(),
+    // The build loop: the page's console since it loaded (newest `limit`), and which document this is.
+    console: (c) => conRead(c),
+    loadInfo: () => ({ doc: DOC_ID, ready: D.readyState }),
     // The command palette's Print: the page's own print dialog, a moment after the palette closes.
     print: () => { setTimeout(() => W.print(), 60); return true; },
     events: () => events.splice(0, events.length),

@@ -150,7 +150,7 @@ const chainPlugin = {
     b.onLoad({ filter: /__tests__[\\/]fixtures[\\/].*\.json$/ }, (a) => ({ contents: readFileSync(a.path, "utf8"), loader: "text" }));
   },
 };
-export const APP_SURFACES = ["shell", "browser", "command", "cleaner", "coreapps", "music", "approval", "magic", "presence", "voice", "snip"];
+export const APP_SURFACES = ["shell", "browser", "command", "cleaner", "coreapps", "music", "approval", "magic", "presence", "voice", "snip", "forum", "chat"];
 export async function buildApp(outRoot = join(root, "docs/site/live")) {
   const out = fresh(join(outRoot, "app"));
   const entryPoints = Object.fromEntries(APP_SURFACES.map((n) => [n, join(here, "surfaces", existsSync(join(here, "surfaces", `${n}.tsx`)) ? `${n}.tsx` : `${n}.ts`)]));
@@ -163,7 +163,8 @@ export async function buildApp(outRoot = join(root, "docs/site/live")) {
     metafile: true,
     chunkNames: "c/[name]-[hash]",
     loader: { ...common.loader, ".json": "json", ".woff2": "dataurl", ".html": "text" },
-    define: { ...common.define, __LENS_MEDIA_CACHE__: "false" },
+    // The Lens server the site's forum talks to; empty until the forum opens (surfaces/forum.tsx shows its preview).
+    define: { ...common.define, __LENS_MEDIA_CACHE__: "false", __LENS_FORUM_SERVER__: JSON.stringify(process.env.LENS_FORUM_SERVER ?? "") },
     alias: { "@tauri-apps/api/core": join(here, "app-core.ts"), "@tauri-apps/api/event": mocks["@tauri-apps/api/event"], "@tauri-apps/api/window": join(here, "app-window.ts") },
   });
   // CSS: an entry's own stylesheet. The shell loads its surfaces lazily and esbuild doesn't inject a

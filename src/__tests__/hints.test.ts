@@ -30,7 +30,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { loadProgress, updateProgress } from "../guide/progress";
 import { EMPTY_PROGRESS } from "../guide/types";
-import { HINTS_EVENT, HINTS_OFF, closedThisSession, dismissHint, hintKey, hintVisible, onHintsChanged, setHintsOn } from "../ui/hints";
+import { HINTS_EVENT, HINTS_OFF, closedThisSession, dismissHint, hiddenTipCount, hintKey, hintVisible, onHintsChanged, setHintsOn, showHiddenTips, withTipsShown } from "../ui/hints";
 
 beforeEach(() => {
   disk = { ...EMPTY_PROGRESS };
@@ -82,6 +82,28 @@ describe("Hide all tips", () => {
     p = await loadProgress();
     expect(p.dismissedTips).not.toContain(HINTS_OFF);
     expect(closedThisSession("never-closed")).toBe(false);
+  });
+});
+
+// 2026-12-08: anything hidden has a way back. Tips hidden one by one come back from Lens Magic or
+// Settings › Guide; the "Hide all tips" switch and the offer of a tour already taken stay as they are.
+describe("showing hidden tips again", () => {
+  test("brings back tips and hints closed one by one, in this window too", async () => {
+    await dismissHint("settings-intro");
+    await updateProgress((p) => ({ ...p, dismissedTips: [...p.dismissedTips, "tip-snap"] }));
+    let p = await loadProgress();
+    expect(hiddenTipCount(p)).toBe(2);
+    await showHiddenTips();
+    p = await loadProgress();
+    expect(hiddenTipCount(p)).toBe(0);
+    expect(hintVisible(p, "settings-intro")).toBe(true);
+    expect(closedThisSession("settings-intro")).toBe(false);
+    expect(emitted).toContain(HINTS_EVENT);
+  });
+  test("keeps the switch and taken tours as they are", () => {
+    const p = { ...EMPTY_PROGRESS, completed: ["dock-tour"], dismissedTips: [HINTS_OFF, "hint:dock-tour", "hint:other", "tip-a"] };
+    expect(hiddenTipCount(p)).toBe(2);
+    expect(withTipsShown(p).dismissedTips).toEqual([HINTS_OFF, "hint:dock-tour"]);
   });
 });
 

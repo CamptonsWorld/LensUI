@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type BrowserState, type Tab } from "../browser/api";
 import { dropIndex, sidebarModel } from "../browser/model";
+import { paneDropBefore } from "../browser/Sidebar";
 import {
   applyProposal, DAY_MS, duplicateTabs, pageKey, propose, sidebarPrefs, siteGroups, startOfDay, summarisePrompt, tabSections, tidyPreview, type TabActionDeps,
 } from "../browser/tabAi";
@@ -157,5 +158,33 @@ describe("sidebar preferences", () => {
     expect(DEFAULT_SIDEBAR.home).toBe(false);
     expect(sidebarPrefs({ home: true }, DEFAULT_SIDEBAR, SIDEBAR_WIDTH).home).toBe(true);
     expect(sidebarPrefs({ home: "yes" as never }, DEFAULT_SIDEBAR, SIDEBAR_WIDTH).home).toBe(false);
+  });
+});
+
+describe("dragging a tab in the pane (2026-12-09)", () => {
+  const order = ["a", "b", "c", "d"];
+  test("the top half of a tab drops before it, the bottom half after it", () => {
+    expect(paneDropBefore(order, "d", "b", false)).toBe("b");
+    expect(paneDropBefore(order, "d", "b", true)).toBe("c");
+  });
+  test("a tab moves down by one, which a drop always before the target never allowed", () => {
+    expect(paneDropBefore(order, "a", "b", true)).toBe("c");
+  });
+  test("below the last tab goes to the end", () => {
+    expect(paneDropBefore(order, "a", "d", true)).toBeNull();
+    expect(paneDropBefore(order, "d", "c", true)).toBeNull();
+  });
+});
+
+// 2026-12-09, Campton: opening a pinned site made its tile vanish from the pane (YouTube). With the
+// tab row on, the tile stays and lights up; it only steps aside where the pinned tab has its own tile.
+describe("pinned site tiles stay when their page is open", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../browser/Sidebar.tsx"), "utf8") as string;
+  test("only a pinned tab drawn as its own tile hides the bookmark tile", () => {
+    expect(src).toContain("const openUrls = new Set(stack || !props.pinsInRow ? m.pinned.map((t) => t.url) : []);");
+  });
+  test("an open tile is lit on screen and dotted when loaded", () => {
+    expect(src).toContain("active={!!open && open === s.activeTab} live={loaded}");
+    expect(src).toContain('${live && !active ? " is-live" : ""}');
   });
 });

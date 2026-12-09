@@ -1,0 +1,48 @@
+/* Settings › Appearance (docs/plans/browser-appearance.md): three cards you can read at a glance,
+   then More options. Each part has a title and one line on what it changes. */
+.lb-look-page { gap: 14px; }
+.lb-look-part { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.lb-look-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lb-look-title { min-width: 0; }
+.lb-look-title h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-look-title .lb-hint { margin-top: 2px; }
+.lb-look-head .lb-btn { flex: none; }
+.lb-look-page .ss-more { margin-top: 2px; }
+.lb-look-page .ss-more-body { gap: 14px; }
+.lb-look-foot { border-top: 0; padding-top: 0; justify-content: flex-end; gap: 8px; }
+.lb-look-foot .lb-reset-ask { margin-right: auto; }
+.lb-look-part .lb-label { width: 72px; }
+.lb-look-part .lb-slider { grid-template-columns: 72px 1fr 34px; }
+
+/* Accent: "Follow Lens", eight dots, "Your own". */
+.lb-accents { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lb-accent {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%; background: var(--lb-accent-dot);
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink, 255 255 255) / 0.16);
+  transition: transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lb-accent:hover { transform: scale(1.08); }
+.lb-accent[aria-checked="true"] { box-shadow: 0 0 0 2px var(--lens-bg-elevated), 0 0 0 4px var(--lens-fg); }
+.lb-accent:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 4px; }
+.lb-accent.is-lens, .lb-accent.is-own {
+  width: auto; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px; color: var(--lens-fg-secondary);
+  background: var(--lens-bg-base); box-shadow: inset 0 0 0 1px var(--lens-border);
+}
+.lb-accent.is-lens:hover, .lb-accent.is-own:hover { transform: none; background: var(--lens-bg-hover); }
+.lb-accent.is-lens[aria-checked="true"], .lb-accent.is-own[aria-checked="true"] { color: var(--lens-fg-strong, var(--lens-fg)); box-shadow: inset 0 0 0 1.5px var(--lens-fg); }
+.lb-accent.is-own { margin-left: auto; }
+.lb-look-part .lb-field { height: 120px; }
+
+/* A theme's picture is a tiny browser in its real colours: frame, the tab you're on, a Lens page. */
+.lb-theme .lb-theme-pic { background: var(--tp-frame); }
+.lb-theme .lb-theme-pic i { position: absolute; left: 38%; right: 0; top: 18%; bottom: 0; border-top-left-radius: 6px; background: var(--tp-backdrop, none), var(--tp-page); box-shadow: 0 0 0 1px var(--lens-border); }
+.lb-theme .lb-theme-pic b { left: 6px; top: 34%; bottom: auto; width: 24%; height: 7px; border-radius: 3.5px; background: var(--tp-accent); }
+
+/* Each colour says what it changes. */
+.lb-look-part .lb-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.lb-color-name small.lb-color-line { font: 11.5px/1.35 var(--lens-font, inherit); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-accent { transition: none; }
+}

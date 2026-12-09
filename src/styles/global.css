@@ -169,6 +169,103 @@ button {
 .traffic-style-accent-pills .tl-yellow { background: #eab308; }
 .traffic-style-accent-pills .tl-red { background: #ef4444; }
 
+/* Caption buttons (Windows-style): square hit areas with line glyphs, a quiet hover and a red close.
+ * The Windows and retro looks use them; the look's controls (bevel, gel, glass) restyle them below.
+ * Over other apps Lens leaves Windows' own caption buttons alone with this style (caption_paint.rs). */
+.traffic-style-caption {
+  gap: 0;
+}
+.traffic-style-caption .traffic-btn {
+  width: 34px;
+  height: 26px;
+  border-radius: 0;
+  color: var(--lens-fg, #fafafa);
+  background: transparent;
+}
+.traffic-style-caption .traffic-btn:hover {
+  transform: none;
+  filter: none;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.traffic-style-caption .tl-red:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+.traffic-style-caption .traffic-btn .glyph,
+.traffic-lights.traffic-style-caption:hover .traffic-btn .glyph {
+  opacity: 1;
+  color: inherit;
+  display: inline-flex;
+}
+/* Inside a look's title bar the glyphs take the bar's ink. */
+:root[data-look-chrome] :is(.ca-titlebar, .sh-pagehead, .lb-top) .traffic-style-caption .traffic-btn:not(:hover) {
+  color: var(--look-chrome-ink, currentColor);
+}
+/* 90s bevel: small grey raised boxes with black glyphs, pressed in when held. */
+:root[data-look-controls="bevel"] .traffic-style-caption {
+  gap: 2px;
+}
+:root[data-look-controls="bevel"] .traffic-style-caption .traffic-btn,
+:root[data-look-controls="bevel"] .traffic-style-caption .traffic-btn:hover {
+  width: 18px;
+  height: 16px;
+  color: #000000;
+  background: #c0c0c0;
+  box-shadow: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #ffffff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+}
+:root[data-look-controls="bevel"] .traffic-style-caption .tl-yellow {
+  margin-right: 0;
+}
+:root[data-look-controls="bevel"] .traffic-style-caption .tl-red {
+  margin-left: 2px;
+}
+:root[data-look-controls="bevel"] .traffic-style-caption svg {
+  width: 8px;
+  height: 8px;
+  stroke-width: 1.6;
+}
+/* Glossy gel (2001): rounded blue squares with white glyphs and a red-orange close. */
+:root[data-look-controls="gel"] .traffic-style-caption {
+  gap: 2px;
+}
+:root[data-look-controls="gel"] .traffic-style-caption .traffic-btn {
+  width: 21px;
+  height: 21px;
+  border-radius: 3px;
+  color: #ffffff;
+  background: linear-gradient(180deg, #5c93f4 0%, #2a63dc 48%, #1c51c8 52%, #2f6fe4 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 0 0 1px #1846a8;
+}
+:root[data-look-controls="gel"] .traffic-style-caption .tl-red {
+  background: linear-gradient(180deg, #f08a6b 0%, #d9481f 48%, #c63c16 52%, #e0623a 100%);
+}
+:root[data-look-controls="gel"] .traffic-style-caption .traffic-btn:hover {
+  filter: brightness(1.12);
+}
+:root[data-look-controls="gel"] .traffic-style-caption svg {
+  stroke-width: 1.8;
+}
+/* Glossy glass (2009): one joined glass strip, the close a wide red pane. */
+:root[data-look-controls="glass"] .traffic-style-caption {
+  gap: 0;
+  border-radius: 0 0 5px 5px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.45);
+}
+:root[data-look-controls="glass"] .traffic-style-caption .traffic-btn {
+  width: 26px;
+  height: 19px;
+  color: #ffffff;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.55) 0 45%, rgb(255 255 255 / 0.2) 50%, rgb(255 255 255 / 0.35));
+}
+:root[data-look-controls="glass"] .traffic-style-caption .tl-red {
+  width: 42px;
+  background: linear-gradient(180deg, #e8a093 0 45%, #c7402a 50%, #d4583e);
+}
+:root[data-look-controls="glass"] .traffic-style-caption svg {
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.8));
+}
+
 /* ==================== CALM WEIGHTED HYDRAULIC GLIDE ENGINE ==================== */
 /* Window enter/exit, one motion for every surface (DESIGN.md §5.0): enter grows from the anchor
    edge (6px + --lens-enter-scale → rest) on the gentle opening spring (--lens-ease-open over

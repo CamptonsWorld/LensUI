@@ -89,9 +89,8 @@ pub fn page_agent_script() -> &'static str {
         let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
         let learn_key = serde_json::to_string(super::learn::page_key()).unwrap_or_else(|_| "\"\"".into());
         let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1).replacen(LEARN_KEY_SLOT, &learn_key, 1);
-        // One script whatever the checkout's line endings: a Windows checkout (CRLF) made it ~4.6 KB
-        // bigger for every page and tipped the size check below its budget.
-        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}").replace("\r\n", "\n")
+        // A Windows checkout may carry CRLF in the .js files: send LF only, the same bytes as CI's.
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}").replace('\r', "")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host
@@ -379,11 +378,17 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // window when its decorations change (or with a window-content webview, which this isn't).
     let unified = rt().state.settings.appearance.frame != "windows";
     apply_frame(&window, unified);
+    // Lens Browser is an app window to the person: a maximised or full-screen browser hides an
+    // "overlap" Dock and Top Bar like any other app (app/watcher.rs skips Lens's own windows).
+    // Hidden into the orb it is not visible, so it stops covering until it comes back.
+    let frame_hwnd = frame_hwnd(&window);
+    crate::app::watcher::set_own_app_window(frame_hwnd, true);
     let _ = window.show();
     let _ = window.set_focus();
     let app2 = app.clone();
     window.on_window_event(move |e| {
         if matches!(e, WindowEvent::Destroyed) {
+            crate::app::watcher::set_own_app_window(frame_hwnd, false);
             on_frame_closed(&app2);
         }
     });
@@ -393,6 +398,15 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     Ok(window)
 }
 
+#[cfg(windows)]
+fn frame_hwnd(window: &Window) -> isize {
+    window.hwnd().map(|h| h.0 as isize).unwrap_or(0)
+}
+#[cfg(not(windows))]
+fn frame_hwnd(_window: &Window) -> isize {
+    0
+}
+
 /// Shows or hides the Windows title bar. Without it, the UI draws the traffic lights and the top
 /// row is the drag area (data-tauri-drag-region): moving, Aero Snap, double-click to maximise and
 /// Windows 11's rounded corners and shadow all stay, since the window keeps its resize frame.
@@ -400,7 +414,7 @@ pub fn apply_frame(window: &Window, unified: bool) {
     if window.is_decorated().ok() == Some(!unified) {
         return;
     }
-    let _ = window.set_decorations(!unified);
+    crate::app::frame_guard::set_framed(window, !unified);
     raise_resize_borders(window);
 }
 
@@ -667,6 +681,11 @@ pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path
 }
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
+    // A page on a site whose tab reader is switched on (Settings › Feeds): make sure the reader
+    // is watching. It does nothing for any other page.
+    if crate::feeds::reader::site_for_url(url).is_some() {
+        crate::feeds::reader::watch(app);
+    }
     // One round trip for the menu settings, the element-hiding check and the page's status
     // (was three, each up to 2 s and a turn of the engine's UI thread).
     let mut menu = menu_op();

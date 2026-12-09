@@ -461,6 +461,91 @@ pub fn add_to_queue(uri: &str) -> Result<(), String> {
     }
 }
 
+// ---- Lens playlists played on Spotify (ORION, 2026-12-09): find each song, then play them in order.
+
+/// A song from a Lens playlist: its Spotify URI when Lens already knows it, or a title to look up.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ListSong {
+    pub title: String,
+    pub artist: String,
+    #[serde(default)]
+    pub uri: Option<String>,
+}
+
+/// What Play did: how many songs Spotify is playing, and the ones it couldn't find.
+#[derive(Debug, Clone, Serialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ListPlayed {
+    pub playing: usize,
+    pub missing: Vec<String>,
+}
+
+/// Spotify plays at most this many from one list (one search each; keeps Play under a few seconds).
+pub const LIST_MAX: usize = 50;
+
+/// The search for one song: `track:"…" artist:"…"`, quotes removed from the names.
+pub fn search_query(title: &str, artist: &str) -> String {
+    let t = title.replace('"', " ");
+    let first = artist.split([',', '&']).next().unwrap_or("").replace('"', " ");
+    if first.trim().is_empty() {
+        format!("track:\"{}\"", t.trim())
+    } else {
+        format!("track:\"{}\" artist:\"{}\"", t.trim(), first.trim())
+    }
+}
+
+/// The first track URI in a search answer.
+pub fn parse_search_first(body: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let uri = v.get("tracks")?.get("items")?.as_array()?.first()?.get("uri")?.as_str()?.to_string();
+    valid_uri(&uri).then_some(uri)
+}
+
+fn find_track(title: &str, artist: &str) -> Result<Option<String>, String> {
+    let q = super::lyrics::encode(&search_query(title, artist));
+    let r = api(reqwest::Method::GET, &format!("/search?type=track&limit=1&q={q}"))?;
+    if !r.status().is_success() {
+        return Ok(None);
+    }
+    Ok(parse_search_first(&r.text().unwrap_or_default()))
+}
+
+/// Plays the songs in order on the active Spotify device (Spotify Premium).
+pub fn play_list(songs: &[ListSong]) -> Result<ListPlayed, String> {
+    let mut uris = Vec::new();
+    let mut missing = Vec::new();
+    for s in songs.iter().take(LIST_MAX) {
+        match s.uri.as_deref().filter(|u| valid_uri(u) && u.starts_with("spotify:track:")) {
+            Some(u) => uris.push(u.to_string()),
+            None => match find_track(&s.title, &s.artist)? {
+                Some(u) => uris.push(u),
+                None => missing.push(s.title.clone()),
+            },
+        }
+    }
+    if uris.is_empty() {
+        return Err("Spotify couldn't find any of these songs.".into());
+    }
+    let token = access_token()?;
+    let resp = client()?
+        .put("https://api.spotify.com/v1/me/player/play")
+        .timeout(TIMEOUT)
+        .bearer_auth(token)
+        .header("Content-Type", "application/json")
+        .body(serde_json::json!({ "uris": uris }).to_string())
+        .send()
+        .map_err(|_| "Spotify didn't answer.".to_string())?;
+    match resp.status().as_u16() {
+        200..=299 => Ok(ListPlayed { playing: uris.len(), missing }),
+        401 => Err("Spotify signed Lens out. Connect again.".into()),
+        403 => Err("Playing a list needs Spotify Premium.".into()),
+        404 => Err("Open Spotify and play something once, so it has a device to play on.".into()),
+        429 => Err("Spotify asked Lens to slow down. Try again in a moment.".into()),
+        _ => Err("Spotify couldn't play the list.".into()),
+    }
+}
+
 pub fn playlists() -> Result<Vec<PlaylistItem>, String> {
     let r = api(reqwest::Method::GET, "/me/playlists?limit=50")?;
     parse_playlists(&r.text().unwrap_or_default())
@@ -550,6 +635,16 @@ pub fn artist_albums(artist_id: &str) -> Result<Vec<TrackItem>, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn list_search_and_answer() {
+        assert_eq!(search_query("Harbour Lights", "Mira Vale & North Arcade"), "track:\"Harbour Lights\" artist:\"Mira Vale\"");
+        assert_eq!(search_query("Say \"Hi\"", ""), "track:\"Say  Hi\"");
+        let body = r#"{"tracks":{"items":[{"uri":"spotify:track:abc123"},{"uri":"spotify:track:zzz"}]}}"#;
+        assert_eq!(parse_search_first(body).as_deref(), Some("spotify:track:abc123"));
+        assert_eq!(parse_search_first(r#"{"tracks":{"items":[]}}"#), None);
+        assert_eq!(parse_search_first(r#"{"tracks":{"items":[{"uri":"https://evil"}]}}"#), None);
+    }
+
     use super::*;
 
     #[test]
