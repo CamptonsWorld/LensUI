@@ -38,6 +38,7 @@ import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf } from "./look";
 import { youOf } from "./you";
 import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
+import { GOOGLE_RECENT, googlePrefs, googleRecents, googleTiles, RECENT_QUERIES, type GoogleFile } from "./googleApps";
 import { coreApp, iconUrl as coreIconUrl } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
@@ -1003,6 +1004,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // `hover`: opened by resting the pointer, so it folds away again when the pointer wanders off.
   // `anchor`: the + it came from. It folds away (never a snap) and, over the page, a still of the
   // page stands in, so nothing behind it goes dark (2026-12-07, Campton).
+  // Recent Google files for the + list, read from Lens's history each time the list opens (googleApps.ts).
+  const [googleFiles, setGoogleFiles] = useState<GoogleFile[]>([]);
   const [launcher, setLauncher] = useState<{ x: number; y: number; maxH: number; from: "left" | "right"; hover: boolean; anchor: { left: number; right: number; top: number; bottom: number } } | null>(null);
   const launchP = useLingering(launcher, { animateEnter: false, exit: { scaleY: 0.96, opacity: 0 } });
   const [launchStill, setLaunchStill] = useState<string | null>(null);
@@ -1874,16 +1877,26 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const closeLauncher = () => setLauncher(null);
   const lensLaunch = LENS_LAUNCH_APPS.map((id) => coreApp(id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ id: a.id, short: a.short, blurb: a.blurb, icon: coreIconUrl(a) }));
-  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch });
+  const gPrefs = googlePrefs(s.settings.googleApps);
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch, google: googleTiles(gPrefs), googleFiles });
   const openLauncher = (el: HTMLElement, hover = false) => {
     if (launcher) return;
+    if (gPrefs.on && gPrefs.recent) {
+      if (!live) setGoogleFiles(googleRecents(initial?.history ?? [], gPrefs));
+      else void Promise.all(RECENT_QUERIES.map((q) => historySearch(q, 40)))
+        .then((lists) => setGoogleFiles(googleRecents(lists.flat(), gPrefs)))
+        .catch(quiet);
+    }
     const r = el.getBoundingClientRect();
     // About 37 px a row, 9 px a group line, 20 for each heading, 72 a row of four Lens app tiles,
     // 14 of padding.
     const tiles = launchList.filter((i) => i.group === 1).length;
-    const rows = launchList.length - tiles;
+    const gTiles = launchList.filter((i) => i.id === "google").length;
+    // Recent Google files arrive a moment after the list opens: keep room for them (a heading and GOOGLE_RECENT rows).
+    const gRoom = gTiles && gPrefs.recent ? 20 + Math.max(0, GOOGLE_RECENT - launchList.filter((i) => i.id === "gfile").length) * 37 : 0;
+    const rows = launchList.length - tiles - gTiles - launchList.filter((i) => i.id === "gedit").length;
     const groups = new Set(launchList.map((i) => i.group)).size;
-    const h = rows * 37 + (groups - 1) * 9 + (tiles ? 30 + Math.ceil(tiles / 4) * 72 : 0) + 24;
+    const h = rows * 37 + (groups - 1) * 9 + (tiles ? 30 + Math.ceil(tiles / 4) * 72 : 0) + (gTiles ? 34 + Math.ceil(gTiles / 4) * 72 + gRoom : 0) + 24;
     const at = launcherAt(r, window.innerWidth, window.innerHeight, LAUNCH_W, Math.min(h, window.innerHeight - 16));
     const next = { ...at, hover, anchor: { left: r.left, right: r.right, top: r.top, bottom: r.bottom } };
     const page = pageRef.current?.getBoundingClientRect();
@@ -1929,6 +1942,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         setPanel(null); setSettingsAt(null); setStore(null); setStartOpen(false);
         return openAppTab(it.coreId);
       case "store": setPanel(null); setSettingsAt(null); setStartOpen(false); openAppTab(STORE_TAB); setStore("overview"); return;
+      // Google apps and recent Google files open as ordinary tabs; Google asks you to sign in if you aren't.
+      case "google":
+      case "gfile":
+        return void (it.url ? go(it.url, true) : undefined);
+      case "gedit": return openSettings("you");
     }
   };
 

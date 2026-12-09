@@ -14,7 +14,7 @@ export interface Pane {
 }
 
 export const PANES: Pane[] = [
-  { id: "you", label: "Profile", words: "you profiles sign-ins accounts spaces setup sync colour name" },
+  { id: "you", label: "Profile", words: "you profiles sign-ins accounts spaces setup sync colour name google apps docs sheets slides drive gmail" },
   { id: "look", label: "Appearance", words: "look make it yours follow lens more options your own your colours frame pages cards text quiet lines texture theme colour color colours dark light auto scheme accent tabs tab position vertical horizontal tab row tab style curved joined compact dynamic merged sidebar pane side left right icons only icon rail width group layout preset address in the pane frame corners gap pinned tabs window buttons title bar density comfortable font type typeface backdrop new tab clock note widgets most used lens mark dither grain buttons raised flat lines now playing chats foot your looks reset" },
   { id: "import", label: "Import", words: "bookmarks history tabs spaces passwords csv chrome edge arc firefox brave opera vivaldi safari bring move switch" },
   { id: "search", label: "Search", words: "search engine address bar suggestions google duckduckgo bing" },

@@ -7,7 +7,7 @@
 // direction of travel; both are instant with reduced motion (src/ui/motion handles that).
 import { LensLogo } from "./LensLogo";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, KeyRound, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, KeyRound, LayoutGrid, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
 import { TrafficLights } from "../components/TrafficLights";
 import { useIcon } from "./icons";
 import { LensCloud } from "../presence/LensCloud";
@@ -385,6 +385,14 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
               ) : null}
             </div>
             {pwError ? <p className="lb-setup-sub is-warn" role="status">{pwError}</p> : null}
+            <label className="lb-setup-switch is-google" data-reveal>
+              <span className="lb-setup-switch-icon" aria-hidden><LayoutGrid size={20} /></span>
+              <span>
+                <b>Signed in to Google? Open your Google apps from +</b>
+                <span className="lb-setup-sub">Optional. Docs, Sheets, Slides, Drive, Gmail and Calendar under +, each in a tab. Lens never signs in for you or reads your files. Settings › Profile changes it.</span>
+              </span>
+              <button type="button" role="switch" aria-checked={draft.googleApps} aria-label="Google apps in the + list" data-weight="medium" className={`lb-setup-toggle${draft.googleApps ? " is-on" : ""}`} onClick={() => set({ googleApps: !draft.googleApps })} />
+            </label>
             {!draft.passwordsFile ? (
               <details className="lb-setup-pw-how" data-reveal>
                 <summary>Where do I find the file?</summary>

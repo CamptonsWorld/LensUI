@@ -66,6 +66,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `app.element.io` | Messages hub web app | When you open it |
 | `app.slack.com` | Messages hub web app | When you open it |
 | `bsky.app` | Bluesky post links | When you open a post |
+| `calendar.google.com` | Lens Browser + list: Google Calendar tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `campton.live` | Settings › Help & Feedback › About Lens: the founder's website | Only when you click the campton.live button |
 | `camptonsworld.github.io` | Lens website | When you click |
 | `chat.google.com` | Messages hub web app | When you open it |
@@ -77,13 +78,17 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `developer.mozilla.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `developer.spotify.com` | Make a Spotify app ID | When you click |
 | `discord.com` | Messages hub web app | When you open it |
+| `docs.google.com` | Lens Browser + list: Google Docs, Sheets, Slides and Forms tiles and recent files | Only with Google apps on (Settings › Profile, off by default) and when you click |
+| `drive.google.com` | Lens Browser + list: Google Drive tile and recent Drive files | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `gemini.google.com` | Lens Browser + menu: Ask with Gemini (opens Gemini in a tab, signed in as you) | When you click |
 | `hn.algolia.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `images.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `kagi.com` | Search engine choice and !bang shortcuts in Lens Browser | When you search with it chosen, or type its bang and press Enter |
+| `keep.google.com` | Lens Browser + list: Google Keep tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `listen.tidal.com` | Lens Music playlists: Open searches TIDAL for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `mail.google.com` | Messages hub web app | When you open it |
+| `meet.google.com` | Lens Browser + list: Google Meet tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `messages.google.com` | Messages hub web app | When you open it |
 | `music.amazon.com` | Lens Music playlists: Open searches Amazon Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `music.apple.com` | Lens Music playlists: Open searches Apple Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
@@ -94,6 +99,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `open.spotify.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
+| `photos.google.com` | Lens Browser + list: Google Photos tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
 | `soundcloud.com` | Lens Music playlists: Open searches SoundCloud for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `sourceforge.net` | Equalizer APO download page | When you click |
