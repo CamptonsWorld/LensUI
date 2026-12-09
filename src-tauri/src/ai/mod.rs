@@ -713,18 +713,25 @@ pub const MAX_ROUNDS: usize = 6;
 /// Lens Magic can explain any part of Lens by its real name. docs/plans/guide-and-tutorial.md.
 pub const FEATURE_MAP: &str = include_str!("feature_map.md");
 
-/// The feature map without its generated-file comment, and without Desktop pet while Pets are
-/// hidden (`crate::pets::available`), so Lens Magic never sends people looking for it.
+/// The feature map without its generated-file comment, and without Desktop pet or Lens Arcade
+/// while they are hidden (`crate::pets::available`, `commands::mobile::arcade_available`), so Lens
+/// Magic never sends people looking for them.
 pub(crate) fn feature_map_text() -> String {
     let t = FEATURE_MAP.trim();
     let t = match t.strip_prefix("<!--").and_then(|r| r.split_once("-->")) {
         Some((_, rest)) => rest.trim(),
         None => t,
     };
-    if crate::pets::available() {
+    let pets = crate::pets::available();
+    let arcade = crate::commands::mobile::arcade_available();
+    if pets && arcade {
         return t.to_string();
     }
-    t.lines().filter(|l| !l.starts_with("- Desktop pet:")).collect::<Vec<_>>().join("\n")
+    t.lines()
+        .filter(|l| pets || !l.starts_with("- Desktop pet:"))
+        .filter(|l| arcade || !l.starts_with("- Lens Arcade:"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub fn system_prompt(tools: bool, extra: &str) -> String {

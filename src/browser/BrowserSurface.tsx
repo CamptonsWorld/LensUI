@@ -843,7 +843,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   useEffect(() => {
     if (initial) return;
     const pending = takePendingStore();
-    if (pending) setStore(pending);
+    if (pending) setStore(isStoreSection(pending) ? pending : "overview");
     const un = listen<{ section?: unknown }>(STORE_EVENT, (e) => {
       const section = e.payload?.section;
       setChatView(null);

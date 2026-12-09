@@ -6,6 +6,7 @@ import type { PageProps } from "./common";
 import { EVENT_MOBILE, mobile, seenLine, type MobileInfo } from "../../mobile/api";
 import { encodeQr, qrSvg } from "../../music/qr";
 import "./mobilePage.css";
+import { ARCADE_ON } from "../../features";
 import { oops, quiet } from "../../ui/oops";
 
 /** The pairing QR as an image (generated on this PC; nothing is fetched). */
@@ -17,7 +18,7 @@ function qrDataUrl(text: string): string | null {
   }
 }
 
-/** Lens › Lens Mobile: the phone companion and the Lens Arcade. Camera gestures live on Hands-free. */
+/** Lens › Lens Mobile: the phone companion and the Lens Arcade (hidden unless ARCADE_ON). Camera gestures live on Hands-free. */
 export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig }) => {
   const m = config.mobile ?? { enabled: false, level: "full" };
   const gesturesOn = !!(config.gestures as { enabled?: boolean } | undefined)?.enabled;
@@ -64,12 +65,12 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
           <Toggle label="Lens Mobile" checked={!!info?.on} onChange={turn} />
         </HeroTile>
         <HeroTile icon={<Hand size={15} aria-hidden />} label="Camera gestures" value={gesturesOn ? "On, in Hands-free" : "In Hands-free"} active={gesturesOn} onClick={() => emit("lens://settings-tab", "handsfree#gestures").catch(oops("open Hands-free"))} />
-        <HeroTile icon={<Gamepad2 size={15} aria-hidden />} label="Lens Arcade" value="3 games" onClick={() => mobile.openArcade().catch(oops("open Lens Arcade"))} />
+        {ARCADE_ON && <HeroTile icon={<Gamepad2 size={15} aria-hidden />} label="Lens Arcade" value="3 games" onClick={() => mobile.openArcade().catch(oops("open Lens Arcade"))} />}
       </Hero>
 
       <Section id="phone" title="Lens Mobile" summary={info?.on ? `On at ${info.address}` : "Off"} forceOpen={section === "phone"}>
         <div className="lmob-intro" data-guide-id="mobile.phone">
-          See and use this PC from your phone: your desktop live, a chat with Lens, and your agents' requests to allow or stop. It's a trackpad, keyboard, remote and game controller too. Nothing to install: scan a code and your phone opens Lens Mobile in its browser, over your home Wi-Fi. Nothing goes through the internet.
+          See and use this PC from your phone: your desktop live, a chat with Lens, and your agents' requests to allow or stop. It's a trackpad, keyboard and remote too{ARCADE_ON ? ", and a game controller" : ""}. Nothing to install: scan a code and your phone opens Lens Mobile in its browser, over your home Wi-Fi. Nothing goes through the internet.
         </div>
         <Row label="Lens Mobile" desc={info?.on ? `A phone icon shows in the Top Bar while it's on. ${phones.length ? "" : "Pair a phone below."}` : "Off. Nothing is served until you turn it on."}>
           <Toggle label="Lens Mobile" checked={!!info?.on} onChange={turn} />
@@ -155,6 +156,8 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
         )}
       </Section>
 
+      {/* Hidden for now with its way back: build with LENS_ARCADE=1 (src/features.ts). */}
+      {ARCADE_ON && (
       <Section id="arcade" title="Lens Arcade" summary="Star Catcher, Paddle Duel, Lens Says" forceOpen={section === "arcade"}>
         <div className="lmob-intro" data-guide-id="mobile.arcade">
           Small games for the big screen. Play with a phone (Lens Mobile › Play), with your hand, or with the keyboard. Friends join from their own phones.
@@ -173,6 +176,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
           ))}
         </div>
       </Section>
+      )}
     </>
   );
 };

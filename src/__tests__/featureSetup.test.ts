@@ -1,5 +1,6 @@
 // Feature setups (src/setup/feature/flows.ts): the pages, what Finish writes, and that Skip puts
 // voice back as it was. Plus the gestures window's fixes that can be checked without a camera.
+import { ARCADE_ON } from "../features";
 import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
@@ -43,7 +44,7 @@ describe("camera gestures setup", () => {
     const d = { when: "games" as const, sensitivity: 4, flip: true, hints: false, camera: "", calibration: null, alwaysLooking: true };
     const p = gesturePatch({ enabled: false, when: "media", sensitivity: 3, off: ["point"], map: { pinch: "mute" } }, d);
     expect(p).toMatchObject({ enabled: true, setupDone: true, when: "games", sensitivity: 4, flip: true, hints: false, off: ["point"], map: { pinch: "mute" }, alwaysLooking: true, calibration: null });
-    expect(gestureSummary(d)).toContain("Camera may be on: Only in games");
+    expect(gestureSummary(d)).toContain(`Camera may be on: ${ARCADE_ON ? "Only in games" : "Only in Practice"}`);
     expect(gestureSummary(d)).toContain("Start with: Always looking");
   });
 

@@ -8,6 +8,7 @@ import type { SlidePage } from "./SetupSlides";
 import { DEFAULT_MAP, actionFor, action, sensitivityWord, type GestureSettings, type RemapId } from "../../gestures/catalog";
 import type { Calibration } from "../../gestures/classify";
 import type { VoiceConfig } from "../../voice/contract";
+import { ARCADE_ON } from "../../features";
 
 // ------------------------------------------------------------------------------- gestures
 
@@ -93,7 +94,10 @@ function validCalibration(c: Calibration | null | undefined): Calibration | null
 
 export const WHEN_CHOICES: readonly { id: When; label: string; line: string }[] = [
   { id: "media", label: "While media plays", line: "The camera opens only while music or a video plays. Good for pausing and skipping from the sofa." },
-  { id: "games", label: "Only in games", line: "The camera opens only in the Lens Arcade and Practice." },
+  // While the Arcade is hidden (src/features.ts) "games" means Practice alone, and says so.
+  ARCADE_ON
+    ? { id: "games", label: "Only in games", line: "The camera opens only in the Lens Arcade and Practice." }
+    : { id: "games", label: "Only in Practice", line: "The camera opens only in Practice." },
   { id: "always", label: "Always", line: "The camera is on whenever you're signed in and the PC is unlocked. The camera chip shows the whole time." },
 ];
 

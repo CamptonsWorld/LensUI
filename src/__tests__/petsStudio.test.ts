@@ -287,7 +287,7 @@ describe("Pets stay hidden until they ship", () => {
     expect(GUIDE_INDEX.entries.some((e) => e.target?.tab === "pets" || e.source === "docs/PETS.md" || e.source === "docs/pet.md")).toBe(false);
     // The same filter, with the flag on, gives everything back.
     const raw = JSON.parse(readFileSync(new URL("../guide/index.json", import.meta.url), "utf8"));
-    expect(withoutHidden(raw, true)).toBe(raw);
+    expect(withoutHidden(raw, true, true)).toBe(raw);
     expect(withoutHidden(raw, false).entries.length).toBe(GUIDE_INDEX.entries.length);
     expect(raw.entries.some((e: { target?: { tab?: string } }) => e.target?.tab === "pets")).toBe(true);
   });

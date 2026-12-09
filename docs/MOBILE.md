@@ -28,6 +28,9 @@ A short tour runs the first time; the settings sheet (the gear) can run it again
 
 ## Lens Arcade
 
+> **Hidden for now** (2026-12-09). Builds without `LENS_ARCADE=1` leave out every way in, the phone's Play tab
+> included. How to test it and bring it back: [plans/lens-mobile-control.md §7](plans/lens-mobile-control.md).
+
 Three small games on the PC screen, played with a phone's **Play** tab, your hand in front of the camera (when camera gestures are on), or the keyboard (arrows / WASD, Space = A). Open it from Settings › Lens Mobile › Lens Arcade or from the phone's Play tab.
 
 - **Star Catcher**: catch the stars, dodge the rocks. Up to four ships, one per player.
