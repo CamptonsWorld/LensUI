@@ -22,6 +22,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Selection bar on web pages.** The bar never appeared after selecting text on a web page (Lens
   Browser, Chrome, Edge and apps built like them). Lens asked the wrong part of the page for the
   selection. Not yet checked on a real PC.
+- **Window buttons on apps like Steam.** Lens's window buttons no longer sit over an app's own
+  buttons when the app draws them itself without telling Windows where they are (Steam): those
+  apps keep their own. The buttons are never wider than the app's own, so they no longer cover a
+  menu or account button beside them, and they no longer take a colour from something beside them
+  (Steam's green account button). Where the colour keeps failing to match, the window keeps its
+  own buttons until it changes size.
 
 ## [0.7.0] - 2026-12-09
 

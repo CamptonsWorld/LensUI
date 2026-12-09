@@ -254,6 +254,20 @@ before a drag), so it never appears in a colour the title bar is only passing th
 `PrintWindow` was tried first and dropped: Chromium and Electron hand back a black or stale picture,
 which is why Chrome, Edge and VS Code got no buttons (or dark ones) in the first CI run.
 
+### When an app's title bar can't take Lens's buttons, the app keeps its own
+
+Reported 2026-12-09 on Steam: the buttons were too big, covered some of Steam's own controls and
+came out in the wrong colour. Where Lens can tell the colour or the fit is off, it now leaves the
+window's own buttons alone. Four rules (pure parts unit-tested in `caption_track.rs` and
+`caption_paint.rs`; the engine in `win_caption_engine.rs`):
+
+| Rule | Why (what Steam showed, CAMPTOP, 96 DPI) |
+|---|---|
+| **The app must say where its buttons are.** An app-drawn title bar gets Lens's buttons only when `WM_NCHITTEST` answers min/max/close over its own buttons (`caption_paint::probe_caption_buttons` finds them). Chrome, Edge, Firefox and Electron's built-in buttons do. | Steam (class `SDL_app`) draws its buttons and answers "client" over them. Lens fell back to the standard 138 px overlay and sat over Steam's buttons plus the strip beside them. |
+| **Never wider than the app's own buttons.** Narrower buttons shrink the overlay to their width; under 70 % of the standard width (dots too small, or a window with fewer than three buttons) the window keeps its own (`caption_paint::fit_width`). Wider ones still get padding (`pad_for`). | The old rule only ever grew the overlay. |
+| **The colour beside must be under the buttons too.** A plain strip beside the buttons names the row's colour only when it is a near shade of the colour under the buttons (`BESIDE_SHADE`, 32) or covers a fair share of that row (`BESIDE_SHARE`); otherwise the read fails and Windows' or the app's buttons show (`caption_track::row_colour`). | Steam's green account button (#3A4E1A) sits right beside its buttons on a #181D25 bar; Lens painted the green. |
+| **Keeps failing: give up.** For a guessed (sampled) colour, reads that find a title bar Lens can't match count like a known colour's mismatches (`caption_known::Check`): three in a row over 1.5 s and the window keeps its own buttons until it changes size or a setting changes (`SAMPLE_CHECKS`). | The dots no longer come and go in a wrong colour. |
+
 ### Window buttons never trail their window
 
 The buttons are Lens's own small window over another app's title bar, and Windows never moves two
