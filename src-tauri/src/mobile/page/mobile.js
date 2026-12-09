@@ -563,7 +563,7 @@
     var box = $("lyrlines");
     box.textContent = "";
     box.classList.toggle("plain", !lyr.synced);
-    lyr.lines.forEach(function (l) { box.appendChild(el("p", "", l[1] || "·")); });
+    lyr.lines.forEach(function (l) { box.appendChild(el("p", "", l[1] || "\u00b7")); });
     $("lyrnote").textContent = m.instrumental ? "This one has no words." : lyr.lines.length ? (m.from === "lrclib" ? "Lyrics from LRCLIB" : "") : (m.note || "No lyrics found for this song.");
     lyricTick();
   }
