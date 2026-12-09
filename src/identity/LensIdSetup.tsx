@@ -29,8 +29,12 @@ export interface LensIdSetupProps {
   onClose: () => void;
   /** What the person was about to do, for the first line ("to post on Lens Forum"). */
   reason?: string;
-  /** For the parity scenes: act without the identity core. */
-  demo?: { create: (name: string, picture: Picture | null) => IdentityStatus };
+  /**
+   * A host with no identity core on a PC. The parity scenes pass a pretend `create`. The website
+   * (tools/site/live/webid.ts) makes a real Lens ID whose key is kept in the browser, and says so
+   * with `where: "browser"`.
+   */
+  demo?: { create: (name: string, picture: Picture | null) => IdentityStatus | Promise<IdentityStatus>; card?: () => Promise<string>; where?: "browser" };
 }
 
 export const LensIdSetup: React.FC<LensIdSetupProps> = ({ status, onStatus, onClose, reason, demo }) => {
@@ -68,7 +72,7 @@ export const LensIdSetup: React.FC<LensIdSetupProps> = ({ status, onStatus, onCl
     setNote(null);
     try {
       let next: IdentityStatus;
-      if (demo) next = demo.create(clean, picture);
+      if (demo) next = await demo.create(clean, picture);
       else {
         if (!has) await invoke<IdentityStatus>("identity_create", { name: clean, deviceName: null });
         next = await invoke<IdentityStatus>("identity_profile_set", { changes: { name: clean, picture } });
@@ -85,7 +89,7 @@ export const LensIdSetup: React.FC<LensIdSetupProps> = ({ status, onStatus, onCl
 
   const saveCard = async () => {
     try {
-      const text = demo ? "{}" : await invoke<string>("identity_card");
+      const text = demo ? ((await demo.card?.()) ?? "{}") : await invoke<string>("identity_card");
       const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
@@ -98,6 +102,7 @@ export const LensIdSetup: React.FC<LensIdSetupProps> = ({ status, onStatus, onCl
     }
   };
 
+  const web = demo?.where === "browser";
   const title = locked ? "Your Lens ID is locked" : made ? "This is you" : has ? "Your Lens ID" : "Make your Lens ID";
   return (
     <div className="li-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -115,9 +120,9 @@ export const LensIdSetup: React.FC<LensIdSetupProps> = ({ status, onStatus, onCl
               <span className="li-card-text"><b>{clean}</b><i>{status?.shortId ?? ""}</i></span>
             </div>
             <ul className="li-facts">
-              <li><b>It lives on this PC.</b> Windows keeps the key locked to your account.</li>
+              {web ? <li><b>It lives in this browser.</b> If you clear this site's data it is gone, and nobody can bring it back.</li> : <li><b>It lives on this PC.</b> Windows keeps the key locked to your account.</li>}
               <li><b>Your ID card is safe to share.</b> It is how people add you. Save a copy now if you like.</li>
-              <li><b>Moving to a new PC comes later.</b> Until then, this PC is where you sign in.</li>
+              {web ? <li><b>Lens on your PC has its own Lens ID.</b> Joining the two comes later.</li> : <li><b>Moving to a new PC comes later.</b> Until then, this PC is where you sign in.</li>}
             </ul>
             <div className="li-row">
               <span className="li-hint" role="status">{note ?? "You can change your name and picture any time."}</span>
@@ -133,8 +138,8 @@ export const LensIdSetup: React.FC<LensIdSetupProps> = ({ status, onStatus, onCl
               <>
                 <p>{reason ? `You need a Lens ID ${reason}. ` : ""}A Lens ID is you, across everything in Lens. It is made here, in a second.</p>
                 <ul className="li-facts">
-                  <li><b>No email, no password.</b> A key on this PC is the account.</li>
-                  <li><b>People see your name and picture.</b> Nothing else about you or your PC.</li>
+                  <li><b>No email, no password.</b> {web ? "A key kept in this browser is the account." : "A key on this PC is the account."}</li>
+                  <li><b>People see your name and picture.</b> {web ? "Nothing else about you." : "Nothing else about you or your PC."}</li>
                   <li><b>Nothing goes online by making it.</b> It is used only where you choose to sign in.</li>
                 </ul>
               </>
