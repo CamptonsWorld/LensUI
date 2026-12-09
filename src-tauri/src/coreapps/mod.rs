@@ -104,6 +104,15 @@ pub const APPS: &[CoreApp] = &[
         size: (900.0, 640.0),
         glyph: "M6 4h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2z",
     },
+    // Lens Forum: hidden until the Lens server is live (src/features.ts COMMUNITY_ON); the entry
+    // is here so its window, pin and icon exist the moment the flag is on.
+    CoreApp {
+        id: "forum",
+        title: "Lens Forum",
+        names: &["lens forum", "the lens forum", "lens community"],
+        size: (1120.0, 760.0),
+        glyph: "M4 5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 3v-3H4zM20 9v7h-1.5v3l-3-3H12",
+    },
 ];
 
 /// Dock pins for core apps use this pseudo-path ("lens-app:timer"); `launch_app_cmd` opens the

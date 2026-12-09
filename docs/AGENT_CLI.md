@@ -39,6 +39,9 @@ line is a thin client of it.
 | `lens browse submit N` | `lens_browser_act` | Submit; **always** shows Lens's approval card |
 | `lens browse screenshot` | `lens_browser_screenshot` | Saves a PNG under `%APPDATA%\LensUI\cli\shots` (20 kept) and prints the path |
 | `lens browse transcript` | `lens_browser_transcript` | The video's captions |
+| `lens browse reload [--hard]` | `lens_browser_reload` | Load the page again and wait for it; `--hard` skips the cache |
+| `lens browse console [--errors] [--limit N]` | `lens_browser_console` | The page's recent console lines and uncaught errors (the page keeps 200) |
+| `lens browse split <url or words>` | `lens_browser_split` | Open a page beside this one, side by side |
 | `lens computer windows` | `lens_windows` | Open windows |
 | `lens computer focus <id>` / `window <id> <action>` | `lens_window_action` | Focus, minimise, maximise, restore, close (asks), pin |
 | `lens computer do <action> key=value…` | Lens desktop actions | The actions Lens's MCP offers (e.g. `focus_app name=Spotify`) |

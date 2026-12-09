@@ -145,6 +145,9 @@ fn place_panel(app: &AppHandle, display: usize) {
 /// Opens the Pet lab on `display` (default: a display other than Lens's, else Lens's own).
 #[tauri::command]
 pub(crate) fn pet_lab_open(app: AppHandle, state: tauri::State<crate::app::AppState>, display: Option<usize>) -> LabState {
+    if !super::available() {
+        return state_of(&app);
+    }
     let (list, main) = super::win::display_list(&app);
     let pick = display.filter(|i| *i < list.len()).unwrap_or_else(|| if list.len() > 1 { (main + 1) % list.len() } else { main });
     let map = lab().map(|l| l.map).unwrap_or(true);
@@ -215,6 +218,9 @@ pub(crate) fn pet_notify_sample(app: AppHandle) {
 #[tauri::command(async)]
 pub(crate) fn pet_do(app: AppHandle, r#move: String) -> Result<String, String> {
     crate::blocking::block_here(|| {
+        if !super::available() {
+            return Err(super::HIDDEN.to_string());
+        }
         send_move(&app, &r#move).map(str::to_string)
     })
 }

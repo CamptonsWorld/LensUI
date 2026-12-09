@@ -135,6 +135,8 @@ All new fields are `#[serde(default)]`, so older `state.json` files still load.
 
 Main's newer foot won the merge (PR 59: profile, start page, Lens Store, downloads while waiting, settings, in the Obsidian look of frameLook.css), so PR 49's foot restyle (footKeys.css, the Ask Lens row and the profile row) was dropped; the foot's own look pass is another agent's (ask 13). This pass fixes the profile key: it opened the space menu at the top left; it now opens the profile page (Settings › Profile), and stays pressed while that page is open. The gear stays pressed while any other section is open.
 
+**2026-12-08, the gear (docs/plans/settings-overhaul.md).** The settings gear is always on screen: first at the bottom left of the left pane in every shape of it (full foot, the slim row when the foot's other keys are off, the icon rail, the floating peek), and in the top row before the window buttons when no pane is on show (tabs on top, or the pane tucked away). The pane's top-right gear is gone, so there is one gear, not two. Settings are saved as changes (`browser_settings_patch`, `src/browser/settingsSave.ts`), never as a whole copy.
+
 ## 7. Waves
 
 - **Wave 1 (PR 49):** the settings page and all panes above, every switch wired; tests.

@@ -1,0 +1,3456 @@
+{
+ "note": "Made by tools/site/forum-snapshot.mjs from the forum rig's sample topics. Not real people or posts.",
+ "now": 1796835600000,
+ "answers": {
+  "/forum/boards": [
+   {
+    "id": "news",
+    "name": "Announcements",
+    "about": "What's new in Lens, from the people who make it.",
+    "position": 0,
+    "kind": "announce",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796155200000,
+    "canPost": false
+   },
+   {
+    "id": "help",
+    "name": "Help",
+    "about": "Something not working, or not sure how? Ask here.",
+    "position": 1,
+    "kind": "qa",
+    "min_role": "member",
+    "topics": 3,
+    "last_post_at": 1796260020000,
+    "canPost": false
+   },
+   {
+    "id": "desks",
+    "name": "Show your desk",
+    "about": "Your desktop, your way. Show it.",
+    "position": 2,
+    "kind": "open",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796193480000,
+    "canPost": false
+   },
+   {
+    "id": "themes",
+    "name": "Themes and looks",
+    "about": "Packs, finishes, layouts and chat themes to share.",
+    "position": 3,
+    "kind": "open",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796205120000,
+    "canPost": false
+   },
+   {
+    "id": "plugins",
+    "name": "Plugins and apps",
+    "about": "Making things for Lens.",
+    "position": 4,
+    "kind": "open",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796227140000,
+    "canPost": false
+   },
+   {
+    "id": "ideas",
+    "name": "Ideas",
+    "about": "What Lens should do next. Polls welcome.",
+    "position": 5,
+    "kind": "open",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796182260000,
+    "canPost": false
+   },
+   {
+    "id": "browser",
+    "name": "Lens Browser",
+    "about": "Everything about the browser.",
+    "position": 6,
+    "kind": "qa",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796237940000,
+    "canPost": false
+   },
+   {
+    "id": "lounge",
+    "name": "Lounge",
+    "about": "Anything else, kindly.",
+    "position": 7,
+    "kind": "open",
+    "min_role": "member",
+    "topics": 1,
+    "last_post_at": 1796259540000,
+    "canPost": false
+   }
+  ],
+  "/forum/topics": {
+   "topics": [
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    },
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?sort=latest": {
+   "topics": [
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    },
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?sort=latest&view=unanswered": {
+   "topics": [
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=news&sort=latest": {
+   "topics": [
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=help&sort=latest": {
+   "topics": [
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=desks&sort=latest": {
+   "topics": [
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=themes&sort=latest": {
+   "topics": [
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=plugins&sort=latest": {
+   "topics": [
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=ideas&sort=latest": {
+   "topics": [
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=browser&sort=latest": {
+   "topics": [
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=lounge&sort=latest": {
+   "topics": [
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?sort=top": {
+   "topics": [
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    },
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?sort=top&view=unanswered": {
+   "topics": [
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=news&sort=top": {
+   "topics": [
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=help&sort=top": {
+   "topics": [
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=desks&sort=top": {
+   "topics": [
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=themes&sort=top": {
+   "topics": [
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=plugins&sort=top": {
+   "topics": [
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=ideas&sort=top": {
+   "topics": [
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=browser&sort=top": {
+   "topics": [
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=lounge&sort=top": {
+   "topics": [
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?sort=new": {
+   "topics": [
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    },
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    },
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?sort=new&view=unanswered": {
+   "topics": [
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=news&sort=new": {
+   "topics": [
+    {
+     "id": 1,
+     "board": "news",
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "title": "Lens 0.7 is close: what's in it",
+     "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "last_post_at": 1796155200000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": true,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "tags": [
+      "release"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=help&sort=new": {
+   "topics": [
+    {
+     "id": 9,
+     "board": "help",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Night colours don't switch back in the morning",
+     "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "last_post_at": 1796248740000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "colour"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 6,
+     "board": "help",
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "title": "Can Lens Music follow the screen I'm on?",
+     "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "last_post_at": 1796260020000,
+     "replies": 2,
+     "likes": 1,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "tags": [
+      "music"
+     ],
+     "hasPoll": false,
+     "solved": false
+    },
+    {
+     "id": 2,
+     "board": "help",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+     "created": 1796166420000,
+     "last_post_at": 1796168520000,
+     "replies": 5,
+     "likes": 7,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 5,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [
+      "dock",
+      "displays"
+     ],
+     "hasPoll": false,
+     "solved": true
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=desks&sort=new": {
+   "topics": [
+    {
+     "id": 4,
+     "board": "desks",
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "last_post_at": 1796193480000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "tags": [
+      "showcase"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=themes&sort=new": {
+   "topics": [
+    {
+     "id": 5,
+     "board": "themes",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "Paper Lantern: a warm light look for long days",
+     "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "last_post_at": 1796205120000,
+     "replies": 2,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [
+      "light",
+      "lenstheme"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=plugins&sort=new": {
+   "topics": [
+    {
+     "id": 7,
+     "board": "plugins",
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "last_post_at": 1796227140000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "tags": [
+      "shelf"
+     ],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=ideas&sort=new": {
+   "topics": [
+    {
+     "id": 3,
+     "board": "ideas",
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "title": "Should the Bar show the weather by default?",
+     "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "last_post_at": 1796182260000,
+     "replies": 1,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "tags": [
+      "bar"
+     ],
+     "hasPoll": true,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=browser&sort=new": {
+   "topics": [
+    {
+     "id": 8,
+     "board": "browser",
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "last_post_at": 1796237940000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics?board=lounge&sort=new": {
+   "topics": [
+    {
+     "id": 10,
+     "board": "lounge",
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "title": "What's on your second screen right now?",
+     "excerpt": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "last_post_at": 1796259540000,
+     "replies": 0,
+     "likes": 0,
+     "views": 0,
+     "pinned": false,
+     "locked": false,
+     "solved_post": 0,
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "tags": [],
+     "hasPoll": false,
+     "solved": false
+    }
+   ],
+   "next": null
+  },
+  "/forum/topics/1": {
+   "topic": {
+    "id": 1,
+    "board": "news",
+    "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+    "title": "Lens 0.7 is close: what's in it",
+    "excerpt": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake. The full list is in the notes. Tell us what breaks.",
+    "created": 1796155200000,
+    "last_post_at": 1796155200000,
+    "first_post": 1,
+    "replies": 0,
+    "likes": 0,
+    "views": 0,
+    "pinned": true,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Campton",
+    "author_short": "lens:W3TQ-JD5H",
+    "author_role": "maker",
+    "tags": [
+     "release"
+    ],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 1,
+     "topic": 1,
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "body": "Liquid glass, six desktop layouts, a setup that covers everything, and the Dock no longer flickers on wake.\n\nThe full list is in the notes. Tell us what breaks.",
+     "created": 1796155200000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/6": {
+   "topic": {
+    "id": 6,
+    "board": "help",
+    "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+    "title": "Can Lens Music follow the screen I'm on?",
+    "excerpt": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+    "created": 1796215920000,
+    "last_post_at": 1796260020000,
+    "first_post": 15,
+    "replies": 2,
+    "likes": 1,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Orion",
+    "author_short": "lens:5WJ4-JXJE",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#0e7490"
+    },
+    "tags": [
+     "music"
+    ],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 15,
+     "topic": 6,
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "body": "The music pill stays on screen one. I'd like it to move with the window I'm using.",
+     "created": 1796215920000,
+     "reactions": []
+    },
+    {
+     "id": 16,
+     "topic": 6,
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "body": "@Orion not yet, but **Settings › Music › Show on** lets you pin it to any one screen.",
+     "created": 1796216340000,
+     "reactions": [
+      {
+       "kind": "thanks",
+       "n": 1,
+       "mine": false
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "topic": 6,
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "body": "Following the active screen is on the list for after 0.7.",
+     "created": 1796260020000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/10": {
+   "topic": {
+    "id": 10,
+    "board": "lounge",
+    "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+    "title": "What's on your second screen right now?",
+    "excerpt": "Mine: the Monitor app and a very long playlist.",
+    "created": 1796259540000,
+    "last_post_at": 1796259540000,
+    "first_post": 20,
+    "replies": 0,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Tal Reyes",
+    "author_short": "lens:38AC-JRX8",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#15803d"
+    },
+    "tags": [],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 20,
+     "topic": 10,
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "body": "Mine: the Monitor app and a very long playlist.",
+     "created": 1796259540000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/9": {
+   "topic": {
+    "id": 9,
+    "board": "help",
+    "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+    "title": "Night colours don't switch back in the morning",
+    "excerpt": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+    "created": 1796248740000,
+    "last_post_at": 1796248740000,
+    "first_post": 19,
+    "replies": 0,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Juno Park",
+    "author_short": "lens:RM4H-JPCH",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#db2777"
+    },
+    "tags": [
+     "colour"
+    ],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 19,
+     "topic": 9,
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "body": "Stays warm until I toggle it by hand. Location is off, schedule is 21:00 to 07:00.",
+     "created": 1796248740000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/8": {
+   "topic": {
+    "id": 8,
+    "board": "browser",
+    "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+    "title": "Lens Browser: tabs as apps is the best idea in here",
+    "excerpt": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+    "created": 1796237940000,
+    "last_post_at": 1796237940000,
+    "first_post": 18,
+    "replies": 0,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Rhea Okafor",
+    "author_short": "lens:KRGX-6464",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#2563eb"
+    },
+    "tags": [],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 18,
+     "topic": 8,
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "body": "Pinned my mail and calendar as apps. They finally feel like programs, not tabs.",
+     "created": 1796237940000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/7": {
+   "topic": {
+    "id": 7,
+    "board": "plugins",
+    "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+    "title": "A plugin that turns the Shelf into a clipboard ring",
+    "excerpt": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+    "created": 1796227140000,
+    "last_post_at": 1796227140000,
+    "first_post": 17,
+    "replies": 0,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Mori",
+    "author_short": "lens:A6WE-QZ2V",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#7c3aed"
+    },
+    "tags": [
+     "shelf"
+    ],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 17,
+     "topic": 7,
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "body": "Early, but it works: every copy lands on the Shelf, newest first. Source and notes inside.",
+     "created": 1796227140000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/5": {
+   "topic": {
+    "id": 5,
+    "board": "themes",
+    "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+    "title": "Paper Lantern: a warm light look for long days",
+    "excerpt": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte. Drop the .lenstheme on the Dock to try it; Undo puts your own look back.",
+    "created": 1796204280000,
+    "last_post_at": 1796205120000,
+    "first_post": 12,
+    "replies": 2,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Tal Reyes",
+    "author_short": "lens:38AC-JRX8",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#15803d"
+    },
+    "tags": [
+     "light",
+     "lenstheme"
+    ],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 12,
+     "topic": 5,
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "body": "Cream paper, ink text, one soft red for what's on. Works with Liquid and with matte.\n\nDrop the `.lenstheme` on the Dock to try it; Undo puts your own look back.",
+     "created": 1796204280000,
+     "reactions": []
+    },
+    {
+     "id": 13,
+     "topic": 5,
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "body": "The contrast is lovely. Using it at work now.",
+     "created": 1796204700000,
+     "reactions": []
+    },
+    {
+     "id": 14,
+     "topic": 5,
+     "author": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+     "author_name": "Orion",
+     "author_short": "lens:5WJ4-JXJE",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#0e7490"
+     },
+     "body": "Does it carry a chat look too?",
+     "created": 1796205120000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/4": {
+   "topic": {
+    "id": 4,
+    "board": "desks",
+    "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+    "title": "My desk: Bevel 95 with the Linux panel layout",
+    "excerpt": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+    "created": 1796193060000,
+    "last_post_at": 1796193480000,
+    "first_post": 10,
+    "replies": 1,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Ibby",
+    "author_short": "lens:D9AG-8Y11",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#c2410c"
+    },
+    "tags": [
+     "showcase"
+    ],
+    "hasPoll": false,
+    "solved": false,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 10,
+     "topic": 4,
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "body": "Old-school buttons, new-school everything else. The look file is in the Themes board if you want it.",
+     "created": 1796193060000,
+     "reactions": []
+    },
+    {
+     "id": 11,
+     "topic": 4,
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "body": "The caption buttons really sell it.",
+     "created": 1796193480000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/3": {
+   "topic": {
+    "id": 3,
+    "board": "ideas",
+    "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+    "title": "Should the Bar show the weather by default?",
+    "excerpt": "I keep turning it on for every new desk. Curious what everyone else does.",
+    "created": 1796180160000,
+    "last_post_at": 1796182260000,
+    "first_post": 8,
+    "replies": 1,
+    "likes": 0,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 0,
+    "author_name": "Juno Park",
+    "author_short": "lens:RM4H-JPCH",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#db2777"
+    },
+    "tags": [
+     "bar"
+    ],
+    "hasPoll": true,
+    "solved": false,
+    "poll": {
+     "question": "Weather on the Bar from the start?",
+     "choices": [
+      "Yes, on by default",
+      "Offer it in setup",
+      "No, keep the Bar quiet"
+     ],
+     "closes": 1797389760000,
+     "votes": [
+      1,
+      2,
+      1
+     ],
+     "mine": null
+    }
+   },
+   "posts": [
+    {
+     "id": 8,
+     "topic": 3,
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "body": "I keep turning it on for every new desk. Curious what everyone else does.",
+     "created": 1796180160000,
+     "reactions": []
+    },
+    {
+     "id": 9,
+     "topic": 3,
+     "author": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+     "author_name": "Ibby",
+     "author_short": "lens:D9AG-8Y11",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#c2410c"
+     },
+     "body": "Quiet by default, please. Setup already offers it.",
+     "created": 1796182260000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/topics/2": {
+   "topic": {
+    "id": 2,
+    "board": "help",
+    "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+    "title": "Dock hides behind a full-screen game on the second screen",
+    "excerpt": "Since yesterday the Dock stays behind anything full screen on my second monitor. The first screen is fine. - Windows 11 24H2 - Two screens, 150 % and 100 % -…",
+    "created": 1796166420000,
+    "last_post_at": 1796168520000,
+    "first_post": 2,
+    "replies": 5,
+    "likes": 7,
+    "views": 0,
+    "pinned": false,
+    "locked": false,
+    "hidden": 0,
+    "solved_post": 5,
+    "author_name": "Rhea Okafor",
+    "author_short": "lens:KRGX-6464",
+    "author_role": "member",
+    "author_picture": {
+     "kind": "color",
+     "color": "#2563eb"
+    },
+    "tags": [
+     "dock",
+     "displays"
+    ],
+    "hasPoll": false,
+    "solved": true,
+    "poll": null
+   },
+   "posts": [
+    {
+     "id": 2,
+     "topic": 2,
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "body": "Since yesterday the Dock stays **behind** anything full screen on my second monitor. The first screen is fine.\n\n- Windows 11 24H2\n- Two screens, 150 % and 100 %\n- Dock at the bottom, auto-hide off\n\nIs there a setting I missed?",
+     "created": 1796166420000,
+     "reactions": []
+    },
+    {
+     "id": 3,
+     "topic": 2,
+     "author": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+     "author_name": "Mori",
+     "author_short": "lens:A6WE-QZ2V",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#7c3aed"
+     },
+     "body": "Same here, but only when the game runs in *borderless* mode. Real full screen is fine.",
+     "created": 1796166840000,
+     "reactions": [
+      {
+       "kind": "same",
+       "n": 1,
+       "mine": false
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "topic": 2,
+     "author": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+     "author_name": "Rhea Okafor",
+     "author_short": "lens:KRGX-6464",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#2563eb"
+     },
+     "body": "Borderless for me too. Good catch.",
+     "reply_to": 3,
+     "created": 1796167260000,
+     "reactions": []
+    },
+    {
+     "id": 5,
+     "topic": 2,
+     "author": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+     "author_name": "Campton",
+     "author_short": "lens:W3TQ-JD5H",
+     "author_role": "maker",
+     "body": "That's the full-screen guard reading the wrong screen. Until 0.7:\n\n1. Open **Settings › Dock & Bar**\n2. Turn on `Stay above full-screen apps`\n3. Pick the second screen under **Show on**\n\n> Is there a setting I missed?\n\nNo, it's ours. The fix is in the next build.",
+     "created": 1796167680000,
+     "reactions": [
+      {
+       "kind": "helpful",
+       "n": 5,
+       "mine": false
+      },
+      {
+       "kind": "thanks",
+       "n": 1,
+       "mine": false
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "topic": 2,
+     "author": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+     "author_name": "Juno Park",
+     "author_short": "lens:RM4H-JPCH",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#db2777"
+     },
+     "body": "Worked first try. Thank you.",
+     "reply_to": 5,
+     "created": 1796168100000,
+     "reactions": []
+    },
+    {
+     "id": 7,
+     "topic": 2,
+     "author": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+     "author_name": "Tal Reyes",
+     "author_short": "lens:38AC-JRX8",
+     "author_role": "member",
+     "author_picture": {
+      "kind": "color",
+      "color": "#15803d"
+     },
+     "body": "Confirming on three screens as well.",
+     "created": 1796168520000,
+     "reactions": []
+    }
+   ],
+   "answer": null,
+   "next": null,
+   "mine": null
+  },
+  "/forum/members/did%3Akey%3Az6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6": {
+   "member": {
+    "id": "did:key:z6MkrS8yQoDsUJYTxDa3dneqycraW3jzwWdyYFu1uvB5hph6",
+    "short": "lens:W3TQ-JD5H",
+    "name": "Campton",
+    "role": "maker",
+    "created": 1795107600000,
+    "posts": 3,
+    "likes_received": 6,
+    "trust": 2
+   },
+   "recent": [
+    {
+     "id": 1,
+     "title": "Lens 0.7 is close: what's in it",
+     "board": "news",
+     "created": 1796155200000
+    }
+   ],
+   "muted": false
+  },
+  "/forum/members/did%3Akey%3Az6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1": {
+   "member": {
+    "id": "did:key:z6MkoXLPpSvU5DPoqtU4y6Fu6Tv1pbFVwi3K8korQFkQb2P1",
+    "short": "lens:5WJ4-JXJE",
+    "name": "Orion",
+    "role": "member",
+    "created": 1795626000000,
+    "posts": 2,
+    "likes_received": 0,
+    "picture": {
+     "kind": "color",
+     "color": "#0e7490"
+    },
+    "trust": 0
+   },
+   "recent": [
+    {
+     "id": 6,
+     "title": "Can Lens Music follow the screen I'm on?",
+     "board": "help",
+     "created": 1796215920000
+    }
+   ],
+   "muted": false
+  },
+  "/forum/members/did%3Akey%3Az6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9": {
+   "member": {
+    "id": "did:key:z6MkuRdwhVoYcuJTz2quYLPmcdgbue1LtPzR5tgQDA6EmTs9",
+    "short": "lens:A6WE-QZ2V",
+    "name": "Mori",
+    "role": "member",
+    "created": 1794934800000,
+    "posts": 3,
+    "likes_received": 2,
+    "picture": {
+     "kind": "color",
+     "color": "#7c3aed"
+    },
+    "trust": 1
+   },
+   "recent": [
+    {
+     "id": 7,
+     "title": "A plugin that turns the Shelf into a clipboard ring",
+     "board": "plugins",
+     "created": 1796227140000
+    }
+   ],
+   "muted": false
+  },
+  "/forum/members/did%3Akey%3Az6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73": {
+   "member": {
+    "id": "did:key:z6MkpdtZCgp6B9RPqh6TvJvRcJ1MSfx68iVgptoqvsVJAS73",
+    "short": "lens:38AC-JRX8",
+    "name": "Tal Reyes",
+    "role": "member",
+    "created": 1796058000000,
+    "posts": 4,
+    "likes_received": 0,
+    "picture": {
+     "kind": "color",
+     "color": "#15803d"
+    },
+    "trust": 1
+   },
+   "recent": [
+    {
+     "id": 10,
+     "title": "What's on your second screen right now?",
+     "board": "lounge",
+     "created": 1796259540000
+    },
+    {
+     "id": 5,
+     "title": "Paper Lantern: a warm light look for long days",
+     "board": "themes",
+     "created": 1796204280000
+    }
+   ],
+   "muted": false
+  },
+  "/forum/members/did%3Akey%3Az6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP": {
+   "member": {
+    "id": "did:key:z6MkoKhsgeNhM3PQJaCzXweRdbLimsAsuYzx9z6rQYQY79HP",
+    "short": "lens:RM4H-JPCH",
+    "name": "Juno Park",
+    "role": "member",
+    "created": 1795280400000,
+    "posts": 3,
+    "likes_received": 0,
+    "picture": {
+     "kind": "color",
+     "color": "#db2777"
+    },
+    "trust": 1
+   },
+   "recent": [
+    {
+     "id": 9,
+     "title": "Night colours don't switch back in the morning",
+     "board": "help",
+     "created": 1796248740000
+    },
+    {
+     "id": 3,
+     "title": "Should the Bar show the weather by default?",
+     "board": "ideas",
+     "created": 1796180160000
+    }
+   ],
+   "muted": false
+  },
+  "/forum/members/did%3Akey%3Az6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa": {
+   "member": {
+    "id": "did:key:z6Mko6g4fvDHF6VRh2SjDhrmQXJpi2X7LkX8ijD1CdF8BGCa",
+    "short": "lens:KRGX-6464",
+    "name": "Rhea Okafor",
+    "role": "member",
+    "created": 1794243600000,
+    "posts": 4,
+    "likes_received": 0,
+    "picture": {
+     "kind": "color",
+     "color": "#2563eb"
+    },
+    "trust": 1
+   },
+   "recent": [
+    {
+     "id": 8,
+     "title": "Lens Browser: tabs as apps is the best idea in here",
+     "board": "browser",
+     "created": 1796237940000
+    },
+    {
+     "id": 2,
+     "title": "Dock hides behind a full-screen game on the second screen",
+     "board": "help",
+     "created": 1796166420000
+    }
+   ],
+   "muted": false
+  },
+  "/forum/members/did%3Akey%3Az6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5": {
+   "member": {
+    "id": "did:key:z6MktiDXRwqGVU7GQ5FaFmtBG6g4JKUofisxMoqLLwcFpKe5",
+    "short": "lens:D9AG-8Y11",
+    "name": "Ibby",
+    "role": "member",
+    "created": 1795798800000,
+    "posts": 2,
+    "likes_received": 0,
+    "picture": {
+     "kind": "color",
+     "color": "#c2410c"
+    },
+    "trust": 0
+   },
+   "recent": [
+    {
+     "id": 4,
+     "title": "My desk: Bevel 95 with the Linux panel layout",
+     "board": "desks",
+     "created": 1796193060000
+    }
+   ],
+   "muted": false
+  }
+ }
+}

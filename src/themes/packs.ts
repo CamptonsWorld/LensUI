@@ -35,6 +35,9 @@ export interface ThemePack {
    *  the Dock), so this is not applied and not part of how different two packs are; the website's
    *  demo still reads it. */
   dockStyle?: string;
+  /** The desktop layout the pack evokes (src/themes/layouts.ts: "mac", "windows", "windows-classic",
+   *  "linux", "linux-panel"). Offered on the Current theme card with Undo; never applied by the theme. */
+  layout?: string;
   /** One of the six packs shown first in Control Center and the Setup Wizard. */
   recommended?: boolean;
   /** One-line, plain-language summary shown on the pack card. */
@@ -70,7 +73,7 @@ export interface ThemePack {
 export const THEME_PACKS: ThemePack[] = [
   // ---- Core ----
   { id: "obsidian", label: "Obsidian", tier: "Core", accent: "#FAFAFA", accentMode: "custom", tint: 0, radius: 8, iconTheme: "obsidian-squircle", iconShape: "squircle", folderTheme: "obsidian", frameStyle: "obsidian-hairline", controlStyle: "traffic-classic", dockStyle: "floating", recommended: true, description: "Matte black glass with crisp white chrome. The Lens default.", aliases: ["obsidian"] },
-  { id: "windows-mesh", label: "Windows Mesh", tier: "Core", base: "#0D1017", accent: "#2D7D9A", accentMode: "windows", tint: 0.16, radius: 8, iconTheme: "frosted-glass", iconShape: "squircle", folderTheme: "accent", frameStyle: "accent-glow", controlStyle: "traffic-muted", dockStyle: "taskbar", recommended: true, description: "Follows your Windows accent colour on a familiar Windows-dark base.", aliases: ["mesh", "windows mesh"] },
+  { id: "windows-mesh", label: "Windows Mesh", tier: "Core", base: "#0D1017", accent: "#2D7D9A", accentMode: "windows", tint: 0.16, radius: 8, iconTheme: "frosted-glass", iconShape: "squircle", folderTheme: "accent", frameStyle: "accent-glow", controlStyle: "traffic-muted", dockStyle: "taskbar", layout: "windows", recommended: true, description: "Follows your Windows accent colour on a familiar Windows-dark base.", aliases: ["mesh", "windows mesh"] },
   { id: "graphite", label: "Graphite", tier: "Core", base: "#18181C", accent: "#A1A1AA", accentMode: "custom", tint: 0, radius: 10, iconTheme: "monochrome", iconShape: "rounded", folderTheme: "minimal", frameStyle: "none", controlStyle: "minimal-dots", dockStyle: "minimal", description: "Quiet grey, borderless windows and monochrome icons. Nothing shouts.", aliases: ["graphite", "stealth"] },
   { id: "midnight", label: "Midnight", tier: "Core", base: "#050507", accent: "#818CF8", accentMode: "custom", tint: 0, radius: 8, iconTheme: "accent-duotone", iconShape: "squircle", folderTheme: "cobalt", frameStyle: "accent-glow", controlStyle: "traffic-muted", dockStyle: "slim", description: "True-black surfaces with an indigo glow. Easy on OLED screens.", aliases: ["midnight"] },
 
@@ -86,7 +89,7 @@ export const THEME_PACKS: ThemePack[] = [
   { id: "hyprland-neon", label: "Hyprland Neon", tier: "Linux Suite", base: "#0A0C12", accent: "#33CCFF", accentMode: "custom", tint: 0, radius: 14, iconTheme: "accent-duotone", iconShape: "squircle", folderTheme: "neon", frameStyle: "neon", controlStyle: "accent-pills", dockStyle: "split", description: "Tiling-desktop look with glowing cyan borders.", aliases: ["hyprland"] },
 
   // ---- Studio ----
-  { id: "sequoia-frost", label: "Sequoia Frost", tier: "Studio", base: "#1E1E20", accent: "#0A84FF", accentMode: "custom", tint: 0, radius: 14, iconTheme: "native", iconShape: "squircle", folderTheme: "cobalt", frameStyle: "obsidian-hairline", controlStyle: "traffic-classic", dockStyle: "floating", description: "Polished studio dark with system blue, full-colour icons and big corners.", aliases: ["sequoia", "macos"] },
+  { id: "sequoia-frost", label: "Sequoia Frost", tier: "Studio", base: "#1E1E20", accent: "#0A84FF", accentMode: "custom", tint: 0, radius: 14, iconTheme: "native", iconShape: "squircle", folderTheme: "cobalt", frameStyle: "obsidian-hairline", controlStyle: "traffic-classic", dockStyle: "floating", layout: "mac", description: "Polished studio dark with system blue, full-colour icons and big corners.", aliases: ["sequoia", "macos"] },
   { id: "cyberpunk-amber", label: "Cyberpunk Amber", tier: "Studio", base: "#0D0B09", accent: "#FCEE0A", accentMode: "custom", tint: 0, radius: 2, iconTheme: "obsidian-squircle", iconShape: "rounded", folderTheme: "amber", frameStyle: "neon", controlStyle: "accent-pills", dockStyle: "taskbar", description: "Hard edges, electric yellow glow and a sharp taskbar.", aliases: ["cyberpunk"] },
   { id: "solarized-matte", label: "Solarized Matte", tier: "Studio", base: "#002B36", accent: "#2AA198", accentMode: "custom", tint: 0, radius: 8, iconTheme: "monochrome", iconShape: "rounded", folderTheme: "frost", frameStyle: "obsidian-hairline", controlStyle: "traffic-muted", dockStyle: "studio", description: "Classic teal-blue Solarized, matte.", ambient: { scene: "caustics", params: { saturation: 0.7, speed: 0.8 } }, aliases: ["solarized"] },
   { id: "lens-expressive", label: "Lens Expressive", tier: "Studio", base: "#0B0B0E", accent: "#FAFAFA", accentMode: "custom", tint: 0, radius: 20, iconTheme: "obsidian-squircle", iconShape: "circle", folderTheme: "obsidian", frameStyle: "obsidian-hairline", controlStyle: "accent-pills", dockStyle: "islands", shapeStyle: "expressive", description: "Obsidian colours with soft, playful shapes: pill tiles and a scalloped clock.", ambient: { scene: "drift-aurora", params: { saturation: 0.35 } }, aliases: ["expressive", "lens expressive", "material"] },
@@ -128,7 +131,7 @@ export const FRAME_STYLES: { id: string; label: string }[] = [
 /** Ids the rest of the app understands; custom packs may only pick from these. */
 export const ICON_THEMES = ["obsidian-squircle", "frosted-glass", "monochrome", "accent-duotone", "native"];
 export const ICON_SHAPES = ["squircle", "rounded", "circle", "borderless"];
-export const CONTROL_STYLES = ["traffic-classic", "traffic-muted", "minimal-dots", "accent-pills"];
+export const CONTROL_STYLES = ["traffic-classic", "traffic-muted", "minimal-dots", "accent-pills", "caption"];
 
 /**
  * Custom packs: user-made packs carried inside `.lenstheme` files (see lenstheme.ts).

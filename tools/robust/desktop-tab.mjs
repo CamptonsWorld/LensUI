@@ -2,7 +2,10 @@
 // open → Condense → close must always bring the tab back, fully visible (a held fade on a shared
 // DOM node once made it vanish and the next drawer open blank); a drag must never open the drawer
 // and must hand the move to the backend (start → move… → end); a press that barely moves is a
-// click; the tab's look follows the edge it sits on. Many cycles, with and without reduced motion.
+// click; the tab's look follows the edge it sits on; mid-drag it lights the side it will stick to;
+// the arrow points where the drawer opens; the drawer unfolds out of the tab (not under reduced
+// motion); keys move it and "Put the tab back" sends it home. Many cycles, with and without reduced
+// motion.
 //
 //   node tools/robust/build.mjs && node tools/robust/desktop-tab.mjs
 import { serve, launch, openSurface } from "./lib.mjs";
@@ -128,6 +131,9 @@ for (const reducedMotion of [false, true]) {
     await p.waitForTimeout(250);
     const mid = await state(p);
     if (mid.edge !== "free") fail(run, `drag ${JSON.stringify(path)}: tab not in its dragging look (edge=${mid.edge})`);
+    // The backend says where it would stick (the mock: left); the tab lights that side.
+    const lit = await p.evaluate(() => document.querySelector(".df-tab-host")?.getAttribute("data-snap"));
+    if (lit !== "left") fail(run, `drag ${JSON.stringify(path)}: no lit edge mid-drag (data-snap=${lit})`);
     await p.mouse.up();
     await p.waitForTimeout(400);
     const log = (await calls(p, from)).filter((c) => c.cmd === "desktop_folder_drag_cmd").map((c) => c.args.phase);
@@ -138,6 +144,8 @@ for (const reducedMotion of [false, true]) {
     if (moves < 5) fail(run, `drag ${JSON.stringify(path)}: only ${moves} move(s) sent while held`);
     if (log.at(-1) !== "end") fail(run, `drag ${JSON.stringify(path)}: last phase ${log.at(-1)}`);
     await expectTab(p, run, `after drag ${JSON.stringify(path)}`);
+    const after0 = await p.evaluate(() => document.querySelector(".df-tab-host")?.getAttribute("data-snap"));
+    if (after0) fail(run, `drag ${JSON.stringify(path)}: lit edge left on after the drop`);
     // Nothing keeps calling after release.
     const after = await mark(p);
     await p.waitForTimeout(300);
@@ -178,6 +186,61 @@ for (const reducedMotion of [false, true]) {
     await expectTab(p, run, `closed at edge ${edge}`);
   }
 
+  // The arrow points the way the drawer opens.
+  for (const [edge, opens, icon] of [["right", "left", "lucide-chevron-left"], ["left", "right", "lucide-chevron-right"], ["free", "left", "lucide-chevron-left"]]) {
+    await p.evaluate(([e, o]) => window.__lensEmit?.("lens://desktopfolder-layout", { edge: e, opens: o, snap: "", home: e === "left" }), [edge, opens]);
+    await p.waitForTimeout(150);
+    const cls = await p.evaluate(() => document.querySelector(".df-tab-arrow")?.getAttribute("class") ?? "");
+    if (!cls.includes(icon)) fail(run, `edge ${edge}: arrow is "${cls}", want ${icon}`);
+  }
+
+  // The drawer unfolds out of the tab: in its first frames it's clipped down to the tab's face.
+  {
+    await p.evaluate(() => window.__lensEmit?.("lens://desktopfolder-layout", { edge: "left", opens: "right", snap: "", home: false }));
+    await p.waitForTimeout(150);
+    const c = await center(p, ".df-tab");
+    await p.mouse.click(c.x, c.y);
+    await p.waitForTimeout(40);
+    const clip = await p.evaluate(() => {
+      const d = document.querySelector(".df-drawer");
+      return d ? getComputedStyle(d).clipPath : null;
+    });
+    const unfolding = !!clip && clip !== "none" && !/inset\(0px( 0px)*( round 12px)?\)/.test(clip);
+    if (!reducedMotion && !unfolding) fail(run, `the drawer didn't start as the tab (clip ${clip})`);
+    if (reducedMotion && unfolding) fail(run, `reduced motion still unfolds (clip ${clip})`);
+    await p.waitForTimeout(900);
+    await expectDrawer(p, run, "after unfolding");
+    // Moved tab: the drawer offers the way back, and it asks for "home".
+    const from = await mark(p);
+    const back = p.locator(".dfo-tab-home");
+    if (!(await back.count())) fail(run, "no Put the tab back after the tab was moved");
+    else {
+      await back.click();
+      await p.waitForTimeout(200);
+      const moved = (await calls(p, from)).filter((x) => x.cmd === "desktop_folder_move_cmd").map((x) => x.args.to);
+      if (moved.join() !== "home") fail(run, `Put the tab back sent ${JSON.stringify(moved)}`);
+      if (await p.locator(".dfo-tab-home").count()) fail(run, "Put the tab back still shown once the tab is home");
+    }
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(900);
+    await expectTab(p, run, "after folding back");
+  }
+
+  // Keys move it: off the left side, along, back home. Never opens the drawer.
+  {
+    await p.evaluate(() => window.__lensEmit?.("lens://desktopfolder-layout", { edge: "left", opens: "right", snap: "", home: true }));
+    await p.waitForTimeout(150);
+    await p.locator(".df-tab").focus();
+    const from = await mark(p);
+    for (const k of ["ArrowRight", "ArrowDown", "ArrowUp", "Home"]) {
+      await p.keyboard.press(k);
+      await p.waitForTimeout(120);
+    }
+    const sent = (await calls(p, from)).filter((x) => x.cmd === "desktop_folder_move_cmd").map((x) => x.args.to);
+    if (sent.length !== 4 || sent[0] !== "free" || sent[3] !== "home") fail(run, `keys sent ${JSON.stringify(sent)}`);
+    await expectTab(p, run, "after moving it with keys");
+  }
+
   if (p.problems.errors.length) fail(run, `page error: ${p.problems.errors[0]}`);
   if (p.problems.rejections.length) fail(run, `unhandled rejection: ${p.problems.rejections[0]}`);
   await p.context().close();
@@ -189,4 +252,4 @@ if (failures.length) {
   console.log(`[desktop-tab] ${failures.length} problem(s):\n  ${failures.join("\n  ")}`);
   process.exit(1);
 }
-console.log("[desktop-tab] open/condense/close cycles, drags, clicks and edges all held up");
+console.log("[desktop-tab] open/condense/close cycles, drags, snap hints, keys, the unfold and edges all held up");

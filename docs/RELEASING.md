@@ -66,7 +66,7 @@ Until the first submission is accepted, the README keeps saying winget comes lat
 clean `windows-latest` runner: silent install, first launch, install over a running Lens,
 uninstall with Lens running (the uninstaller must run `lens-ui.exe --remove-changes` with no
 failed step, and `tools/e2e/probe.ps1` must find Windows as it was), then the MSI. It runs on pull
-requests that touch the installer, on every `v*` tag, weekly, and by hand (Actions › installer ›
+requests that touch the installer, on every `v*` tag, monthly, and by hand (Actions › installer ›
 Run workflow). Screenshots, logs and the installers are uploaded as the `installer-smoke` artifact.
 Still test on a real Windows 11 VM before publishing: the runner is Windows Server.
 
@@ -91,6 +91,9 @@ its behaviour in `src-tauri/windows/hooks.nsh`.
 5. Open the draft, paste the CHANGELOG section, test the installer on a clean Windows 11 VM, then
    publish. Installed copies only see the update after publishing, because the updater reads
    `releases/latest/download/latest.json`, which skips drafts and pre-releases.
+   The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
+   repository (those start a development build), and keep the SmartScreen steps (More info › Run
+   anyway) until the installers are Authenticode-signed.
 
 `build.yml` still builds an unsigned installer artifact on tags for CI history; the release
 workflow is the one that publishes.
@@ -120,9 +123,12 @@ section pasted into the release) under "What's new". Every window gets the same 
 
 Settings › Help & Feedback › Updates has two channels:
 
-- **Every update to main** (the default during the beta): checks hourly against
-  `releases/download/main-build/latest.json` (`win_update::MAIN_ENDPOINT`).
-- **Releases only:** checks daily against the newest published release (`tauri.conf.json`).
+- **Releases only** (the default for a new install of a release, from 0.7): checks daily against
+  the newest published release (`tauri.conf.json`).
+- **Every update to main:** checks hourly against `releases/download/main-build/latest.json`
+  (`win_update::MAIN_ENDPOINT`). A fresh install of a main build (`Lens-main-setup.exe`) starts
+  here, because `main-channel.yml` compiles it with `LENS_DEFAULT_CHANNEL=main`. Copies whose
+  `updates.json` was saved before 0.7 without a channel keep following main.
 
 `.github/workflows/main-channel.yml` runs on every push to main. It builds the NSIS installer at
 version `<next patch>-main.<run number>` (above the last release, below the next one), signs it
@@ -195,7 +201,7 @@ The minisign key above only protects the updater. Windows SmartScreen looks at A
 signatures on the `.exe`/`.msi`, and unsigned installers show "Windows protected your PC".
 
 Options, cheapest first:
-- **Azure Trusted Signing** (pay-monthly, no hardware token). Add a `bundle.windows.signCommand`
+- **Azure Artifact Signing** (formerly Trusted Signing; pay-monthly, no hardware token). Add a `bundle.windows.signCommand`
   that calls the `trusted-signing-cli` / `signtool` with the Azure account, and store its client
   ID/secret as Actions secrets.
 - **OV/EV certificate** from a CA. Set `bundle.windows.certificateThumbprint`,
@@ -206,19 +212,12 @@ Options, cheapest first:
 Sign before the updater signatures are produced (Tauri does this when signing is configured), so the
 `.sig` matches the signed file.
 
-## winget
+## winget (later versions)
 
-After a release is published:
-
-```
-wingetcreate new https://github.com/CamptonsWorld/LensUI/releases/download/v0.2.0/Lens.UI_0.2.0_x64-setup.exe
-```
-
-(or `komac new`) generates the manifest; submit the PR to `microsoft/winget-pkgs`. Use the
-identifier `CamptonsWorld.LensUI`, installer type `nullsoft`, scope `user`. Later versions:
-`wingetcreate update CamptonsWorld.LensUI -u <new url> -v <version> --submit`. An unsigned
-installer is accepted but gets extra review. Check the real asset file name on the release page;
-Tauri derives it from `productName`.
+The package is `CamptonsWorld.LensDesktop` (see "winget" above; `tools/release/gen-winget.mjs` is
+the source of truth). After the first submission is accepted, each release attaches fresh
+manifests the same way; submit them with `wingetcreate submit <folder>`. An unsigned installer is
+accepted but gets extra review.
 
 ## Microsoft Store / MSIX
 

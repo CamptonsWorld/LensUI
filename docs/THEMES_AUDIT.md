@@ -234,16 +234,16 @@ The other 83 packs, filed under the featured look each is closest to. Community 
 | Base16 Cupcake | 0.36 | Rosé Pine Dawn (0.17) |
 | Rosé Pine Dawn | 0.40 | Base16 Cupcake (0.17) |
 | Solarized Light | 0.41 | One Half Light (0.26) |
-| Meadow Blue | 0.42 | Alabaster Daylight (0.42) |
 | Lens Expressive Light | 0.43 | Alabaster Daylight (0.43) |
 | Circit | 0.43 | Daltonized Light (0.36) |
+| Meadow Blue | 0.45 | Sky Glass (0.45) |
 | Quiet Hills | 0.47 | Rosé Pine Dawn (0.39) |
 | Gruvbox Light | 0.49 | Base16 Cupcake (0.32) |
-| Sky Glass | 0.50 | Catppuccin Latte (0.45) |
+| Sky Glass | 0.50 | Meadow Blue (0.45) |
 | Honu Lagoon | 0.50 | Base16 Cupcake (0.31) |
 | Koi Mosaic | 0.51 | Honu Lagoon (0.31) |
 | Vapor Sunset | 0.76 | Riso Bloom (0.60) |
-| Bevel 95 | 1.07 | Meadow Blue (0.99) |
+| Bevel 95 | 1.07 | Meadow Blue (0.96) |
 
 ### Like Midnight (4)
 
@@ -332,7 +332,7 @@ The other 83 packs, filed under the featured look each is closest to. Community 
 |---|---|---|
 | Base16 Eighties | 0.45 | One Dark (0.23) |
 | GitHub Dark Dimmed | 0.50 | GitHub Dark (0.25) |
-| Silk Bloom | 0.67 | GitHub Dark Dimmed (0.52) |
+| Silk Bloom | 0.70 | GitHub Dark Dimmed (0.52) |
 
 ### Like Gruvbox Warm (9)
 

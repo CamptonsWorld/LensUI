@@ -65,7 +65,7 @@ extern "system" {
 
 /// The lock screen, UAC prompt and Ctrl+Alt+Del run on a desktop other than "Default" (or one we
 /// can't open at all). Never draw then.
-fn input_desktop_is_default() -> bool {
+pub(crate) fn input_desktop_is_default() -> bool {
     const DESKTOP_READOBJECTS: u32 = 0x0001;
     const UOI_NAME: i32 = 2;
     unsafe {

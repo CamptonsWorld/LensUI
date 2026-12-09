@@ -316,7 +316,7 @@ fn default_popout_close_delay() -> String {
 #[serde(rename_all = "camelCase")]
 pub struct WindowControlsConfig {
     pub enabled: bool,
-    pub style: String,    // "traffic-classic" | "traffic-muted" | "minimal-dots" | "accent-pills"
+    pub style: String,    // "traffic-classic" | "traffic-muted" | "minimal-dots" | "accent-pills" | "caption"
     pub order: String,    // "yellow-green-red" (default) | "green-yellow-red" | "red-yellow-green"
     pub position: String, // "top-right" | "top-left"
     #[serde(default = "default_true")]
@@ -564,10 +564,10 @@ impl Default for LensConfig {
             },
             dock: DockConfig {
                 grounded_margin_bottom: 0,
-                icon_size: 40,
+                icon_size: 34,
                 hover_scale: 1.24,
                 hover_lift: 8,
-                auto_hide: "never".into(),
+                auto_hide: "smart".into(),
                 pinned_apps: vec![
                     // Lens Browser first, so it is one click away after install (DESIGN.md §3.8).
                     crate::config::browser_pin(),
@@ -903,7 +903,13 @@ pub fn load_config() -> LensConfig {
             Ok((doc, from)) => match serde_json::from_value::<LensConfig>(doc.clone()) {
                 Ok(mut cfg) => {
                     let migrated = from < crate::win_backup::CURRENT_CONFIG_VERSION;
-                    if merge_windows_taskbar_pins(&mut cfg) || migrated {
+                    // The selection bar's look has its own small version: saved once here, so a
+                    // later change to one setting is never read as "an untouched old bar".
+                    let bar_look = cfg.selection_bar.look_version < SelectionBarConfig::LOOK_VERSION;
+                    if bar_look {
+                        cfg.selection_bar = cfg.selection_bar.clone().migrated();
+                    }
+                    if merge_windows_taskbar_pins(&mut cfg) || migrated || bar_look {
                         let _ = save_config(&cfg);
                     }
                     return cfg;
@@ -1304,8 +1310,18 @@ mod config_writer_tests;
 pub struct SelectionBarConfig {
     /// The bar after a finished text selection. Off by default.
     pub enabled: bool,
-    /// Button labels: "off" (icons only), "hover", "always".
+    /// Button labels: "off" (icons only), "hover" (icons, a name when pointed at), "always"
+    /// (icons and words, the default) or "text" (words only).
     pub labels: String,
+    /// The bar's colours: "auto" (against what is behind it: a light bar over a dark page, a dark
+    /// one over a light page), "lens" (the Lens theme), "light" or "dark".
+    pub tone: String,
+    /// "small", "regular" or "large".
+    pub size: String,
+    /// Which defaults this file was written under (see [`SelectionBarConfig::migrated`]). A file
+    /// from before the field reads as 0.
+    #[serde(default)]
+    pub look_version: u32,
     pub show_cut: bool,
     pub show_copy: bool,
     pub show_paste: bool,
@@ -1353,12 +1369,15 @@ impl Default for SelectionBarConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            labels: "hover".into(),
-            show_cut: true,
+            labels: "always".into(),
+            tone: "auto".into(),
+            size: "regular".into(),
+            look_version: Self::LOOK_VERSION,
+            show_cut: false,
             show_copy: true,
             show_paste: true,
             show_search: true,
-            actions: vec!["ask".into(), "translate".into(), "explain".into(), "shelf_add".into()],
+            actions: vec!["ask".into(), "translate".into(), "explain".into()],
             max_actions: 4,
             hotkeys: Default::default(),
             search_hotkey: String::new(),
@@ -1382,10 +1401,53 @@ impl Default for SelectionBarConfig {
 }
 
 impl SelectionBarConfig {
+    /// The look this build writes. 1 (9 Dec 2026): words on the buttons, Copy first, three
+    /// actions, drawn against the page.
+    pub const LOOK_VERSION: u32 = 1;
+
+    /// Settings saved before the look changed. A bar nobody had touched (every look setting still
+    /// at its first default: icons with a label on hover, Cut on the bar, Add to Shelf as the
+    /// fourth action) takes the new look; anything the person chose is kept as it was. Because
+    /// serde fills a missing field with *today's* default, an old file that never stored a field
+    /// can't be told from one that chose today's value; both keep working, which is the safe side.
+    /// The frontend applies the same rule (`src/magic/selection/model.ts`, `migrateLook`).
+    pub fn migrated(mut self) -> Self {
+        if self.look_version >= Self::LOOK_VERSION {
+            return self;
+        }
+        let untouched = self.labels == "hover"
+            && self.show_cut
+            && self.show_copy
+            && self.show_paste
+            && self.show_search
+            && self.max_actions == 4
+            && self.actions == ["ask", "translate", "explain", "shelf_add"];
+        if untouched {
+            let d = Self::default();
+            self.labels = d.labels;
+            self.show_cut = d.show_cut;
+            self.actions = d.actions;
+        }
+        self.look_version = Self::LOOK_VERSION;
+        self
+    }
+
     /// Values from disk or an import, pulled into their allowed ranges.
-    pub fn sanitized(mut self) -> Self {
-        if !matches!(self.labels.as_str(), "off" | "hover" | "always") {
-            self.labels = "hover".into();
+    pub fn sanitized(self) -> Self {
+        let mut s = self.migrated();
+        s.clamp();
+        s
+    }
+
+    fn clamp(&mut self) {
+        if !matches!(self.labels.as_str(), "off" | "hover" | "always" | "text") {
+            self.labels = "always".into();
+        }
+        if !matches!(self.tone.as_str(), "auto" | "lens" | "light" | "dark") {
+            self.tone = "auto".into();
+        }
+        if !matches!(self.size.as_str(), "small" | "regular" | "large") {
+            self.size = "regular".into();
         }
         if !matches!(self.placement.as_str(), "below" | "above" | "pointer") {
             self.placement = "below".into();
@@ -1403,7 +1465,6 @@ impl SelectionBarConfig {
         self.search_hotkey = self.search_hotkey.trim().chars().take(40).collect();
         self.per_app.retain(|k, v| !k.is_empty() && k.len() <= 120 && v.len() <= 9);
         self.providers.retain(|k, v| ok_id(k) && matches!(v.as_str(), "local" | "default" | "claude"));
-        self
     }
 }
 
@@ -1478,5 +1539,72 @@ mod patch_tests {
         let current = LensConfig::default();
         let next = apply_patch(&current, &json!({})).unwrap();
         assert_eq!(serde_json::to_value(&next).unwrap(), serde_json::to_value(&current).unwrap());
+    }
+}
+
+#[cfg(test)]
+mod selection_bar_tests {
+    use super::*;
+
+    /// The bar as 0.7.0 wrote it untouched: labels on hover, Cut shown, Add to Shelf fourth.
+    fn old_look() -> SelectionBarConfig {
+        SelectionBarConfig {
+            look_version: 0,
+            labels: "hover".into(),
+            show_cut: true,
+            actions: vec!["ask".into(), "translate".into(), "explain".into(), "shelf_add".into()],
+            ..SelectionBarConfig::default()
+        }
+    }
+
+    #[test]
+    fn a_file_from_before_the_field_reads_as_version_0() {
+        let cfg: SelectionBarConfig = serde_json::from_str(r#"{ "labels": "hover" }"#).unwrap();
+        assert_eq!(cfg.look_version, 0);
+        assert_eq!(SelectionBarConfig::default().look_version, SelectionBarConfig::LOOK_VERSION);
+    }
+
+    #[test]
+    fn an_untouched_old_look_takes_the_new_one() {
+        let d = SelectionBarConfig::default();
+        let m = SelectionBarConfig { enabled: true, ..old_look() }.migrated();
+        assert_eq!(m.look_version, 1);
+        assert_eq!(m.labels, d.labels);
+        assert!(!m.show_cut);
+        assert_eq!(m.actions, d.actions);
+        // Whether the bar is on is not part of its look.
+        assert!(m.enabled);
+    }
+
+    #[test]
+    fn anything_chosen_is_kept() {
+        let cases: Vec<SelectionBarConfig> = vec![
+            SelectionBarConfig { labels: "off".into(), ..old_look() },
+            SelectionBarConfig { show_cut: false, ..old_look() },
+            SelectionBarConfig { show_search: false, ..old_look() },
+            SelectionBarConfig { max_actions: 6, ..old_look() },
+            SelectionBarConfig { actions: vec!["ask".into(), "shelf_add".into()], ..old_look() },
+        ];
+        for before in cases {
+            let after = before.clone().migrated();
+            assert_eq!(after.look_version, 1);
+            assert_eq!(after, SelectionBarConfig { look_version: 1, ..before });
+        }
+    }
+
+    #[test]
+    fn version_1_is_left_alone() {
+        // Even a version-1 bar that happens to match the old look stays as the person set it.
+        let v1 = SelectionBarConfig { look_version: 1, ..old_look() };
+        assert_eq!(v1.clone().migrated(), v1);
+        let d = SelectionBarConfig::default();
+        assert_eq!(d.clone().migrated(), d);
+    }
+
+    #[test]
+    fn sanitized_migrates_too() {
+        let s = old_look().sanitized();
+        assert_eq!(s.look_version, 1);
+        assert_eq!(s.labels, "always");
     }
 }

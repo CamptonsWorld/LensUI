@@ -1,4 +1,7 @@
 {
+  "src/approval/ApprovalSurface.tsx": {
+    "native-resize": 1
+  },
   "src/cleaner/cleaner.css": {
     "backdrop-filter": 1
   },

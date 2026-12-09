@@ -15,9 +15,22 @@
   box-sizing: border-box;
   padding: 12px var(--ap-pad) 12px;
   border-radius: calc(var(--lens-radius, 8px) + 4px);
-  background: var(--lens-pack-elevated, var(--lens-surface-solid));
-  border: 1px solid rgb(var(--lens-ink) / 0.1);
-  box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.36 * var(--lens-shade-k, 1)));
+  /* A solid, matte card one step above whatever it floats over (DESIGN.md: matte by default, never
+     see-through). The standalone window is transparent and sits over chats and pages, and on
+     Obsidian the raised colour falls back to the page colour itself, so the card read as a hollow
+     outline with text running under it. Packs with a raised colour use it as is (their text
+     contrast is audited against it); Obsidian, which has none, gets its page colour lifted a step.
+     The solid layer under it keeps the card opaque even when a raised colour has transparency
+     (living tint, flyout finishes). */
+  --ap-fill: var(--lens-pack-elevated, color-mix(in srgb, rgb(var(--lens-ink)) 6%, var(--lens-surface-solid, #08080b)));
+  --ap-under: var(--lens-pack-base, #08080b);
+  background: linear-gradient(var(--ap-fill), var(--ap-fill)), var(--ap-under);
+  border: 1px solid rgb(var(--lens-ink) / 0.16);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.08),
+    0 0 0 1px rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1))),
+    0 10px 28px rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1))),
+    0 2px 6px rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1)));
   color: var(--lens-fg);
   font-family: var(--font-sans, system-ui);
   font-size: 13px;
@@ -25,7 +38,17 @@
   animation: ap-in var(--lens-dur-open) var(--lens-ease-open);
   outline: none;
 }
-:root[data-scheme="light"] .ap-card { --ap-attn: #8a5a00; --ap-good: #047857; --ap-bad: #be123c; }
+:root[data-scheme="light"] .ap-card {
+  --ap-attn: #8a5a00; --ap-good: #047857; --ap-bad: #be123c;
+  /* Light packs: the raised colour is already a step above the page; keep it, on solid white. */
+  --ap-fill: var(--lens-pack-elevated, #ffffff);
+  --ap-under: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(0 0 0 / 0.04),
+    0 10px 28px rgb(0 0 0 / 0.16),
+    0 2px 6px rgb(0 0 0 / 0.08);
+}
 .ap-card.is-compact { --ap-pad: 12px; gap: 4px; max-width: 360px; }
 @keyframes ap-in {
   from { opacity: 0; transform: translateY(6px) scale(0.985); }
@@ -198,7 +221,9 @@
 }
 
 /* Standalone approval window */
-.ap-window { min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; box-sizing: border-box; }
+/* The standalone window fits itself to this (ApprovalSurface): no empty see-through area below the
+   card that hides and blocks what's under it. The bottom padding leaves room for the card's shadow. */
+.ap-window { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 16px 40px; box-sizing: border-box; }
 .ap-queue { font-size: 11px; color: var(--lens-fg-secondary); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 
 /* Dithered presentation backdrop (Control Center explainer, site, screenshots). */

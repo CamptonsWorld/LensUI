@@ -1,0 +1,533 @@
+/* Feature setups (docs/SETUP.md, "Feature setups"): the few pieces Lens setup's slides don't
+   already have. Full-strength text everywhere (DESIGN.md: no faded text); motion is transform and
+   opacity only, and stops under reduced motion. */
+
+.fsu-promises,
+.fsu-tries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.fsu-promises li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 6px 0;
+  color: var(--lens-fg);
+  line-height: 1.45;
+}
+.fsu-promises li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--lens-fg);
+}
+.fsu-promises b {
+  display: block;
+  font-weight: 650;
+}
+
+.fsu-try {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lens-fg) 6%, transparent);
+  color: var(--lens-fg);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.fsu-try-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.fsu-try-icon:empty {
+  display: none;
+}
+.fsu-try-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+}
+.fsu-try-text b {
+  font-weight: 650;
+}
+.fsu-try-state {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lens-fg) 10%, transparent);
+}
+.fsu-try.is-done {
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash), transparent);
+}
+.fsu-try.is-done .fsu-try-state {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+  animation: fsu-pop var(--lens-dur-pop, 200ms) var(--lens-ease-open, ease-out) both;
+}
+@keyframes fsu-pop {
+  from { transform: scale(var(--lens-enter-scale)); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* The hand, as lines (never the video), on a dark panel. */
+.fsu-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+/* The camera view: a stick figure on a plain stage (the picture stays hidden unless asked for). */
+.fsu-view {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 4 / 3;
+  align-self: center;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 20%, rgb(var(--lens-ink, 255 255 255) / 0.1), rgb(var(--lens-ink, 255 255 255) / 0.03));
+}
+.fsu-hand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--lens-fg);
+}
+.fsu-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Mirrored, like the figure: move your right hand and the right side moves. */
+  transform: scaleX(-1);
+  opacity: 0.55;
+}
+.fsu-view.has-picture .fsu-hand {
+  color: #fafafa;
+}
+.fsu-picture-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  background: rgb(var(--lens-ink, 255 255 255) / 0.08);
+  backdrop-filter: blur(12px);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.fsu-picture-toggle:hover {
+  background: rgb(var(--lens-ink, 255 255 255) / 0.14);
+}
+.fsu-picture-toggle:focus-visible {
+  outline: 2px solid var(--lens-accent-ui);
+  outline-offset: 2px;
+}
+.fsu-stage-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  color: var(--lens-fg);
+  font-weight: 550;
+}
+.fsu-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lens-fg) 40%, transparent);
+}
+/* The camera is on: the same red as the Top Bar's camera chip (mobilePill.css). */
+.fsu-dot.is-on {
+  background: #f87171;
+}
+.fsu-level {
+  position: relative;
+  height: 28px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--lens-fg) 10%, transparent);
+  max-width: 560px;
+  width: 100%;
+  align-self: center;
+}
+.fsu-level span {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(var(--fill, 0));
+  background: var(--lens-accent-ui);
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.fsu-level b {
+  position: relative;
+  display: block;
+  text-align: center;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lens-fg);
+}
+
+.fsu-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.fsu-right .fsu-view {
+  max-width: 420px;
+}
+
+.fsu-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.fsu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.fsu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--lens-fg);
+}
+.fsu-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fsu-row b {
+  font-weight: 650;
+}
+.fsu-meter {
+  height: 14px;
+}
+/* The level in ink, not the (monochrome, near-white in light themes) accent. */
+.fsu .fsu-meter span {
+  background: var(--lens-fg);
+}
+.fsu-note {
+  margin: 0;
+  color: var(--lens-fg);
+  font-weight: 550;
+}
+
+.fsu-say {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.fsu-say-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--lens-fg);
+}
+.fsu-say-group b {
+  font-weight: 650;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsu-try,
+  .fsu-level span {
+    transition: none;
+  }
+  .fsu-try.is-done .fsu-try-state {
+    animation: none;
+  }
+}
+
+/* Camera and microphone lists: a glass pill that reads on dark and light looks. */
+.fsu-row select {
+  min-width: 0;
+  max-width: 300px;
+  padding: 8px 32px 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  /* A small chevron drawn with two gradients, in the text colour. */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 18px) 52% / 6px 6px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) calc(100% - 12px) 52% / 6px 6px no-repeat,
+    rgb(var(--lens-ink, 255 255 255) / 0.06);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 13px;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.fsu-row select:hover {
+  border-color: rgb(var(--lens-ink, 255 255 255) / 0.28);
+}
+.fsu-row select:focus-visible {
+  outline: 2px solid var(--lens-accent-ui);
+  outline-offset: 2px;
+}
+.fsu-row option {
+  color: initial;
+}
+
+/* The step line and the Done mark in the theme's own ink: the setups pass a monochrome accent, which in a light theme
+   is near white, so the accent circle and its white tick vanished on the light background. */
+.fsu .wiz-eyebrow {
+  color: var(--lens-fg);
+}
+.fsu .wiz-done-mark {
+  background: var(--lens-fg);
+  color: var(--lens-surface-solid, #000);
+}
+
+/* ── Feeds & Messages setup (SocialFlow.tsx) ─────────────────────────────────────────────── */
+.soc-channels,
+.soc-connect {
+  gap: 14px;
+}
+.soc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.soc-group-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lens-fg);
+}
+.soc-group-title span {
+  margin-left: 8px;
+  font-weight: 500;
+  color: var(--lens-fg-secondary);
+}
+.soc-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.soc-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 12px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid var(--tour-line);
+  background: var(--tour-panel);
+  color: var(--lens-fg);
+  cursor: pointer;
+  transition: border-color var(--lens-dur-fast) var(--lens-ease-out), transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.soc-tile:hover {
+  transform: translateY(-1px);
+}
+.soc-tile:focus-visible {
+  outline: 2px solid var(--lens-fg);
+  outline-offset: 2px;
+}
+.soc-tile.is-on {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--lens-pack-base, #09090b), var(--lens-pack-base, #09090b)) padding-box,
+    var(--tour-rainbow) border-box;
+}
+.soc-tile-text,
+.soc-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.soc-tile-text b,
+.soc-row-text b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.soc-tile-text span,
+.soc-row-text > span {
+  font-size: 11.5px;
+  color: var(--lens-fg-secondary);
+}
+.soc-row-text > span {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.soc-tick {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--tour-line);
+  color: var(--lens-pack-base, #09090b);
+}
+.soc-tile.is-on .soc-tick {
+  border-color: var(--lens-fg);
+  background: var(--lens-fg);
+}
+
+.soc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.soc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.soc-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--lens-fg);
+}
+.soc-card-line {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--lens-fg-secondary);
+}
+.soc-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.soc-input {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.soc-go {
+  flex: none;
+}
+.soc-file {
+  display: none;
+}
+.soc-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.soc-link:focus-visible {
+  outline: 2px solid var(--lens-fg);
+  outline-offset: 3px;
+}
+.soc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--lens-fg);
+}
+.soc-status.is-ok {
+  font-weight: 600;
+}
+.soc-status.is-bad {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--lens-border);
+}
+.soc-held {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lens-fg);
+}
+.soc-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 18px;
+}
+.soc-rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.soc-calm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.soc-switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.soc-times {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--lens-fg);
+}
+.soc-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.soc-pick-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (prefers-reduced-motion: reduce) {
+  .soc-tile {
+    transition: none;
+  }
+  .soc-tile:hover {
+    transform: none;
+  }
+}

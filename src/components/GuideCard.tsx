@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { Compass } from "lucide-react";
 import { loadProgress, updateProgress } from "../guide/progress";
-import { HINTS_OFF } from "../ui/hints";
+import { HINTS_OFF, hiddenTipCount, setHintsOn, showHiddenTips } from "../ui/hints";
+import { GUIDE_INDEX } from "../guide/indexData";
 import { oops } from "../ui/oops";
 import { openGuide } from "../guide/coach";
 import { EMPTY_PROGRESS, type GuideProgress } from "../guide/types";
@@ -14,7 +15,7 @@ export interface GuideCardProps {
   initialProgress?: GuideProgress;
 }
 
-export const GuideCard: React.FC<GuideCardProps> = ({ lessonCount = 11, initialProgress }) => {
+export const GuideCard: React.FC<GuideCardProps> = ({ lessonCount = GUIDE_INDEX.lessons.length, initialProgress }) => {
   const [p, setP] = useState<GuideProgress>(initialProgress ?? EMPTY_PROGRESS);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -67,11 +68,23 @@ export const GuideCard: React.FC<GuideCardProps> = ({ lessonCount = 11, initialP
             />
           </div>
 
+          {p.dismissedTips.includes(HINTS_OFF) && (
+            <div className="cc-row">
+              <div>
+                <div className="cc-label">First-time tips</div>
+                <div className="cc-desc">Hidden for now.</div>
+              </div>
+              <button data-weight="medium" type="button" className="cc-btn-ghost" onClick={() => setHintsOn(true).then(() => loadProgress().then(setP)).catch(oops("show tips again"))}>
+                Show them
+              </button>
+            </div>
+          )}
+
           <div className="cc-row" style={{ marginTop: 12 }}>
             <div>
               <div className="cc-label">Lessons</div>
               <div className="cc-desc">
-                {done} of {lessonCount} done. Answers use AI only when AI is on in AI &amp; Command, and only Lens's own help
+                {done} of {lessonCount} done. Answers use AI only when AI is on in Lens Magic, and only Lens's own help
                 text is sent with your question.
               </div>
             </div>
@@ -80,6 +93,11 @@ export const GuideCard: React.FC<GuideCardProps> = ({ lessonCount = 11, initialP
                 <Compass size={13} strokeWidth={2.2} aria-hidden="true" style={{ marginRight: 4, verticalAlign: -2 }} />
                 Open guide
               </button>
+              {hiddenTipCount(p) > 0 && (
+                <button data-weight="medium" type="button" className="cc-btn-ghost" onClick={() => showHiddenTips().then(() => loadProgress().then(setP)).catch(oops("show the hidden tips"))}>
+                  {hiddenTipCount(p) === 1 ? "Show the hidden tip" : `Show ${hiddenTipCount(p)} hidden tips`}
+                </button>
+              )}
               {confirmReset ? (
                 <button data-weight="medium"
                   type="button"
@@ -93,7 +111,7 @@ export const GuideCard: React.FC<GuideCardProps> = ({ lessonCount = 11, initialP
                   Confirm reset
                 </button>
               ) : (
-                <button data-weight="medium" type="button" className="cc-btn-ghost" onClick={() => setConfirmReset(true)} disabled={!done && !Object.keys(p.steps).length}>
+                <button data-weight="medium" type="button" className="cc-btn-ghost" onClick={() => setConfirmReset(true)} disabled={!done && !Object.keys(p.steps).length && !hiddenTipCount(p)}>
                   Reset progress
                 </button>
               )}

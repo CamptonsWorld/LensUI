@@ -138,6 +138,12 @@ pub fn style_code(style: &str) -> u8 {
     }
 }
 
+/// "caption" (Windows-style buttons): Windows already draws those on every other app, so Lens paints
+/// nothing over them and the overlay engine stays off. Lens's own windows draw them in the page.
+pub fn keeps_native_buttons(style: &str) -> bool {
+    style == "caption"
+}
+
 /// Which side of the title bar the buttons sit on (`windowControls.position`).
 pub const SIDE_RIGHT: u8 = 0;
 pub const SIDE_LEFT: u8 = 1;
@@ -964,6 +970,8 @@ mod tests {
         assert_eq!(style_code("traffic-muted"), STYLE_MUTED);
         assert_eq!(style_code("minimal-dots"), STYLE_DOTS);
         assert_eq!(style_code("accent-pills"), STYLE_PILLS);
+        assert!(keeps_native_buttons("caption"));
+        assert!(!keeps_native_buttons("traffic-classic"));
         assert_eq!(style_code("something-new"), STYLE_CLASSIC);
         assert_eq!(side_code("top-left"), SIDE_LEFT);
         assert_eq!(side_code("top-right"), SIDE_RIGHT);

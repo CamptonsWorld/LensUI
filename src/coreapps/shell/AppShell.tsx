@@ -12,6 +12,7 @@ import { cx } from "./ui";
 import "./shell.css";
 import { oops, quiet } from "../../ui/oops";
 import { ToastHost } from "../../ui/Toast";
+import { useCoreAppEmbed } from "./embed";
 
 export interface KeyBinding {
   /** Shown in the keyboard map, e.g. "Ctrl+F". */
@@ -66,11 +67,17 @@ export const AppShell: React.FC<{
   children: React.ReactNode;
 }> = ({ app, config, updateConfig, toolbar, meta, actions, keys = [], working, children }) => {
   const [showKeys, setShowKeys] = useState(false);
+  // Drawn as a tab in Lens Browser: the window is the browser's, so the app leaves it alone.
+  const embed = useCoreAppEmbed();
+  const embedRef = useRef(embed);
+  embedRef.current = embed;
+  const drag = embed ? undefined : true;
   const keysRef = useRef<KeyBinding[]>(keys);
   keysRef.current = keys;
   const pinned = !!config?.dock?.pinnedApps?.some((p) => p.path === `${PIN_PREFIX}${app.id}`);
 
   useEffect(() => {
+    if (embedRef.current) return;
     document.title = app.title;
     // The window is built hidden and shown once its page is ready; a refusal means it is already up.
     getCurrentWindow().show().catch(quiet);
@@ -102,7 +109,8 @@ export const AppShell: React.FC<{
       }
       if (isKey(e, "w", { ctrl: true })) {
         e.preventDefault();
-        getCurrentWindow().close().catch(oops("close this window"));
+        if (embedRef.current) embedRef.current.close();
+        else getCurrentWindow().close().catch(oops("close this window"));
         return;
       }
       if (e.key === "F1") {
@@ -134,17 +142,17 @@ export const AppShell: React.FC<{
     ...keys,
     { keys: "?", label: "Show or hide this list" },
     { keys: "F1", label: `Ask the Guide about ${app.short}` },
-    { keys: "Ctrl+W", label: "Close the window" },
+    { keys: "Ctrl+W", label: embed ? "Close the tab" : "Close the window" },
   ];
 
   return (
     <div className={cx("ca-root", `ca-app-${app.id}`)} data-app={app.id}>
-      <header className="ca-titlebar" data-tauri-drag-region>
-        <img className="ca-logo" src={iconUrl(app)} alt="" draggable={false} data-tauri-drag-region />
-        <h1 className="ca-title" data-tauri-drag-region>
+      <header className="ca-titlebar" data-tauri-drag-region={drag}>
+        <img className="ca-logo" src={iconUrl(app)} alt="" draggable={false} data-tauri-drag-region={drag} />
+        <h1 className="ca-title" data-tauri-drag-region={drag}>
           <span className="ca-title-lens">Lens</span> {app.short}
         </h1>
-        <div className="ca-titlebar-space" data-tauri-drag-region />
+        <div className="ca-titlebar-space" data-tauri-drag-region={drag} />
         {working && (
           <span className="ca-working" role="status" aria-live="polite">
             <span className="ca-working-dot" aria-hidden />
@@ -173,6 +181,8 @@ export const AppShell: React.FC<{
         <button data-weight="medium" type="button" className="ca-icon-btn ca-guide" aria-label={`Guide: help with ${app.short}`} data-guide-id={`coreapp.${app.id}.guide`} onClick={guide}>
           ?
         </button>
+        {embed ? null : (
+        <>
         <span className="ca-sep" aria-hidden />
         <button data-weight="medium" type="button" className="ca-icon-btn" aria-label="Minimise" onClick={() => getCurrentWindow().minimize().catch(oops("minimise this window"))}>
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
@@ -184,6 +194,8 @@ export const AppShell: React.FC<{
             <path d="M7 7l10 10M17 7 7 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </button>
+        </>
+        )}
       </header>
       {toolbar && <div className="ca-toolbar">{toolbar}</div>}
       <main className="ca-body">{children}</main>

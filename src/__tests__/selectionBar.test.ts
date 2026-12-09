@@ -34,10 +34,76 @@ describe("selection bar settings", () => {
     for (const a of m.DEFAULT_BAR.actions) expect(block).toContain(`"${a}".into()`);
   });
 
+  test("the look: words on the buttons, Copy without Cut, three actions, drawn against the page", () => {
+    const d = m.DEFAULT_BAR;
+    expect([d.labels, d.tone, d.size, d.showCopy, d.showCut, d.showPaste, d.showSearch]).toEqual(["always", "auto", "regular", true, false, true, true]);
+    expect(d.actions).toEqual(["ask", "translate", "explain"]);
+    const rs = readFileSync(join(ROOT, "src-tauri/src/config.rs"), "utf8");
+    const block = rs.slice(rs.indexOf("impl Default for SelectionBarConfig"), rs.indexOf("impl SelectionBarConfig"));
+    for (const line of [`labels: "${d.labels}".into(),`, `tone: "${d.tone}".into(),`, `size: "${d.size}".into(),`, `show_cut: ${d.showCut},`, "look_version: Self::LOOK_VERSION,"]) expect(block).toContain(line);
+    expect(rs).toContain(`pub const LOOK_VERSION: u32 = ${m.LOOK_VERSION};`);
+    // The words on the bar: who answers is Lens, never another assistant's name.
+    const v = m.barView({ seq: 1, chars: 9, app: "", category: "browser", cut: false, copy: true, paste: false, pastePreview: false, editable: false, smart: null, backdrop: null } as any, d);
+    expect([...v.clipboard, v.search!, ...v.actions].map((b) => b.label)).toEqual(["Copy", "Search", "Ask Lens", "Translate", "Explain"]);
+    expect(v.search!.name).toBe("Magic Search");
+    expect(v.more.find((b) => b.id === "summarize")?.label).toBe("Summarise");
+    // One way to save (no Micro-save beside it), and the context action says where the text goes.
+    expect(v.more.find((b) => b.id === "shelf_add")?.label).toBe("Save to Shelf");
+    expect(v.more.some((b) => b.id === "micro_save")).toBe(false);
+    expect(v.more.find((b) => b.id === "context_add")?.label).toBe("Send to the AI");
+    const had = m.barView({ seq: 1, chars: 9, app: "", category: "", cut: false, copy: true, paste: false, pastePreview: false, editable: false, smart: null } as any, { ...d, actions: ["micro_save", "shelf_add", "ask"] });
+    expect(had.actions.map((b) => b.id)).toEqual(["shelf_add", "ask"]);
+  });
+
+  test("a bar saved before the look changed: untouched takes the new look, chosen is kept", () => {
+    const old = { enabled: true, labels: "hover", showCut: true, showCopy: true, showPaste: true, showSearch: true, actions: ["ask", "translate", "explain", "shelf_add"], maxActions: 4 };
+    const fresh = m.barSettings({ selectionBar: old } as any);
+    expect([fresh.enabled, fresh.labels, fresh.showCut, fresh.lookVersion]).toEqual([true, "always", false, 1]);
+    expect(fresh.actions).toEqual(["ask", "translate", "explain"]);
+    // One thing chosen (icons only): everything stays as the person had it.
+    const chosen = m.barSettings({ selectionBar: { ...old, labels: "off" } } as any);
+    expect([chosen.labels, chosen.showCut]).toEqual(["off", true]);
+    expect(chosen.actions).toEqual(old.actions);
+    // A file that never stored the look fields meant the first look, and is untouched too.
+    expect(m.barSettings({ selectionBar: { enabled: true } } as any).labels).toBe("always");
+    // Once written by this build, the old values are a choice like any other.
+    const kept = m.barSettings({ selectionBar: { ...old, lookVersion: 1 } } as any);
+    expect([kept.labels, kept.showCut]).toEqual(["hover", true]);
+    // A change made in Settings is written from the migrated settings, with the version.
+    const next = m.withBar({ selectionBar: old } as any, { labels: "hover" }) as any;
+    expect([next.selectionBar.labels, next.selectionBar.showCut, next.selectionBar.lookVersion]).toEqual(["hover", false, 1]);
+    expect(m.barSettings(next).labels).toBe("hover");
+  });
+
+  test("the tone: against the page by default, or held", () => {
+    expect(m.toneFor("auto", "dark")).toBe("light");
+    expect(m.toneFor("auto", "light")).toBe("dark");
+    expect(m.toneFor("auto", null)).toBeNull();
+    expect(m.toneFor("lens", "dark")).toBeNull();
+    expect(m.toneFor("light", "light")).toBe("light");
+    expect(m.toneFor("dark", undefined)).toBe("dark");
+    // Both tones hold body text well past 4.5:1 on their own fill (DESIGN.md §2.1).
+    const css = readFileSync(join(ROOT, "src/magic/selection/selectionBar.css"), "utf8");
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    for (const tone of ["dark", "light"]) {
+      const block = css.slice(css.indexOf(`.sbar-root[data-tone="${tone}"]`));
+      const val = (name: string) => block.match(new RegExp(`${name}: (#[0-9a-f]{6});`))![1];
+      const [fill, fg, muted] = [val("--sbar-fill"), val("--lens-fg"), val("--lens-fg-muted")];
+      const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+      expect(ratio(fg, fill)).toBeGreaterThan(12);
+      expect(ratio(muted, fill)).toBeGreaterThan(4.5);
+    }
+  });
+
   test("clamps values like the backend", () => {
     const s = m.barSettings({ selectionBar: { delayMs: 9000, maxActions: 50, minChars: 0, autoHideMs: 10, hideDistancePx: 1, labels: "loud", placement: "sideways" } } as any);
     expect([s.delayMs, s.maxActions, s.minChars, s.autoHideMs, s.hideDistancePx]).toEqual([600, 9, 1, 1500, 40]);
-    expect([s.labels, s.placement]).toEqual(["hover", "below"]);
+    expect([s.labels, s.placement]).toEqual(["always", "below"]);
+    const odd = m.barSettings({ selectionBar: { lookVersion: 1, tone: "neon", size: "huge" } } as any);
+    expect([odd.tone, odd.size]).toEqual(["auto", "regular"]);
     expect(m.barSettings({ selectionBar: { autoHideMs: 0 } } as any).autoHideMs).toBe(0);
   });
 

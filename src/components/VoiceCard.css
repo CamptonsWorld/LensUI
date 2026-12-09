@@ -227,7 +227,7 @@ form.lvc-inline {
   color: var(--lens-fg-secondary);
 }
 
-/* "Turn on voice" (VoiceSetup.tsx). */
+/* Voice setup pieces (src/setup/feature/VoiceFlow.tsx reuses the meter). */
 .lvc-setup {
   display: flex;
   flex-direction: column;

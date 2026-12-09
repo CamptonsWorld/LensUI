@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Bot, Captions, FileText, Search, Settings2 } from "lucide-react";
 import { aiStatus, type AiStatus } from "../ai/client";
-import { DEFAULT_BROWSER_AI, type BrowserAi } from "./api";
-import { Key } from "./ApprovalCard";
+import { DEFAULT_BROWSER_AI, taskCapsOf, type BrowserAi } from "./api";
+import { TaskCapsCard } from "./ApprovalCard";
 import { AiHookups } from "./AiHookups";
 import { oops, quiet } from "./oops";
 
@@ -15,7 +15,7 @@ export function Toggle({ on, label, disabled, onChange }: { on: boolean; label: 
   );
 }
 
-const FEATURES: { key: keyof Omit<BrowserAi, "enabled" | "engine">; label: string; sub: string; icon: React.ReactNode }[] = [
+const FEATURES: { key: keyof Omit<BrowserAi, "enabled" | "engine" | "taskCaps">; label: string; sub: string; icon: React.ReactNode }[] = [
   { key: "agentInNewTabs", label: "Lens in new tabs", sub: "New tabs open with an Ask box", icon: <Bot size={14} /> },
   { key: "pageSummaries", label: "Page summaries", sub: "Reader view and Summarise in the menu", icon: <FileText size={14} /> },
   { key: "askInAddressBar", label: "Ask in address bar", sub: "Start with ask… to ask the page", icon: <Search size={14} /> },
@@ -54,12 +54,18 @@ export function AiPanel({ value, onChange, status }: { value: BrowserAi; onChang
         ))}
       </section>
 
+      <div className="lb-settings-head">
+        <h2>Tasks on pages</h2>
+        <p className="lb-dim">What Lens may do when you hand it a task. Every task starts with these.</p>
+      </div>
+      <TaskCapsCard caps={taskCapsOf(v)} disabled={!v.enabled} onChange={(taskCaps) => onChange({ ...v, taskCaps })} />
+
       <AiHookups value={v} onChange={onChange} status={status} />
       <div className="lb-ok-actions">
         <span className="lb-mono lb-dim">{st ? `privacy: ${st.privacy.replace(/_/g, " ")}` : ""}</span>
         <span className="lb-push" />
         <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "ai" }).catch(oops("open AI settings"))}>
-          <Settings2 size={13} /> Lens Magic settings <Key k="⏎" />
+          <Settings2 size={13} /> Lens Magic settings
         </button>
       </div>
     </div>

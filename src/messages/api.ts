@@ -1,6 +1,6 @@
 // Typed wrappers over the messages_* commands (src-tauri/src/commands/messages.rs).
 import { invoke } from "@tauri-apps/api/core";
-import type { AppDto, Conversation, MessagesSettings, SendApproval, UnreadDto } from "../types/generated";
+import type { AppDto, BeeperStatus, Conversation, Line, MessagesSettings, SendApproval, UnreadDto } from "../types/generated";
 
 export const EVT_UNREAD = "lens://messages/unread";
 
@@ -15,6 +15,12 @@ export const messagesApi = {
   matrixLogin: (password: string) => invoke<null>("messages_matrix_login", { password }),
   matrixLogout: () => invoke<null>("messages_matrix_logout"),
   matrixSync: () => invoke<Conversation[]>("messages_matrix_sync"),
+  /** Beeper link: the token goes in once and is never read back. */
+  beeperStatus: () => invoke<BeeperStatus>("messages_beeper_status"),
+  beeperConnect: (token: string) => invoke<Conversation[]>("messages_beeper_connect", { token }),
+  beeperDisconnect: () => invoke<null>("messages_beeper_disconnect"),
+  beeperSync: () => invoke<Conversation[]>("messages_beeper_sync"),
+  beeperLines: (conversation: string) => invoke<Line[]>("messages_beeper_lines", { conversation }),
   sendRequest: (conversation: string, text: string) => invoke<SendApproval>("messages_send_request", { conversation, text }),
   approve: (approvalId: string) => invoke<null>("feeds_approve", { approvalId }),
   deny: (approvalId: string) => invoke<null>("feeds_deny", { approvalId }),

@@ -33,8 +33,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-latest"]') }}
+        # windows-11-arm: Lens ships x64 only today, and Windows on Arm PCs run it under
+        # emulation. This keeps the Rust side compiling for native Arm64 (tags and manual runs).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-latest","windows-11-arm"]') }}
     runs-on: ${{ matrix.os }}
+    # Arm64 is new here: report, don't block a release tag, until it has passed once.
+    continue-on-error: ${{ matrix.os == 'windows-11-arm' }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 

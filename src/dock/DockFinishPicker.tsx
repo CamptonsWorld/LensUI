@@ -86,7 +86,7 @@ export const DockFinishPicker: React.FC<{
         {compact ? (
           <div className="dfk-family-label">{famLabel}</div>
         ) : (
-          <div className="dfk-tabs" role="tablist" aria-label="Dock finish families">
+          <div className="dfk-tabs" role="tablist" aria-label="Dock material families">
             {DOCK_FINISH_FAMILIES.map((f, i) => (
               <button
                 data-weight="light"
@@ -109,7 +109,7 @@ export const DockFinishPicker: React.FC<{
             ))}
           </div>
         )}
-        <div className="dfk-grid" role="radiogroup" aria-label={`${famLabel} Dock finishes`}>
+        <div className="dfk-grid" role="radiogroup" aria-label={`${famLabel} Dock materials`}>
           {DOCK_FINISHES.filter((f) => f.family === shownFamily).map((f) => (
             <button
               data-weight="light"

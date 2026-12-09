@@ -8,6 +8,7 @@ import type { Appearance } from "./api";
 import { BackdropPicker, ThemeGallery } from "./CustomisePanel";
 import { Toggle } from "./AiPanel";
 import { applyTheme, matchingTheme } from "./themes";
+import { activeTheme } from "./palette";
 import { newTabOf } from "./newTabPrefs";
 
 interface Props {
@@ -47,7 +48,7 @@ export function NewTabLook({ value: a, onChange, onMore, open: open0 = false }: 
             <button type="button" data-weight="light" className="lb-icon-btn" aria-label="Close Customise" onClick={() => setOpen(false)}><X size={14} /></button>
           </div>
           <span className="lb-label">Theme</span>
-          <ThemeGallery value={matchingTheme({ ...a, backdrop: a.backdrop ?? "halo" })?.id ?? null} onPick={(id) => onChange(applyTheme(a, id))} />
+          <ThemeGallery value={(activeTheme(a) ?? matchingTheme({ ...a, backdrop: a.backdrop ?? "halo" }))?.id ?? null} onPick={(id) => onChange(applyTheme(a, id))} />
           <span className="lb-label">Backdrop</span>
           <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => onChange({ ...a, backdrop })} />
           <label className="lb-make-toggle">

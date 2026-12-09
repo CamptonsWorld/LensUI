@@ -11,7 +11,7 @@ const shots = join(here, "shots");
 await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 
-const SCENES = ["selection", "link", "image", "file", "window", "desktop", "dockItem", "ask", "approval", "confirm", "flip", "lensMenu", "lensRowFocus", "selbar", "selbarSmart", "selbarAlways", "selbarMore", "msearch", "msearchAction", "msearchSide", "card"];
+const SCENES = ["selection", "link", "image", "file", "window", "desktop", "dockItem", "ask", "approval", "confirm", "flip", "lensMenu", "lensRowFocus", "selbar", "selbarSmart", "selbarAlways", "selbarMore", "selbarLens", "selbarText", "selbarIcons", "selbarSmall", "selbarLarge", "selbarSame", "selbarCard", "selbarCardMore", "msearch", "msearchAction", "msearchSide", "card"];
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight,catppuccin-mocha").split(",");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 
@@ -31,7 +31,7 @@ const browser = await chromium.launch(process.env.PARITY_CHROME ? { executablePa
 let failed = 0;
 for (const preset of PRESETS) {
   for (const scene of SCENES) {
-    const card = scene === "card";
+    const card = scene === "card" || scene.startsWith("selbarCard");
     const page = await browser.newPage({ viewport: card ? { width: 672, height: 1500 } : { width: 1000, height: 640 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));

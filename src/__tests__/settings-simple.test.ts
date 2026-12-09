@@ -70,8 +70,8 @@ describe("Settings Simple / Advanced", () => {
     const c = makeConfig();
     c.dock = { ...c.dock, iconSize: 54, autoHide: "always", position: "left" };
     const d = SIMPLE_RESETS.dock!(c);
-    expect(d.dock.iconSize).toBe(40);
-    expect(d.dock.autoHide).toBe("never");
+    expect(d.dock.iconSize).toBe(34);
+    expect(d.dock.autoHide).toBe("smart");
     expect(d.dock.position).toBe("bottom");
     c.windowControls = { ...c.windowControls, order: "red-yellow-green", enabled: false };
     const k = SIMPLE_RESETS.keys!(c);
