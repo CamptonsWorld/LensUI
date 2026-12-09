@@ -31,8 +31,9 @@ Each step creates something real in Campton's Cloudflare account. **Do none of t
 6. `wrangler deploy`.
 7. Seed the boards once: run `seedBoards` against the remote database (see `local.mjs` for the call). Then open `/forum/boards`: eight boards means it is up.
 8. Ship a Lens build with `LENS_COMMUNITY=1`.
+9. Open the forum on the website: set `ORIGINS` on the Worker to the site's origins (`https://lensdesktop.com,https://camptonsworld.github.io`), then set the repository variable `LENS_FORUM_SERVER` to the address from step 5 and let Pages rebuild. Until that variable is set, the site's Forum page is a preview that calls no server.
 
-Before step 8, the release gate in `docs/plans/lens-forum.md` applies.
+Before steps 8 and 9, the release gate in `docs/plans/lens-forum.md` applies.
 
 ## Costs and limits
 

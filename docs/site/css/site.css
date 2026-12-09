@@ -1526,3 +1526,20 @@ button.mini, a.mini { cursor: pointer; }
 .fb-tag-ok { color: var(--fg); }
 .fb-empty { color: var(--fg-3); font-size: 0.92rem; }
 
+
+/* ---- Forum and Chat pages (tools/site/content/community.mjs, js/community.js) ---- */
+.cm-top { padding: 56px 0 8px; }
+.cm-top h1 { margin: 0 0 10px; }
+.cm-note { max-width: 62ch; margin-top: 18px; }
+.cm-body { padding: 24px 0; }
+.cm-body h2 { margin: 28px 0 16px; }
+.cm-live { display: grid; gap: 14px; justify-items: center; }
+.cm-live .cm-stage { justify-self: stretch; }
+.cm-cap { text-align: center; }
+.cm-stage { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+:root[data-scheme="light"] .cm-stage { background: transparent; }
+.cm-stage .xf { position: absolute; inset: 0; }
+.cm-grid { margin: 0 0 8px; }
+.cm-grid h3 { margin: 0 0 6px; font-size: 1rem; }
+.cm-grid p { margin: 0; color: var(--fg-2); }
+.cm-cap { margin: 12px 0 0; }
