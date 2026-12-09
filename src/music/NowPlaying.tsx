@@ -481,13 +481,13 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
 
         {showLibrary ? (
           plPage ? (
-            <PlaylistPage playlist={plPage} update={plUpdate} pool={pool} spotify={spotify && caps.library}
+            <PlaylistPage key={`pl:${plPage.id}`} playlist={plPage} update={plUpdate} pool={pool} spotify={spotify && caps.library}
               playing={now.title ? playingRef : null} onArtist={nav.artist} onGone={() => setPlId(null)} />
           ) : page ? (
-            artistPage ? <ArtistPage artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
-              : albumPage ? <AlbumPage album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
+            artistPage ? <ArtistPage key={`ar:${artistPage.name}`} artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
+              : albumPage ? <AlbumPage key={`al:${albumPage.album}`} album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
               : <section className="lm-lib"><div className="lm-q-empty lm-lib-empty">Lens hasn't seen {page.kind === "artist" ? page.name : page.album} play on this PC yet.</div></section>
-          ) : <LibraryPage view={view as LibraryView} songs={songs} likes={likes} nav={nav} />
+          ) : <LibraryPage key={`lib:${view}`} view={view as LibraryView} songs={songs} likes={likes} nav={nav} />
         ) : (<>
         <header className="lm-hero">
           <img className="lm-art" src={art} alt={`Artwork for ${now.title}`} />
@@ -537,12 +537,12 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
         </header>
 
         {view === "lyrics" ? (
-          <Lyrics result={lyrics} position={position} offset={totalOffset} canSeek={now.controls.seek} enabled={!!cfg?.lyrics} onEnable={fixed ? undefined : enableLyrics}
+          <Lyrics key="lyrics" result={lyrics} position={position} offset={totalOffset} canSeek={now.controls.seek} enabled={!!cfg?.lyrics} onEnable={fixed ? undefined : enableLyrics}
             songOffset={songOffset} onNudge={nudge} onResetNudge={resetNudge}
             translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={lyricView} onView={changeView}
             song={{ title: now.title, artist: now.artist, art: now.artwork ?? null }} />
         ) : (
-          <SongList kind={view as "history" | "liked"} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} store={plStore} update={plUpdate} onPlaylist={openPlaylist} />
+          <SongList key={`list:${view}`} kind={view as "history" | "liked"} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} store={plStore} update={plUpdate} onPlaylist={openPlaylist} />
         )}
         </>)}
 
@@ -550,7 +550,9 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
           art={art}
           liked={heart} onLike={like} onImmersive={openImmersive}
           lyricsOn={view === "lyrics"} onLyrics={() => setStageView(view === "lyrics" ? "history" : "lyrics")}
-          queueOn={mode !== "compact" ? showQueue : null} queueLabel={caps.queue ? "Playing next" : "Side column"} onQueue={() => setShowQueue(!showQueue)} />
+          queueOn={mode !== "compact" ? showQueue : null} queueLabel={caps.queue ? "Playing next" : "Side column"} onQueue={() => setShowQueue(!showQueue)}
+          onSong={() => { setPage(null); setPlId(null); if (libView) setStageView("history"); }}
+          onAlbum={now.album ? () => nav.album(now.album, now.artist) : undefined} onArtist={nav.artist} />
       </main>
 
       {showQueue && mode !== "compact" && <PaneGrip {...queueGrip} edge="left" label="Queue width" className="lm-grip-queue" />}
@@ -1002,7 +1004,10 @@ const PlayerBar: React.FC<{
   art: string; liked: boolean; onLike: () => void; onImmersive: () => void;
   /** Lyrics on the stage, and the side column (null where there is none, the mini player). */
   lyricsOn: boolean; onLyrics: () => void; queueOn: boolean | null; queueLabel: string; onQueue: () => void;
-}> = ({ now, position, volume, setVolume, art, liked, onLike, onImmersive, lyricsOn, onLyrics, queueOn, queueLabel, onQueue }) => {
+  /** The now-playing box (ORION, 12-09: "this should be clickable too"): the cover and title go to the
+   *  playing song on the stage, the album and each artist open their own pages. */
+  onSong?: () => void; onAlbum?: () => void; onArtist?: (name: string) => void;
+}> = ({ now, position, volume, setVolume, art, liked, onLike, onImmersive, lyricsOn, onLyrics, queueOn, queueLabel, onQueue, onSong, onAlbum, onArtist }) => {
   const playing = now.status === "playing";
   const dur = now.durationMs;
   const [more, setMore] = useState(false);
@@ -1036,11 +1041,22 @@ const PlayerBar: React.FC<{
           <span className="lm-bar-sep" aria-hidden />
           <button type="button" data-weight="medium" className="lm-bar-btn lm-bar-like" aria-label={liked ? "Unlike" : "Like"} data-tip={liked ? "Unlike" : "Like"} aria-pressed={liked} onClick={onLike}><Heart size={16} fill={liked ? "currentColor" : "none"} /></button>
         </div>
-        <div className="lm-bar-song">
+        <div className={`lm-bar-song${onSong ? " is-live" : ""}`}>
+          {onSong && <button type="button" data-weight="light" className="lm-bar-open" aria-label={`Show ${now.title || "the playing song"}`} data-tip="Show the playing song" onClick={onSong} />}
           <img className="lm-bar-art" src={art} alt="" />
           <span className="lm-bar-text">
             <span className="lm-bar-name">{now.title}</span>
-            <span className="lm-bar-sub">{[now.album, now.artist].filter(Boolean).join(" – ")}</span>
+            <span className="lm-bar-sub">
+              {now.album && (onAlbum
+                ? <button type="button" data-weight="light" className="lm-bar-link" onClick={onAlbum}>{now.album}</button>
+                : now.album)}
+              {now.album && now.artist ? " – " : ""}
+              {onArtist
+                ? splitArtists(now.artist).map((a, i, all) => (
+                  <React.Fragment key={a}>{i > 0 && (i === all.length - 1 ? " & " : ", ")}<button type="button" data-weight="light" className="lm-bar-link" onClick={() => onArtist(a)}>{a}</button></React.Fragment>
+                ))
+                : now.artist}
+            </span>
           </span>
         </div>
         <div className="lm-bar-right">

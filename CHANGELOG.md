@@ -27,6 +27,8 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **Lens ID setup and pictures.** One sheet says what a Lens ID is, takes your name and a picture
   (a colour or a small photo), and makes it. Your picture travels in your ID, so the forum shows
   it beside your posts with no upload. Shown in Lens Forum for now. Not yet checked on a real PC.
+- **The now-playing box in Lens Music is clickable.** The box takes you to the playing song; the
+  album and artist names under the title open their pages.
 - **Lyric cards.** In Lens Music's lyrics, press Lyric card or right-click a line to copy a square
   picture of it over the song's cover, ready to paste anywhere. Made on your PC.
 - **Choose how Lens Music looks.** Settings › Music › Appearance: take the accent from the cover or
@@ -254,6 +256,11 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **The Top Bar opens when you rest on it.** Volume and Quick settings open on hover, with a short
   grace period.
 - **Right-click menus in Lens's own windows**, with the same rows as Lens Browser.
+- **Lens Music in the installed app now looks like it was designed.** The app loaded Music's layout
+  fixes before its base styles, so the player bar overlapped the heart, the corners didn't match
+  Windows' rounding and the window buttons sat off. Fixed for good, plus: no swatches behind
+  Shuffle and Repeat, window buttons 16 px from the edge, the Lens orb tucked into the corner, hover
+  on every left-pane row, and pages, lists and side columns that glide in.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
 - Broken plugins added from a file show in the store, so you can remove them.

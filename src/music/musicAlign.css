@@ -1,10 +1,13 @@
 /* Lens Music: one top line and one bottom line (2026-12-09, ORION: "fix alignments in music", with
-   the window buttons sitting lower than Shuffle and Repeat). Loaded after music.css by the window
-   (NowPlayingSurface) so it settles every column on the same lines:
+   the window buttons sitting lower than Shuffle and Repeat). It settles every column on the same lines:
    - the top line, 40 px down: the search field, the stage's keys, Shuffle and Repeat, the window buttons;
    - the bottom line: the Lens Music badge, the player bar's keys and the sleep timer pill.
-   Even 16 px margins from the window's edges. */
-.lm-np.lm-mode-expanded {
+   Even 16 px margins from the window's edges.
+   Every rule starts with `:root` (12-09, ORION: "the scrobbler is still squashed"). The built app
+   loads this sheet BEFORE music.css and ui.css (Vite puts shared chunks last), so a rule that only
+   won by coming later lost in the real window. `:root` makes each rule win on weight instead of
+   order. The same goes for playlists.css and looks.css; musicSheetOrder.test.ts keeps it that way. */
+:root .lm-np.lm-mode-expanded {
   --lm-top-line: 40px;
   /* The bottom line is the player bar's keys row: the badge (44 px) and the sleep pill (32 px)
      sit centred on it. */
@@ -13,136 +16,217 @@
 }
 
 /* Window buttons: a 40 px row centred on the line (top 20 px). */
-.lm-np.lm-mode-expanded > .lm-titlebar { top: calc(var(--lm-top-line) - 20px); height: 40px; padding: 0 18px 0 16px; align-items: center; }
+:root .lm-np.lm-mode-expanded > .lm-titlebar { top: calc(var(--lm-top-line) - 20px); height: 40px; padding: 0 18px 0 16px; align-items: center; }
 
 /* Rail: the 32 px search field centred on the line. */
-.lm-np.lm-mode-expanded .lm-rail { padding: calc(var(--lm-top-line) - 16px) 10px var(--lm-rail-foot) 16px; }
+:root .lm-np.lm-mode-expanded .lm-rail { padding: calc(var(--lm-top-line) - 16px) 10px var(--lm-rail-foot) 16px; }
 
 /* Stage: its top sits 6 px down; the keys row is centred on the line. */
-.lm-np.lm-mode-expanded .lm-main { margin-top: 6px; }
-.lm-np.lm-mode-expanded .lm-stage-tools { flex: 0 0 auto; box-sizing: border-box; height: calc((var(--lm-top-line) - 7px) * 2); padding: 0 18px; align-items: center; }
-.lm-np.lm-mode-expanded .lm-hero { padding-top: 20px; }
+:root .lm-np.lm-mode-expanded .lm-main { margin-top: 6px; }
+:root .lm-np.lm-mode-expanded .lm-stage-tools { flex: 0 0 auto; box-sizing: border-box; height: calc((var(--lm-top-line) - 7px) * 2); padding: 0 18px; align-items: center; }
+:root .lm-np.lm-mode-expanded .lm-hero { padding-top: 20px; }
 
 /* Now playing column: Shuffle and Repeat centred on the line, 16 px in from the stage. */
-.lm-np.lm-mode-expanded .lm-queue { padding: calc(var(--lm-top-line) - 18px) 16px var(--lm-queue-foot) 16px; }
-.lm-np.lm-mode-expanded .lm-q-pills { display: flex; align-items: center; height: 36px; margin: 0 0 16px; padding: 0; }
-.lm-np.lm-mode-expanded .lm-q-foot { padding-top: 0; }
-.lm-np.lm-mode-expanded .lm-q-head, .lm-np.lm-mode-expanded .lm-q-row, .lm-np.lm-mode-expanded .lm-q-list .lm-q-row { padding-left: 4px; }
+:root .lm-np.lm-mode-expanded .lm-queue { padding: calc(var(--lm-top-line) - 18px) 16px var(--lm-queue-foot) 16px; }
+:root .lm-np.lm-mode-expanded .lm-q-pills { display: flex; align-items: center; height: 36px; margin: 0 0 16px; padding: 0; }
+:root .lm-np.lm-mode-expanded .lm-q-foot { padding-top: 0; }
+:root .lm-np.lm-mode-expanded .lm-q-head, :root .lm-np.lm-mode-expanded .lm-q-row, :root .lm-np.lm-mode-expanded .lm-q-list .lm-q-row { padding-left: 4px; }
 
 @media (max-width: 1180px) {
   /* Without the right column the buttons sit over the stage's corner: the stage starts below them. */
-  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: calc(var(--lm-top-line) + 22px); }
-  .lm-np.lm-mode-expanded .lm-rail { padding-top: calc(var(--lm-top-line) - 16px); }
+  :root .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: calc(var(--lm-top-line) + 22px); }
+  :root .lm-np.lm-mode-expanded .lm-rail { padding-top: calc(var(--lm-top-line) - 16px); }
 }
 
 /* Window corners (12-09): Windows 11 rounds the Music window itself to 8 px (app/setup.rs
    round_music_window), so the page's edge uses the same 8 px and no square corner peeks out. */
-.lm-window { border-radius: 8px; }
-.lm-window[data-square] { border-radius: 0; }
+:root .lm-window { border-radius: 8px; }
+:root .lm-window[data-square] { border-radius: 0; }
 
 /* Bottom left: just the Lens orb, which opens Music's settings (12-09). No pill, no wordmark. */
-.lm-np .lm-rail-brand, .lm-np.lm-mode-expanded .lm-rail-brand { display: flex; align-items: center; gap: 0; padding: 0; margin-top: 12px; background: none; box-shadow: none; border-radius: 0; height: var(--lm-rail-orb, 36px); }
-.lm-rail-orb { position: relative; width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
-.lm-rail-orb:hover { background: rgb(255 255 255 / 0.08); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); }
-.lm-rail-orb:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
-.lm-np .lm-rail-orb .lm-rail-logo { width: 26px; height: 26px; border-radius: 50%; }
+:root .lm-np .lm-rail-brand, :root .lm-np.lm-mode-expanded .lm-rail-brand { display: flex; align-items: center; gap: 0; padding: 0; margin-top: 12px; background: none; box-shadow: none; border-radius: 0; height: var(--lm-rail-orb, 36px); }
+:root .lm-rail-orb { position: relative; width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-rail-orb:hover { background: rgb(255 255 255 / 0.08); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); }
+:root .lm-rail-orb:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+:root .lm-np .lm-rail-orb .lm-rail-logo { width: 26px; height: 26px; border-radius: 50%; }
 /* Its tooltip opens up and to the right, so it never runs off the window's left edge. */
-.lm-rail-orb[data-tip]:hover::after, .lm-rail-orb[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 50; width: max-content; padding: 5px 8px; border-radius: 7px; background: var(--lens-fg, #f4f4f6); color: var(--lens-bg-base, #0e0e12); font-size: 11.5px; font-weight: 700; line-height: 1.3; pointer-events: none; animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) 450ms both; }
+:root .lm-rail-orb[data-tip]:hover::after, :root .lm-rail-orb[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 50; width: max-content; padding: 5px 8px; border-radius: 7px; background: var(--lens-fg, #f4f4f6); color: var(--lens-bg-base, #0e0e12); font-size: 11.5px; font-weight: 700; line-height: 1.3; pointer-events: none; animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) 450ms both; }
 @keyframes lm-tip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lm-rail-orb[data-tip]:hover::after, .lm-rail-orb[data-tip]:focus-visible::after { animation: none; } .lm-rail-orb { transition: none; } }
+@media (prefers-reduced-motion: reduce) { :root .lm-rail-orb[data-tip]:hover::after, :root .lm-rail-orb[data-tip]:focus-visible::after { animation: none; } :root .lm-rail-orb { transition: none; } }
 
 /* Hover tips (12-09): every icon button says what it does (data-tip, src/ui/ui.css). Tips in the
    top row open below, and tips at a row's right end open leftwards, so none runs off the window. */
-.lm-np .lm-stage-tools [data-tip]:hover::after, .lm-np .lm-stage-tools [data-tip]:focus-visible::after,
-.lm-np .lm-q-pills [data-tip]:hover::after, .lm-np .lm-q-pills [data-tip]:focus-visible::after,
-.lm-np .lm-list-head [data-tip]:hover::after, .lm-np .lm-list-head [data-tip]:focus-visible::after { bottom: auto; top: calc(100% + 6px); }
-.lm-np .lm-stage-tools > :last-child [data-tip]:hover::after, .lm-np .lm-stage-tools > :last-child [data-tip]:focus-visible::after,
-.lm-np .lm-bar-right > :last-child:hover::after, .lm-np .lm-bar-right > :last-child:focus-visible::after,
-.lm-np .lm-list-head > [data-tip]:last-child:hover::after, .lm-np .lm-list-head > [data-tip]:last-child:focus-visible::after { left: auto; right: 0; transform: none; animation-name: lm-tip-in; }
-.lm-np .lm-transport > :first-child:hover::after, .lm-np .lm-transport > :first-child:focus-visible::after { left: 0; transform: none; animation-name: lm-tip-in; }
+:root .lm-np .lm-stage-tools [data-tip]:hover::after, :root .lm-np .lm-stage-tools [data-tip]:focus-visible::after, :root .lm-np .lm-q-pills [data-tip]:hover::after, :root .lm-np .lm-q-pills [data-tip]:focus-visible::after, :root .lm-np .lm-list-head [data-tip]:hover::after, :root .lm-np .lm-list-head [data-tip]:focus-visible::after { bottom: auto; top: calc(100% + 6px); }
+:root .lm-np .lm-stage-tools > :last-child [data-tip]:hover::after, :root .lm-np .lm-stage-tools > :last-child [data-tip]:focus-visible::after, :root .lm-np .lm-bar-right > :last-child:hover::after, :root .lm-np .lm-bar-right > :last-child:focus-visible::after, :root .lm-np .lm-list-head > [data-tip]:last-child:hover::after, :root .lm-np .lm-list-head > [data-tip]:last-child:focus-visible::after { left: auto; right: 0; transform: none; animation-name: lm-tip-in; }
+:root .lm-np .lm-transport > :first-child:hover::after, :root .lm-np .lm-transport > :first-child:focus-visible::after { left: 0; transform: none; animation-name: lm-tip-in; }
 
 /* Player bar that fits any width (12-09). The keys on each side keep their own width; only the
    song in the middle shrinks, and it is centred while there is room. Then, as the bar narrows:
    the volume slider folds into its icon (it opens above the icon on hover or focus), Shuffle,
    Repeat and Sound output move into More, the cover leaves the song card, and last the card. */
-.lm-np:not(.lm-mode-compact) .lm-bar { container: lm-bar / inline-size; }
-.lm-np.lm-mode-expanded .lm-bar-row,
-.lm-np:not(.lm-mode-compact) .lm-bar-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 400px) minmax(max-content, 1fr); }
-.lm-np:not(.lm-mode-compact) .lm-transport,
-.lm-np:not(.lm-mode-compact) .lm-bar-right { min-width: max-content; }
-.lm-np:not(.lm-mode-compact) .lm-bar-row > .lm-bar-song { justify-self: center; width: 100%; min-width: 0; max-width: 400px; box-sizing: border-box; }
-.lm-np:not(.lm-mode-compact) .lm-bar-text { flex: 1 1 auto; }
-.lm-volwrap { position: relative; display: inline-flex; align-items: center; gap: 6px; }
-.lm-vol-key { width: 26px; height: 26px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--lm-ink-2); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
-.lm-vol-key:hover { background: rgb(255 255 255 / 0.08); color: var(--lm-ink); }
-.lm-vol-key:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
-.lm-np .lm-bar-right .lm-vol { display: block; }
-.lm-bar-morewrap { position: relative; display: none; }
-.lm-bar-menu { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20; display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 6px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.97); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) both; }
-.lm-bar-menu-item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--lm-ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
-.lm-bar-menu-item:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); }
-.lm-bar-menu-item[aria-checked="true"] { color: var(--lens-accent-ui); }
-.lm-bar-menu-item:disabled { opacity: 0.4; cursor: default; }
-.lm-bar-menu-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: -2px; }
+:root .lm-np:not(.lm-mode-compact) .lm-bar { container: lm-bar / inline-size; }
+:root .lm-np.lm-mode-expanded .lm-bar-row,
+:root .lm-np:not(.lm-mode-compact) .lm-bar-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 400px) minmax(max-content, 1fr); }
+:root .lm-np:not(.lm-mode-compact) .lm-transport,
+:root .lm-np:not(.lm-mode-compact) .lm-bar-right { min-width: max-content; }
+:root .lm-np:not(.lm-mode-compact) .lm-bar-row > .lm-bar-song { justify-self: center; width: 100%; min-width: 0; max-width: 400px; box-sizing: border-box; }
+:root .lm-np:not(.lm-mode-compact) .lm-bar-text { flex: 1 1 auto; }
+:root .lm-volwrap { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+:root .lm-vol-key { width: 26px; height: 26px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--lm-ink-2); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-vol-key:hover { background: rgb(255 255 255 / 0.08); color: var(--lm-ink); }
+:root .lm-vol-key:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+:root .lm-np .lm-bar-right .lm-vol { display: block; }
+:root .lm-bar-morewrap { position: relative; display: none; }
+:root .lm-bar-menu { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20; display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 6px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.97); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) both; }
+:root .lm-bar-menu-item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--lm-ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-bar-menu-item:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); }
+:root .lm-bar-menu-item[aria-checked="true"] { color: var(--lens-accent-ui); }
+:root .lm-bar-menu-item:disabled { opacity: 0.4; cursor: default; }
+:root .lm-bar-menu-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: -2px; }
 
 /* Step 1: the volume slider folds into its icon. */
 @container lm-bar (max-width: 980px) {
-  .lm-np .lm-bar-right .lm-vol { display: none; position: absolute; left: 50%; bottom: calc(100% + 62px); z-index: 2; width: 112px; max-width: none; margin: 0; transform: translateX(-50%) rotate(-90deg); transform-origin: center; }
-  .lm-np .lm-volwrap::before { content: ""; position: absolute; left: 50%; bottom: 100%; z-index: 1; width: 40px; height: 140px; transform: translateX(-50%); border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.97); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); display: none; }
-  .lm-np .lm-volwrap:hover .lm-vol, .lm-np .lm-volwrap:focus-within .lm-vol { display: block; }
-  .lm-np .lm-volwrap:hover::before, .lm-np .lm-volwrap:focus-within::before { display: block; }
+  :root .lm-np .lm-bar-right .lm-vol { display: none; position: absolute; left: 50%; bottom: calc(100% + 62px); z-index: 2; width: 112px; max-width: none; margin: 0; transform: translateX(-50%) rotate(-90deg); transform-origin: center; }
+  :root .lm-np .lm-volwrap::before { content: ""; position: absolute; left: 50%; bottom: 100%; z-index: 1; width: 40px; height: 140px; transform: translateX(-50%); border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.97); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); display: none; }
+  :root .lm-np .lm-volwrap:hover .lm-vol, :root .lm-np .lm-volwrap:focus-within .lm-vol { display: block; }
+  :root .lm-np .lm-volwrap:hover::before, :root .lm-np .lm-volwrap:focus-within::before { display: block; }
 }
 /* Step 2: Shuffle, Repeat, Lyrics, the side column and Sound output move into More. */
 @container lm-bar (max-width: 760px) {
-  .lm-np .lm-transport > .lm-bar-btn:first-child,
-  .lm-np .lm-transport > .lm-bar-btn[aria-label^="Repeat"],
-  .lm-np .lm-transport > .lm-bar-sep,
-  .lm-np .lm-bar-right > .lm-bar-extra { display: none; }
-  .lm-np .lm-bar-morewrap { display: inline-flex; }
+  :root .lm-np .lm-transport > .lm-bar-btn:first-child,
+  :root .lm-np .lm-transport > .lm-bar-btn[aria-label^="Repeat"],
+  :root .lm-np .lm-transport > .lm-bar-sep,
+  :root .lm-np .lm-bar-right > .lm-bar-extra { display: none; }
+  :root .lm-np .lm-bar-morewrap { display: inline-flex; }
 }
 /* Step 3: the song card keeps its words only. */
 @container lm-bar (max-width: 600px) {
-  .lm-np .lm-bar-row > .lm-bar-song .lm-bar-art { display: none; }
-  .lm-np .lm-bar-row > .lm-bar-song { padding-left: 12px; }
+  :root .lm-np .lm-bar-row > .lm-bar-song .lm-bar-art { display: none; }
+  :root .lm-np .lm-bar-row > .lm-bar-song { padding-left: 12px; }
 }
 /* Step 4: too narrow for the song too; it is in the stage above. */
 @container lm-bar (max-width: 470px) {
-  .lm-np .lm-bar-row > .lm-bar-song { visibility: hidden; }
+  :root .lm-np .lm-bar-row > .lm-bar-song { visibility: hidden; }
 }
 
 /* The stage's top row has no buttons now (12-09); its View menu opens where you right-click. */
-.lm-np .lm-main { position: relative; }
-.lm-np .lm-menu.lm-ctx { right: auto; bottom: auto; min-width: 220px; z-index: 30; }
-.lm-np .lm-menu.lm-ctx button { display: flex; align-items: center; gap: 10px; }
-.lm-np .lm-menu.lm-ctx button[aria-checked="true"] { color: var(--lens-accent-ui); }
-.lm-np .lm-menu.lm-ctx kbd { margin-left: auto; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--lm-line); font: inherit; font-size: 11px; color: var(--lm-ink-2); }
+:root .lm-np .lm-main { position: relative; }
+:root .lm-np .lm-menu.lm-ctx { right: auto; bottom: auto; min-width: 220px; z-index: 30; }
+:root .lm-np .lm-menu.lm-ctx button { display: flex; align-items: center; gap: 10px; }
+:root .lm-np .lm-menu.lm-ctx button[aria-checked="true"] { color: var(--lens-accent-ui); }
+:root .lm-np .lm-menu.lm-ctx kbd { margin-left: auto; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--lm-line); font: inherit; font-size: 11px; color: var(--lm-ink-2); }
 
 /* An open menu hides its button's tip. */
-.lm-np [aria-expanded="true"][data-tip]:hover::after, .lm-np [aria-expanded="true"][data-tip]:focus-visible::after { display: none; }
+:root .lm-np [aria-expanded="true"][data-tip]:hover::after, :root .lm-np [aria-expanded="true"][data-tip]:focus-visible::after { display: none; }
 
 /* Resize edges (12-09): 6 px strips on each side and 14 px corners, above everything, invisible. */
-.lm-resize > span { position: absolute; z-index: 1000; }
-.lm-resize-north, .lm-resize-south { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
-.lm-resize-north { top: 0; } .lm-resize-south { bottom: 0; }
-.lm-resize-east, .lm-resize-west { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
-.lm-resize-east { right: 0; } .lm-resize-west { left: 0; }
-.lm-resize-northeast, .lm-resize-northwest, .lm-resize-southeast, .lm-resize-southwest { width: 14px; height: 14px; }
-.lm-resize-northwest { top: 0; left: 0; cursor: nwse-resize; } .lm-resize-southeast { bottom: 0; right: 0; cursor: nwse-resize; }
-.lm-resize-northeast { top: 0; right: 0; cursor: nesw-resize; } .lm-resize-southwest { bottom: 0; left: 0; cursor: nesw-resize; }
+:root .lm-resize > span { position: absolute; z-index: 1000; }
+:root .lm-resize-north, :root .lm-resize-south { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+:root .lm-resize-north { top: 0; } :root .lm-resize-south { bottom: 0; }
+:root .lm-resize-east, :root .lm-resize-west { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+:root .lm-resize-east { right: 0; } :root .lm-resize-west { left: 0; }
+:root .lm-resize-northeast, :root .lm-resize-northwest, :root .lm-resize-southeast, :root .lm-resize-southwest { width: 14px; height: 14px; }
+:root .lm-resize-northwest { top: 0; left: 0; cursor: nwse-resize; } :root .lm-resize-southeast { bottom: 0; right: 0; cursor: nwse-resize; }
+:root .lm-resize-northeast { top: 0; right: 0; cursor: nesw-resize; } :root .lm-resize-southwest { bottom: 0; left: 0; cursor: nesw-resize; }
 
 /* Search suggestions (SearchBox.tsx, 12-09): a list under the left pane's search. */
-.lm-np .lm-sug-wrap { position: relative; z-index: 40; }
-.lm-np .lm-sug { position: absolute; left: 0; right: 0; top: calc(100% + 6px); max-height: min(420px, 60vh); overflow-y: auto; padding: 6px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.98); box-shadow: 0 18px 40px rgb(0 0 0 / 0.55); animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) both; }
-.lm-np .lm-sug-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 4px; font-size: 11px; font-weight: 700; color: var(--lm-ink-3); }
-.lm-np .lm-sug-clear { width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--lm-ink-3); cursor: pointer; }
-.lm-np .lm-sug-clear:hover { background: rgb(255 255 255 / 0.1); color: var(--lm-ink); }
-.lm-np .lm-sug-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
-.lm-np .lm-sug-item.is-hi { background: rgb(255 255 255 / 0.09); }
-.lm-np .lm-sug-art { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 6px; object-fit: cover; }
-.lm-np .lm-sug-art.is-icon { display: inline-grid; place-items: center; background: rgb(255 255 255 / 0.07); color: var(--lm-ink-2); }
-.lm-np .lm-sug-art.is-round { border-radius: 50%; }
-.lm-np .lm-sug-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.lm-np .lm-sug-label { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lm-np .lm-sug-sub { font-size: 11.5px; font-weight: 500; color: var(--lm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (prefers-reduced-motion: reduce) { .lm-np .lm-sug { animation: none; } }
-.lm-np .lm-note-hint { opacity: 0.75; margin-left: 6px; }
+:root .lm-np .lm-sug-wrap { position: relative; z-index: 40; }
+:root .lm-np .lm-sug { position: absolute; left: 0; right: 0; top: calc(100% + 6px); max-height: min(420px, 60vh); overflow-y: auto; padding: 6px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.98); box-shadow: 0 18px 40px rgb(0 0 0 / 0.55); animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) both; }
+:root .lm-np .lm-sug-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 4px; font-size: 11px; font-weight: 700; color: var(--lm-ink-3); }
+:root .lm-np .lm-sug-clear { width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--lm-ink-3); cursor: pointer; }
+:root .lm-np .lm-sug-clear:hover { background: rgb(255 255 255 / 0.1); color: var(--lm-ink); }
+:root .lm-np .lm-sug-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+:root .lm-np .lm-sug-item.is-hi { background: rgb(255 255 255 / 0.09); }
+:root .lm-np .lm-sug-art { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 6px; object-fit: cover; }
+:root .lm-np .lm-sug-art.is-icon { display: inline-grid; place-items: center; background: rgb(255 255 255 / 0.07); color: var(--lm-ink-2); }
+:root .lm-np .lm-sug-art.is-round { border-radius: 50%; }
+:root .lm-np .lm-sug-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+:root .lm-np .lm-sug-label { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root .lm-np .lm-sug-sub { font-size: 11.5px; font-weight: 500; color: var(--lm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { :root .lm-np .lm-sug { animation: none; } }
+:root .lm-np .lm-note-hint { opacity: 0.75; margin-left: 6px; }
+
+/* ---- Polish round (12-09, ORION: swatches on Shuffle and Repeat, traffic lights, orb, hovers, motion) */
+
+/* Keys without swatches. Only Play keeps a filled disc; every other key in the player bar and
+   Shuffle and Repeat up top are bare icons with a soft hover circle. On = accent colour and a dot. */
+:root .lm-np:not(.lm-mode-compact) :is(.lm-bar-btn, .lm-q-pills .lm-tool) { position: relative; background: transparent; box-shadow: none; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), transform var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np:not(.lm-mode-compact) :is(.lm-bar-btn, .lm-q-pills .lm-tool):hover:not(:disabled) { background: rgb(255 255 255 / 0.1); transform: none; }
+:root .lm-np:not(.lm-mode-compact) :is(.lm-bar-btn, .lm-q-pills .lm-tool)[aria-pressed="true"] { background: transparent; box-shadow: none; color: var(--lens-accent-ui); }
+:root .lm-np:not(.lm-mode-compact) :is(.lm-bar-btn, .lm-q-pills .lm-tool)[aria-pressed="true"]:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+:root .lm-np:not(.lm-mode-compact) :is(.lm-bar-btn[aria-label^="Shuffle"], .lm-bar-btn[aria-label^="Repeat"], .lm-q-pills .lm-tool)[aria-pressed="true"]::before { content: ""; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; pointer-events: none; }
+:root .lm-np.lm-mode-expanded .lm-q-pills .lm-tool-group { gap: 6px; padding: 0; background: none; box-shadow: none; }
+:root .lm-np.lm-mode-expanded .lm-q-pills .lm-tool { width: 32px; height: 32px; color: var(--lm-ink-2); }
+:root .lm-np.lm-mode-expanded .lm-q-pills .lm-tool:hover:not(:disabled) { color: var(--lm-ink); }
+:root .lm-np.lm-mode-expanded .lm-q-pills .lm-tool[aria-pressed="true"] { color: var(--lens-accent-ui); }
+
+/* Window buttons: the same 16 px from the right edge as the search field is from the left, on the
+   top line. Flat 12 px dots with a hairline rim; the marks show on hover, drawn in CSS so they sit
+   dead centre at any scale. */
+:root .lm-np.lm-mode-expanded > .lm-titlebar { right: 0; margin: 0; padding: 0 16px 0 16px; }
+:root .lm-np .lm-winbtns .traffic-lights { gap: 8px; }
+:root .lm-np .lm-winbtns .traffic-btn { width: 12px; height: 12px; padding: 0; border: 0; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.28); transition: filter var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-winbtns .traffic-btn:hover { transform: none; filter: brightness(1.08); }
+:root .lm-np .lm-winbtns .traffic-btn .glyph { display: none; }
+:root .lm-np .lm-winbtns .traffic-btn::before, :root .lm-np .lm-winbtns .traffic-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 1.2px; margin: -0.6px 0 0 -3px; border-radius: 1px; background: rgb(0 0 0 / 0.6); opacity: 0; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-winbtns .traffic-btn.tl-red::before { transform: rotate(45deg); }
+:root .lm-np .lm-winbtns .traffic-btn.tl-red::after { transform: rotate(-45deg); }
+:root .lm-np .lm-winbtns .traffic-btn.tl-yellow::after { display: none; }
+:root .lm-np .lm-winbtns .traffic-btn.tl-green::after { transform: rotate(90deg); }
+:root .lm-np .lm-winbtns .traffic-lights:hover .traffic-btn::before, :root .lm-np .lm-winbtns .traffic-lights:hover .traffic-btn::after,
+:root .lm-np .lm-winbtns .traffic-btn:focus-visible::before, :root .lm-np .lm-winbtns .traffic-btn:focus-visible::after { opacity: 1; }
+:root .lm-np .lm-winbtns .traffic-btn:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+
+/* Bottom left (ORION: "budge this slightly left and down"): the orb tucks into the rounded corner,
+   its centre 28 px from the left and bottom edges. */
+:root .lm-np.lm-mode-expanded { --lm-rail-foot: 10px; }
+:root .lm-np.lm-mode-expanded .lm-rail-brand { margin-left: -6px; }
+
+/* Left pane: every row answers the pointer. The row lights, its icon or cover lifts a touch, and the
+   "New playlist" tile and the + key take the accent. Presses use the shared Lens press. */
+:root .lm-np .lm-rail .lm-nav-item { transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-rail .lm-nav-item > :is(svg, .lm-pl-thumb) { transition: transform var(--lens-dur-base) var(--lens-ease-spring, var(--lens-ease-out)), color var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-rail .lm-nav-item:hover:not(.is-static, .is-editing) { background: rgb(255 255 255 / 0.08); }
+:root .lm-np .lm-rail .lm-nav-item:hover:not(.is-static, .is-editing) > :is(svg, .lm-pl-thumb) { transform: scale(1.08); }
+:root .lm-np .lm-rail .lm-nav-item[aria-current="page"]:hover { background: rgb(255 255 255 / 0.13); }
+:root .lm-np .lm-rail .lm-pl-first:hover .lm-pl-thumb-add { border-color: var(--lens-accent-ui); color: var(--lens-accent-ui); }
+:root .lm-np .lm-rail .lm-pl-add { transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), transform var(--lens-dur-base) var(--lens-ease-spring, var(--lens-ease-out)); }
+:root .lm-np .lm-rail .lm-pl-add:hover { color: var(--lens-accent-ui); transform: rotate(90deg); }
+:root .lm-np .lm-rail .lm-pl-folder > .lm-nav-item > svg:first-child { transform-origin: center; }
+
+/* Motion between panes. A page, a list or the lyrics fades up 6 px as it arrives (keyed in
+   NowPlaying.tsx so each switch starts fresh); the side columns slide in from their own edge. Short
+   and on transform and opacity only, on the Lens open spring. */
+@keyframes lm-pane-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes lm-side-in-left { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes lm-side-in-right { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes lm-menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+:root .lm-np .lm-main > :is(.lm-lib, .lm-list, .lm-lyrics, .lm-hero) { animation: lm-pane-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+:root .lm-np .lm-main > .lm-lib .lm-lib-grid > :nth-child(-n+12) { animation: lm-pane-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+:root .lm-np .lm-main > .lm-lib .lm-lib-grid > :nth-child(2) { animation-delay: 15ms; }
+:root .lm-np .lm-main > .lm-lib .lm-lib-grid > :nth-child(3) { animation-delay: 30ms; }
+:root .lm-np .lm-main > .lm-lib .lm-lib-grid > :nth-child(4) { animation-delay: 45ms; }
+:root .lm-np .lm-main > .lm-lib .lm-lib-grid > :nth-child(n+5) { animation-delay: 60ms; }
+:root .lm-np.lm-mode-expanded > .lm-rail { animation: lm-side-in-left var(--lens-dur-pop) var(--lens-ease-open) both; }
+:root .lm-np.lm-mode-expanded > .lm-queue { animation: lm-side-in-right var(--lens-dur-pop) var(--lens-ease-open) both; }
+:root .lm-np :is(.lm-menu, .lm-ctx) { animation: lm-menu-in var(--lens-dur-pop) var(--lens-ease-open) both; transform-origin: top; }
+@media (prefers-reduced-motion: reduce) {
+  :root .lm-np :is(.lm-main > .lm-lib, .lm-main > .lm-list, .lm-main > .lm-lyrics, .lm-main > .lm-hero, .lm-lib-grid > *, .lm-rail, .lm-queue, .lm-menu, .lm-ctx) { animation: none; }
+  :root .lm-np .lm-rail .lm-nav-item > :is(svg, .lm-pl-thumb), :root .lm-np .lm-rail .lm-pl-add { transition: none; transform: none; }
+}
+:root[data-motion="reduce"] .lm-np :is(.lm-main > .lm-lib, .lm-main > .lm-list, .lm-main > .lm-lyrics, .lm-main > .lm-hero, .lm-lib-grid > *, .lm-rail, .lm-queue, .lm-menu, .lm-ctx) { animation: none; }
+
+/* The player bar's now-playing box is live (ORION, 12-09): the whole box goes to the playing song on
+   the stage, the album and artist names underneath open their own pages. One stretched key under the
+   box, the name links above it. */
+:root .lm-np .lm-bar-song.is-live { position: relative; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-bar-song.is-live:has(.lm-bar-open:hover) { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.2); }
+:root .lm-np .lm-bar-song .lm-bar-art { transition: transform var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-bar-open { position: absolute; inset: 0; z-index: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+:root .lm-np .lm-bar-open:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+:root .lm-np .lm-bar-open[data-tip]:hover::after { left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
+:root .lm-np .lm-bar-song.is-live > :not(.lm-bar-open) { position: relative; z-index: 1; pointer-events: none; }
+:root .lm-np .lm-bar-song.is-live .lm-bar-link { pointer-events: auto; }
+:root .lm-np .lm-bar-link { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 3px; }
+:root .lm-np .lm-bar-link:hover { color: var(--lm-ink); text-decoration: underline; text-underline-offset: 2px; }
+:root .lm-np .lm-bar-link:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
