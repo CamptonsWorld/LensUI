@@ -1,5 +1,6 @@
 // Settings › Pets and the Pet studio: the pure rules (src/pets/studio/studio.ts) and the page in the Settings registry.
 import { describe, expect, test, mock } from "bun:test";
+import { readFileSync } from "node:fs";
 
 mock.module("@tauri-apps/api/core", () => ({ invoke: async () => null, convertFileSrc: (p: string) => p, transformCallback: () => 0 }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
@@ -38,9 +39,13 @@ import {
   POSE_LABEL,
   tweakPet,
 } from "../pets/studio/studio";
-import { PAGES, getPage } from "../settings/registry";
+import { ALL_PAGES, PAGES, resolveTarget } from "../settings/registry";
+import { PETS_ON } from "../features";
+import { GUIDE_INDEX } from "../guide/indexData";
+import { withoutHidden } from "../guide/hidden";
 import { buildIndex, search } from "../settings/search";
 import { PAGE_COMPONENTS } from "../settings/pages";
+import { AGENT_PRIMER, AGENT_PRIMER_FULL } from "../chat/primer";
 
 const mochi = STARTER_PETS[0];
 // A 1×1 transparent PNG.
@@ -244,14 +249,15 @@ describe("share: .lenspet and Codex pets", () => {
 });
 
 describe("Settings › Pets in the registry", () => {
-  const index = buildIndex();
+  // Pets are built but hidden until they ship (src/features.ts); these check the page as it will be.
+  const index = buildIndex(ALL_PAGES);
   test("a Lens page with its five sections and a page component", () => {
-    const p = getPage("pets");
+    const p = ALL_PAGES.find((x) => x.id === "pets")!;
     expect(p.id).toBe("pets");
     expect(p.group).toBe("lens");
     expect(p.label).toBe("Pets");
     expect(p.sections.map((s) => s.label)).toEqual(["Your pet", "How lively", "Make a pet", "Your pets", "Where it goes"]);
-    expect(PAGES.filter((x) => x.id === "pets").length).toBe(1);
+    expect(ALL_PAGES.filter((x) => x.id === "pets").length).toBe(1);
     expect(PAGE_COMPONENTS.pets).toBeTruthy();
   });
 
@@ -259,5 +265,35 @@ describe("Settings › Pets in the registry", () => {
     const r = search(q, index, 5);
     expect(r.length).toBeGreaterThan(0);
     expect(r[0].page).toBe("pets");
+  });
+});
+
+describe("Pets stay hidden until they ship", () => {
+  test("off unless the build sets LENS_PETS=1", () => {
+    expect(PETS_ON).toBe(false);
+  });
+
+  test("no Settings page, search result or deep link", () => {
+    expect(PAGES.some((p) => p.id === "pets")).toBe(false);
+    expect(resolveTarget("pets")).toBeNull();
+    expect(resolveTarget("lens://settings/pets#make")).toBeNull();
+    for (const q of ["desktop pet", "shimeji", "pet maker"]) {
+      expect(search(q, buildIndex(), 5).some((r) => r.page === "pets")).toBe(false);
+    }
+  });
+
+  test("the Guide and Lens Magic's answers leave Pets out", () => {
+    expect(GUIDE_INDEX.tabs.some((t) => t.id === "pets")).toBe(false);
+    expect(GUIDE_INDEX.entries.some((e) => e.target?.tab === "pets" || e.source === "docs/PETS.md" || e.source === "docs/pet.md")).toBe(false);
+    // The same filter, with the flag on, gives everything back.
+    const raw = JSON.parse(readFileSync(new URL("../guide/index.json", import.meta.url), "utf8"));
+    expect(withoutHidden(raw, true)).toBe(raw);
+    expect(withoutHidden(raw, false).entries.length).toBe(GUIDE_INDEX.entries.length);
+    expect(raw.entries.some((e: { target?: { tab?: string } }) => e.target?.tab === "pets")).toBe(true);
+  });
+
+  test("the agent primer doesn't offer a desktop pet", () => {
+    expect(AGENT_PRIMER).not.toContain("lens_pet_create");
+    expect(AGENT_PRIMER_FULL).toContain("lens_pet_create");
   });
 });

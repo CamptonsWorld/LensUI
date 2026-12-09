@@ -146,7 +146,13 @@ you ask.
 | Typing into password, card, CVC, one-time-code fields, or anything that passes a Luhn check | **Never** |
 | CAPTCHAs | **Never** |
 
-The "This task can" toggles only make it stricter. The card shows the target element, the form's
+What a task may do is set once, in Lens Browser's **Settings › AI › Tasks on pages** (2026-12-08:
+the "This task can" panel left the chat). Read this page, Search the web, Fill in forms and
+Submit, book or send (Ask first) are switches; Pay or buy is Blocked until you hold "Hold to allow"
+(then Ask first); Sign in or type passwords is Never, with no switch. Every task starts with these,
+and Lens Core never lets a request do more (`Capabilities::within` in `browser_agent_act`). A
+step that is off is "Left for you" in the chat, naming Settings › AI. A step that needs your OK
+asks on the task's approval card, at that moment. The card shows the target element, the form's
 details (secrets masked), money/irreversibility lines found on the page ("$25 per person
 no-show fee"), Deny, and a hold-to-approve button (900 ms; Enter or Space held also works). The
 tab gets an "approve" pill and the top bar an "Approve N actions" pill until you decide.
@@ -375,12 +381,29 @@ cards with 1 px borders and 12–16 px radius; monospace for domains, timings, c
 ("captured 3s ago", "Working · 1m 12s · 5 actions"); small coloured status dots; a key chip on
 every button (⏎, Esc, hold ⏎); one light primary button per card.
 
-## Make it yours
+## Appearance
 
-Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep;
-arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs
-tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; `src/browser/tabModes.ts`), density compact / comfortable, typeface Lens / System / Mono / Serif,
-Reset, and Customise (opens Lens Theme & Look). Stored in `settings.appearance`.
+Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours.
+Three cards first, each with a line saying what it changes:
+
+* **Theme**: Follow Lens / Light / Dark and the theme gallery. Colours the whole browser: the frame,
+  Lens pages, cards and words. Each picture is a tiny browser drawn from the theme's real colours.
+* **Accent**: Follow Lens, eight colours, or Your own (the 2D field: x = hue, y = vivid → deep; arrow
+  keys move it). Colours the tab you're on, switches and focus rings.
+* **Layout**: the layout presets.
+
+Everything else is under **More options** on the same page (DESIGN P8): Your colours (Frame, Pages,
+Cards, Text, Quiet text, Lines, each with a line saying what it paints), Texture and type (Dither,
+Grain 0–100, density, typeface Lens / System / Mono / Serif), Tabs (vertical / horizontal with five
+horizontal styles: Curved, Joined, Compact, Dynamic, Merged; `src/browser/tabModes.ts`), Sidebar and
+window, New tab page, Your looks, and Reset Appearance. Stored in `settings.appearance`.
+
+Every colour comes from one place, `src/browser/palette.ts`, in this order: Lens's theme, then the
+browser's own Light or Dark, then the theme's frame colour, then your colours. A frame colour seeds
+the rest, so a pale frame gets dark words by itself; Text sets every weight of text; a text colour
+that would not read on the frame or the cards is left out. Check with
+`node tools/parity/browser/appearance.mjs` (turns 11 choices in the real frame and measures them).
+Plan and audit: `docs/plans/browser-appearance.md`.
 
 ## Bring everything with you (import)
 
@@ -448,8 +471,8 @@ captured 3s ago"), **delete** (counts, "Review all N", Bin = undo, no hold), **p
 and the exact words, "Don't send"). When both branches merge, import the types from
 `src/approval/model` and delete the local copies.
 
-**Payments** are blocked by default. In "This task can", *Pay or buy* can be switched to "Ask
-first" for the current task by holding its chip; the agent then stops at the payment card and
+**Payments** are blocked by default. In Settings › AI › Tasks on pages, *Pay or buy* can be
+switched to "Ask first" by holding "Hold to allow"; the agent then stops at the payment card and
 needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or
 without that switch, and sign-ins stay blocked.
 
@@ -467,7 +490,7 @@ without that switch, and sign-ins stay blocked.
 | Tab sleep | Done: "N awake · N asleep · ~X GB saved" (estimate, 80 MB per sleeping tab); tabs with edited fields or a chosen upload never sleep (amber dot). |
 | Sessions | Done: state is saved atomically on every change (crash-safe); Ctrl+Shift+T reopens the last 25 closed tabs. Reopening a closed window is the same as reopening Lens Browser; a removed space can't be reopened yet. |
 | Split controls | Skipped (no split view yet). |
-| Media mini-player | Done: the sidebar shows a background tab that's playing, with play/pause and mute (can be hidden in Make it yours › Sidebar). |
+| Media mini-player | Done: the sidebar shows a background tab that's playing, with play/pause and mute (can be hidden in Appearance › More options › Sidebar and window). |
 | Sidebar | Done (parity harness; not yet run on a real PC): tabs first, grouped Today / Earlier, by site or not at all; pinned tabs and favourite bookmarks as tiles; folders one quiet line each at the bottom; chats collapsed; Find a tab (Ctrl+Shift+A); full or icon stack, left or right, 200–380 px. |
 | Lens row | Done (parity harness): Tidy, Close duplicates and Group by site show a plan and wait for Apply; Summarise sends tab titles and hosts (never page text) to Ask. Group by task is not built. |
 | Bookmarks editing | Done: Bookmarks panel with nested folders ("A / B"), rename, move, remove. |

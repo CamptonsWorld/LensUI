@@ -1,5 +1,7 @@
-// The Magic selection bar (docs/plans/SELECTION_BAR.md): Cut / Copy / Paste when they'd work,
-// Magic Search, your actions and More, in one matte pill just below the end of a selection.
+// The Magic selection bar (docs/plans/SELECTION_BAR.md): Copy (and Paste or Cut where they'd
+// work), Search, your actions and More, in one matte pill just below the end of a selection.
+// Words on the buttons by default, and drawn against what is behind it: a light bar over a dark
+// page, a dark bar over a light one (§1.1).
 // Window label "bubble" (non-activating: the app keeps the caret, the selection and the keys).
 //
 // The backend sends lens://selection/bar with what the bar may offer (never the text). The page
@@ -42,6 +44,8 @@ export interface SelectionBarInitial {
   above?: boolean;
   /** Parity scenes: settings on top of the config's. */
   settings?: Partial<import("../../types/generated").SelectionBarConfig>;
+  /** Drawn inside a page (the Settings preview), not as the bar's own window. */
+  embedded?: boolean;
 }
 
 export function SelectionBar({ initial }: { initial?: SelectionBarInitial } = {}) {
@@ -156,8 +160,10 @@ export function SelectionBar({ initial }: { initial?: SelectionBarInitial } = {}
   };
 
   // One status line under the buttons, the same height whatever it says (so the window never
-  // resizes on hover): the smart preview, or the label of the button you point at.
-  const statusLine = !!(view.preview?.preview || view.labels === "hover" || show.pastePreview);
+  // resizes on hover): the smart preview, or the label of the button you point at. A bar whose
+  // buttons already carry their words has no line unless there is a preview to show.
+  const words = view.labels === "always" || view.labels === "text";
+  const statusLine = !!(view.preview?.preview || view.labels === "hover" || (show.pastePreview && !words));
 
   const button = (b: BarButton) => {
     const hint = hotkeyHint(b.hotkey);
@@ -165,16 +171,16 @@ export function SelectionBar({ initial }: { initial?: SelectionBarInitial } = {}
       <button
         key={b.id}
         type="button"
-        className={`sbar-btn is-${b.kind}${view.labels === "always" || b.kind === "search" ? " has-label" : ""}`}
-        aria-label={hint ? `${b.label} (${b.hotkey})` : b.label}
+        className={`sbar-btn is-${b.kind}${words || b.kind === "search" ? " has-label" : ""}`}
+        aria-label={hint ? `${b.name ?? b.label} (${b.hotkey})` : b.name ?? b.label}
         {...press(weightOf(b))}
         onClick={() => void run(b)}
         onPointerEnter={() => hover(b)}
         onPointerOut={() => setTip((t) => (t?.id === b.id ? null : t))}
         onFocus={() => hover(b)}
       >
-        <Icon name={b.icon} />
-        {view.labels === "always" || b.kind === "search" ? <span className="sbar-label">{b.label}</span> : null}
+        {view.labels === "text" ? null : <Icon name={b.icon} />}
+        {words || b.kind === "search" ? <span className="sbar-label">{b.label}</span> : null}
         {hint ? <span className="sbar-key">{hint}</span> : null}
       </button>
     );
@@ -183,7 +189,10 @@ export function SelectionBar({ initial }: { initial?: SelectionBarInitial } = {}
   return (
     <div
       ref={box}
-      className={`sbar-root${moreOpen ? " is-more" : ""}`}
+      className={`sbar-root${moreOpen ? " is-more" : ""}${initial?.embedded ? " is-embedded" : ""}`}
+      data-tone={view.tone ?? undefined}
+      data-size={view.size}
+      data-labels={view.labels}
       onKeyDown={(e) => {
         if (pageKey(e.key) === "hide") {
           e.preventDefault();

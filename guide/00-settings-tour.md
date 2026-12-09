@@ -20,7 +20,7 @@ Themes, accents, wallpaper and the mouse pointer.
 ## The Dock and Top Bar
 anchor: settings.nav.dock
 
-Style, finish, size and what shows in the Top Bar.
+Style, material, size and what shows in the Top Bar.
 
 ## Lens Magic
 anchor: settings.nav.ai

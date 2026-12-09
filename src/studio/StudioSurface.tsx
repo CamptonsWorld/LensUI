@@ -1,12 +1,14 @@
-// Lens Studio window (`?surface=studio`): Backdrop Lab and the Wallpaper Switcher's picker share it.
-// Window config: tauri.conf.json "studio" (built on first open). Docs: docs/BACKDROP_LAB.md,
-// docs/WALLPAPER_SWITCHER.md.
+// Lens Studio window (`?surface=studio`): the everything editor opens first; Backdrop Lab and the
+// Wallpaper Switcher's picker share the window as its tools.
+// Window config: tauri.conf.json "studio" (built on first open). Docs: docs/plans/lens-studio.md,
+// docs/BACKDROP_LAB.md, docs/WALLPAPER_SWITCHER.md.
 import React, { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { Images, Minus, Square, X } from "lucide-react";
+import { Images, LayoutGrid, Minus, Square, X } from "lucide-react";
 import { BackdropLab } from "./backdrop/ui/BackdropLab";
 import { WallpaperPicker } from "../wallpapers/WallpaperPicker";
+import { StudioEditor } from "./editor/StudioEditor";
 import { STUDIO_VIEW_EVENT, takePendingStudioView, type StudioView } from "../wallpapers/open";
 import { oops } from "../ui/oops";
 
@@ -27,19 +29,26 @@ const WindowButtons: React.FC = () => {
   );
 };
 
-/** `?view=wallpapers` (or a note left by /wallpaper, Settings or voice) opens on the picker. */
+/** `?view=wallpapers|backdrop` (or a note left by /wallpaper, Settings or voice) opens on that tool;
+ *  otherwise the window opens on the editor. */
 function firstView(): StudioView {
   const fromUrl = typeof location !== "undefined" ? new URLSearchParams(location.search).get("view") : null;
-  if (fromUrl === "wallpapers") return "wallpapers";
-  return takePendingStudioView() ?? "backdrop";
+  if (fromUrl === "wallpapers" || fromUrl === "backdrop" || fromUrl === "editor") return fromUrl;
+  return takePendingStudioView() ?? "editor";
 }
+
+const BackToStudio: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+  <button type="button" className="bd-chip" onClick={onClick}>
+    <LayoutGrid size={13} aria-hidden /> Lens Studio
+  </button>
+);
 
 export function StudioSurface() {
   const [view, setView] = useState<StudioView>(firstView);
   useEffect(() => {
     const un = listen<StudioView>(STUDIO_VIEW_EVENT, (e) => {
       takePendingStudioView();
-      if (e.payload === "wallpapers" || e.payload === "backdrop") setView(e.payload);
+      if (e.payload === "wallpapers" || e.payload === "backdrop" || e.payload === "editor") setView(e.payload);
     });
     return () => {
       un.then((f) => f());
@@ -47,12 +56,23 @@ export function StudioSurface() {
   }, []);
   return (
     <div className="lens-glass bd-studio" data-studio-view={view}>
-      {view === "wallpapers" ? (
-        <WallpaperPicker windowControls={<WindowButtons />} onOpenLab={() => setView("backdrop")} />
+      {view === "editor" ? (
+        <StudioEditor windowControls={<WindowButtons />} onOpenTool={setView} />
+      ) : view === "wallpapers" ? (
+        <WallpaperPicker
+          windowControls={
+            <>
+              <BackToStudio onClick={() => setView("editor")} />
+              <WindowButtons />
+            </>
+          }
+          onOpenLab={() => setView("backdrop")}
+        />
       ) : (
         <BackdropLab
           windowControls={
             <>
+              <BackToStudio onClick={() => setView("editor")} />
               <button type="button" className="bd-chip" onClick={() => setView("wallpapers")}>
                 <Images size={13} aria-hidden /> Wallpapers
               </button>

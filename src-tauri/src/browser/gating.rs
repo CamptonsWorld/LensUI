@@ -76,7 +76,7 @@ pub enum Category {
     Captcha,
 }
 
-/// The per-task capability list ("This task can").
+/// What a task on a page may do: Settings › AI › Tasks on pages in Lens Browser (`BrowserAi::task_caps`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Capabilities {
@@ -86,14 +86,28 @@ pub struct Capabilities {
     pub fill_forms: bool,
     /// Submitting, booking, sending, deleting — always asks first when on; blocked when off.
     pub submit: bool,
-    /// Paying or buying. Off (blocked) by default; the user can switch it to "ask first" for one
-    /// task, with hold-to-confirm in the UI. Card numbers are never typed either way.
+    /// Paying or buying. Off (blocked) by default; the user can switch it to "ask first" in
+    /// Settings, with hold-to-confirm. Card numbers are never typed either way.
     pub payments: bool,
 }
 
 impl Default for Capabilities {
     fn default() -> Self {
         Self { read_page: true, search: true, navigate: true, fill_forms: true, submit: true, payments: false }
+    }
+}
+
+impl Capabilities {
+    /// What both allow: a task's request never gets more than Settings › AI › Tasks on pages.
+    pub fn within(&self, limit: &Capabilities) -> Capabilities {
+        Capabilities {
+            read_page: self.read_page && limit.read_page,
+            search: self.search && limit.search,
+            navigate: self.navigate && limit.navigate,
+            fill_forms: self.fill_forms && limit.fill_forms,
+            submit: self.submit && limit.submit,
+            payments: self.payments && limit.payments,
+        }
     }
 }
 
@@ -206,11 +220,11 @@ fn commit_category(t: &Target) -> Option<(Category, &'static str)> {
 pub fn classify(action: &PageAction, caps: &Capabilities) -> Decision {
     match action {
         PageAction::ReadPage => {
-            if caps.read_page { d(Risk::Auto, Category::Read, "Reads this page.") } else { d(Risk::Blocked, Category::Read, "Reading the page is switched off for this task.") }
+            if caps.read_page { d(Risk::Auto, Category::Read, "Reads this page.") } else { d(Risk::Blocked, Category::Read, "Reading pages is off for tasks (Settings › AI).") }
         }
         PageAction::Scroll { .. } => d(Risk::Auto, Category::Scroll, "Scrolls the page."),
         PageAction::Search { .. } => {
-            if caps.search { d(Risk::Auto, Category::Search, "Runs a web search.") } else { d(Risk::Blocked, Category::Search, "Searching is switched off for this task.") }
+            if caps.search { d(Risk::Auto, Category::Search, "Runs a web search.") } else { d(Risk::Blocked, Category::Search, "Searching is off for tasks (Settings › AI).") }
         }
         PageAction::Navigate { url } => {
             if !super::model::is_web_url(url) {
@@ -231,7 +245,7 @@ pub fn classify(action: &PageAction, caps: &Capabilities) -> Decision {
             if looks_like_card_number(text) {
                 return d(Risk::Blocked, Category::Secret, "That looks like a card number, so the agent won't type it.");
             }
-            if caps.fill_forms { d(Risk::Auto, Category::Type, "Types into a field.") } else { d(Risk::Blocked, Category::Type, "Filling in forms is switched off for this task.") }
+            if caps.fill_forms { d(Risk::Auto, Category::Type, "Types into a field.") } else { d(Risk::Blocked, Category::Type, "Filling in forms is off for tasks (Settings › AI).") }
         }
         PageAction::Click { target } | PageAction::Submit { target } => {
             if target.is_captcha {
@@ -244,11 +258,11 @@ pub fn classify(action: &PageAction, caps: &Capabilities) -> Decision {
                     if caps.payments && caps.submit {
                         d(Risk::AskFirst, Category::Purchase, "This pays or buys something. Check the amount and the card before you hold to pay.")
                     } else {
-                        d(Risk::Blocked, Category::Purchase, "Payments are off for this task, so the agent stopped. Switch \"Pay or buy\" to Ask first, or finish it yourself.")
+                        d(Risk::Blocked, Category::Purchase, "Payments are blocked, so Lens stopped here. Finish it yourself, or let tasks ask before paying in Settings › AI.")
                     }
                 }
                 Some((c, why)) => {
-                    if caps.submit { d(Risk::AskFirst, c, why) } else { d(Risk::Blocked, c, "Submitting is switched off for this task.") }
+                    if caps.submit { d(Risk::AskFirst, c, why) } else { d(Risk::Blocked, c, "Submitting is off for tasks (Settings › AI).") }
                 }
                 None => d(Risk::Auto, Category::Click, "Clicks a link or button."),
             }
@@ -501,6 +515,19 @@ mod tests {
         assert!(!looks_like_card_number("4242 4242 4242 4241"));
         assert!(!looks_like_card_number("+1 415 555 0142"));
         assert!(!looks_like_card_number("12345"));
+    }
+
+    #[test]
+    fn a_task_never_gets_more_than_settings_allow() {
+        let wants_all = Capabilities { read_page: true, search: true, navigate: true, fill_forms: true, submit: true, payments: true };
+        let settings = Capabilities::default();
+        let got = wants_all.within(&settings);
+        assert_eq!(got, Capabilities::default(), "payments stay blocked unless Settings allow them");
+        let strict = Capabilities { submit: false, ..Capabilities::default() };
+        assert!(!Capabilities::default().within(&strict).submit);
+        let pay = Capabilities { payments: true, ..Capabilities::default() };
+        assert_eq!(classify(&PageAction::Click { target: btn("Pay now") }, &wants_all.within(&settings)).risk, Risk::Blocked);
+        assert!(wants_all.within(&pay).payments);
     }
 
     #[test]

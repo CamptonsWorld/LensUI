@@ -64,7 +64,10 @@
 .lb-cp-brain.is-off .lb-cp-brain-dot { background: var(--lens-warning, #d29922); }
 .lb-cp-col { flex: 1; min-height: 0; display: flex; flex-direction: column; width: min(760px, 100% - 40px); margin: 0 auto; padding-bottom: 18px; }
 .lb-cp .lb-thread { padding: 8px 2px 18px; gap: 14px; font-size: 14px; line-height: 22px; }
-.lb-cp .lb-msg-user { background: var(--cp-glass); box-shadow: var(--cp-rim); }
+.lb-cp .lb-msg-mine { max-width: min(80%, 560px); }
+.lb-cp .lb-msg-mine > .lb-msg-user { max-width: 100%; }
+.lb-cp .lb-msg-user { max-width: min(80%, 560px); padding: 9px 14px; border: 0; border-radius: 18px; background: var(--cp-glass), var(--lens-bg-elevated); box-shadow: var(--cp-rim); }
+.lb-cp .lb-reply { font-size: 15px; line-height: 24px; }
 
 /* The empty chat: the Lens mark, one line, and skills to start from. */
 .lb-cp-hello { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 0 8px; text-align: center; }
@@ -89,7 +92,6 @@
 .lb-compose.is-box > input:not(.lb-ask-file) { order: -1; flex: 1 0 100%; height: 44px; padding: 0 6px; font-size: 15px; }
 .lb-compose.is-box > .lb-ask-chips { order: -2; flex: 1 0 100%; margin: 0 0 4px; }
 .lb-compose.is-box > .lb-send { margin-left: auto; width: 36px; height: 36px; }
-.lb-compose.is-box > .lb-can { order: 0; margin: 0 0 0 4px; border: 0; padding: 0; background: none; }
 .lb-cp .lb-ask-list, .lb-cp .lb-ask-sheet, .lb-cp .lb-ask-queue { margin-left: 0; margin-right: 0; }
 .lb-cp .lb-ask-filenote { margin: 0 6px; }
 
@@ -118,6 +120,19 @@
 .lb-cp-engine-name { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; color: var(--lens-fg-strong, var(--lens-fg)); }
 .lb-cp-engine-sub { font-size: 12.5px; line-height: 18px; color: var(--lens-fg-secondary); }
 .lb-cp-tag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; color: var(--lens-accent-ui); background: color-mix(in srgb, var(--lens-accent-ui) 16%, transparent); }
+/* Claude on your plan: two steps that tick themselves off (PlanSetup). */
+.lb-cp-plansteps { width: min(520px, 100%); gap: 14px; }
+.lb-cp-plansteps li { display: flex; gap: 12px; align-items: flex-start; }
+.lb-cp-stepmark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12.5px; font-weight: 650; color: var(--lens-fg); background: rgb(var(--cp-ink) / 0.1); }
+.lb-cp-plansteps li.is-done .lb-cp-stepmark { color: var(--lens-on-accent-fill); background: var(--lens-accent-fill); }
+.lb-cp-stepbody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lb-cp-plansteps li.is-done .lb-cp-stepbody b { color: var(--lens-fg-secondary); }
+.lb-cp-cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lb-cp-cmd code { user-select: all; padding: 6px 10px; }
+.lb-cp-link { all: unset; cursor: pointer; color: var(--lens-accent-ui); font-weight: 600; }
+.lb-cp-link:hover { text-decoration: underline; }
+.lb-cp-link:focus-visible { outline: 2px solid var(--lens-accent-ui); outline-offset: 2px; border-radius: 4px; }
+.lb-cp-link[disabled] { opacity: 0.6; cursor: default; }
 .lb-cp-keyform { display: flex; gap: 8px; width: min(440px, 100%); margin-top: 4px; }
 .lb-cp-keyform .lb-input { flex: 1; min-width: 0; }
 .lb-cp-check { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: var(--lens-on-accent-fill); background: var(--lens-accent-fill); }
@@ -145,18 +160,7 @@
   .lb-cp-new, .lb-cp-chat, .lb-cp-start, .lb-cp-engine, .lb-cp-dot { transition: none; }
 }
 
-/* "This task can" sits with the keys in the chat box: a quiet line, its switches open above the box. */
 .lb-compose.is-box { position: relative; }
-.lb-compose.is-box > .lb-can { flex: 0 1 auto; min-width: 0; }
-.lb-compose.is-box .lb-can-sum { width: auto; height: 30px; padding: 0 10px; border-radius: 999px; }
-.lb-compose.is-box .lb-can-title { font: 600 12px/16px var(--lens-font, var(--font-sans)); letter-spacing: 0; text-transform: none; color: var(--lens-fg-secondary); }
-.lb-compose.is-box .lb-can-brief { color: var(--lens-fg-muted); }
-.lb-compose.is-box .lb-can-rows {
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 8px;
-  border-radius: 16px; background: var(--lens-bg-elevated); box-shadow: var(--cp-rim), 0 12px 32px -16px rgb(0 0 0 / 0.6);
-  animation: lb-cp-in var(--lens-dur-pop) var(--lens-ease-open) both;
-}
-@media (prefers-reduced-motion: reduce) { .lb-compose.is-box .lb-can-rows { animation: none; } }
 
 /* ---- Round 2 (2026-12-07): names in full white, projects, Files, the tour and the three paths ---- */
 .lb-cp-chatrow { position: relative; display: flex; align-items: center; }
@@ -221,3 +225,11 @@
 @media (max-width: 760px) { .lb-cp-paths, .lb-cp-tour { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lb-cp-move, .lb-cp-navrow { transition: none; } .lb-cp-menu { animation: none; } }
 .lb-cp-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+
+/* ---- One outline icon set (2026-12-08, Campton: "make icon pack of chat more like this type") ----
+   Every Lucide icon in the chat tab, the task card, the chat box and the side pane's Chats is drawn
+   with one 1.75 px line at any size (chatIcons.ts holds the sizes), round ends, no fills. */
+.lb-root :is(.lb-cp, .lb-agent, .lb-ask, .lb-hchats) svg.lucide { stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.lb-root :is(.lb-cp, .lb-agent, .lb-ask, .lb-hchats) svg.lucide > * { vector-effect: non-scaling-stroke; }
+/* The side pane's small keys draw a 2.6 line; in Chats the set's line wins. */
+.lb-root .lb-side .lb-hchats .lb-icon-btn.sm svg.lucide { stroke-width: 1.75; }

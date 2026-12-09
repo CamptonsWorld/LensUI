@@ -61,3 +61,28 @@ async function update(key: string, on: boolean): Promise<void> {
 
 export const dismissHint = (id: string) => update(hintKey(id), true);
 export const setHintsOn = (on: boolean) => update(HINTS_OFF, !on);
+
+/** How many tips and hints were closed one by one ("Hide all tips" is the switch, not counted). */
+export function hiddenTipCount(p: Pick<GuideProgress, "dismissedTips" | "completed">): number {
+  return p.dismissedTips.filter((k) => !keepClosed(p, k)).length;
+}
+
+/** Stays closed when tips come back: the "Hide all tips" switch, and the offer of a tour already taken. */
+const keepClosed = (p: Pick<GuideProgress, "completed">, k: string) => k === HINTS_OFF || (k.startsWith("hint:") && p.completed.includes(k.slice(5)));
+
+/** The progress with every closed tip and hint back; the "Hide all tips" switch stays as set. Pure (tested). */
+export function withTipsShown(p: GuideProgress): GuideProgress {
+  return { ...p, dismissedTips: p.dismissedTips.filter((k) => keepClosed(p, k)) };
+}
+
+/** The way back for tips closed one by one (Lens Magic and Settings › Guide). Every window hears it. */
+export async function showHiddenTips(): Promise<void> {
+  for (const k of [...closedHere]) if (k !== HINTS_OFF) closedHere.delete(k);
+  listeners.forEach((f) => f());
+  try {
+    await updateProgress(withTipsShown);
+  } finally {
+    listeners.forEach((f) => f());
+    await emit(HINTS_EVENT, null).catch(quiet);
+  }
+}

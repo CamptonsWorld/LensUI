@@ -126,6 +126,8 @@ struct Inner {
     cfg: VoiceConfig,
     machine: Machine,
     capture_stop: Option<Arc<AtomicBool>>,
+    /// The microphone the running capture opened, so picking another one reopens it.
+    capture_mic: String,
     utterance: Option<Vec<i16>>,
     preroll: audio::Ring,
     vad: audio::Vad,
@@ -201,6 +203,7 @@ fn voice() -> MutexGuard<'static, Inner> {
                 vad: audio::Vad::new(cfg.sensitivity),
                 cfg,
                 capture_stop: None,
+                capture_mic: String::new(),
                 utterance: None,
                 preroll: audio::Ring::new(16_000 * 3 / 10),
                 last_frame_ms: 0,
@@ -577,12 +580,20 @@ fn sync_capture() {
     let need = v.cfg.enabled && (wake || answer || v.utterance.is_some()) || v.test_mic_until > t;
     // After a microphone error, wait before trying again (no tight retry loop).
     let backoff = v.mic_error.is_some() && t.saturating_sub(v.mic_error_at) < 5_000;
+    // Another microphone was picked (Settings or the voice setup) while one is open: close it, and
+    // the new one opens below. Before, the old one kept listening until voice was switched off.
+    if need && v.capture_mic != v.cfg.mic_id {
+        if let Some(stop) = v.capture_stop.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
     if need && v.capture_stop.is_none() && !backoff {
         let stop = Arc::new(AtomicBool::new(false));
         v.capture_stop = Some(stop.clone());
         v.last_frame_ms = t;
         v.vad.recalibrate();
         let mic = v.cfg.mic_id.clone();
+        v.capture_mic = mic.clone();
         let _ = std::thread::Builder::new().name("lens-voice-mic".into()).spawn(move || {
             let r = capture::run(&mic, &stop, &mut |f: &[i16]| on_frame(f));
             if let Err(e) = r {

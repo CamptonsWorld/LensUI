@@ -24,6 +24,7 @@ import {
   Trash2,
   Undo2,
   X,
+  CornerUpLeft,
 } from "lucide-react";
 import { oops } from "../../ui/oops";
 import { toast } from "../../ui/toastBus";
@@ -115,9 +116,11 @@ interface Props {
   rowOn?: boolean;
   onRow?: (on: boolean) => void;
   onKeepIconsClear: (on: boolean) => void;
+  /** The Desktop tab was moved: puts it back in its first place (left edge, middle). */
+  onTabHome?: () => void;
 }
 
-export const DrawerHome: React.FC<Props> = ({ items, iconsHidden, onIconsHidden, groups, onGroups, onOpen, onOrganise, undo, keepIconsClear, onKeepIconsClear, rowOn = false, onRow }) => {
+export const DrawerHome: React.FC<Props> = ({ items, iconsHidden, onIconsHidden, groups, onGroups, onOpen, onOrganise, undo, keepIconsClear, onKeepIconsClear, rowOn = false, onRow, onTabHome }) => {
   const [view, setViewState] = useState<DrawerView>(() => readPref("lens.desktop.view", ["groups", "types", "list"] as const, "groups"));
   const [sort, setSortState] = useState<SortKey>(() => readPref("lens.desktop.sort", ["name", "modified", "size", "kind"] as const, "name"));
   const [query, setQuery] = useState("");
@@ -580,6 +583,12 @@ export const DrawerHome: React.FC<Props> = ({ items, iconsHidden, onIconsHidden,
           <Sparkles size={14} strokeWidth={2.4} aria-hidden />
           <span>Organise desktop</span>
         </button>
+        {onTabHome && (
+          <button type="button" className="dfo-tab-home" data-tip="The Desktop tab goes back to the left edge of the screen Lens is on." onClick={onTabHome}>
+            <CornerUpLeft size={12} strokeWidth={2.5} aria-hidden />
+            <span>Put the tab back</span>
+          </button>
+        )}
       </footer>
     </div>
   );

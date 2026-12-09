@@ -6,7 +6,7 @@ import { Folder, ChevronRight, ChevronLeft } from "lucide-react";
 import { useLensState } from "../hooks/useLensState";
 import "./DesktopFolderSurface.css";
 import "./desktop/desktopOrganiser.css";
-import { glide, glideIn, glideOut, staggerDelay, staggerStep, type Pose } from "../ui/motion";
+import { clearPose, glide, glideIn, glideOut, reducedMotion, staggerDelay, staggerStep, type Pose } from "../ui/motion";
 import type { LensConfig } from "../types/lens";
 import { readDesktopGroups, type DesktopGroupsConfig } from "../utils/desktopGroups";
 import { ToastHost } from "../ui";
@@ -22,6 +22,19 @@ const ROUNDED_ARIAL = '"Arial Rounded MT Bold", "Arial Rounded", "Segoe UI Varia
 type ConfigWithGroups = LensConfig & { desktopGroups?: unknown };
 
 type TabEdge = "left" | "right" | "free";
+/** Where the tab is and what it does from there (app/desktop_folder.rs `DesktopFolderLayout`). */
+interface TabLayout {
+  edge: TabEdge;
+  /** The side the drawer opens towards: the tab's arrow points that way. */
+  opens?: "left" | "right";
+  /** Mid-drag: the side it will stick to if dropped now, or "" to stay where it is. */
+  snap?: "" | "left" | "right" | "top" | "bottom";
+  /** In its first place (nothing to put back). */
+  home?: boolean;
+}
+/** The visible tab inside its window (CSS px), what the drawer unfolds from and folds back into. */
+const TAB_FACE_W = 80;
+const TAB_FACE_H = 60;
 /** At most this many items fly; the rest (scrolled out of view) simply appear. */
 const FLY_MAX = 40;
 /** A press that travels this far (px) moves the tab instead of opening it. */
@@ -61,6 +74,36 @@ function flyOut(root: HTMLElement | null, origin: [number, number] | null) {
   });
 }
 
+/** The drawer's clip that leaves only the tab showing: `el`'s box cut down to the tab's face around
+ *  `origin` (the tab's centre, window coordinates), with the tab's rounded corners. */
+function tabClip(el: HTMLElement, origin: [number, number]): Pose["clip"] {
+  const r = el.getBoundingClientRect();
+  const left = Math.max(0, origin[0] - TAB_FACE_W / 2 - r.left);
+  const top = Math.max(0, origin[1] - TAB_FACE_H / 2 - r.top);
+  const right = Math.max(0, r.right - (origin[0] + TAB_FACE_W / 2));
+  const bottom = Math.max(0, r.bottom - (origin[1] + TAB_FACE_H / 2));
+  return [top, right, bottom, left, 12];
+}
+
+/** The drawer unfolds out of the tab: it starts as exactly the tab's shape in the tab's place and
+ *  opens out to its full size, so it's plain where it came from. */
+function unfold(el: HTMLElement | null, origin: [number, number] | null) {
+  if (!el) return;
+  clearPose(el);
+  if (!origin) {
+    glideIn(el, { scale: 0.96, opacity: 0 });
+    return;
+  }
+  glide(el, { clip: tabClip(el, origin), opacity: 0.6 }, { clip: [0, 0, 0, 0, 12], opacity: 1 }, { duration: "open", ease: "drawer" });
+}
+
+/** …and folds back into the tab before the window shrinks around it. */
+function fold(el: HTMLElement | null, origin: [number, number] | null): Promise<void> {
+  if (!el) return Promise.resolve();
+  if (!origin) return glideOut(el, { scale: 0.98, opacity: 0 }).finished;
+  return glide(el, { clip: [0, 0, 0, 0, 12], opacity: 1 }, { clip: tabClip(el, origin), opacity: 0.6 }, { duration: "close", ease: "close", hold: true }).finished;
+}
+
 /** …and back into the tab, last one first, before the drawer closes. */
 function flyIn(root: HTMLElement | null, origin: [number, number] | null): Promise<void> {
   if (!origin) return Promise.resolve();
@@ -89,6 +132,16 @@ export const DesktopFolderSurface: React.FC = () => {
   // Lens leaves the desktop icons where they are until the person tucks them away.
   const [iconsHidden, setIconsHidden] = useState(false);
   const [edge, setEdge] = useState<TabEdge>("left");
+  const [opens, setOpens] = useState<"left" | "right">("right");
+  const [home, setHome] = useState(true);
+  // Mid-drag: the side the tab will stick to if dropped now (shown as a lit edge on that side).
+  const [snap, setSnap] = useState<TabLayout["snap"]>("");
+  const applyLayout = (l: TabLayout | null | undefined) => {
+    if (!l) return;
+    setEdge(l.edge);
+    if (l.opens) setOpens(l.opens);
+    if (l.home !== undefined) setHome(l.home);
+  };
   // Alt over the tab: it turns see-through and lets clicks reach the desktop icon underneath.
   const [peeking, setPeeking] = useState(false);
   const originRef = useRef<[number, number] | null>(null);
@@ -130,11 +183,11 @@ export const DesktopFolderSurface: React.FC = () => {
     const onShown = () => !document.hidden && refresh();
     document.addEventListener("visibilitychange", onShown);
     const unlistenCollapse = listen("lens://desktopfolder-collapse", () => collapseRef.current());
-    const unlistenLayout = listen<{ edge: TabEdge }>("lens://desktopfolder-layout", (e) => setEdge(e.payload.edge));
+    const unlistenLayout = listen<TabLayout>("lens://desktopfolder-layout", (e) => applyLayout(e.payload));
     const unlistenPeek = listen<boolean>("lens://desktopfolder-peek", (e) => setPeeking(e.payload));
     const unlistenIcons = listen<boolean>("lens://desktop-icons-hidden", (e) => setIconsHidden(e.payload));
-    invoke<{ edge: TabEdge }>("desktop_folder_layout_cmd")
-      .then((l) => setEdge(l.edge))
+    invoke<TabLayout>("desktop_folder_layout_cmd")
+      .then(applyLayout)
       .catch(() => {});
     return () => {
       window.clearInterval(timer);
@@ -175,16 +228,14 @@ export const DesktopFolderSurface: React.FC = () => {
     void setNativeExpanded(true).then(() => setExpanded(true));
   };
 
-  // The drawer slides out from the side its tab sits on (or just settles in, away from an edge).
-  const drawerPose = (dist: number): Pose =>
-    edge === "left" ? { x: -dist, opacity: 0 } : edge === "right" ? { x: dist, opacity: 0 } : { scale: 0.96, opacity: 0 };
-
+  // The drawer unfolds out of the tab and folds back into it (unfold / fold above), wherever the
+  // tab sits: the tab's own shape grows into the drawer, and the items fly out of it.
   const collapse = () => {
     if (closingRef.current) return;
     closingRef.current = true;
     // Whatever happens to the animations, the drawer always ends closed and the tab comes back.
     void flyIn(drawerRef.current, originRef.current)
-      .then(() => glideOut(drawerRef.current, drawerPose(10)).finished)
+      .then(() => fold(drawerRef.current, originRef.current))
       // An interrupted animation still ends with the drawer closed (below).
       .catch(quiet)
       .finally(() => {
@@ -213,7 +264,7 @@ export const DesktopFolderSurface: React.FC = () => {
   // Entry pose first, in the same frame the drawer mounts, then the glide.
   useLayoutEffect(() => {
     if (!expanded) return;
-    glideIn(drawerRef.current, drawerPose(12));
+    unfold(drawerRef.current, originRef.current);
     flyOut(drawerRef.current, originRef.current);
   }, [expanded]);
   // The view that replaced the other settles in (the drawer root is keyed per view).
@@ -245,8 +296,9 @@ export const DesktopFolderSurface: React.FC = () => {
     stopFollowing();
     setDragging(false);
     // The backend's watchdog ends a drag whose end never arrives.
-    invoke<{ edge: TabEdge } | null>("desktop_folder_drag_cmd", { phase })
-      .then((l) => l && setEdge(l.edge))
+    setSnap("");
+    invoke<TabLayout | null>("desktop_folder_drag_cmd", { phase, still: reducedMotion() })
+      .then(applyLayout)
       .catch(quiet);
   };
   useEffect(() => () => stopFollowing(), []);
@@ -265,19 +317,54 @@ export const DesktopFolderSurface: React.FC = () => {
     const p = pressRef.current;
     if (p && dragFrameRef.current) {
       // Also on every move event, in case frames are throttled while the window is moving.
-      void invoke("desktop_folder_drag_cmd", { phase: "move" }).catch(quiet); // the next frame tries again
+      moveStep();
       return;
     }
     if (!p || Math.hypot(e.screenX - p.x, e.screenY - p.y) < DRAG_SLOP) return;
     draggedRef.current = true;
     setDragging(true);
-    void invoke("desktop_folder_drag_cmd", { phase: "start", grabX: p.gx, grabY: p.gy }).catch(quiet);
+    void invoke("desktop_folder_drag_cmd", { phase: "start", grabX: p.gx, grabY: p.gy, still: reducedMotion() }).catch(quiet);
     const follow = () => {
-      void invoke("desktop_folder_drag_cmd", { phase: "move" }).catch(quiet); // the next frame tries again
+      moveStep();
       dragFrameRef.current = window.requestAnimationFrame(follow);
     };
     dragFrameRef.current = window.requestAnimationFrame(follow);
   };
+  // One drag step: the backend moves the window to the cursor (on whichever screen it's over) and
+  // says which side the tab would stick to if dropped now.
+  const moveStep = () =>
+    void invoke<TabLayout | null>("desktop_folder_drag_cmd", { phase: "move" })
+      .then((l) => pressRef.current && l && setSnap(l.snap ?? ""))
+      .catch(quiet); // the next frame tries again
+
+  // Without a mouse: arrows stick the tab to a side, pull it off one, or step it up and down;
+  // Home puts it back in its first place.
+  const moveTab = (to: "left" | "right" | "up" | "down" | "free" | "home") =>
+    void invoke<TabLayout | null>("desktop_folder_move_cmd", { to, still: reducedMotion() })
+      .then(applyLayout)
+      .catch(quiet);
+  const onTabKeyDown = (e: React.KeyboardEvent) => {
+    const to =
+      e.key === "ArrowLeft"
+        ? edge === "right"
+          ? "free"
+          : "left"
+        : e.key === "ArrowRight"
+          ? edge === "left"
+            ? "free"
+            : "right"
+          : e.key === "ArrowUp"
+            ? "up"
+            : e.key === "ArrowDown"
+              ? "down"
+              : e.key === "Home"
+                ? "home"
+                : null;
+    if (!to) return;
+    e.preventDefault();
+    moveTab(to);
+  };
+
   const onTabClick = () => {
     pressRef.current = null;
     if (draggedRef.current) {
@@ -346,6 +433,7 @@ export const DesktopFolderSurface: React.FC = () => {
         className="df-tab-host"
         data-edge={dragging ? "free" : edge}
         data-dragging={dragging ? "true" : undefined}
+        data-snap={dragging && snap ? snap : undefined}
         data-peek={peeking ? "true" : undefined}
         style={{
           width: "100%",
@@ -364,11 +452,12 @@ export const DesktopFolderSurface: React.FC = () => {
           onPointerCancel={() => endDrag("end")}
           onLostPointerCapture={() => endDrag("end")}
           onClick={onTabClick}
+          onKeyDown={onTabKeyDown}
           onContextMenu={(e) => {
             e.preventDefault();
             toggleNativeIcons();
           }}
-          aria-label="Open Desktop. Drag to move. Right-click to tuck away or show desktop icons. Hold Alt to click through."
+          aria-label="Open Desktop. Drag to move: it sticks to a side, or hold Shift to drop it anywhere. Arrow keys move it, Home puts it back. Right-click to tuck away or show desktop icons. Hold Alt to click through."
           className="df-tab"
           style={
             {
@@ -421,22 +510,20 @@ export const DesktopFolderSurface: React.FC = () => {
             </span>
           </div>
 
-          {/* Outer right-edge arrow: points right (>) when condensed, points left (<) when expanded onto desktop */}
-          {iconsHidden ? (
-            <ChevronRight
-              size={14}
-              strokeWidth={2.6}
-              color="rgb(var(--lens-ink) / 0.65)"
-              style={{ flexShrink: 0 }}
-            />
-          ) : (
-            <ChevronLeft
-              size={14}
-              strokeWidth={2.6}
-              color="#38BDF8"
-              style={{ flexShrink: 0 }}
-            />
-          )}
+          {/* The arrow points the way the drawer opens; sky blue while the desktop icons are out. */}
+          {(() => {
+            const Arrow = opens === "left" ? ChevronLeft : ChevronRight;
+            return (
+              <Arrow
+                className="df-tab-arrow"
+                size={14}
+                strokeWidth={2.6}
+                color={iconsHidden ? "rgb(var(--lens-ink) / 0.65)" : "#38BDF8"}
+                style={{ flexShrink: 0 }}
+                aria-hidden
+              />
+            );
+          })()}
         </button>
       </div>
     );
@@ -467,6 +554,7 @@ export const DesktopFolderSurface: React.FC = () => {
             onKeepIconsClear={(on) => config && updateConfig({ ...config, func: { ...config.func, keepIconsClear: on } })}
             rowOn={config?.func.desktopRow === true}
             onRow={(on) => config && updateConfig({ ...config, func: { ...config.func, desktopRow: on } })}
+            onTabHome={home ? undefined : () => moveTab("home")}
           />
         ) : (
           <OrganisePanel

@@ -1,6 +1,7 @@
 //! "Report a problem" (docs/REPORTING.md): builds the text a person can send to the Lens issue
-//! tracker. Lens never uploads anything; the person opens a prefilled GitHub issue, copies the
-//! report, or saves it as a file.
+//! tracker. Lens sends it only when the person presses Send (to the report relay, `RELAY_URL`,
+//! which files it privately for Campton; no account needed). Otherwise they open a prefilled
+//! GitHub issue, copy the report, or save it as a file.
 //!
 //! Everything shown in the preview is exactly what is shared, and all of it has been through the
 //! Tester Hub's redaction (`tester::redact_text`: user-profile paths, other `C:\Users\<name>`
@@ -169,6 +170,41 @@ pub fn issue_link_labelled(label: &str, title: &str, text: &str) -> (String, boo
         )
     };
     (format!("{REPO_ISSUES}?labels={}&title={}&body={}", pct(label), pct(title), pct(&body)), !fits)
+}
+
+/// Where Send posts the report: a small relay (tools/report-relay) that files it as an issue in a
+/// private repository only Campton can read. It needs no account and keeps no copy.
+pub const RELAY_URL: &str = "https://report.lensdesktop.com/v1/report";
+/// The relay refuses anything bigger; the session log is the biggest part and stays well under.
+pub const MAX_SEND: usize = 60_000;
+
+/// Pure: an optional reply address. Empty is fine; anything else must look like one address.
+pub fn valid_contact(contact: &str) -> bool {
+    let c = contact.trim();
+    if c.is_empty() {
+        return true;
+    }
+    let Some((user, host)) = c.split_once('@') else { return false };
+    c.len() <= 254
+        && !user.is_empty()
+        && !host.contains('@')
+        && host.contains('.')
+        && !host.starts_with('.')
+        && !host.ends_with('.')
+        && !c.contains(char::is_whitespace)
+}
+
+/// Pure: what Send posts. The text is the preview, exactly; the reply address travels beside it
+/// (never inside the report, whose redaction would remove it).
+pub fn send_body(kind: &str, p: &ReportPreview, contact: &str, version: &str) -> Result<serde_json::Value, String> {
+    if p.text.len() > MAX_SEND {
+        return Err("The report is too long to send. Turn off the self-test or settings, or use Save instead.".into());
+    }
+    if !valid_contact(contact) {
+        return Err("That reply address doesn't look right. Leave it empty if you don't want a reply.".into());
+    }
+    let (label, _, _) = kind_info(kind);
+    Ok(serde_json::json!({ "label": label, "title": p.title, "text": p.text, "contact": contact.trim(), "version": version }))
 }
 
 /// Only links to this repository's "new issue" page may be opened by the report window.
@@ -349,6 +385,27 @@ mod tests {
 
     fn req(what: &str) -> ReportRequest {
         ReportRequest { what_happened: what.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn a_reply_address_is_optional_but_must_look_like_one() {
+        assert!(valid_contact(""));
+        assert!(valid_contact("  sam@example.com "));
+        for bad in ["sam", "sam@", "@example.com", "sam@example", "sam@@example.com", "sam @example.com", "a@b.c@d.e"] {
+            assert!(!valid_contact(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn send_posts_the_preview_text_and_the_address_beside_it() {
+        let p = ReportPreview { title: "Dock froze".into(), text: "### What happened\n\nDock froze".into(), ..Default::default() };
+        let b = send_body("idea", &p, " sam@example.com ", "0.7.0").unwrap();
+        assert_eq!(b["label"], "enhancement");
+        assert_eq!(b["text"], p.text);
+        assert_eq!(b["contact"], "sam@example.com");
+        assert!(send_body("problem", &p, "nope", "0.7.0").is_err());
+        let big = ReportPreview { text: "x".repeat(MAX_SEND + 1), ..Default::default() };
+        assert!(send_body("problem", &big, "", "0.7.0").is_err());
     }
 
     #[test]

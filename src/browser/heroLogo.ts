@@ -13,3 +13,27 @@ const DEFS = HERO_SVG.slice(0, GLASS_AT);
 const svgUrl = (s: string) => `data:image/svg+xml;utf8,${encodeURIComponent(s)}`;
 export const HERO_GLASS_URL = svgUrl(`${DEFS}${HERO_SVG.slice(GLASS_AT, GLASS_END)}</svg>`);
 export const HERO_FRAME_URL = svgUrl(`${DEFS}${HERO_SVG.slice(GLASS_END)}`);
+
+// The hero art split the way the website animates it (tools/site/lib/logo.mjs, docs/site/js/logo.js), for the
+// live orb (HeroOrb.tsx): the nebula alone, which the GPU turns and warps, and everything that stays still on
+// top of it (bezel, glare, vignette, stars). The site ships these as two files; here they come from the same
+// master string, so the two can't drift.
+const NEB_AT = HERO_SVG.indexOf('<g filter="url(#f)">');
+const NEB_END = HERO_SVG.indexOf("</g>", NEB_AT) + "</g>".length;
+const BLACK = '<rect width="512" height="512" fill="#050507"/>';
+/** The nebula on black, unclipped (the warp may reach a little past the glass), as the texture's source. */
+export const HERO_NEBULA_URL = svgUrl(`${DEFS}${BLACK}${HERO_SVG.slice(NEB_AT, NEB_END)}</svg>`);
+
+/** The still layer as inline SVG markup. Ids get `prefix` so several orbs can share a page, and every ninth
+ *  small star twinkles (class "tw", as on the site). */
+export function heroOverlay(prefix: string): string {
+  let n = 0;
+  return (HERO_SVG.slice(0, NEB_AT) + HERO_SVG.slice(NEB_END))
+    .replace(BLACK, "")
+    .replace(/<filter id="f"[\s\S]*?<\/filter>/, "")
+    .replace(/id="([\w-]+)"/g, `id="${prefix}$1"`)
+    .replace(/url\(#([\w-]+)\)/g, `url(#${prefix}$1)`)
+    .replace(/<circle cx="(\d+)" cy="(\d+)" r="(1\.4|1|0\.7)" fill="#fff" opacity="([\d.]+)"\/>/g, (m, x, y, r, o) =>
+      ++n % 9 === 0 ? `<circle class="tw" style="--o:${o};--d:${(2.6 + (n % 5) * 0.7).toFixed(1)}s" cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${o}"/>` : m)
+    .replace("<svg ", '<svg class="lb-orb-overlay" aria-hidden="true" focusable="false" ');
+}

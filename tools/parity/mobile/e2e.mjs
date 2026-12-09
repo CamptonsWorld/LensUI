@@ -27,6 +27,7 @@ const wait = async (f, ms = 240000) => {
   }
 };
 let failed = false;
+let browser;
 const check = (ok, what) => {
   console.log((ok ? "PASS " : "FAIL ") + what);
   if (!ok) failed = true;
@@ -35,14 +36,15 @@ try {
   await wait("pair.txt");
   const url = fs.readFileSync(path.join(dir, "pair.txt"), "utf8").trim();
   console.log("pair url", url.replace(/\.[A-Za-z0-9_-]{43}$/, ".<key>"));
-  const browser = await chromium.launch();
+  browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await page.addInitScript(() => localStorage.setItem("lens.mobile.prefs", JSON.stringify({ toured: true, haptics: false })));
   await page.goto(url);
-  await page.waitForFunction(() => document.getElementById("connstate").textContent === "Connected", null, { timeout: 15000 });
+  await page.locator("#connstate", { hasText: /^Connected$/ }).waitFor({ timeout: 15000 });
   check(true, "paired and connected over a sealed WebSocket");
   check(!page.url().includes("#"), "the key left the address bar");
+  await page.evaluate(() => window.__lensMobile.setTab("pad"));
   const box = await page.locator("#pad").boundingBox();
   // Move: one pointer dragged across the pad.
   await page.mouse.move(box.x + 60, box.y + 60);
@@ -58,22 +60,24 @@ try {
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__lensMobile.setTab("keys"));
   await page.fill("#type", "Hi Lens");
-  await page.click('[data-key="enter"]');
-  await page.click('[data-combo="ctrl+c"]');
+  await page.click('#tab-keys [data-key="enter"]');
+  await page.click('#tab-keys [data-combo="ctrl+c"]');
   await page.evaluate(() => window.__lensMobile.setTab("media"));
-  await page.click('[data-media="play_pause"]');
+  await page.click('#tab-media [data-media="play_pause"]');
   await page.evaluate(() => window.__lensMobile.setTab("apps"));
-  await page.waitForSelector(".win", { timeout: 5000 });
-  check((await page.locator(".win b").first().textContent()) === "test", "the window list came back sealed");
+  await page.waitForSelector("#winlist .win", { timeout: 5000 });
+  check((await page.locator("#winlist .win b").first().textContent()) === "test", "the window list came back sealed");
+  await page.click("#winlist .winx");
+  await page.click('#tab-apps [data-lens="command"]');
   await page.waitForTimeout(300);
   // A reload reconnects with the saved key (no new QR code needed).
   await page.goto(url.split("#")[0]);
-  await page.waitForFunction(() => document.getElementById("connstate").textContent === "Connected", null, { timeout: 15000 });
+  await page.locator("#connstate", { hasText: /^Connected$/ }).waitFor({ timeout: 15000 });
   check(true, "reconnected after reload with the remembered key");
   // A second phone with the same (used) code is refused.
   const p2 = await (await browser.newContext()).newPage();
   await p2.goto(url);
-  await p2.waitForFunction(() => !document.getElementById("pairscreen").hidden, null, { timeout: 15000 });
+  await p2.locator("#pairscreen").waitFor({ state: "visible", timeout: 15000 });
   check(true, "a used QR code is refused on another phone");
   await browser.close();
   fs.writeFileSync(path.join(dir, "done"), "");
@@ -85,11 +89,15 @@ try {
   check(seen.includes("Key { key: Named(13)"), "Enter arrived");
   check(/Key \{ key: Char\('c'\), mods: Mods \{ ctrl: true/.test(seen), "Ctrl+C arrived");
   check(seen.includes('Media { action: "play_pause"'), "play/pause arrived");
+  check(seen.includes('Window { id: "w1", action: "close" }'), "closing a window from its X arrived");
+  check(seen.includes('Lens("command")'), "Lens Command arrived");
   check(/DEVICES:.+/.test(seen), "the phone is remembered: " + seen.split("DEVICES:")[1]);
 } catch (e) {
   console.error(e);
   failed = true;
 } finally {
+  // A failed run still closes its browser, so node can exit.
+  if (browser) await browser.close().catch(() => {});
   fs.writeFileSync(path.join(dir, "done"), "");
   setTimeout(() => srv.kill(), 3000);
 }

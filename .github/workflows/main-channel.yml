@@ -141,6 +141,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          # A fresh install of a main build follows main; release builds default to releases only.
+          LENS_DEFAULT_CHANNEL: main
         run: |
           $override = @{
             version = "${{ steps.ver.outputs.version }}"
