@@ -31,7 +31,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `coverartarchive.org` | Album covers (Lens Music) | With Fill in artist and album pages on, for albums Lens hasn't seen play; sends the album's MusicBrainz id (pictures come from archive.org) |
 | `duckduckgo.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `easylist.to` | Lens Browser ad and tracker filter lists | Weekly while ad blocking is on (on by default) |
-| `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
+| `en.wikipedia.org` | Magic Search Wikipedia results, and artist bios in Lens Music | When you run a Magic Search (the search text is sent), and with Fill in artist and album pages on (off by default) for an artist page you open; sends the artist's name |
 | `fsn1-speed.hetzner.com` | Network speed test | Only when you run a speed test and pick this server |
 | `generativelanguage.googleapis.com` | Google Gemini as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
 | `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day on releases (hourly if you choose the main channel) once the update key is set; downloads only after you press Download or Install |
