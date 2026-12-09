@@ -7,6 +7,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Dock styles in Appearance.** Settings › Appearance now shows the eight Dock styles (Floating,
+  Slim, Taskbar, Studio, Minimal, Split, Islands, Unified) right above the Dock materials, in
+  Simple and Advanced, as one "Dock style and material" card. Each style is a small Dock on a
+  wallpaper with a line saying what it is; materials and rims sit six to a row. Dock & Bar shows
+  the same style cards. Not yet checked on a real PC.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
