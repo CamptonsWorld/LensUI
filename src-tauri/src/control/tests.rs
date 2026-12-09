@@ -635,7 +635,7 @@ fn mcp_tool_list_snapshot() {
     ];
     // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
     if crate::pets::available() {
-        want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do", "lens_pet_status", "lens_pet_release", "lens_pet_capabilities", "lens_pet_get", "lens_pet_validate"]);
+        want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_status", "lens_pet_release", "lens_pet_capabilities", "lens_pet_get", "lens_pet_validate", "lens_pet_do"]);
     }
     want.extend(["lens_studio_open", "lens_studio_draft", "lens_studio_propose"]);
     assert_eq!(names, want);
