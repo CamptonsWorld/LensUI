@@ -3339,6 +3339,23 @@ export interface MusicConfig {
    * Opt-in; sends only artist and album names (`catalog.rs`).
    */
   catalog: boolean;
+  /**
+   * Lens Music's look (Settings › Music › Appearance, 2026-12-09). Unknown values fall back to
+   * the first one, so an old or hand-edited file never breaks the window.
+   * Background: "art" (the cover, blurred) | "theme" (the Lens theme's colours) | "plain".
+   */
+  lookBackground: string;
+  /** Size of everything in the window: "small" | "normal" | "large". */
+  lookSize: string;
+  /** Type: "lens" (rounded titles, Windows' reading font for lists) | "system" | "rounded". */
+  lookFont: string;
+  /** Cover corners: "rounded" | "square" | "round". */
+  lookCover: string;
+  /** Song rows: "comfortable" | "compact". */
+  lookRows: string;
+  /** The left pane and the right column show when the window opens (S and Q still toggle them). */
+  lookRail: boolean;
+  lookQueue: boolean;
 }
 
 /** Rust: `smooth::NativeEvent` */

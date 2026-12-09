@@ -11,6 +11,8 @@ import { encodeQr, qrSvg } from "./qr";
 import { remoteLine } from "./remoteText";
 import { defaultLanguage } from "./translate";
 import { setupSteps, type SetupStep } from "./setup";
+import { LOOK_CHOICES, lookValue, type LookKey } from "./looks";
+import "./looks.css";
 import { oops } from "../ui/oops";
 
 type Save = (patch: Partial<MusicConfig>) => void;
@@ -117,9 +119,6 @@ export const MusicImmersiveRows: React.FC<{ cfg: MusicConfig; save: Save; off: b
     <div className="cc-desc">
       Now Playing full screen on one monitor: big artwork, its colours drifting slowly behind it, and big synced lyrics. Open it with the button in Now Playing (or F11), from the Dock music card, or type "immersive" in Command. Esc leaves. It never opens over a full-screen game or film.
     </div>
-    <Row label="Artwork colours in Now Playing" desc="Buttons and the seek bar take a colour from the artwork when it's readable (4.5:1 or better). Otherwise your theme accent.">
-      <Toggle on={cfg.artTint} label="Artwork colours in Now Playing" disabled={off} onChange={(v) => save({ artTint: v })} />
-    </Row>
   </>
 );
 
@@ -319,3 +318,46 @@ export const MusicEqualizerRows: React.FC = () => {
     </div>
   );
 };
+
+// ------------------------------------------------------------------------------ Appearance (12-09)
+
+/** One row of choices (a chip each), for Lens Music's appearance. */
+const LookChoice: React.FC<{ cfg: MusicConfig; save: (p: Partial<MusicConfig>) => void; off: boolean; k: LookKey; label: string; desc: string }> = ({ cfg, save, off, k, label, desc }) => (
+  <div className="lm-look-row">
+    <div className="cc-label">{label}</div>
+    <div className="cc-desc">{desc}</div>
+    <div className="cc-chip-grid" role="radiogroup" aria-label={label}>
+      {LOOK_CHOICES[k].map(([id, name]) => (
+        <button key={id} type="button" role="radio" aria-checked={lookValue(cfg, k) === id} data-weight="light" disabled={off}
+          className={`cc-chip ${lookValue(cfg, k) === id ? "active" : ""}`} onClick={() => save({ [k]: id } as Partial<MusicConfig>)}>{name}</button>
+      ))}
+    </div>
+  </div>
+);
+
+/** Simple: the background and the size. (Accent is the "Artwork colours" switch beside them.) */
+export const MusicAppearance: React.FC<{ cfg: MusicConfig; save: (p: Partial<MusicConfig>) => void; off: boolean }> = (p) => (
+  <>
+    <div className="cc-label lm-settings-head">Appearance</div>
+    <Row label="Accent from the cover" desc="Buttons and the seek bar take a colour from the artwork when it's readable (4.5:1 or better). Off, they use your theme accent.">
+      <Toggle on={p.cfg.artTint} label="Accent from the cover" disabled={p.off} onChange={(v) => p.save({ artTint: v })} />
+    </Row>
+    <LookChoice {...p} k="lookBackground" label="Background" desc="Behind Lens Music: the playing song's cover, softly blurred; your theme's accent on a dark base; or plain dark." />
+    <LookChoice {...p} k="lookSize" label="Size" desc="Text, buttons and covers together, in the Lens Music window only." />
+  </>
+);
+
+/** Advanced (in Tweaks): type, cover corners, song rows and the panes it opens with. */
+export const MusicAppearanceTweaks: React.FC<{ cfg: MusicConfig; save: (p: Partial<MusicConfig>) => void; off: boolean }> = (p) => (
+  <>
+    <LookChoice {...p} k="lookFont" label="Type" desc="Lens: rounded titles with Windows' reading font for lists. Windows: the reading font everywhere. Rounded: the rounded face everywhere." />
+    <LookChoice {...p} k="lookCover" label="Cover corners" desc="The shape of every cover in Lens Music." />
+    <LookChoice {...p} k="lookRows" label="Song rows" desc="Compact fits more songs on screen." />
+    <Row label="Opens with the left pane" desc="S shows or hides it any time.">
+      <Toggle on={p.cfg.lookRail} label="Opens with the left pane" disabled={p.off} onChange={(v) => p.save({ lookRail: v })} />
+    </Row>
+    <Row label="Opens with the right column" desc="Now playing and Recent or Playing next. Q shows or hides it any time.">
+      <Toggle on={p.cfg.lookQueue} label="Opens with the right column" disabled={p.off} onChange={(v) => p.save({ lookQueue: v })} />
+    </Row>
+  </>
+);

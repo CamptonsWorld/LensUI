@@ -80,6 +80,9 @@ const handlers: Record<string, (a: any) => any> = {
     lyricsTranslate: scene.includes("both"), lyricsTranslateTo: "French", lyricsView: scene.includes("both") ? "both" : "original", discord: false, discordAppId: "", discordPrivate: false,
     discordShowProgress: true, setupDone: !scene.includes("setup"), remoteIdleMin: 10, soundGlow: true, levelMeter: true, desktopLyrics: false,
     catalog: !scene.includes("nocat"),
+    // Appearance (?bg=, ?size=, ?font=, ?cover=, ?rows=) for the looks shots.
+    lookBackground: p.get("bg") ?? "art", lookSize: p.get("size") ?? "normal", lookFont: p.get("font") ?? "lens", lookCover: p.get("cover") ?? "rounded",
+    lookRows: p.get("rows") ?? "comfortable", lookRail: p.get("rail") !== "0", lookQueue: p.get("queue") !== "0",
   }),
   // "Fill in artist and album pages": placeholder answers shaped like MusicBrainz / Wikipedia ones.
   music_catalog_artist: (a) => (scene.includes("nocat") ? { ...CAT_ARTIST, found: false, off: true } : { ...CAT_ARTIST, name: a?.name ?? "" }),

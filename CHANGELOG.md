@@ -14,6 +14,9 @@ everything made since 0.5.1. The installer isn't code-signed yet: if Windows say
 protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
 
 ### Added
+- **Choose how Lens Music looks.** Settings › Music › Appearance: take the accent from the cover or
+  your theme, a background from the cover, your theme or plain, and the size of everything. Under
+  Tweaks: the type, cover corners, song row spacing, and which panes it opens with.
 - **Search suggestions in Lens Music.** As you type, the left pane's search suggests artists,
   albums, playlists and songs you've played on this PC. Before you type, it shows your recent searches
   and what played lately. Nothing leaves your PC.

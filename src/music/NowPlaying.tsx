@@ -29,6 +29,8 @@ import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
 import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView } from "./LibraryViews";
 import { emptyAlbum, emptyArtist, findAlbum, findArtist, libraryAlbums, libraryArtists, librarySongs, loadPins, pinId, togglePin, type LibSong, type Pin } from "./library";
 import { SearchBox } from "./SearchBox";
+import { lookAttrs } from "./looks";
+import "./looks.css";
 import { forgetCatalog } from "./catalog";
 import { AddToPlaylistItems, PlaylistPage, PlaylistRail, dragSong, songFromLib, usePlaylists, type SongRef } from "./PlaylistViews";
 import type { PlStore } from "./playlists";
@@ -178,6 +180,21 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
     return () => {
       un.then((f) => f()).catch(quiet); // the window is going away anyway
     };
+  }, [fixed]);
+  // Settings › Music › Appearance: the panes it opens with (once), and a fresh read of the settings
+  // whenever this window comes forward, so a change made in Settings shows here straight away.
+  const panesSet = useRef(false);
+  useEffect(() => {
+    if (!cfg || panesSet.current) return;
+    panesSet.current = true;
+    setShowRail(cfg.lookRail !== false);
+    setShowQueue(cfg.lookQueue !== false);
+  }, [cfg]);
+  useEffect(() => {
+    if (fixed) return;
+    const again = () => void music.config().then(setCfg).catch(quiet); // the next focus reads it again
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
   }, [fixed]);
   useEffect(() => {
     music.config().then(setCfg).catch(() => {});
@@ -416,7 +433,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   ].filter(([, t]) => !!t) as [React.ReactNode, string][];
 
   return (
-    <div ref={rootRef} className={`lm-np lm-mode-${mode} ${showQueue ? "" : "lm-no-queue"} ${showRail ? "" : "lm-no-rail"}`} style={rootStyle} data-tint={tint.fromArt ? "art" : "theme"}>
+    <div ref={rootRef} className={`lm-np lm-mode-${mode} ${showQueue ? "" : "lm-no-queue"} ${showRail ? "" : "lm-no-rail"}`} style={rootStyle} data-tint={tint.fromArt ? "art" : "theme"}
+      {...lookAttrs(cfg)}>
       {/* The artwork, blurred and dimmed, colours the whole window: rail, stage edges and the Now playing column. */}
       <div className="lm-backdrop" aria-hidden><img className="lm-backdrop-art" src={art} alt="" /></div>
 

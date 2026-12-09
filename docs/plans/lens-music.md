@@ -156,6 +156,10 @@ ORION asked for easy playlists with folders and a whole easy flow (reference: a 
 
 The left pane's search suggests as you type (`src/music/searchSuggest.ts`, `SearchBox.tsx`): artists, albums, playlists and songs from this PC, a few of each, best match first (whole start, then a word start, then anywhere; accents ignored). Before typing it shows recent searches (kept on this PC, clear button) and what played lately. Up/Down/Enter/Escape; Enter without a pick keeps the typed search. Picking an artist, album or playlist opens its page; a song filters Recent to it. Offline: it reads only what Lens already keeps.
 
+## Appearance (2026-12-09)
+
+Settings › Music › Appearance (`src/music/looks.ts`, `looks.css`, config `look*` in `music/mod.rs`). Simple: Accent from the cover (the old "Artwork colours" switch), Background (the cover blurred, your theme's accent on a dark base, or plain), Size (small, normal, large: the whole window, by CSS zoom). Advanced, in Tweaks › Look: Type (Lens, Windows, Rounded), Cover corners (rounded, square, round), Song rows (comfortable, compact), and whether the left pane and right column show when the window opens. The default look sets no attribute, so the window is unchanged for anyone who doesn't touch them; a test checks every other choice has CSS. Text stays light on every background (each is a dark surface). The Music window reads the settings again whenever it comes forward.
+
 ## Open questions for Campton
 
 - A floating mini player is a new always-on-top window. Should it be on by default when the Dock mini player is off, or only when chosen?
