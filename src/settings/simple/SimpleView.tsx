@@ -79,7 +79,7 @@ const Appearance: React.FC<SimpleProps> = ({ config, winTheme, onApplyConfig, up
       <div className="ss-hero">
         <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyConfig} />
       </div>
-      <Card title="Dock finish" desc="What the Dock is made of, and the rim around it. Works with any Dock style." wide>
+      <Card title="Dock material" desc="What the Dock is made of, and the rim around it. Works with any Dock style." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Theme" desc="Twelve whole looks: colours, Dock, corners, font, backdrop and motion change together." wide>
@@ -154,7 +154,7 @@ const Dock: React.FC<SimpleProps> = ({ config, accent, updateConfig }) => {
           ))}
         </div>
       </Card>
-      <Card title="Finish" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
+      <Card title="Material" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Size" desc={`${dock.iconSize} px icons`}>

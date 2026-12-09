@@ -54,7 +54,7 @@ export function moreSummary(page: PageId): { text: string; count: number } {
 
 /** Config keys the Simple cards on each page change; "Reset" puts these back to defaults. */
 export const SIMPLE_RESETS: Partial<Record<PageId, (c: LensConfig) => LensConfig>> = {
-  dock: (c) => ({ ...c, dock: { ...c.dock, iconSize: 40, autoHide: "never", position: "bottom" } }),
+  dock: (c) => ({ ...c, dock: { ...c.dock, iconSize: 34, autoHide: "smart", position: "bottom" } }),
   keys: (c) => ({
     ...c,
     windowControls: { ...c.windowControls, enabled: true, order: "yellow-green-red" },

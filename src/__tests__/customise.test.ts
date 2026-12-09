@@ -65,7 +65,8 @@ describe("Customise rows in search", () => {
     ["window frames buttons", "setting.theme.customise.frames"],
     ["shape of lens", "setting.theme.customise.shapes"],
     ["dock and app icons", "setting.theme.customise.icons"],
-    ["dock finish", "setting.theme.themetab.dock-finish"],
+    ["dock material", "setting.theme.themetab.dock-material"],
+    ["dock finish", "setting.theme.themetab.dock-material"],
     ["saved shared themes", "setting.theme.customise.saved"],
     ["light and dark through the day", "setting.theme.customise.schedule"],
   ];

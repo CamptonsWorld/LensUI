@@ -23,7 +23,7 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
   their own (camera gestures, voice, AI, Lens Mobile, window styling), which open one at a time
   after Finish. Music, Magic Mouse and AI can be turned on right beside their demos, and Make your
   desktop starts with a layout. Every page can still be skipped. Not yet checked on a real PC.
-- **Liquid glass.** A new Dock finish, Liquid: clear glass that shows your wallpaper softly frosted,
+- **Liquid glass.** A new Dock material, Liquid: clear glass that shows your wallpaper softly frosted,
   with light along its edges. The Top Bar, Quick settings, the Launcher, search, menus and Settings
   wear it too. It tints itself for your wallpaper so text stays readable, and turns to a frosted
   solid when Windows' transparency effects are off. No live blur, so it costs nothing at rest.
@@ -159,6 +159,9 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **The website's live Dock looks like Lens.** Pointing at an icon no longer draws a white glow round
+  it, and the Islands and Minimal Docks no longer show stray white lines. Both came from the site's
+  demo styling, not from Lens.
 - No more old-style Windows frame, title bar strip or coloured outline around the Dock, the Top Bar or any Lens window. One guard now covers every Lens window, on every screen and scaling, instead of a fix for each window. Not yet checked on a real PC.
 - **App names on the taskbar in Meadow Blue and Gel Candy.** With names turned on they were white on
   the look's light tiles. They take the tile's dark ink now.
@@ -229,6 +232,12 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **Settings' Report, Guide and Close** are one row of round buttons.
 
 ### Changed
+- **The Dock's "Finish" is now called "Material".** Same setting, clearer name: it is what the Dock
+  is made of, and it no longer reads like the Finish button that closes setup. The setting path stays
+  `dock.finish`.
+- **A new Dock starts compact and calm.** The default Floating Dock now has 34 px icons and hides
+  when a window covers it (Smart); magnification stays off and opening an app gives a quick lift.
+  The website's live Dock starts the same way. Docks you have already set keep their own choices.
 - **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
   click on any artist page, or Settings › Music) and the songs Spotify or any other player shows in
   Windows' media controls lead to full pages: the artist's photo with its credit, a short bio from

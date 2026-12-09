@@ -564,10 +564,10 @@ impl Default for LensConfig {
             },
             dock: DockConfig {
                 grounded_margin_bottom: 0,
-                icon_size: 40,
+                icon_size: 34,
                 hover_scale: 1.24,
                 hover_lift: 8,
-                auto_hide: "never".into(),
+                auto_hide: "smart".into(),
                 pinned_apps: vec![
                     // Lens Browser first, so it is one click away after install (DESIGN.md §3.8).
                     crate::config::browser_pin(),

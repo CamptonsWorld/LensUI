@@ -935,9 +935,9 @@
     {
       "capability": "change_look",
       "category": "Dock",
-      "default": "never",
+      "default": "smart",
       "description": "Never hide, hide when a window overlaps, or always hide.",
-      "example": "{\"args\":{\"changes\":{\"dock.autoHide\":\"smart\"}},\"tool\":\"lens_set\"}",
+      "example": "{\"args\":{\"changes\":{\"dock.autoHide\":\"never\"}},\"tool\":\"lens_set\"}",
       "label": "Dock auto-hide",
       "path": "dock.autoHide",
       "reversible": true,
@@ -1088,7 +1088,7 @@
     {
       "capability": "change_look",
       "category": "Dock",
-      "default": 40,
+      "default": 34,
       "description": "Size of Dock icons in pixels.",
       "example": "{\"args\":{\"changes\":{\"dock.iconSize\":60}},\"tool\":\"lens_set\"}",
       "label": "Dock icon size",

@@ -287,7 +287,7 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
   const useFinish = () => {
     const prev = config;
     updateConfig({ ...config, dock: { ...config.dock, ...(finish ? { finish } : {}), ...(edge ? { edge } : {}) } });
-    setStatus(`Dock finish set to ${finishName}.`);
+    setStatus(`Dock material set to ${finishName}.`);
     setUndo(() => () => updateConfig(prev));
   };
   const useDock = () => {
@@ -809,9 +809,9 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
       {/* ===== a. Current theme: always the first thing on the page ===== */}
       {!hideHero && <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyPack} />}
       {/* ===== Dock finish: what the Dock is made of, right under the theme (Campton, 2026-12-01) ===== */}
-      <section className="tux-block" aria-label="Dock finish" data-guide-id="appearance.dockFinish">
+      <section className="tux-block" aria-label="Dock material" data-guide-id="appearance.dockFinish">
         <div className="tux-block-head">
-          <div className="tux-h2">Dock finish</div>
+          <div className="tux-h2">Dock material</div>
           <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={() => onOpenTab("dock")}>
             More Dock options
           </button>

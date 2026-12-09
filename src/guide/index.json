@@ -400,20 +400,20 @@
    "source": "src/components/MessagesCard.tsx"
   },
   {
-   "id": "setting.theme.themetab.dock-finish",
+   "id": "setting.theme.themetab.dock-material",
    "kind": "setting",
-   "title": "Dock finish",
+   "title": "Dock material",
    "text": "",
    "path": [
     "Settings",
     "Appearance",
-    "Dock finish"
+    "Dock material"
    ],
    "target": {
     "surface": "settings",
     "tab": "theme",
     "card": "ThemeTab",
-    "label": "Dock finish"
+    "label": "Dock material"
    },
    "source": "src/themeux/ThemeTab.tsx"
   },
@@ -1183,20 +1183,20 @@
    "source": "src/themeux/DockTab.tsx"
   },
   {
-   "id": "setting.dock.docktab.finish-and-rim",
+   "id": "setting.dock.docktab.material-and-rim",
    "kind": "setting",
-   "title": "Finish and rim",
+   "title": "Material and rim",
    "text": "What the Dock is made of. Works with every style.",
    "path": [
     "Settings",
     "Dock & Bar",
-    "Finish and rim"
+    "Material and rim"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Finish and rim"
+    "label": "Material and rim"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -13212,7 +13212,7 @@
    "id": "doc.liquid-glass.0",
    "kind": "doc",
    "title": "Liquid glass",
-   "text": "Liquid is a Dock finish: clear glass that shows your wallpaper, softly frosted, with light caught along its edges. Because every Lens flyout wears the Dock's finish (DESIGN.md §3.9), picking it puts the same glass on the Dock, the Top Bar, Quick settings, the Launcher, search, menus, notifications and Settings. It is an original Lens material in the spirit of the glass people know from recent desktops. No other system's artwork, icons or names are used. - Pick it: Settings › Dock & Bar › Glass (quick look), or Look › Finish and rim › Glass & light › Liquid . - Ask for it: \"liquid glass dock\", \"glass\", \"frosted\", \"glassmorphism\" all find it ( findDockFinish ). - Frost, the older see-through finish, became Liquid: a saved frost (or glare ) reads as liquid .",
+   "text": "Liquid is a Dock material: clear glass that shows your wallpaper, softly frosted, with light caught along its edges. Because every Lens flyout wears the Dock's material (DESIGN.md §3.9), picking it puts the same glass on the Dock, the Top Bar, Quick settings, the Launcher, search, menus, notifications and Settings. It is an original Lens material in the spirit of the glass people know from recent desktops. No other system's artwork, icons or names are used. - Pick it: Settings › Dock & Bar › Glass (quick look), or Look › Material and rim › Glass & light › Liquid . - Ask for it: \"liquid glass dock\", \"glass\", \"frosted\", \"glassmorphism\" all find it ( findDockFinish ). - Frost, the older see-through material, became Liquid: a saved frost (or glare ) reads as liquid .",
    "path": [
     "Docs",
     "Liquid glass"
@@ -18498,7 +18498,7 @@
    "id": "doc.voice-and-style.11",
    "kind": "doc",
    "title": "Lens voice and style: 4.3 Our words",
-   "text": "Say Not --- --- Lens, Lens Magic, the Guide Lens UI, LensUI (except paths), Lens Guide, the bot the Dock, the Top Bar, Settings, Quick settings, Search taskbar replacement, control center (old name), settings-host pop-out (something that grows from a button) flyout in user copy (fine in code), modal, dialog the approval card, \"Needs your OK\" (the card's own title) permission prompt, consent dialog finish (the Dock's material), look, theme skin, preset (in user copy) your PC, this PC your device, the client, the machine Undo, Remove all Lens changes Revert, Rollback Ask, ask Lens Prompt, query, chat with the AI ---",
+   "text": "Say Not --- --- Lens, Lens Magic, the Guide Lens UI, LensUI (except paths), Lens Guide, the bot the Dock, the Top Bar, Settings, Quick settings, Search taskbar replacement, control center (old name), settings-host pop-out (something that grows from a button) flyout in user copy (fine in code), modal, dialog the approval card, \"Needs your OK\" (the card's own title) permission prompt, consent dialog material (what the Dock is made of; finish in code and settings paths), look, theme finish (reads as \"done\" next to setup's Finish button), skin, preset (in user copy) your PC, this PC your device, the client, the machine Undo, Remove all Lens changes Revert, Rollback Ask, ask Lens Prompt, query, chat with the AI ---",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -18532,7 +18532,7 @@
    "id": "doc.voice-and-style.13",
    "kind": "doc",
    "title": "Lens voice and style: 6. The style on every page",
-   "text": "The look and motion have exact rules in DESIGN.md. These are the things Campton has asked for repeatedly; treat each as settled taste, and check a screen against all of them. Calm and uncluttered - Less information up front. The first screen shows what most people need; the rest is behind \"More\", Advanced, or a second step (P8). When in doubt, remove. Campton's words on past screens: \"way too messy\", \"too cluttered\", \"overwhelming for new users\". - Type and space instead of boxes. No card-inside-card, no outlined section per setting, no divider between every row (IDENTITY §3.2). - No redundant choices. If two options look the same to a person (two near-identical finishes, two Dock styles that do one job), merge them. Every option must look clearly different. - Badges, counters and motion only when something needs you (P2). Real, not mocked - Real icons over letter tiles. App icons are th",
+   "text": "The look and motion have exact rules in DESIGN.md. These are the things Campton has asked for repeatedly; treat each as settled taste, and check a screen against all of them. Calm and uncluttered - Less information up front. The first screen shows what most people need; the rest is behind \"More\", Advanced, or a second step (P8). When in doubt, remove. Campton's words on past screens: \"way too messy\", \"too cluttered\", \"overwhelming for new users\". - Type and space instead of boxes. No card-inside-card, no outlined section per setting, no divider between every row (IDENTITY §3.2). - No redundant choices. If two options look the same to a person (two near-identical materials, two Dock styles that do one job), merge them. Every option must look clearly different. - Badges, counters and motion only when something needs you (P2). Real, not mocked - Real icons over letter tiles. App icons are t",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -18668,7 +18668,7 @@
    "id": "doc.voice-and-style.21",
    "kind": "doc",
    "title": "Lens voice and style: 9. The voice check",
-   "text": "Run it on every string you add or change (the lens-voice agent runs the same list): - [ ] Would a non-technical friend understand it out loud, first time? - [ ] Does it lead with what the person gets, not with how Lens works? - [ ] Is the helper called Lens / Lens Magic , never \"the AI\", \"assistant\", \"agent\" or \"helper\"? - [ ] Is any safety line on the step where the decision happens, said once, as a fact, and absent from headlines and welcomes? - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words. - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)? - [ ] Does it claim only what is built and checked? - [ ] Does the screen pass §6: less up front, real icons, matching finish, the real orb, spring open and soft close, no hover ×, one main action? - [ ] bun run lint:voice passes. ---",
+   "text": "Run it on every string you add or change (the lens-voice agent runs the same list): - [ ] Would a non-technical friend understand it out loud, first time? - [ ] Does it lead with what the person gets, not with how Lens works? - [ ] Is the helper called Lens / Lens Magic , never \"the AI\", \"assistant\", \"agent\" or \"helper\"? - [ ] Is any safety line on the step where the decision happens, said once, as a fact, and absent from headlines and welcomes? - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words. - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)? - [ ] Does it claim only what is built and checked? - [ ] Does the screen pass §6: less up front, real icons, matching material, the real orb, spring open and soft close, no hover ×, one main action? - [ ] bun run lint:voice passes. ---",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -19580,7 +19580,7 @@
    "id": "feature.dock",
    "kind": "feature",
    "title": "Dock",
-   "text": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 finishes. Always on. Its gear opens Settings joined to the Dock.",
+   "text": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 materials. Always on. Its gear opens Settings joined to the Dock.",
    "path": [
     "Lens",
     "Dock"
@@ -20285,7 +20285,7 @@
    "id": "feature.startask",
    "kind": "feature",
    "title": "Start Lens?",
-   "text": "When Lens starts with Windows, a small card in your Dock finish asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.",
+   "text": "When Lens starts with Windows, a small card in your Dock material asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.",
    "path": [
     "Lens",
     "Start Lens?"
@@ -20636,7 +20636,7 @@
     {
      "n": 3,
      "title": "The Dock and Top Bar",
-     "text": "Style, finish, size and what shows in the Top Bar.",
+     "text": "Style, material, size and what shows in the Top Bar.",
      "anchor": "settings.nav.dock"
     },
     {

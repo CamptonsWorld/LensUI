@@ -29,7 +29,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 
 ## 1. What Lens is, in one minute
 
-**Lens** is a free, open-source desktop for Windows 10 and 11 that sits on top of Explorer: a Dock, a Top Bar, a launcher and search, flyouts, themes and Dock finishes, wallpapers and Backdrop Lab, pointers, window styling, small built-in apps, **Lens Browser**, and **Lens Magic**, its AI (any model, local by default, no telemetry, ever). Made by Campton.
+**Lens** is a free, open-source desktop for Windows 10 and 11 that sits on top of Explorer: a Dock, a Top Bar, a launcher and search, flyouts, themes and Dock materials, wallpapers and Backdrop Lab, pointers, window styling, small built-in apps, **Lens Browser**, and **Lens Magic**, its AI (any model, local by default, no telemetry, ever). Made by Campton.
 
 - **Promises** (IDENTITY §1): free; local-first and private; every change to Windows is reversible from *Remove all Lens changes*; features that change Windows or listen start off; anything that sends, pays, deletes or signs in waits for the person's OK; games and anti-cheat are left alone; no dark patterns; honest copy.
 - **Stack**: one Rust process (Tauri 2, `src-tauri/src/lib.rs`) with many WebView2 windows. Each window loads `index.html?surface=<id>`; the routes are in `src/main.tsx`. React 19 + TypeScript in `src/`, bun for builds and tests.
