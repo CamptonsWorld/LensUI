@@ -1474,6 +1474,9 @@
           "emerald",
           "amber",
           "rose",
+          "violet",
+          "frost",
+          "ember",
           "minimal",
           "neon"
         ],
@@ -4829,6 +4832,21 @@
       "capability": "read_settings",
       "description": "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave or home. The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots.",
       "name": "lens_pet_do"
+    },
+    {
+      "capability": "read_settings",
+      "description": "Opens Lens Studio, the editor for the whole desktop look (Dock, Top Bar, theme, windows, icons, wallpaper, motion, Lens Chat), optionally on a part: looks, desktop, dock, windows, chat, icons, colour, motion or share. Nothing changes.",
+      "name": "lens_studio_open"
+    },
+    {
+      "capability": "read_settings",
+      "description": "Reads what the user has open in Lens Studio: the part, Simple or Advanced, and their draft (each change against their desktop, and every look value). A draft is not on the desktop until the user presses Apply.",
+      "name": "lens_studio_draft"
+    },
+    {
+      "capability": "change_look",
+      "description": "Suggests changes for the user's Lens Studio draft, e.g. {\"changes\": {\"theme.customAccent\": \"#F97316\", \"dock.finish\": \"grove\", \"chat.bubbles\": \"soft\"}, \"note\": \"A warm autumn desk\"}. Takes look settings (see lens_list_settings) and Lens Chat look keys as chat.<key>; custom CSS is never taken. Studio shows them on a card: they go on the preview when the user presses Show me, and on the desktop only when they press Apply.",
+      "name": "lens_studio_propose"
     }
   ]
 }

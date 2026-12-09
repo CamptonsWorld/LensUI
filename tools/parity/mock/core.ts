@@ -400,6 +400,28 @@ const handlers: Record<string, (a: any) => any> = {
   scan_installed_apps_cmd: () => apps,
   get_launcher_home_cmd: () => ({ recentFiles: [{ name: "Q4 report.docx", path: "C:\\Users\\u\\Documents\\Q4 report.docx", extension: "docx", modifiedMinutesAgo: 12 }, { name: "logo.png", path: "C:\\Users\\u\\Pictures\\logo.png", extension: "png", modifiedMinutesAgo: 40 }], folders: [{ name: "Downloads", path: "C:\\Users\\u\\Downloads", color: "cobalt", itemCount: 42 }, { name: "Documents", path: "C:\\Users\\u\\Documents", color: "amber", itemCount: 18 }] }),
   list_theme_files_cmd: () => [],
+  // Lens Control (src-tauri/src/control): read and set settings by path, as Lens Studio does.
+  control_get: (a: any) => {
+    const values: Record<string, unknown> = {};
+    for (const p of (a?.paths ?? []) as string[]) {
+      const v = p.split(".").reduce((o: any, k) => (o == null ? undefined : o[k]), config as any);
+      if (v !== undefined) values[p] = v;
+    }
+    return { values, unknown: [] };
+  },
+  control_apply: (a: any) => {
+    const changes = (a?.args?.changes ?? {}) as Record<string, unknown>;
+    for (const [p, v] of Object.entries(changes)) {
+      const keys = p.split(".");
+      let o: any = config;
+      for (const k of keys.slice(0, -1)) o = o[k] ??= {};
+      o[keys[keys.length - 1]] = v;
+    }
+    (globalThis as any).__lensEmit?.("lens://config-changed", config);
+    return { text: `Changed ${Object.keys(changes).length} settings`, structured: {}, undoId: "rig-undo-1" };
+  },
+  control_undo: () => null,
+  studio_report_draft: () => null,
   list_tray_icons_cmd: () => [],
   get_topbar_visible_cmd: () => true,
   // Tests set window.__lensVisible = { settings: true } to play the real window's state.

@@ -637,6 +637,7 @@ fn mcp_tool_list_snapshot() {
     if crate::pets::available() {
         want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"]);
     }
+    want.extend(["lens_studio_open", "lens_studio_draft", "lens_studio_propose"]);
     assert_eq!(names, want);
     for d in tools::mcp_tool_defs() {
         assert_eq!(d["inputSchema"]["type"], "object");
@@ -1057,6 +1058,44 @@ fn every_mutating_lens_tool_needs_confirmation_in_app() {
     for name in LOW_ON_PURPOSE {
         assert!(tools::spec(name).is_some(), "{name} no longer exists: drop it from the exceptions");
     }
+}
+
+/// Lens Studio (docs/plans/lens-studio.md): an app opens it, reads the draft and suggests changes;
+/// a suggestion only carries look settings with allowed values (never custom CSS), and nothing
+/// reaches the desktop through these tools.
+#[test]
+fn studio_tools_suggest_and_never_apply() {
+    assert!(matches!(tools::parse("lens_studio_open", &Value::Null), Ok(Call::StudioOpen(None))));
+    assert!(matches!(tools::parse("lens_studio_open", &json!({ "part": "Dock" })), Ok(Call::StudioOpen(Some("dock")))));
+    assert!(tools::parse("lens_studio_open", &json!({ "part": "kernel" })).is_err());
+    assert!(matches!(tools::parse("lens_studio_draft", &json!({})), Ok(Call::StudioDraft)));
+    assert!(tools::parse("lens_studio_propose", &json!({})).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": {} })).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": { "chat.bubbles": { "x": 1 } } })).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": { "chat.no-dash": "x" } })).is_err());
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": { "../etc": 1 } })).is_err());
+    let many: Map<String, Value> = (0..101).map(|i| (format!("chat.k{i}"), json!(true))).collect();
+    assert!(tools::parse("lens_studio_propose", &json!({ "changes": many })).is_err());
+
+    let e = engine();
+    let d = Fake::new("studio");
+    let call = tools::parse("lens_studio_propose", &json!({ "changes": { "dock.position": "left", "theme.customAccent": "#F97316", "chat.bubbles": "soft" }, "note": "Warm" })).unwrap();
+    let a = tools::assess(&e, &d, "Claude Desktop", &call).unwrap();
+    assert_eq!(a.capabilities, vec![Capability::ChangeLook]);
+    assert_eq!(a.risk, Risk::Low);
+    assert_eq!(a.preview["details"][0]["value"], "Warm");
+    for bad in [json!({ "theme.customCss": "body{}" }), json!({ "dock.position": "sideways" }), json!({ "hotCorners.enabled": true }), json!({ "nope.nothing": 1 })] {
+        let c = tools::parse("lens_studio_propose", &json!({ "changes": bad })).unwrap();
+        assert!(tools::assess(&e, &d, "Claude Desktop", &c).is_err(), "{bad}");
+        assert!(tools::execute(&e, &d, "Claude Desktop", &c).is_err(), "{bad}");
+    }
+    // Without the Lens app there is no Studio; the settings are untouched either way.
+    let before = e.get(&d, &["dock.position".to_string()]).unwrap();
+    assert!(tools::execute(&e, &d, "Claude Desktop", &call).is_err());
+    assert_eq!(e.get(&d, &["dock.position".to_string()]).unwrap(), before);
+    assert_eq!(tools::describe("lens_studio_open", &json!({ "part": "chat" })), "Open Lens Studio on chat");
+    assert_eq!(super::safety::facts(&call, None).action, "settings_write");
+    assert!(tools::internal_risk("lens_studio_propose") == Some(Risk::Confirm));
 }
 
 #[test]

@@ -31,6 +31,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Desktop drawer, Organise: Your desktop items by type or group, and a one-tap tidy with a preview and Undo. Open: The tab on the desktop.
 - Desktop row: Your desktop as one row at the top left: Folders, Apps, Images, Documents, Other. No file moves. Open: Off by default: setup › Make your desktop, the Desktop drawer, or Organise.
 - Themes: 21 theme packs, theme looks, accents and a day and night schedule. Open: Settings › Appearance.
+- Lens Studio: One editor for your whole desktop look, Dock to Lens Chat, with a live preview, Lens Magic and saved desks. Nothing changes until you press Apply. Open: Settings › Appearance › Make your own in Lens Studio.
 - Backdrop Lab: The one animated desktop, with presets you can tune. Open: Settings › Appearance › Creator, or /backdrop.
 - Wallpaper: Pictures on every screen, and a switcher. Open: Settings › Appearance › Customise, or /wallpaper.
 - Pointers: Cursor sets and a pointer spotlight (Ctrl+Shift+F8). Open: Settings › Appearance › Mouse pointer.

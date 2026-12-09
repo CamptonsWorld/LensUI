@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronDown, Check, RotateCcw, Pipette } from "lucide-react";
+import { ChevronDown, Check, LayoutGrid, RotateCcw, Pipette } from "lucide-react";
 import type { LensConfig, WindowsThemeInfo } from "../types/lens";
 import {
   CONTROL_STYLES,
@@ -37,6 +37,7 @@ import { ACCENT_CHROMA_MIN, ACCENT_STRENGTHS, chroma, normalizeAccentStrength, p
 import { textTokensFor, TEXT_TOKENS } from "../themes/contrastAudit";
 import { AccentStrengthPreview } from "./AccentStrengthPreview";
 import { DockFinishPicker } from "../dock/DockFinishPicker";
+import { openStudioOn } from "../studio/editor/bridge";
 import { DOCK_EDGES, DOCK_FINISHES } from "../dock/finishes";
 import { FILE_ICON_CHOICES, normalizeFileIcons } from "../icons/fileIcons";
 import { FONT_NAMES, FONT_STACKS } from "../themes/looks/look";
@@ -466,6 +467,9 @@ export const CurrentThemeHero: React.FC<{
               <RotateCcw size={12} /> Reset to {pack.label}
             </button>
           )}
+          <button type="button" data-weight="medium" className="lens-raised is-small" onClick={() => openStudioOn("looks")}>
+            <LayoutGrid size={13} aria-hidden /> Make your own in Lens Studio
+          </button>
         </div>
       </div>
 

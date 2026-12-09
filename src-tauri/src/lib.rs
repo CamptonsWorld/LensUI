@@ -381,6 +381,8 @@ pub fn run() {
         })
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![
+            commands::studio::studio_report_draft,
+            commands::studio::studio_take_pending,
             commands::control::control_catalogue,
             commands::control::control_get,
             commands::control::control_preview,

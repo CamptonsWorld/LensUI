@@ -14087,7 +14087,7 @@
    "id": "doc.mcp.3",
    "kind": "doc",
    "title": "Lens as an MCP server: Tools",
-   "text": "Tool What it does Runs :--- :--- :--- list windows Open app windows: hwnd, title, app, focused/minimized/maximized Directly (read-only) search Installed apps and indexed file names/paths (never contents) Directly (read-only) get action status Outcome of a queued request Directly (read-only) focus window Focus a window Lens itself lists Directly tile windows focus-stack, split, thirds, grid, smart-group Directly apply theme pack Any built-in or custom theme pack Directly set volume 0–100 Directly set brightness 10–100 Directly toggle night light On, off, or toggle Directly switch workspace Number, name, next/prev (needs Lens workspaces) Directly run action Plain-language request through Lens' action router Always waits for your approval lens pet list Your desktop pets (id, name, body, size), which one is adopted, and whether the pet is on and how lively Directly (read-only) lens pet creat",
+   "text": "Tool What it does Runs :--- :--- :--- list windows Open app windows: hwnd, title, app, focused/minimized/maximized Directly (read-only) search Installed apps and indexed file names/paths (never contents) Directly (read-only) get action status Outcome of a queued request Directly (read-only) focus window Focus a window Lens itself lists Directly tile windows focus-stack, split, thirds, grid, smart-group Directly apply theme pack Any built-in or custom theme pack Directly set volume 0–100 Directly set brightness 10–100 Directly toggle night light On, off, or toggle Directly switch workspace Number, name, next/prev (needs Lens workspaces) Directly run action Plain-language request through Lens' action router Always waits for your approval lens studio open Opens Lens Studio, the editor for your whole look, optionally on a part (looks, desktop, dock, windows, chat, icons, colour, motion, shar",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -20494,6 +20494,21 @@
    "target": {
     "surface": "settings",
     "tab": "theme"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.studio",
+   "kind": "feature",
+   "title": "Lens Studio",
+   "text": "One editor for your whole desktop look, Dock to Lens Chat, with a live preview, Lens Magic and saved desks. Nothing changes until you press Apply. Settings › Appearance › Make your own in Lens Studio.",
+   "path": [
+    "Lens",
+    "Lens Studio"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/lens-studio.md"
    },
    "source": "guide/features.json"
   },

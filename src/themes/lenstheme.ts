@@ -44,12 +44,17 @@ export interface LensThemeFile {
   browser?: Record<string, unknown>;
   /** A Lens Chat look (src/chat/themes/chatThemes.ts `chatPart`): applied through Lens Chat's own settings. */
   chat?: Record<string, unknown>;
+  /**
+   * A whole Lens Studio desk (src/studio/editor/desks.ts): every look setting by catalogue path, plus
+   * `chat.*` for the Lens Chat look. Opened in Lens Studio as a draft; values are checked one by one.
+   */
+  desk?: { v: 1; values: Record<string, unknown> };
 }
 
 /** A theme file made from the desktop: it always has the desktop part. */
 export type DesktopThemeFile = LensThemeFile & { theme: NonNullable<LensThemeFile["theme"]> };
 
-export type ThemePart = "desktop" | "dock" | "browser" | "wallpaper" | "chat";
+export type ThemePart = "desktop" | "dock" | "browser" | "wallpaper" | "chat" | "desk";
 
 /** What a theme file carries, for its card ("Desktop · Dock · Browser"). */
 export function themeParts(raw: unknown): ThemePart[] {
@@ -60,6 +65,7 @@ export function themeParts(raw: unknown): ThemePart[] {
   if (isObj(raw.browser)) out.push("browser");
   if (typeof raw.backdrop === "string") out.push("wallpaper");
   if (isObj(raw.chat)) out.push("chat");
+  if (isObj(raw.desk)) out.push("desk");
   return out;
 }
 

@@ -105,3 +105,5 @@ tools/parity/layouts/out-*.js
 tools/parity/layouts/shots/
 tools/parity/forum/out/
 tools/parity/forum/shots/
+tools/parity/studio/out/
+tools/parity/studio/shots/

@@ -178,6 +178,7 @@ export const FIND_LATER: readonly { guide: string; label: string; where: string 
   { guide: "pointers", label: "Mouse pointers", where: "Settings › Appearance › Mouse pointer" },
   { guide: "notifications", label: "Notifications", where: "The bell in the Top Bar" },
   { guide: "updates", label: "Updates", where: "The Update pill in the Top Bar, or Settings › Update" },
+  { guide: "studio", label: "Lens Studio", where: "Settings › Appearance › Make your own in Lens Studio" },
 ];
 
 /**
