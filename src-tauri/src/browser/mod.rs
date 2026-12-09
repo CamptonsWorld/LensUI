@@ -33,6 +33,7 @@ pub mod model;
 pub mod net;
 pub mod orb_motion;
 pub mod page_events;
+pub mod page_fullscreen;
 pub mod passwords;
 pub mod permissions;
 pub mod prefs;

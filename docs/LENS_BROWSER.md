@@ -198,6 +198,17 @@ watching pops out: playing, not tiny, and not a muted loop or a silent autoplay 
 yourself stays there when you come back. The tab in the mini player never sleeps. Settings ›
 Browser › **Mini player when you switch tabs** (on by default).
 
+## A page's own full screen (videos)
+
+WebView2 only reports that a page asked for full screen (`ContainsFullScreenElementChanged`);
+filling the screen is the host's job, and before 2026-12-09 nothing did it, so a video's
+full-screen button filled only the tab with the bar and window buttons still round it.
+`src-tauri/src/browser/page_fullscreen.rs` now answers it: the tab's view takes the whole window
+(`full_placement`, used by `host::plan`), the window goes full screen, and both come back when the
+page leaves full screen (Esc, the video's button) or the tab leaves the screen (`host::layout`).
+A window that was already full screen (F11) stays so. Test:
+`page_fullscreen::tests::a_full_screen_page_takes_the_whole_window`.
+
 ## Right-click menu (in pages)
 
 Ask about this · Summarise · Explain simply · Translate · Rewrite · Extract… · Add to Shelf ·

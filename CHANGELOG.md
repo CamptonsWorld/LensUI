@@ -30,6 +30,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   own buttons until it changes size.
 - **No window buttons over full-screen videos.** Lens's window buttons go the moment a window goes
   full screen, on any monitor, including apps that go full screen by maximising without a frame.
+- **Videos in Lens Browser go truly full screen.** A video's full-screen button used to fill only
+  the tab, with Lens Browser's bar and window buttons still round it. Now the video takes the whole
+  screen until you press Esc or leave full screen.
 
 ## [0.7.0] - 2026-12-09
 

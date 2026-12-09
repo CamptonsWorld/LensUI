@@ -161,6 +161,10 @@ pub struct Runtime {
     pub placed: Vec<String>,
     /// The tab whose video is in the mini player because Lens popped it out (auto_pip).
     pub pip_tab: Option<String>,
+    /// The tab whose page is in its own full screen (a video's full-screen button), and whether
+    /// the window was already full screen before (`page_fullscreen`).
+    pub full_tab: Option<String>,
+    pub full_was_fullscreen: bool,
     next_nonce: u64,
     next_download: u64,
 }
@@ -187,6 +191,8 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
             unlocked: Default::default(),
             placed: vec![],
             pip_tab: None,
+            full_tab: None,
+            full_was_fullscreen: false,
             next_nonce: 1,
             // Ids keep counting past the downloads restored from disk.
             next_download: store::load_downloads_from(&store::downloads_path()).iter().map(|d| d.id).max().unwrap_or(0) + 1,
@@ -654,6 +660,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     super::keys::win::attach(app, &view, tab_id.clone());
     // Moves inside a page, sound starting and stopping, who asked for a new window.
     super::page_events::attach(app, &view, tab_id.clone(), by_person);
+    // A video's full-screen button fills the screen, not just the tab's rectangle.
+    super::page_fullscreen::attach(app, &view, tab_id.clone());
     // How navigations end, for "Always use secure connections".
     if https_first {
         super::secure::attach(app, &view, tab_id.clone());
@@ -808,12 +816,33 @@ fn plan() -> Option<Plan> {
     let r = rt();
     let window = r.window.clone()?;
     let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
-    Some(Plan { window, vp: r.viewport, overlay: r.overlay, locked, place: placements(&r.state, r.viewport) })
+    let place = placements(&r.state, r.viewport);
+    // A page in its own full screen takes the whole window, over Lens Browser's bar and buttons.
+    let size = window.inner_size().ok().zip(window.scale_factor().ok()).map(|(s, f)| (s.width as f64 / f, s.height as f64 / f));
+    if let Some(full) = size.and_then(|(w, h)| super::page_fullscreen::full_placement(r.full_tab.as_deref().filter(|t| r.views.contains_key(*t)), &place, w, h)) {
+        return Some(Plan { window, vp: full[0].1, overlay: false, locked: false, place: full });
+    }
+    Some(Plan { window, vp: r.viewport, overlay: r.overlay, locked, place })
 }
 
 /// Shows the active tab (or the active split) in the content area and hides the others.
 pub fn layout(app: &AppHandle) -> Result<(), String> {
     let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+    // A tab in its own full screen that is no longer on screen (switched away, closed, put to
+    // sleep) ends its full screen, and the window comes back as it was.
+    let ended = {
+        let mut r = rt();
+        match r.full_tab.clone() {
+            Some(t) if !on_screen(&r.state, &t) || !r.views.contains_key(&t) => {
+                r.full_tab = None;
+                Some((r.full_was_fullscreen, r.window.clone()))
+            }
+            _ => None,
+        }
+    };
+    if let Some((false, Some(w))) = ended {
+        let _ = w.set_fullscreen(false);
+    }
     let Some(first) = plan() else { return Ok(()) };
     // 1. Create the webviews the placement needs. Creating one waits for WebView2 (tens to
     //    hundreds of ms), so the frame UI may change the overlay or the area meanwhile.
@@ -1357,6 +1386,8 @@ mod tests {
             unlocked: Default::default(),
             placed: vec![],
             pip_tab: None,
+            full_tab: None,
+            full_was_fullscreen: false,
             next_nonce: 1,
             next_download: 1,
         }
