@@ -2746,31 +2746,35 @@ pub fn start_caption_engine() {
 
         MANAGER_HWND.store(mgr_hwnd.0 as isize, Ordering::SeqCst);
 
-        // Only the events `win_event_cb_guarded` acts on, as in window_store.rs. The old two wide
-        // ranges (FOREGROUND..MINIMIZEEND and DESTROY..LOCATIONCHANGE) also delivered menu, mouse
-        // capture (every click), scrolling, drag, dialog, Alt+Tab, focus, selection and state
-        // events. Each one woke this thread (out-of-context hooks are delivered here one by one),
-        // and the top-level ones fell through to a full sync. lens.log on CAMPTOP showed this
-        // thread at 60-180 wake-ups a second in everyday use. What those events signalled still arrives:
-        // a new dialog or menu sends SHOW, a finished Alt+Tab sends FOREGROUND, stacking changes
-        // send REORDER and a maximise or restore sends LOCATIONCHANGE.
-        let ranges: [(u32, u32); 6] = [
-            (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
-            (EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND),
-            (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
-            // DESTROY, SHOW, HIDE, REORDER (0x8001..0x8004).
-            (EVENT_OBJECT_DESTROY, EVENT_OBJECT_REORDER),
-            (EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE),
-            // Windows moved to another virtual desktop (or cloaked by their app) hide at once.
-            (EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED),
-        ];
-        let mut hooks: Vec<HWINEVENTHOOK> = Vec::new();
-        for (lo, hi) in ranges {
-            let hook = SetWinEventHook(lo, hi, None, Some(win_event_cb), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-            if !hook.is_invalid() {
-                hooks.push(hook);
-            }
-        }
+        let hook_sys = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_MINIMIZEEND,
+            None,
+            Some(win_event_cb),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
+        let hook_obj = SetWinEventHook(
+            EVENT_OBJECT_DESTROY,
+            EVENT_OBJECT_LOCATIONCHANGE,
+            None,
+            Some(win_event_cb),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
+
+        // Windows moved to another virtual desktop (or cloaked by their app) hide at once.
+        let hook_cloak = SetWinEventHook(
+            EVENT_OBJECT_CLOAKED,
+            EVENT_OBJECT_UNCLOAKED,
+            None,
+            Some(win_event_cb),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
         let _ = EVENT_OBJECT_SHOW;
         // These hooks stay here rather than on the shared window-state thread (window_store.rs):
         // the overlays follow their windows frame by frame, and this thread has its own watchdog
@@ -2797,8 +2801,14 @@ pub fn start_caption_engine() {
         }
         ENGINE_BEAT.store(0, Ordering::Relaxed);
 
-        for hook in hooks {
-            let _ = UnhookWinEvent(hook);
+        if !hook_sys.is_invalid() {
+            let _ = UnhookWinEvent(hook_sys);
+        }
+        if !hook_obj.is_invalid() {
+            let _ = UnhookWinEvent(hook_obj);
+        }
+        if !hook_cloak.is_invalid() {
+            let _ = UnhookWinEvent(hook_cloak);
         }
         clear_all_slots();
     });

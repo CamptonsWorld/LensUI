@@ -423,9 +423,33 @@ pub(crate) fn to_desktop_layer(win: &WebviewWindow) {
     #[cfg(windows)]
     if let Ok(raw) = win.fast_hwnd() {
         use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW, SetWindowPos, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
+            SWP_NOSIZE, WS_EX_TOPMOST,
+        };
+        let h = HWND(raw.0 as *mut _);
         unsafe {
-            let _ = SetWindowPos(HWND(raw.0 as *mut _), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            // A drag or a fling on the desktop can leave the desktop window (Progman or WorkerW)
+            // in front of the apps. HWND_BOTTOM would then put the tab under it, out of sight (seen
+            // in the e2e fling: "Program Manager" covered the tab). Sit right above it instead.
+            let fg = GetForegroundWindow();
+            let mut buf = [0u16; 64];
+            let n = if fg.0.is_null() { 0 } else { GetClassNameW(fg, &mut buf) };
+            let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+            let after = if crate::magic_waves::desktop_widgets::is_desktop_class(&class) {
+                let mut above = GetWindow(fg, GW_HWNDPREV).ok().filter(|p| !p.0.is_null());
+                if above == Some(h) {
+                    above = GetWindow(h, GW_HWNDPREV).ok().filter(|p| !p.0.is_null());
+                }
+                // Inserting after a topmost window would make the tab topmost too.
+                match above {
+                    Some(p) if (GetWindowLongW(p, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0) == 0 => p,
+                    _ => HWND_TOP,
+                }
+            } else {
+                HWND_BOTTOM
+            };
+            let _ = SetWindowPos(h, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
 }
