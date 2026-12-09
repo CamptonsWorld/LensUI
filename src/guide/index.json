@@ -440,20 +440,20 @@
    "source": "src/components/MessagesCard.tsx"
   },
   {
-   "id": "setting.theme.themetab.dock-material",
+   "id": "setting.theme.themetab.dock-style-and-material",
    "kind": "setting",
-   "title": "Dock material",
+   "title": "Dock style and material",
    "text": "",
    "path": [
     "Settings",
     "Appearance",
-    "Dock material"
+    "Dock style and material"
    ],
    "target": {
     "surface": "settings",
     "tab": "theme",
     "card": "ThemeTab",
-    "label": "Dock material"
+    "label": "Dock style and material"
    },
    "source": "src/themeux/ThemeTab.tsx"
   },
@@ -16739,7 +16739,7 @@
    "id": "doc.settings-simple.3",
    "kind": "doc",
    "title": "Settings: Simple and Advanced: What Simple shows",
-   "text": "Page Cards (visual aid) --- --- Appearance Theme (8 real pack previews, \"All themes ›\"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator) Dock & Bar Dock style (6 real mini Docks); Size (slider and live icon preview); Auto-hide (animated window and Dock illustration and choice); Screen edge (4 edge diagrams) Windows & Keys Window buttons (real dots: Yellow·Green·Red default, Green first, Mac order, Windows buttons); Start with Windows (respects the dev-build guard); Hot corners (corner pulse); Alt + drag (moving window and Alt key) AI & Command Lens assistant on/off with engine tiles (Offline / On this PC / Claude, \"Connect Claude ›\"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / settings) Reset (in the open More options row): Dock goes back to 40 px, bottom edge and auto-hide off. Windows & Keys goes back to Yellow·Gree",
+   "text": "Page Cards (visual aid) --- --- Appearance Theme (8 real pack previews, \"All themes ›\"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator); Dock style and material (the eight Dock styles as real mini Docks, then material and rim; the same pickers as Dock & Bar, added 2026-12-09) Dock & Bar Dock style (6 real mini Docks); Size (slider and live icon preview); Auto-hide (animated window and Dock illustration and choice); Screen edge (4 edge diagrams) Windows & Keys Window buttons (real dots: Yellow·Green·Red default, Green first, Mac order, Windows buttons); Start with Windows (respects the dev-build guard); Hot corners (corner pulse); Alt + drag (moving window and Alt key) AI & Command Lens assistant on/off with engine tiles (Offline / On this PC / Claude, \"Connect Claude ›\"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / se",
    "path": [
     "Docs",
     "Settings: Simple and Advanced",
