@@ -58,4 +58,4 @@ Lens Forum stays hidden (`COMMUNITY_ON`) until every line is true:
 1. The address. Proposed `community.lensdesktop.com`; it is compiled into the app as the only server Lens will sign in to.
 2. Who moderates at the start, and is the first group invited 18+ testers (as the chat plan recommended)?
 3. House rules, and what happens to someone's posts when they leave (kept without the name is what the server does today).
-4. Should the website show the forum read-only, so people can find answers from a search engine?
+4. ~~Should the website show the forum read-only?~~ Decided 2026-12-09 by Campton: the forum works on the website as well as in the app, posting included. Built as the site's Forum page (`tools/site/live/surfaces/forum.tsx`); it turns on with step 9 of `tools/lens-server/README.md`. Still open here: topic pages a search engine can read (the page is one window today, so topics have no address of their own beyond `forum.html#topic/<n>`).

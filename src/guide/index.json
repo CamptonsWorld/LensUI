@@ -12515,6 +12515,23 @@
   {
    "id": "doc.forum.4",
    "kind": "doc",
+   "title": "Lens Forum: On the website",
+   "text": "The site's Forum page ( forum.html ) shows this same window. While the forum is closed it is a preview on sample topics that calls no server. Once the server is live and the site is built with its address, it is the real forum: reading needs nothing, posting uses a Lens ID kept in the browser (LENS ID.md). forum.html#topic/<n opens a topic.",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "On the website"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "On the website"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.5",
+   "kind": "doc",
    "title": "Lens Forum: Not built yet",
    "text": "Pictures in posts (profile pictures are in), member profile pages, a moderator screen in the app (the server has the routes; today they are called by hand), full-text search, notifications on the Bar, and opening lens://forum/... links from outside the app.",
    "path": [
@@ -13495,6 +13512,23 @@
   {
    "id": "doc.lens-id.3",
    "kind": "doc",
+   "title": "Lens ID: setup, name and picture: On the website",
+   "text": "The site's Forum page is the same forum as the app. A browser has no Lens to ask, so posting there uses a Lens ID made in the browser ( tools/site/live/webid.ts ): - The same card and the same sign-in proof as a PC makes, checked by the same server code. - The keys are made non-extractable: the page can ask the browser to sign with them, and can never read them. They are kept in the browser's own storage for the Lens site. - Clearing the site's data removes the ID for good. There is no recovery, and the setup sheet says so. - It is a separate ID from the one Lens keeps on a PC. Adding a browser to a PC's ID as one more device is not built. Status: built, checked in a browser against a Lens server on one machine. Not live.",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "On the website"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "On the website"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.4",
+   "kind": "doc",
    "title": "Lens ID: setup, name and picture: The parts",
    "text": "File What --- --- src/identity/LensIdSetup.tsx , lensId.css The sheet, and IdFace src/identity/picture.ts The picture format, the colours, making a photo small src/forum/LensForum.tsx Face Faces on topics and posts tools/lens-server/src/lensid.mjs cardPicture The server's check; stored in members.picture Tests: lensIdPicture.test.ts , and the picture case in lensServer.test.ts . Screenshots: forum rig scenes id-new and id-edit .",
    "path": [
@@ -13510,7 +13544,7 @@
    "source": "docs/LENS_ID.md"
   },
   {
-   "id": "doc.lens-id.4",
+   "id": "doc.lens-id.5",
    "kind": "doc",
    "title": "Lens ID: setup, name and picture: Not built yet",
    "text": "- Moving your ID to another PC , and a recovery sheet. Until then the ID lives and dies with this Windows account. - Settings › Account : the same sheet should open from Settings, with your devices listed. - Pictures in Lens Chat for people (the chat already draws photos and initials; it needs the contacts work first). - A pet as your face , once Pets are out of hiding.",

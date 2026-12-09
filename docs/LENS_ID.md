@@ -26,6 +26,17 @@ Press your own name at the bottom left of the forum to open the same sheet later
 | **No picture** | Initials on a colour picked from the name, the same every time |
 | **Moderation** | Reporting a post covers its author's picture. A moderator can hide a member's picture; their initials show instead |
 
+## On the website
+
+The site's Forum page is the same forum as the app. A browser has no Lens to ask, so posting there uses a Lens ID made in the browser (`tools/site/live/webid.ts`):
+
+- The same card and the same sign-in proof as a PC makes, checked by the same server code.
+- The keys are made non-extractable: the page can ask the browser to sign with them, and can never read them. They are kept in the browser's own storage for the Lens site.
+- Clearing the site's data removes the ID for good. There is no recovery, and the setup sheet says so.
+- It is a separate ID from the one Lens keeps on a PC. Adding a browser to a PC's ID as one more device is not built.
+
+**Status: built, checked in a browser against a Lens server on one machine. Not live.**
+
 ## The parts
 
 | File | What |
