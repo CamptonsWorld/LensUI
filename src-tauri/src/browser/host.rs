@@ -398,7 +398,7 @@ pub fn apply_frame(window: &Window, unified: bool) {
     if window.is_decorated().ok() == Some(!unified) {
         return;
     }
-    let _ = window.set_decorations(!unified);
+    crate::app::frame_guard::set_framed(window, !unified);
     raise_resize_borders(window);
 }
 

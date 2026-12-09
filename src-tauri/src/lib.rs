@@ -320,6 +320,8 @@ pub fn run() {
                 }
             }
         })
+        // Windows never draws a frame on a Lens window, whoever builds it (app::frame_guard).
+        .plugin(crate::app::frame_guard::plugin())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
