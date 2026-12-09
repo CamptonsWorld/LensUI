@@ -224,7 +224,7 @@
   "Routines, skills, living notes, how Lens shows its work": "src/settings/pages/AiCommandPage.tsx",
   "Sandbox profile, scam and injection guards": "src/settings/pages/AiCommandPage.tsx",
   "See each step Lens or Claude takes; Esc, the orb or the pause key stops it": "src/settings/pages/AiCommandPage.tsx",
-  "Select text → Cut, Copy, Paste, Magic Search, your actions": "src/settings/pages/AiCommandPage.tsx",
+  "Select text → Copy, Search, Ask Lens, your actions": "src/settings/pages/AiCommandPage.tsx",
   "Spaces, tabs, agent approvals": "src/settings/pages/AiCommandPage.tsx",
   "Start here": "src/settings/pages/AiCommandPage.tsx",
   "What each AI app may do": "src/settings/pages/AiCommandPage.tsx",
