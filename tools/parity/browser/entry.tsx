@@ -874,4 +874,6 @@ if (appearanceOver && scenes[scene]?.view) {
   scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
 }
 
+// The mock's commands answer from the scene's own view, so a click (switch tab, move a tab) keeps its settings and tabs.
+if (scenes[scene]?.view) (globalThis as any).__lensBrowserView = scenes[scene].view;
 ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={{ ...(scenes[scene] ?? scenes.frame), chatPlan }} />);

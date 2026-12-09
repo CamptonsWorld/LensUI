@@ -31,6 +31,13 @@ const extra: Record<string, (a: any) => any> = {
     (globalThis as any).__lensBrowserView = next;
     return next;
   },
+  // Switching tabs: the tab becomes the open one, so the pane's tiles and rows can show it.
+  browser_tab_activate: (a) => {
+    const v = (globalThis as any).__lensBrowserView;
+    const next = { ...v, state: { ...v.state, activeTab: a.id, tabs: v.state.tabs.map((x: any) => (x.id === a.id ? { ...x, life: "live" } : x)) } };
+    (globalThis as any).__lensBrowserView = next;
+    return next;
+  },
   browser_zoom: (a) => a.zoom,
   browser_archived: () => [],
   browser_import_items: () => (globalThis as any).__lensImportItems ?? { bookmarks: [], tabs: [], truncated: false, defaults: {} },
