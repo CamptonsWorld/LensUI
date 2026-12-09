@@ -149,3 +149,30 @@ describe("the gestures window", () => {
     expect(c.drag.active).toBe(false);
   });
 });
+
+// ------------------------------------------------------------------------------- Lens Mobile
+import { MOBILE_PAGES, MOBILE_TUTORIAL, mobileDraft, mobileSummary, pairedDuring } from "../setup/feature/flows";
+
+describe("Lens Mobile setup", () => {
+  test("starts from what is set, and only known levels", () => {
+    expect(mobileDraft("remote").level).toBe("remote");
+    expect(mobileDraft("full").level).toBe("full");
+    expect(mobileDraft("root").level).toBe("full");
+    expect(mobileDraft(null).level).toBe("full");
+  });
+
+  test("Skip setup removes only the phones paired during it", () => {
+    expect(pairedDuring(["a"], ["a", "b", "c"])).toEqual(["b", "c"]);
+    expect(pairedDuring(["a"], ["a"])).toEqual([]);
+  });
+
+  test("the summary says what Finish saves", () => {
+    expect(mobileSummary({ level: "remote" }, [])).toEqual(["Lens Mobile: on, for your home network only", "Phones can do: Media and apps only", "No phone paired yet (pair one later in Settings › Lens Mobile)"]);
+    expect(mobileSummary({ level: "full" }, ["Pixel"])[2]).toBe("Paired: Pixel");
+  });
+
+  test("the pages end on Done and only the tour is free to skip", () => {
+    expect(MOBILE_PAGES[MOBILE_PAGES.length - 1].id).toBe("done");
+    expect([...MOBILE_TUTORIAL]).toEqual(["tour"]);
+  });
+});

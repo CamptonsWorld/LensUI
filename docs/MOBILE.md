@@ -4,7 +4,9 @@ See and use your PC from your phone: your desktop live (sideways it fills the ph
 
 ## Setting up
 
-Settings › Lens Mobile:
+The first time you turn on **Lens Mobile** in Settings › Lens Mobile (or tick it in Lens setup), a short setup opens: what it is, what phones can do, the QR code to scan, and what's on the phone. Skip puts everything back and forgets any phone paired on the way. **Setup › Open** on the same page runs it again. It follows [SETUP_PATTERN.md](SETUP_PATTERN.md); pairing is its one try-it step, so Lens Mobile is on while the QR page shows.
+
+By hand, in Settings › Lens Mobile:
 
 1. Turn on **Lens Mobile**. Lens starts a small server on your PC's home-network address, port 43121, and a phone icon appears in the Top Bar.
 2. Press **Pair a phone**. A QR code appears; scan it with the phone's camera. The page opens in the phone's browser and connects. The code works once and expires after five minutes.
@@ -20,11 +22,36 @@ Settings › Lens Mobile:
 | **Chat** | Message Lens. It answers through the AI you picked in Settings › Lens Magic and can act on the PC with Lens's tools. Steps it takes show under its answer; a step that needs your OK waits in Agents. |
 | **Agents** | **Waiting for you**: requests from Lens and from apps connected to Lens (Claude and other MCP clients, TribeCode, Lens Apps), with Allow and Don't. They show on the PC at the same time; Allow works once, for that one request. **Working now**: what Lens is doing, with Stop and Stop everything. **Lately**: the last things agents did through Lens. |
 | **Apps** | Open your pinned apps (Lens Browser, Lens Apps and the Lens apps too), and switch to open windows or close one with its X. Lens's own windows are listed with the rest. Lens buttons: Overview, Show desktop, Snip, Lens Command, Lock. Hold the mic button to talk to Lens voice (when voice is on). |
-| **Remote** | **Trackpad**: one finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things; three-finger swipes change desktop or open the Overview. **Keys**: types into whatever is focused, plus Esc, Tab, arrows and shortcuts. **Media**: music and slides. **Play**: a game controller for the Lens Arcade. |
+| **Remote** | **Trackpad**: one finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things; three-finger swipes change desktop or open the Overview. **Keys**: types into whatever is focused, plus Esc, Tab, arrows and shortcuts. **Media**: Lens Music on your phone (see below) and slides. **Play**: a game controller for the Lens Arcade. |
 
 Desk, Chat and Agents need the Everything level, because they act as you at the PC.
 
-A short tour runs the first time; the settings sheet (the gear) can run it again and has pointer speed, natural scrolling, vibrate on tap, Add to Home Screen and Forget this PC.
+A short tour runs the first time; the gear can run it again.
+
+### Lens Music on the phone
+
+The Media tab is the phone's side of Lens Music. It shows the cover, title and artist, a bar you can drag to seek, play, next and previous, and volume. Under them:
+
+- **Shuffle** and **Repeat** (off, all, one), when the playing app allows them.
+- **Lyrics**: the same words Lens Music shows on the PC, following the song when they're timed.
+- **Sleep**: stop after 15, 30, 45 or 60 minutes, or at the end of this song.
+- **Played**: the last songs Lens Music saw.
+- **On the PC**: opens Lens Music full screen on the PC.
+- **Playing from**: when more than one app is playing, pick which one the buttons control.
+
+These work at both levels, like the old media keys. The earlier Lens Remote preview (Settings › Music, Tester mode) is replaced by this: its row in Music settings now opens Lens Mobile. Likes aren't on the phone yet.
+
+### The gear
+
+One sheet, set out the way Lens settings are ([DESIGN.md](../DESIGN.md) §4.3): **Simple** shows the cards, **Advanced** shows the same sheet with **More options** open. Nothing is in one mode only.
+
+| Card | What's there |
+|---|---|
+| **This phone's look** | Match my PC, Dark or Light; the colour (your PC's or one of eight); which tab opens first; vibrate on tap. |
+| **Your PC's look** | Dark or Light, twelve themes (**All themes** shows the rest) and the colour. Each change goes through Lens's own change path and says what it did with an **Undo**. Everything level only. |
+| **More options** | Pointer speed, scroll speed, natural scrolling, tap to click, desktop picture (Faster, Balanced, Sharper), text size, less motion, tab names, whether PC colour changes show on the phone, the tour, Add to Home Screen, Reset this phone's settings, Forget this PC. |
+
+Phone settings are kept on the phone. Changing the PC's look never touches anything a theme doesn't, and Undo only takes back changes made from a phone.
 
 ## Lens Arcade
 
@@ -62,6 +89,9 @@ The page itself is plain HTTP because a home PC has no certificate a phone would
 | Input (pointer, keys, text, media) | `src-tauri/src/mobile/input.rs` (SendInput) | on Windows |
 | Paired phones | `src-tauri/src/mobile/devices.rs` (DPAPI) | `cargo test mobile::devices` |
 | Phone page | `src-tauri/src/mobile/page/` (embedded in the app) | `tools/parity/mobile/e2e.mjs` (real server + Chromium) |
+| Phone gear and themes | `page/mobile.js` (`drawSettings`, `applyLook`), PC side `mod.rs` (`look_apply` through `control::tools`, theme list `mobile/packs.json` from `src/themes/packs.ts`) | `tools/parity/mobile/buttons.mjs`, `src/__tests__/mobilePage.test.ts` |
+| Lens Music on the phone | `mod.rs` (`music_json`, `lyrics_json`, `played_json`), `proto.rs` (`MusicAsk`) | `cargo test mobile::`, `buttons.mjs` |
+| Setup | `src/setup/feature/MobileFlow.tsx`, `flows.ts` | `src/__tests__/featureSetup.test.ts`, `tools/parity/featuresetup/shoot.mjs` |
 | Settings, Top Bar pill | `src/settings/pages/MobilePage.tsx`, `src/mobile/MobilePill.tsx` | parity screenshots |
 
 `tools/parity/mobile/shoot.mjs` and `pc.mjs` take the phone and PC screenshots; `e2e.mjs` pairs a headless phone with a real server and checks that pointer, clicks, text, keys and media arrive.

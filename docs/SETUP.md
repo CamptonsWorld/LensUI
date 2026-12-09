@@ -84,7 +84,7 @@ stack on Windows).
 Features with a setup of their own are never turned on by Lens setup. Ticking one queues its setup
 (`laterSteps` in `catalogue.ts`, `src/setup/queue.ts`): Finish opens the first, and each feature
 setup opens the next one when it closes, by Finish or by Skip. Feature setups (camera gestures,
-voice) come first; then at most one Settings page opens (Lens Magic › AI engine, Lens Mobile or
+voice, Lens Mobile) come first; then at most one Settings page opens (Lens Magic › AI engine or
 Window styling), since Settings is one window. The Done page says which one opens and where to find
 the rest. The queue lives in localStorage (`lens.setupLater.v1`) and is dropped after an hour. The
 1-minute desktop tour isn't offered when setups are queued; the Guide has it any time.
@@ -110,7 +110,7 @@ Lens and opens it.
 
 ## Feature setups
 
-Some features get their own short setup in the same shape: camera gestures and voice. They open in
+Some features get their own short setup in the same shape: camera gestures, voice and Lens Mobile. They open in
 their own full-screen window (`featuresetup`, `src/setup/feature/`), with the same layout as Lens
 setup: **Skip setup** top right, **Back** and **Next** in the bottom corners, one slim tab per page,
 Esc to leave and Alt+←/→ to change page (`SetupSlides.tsx`).

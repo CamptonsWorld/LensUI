@@ -1,6 +1,6 @@
 // The feature setup window (`?surface=featuresetup`, docs/SETUP.md "Feature setups"): full-screen
-// slides that turn on one feature. Settings opens it when you switch camera gestures or voice on
-// for the first time, and from each feature's "Run setup again"; Lens Feeds opens the Feeds &
+// slides that turn on one feature. Settings opens it when you switch camera gestures, voice or
+// Lens Mobile on for the first time, and from each feature's "Run setup again"; Lens Feeds opens the Feeds &
 // Messages setup from its empty column.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -12,13 +12,14 @@ import { quiet } from "../../ui/oops";
 import { GesturesFlow } from "./GesturesFlow";
 import { VoiceFlow } from "./VoiceFlow";
 import { SocialFlow } from "./SocialFlow";
+import { MobileFlow } from "./MobileFlow";
 import { packById } from "../../themes/packs";
 import { continueLater } from "../queue";
 import type { LensConfig, WindowsThemeInfo } from "../../types/lens";
 import "../../components/VoiceCard.css";
 
-type Flow = "gestures" | "calibrate" | "voice" | "social";
-const asFlow = (f: string): Flow => (f === "voice" || f === "calibrate" || f === "social" ? f : "gestures");
+type Flow = "gestures" | "calibrate" | "voice" | "social" | "mobile";
+const asFlow = (f: string): Flow => (f === "voice" || f === "calibrate" || f === "social" || f === "mobile" ? f : "gestures");
 
 export function FeatureSetupSurface() {
   const { config, winTheme, updateConfig } = useLensState();
@@ -52,6 +53,8 @@ export function FeatureSetupSurface() {
     <>
       {flow === "gestures" || flow === "calibrate" ? (
         <GesturesFlow key={`${flow}${run}`} mode={flow === "calibrate" ? "calibrate" : "setup"} config={config} accent={accentOf(config, winTheme)} save={(next) => void updateConfig(next)} onClose={close} />
+      ) : flow === "mobile" ? (
+        <MobileFlow key={`m${run}`} accent={accentOf(config, winTheme)} onSaved={(on, level) => void updateConfig({ ...config, mobile: { ...config.mobile, enabled: on, level } })} onClose={close} />
       ) : flow === "social" ? (
         <SocialFlow key={`s${run}`} accent={accentOf(config, winTheme)} onClose={close} />
       ) : (

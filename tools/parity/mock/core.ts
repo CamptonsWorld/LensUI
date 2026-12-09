@@ -1049,8 +1049,23 @@ if (params.get("help") === "1") {
 // steady open palm (as the person sees it) and a camera that's on, so the camera pages draw a hand.
 if (params.get("surface") === "featuresetup") {
   const flowParam = params.get("flow");
-  const flow = flowParam === "voice" || flowParam === "calibrate" || flowParam === "social" ? flowParam : "gestures";
+  const flow = flowParam === "voice" || flowParam === "calibrate" || flowParam === "social" || flowParam === "mobile" ? flowParam : "gestures";
   handlers.feature_setup_flow = () => flow;
+  // Lens Mobile setup: off with no phone until its pairing page turns it on and asks for a code.
+  if (flow === "mobile") {
+    const lm = { on: false, code: false, level: "full" };
+    const lmInfo = () => ({
+      on: lm.on, level: lm.level, address: "192.168.1.20:43121", devices: [], connected: 0, note: null,
+      pairUrl: lm.code ? `http://192.168.1.20:43121/#p=0123456789abcdef.${"Q".repeat(43)}` : null,
+      pairExpiresMs: lm.code ? Date.now() + 4.6 * 60_000 : null,
+    });
+    handlers.mobile_status = lmInfo;
+    handlers.mobile_set_on = (a: any) => ((lm.on = !!a?.on), (lm.code = lm.on && lm.code), lmInfo());
+    handlers.mobile_set_level = (a: any) => ((lm.level = a?.level === "remote" ? "remote" : "full"), lmInfo());
+    handlers.mobile_pair = () => ((lm.code = lm.on), lmInfo());
+    handlers.mobile_cancel_pair = () => ((lm.code = false), lmInfo());
+    handlers.mobile_remove_device = lmInfo;
+  }
   // Feeds & Messages setup: sample sign-ins that "work", so every page can be shot. ?picked=a,b
   // ticks those channels' connect cards by answering each connect with a sample source.
   const socSources: any[] = [];

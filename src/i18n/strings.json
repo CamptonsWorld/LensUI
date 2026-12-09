@@ -274,6 +274,7 @@
   "Paired phones": "src/settings/pages/MobilePage.tsx",
   "Star Catcher, Paddle Duel, Lens Says": "src/settings/pages/MobilePage.tsx",
   "What phones can do": "src/settings/pages/MobilePage.tsx",
+  "What phones can do, the pairing code and a look at what's on the phone, one step at a time.": "src/settings/pages/MobilePage.tsx",
   "Bluetooth": "src/settings/pages/NetworkPage.tsx",
   "Connect in Windows": "src/settings/pages/NetworkPage.tsx",
   "Saved networks": "src/settings/pages/NetworkPage.tsx",
