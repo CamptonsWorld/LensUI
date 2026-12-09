@@ -108,7 +108,7 @@ export const LibraryPage: React.FC<{ view: LibraryView; songs: LibSong[]; likes:
         <span className="lm-lib-count">{count}</span>
         <span className="lm-spacer" />
         {view !== "home" && (
-          <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={az ? "Sort by most recent" : "Sort A to Z"} title={az ? "Sort by most recent" : "Sort A to Z"} onClick={() => setAz(!az)}><ArrowDownUp size={16} /></button>
+          <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={az ? "Sort by most recent" : "Sort A to Z"} onClick={() => setAz(!az)}><ArrowDownUp size={16} /></button>
         )}
       </header>
       <div className="lm-lib-body">

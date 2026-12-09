@@ -641,7 +641,7 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
         {q && <span className="lm-list-n">{shown.length} of {rows.length} match "{query.trim()}"</span>}
         {q && <button type="button" data-weight="light" className="lens-raised is-small is-quiet" onClick={onClear}>Clear search</button>}
         <span className="lm-spacer" />
-        <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={sort === "az" ? "Sort by most recent" : "Sort A to Z"} title={sort === "az" ? "Sort by most recent" : "Sort A to Z"} onClick={() => setSort(sort === "az" ? "recent" : "az")}><ArrowDownUp size={16} /></button>
+        <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={sort === "az" ? "Sort by most recent" : "Sort A to Z"} onClick={() => setSort(sort === "az" ? "recent" : "az")}><ArrowDownUp size={16} /></button>
       </div>
       <div className="lm-list-rows" role="list">
         {shown.map((r, i) => {

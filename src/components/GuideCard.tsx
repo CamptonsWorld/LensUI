@@ -69,7 +69,7 @@ export const GuideCard: React.FC<GuideCardProps> = ({ lessonCount = GUIDE_INDEX.
           </div>
 
           {p.dismissedTips.includes(HINTS_OFF) && (
-            <div className="cc-row" style={{ marginTop: 12 }}>
+            <div className="cc-row">
               <div>
                 <div className="cc-label">First-time tips</div>
                 <div className="cc-desc">Hidden for now.</div>
