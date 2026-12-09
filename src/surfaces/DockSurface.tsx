@@ -161,13 +161,13 @@ export const DockSurface: React.FC = () => {
       if (key === last && ++quiet < 5) return;
       quiet = 0;
       last = key;
-      void emit(PERCH_EVENT, spot).catch(() => {});
+      void emit(PERCH_EVENT, spot).catch(dockFail("tell the pet where the music player is"));
     };
     tell();
     const t = window.setInterval(tell, 2000);
     return () => {
       window.clearInterval(t);
-      if (last) void emit(PERCH_EVENT, null).catch(() => {});
+      if (last) void emit(PERCH_EVENT, null).catch(dockFail("tell the pet the music player moved"));
     };
   }, [musicMini]);
   const [dockSearchOpen, setDockSearchOpen] = useState(false);

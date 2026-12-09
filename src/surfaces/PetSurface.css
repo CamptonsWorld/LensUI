@@ -199,9 +199,9 @@ html.lens-pet-page #root { background: transparent !important; overflow: hidden;
   font: 600 13px/1 var(--lens-font, system-ui);
   color: var(--lens-accent-ui, var(--lens-fg));
   pointer-events: none;
-  animation: pet-note-rise 2.4s ease-out infinite;
+  animation: pet-note-float 2.4s ease-out infinite;
 }
-@keyframes pet-note-rise {
+@keyframes pet-note-float {
   0% { transform: translateY(6px); opacity: 0; }
   20% { opacity: 0.9; }
   100% { transform: translate(6px, -16px); opacity: 0; }

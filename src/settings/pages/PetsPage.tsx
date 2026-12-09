@@ -389,7 +389,7 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
         </Row>
       </Section>
 
-      <MoreOptions enabled={effectiveMode(config) === "simple"} open={moreOpen} onToggle={setMoreOpen} summary="Battery, where it walks, size, how it feels, bubbles">
+      <MoreOptions enabled={effectiveMode(config) === "simple"} open={moreOpen} onToggle={setMoreOpen} summary="Battery, where it walks, size and displays">
         <Section id="where" title="Where it goes" summary={settings.displays === "all" ? "Every display" : "Main display"} forceOpen={section === "where"}>
           <Row label="Pause on battery" desc="On battery the pet stays at Passive or calmer.">
             <Toggle label="Pause on battery" checked={settings.pauseOnBattery} onChange={(v) => patch({ pauseOnBattery: v })} />
