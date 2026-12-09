@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
-  Check, ListChecks, Loader2, Play, RotateCw, Rows3, Search, ShieldAlert, Sparkles, Volume2, X,
+  BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, Ellipsis, FolderPlus, Globe, Hand, Keyboard, Layers, MessageSquareQuote, MousePointerClick, MoveVertical,
+  Check, ListChecks, PencilLine, Pilcrow, Loader2, Play, RotateCw, Rows3, Search, ShieldAlert, Sparkles, Volume2, X,
 } from "lucide-react";
 import { LensLogo } from "./LensLogo";
 import { toast } from "../ui/toastBus";
@@ -12,7 +12,7 @@ import { MarkdownLite } from "../ai/MarkdownLite";
 import { CHAT_MAX_TOKENS, engineRequest, handoffNote, isHandoff } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
 import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, shareableUrl, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
-import { codeFile, stemOf, tabsMarkdown } from "./ask/export";
+import { codeFile, plainOf, quoteOf, stemOf, tabsMarkdown } from "./ask/export";
 import type { TabProposal } from "./tabAi";
 import { AskComposer, type ComposerSend } from "./ask/AskComposer";
 import { filesContext, historyContext, historyQuery, perTabBudget, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
@@ -143,7 +143,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   const awayRef = useRef(answersIn);
   awayRef.current = answersIn ?? (isHandoff(engine) ? "code" : null);
   /** The last send, for Retry. */
-  const lastSend = useRef<{ key: string; send: ComposerSend } | null>(null);
   /** This answer opened in the Claude app or Claude Code; and what was left out of it. */
   const handedOff = useRef<{ app: "app" | "code"; note: string | null } | null>(null);
   const [items, setItems] = useState<AgentItem[]>(seed?.items ?? []);
@@ -343,7 +342,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setRunning(true);
     const userKey = key();
     push({ kind: "user", key: userKey, text: t, at: Date.now() });
-    lastSend.current = { key: userKey, send: { text: t, refs: [], page: false } };
     onTask?.();
     void runTurn();
   };
@@ -381,7 +379,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setPlan(null);
     const userKey = key();
     push({ kind: "user", key: userKey, text: shown, at: Date.now() });
-    if (sent) lastSend.current = { key: userKey, send: sent };
     const small = !!awayRef.current && isSmallTalk(ask);
     // A "Hey" never opens another app: the model on this PC answers it here, or Lens says plainly
     // where answers go.
@@ -520,18 +517,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     void answer(shown, text, tabRefs, history, files, withPage, s);
   };
 
-  /** Asks the last message again: its turn goes and it's sent as it was. */
-  const retryLast = () => {
-    const last = lastSend.current;
-    if (!last || running) return;
-    setItems((xs) => {
-      const at = xs.findIndex((x) => x.key === last.key);
-      return at < 0 ? xs : xs.slice(0, at);
-    });
-    // Sent on the next tick, after the old turn has gone.
-    window.setTimeout(() => send(last.send), 0);
-  };
-
   // A message sent while an answer was coming goes next, once it's done.
   useEffect(() => {
     if (running || !queued.length) return;
@@ -598,6 +583,10 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setRunning(false);
   };
 
+  // Words for the chat box from a message's options (Edit, Ask about this).
+  const [fill, setFill] = useState<{ seq: number; text: string } | null>(null);
+  const fillBox = (text: string) => setFill((f) => ({ seq: (f?.seq ?? 0) + 1, text }));
+
   const t = now ?? Date.now();
   const pendingModel = pending ? cardModel(pending, t) : null;
 
@@ -605,7 +594,17 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   const renderItem = (it: AgentItem, turn?: { last: boolean; ask?: string }): React.ReactNode => {
     switch (it.kind) {
       case "user":
-        return <div className="lb-msg lb-msg-user">{it.text}</div>;
+        // Your message, with Copy and Edit under it when you point at it (Steer lines have none).
+        if (it.text.startsWith("Steer: ")) return <div className="lb-msg lb-msg-user">{it.text}</div>;
+        return (
+          <div className="lb-msg-mine">
+            <div className="lb-msg lb-msg-user">{it.text}</div>
+            <div className="lb-reply-actions is-mine" role="group" aria-label="Message options">
+              <CopyButton text={it.text} />
+              <button type="button" data-weight="light" className="lb-reply-act" aria-label="Edit in the chat box" disabled={running} onClick={() => fillBox(it.text)}><PencilLine size={ICON.sm} /></button>
+            </div>
+          </div>
+        );
       case "say":
         // Outside a run, what Lens said is a plain reply.
         if (turn) return <div className="lb-msg lb-reply"><div className="lb-answer-text">{it.text}</div></div>;
@@ -634,14 +633,11 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           <div className={`lb-msg lb-reply${it.provider === NOTE ? " is-note" : ""}`}>
             <div className="lb-answer-text"><MarkdownLite text={it.text} onCopy={(t) => void navigator.clipboard?.writeText(t).catch(oops("copy that"))} onOpenLink={onOpenUrl} onSave={saveCode} /></div>
             {it.provider === NOTE ? null : (
-              <div className="lb-reply-actions" role="group" aria-label="Reply actions">
+              <div className="lb-reply-actions" role="group" aria-label="Reply options">
                 <CopyButton text={it.text} />
-                {turn?.last && lastSend.current && !running ? (
-                  <button type="button" data-weight="light" className="lb-reply-act" aria-label="Retry" onClick={retryLast}><RotateCw size={ICON.sm} /></button>
-                ) : null}
                 {onReadAloud ? <button type="button" data-weight="light" className="lb-reply-act" aria-label="Read aloud" onClick={() => onReadAloud(it.text)}><Volume2 size={ICON.sm} /></button> : null}
                 <button type="button" data-weight="light" className="lb-reply-act" aria-label="Add to Shelf" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).then(() => toast.success("Added to the Shelf")).catch(oops("add that to the Shelf"))}><BookmarkPlus size={ICON.sm} /></button>
-                <SaveButton text={it.text} />
+                <ReplyMore text={it.text} onAsk={running ? undefined : () => fillBox(quoteOf(it.text))} />
                 {turn?.last && turn.ask && pageTask && !running && mightBeTask(turn.ask) ? (
                   <button type="button" data-weight="light" className="lb-reply-do" onClick={() => startGoal(turn.ask!)}><Play size={ICON.xs} /> Do it on this page</button>
                 ) : null}
@@ -828,6 +824,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       <AskComposer
         boxed
         attach={attach}
+        fill={fill}
         onAttached={onAttached}
         tabs={tabs}
         activeTab={acting?.tabId ? tabs.find((x) => x.id === acting.tabId) ?? null : null}
@@ -887,23 +884,69 @@ function saveCode(lang: string, text: string) {
   void saveTexts(f.stem, "", [[f.ext, text]]).then(() => toast.success(`Saved ${f.stem}.${f.ext} to Downloads`)).catch(oops("save that code"));
 }
 
-function SaveButton({ text }: { text: string }) {
-  const [saved, setSaved] = useState(false);
+/** The reply's "More" menu: what doesn't need a key of its own in the row. Opens up when the
+ *  reply sits low in the chat, so it never hides under the chat box. */
+function ReplyMore({ text, onAsk }: { text: string; onAsk?(): void }) {
+  const [open, setOpen] = useState<null | "up" | "down">(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(null);
+    };
+    document.addEventListener("pointerdown", away);
+    // The first item takes focus so arrows and Enter work straight away.
+    wrap.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const toggle = () => {
+    if (open) return setOpen(null);
+    const r = btn.current?.getBoundingClientRect();
+    const box = btn.current?.closest(".lb-thread")?.getBoundingClientRect();
+    setOpen(r && box && box.bottom - r.bottom < 150 && r.top - box.top > 150 ? "up" : "down");
+  };
+  const close = (back = true) => {
+    setOpen(null);
+    if (back) btn.current?.focus();
+  };
+  const run = (f: () => void) => () => {
+    close(false);
+    f();
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(wrap.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
   return (
-    <button
-      type="button"
-      data-weight="light"
-      className="lb-reply-act"
-      aria-label={saved ? "Saved to Downloads" : "Save as Markdown"}
-      disabled={saved}
-      onClick={() =>
-        void saveTexts(stemOf(text), "", [["md", text]])
-          .then(() => setSaved(true))
-          .catch(oops("save that"))
-      }
-    >
-      {saved ? <Check size={ICON.sm} /> : <Download size={ICON.sm} />}
-    </button>
+    <div className="lb-reply-more" ref={wrap}>
+      <button ref={btn} type="button" data-weight="light" className="lb-reply-act" aria-label="More options" aria-haspopup="menu" aria-expanded={!!open} onClick={toggle}>
+        <Ellipsis size={ICON.sm} />
+      </button>
+      {open ? (
+        <div className={`lb-reply-menu is-${open}`} role="menu" aria-label="More options" onKeyDown={keys}>
+          <button type="button" data-weight="light" role="menuitem" onClick={run(() => void navigator.clipboard?.writeText(plainOf(text)).then(() => toast.success("Copied as plain text")).catch(oops("copy that")))}>
+            <Pilcrow size={ICON.sm} /> Copy as plain text
+          </button>
+          {onAsk ? (
+            <button type="button" data-weight="light" role="menuitem" onClick={run(onAsk)}>
+              <MessageSquareQuote size={ICON.sm} /> Ask about this
+            </button>
+          ) : null}
+          <button type="button" data-weight="light" role="menuitem" onClick={run(() => void saveTexts(stemOf(text), "", [["md", text]]).then(() => toast.success("Saved to Downloads")).catch(oops("save that")))}>
+            <Download size={ICON.sm} /> Save to Downloads
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

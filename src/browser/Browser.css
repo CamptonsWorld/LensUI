@@ -1784,7 +1784,8 @@
    cards, Take over, Retry) sit inside the panel in one column. */
 .lb-agent .as + .as,
 .lb-agent .lb-msg + .as,
-.lb-agent .as + .lb-msg {
+.lb-agent .as + .lb-msg,
+.lb-agent .as + .lb-msg-mine {
   margin-top: 10px;
 }
 .lb-run-extras {
