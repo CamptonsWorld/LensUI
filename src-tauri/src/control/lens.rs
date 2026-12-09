@@ -219,7 +219,7 @@ impl Stores for LensDesktop {
                 let prev = self.cfg();
                 let pack_changed = prev.theme.preset != next.theme.preset;
                 let pack = next.theme.preset.clone();
-                crate::commands::theme::save_config_cmd(self.app.clone(), next)?;
+                crate::commands::theme::apply_config(&self.app, next);
                 if pack_changed {
                     // Packs live in the frontend (src/themes/packs.ts); McpBridge applies the tokens.
                     let _ = self.app.emit("lens://mcp-apply-pack", pack);

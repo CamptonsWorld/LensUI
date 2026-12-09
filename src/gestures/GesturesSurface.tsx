@@ -162,7 +162,7 @@ export function GesturesSurface() {
     // The test trace (only with LENS_GESTURE_TRACE=1): lines are sent in batches twice a second.
     let traceLines: string[] = [];
     let traceAt = 0;
-    const tr = (line: string, now_ = false) => {
+    const traceLine = (line: string, now_ = false) => {
       if (!plan.trace) return;
       traceLines.push(line);
       const now = performance.now();
@@ -218,7 +218,7 @@ export function GesturesSurface() {
 
     const stop = () => {
       // Whatever the trace still holds goes out now (a fist stops the camera mid-batch).
-      if (traceLines.length) tr("STOP camera closed", true);
+      if (traceLines.length) traceLine("STOP camera closed", true);
       generation++;
       starting = false;
       window.clearTimeout(timer);
@@ -268,12 +268,12 @@ export function GesturesSurface() {
         got.getTracks().forEach((t) => t.stop());
         return;
       }
-      tr(`START camera open after ${Math.round(performance.now() - startedAt)} ms`);
+      traceLine(`START camera open after ${Math.round(performance.now() - startedAt)} ms`);
       if (!marker) {
         try {
           const m0 = performance.now();
           marker = await loadLandmarker();
-          tr(`START hand model loaded in ${Math.round(performance.now() - m0)} ms`);
+          traceLine(`START hand model loaded in ${Math.round(performance.now() - m0)} ms`);
         } catch {
           got.getTracks().forEach((t) => t.stop());
           if (mine !== generation) return;
@@ -304,7 +304,7 @@ export function GesturesSurface() {
       }
       stream = got;
       using = picked;
-      tr(`CAMERA open "${got.getVideoTracks()[0]?.label ?? "?"}" ${JSON.stringify(got.getVideoTracks()[0]?.getSettings() ?? {})}`);
+      traceLine(`CAMERA open "${got.getVideoTracks()[0]?.label ?? "?"}" ${JSON.stringify(got.getVideoTracks()[0]?.getSettings() ?? {})}`);
       starting = false;
       retryAt = 0;
       note = null;
@@ -458,7 +458,7 @@ export function GesturesSurface() {
       rateCount++;
       if (!firstFrame) {
         firstFrame = true;
-        tr(`START first check ${Math.round(now - startedAt)} ms after the camera was asked for`);
+        traceLine(`START first check ${Math.round(now - startedAt)} ms after the camera was asked for`);
       }
       if (hand) handAt = now;
       if (now - rateFrom >= 2000) {
@@ -474,7 +474,7 @@ export function GesturesSurface() {
       const got: Gesture[] = clf.push(now, hand);
       if (plan.trace) {
         const c = hand ? palmCenter(hand) : null;
-        tr(
+        traceLine(
           hand && c
             ? `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=1 pose=${clf.pose} face=${palmFacing(hand) ? 1 : 0} pr=${f2(pinchRatio(hand))} size=${f2(handSize(hand))} x=${f2(c[0])} y=${f2(c[1])} awake=${clf.awake ? 1 : 0} off=${clf.offside ?? "-"} cue=${JSON.stringify(clf.cue)} drag=${clf.drag.active ? f2(clf.drag.dy) : "-"}${got.length ? " GOT=" + got.join(",") : ""}`
             : `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=0 awake=${clf.awake ? 1 : 0}${got.length ? " GOT=" + got.join(",") : ""}`,
@@ -515,7 +515,7 @@ export function GesturesSurface() {
                 hud();
               }
             })
-            .catch((e) => tr(`ADJUST error ${String(e)}`));
+            .catch((e) => traceLine(`ADJUST error ${String(e)}`));
         }
       }
       if (plan.games || practice) {
@@ -554,9 +554,9 @@ export function GesturesSurface() {
       };
       try {
         fired = await invoke<{ action: string; ok: boolean; note: string | null } | null>("gestures_fire", { gesture: g });
-        tr(`FIRED ${g} ${JSON.stringify(fired)}`, true);
+        traceLine(`FIRED ${g} ${JSON.stringify(fired)}`, true);
       } catch (e) {
-        tr(`FIRE error ${g} ${String(e)}`);
+        traceLine(`FIRE error ${g} ${String(e)}`);
         said(`Couldn't run ${g.replace("_", " ")}`, false, null);
         return;
       }
