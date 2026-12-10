@@ -726,7 +726,7 @@ pub(crate) fn start_live(
     }
     // Attached when Lens takes over the desktop, in the same moment as the Dock and Top Bar, never
     // seconds before them (the page loads hidden until then).
-    crate::app::loadguard::on_reveal(&handle, |h| sync_wallpaper(h));
+    crate::app::loadguard::on_reveal(&handle, sync_wallpaper);
     let wp = handle.clone();
     win_wallpaper::start_pause_monitor(move |reason| {
         let _ = wp.emit("lens://wallpaper-pause", reason);
@@ -984,7 +984,7 @@ mod tests {
         assert!(before_ask.contains("loadguard::on_reveal"));
         // The wallpaper and the desktop row change the desktop in the same moment as the Dock.
         let live = &me[me.find("pub(crate) fn start_live(").unwrap()..];
-        assert!(live.contains("on_reveal(&handle, |h| sync_wallpaper(h))"));
+        assert!(live.contains("on_reveal(&handle, sync_wallpaper)"));
         assert!(live.contains("on_reveal(&handle, |h| crate::commands::desktop_widgets::start(h.clone()))"));
         let lib = include_str!("../lib.rs");
         let setup_closure = &lib[lib.find(".setup(move |app| {").unwrap()..lib.find(".invoke_handler(").unwrap()];
