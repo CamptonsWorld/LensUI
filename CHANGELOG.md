@@ -7,6 +7,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
+  are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
+
 ## [0.7.1] - 2026-12-10
 
 ### Added
