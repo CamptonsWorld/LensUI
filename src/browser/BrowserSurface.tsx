@@ -116,6 +116,8 @@ type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "not
 
 export interface BrowserInitial {
   view: BrowserView;
+  /** Hears each settings change made in this frame (the website's demo keeps the visitor's look between its steps). */
+  onSettings?: (settings: BrowserSettings) => void;
   panel?: Panel;
   agent?: AgentSeed;
   transcript?: TranscriptSeed;
@@ -398,6 +400,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
+  const onSettings = initial?.onSettings;
+  const shownSettings = s?.settings;
+  useEffect(() => { if (shownSettings) onSettings?.(shownSettings); }, [shownSettings]); // eslint-disable-line react-hooks/exhaustive-deps
   // Another tab, or another page in this one: the find bar closes (the old page's highlights went with it).
   const findOn = useRef(`${tab?.id}|${tab?.url}`);
   const hideFind = finder.hide;
