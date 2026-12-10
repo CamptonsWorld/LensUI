@@ -201,12 +201,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const storeAlreadyPinned = pinnedPaths.has(STORE_PIN.path);
   const widgetsAlreadyOn = baseRef.current.magicWaves?.desktopWidgets === true;
   const rowAlreadyOn = baseRef.current.func?.desktopRow === true;
-  // First setup: Lens Apps goes on the Dock and widgets go on the desktop unless the person turns
-  // them off here; both live inside Lens and are one switch to undo in Settings.
+  // First setup: only Lens Apps goes on the Dock by default (it lives inside Lens and is one switch
+  // to undo in Settings). Widgets start off: the person turns them on here if they want them.
   const [choices, setChoices] = useState<SetupChoices>(() => ({
     ...NO_CHOICES,
     pinStore: firstEver && !storeAlreadyPinned ? true : undefined,
-    widgets: firstEver && !widgetsAlreadyOn ? true : undefined,
     // The desktop row starts off (ORION, Dec 10): the preview shows what it would tidy if you turn it on.
   }));
   const [scheme, setScheme] = useState<ColourScheme>(() => (isLightLook(config.theme.preset) ? "light" : "dark"));
