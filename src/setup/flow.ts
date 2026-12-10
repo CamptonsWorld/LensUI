@@ -181,6 +181,26 @@ export interface SetupChoices {
   /** Live wallpaper scene id (WALLPAPER_CHOICES); undefined = keep. Written to the wallpaper
    *  settings by the setup window at Finish, not to the config (see withWallpaperScene). */
   wallpaper?: string;
+  /** A look made in the real Backdrop Lab inside setup ("Customise"): its Backdrop Lab scene
+   *  options (preset "custom" + code). Wins over `wallpaper`; written at Finish (withWallpaperLab). */
+  wallpaperLab?: Record<string, unknown>;
+  /** Window buttons (windowControls.order / enabled, Experimental): undefined = keep. */
+  windowButtons?: WindowButtonsId;
+}
+
+/** The window button orders Settings › Appearance › Windows offers, plus Windows' own buttons. */
+export type WindowButtonsId = "ygr" | "gyr" | "ryg" | "native";
+export const WINDOW_BUTTONS: readonly { id: WindowButtonsId; label: string; order?: string }[] = [
+  { id: "ygr", label: "Minimise, maximise, close", order: "yellow-green-red" },
+  { id: "gyr", label: "Maximise, minimise, close", order: "green-yellow-red" },
+  { id: "ryg", label: "Close first (Mac style)", order: "red-yellow-green" },
+  { id: "native", label: "Windows' own buttons" },
+];
+/** Which of WINDOW_BUTTONS a config has now. */
+export function windowButtonsOf(config: LensConfig): WindowButtonsId {
+  const wc = config.windowControls;
+  if (!wc?.enabled) return "native";
+  return wc.order === "red-yellow-green" ? "ryg" : wc.order === "green-yellow-red" ? "gyr" : "ygr";
 }
 
 /** Every Magic flag off: the base when a config has no magicWaves yet (mirrors MAGIC_DEFAULTS). */
@@ -244,6 +264,10 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
         ? { ...next, theme: { ...next.theme, accentMode: "windows" } }
         : { ...next, theme: { ...next.theme, accentMode: "custom", customAccent: choices.accent } };
   }
+  if (choices.windowButtons) {
+    const pick = WINDOW_BUTTONS.find((b) => b.id === choices.windowButtons);
+    next = { ...next, windowControls: pick?.order ? { ...next.windowControls, enabled: true, order: pick.order } : { ...next.windowControls, enabled: false } };
+  }
   if (choices.dockStyle) {
     const info = DOCK_STYLES.find((d) => d.id === choices.dockStyle);
     next = withDock({ ...next, dock: { ...next.dock, iconSize: info?.recommendedIconSize ?? next.dock.iconSize } }, { style: choices.dockStyle });
@@ -279,6 +303,7 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.layout) out.push(`Layout: ${layoutById(choices.layout)?.label ?? choices.layout}`);
   if (choices.accent) out.push(`Accent: ${choices.accent === "windows" ? "follows Windows" : choices.accent}`);
   if (choices.dockStyle) out.push(`Dock: ${dockLabel(choices.dockStyle)}`);
+  if (choices.windowButtons) out.push(`Window buttons: ${WINDOW_BUTTONS.find((b) => b.id === choices.windowButtons)?.label ?? choices.windowButtons}`);
   if (choices.dockEdge) out.push(`Dock position: ${choices.dockEdge}`);
   if (choices.dockFinish) out.push(`Dock finish: ${dockFinishLabel(choices.dockFinish)}`);
   if (choices.dockRim) out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
@@ -292,7 +317,8 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
     if (v !== undefined) out.push(`${e.label}: ${v ? "on" : "off"}`);
     if (e.id === "snipTool" && v && choices.snipKey) out.push(`Snip with one key: ${choices.snipKey}`);
   }
-  if (choices.wallpaper) out.push(`Live wallpaper: ${WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper}`);
+  if (choices.wallpaperLab) out.push("Live wallpaper: your own Backdrop Lab look");
+  else if (choices.wallpaper) out.push(`Live wallpaper: ${WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper}`);
   if (choices.pinStore) out.push("Lens Apps on the Dock: on");
   if (choices.widgets !== undefined) out.push(`Desktop widgets: ${choices.widgets ? "on" : "off"}`);
   if (choices.desktopRow !== undefined) out.push(`Desktop row: ${choices.desktopRow ? "on" : "off"}`);
@@ -457,6 +483,12 @@ export interface SceneSettingsLike {
 }
 
 /** The wallpaper settings showing Backdrop Lab with `preset` (pure; the rest stay as they are). */
+/** Plays a look made in Backdrop Lab (its scene options), the same way setWallpaper does there. */
+export function withWallpaperLab<T extends SceneSettingsLike>(s: T, lab: Record<string, unknown>): T {
+  const all = (s.sceneOptions && typeof s.sceneOptions === "object" ? s.sceneOptions : {}) as Record<string, Record<string, unknown>>;
+  return { ...s, enabled: true, scene: BACKDROP_SCENE, calm: false, interactive: false, sceneOptions: { ...all, [BACKDROP_SCENE]: { ...(all[BACKDROP_SCENE] ?? {}), ...lab, followTheme: false } } };
+}
+
 export function withWallpaperScene<T extends SceneSettingsLike>(s: T, preset: string): T {
   const all = (s.sceneOptions && typeof s.sceneOptions === "object" ? s.sceneOptions : {}) as Record<string, Record<string, unknown>>;
   const backdrop = { ...(all[BACKDROP_SCENE] ?? {}), preset, followTheme: false };

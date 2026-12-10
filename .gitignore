@@ -34,6 +34,8 @@ desktop.ini
 tools/parity/out/
 tools/parity/shots/
 tools/startup-lab/shots/
+# Setup's real-Lens demos, built by tools/setup-live/build.mjs before dev and build
+public/setup-live/
 tools/parity/featuresetup/shots/
 tools/parity/screens/shots/
 tools/parity/ai/out/

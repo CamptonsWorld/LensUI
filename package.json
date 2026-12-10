@@ -5,9 +5,9 @@
   "type": "module",
   "description": "Lens — a calm, themeable desktop shell for Windows 10 and 11",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/setup-live/build.mjs && vite",
     "prebuild": "node tools/changelog/gen.mjs && node tools/gestures/fetch-model.mjs && node tools/credits/gen.mjs --if-stale",
-    "build": "tsc && vite build",
+    "build": "node tools/setup-live/build.mjs && tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "parity": "node tools/parity/build.mjs && node tools/parity/shoot.mjs",

@@ -5,11 +5,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStartupBlock } from "../hooks/useStartupBlock";
 import { applyThemeToDocument } from "../hooks/useLensState";
-import { browserState, importDetect, importRun, settingsPatch, type ImportSource } from "../browser/api";
+import { browserState, DEFAULT_SIDEBAR, importDetect, importRun, settingsPatch, type ImportSource } from "../browser/api";
 import { applyDraft, initialDraft, SEARCH_ENGINES } from "../browser/setupFlow";
 import { diffSettings } from "../browser/settingsSave";
 import { GOOGLE_SIGN_IN } from "../browser/googleApps";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -68,6 +69,8 @@ import {
   NO_CHOICES,
   pagesFor,
   STORE_PIN,
+  BACKDROP_SCENE,
+  withWallpaperLab,
   withWallpaperScene,
   type SetupPage,
   suggestFromDesktop,
@@ -77,9 +80,10 @@ import {
   type SetupChoices,
   type SetupReason,
 } from "../setup/flow";
-import { Cosmos, RainbowOrb, TryAI, TryBrowser, TryMusic, WallpaperStage } from "../setup/Tour";
+import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
+import { LiveFrame } from "../setup/LiveFrame";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
-import { DesktopStudio } from "../setup/DesktopStudio";
+import { DesktopStudio, STUDIO_STEPS, type StudioStep } from "../setup/DesktopStudio";
 import type { WallpaperState } from "../surfaces/wallpaperTypes";
 // The setup window loads on its own (main.tsx lazy surface), so it brings the shared .wiz / .cc-*
 // / .tux-* styles itself instead of relying on Control Center having loaded them.
@@ -210,6 +214,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   // First run starts from the person's own desktop colours (see suggestFromDesktop): a draft only,
   // every option stays on offer, Finish writes it, Skip leaves nothing behind.
   const [fromDesktop, setFromDesktop] = useState(false);
+  // The accent setup suggested from the desktop. It is only a starting point: picking a look gives
+  // that look's own accent, as Settings does, unless the person picked an accent themselves.
+  const suggestedAccent = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (reason !== "first") return;
     let alive = true;
@@ -228,7 +235,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       );
       setScheme(sug.scheme);
       // Only fill what the person hasn't picked yet.
-      setChoices((c) => ({ ...c, look: c.look ?? (sug.look === baseRef.current.theme.preset ? undefined : sug.look), accent: c.accent ?? sug.accent, scheme: c.scheme ?? sug.scheme }));
+      setChoices((c) => {
+        if (!c.accent) suggestedAccent.current = sug.accent;
+        return { ...c, look: c.look ?? (sug.look === baseRef.current.theme.preset ? undefined : sug.look), accent: c.accent ?? sug.accent, scheme: c.scheme ?? sug.scheme };
+      });
       setFromDesktop(true);
     })();
     return () => {
@@ -396,10 +406,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     onUpdateConfig({ ...applyChoices(config, choices, version || config.setupSeenVersion || "") });
     if (pages.includes("browser")) void writeBrowserChoices();
     // The live wallpaper goes to Lens's wallpaper settings (the Windows wallpaper is never changed).
-    if (choices.wallpaper) {
+    if (choices.wallpaper || choices.wallpaperLab) {
       const scene = choices.wallpaper;
+      const lab = choices.wallpaperLab;
       invoke<WallpaperState>("get_wallpaper_state_cmd")
-        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: withWallpaperScene(st.settings, scene) }))
+        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: lab ? withWallpaperLab(st.settings, lab) : withWallpaperScene(st.settings, scene!) }))
         .catch((e) => toast.error(`Couldn't turn on the live wallpaper. ${String(e)}`));
     }
     if (choices.extras.snipTool) {
@@ -425,8 +436,21 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     else if (desktopTour) startDesktopTourSoon();
   };
 
-  const next = () => (index < last ? setIndex(index + 1) : finish());
-  const back = () => index > 0 && setIndex(index - 1);
+  // Build your Dock walks its own steps (Dock, Material, Colours, ...) before the next page, so Next
+  // always goes one step on and Back one step back.
+  const [studioStep, setStudioStep] = useState<StudioStep>("dock");
+  const [labOpen, setLabOpen] = useState(false);
+  const studioAt = STUDIO_STEPS.findIndex((s) => s.id === studioStep);
+  const studioNext = page === "desktop" ? STUDIO_STEPS[studioAt + 1] : undefined;
+  const next = () => (studioNext ? setStudioStep(studioNext.id) : index < last ? setIndex(index + 1) : finish());
+  const back = () => {
+    if (page === "desktop" && studioAt > 0) setStudioStep(STUDIO_STEPS[studioAt - 1].id);
+    else if (index > 0) {
+      // Back into Build your Dock lands on its last step, where Next left it.
+      if (pages[index - 1] === "desktop") setStudioStep(STUDIO_STEPS[STUDIO_STEPS.length - 1].id);
+      setIndex(index - 1);
+    }
+  };
 
   /** "Skip this step" forgets what was picked on this slide and moves on. */
   const skipStep = () => {
@@ -446,7 +470,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           accent: undefined,
           scheme: undefined,
         };
-      if (page === "wallpaper") return { ...c, wallpaper: undefined };
+      if (page === "wallpaper") return { ...c, wallpaper: undefined, wallpaperLab: undefined };
       if (page === "features") return { ...c, extras: {}, features: {} };
       if (page === "apps") return { ...c, pins: undefined, pinStore: undefined };
       return c;
@@ -489,7 +513,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     ),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
   ];
-  const nextLabel = page === "welcome" ? (tour ? "Start the tour" : "Let's go") : index === last ? "Finish" : "Next";
+  const nextLabel = page === "welcome" ? (tour ? "Start the tour" : "Let's go") : studioNext ? `Next: ${studioNext.label}` : index === last ? "Finish" : "Next";
   const heading = (text: string, big = false) => (
     <h1 id="wiz-heading" ref={headingRef} tabIndex={-1} className={big ? "wiz-h1" : "wiz-h2"}>
       {text}
@@ -533,7 +557,14 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               describe
               active={preview.theme.preset === l.id}
               accent={previewAccent}
-              onApply={(id) => setChoices((c) => ({ ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme }))}
+              onApply={(id) =>
+                setChoices((c) => {
+                  // A picked look brings its own accent; only an accent the person chose stays.
+                  const keep = c.accent !== undefined && c.accent !== suggestedAccent.current;
+                  suggestedAccent.current = undefined;
+                  return { ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme, accent: keep ? c.accent : undefined };
+                })
+              }
             />
           ))}
         </div>
@@ -591,12 +622,14 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             <RainbowOrb />
             <div className="tour-installed">
               <Check size={13} strokeWidth={3} aria-hidden /> Lens {version ? `${version} ` : ""}is installed
+              <span className="wiz-beta">Beta</span>
             </div>
             {heading("Welcome to Lens", true)}
             <p className="wiz-lead">
               Let's make Windows yours. See how Lens works, build your Dock in your colours, set up your browser, then choose the rest. Skip anything. Nothing changes until you press
               Finish.
             </p>
+            <p className="wiz-sub wiz-beta-note">Lens is in beta, so a few things may still change. Tell us what breaks from Settings › Help &amp; Feedback.</p>
             <div className="tour-path" role="radiogroup" aria-label="How much to see">
               <button data-weight="medium" type="button" role="radio" aria-checked={tour} className={`tour-path-btn ${tour ? "is-on" : ""}`} onClick={() => setTour(true)}>
                 <span className="tour-path-title">
@@ -676,11 +709,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
         {page === "desktop" && (
           <div className="wiz-slide wiz-slide-wide wiz-studio">
             <div>
-              {eyebrow(`${stepOf} · Dock and colours`)}
+              {eyebrow(`${stepOf} · Dock and colours · ${studioAt + 1} of ${STUDIO_STEPS.length}: ${STUDIO_STEPS[studioAt]?.label ?? ""}`)}
               {heading("Build your Dock")}
               <p className="wiz-sub">Pick a Dock, what it's made of and your colours, then the rest of your desktop. Everything changes as you click; nothing is saved until Finish.</p>
             </div>
             <DesktopStudio
+              step={studioStep}
+              onStep={setStudioStep}
               preview={preview}
               base={base}
               choices={choices}
@@ -707,8 +742,39 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 <li>More looks, and every setting, in Settings › Appearance › Wallpaper.</li>
               </ul>
               <p className="wiz-sub">Keep my wallpaper is fine too, or Skip this step.</p>
+              <button type="button" data-weight="medium" className="tour-nav wiz-lab-open" onClick={() => setLabOpen(true)} data-setup-backdrop-lab>
+                <WandSparkles size={15} aria-hidden /> {choices.wallpaperLab ? "Keep customising in Backdrop Lab" : "Customise in Backdrop Lab"}
+              </button>
+              {choices.wallpaperLab && <p className="wiz-sub wiz-lab-made"><Check size={13} strokeWidth={3} aria-hidden /> Your own Backdrop Lab look plays when you press Finish.</p>}
             </div>
-            <WallpaperStage value={choices.wallpaper} onPick={(id) => setChoices((c) => ({ ...c, wallpaper: id }))} />
+            <WallpaperStage value={choices.wallpaperLab ? undefined : choices.wallpaper} custom={!!choices.wallpaperLab} onPick={(id) => setChoices((c) => ({ ...c, wallpaper: id, wallpaperLab: undefined }))} />
+            {labOpen && (
+              // The real Backdrop Lab, right here in setup. "Set as live wallpaper" there picks it for
+              // Finish; nothing changes on the desktop until then.
+              <div className="wiz-lab" role="dialog" aria-label="Backdrop Lab">
+                <LiveFrame
+                  className="wiz-lab-frame"
+                  src="shell.html?surface=studio&view=backdrop&label=studio"
+                  title="Backdrop Lab"
+                  config={preview}
+                  width={1440}
+                  height={900}
+                  fit="contain"
+                  interactive
+                  onAct={(cmd, args) => {
+                    const lab = (args.settings as { sceneOptions?: Record<string, Record<string, unknown>> } | undefined)?.sceneOptions?.[BACKDROP_SCENE];
+                    if (cmd === "set_wallpaper_settings_cmd" && lab) {
+                      setChoices((c) => ({ ...c, wallpaper: undefined, wallpaperLab: lab }));
+                      setLabOpen(false);
+                    }
+                  }}
+                  onWindow={() => setLabOpen(false)}
+                />
+                <button type="button" data-weight="medium" className="tour-nav wiz-lab-close" onClick={() => setLabOpen(false)}>
+                  <ArrowLeft size={15} aria-hidden /> Back to setup
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -779,7 +845,17 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               </div>
               <p className="wiz-sub">Saved passwords come over from Chrome or Edge in two clicks: Lens Browser › Settings › Passwords.</p>
             </div>
-            <TryBrowser tabs={tabsAt} />
+            {/* The real Lens Browser, with the tab place picked here (the pretend backend's sample tabs). */}
+            <LiveFrame
+              key={tabsAt}
+              className="wiz-live"
+              src={`browser.html?scene=newtab&appearance=${encodeURIComponent(JSON.stringify(tabsAt === "top" ? { tabsLayout: "horizontal" } : { tabsLayout: "vertical", sidebar: { ...DEFAULT_SIDEBAR, side: tabsAt } }))}`}
+              title="Lens Browser"
+              config={preview}
+              width={1280}
+              height={800}
+              interactive
+            />
           </div>
         )}
 
@@ -802,7 +878,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 </div>
               )}
             </div>
-            <TryMusic />
+            <LiveFrame className="wiz-live" src="music.html" title="Lens Music" config={preview} width={1280} height={800} interactive />
           </div>
         )}
 
@@ -827,7 +903,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 </div>
               )}
             </div>
-            <TryAI />
+            <LiveFrame className="wiz-live wiz-live-command" src="command.html?scene=thread" title="Lens Command" config={preview} width={1000} height={700} interactive />
           </div>
         )}
 
@@ -1104,7 +1180,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           </ol>
           {page !== "welcome" && page !== "whatsnew" && page !== "basics" && index < last && (
             <button data-weight="light" type="button" className="tour-skip-step" onClick={skipStep}>
-              Skip this step
+              {page === "desktop" ? "Skip Build your Dock" : "Skip this step"}
             </button>
           )}
         </div>

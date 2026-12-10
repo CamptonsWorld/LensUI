@@ -8,25 +8,27 @@ import { quiet } from "../ui/oops";
 import React, { useEffect, useMemo, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import {
-  ArrowRight, Check, Columns3, Palette, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
+  AppWindow, ArrowRight, Check, Columns3, Palette, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
   type LucideIcon,
 } from "lucide-react";
 import type { LensConfig } from "../types/lens";
-import { DOCK_STYLES, dockStyleOf, DockStylePreview } from "../dock/styles";
+import { DOCK_STYLES, dockAlignmentOf, dockStyleOf } from "../dock/styles";
+import { DockScenePreview } from "../dock/DockScenePreview";
 import { DockFinishPicker } from "../dock/DockFinishPicker";
-import { DOCK_EDGES, dockEdgeClasses, dockEdgeOf, dockFinishClasses, dockFinishLabel, dockFinishOf } from "../dock/finishes";
+import { DOCK_EDGES, dockEdgeOf, dockFinishLabel, dockFinishOf } from "../dock/finishes";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import type { SceneOptions } from "../playground/types";
-import { LensCloud } from "../presence/LensCloud";
-import { BACKDROP_SCENE, WALLPAPER_CHOICES, type SetupChoices } from "./flow";
-import { DOCK_ICONS, warmThumb } from "./Tour";
+import { BACKDROP_SCENE, WALLPAPER_CHOICES, WINDOW_BUTTONS, windowButtonsOf, type SetupChoices } from "./flow";
+import { TrafficLights } from "../components/TrafficLights";
+import { warmThumb } from "./Tour";
+import { LiveFrame } from "./LiveFrame";
 import { DESKTOP_LAYOUTS, activeLayout } from "../themes/layouts";
 import { LayoutMini } from "../themeux/LayoutPicker";
 import "../dock/finishes.css";
 import "../dock/DockFinishPreview.css";
 import "./desktopStudio.css";
 
-export type StudioStep = "dock" | "finish" | "colours" | "layout" | "place" | "topbar" | "icons" | "widgets";
+export type StudioStep = "dock" | "finish" | "colours" | "layout" | "place" | "topbar" | "buttons" | "icons" | "widgets";
 
 export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: LucideIcon; help: string }[] = [
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
@@ -35,12 +37,14 @@ export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: Lucid
   { id: "layout", label: "Layout", Icon: Columns3, help: "Start from a whole arrangement: where the Dock, the Top Bar, the clock and the window buttons sit. Your colours stay yours." },
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
   { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Quick Settings, power, the calendar and the clock along the top of the screen. Turn it off if you'd rather not have it." },
+  { id: "buttons", label: "Window buttons", Icon: AppWindow, help: "The buttons on every window, in the order you want. Lens draws them over Windows' own." },
   { id: "icons", label: "Desktop icons", Icon: FolderOpen, help: "Your desktop as one row at the top left: Folders, Apps, Images, Documents and Other. No file moves." },
   { id: "widgets", label: "Widgets", Icon: LayoutGrid, help: "A clock, today's list, notes and what's playing, on your desktop under your windows." },
 ];
 
 /** The Dock styles offered here; the rest are one click away in Settings › Dock & Bar. */
-export const STUDIO_DOCKS = ["floating", "slim", "taskbar", "split", "unified", "islands"];
+/** Every Dock style, as Settings offers them. */
+export const STUDIO_DOCKS = DOCK_STYLES.map((d) => d.id);
 
 const EDGES = [
   { id: "bottom", label: "Bottom" },
@@ -53,6 +57,9 @@ const EDGES = [
 const sceneFor = (id: string): { sceneId: string; options?: SceneOptions } => ({ sceneId: BACKDROP_SCENE, options: { preset: id } as SceneOptions });
 
 interface Props {
+  /** The step on show. Setup's own Next and Back walk these steps (SetupWizard). */
+  step: StudioStep;
+  onStep: (step: StudioStep) => void;
   /** The config as it will be after Finish (base + every choice so far). */
   preview: LensConfig;
   /** The config setup opened with. */
@@ -91,6 +98,8 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
     }
     case "topbar":
       return preview.topBar.enabled === false ? "Off" : preview.topBar.floating ? "Floating" : "Full width";
+    case "buttons":
+      return WINDOW_BUTTONS.find((b) => b.id === (choices.windowButtons ?? windowButtonsOf(preview)))?.label ?? "";
     case "icons":
       return rowOn ? "Tidy row" : "As they are";
     case "widgets":
@@ -98,11 +107,9 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
   }
 }
 
-export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow, colours, coloursValue }) => {
-  const [step, setStep] = useState<StudioStep>("dock");
+export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow, colours, coloursValue }) => {
   const at = STUDIO_STEPS.findIndex((s) => s.id === step);
   const info = STUDIO_STEPS[at];
-  const nextStep = STUDIO_STEPS[at + 1];
   const tb = preview.topBar;
   const setTopBar = (part: NonNullable<SetupChoices["topBar"]>) =>
     setChoices((c) => {
@@ -180,8 +187,9 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
           )}
 
           {step === "dock" && (
-            <div className="dsk-styles" role="radiogroup" aria-label="Dock style">
-              {DOCK_STYLES.filter((d) => STUDIO_DOCKS.includes(d.id)).map((d) => {
+            // The same eight styles, names, order and pictures as Settings › Dock & Bar (DockStylePicker).
+            <div className="dsk-styles dfk-grid-styles ss-docks" role="radiogroup" aria-label="Dock style">
+              {DOCK_STYLES.map((d) => {
                 const on = dockStyleOf(preview) === d.id;
                 return (
                   <button
@@ -190,10 +198,11 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
                     role="radio"
                     aria-checked={on}
                     data-weight="medium"
+                    data-dock-style-card={d.id}
                     className={`dsk-card ${on ? "is-on" : ""}`}
                     onClick={() => setChoices((c) => ({ ...c, dockStyle: d.id === dockStyleOf(base) ? undefined : d.id }))}
                   >
-                    <DockStylePreview style={d.id} selected={on} />
+                    <DockScenePreview styleId={d.id} accent="var(--lens-accent)" alignment={dockAlignmentOf(preview)} height={56} showWindow={false} features={false} wallpaper />
                     <span className="dsk-card-name">{d.label}</span>
                     <span className="dsk-card-desc">{d.description}</span>
                   </button>
@@ -323,6 +332,50 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
             </div>
           )}
 
+          {step === "buttons" && (
+            <>
+              <p className="dsk-experimental">
+                <span className="wiz-tag wiz-tag-experimental">Experimental</span> Lens's window buttons are still being finished. Windows' own buttons are always one click away.
+              </p>
+              <div className="dsk-styles dsk-buttons" role="radiogroup" aria-label="Window buttons">
+                {WINDOW_BUTTONS.map((b) => {
+                  const now = choices.windowButtons ?? windowButtonsOf(preview);
+                  const on = now === b.id;
+                  const wc = preview.windowControls;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      data-weight="medium"
+                      data-window-buttons={b.id}
+                      className={`dsk-card ${on ? "is-on" : ""}`}
+                      onClick={() => setChoices((c) => ({ ...c, windowButtons: b.id === windowButtonsOf(base) ? undefined : b.id }))}
+                    >
+                      <span className="dsk-btn-sample" aria-hidden>
+                        <span className="dsk-btn-title" />
+                        {b.order ? (
+                          // The real buttons (src/components/TrafficLights), in your style and this order.
+                          <span inert>
+                            <TrafficLights styleVariant={wc?.style} order={b.order} onMinimize={() => {}} onMaximize={() => {}} onClose={() => {}} />
+                          </span>
+                        ) : (
+                          <span className="dsk-btn-native">
+                            <i>&#xE921;</i>
+                            <i>&#xE922;</i>
+                            <i>&#xE8BB;</i>
+                          </span>
+                        )}
+                      </span>
+                      <span className="dsk-card-name">{b.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
           {step === "icons" && (
             <div className="dsk-switches">
               <StudioSwitch
@@ -340,11 +393,6 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
             </div>
           )}
 
-          {nextStep && (
-            <button type="button" data-weight="medium" className="dsk-next" onClick={() => setStep(nextStep.id)} data-studio-next>
-              Next: {nextStep.label} <ArrowRight size={14} strokeWidth={2.6} aria-hidden />
-            </button>
-          )}
         </div>
       </div>
 
@@ -379,18 +427,43 @@ function useOwnWallpaper(): string | null {
 }
 
 /** A live miniature of the desktop as it will look: wallpaper, Top Bar, widgets, a window, the Dock. */
+/** The person's own pinned app icons (read on this PC), for the real Dock in the preview. */
+function usePinnedIcons(preview: LensConfig): Record<string, string> | undefined {
+  const paths = useMemo(() => (preview.dock.pinnedApps ?? []).map((a) => a.path).filter(Boolean).join("\n"), [preview.dock.pinnedApps]);
+  const [icons, setIcons] = useState<Record<string, string>>();
+  useEffect(() => {
+    let alive = true;
+    const list = paths ? paths.split("\n") : [];
+    Promise.all(list.map((p) => invoke<string | null>("get_icon_for_path", { path: p }).then((v) => [p.toLowerCase(), v] as const).catch(() => [p.toLowerCase(), null] as const))).then((pairs) => {
+      if (alive) setIcons(Object.fromEntries(pairs.filter((x): x is readonly [string, string] => typeof x[1] === "string")));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [paths]);
+  return icons;
+}
+
+/** The preview's screen, in real pixels: the real windows inside are laid out at this size. */
+export const PREVIEW_SCREEN = { width: 1600, height: 1000 };
+
+/**
+ * A live miniature of the desktop as it will look: your wallpaper with the real Lens Dock, Top Bar,
+ * desktop row and widgets on it (LiveFrame), each wearing the config Finish will save. Hover the
+ * Dock and it lifts; open its search and it opens, the way it does on your desktop.
+ */
 export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string; widgetsOn: boolean; rowOn?: boolean; focus?: StudioStep }> = ({ preview, wallpaper, widgetsOn, rowOn = false, focus }) => {
   const own = useOwnWallpaper();
-  const style = dockStyleOf(preview);
-  const pos = preview.dock.position || "bottom";
-  const vertical = pos === "left" || pos === "right";
-  const tb = preview.topBar;
-  const barOn = tb.enabled !== false;
-  const icons = useMemo(() => DOCK_ICONS.slice(0, style === "slim" ? 7 : 6), [style]);
+  const icons = usePinnedIcons(preview);
+  const barOn = preview.topBar.enabled !== false;
   const sc = wallpaper ? sceneFor(wallpaper) : null;
-  const wide = style === "taskbar" || style === "unified";
+  const desk = useMemo(
+    () => ({ ...preview, func: { ...preview.func, desktopRow: rowOn }, magicWaves: { ...((preview as { magicWaves?: object }).magicWaves ?? {}), desktopWidgets: widgetsOn } }),
+    [preview, rowOn, widgetsOn],
+  );
+  const { width, height } = PREVIEW_SCREEN;
   return (
-    <div className={`dsk-preview is-focus-${focus ?? "none"}`} aria-label="Preview of your desktop" role="img">
+    <div className={`dsk-preview is-focus-${focus ?? "none"}`} aria-label="Preview of your desktop">
       <div className="dsk-screen">
         {sc ? (
           <PlaygroundView key={wallpaper} sceneId={sc.sceneId} options={sc.options} preview fps={30} dprCap={1} seed={7} className="dsk-wallpaper" />
@@ -400,85 +473,19 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
           <span className="dsk-wallpaper dsk-wallpaper-plain" />
         )}
 
-        {barOn && (
-          <div className={`dsk-bar ${tb.floating ? "is-floating" : ""} ${tb.autoHide === "always" ? "is-hidden" : ""}`}>
-            <LayoutGrid size={11} strokeWidth={2.6} />
-            <span className="dsk-bar-pill">Desktops</span>
-            {(tb.showMediaControls ?? true) && <span className="dsk-bar-pill dsk-bar-music">♪ Now playing</span>}
-            <span className="dsk-bar-gap" />
-            <span className="dsk-bar-orb">
-              <LensCloud />
-            </span>
-            <Search size={11} strokeWidth={2.6} />
-            <Monitor size={11} strokeWidth={2.6} />
-            <span className="dsk-bar-clock">9:41</span>
-          </div>
-        )}
-
-        {rowOn ? (
-          <div className="dsk-row" aria-hidden>
-            {["Folders", "Apps", "Images", "Documents", "Other"].map((k) => (
-              <span key={k} className="dsk-row-key">
-                <i className={`dsk-row-dot is-${k.toLowerCase()}`} />
-                {k}
-              </span>
-            ))}
-          </div>
-        ) : (
+        {!rowOn && (
           <div className="dsk-icons" aria-hidden>
             {Array.from({ length: 10 }, (_, i) => (
               <i key={i} />
             ))}
           </div>
         )}
-
-        {widgetsOn && (
-          <div className={`dsk-widgets ${rowOn ? "is-under-row" : ""}`}>
-            <span className="dsk-widget dsk-widget-clock">
-              <b>9:41</b>
-              <small>Monday</small>
-            </span>
-            <span className="dsk-widget">
-              <b>Today</b>
-              <small>Call the bank</small>
-              <small>Lunch with Sam</small>
-            </span>
-          </div>
-        )}
-
-        <span className={`dsk-window dock-at-${pos}`} aria-hidden>
-          <i />
-          <i />
-          <i />
-        </span>
-
-        <div className={`dsk-dock-wrap at-${pos} ${vertical ? "is-vertical" : ""} ${wide ? "is-wide" : ""} style-${style}`}>
-          <div className={`dsk-dock ${dockFinishClasses(dockFinishOf(preview))} ${dockEdgeClasses(dockEdgeOf(preview))}`} data-dock-finish={dockFinishOf(preview)}>
-            <div className="dfp-plate">
-              {icons.map((ic, i) =>
-                style === "split" && i === 3 ? (
-                  <React.Fragment key={ic.id}>
-                    <span className="dsk-split-gap" />
-                    <span className="dfp-tile">
-                      <img src={ic.src} alt="" />
-                    </span>
-                  </React.Fragment>
-                ) : (
-                  <span key={ic.id} className="dfp-tile">
-                    <img src={ic.src} alt="" />
-                  </span>
-                ),
-              )}
-              <span className="dfp-divider" />
-              <span className="dfp-tile dfp-tool">
-                <Search size={12} strokeWidth={2.6} />
-              </span>
-            </div>
-          </div>
-        </div>
+        {(rowOn || widgetsOn) && <LiveFrame className="dsk-live dsk-live-desk" src="shell.html?surface=deskwidgets&quiet=1&label=deskwidgets" title="Your desktop row and widgets" config={desk} width={width} height={height} fit="cover" />}
+        {barOn && <LiveFrame className="dsk-live dsk-live-bar" src="shell.html?surface=topbar&quiet=1&label=topbar" title="Your Top Bar" config={preview} width={width} height={height} fit="cover" />}
+        <LiveFrame className="dsk-live dsk-live-dock" src="dock.html?quiet=1&label=dock" title="Your Dock" config={preview} icons={icons} width={width} height={height} fit="cover" interactive />
       </div>
       <div className="dsk-caption">
-        <span className="dsk-caption-dot" /> Live preview. Nothing changes until you press Finish.
+        <span className="dsk-caption-dot" /> Your real Dock and Top Bar, live. Point at the Dock to try it. Nothing changes until you press Finish.
       </div>
     </div>
   );

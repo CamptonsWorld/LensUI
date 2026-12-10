@@ -7,7 +7,9 @@
   inset: 0;
   padding: 20px clamp(20px, 4vw, 56px) 24px;
   gap: 20px;
-  overflow: hidden;
+  /* clip, not hidden: focusing a heading or a control can't scroll the whole page up under its own
+     header and footer (the stage scrolls on its own). */
+  overflow: clip;
   background: var(--lens-pack-base, #09090b);
   backdrop-filter: none;
   font-size: 14px;
@@ -801,3 +803,34 @@ button.wiz-map-card:hover {
   height: 22px;
   object-fit: contain;
 }
+
+/* Backdrop Lab inside setup ("Customise in Backdrop Lab"): the real studio over the setup page, in
+   the same window. Back to setup, or "Set as live wallpaper" there, brings the page back. */
+.wiz-lab-open { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; }
+.wiz-lab-made { display: flex; align-items: center; gap: 6px; color: var(--lens-accent); }
+.wiz-lab {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px clamp(16px, 3vw, 40px) 20px;
+  background: var(--lens-pack-base, #09090b);
+  animation: wiz-lab-in var(--lens-dur-base, 200ms) var(--lens-ease-out, ease-out) both;
+}
+.wiz-lab-frame { flex: 1; min-height: 0; border-radius: 14px; box-shadow: 0 0 0 1px rgb(var(--lens-ink) / 0.1), 0 30px 80px rgb(0 0 0 / 0.45); }
+.wiz-lab-close { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; order: -1; }
+@keyframes wiz-lab-in { from { opacity: 0; transform: scale(0.985); } }
+:root[data-motion="reduce"] .wiz-lab { animation: none; }
+
+/* Real Lens windows as the demos on a setup page (LiveFrame): the window at its own size, scaled. */
+.wiz-live { width: 100%; border-radius: 14px; box-shadow: 0 0 0 1px rgb(var(--lens-ink) / 0.1), 0 30px 80px rgb(0 0 0 / 0.4); }
+.wiz-live-command { box-shadow: none; }
+
+/* A light beta mark on Welcome. */
+.wiz-beta { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-accent); background: color-mix(in srgb, var(--lens-accent) 14%, transparent); }
+.wiz-beta-note { opacity: 0.75; font-size: 12.5px; }
+/* While Backdrop Lab is open it is the whole page: the setup's header and footer wait under it. */
+.wiz-full .wiz-stage:has(.wiz-lab) { z-index: 30; }
+.wiz-full:has(.wiz-lab) :is(.wiz-top, .wiz-foot) { visibility: hidden; }

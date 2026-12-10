@@ -8,6 +8,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -16,7 +17,9 @@ const port = Number(process.env.LENS_LAB_PORT || 1431);
 
 export default defineConfig({
   root,
-  plugins: [react()],
+  // Setup's demos are the real Lens windows (public/setup-live, tools/setup-live/build.mjs): build them
+  // when the Lab starts, so the setup it plays shows today's Dock, Top Bar, Browser and Backdrop Lab.
+  plugins: [react(), { name: "setup-live", configureServer() { execFileSync(process.execPath, [join(root, "tools/setup-live/build.mjs")], { stdio: "inherit" }); } }],
   clearScreen: false,
   // Its own cache, so it never fights the dev server Lens Live runs from the same folder.
   cacheDir: join(root, "node_modules/.vite-startup-lab"),

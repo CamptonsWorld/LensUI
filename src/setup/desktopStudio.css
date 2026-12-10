@@ -78,65 +78,16 @@
 .dsk-caption { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--lens-fg-secondary); }
 .dsk-caption-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgb(34 197 94 / 0.2); }
 
-.dsk-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; height: 5.2%; min-height: 18px; padding: 0 10px; background: rgb(12 12 16 / 0.86); color: #f4f4f5; font-size: 9px; font-weight: 700; transition: transform var(--lens-dur-base) var(--lens-ease-out), opacity var(--lens-dur-base) var(--lens-ease-out); }
-.dsk-bar.is-floating { left: 2%; right: 2%; top: 1.6%; border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.08); }
-.dsk-bar.is-hidden { opacity: 0.35; transform: translateY(-60%); }
-.dsk-bar-pill { padding: 2px 7px; border-radius: 999px; background: rgb(255 255 255 / 0.08); }
-.dsk-bar-music { color: #86efac; }
-.dsk-bar-gap { flex: 1; }
-.dsk-bar-orb { position: relative; width: 12px; height: 12px; border-radius: 50%; overflow: hidden; --lc-bezel: 1px; }
-.dsk-bar-clock { opacity: 0.9; }
 
-.dsk-widgets { position: absolute; left: 3%; top: 10%; z-index: 1; display: flex; flex-direction: column; gap: 8px; animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; }
-.dsk-widget { display: flex; flex-direction: column; gap: 1px; min-width: 92px; padding: 8px 10px; border-radius: 10px; background: rgb(14 14 20 / 0.55); backdrop-filter: blur(10px); color: #f4f4f5; font-size: 9px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
-.dsk-widget b { font-size: 11px; }
-.dsk-widgets.is-under-row { top: 17%; }
 /* The desktop row in miniature: a matte plate of raised keys at the top left. */
-.dsk-row { position: absolute; left: 3%; top: 9.5%; z-index: 1; display: flex; gap: 4px; padding: 3px; border-radius: 9px; background: #0d0d10; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; }
-.dsk-row-key { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; background: #1b1b20; color: #fff; font-size: 8px; font-weight: 600; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 0 rgb(0 0 0 / 0.4); }
-.dsk-row-dot { width: 7px; height: 7px; border-radius: 2px; background: #38bdf8; }
-.dsk-row-dot.is-apps { background: #60a5fa; }
-.dsk-row-dot.is-images { background: #34d399; }
-.dsk-row-dot.is-documents { background: #a78bfa; }
 /* Without the row: loose icons down the left, as Windows leaves them. */
 .dsk-icons { position: absolute; left: 2.5%; top: 9%; z-index: 1; display: grid; grid-template-columns: repeat(2, 12px); gap: 7px; }
 .dsk-icons i { width: 12px; height: 12px; border-radius: 3px; background: rgb(255 255 255 / 0.55); }
-.dsk-widget-clock b { font-size: 20px; letter-spacing: -0.02em; }
-.dsk-widget small { opacity: 0.75; }
 
-.dsk-window { position: absolute; z-index: 1; left: 30%; top: 20%; width: 46%; height: 52%; border-radius: 8px; background: rgb(250 250 250 / 0.07); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 40px rgb(0 0 0 / 0.3); }
-.dsk-window i { position: absolute; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / 0.35); }
-.dsk-window i:nth-child(1) { right: 26px; }
-.dsk-window i:nth-child(2) { right: 16px; }
-.dsk-window i:nth-child(3) { right: 6px; }
 
-.dsk-dock-wrap { position: absolute; z-index: 2; display: flex; justify-content: center; transition: transform var(--lens-dur-base) var(--lens-ease-out); }
-.dsk-dock-wrap.at-bottom { left: 0; right: 0; bottom: 2.2%; }
-.dsk-dock-wrap.at-top { left: 0; right: 0; top: 8%; }
-.dsk-dock-wrap.at-left { top: 0; bottom: 0; left: 1.6%; align-items: center; }
-.dsk-dock-wrap.at-right { top: 0; bottom: 0; right: 1.6%; align-items: center; }
-.dsk-dock { --dock-effective-icon-size: 26px; --dock-full-icon-size: 26px; display: flex; }
-.dsk-dock-wrap.style-slim .dsk-dock { --dock-effective-icon-size: 20px; --dock-full-icon-size: 20px; }
-.dsk-dock .dfp-plate { gap: 5px; padding: 6px 8px; border-radius: 12px; }
-.dsk-dock .dfp-tile { overflow: hidden; }
-.dsk-dock .dfp-tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.dsk-dock .dfp-tile.dfp-tool { background: rgb(var(--lens-ink) / 0.08); }
-.dsk-dock-wrap.is-vertical .dfp-plate { flex-direction: column; }
-.dsk-dock-wrap.is-vertical .dfp-divider { width: 60%; height: 1px; margin: 1px 0; }
 /* Taskbar and Unified run the full width (or height) of the screen. */
-.dsk-dock-wrap.is-wide:not(.is-vertical) { left: 0; right: 0; bottom: 0; }
-.dsk-dock-wrap.is-wide.at-top { top: 5.2%; bottom: auto; }
-.dsk-dock-wrap.is-wide .dsk-dock, .dsk-dock-wrap.is-wide .dfp-plate { width: 100%; }
-.dsk-dock-wrap.is-wide:not(.is-vertical) .dfp-plate { justify-content: center; border-radius: 0; }
-.dsk-dock-wrap.is-wide.is-vertical { top: 0; bottom: 0; }
-.dsk-dock-wrap.is-wide.is-vertical .dsk-dock, .dsk-dock-wrap.is-wide.is-vertical .dfp-plate { height: 100%; width: auto; justify-content: center; border-radius: 0; }
-.dsk-split-gap { width: 14px; }
-.dsk-dock-wrap.style-islands .dfp-plate { gap: 9px; }
 
 /* The step being set gets a soft spotlight in the preview. */
-.dsk-preview.is-focus-dock .dsk-dock-wrap, .dsk-preview.is-focus-finish .dsk-dock-wrap, .dsk-preview.is-focus-place .dsk-dock-wrap { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--lens-accent) 55%, transparent)); }
-.dsk-preview.is-focus-topbar .dsk-bar { box-shadow: 0 0 0 2px var(--lens-accent), 0 0 20px color-mix(in srgb, var(--lens-accent) 50%, transparent); }
-.dsk-preview.is-focus-widgets .dsk-widget { box-shadow: 0 0 0 1.5px var(--lens-accent), 0 0 18px color-mix(in srgb, var(--lens-accent) 40%, transparent); }
 
 @media (max-width: 1100px) {
   .dsk { grid-template-columns: 1fr; }
@@ -150,11 +101,19 @@
 /* Lens's own parts of the preview wear the look being picked (the setup applies it live), so a
    light look or a new accent shows on the bar, widgets, desktop row and window at once. The
    wallpaper stays yours. */
-.dsk-bar { background: color-mix(in srgb, var(--lens-pack-base, #0c0c10) 88%, transparent); color: var(--lens-fg); }
-.dsk-bar-pill { background: rgb(var(--lens-ink) / 0.08); }
-.dsk-bar-music { color: var(--lens-accent); }
-.dsk-widget { background: color-mix(in srgb, var(--lens-pack-base, #0e0e14) 72%, transparent); color: var(--lens-fg); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.1); }
-.dsk-row { background: var(--lens-pack-base, #0d0d10); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.1); }
-.dsk-row-key { background: var(--lens-pack-elevated, #1b1b20); color: var(--lens-fg); }
-.dsk-row-dot { background: var(--lens-accent); }
-.dsk-window { background: color-mix(in srgb, var(--lens-pack-elevated, #fafafa) 22%, transparent); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.12), 0 16px 40px rgb(0 0 0 / 0.3); }
+
+/* The real Lens windows in the preview (LiveFrame): each one covers the screen at real size. */
+.dsk-live { position: absolute; inset: 0; }
+.dsk-live-desk { z-index: 1; }
+.dsk-live-bar { z-index: 2; }
+.dsk-live-dock { z-index: 3; }
+
+/* Window buttons step: each order drawn with the real buttons on a small title bar. */
+.dsk-experimental { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--lens-fg-secondary); }
+.wiz-tag-experimental { color: #f59e0b; border-color: rgb(245 158 11 / 0.45); background: rgb(245 158 11 / 0.1); }
+.dsk-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dsk-btn-sample { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--lens-pack-elevated, rgb(255 255 255 / 0.06)); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.08); }
+.dsk-btn-title { flex: 1; height: 5px; max-width: 46%; border-radius: 3px; background: rgb(var(--lens-ink) / 0.25); }
+.dsk-btn-sample .traffic-lights { position: static; pointer-events: none; }
+.dsk-btn-native { display: flex; gap: 14px; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif; font-size: 10px; color: rgb(var(--lens-ink) / 0.8); }
+.dsk-btn-native i { font-style: normal; }

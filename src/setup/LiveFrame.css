@@ -1,0 +1,20 @@
+/* LiveFrame: a real Lens window drawn at its real size (--lf-w × --lf-h) and scaled into its box. */
+.live-frame { position: relative; overflow: hidden; }
+.live-frame.is-fit-width { height: var(--lf-box-h, auto); }
+.live-frame > iframe {
+  position: absolute;
+  left: var(--lf-x, 0);
+  top: var(--lf-y, 0);
+  width: var(--lf-w);
+  height: var(--lf-h);
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+  transform: scale(var(--lf-scale, 0));
+  transform-origin: 0 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--lens-dur-base) var(--lens-ease-out);
+}
+.live-frame.is-interactive > iframe { pointer-events: auto; }
+.live-frame.is-shown > iframe { opacity: 1; }

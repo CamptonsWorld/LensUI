@@ -427,7 +427,7 @@ export const TryTopBar: React.FC = () => {
 // ── Live wallpapers ───────────────────────────────────────────────────────────────────────────
 
 /** Live previews of Lens's wallpapers: the picked one runs big, the rest are still frames. */
-export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void }> = ({ value, onPick }) => {
+export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void; /** A look made in Backdrop Lab is picked: neither Keep nor a preset is. */ custom?: boolean }> = ({ value, onPick, custom = false }) => {
   const [hover, setHover] = useState<string | null>(null);
   const shown = hover ?? value ?? WALLPAPER_CHOICES[0].id;
   const info = WALLPAPER_CHOICES.find((w) => w.id === shown)!;
@@ -496,8 +496,8 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
           type="button"
           role="radio"
           data-weight="medium"
-          aria-checked={!value}
-          className={`tour-wall-thumb tour-wall-keep ${!value ? "is-on" : ""}`}
+          aria-checked={!value && !custom}
+          className={`tour-wall-thumb tour-wall-keep ${!value && !custom ? "is-on" : ""}`}
           onClick={() => onPick(undefined)}
         >
           <span className="tour-wall-keep-art" aria-hidden>
