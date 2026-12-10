@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- One Lens page inside Startup Lab (?surface=<name>&preset=<pack>), as its own window would load
+     it: the same src/main.tsx, with the backend mocked (vite.config.mjs). -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lens page</title>
+    <style>html, body { background: transparent; margin: 0; }</style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // The Lab reads these to report a page that broke (stage.js collectErrors).
+      window.__labErrors = [];
+      addEventListener("error", (e) => window.__labErrors.push(String(e.message).slice(0, 200)));
+      addEventListener("unhandledrejection", (e) => window.__labErrors.push(String(e.reason && (e.reason.message || e.reason)).slice(0, 200)));
+      const ce = console.error.bind(console);
+      console.error = (...a) => { window.__labErrors.push(a.map(String).join(" ").slice(0, 200)); ce(...a); };
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

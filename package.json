@@ -20,6 +20,8 @@
     "ext:check": "node extensions/browser/build.mjs --check",
     "parity:tester": "node tools/parity/tester/build.mjs && node tools/parity/tester/shoot.mjs",
     "parity:setup": "node tools/parity/build.mjs && node tools/parity/setup/shoot.mjs",
+    "lab:startup": "node node_modules/vite/bin/vite.js --config tools/startup-lab/vite.config.mjs",
+    "lab:startup:check": "node tools/startup-lab/check.mjs",
     "gen:whatsnew": "node tools/setup/whats-new.mjs",
     "contrib:check": "node tools/contrib/check.mjs",
     "credits": "node tools/credits/gen.mjs",

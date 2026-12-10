@@ -1,0 +1,42 @@
+// Startup Lab (docs/plans/startup-lab.md): the real Lens pages with the Tauri backend replaced by
+// the parity mocks (tools/parity/mock), served with hot reload on its own port. It never starts
+// lens-ui.exe, never reads or writes %APPDATA%\LensUI and never uses Lens's dev port (1420/1421),
+// so it runs next to an installed Lens or Lens Live without touching either.
+//
+//   bun node_modules/vite/bin/vite.js --config tools/startup-lab/vite.config.mjs   (Startup-Lab.bat)
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../..");
+const mock = join(root, "tools/parity/mock");
+const port = Number(process.env.LENS_LAB_PORT || 1431);
+
+export default defineConfig({
+  root,
+  plugins: [react()],
+  clearScreen: false,
+  // Its own cache, so it never fights the dev server Lens Live runs from the same folder.
+  cacheDir: join(root, "node_modules/.vite-startup-lab"),
+  define: {
+    __LENS_ADMIN__: "false",
+    __LENS_PETS__: JSON.stringify(process.env.LENS_PETS === "1"),
+    __LENS_COMMUNITY__: JSON.stringify(process.env.LENS_COMMUNITY === "1"),
+  },
+  resolve: {
+    alias: [
+      { find: /^@tauri-apps\/api\/core$/, replacement: join(mock, "core.ts") },
+      { find: /^@tauri-apps\/api\/event$/, replacement: join(mock, "event.ts") },
+      { find: /^@tauri-apps\/api\/window$/, replacement: join(mock, "window.ts") },
+    ],
+  },
+  server: {
+    port,
+    strictPort: true,
+    host: "127.0.0.1",
+    open: false,
+    watch: { ignored: ["**/src-tauri/**", "**/target/**", "**/tools/parity/out/**", "**/tools/parity/**/shots/**"] },
+  },
+});

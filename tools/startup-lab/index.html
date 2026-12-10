@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Startup Lab (docs/plans/startup-lab.md): plays a Lens start on a pretend screen with the real
+     Lens pages. Edit src/ and the pages update in place (Vite hot reload); press Replay to run the
+     start again. Nothing here touches the Lens running on this PC. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lens Startup Lab</title>
+    <link rel="stylesheet" href="./stage.css" />
+  </head>
+  <body>
+    <aside class="panel controls">
+      <h1>Startup Lab</h1>
+      <p class="hint">Real Lens pages, pretend Windows. Your own Lens is never touched.</p>
+
+      <fieldset>
+        <legend>Who is starting Lens</legend>
+        <label><input type="radio" name="who" value="new" /> New person (first run)</label>
+        <label><input type="radio" name="who" value="returning" checked /> Returning person</label>
+        <label><input type="radio" name="who" value="update" /> Right after Restart to update</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>How Lens starts</legend>
+        <label><input type="radio" name="how" value="signin" checked /> At sign-in (with Windows)</label>
+        <label><input type="radio" name="how" value="shortcut" /> From the shortcut</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Settings</legend>
+        <label><input type="checkbox" name="runOnStartup" checked /> Start with Windows</label>
+        <label><input type="checkbox" name="askOnStartup" checked /> Ask before starting</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>This PC</legend>
+        <label><input type="radio" name="speed" value="fast" checked /> Fast PC</label>
+        <label><input type="radio" name="speed" value="slow" /> Slow PC (pages take 4 s more)</label>
+        <label class="row">Look
+          <select name="preset">
+            <option value="obsidian">Obsidian (dark)</option>
+            <option value="alabaster-daylight">Alabaster Daylight (light)</option>
+          </select>
+        </label>
+        <label class="row">Speed
+          <select name="slowmo">
+            <option value="1">Real time</option>
+            <option value="3">3× slower</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <div class="buttons">
+        <button id="play" class="primary">Replay start</button>
+        <button id="playall">Check every case</button>
+      </div>
+      <div id="verdict" class="verdict" hidden></div>
+
+      <details class="edit">
+        <summary>Fix it live</summary>
+        <p>Save any of these and the page on the screen updates at once:</p>
+        <ul>
+          <li><code>src/startask/StartAskSurface.tsx</code>, <code>StartAsk.css</code>: the card</li>
+          <li><code>src/components/SetupWizard.tsx</code>, <code>src/setup/</code>: first-run setup</li>
+          <li><code>src/surfaces/DockSurface.tsx</code>, <code>TopBarSurface.tsx</code></li>
+          <li><code>public/boot.html</code>: the loading bar (Replay to see it)</li>
+          <li><code>tools/startup-lab/flow.mjs</code>: the order, copied from the Rust</li>
+        </ul>
+        <p>Rust changes (what starts when) are not live: change <code>flow.mjs</code> to try an
+          order here, then build and run the real Lens in Windows Sandbox
+          (<code>Startup-Lab-Sandbox.bat</code>).</p>
+      </details>
+    </aside>
+
+    <main class="stagewrap">
+      <div class="screen" id="screen">
+        <div class="win-desktop">
+          <div class="win-icons"><i></i><i></i><i></i><i></i></div>
+          <div class="win-taskbar"><span></span></div>
+        </div>
+        <div class="layer" id="layers"></div>
+        <div class="screen-note" id="screenNote"></div>
+      </div>
+      <p class="screen-cap">Pretend screen, 1920 × 1080. The grey desktop and bar are Windows as it was before Lens.</p>
+    </main>
+
+    <aside class="panel side">
+      <h2>What Lens has done</h2>
+      <ul id="lights" class="lights"></ul>
+      <h2>Timeline</h2>
+      <ol id="log" class="log"></ol>
+    </aside>
+
+    <script type="module" src="./stage.js"></script>
+  </body>
+</html>
