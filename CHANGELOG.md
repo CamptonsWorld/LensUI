@@ -11,6 +11,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ### Fixed
 - **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
   offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
+- **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
+  taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
+  showed. Only true fullscreen pauses them now.
+- **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
+  offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
 - **Lens Music in the installed app now looks like it was designed.** The app loaded Music's layout
   fixes before its base styles, so the player bar overlapped the heart, the corners didn't match
   Windows' rounding and the window buttons sat off. Fixed for good, plus: no swatches behind
