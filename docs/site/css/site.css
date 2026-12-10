@@ -1490,6 +1490,24 @@ button.mini, a.mini { cursor: pointer; }
 .bw-setup { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 14px; border: 0; border-radius: 999px; cursor: pointer;
   font: 600 .92rem var(--sans); color: var(--fg); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 1px var(--line-2); transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
 .bw-setup:hover { background: rgb(var(--ink) / .12); }
+/* Backdrop Lab: the real Lab in the same frame as the browser; "Set as live wallpaper" plays the look behind
+   the whole section (the Playground's backdrop scene), fading into the page at the edges. */
+.bl-sec { position: relative; isolation: isolate; overflow: hidden; }
+.bl-wall { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .8s var(--lens-ease-out);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); }
+.bl-wall canvas, .bl-wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.bl-sec.is-live .bl-wall { opacity: .92; }
+.bl-sec.is-live .head h2, .bl-sec.is-live .head p, .bl-sec.is-live .kicker { text-shadow: 0 1px 18px rgb(0 0 0 / .55); color: #fff; }
+.bl { display: grid; gap: 14px; max-width: 1180px; margin: 8px auto 0; }
+.bl .xf iframe { position: absolute; inset: 0; }
+.bl-bar { display: flex; align-items: center; gap: 16px; padding: 14px 8px 6px; }
+.bl-cap { margin: 0; min-width: 0; flex: 1; color: var(--fg-2); font-size: .96rem; line-height: 1.45; text-wrap: pretty; }
+.bl-cap b { color: var(--fg); font-weight: 650; }
+.bl-acts { flex: none; display: flex; gap: 8px; }
+.bl-acts .bw-all { margin: 0; display: inline-flex; align-items: center; text-decoration: none; }
+.bl-acts [hidden] { display: none; }
+@media (max-width: 900px) { .bl-bar { flex-direction: column; align-items: stretch; text-align: center; } .bl-acts { flex-wrap: wrap; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .bl-wall { transition: none; } }
 /* "Where tabs go": the browser's six layouts as small frame pictures, and a way into all of its settings. */
 .bw-look { display: flex; align-items: center; gap: 12px; padding: 4px 8px 8px; border-top: 1px solid var(--line-2); margin: 8px 0 0; padding-top: 12px; }
 .bw-look-l { flex: none; color: var(--fg-2); font: 600 .9rem var(--sans); }

@@ -376,6 +376,24 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
   </div>
 </section>
 
+<section id="f-backdrop" class="sec xsec bl-sec" aria-labelledby="f-backdrop-h">
+  <div class="bl-wall" aria-hidden="true"></div>
+  <div class="inner">
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>Backdrop Lab</p><h2 id="f-backdrop-h">Make a wallpaper that moves.</h2><p>The real Backdrop Lab from Lens, running in your browser. Pick a look, drag its handles, change the colours, then set it live, export it or make a theme from it.</p></div>
+    <div class="bl bx" data-exhibit="backdrop" data-offscreen-still>
+      <div class="bw-frame"><div class="xstage" data-w="1180" data-h="740"><div class="xf" data-xf="backdrop.html" data-marker=".bd-studio" role="group" aria-label="Backdrop Lab, the real app, live. Click around to try it."></div></div>
+      <div class="bl-bar">
+        <p class="bl-cap" aria-live="polite">Everything here works. <b>Set as live wallpaper</b> plays it behind this page, <b>Export</b> saves a picture or a video loop, and <b>Make a theme</b> saves a .lenstheme you can open in Lens.</p>
+        <div class="bl-acts">
+          <button type="button" class="bw-all bl-desk" data-weight="medium">Put it on the demo desk</button>
+          <button type="button" class="bw-all bl-clear" data-weight="medium" hidden>Take the wallpaper away</button>
+          <a class="bw-all bl-full" href="live/app/backdrop.html?preset=obsidian" target="_blank" rel="noopener">Open full screen</a>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
 <section id="byo" class="sec xsec" aria-labelledby="byo-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Bring your own AI</p><h2 id="byo-h">Say it. Lens does it.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
@@ -420,7 +438,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
   <div class="inner">
     <div class="head center"><h2 id="more-h">And the extras.</h2></div>
     <div class="ex-grid">
-      ${extra("backdrop-lab", "Backdrop Lab", "Animated gradient wallpapers, set live or saved as a theme.", { img: "shot-backdrop-lab.webp", alt: "Backdrop Lab with a gradient preview and its controls" })}
+      ${extra("backdrop-lab", "Backdrop Lab", "Animated gradient wallpapers, set live or saved as a theme.", { img: "shot-backdrop-lab.webp", alt: "Backdrop Lab with a gradient preview and its controls", href: "#f-backdrop" })}
       ${extra("snip", "Snip", "Capture, blur what's private, mark it up, send it.", { clip: "snip" })}
       ${extra("shelf", "The Shelf", "A clipboard for everything you collect.", { clip: "shelf-packs" })}
       ${extra("voice", "Voice", "Hold a key and say “Lens, tile my windows”.", { clip: "voice" })}
@@ -504,7 +522,7 @@ export const appGlyph = (id) => {
   if (!g) return "";
   return `<span class="app-ic" style="--a:${g.a}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g>${g.main}</g><g class="acc">${g.acc}</g></svg></span>`;
 };
-const extra = (id, t, line, { clip: c, img, alt } = {}) => `<article class="ex">${c ? clip(c, t) : img ? `<figure class="clip still"><img src="media/${img}" alt="${esc(alt ?? t)}" loading="lazy" width="1100" height="619"></figure>` : ""}<h3><button type="button" class="ex-more" ${popAttrs(id, t, line, c ? `media/poster-${c}.webp` : `media/${img}`, { clip: c ? `media/${c}.mp4` : "" })}>${esc(t)}<span class="sr">: more about it</span></button></h3><p>${esc(line)}</p></article>`;
+const extra = (id, t, line, { clip: c, img, alt, href } = {}) => `<article class="ex">${c ? clip(c, t) : img ? `<figure class="clip still"><img src="media/${img}" alt="${esc(alt ?? t)}" loading="lazy" width="1100" height="619"></figure>` : ""}<h3><button type="button" class="ex-more" ${popAttrs(id, t, line, c ? `media/poster-${c}.webp` : `media/${img}`, { clip: c ? `media/${c}.mp4` : "", href })}>${esc(t)}<span class="sr">: more about it</span></button></h3><p>${esc(line)}</p></article>`;
 /** The data a card's pop-out shows: its picture on top, the name and line, three descriptors, an action. */
 const popAttrs = (id, t, line, img, { clip: v = "", open = "", href = "" } = {}) => `data-pop="${esc(id)}" data-pop-t="${esc(t)}" data-pop-line="${esc(line)}" data-pop-img="${esc(img)}"${v ? ` data-pop-clip="${esc(v)}"` : ""}${open ? ` data-pop-open="${esc(open)}"` : ""}${href ? ` data-pop-href="${esc(href)}"` : ""} data-pop-points="${esc(JSON.stringify(POP[id] ?? []))}" aria-haspopup="dialog"`;
 

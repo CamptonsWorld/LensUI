@@ -15,6 +15,9 @@ const TO_PAGE = new Set(["open_surface", "toggle_surface", "close_surface", "hid
 export const calls: string[] = [];
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   calls.push(cmd);
+  // A surface's own answers for the website (surfaces/backdrop.tsx downloads its exports).
+  const own = W.__lensSiteCmd?.[cmd];
+  if (own) return (await own(args ?? {})) as T;
   if (TO_PAGE.has(cmd)) { try { window.parent?.postMessage({ lens: "act", cmd, args: args ?? {} }, location.origin); } catch { /* no host */ } }
   return (await (chainInvoke as any)(cmd, args)) as T;
 }
