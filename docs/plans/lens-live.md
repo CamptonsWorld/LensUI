@@ -62,3 +62,21 @@ Settings › Updates says which branch it follows.
   installs anything.
 - Live only runs code from this repository's branch, pulled over git from GitHub.
 - The settings copy is taken before every switch.
+
+## 7. Keeping the disk clear (Rust cleanups)
+
+On 10 December 2026 CAMPTOP's C: drive hit 0 bytes: every worktree kept its own `src-tauri\target`
+(2-27 GB each, about 110 GB in all). Three rules keep that from coming back:
+
+- **One shared build folder for worktrees.** Agent worktrees run `cargo check` and `cargo test` with
+  `CARGO_TARGET_DIR=%USERPROFILE%\.lens-target`, so dependencies compile once for all of them. Folders that
+  make a Lens exe (Lens Live, `Build-Lens-UI.bat`) keep their own `src-tauri\target`, because Lens finds its
+  source folder from where its exe sits.
+- **`tools/dev/rust-cleanup.ps1`** reports by default and acts with `-Apply`. A worktree whose commit is
+  already in `origin/main` or an `origin/release/*` branch, with no local edits and untouched for a day, is
+  removed (its branch stays). Any other worktree untouched for a day loses only its build folders. Running
+  Lens folders, Lens Live folders and the main clone are never touched. The shared folder is emptied past
+  40 GB when idle. It warns (exit code 2) under 30 GB free.
+- **When it runs:** Lens-Live.bat runs it before building when C: has under 30 GB free, and a daily Windows
+  task ("Lens Rust cleanup", 3:30 AM) runs it with `-Apply`. Agents remove their own worktree once its
+  work lands.

@@ -37,6 +37,10 @@ if exist "%APPDATA%\LensUI\" (
     powershell -NoProfile -Command "Get-ChildItem -Directory \"$env:APPDATA\LensUI-backups\" -Filter 'before-live-*' | Sort-Object Name -Descending | Select-Object -Skip 5 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue"
 )
 
+rem --- Room to build: under 30 GB free, clear idle and merged worktrees' build folders first --
+powershell -NoProfile -ExecutionPolicy Bypass -File "%CD%\tools\dev\rust-cleanup.ps1" -Apply -OnlyIfBelowGb 30
+if errorlevel 2 echo [Lens Live] The disk is nearly full; the build may fail. See the cleanup report above.
+
 rem --- Build first, while the current Lens keeps running, so the switch takes seconds ----------
 rem (tauri dev below reuses this build. If Lens Live is already running its exe is locked and
 rem this step fails; tauri dev then finishes the build after the switch.)
