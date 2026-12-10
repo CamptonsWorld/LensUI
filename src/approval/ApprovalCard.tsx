@@ -469,7 +469,6 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
                 data-weight="medium"
                 disabled={busy}
                 onClick={allowSession}
-                title="Allow this and similar steps until you close Lens"
               >
                 <Clock3 size={14} strokeWidth={2.4} aria-hidden />
                 <span className="ap-btn-label">Allow for this session</span>
