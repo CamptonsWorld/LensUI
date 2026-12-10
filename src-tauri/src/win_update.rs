@@ -444,6 +444,8 @@ pub async fn restart_to_update(app: &AppHandle) -> Result<String, String> {
     st.message = format!("Installing Lens {version}…");
     publish(app, st);
     crate::commands::power::restore_before_exit(app);
+    // The installer starts the new Lens with this one's arguments; it must not ask "Start Lens?".
+    crate::app::autostart_guard::note_update_restart();
     if let Err(e) = p.update.install(&p.bytes) {
         crate::tester::log("error", "update", &format!("Installing {version} failed: {e}"));
         // The desktop is already handed back; start Lens again as it was.

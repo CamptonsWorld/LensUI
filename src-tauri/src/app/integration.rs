@@ -14,8 +14,8 @@ use tauri::{Listener, Manager};
 // ===================================================================================== setup
 
 /// Called from `run_setup` once windows exist.
-pub(crate) fn setup(app: &tauri::App, cfg: &LensConfig) {
-    let handle = app.handle().clone();
+pub(crate) fn setup(app: &AppHandle, cfg: &LensConfig) {
+    let handle = app.clone();
 
     // Crash reports: tag reports with which features were on; background update check.
     win_crash::set_feature_flags(cfg);

@@ -7,6 +7,17 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+- **A clean start at sign-in.** While "Start Lens?" is on screen nothing else of Lens runs: no
+  hooks, keys, tray icon, wallpaper or services, only the Dock and Top Bar loading out of sight.
+  Not now leaves Windows exactly as it was. The wallpaper and the desktop row now change in the
+  same moment as the Dock appears, never seconds before.
+- **Start with Windows off means off.** A sign-in entry left by an older or another copy of Lens is
+  removed and that start stops before anything shows. Older entries get the sign-in flag, so they
+  wait for the desktop and ask first.
+- **No second ask after an update.** Restart to update at a sign-in start brings the new Lens
+  straight up.
+
 ## [0.7.1] - 2026-12-10
 
 ### Added

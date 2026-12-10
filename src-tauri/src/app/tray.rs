@@ -13,7 +13,7 @@ pub(crate) fn start_tray_host_with_events(app: &AppHandle) {
 pub(crate) const TRAY_ID: &str = "lens";
 
 /// The notification-area icon and its menu. A missing icon or tray failure is logged, never fatal.
-pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open_settings =
         MenuItem::with_id(app, "open_settings", "Lens Control Center", true, None::<&str>)?;
     let open_palette =

@@ -358,7 +358,7 @@ pub(crate) fn read_hkcu_string(subkey: &str, value_name: &str) -> Option<String>
 
 /// Writes a REG_SZ under HKCU (creating the key if needed). HKLM is never written by this module.
 #[cfg(windows)]
-fn write_hkcu_string(subkey: &str, value_name: &str, value: &str) -> Result<(), String> {
+pub(crate) fn write_hkcu_string(subkey: &str, value_name: &str, value: &str) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE,

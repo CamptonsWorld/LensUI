@@ -232,6 +232,11 @@ pub fn run() {
     if let Some(code) = app::autostart_guard::dev_server_exit_code() {
         std::process::exit(code);
     }
+    // "Start with Windows" off means Lens never starts at sign-in, whatever entry an older or
+    // other copy of Lens left behind; an older entry without --autostart gets it (clean-startup.md).
+    if let Some(code) = app::autostart_guard::respect_startup_setting(running_as_shell) {
+        std::process::exit(code);
+    }
     // Started by "Start with Windows": wait until the desktop is really there (taskbar up, not
     // on the lock or sign-in screen) before any window, hook or taskbar change. Shift skips.
     if let Some(code) = app::signin_gate::wait_if_signin(running_as_shell) {
@@ -348,12 +353,9 @@ pub fn run() {
                     let _ = notice_handle.emit(commands::failsafe::NOTICE_EVENT, ());
                 });
             }
-            bridge::autostart(commands::bridge::emitter(app.handle()));
-            voice::init(app.handle());
-            commands::coreapps::init_timers(app.handle());
-            // Search lists apps before files, so have the installed apps ready before the first search.
-            sys_telemetry::prewarm_installed_apps();
-            let ready = crate::app::setup::run_setup(
+            // Services, hooks, hotkeys and the tray icon start in `start_live` (app::setup): at once,
+            // or after Start when this start asks first.
+            crate::app::setup::run_setup(
                 app,
                 initial_config,
                 running_as_shell,
@@ -361,23 +363,7 @@ pub fn run() {
                 bg_dock_menu_open,
                 bg_topbar_visible,
                 bg_topbar_search_open,
-            );
-            // Started from the Lens Apps desktop icon while Lens wasn't running: open Lens Apps
-            // once the windows are up.
-            if desktop_shortcut::take_open_apps_at_start() {
-                let handle = app.handle().clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(2500));
-                    let h = handle.clone();
-                    let _ = handle.run_on_main_thread(move || {
-                        let st = h.state::<AppState>();
-                        commands::surfaces::open_surface(h.clone(), st, "apps".into());
-                    });
-                });
-            }
-            #[cfg(feature = "admin")]
-            mission::setup(app.handle());
-            ready
+            )
         })
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![
