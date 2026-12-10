@@ -187,6 +187,9 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   const src = join(root, "src-tauri/src/mobile/page");
   rmSync(join(site, "mobile"), { recursive: true, force: true });
   for (const f of ["seal.js", "mobile.js", "mobile.css", "icon.svg"]) { mkdirSync(join(site, "mobile"), { recursive: true }); copyFileSync(join(src, f), join(site, "mobile", f)); }
+  // The exhibit's style sheet goes out without its comments: the home page loads it, and its
+  // budget is 2.2 MB with everything loaded (tools/site/check.mjs).
+  writeFileSync(join(site, "mobile/mobile.css"), readFileSync(join(src, "mobile.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s*\n/g, "\n"));
   const icons = Object.fromEntries(["firefox", "explorer", "spotify", "vscodium", "discord", "steam", "lens-browser", "lens-notes"].map((id) => [id, "data:image/svg+xml;base64," + readFileSync(join(site, "media/icons", `${id}.svg`)).toString("base64")]));
   writeFileSync(join(site, "mobile/demo.js"), `window.__lensDemoIcons = ${JSON.stringify(icons)};\n` + readFileSync(join(here, "mobile-demo.js"), "utf8"));
   const html = readFileSync(join(src, "index.html"), "utf8")
