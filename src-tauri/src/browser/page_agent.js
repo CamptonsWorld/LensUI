@@ -1498,7 +1498,7 @@
   // One hand-off: site_actions.js takes the port in the same script run, before any page script
   // exists, and the property is gone after that first read. Only the site-button ids below can be
   // queued through it, and Lens checks every one again before acting.
-  const SITE_IDS = ["yt_transcript_download", "yt_summarize", "media_download", "post_copy", "post_summarize"];
+  const SITE_IDS = ["yt_transcript", "yt_transcript_download", "yt_summarize", "yt_video_setup", "media_download", "post_copy", "post_summarize"];
   let siteOn = true;
   let videoSaves = false;
   let siteListener = null;
@@ -1512,7 +1512,7 @@
       events.push({ action: id, selection: clip(String(c.text || ""), 20000), linkUrl: clip(String(c.url || ""), 2000), imageUrl: "", hasVideo: !!c.hasVideo, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, copied: !!c.copied, at: Date.now() });
       if (events.length > 20) events.shift();
     },
-    settings: () => ({ on: siteOn, ai: aiItems, videoSaves }),
+    settings: () => ({ on: siteOn, ai: aiItems, transcripts: transcriptItems, videoSaves, mark: LENS_MARK }),
     listen(fn) { siteListener = typeof fn === "function" ? fn : null; },
     status(fn) { siteStatus = typeof fn === "function" ? fn : null; },
   });
