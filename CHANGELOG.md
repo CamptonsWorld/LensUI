@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Lens Mobile looks like the rest of Lens.** Matte raised keys, recessed fields, fill-bar sliders,
+  the real Lens mark and Lens's own motion on every phone screen, and it reconnects by itself after
+  the phone sleeps. The website phone and the README picture show the same.
+
 ### Added
 ### Changed
 
