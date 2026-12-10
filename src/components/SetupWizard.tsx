@@ -65,6 +65,9 @@ import {
   compareVersions,
   extrasFor,
   looksFor,
+  isLightLook,
+  DEFAULT_LIGHT_LOOK,
+  DEFAULT_DARK_LOOK,
   NO_CHOICES,
   pagesFor,
   STORE_PIN,
@@ -204,10 +207,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     ...NO_CHOICES,
     pinStore: firstEver && !storeAlreadyPinned ? true : undefined,
     widgets: firstEver && !widgetsAlreadyOn ? true : undefined,
-    // The desktop row is suggested on a first setup too: no file moves, and one switch turns it off.
-    desktopRow: firstEver && !rowAlreadyOn ? true : undefined,
+    // The desktop row starts off (ORION, Dec 10): the preview shows what it would tidy if you turn it on.
   }));
-  const [scheme, setScheme] = useState<ColourScheme>("dark");
+  const [scheme, setScheme] = useState<ColourScheme>(() => (isLightLook(config.theme.preset) ? "light" : "dark"));
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // First run starts from the person's own desktop colours (see suggestFromDesktop): a draft only,
@@ -508,9 +510,16 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   };
 
   const setExtra = (id: ExtraId, on: boolean) => setChoices((c) => ({ ...c, extras: { ...c.extras, [id]: on } }));
+  // Light or dark changes the look at once (everything in setup follows), not only the list.
   const pickScheme = (s: ColourScheme) => {
     setScheme(s);
-    setChoices((c) => ({ ...c, scheme: c.look ? s : c.scheme }));
+    // Worked out here, not in the updater: strict mode runs updaters twice, and the ref changes below.
+    const cur = choices.look ?? base.theme.preset;
+    const fits = s === "auto" || isLightLook(cur) === (s === "light");
+    const look = fits ? cur : s === "light" ? DEFAULT_LIGHT_LOOK : DEFAULT_DARK_LOOK;
+    const dropAccent = !fits && (choices.accent === undefined || choices.accent === suggestedAccent.current);
+    if (!fits) suggestedAccent.current = undefined;
+    setChoices((c) => ({ ...c, look, scheme: s, accent: dropAccent ? undefined : c.accent }));
   };
   const summary = [
     ...describeChoices(

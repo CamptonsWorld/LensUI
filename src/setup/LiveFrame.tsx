@@ -21,8 +21,11 @@ interface Props {
   /** The frame's own size in CSS pixels (a real window or screen); it is scaled to the box. */
   width: number;
   height: number;
-  /** "width": scale to the box's width and take the matching height. "cover": fill the box. */
-  fit?: "width" | "cover" | "contain";
+  /** "width": scale to the box's width and take the matching height. "cover": fill the box.
+   *  "fill": the window takes the box's own shape at `zoom` (no margins; it lays itself out). */
+  fit?: "width" | "cover" | "contain" | "fill";
+  /** For fit "fill": how big the window is drawn (0.8 = a bit smaller than real, still readable). */
+  zoom?: number;
   /** Can be pointed at and clicked (hover lift, menus). Off: a picture that still moves. */
   interactive?: boolean;
   className?: string;
@@ -31,7 +34,7 @@ interface Props {
   onWindow?: (action: string) => void;
 }
 
-export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, height, fit = "width", interactive = false, className = "", onAct, onWindow }) => {
+export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, height, fit = "width", zoom = 0.82, interactive = false, className = "", onAct, onWindow }) => {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
@@ -46,6 +49,15 @@ export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, h
     const measure = () => {
       // Layout size, not the drawn one: a box that is growing in (a transform) still fits its window.
       const r = { width: el.offsetWidth, height: el.offsetHeight };
+      if (fit === "fill") {
+        // The window is as big as the box at this zoom, so it fills it edge to edge.
+        el.style.setProperty("--lf-w", `${Math.round(r.width / zoom)}px`);
+        el.style.setProperty("--lf-h", `${Math.round(r.height / zoom)}px`);
+        el.style.setProperty("--lf-scale", String(zoom));
+        el.style.setProperty("--lf-x", "0px");
+        el.style.setProperty("--lf-y", "0px");
+        return;
+      }
       const scale = fit === "width" ? r.width / width : fit === "cover" ? Math.max(r.width / width, r.height / height) : Math.min(r.width / width, r.height / height);
       const set = (k: string, v: string) => el.style.setProperty(k, v);
       set("--lf-w", `${width}px`);
@@ -59,7 +71,7 @@ export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, h
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [width, height, fit]);
+  }, [width, height, fit, zoom]);
 
   // A new page loads (src changed): wait for it to say it painted again.
   useEffect(() => {

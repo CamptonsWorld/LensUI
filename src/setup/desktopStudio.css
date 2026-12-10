@@ -79,8 +79,17 @@
 
 /* The desktop row in miniature: a matte plate of raised keys at the top left. */
 /* Without the row: loose icons down the left, as Windows leaves them. */
-.dsk-icons { position: absolute; left: 2.5%; top: 9%; z-index: 1; display: grid; grid-template-columns: repeat(2, 12px); gap: 7px; }
-.dsk-icons i { width: 12px; height: 12px; border-radius: 3px; background: rgb(255 255 255 / 0.55); }
+/* Example desktop icons (Windows' layout: columns top-down from the top left). */
+.dsk-icons { position: absolute; left: 1.6%; top: 7%; bottom: 16%; z-index: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); align-content: start; gap: 4px 2px; transition: opacity var(--lens-dur-base) var(--lens-ease-out), transform var(--lens-dur-base) var(--lens-ease-out); }
+.dsk-icons.is-tidied { opacity: 0; transform: scale(0.92); }
+.dsk-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 54px; padding: 3px 0; border-radius: 4px; }
+.dsk-icon-art { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); }
+.dsk-icon-art.is-folder { background: linear-gradient(#ffd66b, #f0b429); color: #7a5600; }
+.dsk-icon-art.is-doc { background: linear-gradient(#ffffff, #e5e7eb); color: #2563eb; }
+.dsk-icon-art.is-image { background: linear-gradient(#a7f3d0, #34d399); color: #065f46; }
+.dsk-icon-art.is-app { background: linear-gradient(#475569, #1e293b); }
+.dsk-icon-art.is-bin { background: linear-gradient(#e2e8f0, #94a3b8); color: #334155; }
+.dsk-icon-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8.5px; line-height: 1.2; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.8); }
 
 
 /* Taskbar and Unified run the full width (or height) of the screen. */
@@ -110,11 +119,27 @@
 .dsk-experimental { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--lens-fg-secondary); }
 .wiz-tag-experimental { color: #f59e0b; border-color: rgb(245 158 11 / 0.45); background: rgb(245 158 11 / 0.1); }
 .dsk-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.dsk-btn-sample { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--lens-pack-elevated, rgb(255 255 255 / 0.06)); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.08); }
-.dsk-btn-title { flex: 1; height: 5px; max-width: 46%; border-radius: 3px; background: rgb(var(--lens-ink) / 0.25); }
-.dsk-btn-sample .traffic-lights { position: static; pointer-events: none; }
-.dsk-btn-native { display: flex; gap: 14px; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif; font-size: 10px; color: rgb(var(--lens-ink) / 0.8); }
-.dsk-btn-native i { font-style: normal; }
+/* Window buttons: each card is a small window (opaque, so nothing behind shows through). */
+.dsk-btn-win { display: flex; flex-direction: column; align-self: stretch; width: 100%; box-sizing: border-box; overflow: hidden; border-radius: 9px; background: var(--lens-pack-base, #111214); box-shadow: 0 0 0 1px rgb(var(--lens-ink) / 0.1), 0 6px 16px rgb(0 0 0 / 0.25); }
+.dsk-btn-bar { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; background: var(--lens-pack-elevated, #1b1c20); border-bottom: 1px solid rgb(var(--lens-ink) / 0.07); }
+.dsk-btn-app { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--lens-accent); }
+.dsk-btn-title { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--lens-fg-secondary); }
+.dsk-btn-lights { flex: none; display: flex; align-items: center; }
+.dsk-btn-lights .traffic-lights { position: static; gap: 7px; pointer-events: none; }
+.dsk-btn-lights .traffic-btn { width: 13px; height: 13px; }
+/* The glyphs show here (on a window they show when you point at the buttons), so each one says what it does. */
+.dsk-btn-lights .traffic-btn .glyph { opacity: 1; font-size: 9px; }
+.dsk-btn-native { flex: none; display: flex; align-self: stretch; margin-right: -10px; color: var(--lens-fg); }
+.dsk-btn-native i { display: grid; place-items: center; width: 34px; }
+.dsk-btn-native i.is-close { background: #c42b1c; color: #fff; }
+.dsk-btn-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; }
+.dsk-btn-body i { height: 5px; border-radius: 3px; background: rgb(var(--lens-ink) / 0.12); }
+.dsk-btn-body i + i { width: 62%; }
+
+/* The window on the preview's desktop while you pick its buttons. */
+.dsk-sample-win { position: absolute; left: 50%; top: 42%; z-index: 2; width: 46%; transform: translate(-50%, -50%); animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+.dsk-btn-win.is-big { display: flex; width: 100%; }
+.dsk-btn-win.is-big .dsk-btn-body { height: 110px; }
 
 /* Next, right under the choices (the footer's Next steps aside on this page). */
 .dsk-next { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }

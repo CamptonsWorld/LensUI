@@ -101,7 +101,8 @@ export const SetupLabPanel: React.FC<PanelProps> = ({ lab, config }) => {
         config={config}
         width={1440}
         height={900}
-        fit="contain"
+        fit="fill"
+        zoom={0.8}
         interactive
         onAct={(cmd, args) => {
           const look = (args.settings as { sceneOptions?: Record<string, LabLook> } | undefined)?.sceneOptions?.[BACKDROP_SCENE];

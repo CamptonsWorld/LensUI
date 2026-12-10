@@ -55,9 +55,10 @@ for (const preset of PRESETS) {
       if (!foot || foot.y + foot.height < 800 - 60) errors.push(`footer not at the bottom on ${page} (${foot ? Math.round(foot.y + foot.height) : "missing"})`);
       await pg.waitForTimeout(350);
       await pg.screenshot({ path: join(shots, `${preset}-${flow}-${i + 1}-${page}.png`) });
-      // Build your Dock's Next walks its own steps first (Dock, Material, Colours, ...).
-      if (page === "desktop") for (let k = 0; k < 8; k++) await pg.locator("[data-wiz-next]").click();
-      if (i < expected.length - 1) await pg.locator("[data-wiz-next]").click();
+      // Build your Dock has its own Next under the choices (the footer's steps aside there): it walks
+      // the 8 steps, and on the last one moves on to the next page.
+      if (page === "desktop") for (let k = 0; k < 7; k++) await pg.locator("[data-studio-next]").click();
+      if (i < expected.length - 1) await pg.locator(page === "desktop" ? "[data-studio-next]" : "[data-wiz-next]").click();
     }
     if (JSON.stringify(seen) !== JSON.stringify(expected)) errors.push(`pages ${seen.join(",")} != ${expected.join(",")}`);
     // Skip setup must close it without writing anything but the seen markers (checked in unit tests).
