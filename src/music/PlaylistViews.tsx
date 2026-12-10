@@ -7,6 +7,7 @@ import { formatTime } from "./model";
 import type { LibSong } from "./library";
 import { oops } from "../ui/oops";
 import "./playlists.css";
+import { Bars } from "./Bars";
 import {
   PL_EVENT, PL_KEY, addSongs, createFolder, createPlaylist, inPlaylist, loadStore, mosaic, moveSong, moveToFolder, openPlace, openTarget,
   removeFolder, removePlaylist, removeSong, renameFolder, renamePlaylist, restorePlaylist, saveStore, setCover, shrinkCover, toggleFolder,
@@ -57,25 +58,29 @@ const isListDrag = (e: React.DragEvent) => e.dataTransfer.types.includes(LIST_MI
 
 export const songFromLib = (s: LibSong): SongRef => ({ title: s.title, artist: s.artist, album: s.album, source: s.source, art: s.art, durationMs: s.durationMs });
 
-/** "Add to playlist" items for a song's menu: each playlist, then a new one with the song in it. */
-export const AddToPlaylistItems: React.FC<{ song: SongRef; store: PlStore; update: (f: (s: PlStore) => PlStore) => void; onDone: (msg: string, open?: string) => void }> = ({ song, store, update, onDone }) => (
-  <>
-    <div className="lm-menu-label" role="presentation">Add to playlist</div>
-    {store.playlists.slice(0, 8).map((p) => {
-      const there = inPlaylist(p, song);
-      return (
-        <button key={p.id} type="button" role="menuitem" data-weight="light" disabled={there}
-          onClick={() => { update((s) => addSongs(s, p.id, [song])[0]); onDone(`Added to ${p.name}`); }}>
-          <ListMusic size={14} aria-hidden /> {p.name}{there && <span className="lm-menu-note">Added</span>}
-        </button>
-      );
-    })}
-    <button type="button" role="menuitem" data-weight="light"
-      onClick={() => { let id = ""; update((s) => { const [n, made] = createPlaylist(s, { songs: [{ ...song, addedMs: Date.now() }] }); id = made; return n; }); onDone("Made a new playlist", id); }}>
-      <ListPlus size={14} aria-hidden /> Make a new playlist
-    </button>
-  </>
-);
+/** "Add to playlist" menu items for one song, or for a whole album (`song` as a list, `name` for a
+ *  new playlist made from it). */
+export const AddToPlaylistItems: React.FC<{ song: SongRef | SongRef[]; name?: string; store: PlStore; update: (f: (s: PlStore) => PlStore) => void; onDone: (msg: string, open?: string) => void }> = ({ song, name, store, update, onDone }) => {
+  const list = Array.isArray(song) ? song : [song];
+  return (
+    <>
+      <div className="lm-menu-label" role="presentation">Add to playlist</div>
+      {store.playlists.slice(0, 8).map((p) => {
+        const there = list.length > 0 && list.every((x) => inPlaylist(p, x));
+        return (
+          <button key={p.id} type="button" role="menuitem" data-weight="light" disabled={there}
+            onClick={() => { update((s) => addSongs(s, p.id, list)[0]); onDone(`Added to ${p.name}`); }}>
+            <ListMusic size={14} aria-hidden /> {p.name}{there && <span className="lm-menu-note">Added</span>}
+          </button>
+        );
+      })}
+      <button type="button" role="menuitem" data-weight="light" disabled={list.length === 0}
+        onClick={() => { let id = ""; update((s) => { const [n, made] = createPlaylist(s, { name, songs: list.map((x) => ({ ...x, addedMs: Date.now() })) }); id = made; return n; }); onDone("Made a new playlist", id); }}>
+        <ListPlus size={14} aria-hidden /> {name ? `New playlist "${name}"` : "Make a new playlist"}
+      </button>
+    </>
+  );
+};
 
 /** A playlist's cover: the picked picture, or up to four of its songs' covers, or a quiet tile. */
 export const PlCover: React.FC<{ p: Playlist; className: string }> = ({ p, className }) => {
@@ -90,7 +95,9 @@ export const PlCover: React.FC<{ p: Playlist; className: string }> = ({ p, class
 
 export const PlaylistRail: React.FC<{
   store: PlStore; update: (f: (s: PlStore) => PlStore) => void; current: string | null; onOpen: (id: string) => void;
-}> = ({ store, update, current, onOpen }) => {
+  /** The song playing now: a playlist holding it shows the moving bars. */
+  playing?: { title: string; artist: string } | null;
+}> = ({ store, update, current, onOpen, playing }) => {
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
@@ -161,7 +168,8 @@ export const PlaylistRail: React.FC<{
           draggable onDragStart={(e) => (e.dataTransfer.setData(LIST_MIME, p.id), (e.dataTransfer.effectAllowed = "move"))}
           onClick={() => onOpen(p.id)} onDoubleClick={() => setRenaming(p.id)}>
           <PlCover p={p} className="lm-pl-thumb" /><span className="lm-nav-label">{p.name}</span>
-          {p.songs.length > 0 && <span className="lm-nav-n">{p.songs.length}</span>}
+          {playing && p.songs.some((x) => x.title.toLowerCase() === playing.title.toLowerCase() && x.artist.toLowerCase() === playing.artist.toLowerCase())
+            ? <Bars /> : p.songs.length > 0 && <span className="lm-nav-n">{p.songs.length}</span>}
         </button>
       )}
       {menu === p.id && (

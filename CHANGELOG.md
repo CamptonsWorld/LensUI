@@ -8,19 +8,26 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
-- **Website: Forum and Chat.** Two new tabs on the site.
-  The Forum page is the same forum as in the app: once the Lens server is live and the site is built
-  with its address, people read and post there, signed in with a Lens ID kept in their browser. Until
-  then it is a preview on sample topics that calls no server. Chat shows the real Lens Chat with
-  sample character chats and its looks.
-
 ### Changed
+
 ### Fixed
 - **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
   offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
 - **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
   taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
   showed. Only true fullscreen pauses them now.
+- **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
+  offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
+- **Lens Music in the installed app now looks like it was designed.** The app loaded Music's layout
+  fixes before its base styles, so the player bar overlapped the heart, the corners didn't match
+  Windows' rounding and the window buttons sat off. Fixed for good, plus: no swatches behind
+  Shuffle and Repeat, window buttons 16 px from the edge, the Lens orb tucked into the corner, hover
+  on every left-pane row, and pages, lists and side columns that glide in.
+
+### Removed
+- **No play counts in Lens Music's library.** Songs, Home's most played, an artist's top songs and
+  album track lists no longer show "N plays" or when you last played a song. Recent still says
+  where and when.
 
 ## [0.7.0] - 2026-12-09
 

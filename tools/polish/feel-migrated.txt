@@ -164,6 +164,7 @@ src/coreapps/apps/Timer.tsx
 src/coreapps/shell/AppIcon.tsx
 src/coreapps/shell/AppShell.tsx
 src/coreapps/shell/ui.tsx
+src/music/Bars.tsx
 src/music/DockMusicCard.tsx
 src/music/Immersive.tsx
 src/music/LyricsLineSurface.tsx

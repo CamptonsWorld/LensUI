@@ -7,9 +7,11 @@ import "../../../src/styles/global.css";
 import "../../../src/styles/raised.css";
 import "../../../src/surfaces/ControlCenterSurface.css";
 import { useLensState } from "../../../src/hooks/useLensState";
+// Same order as the built app: the window's own sheets load before music.css and ui.css
+// (Vite puts the shared chunks last), so a rule that only wins by coming later shows up here too.
+import "../../../src/music/musicAlign.css";
 import { NowPlayingView } from "../../../src/music/NowPlaying";
 import "../../../src/ui/ui.css";
-import "../../../src/music/musicAlign.css";
 import { MiniPlayer } from "../../../src/music/MiniPlayer";
 import { MusicCard } from "../../../src/components/MusicCard";
 import { nowPlayingScene } from "../../../src/music/scene";
@@ -22,6 +24,8 @@ const scene = p.get("scene") || "np-expanded";
 const tint = p.get("tint") === "1";
 const now = SAMPLE as unknown as NowPlaying;
 // Immersive's look for the imm-* scenes (?look=picture|lyrics|cover), as the switcher saves it.
+// ?pins=1 pins an album and an artist for the rail's Pins.
+if (p.get("pins")) localStorage.setItem("lens.music.pins.v1", JSON.stringify([{ kind: "album", album: "Lens Sessions, Vol. 1", artist: "The Placeholders" }, { kind: "artist", name: "Mira Vale" }]));
 if (p.get("look")) localStorage.setItem("lens.music.immersiveLook.v1", p.get("look")!);
 else localStorage.removeItem("lens.music.immersiveLook.v1");
 // Lens playlists for the playlist scenes (?pl=1 seeds two lists and a folder; ?plopen=<id> opens one).
