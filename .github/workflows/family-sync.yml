@@ -1,0 +1,67 @@
+# Lens family mirrors (docs/plans/family-repos.md).
+#
+#  When a Lens release is published (a human publishes the draft release.yml makes), copies the
+#  parts listed in family/repos.json, with their history, into their own repos under CamptonsWorld,
+#  tags them with the Lens version, publishes Backdrop Lab's page and the extension's zips.
+#  Linux only, a few minutes; never runs the Windows checks.
+#
+#  Needs secrets.FAMILY_SYNC_TOKEN: a fine-grained token for CamptonsWorld with Contents and Pages
+#  read/write on the mirror repos. Without it this skips, green.
+name: family-sync
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Lens version to sync, e.g. v0.7.2 (blank: the newest tag)"
+        required: false
+      only:
+        description: "One mirror, e.g. LensDocs (blank: all)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync the family repos
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the token
+        id: tok
+        env:
+          T: ${{ secrets.FAMILY_SYNC_TOKEN }}
+        run: |
+          if [ -n "$T" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Family sync skipped: FAMILY_SYNC_TOKEN isn't set (docs/plans/family-repos.md)."; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.tok.outputs.ok == '1'
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.tok.outputs.ok == '1'
+
+      - name: Install tools
+        if: steps.tok.outputs.ok == '1'
+        run: |
+          bun install --frozen-lockfile
+          pip install --quiet git-filter-repo
+
+      - name: Sync
+        if: steps.tok.outputs.ok == '1'
+        env:
+          FAMILY_SYNC_TOKEN: ${{ secrets.FAMILY_SYNC_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          ONLY: ${{ inputs.only }}
+        run: node tools/family/sync.mjs
