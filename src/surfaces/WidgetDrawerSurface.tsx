@@ -136,7 +136,7 @@ export const WidgetDrawerSurface: React.FC = () => {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--lens-fg-muted)", fontSize: 11 }}>
-                <Cpu size={12} /> SYSTEM TELEMETRY
+                <Cpu size={12} /> Your PC
               </div>
 
               <div>

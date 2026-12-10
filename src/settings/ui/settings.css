@@ -257,21 +257,19 @@
   height: 26px;
   border-radius: 8px;
   color: var(--lens-fg);
-  background:
-    linear-gradient(180deg, rgb(var(--lens-ink) / 0.07), rgb(var(--lens-ink) / 0.03));
-  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.07), inset 0 1px 0 rgb(var(--lens-ink) / 0.06);
-  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+  /* Flat matte chip (DESIGN.md: depth from luminance steps, no gradients or glows). */
+  background: rgb(var(--lens-ink) / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.07);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
 }
 .sh-hero-icon svg { stroke-width: 2.1; }
 .sh-hero-tile.clickable:hover .sh-hero-icon {
-  background: linear-gradient(180deg, rgb(var(--lens-ink) / 0.1), rgb(var(--lens-ink) / 0.05));
+  background: rgb(var(--lens-ink) / 0.08);
 }
 .sh-hero-tile.active .sh-hero-icon {
   color: var(--lens-on-accent-ui);
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--lens-accent-ui) 90%, #fff),
-    var(--lens-accent-ui));
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 6px color-mix(in srgb, var(--lens-accent-ui) 30%, transparent);
+  background: var(--lens-accent-ui);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 .sh-hero-tile.disabled .sh-hero-icon { box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.05); background: transparent; }
 .sh-hero-label {
@@ -279,9 +277,11 @@
   font-weight: 600;
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
+  /* Two lines before cutting: "Animation effects" read as "Animation eff…" at 760 px. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .sh-hero-value {
   font-size: 12px;
