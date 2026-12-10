@@ -4,7 +4,7 @@
 import { captions, mediaDownload, saveTexts, type CaptionReply, type MenuEvent } from "./api";
 import { parseCaptions, toText, transcriptFiles } from "./captions";
 
-export const SITE_ACTION_IDS = ["yt_transcript_download", "yt_summarize", "media_download", "post_copy", "post_summarize", "mark:save-video"] as const;
+export const SITE_ACTION_IDS = ["yt_transcript", "yt_video_setup", "yt_transcript_download", "yt_summarize", "media_download", "post_copy", "post_summarize", "mark:save-video"] as const;
 export type SiteActionId = (typeof SITE_ACTION_IDS)[number];
 
 /** Where people set up yt-dlp (Lens never downloads it for them). */
@@ -14,6 +14,9 @@ export const SUMMARY_CHARS = 60000;
 
 export const isSiteAction = (ev: Pick<MenuEvent, "action">): ev is MenuEvent & { action: SiteActionId } =>
   (SITE_ACTION_IDS as readonly string[]).includes(ev.action);
+
+/** Video downloads are still off (browser/media_dl.rs NOT_ALLOWED): offer the setting. */
+export const videosOff = (err: unknown) => /\bdownloads are off\b/i.test(String(err));
 
 /** yt-dlp isn't on this PC (browser/media_dl.rs NO_YTDLP): offer the setup page. */
 export const needsYtdlp = (err: unknown) => /\bneeds? yt-dlp\b/i.test(String(err));
@@ -27,6 +30,10 @@ export interface SiteDeps {
   /** A toast with one action button. */
   offer(msg: string, label: string, run: () => void): void;
   openTab(url: string): void;
+  /** Opens the Transcript panel beside the page (captions, or local whisper when there are none). */
+  openTranscript(): void;
+  /** Opens Settings › Lens Magic › Transcription, where video downloads are turned on. */
+  openVideoSettings(): void;
 }
 
 export interface SiteIo {
@@ -50,6 +57,10 @@ export async function runSiteAction(ev: MenuEvent & { action: SiteActionId }, d:
   const link = ev.linkUrl || ev.url;
   try {
     switch (ev.action) {
+      case "yt_transcript":
+        return d.openTranscript();
+      case "yt_video_setup":
+        return d.openVideoSettings();
       case "yt_transcript_download": {
         const r = await io.captions(d.lang);
         const cues = r.done && !r.error && r.body ? parseCaptions(r.body) : [];
@@ -79,6 +90,7 @@ export async function runSiteAction(ev: MenuEvent & { action: SiteActionId }, d:
     }
   } catch (e) {
     if (needsYtdlp(e)) return d.offer(msg(e), "Set up video downloads", () => d.openTab(YTDLP_SETUP_URL));
+    if (videosOff(e)) return d.offer(msg(e), "Open Settings", d.openVideoSettings);
     d.flash(msg(e));
   }
 }
