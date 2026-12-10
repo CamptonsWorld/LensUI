@@ -264,11 +264,7 @@
 .snip-canvas-wrap { position: relative; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); border-radius: 4px; }
 .snip-canvas-wrap img { display: block; }
 .snip-canvas-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.snip-canvas-wrap .drag-out {
-  position: absolute !important;
-  right: 8px;
-  bottom: 8px;
-}
+.snip-canvas-wrap.can-drag-out:not(:has(svg)) { cursor: grab; }
 
 .snip-panel {
   border-left: 1px solid var(--lens-border);
