@@ -42,4 +42,5 @@ Never describe Lens's AI as "an AI beside the page that asks before it acts" or 
 - Commit as the CamptonsWorld identity (`14542623+CamptonsWorld@users.noreply.github.com`), never the PC's global git identity. PRs are opened under CamptonsWorld.
 - Keep CI frugal (DESIGN §9.6): targeted tests, heavy Windows runs only with the `ready` label.
 - Generated files conflict on merge: take either side and regenerate. IPC types: `python3 tools/gen-types/gen_types.py`. Guide index: `node tools/guide/build-index.mjs` (top-level `docs/*.md` feeds in-app Help, so rerun it after changing those). Brain inventories: `node tools/brain/refresh.mjs`.
+- Campton runs Lens Live ([docs/plans/lens-live.md](docs/plans/lens-live.md)): a push to the current release branch shows up in Campton's Lens within a minute. Push only work that is ready to use.
 - Merges, tags, releases and anything published need Campton's yes. Don't restart the running Lens on Campton's PC without asking.

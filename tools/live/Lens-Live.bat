@@ -1,0 +1,74 @@
+@echo off
+rem Lens Live: runs this folder's Lens with the dev server, so interface changes show up in a
+rem second or two and Rust changes rebuild and restart Lens by themselves. live-pull.ps1 brings
+rem in new commits from this folder's branch every minute. Lens-Stable.bat switches back to the
+rem installed Lens. docs/plans/lens-live.md has the whole picture.
+setlocal EnableExtensions
+title Lens Live
+cd /d "%~dp0..\.."
+if not exist ".dev\" mkdir ".dev"
+
+for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD') do set "BRANCH=%%b"
+if "%BRANCH%"=="" goto :nobranch
+if "%BRANCH%"=="HEAD" goto :nobranch
+
+rem --- Catch up with the branch first (only a fast-forward; local work is never touched) -------
+echo [Lens Live] Getting the newest %BRANCH%...
+git fetch origin %BRANCH% --quiet && git merge --ff-only --quiet origin/%BRANCH%
+if errorlevel 1 echo [Lens Live] Couldn't move to the newest %BRANCH% ^(local commits or edits^). Starting with what's here.
+
+rem --- Dependencies: "bun install" only when bun.lock changed since the last install ---------
+set "NEED_INSTALL="
+if not exist "node_modules\" set "NEED_INSTALL=1"
+if not exist ".dev\bun.lock.installed" set "NEED_INSTALL=1"
+if exist ".dev\bun.lock.installed" fc /b "bun.lock" ".dev\bun.lock.installed" >nul 2>&1 || set "NEED_INSTALL=1"
+if defined NEED_INSTALL (
+    echo [Lens Live] Installing dependencies ^(bun.lock changed^)...
+    call bun install
+    if errorlevel 1 goto :fail
+    copy /y "bun.lock" ".dev\bun.lock.installed" >nul
+)
+
+rem --- Copy your settings aside before switching (keeps the newest 5 copies) -----------------
+for /f "delims=" %%t in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"') do set "STAMP=%%t"
+if exist "%APPDATA%\LensUI\" (
+    echo [Lens Live] Copying your settings to %APPDATA%\LensUI-backups\before-live-%STAMP%
+    robocopy "%APPDATA%\LensUI" "%APPDATA%\LensUI-backups\before-live-%STAMP%" /E /MAX:52428800 /R:0 /W:0 /NFL /NDL /NJH /NJS /NP >nul
+    powershell -NoProfile -Command "Get-ChildItem -Directory \"$env:APPDATA\LensUI-backups\" -Filter 'before-live-*' | Sort-Object Name -Descending | Select-Object -Skip 5 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue"
+)
+
+rem --- Build first, while the current Lens keeps running, so the switch takes seconds ----------
+rem (tauri dev below reuses this build. If Lens Live is already running its exe is locked and
+rem this step fails; tauri dev then finishes the build after the switch.)
+echo [Lens Live] Building (your current Lens keeps running; the first build takes a while)...
+cargo build --release --features admin --manifest-path src-tauri\Cargo.toml
+if errorlevel 1 echo [Lens Live] The early build didn't finish; Lens Live finishes it after the switch.
+
+rem --- Keep following the branch while Lens Live runs -----------------------------------------
+start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%CD%\tools\live\live-pull.ps1" -Repo "%CD%" -Branch "%BRANCH%"
+
+rem --- Close any running Lens (stable or Live) and free the dev port ---------------------------
+echo [Lens Live] Closing any running Lens...
+taskkill /F /IM lens-ui.exe >nul 2>&1
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":1420" ^| findstr "LISTENING"') do (
+    taskkill /F /PID %%a >nul 2>&1
+)
+
+rem Release-speed Rust (smooth enough to use all day), interface from the dev server.
+set "LENS_LIVE_BRANCH=%BRANCH%"
+set "LENS_ADMIN=1"
+echo [Lens Live] Starting Lens Live on %BRANCH%. Leave this window open; closing it closes Lens Live.
+call bun run tauri dev --release --features admin
+goto :end
+
+:nobranch
+echo [Lens Live] This folder isn't on a branch. Check out the release branch first, for example:
+echo     git switch release/0.7.2
+goto :fail
+
+:fail
+echo.
+echo [Lens Live] Something went wrong - see the messages above. Lens-Stable.bat starts your installed Lens.
+pause
+:end
+endlocal

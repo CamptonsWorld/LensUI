@@ -182,8 +182,26 @@ fn pubkey_configured(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+/// Set by tools/live/Lens-Live.bat: the branch this Lens Live follows (docs/plans/lens-live.md).
+pub const LIVE_ENV: &str = "LENS_LIVE_BRANCH";
+
+/// The branch Lens Live follows, when this Lens was started as Lens Live.
+pub fn live_branch() -> Option<String> {
+    live_branch_from(std::env::var(LIVE_ENV).ok())
+}
+
+/// Pure (unit-tested): a set, non-blank LENS_LIVE_BRANCH, trimmed.
+pub fn live_branch_from(v: Option<String>) -> Option<String> {
+    v.map(|b| b.trim().to_string()).filter(|b| !b.is_empty())
+}
+
 /// Checks GitHub Releases for a newer signed build. Never installs anything.
 pub async fn check(app: &AppHandle) -> UpdateStatus {
+    if let Some(branch) = live_branch() {
+        // Lens Live (docs/plans/lens-live.md): tools/live/live-pull.ps1 brings new commits in and the
+        // dev server shows them, so there is never an update to get or a restart to offer.
+        return status("up-to-date", &format!("Lens Live follows {branch}: new changes show up by themselves within a minute."));
+    }
     if !pubkey_configured(app) {
         // A build made from a clone of the repository follows origin/main (source_update.rs).
         if let Some(repo) = crate::source_update::repo_root() {
@@ -443,6 +461,11 @@ pub async fn install(app: &AppHandle) -> Result<String, String> {
 /// Background check for "notify"/"auto" modes, at most once a day. "notify" reports that an
 /// update is available; "auto" downloads and verifies it and reports it ready. Neither installs.
 pub fn start_background_check(app: AppHandle) {
+    if live_branch().is_some() {
+        // Lens Live keeps itself current (live-pull.ps1); the 30-minute main check would only
+        // offer to rebuild main beside it.
+        return;
+    }
     if !pubkey_configured(&app) && crate::source_update::repo_root().is_some() {
         start_source_check(app);
         return;
@@ -532,6 +555,13 @@ async fn tokio_sleep(secs: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_branch_needs_a_name() {
+        assert_eq!(live_branch_from(None), None);
+        assert_eq!(live_branch_from(Some("  ".into())), None);
+        assert_eq!(live_branch_from(Some(" release/0.7.2 ".into())), Some("release/0.7.2".into()));
+    }
 
     /// A stalled "is there an update?" request must end, or the hourly check never runs again.
     /// Long enough for a slow connection, short next to the hour between checks.
