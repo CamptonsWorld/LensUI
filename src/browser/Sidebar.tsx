@@ -14,7 +14,7 @@ import { SettingsNav } from "./settings/SettingsNav";
 import type { PaneId } from "./settings/panes";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
-import { avatar, hostOf, openTabFor, sidebarModel, tabLabel } from "./model";
+import { avatar, hostOf, openPinned, openTabFor, sidebarModel, tabLabel } from "./model";
 import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
@@ -613,6 +613,7 @@ export function Sidebar(props: Props) {
   const foldersShown = m.folders.filter((f) => !q || f.tabs.some(match) || f.folder.name.toLowerCase().includes(q));
   // Counts the pinned tiles too, so a pinned page on screen never reads "Tabs 0".
   const libOpen = props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes";
+  const pinnedOpen = openPinned(m.pinned, s.activeTab).filter(match);
   const tabCount = m.pinned.length + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
   // ---- Icons only: a narrow stack of tiles ----
@@ -885,6 +886,12 @@ export function Sidebar(props: Props) {
                 <div className="lb-lib-drawer" role="region" aria-label="Library" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); props.onClosePanel?.(); } }}>
                   {props.sheet.head}
                   <div className="lb-lib-drawer-body">{props.sheet.body}</div>
+                </div>
+              ) : null}
+              {/* With pinned tabs up in the tab row, the ones that are open also list here, first. */}
+              {props.pinsInRow && pinnedOpen.length ? (
+                <div className="lb-section lb-section-pinned" role="presentation" aria-label="Open pinned tabs">
+                  <Rows tabs={pinnedOpen} p={p} />
                 </div>
               ) : null}
               {sections.map((sec) => (

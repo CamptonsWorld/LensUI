@@ -31,6 +31,16 @@ export function sidebarModel(s: BrowserState): SidebarModel {
   return { pinned, folders, loose, count: tabs.length, awaiting: tabs.filter((t) => t.badge === "approve").length };
 }
 
+/**
+ * Pinned tabs that are open right now (loaded, or the page on screen). With the tab row on, pinned
+ * tabs live there as icons, so these also get a row at the top of the pane's Tabs list: an opened
+ * pinned site is never missing from the pane (2026-12-10, Campton: "the pinned tabs in browser,
+ * when opened, dont show in the left pane tabs"). A pinned tab that's asleep stays an icon only.
+ */
+export function openPinned(pinned: Tab[], activeTab: string | null | undefined): Tab[] {
+  return pinned.filter((t) => t.id === activeTab || t.life !== "sleeping");
+}
+
 /** Where a dragged tab lands: index among the space's tabs, plus target folder. */
 /** Where a dropped tab goes. `moving` is the dragged tab: the backend lists the space without it,
  *  so counting it here put a tab dragged rightwards one place past where it was dropped. */

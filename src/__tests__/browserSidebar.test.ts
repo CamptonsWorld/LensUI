@@ -188,3 +188,19 @@ describe("pinned site tiles stay when their page is open", () => {
     expect(src).toContain('${live && !active ? " is-live" : ""}');
   });
 });
+
+// 2026-12-10, Campton: "the pinned tabs in browser, when opened, dont show in the left pane tabs".
+// With the tab row on, an open pinned tab also gets a row in the pane's Tabs list; asleep ones don't.
+describe("open pinned tabs list in the pane", () => {
+  const { openPinned } = require("../browser/model") as typeof import("../browser/model");
+  const tab = (id: string, life: "live" | "sleeping") => ({ id, life, pinned: true }) as unknown as import("../browser/api").Tab;
+  test("loaded or on screen lists; asleep stays an icon", () => {
+    const pins = [tab("a", "sleeping"), tab("b", "live"), tab("c", "sleeping")];
+    expect(openPinned(pins, null).map((t) => t.id)).toEqual(["b"]);
+    expect(openPinned(pins, "c").map((t) => t.id)).toEqual(["b", "c"]);
+  });
+  test("the pane draws them above the other tabs when pins sit in the tab row", () => {
+    const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../browser/Sidebar.tsx"), "utf8") as string;
+    expect(src).toContain("props.pinsInRow && pinnedOpen.length");
+  });
+});
