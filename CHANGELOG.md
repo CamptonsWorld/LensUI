@@ -18,10 +18,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Top Bar: no tray arrow.** The small ^ that opened the Windows tray is off by default. Turn it
   back on in Settings › Dock & Bar › Top Bar › Tray key. With the Windows taskbar hidden, Quick
   Settings shows System tray › Show, so the tray stays one click away.
-
 ### Fixed
 - **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
   offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
+- **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
+  taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
+  showed. Only true fullscreen pauses them now.
 
 ## [0.7.0] - 2026-12-09
 
