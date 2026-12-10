@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
-  PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
+  PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Unlink2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
@@ -24,6 +24,10 @@ import type { CreateKind, Doc, TalkId } from "./workspace";
 import { domOrder, pickHow } from "./tabSelect";
 import { volumeMark } from "./tabTools";
 import { ICON } from "./chatIcons";
+import { canJoin, keepPairsTogether, members, moveAfter, paneRows, rowZone, tilePlace, tileStep, type PaneRow } from "./split";
+
+/** A tab's own hue for its row (from its site icon), as the --lb-tab-hue custom property. */
+const tabHue = (t: Tab) => ({ "--lb-tab-hue": avatar(t.url, t.title).hue }) as React.CSSProperties;
 
 export interface ChatRef {
   id: string;
@@ -78,6 +82,15 @@ interface Props {
   loading?: boolean;
   onToggleFolder(id: string): void;
   onDrop(tabId: string, beforeId: string | null, folder: string | null): void;
+  /** A tab dropped on the middle of another tab's row: open the two side by side, the dragged
+   *  tab on the half it was dropped on (docs/plans/tab-pairs.md). */
+  onPair?(dragged: string, target: string, side: "left" | "right"): void;
+  /** A tab dropped on the middle of a side by side row: it joins that split (up to four tabs). */
+  onJoin?(dragged: string, target: string): void;
+  /** Take one tab out of side by side; the others stay together while two or more are left. */
+  onUnpair?(tabId: string): void;
+  /** The tab being dragged anywhere in Lens Browser (the tab row too), so the pane can mark drops. */
+  dragging?: string | null;
   onOpenUrl(url: string, background?: boolean): void;
   onChat(id: string): void;
   onCollapse(): void;
@@ -190,10 +203,87 @@ function LensMark() {
   );
 }
 
-type RowProps = Props & { arm(): void; stack: boolean };
+type RowProps = Props & { arm(): void; stack: boolean; drag: React.MutableRefObject<string | null> };
 
-/** The pane tab being dragged (drag data can't be read until the drop). */
-let draggingTab: string | null = null;
+/** Clears every drop mark in the pane (the line or the pair wash under a dragged tab). */
+function clearDropMarks(from: Element | null | undefined) {
+  from?.closest(".lb-side")?.querySelectorAll<HTMLElement>("[data-drop]").forEach((el) => { delete el.dataset.drop; delete el.dataset.side; });
+}
+
+/** The tab drawn after `el` in the pane (what "drop below this row" goes before), or null. */
+function nextTabAfter(el: HTMLElement): string | null {
+  const rows = Array.from(el.closest(".lb-scroll")?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? []);
+  const own = new Set(Array.from(el.matches("[data-tab-id]") ? [el] : el.querySelectorAll<HTMLElement>("[data-tab-id]"), (x) => x.dataset.tabId));
+  let last = -1;
+  rows.forEach((r, i) => { if (own.has(r.dataset.tabId)) last = i; });
+  return rows[last + 1]?.dataset.tabId ?? null;
+}
+
+/** Drag handlers for a row in the pane: its top and bottom edges reorder (a line shows where),
+ *  its middle pairs the dragged tab with it. On a lone tab the half under the pointer washes and
+ *  is the side the dragged tab takes; on a side by side row (`split`) the whole row washes and the
+ *  tab joins it, while it has room. `ids` are the tabs the row already shows. The icons-only
+ *  pane draws no side by side rows, so there the middle doesn't pair. */
+function rowDrop(p: RowProps, ids: string[], folder: string | null, split: boolean) {
+  const where = (e: React.DragEvent<HTMLElement>, id: string | null) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const side = split ? "all" : e.clientX < r.left + r.width / 2 ? "left" : "right";
+    // Only a drag the pane knows about (from the pane or the tab row) pairs, so a pair never
+    // happens without its mark showing first.
+    const pair = !!id && !p.stack && (split ? !!p.onJoin && canJoin(id, ids) : !!p.onPair && !ids.includes(id));
+    return { zone: rowZone(e.clientY, r.top, r.height, pair), side };
+  };
+  const known = () => p.drag.current ?? p.dragging ?? null;
+  return {
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      e.preventDefault();
+      const id = known();
+      if (!id || ids.includes(id)) return;
+      e.stopPropagation();
+      const { zone, side } = where(e, id);
+      const el = e.currentTarget;
+      if (el.dataset.drop !== zone || el.dataset.side !== side) {
+        clearDropMarks(el);
+        el.dataset.drop = zone;
+        el.dataset.side = side;
+      }
+    },
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+      delete e.currentTarget.dataset.drop;
+      delete e.currentTarget.dataset.side;
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      const id = e.dataTransfer.getData("text/lens-tab");
+      const el = e.currentTarget;
+      const { zone, side } = where(e, known() === id ? id : null);
+      clearDropMarks(el);
+      p.drag.current = null;
+      p.onDragTab?.(null);
+      if (!id) return;
+      e.stopPropagation();
+      if (ids.includes(id)) return;
+      if (zone === "pair") {
+        p.arm();
+        return split ? p.onJoin?.(id, ids[0]) : p.onPair?.(id, ids[0], side === "left" ? "left" : "right");
+      }
+      // Dropped just below the row it already follows: it's in place, nothing moves (unless it
+      // is going into another folder, where it goes before the tab that follows it).
+      let to = zone === "after" ? moveAfter(id, nextTabAfter(el)) : { before: ids[0] };
+      if (!to) {
+        if ((p.view.state.tabs.find((t) => t.id === id)?.folderId ?? null) === folder) return;
+        const own = el.closest(".lb-scroll")?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`);
+        to = { before: own ? nextTabAfter(own) : null };
+      }
+      p.arm();
+      // Grouped by time or by site, the list sorts itself and a dragged tab would spring back to
+      // its group. A drag says you want your own order, so grouping turns off (Make it yours ›
+      // Group tabs turns it back on).
+      if (p.prefs && p.prefs.group !== "none") p.onPrefs?.({ group: "none" });
+      p.onDrop(id, to.before, folder);
+    },
+  };
+}
 
 /**
  * Where a tab dropped on `target` goes: before it when dropped on its top half, after it on its
@@ -224,7 +314,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       data-picked={picked || undefined}
       tabIndex={0}
       draggable
-      style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
+      style={tabHue(t)}
       className={`lb-tab${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
       onClick={(e) => {
         const how = pickHow(e);
@@ -244,35 +334,9 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       }}
       onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
       data-weight="light"
-      onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); e.dataTransfer.effectAllowed = "move"; draggingTab = t.id; p.onDragTab?.(t.id); }}
-      onDragEnd={() => { draggingTab = null; p.onDragTab?.(null); }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        // A line shows where the tab will land: above this one, or below it.
-        const el = e.currentTarget;
-        if (!draggingTab || draggingTab === t.id) { delete el.dataset.drop; return; }
-        const r = el.getBoundingClientRect();
-        el.dataset.drop = e.clientY > r.top + r.height / 2 ? "after" : "before";
-      }}
-      onDragLeave={(e) => { delete e.currentTarget.dataset.drop; }}
-      onDrop={(e) => {
-        const after = e.currentTarget.dataset.drop === "after";
-        delete e.currentTarget.dataset.drop;
-        const id = e.dataTransfer.getData("text/lens-tab");
-        if (!id) return;
-        // Dropped back on itself: nothing moves (the list behind would send it to the end).
-        e.stopPropagation();
-        if (id === t.id) return;
-        p.arm();
-        // The tabs as the pane draws them (split partners sit together, folders hold their own).
-        const list = e.currentTarget.closest(".lb-folder, .lb-tabs-zone") ?? e.currentTarget.parentElement;
-        const order = Array.from(list?.querySelectorAll<HTMLElement>(".lb-tab[data-tab-id]") ?? []).map((x) => x.dataset.tabId!);
-        // Grouped by time or by site, the list sorts itself and a dragged tab would spring back to
-        // its group. A drag says you want your own order, so grouping turns off (Make it yours ›
-        // Group tabs turns it back on).
-        if (p.prefs && p.prefs.group !== "none") p.onPrefs?.({ group: "none" });
-        p.onDrop(id, paneDropBefore(order, id, t.id, after), t.folderId ?? null);
-      }}
+      onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); e.dataTransfer.effectAllowed = "move"; p.drag.current = t.id; p.onDragTab?.(t.id); }}
+      onDragEnd={(e) => { p.drag.current = null; clearDropMarks(e.currentTarget); p.onDragTab?.(null); }}
+      {...rowDrop(p, [t.id], t.folderId ?? null, false)}
     >
       {active && !p.stack ? <span className="lb-tab-mark" aria-hidden /> : null}
       {active && p.loading ? <Loader2 size={16} className="lb-spin lb-dim" aria-label="Loading" /> : <Avatar url={t.url} title={t.title} />}
@@ -305,6 +369,100 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
         </>
       )}
     </div>
+  );
+}
+
+/** Two to four tabs open side by side, drawn as one row (docs/plans/tab-pairs.md): two as two
+ *  halves, three or four in a small grid laid out like the page (splitTiles). Click a part to open
+ *  it, drag a part out to take it out of side by side, drop another tab on the row to add it. */
+function SplitRow({ tabs, p, nested }: { tabs: Tab[]; p: RowProps; nested?: boolean }) {
+  const activeId = p.view.state.activeTab;
+  const n = tabs.length;
+  const on = tabs.some((t) => t.id === activeId);
+  const names = listNames(tabs.map(tabLabel));
+  // Separate takes one tab out: the one on screen, or the last. With two that ends the pair.
+  const out = tabs.find((t) => t.id === activeId) ?? tabs[n - 1];
+  const part = (t: Tab, i: number) => {
+    const active = t.id === activeId;
+    const label = tabLabel(t);
+    return (
+      <div
+        key={t.id}
+        role="tab"
+        data-tab-id={t.id}
+        data-half={tilePlace(n, i)}
+        aria-selected={active}
+        aria-label={`${label}, side by side, ${tilePlace(n, i)}`}
+        tabIndex={0}
+        draggable
+        data-weight="light"
+        style={tabHue(t)}
+        className={`lb-tab lb-pair-half${active ? " is-active" : ""}${t.life === "sleeping" && !active ? " is-sleeping" : ""}`}
+        onClick={() => p.onActivate(t.id)}
+        onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onActivate(t.id); }
+          if (e.key === "Delete") { p.arm(); p.onClose(t.id); }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            const all = Array.from(e.currentTarget.closest(".lb-scroll")?.querySelectorAll<HTMLElement>(".lb-tab") ?? []);
+            const parts = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>(".lb-pair-half") ?? []);
+            const k = tileStep(n, i, e.key);
+            const next = k !== null ? parts[k]
+              : e.key === "ArrowDown" ? all[all.indexOf(parts[parts.length - 1]) + 1]
+              : e.key === "ArrowUp" ? all[all.indexOf(parts[0]) - 1]
+              : all[all.indexOf(e.currentTarget) + (e.key === "ArrowRight" ? 1 : -1)];
+            next?.focus();
+          }
+        }}
+        onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/lens-tab", t.id); p.drag.current = t.id; p.onDragTab?.(t.id); }}
+        onDragEnd={(e) => { p.drag.current = null; clearDropMarks(e.currentTarget); p.onDragTab?.(null); }}
+      >
+        {active && p.loading ? <Loader2 size={16} className="lb-spin lb-dim" aria-label="Loading" /> : <Avatar url={t.url} title={t.title} />}
+        <span className="lb-tab-title">{label}</span>
+      </div>
+    );
+  };
+  return (
+    <div
+      role="group"
+      aria-label={`Side by side: ${names}`}
+      data-n={n}
+      className={`lb-pair${on ? " is-active" : ""}${nested ? " is-nested" : ""}`}
+      {...rowDrop(p, tabs.map((t) => t.id), tabs[0].folderId ?? null, true)}
+    >
+      {n === 2 ? <>{part(tabs[0], 0)}<span className="lb-pair-gap" aria-hidden />{part(tabs[1], 1)}</> : tabs.map(part)}
+      {p.onUnpair ? (
+        <button
+          data-weight="medium"
+          className="lb-icon-btn sm lb-pair-act"
+          aria-label={n === 2 ? `Separate ${names}` : `Take ${tabLabel(out)} out of side by side`}
+          data-tip="Separate"
+          onClick={(e) => { e.stopPropagation(); p.arm(); p.onUnpair!(out.id); }}
+        >
+          <Unlink2 size={12} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** A list of tabs as rows: the tabs of one side by side split are one row. The icons-only pane
+ *  keeps every tab its own tile. */
+function Rows({ tabs, p, nested }: { tabs: Tab[]; p: RowProps; nested?: boolean }) {
+  const rows: PaneRow<Tab>[] = p.stack ? tabs.map((tab) => ({ kind: "tab", tab })) : paneRows(tabs, p.view.state.splits);
+  const activeId = p.view.state.activeTab;
+  return (
+    <>
+      {rows.map((r) => (r.kind === "split"
+        ? <SplitRow key={r.tabs.map((t) => t.id).join("|")} tabs={r.tabs} p={p} nested={nested} />
+        : <TabRow key={r.tab.id} t={r.tab} active={r.tab.id === activeId} p={p} nested={nested} />))}
+    </>
   );
 }
 
@@ -381,9 +539,16 @@ export function Sidebar(props: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const flip = useRef<FlipCapture | null>(null);
   const arm = () => {
-    flip.current = captureFlip(listRef.current?.querySelectorAll(".lb-tab, .lb-folder-head"));
+    flip.current = captureFlip(listRef.current?.querySelectorAll(".lb-tab:not(.lb-pair-half), .lb-pair, .lb-folder-head"));
   };
-  const p: RowProps = { ...props, arm, stack };
+  const drag = useRef<string | null>(null);
+  const p: RowProps = { ...props, arm, stack, drag };
+  // A drag that ended anywhere (dropped elsewhere, released outside, cancelled with Esc) leaves no mark behind.
+  useEffect(() => {
+    if (props.dragging) return;
+    drag.current = null;
+    document.querySelectorAll<HTMLElement>(".lb-side [data-drop]").forEach((el) => { delete el.dataset.drop; delete el.dataset.side; });
+  }, [props.dragging]);
 
   // Find a tab: the funnel in the foot (or Ctrl Shift A) opens it above the list, with Lens's tab actions.
   const [find, setFind] = useState("");
@@ -398,7 +563,8 @@ export function Sidebar(props: Props) {
   // The page on screen always stays listed, whatever the filter says.
   const match = (t: Tab) => !q || t.id === s.activeTab || tabLabel(t).toLowerCase().includes(q) || hostOf(t.url).includes(q);
 
-  const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A side by side pair stays one row even when grouping would put its tabs apart.
+  const sections = useMemo(() => keepPairsTogether(tabSections(m.loose.filter(match), prefs.group, now), s.splits), [m.loose, prefs.group, now, q, s.splits]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
   const youRef = useRef<HTMLButtonElement>(null);
@@ -427,7 +593,7 @@ export function Sidebar(props: Props) {
   const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   const storeBadges = useStoreBadges();
 
-  const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
+  const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}|${(s.splits ?? []).map((x) => members(x).join("+")).join(",")}`;
   useLayoutEffect(() => {
     flip.current?.play({ mode: "move", duration: "base" });
     flip.current = null;
@@ -724,7 +890,7 @@ export function Sidebar(props: Props) {
               {sections.map((sec) => (
                 <div key={sec.id} className="lb-section" role="presentation">
                   {sec.label && prefs.group === "site" ? <div className="lb-section-label">{sec.label}</div> : null}
-                  {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
+                  <Rows tabs={sec.tabs} p={p} />
                 </div>
               ))}
               {props.lensTabs}
@@ -772,7 +938,7 @@ export function Sidebar(props: Props) {
                         </button>
                       );
                     })()}
-                    {shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />)}
+                    <Rows tabs={shown} p={p} nested />
                   </div>
                 );
               })}

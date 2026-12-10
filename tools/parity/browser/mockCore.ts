@@ -44,7 +44,34 @@ const extra: Record<string, (a: any) => any> = {
   browser_import_receipts: () => (globalThis as any).__lensImportReceipts ?? [],
   browser_import_undo: () => (globalThis as any).__lensBrowserView,
   shelf_add: () => "s9",
-  browser_split: () => (globalThis as any).__lensBrowserView,
+  // Split view like the core (model.rs): "with" pairs two tabs, "add" puts another in a split
+  // (up to four), "leave" takes one out and "close" ends a split, so drops in the left pane show
+  // their rows (docs/plans/tab-pairs.md).
+  browser_split: (a) => {
+    const g = globalThis as any;
+    const v = g.__lensBrowserView;
+    if (!v) return v;
+    const all = (x: any) => [x.left, x.right, ...(x.more ?? [])];
+    let splits: any[] = (v.state.splits ?? []).map((x: any) => ({ ...x, more: [...(x.more ?? [])] }));
+    const leave = (id: string) => {
+      splits = splits.flatMap((x) => {
+        if (!all(x).includes(id)) return [x];
+        const rest = all(x).filter((m) => m !== id);
+        return rest.length < 2 ? [] : [{ ...x, left: rest[0], right: rest[1], more: rest.slice(2) }];
+      });
+    };
+    if (a.action === "with" && a.tab && a.other) { leave(a.tab); leave(a.other); splits.push({ left: a.tab, right: a.other, ratio: 0.5, more: [] }); }
+    else if (a.action === "add" && a.tab && a.other) {
+      const sp = splits.find((x) => all(x).includes(a.tab));
+      if (!sp) splits.push({ left: a.tab, right: a.other, ratio: 0.5, more: [] });
+      else if (!all(sp).includes(a.other) && all(sp).length < 4) { leave(a.other); splits.find((x) => all(x).includes(a.tab)).more.push(a.other); }
+    }
+    else if (a.action === "leave" && a.tab) leave(a.tab);
+    else if (a.action === "close" && a.tab) splits = splits.filter((x) => !all(x).includes(a.tab));
+    else return v;
+    g.__lensBrowserView = { ...v, state: { ...v.state, splits } };
+    return g.__lensBrowserView;
+  },
   // Find and share: an address on the clipboard, so the address bar offers Paste and go.
   menu_clipboard_text: () => "tables.example/harbor-and-vine",
   browser_shield: () => ({ on: true, site: "", allowed: false, blocked: 0 }),
