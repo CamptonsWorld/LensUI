@@ -132,6 +132,27 @@
     "www.thesaurus.com": { "kind": "opens", "feature": "!bang shortcuts in the Lens Browser address bar (\"!yt cats\")", "when": "Only when you type that bang and press Enter" },
     "www.tiktok.com": { "kind": "opens", "feature": "!bang shortcuts in the Lens Browser address bar (\"!yt cats\")", "when": "Only when you type that bang and press Enter" },
     "www.urbandictionary.com": { "kind": "opens", "feature": "!bang shortcuts in the Lens Browser address bar (\"!yt cats\")", "when": "Only when you type that bang and press Enter" },
-    "www.wolframalpha.com": { "kind": "opens", "feature": "!bang shortcuts in the Lens Browser address bar (\"!yt cats\")", "when": "Only when you type that bang and press Enter" }
+    "www.wolframalpha.com": { "kind": "opens", "feature": "!bang shortcuts in the Lens Browser address bar (\"!yt cats\")", "when": "Only when you type that bang and press Enter" },
+    "ardia.dev": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "bun.sh": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "cider.sh": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "codeberg.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "fontsource.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "gitlab.com": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "goo.gle": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "lucide.dev": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "open-meteo.com": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "opencollective.com": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "react.dev": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "serde.rs": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "simpleicons.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "tauri.app": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "threejs.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "tokio.rs": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "vite.dev": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "www.nayuki.io": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "www.rust-lang.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "www.typescriptlang.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" },
+    "www.wikimedia.org": { "kind": "opens", "feature": "Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json)", "when": "Only when you press that project's card or row" }
   }
 }

@@ -477,6 +477,7 @@ export const ALL_PAGES: PageDef[] = [
       { id: "tester", label: "Tester Hub" },
       { id: "magic", label: "Magic (preview)", keywords: ["magic dashboard", "magic mouse", "magic button", "shelf notes", "studio", "preview"] },
       { id: "aboutlens", label: "About Lens", keywords: ["about lens", "version", "founder", "who made lens", "campton", "licence", "license", "source code"] },
+      { id: "credits", label: "Open source", keywords: ["credits", "open source", "thanks", "third party", "licences", "licenses", "libraries", "acknowledgements", "attribution", "roll the credits"] },
     ],
   },
 ];

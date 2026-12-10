@@ -6,7 +6,7 @@
   "description": "Lens — a calm, themeable desktop shell for Windows 10 and 11",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node tools/changelog/gen.mjs && node tools/gestures/fetch-model.mjs",
+    "prebuild": "node tools/changelog/gen.mjs && node tools/gestures/fetch-model.mjs && node tools/credits/gen.mjs --if-stale",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
@@ -21,7 +21,9 @@
     "parity:tester": "node tools/parity/tester/build.mjs && node tools/parity/tester/shoot.mjs",
     "parity:setup": "node tools/parity/build.mjs && node tools/parity/setup/shoot.mjs",
     "gen:whatsnew": "node tools/setup/whats-new.mjs",
-    "contrib:check": "node tools/contrib/check.mjs"
+    "contrib:check": "node tools/contrib/check.mjs",
+    "credits": "node tools/credits/gen.mjs",
+    "credits:check": "node tools/credits/gen.mjs --check"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",
