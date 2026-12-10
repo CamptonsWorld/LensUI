@@ -146,7 +146,8 @@ for (const scheme of ["dark", "light"]) {
         // The exhibits are the app's real surfaces, each a lazy chunk, so two budgets: the first
         // view, and the whole page after every exhibit has been scrolled into view.
         if (firstBytes > 1.2 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(firstBytes / 1024)} KB on first load > 1.2 MB`);
-        if (bytes > 2.2 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(bytes / 1024)} KB with everything loaded > 2.2 MB`);
+        // 2.2 MB to 2.3 MB in 0.7.1 (Campton, 2026-12-10): the phone demo runs Lens Mobile's new look.
+        if (bytes > 2.3 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(bytes / 1024)} KB with everything loaded > 2.3 MB`);
         for (const h of await page.$$eval("a[href], img[src], link[href], script[src], iframe[src]", (els) => els.map((e) => e.href || e.src))) {
           if (h.startsWith(base)) links.add(h.split("#")[0]);
         }
