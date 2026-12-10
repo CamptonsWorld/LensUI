@@ -86,3 +86,122 @@ export function ratioKey(key: string, ratio: number): number | null {
     default: return null;
   }
 }
+
+// ---- Pairing in the left pane (docs/plans/tab-pairs.md) ----
+// Drop a tab on the middle of another tab's row and the two open side by side; the top and
+// bottom edges of the row still reorder. A pair is drawn as one row with two halves.
+
+/** Where on a tab row a dragged tab is: the top edge (before), the bottom edge (after) or the
+ *  middle (pair). Each edge is a quarter of the row, never less than 6 px. With `pair` off (the
+ *  icons-only pane, a full split, a row the tab can't join) the row only reorders: its top half
+ *  is before, its bottom half after. */
+export function rowZone(clientY: number, top: number, height: number, pair = true): "before" | "pair" | "after" {
+  if (!pair) return clientY < top + height / 2 ? "before" : "after";
+  const edge = Math.max(6, height / 4);
+  if (clientY < top + edge) return "before";
+  if (clientY > top + height - edge) return "after";
+  return "pair";
+}
+
+/** The pair made by dropping `dragged` on `target`: the half of the row it was dropped on is
+ *  the side it takes. Null when it's the same tab. */
+export function pairOnRow(dragged: string, target: string, side: "left" | "right"): { left: string; right: string } | null {
+  if (!dragged || !target || dragged === target) return null;
+  return side === "left" ? { left: dragged, right: target } : { left: target, right: dragged };
+}
+
+/** Whether `dragged` can join the split drawn as a row of `row` tabs: not one of them, and the
+ *  split still has room (SPLIT_MAX_TABS). */
+export function canJoin(dragged: string, row: string[]): boolean {
+  return !!dragged && !row.includes(dragged) && row.length < SPLIT_MAX_TABS;
+}
+
+/** "Put `id` just after a tab", where `next` is the tab that follows that one: move it before
+ *  `next`. Null when `id` already is `next`, so there is nothing to move (moving a tab before
+ *  itself would send it to the end of the list). */
+export function moveAfter(id: string, next: string | null): { before: string | null } | null {
+  return next === id ? null : { before: next };
+}
+
+/** Where "just after `target`" puts `id` in its space's list: before the tab that follows
+ *  `target`. When `id` already is that tab it stays put (null), unless it is going into a
+ *  different folder, where it goes before the tab that follows it instead. */
+export function placeAfter(s: BrowserState | null | undefined, id: string, target: string, folder: string | null): { before: string | null } | null {
+  const next = tabAfter(s, target);
+  if (next !== id) return { before: next };
+  const own = s?.tabs.find((t) => t.id === id)?.folderId ?? null;
+  return own === folder ? null : { before: tabAfter(s, id) };
+}
+
+export type PaneRow<T> = { kind: "tab"; tab: T } | { kind: "split"; tabs: T[] };
+
+/** The rows for a list of tabs: the tabs of one split (two to four) become one row, drawn where
+ *  the earliest of them sits, in the split's own order (left, right, then the extras). A tab
+ *  whose split mates are all in other lists stays a row of its own. */
+export function paneRows<T extends { id: string }>(tabs: T[], splits: Split[] | undefined): PaneRow<T>[] {
+  const byId = new Map(tabs.map((t) => [t.id, t]));
+  const done = new Set<string>();
+  const rows: PaneRow<T>[] = [];
+  for (const t of tabs) {
+    if (done.has(t.id)) continue;
+    const sp = (splits ?? []).find((x) => members(x).includes(t.id));
+    const here = sp ? members(sp).map((id) => byId.get(id)).filter((x): x is T => !!x && !done.has(x.id)) : [];
+    if (here.length >= 2) {
+      here.forEach((x) => done.add(x.id));
+      rows.push({ kind: "split", tabs: here });
+    } else {
+      done.add(t.id);
+      rows.push({ kind: "tab", tab: t });
+    }
+  }
+  return rows;
+}
+
+/** The tab after `id` in its space's order (what "put it just after this tab" goes before), or null. */
+export function tabAfter(s: BrowserState | null | undefined, id: string): string | null {
+  const t = s?.tabs.find((x) => x.id === id);
+  if (!s || !t) return null;
+  const list = s.tabs.filter((x) => x.spaceId === t.spaceId && !x.archivedMs).sort((a, b) => a.order - b.order);
+  return list[list.findIndex((x) => x.id === id) + 1]?.id ?? null;
+}
+
+/** Grouped lists (by site or by when you last used them) can put the tabs of one split in
+ *  different groups: the later ones move up beside the earliest one, so a split stays one row. */
+export function keepPairsTogether<T extends { id: string }, S extends { tabs: T[] }>(groups: S[], splits: Split[] | undefined): S[] {
+  if (!splits?.length) return groups;
+  const where = new Map<string, number>();
+  groups.forEach((g, i) => g.tabs.forEach((t) => where.set(t.id, i)));
+  const out = groups.map((g) => ({ ...g, tabs: [...g.tabs] }));
+  for (const sp of splits) {
+    const ids = members(sp).filter((id) => where.has(id));
+    if (ids.length < 2) continue;
+    const keep = Math.min(...ids.map((id) => where.get(id)!));
+    for (const moving of ids) {
+      const from = where.get(moving)!;
+      if (from === keep) continue;
+      const [tab] = out[from].tabs.splice(out[from].tabs.findIndex((t) => t.id === moving), 1);
+      // Just after the last tab of this split already in the group it joins.
+      let at = -1;
+      out[keep].tabs.forEach((t, i) => { if (ids.includes(t.id)) at = i; });
+      out[keep].tabs.splice(at + 1, 0, tab);
+      where.set(moving, keep);
+    }
+  }
+  return out.filter((g) => g.tabs.length);
+}
+
+/** Where tab `i` of a split of `n` sits on the page (and in its pane row), in words for screen
+ *  readers: two side by side, three with two stacked on the right, four in a grid (splitTiles). */
+export function tilePlace(n: number, i: number): string {
+  if (n <= 2) return i === 0 ? "left" : "right";
+  if (n === 3) return ["left", "top right", "bottom right"][i] ?? "right";
+  return ["top left", "top right", "bottom left", "bottom right"][i] ?? "right";
+}
+
+/** Arrow keys inside a split's pane row: the index of the part the key moves to, or null when
+ *  the key leaves the row (up and down past its edge, left and right go on through the list). */
+export function tileStep(n: number, i: number, key: string): number | null {
+  if (key === "ArrowDown") return n === 4 && i < 2 ? i + 2 : n === 3 && i === 1 ? 2 : null;
+  if (key === "ArrowUp") return n === 4 && i >= 2 ? i - 2 : n === 3 && i === 2 ? 1 : null;
+  return null;
+}

@@ -96,7 +96,8 @@
     ws.binaryType = "arraybuffer";
     ws.onmessage = function (ev) {
       if (typeof ev.data === "string") {
-        var m = JSON.parse(ev.data);
+        var m;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === "challenge") {
           // One challenge per connection: a second one would restart the counters under the same key.
           if (skey || !/^[0-9a-f]{32}$/.test(m.c)) return;
@@ -1042,9 +1043,23 @@
   } else {
     showPairing();
   }
+  // Back from the lock screen or another app. A phone that slept or changed Wi-Fi often keeps a
+  // socket that still says "open" but reaches nothing (the PC never answers pings), so after a long
+  // time away start a fresh connection rather than showing "Connected" over a dead one.
+  var hiddenAt = 0;
+  var STALE_AFTER = 45000;
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && dev && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
-    if (document.visibilityState === "visible") { frameAsked = 0; askFrame(); }
+    if (document.visibilityState !== "visible") { hiddenAt = Date.now(); return; }
+    var away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (dev && ws && ws.readyState === 1 && away > STALE_AFTER) {
+      ws.onclose = null;
+      try { ws.close(); } catch (e) { /* already gone */ }
+      ws = null;
+    }
+    if (dev && (!ws || ws.readyState > 1)) { retry = 0; clearTimeout(later.h); connect(); }
+    frameAsked = 0;
+    askFrame();
   });
 
   // For the screenshot harness and tests only (no effect on a real connection).

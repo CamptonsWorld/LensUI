@@ -2776,7 +2776,7 @@ export interface LensMagicContext {
  * Rust: `magic::LensTargetInput`
  */
 export interface LensTargetInput {
-  /** "dockItem" | "shelfItem" | "notification" */
+  /** "dockItem" | "shelfItem" | "notification" | "fileItem" | "folderItem" */
   kind: string;
   id: string;
   label: string;
@@ -6047,6 +6047,12 @@ export interface TopBarConfig {
    * while Windows' "Transparency effects" is off, whatever this says.
    */
   pointerHalo: boolean;
+  /**
+   * The small ^ key that shows the Windows taskbar's tray for a few seconds. OFF by default
+   * (2026-12-09): the bar stays clean. Way back: this switch in Settings › Dock & Bar ›
+   * Top Bar, and Quick Settings › "System tray" › Show, which peeks the tray without it.
+   */
+  showTrayKey: boolean;
   /**
    * Retired with the old Dashboard window (2026-12-06): Home lives in Lens Browser's new tab.
    * Kept, and ignored, so older config files still load.

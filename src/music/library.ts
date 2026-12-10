@@ -20,6 +20,8 @@ export interface LibAlbum { key: string; album: string; artist: string; songs: L
 export interface LibArtist { key: string; name: string; songs: LibSong[]; albums: LibAlbum[]; plays: number; lastMs: number; art: string | null }
 
 const norm = (s: string) => s.trim().toLowerCase();
+/** Library matching: trimmed, lower case. */
+export const libNorm = norm;
 export const songKey = (title: string, artist: string) => `${norm(title)}\u0000${norm(artist)}`;
 export const albumKey = (album: string, artist: string) => `${norm(album)}\u0000${norm(mainArtist(artist))}`;
 /** The first credited artist: "A, B & C" files under A. */

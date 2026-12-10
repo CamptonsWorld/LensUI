@@ -1,6 +1,6 @@
 // Magic right-click window scenes on a mock desktop: ?scene=<name>&preset=<pack>
 // Scenes: selection link image file window desktop dockItem ask approval confirm flip card
-//         lensMenu lensRowFocus lensPanned (the "Lens ›" row in a Lens right-click menu)
+//         lensMenu lensRowFocus (the Lens section of a Lens right-click menu)
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -152,7 +152,7 @@ function BarCardScene({ bar, advanced }: { bar: object; advanced: boolean }) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
-const lensScenes = ["lensMenu", "lensRowFocus", "lensPanned"];
+const lensScenes = ["lensMenu", "lensRowFocus"];
 if (barScenes[scene]) {
   root.render(
     <Desktop cursor={[272, 112]} box={[252, 136]}>
@@ -186,7 +186,6 @@ if (barScenes[scene]) {
       <LensContextMenu
         at={{ x: 408, y: 100 }}
         item={{ kind: "shelfItem", id: "s1", label: "Calm technology — principles", path: null }}
-        initialPanned={scene === "lensPanned"}
         onClose={() => {}}
         actions={[
           { id: "use", label: "Use as context", icon: icon(Check), onSelect: () => {} },
@@ -197,7 +196,7 @@ if (barScenes[scene]) {
       />
     </Desktop>,
   );
-  if (scene === "lensRowFocus") setTimeout(() => document.querySelector<HTMLElement>(".lens-pan-row")?.focus(), 50);
+  if (scene === "lensRowFocus") setTimeout(() => document.querySelector<HTMLElement>("[data-lens-row]")?.focus(), 50);
 } else if (scene === "card") {
   root.render(
     <div style={{ padding: 16, background: "var(--lens-bg-base)", minHeight: "100%" }}>

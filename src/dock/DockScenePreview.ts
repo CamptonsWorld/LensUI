@@ -20,6 +20,9 @@ interface PreviewProps {
   /** Show what the real Dock does on top of its shape: the music card with its sound glow over
    *  the playing app, and the soft orange glow of an app asking for attention. On by default. */
   features?: boolean;
+  /** Draw the screen as the stand-in wallpaper the material thumbnails use (DockFinishPreview.css
+   *  › .dfp-wall), so style, material and rim cards sit on the same desktop. Off by default. */
+  wallpaper?: boolean;
 }
 
 /** The Dock's attention colour (DockSurface.css › --dock-attention). */
@@ -29,7 +32,7 @@ const ATTENTION = "var(--lens-attention, #f7630c)";
  * A miniature screen with the dock drawn in the given style. Pure CSS shapes, so it follows the active
  * theme tokens (ink, border, elevated surface) automatically.
  */
-export const DockScenePreview: React.FC<PreviewProps> = ({ styleId, accent = "var(--lens-accent, #60a5fa)", alignment = "center", height = 64, showWindow = true, features = true }) => {
+export const DockScenePreview: React.FC<PreviewProps> = ({ styleId, accent = "var(--lens-accent, #60a5fa)", alignment = "center", height = 64, showWindow = true, features = true, wallpaper = false }) => {
   const id: DockStyleId = normalizeDockStyle(styleId);
   const ink = (a: number) => `rgb(var(--lens-ink) / ${a})`;
   const icons = [accent, "#60a5fa", "#1db954", "#fbbf24", "#f472b6"];
@@ -180,9 +183,10 @@ export const DockScenePreview: React.FC<PreviewProps> = ({ styleId, accent = "va
     "div",
     {
       "aria-hidden": true,
+      className: wallpaper ? "dfp-wall" : undefined,
       style: {
         position: "relative", width: "100%", height, borderRadius: 8, overflow: "hidden",
-        background: `linear-gradient(160deg, ${ink(0.07)}, ${ink(0.02)})`,
+        background: wallpaper ? undefined : `linear-gradient(160deg, ${ink(0.07)}, ${ink(0.02)})`,
         border: `1px solid ${ink(0.1)}`,
       },
     },

@@ -60,6 +60,10 @@ Lens Browser window ("browser")                    one native window
   the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
 * **Split view**: two tabs side by side. Drag a tab onto the page, or Ctrl+Shift+S; Ctrl+Shift+X
   swaps. The pages are two native webviews; the frame draws the divider in the gap between them.
+  In the left pane, drop a tab on the middle of another tab to pair them (the half you drop on is
+  the side it takes; the row's top and bottom edges still reorder). A pair is one row with two
+  halves: click a half to open it, drop another tab on the row to add it (up to four, drawn as a
+  small grid), drag one out or press Separate to take it out (the others stay side by side).
 * **The approval card shows a drawing, not a screenshot.** Lens Browser asks with the shared
   approval card (the same one as Command, voice and the Dock). For a click it draws the element
   from its own label and colours, measured live, and lists the form's fields; payments, messages

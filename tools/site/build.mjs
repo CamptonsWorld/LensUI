@@ -1,5 +1,5 @@
 // Builds the GitHub Pages site into docs/site/: Home (live demo windows), Docs (with search),
-// Download and Testers, plus redirects from the old Features/Try/Vision/Changelog URLs.
+// Download, Testers, Feedback and Build, plus redirects from the old Features/Try/Vision/Changelog URLs.
 //
 //   node tools/site/build.mjs              full build
 //   node tools/site/build.mjs --data-only  just docs/site/data/packs.json (for tools/media/record.mjs)
@@ -22,6 +22,8 @@ import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES } from "./content/features.mjs";
 import { feedbackPage } from "./content/feedback.mjs";
 import { forumPage, chatPage } from "./content/community.mjs";
+import { buildPage } from "./content/build.mjs";
+import { people as contributorsFrom } from "../contrib/contributors.mjs";
 import { createRequire } from "node:module";
 const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
 
@@ -187,6 +189,9 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   const src = join(root, "src-tauri/src/mobile/page");
   rmSync(join(site, "mobile"), { recursive: true, force: true });
   for (const f of ["seal.js", "mobile.js", "mobile.css", "icon.svg"]) { mkdirSync(join(site, "mobile"), { recursive: true }); copyFileSync(join(src, f), join(site, "mobile", f)); }
+  // The exhibit's style sheet goes out without its comments: the home page loads it, and its
+  // budget is 2.3 MB with everything loaded (tools/site/check.mjs).
+  writeFileSync(join(site, "mobile/mobile.css"), readFileSync(join(src, "mobile.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s*\n/g, "\n"));
   const icons = Object.fromEntries(["firefox", "explorer", "spotify", "vscodium", "discord", "steam", "lens-browser", "lens-notes"].map((id) => [id, "data:image/svg+xml;base64," + readFileSync(join(site, "media/icons", `${id}.svg`)).toString("base64")]));
   writeFileSync(join(site, "mobile/demo.js"), `window.__lensDemoIcons = ${JSON.stringify(icons)};\n` + readFileSync(join(here, "mobile-demo.js"), "utf8"));
   const html = readFileSync(join(src, "index.html"), "utf8")
@@ -250,6 +255,11 @@ ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues
 const FORUM_LIVE = /^https:\/\/[a-z0-9.-]+$/.test(process.env.LENS_FORUM_SERVER ?? "");
 write("forum.html", page({ title: "Lens Forum", desc: FORUM_LIVE ? "Lens Forum, the Lens community: ask, answer, show your desk and share looks." : "A preview of Lens Forum, the Lens community inside Lens. Not open yet: the real window with sample topics.", path: "forum.html", body: forumPage({ live: FORUM_LIVE }), scripts: ["js/community.js"] }));
 write("chat.html", page({ title: "Lens Chat", desc: "Lens Chat comes with Lens: chat with characters you name, in 25 themes you can make your own.", path: "chat.html", body: chatPage(), scripts: ["js/community.js"] }));
+
+// Build: change Lens with your own AI (docs/BUILD_WITH_AI.md). Contributors from the history.
+let contributorLog = "";
+try { contributorLog = execFileSync("git", ["-C", root, "log", "--use-mailmap", "--format=%H%x00%aN%x00%aE%x00%as%x00%s%x00%B%x1e"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }); } catch { console.warn("[site] no git history; the Build page lists no contributors"); }
+write("build.html", page({ title: "Build Lens", desc: "Change Lens with your own AI, send it in, and get credit in the next release.", path: "build.html", body: buildPage({ contributors: contributorsFrom(contributorLog) }) }));
 
 write("404.html", page({ title: "Not found", desc: "Page not found.", path: "404.html", body: `<div class="inner" style="padding:96px 24px"><h1>Not here.</h1><p class="lede">That page doesn't exist. Try the <a href="./">home page</a>, the <a href="docs/">docs</a>, or press <kbd>/</kbd> to ask the Guide.</p></div>` }));
 writeFileSync(join(site, ".nojekyll"), "");

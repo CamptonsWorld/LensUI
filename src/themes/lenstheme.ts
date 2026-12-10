@@ -49,6 +49,10 @@ export interface LensThemeFile {
    * `chat.*` for the Lens Chat look. Opened in Lens Studio as a draft; values are checked one by one.
    */
   desk?: { v: 1; values: Record<string, unknown> };
+  /** Who made it, under which licence, and which AI helped: read with readCredit (src/contrib/credit.ts). Never applied to settings. */
+  by?: string | { name?: string; lensId?: string; url?: string };
+  licence?: string;
+  madeWith?: string;
 }
 
 /** A theme file made from the desktop: it always has the desktop part. */

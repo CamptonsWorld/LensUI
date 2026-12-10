@@ -37,6 +37,7 @@ import { ACCENT_CHROMA_MIN, ACCENT_STRENGTHS, chroma, normalizeAccentStrength, p
 import { textTokensFor, TEXT_TOKENS } from "../themes/contrastAudit";
 import { AccentStrengthPreview } from "./AccentStrengthPreview";
 import { DockFinishPicker } from "../dock/DockFinishPicker";
+import { DockStylePicker } from "../dock/DockStylePicker";
 import { openStudioOn } from "../studio/editor/bridge";
 import { DOCK_EDGES, DOCK_FINISHES } from "../dock/finishes";
 import { FILE_ICON_CHOICES, normalizeFileIcons } from "../icons/fileIcons";
@@ -812,17 +813,20 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
     <>
       {/* ===== a. Current theme: always the first thing on the page ===== */}
       {!hideHero && <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyPack} />}
-      {/* ===== Dock finish: what the Dock is made of, right under the theme (Campton, 2026-12-01) ===== */}
-      <section className="tux-block" aria-label="Dock material" data-guide-id="appearance.dockFinish">
+      {/* ===== The Dock's look, right under the theme (Campton, 2026-12-01): its style (shape), then
+          what it is made of and its rim. Styles joined the material here on 2026-12-09. Simple mode
+          shows the same pickers as a card above this page, so it is left out there. ===== */}
+      {!hideHero && <section className="tux-block" aria-label="Dock style and material" data-guide-id="appearance.dockFinish">
         <div className="tux-block-head">
-          <div className="tux-h2">Dock material</div>
+          <div className="tux-h2">Dock style and material</div>
           <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={() => onOpenTab("dock")}>
             More Dock options
           </button>
         </div>
-        <div className="tux-help">What the Dock is made of and the rim around it. Works with any Dock style.</div>
-        <DockFinishPicker config={config} updateConfig={updateConfig} />
-      </section>
+        <div className="tux-help">The shape of your Dock, what it is made of, and the rim around it. Any material goes with any style.</div>
+        <DockStylePicker config={config} updateConfig={updateConfig} heading />
+        <DockFinishPicker config={config} updateConfig={updateConfig} heading />
+      </section>}
       {noFrameColours && (
         <div className="cc-card" role="note">
           <div className="cc-label">

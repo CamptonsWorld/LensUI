@@ -148,7 +148,7 @@ export const MagicSurface: React.FC<{ initial?: MagicInitial }> = ({ initial }) 
       .catch(quiet);
   }, [preview]);
 
-  // A row already picked in a Lens menu's "Lens ›" panel (src/magic/LensPan.tsx): run it once
+  // A row already picked in a Lens menu's Lens section (src/magic/LensSection.tsx): run it once
   // the rows for this open are known. Dropped if it doesn't turn up within two seconds.
   const pendingRun = useRef<{ id: string; seq: number; until: number } | null>(null);
 

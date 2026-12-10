@@ -441,9 +441,12 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // learn_page.js only once Languages turns something on (docs/plans/language-learning.md, next waves).
     // 2026-12-08: 290 KB to 292 KB for lens_browser_console (the console ring and a preview of logged values
     // that never runs a getter or walks a big object; docs/plans/browser-build-loop-tools.md).
+    // 2026-12-07: line endings are normalised when composing, so a Windows checkout measures the same.
+    assert!(!s.contains('\r'), "no CRLF in the composed script");
     // 2026-12-09: 292 KB to 307 KB for the Lens orb in YouTube's player controls and its list
-    // (site_actions.js, built from DOM nodes because YouTube enforces Trusted Types; docs/plans/youtube-orb.md).
-    assert!(s.len() < 307_000, "tab script stays small: {}", s.len());
+    // (site_actions.js, built from DOM nodes because YouTube enforces Trusted Types; docs/plans/youtube-orb.md),
+    // then to 310 KB for the right-click menu built without innerHTML (page_agent.js setMarkup; context-menu.md §7).
+    assert!(s.len() < 310_000, "tab script stays small: {}", s.len());
 }
 
 #[test]

@@ -7,12 +7,46 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
 ### Added
 - **Website: Forum and Chat.** Two new tabs on the site.
   The Forum page is the same forum as in the app: once the Lens server is live and the site is built
   with its address, people read and post there, signed in with a Lens ID kept in their browser. Until
   then it is a preview on sample topics that calls no server. Chat shows the real Lens Chat with
   sample character chats and its looks.
+- **Richer Lens Music album pages and lists.** Album pages show the genre, how long ago it came out
+  and the length, with Play on Spotify (when connected) or Open in the app it plays in, and Add to
+  put the whole album in a playlist. Lists get find and sort, a "…" menu on every song, the moving
+  bars on the song playing now, and featured artists under a track's title. Pins show their cover,
+  the side column can show the lyrics beside any page, and Alt+Left/Right or the mouse's side
+  keys go back and forward.
+- **The now-playing box in Lens Music is clickable.** The box takes you to the playing song; the
+  album and artist names under the title open their pages.
+- **Build Lens with your own AI.** A guide (docs/BUILD_WITH_AI.md and the site's Build page) for
+  adding to Lens with the AI you already use: fork, make the change, run `bun run contrib:check`,
+  and open a pull request. Contributors are credited in CONTRIBUTORS.md, and shared looks, desks
+  and plugins can carry who made them. A check on every pull request runs the same steps.
+- **Pair tabs in Lens Browser.** Drop a tab on another tab in the side pane to show the two side
+  by side.
+- **Lens in YouTube's player.** A Lens button in YouTube's player controls opens the video's
+  transcript, downloads and more.
+
+### Changed
+- **Dock styles in Appearance.** Settings › Appearance now shows the eight Dock styles (Floating,
+  Slim, Taskbar, Studio, Minimal, Split, Islands, Unified) right above the Dock materials, in
+  Simple and Advanced, as one "Dock style and material" card. Each style is a small Dock on a
+  wallpaper with a line saying what it is; materials and rims sit six to a row. Dock & Bar shows
+  the same style cards. Not yet checked on a real PC.
+- **Top Bar: no tray arrow.** The small ^ that opened the Windows tray is off by default. Turn it
+  back on in Settings › Dock & Bar › Top Bar › Tray key. With the Windows taskbar hidden, Quick
+  Settings shows System tray › Show, so the tray stays one click away.
+- **Lens Mobile looks like the rest of Lens.** Matte raised keys, recessed fields, fill-bar sliders,
+  the real Lens mark and Lens's own motion on every phone screen, and it reconnects by itself after
+  the phone sleeps. The website phone and the README picture show the same.
+- **Right-click menus end with Lens.** The Dock, launcher, desktop row and Shelf menus end with
+  the Lens section.
+- **Tours and tips match your Dock.** They wear your Dock's material and raised keys.
 
 ### Fixed
 - **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
@@ -20,6 +54,26 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
   taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
   showed. Only true fullscreen pauses them now.
+- **Lens Music in the installed app now looks like it was designed.** The app loaded Music's layout
+  fixes before its base styles, so the player bar overlapped the heart, the corners didn't match
+  Windows' rounding and the window buttons sat off. Fixed for good, plus: no swatches behind
+  Shuffle and Repeat, window buttons 16 px from the edge, the Lens orb tucked into the corner, hover
+  on every left-pane row, and pages, lists and side columns that glide in.
+- **Lens Browser's right-click menu always shows.** On selected text, and on sites like YouTube
+  and Google, a right-click could open no menu at all. Now a menu always opens, and it no longer
+  closes by itself as it appears.
+- Quick settings says when it can't read your screens' brightness instead of "Reading your screens…" forever, and its volume bars use your accent colour.
+- Overview puts apps with one window side by side, so every window fits on screen.
+- Snip's messages sit over the picture, not the side panel, and a save names the file instead of its whole path.
+- Settings summary tiles show full names like "Animation effects" on narrow windows.
+- Setup says widgets are an early preview that appears after you turn on Tester mode, instead of pointing at a page you couldn't see.
+- Lens Browser's Most used tiles read "stripe" or "ycombinator", not "dashboard.…", and Gmail, Docs and sites on GitHub Pages each keep their own name.
+- Plainer labels: Task Manager, Your PC, How your PC is doing.
+
+### Removed
+- **No play counts in Lens Music's library.** Songs, Home's most played, an artist's top songs and
+  album track lists no longer show "N plays" or when you last played a song. Recent still says
+  where and when.
 
 ## [0.7.0] - 2026-12-09
 

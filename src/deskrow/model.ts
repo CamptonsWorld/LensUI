@@ -6,6 +6,8 @@
 // person pinned to stay on the desktop. Pins are paths in config.func.desktopRowPins.
 import type { LensConfig } from "../types/lens";
 import { kindOf, type DItem } from "../surfaces/desktop/organiseModel";
+import type { DesktopItemLike } from "../utils/desktopGroups";
+import type { LensItem } from "../magic/lensPanModel";
 
 export type RowKind = "folders" | "apps" | "images" | "documents" | "other";
 
@@ -149,3 +151,8 @@ export function pinsWidth(n: number, origin: { x: number; y: number }, viewH: nu
   return Math.max(...r.map((p) => p.x + p.w)) + ROW_MARGIN;
 }
 
+/** What the menu's Lens section acts on: an app for a shortcut or program, else the file or folder. */
+export function lensItem(it: DesktopItemLike): LensItem {
+  const app = !it.isDir && (it.isShortcut || /^(exe|lnk|url|appref-ms)$/i.test(it.ext.replace(/^\./, "")));
+  return { kind: it.isDir ? "folderItem" : app ? "dockItem" : "fileItem", id: it.path, label: it.name, path: it.path };
+}

@@ -252,7 +252,10 @@ impl Engine {
         if changes.is_empty() {
             return Err("No changes given.".into());
         }
-        if changes.len() > 100 {
+        // The 100-change limit counts real changes (no-ops dropped, below): a saved look lists
+        // every look setting, most already set, and a look with more than 100 of them must
+        // still restore. The input itself is capped so a huge batch is refused early.
+        if changes.len() > 1000 {
             return Err("At most 100 changes at once.".into());
         }
         let mut cache: BTreeMap<&str, Value> = BTreeMap::new();
@@ -293,6 +296,9 @@ impl Engine {
         }
         if out.is_empty() {
             return Err("Everything is already set that way.".into());
+        }
+        if out.len() > 100 {
+            return Err("At most 100 changes at once.".into());
         }
         Ok(Plan { changes: out, capabilities: caps.into_iter().collect(), risk, reversible })
     }

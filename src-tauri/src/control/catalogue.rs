@@ -219,6 +219,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("topBar.autoHide", "Top bar auto-hide", "When the top bar hides.", r#"{"enum":["overlap","never","always"]}"#),
     ("topBar.height", "Top bar height", "Height of the top bar in pixels.", r#"{"minimum":24,"maximum":64}"#),
     ("topBar.pointerHalo", "Pointer halo", "A see-through ring at the pointer where clicks pass through the top bar. Never shown while Windows' transparency effects are off.", "{}"),
+    ("topBar.showTrayKey", "Tray key", "A small ^ at the right of the top bar that shows the Windows tray icons for a few seconds. Off by default; Quick settings has the same Show button.", "{}"),
     ("topBar.orbOpensHome", "Orb opens Home (retired)", "Retired with the old Dashboard window: ignored. The Lens orb always opens Lens Browser, and Home is its new tab.", "{}"),
     ("topBar.homeFullScreen", "Full-screen Home (retired)", "Retired with the old Dashboard window: ignored. Home is Lens Browser's new tab.", "{}"),
     ("windowControls.style", "Window button style", "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots, pills, or Windows-style (Lens leaves Windows' own buttons on other apps).", r#"{"enum":["traffic-classic","traffic-muted","minimal-dots","accent-pills","caption"]}"#),

@@ -29,7 +29,7 @@ import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitVie
 import { FindBar, useFinder } from "./FindBar";
 import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 import { QrPopover } from "./QrPopover";
-import { clampRatio, members, pairFor, splitOf, splitTiles, SPLIT_MAX_TABS, type Rect } from "./split";
+import { clampRatio, members, pairFor, pairOnRow, placeAfter, splitOf, splitTiles, SPLIT_MAX_TABS, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
@@ -2452,8 +2452,43 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           loading={nav.loading}
           onToggleFolder={(id) => void apply(folderToggle(id))}
           onDrop={(id, before, folder) => {
-            void moveAll(dragged(id, before), before, folder);
+            // Dragging one part of a side by side row somewhere else takes it out of the split
+            // (the others stay together). The icons-only pane draws no such rows, so there a
+            // drag only reorders.
+            void (async () => {
+              if (splitOf(s, id) && sidePrefs.mode !== "stack") await apply(splitCmd("leave", { tab: id }));
+              await moveAll(dragged(id, before), before, folder);
+            })();
           }}
+          onPair={(id, target, side) => {
+            const pair = pairOnRow(id, target, side);
+            if (!pair || !s) return;
+            // The dragged tab moves up beside the one it was dropped on, then the two open side by
+            // side. Already right after it (dropped on the right half): it stays where it is.
+            const folder = s.tabs.find((t) => t.id === target)?.folderId ?? null;
+            const to = side === "left" ? { before: target } : placeAfter(s, id, target, folder);
+            void (async () => {
+              if (to) await moveAll([id], to.before, folder);
+              await apply(splitCmd("with", { tab: pair.left, other: pair.right }));
+              await apply(tabActivate(id));
+            })();
+          }}
+          onJoin={(id, target) => {
+            const sp = splitOf(s, target);
+            if (!sp || !s) return;
+            // The dragged tab joins the split and moves just after its last tab in the list.
+            const order = (x: string) => s.tabs.find((t) => t.id === x)?.order ?? 0;
+            const last = [...members(sp)].sort((a, b) => order(a) - order(b)).pop() ?? target;
+            const folder = s.tabs.find((t) => t.id === target)?.folderId ?? null;
+            const to = placeAfter(s, id, last, folder);
+            void (async () => {
+              if (to) await moveAll([id], to.before, folder);
+              await apply(splitCmd("add", { tab: target, other: id }));
+              await apply(tabActivate(id));
+            })();
+          }}
+          onUnpair={(id) => void apply(splitCmd("leave", { tab: id }))}
+          dragging={dragTab}
           onOpenUrl={(u, bg) => {
             if (bg) return void apply(openBackground(u));
             setChatView(null);

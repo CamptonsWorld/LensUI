@@ -15,6 +15,86 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    "version": "0.7.1",
+    "date": "2026-12-10",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Website: Forum and Chat",
+          "Richer Lens Music album pages and lists",
+          "The now-playing box in Lens Music is clickable",
+          "Build Lens with your own AI",
+          "Pair tabs in Lens Browser",
+          "Lens in YouTube's player"
+        ],
+        "details": [
+          "Two new tabs on the site. The Forum page is the same forum as in the app: once the Lens server is live and the site is built with its address, people read and post there, signed in with a Lens ID…",
+          "Album pages show the genre, how long ago it came out and the length, with Play on Spotify (when connected) or Open in the app it plays in, and Add to put the whole album in a playlist. Lists get…",
+          "The box takes you to the playing song; the album and artist names under the title open their pages.",
+          "A guide (docs/BUILD_WITH_AI.md and the site's Build page) for adding to Lens with the AI you already use: fork, make the change, run bun run contrib:check, and open a pull request. Contributors are…",
+          "Drop a tab on another tab in the side pane to show the two side by side.",
+          "A Lens button in YouTube's player controls opens the video's transcript, downloads and more."
+        ]
+      },
+      {
+        "title": "Changed",
+        "items": [
+          "Dock styles in Appearance",
+          "Top Bar: no tray arrow",
+          "Lens Mobile looks like the rest of Lens",
+          "Right-click menus end with Lens",
+          "Tours and tips match your Dock"
+        ],
+        "details": [
+          "Settings › Appearance now shows the eight Dock styles (Floating, Slim, Taskbar, Studio, Minimal, Split, Islands, Unified) right above the Dock materials, in Simple and Advanced, as one \"Dock style…",
+          "The small ^ that opened the Windows tray is off by default. Turn it back on in Settings › Dock & Bar › Top Bar › Tray key. With the Windows taskbar hidden, Quick Settings shows System tray › Show…",
+          "Matte raised keys, recessed fields, fill-bar sliders, the real Lens mark and Lens's own motion on every phone screen, and it reconnects by itself after the phone sleeps. The website phone and the…",
+          "The Dock, launcher, desktop row and Shelf menus end with the Lens section.",
+          "They wear your Dock's material and raised keys."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Forum: the first topic",
+          "Selection bar in maximised apps",
+          "Lens Music in the installed app now looks like it was designed",
+          "Lens Browser's right-click menu always shows",
+          "Quick settings says when it can't read your screens' brightness instead of \"Reading your screens…\" forever, and its…",
+          "Overview puts apps with one window side by side, so every window fits on screen",
+          "Snip's messages sit over the picture, not the side panel, and a save names the file instead of its whole path",
+          "Settings summary tiles show full names like \"Animation effects\" on narrow windows",
+          "Setup says widgets are an early preview that appears after you turn on Tester mode, instead of pointing at a page you…",
+          "Lens Browser's Most used tiles read \"stripe\" or \"ycombinator\", not \"dashboard.…\", and Gmail, Docs and sites on GitHub…",
+          "Plainer labels: Task Manager, Your PC, How your PC is doing"
+        ],
+        "details": [
+          "Boards read before signing in said nobody could post, so New topic offered no board to someone who had not posted yet. Lens now asks again as you when you press it.",
+          "With the Windows taskbar hidden, a maximised window was taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never showed. Only true fullscreen pauses them now.",
+          "The app loaded Music's layout fixes before its base styles, so the player bar overlapped the heart, the corners didn't match Windows' rounding and the window buttons sat off. Fixed for good, plus…",
+          "On selected text, and on sites like YouTube and Google, a right-click could open no menu at all. Now a menu always opens, and it no longer closes by itself as it appears.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "title": "Removed",
+        "items": [
+          "No play counts in Lens Music's library"
+        ],
+        "details": [
+          "Songs, Home's most played, an artist's top songs and album track lists no longer show \"N plays\" or when you last played a song. Recent still says where and when."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-09",
     "sections": [

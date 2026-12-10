@@ -9,16 +9,18 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ExternalLink, FolderOpen, Pin, PinOff } from "lucide-react";
 import { useLensState } from "../hooks/useLensState";
 import { usePresence } from "../ui/motion";
 import { usePressWeight } from "../deskwidgets/press";
 import { ItemIcon } from "../surfaces/desktop/ItemIcon";
 import { tileName } from "../surfaces/desktop/DrawerHome";
 import { listDesktopItems, openDesktopItem, revealDesktopItem } from "../surfaces/desktop/api";
+import { LensSection, primeLensSection } from "../magic/LensSection";
+import { placeMenu } from "../magic/LensContextMenu";
 import type { DItem } from "../surfaces/desktop/organiseModel";
 import type { LensConfig } from "../types/lens";
-import { countLabel, pinnedItems, pinRects, rowGroups, rowOrigin, setPinned, stalePins, type RowGroup, type RowKind } from "./model";
+import { countLabel, lensItem, pinnedItems, pinRects, rowGroups, rowOrigin, setPinned, stalePins, type RowGroup, type RowKind } from "./model";
 import "./deskrow.css";
 
 export const EVT_POINTER = "lens://deskwidgets-pointer";
@@ -170,6 +172,26 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   const lastMenu = useRef<Menu | null>(null);
   if (menu) lastMenu.current = menu;
   const shownMenu = menu ?? lastMenu.current;
+  // The menu's Lens section reads its settings once up front, and if the menu still changes size
+  // the row reports the new shape at once, so the pointer never falls through part of it.
+  useEffect(() => void primeLensSection(), []);
+  const [, reshape] = useState(0);
+  // Placed from its measured size, like LensContextMenu: down-right of the pointer when it fits,
+  // otherwise flipped and kept inside the work area, and placed again whenever it grows.
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = menuPresence.ref.current;
+    if (!el || !menu) return;
+    // offsetWidth/Height ignore the entrance scale, so the glide never skews the measurement.
+    const place = () => setMenuPos(placeMenu(menu, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight));
+    place();
+    const ro = new ResizeObserver(() => {
+      place();
+      reshape((n) => n + 1);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [menu, menuPresence.mounted, menuPresence.ref]);
 
   // Report what takes the pointer: the row, the flyout, the menu and every pinned tile.
   useLayoutEffect(() => {
@@ -207,7 +229,7 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   const showMenu = (e: React.MouseEvent, item: DItem, isPinned: boolean) => {
     e.preventDefault();
     e.stopPropagation();
-    setMenu({ item, pinned: isPinned, x: Math.min(e.clientX, window.innerWidth - 220), y: Math.min(e.clientY, window.innerHeight - 140) });
+    setMenu({ item, pinned: isPinned, x: e.clientX, y: e.clientY });
   };
 
   // The flyout drops from its key, lined up with the key's left edge, kept on screen.
@@ -312,25 +334,29 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
       ))}
 
       {menuPresence.mounted && shownMenu && (
-        <div ref={menuPresence.ref} className="drw-menu" data-row-hit role="menu" style={at(shownMenu.x, shownMenu.y)} onClick={(e) => e.stopPropagation()}>
-          <button type="button" role="menuitem" data-weight="light" className="drw-menu-item" onClick={() => openItem(shownMenu.item)}>
-            Open
+        <div ref={menuPresence.ref} className="drw-menu" data-row-hit role="menu" aria-label={shownMenu.item.name} style={menuPos ? at(menuPos.left, menuPos.top) : at(shownMenu.x, shownMenu.y)} onClick={(e) => e.stopPropagation()}>
+          <button type="button" role="menuitem" data-weight="light" className="lens-pan-item" onClick={() => openItem(shownMenu.item)}>
+            <ExternalLink size={14} strokeWidth={2.3} aria-hidden />
+            <span className="lens-pan-label">Open</span>
           </button>
-          <button type="button" role="menuitem" data-weight="light" className="drw-menu-item" onClick={() => pin(shownMenu.item, !shownMenu.pinned)}>
-            {shownMenu.pinned ? "Put back in the row" : "Pin to desktop"}
+          <button type="button" role="menuitem" data-weight="light" className="lens-pan-item" onClick={() => pin(shownMenu.item, !shownMenu.pinned)}>
+            {shownMenu.pinned ? <PinOff size={14} strokeWidth={2.3} aria-hidden /> : <Pin size={14} strokeWidth={2.3} aria-hidden />}
+            <span className="lens-pan-label">{shownMenu.pinned ? "Put back in the row" : "Pin to desktop"}</span>
           </button>
           <button
             type="button"
             role="menuitem"
             data-weight="light"
-            className="drw-menu-item"
+            className="lens-pan-item"
             onClick={() => {
               setMenu(null);
               void api.reveal(shownMenu.item.path).catch(quiet); // Explorer reports a missing item itself
             }}
           >
-            Show in File Explorer
+            <FolderOpen size={14} strokeWidth={2.3} aria-hidden />
+            <span className="lens-pan-label">Show in File Explorer</span>
           </button>
+          <LensSection item={lensItem(shownMenu.item)} onClose={() => setMenu(null)} />
         </div>
       )}
     </div>

@@ -58,7 +58,7 @@ import { DockHoverCard, type DockCardMode } from "../dock/DockHoverCard";
 import { AIM_WINDOW_MS, HOVER_CLOSE_MS, activationTarget, aimingAtCard, hoverOpenDelay, type PointerSample } from "../dock/hoverIntent";
 import { FallbackAppIcon } from "../dock/DockIcons";
 import { DockSearchDrawer } from "../dock/DockSearchDrawer";
-import { openMagicForDockItem } from "../dock/LensMenuHost";
+import { openMagicForDockItem, primeDockLens } from "../dock/LensMenuHost";
 import { useDockBadges } from "../dock/hooks/useDockBadges";
 import { useDockKeys } from "../dock/hooks/useDockKeys";
 import { useFileDrop } from "../dock/hooks/useFileDrop";
@@ -166,6 +166,8 @@ export const DockSurface: React.FC = () => {
     const t = window.setTimeout(() => setFusedTop(false), duration("close"));
     return () => window.clearTimeout(t);
   }, [fusedNow]);
+  // An app menu's Lens section draws at once on the first right-click.
+  useEffect(() => primeDockLens(), []);
   const settingsOpenRef = useRef(false);
   settingsOpenRef.current = settingsHere;
   const settingsOpenRawRef = useRef(false);

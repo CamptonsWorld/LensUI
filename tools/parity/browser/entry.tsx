@@ -578,6 +578,8 @@ const scenes: Record<string, BrowserInitial> = {
   frame: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- Ardia lessons pass: split view, the ads-and-trackers shield, the fuller Arc import ----
   split: { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.58 }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 14 } },
+  // Two loose tabs paired in the left pane: one row with two halves (docs/plans/tab-pairs.md).
+  "tab-pair": { view: withState({ activeTab: "t9", splits: [{ left: "t9", right: "t1", ratio: 0.5 }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back },
   "split-four": { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.5, more: ["t1", "t2"] }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back },
   "split-drop": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, dragTab: "t9" },
   shield: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 27 } },

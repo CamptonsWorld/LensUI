@@ -1,7 +1,7 @@
 {
   "name": "lens-ui",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "type": "module",
   "description": "Lens — a calm, themeable desktop shell for Windows 10 and 11",
   "scripts": {
@@ -20,7 +20,8 @@
     "ext:check": "node extensions/browser/build.mjs --check",
     "parity:tester": "node tools/parity/tester/build.mjs && node tools/parity/tester/shoot.mjs",
     "parity:setup": "node tools/parity/build.mjs && node tools/parity/setup/shoot.mjs",
-    "gen:whatsnew": "node tools/setup/whats-new.mjs"
+    "gen:whatsnew": "node tools/setup/whats-new.mjs",
+    "contrib:check": "node tools/contrib/check.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",

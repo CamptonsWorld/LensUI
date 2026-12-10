@@ -556,7 +556,7 @@ export const ControlCenterSurface: React.FC = () => {
                     onClick={() => invoke("launch_app_cmd", { path: "taskmgr.exe" }).catch(oops("open Task Manager"))}
                   >
                     <ExternalLink size={11} />
-                    <span>Win TaskMgr</span>
+                    <span>Task Manager</span>
                   </button>
                 </div>
               </div>
@@ -879,6 +879,26 @@ export const ControlCenterSurface: React.FC = () => {
                       updateConfig({
                         ...config,
                         topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), showMediaControls: config.topBar?.showMediaControls === false },
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="cc-row">
+                  <div>
+                    <div className="cc-label">Tray key</div>
+                    <div className="cc-desc">A small ^ at the right of the bar that shows the Windows tray icons for a few seconds. Quick settings has the same Show button.</div>
+                  </div>
+                  <button data-weight="light"
+                    type="button"
+                    role="switch"
+                    aria-checked={config.topBar?.showTrayKey === true}
+                    aria-label="Tray key on the Top Bar"
+                    className={`cc-toggle ${config.topBar?.showTrayKey === true ? "on" : ""}`}
+                    onClick={() =>
+                      updateConfig({
+                        ...config,
+                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), showTrayKey: config.topBar?.showTrayKey !== true },
                       })
                     }
                   />

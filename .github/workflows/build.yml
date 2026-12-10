@@ -214,6 +214,8 @@ jobs:
 
       - name: Right-click menu in Lens's own windows (fields, selected text, nothing where nothing fits)
         run: node tools/parity/appmenu/shoot.mjs
+      - name: Dock, launcher and desktop-row menus end with the Lens section (docs/plans/context-menu.md §5b)
+        run: node tools/parity/appmenu/surfaces.mjs
 
       - name: Render Lens Snip scenes
         run: node tools/parity/snip/build.mjs && node tools/parity/snip/shoot.mjs

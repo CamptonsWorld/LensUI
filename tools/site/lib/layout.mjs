@@ -77,7 +77,7 @@ ${body}
 <footer class="site">
   <div class="inner foot-grid">
     <div class="foot-brand"><img src="${base}brand/lens-logo-small.svg" alt="" width="28" height="28"><div><b>Lens</b><span>The everything desktop · Browser · Music · Cleaner · Backdrop Lab · Apps · open source (MIT)</span></div></div>
-    <nav aria-label="Footer"><a href="${base}docs/">Docs</a><a href="${base}download.html">Download</a><a href="${base}download.html#platforms">Platforms</a><a href="${base}test.html">Testers</a><a href="${REPO}">GitHub</a></nav>
+    <nav aria-label="Footer"><a href="${base}docs/">Docs</a><a href="${base}download.html">Download</a><a href="${base}download.html#platforms">Platforms</a><a href="${base}test.html">Testers</a><a href="${base}build.html">Build Lens</a><a href="${REPO}">GitHub</a></nav>
     <div class="foot-help" role="group" aria-label="Help and feedback"><b>Help &amp; feedback</b><a href="${base}feedback.html#write">Report a bug</a><a href="${base}feedback.html?kind=enhancement#write">Suggest an idea</a><a href="${base}feedback.html#board">What's being fixed</a><a href="${REPO}/blob/main/PRIVACY.md">Privacy</a><span>Lens never sends reports by itself: in the app, Settings › Help &amp; Feedback shows you every word first.</span></div>
     <p class="fine">Made by <a href="${base}#maker">Campton</a>, for everybody. Windows 10 &amp; 11 today · macOS &amp; Linux on the roadmap. Not affiliated with Microsoft, Apple or Anthropic. Third-party names and logos belong to their owners; shown to illustrate apps you might pin. Brand icons from <a href="https://simpleicons.org">Simple Icons</a> (CC0).</p>
   </div>

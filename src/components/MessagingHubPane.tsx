@@ -48,7 +48,7 @@ const CHANNELS: ChannelDef[] = [
     launchTarget: "https://web.telegram.org/a/",
     processHints: ["telegram"],
     embeddable: true,
-    description: "Fast encrypted chats — focuses Telegram Desktop or embeds Telegram Web right here.",
+    description: "Fast encrypted chats. Opens Telegram Desktop, or Telegram Web right here.",
   },
   {
     id: "messenger",
@@ -148,7 +148,7 @@ export const MessagingHubPane: React.FC<MessagingHubPaneProps> = ({ runningWindo
       <div className="cc-card" style={{ gap: 10, padding: "12px 14px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div className="cc-label" style={{ display: "flex", alignItems: "center", gap: 7 }}>
-            <MessageSquare size={15} color="#38BDF8" />
+            <MessageSquare size={15} color="var(--lens-accent-ui)" />
             <span>Unified Messaging Hub</span>
             <span
               style={{
@@ -156,8 +156,8 @@ export const MessagingHubPane: React.FC<MessagingHubPaneProps> = ({ runningWindo
                 fontWeight: 700,
                 padding: "2px 7px",
                 borderRadius: 999,
-                background: "rgb(56 189 248 / 0.14)",
-                color: "#7DD3FC",
+                background: "color-mix(in srgb, var(--lens-accent-ui) 14%, transparent)",
+                color: "var(--lens-fg)",
               }}
             >
               {commsWindows.length} active
