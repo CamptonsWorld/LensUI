@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ExternalLink, List, Lock, RotateCcw, ShieldAlert, Sparkles, Square } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock3, CornerDownLeft, ExternalLink, List, Lock, RotateCcw, ShieldAlert, Sparkles, Square } from "lucide-react";
 import { DockStylePreview } from "../dock/DockStylePreview";
 import { normalizeDockStyle } from "../dock/styles";
 import {
@@ -106,7 +106,8 @@ export const HoldButton: React.FC<{
   return (
     <button
       type="button"
-      className={`ap-btn ap-primary${hold ? " is-hold" : ""}`}
+      className={`ap-btn ap-primary lens-raised is-primary${hold ? " is-hold" : ""}`}
+      data-weight="heavy"
       disabled={disabled}
       aria-label={hold ? `Hold to ${label}` : label}
       onPointerDown={(e) => {
@@ -132,7 +133,7 @@ export const HoldButton: React.FC<{
       {hold ? <span className="ap-fill" style={{ transform: `scaleX(${progress})` }} aria-hidden /> : null}
       <span className="ap-btn-label">{label}</span>
       <kbd className="ap-kbd" aria-hidden>
-        {hold ? "HOLD" : "⏎"}
+        {hold ? "Hold" : <CornerDownLeft size={12} strokeWidth={2.4} />}
       </kbd>
     </button>
   );
@@ -399,7 +400,8 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
           {tasks.length ? (
             <details className="ap-tasks" open={tasksOpen}>
               <summary>
-                This task can <ChevronDown size={11} aria-hidden />
+                <span>This task can</span>
+                <ChevronRight size={14} strokeWidth={2.4} className="ap-tasks-chev" aria-hidden />
               </summary>
               <ul>
                 {tasks.map((t) => {
@@ -446,7 +448,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
       <footer className="ap-foot">
         {closed ? (
           s.phase === "done" && p.reversible && onUndo ? (
-            <button type="button" className="ap-btn ap-secondary" onClick={onUndo}>
+            <button type="button" className="ap-btn ap-secondary lens-raised" data-weight="medium" onClick={onUndo}>
               <RotateCcw size={13} aria-hidden /> Undo
             </button>
           ) : null
@@ -461,15 +463,23 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
                 <List size={13} aria-hidden /> {p.bulk.reviewLabel ?? `Review all ${p.bulk.count.toLocaleString("en-US")}`}
               </button>
             ) : onAllowSession && grantable.length ? (
-              <button type="button" className="ap-link" disabled={busy} onClick={allowSession}>
-                Allow for this session
+              <button
+                type="button"
+                className="ap-btn ap-session lens-raised"
+                data-weight="medium"
+                disabled={busy}
+                onClick={allowSession}
+                title="Allow this and similar steps until you close Lens"
+              >
+                <Clock3 size={14} strokeWidth={2.4} aria-hidden />
+                <span className="ap-btn-label">Allow for this session</span>
               </button>
             ) : null}
             <span className="ap-spacer" />
-            <button type="button" className="ap-btn ap-secondary" disabled={busy} onClick={deny}>
+            <button type="button" className="ap-btn ap-secondary lens-raised" data-weight="medium" disabled={busy} onClick={deny}>
               <span className="ap-btn-label">{denyLabel(p)}</span>
               <kbd className="ap-kbd" aria-hidden>
-                ⇧⏎
+                Esc
               </kbd>
             </button>
             <HoldButton

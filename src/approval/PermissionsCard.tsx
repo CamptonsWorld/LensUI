@@ -147,7 +147,7 @@ export const PermissionsCard: React.FC<{ initial?: PermissionsData }> = ({ initi
                 <b>{t.label}</b> <span className="ap-principle">· {t.client}</span>
               </span>
               <span className="ap-task-level">{trustExpiryLabel(t)}</span>
-              <button type="button" className="ap-btn ap-secondary" onClick={() => revoke(t.id)}>
+              <button type="button" className="ap-btn ap-secondary lens-raised is-small" data-weight="medium" onClick={() => revoke(t.id)}>
                 Revoke
               </button>
             </div>
