@@ -1,0 +1,59 @@
+/* ==== The mini player on every Dock style (2026-12-10, ORION: "lens music dock errors on different
+   docks, make sure each dock is clean with all of our features"). One pill at its own size on every
+   style: bars no longer stretch it across the screen, side Docks get a narrow column that opens the
+   whole pill beside it, and Islands give it an island of its own. Placement on the bars lives in
+   src/surfaces/DockSurface.css (.dock-bar-end). */
+
+/* Its own size everywhere: a bar's grid cell or a flex row never widens it. */
+.lm-mini-dock { flex: 0 0 auto; width: max-content; justify-self: auto; align-self: center; }
+
+/* Bar styles (Taskbar, Studio): a slimmer pill so it sits inside the bar with room above and below,
+   like the bar's own buttons, instead of filling it edge to edge. */
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-dock { height: 36px; padding: 2px 5px 2px 3px; }
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-dock .lm-mini-art { width: 28px; height: 28px; }
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-dock .lm-mini-slot { height: 28px; }
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-dock .lm-mini-key { width: 24px; height: 24px; }
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-dock .lm-mini-key.lm-mini-play { width: 28px; height: 28px; }
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-dock .lm-mini-progress { left: 36px; right: 66px; bottom: 1px; }
+.dock-stage.is-bar:not(.dock-style-islands) .lm-mini-folded-dock { width: 36px; height: 36px; }
+
+/* Islands: an island like the apps and the tray (same height, surface and shadow), not a dark well
+   floating on its own. */
+.dock-stage.dock-style-islands.is-bar .lm-mini-dock,
+.dock-stage.dock-style-islands.is-bar .lm-mini-folded-dock,
+.dock-stage.dock-style-islands.is-bar .lm-mini-col {
+  background: var(--lens-bg-elevated);
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.06);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1)));
+}
+.dock-stage.dock-style-islands.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock { height: calc(var(--dock-full-icon-size, 36px) + 12px); padding: 0 8px 0 6px; }
+.dock-stage.dock-style-islands.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-folded-dock { width: calc(var(--dock-full-icon-size, 36px) + 12px); height: calc(var(--dock-full-icon-size, 36px) + 12px); }
+.dock-stage.dock-style-islands.is-bar .lm-mini-progress { bottom: 4px; }
+
+/* ---- Side Docks: a narrow column (cover, play, next) with the whole pill beside it. ---- */
+.lm-mini-col { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 38px; padding: 4px 0 6px; box-sizing: border-box; border-radius: 999px; isolation: isolate;
+  background: rgb(0 0 0 / calc(0.48 * var(--lens-well-k, 1)));
+  border: 1px solid rgb(0 0 0 / calc(0.65 * var(--lens-well-k, 1)));
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / calc(0.8 * var(--lens-shade-k, 1))), 0 1px 0 rgb(var(--lens-ink, 255 255 255) / 0.12); }
+.lm-mini-col.is-start { order: -1; }
+.lm-mini-col .lm-mini-art { width: 30px; height: 30px; }
+.lm-mini-col .lm-mini-key.lm-mini-play { width: 28px; height: 28px; }
+.lm-mini-col-progress { width: 22px; height: 2px; border-radius: 2px; flex: 0 0 auto; margin: -2px 0 0;
+  background: linear-gradient(90deg, var(--lens-accent-ui) var(--lm-pct, 0%), rgb(var(--lens-ink, 255 255 255) / 0.18) var(--lm-pct, 0%)); }
+
+/* The whole pill, beside the column on the screen side. The padding is a bridge, so moving the
+   pointer from the column onto the pill never closes it. */
+.lm-mini-flyout { position: absolute; z-index: 40; top: 50%; left: 100%; padding-left: 10px;
+  translate: -6px -50%; opacity: 0; pointer-events: none;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out), translate var(--lens-dur-fast) var(--lens-ease-out); }
+.dock-edge-right .lm-mini-flyout { left: auto; right: 100%; padding-left: 0; padding-right: 10px; translate: 6px -50%; }
+.lm-mini-flyout .lm-mini { box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1))), inset 0 2px 5px rgb(0 0 0 / calc(0.8 * var(--lens-shade-k, 1))); background: var(--lens-bg-elevated, #18181b); }
+.lm-mini-col:hover .lm-mini-flyout,
+.lm-mini-col:focus-within .lm-mini-flyout,
+.lm-mini-col.is-open .lm-mini-flyout { opacity: 1; translate: 0 -50%; pointer-events: auto; }
+.lm-mini-folded.is-vertical { width: 38px; height: 38px; }
+.dock-stage.dock-style-islands.is-bar:is(.dock-edge-left, .dock-edge-right) .lm-mini-col { width: calc(var(--dock-full-icon-size, 36px) + 12px); padding: 8px 0; }
+
+@media (prefers-reduced-motion: reduce) { .lm-mini-flyout { transition: none; } }
+:root[data-motion="reduce"] .lm-mini-flyout { transition: none; }

@@ -1404,6 +1404,31 @@
   justify-self: end;
 }
 
+/* The bar's far end (DockSurface.tsx): the music player beside the tray and clock. Without the
+ * player the box steps aside (display: contents) and the tray is placed exactly as before. The
+ * player keeps its own size on every style; it never stretches across the bar (ORION 2026-12-10). */
+.dock-bar-end {
+  display: contents;
+}
+
+.dock-stage.is-bar .dock-bar-end.has-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* "Left end" on a centred bar: the player sits at the start of the empty side. */
+.dock-stage.is-bar .dock-bar-spacer.has-mini {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  justify-self: start;
+}
+
 /* Left-aligned bars (Studio, or Taskbar with alignment "left"). */
 .dock-stage.is-bar.dock-align-left .dock-pill {
   grid-template-columns: auto 1fr;
@@ -1419,6 +1444,18 @@
 
 .dock-stage.is-bar.dock-align-left .dock-sys {
   grid-column: 2;
+}
+
+/* Left-aligned bar: the free space runs from the apps to the tray. "Right end" keeps the player by
+ * the tray; "left end" puts it next to the apps. */
+.dock-stage.is-bar.dock-align-left .dock-bar-end.has-mini {
+  grid-column: 2;
+  justify-self: stretch;
+  justify-content: flex-end;
+}
+
+.dock-stage.is-bar.dock-align-left .dock-bar-end.has-mini > .is-start {
+  margin-inline-end: auto;
 }
 
 .dock-stage.is-bar .dock-divider {
@@ -1594,6 +1631,15 @@
   grid-column: auto;
   grid-row: 3;
   justify-self: center;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-bar-end.has-mini,
+.dock-stage.is-bar.dock-edge-right .dock-bar-end.has-mini {
+  grid-column: auto;
+  grid-row: 3;
+  justify-self: center;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .dock-stage.is-bar.dock-edge-left .dock-indicator {

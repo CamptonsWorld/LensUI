@@ -68,6 +68,10 @@ if (params.get("accent")) config.theme = { ...config.theme, accentMode: "custom"
 if (params.get("accentStrength")) (config.theme as any).accentStrength = params.get("accentStrength");
 if (params.get("shape")) config.theme.shapeStyle = params.get("shape");
 if (params.get("dockStyle")) config.dock.style = params.get("dockStyle");
+// ?dockIcon=34: icon size (the Dock music scenes use each style's own size, as picking it does).
+if (params.get("dockIcon")) config.dock.iconSize = Number(params.get("dockIcon"));
+// ?dockPos=left|right|top: which screen edge the Dock sits on.
+if (params.get("dockPos")) (config.dock as any).position = params.get("dockPos");
 // ?magic=claude|cloud|local: Lens Magic on with that AI (the orb's engine label, Settings).
 if (params.get("magic")) (config as any).ai = { ...((config as any).ai ?? {}), enabled: true, provider: params.get("magic"), cloud_preset: "openai", local_model: "llama3.2:3b" };
 // ?dockFinish=brushed&dockEdge=chamfer: Dock finishes (src/dock/finishes.ts, tools/parity/finishes).
