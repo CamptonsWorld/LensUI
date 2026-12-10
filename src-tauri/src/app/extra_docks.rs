@@ -582,6 +582,13 @@ pub(crate) fn tick(
             (Some(r), Some(c)) => crate::app::watcher::pointer_in_rect(r, c),
             _ => false,
         };
+    // Search in use (in front) on a display holds that display's Dock out, as the main Dock is
+    // for Search on its display. Only the main Dock was held, so Search opened from another
+    // display's Dock could watch that Dock hide under it.
+    let palette_rect = app
+        .get_webview_window("palette")
+        .filter(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false) && is_foreground(w))
+        .and_then(|w| crate::app::outside_click::rect_of(&w));
     // The main Dock's measured pill: the size an extra Dock's pill is assumed to have until its
     // own page has reported one that fits.
     let main_pill = win_previews::pill_rect_css();
@@ -641,6 +648,7 @@ pub(crate) fn tick(
                 settings_focused: settings_vis && settings_host == label && settings_focused,
                 settings_hovered: settings_vis && settings_host == label && settings_hovered,
                 settings_docked: settings_vis && settings_host == label && settings_docked_on(app, cfg, settings_win.as_ref(), &label, scale),
+                palette_visible: palette_rect.map(|r| centre_on(r, monr)).unwrap_or(false),
                 ..Default::default()
             },
             &mut st.menu_idle_since,
@@ -700,6 +708,13 @@ pub(crate) fn tick(
         let ignore = !menu_open && (!vis || !over_pill);
         crate::app::place::set_click_through(&win, ignore);
     }
+}
+
+/// Pure: is the centre of `win` (left, top, width, height) on the display `monr` (left, top,
+/// right, bottom)? Which display's Dock a window like Search belongs to.
+pub(crate) fn centre_on(win: (i32, i32, i32, i32), monr: (i32, i32, i32, i32)) -> bool {
+    let (cx, cy) = (win.0 + win.2 / 2, win.1 + win.3 / 2);
+    cx >= monr.0 && cx < monr.2 && cy >= monr.1 && cy < monr.3
 }
 
 /// Re-syncs the extra Docks when the displays change (watched by the watcher every ~2 s).
@@ -1028,6 +1043,20 @@ mod tests {
         assert!(!uncovering.quiet(&rep));
         assert!(!st.quiet(&Reports { menu_open: true, ..Reports::default() }));
         assert!(!st.quiet(&Reports { flyout: (0, 0, 300, 200), ..Reports::default() }));
+    }
+
+    #[test]
+    fn search_holds_out_the_dock_of_its_own_display() {
+        // Campton's displays: the 175% one up-left, the main one, one to the right.
+        let left = (-2560, -517, 0, 1083);
+        let main = (0, 0, 1920, 1080);
+        let right = (1920, 0, 3840, 1080);
+        let search_on_left = (-1800, 0, 1100, 640);
+        assert!(centre_on(search_on_left, left));
+        assert!(!centre_on(search_on_left, main) && !centre_on(search_on_left, right));
+        // Straddling two displays: the one holding its centre.
+        let straddle = (1700, 200, 600, 400);
+        assert!(centre_on(straddle, right) && !centre_on(straddle, main));
     }
 
     #[test]

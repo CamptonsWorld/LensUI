@@ -221,9 +221,17 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
                     thread::sleep(Duration::from_millis(20));
                 }
             }
+            // Lens's app windows (Now Playing, Studio...) cover a Dock like any app's window.
+            let own_app = if crate::app::watcher::is_own_app_label(label) {
+                win.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0)
+            } else {
+                0
+            };
+            crate::app::watcher::set_own_app_window(own_app, true);
             let l = label.to_string();
             win.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Destroyed) {
+                    crate::app::watcher::set_own_app_window(own_app, false);
                     crate::tester::log("info", "surface", &format!("the {l} window was destroyed"));
                 }
             });

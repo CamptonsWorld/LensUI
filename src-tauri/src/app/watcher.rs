@@ -382,6 +382,19 @@ pub(crate) fn set_own_app_window(hwnd: isize, is_app: bool) {
     }
 }
 
+/// Lens's own windows (by label) that a person uses like any app: they can be moved, maximised or
+/// made full screen over a Dock. Registered as app windows when built (app/setup.rs), so a
+/// maximised Now Playing on another display hides that display's "overlap" Dock like any app
+/// did. Before, the Dock on Campton's 175% display stayed out over a maximised Now Playing all
+/// session ("dock-m2560_m517: hide=overlap covered=false"). Flyouts, Settings (it docks onto
+/// the Dock), Search and Snip are not here: they never cover a Dock as an app would.
+pub(crate) const OWN_APP_LABELS: [&str; 5] = ["nowplaying", "studio", "apps", "cleaner", "arcade"];
+
+/// Pure: whether the Lens window with this label covers a Dock like another app's window.
+pub(crate) fn is_own_app_label(label: &str) -> bool {
+    OWN_APP_LABELS.contains(&label)
+}
+
 /// Pure: whether a window takes part in the overlap test by who owns it. Other apps always do;
 /// Lens's own windows only when they are registered app windows (Lens Browser).
 pub(crate) fn owner_counts_for_overlap(pid: u32, self_pid: u32, hwnd: isize, own_app_windows: &[isize]) -> bool {
@@ -1352,6 +1365,14 @@ pub(crate) fn spawn_watcher(
                                 .unwrap_or(false);
                             active_within(focused, &mut palette_idle_since, Instant::now(), FLYOUT_IDLE_MS)
                         };
+                        // Search holds out the Dock of the display it is on: opened on another
+                        // display, that display's Dock stays (extra_docks::tick), not this one.
+                        let palette_in_use = palette_in_use
+                            && watcher_handle
+                                .get_webview_window("palette")
+                                .and_then(|w| crate::app::outside_click::rect_of(&w))
+                                .map(|r| crate::app::extra_docks::centre_on(r, (mon_left, mon_top, mon_right, mon_bottom)))
+                                .unwrap_or(true);
                         if !palette_vis_now {
                             palette_idle_since = None;
                         }
@@ -2686,6 +2707,23 @@ mod own_app_window_tests {
         // browser hides an "overlap" Dock and Top Bar.
         assert!(owner_counts_for_overlap(me, me, 0x300, &[0x300]));
         assert!(!owner_counts_for_overlap(me, me, 0x200, &[0x300]));
+    }
+
+    #[test]
+    fn lens_app_windows_cover_a_dock_but_its_own_surfaces_do_not() {
+        // Campton's 175% display: Now Playing maximised there, its Dock stayed out all session.
+        for l in ["nowplaying", "studio", "apps", "cleaner", "arcade"] {
+            assert!(is_own_app_label(l), "{l}");
+        }
+        for l in ["dock", "dock-m2560_m517", "topbar", "settings", "palette", "snip", "dockmenu", "quicksettings", "widgets"] {
+            assert!(!is_own_app_label(l), "{l}");
+        }
+        // Every one is a real window in tauri.conf.json, so a rename can't drop it silently.
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let labels: Vec<&str> = conf["app"]["windows"].as_array().unwrap().iter().filter_map(|w| w["label"].as_str()).collect();
+        for l in OWN_APP_LABELS {
+            assert!(labels.contains(&l), "{l} is not a window in tauri.conf.json");
+        }
     }
 
     #[test]
