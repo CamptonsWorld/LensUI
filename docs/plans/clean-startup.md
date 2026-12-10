@@ -50,10 +50,28 @@ at a real sign-in.
 - **An update never asks twice.** `win_update` writes `update-restart.marker` just before the
   installer runs; the next start (within 10 minutes) skips the sign-in wait and the ask, once.
 
+## First run (Campton, 2026-12-10: "ensure our fresh user setup is the fullscreen thing and updated to match our new features and onboarding flow")
+
+- **The setup comes first, full screen.** A fresh Lens (`onboardingCompleted` false) builds the
+  setup window before every other start-up window and opens it at once, covering the whole display
+  (taskbar included), instead of after the take-over and the other windows. The loading bar goes as
+  it comes up (`app/first_setup.rs`).
+- **The take-over waits for Finish.** The reveal holds until setup is finished or skipped (or its
+  window closes), so the Dock, Top Bar, wallpaper, desktop row and window styling arrive once,
+  already in the colours and layout just picked. Never trapped: no setup window within 45 s and
+  Lens starts as usual. The desktop tour starts 1.5 s after Finish so the Dock is on screen.
+- **Updated for what's new:** How Lens works says Lens starts with Windows only if you turn it on,
+  and asks first; Start Lens with Windows says the same on the Choose page; the Lens Browser page
+  says sign-ins come along (Sign in with Google, passwords from Chrome or Edge). A marked slot in
+  `src/setup/catalogue.ts` is kept for Lens Buddy's own setup (the Buddy thread fills it).
+- Services (hotkeys, tray, MCP) still start during the first-run setup; only what shows or changes
+  the desktop waits. The setup's own pages call some of them (Lens Apps, AI checks).
+
 ## Tests
 
 - `autostart_guard`: `the_run_entry_follows_the_setting`, `reads_the_stored_start_with_windows_switch`,
   `only_a_recent_update_skips_the_ask`.
+- `first_setup`: `only_a_fresh_lens_holds`, `the_hold_always_ends`.
 - `setup`: `nothing_hooks_or_shows_before_start_lens_is_answered` (source check: nothing that hooks,
   registers keys, adds the tray icon, starts a service or changes the desktop comes before the ask
   in `run_setup`, or in lib.rs's setup).

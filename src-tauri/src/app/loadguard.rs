@@ -123,6 +123,8 @@ fn reveal_when_ready(app: AppHandle) {
     if !crate::app::start_ask::wait() {
         return;
     }
+    // A fresh Lens: the full-screen setup first, the take-over after Finish (app::first_setup).
+    crate::app::first_setup::wait(&app);
     // Pages still loading after Start: the loading bar takes the card's place until they are.
     if crate::app::start_ask::asked() && ready_count() < GUARDED.len() {
         crate::app::boot::show(&app);

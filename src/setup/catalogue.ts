@@ -161,6 +161,9 @@ export const FEATURES: readonly SetupFeature[] = [
     since: "0.7.0",
     later: { kind: "settings", target: "keys#styling" },
   },
+  // Slot for Lens Buddy (0.7.2): its own short setup (pick a figure, a voice, where it sits) goes
+  // here as tag "own-setup" with `later` pointing at the Buddy setup window, once Buddy ships
+  // (plan: thread "Lens Buddy"). Until then Buddy is not listed, like other unfinished features.
 ];
 
 /** The order groups show in, and their headings. */
@@ -334,7 +337,7 @@ export const LENS_MAP: readonly MapPlace[] = [
 ];
 
 export const LENS_PROMISES: readonly { title: string; line: string }[] = [
-  { title: "Nothing changes until you say so", line: "Setup writes only when you press Finish, and Settings shows every change." },
+  { title: "Nothing changes until you say so", line: "Setup writes only when you press Finish. Lens starts with Windows only if you turn that on, and then it asks first." },
   { title: "Windows stays underneath", line: "Close Lens and Windows is exactly as it was. Remove all Lens changes in Settings undoes everything." },
   { title: "Private by default", line: "No telemetry. AI, the camera and the microphone stay off until you turn them on." },
 ];

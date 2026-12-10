@@ -27,6 +27,7 @@ pub(crate) mod mainwatch;
 pub(crate) mod fastwin;
 pub(crate) mod boot;
 pub(crate) mod start_ask;
+pub(crate) mod first_setup;
 
 use crate::*;
 

@@ -490,6 +490,8 @@ pub(crate) fn run_setup(
     // The centred loading bar was opened first thing in `.setup` (lib.rs): the only thing on
     // screen until Lens takes over the desktop.
     crate::app::mainwatch::start(&handle);
+    // Before the reveal can happen: a fresh Lens holds it for the first-run setup.
+    crate::app::first_setup::begin(initial_config.onboarding_completed, running_as_shell);
     crate::app::loadguard::start(&handle);
     // Hold to size: the caption engine opens the size flyout through this handle.
     crate::commands::size_flyout::init(&handle);
@@ -622,6 +624,22 @@ pub(crate) fn start_live(
             !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
         })
         .collect();
+    // A fresh Lens: the setup is built first and opens at once, full screen, before the take-over
+    // (app::first_setup), not after the other start-up windows.
+    let lazy: Vec<&'static str> = if crate::app::first_setup::holding() {
+        let h = handle.clone();
+        lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert("setup".to_string());
+        thread::spawn(move || {
+            let built = build_window_from_config(&h, "setup").is_some();
+            lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove("setup");
+            if built {
+                show_setup_on_launch(&h);
+            }
+        });
+        lazy.into_iter().filter(|&l| l != "setup").collect()
+    } else {
+        lazy
+    };
     let lazy_handle = handle.clone();
     thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
 

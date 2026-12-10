@@ -149,7 +149,9 @@ function startDesktopTourSoon(): void {
         return lesson ? tour.startTour(lesson) : undefined;
       })
       .catch(logFail("Setup", "start the desktop tour"));
-  }, 900);
+    // On a first run Lens takes over the desktop only after Finish (app/first_setup.rs): give the
+    // Dock and Top Bar a moment to come on screen before the tour points at them.
+  }, 1500);
 }
 
 const SwitchRow: React.FC<{ label: string; desc: React.ReactNode; on: boolean; disabled?: boolean; onChange: (on: boolean) => void; icon?: React.ReactNode }> = ({
@@ -679,6 +681,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               {eyebrow(`${stepOf} · Lens Browser`)}
               {heading("A browser in your colours")}
               <p className="wiz-lead">Spaces and vertical tabs, a reader view, video transcripts, trackers blocked, and an agent that helps when AI is on. Click the tabs.</p>
+              <p className="wiz-sub">Your sign-ins come along: Sign in with Google works here, and your saved passwords come over from Chrome or Edge in two clicks. Lens Browser › Settings › Passwords.</p>
               <button data-weight="medium" type="button" className="cc-btn tour-open" onClick={() => invoke("browser_open", { url: null, source: "setup" }).catch(oops("open Lens Browser"))}>
                 <img src={lensAppIconUrl("browser")} alt="" aria-hidden /> Open Lens Browser now
               </button>

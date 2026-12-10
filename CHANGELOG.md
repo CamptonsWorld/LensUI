@@ -15,6 +15,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Start with Windows off means off.** A sign-in entry left by an older or another copy of Lens is
   removed and that start stops before anything shows. Older entries get the sign-in flag, so they
   wait for the desktop and ask first.
+- **A fresh Lens opens its setup first, full screen.** The Dock, Top Bar and wallpaper come on
+  screen once, after Finish, in the colours and layout just picked. Setup now mentions that Lens
+  asks before starting with Windows, and that Lens Browser brings your sign-ins along.
 - **No second ask after an update.** Restart to update at a sign-in start brings the new Lens
   straight up.
 
