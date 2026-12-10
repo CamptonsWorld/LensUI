@@ -80,8 +80,8 @@ export const EXTRAS: Extra[] = [
   {
     id: "runOnStartup",
     label: "Start Lens with Windows",
-    desc: "Opens Lens when you sign in.",
-    windows: "Adds one entry to your startup apps; turning it off removes it.",
+    desc: "Opens Lens when you sign in. A small card asks first; Not now leaves Windows as it is.",
+    windows: "Adds one entry to your startup apps. Turning it off removes it, and Lens checks at every start that it is gone.",
     since: "0.3.0",
     where: "Settings › Windows & Keys › Windows integration",
   },
