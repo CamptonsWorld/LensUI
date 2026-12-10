@@ -14,7 +14,7 @@ const { chromium } = await import(process.env.ROBUST_PLAYWRIGHT || "playwright")
 
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const FLOWS = {
-  first: ["welcome", "basics", "colour", "desktop", "topbar", "store", "browser", "magic", "music", "apps", "ai", "features", "done"],
+  first: ["welcome", "basics", "desktop", "wallpaper", "browser", "music", "apps", "ai", "features", "done"],
   // An update from before 0.6.0 is offered the new extra (Use Lens Snip for screenshots) and the
   // features added to setup in 0.7.0, on one Choose page.
   update: ["whatsnew", "features", "done"],

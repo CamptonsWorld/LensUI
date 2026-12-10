@@ -747,11 +747,12 @@ const TABS = [
   { id: "agent", title: "Compare laptops", icon: Bot },
 ] as const;
 
-export const TryBrowser: React.FC = () => {
+/** `tabs`: down the side (left or right) or along the top, as picked on the setup's browser page. */
+export const TryBrowser: React.FC<{ tabs?: "left" | "right" | "top" }> = ({ tabs = "left" }) => {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("start");
   const [space, setSpace] = useState("Personal");
   return (
-    <div className="tour-screen tour-browser" role="group" aria-label="Lens Browser to try">
+    <div className={`tour-screen tour-browser is-tabs-${tabs}`} role="group" aria-label="Lens Browser to try">
       <aside className="tour-br-side">
         <div className="tour-br-spaces" role="radiogroup" aria-label="Spaces">
           {["Personal", "Work"].map((s) => (
@@ -760,7 +761,7 @@ export const TryBrowser: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="tour-br-tabs" role="tablist" aria-label="Tabs" aria-orientation="vertical">
+        <div className="tour-br-tabs" role="tablist" aria-label="Tabs" aria-orientation={tabs === "top" ? "horizontal" : "vertical"}>
           {TABS.map(({ id, title, icon: I }) => (
             <button key={id} type="button" role="tab" data-weight="light" aria-selected={tab === id} className={`tour-br-tab ${tab === id ? "is-on" : ""}`} onClick={() => setTab(id)}>
               <I size={13} aria-hidden /> <span>{title}</span>

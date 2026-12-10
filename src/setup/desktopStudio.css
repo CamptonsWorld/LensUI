@@ -4,6 +4,10 @@
 .dsk-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 .dsk-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dsk-steps > li { min-width: 0; }
+.dsk-colours { display: flex; flex-direction: column; gap: 12px; }
+.wiz .dsk-colours .wiz-pack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 330px; overflow-y: auto; padding: 2px; }
+.wiz .dsk-colours .wiz-seg { flex-wrap: wrap; }
 .dsk-step { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 12px; background: rgb(var(--lens-ink) / 0.05); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.06); color: var(--lens-fg); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
 .dsk-step:hover { background: rgb(var(--lens-ink) / 0.09); }
 .dsk-step.is-on { background: color-mix(in srgb, var(--lens-accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--lens-accent); }
@@ -142,3 +146,15 @@
 @media (prefers-reduced-motion: reduce) {
   .dsk-options, .dsk-widgets, .dsk-row { animation: none; }
 }
+
+/* Lens's own parts of the preview wear the look being picked (the setup applies it live), so a
+   light look or a new accent shows on the bar, widgets, desktop row and window at once. The
+   wallpaper stays yours. */
+.dsk-bar { background: color-mix(in srgb, var(--lens-pack-base, #0c0c10) 88%, transparent); color: var(--lens-fg); }
+.dsk-bar-pill { background: rgb(var(--lens-ink) / 0.08); }
+.dsk-bar-music { color: var(--lens-accent); }
+.dsk-widget { background: color-mix(in srgb, var(--lens-pack-base, #0e0e14) 72%, transparent); color: var(--lens-fg); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.1); }
+.dsk-row { background: var(--lens-pack-base, #0d0d10); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.1); }
+.dsk-row-key { background: var(--lens-pack-elevated, #1b1b20); color: var(--lens-fg); }
+.dsk-row-dot { background: var(--lens-accent); }
+.dsk-window { background: color-mix(in srgb, var(--lens-pack-elevated, #fafafa) 22%, transparent); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.12), 0 16px 40px rgb(0 0 0 / 0.3); }

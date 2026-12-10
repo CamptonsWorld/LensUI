@@ -1034,6 +1034,45 @@
   flex-direction: column;
   min-width: 0;
 }
+/* The tab placement picked on the setup's browser page: on the right, or along the top. */
+.tour-browser.is-tabs-right {
+  grid-template-columns: minmax(0, 1fr) 180px;
+}
+.tour-browser.is-tabs-right .tour-br-side {
+  order: 2;
+  border-right: 0;
+  border-left: 1px solid var(--tour-line);
+}
+.tour-browser.is-tabs-top {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.tour-browser.is-tabs-top .tour-br-side {
+  flex-direction: row;
+  align-items: center;
+  padding: 8px 10px;
+  border-right: 0;
+  border-bottom: 1px solid var(--tour-line);
+}
+.tour-browser.is-tabs-top .tour-br-spaces {
+  flex: none;
+  width: 120px;
+}
+.tour-browser.is-tabs-top .tour-br-tabs {
+  flex: 1 1 auto;
+  flex-direction: row;
+  min-width: 0;
+  overflow: hidden;
+}
+.tour-browser.is-tabs-top .tour-br-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 170px;
+}
+.tour-browser.is-tabs-top .tour-br-note {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
 .tour-br-url {
   display: flex;
   align-items: center;

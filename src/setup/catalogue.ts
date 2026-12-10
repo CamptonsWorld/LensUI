@@ -68,8 +68,9 @@ export const FEATURES: readonly SetupFeature[] = [
     id: "magicMouse",
     guide: "magicmenu",
     label: "Magic Mouse",
-    desc: "Hold the left button a moment, then let go for the Magic menu or drag to grab part of the screen. A click is still a click.",
-    tag: "optional",
+    desc: "Hold the left button a moment and let go: the Magic menu opens where you are. Hold and drag: that part of the screen opens in Lens Snip to copy, read the text from, save or ask about. A click is still a click, and it steps aside in games and full-screen apps.",
+    windows: "Swaps your mouse pointer for the Lens pointer while it's on; turning it off puts yours back.",
+    tag: "windows",
     where: "Settings › Help & Feedback › Magic",
     since: "0.7.0",
   },
@@ -161,7 +162,7 @@ export const FEATURES: readonly SetupFeature[] = [
     since: "0.7.0",
     later: { kind: "settings", target: "keys#styling" },
   },
-  // Slot for Lens Buddy (0.7.2): its own short setup (pick a figure, a voice, where it sits) goes
+  // Slot for Lens Buddy (0.7.3; held from 0.7.2 by Campton, 2026-12-10): its own short setup (pick a figure, a voice, where it sits) goes
   // here as tag "own-setup" with `later` pointing at the Buddy setup window, once Buddy ships
   // (plan: thread "Lens Buddy"). Until then Buddy is not listed, like other unfinished features.
 ];

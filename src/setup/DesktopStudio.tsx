@@ -1,13 +1,14 @@
-// "Make your desktop" (docs/SETUP.md): one setup page where you build your Dock and desktop and
-// watch it change on a live preview of your own screen. Small steps, each one sentence of help:
-// Layout · Dock style · Finish and edge · Where it sits (edge and displays) · Wallpaper · Top Bar ·
-// Desktop icons · Widgets.
+// "Build your Dock" (docs/SETUP.md): one setup page where you build your Dock, pick your colours
+// and shape the desktop, watching it change on a live preview of your own screen, like the Dock demo
+// on the website. Small steps, each one sentence of help: Dock style · Material · Colours · Layout ·
+// Where it sits (edge and displays) · Top Bar · Desktop icons · Widgets. The live wallpaper has its
+// own setup page (Backdrop Lab), and the preview here shows the one picked there.
 // Everything is a draft (SetupChoices); Finish on the last setup page writes it.
 import { quiet } from "../ui/oops";
 import React, { useEffect, useMemo, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import {
-  ArrowRight, Check, Columns3, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
+  ArrowRight, Check, Columns3, Palette, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
   type LucideIcon,
 } from "lucide-react";
 import type { LensConfig } from "../types/lens";
@@ -25,15 +26,15 @@ import "../dock/finishes.css";
 import "../dock/DockFinishPreview.css";
 import "./desktopStudio.css";
 
-export type StudioStep = "layout" | "dock" | "finish" | "place" | "wallpaper" | "topbar" | "icons" | "widgets";
+export type StudioStep = "dock" | "finish" | "colours" | "layout" | "place" | "topbar" | "icons" | "widgets";
 
 export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: LucideIcon; help: string }[] = [
-  { id: "layout", label: "Layout", Icon: Columns3, help: "Start from a whole arrangement: where the Dock, the Top Bar, the clock and the window buttons sit. Your colours stay yours." },
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
   { id: "finish", label: "Material", Icon: Wand2, help: "What the Dock is made of, and its edge. Your app icons always stay in full colour." },
+  { id: "colours", label: "Colours", Icon: Palette, help: "A look sets colours, font and glass for all of Lens. Everything in this setup changes with it as you pick." },
+  { id: "layout", label: "Layout", Icon: Columns3, help: "Start from a whole arrangement: where the Dock, the Top Bar, the clock and the window buttons sit. Your colours stay yours." },
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
-  { id: "wallpaper", label: "Wallpaper", Icon: ImageIcon, help: "A Backdrop Lab look moving behind your icons. It pauses for games and on battery, and your Windows wallpaper is never changed." },
-  { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Lens Magic, Quick Settings and the clock along the top of the screen." },
+  { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Quick Settings, power, the calendar and the clock along the top of the screen. Turn it off if you'd rather not have it." },
   { id: "icons", label: "Desktop icons", Icon: FolderOpen, help: "Your desktop as one row at the top left: Folders, Apps, Images, Documents and Other. No file moves." },
   { id: "widgets", label: "Widgets", Icon: LayoutGrid, help: "A clock, today's list, notes and what's playing, on your desktop under your windows." },
 ];
@@ -62,11 +63,17 @@ interface Props {
   onWidgets: (on: boolean) => void;
   rowOn?: boolean;
   onRow?: (on: boolean) => void;
+  /** The Colours step's options (light or dark, looks, accent), drawn by the setup. */
+  colours: React.ReactNode;
+  /** The Colours step's one-line value, e.g. "Obsidian · Windows accent". */
+  coloursValue: string;
 }
 
 /** One-line summaries of each step's current value, for the step list. */
-export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupChoices, widgetsOn: boolean, rowOn = false): string {
+export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupChoices, widgetsOn: boolean, rowOn = false, coloursValue = ""): string {
   switch (step) {
+    case "colours":
+      return coloursValue;
     case "layout": {
       const id = choices.layout ?? activeLayout(preview);
       return DESKTOP_LAYOUTS.find((l) => l.id === id)?.label ?? "Your own";
@@ -82,8 +89,6 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
       const every = ((preview.func as { targetMonitor?: string }).targetMonitor ?? "cursor") !== "primary";
       return `${pos[0].toUpperCase()}${pos.slice(1)} · ${every ? "every display" : "main display"}`;
     }
-    case "wallpaper":
-      return choices.wallpaper ? WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper : "Your own";
     case "topbar":
       return preview.topBar.enabled === false ? "Off" : preview.topBar.floating ? "Floating" : "Full width";
     case "icons":
@@ -93,8 +98,8 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
   }
 }
 
-export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow }) => {
-  const [step, setStep] = useState<StudioStep>("layout");
+export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow, colours, coloursValue }) => {
+  const [step, setStep] = useState<StudioStep>("dock");
   const at = STUDIO_STEPS.findIndex((s) => s.id === step);
   const info = STUDIO_STEPS[at];
   const nextStep = STUDIO_STEPS[at + 1];
@@ -112,7 +117,7 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
   return (
     <div className="dsk">
       <div className="dsk-panel">
-        <ol className="dsk-steps" aria-label="Make your desktop">
+        <ol className="dsk-steps" aria-label="Build your Dock">
           {STUDIO_STEPS.map((s, i) => (
             <li key={s.id}>
               <button
@@ -128,7 +133,7 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
                 </span>
                 <span className="dsk-step-text">
                   <span className="dsk-step-label">{s.label}</span>
-                  <span className="dsk-step-value">{stepValue(s.id, preview, choices, widgetsOn, rowOn)}</span>
+                  <span className="dsk-step-value">{stepValue(s.id, preview, choices, widgetsOn, rowOn, coloursValue)}</span>
                 </span>
               </button>
             </li>
@@ -139,6 +144,8 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
           <p className="dsk-help">
             <Sparkles size={14} strokeWidth={2.4} aria-hidden /> {info.help}
           </p>
+
+          {step === "colours" && <div className="dsk-colours">{colours}</div>}
 
           {step === "layout" && (
             <div className="dsk-styles dsk-layouts" role="radiogroup" aria-label="Desktop layout">
@@ -265,42 +272,6 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          {step === "wallpaper" && (
-            <div className="dsk-walls" role="radiogroup" aria-label="Wallpaper">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!choices.wallpaper}
-                data-weight="medium"
-                className={`dsk-wall ${!choices.wallpaper ? "is-on" : ""}`}
-                onClick={() => setChoices((c) => ({ ...c, wallpaper: undefined }))}
-              >
-                <span className="dsk-wall-keep" aria-hidden>
-                  <ImageIcon size={18} />
-                </span>
-                <span className="dsk-wall-name">Keep mine</span>
-              </button>
-              {WALLPAPER_CHOICES.map((w) => {
-                const sc = sceneFor(w.id);
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={choices.wallpaper === w.id}
-                    aria-label={`${w.label}. ${w.blurb}`}
-                    data-weight="medium"
-                    className={`dsk-wall ${choices.wallpaper === w.id ? "is-on" : ""}`}
-                    onClick={() => setChoices((c) => ({ ...c, wallpaper: w.id }))}
-                  >
-                    <PlaygroundView sceneId={sc.sceneId} options={sc.options} preview still dprCap={1} seed={7} className="dsk-wall-mini" onRunner={warmThumb} />
-                    <span className="dsk-wall-name">{w.label}</span>
-                  </button>
-                );
-              })}
             </div>
           )}
 

@@ -207,7 +207,7 @@ describe("the first-run tour", () => {
     const quick = pagesFor("first", { tour: false, notes: 0, extras: 4 });
     for (const p of TOUR_PAGES) expect(quick).not.toContain(p);
     // How Lens works stays in Quick setup: knowing where things are is not a tour.
-    expect(quick).toEqual(["welcome", "basics", "colour", "desktop", "store", "apps", "features", "done"]);
+    expect(quick).toEqual(["welcome", "basics", "desktop", "wallpaper", "browser", "apps", "features", "done"]);
   });
 
   test("after an update: What's new, new extras or features when there are any, then Done", () => {
