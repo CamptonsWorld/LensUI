@@ -4,7 +4,7 @@
 // PC (lens.backdrop.current, src/studio/backdrop/store.ts), so leaving it any way (its own close
 // button, Back to the examples, setup's Next) keeps your look as the pick, and opening it again
 // carries on where you were. Picking a ready look on the page starts the Lab from that look.
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import type { LensConfig } from "../types/lens";
 import { encodeState, presetById, HERO_PRESET_ID } from "../studio/backdrop/engine";
@@ -66,6 +66,19 @@ export function useSetupLab(choices: SetupChoices, setChoices: React.Dispatch<Re
     },
     [open, setChoices],
   );
+
+  // Esc closes the Lab, keeping your look (setup's own Esc would skip the whole setup).
+  useEffect(() => {
+    if (!open) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeLab("keep");
+    };
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, [open, closeLab]);
 
   return { open, mounted, frameKey, openLab, closeLab };
 }
