@@ -333,6 +333,12 @@
   color: var(--lens-fg);
 }
 
+/* A one-off action at the end of a row (Quick settings › System tray › Show). */
+.qs-row-btn {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+}
+
 .qs-seg-btn.active {
   background: var(--lens-accent-fill);
   color: var(--lens-on-accent-fill);

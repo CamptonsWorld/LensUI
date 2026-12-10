@@ -886,6 +886,26 @@ export const ControlCenterSurface: React.FC = () => {
 
                 <div className="cc-row">
                   <div>
+                    <div className="cc-label">Tray key</div>
+                    <div className="cc-desc">A small ^ at the right of the bar that shows the Windows tray icons for a few seconds. Quick settings has the same Show button.</div>
+                  </div>
+                  <button data-weight="light"
+                    type="button"
+                    role="switch"
+                    aria-checked={config.topBar?.showTrayKey === true}
+                    aria-label="Tray key on the Top Bar"
+                    className={`cc-toggle ${config.topBar?.showTrayKey === true ? "on" : ""}`}
+                    onClick={() =>
+                      updateConfig({
+                        ...config,
+                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), showTrayKey: config.topBar?.showTrayKey !== true },
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="cc-row">
+                  <div>
                     <div className="cc-label">Pointer halo</div>
                     <div className="cc-desc">
                       {winTheme?.transparencyEnabled === false

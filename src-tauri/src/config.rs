@@ -416,6 +416,11 @@ pub struct TopBarConfig {
     /// The see-through ring around the pointer while clicks pass through the bar. Never drawn
     /// while Windows' "Transparency effects" is off, whatever this says.
     pub pointer_halo: bool,
+    /// The small ^ key that shows the Windows taskbar's tray for a few seconds. OFF by default
+    /// (2026-12-09): the bar stays clean. Way back: this switch in Settings › Dock & Bar ›
+    /// Top Bar, and Quick Settings › "System tray" › Show, which peeks the tray without it.
+    #[serde(default)]
+    pub show_tray_key: bool,
     /// Retired with the old Dashboard window (2026-12-06): Home lives in Lens Browser's new tab.
     /// Kept, and ignored, so older config files still load.
     pub home_full_screen: bool,
@@ -436,6 +441,7 @@ impl Default for TopBarConfig {
             floating: false,
             show_media_controls: true,
             pointer_halo: true,
+            show_tray_key: false,
             home_full_screen: false,
             orb_opens_home: false,
         }

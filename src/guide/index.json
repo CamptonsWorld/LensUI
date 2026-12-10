@@ -6379,6 +6379,24 @@
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
   {
+   "id": "setting.dock.inline.tray-key",
+   "kind": "setting",
+   "title": "Tray key",
+   "text": "A small ^ at the right of the bar that shows the Windows tray icons for a few seconds. Quick settings has the same Show button.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Top Bar",
+    "Tray key"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "label": "Tray key"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
    "id": "setting.dock.inline.pointer-halo",
    "kind": "setting",
    "title": "Pointer halo",

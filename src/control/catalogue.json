@@ -89,7 +89,7 @@
     "Testing": 1,
     "Theme": 16,
     "Theme schedule": 1,
-    "Top bar": 10,
+    "Top bar": 11,
     "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 277,
+  "count": 278,
   "entries": [
     {
       "capability": "change_settings",
@@ -3889,6 +3889,21 @@
       "example": "{\"args\":{\"changes\":{\"topBar.showMediaControls\":false}},\"tool\":\"lens_set\"}",
       "label": "Show media controls",
       "path": "topBar.showMediaControls",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": false,
+      "description": "A small ^ at the right of the top bar that shows the Windows tray icons for a few seconds. Off by default; Quick settings has the same Show button.",
+      "example": "{\"args\":{\"changes\":{\"topBar.showTrayKey\":true}},\"tool\":\"lens_set\"}",
+      "label": "Tray key",
+      "path": "topBar.showTrayKey",
       "reversible": true,
       "risk": "low",
       "schema": {

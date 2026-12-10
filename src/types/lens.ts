@@ -183,6 +183,8 @@ export interface TopBarConfig {
   /** The see-through ring at the pointer where clicks pass through. Missing = on. Never drawn while
    *  Windows' transparency effects are off. */
   pointerHalo?: boolean;
+  /** The ^ key that peeks the Windows tray for a few seconds. Missing = off. */
+  showTrayKey?: boolean;
   /** Retired with the old Dashboard window (Home lives in Lens Browser's new tab); ignored. */
   homeFullScreen?: boolean;
   /** Retired: the orb always opens Lens Browser; ignored. */
