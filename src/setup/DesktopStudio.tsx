@@ -1,6 +1,6 @@
 // "Build your Dock" (docs/SETUP.md): one setup page where you build your Dock, pick your colours
 // and shape the desktop, watching it change on a live preview of your own screen, like the Dock demo
-// on the website. Small steps, each one sentence of help: Dock style · Material · Colours · Layout ·
+// on the website. Small steps, each one sentence of help: Dock style · Material · Colours ·
 // Where it sits (edge and displays) · Top Bar · Desktop icons · Widgets. The live wallpaper has its
 // own setup page (Backdrop Lab), and the preview here shows the one picked there.
 // Everything is a draft (SetupChoices); Finish on the last setup page writes it.
@@ -8,7 +8,7 @@ import { quiet } from "../ui/oops";
 import React, { useEffect, useMemo, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import {
-  AppWindow, ArrowRight, Check, Columns3, Palette, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
+  AppWindow, ArrowRight, Check, Palette, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
   type LucideIcon,
 } from "lucide-react";
 import type { LensConfig } from "../types/lens";
@@ -22,19 +22,16 @@ import { BACKDROP_SCENE, WALLPAPER_CHOICES, WINDOW_BUTTONS, windowButtonsOf, typ
 import { TrafficLights } from "../components/TrafficLights";
 import { warmThumb } from "./Tour";
 import { LiveFrame } from "./LiveFrame";
-import { DESKTOP_LAYOUTS, activeLayout } from "../themes/layouts";
-import { LayoutMini } from "../themeux/LayoutPicker";
 import "../dock/finishes.css";
 import "../dock/DockFinishPreview.css";
 import "./desktopStudio.css";
 
-export type StudioStep = "dock" | "finish" | "colours" | "layout" | "place" | "topbar" | "buttons" | "icons" | "widgets";
+export type StudioStep = "dock" | "finish" | "colours" | "place" | "topbar" | "buttons" | "icons" | "widgets";
 
 export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: LucideIcon; help: string }[] = [
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
   { id: "finish", label: "Material", Icon: Wand2, help: "What the Dock is made of, and its edge. Your app icons always stay in full colour." },
   { id: "colours", label: "Colours", Icon: Palette, help: "A look sets colours, font and glass for all of Lens. Everything in this setup changes with it as you pick." },
-  { id: "layout", label: "Layout", Icon: Columns3, help: "Start from a whole arrangement: where the Dock, the Top Bar, the clock and the window buttons sit. Your colours stay yours." },
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
   { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Quick Settings, power, the calendar and the clock along the top of the screen. Turn it off if you'd rather not have it." },
   { id: "buttons", label: "Window buttons", Icon: AppWindow, help: "The buttons on every window, in the order you want. Lens draws them over Windows' own." },
@@ -74,6 +71,9 @@ interface Props {
   colours: React.ReactNode;
   /** The Colours step's one-line value, e.g. "Obsidian · Windows accent". */
   coloursValue: string;
+  /** Moves on one step (the last step goes to the next setup page); its label names where to. */
+  onNext?: () => void;
+  nextLabel?: string;
 }
 
 /** One-line summaries of each step's current value, for the step list. */
@@ -81,10 +81,6 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
   switch (step) {
     case "colours":
       return coloursValue;
-    case "layout": {
-      const id = choices.layout ?? activeLayout(preview);
-      return DESKTOP_LAYOUTS.find((l) => l.id === id)?.label ?? "Your own";
-    }
     case "dock":
       return DOCK_STYLES.find((d) => d.id === dockStyleOf(preview))?.label ?? "Floating";
     case "finish": {
@@ -107,7 +103,7 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
   }
 }
 
-export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow, colours, coloursValue }) => {
+export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow, colours, coloursValue, onNext, nextLabel = "Next" }) => {
   const at = STUDIO_STEPS.findIndex((s) => s.id === step);
   const info = STUDIO_STEPS[at];
   const tb = preview.topBar;
@@ -153,38 +149,6 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
           </p>
 
           {step === "colours" && <div className="dsk-colours">{colours}</div>}
-
-          {step === "layout" && (
-            <div className="dsk-styles dsk-layouts" role="radiogroup" aria-label="Desktop layout">
-              {DESKTOP_LAYOUTS.map((l) => {
-                const on = (choices.layout ?? activeLayout(preview)) === l.id;
-                return (
-                  <button
-                    key={l.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    data-weight="medium"
-                    className={`dsk-card ${on ? "is-on" : ""}`}
-                    // A layout replaces the single Dock and Top Bar picks; pick again to keep what you had.
-                    onClick={() =>
-                      setChoices((c) => ({
-                        ...c,
-                        layout: l.id === activeLayout(base) ? undefined : l.id,
-                        dockStyle: undefined,
-                        dockEdge: undefined,
-                        topBar: c.topBar ? { ...c.topBar, enabled: undefined } : undefined,
-                      }))
-                    }
-                  >
-                    <LayoutMini layout={l} accent="var(--lens-accent)" width={112} />
-                    <span className="dsk-card-name">{l.label}</span>
-                    <span className="dsk-card-desc">{l.line}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
 
           {step === "dock" && (
             // The same eight styles, names, order and pictures as Settings › Dock & Bar (DockStylePicker).
@@ -392,8 +356,19 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
               <StudioSwitch label="Put widgets on my desktop" desc="Drag one to move it; right-click to resize, edit or remove it. Type /widgets in Command to add more." on={widgetsOn} onChange={onWidgets} />
             </div>
           )}
-
         </div>
+
+        {onNext && (
+          // Next sits right under the choices it moves on from, not across the screen in the footer.
+          <div className="dsk-next">
+            <span className="dsk-next-count">
+              Step {at + 1} of {STUDIO_STEPS.length}
+            </span>
+            <button type="button" data-weight="medium" className="dsk-next-btn" data-studio-next onClick={onNext}>
+              {nextLabel} <ArrowRight size={15} aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
 
       <DesktopPreview preview={preview} wallpaper={choices.wallpaper} widgetsOn={widgetsOn} rowOn={rowOn} focus={step} />

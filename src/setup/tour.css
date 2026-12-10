@@ -2463,3 +2463,4 @@
 :root[data-motion="reduce"] .tour-pad-mouse::after,
 :root[data-motion="reduce"] .tour-pad-done { animation: none; }
 :root[data-motion="reduce"] .wiz.wiz-full .tour-new-hero .wiz-h2:hover { transform: none; }
+.tour-next.is-in-page { visibility: hidden; }

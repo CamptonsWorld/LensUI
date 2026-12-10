@@ -728,6 +728,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               onRow={(on) => setChoices((c) => ({ ...c, desktopRow: on === rowAlreadyOn ? undefined : on }))}
               colours={colours}
               coloursValue={coloursValue}
+              onNext={next}
+              nextLabel={studioNext ? `Next: ${studioNext.label}` : `Next: ${PAGE_LABEL[pages[index + 1]] ?? "Next"}`}
             />
           </div>
         )}
@@ -1186,7 +1188,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             </button>
           )}
         </div>
-        <button data-weight="medium" type="button" className="tour-nav tour-next" data-wiz-next onClick={next}>
+        <button data-weight="medium" type="button" className={`tour-nav tour-next ${page === "desktop" ? "is-in-page" : ""}`} data-wiz-next onClick={next}>
           {nextLabel} {index < last && <ArrowRight size={16} aria-hidden />}
         </button>
       </footer>

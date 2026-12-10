@@ -65,8 +65,6 @@
 .dsk-switch { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgb(var(--lens-ink) / 0.05); }
 .dsk-switch-text { flex: 1; min-width: 0; }
 
-.dsk-next { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 0; border-radius: 999px; background: rgb(var(--lens-ink) / 0.08); color: var(--lens-fg); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
-.dsk-next:hover { background: rgb(var(--lens-ink) / 0.14); }
 
 .dsk-step:focus-visible, .dsk-card:focus-visible, .dsk-mon:focus-visible, .dsk-seg-btn:focus-visible, .dsk-wall:focus-visible, .dsk-next:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 2px; }
 
@@ -117,3 +115,16 @@
 .dsk-btn-sample .traffic-lights { position: static; pointer-events: none; }
 .dsk-btn-native { display: flex; gap: 14px; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif; font-size: 10px; color: rgb(var(--lens-ink) / 0.8); }
 .dsk-btn-native i { font-style: normal; }
+
+/* Next, right under the choices (the footer's Next steps aside on this page). */
+.dsk-next { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }
+.dsk-next-count { font-size: 12px; color: var(--lens-fg-tertiary, var(--lens-fg-secondary)); }
+.dsk-next-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: var(--lens-accent); color: var(--lens-on-accent-fill); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out), filter var(--lens-dur-fast) var(--lens-ease-out);
+}
+.dsk-next-btn:hover { filter: brightness(1.08); }
+.dsk-next-btn:active { transform: scale(0.98); }
+.dsk-next-btn:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 2px; }
+@media (min-width: 1101px) { .dsk-options { height: min(calc(100vh - 565px), 600px); max-height: none; min-height: 160px; } }
