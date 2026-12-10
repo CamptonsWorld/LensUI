@@ -126,7 +126,7 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
         <span>
           Couldn't find <b>{req.target.label ?? req.title ?? "that setting"}</b> on this page.
         </span>
-        <button type="button" className="cc-btn-ghost" onClick={dismiss}>
+        <button type="button" data-weight="light" className="lens-raised is-small" onClick={dismiss}>
           OK
         </button>
       </div>
@@ -151,7 +151,7 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
         {req.title && <div className="guide-coach-title">{req.title}</div>}
         {req.note && <div className="guide-coach-note">{req.note}</div>}
         <div className="guide-coach-actions">
-          <button type="button" className="cc-btn-ghost" onClick={dismiss}>
+          <button type="button" data-weight="light" className="lens-raised is-small" onClick={dismiss}>
             Got it
           </button>
         </div>
