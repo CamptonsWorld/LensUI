@@ -33,8 +33,8 @@ and share `%APPDATA%\LensUI`. So they take turns:
 - **Lens-Live.bat** catches the folder up with its branch, builds while the current Lens keeps
   running, copies `%APPDATA%\LensUI` to `%APPDATA%\LensUI-backups\before-live-<time>` (newest 5
   kept, files over 50 MB skipped), starts `live-pull.ps1`, closes the running Lens and starts
-  Lens Live (`tauri dev --release --features admin`, so Rust runs at release speed). Closing its
-  window closes Lens Live.
+  Lens Live (`tauri dev --release`, so Rust runs at release speed). Mission Control stays out:
+  the `admin` feature is for debug builds only. Closing its window closes Lens Live.
 - **Lens-Stable.bat** closes Lens Live and starts the installed Lens.
 - After a Windows restart, the installed Lens starts as usual. Double-click Lens Live to go back.
 

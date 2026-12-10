@@ -45,7 +45,7 @@ rem --- Build first, while the current Lens keeps running, so the switch takes s
 rem (tauri dev below reuses this build. If Lens Live is already running its exe is locked and
 rem this step fails; tauri dev then finishes the build after the switch.)
 echo [Lens Live] Building (your current Lens keeps running; the first build takes a while)...
-cargo build --release --features admin --manifest-path src-tauri\Cargo.toml
+cargo build --release --manifest-path src-tauri\Cargo.toml
 if errorlevel 1 echo [Lens Live] The early build didn't finish; Lens Live finishes it after the switch.
 
 rem --- Keep following the branch while Lens Live runs -----------------------------------------
@@ -58,11 +58,11 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":1420" ^| findstr "LISTENING
     taskkill /F /PID %%a >nul 2>&1
 )
 
-rem Release-speed Rust (smooth enough to use all day), interface from the dev server.
+rem Release-speed Rust (smooth enough to use all day), interface from the dev server. No Mission
+rem Control: the admin feature is for debug builds only (src-tauri/src/mission/mod.rs).
 set "LENS_LIVE_BRANCH=%BRANCH%"
-set "LENS_ADMIN=1"
 echo [Lens Live] Starting Lens Live on %BRANCH%. Leave this window open; closing it closes Lens Live.
-call bun run tauri dev --release --features admin
+call bun run tauri dev --release
 goto :end
 
 :nobranch
