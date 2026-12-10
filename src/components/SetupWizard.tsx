@@ -557,14 +557,16 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               describe
               active={preview.theme.preset === l.id}
               accent={previewAccent}
-              onApply={(id) =>
+              onApply={(id) => {
+                // A picked look brings its own accent; only an accent the person chose stays. The
+                // suggestion is read here, not in the updater: React may run an updater twice.
+                const suggested = suggestedAccent.current;
+                suggestedAccent.current = undefined;
                 setChoices((c) => {
-                  // A picked look brings its own accent; only an accent the person chose stays.
-                  const keep = c.accent !== undefined && c.accent !== suggestedAccent.current;
-                  suggestedAccent.current = undefined;
+                  const keep = c.accent !== undefined && c.accent !== suggested;
                   return { ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme, accent: keep ? c.accent : undefined };
-                })
-              }
+                });
+              }}
             />
           ))}
         </div>
