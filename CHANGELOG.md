@@ -8,7 +8,6 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
-
 - **Website: Forum and Chat.** Two new tabs on the site.
   The Forum page is the same forum as in the app: once the Lens server is live and the site is built
   with its address, people read and post there, signed in with a Lens ID kept in their browser. Until
@@ -16,9 +15,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
   sample character chats and its looks.
 
 ### Fixed
-
 - **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
   offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
+- **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
+  taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
+  showed. Only true fullscreen pauses them now.
 
 ## [0.7.0] - 2026-12-09
 

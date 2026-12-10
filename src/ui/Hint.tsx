@@ -51,7 +51,8 @@ export const Hint: React.FC<{
           {action && (
             <button
               type="button"
-              className="lens-hint-btn is-primary"
+              data-weight="medium"
+              className="lens-raised is-small is-primary lens-hint-btn"
               onClick={() => {
                 setShow(false);
                 void dismissHint(id);
@@ -63,7 +64,8 @@ export const Hint: React.FC<{
           )}
           <button
             type="button"
-            className="lens-hint-btn"
+            data-weight="light"
+            className="lens-raised is-small is-quiet lens-hint-btn"
             onClick={() => {
               setShow(false);
               void setHintsOn(false);

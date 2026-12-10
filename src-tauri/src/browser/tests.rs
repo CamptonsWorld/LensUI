@@ -441,7 +441,9 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // learn_page.js only once Languages turns something on (docs/plans/language-learning.md, next waves).
     // 2026-12-08: 290 KB to 292 KB for lens_browser_console (the console ring and a preview of logged values
     // that never runs a getter or walks a big object; docs/plans/browser-build-loop-tools.md).
-    assert!(s.len() < 292_000, "tab script stays small: {}", s.len());
+    // 2026-12-09: 292 KB to 307 KB for the Lens orb in YouTube's player controls and its list
+    // (site_actions.js, built from DOM nodes because YouTube enforces Trusted Types; docs/plans/youtube-orb.md).
+    assert!(s.len() < 307_000, "tab script stays small: {}", s.len());
 }
 
 #[test]
