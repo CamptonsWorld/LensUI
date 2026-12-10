@@ -613,7 +613,18 @@ export function Sidebar(props: Props) {
   const foldersShown = m.folders.filter((f) => !q || f.tabs.some(match) || f.folder.name.toLowerCase().includes(q));
   // Counts the pinned tiles too, so a pinned page on screen never reads "Tabs 0".
   const libOpen = props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes";
-  const pinnedOpen = openPinned(m.pinned, s.activeTab).filter(match);
+  // Pinned tabs opened from their pin while this window is up; closing one (asleep again) drops it.
+  const [pinOpened, setPinOpened] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    const id = s.activeTab;
+    const on = new Set(m.pinned.filter((t) => t.life !== "sleeping" || t.id === id).map((t) => t.id));
+    setPinOpened((cur) => {
+      const next = new Set([...cur].filter((x) => on.has(x)));
+      if (id && m.pinned.some((t) => t.id === id)) next.add(id);
+      return next.size === cur.size && [...next].every((x) => cur.has(x)) ? cur : next;
+    });
+  }, [s.activeTab, m.pinned.map((t) => `${t.id}:${t.life}`).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pinnedOpen = openPinned(m.pinned, s.activeTab, pinOpened).filter(match);
   const tabCount = m.pinned.length + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
   // ---- Icons only: a narrow stack of tiles ----

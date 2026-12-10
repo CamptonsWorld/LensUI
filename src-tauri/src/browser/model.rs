@@ -351,7 +351,7 @@ pub const NEWTAB_HIDDEN_CAP: usize = 64;
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
 
 /// New-tab backdrops (src/browser/themes.ts BACKDROPS; a test keeps the two lists equal).
-pub const BACKDROPS: [&str; 12] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid", "drift", "tide", "glow"];
+pub const BACKDROPS: [&str; 13] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid", "drift", "tide", "picture", "glow"];
 
 pub const READER_SIZE_MIN: u8 = 14;
 pub const READER_SIZE_MAX: u8 = 26;

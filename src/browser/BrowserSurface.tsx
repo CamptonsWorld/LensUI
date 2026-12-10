@@ -308,6 +308,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
+  // A new tab puts the caret in the address bar without its dropdown; the first key you type
+  // opens it (2026-12-10, Campton: "Don't auto-open address bar on new tab ... but do allow
+  // instant typing up there, then when begin typing, the dropdown occurs"). A click opens it too.
+  const [addrQuiet, setAddrQuiet] = useState(false);
+  useEffect(() => { if (!editing || address) setAddrQuiet(false); }, [editing, address]);
   // Find in page (FindBar.tsx; docs/plans/find-and-share.md).
   const finder = useFinder({ live: !initial, seed: initial?.find !== undefined ? { text: initial.find, total: initial.findTotal, index: initial.findIndex } : undefined, onError: oops("search the page") });
   const find = finder.query;
@@ -469,7 +474,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     text: address,
     setText: setAddress,
     // Opens the moment the address bar is clicked, like Chrome's (2026-12-05, Campton).
-    open: editing && !!s && (addrStill !== undefined || !live),
+    open: editing && !!s && (addrStill !== undefined || !live) && !(addrQuiet && !address),
     current: url,
     tabs: spaceTabs,
     bookmarks: s?.bookmarks ?? [],
@@ -1268,6 +1273,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setAddress("");
           setChatView(null);
           setStartOpen(true);
+          setAddrQuiet(true);
           setEditing(true);
           window.setTimeout(() => addrRef.current?.focus(), 0);
           break;
@@ -2053,6 +2059,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             onBlur={() => window.setTimeout(() => { if (addrMenuRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
+            onMouseDown={() => setAddrQuiet(false)}
             aria-controls="lb-suggest"
             aria-activedescendant={active ? `lb-suggest-${rows.indexOf(active)}` : undefined}
             autoFocus

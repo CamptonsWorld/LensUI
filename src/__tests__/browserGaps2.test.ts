@@ -116,7 +116,9 @@ describe("the address bar drops down the moment it's clicked", () => {
   });
   test("the box opens on click and nothing is highlighted until you move to a row", () => {
     const box = readFileSync("src/browser/SearchBox.tsx", "utf8");
-    expect(surface).toContain("open: editing && !!s && (addrStill !== undefined || !live),");
+    // A click opens it; a new tab (Ctrl T) waits for your first key (2026-12-10, Campton).
+    expect(surface).toContain("open: editing && !!s && (addrStill !== undefined || !live) && !(addrQuiet && !address),");
+    expect(surface).toContain("onMouseDown={() => setAddrQuiet(false)}");
     expect(box).toContain("setSelIndex(zero ? -1 : defaultRow(rows));");
     expect(box).toContain("open: focused,");
   });

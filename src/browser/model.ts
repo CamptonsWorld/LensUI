@@ -32,13 +32,15 @@ export function sidebarModel(s: BrowserState): SidebarModel {
 }
 
 /**
- * Pinned tabs that are open right now (loaded, or the page on screen). With the tab row on, pinned
- * tabs live there as icons, so these also get a row at the top of the pane's Tabs list: an opened
- * pinned site is never missing from the pane (2026-12-10, Campton: "the pinned tabs in browser,
- * when opened, dont show in the left pane tabs"). A pinned tab that's asleep stays an icon only.
+ * Pinned tabs that get a row in the pane's Tabs list. With the tab row on, pinned tabs live there as
+ * icons; one you open from its pin (it came on screen) also lists in Tabs until you close it with its
+ * X, which puts it back to sleep on its pin (2026-12-10, Campton: "the pinned tabs in browser, when
+ * opened, dont show in the left pane tabs" and "should only be open in the left pane after it has
+ * opened from its pin spot, and it should also have an X"). A pinned tab that's merely loaded in the
+ * background, never opened, stays an icon only.
  */
-export function openPinned(pinned: Tab[], activeTab: string | null | undefined): Tab[] {
-  return pinned.filter((t) => t.id === activeTab || t.life !== "sleeping");
+export function openPinned(pinned: Tab[], activeTab: string | null | undefined, opened: ReadonlySet<string> = new Set()): Tab[] {
+  return pinned.filter((t) => t.id === activeTab || (opened.has(t.id) && t.life !== "sleeping"));
 }
 
 /** Where a dragged tab lands: index among the space's tabs, plus target folder. */
