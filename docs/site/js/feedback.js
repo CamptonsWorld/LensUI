@@ -1,5 +1,6 @@
-// Feedback page (feedback.html, tools/site/content/feedback.mjs): one box, sent as a prefilled GitHub
-// issue, and a "Lately" list refreshed live from GitHub's public issues. Nothing is sent until Send.
+// Feedback page (feedback.html, tools/site/content/feedback.mjs): one box, sent privately through the
+// report relay when the page has its address (data-relay), otherwise as a prefilled GitHub issue; and
+// a "Lately" list refreshed live from GitHub's public issues. Nothing is sent until Send.
 const SITE = new URL("../", import.meta.url);
 const API = "https://api.github.com/repos/CamptonsWorld/LensUI";
 const URL_LIMIT = 5000; // longer text doesn't fit in a link: copy it, then paste on GitHub
@@ -29,9 +30,9 @@ if (form) {
   form.querySelector(`[data-kind="${new URLSearchParams(location.search).get("kind")}"]`)?.click();
   draw();
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!text()) { what.focus(); $("fb-status").textContent = "Write a sentence first."; return; }
+  const relay = form.dataset.relay;
+  const status = $("fb-status");
+  const openOnGitHub = async () => {
     let b = body();
     if (b.length > URL_LIMIT) {
       let ok = false;
@@ -39,7 +40,36 @@ if (form) {
       b = ok ? "It was too long for a link, so it's on your clipboard. Paste it here." : b.slice(0, URL_LIMIT);
     }
     window.open(`${form.dataset.repo}/issues/new?labels=${encodeURIComponent(kind.id)}&title=${encodeURIComponent(title())}&body=${encodeURIComponent(b)}`, "_blank", "noopener");
-    $("fb-status").textContent = "Opened on GitHub. Check it there and press Create.";
+    status.textContent = "Opened on GitHub. Check it there and press Create.";
+  };
+  $("fb-github")?.addEventListener("click", (e) => { e.preventDefault(); if (text()) openOnGitHub(); else { what.focus(); status.textContent = "Write a sentence first."; } });
+
+  /** Sends privately through the relay. Answers with the reference, or a reason it didn't go. */
+  const sendDirect = async () => {
+    const send = $("fb-send");
+    send.disabled = true;
+    status.textContent = "Sending…";
+    try {
+      const res = await fetch(relay, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ label: kind.id, title: title(), text: body(), contact: $("fb-contact")?.value.trim() ?? "", source: "site", website: $("fb-website")?.value ?? "" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { status.textContent = data.error || "That didn't go through. Try again in a minute."; return; }
+      what.value = ""; draw();
+      status.textContent = `Sent, thank you. Your reference is ${data.id}.${$("fb-contact")?.value.trim() ? " A reply comes by email." : ""}`;
+    } catch {
+      status.textContent = "Couldn't reach the report service. Try again, or post it on GitHub from What gets sent.";
+    } finally {
+      send.disabled = false;
+    }
+  };
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!text()) { what.focus(); status.textContent = "Write a sentence first."; return; }
+    if (relay) await sendDirect(); else await openOnGitHub();
   });
 }
 
