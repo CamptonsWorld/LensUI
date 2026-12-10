@@ -10,7 +10,6 @@ import { applyDraft, initialDraft, SEARCH_ENGINES } from "../browser/setupFlow";
 import { diffSettings } from "../browser/settingsSave";
 import { GOOGLE_SIGN_IN } from "../browser/googleApps";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -69,7 +68,6 @@ import {
   NO_CHOICES,
   pagesFor,
   STORE_PIN,
-  BACKDROP_SCENE,
   withWallpaperLab,
   withWallpaperScene,
   type SetupPage,
@@ -82,6 +80,7 @@ import {
 } from "../setup/flow";
 import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
 import { LiveFrame } from "../setup/LiveFrame";
+import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
 import { DesktopStudio, STUDIO_STEPS, type StudioStep } from "../setup/DesktopStudio";
 import type { WallpaperState } from "../surfaces/wallpaperTypes";
@@ -439,11 +438,18 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   // Build your Dock walks its own steps (Dock, Material, Colours, ...) before the next page, so Next
   // always goes one step on and Back one step back.
   const [studioStep, setStudioStep] = useState<StudioStep>("dock");
-  const [labOpen, setLabOpen] = useState(false);
   const studioAt = STUDIO_STEPS.findIndex((s) => s.id === studioStep);
   const studioNext = page === "desktop" ? STUDIO_STEPS[studioAt + 1] : undefined;
-  const next = () => (studioNext ? setStudioStep(studioNext.id) : index < last ? setIndex(index + 1) : finish());
+  // Backdrop Lab inside the wallpaper page: leaving it any way keeps what you made.
+  const lab = useSetupLab(choices, setChoices);
+  const next = () => {
+    if (page === "wallpaper" && lab.open) lab.closeLab("keep");
+    if (studioNext) setStudioStep(studioNext.id);
+    else if (index < last) setIndex(index + 1);
+    else finish();
+  };
   const back = () => {
+    if (page === "wallpaper" && lab.open) return lab.closeLab("keep");
     if (page === "desktop" && studioAt > 0) setStudioStep(STUDIO_STEPS[studioAt - 1].id);
     else if (index > 0) {
       // Back into Build your Dock lands on its last step, where Next left it.
@@ -454,6 +460,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
   /** "Skip this step" forgets what was picked on this slide and moves on. */
   const skipStep = () => {
+    if (page === "wallpaper" && lab.open) lab.closeLab("discard");
     setChoices((c) => {
       if (page === "desktop")
         return {
@@ -735,50 +742,32 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
         )}
 
         {page === "wallpaper" && (
-          <div className="wiz-slide wiz-split tour-split">
+          <div className={`wiz-slide wiz-split tour-split wiz-wall ${lab.open ? "is-lab" : ""}`}>
             <div className="wiz-split-text">
               {eyebrow(`${stepOf} · Backdrop Lab`)}
-              {heading("A wallpaper that moves")}
-              <p className="wiz-lead">Backdrop Lab looks play slowly behind your icons. Point at one to see it run; click to pick it.</p>
-              <ul className="wiz-points">
-                <li>It pauses for games, full-screen apps and on battery.</li>
-                <li>Your Windows wallpaper is never changed: turn Backdrop Lab off and yours is back.</li>
-                <li>More looks, and every setting, in Settings › Appearance › Wallpaper.</li>
-              </ul>
-              <p className="wiz-sub">Keep my wallpaper is fine too, or Skip this step.</p>
-              <button type="button" data-weight="medium" className="tour-nav wiz-lab-open" onClick={() => setLabOpen(true)} data-setup-backdrop-lab>
-                <WandSparkles size={15} aria-hidden /> {choices.wallpaperLab ? "Keep customising in Backdrop Lab" : "Customise in Backdrop Lab"}
-              </button>
-              {choices.wallpaperLab && <p className="wiz-sub wiz-lab-made"><Check size={13} strokeWidth={3} aria-hidden /> Your own Backdrop Lab look plays when you press Finish.</p>}
+              {heading(lab.open ? "Make it yours" : "A wallpaper that moves")}
+              {lab.open ? (
+                <SetupLabFlow lab={lab} made={!!choices.wallpaperLab} />
+              ) : (
+                <>
+                  <p className="wiz-lead">Backdrop Lab looks play slowly behind your icons. Point at one to see it run; click to pick it.</p>
+                  <ul className="wiz-points">
+                    <li>It pauses for games, full-screen apps and on battery.</li>
+                    <li>Your Windows wallpaper is never changed: turn Backdrop Lab off and yours is back.</li>
+                    <li>More looks, and every setting, in Settings › Appearance › Wallpaper.</li>
+                  </ul>
+                  <p className="wiz-sub">Keep my wallpaper is fine too, or Skip this step.</p>
+                  <button type="button" data-weight="medium" className="tour-nav wiz-lab-open" onClick={lab.openLab} data-setup-backdrop-lab>
+                    <WandSparkles size={15} aria-hidden /> {choices.wallpaperLab ? "Keep shaping it in Backdrop Lab" : "Shape this look in Backdrop Lab"}
+                  </button>
+                  {choices.wallpaperLab && <p className="wiz-sub wiz-lab-made"><Check size={13} strokeWidth={3} aria-hidden /> Your own Backdrop Lab look plays when you press Finish.</p>}
+                </>
+              )}
             </div>
-            <WallpaperStage value={choices.wallpaperLab ? undefined : choices.wallpaper} custom={!!choices.wallpaperLab} onPick={(id) => setChoices((c) => ({ ...c, wallpaper: id, wallpaperLab: undefined }))} />
-            {labOpen && (
-              // The real Backdrop Lab, right here in setup. "Set as live wallpaper" there picks it for
-              // Finish; nothing changes on the desktop until then.
-              <div className="wiz-lab" role="dialog" aria-label="Backdrop Lab">
-                <LiveFrame
-                  className="wiz-lab-frame"
-                  src="shell.html?surface=studio&view=backdrop&label=studio"
-                  title="Backdrop Lab"
-                  config={preview}
-                  width={1440}
-                  height={900}
-                  fit="contain"
-                  interactive
-                  onAct={(cmd, args) => {
-                    const lab = (args.settings as { sceneOptions?: Record<string, Record<string, unknown>> } | undefined)?.sceneOptions?.[BACKDROP_SCENE];
-                    if (cmd === "set_wallpaper_settings_cmd" && lab) {
-                      setChoices((c) => ({ ...c, wallpaper: undefined, wallpaperLab: lab }));
-                      setLabOpen(false);
-                    }
-                  }}
-                  onWindow={() => setLabOpen(false)}
-                />
-                <button type="button" data-weight="medium" className="tour-nav wiz-lab-close" onClick={() => setLabOpen(false)}>
-                  <ArrowLeft size={15} aria-hidden /> Back to setup
-                </button>
-              </div>
-            )}
+            <div className="wiz-wall-host">
+              <WallpaperStage value={choices.wallpaperLab ? undefined : choices.wallpaper} custom={!!choices.wallpaperLab} customLook={choices.wallpaperLab} onPick={(id) => setChoices((c) => ({ ...c, wallpaper: id, wallpaperLab: undefined }))} />
+              <SetupLabPanel lab={lab} config={preview} />
+            </div>
           </div>
         )}
 

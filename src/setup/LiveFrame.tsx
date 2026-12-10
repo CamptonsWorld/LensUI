@@ -44,7 +44,8 @@ export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, h
     const el = box.current;
     if (!el) return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      // Layout size, not the drawn one: a box that is growing in (a transform) still fits its window.
+      const r = { width: el.offsetWidth, height: el.offsetHeight };
       const scale = fit === "width" ? r.width / width : fit === "cover" ? Math.max(r.width / width, r.height / height) : Math.min(r.width / width, r.height / height);
       const set = (k: string, v: string) => el.style.setProperty(k, v);
       set("--lf-w", `${width}px`);

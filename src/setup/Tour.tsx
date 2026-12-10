@@ -42,6 +42,7 @@ import { CORE_APPS, iconUrl } from "../coreapps/registry";
 import { lensAppIconUrl } from "../icons/lensApps";
 import { DEFAULT_GESTURE, IDLE, step, type GestureState } from "../magic/mouse/gesture";
 import { normalize, scoreText } from "../search/fuzzy";
+import type { SceneOptions } from "../playground/types";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import type { Runner } from "../playground/runner";
 import { sceneById } from "../playground/registry";
@@ -427,8 +428,9 @@ export const TryTopBar: React.FC = () => {
 // ── Live wallpapers ───────────────────────────────────────────────────────────────────────────
 
 /** Live previews of Lens's wallpapers: the picked one runs big, the rest are still frames. */
-export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void; /** A look made in Backdrop Lab is picked: neither Keep nor a preset is. */ custom?: boolean }> = ({ value, onPick, custom = false }) => {
+export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void; /** A look made in Backdrop Lab is picked: neither Keep nor a preset is. */ custom?: boolean; /** That look's Backdrop Lab options, shown in the big preview. */ customLook?: Record<string, unknown> }> = ({ value, onPick, custom = false, customLook }) => {
   const [hover, setHover] = useState<string | null>(null);
+  const own = !hover && custom && customLook ? customLook : null;
   const shown = hover ?? value ?? WALLPAPER_CHOICES[0].id;
   const info = WALLPAPER_CHOICES.find((w) => w.id === shown)!;
   // Backdrop Lab looks don't follow the pointer (the cursor-reactive scenes retired in 0.6).
@@ -466,9 +468,9 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
       >
         {/* One live canvas at a time keeps this light; it is rebuilt when the scene changes. */}
         <PlaygroundView
-          key={shown}
+          key={own ? `own:${String(own.code)}` : shown}
           sceneId={BACKDROP_SCENE}
-          options={{ preset: shown }}
+          options={(own ?? { preset: shown }) as SceneOptions}
           preview
           fps={30}
           dprCap={1}
@@ -486,8 +488,8 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
           </span>
         </div>
         <div className="tour-wall-caption" aria-live="polite">
-          <span className={`tour-wall-state ${value === shown ? "is-picked" : ""}`}>{value === shown ? "Your pick" : "Preview"}</span>
-          <strong>{info.label}</strong> {info.blurb}
+          <span className={`tour-wall-state ${own || value === shown ? "is-picked" : ""}`}>{own || value === shown ? "Your pick" : "Preview"}</span>
+          {own ? <><strong>Your own look</strong> Made in Backdrop Lab.</> : <><strong>{info.label}</strong> {info.blurb}</>}
           {interactive && <TryTag>Move your pointer here</TryTag>}
         </div>
       </div>
