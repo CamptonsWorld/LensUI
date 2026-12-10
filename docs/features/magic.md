@@ -9,7 +9,7 @@ Merged since: **#108** (M2 widgets), **#109** (M3 Magic Mouse), **#107** (M4 Mag
 
 > **Fable pass, 26 November 2026 (Magic family: Magic, Magic Start, Magic Mouse, Snip, Shelf, Command, voice).**
 > Status after the pass, "(harness)" where it has not been seen on a real PC:
-> - **Lens › from the keyboard: works (harness)** for Shelf items. The Menu key or Shift+F10 opens the item's menu on the item with "Lens ›" focused and a visible ring; focus returns to the item when the menu closes (`LensContextMenu.tsx` `contextOrigin`). Dock icons and notifications still need the same two lines in their own surfaces (below).
+> - **Lens menus from the keyboard: works (harness)** for Shelf and launcher items. The Menu key or Shift+F10 opens the item's menu on the item with the first row focused and a visible ring; focus returns to the item when the menu closes (`LensContextMenu.tsx` `contextOrigin`). Dock icons and notifications still need the same two lines in their own surfaces (below).
 > - **Magic Start: works (harness).** The selected row is announced (`aria-activedescendant`), stays in view, results arrive in order, Up and Down follow the tiles' rows and columns, a refused hide is retried, and failures to list apps or open Windows Start are said in the footer.
 > - **Snip: works (harness), with live text new.** See [docs/SNIP.md](../SNIP.md). B-116 to B-119 fixed.
 > - **Shelf drawer: works (harness).** Undo for a removed item; pin, remove and copy failures are said.
@@ -29,8 +29,8 @@ Merged since: **#108** (M2 widgets), **#109** (M3 Magic Mouse), **#107** (M4 Mag
 
 **What it is.** "Right-click anything": a small Lens window at the pointer that knows what you
 pointed at (a Lens item, selected text, a link, image, file, window, app or the desktop) and
-offers actions on it (ask/summarise, save to Shelf, window moves, transcripts…), plus a "Lens ›"
-row in Lens's own menus and an opt-in "Lens ›" submenu in File Explorer. The **Magic waves** grow
+offers actions on it (ask/summarise, save to Shelf, window moves, transcripts…), plus a Lens
+section in Lens's own menus and an opt-in "Lens ›" submenu in File Explorer. The **Magic waves** grow
 this into a Dashboard, a Magic Mouse mode, a Magic Start button, Shelf → Notes and Studio v2.
 
 **Who it's for.** Everyone (right-click is universal); the waves are opt-in for power users.
@@ -40,7 +40,7 @@ this into a Dashboard, a Magic Mouse mode, a Magic Start button, Shelf → Notes
 | Part | Paths |
 |---|---|
 | Magic window | `src/magic/MagicSurface.tsx`, `model.ts`, `contract.ts`, `previews.ts`, `magic.css`; Rust `src-tauri/src/magic/{mod,target,trigger,placement,conflicts,win}.rs`, `commands/magic.rs` |
-| Lens › pan | `src/magic/LensPan.tsx`, `LensContextMenu.tsx`, `lensPanModel.ts`, `lens-pan.css` |
+| Lens section in Lens menus | `src/magic/LensSection.tsx`, `LensContextMenu.tsx`, `lensPanModel.ts`, `lens-pan.css` |
 | Actions catalogue | `src/context/actions.catalog.json` (`menuFor`), right-click settings card |
 | Explorer verbs | `src-tauri/src/bridge/manifest.rs` (`explorer_plan_with`), `bridge/cli.rs` (`detect`), `commands/bridge.rs`, `changes.rs` |
 | Waves scaffold (M0) | `src/magicwaves/*` (flags, preview section), `src-tauri/src/magic_waves/*`, `src/magic/mouse/gesture.ts`, `src/magic/start/*`, `src/shelf/{toNote.ts,NotePreview.tsx}`, `src/studio/v2/*`, `src/widgets/*` |
@@ -56,7 +56,7 @@ this into a Dashboard, a Magic Mouse mode, a Magic Start button, Shelf → Notes
 - Ctrl + middle-click — works, warns (browsers use it).
 - Hotkey only (no mouse hook) — works.
 - Ctrl + Alt + Q at the pointer — works, registered only while Magic is on.
-- **Lens ›** in Lens's own menus — works (#84): Dock app menu, Shelf item menu; notifications open
+- **Lens section** in Lens's own menus — works (#84, reshaped in context-menu wave 3): Dock app, launcher, desktop row and Shelf item menus; notifications open
   the window directly. Hover 160 ms (`lensPanModel.ts:19 PAN_INTENT_MS`), click, → or Enter pans;
   ← / Esc / Backspace back.
 - Alt + right-click on a Dock app → Magic window straight away — works.
@@ -91,15 +91,15 @@ this into a Dashboard, a Magic Mouse mode, a Magic Start button, Shelf → Notes
 - Pre-created hidden window when the feature is on → fast open; hook does one branch per move,
   facts on a worker — works; target open ≤ 80 ms on mid-range hardware — **unmeasured on a real PC**.
 
-### 2.4 Lens › pan (in-Lens menus)
-- One component (`LensPan`, `LensMenuRow`), host row classes, one panel at a time — works.
-- Same first six rows as the window (`rowsFor`) + "More in Lens…" — works.
+### 2.4 Lens section (in-Lens menus)
+- One component (`LensSection`), host row classes, shown in place under the Lens mark — works
+  (docs/plans/context-menu.md §5b; it replaced the "Lens ›" pan).
+- Same first four rows as the window (`rowsFor`) + "More in Lens…" when there are more — works.
 - Running a pick: id-shaped value only (`LensTargetInput::run_id`), runs only if from a Lens menu,
-  < 5 s old, targets a Lens item (`shouldRun`) — works.
-- Motion: transform/opacity + clip reveal; reduced motion instant — works.
-- A11y: `menuitem` + `aria-haspopup`/`aria-expanded`, panel `menu`, focus moves in/out, ring only
-  for keyboard — works.
-- Parity: `lensMenu`, `lensRowFocus`, `lensPanned` — works.
+  < 5 s old, targets a Lens item (`shouldRun`) — works. Launcher and desktop-row files and folders
+  are Lens items too (`fileItem`, `folderItem`, path required).
+- Keyboard: ↑ ↓ Home End through the whole menu, focus ring only when opened by keyboard — works.
+- Parity: `lensMenu`, `lensRowFocus` — works.
 
 ### 2.5 File Explorer "Lens ›" (opt-in)
 - Files: Ask, Ask about these files (multi-select merged within 1.5 s, ≤100), Summarise,

@@ -16452,17 +16452,17 @@
   {
    "id": "doc.rightclick.12",
    "kind": "doc",
-   "title": "Right-click everywhere, micro-saves and context packs: Lens in every menu (\"Lens ›\")",
-   "text": "Lens's own right-click menus end with one Lens › row (the small Lens logo). Hovering it for 160 ms, clicking it, or pressing → / Enter pans the menu sideways into the Magic actions for the same item; ← / Esc / Backspace pan back. Picking an action opens the Magic window for that item and runs it there (answers, confirmations and undo look the same as everywhere else); the last row, More in Lens… , opens the Magic window without running anything. Where Its own rows Then --- --- --- Dock app windows, Min · Max · Top, New Window, Run as Admin, File Location, Unpin… Lens › Shelf item Use as context, Copy, Pin/Unpin, Remove Lens › Notification (no menu of its own) right-click opens the Magic window directly - One component. src/magic/LensPan.tsx ( LensPan wraps a menu's rows; LensMenuRow is the row) and src/magic/LensContextMenu.tsx for items that had no menu. The panel's rows use the host me",
+   "title": "Right-click everywhere, micro-saves and context packs: Lens in every menu (the Lens section)",
+   "text": "Lens's own right-click menus end with a Lens section : a hairline, the Lens mark and \"Lens\", then the item's top Lens rows in place (docs/plans/context-menu.md §5b; it replaced the old \"Lens ›\" row that panned sideways). Picking a row opens the Magic window for that item and runs it there (answers, confirmations and undo look the same as everywhere else); More in Lens… opens the Magic window without running anything. With Lens's AI off the AI rows drop out, and the section disappears when nothing is left. Where Its own rows Then --- --- --- Dock app windows, Min · Max · Top, New window, Run as administrator, Show in File Explorer, Pin to Dock / Unpin from Dock, Close Lens section Launcher app, file or folder Open, Run as administrator (apps), Show in File Explorer, Pin to Dock (apps) Lens section Desktop row item Open, Pin to desktop / Put back in the row, Show in File Explorer Lens sect",
    "path": [
     "Docs",
     "Right-click everywhere, micro-saves and context packs",
-    "Lens in every menu (\"Lens ›\")"
+    "Lens in every menu (the Lens section)"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/RIGHTCLICK.md",
-    "heading": "Lens in every menu (\"Lens ›\")"
+    "heading": "Lens in every menu (the Lens section)"
    },
    "source": "docs/RIGHTCLICK.md"
   },

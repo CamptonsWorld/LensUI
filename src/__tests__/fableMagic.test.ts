@@ -309,9 +309,9 @@ describe("Lens menus from the keyboard", () => {
   test("the Menu key and Shift+F10 open on the item, marked as keyboard", () => {
     expect(contextOrigin({ button: 0, clientX: 0, clientY: 0 }, rect)).toEqual({ at: { x: 128, y: 228 }, byKeyboard: true });
   });
-  test("the menu focuses Lens › for the keyboard and gives focus back when it closes", () => {
+  test("the menu focuses its first row for the keyboard and gives focus back when it closes", () => {
     const src = readFileSync(join(import.meta.dir, "../magic/LensContextMenu.tsx"), "utf8");
-    expect(src).toContain('".lens-pan-row"');
+    expect(src).toContain('"[role=menuitem]"');
     expect(src).toContain("focusVisible: byKeyboard");
     expect(src).toContain("before.focus(");
   });
@@ -337,7 +337,7 @@ describe("B-18 share: no swallowed errors in the Magic family's own files", () =
   const files = [
     ...["snip", "voice", "shelf", "magic/start"].flatMap((d) => readdirSync(join(root, d)).filter((f) => /\.tsx?$/.test(f)).map((f) => join(d, f))),
     "command/ShelfDrawer.tsx", "command/ClipList.tsx", "command/settings.ts", "command/ai.ts", "command/mini/EdgeShelfSurface.tsx",
-    "magic/LensPan.tsx", "magic/LensContextMenu.tsx",
+    "magic/LensSection.tsx", "magic/LensContextMenu.tsx",
   ];
   test("user actions report; background calls say `quiet`", () => {
     const bad = files.filter((f) => /\.catch\(\(\)\s*=>\s*\{\s*\}\)/.test(readFileSync(join(root, f), "utf8")));
