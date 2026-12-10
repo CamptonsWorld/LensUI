@@ -229,7 +229,8 @@
   function timeLink(url, seconds) {
     try {
       const u = new URL(url);
-      const id = u.hostname.includes("youtu.be") ? u.pathname.slice(1) : u.searchParams.get("v");
+      const short = /^\/shorts\/([\w-]+)/.exec(u.pathname);
+      const id = u.hostname.includes("youtu.be") ? u.pathname.slice(1) : u.searchParams.get("v") || (short && short[1]);
       if (!id) return url;
       return `https://youtu.be/${id}?t=${Math.max(0, Math.floor(seconds || 0))}`;
     } catch {

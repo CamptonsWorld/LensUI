@@ -441,7 +441,7 @@ fn run_job(id: &str, ctl: &JobCtl, source: Source, opts: &TranscribeOptions, set
             progress(id, "downloading", 2, emit);
             let ytdlp = PathBuf::from(tools.ytdlp_path.clone().ok_or("yt-dlp isn't set up.")?);
             let mut cmd = quiet_command(&ytdlp);
-            cmd.args(ytdlp_args(&url, &work));
+            cmd.args(crate::media::ytdlp_js_args(&ytdlp)).args(ytdlp_args(&url, &work));
             let out = run_child(ctl, cmd, &mut |_| {})?;
             let mut lines = out.lines().map(str::trim).filter(|l| !l.is_empty());
             let file = lines.next().map(PathBuf::from).ok_or("yt-dlp didn't report a file.")?;

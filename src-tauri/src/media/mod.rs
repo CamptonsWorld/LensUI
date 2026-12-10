@@ -43,6 +43,36 @@ pub fn quiet_command(program: &std::path::Path) -> std::process::Command {
     cmd
 }
 
+/// Since late 2025 yt-dlp needs a JavaScript runtime to read YouTube (yt-dlp/yt-dlp#15012; without
+/// one it falls back to fewer, lower-quality formats or fails). It finds Deno by itself but uses
+/// Node or Bun only when named, so name one when Deno isn't beside yt-dlp or on PATH.
+pub fn ytdlp_js_args(ytdlp: &std::path::Path) -> Vec<String> {
+    let deno_beside = ytdlp.parent().map(|d| d.join(if cfg!(windows) { "deno.exe" } else { "deno" })).is_some_and(|p| p.is_file());
+    if deno_beside || find_on_path(&["deno"]).is_some() {
+        return Vec::new();
+    }
+    js_runtime_args(find_on_path(&["node"]).is_some(), find_on_path(&["bun"]).is_some())
+}
+
+/// The runtime yt-dlp is told to use when Deno is missing: Node first (yt-dlp's order), then Bun.
+pub fn js_runtime_args(node: bool, bun: bool) -> Vec<String> {
+    match (node, bun) {
+        (true, _) => vec!["--js-runtimes".into(), "node".into()],
+        (false, true) => vec!["--js-runtimes".into(), "bun".into()],
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod js_runtime_tests {
+    #[test]
+    fn names_node_then_bun_and_nothing_when_neither() {
+        assert_eq!(super::js_runtime_args(true, true), vec!["--js-runtimes", "node"]);
+        assert_eq!(super::js_runtime_args(false, true), vec!["--js-runtimes", "bun"]);
+        assert!(super::js_runtime_args(false, false).is_empty());
+    }
+}
+
 /// Looks for an executable on PATH (adds `.exe` on Windows).
 pub fn find_on_path(names: &[&str]) -> Option<std::path::PathBuf> {
     let path = std::env::var_os("PATH")?;

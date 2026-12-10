@@ -618,7 +618,7 @@ export const mediaDownload = (url: string) => invoke<number>("browser_media_down
 
 export interface CaptionReply {
   done: boolean;
-  error?: "no_captions" | "not_youtube" | "bad_track" | string;
+  error?: "no_captions" | "not_youtube" | "bad_track" | "captions_blocked" | "ad_playing" | string;
   video?: { id: string; title: string; author: string; seconds: number } | null;
   track?: { lang: string; name: string; auto: boolean };
   tracks?: { lang: string; name: string; auto: boolean }[];

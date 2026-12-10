@@ -396,32 +396,134 @@
   }
 
   // ---- YouTube captions: the caption tracks the player itself loads (captions only) ----
+  // Since 2025 YouTube answers a caption track's own address with an empty page unless it carries
+  // the player's proof-of-origin token (`pot`, marked by `exp=xpe` in the address). The token is
+  // tied to the video, not the track, and the player only asks for it when captions show. So Lens
+  // keeps the last token per video from the player's own caption requests (read from the page's
+  // resource timings, never from YouTube's code), and when there is none yet it turns captions on
+  // for a moment, hidden, and puts them back exactly as they were (the same way tools like
+  // yt-dlp and youtube-transcript-api learned to follow the player's own requests).
+  const YT_PAGE = /(^|\.)youtube\.com$/.test(location.hostname);
+  const POT_KEYS = ["pot", "potc", "c", "cver"];
+  const pots = new Map(); // video id → { pot, potc, c, cver } from the player's last caption request
+  function notePot(name) {
+    if (typeof name !== "string" || name.indexOf("/api/timedtext") < 0 || name.indexOf("pot=") < 0) return;
+    try {
+      const u = new URL(name);
+      const v = u.searchParams.get("v");
+      if (!v || !u.searchParams.get("pot")) return;
+      const t = {};
+      for (const k of POT_KEYS) { const x = u.searchParams.get(k); if (x) t[k] = x; }
+      pots.delete(v);
+      pots.set(v, t);
+      if (pots.size > 20) pots.delete(pots.keys().next().value);
+    } catch (_) { /* not an address */ }
+  }
+  if (YT_PAGE && typeof PerformanceObserver === "function") {
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) notePot(e.name); }).observe({ type: "resource", buffered: true }); } catch (_) { /* no timings: the hidden turn-on below still works */ }
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Shorts play in their own player (the watch page's is absent or holds an older video).
+  function ytPlayer() {
+    if (/^\/shorts\//.test(location.pathname)) return D.querySelector("ytd-reel-video-renderer[is-active] .html5-video-player") || D.getElementById("shorts-player");
+    return D.getElementById("movie_player");
+  }
+  /** The video the address names (watch ?v= or /shorts/<id>). */
+  function ytAddressId() {
+    try { return new URL(location.href).searchParams.get("v") || (/^\/shorts\/([\w-]+)/.exec(location.pathname) || [])[1] || ""; } catch (_) { return ""; }
+  }
   function captionTracks() {
     let pr = null;
     try {
-      const p = D.getElementById("movie_player");
+      const p = ytPlayer();
       pr = (p && p.getPlayerResponse && p.getPlayerResponse()) || W.ytInitialPlayerResponse || null;
     } catch (_) { pr = W.ytInitialPlayerResponse || null; }
     const list = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer && pr.captions.playerCaptionsTracklistRenderer.captionTracks;
     const vid = pr && pr.videoDetails ? { id: pr.videoDetails.videoId, title: pr.videoDetails.title, author: pr.videoDetails.author, seconds: Number(pr.videoDetails.lengthSeconds) || 0 } : null;
+    const audio = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer && pr.captions.playerCaptionsTracklistRenderer.audioTracks;
+    const def = audio && audio[0] && typeof audio[0].defaultCaptionTrackIndex === "number" ? audio[0].defaultCaptionTrackIndex : -1;
     return {
       video: vid,
+      def,
       tracks: (list || []).map((t) => ({ baseUrl: t.baseUrl, lang: t.languageCode, name: (t.name && (t.name.simpleText || (t.name.runs || []).map((r) => r.text).join(""))) || t.languageCode, auto: t.kind === "asr" })),
     };
   }
-  function startCaptions(job, lang) {
-    const { video, tracks } = captionTracks();
-    if (!/(^|\.)youtube\.com$/.test(location.hostname)) { jobs.set(job, { done: true, error: "not_youtube" }); return; }
-    if (!tracks.length) { jobs.set(job, { done: true, error: "no_captions", video }); return; }
-    const pick = tracks.find((t) => t.lang === lang && !t.auto) || tracks.find((t) => t.lang === lang) || tracks.find((t) => !t.auto) || tracks[0];
+  /** Waits for the player's caption request for `id` to show up in the timings. */
+  async function waitPot(id, ms) {
+    for (let t = 0; t < ms; t += 100) {
+      if (pots.has(id)) return pots.get(id);
+      await sleep(100);
+    }
+    return pots.get(id) || null;
+  }
+  /** The token for `id`: one already seen, or one the player fetches while captions are briefly on
+   * (hidden). Captions, and YouTube's remembered "captions on" choice, end as they started. */
+  async function potFor(id) {
+    if (pots.has(id)) return pots.get(id);
+    const p = ytPlayer();
+    if (!p || typeof p.toggleSubtitles !== "function") return null;
+    let on = false;
+    try { const t = p.getOption && p.getOption("captions", "track"); on = !!(t && t.languageCode); } catch (_) { on = false; }
+    const keep = ["yt-player-caption-persistence", "yt-player-sticky-caption"].map((k) => { try { return [k, W.localStorage.getItem(k)]; } catch (_) { return [k, undefined]; } });
+    const hide = natCreate.call(D, "style");
+    textSetter.call(hide, ".ytp-caption-window-container{visibility:hidden!important}");
+    try { natAppend.call(D.head || D.documentElement, hide); } catch (_) { /* no head yet */ }
+    let got = null;
+    try {
+      p.toggleSubtitles();
+      if (on) { await sleep(150); p.toggleSubtitles(); }
+      got = await waitPot(id, 4000);
+    } catch (_) { got = null; }
+    try {
+      const t = p.getOption && p.getOption("captions", "track");
+      if (!!(t && t.languageCode) !== on) p.toggleSubtitles();
+    } catch (_) { /* the player went away */ }
+    for (const [k, v] of keep) {
+      try { if (v === null) W.localStorage.removeItem(k); else if (v !== undefined) W.localStorage.setItem(k, v); } catch (_) { /* storage off */ }
+    }
+    setTimeout(() => { try { hide.remove(); } catch (_) { /* gone */ } }, 400);
+    return got;
+  }
+  async function fetchTrack(pick, pot) {
     const url = new URL(pick.baseUrl, location.href);
-    if (!/(^|\.)youtube\.com$/.test(url.hostname)) { jobs.set(job, { done: true, error: "bad_track" }); return; }
+    if (!/(^|\.)youtube\.com$/.test(url.hostname) || url.pathname !== "/api/timedtext") throw new Error("bad_track");
+    if (pot) for (const k of POT_KEYS) if (pot[k]) url.searchParams.set(k, pot[k]);
     url.searchParams.set("fmt", "json3");
+    const r = await natFetch(url.toString(), { credentials: "same-origin" });
+    return r.ok ? r.text() : "";
+  }
+  function startCaptions(job, lang) {
+    const { video, tracks, def } = captionTracks();
+    if (!YT_PAGE) { jobs.set(job, { done: true, error: "not_youtube" }); return; }
+    // The page moved on (YouTube changes videos without loading) but the player hasn't yet.
+    const here = ytAddressId();
+    if (here && video && video.id && video.id !== here) { jobs.set(job, { done: true, error: "captions_blocked", video }); return; }
+    if (!tracks.length) { jobs.set(job, { done: true, error: "no_captions", video }); return; }
+    const base = (l) => String(l || "").toLowerCase().split("-")[0];
+    const want = base(lang);
+    // Your language (written by people first), then the video's own default track, then English.
+    const pick = tracks.find((t) => t.lang === lang && !t.auto) || tracks.find((t) => base(t.lang) === want && !t.auto) || tracks.find((t) => base(t.lang) === want)
+      || tracks[def] || tracks.find((t) => base(t.lang) === "en" && !t.auto) || tracks.find((t) => !t.auto) || tracks[0];
+    const done = (body) => jobs.set(job, body && body.trim()
+      ? { done: true, video, track: { lang: pick.lang, name: pick.name, auto: pick.auto }, tracks: tracks.map(({ baseUrl, ...t }) => t), body: clip(body, 2000000) }
+      : { done: true, error: "captions_blocked", video });
     jobs.set(job, { done: false });
-    natFetch(url.toString(), { credentials: "same-origin" })
-      .then((r) => r.text())
-      .then((body) => jobs.set(job, { done: true, video, track: { lang: pick.lang, name: pick.name, auto: pick.auto }, tracks: tracks.map(({ baseUrl, ...t }) => t), body: clip(body, 2000000) }))
-      .catch((e) => jobs.set(job, { done: true, error: String(e && e.message || e) }));
+    const id = video && video.id;
+    (async () => {
+      // Old-style tracks (no `exp=xpe`) still answer directly; the rest need the player's token.
+      let body = "";
+      const needsPot = /[?&]exp=xpe(&|$)/.test(pick.baseUrl || "");
+      if (!needsPot || (id && pots.has(id))) body = await fetchTrack(pick, id ? pots.get(id) : null);
+      if (!body.trim() && id) {
+        // During an ad the player shows the ad's captions, not this video's: try once it ends.
+        const p = ytPlayer();
+        if (p && p.classList && p.classList.contains("ad-showing")) { jobs.set(job, { done: true, error: "ad_playing", video }); return; }
+        pots.delete(id); // a stale token reads as empty too
+        const pot = await potFor(id);
+        if (pot) body = await fetchTrack(pick, pot);
+      }
+      done(body);
+    })().catch((e) => jobs.set(job, { done: true, error: String((e && e.message) || e) }));
   }
 
   // ---- Unsaved work: edited fields or chosen files keep the tab awake ----
