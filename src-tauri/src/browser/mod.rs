@@ -19,6 +19,7 @@
 pub mod agent_control;
 pub mod auto_pip;
 pub mod blocklist;
+pub mod bring;
 pub mod default_browser;
 pub mod filter;
 pub mod freeze;
@@ -35,6 +36,7 @@ pub mod orb_motion;
 pub mod page_events;
 pub mod passwords;
 pub mod permissions;
+pub mod popup;
 pub mod prefs;
 pub mod save_ask;
 pub mod secure;

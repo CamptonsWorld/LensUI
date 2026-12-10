@@ -12,6 +12,7 @@ const ROOT = join(import.meta.dir, "..", "..", "src-tauri", "src");
 // Known code-built windows, each a deliberate exception (the browser uses its own profiles).
 const ALLOWED = new Set([
   "app/integration.rs",
+  "browser/popup.rs", // sign-in pop-ups: built with the opener tab's own environment (window_features)
   "commands/coreapps.rs",
   "commands/snip.rs", // pins and the recording frame; the overlay itself comes from tauri.conf.json
   "music/desktop_lyrics.rs",

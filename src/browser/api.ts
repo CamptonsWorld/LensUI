@@ -568,6 +568,12 @@ export const passwordsImport = (path: string) => invoke<PasswordsImported>("brow
 /** Counts in a picked file before anything is saved (setup shows them; Done saves). */
 export const passwordsPreview = (path: string) => invoke<PasswordsImported>("browser_passwords_preview", { path });
 export const passwordsSummary = () => invoke<PasswordsSummary>("browser_passwords_summary");
+/** Opens that browser on its own "save passwords as a file" page (src-tauri/src/browser/bring.rs). False: its program wasn't found. */
+export const passwordsOpenExport = (browser: string) => invoke<boolean>("browser_passwords_open_export", { browser });
+/** The newest passwords file saved to Downloads, Documents or the Desktop since `sinceMs`, or null. */
+export const passwordsWatch = (sinceMs: number) => invoke<string | null>("browser_passwords_watch", { sinceMs });
+/** Deletes a passwords file Lens was given in this run (anyone who opens it can read the passwords). */
+export const passwordsRemoveFile = (path: string) => invoke<void>("browser_passwords_remove_file", { path });
 /** User names saved for the open page's site. */
 export const passwordsFor = () => invoke<string[]>("browser_passwords_for");
 /** Fills a saved sign-in into the open page: "filled", "user" (a user name step) or "none". */

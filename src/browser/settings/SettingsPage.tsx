@@ -8,14 +8,15 @@ import {
   Check, Lock, Plus, Search, Trash2, X,
 } from "lucide-react";
 import {
-  blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, passwordsClear, passwordsImport, passwordsPick, passwordsSummary, pickFolder, pref, sentRequests, settingsReset,
-  PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
+  blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, navigate, passwordsClear, passwordsImport, passwordsPick, passwordsRemoveFile, passwordsSummary, importDetect, pickFolder, pref, sentRequests, settingsReset,
+  PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type ImportSource, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
 } from "../api";
 import { Toggle } from "../AiPanel";
 import { oops, quiet } from "../oops";
 import { SitePermissionsList } from "../SitePermissions";
 import { cleanValue, ruleLine, RULE_KINDS } from "../linkRules";
 import { PASSWORD_EXPORTS, SENDS } from "../setupFlow";
+import { canOpenExport, EXPORT_PRESS, useBringPasswords, waitingLine } from "../bringPasswords";
 import { openSettingsAt } from "../../update/useLensUpdate";
 import { hslHex } from "../CustomisePanel";
 import { SettingsNav } from "./SettingsNav";
@@ -26,7 +27,7 @@ import {
   LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
 import { languageName, learnCsv } from "../learn";
-import { GOOGLE_ACCOUNTS, GOOGLE_APPS, googlePrefs, toggleApp, turnOn, type GoogleAppsPrefs } from "../googleApps";
+import { GOOGLE_ACCOUNTS, GOOGLE_APPS, GOOGLE_SIGN_IN, googlePrefs, toggleApp, turnOn, type GoogleAppsPrefs } from "../googleApps";
 import "./settings.css";
 
 export interface SettingsPageProps {
@@ -313,6 +314,13 @@ export function GoogleAppsGroup({ s, save, more }: { s: BrowserSettings; save(pa
   return (
     <Group title="Google apps">
       <Row
+        label="Google account"
+        sub="Sign in once and every Google app, and every site's Sign in with Google, knows you in this Space. Google asks for your password on its own page; Lens never sees it."
+        words="google sign in log in account gmail youtube login"
+      >
+        <Btn onClick={() => void navigate(GOOGLE_SIGN_IN, true).catch(quiet)}>Sign in to Google</Btn>
+      </Row>
+      <Row
         label="Google apps in the + list"
         sub={g.on
           ? "On: Docs, Sheets, Slides and the others you pick sit in the list under +, and each opens in a tab with the Google account you're signed in to here."
@@ -367,20 +375,40 @@ export function PasswordsImport({ live, seed }: { live: boolean; seed?: { saved?
   useEffect(() => {
     if (live) void passwordsSummary().then(setSaved).catch(quiet);
   }, [live]);
+  // The file just imported: Lens offers to delete it (it holds every password in plain text).
+  const [file, setFile] = useState<{ path: string; name: string; gone: boolean } | null>(null);
+  const [sources, setSources] = useState<ImportSource[]>([]);
+  useEffect(() => {
+    if (live) void importDetect().then((all) => setSources(all.filter((x) => canOpenExport(x.browser)))).catch(quiet);
+  }, [live]);
+  const take = (path: string) => {
+    setBusy(true);
+    setFile(null);
+    return passwordsImport(path)
+      .then((r) => {
+        setDone(r);
+        setFile({ path, name: path.split(/[\\/]/).pop() || path, gone: false });
+        return passwordsSummary().then(setSaved);
+      })
+      .finally(() => setBusy(false));
+  };
   const add = () => {
     if (!live) return;
     setError("");
     void passwordsPick()
-      .then((path) => {
-        if (!path) return;
-        setBusy(true);
-        return passwordsImport(path).then((r) => {
-          setDone(r);
-          return passwordsSummary().then(setSaved);
-        });
-      })
-      .catch((e) => setError(String(e)))
-      .finally(() => setBusy(false));
+      .then((path) => (path ? take(path) : undefined))
+      .catch((e) => setError(String(e)));
+  };
+  // "Open Chrome's passwords": the browser opens on its export page; Lens takes the file when it lands.
+  const bring = useBringPasswords(live, (path) => {
+    setError("");
+    void take(path).catch((e) => setError(String(e)));
+  });
+  const removeFile = () => {
+    if (!file) return;
+    void passwordsRemoveFile(file.path)
+      .then(() => setFile({ ...file, gone: true }))
+      .catch((e) => setError(String(e)));
   };
   return (
     <section className="lbs-pane" aria-labelledby="lbs-h-pw-import">
@@ -391,14 +419,30 @@ export function PasswordsImport({ live, seed }: { live: boolean; seed?: { saved?
             {PASSWORD_EXPORTS.map((x) => <li key={x.app}><b>{x.app}:</b> {x.where}</li>)}
           </ul>
           <div className="lbs-inline">
-            <Btn primary disabled={busy} onClick={add}>{busy ? "Saving…" : "Add passwords file"}</Btn>
+            {sources.map((x) => (
+              <Btn key={x.browser} primary disabled={busy} onClick={() => bring.start(x.browser, x.label)}>{`Open ${x.label} passwords`}</Btn>
+            ))}
+            <Btn primary={!sources.length} disabled={busy} onClick={add}>{busy ? "Saving…" : sources.length ? "Pick the file" : "Add passwords file"}</Btn>
             {saved?.total ? <span className="lbs-row-sub">{plural(saved.total, "password")} saved for {plural(saved.sites, "site")}</span> : null}
           </div>
           {done ? (
             <p className="lbs-note" role="status">
               <b>{done.added ? `${plural(done.added, "password")} added` : "Nothing new"}</b>
               {done.updated ? `, ${done.updated.toLocaleString()} updated` : ""} from {done.source}
-              {done.skipped ? `. ${plural(done.skipped, "row")} without a web address left out` : ""}. Delete the file now, since anyone who opens it can read your passwords.
+              {done.skipped ? `. ${plural(done.skipped, "row")} without a web address left out` : ""}.
+              {file && !file.gone ? ` Anyone who opens ${file.name} can read your passwords.` : ""}
+              {!file ? " Delete the file now, since anyone who opens it can read your passwords." : ""}
+              {file?.gone ? ` ${file.name} deleted.` : ""}
+            </p>
+          ) : null}
+          {file && !file.gone ? (
+            <div className="lbs-inline">
+              <Btn primary onClick={removeFile}>{`Delete ${file.name}`}</Btn>
+            </div>
+          ) : null}
+          {bring.state.kind !== "idle" ? (
+            <p className="lbs-note" role="status" aria-live="polite">
+              {waitingLine(bring.state, bring.state.kind === "waiting" ? EXPORT_PRESS[bring.state.browser] ?? "" : "")}
             </p>
           ) : null}
           {error ? <p className="lbs-note is-warn" role="status">{error}</p> : null}

@@ -16,7 +16,7 @@ import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
-  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
+  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemoveFile, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
@@ -2921,7 +2921,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               .then(() => (delta ? settingsPatch(delta) : browserState()))
               .then(setView)
               .then(() => (from ? importRun(from.browser, from.profile, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => { flash(`Imported from ${from.label}. Remove it any time in Import.`); return browserState().then(setView); }) : undefined))
-              .then(() => (pwFile ? passwordsImport(pwFile.path).then((r) => flash(`${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`)) : undefined))
+              .then(() =>
+                pwFile
+                  ? passwordsImport(pwFile.path).then((r) => {
+                      const saved = `${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`;
+                      // Sealed in Lens now: the plain-text file goes, unless setup was told to keep it.
+                      if (pwFile.remove === false) return flash(saved);
+                      return passwordsRemoveFile(pwFile.path)
+                        .then(() => flash(`${saved}. ${pwFile.name} deleted.`))
+                        .catch(() => flash(`${saved}. Delete ${pwFile.name} yourself with Shift+Delete.`));
+                    })
+                  : undefined,
+              )
               .catch(oops("finish setting up Lens Browser"));
           }}
         />

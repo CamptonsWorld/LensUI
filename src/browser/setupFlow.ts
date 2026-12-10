@@ -46,7 +46,8 @@ export interface SetupDraft {
   theme: string;
   /** A passwords file picked on the import step (Chrome, Edge, Firefox, Bitwarden, 1Password…),
    *  sealed into Lens on Done. Only its path and name: the file is read by the backend. */
-  passwordsFile: { path: string; name: string } | null;
+  /** `remove`: delete the file once the passwords are sealed in Lens (on unless unticked). */
+  passwordsFile: { path: string; name: string; remove?: boolean } | null;
   /** Google apps in the + list (googleApps.ts), offered beside the import because it's about the
    *  accounts you bring along. Off unless you turn it on. */
   googleApps: boolean;

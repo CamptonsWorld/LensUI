@@ -537,7 +537,15 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let ask_gate_dl = ask_gate.clone();
     let builder = builder
         // target=_blank, window.open, Ctrl or middle click: a Lens tab, never the engine's window.
-        .on_new_window(move |u, _features| {
+        // A window the page gives a size ("Sign in with Google", PayPal…) opens as a real
+        // pop-up that stays connected to the page, so the sign-in reaches the site (popup.rs).
+        .on_new_window(move |u, features| {
+            let (ctrl, shift) = super::page_events::keys_held();
+            if super::popup::wants_popup(features.size().is_some(), u.as_str(), ctrl || shift) {
+                if let Some(window) = super::popup::open(&app_new, &u, features) {
+                    return tauri::webview::NewWindowResponse::Create { window };
+                }
+            }
             super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
             tauri::webview::NewWindowResponse::Deny
         })

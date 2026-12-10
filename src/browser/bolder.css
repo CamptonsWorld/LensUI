@@ -333,6 +333,8 @@
 .lb-setup-pw .lb-btn { flex: none; }
 .lb-setup-pw-how { width: min(560px, 100%); margin: 0 auto; color: var(--lens-fg-muted); font-size: 12px; line-height: 19px; text-align: left; }
 .lb-setup-pw-how > summary { cursor: default; width: max-content; margin-left: 48px; color: var(--lens-fg-muted); text-decoration: underline; text-underline-offset: 3px; }
+.lb-setup-check { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.lb-setup-check > input { accent-color: var(--lens-accent-ui); margin: 0; }
 .lb-setup-pw-how > summary:hover { color: var(--lens-fg); }
 .lb-setup-pw-how ul { margin: 6px 0 0 48px; padding: 0 0 0 16px; }
 .lb-setup-pw-how b { color: var(--lens-fg); font-weight: 600; }

@@ -322,15 +322,27 @@ fn source_of(h: &[String]) -> &'static str {
     }
 }
 
+/// Header column names parse_csv accepts for the site and the password.
+const URL_COLS: &[&str] = &["url", "login_uri", "website", "origin", "web site", "login url"];
+const PASS_COLS: &[&str] = &["password", "login_password"];
+
+/// True when `line` (a file's first line) is a passwords file's header row: it has a web address
+/// column and a password column. Reads no values (bring.rs watches Downloads with it).
+pub fn header_fits(line: &str) -> bool {
+    let Some(first) = csv_rows(line).into_iter().next() else { return false };
+    let h: Vec<String> = first.iter().map(|x| x.trim().to_ascii_lowercase()).collect();
+    h.iter().any(|x| URL_COLS.contains(&x.as_str())) && h.iter().any(|x| PASS_COLS.contains(&x.as_str()))
+}
+
 /// Reads a passwords file. Rows without a web address or a password are skipped.
 pub fn parse_csv(text: &str) -> Result<Parsed, String> {
     let rows = csv_rows(text);
     let Some(first) = rows.first() else { return Err("That file is empty.".into()) };
     let header: Vec<String> = first.iter().map(|x| x.trim().to_ascii_lowercase()).collect();
     let col = |names: &[&str]| header.iter().position(|h| names.contains(&h.as_str()));
-    let url = col(&["url", "login_uri", "website", "origin", "web site", "login url"]);
+    let url = col(URL_COLS);
     let user = col(&["username", "login_username", "user name", "login", "email", "user"]);
-    let pass = col(&["password", "login_password"]);
+    let pass = col(PASS_COLS);
     let (Some(url), Some(pass)) = (url, pass) else {
         return Err("That doesn't look like a passwords file. It needs a web address column and a password column.".into());
     };
@@ -397,6 +409,16 @@ mod tests {
         fn unprotect(&self, s: &[u8]) -> Result<Vec<u8>, String> {
             Ok(s.iter().map(|b| b ^ 0x5a).collect())
         }
+    }
+
+    #[test]
+    fn header_fits_known_exports_only() {
+        assert!(header_fits("name,url,username,password,note"));
+        assert!(header_fits("\u{feff}\"url\",\"username\",\"password\",\"httpRealm\""));
+        assert!(header_fits("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp"));
+        assert!(!header_fits("date,amount,description"));
+        assert!(!header_fits("url,title"));
+        assert!(!header_fits(""));
     }
 
     fn store(tag: &str) -> PasswordStore {
