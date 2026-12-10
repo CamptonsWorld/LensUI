@@ -667,6 +667,12 @@ mod rt {
                     return true;
                 }
             }
+            // A maximised window is not a fullscreen app. With the Windows taskbar hidden (which
+            // Lens can do) its rectangle covers the whole monitor, and treating it as fullscreen
+            // paused every hook (the selection bar among them) in any maximised app.
+            if windows::Win32::UI::WindowsAndMessaging::IsZoomed(fg).as_bool() {
+                return false;
+            }
             let mut wr = RECT::default();
             if GetWindowRect(fg, &mut wr).is_err() {
                 return false;
