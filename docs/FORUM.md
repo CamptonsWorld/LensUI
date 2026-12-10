@@ -45,7 +45,7 @@ Tests: `forumModel.test.ts` (markup safety, nesting, drafts), `lensServer.test.t
 
 ## On the website
 
-The site's Forum page (`forum.html`) shows this same window. While the forum is closed it is a preview on sample topics that calls no server. Once the server is live and the site is built with its address, it is the real forum: reading needs nothing, posting uses a Lens ID kept in the browser ([LENS_ID.md](LENS_ID.md#on-the-website)). `forum.html#topic/<n>` opens a topic.
+The site's Forum page (`forum.html`) shows this same window. It is off the site for now (2026-12-10): it is built, and listed in the header with Chat, only when the site is built with `LENS_SITE_COMMUNITY=1`. While the forum is closed it is a preview on sample topics that calls no server. Once the server is live and the site is built with its address, it is the real forum: reading needs nothing, posting uses a Lens ID kept in the browser ([LENS_ID.md](LENS_ID.md#on-the-website)). `forum.html#topic/<n>` opens a topic.
 
 ## Not built yet
 
