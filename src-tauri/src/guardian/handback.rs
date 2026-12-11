@@ -20,7 +20,7 @@ pub const QUIT_FLAG: &str = "--quit";
 pub const GIVE_BACK_FLAG: &str = "--give-windows-back";
 pub const QUIT_EVENT: &str = "Local\\LensUI.Quit.v1";
 /// How long `--quit` waits for Lens to finish its own Quit.
-pub const QUIT_WAIT: Duration = Duration::from_secs(5);
+pub const QUIT_WAIT: Duration = Duration::from_secs(12);
 
 /// The Start menu folder and its two shortcuts (per user).
 pub const START_MENU_FOLDER: &str = "Lens";

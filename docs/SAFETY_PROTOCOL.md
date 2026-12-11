@@ -161,7 +161,7 @@ that has stopped working; they are already invisible while the slower steps run.
 Ask first, force last:
 
 1. `lens-ui.exe --quit` (or `tools/dev/quit-lens.ps1`), which asks every running Lens to quit and
-   waits 5 s. Exit code 0 means none is left.
+   waits up to 12 s (a busy PC can take that long to put everything back). Exit code 0 means none is left.
 2. Only then `taskkill /F`, and only for the Lens the script started. The e2e suites use
    `tests/e2e/kill-lens.mjs`, which spares the installed Lens.
 

@@ -4,10 +4,10 @@
 # did not quit (an older Lens that does not listen, or one that is frozen); its guardian puts back
 # what it left. docs/SAFETY_PROTOCOL.md, "Ending Lens from a script".
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev\quit-lens.ps1 [-Seconds 5]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev\quit-lens.ps1 [-Seconds 12]
 #
 # Exit code 0: no Lens is running any more. 1: one still is.
-param([int]$Seconds = 5)
+param([int]$Seconds = 12)
 
 function Get-ShellLens {
     @(Get-CimInstance Win32_Process -Filter "Name='lens-ui.exe'" -ErrorAction SilentlyContinue |

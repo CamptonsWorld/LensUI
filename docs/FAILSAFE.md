@@ -439,7 +439,7 @@ CLI, transcription) join a job object that ends them when Lens ends, however it 
 **Ways out for people and scripts.**
 
 * `lens-ui.exe --quit` asks every running Lens to quit cleanly (a named event,
-  `Local\LensUI.Quit.v1`) and waits up to 5 s; exit code 0 means none is left. The launch,
+  `Local\LensUI.Quit.v1`) and waits up to 12 s (a clean Quit can take several seconds on a busy PC); exit code 0 means none is left. The launch,
   build and live scripts call `tools/dev/quit-lens.ps1`, which does the same, before any
   `taskkill /F`, and the e2e suites kill only the Lens they started (`tests/e2e/kill-lens.mjs`).
 * **Give Windows back** (Start menu, Lens folder; `lens-ui.exe --give-windows-back`) asks Lens to
