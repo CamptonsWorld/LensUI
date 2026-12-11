@@ -238,7 +238,9 @@ fn default_dock_position() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FuncConfig {
-    pub hide_native_taskbar: bool, // OFF by default
+    // ON by default (the Dock stands in for the taskbar). Setup shows it pre-ticked on the Choose
+    // page, so a new person can untick it; the taskbar comes back whenever Lens quits or crashes.
+    pub hide_native_taskbar: bool,
     pub run_on_startup: bool,      // OFF by default: the person turns it on (setup wizard, Quick settings)
     /// A "Start with Windows" launch asks "Start Lens?" before it takes over the desktop
     /// (app::start_ask). On by default; the card's "Start without asking" or Settings turns it off.

@@ -914,6 +914,35 @@ async function waitDesk(page, sel = "#lab-desk") {
     await ctx.close();
   }
 }
+// ---- the Guide orb never covers a button --------------------------------------------------------------
+// At ~960 px the orb sat on the Dock demo's "Next: Material" button (outside review, 2026-12-11). Each
+// button is scrolled into the orb's corner; the orb must step aside (js/site.js) so the button is the
+// thing under the pointer there.
+{
+  for (const [w, h] of [[960, 800], [1280, 800]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const page = await ctx.newPage();
+    await page.goto(base + "index.html");
+    await page.waitForTimeout(1500);
+    const covered = await page.evaluate(async () => {
+      const orb = document.getElementById("guide-orb");
+      const out = [];
+      const nexts = [...document.querySelectorAll("#dockw button, #dockw a")].filter((b) => /^\s*Next/i.test(b.textContent));
+      for (const b of nexts) {
+        const r0 = b.getBoundingClientRect();
+        scrollTo(0, scrollY + r0.top - (orb.offsetTop + orb.offsetHeight / 2 - r0.height / 2));
+        await new Promise((r) => setTimeout(r, 450));
+        const r = b.getBoundingClientRect();
+        const x = Math.min(r.right - 6, innerWidth - 1), y = r.top + r.height / 2;
+        const top = document.elementFromPoint(x, y);
+        if (top && orb.contains(top)) out.push(b.textContent.trim());
+      }
+      return out;
+    });
+    for (const t of covered) problems.push(`polish: ${w}px: the Guide orb covers "${t}"`);
+    await ctx.close();
+  }
+}
 // ---- icons stay in their box --------------------------------------------------------------------------
 // An icon (an svg or img inside an icon holder, or any inline svg outside a live surface or picture) must
 // never render larger than its intended box: 64 px for icon classes, 96 px for any other inline svg.

@@ -21784,7 +21784,7 @@
     {
      "n": 3,
      "title": "Pick a dock style",
-     "text": "Floating, Slim, Taskbar, Studio, Minimal or Split. Each keeps the same feel; Taskbar and Studio add a system area with the clock.",
+     "text": "Floating, Slim, Taskbar, Studio, Minimal, Split, Islands or Unified. Each keeps the same feel; Taskbar, Studio, Split, Islands and Unified also show the clock.",
      "show": "settings:dock:Dock style",
      "check": "config.dock.style != floating",
      "target": {

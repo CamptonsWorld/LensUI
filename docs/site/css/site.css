@@ -550,6 +550,10 @@ footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
 .orb-lbl { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--card); color: var(--fg); font: 550 0.86rem var(--sans); box-shadow: 0 0 0 1px var(--line-2), 0 10px 30px rgb(0 0 0 / .3); opacity: 0; transform: translateX(10px); transition: opacity .2s, transform .25s; pointer-events: none; white-space: nowrap; }
 .guide-orb:hover .orb-lbl, .guide-orb:focus-visible .orb-lbl { opacity: 1; transform: none; }
 .guide-orb:focus-visible { outline: 0; box-shadow: none; }
+/* Steps aside while a button sits under it (js/site.js); comes back when the button has scrolled on. */
+.guide-orb { transition: translate .25s var(--lens-ease-out), opacity .2s; }
+.guide-orb.tucked { translate: 0 calc(100% + 30px); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .guide-orb { transition: opacity .2s; } }
 .guide-orb:focus-visible .orb-logo { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--hue); }
 .guide-orb.is-open { pointer-events: none; }
 .guide-orb.is-open .orb-lbl { opacity: 0; }

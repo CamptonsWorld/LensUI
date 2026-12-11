@@ -22,7 +22,7 @@ Click a swatch, or open the colour wheel for any colour. "Windows" follows your 
 
 **Where:** Settings › Dock & Bar › Dock style
 
-Floating, Slim, Taskbar, Studio, Minimal or Split. Each keeps the same feel; Taskbar and Studio add a system area with the clock.
+Floating, Slim, Taskbar, Studio, Minimal, Split, Islands or Unified. Each keeps the same feel; Taskbar, Studio, Split, Islands and Unified also show the clock.
 
 ## 4. Choose a mouse pointer
 

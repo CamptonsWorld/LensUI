@@ -533,10 +533,10 @@ pub(crate) fn run_setup(
     spawn_window_reaper(handle.clone());
     crate::app::suspend::start(handle.clone());
 
-    // Apply initial taskbar preference (OFF by default). The native desktop icons stay where they
-    // are: Lens only shows its Desktop tab, and the icons are tucked away only when the person
-    // asks (the tab's right-click or the drawer's Condense). Showing them here also repairs a
-    // run that ended with them hidden and no chance to restore them.
+    // Apply the initial taskbar preference (hidden by default, see FuncConfig). The native desktop
+    // icons stay where they are: Lens only shows its Desktop tab, and the icons are tucked away
+    // only when the person asks (the tab's right-click or the drawer's Condense). Showing them here
+    // also repairs a run that ended with them hidden and no chance to restore them.
     // The taskbar goes only when Lens takes over the desktop in one step, Dock and Top Bar shown
     // at the same moment (app::loadguard reveal); until then Windows looks as it did.
     if !initial_config.func.hide_native_taskbar {
