@@ -723,6 +723,11 @@ if (params.get("music") === "1") {
   });
   Object.assign(handlers, {
     browser_state: () => view(),
+    // What setup's Finish asked the browser to save, kept for checks (the Startup Lab's browser step).
+    browser_settings_patch: ({ patch }: { patch: Record<string, unknown> }) => {
+      W.__lensBrowserPatched = patch;
+      return view();
+    },
     browser_set_viewport: () => null,
     browser_set_overlay: () => null,
     browser_events: () => [],

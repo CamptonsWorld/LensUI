@@ -76,6 +76,7 @@ import {
   type SetupReason,
 } from "../setup/flow";
 import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
+import { TabPlaceCards, type TabsAt } from "../setup/TabPlaceCards";
 import { LiveFrame } from "../setup/LiveFrame";
 import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
@@ -122,6 +123,27 @@ const SCHEMES: { id: ColourScheme; label: string }[] = [
   { id: "light", label: "Light" },
   { id: "auto", label: "Day & night" },
 ];
+/** Where Lens Browser's tabs go, as setup's browser page offers it: in the side pane (either
+ *  side) or on top, above or under the address bar. Each is one of Lens Browser's own layouts
+ *  (src/browser/tabModes.ts): on top, the tab style decides the row — joined sits above the
+ *  address bar (as in Chrome and Edge), dynamic under it. */
+/** The browser look for each tab place (what the demo shows and what Finish writes). */
+function browserLook(at: TabsAt): Record<string, unknown> {
+  if (at === "above") return { tabsLayout: "horizontal", tabStyle: "joined", tabRow: true, tabRowAbove: false };
+  if (at === "under") return { tabsLayout: "horizontal", tabStyle: "dynamic", tabRow: true, tabRowAbove: false };
+  return { tabsLayout: "vertical", tabRow: false, tabRowAbove: false, sidebar: { ...DEFAULT_SIDEBAR, side: at } };
+}
+/** Which card an existing browser look is, or null when it's none of the four (say, the side pane
+ *  with a tab row as well, Lens Browser's first look). */
+function tabsAtOf(a: { tabsLayout?: string; tabStyle?: string; tabRow?: boolean; sidebar?: { side?: string } } | undefined): TabsAt | null {
+  if (!a) return null;
+  if (a.tabsLayout === "horizontal") return a.tabStyle === "joined" || a.tabStyle === "curved" ? "above" : a.tabStyle === "dynamic" || !a.tabStyle ? "under" : null;
+  if (a.tabRow !== false) return null;
+  return a.sidebar?.side === "right" ? "right" : "left";
+}
+/** The browser demo loads once (with ?follow=1 it takes each choice live, src/browser/layoutGlide.ts). */
+const browserDemoSrc = "browser.html?scene=newtab&follow=1";
+
 const SWATCHES = ["#3b82f6", "#8b5cf6", "#ec4899", "#f97316", "#22c55e", "#14b8a6"];
 
 /** A switch row: label, a line on what it does, and the switch. */
@@ -323,7 +345,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   // Lens Browser's first choices (src/browser/setupFlow.ts): where tabs go, the search engine,
   // what to bring from another browser and a Google sign-in. A draft too; Finish writes it, and
   // Lens Browser then skips the same questions in its own setup.
-  const [tabsAt, setTabsAt] = useState<"left" | "right" | "top">("left");
+  // null: keep the browser's tabs as they are (none of the four cards picked yet).
+  const [tabsAt, setTabsAt] = useState<TabsAt | null>(null);
   const [searchUrl, setSearchUrl] = useState<string | null>(null);
   const [currentSearch, setCurrentSearch] = useState("");
   const [sources, setSources] = useState<ImportSource[]>([]);
@@ -337,7 +360,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     browserState()
       .then((v) => {
         const a = v.state.settings.appearance;
-        setTabsAt(a?.tabsLayout === "horizontal" ? "top" : a?.sidebar?.side === "right" ? "right" : "left");
+        setTabsAt(tabsAtOf(a));
         setCurrentSearch(v.state.settings.searchUrl);
       })
       .catch(quiet);
@@ -349,9 +372,14 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     browserState()
       .then((v) => {
         const s0 = v.state.settings;
-        const draft = { ...initialDraft(s0), tabsLayout: tabsAt === "top" ? ("horizontal" as const) : ("vertical" as const), searchUrl: searchUrl ?? s0.searchUrl };
+        const d0 = initialDraft(s0);
+        const draft = { ...initialDraft(s0), searchUrl: searchUrl ?? s0.searchUrl };
         const next = applyDraft(s0, draft);
-        if (tabsAt !== "top" && next.appearance) next.appearance = { ...next.appearance, sidebar: { ...next.appearance.sidebar!, side: tabsAt } };
+        // The picked card's look, exactly as the demo showed it (nothing picked: tabs stay as they are).
+        if (tabsAt && next.appearance) {
+          const look = browserLook(tabsAt);
+          next.appearance = { ...next.appearance, ...look, sidebar: { ...next.appearance.sidebar!, ...((look.sidebar as object) ?? {}) } } as typeof next.appearance;
+        }
         const delta = diffSettings(s0, next);
         return delta ? settingsPatch(delta as Record<string, unknown>) : undefined;
       })
@@ -757,25 +785,14 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             <div className="wiz-split-text">
               {eyebrow(`${stepOf} · Lens Browser`)}
               {heading("Set up your browser")}
-              <p className="wiz-lead">Lens's own browser, in your colours. Pick where tabs go and bring your things over; the demo follows along.</p>
+              <p className="wiz-lead">Lens's own browser, in your colours. Pick where tabs go; the browser on the right changes as you pick.</p>
               <div className="cc-card wiz-switches wiz-browser-picks">
                 <div className="wiz-switch wiz-pick-row">
                   <div className="tux-row-text">
                     <div className="cc-label">Tabs</div>
                   </div>
-                  <div className="wiz-seg" role="radiogroup" aria-label="Where tabs go">
-                    {(
-                      [
-                        ["left", "Down the left"],
-                        ["right", "Down the right"],
-                        ["top", "Along the top"],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button key={id} data-weight="medium" type="button" role="radio" aria-checked={tabsAt === id} className={`wiz-seg-btn ${tabsAt === id ? "on" : ""}`} onClick={() => setTabsAt(id)}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <TabPlaceCards value={tabsAt} onChange={setTabsAt} />
+                  <div className="cc-desc">A tab row as well: Lens Browser › Settings › Appearance › Tab row.</div>
                 </div>
                 <div className="wiz-switch wiz-pick-row">
                   <div className="tux-row-text">
@@ -796,7 +813,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                   <div className="wiz-switch wiz-pick-row">
                     <div className="tux-row-text">
                       <div className="cc-label">Bring over</div>
-                      <div className="cc-desc">Bookmarks, history and open tabs. One step in Lens Browser › Settings › Import takes it back out.</div>
+                      <div className="cc-desc">Bookmarks, history and open tabs; Lens Browser › Settings › Import takes them back out. Passwords come over from Settings › Passwords.</div>
                     </div>
                     <div className="wiz-seg wiz-seg-wrap" role="radiogroup" aria-label="Bring over from">
                       <button data-weight="medium" type="button" role="radio" aria-checked={!bringFrom} className={`wiz-seg-btn ${!bringFrom ? "on" : ""}`} onClick={() => setBringFrom(null)}>
@@ -817,13 +834,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                   onChange={setGoogleSignIn}
                 />
               </div>
-              <p className="wiz-sub">Saved passwords come over from Chrome or Edge in two clicks: Lens Browser › Settings › Passwords.</p>
             </div>
-            {/* The real Lens Browser, with the tab place picked here (the pretend backend's sample tabs). */}
+            {/* The real Lens Browser (the pretend backend's sample tabs). It loads once; each choice
+                here is sent into it, and a new tab place glides in (src/browser/layoutGlide.ts). */}
             <LiveFrame
-              key={tabsAt}
               className="wiz-live"
-              src={`browser.html?scene=newtab&appearance=${encodeURIComponent(JSON.stringify(tabsAt === "top" ? { tabsLayout: "horizontal" } : { tabsLayout: "vertical", sidebar: { ...DEFAULT_SIDEBAR, side: tabsAt } }))}`}
+              src={browserDemoSrc}
+              live={{ lens: "browser", appearance: tabsAt ? browserLook(tabsAt) : undefined, searchUrl: searchUrl ?? (currentSearch || undefined) }}
               title="Lens Browser"
               config={preview}
               width={1280}

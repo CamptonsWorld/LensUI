@@ -5,6 +5,8 @@ import {
   Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, Settings, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
+import { glideLayout, layoutChanged } from "./layoutGlide";
+import { SEARCH_ENGINES } from "./setupFlow";
 import { useLensState } from "../hooks/useLensState";
 import { useScopedAccent } from "../themes/useScopedAccent";
 import { browserAccentLook } from "./accentLook";
@@ -71,6 +73,7 @@ import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import "./layout.css";
+import "./layoutGlide.css";
 import { HoverTips } from "./HoverTips";
 import { DocView } from "./DocView";
 import { SiteStudio } from "./SiteStudio";
@@ -130,6 +133,8 @@ export interface BrowserInitial {
   chatIntro?: boolean;
   /** Parity: Claude Code's state for Claude on your plan (Lens chat's setup). */
   chatPlan?: PlanStatus | null;
+  /** Setup's demo: take new views from the state event while it runs (the choices beside it). */
+  follow?: boolean;
   /** Parity only: draws a stand-in page where the real tab webview would sit. */
   mockPage?: React.ReactNode;
   now?: number;
@@ -288,6 +293,12 @@ function frameWindow() {
   } catch {
     return null;
   }
+}
+
+/** The new tab's search box names the engine it searches with, when it's one Lens knows. */
+function newTabPlaceholder(searchUrl: string | undefined): string | undefined {
+  const e = SEARCH_ENGINES.find((x) => x.url === searchUrl);
+  return e ? `Search ${e.name} or enter an address` : undefined;
 }
 
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
@@ -515,7 +526,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const delta = diffSettings(s.settings, { ...s.settings, ...patch });
     if (!delta) return;
     if (live) frameSettings.queue(delta);
-    setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
+    const show = () => setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
+    // A new layout glides into place (layoutGlide.ts); anything else shows at once.
+    const after = layPatch(s.settings, delta);
+    const full = (a: unknown) => ({ ...DEFAULT_APPEARANCE, ...((a as object) ?? {}) }) as Record<string, unknown>;
+    if (layoutChanged(full(s.settings.appearance), full(after.appearance)) || after.searchUrl !== s.settings.searchUrl) glideLayout(show);
+    else show();
   };
   useEffect(() => {
     if (!live) return;
@@ -895,6 +911,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return f && f.kind === "chat" ? retarget(st, f.id, id) : openLensTab(st, "chat", id, spaceRef.current);
   }), []);
 
+  // Setup's demo (initial.follow): the choices made beside it arrive as new views, and a new layout
+  // glides in the same way a change made in Settings does.
+  const followRef = useRef(view);
+  followRef.current = view;
+  useEffect(() => {
+    if (!initial?.follow) return;
+    const un = listen<BrowserView>(EVT_BROWSER_STATE, (e) => {
+      const show = () => setViewState(e.payload);
+      const was = followRef.current?.state.settings;
+      const now = e.payload.state.settings;
+      // A new layout glides; a new search engine cross-fades the box that names it.
+      // A view with no appearance of its own wears the defaults (so the first change glides too).
+      const full = (a: unknown) => ({ ...DEFAULT_APPEARANCE, ...((a as object) ?? {}) }) as Record<string, unknown>;
+      if (layoutChanged(full(was?.appearance), full(now.appearance)) || (was && was.searchUrl !== now.searchUrl)) glideLayout(show);
+      else show();
+    });
+    return () => void un.then((f) => f()).catch(quiet);
+  }, [initial?.follow]);
   useEffect(() => {
     if (!live) return;
     browserState().then(setView).catch(quiet);
@@ -2783,6 +2817,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               searchBox={
                 <SearchBox
                   className="lb-newtab-search"
+                  placeholder={newTabPlaceholder(s.settings.searchUrl)}
                   known={pref(s.settings, "suggestions")}
                   tabs={spaceTabs}
                   bookmarks={s.bookmarks}

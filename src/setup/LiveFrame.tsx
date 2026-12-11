@@ -32,9 +32,12 @@ interface Props {
   onAct?: (cmd: string, args: Record<string, unknown>) => void;
   /** What the frame asked its window to do: "close", "hide", "min", "max". */
   onWindow?: (action: string) => void;
+  /** A message the frame's page keeps current (sent once ready, then on every change), so a choice
+   *  made beside it changes the frame in place instead of loading a new page. */
+  live?: Record<string, unknown>;
 }
 
-export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, height, fit = "width", zoom = 0.82, interactive = false, className = "", onAct, onWindow }) => {
+export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, height, fit = "width", zoom = 0.82, interactive = false, className = "", onAct, onWindow, live }) => {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
@@ -102,6 +105,10 @@ export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, h
   useEffect(() => {
     if (ready && icons) send({ lens: "icons", map: icons });
   }, [ready, icons]);
+  const liveKey = live ? JSON.stringify(live) : "";
+  useEffect(() => {
+    if (ready && live) send(live);
+  }, [ready, liveKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ready) return;
     if (config) send({ lens: "config", patch: config });
