@@ -330,8 +330,12 @@ for (const s of surfaceIds) {
       record(id, "a stale menu closes when the watcher says so", await menuGone(), "menu still open");
       record(id, "closing a menu tells the watcher", (await closedReports()) > r0, "no set_dock_menu_open(false)");
       await openMenu();
+      // A blur alone leaves the menu open: Windows hands the front back after the right-click, and
+      // the watcher closes menus (lens://dock-dismiss-menus, src/__tests__/dockMenuBlur.test.ts).
       await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-      record(id, "the menu closes when focus leaves the Dock", await menuGone(), "menu still open");
+      record(id, "the menu stays open on the hand-back blur", !(await menuGone()), "menu closed on blur");
+      await page.evaluate(() => window.__lensEmit("lens://dock-dismiss-menus", null));
+      await menuGone();
       await openMenu();
       await page.evaluate(() => { window.__lensVisible = { ...(window.__lensVisible || {}), settings: true }; });
       await page.evaluate(() => window.__lensEmit("lens://settings-open", true));

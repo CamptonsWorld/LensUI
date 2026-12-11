@@ -133,6 +133,16 @@ pub(crate) mod windows_hwnd {
     pub(crate) type Hwnd = windows::Win32::Foundation::HWND;
     #[cfg(not(windows))]
     pub(crate) type Hwnd = isize;
+
+    /// The handle as a plain number on every OS (Windows wraps it; elsewhere it already is one).
+    #[cfg(windows)]
+    pub(crate) fn as_isize(h: Hwnd) -> isize {
+        h.0 as isize
+    }
+    #[cfg(not(windows))]
+    pub(crate) fn as_isize(h: Hwnd) -> isize {
+        h
+    }
 }
 
 #[cfg(windows)]

@@ -192,8 +192,9 @@ pub const CHANGES: &[Change] = &[
         id: "taskbar-autohide-marker",
         label: "Note of the taskbar auto-hide Lens turned on",
         scope: Scope::LensData,
-        // Exists only while Lens has Windows' auto-hide on that the person did not turn on.
-        writes: &["%APPDATA%\\LensUI\\taskbar-autohide.json"],
+        // %APPDATA%\LensUI\taskbar-autohide.json, in Lens's own data (so no `writes`): it exists
+        // only while Lens has Windows' auto-hide on that the person did not turn on.
+        writes: &[],
         sources: &["guardian/autohide.rs"],
         undo: undo_autohide_marker,
     },

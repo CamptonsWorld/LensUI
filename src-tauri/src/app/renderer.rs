@@ -236,7 +236,8 @@ mod tests {
         assert!(browser_gone(0));
         assert!(!browser_gone(1) && !browser_gone(2) && !browser_gone(3));
         assert!(!on_failure("dock", 0), "nothing to reload: the controllers are gone");
-        let src = include_str!("loadguard.rs");
+        // Line endings follow the checkout (CRLF on Windows runners).
+        let src = include_str!("loadguard.rs").replace("\r\n", "\n");
         let body = &src[src.find("pub(crate) fn browser_gone()").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
         assert!(body.find("restart_into_build").unwrap() < body.find("quit_in_background").unwrap());

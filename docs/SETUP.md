@@ -44,13 +44,14 @@ First launch is one sweep: how Lens works, the choices, a hands-on tour where ev
 (`src/setup/Tour.tsx`, styles in `src/setup/tour.css`). The tour pages change nothing on the PC: the
 power buttons, toggles, searches and AI plans on them only answer on the slide; the switch beside
 a demo (Turn on Lens Music, Turn on Magic Mouse, Set up AI when I finish) is the same draft choice
-as on the Choose page. Welcome offers **The full tour** (default) or **Quick setup**, which leaves
-out the tour pages but keeps How Lens works (`TOUR_PAGES`, `pagesFor` in `src/setup/flow.ts`).
+as on the Choose page. Welcome is one welcome with one way in, **Get started**: every first setup
+shows every page, each skippable (`pagesFor` in `src/setup/flow.ts`). The Lens orb and the words
+lean toward the mouse a little (`src/setup/useWelcomeTilt.ts`; still with reduced motion).
 
 | First launch / Run setup again | Tour page? | After an update |
 |---|---|---|
-| Welcome: "Lens is installed", the Lens icon, full tour or quick setup | | What's new in *version*: a screen-wide rainbow banner, cards for what was **Added** (`whatsNewView`) with their details and a × to hide each, the rest folded under "Everything else" |
-| How Lens works: the six places that lead to everything (the orb, Settings, the Guide, Search and Palette, Help & Feedback, this setup) and the three promises (`LENS_MAP`, `LENS_PROMISES` in `src/setup/catalogue.ts`). Also in Quick setup | | Choose: features and extras added since the last setup that are still off (skipped when there are none) |
+| Welcome: "Lens is installed", the Lens orb (it leans toward the mouse), Get started | | What's new in *version*: a screen-wide rainbow banner, cards for what was **Added** (`whatsNewView`) with their details and a × to hide each, the rest folded under "Everything else" |
+| How Lens works: the six places that lead to everything (the orb, Settings, the Guide, Search and Palette, Help & Feedback, this setup) and the three promises (`LENS_MAP`, `LENS_PROMISES` in `src/setup/catalogue.ts`) | | Choose: features and extras added since the last setup that are still off (skipped when there are none) |
 | Colours: Dark / Light / Day & night, the featured looks, the accent | | Done |
 | Make your desktop (`src/setup/DesktopStudio.tsx`): small steps, each with one line of help, beside one live preview of the desktop (your own Windows wallpaper or the picked living one, the Top Bar, widgets, a window and the Dock wearing its finish at its edge). Layout (the six desktop layouts, `src/themes/layouts.ts`; the single picks after it win over it) · Dock style · Finish and edge (the shared `DockFinishPicker`) · Position (side of the screen, every display or the main one) · Wallpaper (`WALLPAPER_CHOICES`, one live canvas) · Top Bar (on/off, full width or floating, hiding, music controls) · Desktop icons · Widgets (`magicWaves.desktopWidgets`, on by default on the first setup) | | |
 | Top Bar: Search (with sums), Quick Settings with Sleep / Restart / Shut down / Lock, the calendar, the Desktop tab | yes | |

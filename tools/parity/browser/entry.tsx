@@ -926,6 +926,10 @@ if (appearanceOver && scenes[scene]?.view) {
   scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
 }
 
+// ?follow=1 (setup's demo): the browser takes new views from the state event, so the choices made
+// beside it show live (tools/setup-live/surfaces/browser.ts).
+if (p.get("follow") === "1" && scenes[scene]) scenes[scene] = { ...scenes[scene], follow: true };
+
 // The mock's commands answer from the scene's own view, so a click (switch tab, move a tab) keeps its settings and tabs.
 if (scenes[scene]?.view) (globalThis as any).__lensBrowserView = scenes[scene].view;
 ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={{ ...(scenes[scene] ?? scenes.frame), chatPlan }} />);

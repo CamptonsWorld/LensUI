@@ -46,7 +46,8 @@ import { haloAllowed, useTopbarClickThrough } from "../topbar/clickThrough";
 import { MEDIA_SAFETY_ASK_MS, sameTopMedia } from "../topbar/media";
 import { hoverOpenHandlers } from "../topbar/hoverOpen";
 import { oops } from "../ui/oops";
-import { dockEdgeClasses, dockFinishClasses } from "../dock/finishes";
+import { dockEdgeClasses } from "../dock/finishes";
+import { barColourVars, finishClassesWith, topBarColourOf, topBarFinishOf } from "../dock/barColour";
 import "../dock/finishes.css";
 
 export const TopBarSurface: React.FC = () => {
@@ -179,7 +180,7 @@ export const TopBarSurface: React.FC = () => {
 
   return (
     <div className={`topbar-wrapper ${!visible ? "is-hidden" : ""} ${isFloating ? "is-floating" : ""}`}>
-      <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight }}>
+      <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${finishClassesWith(topBarFinishOf(config), topBarColourOf(config))} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight, ...barColourVars(topBarColourOf(config)) }}>
       <div className="topbar-left">
         {/* The Lens orb: click for Lens Browser (or Home), right-click for the Lens menu (docs/plans/lens-menu.md). */}
         <LensOrbButton />

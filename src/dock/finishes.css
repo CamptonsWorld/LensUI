@@ -686,3 +686,23 @@
     backdrop-filter: none;
   }
 }
+
+/* ---------- A colour set directly (src/dock/barColour.ts) ---------- */
+/* Wins over every material's own fill (and its light-theme block); the edge, border and shadow
+ * stay the material's. The ink class beside it comes from the colour, so text stays readable.
+ * The fill is a gradient (an image), as the materials' are, so the Top Bar's solid base under it
+ * can be switched off for a see-through colour. */
+:root .dc-on.dc-on.dc-on {
+  --dc-fill: color-mix(in srgb, var(--dc-color) var(--dc-alpha, 100%), transparent);
+  --df-plate-bg: linear-gradient(var(--dc-fill), var(--dc-fill));
+  --df-plate-blur: var(--dc-blur, none);
+  --df-sample: var(--dc-color);
+  --df-flyout-bg: var(--df-plate-bg);
+  --df-panel: var(--dc-color);
+}
+/* The Top Bar normally sits on a solid base; a see-through colour shows the wallpaper, frosted. */
+:root .topbar.dc-on.dc-on.dc-on:not(.df-bare) {
+  --df-flyout-base: transparent;
+  backdrop-filter: var(--dc-blur, none);
+  -webkit-backdrop-filter: var(--dc-blur, none);
+}

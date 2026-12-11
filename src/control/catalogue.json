@@ -75,7 +75,7 @@
     "Desktop": 1,
     "Desktop pet": 16,
     "Do Not Disturb": 3,
-    "Dock": 28,
+    "Dock": 30,
     "Hot corners": 8,
     "Icons & folders": 4,
     "Internal": 10,
@@ -89,7 +89,7 @@
     "Testing": 1,
     "Theme": 16,
     "Theme schedule": 1,
-    "Top bar": 11,
+    "Top bar": 14,
     "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 278,
+  "count": 283,
   "entries": [
     {
       "capability": "change_settings",
@@ -1308,6 +1308,37 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Dock",
+      "default": "",
+      "description": "Sets the plate color option under Dock.",
+      "example": "{\"args\":{\"changes\":{\"dock.plateColor\":\"\"}},\"tool\":\"lens_set\"}",
+      "label": "Plate color",
+      "path": "dock.plateColor",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Dock",
+      "default": 100,
+      "description": "Sets the plate opacity option under Dock.",
+      "example": "{\"args\":{\"changes\":{\"dock.plateOpacity\":101}},\"tool\":\"lens_set\"}",
+      "label": "Plate opacity",
+      "path": "dock.plateOpacity",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "integer"
       },
       "store": "config"
     },
@@ -3762,6 +3793,37 @@
     {
       "capability": "change_look",
       "category": "Top bar",
+      "default": "",
+      "description": "Sets the bar color option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.barColor\":\"\"}},\"tool\":\"lens_set\"}",
+      "label": "Bar color",
+      "path": "topBar.barColor",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": 100,
+      "description": "Sets the bar opacity option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.barOpacity\":101}},\"tool\":\"lens_set\"}",
+      "label": "Bar opacity",
+      "path": "topBar.barOpacity",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
       "default": true,
       "description": "Sets the enabled option under Top bar.",
       "example": "{\"args\":{\"changes\":{\"topBar.enabled\":false}},\"tool\":\"lens_set\"}",
@@ -3771,6 +3833,49 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": "",
+      "description": "What the Top Bar is made of: empty wears the Dock's finish (default), or any Dock finish, so the top and bottom can differ.",
+      "example": "{\"args\":{\"changes\":{\"topBar.finish\":\"matte\"}},\"tool\":\"lens_set\"}",
+      "label": "Top Bar finish",
+      "path": "topBar.finish",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "",
+          "matte",
+          "classic",
+          "paper",
+          "slate",
+          "navy",
+          "plum",
+          "liquid",
+          "shelf",
+          "bare",
+          "hairline",
+          "daylight",
+          "prism",
+          "neon",
+          "pods",
+          "bezel",
+          "clay",
+          "tint",
+          "gel",
+          "brushed",
+          "carbon",
+          "grove",
+          "saddle",
+          "porcelain",
+          "enamel"
+        ],
+        "maxLength": 400,
+        "type": "string"
       },
       "store": "config"
     },

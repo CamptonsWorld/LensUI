@@ -40,6 +40,7 @@ import {
   toggleSeparatorAfter,
 } from "../dock/advanced";
 import { dockStyleLabel } from "../dock/styles";
+import { DockBarColours } from "../dock/DockBarColours";
 import { DockFinishPicker } from "../dock/DockFinishPicker";
 import { DockFinishPreview } from "../dock/DockFinishPreview";
 import { dockFinishLabel, dockFinishOf } from "../dock/finishes";
@@ -170,6 +171,13 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
             <div className="cc-desc">What the Dock is made of. Works with every style.</div>
           </div>
           <DockFinishPicker config={config} updateConfig={updateConfig} />
+        </div>
+        <div className="cc-card" data-dock-section="colours">
+          <div className="tux-row-text">
+            <div className="cc-label">Colours</div>
+            <div className="cc-desc">Give the Dock and the Top Bar a colour of their own, over any material.</div>
+          </div>
+          <DockBarColours config={config} updateConfig={updateConfig} />
         </div>
       </Section>
 

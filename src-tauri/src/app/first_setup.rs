@@ -1,0 +1,115 @@
+//! A fresh Lens opens its full-screen setup first (docs/plans/clean-startup.md).
+//!
+//! On a first run nothing has been chosen yet, so Lens doesn't take over the desktop before the
+//! person has seen what it is: the loading bar, then the setup filling the whole screen, and only
+//! after Finish (or Skip) the Dock, Top Bar, wallpaper and the rest come on screen together, with
+//! the choices just made. The Dock, Top Bar and desktop tab load hidden in the meantime, so the
+//! take-over is instant.
+//!
+//! It never traps Lens: if the setup window never comes on screen, Lens starts as it would
+//! without it after [`NEVER_SHOWN_LIMIT`]; closing or hiding the setup lets Lens start too.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use tauri::{AppHandle, Manager};
+
+use crate::app::fastwin::FastWin as _;
+
+const LABEL: &str = "setup";
+
+/// Start anyway when the setup window hasn't come on screen by then.
+pub(crate) const NEVER_SHOWN_LIMIT: Duration = Duration::from_secs(45);
+
+static HOLD: AtomicBool = AtomicBool::new(false);
+
+/// Pure: whether this start holds the take-over for the first-run setup.
+pub(crate) fn wanted(onboarding_completed: bool, swapping: bool, as_shell: bool) -> bool {
+    !onboarding_completed && !swapping && !as_shell
+}
+
+/// Decides once, at the start of setup. `automated`: a test build with a DevTools port, where
+/// the tests drive every window themselves (app::integration::automated), so nothing is held.
+pub(crate) fn begin(onboarding_completed: bool, as_shell: bool, automated: bool) -> bool {
+    let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
+    let hold = wanted(onboarding_completed, swapping, as_shell) && !automated;
+    HOLD.store(hold, Ordering::SeqCst);
+    if hold {
+        eprintln!("[Lens UI] First run: the setup comes first; Lens takes over the desktop after Finish.");
+    }
+    hold
+}
+
+/// True while a first run waits for its setup.
+pub(crate) fn holding() -> bool {
+    HOLD.load(Ordering::SeqCst)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    Hold,
+    Release,
+}
+
+/// Pure: one look while waiting. `done`: setup finished or skipped (onboarding completed).
+pub(crate) fn decide(done: bool, shown_ever: bool, visible: bool, waited: Duration) -> Step {
+    if done || (shown_ever && !visible) || (!shown_ever && waited >= NEVER_SHOWN_LIMIT) {
+        Step::Release
+    } else {
+        Step::Hold
+    }
+}
+
+/// Blocks the reveal (app::loadguard) until the first-run setup is done. The loading bar goes as
+/// soon as the setup is on screen.
+pub(crate) fn wait(app: &AppHandle) {
+    if !holding() {
+        return;
+    }
+    let started = Instant::now();
+    let mut shown_ever = false;
+    loop {
+        let visible = app
+            .get_webview_window(LABEL)
+            .is_some_and(|w| w.fast_is_visible().unwrap_or(false));
+        if visible && !shown_ever {
+            shown_ever = true;
+            crate::app::boot::finish(app);
+            crate::tester::log("info", "startup", "first-run setup on screen");
+        }
+        let done = crate::config::snapshot().onboarding_completed;
+        if decide(done, shown_ever, visible, started.elapsed()) == Step::Release {
+            eprintln!(
+                "[Lens UI] First run: {} after {:.1}s; taking over the desktop.",
+                if done { "setup finished" } else if shown_ever { "setup closed" } else { "setup never came up" },
+                started.elapsed().as_secs_f64()
+            );
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    HOLD.store(false, Ordering::SeqCst);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_fresh_lens_holds() {
+        assert!(wanted(false, false, false));
+        assert!(!wanted(true, false, false), "set up already");
+        assert!(!wanted(false, true, false), "an update switch");
+        assert!(!wanted(false, false, true), "Lens as the shell");
+    }
+
+    #[test]
+    fn the_hold_always_ends() {
+        let s = Duration::from_secs(1);
+        assert_eq!(decide(false, false, false, s), Step::Hold, "setup still building");
+        assert_eq!(decide(false, true, true, s), Step::Hold, "setup on screen");
+        assert_eq!(decide(true, true, true, s), Step::Release, "Finish or Skip");
+        assert_eq!(decide(false, true, false, s), Step::Release, "setup closed");
+        assert_eq!(decide(false, false, false, NEVER_SHOWN_LIMIT), Step::Release, "never trapped");
+    }
+}

@@ -167,6 +167,17 @@ pub struct DockConfig {
     /// Windows taskbar follow Windows' own pin order (B-22).
     #[serde(default)]
     pub pins_user_ordered: bool,
+    /// The Dock's own colour over its material: "" follows the material and theme (default), or a
+    /// "#rrggbb" set directly (Build your Dock, Settings › Dock & Bar). src/dock/barColour.ts.
+    #[serde(default)]
+    pub plate_color: String,
+    /// How solid that colour is, 40..=100 (percent). Only read while `plate_color` is set.
+    #[serde(default = "default_bar_opacity")]
+    pub plate_opacity: u32,
+}
+
+fn default_bar_opacity() -> u32 {
+    100
 }
 
 fn default_dock_magnification() -> String {
@@ -428,6 +439,14 @@ pub struct TopBarConfig {
     /// Kept, and ignored, so older config files still load.
     #[serde(default)]
     pub orb_opens_home: bool,
+    /// The Top Bar's own colour: "" wears the Dock's colour (default), or a "#rrggbb" set directly.
+    pub bar_color: String,
+    /// How solid that colour is, 40..=100 (percent). Only read while `bar_color` is set.
+    pub bar_opacity: u32,
+    /// What the Top Bar is made of: "" wears the Dock's finish (default), or any Dock finish id,
+    /// so the top and bottom can differ. A theme or colourway never changes it.
+    #[serde(default)]
+    pub finish: String,
 }
 
 impl Default for TopBarConfig {
@@ -444,6 +463,9 @@ impl Default for TopBarConfig {
             show_tray_key: false,
             home_full_screen: false,
             orb_opens_home: false,
+            bar_color: String::new(),
+            bar_opacity: 100,
+            finish: String::new(),
         }
     }
 }
@@ -633,6 +655,8 @@ impl Default for LensConfig {
                 scroll_cycles_windows: false,
                 suggested_apps: false,
                 pins_user_ordered: false,
+                plate_color: String::new(),
+                plate_opacity: default_bar_opacity(),
             },
             top_bar: TopBarConfig::default(),
             func: FuncConfig {

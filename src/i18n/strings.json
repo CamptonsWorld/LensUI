@@ -443,6 +443,7 @@
   "Screen edge": "src/settings/simple/SimpleView.tsx",
   "Slides away so it never covers your windows.": "src/settings/simple/SimpleView.tsx",
   "Start Lens with Windows": "src/settings/simple/SimpleView.tsx",
+  "The Dock and the Top Bar in a colour of their own, over any material.": "src/settings/simple/SimpleView.tsx",
   "The shape of your Dock, what it is made of, and the rim around it. Any material goes with any style.": "src/settings/simple/SimpleView.tsx",
   "Turn on Lens Magic": "src/settings/simple/SimpleView.tsx",
   "Twelve whole looks: colours, Dock, corners, font, backdrop and motion change together.": "src/settings/simple/SimpleView.tsx",

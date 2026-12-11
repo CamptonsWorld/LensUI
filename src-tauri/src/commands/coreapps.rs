@@ -107,7 +107,7 @@ pub(crate) fn open_core_app_at(app: &AppHandle, id: &str, view: Option<&str>, fi
     // Dock like any other app (app/watcher.rs leaves Lens's own windows out unless registered).
     {
         use crate::app::fastwin::FastWin as _;
-        let hwnd = win.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0);
+        let hwnd = win.fast_hwnd().map(crate::app::fastwin::windows_hwnd::as_isize).unwrap_or(0);
         crate::app::watcher::set_own_app_window(hwnd, true);
         win.on_window_event(move |e| {
             if matches!(e, tauri::WindowEvent::Destroyed) {

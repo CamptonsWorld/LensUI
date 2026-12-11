@@ -17,6 +17,18 @@ up and migrates `%APPDATA%\LensUI` where it can.
   seven are kept. In Settings, Backup and restore has **Use the newest** to go back to one.
 
 ### Fixed
+- **A clean start at sign-in.** While "Start Lens?" is on screen nothing else of Lens runs: no
+  hooks, keys, tray icon, wallpaper or services, only the Dock and Top Bar loading out of sight.
+  Not now leaves Windows exactly as it was. The wallpaper and the desktop row now change in the
+  same moment as the Dock appears, never seconds before.
+- **Start with Windows off means off.** A sign-in entry left by an older or another copy of Lens is
+  removed and that start stops before anything shows. Older entries get the sign-in flag, so they
+  wait for the desktop and ask first.
+- **A fresh Lens opens its setup first, full screen.** The Dock, Top Bar and wallpaper come on
+  screen once, after Finish, in the colours and layout just picked. Setup now mentions that Lens
+  asks before starting with Windows, and that Lens Browser brings your sign-ins along.
+- **No second ask after an update.** Restart to update at a sign-in start brings the new Lens
+  straight up.
 - **Windows Mesh uses Windows-style window buttons** (minimise, maximise, close on the right),
   not the coloured Mac circles.
 - **Lens's own buttons inside web pages can't carry a script link.** Links built by Lens refuse

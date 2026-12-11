@@ -91,6 +91,7 @@ export class BackdropRenderer {
   private pulse = 0;
   private lost = false;
   private disposed = false;
+  private finishChecked = false;
   private released = false;
   /** Test builds: draw a mask of NaN / Inf look pixels (red) instead of the image. */
   debugNaN = false;
@@ -134,7 +135,9 @@ export class BackdropRenderer {
     this.parallel = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
     this.floatTargets = !!gl.getExtension("EXT_color_buffer_float");
     this.vao = gl.createVertexArray()!;
-    this.finish = this.link(FULLSCREEN_VS, FINISH_FS, true);
+    // Compiled in the background where it can be (render() waits for it; replace() blocks on it).
+    this.finish = this.link(FULLSCREEN_VS, FINISH_FS, !this.parallel);
+    this.finishChecked = !this.parallel;
     this.lutA = this.makeTex(256, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR);
     this.lutB = this.makeTex(256, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR);
     this.image = this.makeTex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]), gl.LINEAR);
@@ -200,6 +203,12 @@ export class BackdropRenderer {
     throw new Error(`Backdrop shader failed: ${logs || gl.getProgramInfoLog(p)}`);
   }
 
+  private checkFinish(): void {
+    if (this.finishChecked) return;
+    this.checkProgram(this.finish);
+    this.finishChecked = true;
+  }
+
   private programReady(p: WebGLProgram): boolean {
     if (!this.parallel) return true;
     return !!this.gl.getProgramParameter(p, this.parallel.COMPLETION_STATUS_KHR);
@@ -213,6 +222,19 @@ export class BackdropRenderer {
       this.looks.set(mode, p);
     }
     return p;
+  }
+
+  /** True once a state's looks are compiled, so drawing it won't wait on the GPU. Starts compiling
+   *  them (in the background where KHR_parallel_shader_compile exists). */
+  readyFor(s: BackdropState): boolean {
+    if (this.disposed) return false;
+    const ok = this.programReady(this.preload(s.mode));
+    return s.layer ? this.programReady(this.preload(s.layer.look.mode)) && ok : ok;
+  }
+
+  /** True where looks compile in the background (KHR_parallel_shader_compile). */
+  get compilesInBackground(): boolean {
+    return !!this.parallel;
   }
 
   /** Compiles a look now and reports errors (tests, the shader check). */
@@ -258,6 +280,7 @@ export class BackdropRenderer {
   /** Swap to `s` right now, compiling if needed (thumbnails, exports, tests). */
   replace(s: BackdropState): void {
     if (this.disposed) return;
+    this.checkFinish();
     this.checkProgram(this.preload(s.mode));
     if (s.layer) this.checkProgram(this.preload(s.layer.look.mode));
     this.state = s;
@@ -412,6 +435,13 @@ export class BackdropRenderer {
    */
   render(time: number): boolean {
     if (this.disposed || this.lost || !this.state || this.gl.isContextLost()) return false;
+    // The first look and the finish pass still compiling (setState on a new renderer): draw nothing
+    // yet rather than make the page wait on the GPU; the canvas keeps what it had.
+    if (!this.finishChecked) {
+      if (!this.programReady(this.finish)) return false;
+      this.checkFinish();
+    }
+    if (!this.readyFor(this.state)) return false;
     this.ensureTargets();
     this.lastTime = time;
     // Swap to a pending state only once its shaders are built: no blank frame while compiling.

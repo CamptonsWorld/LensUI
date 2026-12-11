@@ -155,8 +155,52 @@
 }
 
 /* ── Welcome ────────────────────────────────────────────────────────────────────────────── */
+/* One welcome in a centred column: the orb, the hello and one button in, with even room between
+   them. The orb and the words lean toward the pointer (useWelcomeTilt.ts sets --tilt-x/-y, -1 to 1):
+   the orb moves and tilts most, the words a third as much. Transforms only, so nothing reflows. */
 .wiz-full .tour-hello {
+  gap: 32px;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  perspective: 900px;
+}
+.tour-hello .tour-orb-big {
+  width: 148px;
+  height: 148px;
+}
+/* translate, not transform: the page's rise-in animation keeps hold of transform on these blocks. */
+.tour-hello-orb {
+  translate: calc(var(--tilt-x, 0) * 16px) calc(var(--tilt-y, 0) * 12px);
+  perspective: 600px;
+}
+.tour-hello-orb .tour-orb {
+  transform: rotateY(calc(var(--tilt-x, 0) * 16deg)) rotateX(calc(var(--tilt-y, 0) * -14deg));
+}
+/* The orb's highlight slides toward the pointer. */
+.tour-hello-orb .tour-orb-glint {
+  translate: calc(var(--tilt-x, 0) * 8px) calc(var(--tilt-y, 0) * 8px);
+}
+.tour-hello-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 14px;
+  translate: calc(var(--tilt-x, 0) * 5px) calc(var(--tilt-y, 0) * 4px);
+}
+.tour-hello-head .wiz-h1,
+.tour-hello-head .wiz-lead {
+  margin: 0;
+}
+.tour-hello .wiz-lead {
+  max-width: 520px;
+}
+/* The one way in; the footer's own button stays out of sight on this page (same place, no jump). */
+.tour-hello .tour-hello-go {
+  align-self: center;
+}
+.tour-next.is-hidden-here {
+  visibility: hidden;
 }
 .tour-installed {
   align-self: center;
@@ -753,6 +797,9 @@
 .tour-wall-mini {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   pointer-events: none;
 }
 .tour-wall-name {
@@ -1033,6 +1080,45 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+/* The tab placement picked on the setup's browser page: on the right, or along the top. */
+.tour-browser.is-tabs-right {
+  grid-template-columns: minmax(0, 1fr) 180px;
+}
+.tour-browser.is-tabs-right .tour-br-side {
+  order: 2;
+  border-right: 0;
+  border-left: 1px solid var(--tour-line);
+}
+.tour-browser.is-tabs-top {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.tour-browser.is-tabs-top .tour-br-side {
+  flex-direction: row;
+  align-items: center;
+  padding: 8px 10px;
+  border-right: 0;
+  border-bottom: 1px solid var(--tour-line);
+}
+.tour-browser.is-tabs-top .tour-br-spaces {
+  flex: none;
+  width: 120px;
+}
+.tour-browser.is-tabs-top .tour-br-tabs {
+  flex: 1 1 auto;
+  flex-direction: row;
+  min-width: 0;
+  overflow: hidden;
+}
+.tour-browser.is-tabs-top .tour-br-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 170px;
+}
+.tour-browser.is-tabs-top .tour-br-note {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
 }
 .tour-br-url {
   display: flex;
@@ -1687,6 +1773,13 @@
     width: 200px;
     height: 200px;
   }
+  .tour-hello .tour-orb-big {
+    width: 180px;
+    height: 180px;
+  }
+  .wiz-full .tour-hello {
+    gap: 36px;
+  }
   .tour-orb-small {
     width: 88px;
     height: 88px;
@@ -2025,29 +2118,52 @@
   cursor: pointer;
 }
 .tour-tab-bar {
+  position: relative;
   display: block;
   width: 100%;
   height: 4px;
+  overflow: hidden;
   border-radius: 4px;
   background: rgb(var(--lens-ink) / 0.14);
   transition: background-color var(--lens-dur-fast) var(--lens-ease-out), transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+/* The fill: it grows and shrinks from the left, so moving on reads as one bar loading, not a flash. */
+.tour-tab-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--lens-ink) / 0.55);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tour-tab:hover .tour-tab-bar {
   background: rgb(var(--lens-ink) / 0.3);
   transform: scaleY(1.5);
 }
-.tour-tab.is-done .tour-tab-bar {
-  background: rgb(var(--lens-ink) / 0.55);
-}
-/* The current step is a plain white line (dark ink on light packs). */
-.tour-tab.is-now .tour-tab-bar {
+/* How full each bar is, in eighths (data-fill, SetupWizard). */
+.tour-tab[data-fill="1"] .tour-tab-bar::after { transform: scaleX(0.125); }
+.tour-tab[data-fill="2"] .tour-tab-bar::after { transform: scaleX(0.25); }
+.tour-tab[data-fill="3"] .tour-tab-bar::after { transform: scaleX(0.375); }
+.tour-tab[data-fill="4"] .tour-tab-bar::after { transform: scaleX(0.5); }
+.tour-tab[data-fill="5"] .tour-tab-bar::after { transform: scaleX(0.625); }
+.tour-tab[data-fill="6"] .tour-tab-bar::after { transform: scaleX(0.75); }
+.tour-tab[data-fill="7"] .tour-tab-bar::after { transform: scaleX(0.875); }
+.tour-tab[data-fill="8"] .tour-tab-bar::after { transform: scaleX(1); }
+/* The current step fills in white (dark ink on light packs). */
+.tour-tab.is-now .tour-tab-bar::after {
   background: #fff;
   box-shadow: 0 0 10px rgb(255 255 255 / 0.35);
 }
-:root[data-scheme="light"] .tour-tab.is-now .tour-tab-bar {
+:root[data-scheme="light"] .tour-tab.is-now .tour-tab-bar::after {
   background: var(--lens-fg);
   box-shadow: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  .tour-tab-bar::after { transition: none; }
+}
+:root[data-motion="reduce"] .tour-tab-bar::after { transition: none; }
 .tour-tab-label {
   max-width: 100%;
   overflow: hidden;
@@ -2424,3 +2540,4 @@
 :root[data-motion="reduce"] .tour-pad-mouse::after,
 :root[data-motion="reduce"] .tour-pad-done { animation: none; }
 :root[data-motion="reduce"] .wiz.wiz-full .tour-new-hero .wiz-h2:hover { transform: none; }
+.tour-next.is-in-page { visibility: hidden; }

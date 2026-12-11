@@ -74,7 +74,9 @@ const common = {
   jsx: "automatic",
   target: ["es2020"],
   loader: { ".css": "css", ".png": "dataurl", ".svg": "dataurl" },
-  define: { "process.env.NODE_ENV": '"production"' },
+  // Mission Control is dev-only (vite.config.ts, tools/mission/guard.mjs): these demos ship in the
+  // app (setup-live) and on the website, so its surface and code are left out here too.
+  define: { "process.env.NODE_ENV": '"production"', __LENS_ADMIN__: "false" },
   logLevel: "error",
   legalComments: "none",
 };
@@ -151,9 +153,11 @@ const chainPlugin = {
   },
 };
 export const APP_SURFACES = ["shell", "browser", "command", "cleaner", "coreapps", "music", "approval", "magic", "presence", "voice", "snip", ...(process.env.LENS_SITE_COMMUNITY === "1" ? ["forum", "chat"] : [])];
-export async function buildApp(outRoot = join(root, "docs/site/live")) {
-  const out = fresh(join(outRoot, "app"));
-  const entryPoints = Object.fromEntries(APP_SURFACES.map((n) => [n, join(here, "surfaces", existsSync(join(here, "surfaces", `${n}.tsx`)) ? `${n}.tsx` : `${n}.ts`)]));
+export async function buildApp(outRoot = join(root, "docs/site/live"), opts = {}) {
+  // Setup (tools/setup-live/build.mjs) builds a few of these surfaces with its own backend bridge.
+  const surfaces = opts.entries ? Object.keys(opts.entries) : (opts.surfaces ?? APP_SURFACES);
+  const out = fresh(join(outRoot, opts.dir ?? "app"));
+  const entryPoints = opts.entries ?? Object.fromEntries(surfaces.map((n) => [n, join(here, "surfaces", existsSync(join(here, "surfaces", `${n}.tsx`)) ? `${n}.tsx` : `${n}.ts`)]));
   const r = await build({
     ...common,
     plugins: [chainPlugin, vendorPlugin],
@@ -165,7 +169,7 @@ export async function buildApp(outRoot = join(root, "docs/site/live")) {
     loader: { ...common.loader, ".json": "json", ".woff2": "dataurl", ".html": "text" },
     // The Lens server the site's forum talks to; empty until the forum opens (surfaces/forum.tsx shows its preview).
     define: { ...common.define, __LENS_MEDIA_CACHE__: "false", __LENS_FORUM_SERVER__: JSON.stringify(process.env.LENS_FORUM_SERVER ?? "") },
-    alias: { "@tauri-apps/api/core": join(here, "app-core.ts"), "@tauri-apps/api/event": mocks["@tauri-apps/api/event"], "@tauri-apps/api/window": join(here, "app-window.ts") },
+    alias: { "@tauri-apps/api/core": opts.core ?? join(here, "app-core.ts"), "@tauri-apps/api/event": mocks["@tauri-apps/api/event"], "@tauri-apps/api/window": join(here, "app-window.ts") },
   });
   // CSS: an entry's own stylesheet. The shell loads its surfaces lazily and esbuild doesn't inject a
   // lazy chunk's stylesheet, so shell.html links just the sheets the requested surface needs: the
@@ -184,7 +188,7 @@ export async function buildApp(outRoot = join(root, "docs/site/live")) {
     if (hit) routes[m[1]] = cssOf(byEntry[hit]);
   }
   const sizes = {};
-  for (const n of APP_SURFACES) {
+  for (const n of surfaces) {
     const css = existsSync(join(out, `${n}.css`)) ? [`${n}.css`] : [];
     const pick = n === "shell" ? `<script>(function(){var m=${JSON.stringify(routes)},s=new URLSearchParams(location.search).get("surface")||"dock";(m[s]||[]).forEach(function(c){document.write('<link rel="stylesheet" href="'+c+'">')})})()</script>` : "";
     writeFileSync(join(out, `${n}.html`), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lens (live demo)</title>${css.map((c) => `<link rel="stylesheet" href="${c}">`).join("")}${pick}</head><body><div id="root"></div><script type="module" src="${n}.js"></script></body></html>`);

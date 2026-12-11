@@ -183,6 +183,7 @@ export const backdropScene: SceneModule = {
     sizeCanvas();
 
     try {
+      if (ctx.noGpu) throw new Error("software GPU: the 2D stand-in");
       renderer = new BackdropRenderer(ctx.canvas, {
         preserve: false,
         onLost: () => showKeep(true),
@@ -260,7 +261,10 @@ export const backdropScene: SceneModule = {
     };
     if (renderer) {
       try {
-        renderer.replace(target());
+        // Where looks compile in the background, the first one does too: the wallpaper appears a
+        // moment later instead of the page stalling while the GPU builds it.
+        if (renderer.compilesInBackground) renderer.setState(target());
+        else renderer.replace(target());
         applied = JSON.stringify(target());
         clock.loop = base.loop;
       } catch {
