@@ -29,7 +29,6 @@ import { packById } from "../themes/packs";
 import { FEATURED_LOOKS, lookPack } from "../themes/featured";
 import { accentFromUrl } from "../themes/accentFromImage";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { PackCard } from "./ThemeGallery";
 import { dockStyleLabel } from "../dock/styles";
 import { glideIn, swapDirection, swapIn } from "../ui/motion";
 import { CORE_APPS, iconUrl, pinEntry } from "../coreapps/registry";
@@ -77,6 +76,7 @@ import {
   type SetupReason,
 } from "../setup/flow";
 import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
+import { BarColourPicker } from "../setup/BarColourPicker";
 import { TabPlaceCards, type TabsAt } from "../setup/TabPlaceCards";
 import { useWelcomeTilt } from "../setup/useWelcomeTilt";
 import { LiveFrame } from "../setup/LiveFrame";
@@ -546,6 +546,17 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     if (!fits) suggestedAccent.current = undefined;
     setChoices((c) => ({ ...c, look, scheme: s, accent: dropAccent ? undefined : c.accent }));
   };
+  // A picked colourway brings its own accent; only an accent the person chose stays. The suggestion
+  // is read here, not in the updater: React may run an updater twice. The Dock's and Top Bar's own
+  // colours and material are never touched by it.
+  const pickColourway = (id: string) => {
+    const suggested = suggestedAccent.current;
+    suggestedAccent.current = undefined;
+    setChoices((c) => {
+      const keep = c.accent !== undefined && c.accent !== suggested;
+      return { ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme, accent: keep ? c.accent : undefined };
+    });
+  };
   const summary = [
     ...describeChoices(
       choices,
@@ -569,6 +580,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const widgetsOn = choices.widgets ?? widgetsAlreadyOn;
   const rowOn = choices.desktopRow ?? rowAlreadyOn;
 
+  const ownBars = !!(preview.dock.plateColor || preview.topBar.barColor || preview.topBar.finish);
   const colourLabel = packById(preview.theme.preset)?.label ?? preview.theme.preset;
   const coloursValue = colourLabel;
   const colours = (
@@ -590,29 +602,33 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           ))}
         </div>
         {scheme === "auto" && <p className="wiz-sub">Light from 7:00, dark from 19:00. Change the times in Settings › Appearance › Schedule.</p>}
-        <div className="wiz-pack-grid" role="radiogroup" aria-label="Featured looks">
-          {looksFor(scheme).filter((l) => SETUP_COLOURWAYS.includes(l.id) || l.id === preview.theme.preset).map((l) => (
-            <PackCard
-              key={l.id}
-              pack={lookPack(l)}
-              meta={false}
-              size="small"
-              describe
-              active={preview.theme.preset === l.id}
-              accent={previewAccent}
-              onApply={(id) => {
-                // A picked look brings its own accent; only an accent the person chose stays. The
-                // suggestion is read here, not in the updater: React may run an updater twice.
-                const suggested = suggestedAccent.current;
-                suggestedAccent.current = undefined;
-                setChoices((c) => {
-                  const keep = c.accent !== undefined && c.accent !== suggested;
-                  return { ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme, accent: keep ? c.accent : undefined };
-                });
-              }}
-            />
-          ))}
-        </div>
+        <p className="wiz-sub wiz-colour-note">
+          Your Dock and Top Bar keep the colours you set here. A colourway only changes the rest of Lens.
+          {ownBars && (
+            <>
+              {" "}
+              <button data-weight="light" type="button" className="wiz-link" onClick={() => setChoices((c) => ({ ...c, dockColor: "", dockOpacity: 100, barColor: "", barOpacity: 100, barFinish: "" }))}>
+                Reset to the look's colours
+              </button>
+            </>
+          )}
+        </p>
+        {/* Your Dock and Top Bar, set directly. A colourway below never changes these. */}
+        <BarColourPicker
+          label="Dock"
+          followLabel="From the material"
+          color={preview.dock.plateColor ?? ""}
+          opacity={preview.dock.plateOpacity ?? 100}
+          onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { dockColor: color }), ...(opacity !== undefined && { dockOpacity: opacity }) }))}
+        />
+        <BarColourPicker
+          label="Top Bar"
+          followLabel="Same as the Dock"
+          color={preview.topBar.barColor ?? ""}
+          opacity={preview.topBar.barOpacity ?? 100}
+          onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { barColor: color }), ...(opacity !== undefined && { barOpacity: opacity }) }))}
+          material={{ value: preview.topBar.finish ?? "", onChange: (finish) => setChoices((c) => ({ ...c, barFinish: finish })) }}
+        />
         <div className="wiz-seg" role="radiogroup" aria-label="Accent colour">
           <span className="wiz-seg-label">Accent</span>
           <button
@@ -647,6 +663,25 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               onClick={() => setChoices((c) => ({ ...c, accent: hex }))}
             />
           ))}
+        </div>
+        <div className="wiz-colourways" role="radiogroup" aria-label="Colourways">
+          <span className="wiz-seg-label">Or start from a colourway</span>
+          {looksFor(scheme)
+            .filter((l) => SETUP_COLOURWAYS.includes(l.id) || l.id === preview.theme.preset)
+            .map((l) => (
+              <button
+                data-weight="medium"
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={preview.theme.preset === l.id}
+                className={`wiz-colourway ${preview.theme.preset === l.id ? "on" : ""}`}
+                onClick={() => pickColourway(l.id)}
+              >
+                <span className="wiz-colourway-dot" ref={(el) => el?.style.setProperty("--cw", lookPack(l).base ?? "#09090b")} />
+                {lookPack(l).label}
+              </button>
+            ))}
         </div>
     </>
   );

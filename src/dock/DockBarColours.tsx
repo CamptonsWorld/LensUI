@@ -1,5 +1,6 @@
 // Settings › Dock & Bar: the Dock's and the Top Bar's own colours (src/dock/barColour.ts), the
-// same controls as Build your Dock. Choosing "From the material" / "Same as the Dock" is the way back.
+// same controls as Build your Dock, plus the Top Bar's own material. "From the material" / "Same as
+// the Dock" is the way back.
 import React from "react";
 import type { LensConfig } from "../types/lens";
 import { BarColourPicker } from "../setup/BarColourPicker";
@@ -19,6 +20,7 @@ export const DockBarColours: React.FC<{ config: LensConfig; updateConfig: (next:
       color={config.topBar.barColor ?? ""}
       opacity={config.topBar.barOpacity ?? 100}
       onChange={({ color, opacity }) => updateConfig({ ...config, topBar: { ...config.topBar, ...(color !== undefined && { barColor: color }), ...(opacity !== undefined && { barOpacity: opacity }) } })}
+      material={{ value: config.topBar.finish ?? "", onChange: (finish) => updateConfig({ ...config, topBar: { ...config.topBar, finish } }) }}
     />
   </div>
 );

@@ -49,6 +49,11 @@ export function topBarColourOf(config: Cfg | null | undefined): BarColour | null
   return isHexColour(c) ? { color: c, opacity: clampOpacity(config?.topBar?.barOpacity) } : dockColourOf(config);
 }
 
+/** What the Top Bar is made of: its own finish when one is set, otherwise the Dock's. */
+export function topBarFinishOf(config: { dock?: { finish?: string }; topBar?: { finish?: string } } | null | undefined): string | undefined {
+  return config?.topBar?.finish || config?.dock?.finish;
+}
+
 /** Dark text on light colours, light text on dark ones (WCAG relative luminance). */
 export function inkFor(hex: string): "dark" | "light" {
   const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

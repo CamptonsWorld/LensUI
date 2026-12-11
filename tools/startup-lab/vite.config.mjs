@@ -15,6 +15,18 @@ const root = resolve(here, "../..");
 const mock = join(root, "tools/parity/mock");
 const port = Number(process.env.LENS_LAB_PORT || 1431);
 
+// Which build the Lab is playing, shown on its panel (so a window from an older start is easy to spot).
+function labBuild() {
+  let commit = "unknown commit";
+  try {
+    commit = execFileSync("git", ["log", "-1", "--format=%h %s"], { cwd: root, encoding: "utf8" }).trim();
+  } catch {
+    /* not a git checkout */
+  }
+  const at = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `${commit} · started ${at}`;
+}
+
 export default defineConfig({
   root,
   // Setup's demos are the real Lens windows (public/setup-live, tools/setup-live/build.mjs): build them
@@ -22,6 +34,12 @@ export default defineConfig({
   // In the config step, before Vite lists public/: built any later, the first loads miss the new files.
   plugins: [
     react(),
+    {
+      name: "lab-build",
+      transformIndexHtml(html) {
+        return html.replace("%LAB_BUILD%", labBuild().replace(/[<>&]/g, ""));
+      },
+    },
     {
       name: "setup-live",
       config(_, { command }) {

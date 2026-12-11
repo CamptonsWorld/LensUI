@@ -59,10 +59,16 @@ for ($i = 0; $i -lt 60; $i++) {
   try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $url | Out-Null; break } catch { Start-Sleep -Milliseconds 500 }
 }
 $profileDir = Join-Path $env:LOCALAPPDATA "LensStartupLab\edge"
+# A Lab window left from an earlier start would keep showing that build: close the Lab's own Edge
+# (only the windows using the Lab's profile folder), so the one that opens is today's.
+Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileDir) -and $_.CommandLine -notmatch '--type=' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 400
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($edge) {
-  Start-Process -FilePath $edge -ArgumentList "--app=$url", "--user-data-dir=`"$profileDir`"", "--window-size=1600,940", "--no-first-run"
+  Start-Process -FilePath $edge -ArgumentList "--app=$url`?v=$([DateTime]::Now.Ticks)", "--user-data-dir=`"$profileDir`"", "--window-size=1600,940", "--no-first-run"
 } else {
   Start-Process $url
 }

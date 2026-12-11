@@ -4,6 +4,7 @@
 import React from "react";
 import { Check, Pipette } from "lucide-react";
 import { BAR_OPACITY_MIN, BAR_SWATCHES, isHexColour } from "../dock/barColour";
+import { DOCK_FINISHES } from "../dock/finishes";
 import "./barColourPicker.css";
 
 interface Props {
@@ -14,9 +15,13 @@ interface Props {
   /** What "" means here: "From the material" / "Same as the Dock". */
   followLabel: string;
   onChange: (next: { color?: string; opacity?: number }) => void;
+  /** The Top Bar's own material: "" wears the Dock's (followLabel), or any Dock finish id. */
+  material?: { value: string; onChange: (finish: string) => void };
 }
 
-export const BarColourPicker: React.FC<Props> = ({ label, color, opacity, followLabel, onChange }) => {
+const FAMILY: Record<string, string> = { everyday: "Everyday", glass: "Glass and light", bold: "Bold", materials: "Materials" };
+
+export const BarColourPicker: React.FC<Props> = ({ label, color, opacity, followLabel, onChange, material }) => {
   const own = isHexColour(color);
   const custom = own && !BAR_SWATCHES.some((s) => s.hex.toLowerCase() === color.toLowerCase());
   return (
@@ -68,6 +73,23 @@ export const BarColourPicker: React.FC<Props> = ({ label, color, opacity, follow
             onChange={(e) => onChange({ opacity: Number(e.target.value) })}
           />
           <span className="bcp-pct">{opacity}%</span>
+        </label>
+      )}
+      {material && (
+        <label className="bcp-material">
+          <span>Material</span>
+          <select value={material.value} aria-label={`${label}: material`} onChange={(e) => material.onChange(e.target.value)}>
+            <option value="">{followLabel}</option>
+            {Object.entries(FAMILY).map(([fam, name]) => (
+              <optgroup key={fam} label={name}>
+                {DOCK_FINISHES.filter((f) => f.family === fam).map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </label>
       )}
     </div>

@@ -22,7 +22,6 @@ import { BACKDROP_SCENE, WALLPAPER_CHOICES, WINDOW_BUTTONS, windowButtonsOf, typ
 import { TrafficLights } from "../components/TrafficLights";
 import { warmThumb } from "./Tour";
 import { LiveFrame } from "./LiveFrame";
-import { BarColourPicker } from "./BarColourPicker";
 import "../dock/finishes.css";
 import "../dock/DockFinishPreview.css";
 import "./desktopStudio.css";
@@ -32,7 +31,7 @@ export type StudioStep = "dock" | "finish" | "colours" | "place" | "topbar" | "b
 export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: LucideIcon; help: string }[] = [
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
   { id: "finish", label: "Material", Icon: Wand2, help: "What the Dock is made of, and its edge. Your app icons always stay in full colour." },
-  { id: "colours", label: "Colours", Icon: Palette, help: "A look sets colours, font and glass for all of Lens. Everything in this setup changes with it as you pick." },
+  { id: "colours", label: "Colours", Icon: Palette, help: "Light or dark, your Dock's and Top Bar's own colours, the Top Bar's material and an accent." },
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
   { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Quick Settings, power, the calendar and the clock along the top of the screen. Turn it off if you'd rather not have it." },
   { id: "buttons", label: "Window buttons", Icon: AppWindow, help: "The buttons on every window, in the order you want. Lens draws them over Windows' own." },
@@ -188,13 +187,6 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
                   })
                 }
               />
-              <BarColourPicker
-                label="Dock colour"
-                followLabel="From the material"
-                color={preview.dock.plateColor ?? ""}
-                opacity={preview.dock.plateOpacity ?? 100}
-                onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { dockColor: color }), ...(opacity !== undefined && { dockOpacity: opacity }) }))}
-              />
             </div>
           )}
 
@@ -296,13 +288,6 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
                   ))}
                 </div>
                 <StudioSwitch label="Music controls" desc="Play, pause and skip from the bar while something plays." on={tb.showMediaControls ?? true} onChange={(on) => setTopBar({ showMediaControls: on })} />
-                <BarColourPicker
-                  label="Top Bar colour"
-                  followLabel="Same as the Dock"
-                  color={tb.barColor ?? ""}
-                  opacity={tb.barOpacity ?? 100}
-                  onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { barColor: color }), ...(opacity !== undefined && { barOpacity: opacity }) }))}
-                />
               </div>
             </div>
           )}

@@ -161,3 +161,18 @@
 .dsk-screen.is-bar-auto.is-bar-reached .dsk-live-bar { transform: none; }
 .dsk-bar-reach { position: absolute; inset: 0 0 auto; height: 6%; z-index: 5; }
 @media (prefers-reduced-motion: reduce) { .dsk-live-bar { transition: none; } }
+
+/* Colours step: Dark/Light, your Dock and Top Bar, the accent, then colourways as small chips. */
+.wiz .dsk-colours { display: flex; flex-direction: column; gap: 10px; }
+.wiz-colourways { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wiz-colourway {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 6px;
+  border-radius: 999px; border: 1px solid var(--lens-border); background: transparent;
+  color: var(--lens-fg-secondary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.wiz-colourway:hover { color: var(--lens-fg); background: rgb(var(--lens-ink) / 0.05); }
+.wiz-colourway.on { color: var(--lens-fg); border-color: var(--lens-border-strong); background: rgb(var(--lens-ink) / 0.08); font-weight: 600; }
+.wiz-colourway-dot { width: 14px; height: 14px; border-radius: 999px; background: var(--cw); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.25); }
+.wiz-colour-note { margin: 0; }
+.wiz-link { padding: 0; border: 0; background: none; color: var(--lens-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.wiz .dsk-colours .wiz-colour-note { font-size: 12.5px; line-height: 18px; }

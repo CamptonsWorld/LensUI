@@ -6074,6 +6074,11 @@ export interface TopBarConfig {
   barColor: string;
   /** How solid that colour is, 40..=100 (percent). Only read while `bar_color` is set. */
   barOpacity: number;
+  /**
+   * What the Top Bar is made of: "" wears the Dock's finish (default), or any Dock finish id,
+   * so the top and bottom can differ. A theme or colourway never changes it.
+   */
+  finish: string;
 }
 
 /** Rust: `music::spotify::TrackItem` */

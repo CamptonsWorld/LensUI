@@ -443,6 +443,10 @@ pub struct TopBarConfig {
     pub bar_color: String,
     /// How solid that colour is, 40..=100 (percent). Only read while `bar_color` is set.
     pub bar_opacity: u32,
+    /// What the Top Bar is made of: "" wears the Dock's finish (default), or any Dock finish id,
+    /// so the top and bottom can differ. A theme or colourway never changes it.
+    #[serde(default)]
+    pub finish: String,
 }
 
 impl Default for TopBarConfig {
@@ -461,6 +465,7 @@ impl Default for TopBarConfig {
             orb_opens_home: false,
             bar_color: String::new(),
             bar_opacity: 100,
+            finish: String::new(),
         }
     }
 }

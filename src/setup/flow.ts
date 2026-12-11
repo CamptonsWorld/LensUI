@@ -192,6 +192,8 @@ export interface SetupChoices {
   /** The Top Bar's own colour ("" = wear the Dock's) and how solid, 40..100. */
   barColor?: string;
   barOpacity?: number;
+  /** The Top Bar's own material ("" = wear the Dock's). */
+  barFinish?: string;
 }
 
 /** The window button orders Settings › Appearance › Windows offers, plus Windows' own buttons. */
@@ -294,6 +296,7 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   }
   if (choices.barColor !== undefined || choices.barOpacity !== undefined)
     next = { ...next, topBar: { ...next.topBar, ...(choices.barColor !== undefined && { barColor: choices.barColor }), ...(choices.barOpacity !== undefined && { barOpacity: choices.barOpacity }) } };
+  if (choices.barFinish !== undefined) next = { ...next, topBar: { ...next.topBar, finish: choices.barFinish } };
   const x = choices.extras;
   if (x.runOnStartup !== undefined) next = { ...next, func: { ...next.func, runOnStartup: x.runOnStartup } };
   if (x.hideNativeTaskbar !== undefined) next = { ...next, func: { ...next.func, hideNativeTaskbar: x.hideNativeTaskbar } };
@@ -322,6 +325,7 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.dockFinish) out.push(`Dock finish: ${dockFinishLabel(choices.dockFinish)}`);
   if (choices.dockRim) out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
   if (choices.dockColor !== undefined) out.push(`Dock colour: ${choices.dockColor || "from its material"}${choices.dockColor && (choices.dockOpacity ?? 100) < 100 ? `, ${choices.dockOpacity}% solid` : ""}`);
+  if (choices.barFinish !== undefined) out.push(`Top Bar material: ${choices.barFinish ? dockFinishLabel(choices.barFinish) : "same as the Dock"}`);
   if (choices.barColor !== undefined) out.push(`Top Bar colour: ${choices.barColor || "same as the Dock"}${choices.barColor && (choices.barOpacity ?? 100) < 100 ? `, ${choices.barOpacity}% solid` : ""}`);
   if (choices.monitor) out.push(`Dock and Top Bar: ${choices.monitor === "cursor" ? "every display" : "main display only"}`);
   if (choices.topBar?.enabled !== undefined) out.push(`Top Bar: ${choices.topBar.enabled ? "on" : "off"}`);

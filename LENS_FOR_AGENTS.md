@@ -121,7 +121,7 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 
 **Lens**
 - Appearance (`appearance`): Current theme · Choose a theme · Customise · Mouse pointer · Creator (Backdrop Lab)
-- Dock & Bar (`dock`): Desktop layout (Lens, Mac-style, Windows-style, Classic Windows, Linux-style, Linux panel), quick looks, then Colours (the Dock's own colour and how solid it is, `dock.plateColor`/`dock.plateOpacity`; the Top Bar's, or the same as the Dock, `topBar.barColor`/`topBar.barOpacity`; empty means the finish's own) · Look (finish, rim, style) · Layout · Behaviour · Advanced · Top bar
+- Dock & Bar (`dock`): Desktop layout (Lens, Mac-style, Windows-style, Classic Windows, Linux-style, Linux panel), quick looks, then Colours (the Dock's own colour and how solid it is, `dock.plateColor`/`dock.plateOpacity`; the Top Bar's, or the same as the Dock, `topBar.barColor`/`topBar.barOpacity`; the Top Bar's own material, `topBar.finish`, empty = the Dock's; empty colours mean the finish's own. A theme or colourway never changes any of these) · Look (finish, rim, style) · Layout · Behaviour · Advanced · Top bar
 - Desktop (`desktop`): Desktop sessions · Widgets · Folder icons
 - Windows & Keys (`keys`): Virtual desktops · Windows integration · Keys, corners & monitors · Window styling · Shell mode
 - Lens Magic (`ai`): Meet Lens Magic · Make it yours · AI engine · Lens Command · Clipboard history · Connections · Transcription · AI apps (MCP) · Lens at work · Agents · Voice · Magic right-click · Selection bar · Right-click menu · Context packs & clipper · Lens Snip · Lens Browser · Permissions · Agent safety · Guide

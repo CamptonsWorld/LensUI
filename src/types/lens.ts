@@ -197,6 +197,8 @@ export interface TopBarConfig {
   barColor?: string;
   /** 40..100 */
   barOpacity?: number;
+  /** What the Top Bar is made of: "" wears the Dock's finish, or any Dock finish id. */
+  finish?: string;
 }
 
 export interface MediaNowPlaying {
