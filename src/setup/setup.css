@@ -822,3 +822,14 @@ button.wiz-map-card:hover {
 
 /* A light beta mark on Welcome. */
 .wiz-beta { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-accent); background: color-mix(in srgb, var(--lens-accent) 14%, transparent); }
+
+/* Setup's quality tier (src/setup/perfTier.ts). "lite" keeps the look and every transition, and
+   trims what costs most on a weak machine: the faintest star layer, glass blur radius. */
+.wiz[data-perf="lite"] .tour-stars-0 { display: none; }
+.wiz[data-perf="lite"] .tour-nebula { will-change: auto; }
+.wiz.wiz-full[data-perf="lite"] .tour-nav,
+.wiz.wiz-full[data-perf="lite"] .tour-skip-all { -webkit-backdrop-filter: blur(8px) saturate(160%); backdrop-filter: blur(8px) saturate(160%); }
+/* Setup isn't the window in front: its background stops moving until it is. */
+.wiz[data-idle] .tour-cosmos *,
+.wiz[data-idle] .wiz-aurora,
+.wiz[data-idle] .tour-orb * { animation-play-state: paused; }

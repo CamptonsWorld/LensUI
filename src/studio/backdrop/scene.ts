@@ -177,6 +177,7 @@ export const backdropScene: SceneModule = {
     sizeCanvas();
 
     try {
+      if (ctx.noGpu) throw new Error("software GPU: the 2D stand-in");
       renderer = new BackdropRenderer(ctx.canvas, {
         preserve: false,
         onLost: () => showKeep(true),

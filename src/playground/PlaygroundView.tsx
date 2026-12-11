@@ -27,6 +27,8 @@ export interface PlaygroundViewProps {
   persist?: boolean;
   seed?: number;
   dprCap?: number;
+  /** A preview on a software GPU: scenes that can draw their 2D stand-in (SceneContext.noGpu). */
+  noGpu?: boolean;
   onStats?: (s: RunnerStats) => void;
   /** Exposes the runner (tests / screenshots / card "Clear" button). */
   onRunner?: (r: Runner | null) => void;
@@ -81,6 +83,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = (props) => {
         still: !!p.still || reduced,
         ripples: !!p.ripples,
         dprCap: p.dprCap ?? (preview ? 1 : 1.25),
+        noGpu: !!p.noGpu,
         onStats: (s) => propsRef.current.onStats?.(s),
         persist:
           p.persist && module.id === "sand"

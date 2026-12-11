@@ -4,6 +4,7 @@
 // Where it sits (edge and displays) · Top Bar · Desktop icons · Widgets. The live wallpaper has its
 // own setup page (Backdrop Lab), and the preview here shows the one picked there.
 // Everything is a draft (SetupChoices); Finish on the last setup page writes it.
+import { softwareGpu, useTier } from "./perfTier";
 import { quiet } from "../ui/oops";
 import React, { useEffect, useMemo, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -460,6 +461,7 @@ export const PREVIEW_SCREEN = { width: 1600, height: 1000 };
  * Dock and it lifts; open its search and it opens, the way it does on your desktop.
  */
 export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string; widgetsOn: boolean; rowOn?: boolean; focus?: StudioStep }> = ({ preview, wallpaper, widgetsOn, rowOn = false, focus }) => {
+  const tier = useTier();
   const own = useOwnWallpaper();
   const icons = usePinnedIcons(preview);
   const barOn = preview.topBar.enabled !== false;
@@ -477,7 +479,7 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
     <div className={`dsk-preview is-focus-${focus ?? "none"}`} aria-label="Preview of your desktop">
       <div className={`dsk-screen ${barAuto ? "is-bar-auto" : ""} ${barAuto && reached ? "is-bar-reached" : ""}`} onPointerLeave={() => setReached(false)}>
         {sc ? (
-          <PlaygroundView key={wallpaper} sceneId={sc.sceneId} options={sc.options} preview fps={30} dprCap={1} seed={7} className="dsk-wallpaper" />
+          <PlaygroundView key={wallpaper} sceneId={sc.sceneId} options={sc.options} preview fps={tier === "lite" ? 20 : 30} dprCap={tier === "lite" ? 0.6 : 1} noGpu={tier === "lite" && softwareGpu()} seed={7} className="dsk-wallpaper" />
         ) : own ? (
           <img className="dsk-wallpaper" src={own} alt="" />
         ) : (

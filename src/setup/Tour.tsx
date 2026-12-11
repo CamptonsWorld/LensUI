@@ -3,6 +3,7 @@
 // people can try right on the slide. None of these change anything on the PC: power buttons,
 // toggles and searches here only answer on the slide. Animations move only transform and opacity
 // and stop under reduced motion (setup.css / tour.css).
+import { softwareGpu, useTier } from "./perfTier";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BatteryMedium,
@@ -47,6 +48,7 @@ import { PlaygroundView } from "../playground/PlaygroundView";
 import type { Runner } from "../playground/runner";
 import { sceneById } from "../playground/registry";
 import { BACKDROP_SCENE, quickSum, WALLPAPER_CHOICES } from "./flow";
+import { ThumbnailService, presetById } from "../studio/backdrop/engine";
 import "./tour.css";
 
 const reducedMotion = () =>
@@ -430,6 +432,16 @@ export const TryTopBar: React.FC = () => {
 /** Live previews of Lens's wallpapers: the picked one runs big, the rest are still frames. */
 export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void; /** A look made in Backdrop Lab is picked: neither Keep nor a preset is. */ custom?: boolean; /** That look's Backdrop Lab options, shown in the big preview. */ customLook?: Record<string, unknown> }> = ({ value, onPick, custom = false, customLook }) => {
   const [hover, setHover] = useState<string | null>(null);
+  const tier = useTier();
+  // The small tiles are still frames from one shared renderer (one GPU context, not one per tile).
+  // Made in an effect (not a memo), so a remount gets a live one.
+  const [thumbs, setThumbs] = useState<ThumbnailService | null>(null);
+  useEffect(() => {
+    const t = new ThumbnailService(180, 288);
+    t.idleRefresh = false;
+    setThumbs(t);
+    return () => t.dispose();
+  }, []);
   const own = !hover && custom && customLook ? customLook : null;
   const shown = hover ?? value ?? WALLPAPER_CHOICES[0].id;
   const info = WALLPAPER_CHOICES.find((w) => w.id === shown)!;
@@ -472,8 +484,9 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
           sceneId={BACKDROP_SCENE}
           options={(own ?? { preset: shown }) as SceneOptions}
           preview
-          fps={30}
-          dprCap={1}
+          fps={tier === "lite" ? 20 : 30}
+          dprCap={tier === "lite" ? 0.6 : 1}
+          noGpu={tier === "lite" && softwareGpu()}
           domInput={interactive}
           seed={7}
           className="tour-wall-canvas"
@@ -522,13 +535,26 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
             onFocus={() => setHover(w.id)}
             onBlur={() => setHover(null)}
           >
-            <PlaygroundView sceneId={BACKDROP_SCENE} options={{ preset: w.id }} preview still dprCap={1} seed={7} className="tour-wall-mini" onRunner={warmThumb} />
+            <WallThumb svc={thumbs} id={w.id} />
             <span className="tour-wall-name">{w.label}</span>
           </button>
         ))}
       </div>
     </div>
   );
+};
+
+/** One small still of a Backdrop look, drawn by the stage's shared renderer. */
+const WallThumb: React.FC<{ svc: ThumbnailService | null; id: string }> = ({ svc, id }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const st = presetById(id)?.state;
+    if (!c || !svc || !st) return;
+    svc.add(c, st);
+    return () => svc.remove(c);
+  }, [svc, id]);
+  return <canvas ref={ref} className="tour-wall-mini" aria-hidden />;
 };
 
 /** Still thumbnails: run a couple of seconds of the scene (with a pointer sweep for the ones that

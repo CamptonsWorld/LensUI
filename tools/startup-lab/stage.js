@@ -33,6 +33,7 @@ function readForm() {
     speed: f("speed"),
     preset: $("[name=preset]").value,
     slowmo: Number($("[name=slowmo]").value),
+    perf: $("[name=perf]").value,
   };
 }
 const saved = JSON.parse(localStorage.getItem("startup-lab.form") || "null");
@@ -116,7 +117,7 @@ class Run {
     f.title = name;
     Object.assign(f.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px`, zIndex: rect.z || 1 });
     // &lab=<run>: this run's windows share one backend (tools/parity/mock/core.ts, Startup Lab block).
-    f.src = name === "boot" ? "/boot.html" : `./surface.html?surface=${name}&preset=${this.s.preset}&lab=${this.id}${query ? "&" + query : ""}`;
+    f.src = name === "boot" ? "/boot.html" : `./surface.html?surface=${name}&preset=${this.s.preset}&lab=${this.id}${this.s.perf ? "&perf=" + this.s.perf : ""}${query ? "&" + query : ""}`;
     f.dataset.name = name;
     layers.append(f);
     this.frames[name] = f;

@@ -77,6 +77,7 @@ import {
 } from "../setup/flow";
 import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
 import { BarColourPicker } from "../setup/BarColourPicker";
+import { useSetupTier } from "../setup/perfTier";
 import { TabPlaceCards, type SidebarSide, type TabRowPlace } from "../setup/TabPlaceCards";
 import { useWelcomeTilt } from "../setup/useWelcomeTilt";
 import { LiveFrame } from "../setup/LiveFrame";
@@ -556,6 +557,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     ),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
   ];
+  // How hard setup works this machine: same look and motion, lighter where it can't keep up.
+  useSetupTier(wizRef, `${page}:${studioStep}`);
   const helloRef = useRef<HTMLDivElement>(null);
   useWelcomeTilt(helloRef, page === "welcome");
   const nextLabel = page === "welcome" ? "Get started" : studioNext ? `Next: ${studioNext.label}` : index === last ? "Finish" : "Next";
