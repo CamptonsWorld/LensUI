@@ -16,35 +16,6 @@ export const reducedMotion = () => root.dataset.motion === "reduce" || (root.dat
 // faster on hover, eased like the hero words below, so it never jumps (js/cloudfeel.js).
 installCloudFeel(reducedMotion);
 
-// ---- colour maths for "Match a Lens pack" -----------------------------------------------------
-const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const toHex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-/** Moves `c` towards white (dark schemes) or black (light) until it reads at `min`:1 on every background. */
-function readable(c, bgs, light, min = 4.5) {
-  const end = light ? [0, 0, 0] : [255, 255, 255];
-  for (let t = 0; t <= 1.0001; t += 0.05) { const x = mix(c, end, t); if (bgs.every((b) => ratio(x, b) >= min)) return toHex(x); }
-  return toHex(end);
-}
-export function packVars(p) {
-  const light = p.scheme === "light";
-  const bg = hex(p.base ?? "#09090b");
-  const card = hex(p.elevated ?? "#141417");
-  const sunk = mix(bg, [0, 0, 0], light ? 0.03 : 0.25);
-  const bgs = [bg, card, sunk];
-  return {
-    "--pack-bg": toHex(bg),
-    "--pack-card": toHex(card),
-    "--pack-sunk": toHex(sunk),
-    "--pack-hue": p.accent,
-    "--pack-link": readable(hex(p.accent), bgs, light),
-    "--fg-2": readable(hex(light ? "#45454d" : "#b6b6bf"), bgs, light, 6),
-    "--fg-3": readable(hex(light ? "#5f5f68" : "#8e8e98"), bgs, light, 4.6),
-  };
-}
-
 // ---- apply preferences -----------------------------------------------------------------------
 const PACK_KEYS = ["--pack-bg", "--pack-card", "--pack-sunk", "--pack-hue", "--pack-link", "--fg-2", "--fg-3"];
 function apply() {
@@ -52,9 +23,12 @@ function apply() {
   const mode = prefs.mode || "dark"; // dark until the visitor picks light (Campton, 2026-12-07); a saved "auto" still follows the system
   PACK_KEYS.forEach((k) => root.style.removeProperty(k));
   let scheme = mode === "auto" ? sys : mode;
-  if (prefs.accent === "pack" && prefs.pack) {
-    scheme = prefs.pack.scheme;
-    for (const [k, v] of Object.entries(prefs.pack.vars)) root.style.setProperty(k, v);
+  // A pack a visitor saved before the appearance popover was removed still applies. Saved data can
+  // be old or hand-edited, so only the keys this page knows are read, and only as text.
+  if (prefs.accent === "pack" && prefs.pack && typeof prefs.pack === "object") {
+    if (prefs.pack.scheme === "light" || prefs.pack.scheme === "dark") scheme = prefs.pack.scheme;
+    const vars = prefs.pack.vars && typeof prefs.pack.vars === "object" ? prefs.pack.vars : {};
+    for (const k of PACK_KEYS) if (typeof vars[k] === "string") root.style.setProperty(k, vars[k]);
   }
   root.dataset.scheme = scheme;
   root.dataset.accent = prefs.accent || "rainbow";

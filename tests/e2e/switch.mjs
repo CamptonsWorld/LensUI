@@ -14,6 +14,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { readFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { startLens, page, invoke, sleep, lensCount } from "./lens.mjs";
+import { judgeColdStart } from "./switch-judge.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const OUT = join(root, "tests/e2e/out");
@@ -107,26 +108,30 @@ let s;
 try {
   // 1. Cold start.
   const startFile = join(OUT, "switch-start.jsonl");
-  const probe1 = sampler(40, startFile, padPids);
+  // Long enough for the slowest start this step allows (60 s) plus the 6 s look after it; the
+  // sampler is stopped below as soon as that look is over. At 40 s a slow start left no samples
+  // after the switch, and the checks on them passed without looking at anything.
+  const probe1 = sampler(100, startFile, padPids);
   await sleep(1500);
   s = await startLens();
   const t0 = Date.now();
   while (!s.logs.join("").includes("Lens takes over the desktop") && Date.now() - t0 < 60000) await sleep(200);
   const revealAt = Date.now();
   if (Date.now() - t0 >= 60000) fail("cold start: Lens never took over the desktop");
-  await sleep(6000);
+  // The Dock may take up to 4 s to come on screen after the log line; then 1.5 s to settle and a look.
+  await sleep(8000);
   probe1.kill();
   await done(probe1);
   const st = samples(startFile);
-  const before = st.filter((x) => x.t < revealAt - 300);
-  const after = st.filter((x) => x.t > revealAt + 1500);
-  const early = new Set(before.flatMap((x) => named(x.lens)).filter((t) => t !== "Lens"));
-  if (early.size) fail(`cold start: shown before Lens took over: ${[...early].join(", ")}`);
-  else pass("cold start: only the loading bar before the switch");
+  // "After the switch" counts from the Dock on screen, not from the log line (switch-judge.mjs).
   // First-run setup is expected on a fresh profile, after the switch.
-  const extra = new Set(after.flatMap((x) => named(x.lens)).filter((t) => !SURFACES.has(t) && t !== "Lens setup"));
-  if (extra.size) fail(`cold start: other Lens windows on screen after the switch: ${describe(after, (t) => !SURFACES.has(t) && t !== "Lens setup", revealAt)}`);
-  else pass("cold start: only the Dock, Top Bar and desktop tab after the switch");
+  const cold = judgeColdStart(st, revealAt, new Set([...SURFACES, "Lens setup"]));
+  const after = cold.after;
+  for (const p of cold.problems) fail(`cold start: ${p}`);
+  if (!cold.early.length) pass("cold start: only the loading bar before the switch");
+  if (cold.dockAfterMs !== null) console.log(`note: the Dock was on screen ${cold.dockAfterMs} ms after Lens said it took over`);
+  if (cold.extra.length) fail(`cold start: other Lens windows on screen after the switch: ${describe(after, cold.unexpected, revealAt)}`);
+  else if (after.length) pass("cold start: only the Dock, Top Bar and desktop tab after the switch");
   checkWindowsStayed(st, "cold start");
 
   // 1b. Nothing of Lens may catch clicks in the middle of the screen (an invisible top-most window

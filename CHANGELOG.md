@@ -27,6 +27,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - Backdrop Lab frees memory after an export, and pointer effects run lighter.
 - The cleaner checks where a file really is before removing it, and never removes a folder that holds a protected one.
 - Leftover folders after an uninstall are never a shared Windows folder.
+- Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
 
 ## [0.7.1] - 2026-12-10
 
