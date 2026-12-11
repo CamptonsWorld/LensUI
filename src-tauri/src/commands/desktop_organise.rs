@@ -284,6 +284,7 @@ pub fn apply_in(
 
 /// Puts every item of `run` back where it was. Never overwrites: an item whose old place is taken
 /// again, or that was moved on since, is left where it is and reported.
+#[cfg(test)]
 pub fn undo_in(run: &OrganiseRun) -> UndoOutcome {
     undo_items(run).0
 }
