@@ -103,7 +103,7 @@ import { Section, WinLink } from "../settings/ui/primitives";
 const FeedsCard = React.lazy(() => import("../components/FeedsCard").then((m) => ({ default: m.FeedsCard })));
 const MessagesCard = React.lazy(() => import("../components/MessagesCard").then((m) => ({ default: m.MessagesCard })));
 import { PageErrorBoundary } from "../settings/ui/ErrorBoundary";
-import { markReported, oops, quiet } from "../ui/oops";
+import { failText, markReported, oops, quiet } from "../ui/oops";
 import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
 import { statsWanted } from "./surfaceRules";
@@ -366,9 +366,9 @@ export const ControlCenterSurface: React.FC = () => {
   const handleRevertFolder = async (path: string) => {
     try {
       await invoke("revert_folder_theme_cmd", { folderPath: path });
-      setFolderStatus(`Reverted ${path}`);
+      setFolderStatus(`Put ${path} back.`);
     } catch (err) {
-      setFolderStatus(`Error: ${String(err)}`);
+      setFolderStatus(failText("put that folder back", err));
     }
   };
 

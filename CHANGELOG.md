@@ -11,6 +11,16 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
+### Fixed
+- The desktop tab sits in the right place after you close the drawer mid-switch, and an organiser undo that couldn't finish can be tried again.
+- Esc closes Overview and the desktop row's menu, and Do not disturb no longer hides a timer you set.
+- Quick settings shows window pictures every time it opens, and Settings reads CPU numbers only on the Tasks page.
+- Lens Mobile turns back on after a Wi-Fi change, and a phone you removed stays removed.
+- Voice uses a new model or language straight away, and the mic test closes the microphone on its own.
+- Backdrop Lab frees memory after an export, and pointer effects run lighter.
+- The cleaner checks where a file really is before removing it, and never removes a folder that holds a protected one.
+- Leftover folders after an uninstall are never a shared Windows folder.
+
 ## [0.7.1] - 2026-12-10
 
 ### Added
