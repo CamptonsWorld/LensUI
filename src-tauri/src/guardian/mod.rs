@@ -405,10 +405,10 @@ mod keeper {
 
         #[test]
         fn the_guardian_command_line_quotes_the_exe() {
-            let exe = std::path::Path::new(r"C:\Users\a b\lens-guardian.exe");
+            let exe = std::path::Path::new(r"C:\Program Files\Lens UI\lens-guardian.exe");
             assert_eq!(
                 command_line(exe, &["--lens-guardian".into(), "12".into(), "34".into()]),
-                r#""C:\Users\a b\lens-guardian.exe" --lens-guardian 12 34"#
+                r#""C:\Program Files\Lens UI\lens-guardian.exe" --lens-guardian 12 34"#
             );
         }
 
