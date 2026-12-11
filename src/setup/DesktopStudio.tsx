@@ -246,7 +246,7 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
           {step === "topbar" && (
             <div className="dsk-switches">
               <StudioSwitch label="Show the Top Bar" desc="Search, Lens Magic, Quick Settings and the clock." on={tb.enabled !== false} onChange={(on) => setTopBar({ enabled: on })} />
-              <div className={`dsk-sub ${tb.enabled === false ? "is-off" : ""}`}>
+              <div className={`dsk-sub ${tb.enabled === false ? "is-off" : ""}`} inert={tb.enabled === false || undefined}>
                 <div className="dsk-field-label">Style</div>
                 <div className="dsk-seg" role="radiogroup" aria-label="Top Bar style">
                   {[
@@ -301,20 +301,30 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
                   const now = choices.windowButtons ?? windowButtonsOf(preview);
                   const on = now === b.id;
                   const wc = preview.windowControls;
+                  const pick = () => setChoices((c) => ({ ...c, windowButtons: b.id }));
+                  // A radio card, not a button: the sample inside is the real window buttons, and a
+                  // button can't hold buttons.
                   return (
-                    <button
+                    <div
                       key={b.id}
-                      type="button"
                       role="radio"
+                      tabIndex={0}
                       aria-checked={on}
+                      aria-label={b.label}
                       data-weight="medium"
                       data-window-buttons={b.id}
                       className={`dsk-card ${on ? "is-on" : ""}`}
-                      onClick={() => setChoices((c) => ({ ...c, windowButtons: b.id }))}
+                      onClick={pick}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          pick();
+                        }
+                      }}
                     >
                       <WindowSample order={b.order} styleVariant={wc?.style} />
                       <span className="dsk-card-name">{b.label}</span>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -459,9 +469,12 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
     [preview, rowOn, widgetsOn, focus],
   );
   const { width, height } = PREVIEW_SCREEN;
+  // "Hide until I reach it": the bar slides away, and pointing at the top of the preview brings it back.
+  const barAuto = barOn && preview.topBar.autoHide === "always";
+  const [reached, setReached] = useState(false);
   return (
     <div className={`dsk-preview is-focus-${focus ?? "none"}`} aria-label="Preview of your desktop">
-      <div className="dsk-screen">
+      <div className={`dsk-screen ${barAuto ? "is-bar-auto" : ""} ${barAuto && reached ? "is-bar-reached" : ""}`} onPointerLeave={() => setReached(false)}>
         {sc ? (
           <PlaygroundView key={wallpaper} sceneId={sc.sceneId} options={sc.options} preview fps={30} dprCap={1} seed={7} className="dsk-wallpaper" />
         ) : own ? (
@@ -489,9 +502,10 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
         {(rowOn || (widgetsOn && focus !== "icons")) && <LiveFrame className="dsk-live dsk-live-desk" src="shell.html?surface=deskwidgets&quiet=1&row=1&label=deskwidgets" title="Your desktop row and widgets" config={desk} width={width} height={height} fit="cover" />}
         {barOn && <LiveFrame className="dsk-live dsk-live-bar" src="shell.html?surface=topbar&quiet=1&label=topbar" title="Your Top Bar" config={preview} width={width} height={height} fit="cover" />}
         <LiveFrame className="dsk-live dsk-live-dock" src="dock.html?quiet=1&label=dock" title="Your Dock" config={preview} icons={icons} width={width} height={height} fit="cover" interactive />
+        {barAuto && !reached && <div className="dsk-bar-reach" aria-hidden onPointerEnter={() => setReached(true)} />}
       </div>
       <div className="dsk-caption">
-        <span className="dsk-caption-dot" /> Your real Dock and Top Bar, live. Point at the Dock to try it. Nothing changes until you press Finish.
+        <span className="dsk-caption-dot" /> Your real Dock and Top Bar, live. Point at the Dock to try it{barAuto ? ", or at the top to bring the bar back" : ""}. Nothing changes until you press Finish.
       </div>
     </div>
   );

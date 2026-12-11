@@ -153,3 +153,10 @@
 .dsk-next-btn:active { transform: scale(0.98); }
 .dsk-next-btn:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 2px; }
 @media (min-width: 1101px) { .dsk-options { height: min(calc(100vh - 565px), 600px); max-height: none; min-height: 160px; } }
+
+/* "Hide until I reach it" in the preview: the bar slides up out of sight; the top edge brings it back. */
+.dsk-live-bar { transition: transform var(--lens-dur-base, 220ms) var(--lens-ease-out); }
+.dsk-screen.is-bar-auto .dsk-live-bar { transform: translateY(-6%); }
+.dsk-screen.is-bar-auto.is-bar-reached .dsk-live-bar { transform: none; }
+.dsk-bar-reach { position: absolute; inset: 0 0 auto; height: 6%; z-index: 5; }
+@media (prefers-reduced-motion: reduce) { .dsk-live-bar { transition: none; } }
