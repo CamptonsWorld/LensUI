@@ -1163,7 +1163,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           <ol className="tour-tabs" aria-label={`Setup steps, ${stepOf}`}>
             {pages.map((p, i) => (
               <li key={p} className="tour-tab-item">
+                {/* Each bar fills like a progress bar: done ones are full, the current one fills to how
+                    far you are on it (Build your Dock a step at a time), later ones are empty. */}
                 <button
+                  style={{ "--tab-fill": i < index ? 1 : i > index ? 0 : p === "desktop" ? (studioAt + 1) / STUDIO_STEPS.length : 1 } as React.CSSProperties}
                   data-weight="light"
                   type="button"
                   className={`tour-tab ${i === index ? "is-now" : i < index ? "is-done" : ""}`}

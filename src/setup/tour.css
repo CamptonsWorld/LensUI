@@ -2064,29 +2064,43 @@
   cursor: pointer;
 }
 .tour-tab-bar {
+  position: relative;
   display: block;
   width: 100%;
   height: 4px;
+  overflow: hidden;
   border-radius: 4px;
   background: rgb(var(--lens-ink) / 0.14);
   transition: background-color var(--lens-dur-fast) var(--lens-ease-out), transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+/* The fill: it grows and shrinks from the left, so moving on reads as one bar loading, not a flash. */
+.tour-tab-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--lens-ink) / 0.55);
+  transform: scaleX(var(--tab-fill, 0));
+  transform-origin: left center;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tour-tab:hover .tour-tab-bar {
   background: rgb(var(--lens-ink) / 0.3);
   transform: scaleY(1.5);
 }
-.tour-tab.is-done .tour-tab-bar {
-  background: rgb(var(--lens-ink) / 0.55);
-}
-/* The current step is a plain white line (dark ink on light packs). */
-.tour-tab.is-now .tour-tab-bar {
+/* The current step fills in white (dark ink on light packs). */
+.tour-tab.is-now .tour-tab-bar::after {
   background: #fff;
   box-shadow: 0 0 10px rgb(255 255 255 / 0.35);
 }
-:root[data-scheme="light"] .tour-tab.is-now .tour-tab-bar {
+:root[data-scheme="light"] .tour-tab.is-now .tour-tab-bar::after {
   background: var(--lens-fg);
   box-shadow: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  .tour-tab-bar::after { transition: none; }
+}
+:root[data-motion="reduce"] .tour-tab-bar::after { transition: none; }
 .tour-tab-label {
   max-width: 100%;
   overflow: hidden;
