@@ -215,7 +215,7 @@ export const FEATURES = [
       "Lens Music: Now Playing for Spotify, browsers and any app that reports media, with controls on the Dock and the Top Bar.",
       "Lens Cleaner finds caches, temp files and leftovers, shows what each one is, and undoes a clean-up in one click.",
       "Monitor names what is slowing your PC right now. Power shows battery health, Network shows which apps use it, and Startup shows what runs when you sign in.",
-      "Timer, Calculator, Color picker, Notes with stickies, and a Clipboard history that never leaves your PC.",
+      "Timer, Calculator, Color picker, Notes with stickies, and a Clipboard history kept encrypted on your PC.",
     ],
     docs: [],
   },
