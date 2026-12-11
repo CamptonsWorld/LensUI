@@ -68,11 +68,36 @@ probe then checks that quitting put everything back.
 | `build.yml` › Windows build | Rust property tests (default cases) | — |
 | `portability.yml` | Rust property tests on Linux and macOS | — |
 | `e2e.yml` › robustness | perf, reduced motion, visual, a11y, theme switching (featured looks), soak at 30 % | soak at 100 %, Playground scenes 15 s each, theme switching through every pack |
+| `e2e.yml` › controls | idle calls, Hyper suite, autocorrect, QA crawl | Hyper suite full tier, longer crawl in two looks |
 | `e2e.yml` › windows-e2e | all scenarios + Windows-restored probe | + start → quit × 10 restart loop |
 | `e2e.yml` › nightly-properties | — | Rust property tests × 16 cases |
 
 `workflow_dispatch` with "update baselines" re-measures perf on the runner and uploads the numbers
 and fresh renders as artifacts. It never commits anything.
+
+## Checks that fail now and then, and their baselines
+
+A check on this list gets one re-run (`rerun-failed-jobs` once the whole run has finished). A
+failure that repeats is real. Never re-run into green or loosen a budget to get past one. Numbers
+are from CI unless they say otherwise; update the row when you fix or re-measure one.
+
+| Check | What was seen | Baseline | State |
+|---|---|---|---|
+| `startup.mjs` "start 1" | 33.6 s against 20 s on 2026-12-03, while Lens's own log said 1.8 s | Normal starts 3.0 to 11.8 s, busy start 19.8 s (2026-12-10, debug build) | Fixed. The first start of a build is judged on Lens's own part (20 s) with 60 s for the whole start; the three starts after it keep 20 s from the exe starting (`startup-judge.mjs`) |
+| `switch.mjs` cold start, "Lens" (the loading bar) still up after the switch | Now and then on busy runners | Lens places the Dock up to 3 s after its "takes over" line, then fades the bar (420 ms) | Fixed. Counts from the Dock on screen (4 s limit), then 1.5 s for the bar to go (`switch-judge.mjs`) |
+| `switch.mjs` update switch, a window "opened on the way" about 67 s in | The "Lens main is available" toast, a minute after the new Lens starts, inside the 70 s sample | New Lens takes over in 2.6 s | Fixed earlier: the step turns update checks off (`updates.json` `mode: off`) |
+| `snip.mjs` first open, "the overlay took 275 ms to answer (budget 250)" | Three times on 2026-12-03 | Usual answers 0 to 10 ms, main thread 0 to 31 ms | Open, cause not known. Budget unchanged. A failure now says how long after the overlay showed the slow answer came and how many there were |
+| `run.mjs` `magic-start`, "after a Win tap: expected Magic Start to be showing (foreground: SearchHost)" | 2026-12-03, twice | — | Open. A real bug in the Win key hook (the tap was not swallowed), not runner noise. Not seen in the 25 failed `ready` runs of 2026-12-05 to 12-10 |
+| `run.mjs` `dock-search-dismiss`, "Dock search did not open" | 3 of 25 failed `ready` runs, 2026-12-05 to 12-10 | — | Open. The scenario's `openSearch` gives the search 2 s to open after one click |
+| `run.mjs` `desktop-tab-drag`, "a click after dragging did not open the drawer" / "something covers the tab: Program Manager" | 8 of 25 | — | Open |
+| `caption.mjs`, "Chrome incognito: no buttons to click for close (twice)" | 7 of 25 | Buttons return about 330 ms after maximise on a fast runner, 700 ms on a slow one | Open |
+| `failsafe.mjs` `guardian-killed` / `guardian-frozen` | 3 of 25 | — | Open |
+| Headless "Install test tools" | 12, 12 and 27 minutes on 2026-12-04; cancelled once since | 20 to 25 s | Fixed. 5 minutes a try, one retry (`tools/test/install-test-tools.sh`) |
+| Headless job cancelled at its time limit, nightly | Every nightly run that got as far as the Hyper suite | About 65 minutes of steps against a 55 minute limit | Fixed. The steps that press every control run in their own job (`controls`); about 40 and 27 minutes nightly |
+| Hyper suite, nightly: `surface:gestures` "nothing rendered" | Every nightly run | — | Fixed. The gestures window is hidden and draws nothing by design |
+| Hyper suite, nightly: `surface:studio` and `surface:magicstart`, `aria-required-children` | Every nightly run | — | Open. Real: a list role without the children it needs (`src/magic/start/MagicStart.tsx` `#mstart-list`; Backdrop Lab's lists) |
+| Perf `fcp` a few percent over baseline on a slow runner; theme switching "new theme took N ms to show" | 2026-12-03 | Re-baselined from the median of 32 runs on 2026-12-05 | Not seen in the 25 failed `ready` runs of 2026-12-05 to 12-10 |
+| `bun test` "Export named 'SERIALIZE_TO_IPC_FN' not found" / "'Window' not found" | Depends on which test file runs first | — | Fixed. `tools/test/tauri-mock-preload.ts` lays every Tauri mock over the real exports |
 
 ## The suites in detail
 
