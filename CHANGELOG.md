@@ -40,6 +40,9 @@ widely downloaded: choose **More info**, then **Run anyway**.
   happens however Lens ends.
 
 ### Fixed
+- **Lens Browser: closing a tab goes to the tab beside it, never a pinned tab.** Open pinned
+  tabs have a ×, you choose where pinned tabs and a new bookmarks bar show, and the Pinned side
+  now saves.
 - **The Top Bar calendar fits and its reminders fire.** It opens at the top under the Top Bar,
   reminders and the Focus timer pop up even when the calendar is closed, and the bell turns
   Do Not Disturb on for real.

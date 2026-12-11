@@ -60,6 +60,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         "title": "Fixed",
         "items": [
+          "Lens Browser: closing a tab goes to the tab beside it, never a pinned tab",
           "The Top Bar calendar fits and its reminders fire",
           "Lens Snip has no grip on the picture",
           "A clean start at sign-in",
@@ -95,6 +96,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page…"
         ],
         "details": [
+          "Open pinned tabs have a ×, you choose where pinned tabs and a new bookmarks bar show, and the Pinned side now saves.",
           "It opens at the top under the Top Bar, reminders and the Focus timer pop up even when the calendar is closed, and the bell turns Do Not Disturb on for real.",
           "Drag the snip into another app with the Select tool.",
           "While \"Start Lens?\" is on screen nothing else of Lens runs: no hooks, keys, tray icon, wallpaper or services, only the Dock and Top Bar loading out of sight. Not now leaves Windows exactly as it…",
