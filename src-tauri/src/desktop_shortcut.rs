@@ -210,6 +210,35 @@ pub fn is_on() -> bool {
     shortcut_path().is_some_and(|p| is_ours(&p))
 }
 
+/// A shortcut at `path` to this Lens program with `args` (the Start menu's way out uses it).
+#[cfg(windows)]
+pub(crate) fn write_link(path: &std::path::Path, args: &str, description: &str) -> Result<(), String> {
+    use windows::core::{Interface, PCWSTR};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().map(|d| d.to_path_buf()).unwrap_or_default();
+    let (exe_w, dir_w, path_w) = (wide(exe.as_os_str()), wide(dir.as_os_str()), wide(path.as_os_str()));
+    let (args_w, desc_w) = (wide(std::ffi::OsStr::new(args)), wide(std::ffi::OsStr::new(description)));
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(|e| e.to_string())?;
+        link.SetPath(PCWSTR(exe_w.as_ptr())).map_err(|e| e.to_string())?;
+        link.SetArguments(PCWSTR(args_w.as_ptr())).map_err(|e| e.to_string())?;
+        link.SetWorkingDirectory(PCWSTR(dir_w.as_ptr())).map_err(|e| e.to_string())?;
+        link.SetDescription(PCWSTR(desc_w.as_ptr())).map_err(|e| e.to_string())?;
+        link.SetIconLocation(PCWSTR(exe_w.as_ptr()), 0).map_err(|e| e.to_string())?;
+        let persist: IPersistFile = link.cast().map_err(|e| e.to_string())?;
+        persist.Save(PCWSTR(path_w.as_ptr()), true).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn write_link(_path: &std::path::Path, _args: &str, _description: &str) -> Result<(), String> {
+    Err("Shortcuts are Windows-only.".into())
+}
+
 #[cfg(windows)]
 fn write_shortcut(path: &std::path::Path, icon: Option<&std::path::Path>) -> Result<(), String> {
     use windows::core::{Interface, PCWSTR};

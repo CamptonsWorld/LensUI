@@ -245,14 +245,16 @@ fn audit(app: &str, action: &str, target: &str, res: &Result<String, String>) {
     }
 }
 
-/// The last 200 audited actions, newest first.
-#[tauri::command]
+/// The last 200 audited actions, newest first. Off the main thread: the log only grows, so
+/// reading it takes longer over time.
+#[tauri::command(async)]
 pub(crate) fn coreapp_audit() -> Vec<CoreAuditEntry> {
-    let text = std::fs::read_to_string(audit_path()).unwrap_or_default();
-    let mut v: Vec<CoreAuditEntry> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
-    v.reverse();
-    v.truncate(200);
-    v
+    crate::blocking::block_here(|| newest_audit(&std::fs::read_to_string(audit_path()).unwrap_or_default(), 200))
+}
+
+/// The newest `limit` entries of the audit log's text, newest first. Only those lines are parsed.
+fn newest_audit(text: &str, limit: usize) -> Vec<CoreAuditEntry> {
+    text.lines().rev().filter_map(|l| serde_json::from_str(l).ok()).take(limit).collect()
 }
 
 // ── Monitor ────────────────────────────────────────────────────────────────────────────────────
@@ -739,10 +741,10 @@ fn recycle(_path: &str) -> Result<(), String> {
 pub(crate) async fn coreapp_leftover_recycle(path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let known = uninstalled_locations().lock().unwrap_or_else(|e| e.into_inner()).iter().any(|l| l == &path);
-        let r = if !known || !uninstall::leftover_allowed(&path) {
-            Err("Lens only clears the folder of an app you just uninstalled.".to_string())
-        } else {
-            recycle(&path).map(|_| "Moved to the Recycle Bin. You can restore it from there.".to_string())
+        // The plain folder path: the registry's quotes or last slash would make Windows miss it.
+        let r = match uninstall::leftover_dir(&path).filter(|_| known) {
+            None => Err("Lens only clears the folder of an app you just uninstalled.".to_string()),
+            Some(dir) => recycle(&dir).map(|_| "Moved to the Recycle Bin. You can restore it from there.".to_string()),
         };
         if r.is_ok() {
             uninstalled_locations().lock().unwrap_or_else(|e| e.into_inner()).retain(|l| l != &path);
@@ -1128,5 +1130,20 @@ mod handoff_tests {
         assert_eq!(url_encode("Füße"), "F%C3%BC%C3%9Fe");
         // The view stays a plain tab id: nothing from a name can ride along in it.
         assert_eq!(clean_view("uninstall&find=x"), "uninstallfindx");
+    }
+}
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+
+    #[test]
+    fn the_audit_view_is_the_newest_entries_newest_first() {
+        let line = |i: i64| serde_json::to_string(&CoreAuditEntry { at_ms: i, app: "monitor".into(), action: "end".into(), target: "x".into(), ok: true, detail: String::new() }).unwrap();
+        let text = (0..500).map(line).collect::<Vec<_>>().join("\n") + "\nnot json\n";
+        let v = newest_audit(&text, 200);
+        assert_eq!(v.len(), 200);
+        assert_eq!((v[0].at_ms, v[199].at_ms), (499, 300));
+        assert!(newest_audit("", 200).is_empty());
     }
 }

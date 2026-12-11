@@ -9,13 +9,31 @@
 //!   from the frozen frame, so a hung app can't hang the snip.
 //! * Esc is read from the window *and* polled with `GetAsyncKeyState`, so it works even when
 //!   Windows refuses to give the overlay keyboard focus. Right-click and the toolbar's ✕ also
-//!   cancel, and the overlay closes itself after 3 idle minutes (15 at most).
+//!   cancel, and the overlay closes itself after 3 idle minutes (15 at most), or at once when the
+//!   displays change under it.
 //! * A panic inside the window procedure cancels the snip; the windows go when the thread does.
 //! * Each window is created at its display's exact physical rect by a per-monitor-DPI-aware
 //!   thread and ignores `WM_DPICHANGED`, so mixed scaling never resizes or shifts it.
 //!
 //! All the logic (modes, dragging, what a click picks) is in `overlay.rs`; this file only draws
 //! and forwards input.
+//!
+//! Every way out. Each one hides every display's window at once (`end_now`) and ends the loop;
+//! `run` then destroys the windows, and its caller frees the "one snip at a time" slot.
+//!
+//! | Way out | How it is seen | Needs keyboard focus |
+//! |---|---|---|
+//! | A snip (release, click, Enter in Full screen) | `Step::Done` | only Enter |
+//! | Esc | `WM_KEYDOWN`, the Esc hotkey (`WM_HOTKEY`) and a 40 ms poll | no |
+//! | Right-click (a second one while dragging) | `WM_RBUTTONUP` | no |
+//! | The toolbar's ✕ | `WM_LBUTTONUP` on the button | no |
+//! | Alt+F4, or Windows closing the window | `WM_CLOSE` | only Alt+F4 |
+//! | 3 minutes without input | the 40 ms timer (`IDLE_LIMIT`) | no |
+//! | 15 minutes in all | the 40 ms timer (`HARD_LIMIT`) | no |
+//! | The displays change (unplugged, new resolution) | `WM_DISPLAYCHANGE` | no |
+//! | A panic while handling a message | the guard round `wndproc` | no |
+//! | The message loop fails | `GetMessageW` gives -1 | no |
+//! | Lens quits | the thread and its windows go with the process | no |
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -39,13 +57,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer, LoadCursorW,
     PostQuitMessage, RegisterClassExW, SetCursor, SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
     HCURSOR, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_CROSS, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    SW_HIDE, SW_SHOW, WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    SW_HIDE, SW_SHOW, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
     WM_HOTKEY, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST, WS_POPUP,
 };
 
 use super::geom::{Monitor, Rect};
-use super::overlay::{px, size_label, Button, Key, Mode, Overlay, Pick, Step, Target};
+use super::overlay::{px, size_label, Button, Key, Mode, Overlay, Pick, Slowest, Step, Target};
 use super::stitch::Img;
 
 const CLASS: PCWSTR = w!("LensSnipOverlay");
@@ -216,29 +234,42 @@ pub fn run(frame: &Img, origin: (i32, i32), monitors: &[Monitor], windows: Vec<T
             })
         });
 
+        // Said before the windows show: from the first one on screen until the loop below runs,
+        // this thread answers nobody, so nothing that can wait (a log write) belongs in between.
+        eprintln!(
+            "Lens Snip: overlay up on thread {:?}, windows {:?}",
+            std::thread::current().id(),
+            all.iter().map(|(h, _)| h.0 as isize).collect::<Vec<_>>()
+        );
+        let shown = Instant::now();
         for (h, r) in &all {
+            // Shown and activated as before the 2026-12-08 sweep: a show with SWP_NOACTIVATE left the
+            // overlay without the keyboard when Lens wasn't in front, and E2E "Twenty snips in a row"
+            // then saw an Esc go unanswered (twice in three runs). The activation is what lets the
+            // home window's SetForegroundWindow below take the keyboard.
             let _ = ShowWindow(*h, SW_SHOW);
-            // Exactly the display's rect, above every other top-most window (the Dock and bars too).
             let _ = SetWindowPos(*h, HWND_TOPMOST, r.x, r.y, r.w, r.h, SWP_SHOWWINDOW);
         }
         let _ = SetForegroundWindow(home_hwnd);
         let _ = SetFocus(home_hwnd);
         SetTimer(home_hwnd, TIMER_ID, TIMER_MS, None);
         let esc_hotkey = RegisterHotKey(home_hwnd, ESC_HOTKEY_ID, MOD_NOREPEAT, VK_ESCAPE.0 as u32).is_ok();
-        eprintln!(
-            "Lens Snip: overlay up on thread {:?}, windows {:?}",
-            std::thread::current().id(),
-            all.iter().map(|(h, _)| h.0 as isize).collect::<Vec<_>>()
-        );
+        let ready_ms = shown.elapsed().as_millis();
 
+        // The longest this thread spent on one message. While it handles one the overlay answers
+        // nobody (the E2E freeze detector's "the overlay took N ms to answer"), so the closing
+        // line names it.
+        let mut slowest = Slowest::default();
         let mut msg = MSG::default();
         loop {
             let r = GetMessageW(&mut msg, None, 0, 0);
             if r.0 == 0 || r.0 == -1 {
                 break;
             }
+            let t = Instant::now();
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            slowest.note(msg.message, t.elapsed());
         }
 
         let _ = KillTimer(home_hwnd, TIMER_ID);
@@ -252,10 +283,11 @@ pub fn run(frame: &Img, origin: (i32, i32), monitors: &[Monitor], windows: Vec<T
             _ => format!("cancelled ({})", if state.why.is_empty() { "closed" } else { state.why }),
         };
         eprintln!(
-            "Lens Snip: overlay {outcome} after {} ms ({} display(s), Esc hotkey {})",
+            "Lens Snip: overlay {outcome} after {} ms ({} display(s), Esc hotkey {}; answering {ready_ms} ms after it showed, slowest message {})",
             state.started.elapsed().as_millis(),
             state.surfaces.len(),
-            if esc_hotkey { "on" } else { "unavailable, polling" }
+            if esc_hotkey { "on" } else { "unavailable, polling" },
+            slowest.label()
         );
         for s in &state.surfaces {
             let _ = ShowWindow(s.hwnd, SW_HIDE);
@@ -469,6 +501,12 @@ unsafe fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT
         }
         // Never let Windows resize or move a display's overlay.
         WM_DPICHANGED => Some(LRESULT(0)),
+        // The displays changed under the frozen picture (one unplugged, a new resolution): the
+        // windows no longer match the screens, so the snip ends rather than stay up stale.
+        WM_DISPLAYCHANGE => {
+            input("display change", |_| Step::Cancel);
+            Some(LRESULT(0))
+        }
         WM_CLOSE => {
             input("WM_CLOSE", |_| Step::Cancel);
             Some(LRESULT(0))
@@ -828,6 +866,13 @@ mod tests {
             assert_eq!(got, Ok(None));
             let got = drive(Mode::Screen, |_, b| {
                 let _ = PostMessageW(b, WM_CLOSE, WPARAM(0), LPARAM(0));
+            });
+            assert_eq!(got, Ok(None));
+            // The displays changing under the frozen picture ends the snip, mid-drag too.
+            let got = drive(Mode::Rect, |a, _| {
+                let _ = PostMessageW(a, WM_LBUTTONDOWN, WPARAM(1), lp(100, 100));
+                let _ = PostMessageW(a, WM_MOUSEMOVE, WPARAM(1), lp(300, 300));
+                let _ = PostMessageW(a, WM_DISPLAYCHANGE, WPARAM(32), lp(1024, 768));
             });
             assert_eq!(got, Ok(None));
 

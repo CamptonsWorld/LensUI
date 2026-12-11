@@ -71,7 +71,7 @@ pub fn session_on() -> bool {
 
 /// The settings the capture layer should read the clipboard with, or `None` to leave it alone.
 pub fn capture_settings() -> Option<ClipSettings> {
-    with(|_, s| effective_settings(s, session_on()))
+    with_settings(|s| effective_settings(s, session_on()))
 }
 
 /// True when any clipboard history is recording.
@@ -102,16 +102,24 @@ fn service() -> &'static Mutex<Service> {
     })
 }
 
-/// Loads the sealed history the first time it is needed (only when the feature is on).
-fn ensure_loaded(s: &mut Service) {
-    if s.loaded || !s.settings.enabled {
-        return;
-    }
+/// The saved history still has to be read (the feature is on and nothing has read it yet).
+fn needs_load(s: &Service) -> bool {
+    s.settings.enabled && !s.loaded
+}
+
+/// Reads and unseals the saved history. Slow for a big history (disk, DPAPI, parsing), so it
+/// takes no lock.
+fn read_saved() -> Result<Option<ClipHistory>, String> {
+    store::load_sealed::<ClipHistory>(sealer(), &history_path())
+}
+
+/// Puts what [`read_saved`] found in place.
+fn install(s: &mut Service, read: Result<Option<ClipHistory>, String>) {
     s.loaded = true;
     // Whatever the session history held stays out of the saved one: it was promised to be
     // memory-only. The saved history starts from what is on disk.
     s.history = ClipHistory::default();
-    match store::load_sealed::<ClipHistory>(sealer(), &history_path()) {
+    match read {
         Ok(Some(mut h)) => {
             h.paused_until_ms = 0;
             h.ignore_next = false;
@@ -126,12 +134,42 @@ fn ensure_loaded(s: &mut Service) {
     }
 }
 
+/// Loads the sealed history the first time it is needed (only when the feature is on).
+fn ensure_loaded(s: &mut Service) {
+    if needs_load(s) {
+        install(s, read_saved());
+    }
+}
+
+/// Reads the saved history ahead of its first use, on the calling thread (a thread of its own:
+/// the clipboard listener starts one). The file is read and unsealed with no lock held, so
+/// nothing else waits meanwhile; whoever needed the history sooner has read it themselves, and
+/// then this changes nothing.
+pub fn warm() {
+    if !needs_load(&service().lock().unwrap_or_else(|p| p.into_inner())) {
+        return;
+    }
+    let read = read_saved();
+    let mut guard = service().lock().unwrap_or_else(|p| p.into_inner());
+    if needs_load(&guard) {
+        install(&mut guard, read);
+    }
+}
+
 /// Runs `f` with the loaded service.
 pub fn with<R>(f: impl FnOnce(&mut ClipHistory, &mut ClipSettings) -> R) -> R {
     let mut guard = service().lock().unwrap_or_else(|p| p.into_inner());
     ensure_loaded(&mut guard);
     let Service { history, settings, .. } = &mut *guard;
     f(history, settings)
+}
+
+/// Runs `f` on the settings alone. Unlike [`with`] it never reads the saved history, so it suits
+/// the places that only ask whether a history is on and must not wait for the disk: start-up
+/// (`commands::clip::init` runs on Lens's main thread) and the listener's check on every
+/// clipboard change.
+pub fn with_settings<R>(f: impl FnOnce(&ClipSettings) -> R) -> R {
+    f(&service().lock().unwrap_or_else(|p| p.into_inner()).settings)
 }
 
 pub fn set_on_change(f: impl Fn() + Send + Sync + 'static) {
@@ -218,5 +256,46 @@ pub fn wipe() -> Result<(), String> {
 }
 
 pub fn is_enabled() -> bool {
-    with(|_, s| s.enabled)
+    with_settings(|s| s.enabled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The only test that uses the process-wide service (the others work on values of their own).
+    #[test]
+    fn asking_whether_history_is_on_does_not_read_the_saved_history() {
+        // As after a restart: the saved history is on and holds one clip from last time.
+        let on = ClipSettings { enabled: true, ..Default::default() };
+        let mut saved = ClipHistory::default();
+        let clip = Capture { text: Some("kept from last time".into()), ..Default::default() };
+        assert!(matches!(saved.push(clip, &on, now_ms()), PushOutcome::Added(_)));
+        store::save_sealed(sealer(), &history_path(), &saved).expect("the history file is written");
+        {
+            let mut s = service().lock().unwrap_or_else(|p| p.into_inner());
+            s.settings = on.clone();
+            s.history = ClipHistory::default();
+            s.loaded = false;
+        }
+        let loaded = || service().lock().unwrap_or_else(|p| p.into_inner()).loaded;
+
+        // What start-up (on Lens's main thread) and every clipboard change ask.
+        assert!(capturing());
+        assert!(is_enabled());
+        assert_eq!(capture_settings().map(|s| s.max_items), Some(on.max_items));
+        assert!(!loaded(), "asking whether a history is on read and unsealed the saved history");
+
+        // The listener's thread reads it ahead of the first window that lists it.
+        warm();
+        assert!(loaded());
+        assert_eq!(with(|h, _| h.items.iter().map(|i| i.text.clone()).collect::<Vec<_>>()), vec!["kept from last time".to_string()]);
+        // A second call changes nothing.
+        warm();
+        assert_eq!(with(|h, _| h.items.len()), 1);
+
+        replace_settings(ClipSettings::default());
+        assert!(!is_enabled());
+        store::remove_owned(&history_path()).expect("the test's history file is removed");
+    }
 }

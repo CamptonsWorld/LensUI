@@ -178,12 +178,17 @@ fn pass(displays_raw: &[(Rect, Rect, f64)], blocks: &[Rect], journal: &Journal, 
         })
         .collect();
     let p = plan::plan(&displays, blocks, &desk.icons, journal, on);
-    let moved = if p.moves.is_empty() { 0 } else { desk.place(&p.moves) };
-    if moved > 0 {
-        crate::tester::log("info", "icon-room", &format!("moved {moved} desktop icons ({} back home, {} stuck)", p.put_back, p.stuck.len()));
+    let placed = if p.moves.is_empty() { Vec::new() } else { desk.place(&p.moves) };
+    if !placed.is_empty() {
+        crate::tester::log("info", "icon-room", &format!("moved {} desktop icons ({} back home, {} stuck)", placed.len(), p.put_back, p.stuck.len()));
     }
-    set_status(IconRoomStatus { on, moved: p.journal.moved.len(), stuck: p.stuck.len(), auto_arrange: false, problem: String::new() });
-    p.journal
+    if placed.len() < p.moves.len() {
+        crate::tester::log("warn", "icon-room", &format!("Explorer refused {} of {} icon moves; they are tried again", p.moves.len() - placed.len(), p.moves.len()));
+    }
+    // Only what Explorer really moved is written down (a refused put-back stays owed).
+    let journal = plan::settle(journal, &p, &placed);
+    set_status(IconRoomStatus { on, moved: journal.moved.len(), stuck: p.stuck.len(), auto_arrange: false, problem: String::new() });
+    journal
 }
 
 fn run(app: AppHandle, asks: Receiver<Ask>) {
@@ -353,7 +358,7 @@ pub(crate) async fn icon_room_test_move(key: String, x: i32, y: i32) -> Result<u
     if !cfg!(debug_assertions) {
         return Err("Only in test builds.".into());
     }
-    on_own_com_thread(move || win::read().map(|d| d.place(&[(key, (x, y))])))?
+    on_own_com_thread(move || win::read().map(|d| d.place(&[(key, (x, y))]).len()))?
 }
 
 #[cfg(test)]

@@ -59,3 +59,22 @@ Rust in this pass is unchecked in the cloud (Windows-only crate); run `cargo che
 - **Seeing the screen is sensitive.** Only Everything-level phones, sealed like every other message, nothing stored on the phone, nothing captured while Desk isn't open and visible.
 - **Approving from a phone.** Same queue, same token, same audit line as the PC card, and the PC card updates at the same time (`lens://mcp-changed`).
 - **Battery and Wi-Fi.** Pull, not push; stops when the tab or the page is hidden.
+
+## 7. Arcade release gate (2026-12-09)
+
+Campton asked to hide the Lens Arcade for now ("lets remove this / hide this for now", 2026-12-09). It is hidden, not
+deleted: the games, the Arcade window and their tests stay in every build.
+
+- **Switch:** `LENS_ARCADE=1` at build or dev-server time. Vite sets `__LENS_ARCADE__` (`src/features.ts`,
+  `ARCADE_ON`); Rust reads the same variable (`commands::mobile::arcade_available`).
+- **What it closes while off:** Settings › Lens Mobile's Arcade tile and section (and their search words), Lens Apps'
+  Games section, its Browse tile and the Overview's Arcade card (Lens Browser's store pane and Lens Home draw the same
+  list), the setup's Your Lens line and its Games tile, the Guide's Arcade card, docs section and lesson step, Lens
+  Magic's feature map line, `open_arcade_cmd` and a phone's `arcade` command (both do nothing), and the phone's
+  Remote › Play tab and tour line (the welcome message carries `arcade: false`). Hands-free's "Only in games" reads
+  "Only in Practice", which is what it does without the Arcade.
+- **To test it:** `LENS_ARCADE=1 bun run tauri dev`, or set it for both halves of a build (`LENS_ARCADE=1 bun run
+  tauri build`).
+- **To ship it again:** make `ARCADE_ON` and `arcade_available` default to on, drop the line in CHANGELOG's Removed, and
+  check the phone's Play tab on a real phone.
+

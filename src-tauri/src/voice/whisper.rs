@@ -108,6 +108,7 @@ impl Server {
             cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         let child = cmd.spawn().map_err(|e| format!("Couldn't start whisper-server: {}", e))?;
+        crate::failsafe::job::adopt(&child); // ends with Lens, however Lens ends
         let mut s = Server { child, port };
         let addr: SocketAddr = ([127, 0, 0, 1], port).into();
         let deadline = Instant::now() + Duration::from_secs(20);

@@ -693,6 +693,118 @@ fn settings_and_helpers() {
     assert_eq!(ScanTiming::parse("fast yesterday"), None);
 }
 
+/// A folder link the way Windows makes them without admin rights (a junction); a symlink elsewhere.
+/// False when this machine won't make one, and the test that asked skips.
+fn dir_link(target: &Path, link: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("cmd").arg("/C").arg("mklink").arg("/J").arg(link).arg(target).output().map(|o| o.status.success()).unwrap_or(false)
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link).is_ok()
+    }
+}
+
+#[test]
+fn a_folder_that_holds_a_protected_one_is_refused() {
+    let c = ctx(Path::new("C:\\"));
+    let g = c.guard();
+    let users = c.home.parent().unwrap().to_path_buf();
+    // Removing C:\Users would take the profile, Documents and AppData with it.
+    assert_eq!(g.check_user(&users), Err(Deny::IsRoot));
+    assert_eq!(g.check_user(&PathBuf::from(users.to_string_lossy().to_uppercase())), Err(Deny::IsRoot));
+    assert_eq!(g.check_user(&c.home.join("AppData").join("..")), Err(Deny::OutsideRoots));
+    // Nobody's profile folder goes whole, not only yours.
+    assert_eq!(g.check_user(&users.join("Someone Else")), Err(Deny::IsRoot));
+    assert_eq!(g.check_user(&users.join("Public")), Err(Deny::IsRoot));
+    // A folder of your own that holds nothing protected is still yours to remove.
+    assert_eq!(g.check_user(&c.downloads.join("old stuff")), Ok(()));
+    assert_eq!(g.check_user(&c.system_drive.join("Games")), Ok(()));
+    // A detector root is never a way to remove a folder that holds a protected one.
+    assert_eq!(g.check_in_roots(&users, std::slice::from_ref(&c.system_drive)), Err(Deny::IsRoot));
+    // A profile right on a drive doesn't make every folder on that drive a "profile".
+    let mut d = ctx(Path::new("C:\\"));
+    d.home = PathBuf::from("D:\\me");
+    assert_eq!(d.guard().check_user(Path::new("D:\\Games")), Ok(()));
+    assert_eq!(d.guard().check_user(Path::new("D:\\me")), Err(Deny::IsRoot));
+}
+
+#[test]
+fn real_paths_keep_what_is_missing_and_drop_the_windows_prefix() {
+    assert_eq!(guard::strip_verbatim(Path::new("\\\\?\\C:\\Users\\you")), PathBuf::from("C:\\Users\\you"));
+    assert_eq!(guard::strip_verbatim(Path::new("\\\\?\\UNC\\pc\\share\\x")), PathBuf::from("\\\\pc\\share\\x"));
+    assert_eq!(guard::strip_verbatim(Path::new("C:\\plain")), PathBuf::from("C:\\plain"));
+    let t = TempDir::new();
+    let base = guard::real(&t.0);
+    assert_eq!(guard::real(&t.0.join("not").join("there.bin")), base.join("not").join("there.bin"));
+    assert_eq!(guard::real(Path::new("")), PathBuf::new());
+}
+
+#[test]
+fn a_pick_through_a_link_cannot_reach_documents() {
+    let t = TempDir::new();
+    let c = fixture(&t.0);
+    let g = c.guard();
+    if !dir_link(&c.documents, &c.downloads.join("shortcut")) {
+        eprintln!("skipped: this machine won't make a folder link");
+        return;
+    }
+    // By name it is in Downloads; really it is your thesis.
+    let sneaky = c.downloads.join("shortcut").join("thesis.docx");
+    assert_eq!(g.check_user(&sneaky), Ok(()), "the name alone looks fine, which is the problem");
+    assert!(matches!(g.resolved().check_user(&sneaky), Err(Deny::Protected(_))));
+    let s = sneaky.to_string_lossy().into_owned();
+    let (p, refused) = plan::plan_user(&g, std::slice::from_ref(&s), true, &no_cancel());
+    assert!(p.entries.is_empty() && refused.len() == 1, "refused in the preview");
+    // A plan made before the folder was swapped for a link is refused when it runs.
+    let stale = plan::Plan { entries: vec![plan::Entry { category: "user".into(), path: s.clone(), size: 100, action: Action::Recycle }], ..Default::default() };
+    let fb = FakeBin { dir: t.0.join("bin"), calls: RefCell::new(vec![]) };
+    let none = |_: &str| Vec::new();
+    let out = plan::execute(&stale, &g, &none, false, None, &fb, &FakeOps::default());
+    assert!(out.binned.is_empty() && out.deleted.is_empty() && out.skipped.len() == 1);
+    assert!(c.documents.join("thesis.docx").exists(), "the thesis is still there");
+    // A REVIEW pick through the same link is dropped too.
+    let specs = detectors::specs(&c);
+    let pick = Pick { category: "old-installers".into(), path: s, link: None, size: 0 };
+    assert!(plan::plan(&specs, &c, &g, &[], &[pick], 0, &no_cancel()).entries.is_empty());
+    // A real folder in Downloads still works.
+    let own = write(&c.downloads.join("old stuff").join("a.bin"), 10).to_string_lossy().into_owned();
+    let (p, refused) = plan::plan_user(&g, std::slice::from_ref(&own), false, &no_cancel());
+    assert!(p.entries.len() == 1 && refused.is_empty());
+}
+
+#[test]
+fn a_cache_folder_swapped_for_a_link_is_left_alone() {
+    let t = TempDir::new();
+    let c = fixture(&t.0);
+    let g = c.guard();
+    let specs = detectors::specs(&c);
+    let roots = |cat: &str| plan::roots_for(cat, &specs, &c);
+    let fb = FakeBin { dir: t.0.join("bin"), calls: RefCell::new(vec![]) };
+    // 1. A folder inside a cache becomes a link to somewhere else between the preview and the run.
+    let cache = c.local.join("NVIDIA").join("DXCache");
+    let inner = write(&cache.join("sub").join("x.toc"), 500);
+    let p = plan::plan(&specs, &c, &g, &["shader-cache".into()], &[], 0, &no_cancel());
+    assert!(p.entries.iter().any(|e| Path::new(&e.path) == inner));
+    std::fs::remove_dir_all(cache.join("sub")).unwrap();
+    let precious = write(&t.0.join("precious").join("x.toc"), 500);
+    if !dir_link(&t.0.join("precious"), &cache.join("sub")) {
+        eprintln!("skipped: this machine won't make a folder link");
+        return;
+    }
+    let out = plan::execute(&p, &g, &roots, false, None, &fb, &FakeOps::default());
+    assert!(precious.exists(), "a file behind the new link survives");
+    assert!(out.skipped.iter().any(|(path, _)| Path::new(path) == inner));
+    assert!(!cache.join("abc.toc").exists(), "the real cache file next to it was still cleaned");
+    // 2. A whole cache root that is a link into Windows: listed by name, refused by where it is.
+    assert!(dir_link(&c.windows.join("System32"), &c.local.join("NVIDIA").join("GLCache")));
+    let p = plan::plan(&specs, &c, &g, &["shader-cache".into()], &[], 0, &no_cancel());
+    let out = plan::execute(&p, &g, &roots, false, None, &fb, &FakeOps::default());
+    assert!(c.windows.join("System32").join("kernel32.dll").exists(), "nothing in Windows is deleted through a link");
+    assert!(out.deleted.iter().all(|d| !d.contains("GLCache")));
+}
+
 /// Throughput benchmark (not run in CI): `LENS_BENCH_DIR=/usr cargo test --lib bench_scan -- --ignored --nocapture`.
 #[test]
 #[ignore]

@@ -118,15 +118,15 @@ mod imp {
         }
     }
 
-    pub fn place(view: &View, moves: &[(String, Pt)]) -> usize {
-        let mut done = 0;
+    pub fn place(view: &View, moves: &[(String, Pt)]) -> Vec<String> {
+        let mut done = Vec::new();
         for (key, to) in moves {
             let Some((_, pidl)) = view.items.iter().find(|(k, _)| k == key) else { continue };
             let pt = POINT { x: to.0 - view.origin.0, y: to.1 - view.origin.1 };
             let ids = [*pidl as *const ITEMIDLIST];
             let ok = unsafe { view.fv.SelectAndPositionItems(1, ids.as_ptr(), Some(&pt), SVSI_POSITIONITEM.0 as u32) }.is_ok();
             if ok {
-                done += 1;
+                done.push(key.clone());
             }
         }
         done
@@ -144,15 +144,15 @@ pub fn read() -> Result<Desktop, String> {
 }
 
 impl Desktop {
-    /// Moves each icon to its new top-left on screen; returns how many moved.
+    /// Moves each icon to its new top-left on screen; returns the keys of the ones that moved.
     #[cfg(windows)]
-    pub fn place(&self, moves: &[(String, Pt)]) -> usize {
+    pub fn place(&self, moves: &[(String, Pt)]) -> Vec<String> {
         imp::place(&self.view, moves)
     }
 
     #[cfg(not(windows))]
-    pub fn place(&self, _moves: &[(String, Pt)]) -> usize {
-        0
+    pub fn place(&self, _moves: &[(String, Pt)]) -> Vec<String> {
+        Vec::new()
     }
 }
 

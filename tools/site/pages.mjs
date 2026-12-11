@@ -85,6 +85,20 @@ const BW_IC = {
   resume: BW(`<path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5z"/>`).replace("<svg", `<svg class="bw-i-resume"`),
   setup: BW(`<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4h2a4 4 0 0 0 4-4c0-4.4-4.5-8-10-8z"/>`),
 };
+// "Where tabs go": the browser's own Layout presets (src/browser/layout.ts PRESETS, same ids, names and lines),
+// as small pictures of the frame. Picking one lays it on the live browser above (docs/site/js/exhibits.js).
+const LG = (d) => `<svg viewBox="0 0 30 22" width="34" height="25" fill="currentColor" aria-hidden="true"><rect x=".75" y=".75" width="28.5" height="20.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/>${d}</svg>`;
+// Tabs are solid, the address bar and the pane are faint.
+const T = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2"/>`;
+const A = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" opacity=".38"/>`;
+const BW_LAYOUTS = [
+  ["lens", "Lens", "Tabs in the pane, plus a slim row under the address bar.", LG(A(3, 3, 7, 16) + T(4.5, 5, 4, 2.4) + T(4.5, 9, 4, 2.4) + A(12, 3, 15, 3) + T(12, 8, 6, 2.4) + T(19.5, 8, 6, 2.4))],
+  ["top", "Tabs on top", "A strip of tabs across the top, the address bar under it.", LG(T(3, 3, 7, 3) + T(11, 3, 7, 3) + T(19, 3, 5, 3) + A(3, 8, 24, 3))],
+  ["side", "Side tabs", "Tabs down the side, the address bar across the top.", LG(A(3, 3, 24, 3) + T(3, 8, 6, 2.6) + T(3, 12, 6, 2.6) + T(3, 16, 6, 2.6))],
+  ["sidebar", "Sidebar", "Everything in the pane, the page in a frame beside it.", LG(A(3, 3, 7, 3) + T(3, 8, 7, 2.6) + T(3, 12, 7, 2.6) + `<rect x="12.5" y="3.5" width="14" height="15" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".6"/>`)],
+  ["compact", "Compact", "One slim row: the address, then tab icons.", LG(A(3, 3, 12, 3.4) + T(17, 3, 3, 3.4) + T(21.5, 3, 3, 3.4))],
+  ["rail", "Icon rail", "A narrow rail of tab icons, the address bar across the top.", LG(A(8, 3, 19, 3) + T(3, 3, 3, 3) + T(3, 8, 3, 3) + T(3, 13, 3, 3))],
+];
 const BROWSER_FACTS = ["Built from scratch, on the engine Windows already has", "Moves in from Chrome, Edge, Firefox, Arc and more", "Any AI you like, or none", "No telemetry, ever"];
 // What Lens Browser does differently, true on main today (docs/BROWSER_AAA.md, docs/LENS_BROWSER.md,
 // docs/BROWSER_RESEARCH.md for what other AI browsers do).
@@ -92,7 +106,7 @@ const WHY_MOBILE = [
   [S('<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M9 10.5l2 2 4-4"/>'), "Your desktop, sideways", "Turn your phone and your whole screen fills it, live. Tap to click, drag windows, pinch to zoom, type into anything."],
   [S('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'), "Message Lens", "Ask what's open, find a file or tidy your windows. Lens does it on your PC and tells you how it went."],
   [S('<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>'), "Answer your agents", "When Lens, Claude or TribeCode needs your OK, your phone gets it too. Allow it, turn it down, or stop a run."],
-  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "A remote too", "Trackpad, keys, music and slides, plus a game controller for the Lens Arcade, all under Remote."],
+  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "A remote too", "Trackpad, keys, music and slides, all under Remote."],
   [S('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'), "Sealed and local", "Home Wi-Fi only. Every message is encrypted with a key that never crosses the network."],
   [S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'), "Scan, and you're in", "No app and no account. Point your camera at the QR code and Lens opens in your phone's browser."],
 ];
@@ -142,7 +156,6 @@ const POP = {
   "backdrop-lab": ["Animated gradient wallpapers", "Set it live or save it into a theme", "Light on power, pauses for games"],
   snip: ["Capture a window, an area or the screen", "Blur what's private, mark it up", "Copy, save or send it on"],
   shelf: ["A clipboard for everything you collect", "Drop files, links, text and images on it", "Drag them back out where you need them"],
-  arcade: ["Star Catcher, Paddle Duel and Lens Says on the PC screen", "Phones join from Lens Mobile's Play tab; your hand works with camera gestures", "The arrow keys always work, and one player gets a fair computer opponent"],
   voice: ["Hold a key and speak", "“Lens, tile my windows”, “open Music”, “dark mode”", "Speech stays on your PC unless you pick a cloud model"],
 };
 const SUITE = ["artcraft", "wordcraft", "deckcraft", "gridcraft"];
@@ -262,8 +275,13 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           <button type="button" class="bw-ic" data-bw="next" aria-label="Next">${BW_IC.next}</button>
           <span class="bw-dots"></span>
         </div>
-        <p class="bw-cap" aria-live="polite">Everything here works: open a tab, fold a folder, or pick a theme in Settings.</p>
+        <p class="bw-cap" aria-live="polite">Everything here works: open a tab, fold a folder, split two tabs, or make a new space.</p>
         <button type="button" class="bw-setup" data-weight="medium">${BW_IC.setup}<span>Make it yours</span></button>
+      </div>
+      <div class="bw-look">
+        <span class="bw-look-l" id="bw-look-l">Where tabs go</span>
+        <div class="bw-lays" role="radiogroup" aria-labelledby="bw-look-l">${BW_LAYOUTS.map(([id, label, line], i) => `<button type="button" role="radio" class="bw-lay" data-lay="${id}" data-line="${esc(line)}" aria-label="${esc(label)}" aria-checked="${i === 0}" tabindex="${i ? -1 : 0}" title="${esc(line)}">${BW_LAYOUTS[i][3]}<span>${esc(label)}</span></button>`).join("")}</div>
+        <button type="button" class="bw-all" data-weight="medium">All browser settings</button>
       </div></div>
       <p class="bw-facts">${BROWSER_FACTS.map((f) => `<span>${esc(f)}</span>`).join("")}</p>
     </div>
@@ -273,7 +291,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby="f-magic-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.magic}</span>Magic Mouse</p><h2 id="f-magic-h">Hold for Magic. Drag to grab.</h2><p>An optional pointer that works like your normal one, plus two moves: hold to open Magic where you point, or hold and drag to grab any area into Snip. It's off by default, and Lens asks before it turns on.</p></div>
-    <div class="mx xmain" id="mx" data-exhibit="magic">
+    <div class="mx xmain" id="mx" data-exhibit="magic" data-offscreen-still>
       <div class="xstage" data-w="1180" data-h="640">
         <div class="xf mx-target" data-xf="browser.html?site=1&scene=frame" data-marker=".lb-root" role="img" aria-label="Lens Browser, the real app, with a page open"></div>
         <div class="mx-dim" aria-hidden="true" hidden></div>
@@ -405,7 +423,6 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
       ${extra("snip", "Snip", "Capture, blur what's private, mark it up, send it.", { clip: "snip" })}
       ${extra("shelf", "The Shelf", "A clipboard for everything you collect.", { clip: "shelf-packs" })}
       ${extra("voice", "Voice", "Hold a key and say “Lens, tile my windows”.", { clip: "voice" })}
-      ${extra("arcade", "Lens Arcade", "Party games for phones, hands or the keyboard.", { img: "shot-lens-arcade.webp", alt: "The Lens Arcade with Star Catcher, Paddle Duel and Lens Says" })}
     </div>
   </div>
 </section>

@@ -161,10 +161,32 @@ pub fn validate_media_url(url: &str) -> Result<(), String> {
     if u.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("That link contains spaces or control characters.".into());
     }
-    if lower.starts_with("http://localhost") || lower.starts_with("http://127.") || lower.starts_with("https://localhost") || lower.starts_with("https://127.") {
+    if lower.starts_with("http://localhost") || lower.starts_with("http://127.") || lower.starts_with("https://localhost") || lower.starts_with("https://127.") || is_this_pc(authority) {
         return Err("Local addresses can't be transcribed from a link; choose the file instead.".into());
     }
     Ok(())
+}
+
+/// Whether a link's host (lower case, with any port) is this PC itself, in any spelling: the
+/// IPv6 loopback, 0.0.0.0, a name under .localhost, or a number that isn't a plain four-part
+/// address ("127.1", "2130706433", "0x7f.0.0.1"), which Windows also reads as an address.
+fn is_this_pc(authority: &str) -> bool {
+    let host = match authority.strip_prefix('[') {
+        Some(rest) => rest.split(']').next().unwrap_or(""),
+        None => authority.split(':').next().unwrap_or(""),
+    };
+    let host = host.trim_end_matches('.');
+    if host == "localhost" || host.ends_with(".localhost") {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        return ip.is_loopback() || ip.is_unspecified() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback() || v4.is_unspecified());
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        return ip.is_loopback() || ip.is_unspecified();
+    }
+    let numeric = |part: &str| !part.is_empty() && (part.bytes().all(|b| b.is_ascii_digit()) || part.strip_prefix("0x").is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit())));
+    !host.is_empty() && host.split('.').all(numeric)
 }
 
 /// A short stem for a URL job's output files.
@@ -355,6 +377,7 @@ fn progress(id: &str, stage: &str, pct: u8, emit: &Emit) {
 fn run_child(ctl: &JobCtl, mut cmd: std::process::Command, on_stderr: &mut dyn FnMut(&str)) -> Result<String, String> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| format!("Couldn't start the tool: {}", e))?;
+    crate::failsafe::job::adopt(&child); // downloads and transcribing end with Lens
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     if let Ok(mut slot) = ctl.child.lock() {
@@ -595,6 +618,14 @@ mod tests {
         assert!(validate_media_url("https://").is_err());
         assert!(validate_media_url("https://ex ample.com").is_err());
         assert!(validate_media_url("http://localhost:8080/a.mp4").is_err());
+        // This PC under its other names: nothing Lens or another app serves locally is fetched.
+        for local in ["http://[::1]:8080/a.mp4", "http://0.0.0.0/a.mp4", "https://[::ffff:127.0.0.1]/a", "http://127.1/a", "http://2130706433/a", "http://0x7f.0.0.1/a", "http://app.localhost/a", "http://LOCALHOST./a"] {
+            assert!(validate_media_url(local).is_err(), "{local}");
+        }
+        // Ordinary hosts, a home server by address and a real IPv6 host still work.
+        for fine in ["https://abc.de/a.mp3", "http://192.168.1.5/talk.mp4", "https://[2606:4700::1111]/a", "https://1.1.1.1/a", "https://example.com:8443/a"] {
+            assert!(validate_media_url(fine).is_ok(), "{fine}");
+        }
         assert!(validate_media_url(&format!("https://x.com/{}", "a".repeat(3000))).is_err());
     }
 

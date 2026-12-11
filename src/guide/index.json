@@ -12333,7 +12333,7 @@
    "id": "doc.failsafe.9",
    "kind": "doc",
    "title": "Failsafe engineering: Needs a real PC",
-   "text": "CI has no GPU session, no second monitor, no real DDC/CI screen and no sleep. Before a release, check on hardware: Safe Mode question on a real sign-in (Lens set to start with Windows), all three answers. A hung DDC/CI monitor or a disabled audio service: the control is paused after three timeouts and Turn back on works. Sleep and resume, and a display unplugged, with the Dock visible: the liveness check must not reload a healthy page. Killing msedgewebview2.exe (the GPU process and the browser process, not only a renderer). A fullscreen game in front while a hook handler is benched: input must be unaffected. Release build size and start-up time after the move from panic = \"abort\" to \"unwind\" .",
+   "text": "CI has no GPU session, no second monitor, no real DDC/CI screen and no sleep. Before a release, check on hardware: Safe Mode question on a real sign-in (Lens set to start with Windows), all three answers. A hung DDC/CI monitor or a disabled audio service: the control is paused after three timeouts and Turn back on works. Sleep and resume, and a display unplugged, with the Dock visible: the liveness check must not reload a healthy page. Killing msedgewebview2.exe (the GPU process and the browser process, not only a renderer). Before 0.7.2 a killed browser process left the pages dead with the taskbar still hidden; Lens now switches to a fresh Lens ( loadguard::browser gone ). A fullscreen game in front while a hook handler is benched: input must be unaffected. Release build size and start-up time after the move from panic = \"abort\" to \"unwind\" .",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -12670,7 +12670,7 @@
    "id": "doc.forum.4",
    "kind": "doc",
    "title": "Lens Forum: On the website",
-   "text": "The site's Forum page ( forum.html ) shows this same window. While the forum is closed it is a preview on sample topics that calls no server. Once the server is live and the site is built with its address, it is the real forum: reading needs nothing, posting uses a Lens ID kept in the browser (LENS ID.md). forum.html#topic/<n opens a topic.",
+   "text": "The site's Forum page ( forum.html ) shows this same window. It is off the site for now (2026-12-10): it is built, and listed in the header with Chat, only when the site is built with LENS SITE COMMUNITY=1 . While the forum is closed it is a preview on sample topics that calls no server. Once the server is live and the site is built with its address, it is the real forum: reading needs nothing, posting uses a Lens ID kept in the browser (LENS ID.md). forum.html#topic/<n opens a topic.",
    "path": [
     "Docs",
     "Lens Forum",
@@ -14730,7 +14730,7 @@
    "id": "doc.mobile.3",
    "kind": "doc",
    "title": "Lens Mobile: Lens Arcade",
-   "text": "Three small games on the PC screen, played with a phone's Play tab, your hand in front of the camera (when camera gestures are on), or the keyboard (arrows / WASD, Space = A). Open it from Settings › Lens Mobile › Lens Arcade or from the phone's Play tab. - Star Catcher : catch the stars, dodge the rocks. Up to four ships, one per player. - Paddle Duel : first to seven. A fair computer plays the other side when you're alone. - Lens Says : repeat the growing sequence of moves. With a phone it asks for stick moves and A; with your hand it asks for swipes and pinches. The rules are in src/arcade/games.ts (seeded and unit-tested in src/ tests /arcade.test.ts ); src/arcade/ArcadeSurface.tsx draws them.",
+   "text": "Hidden for now (2026-12-09). Builds without LENS ARCADE=1 leave out every way in, the phone's Play tab included. How to test it and bring it back: plans/lens-mobile-control.md §7. Three small games on the PC screen, played with a phone's Play tab, your hand in front of the camera (when camera gestures are on), or the keyboard (arrows / WASD, Space = A). Open it from Settings › Lens Mobile › Lens Arcade or from the phone's Play tab. - Star Catcher : catch the stars, dodge the rocks. Up to four ships, one per player. - Paddle Duel : first to seven. A fair computer plays the other side when you're alone. - Lens Says : repeat the growing sequence of moves. With a phone it asks for stick moves and A; with your hand it asks for swipes and pinches. The rules are in src/arcade/games.ts (seeded and unit-tested in src/ tests /arcade.test.ts ); src/arcade/ArcadeSurface.tsx draws them.",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -16636,6 +16636,192 @@
     "heading": "Double-click to define or translate"
    },
    "source": "docs/RIGHTCLICK.md"
+  },
+  {
+   "id": "doc.safety-protocol.0",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments",
+   "text": "Living doc. It says what each part of Lens owns, in what order the parts start and stop, and what happens to each one however Lens ends. FAILSAFE.md holds the mechanisms (isolation, breakers, kill switches, the guardian); this page is the protocol that ties them together. Change it in the same PR as any change to start-up, Quit or the guardian. The promise behind it: however Lens ends, the person gets their Windows back : the taskbar where they had it, their desktop icons and wallpaper, other apps' windows unchanged, no sound cut off mid-click, no helper program left running, and no Lens window left on screen.",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Safety protocol: Lens in six segments"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.1",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: 1. The segments",
+   "text": "# Segment Owns --- --- --- 1 Shell surfaces Lens's own windows and their WebView2 pages: Dock, Top Bar, Settings, pop-outs, the live wallpaper window 2 Windows changes Everything Lens changes outside itself: the taskbar (hidden, auto-hide), desktop icons, the wallpaper, other apps' window styling (see-through, recoloured, pinned, minimised for a workspace), Explorer as the shell, the sign-in restore entry, the Start menu links 3 Input hooks Low-level keyboard and mouse hooks: the Win key, Alt+Tab, Dock numbers, tiling and app hotkeys, Alt+drag, hot corners, the selection bar, clipboard history 4 Audio and media Lens's own sounds (earcons), the Voice microphone, spoken replies, audio and video in Lens pages 5 Services and helper programs The MCP server, the tray host, Lens Mobile, background work, and helper programs Lens starts: whisper, ffmpeg, yt-dlp, the Claude plan CLI, transcription",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "1. The segments"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "1. The segments"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.2",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: Segment 1: Shell surfaces",
+   "text": "Isolation. Each surface is its own WebView2 page with its own error boundary: it reloads once, offers Reload, and switches off after three faults (FAILSAFE §1). Every Lens window is a top-level window of the Lens process, so none outlives it. Load. Built hidden and click-through; revealed together once their pages report ready ( app/loadguard.rs ). A page that never reports ready stays hidden and is retried. Unload. lens://leaving fades every surface out together (150 ms), then they are hidden, and their pages are torn down last, just before the process exits. Health check. The liveness check reloads a page that stops answering; app/mainwatch.rs pings the main thread every 500 ms. Recovery. A WebView2 renderer that dies is reloaded; Lens keeps running. A frozen main thread: after 3 s every Lens window is cloaked ( app/hang cloak.rs ) so it cannot cover the person's work, and uncloaked wh",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "Segment 1: Shell surfaces"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Segment 1: Shell surfaces"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.3",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: Segment 2: Windows changes",
+   "text": "Isolation. Every change is written to the journal ( guardian/journal.rs ) within a second, and at once for the taskbar and icons. Every kind of change has a row in the change registry ( changes.rs ) with its undo. Load. After the surfaces: the taskbar is hidden once the Dock is up (if the Dock never comes up, the taskbar comes back, B-21); window styling starts on the reveal. Unload. Window styling is reverted alongside segments 3 and 5; then the taskbar and wallpaper come back together; then Explorer if Lens was the shell; then the journal is marked clean . Health check. While a release Lens has changed anything outside itself, the sign-in restore entry ( RunOnce\\LensUIRestore ) exists; the journal thread checks every 15 s and writes it again if something removed it. When Lens itself turns auto-hide on, it leaves a marker ( %APPDATA%\\LensUI\\taskbar-autohide.json ), so a later Lens never",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "Segment 2: Windows changes"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Segment 2: Windows changes"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.4",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: Segment 3: Input hooks",
+   "text": "Isolation. One owner per hook ( input::claim ); handlers run behind the breaker, which benches a handler after three timeouts so Windows never drops the hook for the whole PC. Load. During setup, from the saved settings; Safe Mode installs none. Unload. Released in parallel with segment 5 and the styling revert, within the 2.5 s limit. Health check. The breaker counts timeouts and panics per handler. Recovery. Windows removes a process's hooks when it ends, so a dead Lens holds no input. Guardian. Nothing to do. Kill switches. keyboard , altDrag , hotCorners , tiling , appSummon , clipboard , selectionBar . Tests. guard , call and breaker unit tests; the input soak.",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "Segment 3: Input hooks"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Segment 3: Input hooks"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.5",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: Segment 4: Audio and media",
+   "text": "Isolation. Each page has one shared sound output ( src/ui/sound/output.ts ), made on the first sound and suspended 1.5 s after the last, so Lens holds no Windows audio stream at rest. The Voice microphone opens only after Lens is on screen and never while it quits ( voice::mic allowed ). Load. Last, and only on demand: a sound when one plays, the microphone when Voice listens. Unload. First. Quit stops Voice (microphone and spoken replies) before anything fades, and every page fades its sound out over 60 ms and closes it, pauses its media and cancels speech on lens://leaving and again when the page goes away ( pagehide ). Health check. None needed at rest: no stream is open. Recovery. Windows closes a process's audio streams when it ends. Lens changes no Windows audio setting on its own, so there is nothing to put back. Guardian. Nothing to do. Kill switch. None in features.json ; Voice ",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "Segment 4: Audio and media"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Segment 4: Audio and media"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.6",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: Segment 5: Services and helper programs",
+   "text": "Isolation. Helper programs join a job object ( failsafe/job.rs ) that ends them when Lens ends, however it ends. Apps the person launches from Lens break away from it and keep running. The guardian is started outside it. Load. After the config, during setup; heavy work starts after the reveal. Unload. In parallel with segment 3 ( Together ), each step capped so Quit never waits more than 2.5 s. Health check. The breaker pauses a service after three faults a minute. Recovery. The job object; a service the breaker paused has Turn back on in Safety net. Guardian. Nothing to do: the job object already ended the helpers. Kill switches. mcp , ai , command , tray . Tests. failsafe::job unit tests (every helper joins; the guardian and launched apps don't).",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "Segment 5: Services and helper programs"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Segment 5: Services and helper programs"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.7",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: Segment 6: Guardian and recovery",
+   "text": "Isolation. A separate copy of the exe, started through a launcher so it is not Lens's child. Load. First, before the config is read: the guardian starts and sweeps up after any Lens that died earlier ( guardian::start ). Unload. Last: the journal is marked clean only after everything else is back. Health check. The keeper restarts a guardian that ends while Lens runs, waiting 2, 5, 15, then 60 s, and never gives up; it logs how each guardian ended. Recovery. See FAILSAFE §11, plus Give Windows back in the Start menu ( lens-ui.exe --give-windows-back ) for the person, and lens-ui.exe --quit for scripts. Kill switch. LENS NO GUARDIAN=1 , debugging only; never in features.json . Tests. guardian:: unit tests; tests/e2e/failsafe.mjs .",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "Segment 6: Guardian and recovery"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "Segment 6: Guardian and recovery"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.8",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: 2. The global order",
+   "text": "Start: 1. Guardian and journal; sweep what an earlier Lens left (segment 6). 2. Config, with kill switches and Safe Mode applied. 3. Services and hooks from the saved settings (segments 5 and 3). 4. Surfaces, built hidden, revealed together (segment 1). 5. Windows changes: the taskbar once the Dock is up, styling on the reveal (segment 2). 6. Audio on demand (segment 4). Quit, update restart, or the end of the session: 1. Audio: Voice stops; pages fade and close their sound (segment 4). 2. Surfaces fade (150 ms) and hide (segment 1). 3. Hooks, services and window styling let go in parallel (segments 3, 5, 2). 4. The taskbar and wallpaper come back, then Explorer (segment 2). 5. The journal is marked clean (segment 6); hidden pages are torn down; Lens exits. Surfaces fade before hooks and services let go, not after, so the person never sees a Lens window that has stopped working; they are",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "2. The global order"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "2. The global order"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.9",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: 3. Every way Lens can end",
+   "text": "How Lens ends 1 Surfaces 2 Windows changes 3 Hooks 4 Audio 5 Services, helpers 6 Guardian --- --- --- --- --- --- --- Quit Fade, hide, torn down Put back by Lens Released Stopped first, faded Stopped; helpers end Sees clean ; nothing to do Update restart As Quit (instant swap keeps them for the new Lens) Handed over to the new Lens Released Stopped first Stopped handover ; acts only if the new Lens dies too Panic Panic hook hides them Panic hook puts back the taskbar and wallpaper Released by the hook Stopped by the hook Stopped; helpers end (job) Puts back the rest from the journal Native crash End with the process Not put back by Lens Windows removes them Windows closes streams Helpers end (job) Puts back everything; logs the exit code WebView2 renderer crash That page reloads Unchanged Unchanged That page's sound stops Unchanged Nothing: Lens is still running WebView2 browser process ",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "3. Every way Lens can end"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "3. Every way Lens can end"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
+  },
+  {
+   "id": "doc.safety-protocol.10",
+   "kind": "doc",
+   "title": "Safety protocol: Lens in six segments: 4. Ending Lens from a script or a tool",
+   "text": "Ask first, force last: 1. lens-ui.exe --quit (or tools/dev/quit-lens.ps1 ), which asks every running Lens to quit and waits up to 12 s (a busy PC can take that long to put everything back). Exit code 0 means none is left. 2. Only then taskkill /F , and only for the Lens the script started. The e2e suites use tests/e2e/kill-lens.mjs , which spares the installed Lens. A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade.",
+   "path": [
+    "Docs",
+    "Safety protocol: Lens in six segments",
+    "4. Ending Lens from a script or a tool"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SAFETY_PROTOCOL.md",
+    "heading": "4. Ending Lens from a script or a tool"
+   },
+   "source": "docs/SAFETY_PROTOCOL.md"
   },
   {
    "id": "doc.search.0",

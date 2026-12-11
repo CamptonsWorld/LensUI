@@ -23,6 +23,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import { join, resolve } from "node:path";
+import { killTestLens } from "./kill-lens.mjs";
 import { chromium } from "playwright";
 import { browserBench } from "../../tools/perf/browser-bench.mjs";
 
@@ -1563,7 +1564,7 @@ try {
   if (lensProcessCount() > 0 && session) await quitLens(session).catch(() => {});
   if (lensProcessCount() > 0) {
     // Nothing to quit through: force it, and tell the probe Lens never got to restore Windows.
-    try { execFileSync("taskkill", ["/IM", "lens-ui.exe", "/T", "/F"]); } catch {}
+    killTestLens();
     writeFileSync(join(outDir, "forced-kill.txt"), "lens-ui had to be force-killed; Windows state could not be restored by Lens itself\n");
     console.log("note  lens-ui force-killed (could not quit it normally)");
   }
@@ -1590,7 +1591,7 @@ if (RESTARTS > 0 && (!ONLY.length || ONLY.includes("restart-loop"))) {
     } catch (e) {
       leaks.push(`run ${i + 1}: ${e.message}`);
       if (s) await s.browser.close().catch(() => {});
-      try { execFileSync("taskkill", ["/IM", "lens-ui.exe", "/T", "/F"]); } catch {}
+      killTestLens();
     }
   }
   await sleep(3000);

@@ -40,6 +40,12 @@ pub(crate) fn classify(kind: i32) -> Failure {
     }
 }
 
+/// WebView2's own browser process ended (`BROWSER_PROCESS_EXITED`). Every Lens page goes with it
+/// and none can be reloaded: the controllers are dead.
+pub(crate) fn browser_gone(kind: i32) -> bool {
+    kind == 0
+}
+
 /// Called by the load guard: true once if the renderer behind `label` died since the last call.
 pub(crate) fn take_dead(label: &str) -> bool {
     dead().lock().unwrap_or_else(|e| e.into_inner()).remove(label)
@@ -53,6 +59,12 @@ pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
     }
     crate::tester::log("error", "renderer", &format!("{label} renderer exited (kind {kind})"));
     eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).");
+    if browser_gone(kind) {
+        // Reloading cannot help: start a fresh Lens (or, failing that, give Windows back).
+        #[cfg(not(test))]
+        crate::app::loadguard::browser_gone();
+        return false;
+    }
     if crate::app::loadguard::GUARDED.contains(&label) {
         dead().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
         // Not in unit tests: reaching the load guard from a test pulls window code into the test
@@ -218,6 +230,17 @@ pub(crate) fn focus_page<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dead_browser_process_starts_a_fresh_lens_instead_of_reloading() {
+        assert!(browser_gone(0));
+        assert!(!browser_gone(1) && !browser_gone(2) && !browser_gone(3));
+        assert!(!on_failure("dock", 0), "nothing to reload: the controllers are gone");
+        let src = include_str!("loadguard.rs");
+        let body = &src[src.find("pub(crate) fn browser_gone()").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        assert!(body.find("restart_into_build").unwrap() < body.find("quit_in_background").unwrap());
+    }
 
     #[test]
     fn only_page_failures_reload() {

@@ -215,6 +215,7 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
         eprintln!("[Lens UI] browser: yt-dlp didn't start: {e}");
         "Couldn't start yt-dlp. Check it's set up in Settings › Transcription.".to_string()
     })?;
+    crate::failsafe::job::adopt(&child); // a download ends with Lens
     let id = super::host::download_add(app, &url, None);
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();

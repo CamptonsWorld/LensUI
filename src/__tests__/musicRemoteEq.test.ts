@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { alignmentPositions, dataCodewords, encodeQr, qrSvg } from "../music/qr";
 import { remoteLine } from "../music/remoteText";
+import { pollWhileVisible } from "../music/model";
 
 const ROOT = join(import.meta.dir, "..", "..");
 
@@ -73,5 +74,59 @@ describe("wiring", () => {
     const rs = readFileSync(join(ROOT, "src-tauri/src/music/remote.rs"), "utf8");
     const page = rs.slice(rs.indexOf("pub const PAGE_HTML"), rs.indexOf("// ------------------------------------------------------------------------------- the service"));
     expect(page).not.toMatch(/https?:\/\//);
+  });
+});
+
+describe("Status text in Settings asks only while it can be seen", () => {
+  const rig = () => {
+    const doc = {
+      hidden: false,
+      on: new Map<string, () => void>(),
+      addEventListener(type: string, f: () => void) {
+        this.on.set(type, f);
+      },
+      removeEventListener(type: string) {
+        this.on.delete(type);
+      },
+    };
+    const timers = {
+      tick: null as null | (() => void),
+      ms: 0,
+      setInterval(f: () => void, ms: number) {
+        this.tick = f;
+        this.ms = ms;
+        return 7;
+      },
+      clearInterval(id: number) {
+        if (id === 7) this.tick = null;
+      },
+    };
+    return { doc, timers };
+  };
+
+  test("reads on each tick while visible, never while hidden, once on coming back", () => {
+    const { doc, timers } = rig();
+    let reads = 0;
+    const stop = pollWhileVisible(() => reads++, 2000, doc as never, timers);
+    expect(timers.ms).toBe(2000);
+    timers.tick!();
+    expect(reads).toBe(1);
+    doc.hidden = true; // Settings closed or minimised
+    doc.on.get("visibilitychange")!();
+    timers.tick!();
+    timers.tick!();
+    expect(reads).toBe(1);
+    doc.hidden = false; // back in view: fresh at once, not up to two seconds stale
+    doc.on.get("visibilitychange")!();
+    expect(reads).toBe(2);
+    stop();
+    expect(timers.tick).toBeNull();
+    expect(doc.on.size).toBe(0);
+  });
+
+  test("the Discord and Lens Remote rows use it", () => {
+    const src = readFileSync(join(ROOT, "src", "music", "MusicSettingsExtras.tsx"), "utf8");
+    expect(src.match(/pollWhileVisible\(/g)?.length).toBe(2);
+    expect(src).not.toContain("window.setInterval(");
   });
 });

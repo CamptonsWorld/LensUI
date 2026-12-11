@@ -4,3 +4,5 @@
 declare const __LENS_PETS__: boolean;
 // Set from LENS_COMMUNITY=1 the same way (docs/plans/lens-forum.md, "Release gate").
 declare const __LENS_COMMUNITY__: boolean;
+// Set from LENS_ARCADE=1 the same way (src/features.ts, ARCADE_ON).
+declare const __LENS_ARCADE__: boolean;

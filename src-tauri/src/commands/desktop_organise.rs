@@ -284,9 +284,18 @@ pub fn apply_in(
 
 /// Puts every item of `run` back where it was. Never overwrites: an item whose old place is taken
 /// again, or that was moved on since, is left where it is and reported.
+#[cfg(test)]
 pub fn undo_in(run: &OrganiseRun) -> UndoOutcome {
+    undo_items(run).0
+}
+
+/// `undo_in`, plus the moves that are still to undo: an item Windows wouldn't let go of (open in
+/// another app) or whose old name is taken can go back on a later try. One that is no longer
+/// where Lens put it can't, and is not kept.
+fn undo_items(run: &OrganiseRun) -> (UndoOutcome, Vec<MovedItem>) {
     let mut restored = 0;
     let mut skipped = Vec::new();
+    let mut left: Vec<MovedItem> = Vec::new();
     for m in run.moves.iter().rev() {
         let (from, to) = (Path::new(&m.from), Path::new(&m.to));
         if std::fs::symlink_metadata(to).is_err() {
@@ -295,18 +304,35 @@ pub fn undo_in(run: &OrganiseRun) -> UndoOutcome {
         }
         if std::fs::symlink_metadata(from).is_ok() {
             skipped.push(SkippedItem { path: m.from.clone(), reason: "Something new has its old name on the Desktop.".into() });
+            left.push(m.clone());
             continue;
         }
         match std::fs::rename(to, from) {
             Ok(()) => restored += 1,
-            Err(e) => skipped.push(SkippedItem { path: m.from.clone(), reason: plain_io(&e) }),
+            Err(e) => {
+                skipped.push(SkippedItem { path: m.from.clone(), reason: plain_io(&e) });
+                left.push(m.clone());
+            }
         }
     }
     // Innermost first; remove_dir only ever removes an empty folder.
     for c in run.created.iter().rev() {
         let _ = std::fs::remove_dir(c);
     }
-    UndoOutcome { restored, skipped }
+    left.reverse();
+    (UndoOutcome { restored, skipped }, left)
+}
+
+/// Undoes `run` and brings its journal entry in step with the disk: the items that went back
+/// leave the run, and it counts as undone only once nothing of it is left to put back. A run
+/// that was marked undone while items stayed behind could never be tried again.
+pub fn undo_and_settle(run: &mut OrganiseRun) -> UndoOutcome {
+    let (out, left) = undo_items(run);
+    run.undone = left.is_empty();
+    if !left.is_empty() {
+        run.moves = left;
+    }
+    out
 }
 
 // ----- journal -----------------------------------------------------------------------------------
@@ -388,9 +414,9 @@ pub(crate) async fn desktop_organise_undo(id: String) -> Result<UndoOutcome, Str
         if run.undone {
             return Err("That change was already undone.".into());
         }
-        let out = undo_in(run);
-        run.undone = true;
-        save_runs_to(&journal_path(), &runs)?;
+        let out = undo_and_settle(run);
+        // The files have already moved back: a journal that can't be written is reported.
+        save_runs_to(&journal_path(), &runs).map_err(|_| "Undone, but Lens couldn't save the undo history.".to_string())?;
         Ok(out)
     })
     .await
@@ -534,6 +560,50 @@ mod tests {
         assert_eq!(undo.skipped.len(), 1);
         assert_eq!(std::fs::read(desk.join("a.txt")).unwrap(), b"new");
         assert!(desk.join("Text/a.txt").exists(), "and the folder with an item in it stays");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_undo_that_leaves_items_behind_can_be_tried_again() {
+        let root = scratch("retry");
+        let desk = root.join("Desktop");
+        touch(&desk.join("a.txt"));
+        touch(&desk.join("b.txt"));
+        touch(&desk.join("c.txt"));
+        let moves = [mv(&desk.join("a.txt"), "Text"), mv(&desk.join("b.txt"), "Text"), mv(&desk.join("c.txt"), "Text")];
+        let mut run = apply_in(&desk, &|_: &str| None, &moves, "t", 3).run.unwrap();
+        // Since the tidy-up: a new a.txt took the old name, and c.txt was moved on by hand.
+        std::fs::write(desk.join("a.txt"), b"new").unwrap();
+        std::fs::rename(desk.join("Text/c.txt"), root.join("c.txt")).unwrap();
+
+        let first = undo_and_settle(&mut run);
+        assert_eq!(first.restored, 1, "b.txt went back");
+        assert_eq!(first.skipped.len(), 2);
+        assert!(!run.undone, "a.txt is still in the folder: the run is not done with");
+        assert_eq!(run.moves.len(), 1, "only what can still go back is kept");
+        assert!(run.moves[0].from.ends_with("a.txt"));
+        assert!(desk.join("Text/a.txt").exists());
+
+        // The person clears the name; the same Undo now finishes the job.
+        std::fs::remove_file(desk.join("a.txt")).unwrap();
+        let second = undo_and_settle(&mut run);
+        assert_eq!((second.restored, second.skipped.len()), (1, 0));
+        assert!(run.undone);
+        assert_eq!(std::fs::read(desk.join("a.txt")).unwrap(), b"x");
+        assert!(!desk.join("Text").exists(), "the folder Lens made goes once it is empty");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_undo_with_nothing_left_to_put_back_is_done() {
+        let root = scratch("gone");
+        let desk = root.join("Desktop");
+        touch(&desk.join("a.txt"));
+        let mut run = apply_in(&desk, &|_: &str| None, &[mv(&desk.join("a.txt"), "Text")], "t", 4).run.unwrap();
+        std::fs::remove_file(desk.join("Text/a.txt")).unwrap();
+        let out = undo_and_settle(&mut run);
+        assert_eq!((out.restored, out.skipped.len()), (0, 1));
+        assert!(run.undone, "nothing of it can go back any more");
         let _ = std::fs::remove_dir_all(&root);
     }
 

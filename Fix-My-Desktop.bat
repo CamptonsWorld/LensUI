@@ -5,6 +5,8 @@ rem Closes Lens, stops it starting at sign-in, makes Explorer the shell and rest
 rem Your settings in %APPDATA%\LensUI are left alone.
 title Lens - Fix my desktop
 echo [Lens] Closing Lens...
+rem Ask Lens to quit the normal way first (it puts Windows back); force only what is left.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\dev\quit-lens.ps1" >nul 2>&1
 taskkill /F /IM lens-ui.exe >nul 2>&1
 for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":1420" ^| findstr "LISTENING"') do taskkill /F /PID %%a >nul 2>&1
 

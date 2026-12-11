@@ -11,3 +11,9 @@ export const PETS_ON: boolean = typeof __LENS_PETS__ !== "undefined" && __LENS_P
 // "Release gate"): hidden until the Lens server is live and both have been used on real PCs.
 // Build or run with LENS_COMMUNITY=1 to see them (Vite sets __LENS_COMMUNITY__).
 export const COMMUNITY_ON: boolean = typeof __LENS_COMMUNITY__ !== "undefined" && __LENS_COMMUNITY__ === true;
+
+// Lens Arcade (docs/MOBILE.md › Lens Arcade, docs/plans/lens-mobile-control.md, "Arcade release
+// gate"): hidden for now, at Campton's ask on 2026-12-09. Build or run with LENS_ARCADE=1 to see it
+// (Vite sets __LENS_ARCADE__; Rust reads the same variable in src-tauri/src/commands/mobile.rs,
+// `arcade_available`). To ship it again, make both default to on.
+export const ARCADE_ON: boolean = typeof __LENS_ARCADE__ !== "undefined" && __LENS_ARCADE__ === true;

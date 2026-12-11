@@ -24,6 +24,8 @@ on:
 permissions:
   contents: read
 
+# Never cancelled: a sync stopped halfway would leave a mirror repo with half a release's history
+# and no tag (the exception DESIGN.md §9.6 rule 3 allows).
 concurrency:
   group: family-sync
   cancel-in-progress: false

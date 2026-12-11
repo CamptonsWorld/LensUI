@@ -129,6 +129,8 @@ extern "system" {
     fn guardian_RegOpenKeyExW(key: HKEY, subkey: *const u16, options: u32, access: u32, out: *mut HKEY) -> i32;
     #[link_name = "RegSetValueExW"]
     fn guardian_RegSetValueExW(key: HKEY, name: *const u16, reserved: u32, kind: u32, data: *const u8, len: u32) -> i32;
+    #[link_name = "RegQueryValueExW"]
+    fn guardian_RegQueryValueExW(key: HKEY, name: *const u16, reserved: *mut u32, kind: *mut u32, data: *mut u8, len: *mut u32) -> i32;
     #[link_name = "RegDeleteValueW"]
     fn guardian_RegDeleteValueW(key: HKEY, name: *const u16) -> i32;
     #[link_name = "RegCloseKey"]
@@ -178,6 +180,7 @@ const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 
 const HKEY_CURRENT_USER: HKEY = 0x8000_0001u32 as i32 as isize;
 const KEY_SET_VALUE: u32 = 0x0002;
+const KEY_QUERY_VALUE: u32 = 0x0001;
 const REG_SZ: u32 = 1;
 const ERROR_SUCCESS: i32 = 0;
 const ERROR_FILE_NOT_FOUND: i32 = 2;
@@ -255,6 +258,13 @@ impl Watched {
             }
             Some(w)
         }
+    }
+
+    /// How the process ended (its exit code), once it has.
+    pub fn exit_code(&self) -> Option<u32> {
+        let mut code = 0u32;
+        let ok = unsafe { guardian_GetExitCodeProcess(self.0, &mut code) } != 0;
+        (ok && code != STILL_ACTIVE).then_some(code)
     }
 
     /// Waits up to `ms`; true once the process has ended (or can no longer be waited on).
@@ -363,7 +373,13 @@ fn taskbar_windows(lens_pid: u32) -> (Vec<HWND>, Vec<HWND>) {
 /// is reclaimed), exactly what Lens itself does on Quit. `keep_autohide`: the person had
 /// auto-hide on themselves, so it stays on.
 pub fn show_taskbar(lens_pid: u32, keep_autohide: bool) -> bool {
+    // Auto-hide Lens turned on is never kept, whatever a journal says (autohide.rs).
+    let lens_marker = super::autohide::lens_turned_on();
+    let keep_autohide = keep_autohide && !lens_marker;
     let (primary, secondary) = taskbar_windows(lens_pid);
+    if !primary.is_empty() && !keep_autohide {
+        super::autohide::clear();
+    }
     unsafe {
         for &h in &primary {
             let lparam = if keep_autohide { ABS_AUTOHIDE } else { 0 };
@@ -376,6 +392,24 @@ pub fn show_taskbar(lens_pid: u32, keep_autohide: bool) -> bool {
         }
     }
     !primary.is_empty()
+}
+
+/// Puts a hidden taskbar back on screen without touching auto-hide, unless the marker says Lens
+/// turned auto-hide on: then it goes off too. A visible taskbar is left exactly as it is (an
+/// auto-hide change re-lays-out every maximised window).
+pub fn ensure_taskbar(lens_pid: u32) {
+    if super::autohide::lens_turned_on() {
+        show_taskbar(lens_pid, false);
+        return;
+    }
+    let (primary, secondary) = taskbar_windows(lens_pid);
+    unsafe {
+        for &h in primary.iter().chain(secondary.iter()) {
+            if guardian_IsWindowVisible(h) == 0 {
+                guardian_ShowWindowAsync(h, SW_SHOW);
+            }
+        }
+    }
 }
 
 pub fn taskbar_exists() -> bool {
@@ -418,6 +452,11 @@ pub fn show_desktop_icons() {
             }
         }
     }
+}
+
+/// The window still exists.
+pub fn is_window(hwnd: isize) -> bool {
+    unsafe { guardian_IsWindow(hwnd) != 0 }
 }
 
 fn usable(hwnd: HWND) -> bool {
@@ -498,6 +537,8 @@ fn announce_taskbar() {
 pub fn apply(plan: &Plan, lens_pid: u32) {
     if plan.show_taskbar {
         show_taskbar(lens_pid, plan.keep_autohide);
+    } else if plan.ensure_taskbar {
+        ensure_taskbar(lens_pid);
     }
     if plan.show_desktop_icons {
         show_desktop_icons();
@@ -618,5 +659,20 @@ pub fn set_restore_at_signin(command: Option<&str>) -> Result<(), String> {
                 if rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND { Ok(()) } else { Err(format!("could not remove RunOnce ({rc})")) }
             }
         }
+    }
+}
+
+/// Whether the RunOnce sign-in entry is there right now.
+pub fn restore_at_signin_present() -> bool {
+    unsafe {
+        let subkey = wide(RUN_ONCE);
+        let name = wide(RUN_ONCE_VALUE);
+        let mut key: HKEY = 0;
+        if guardian_RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_QUERY_VALUE, &mut key) != ERROR_SUCCESS {
+            return false;
+        }
+        let rc = guardian_RegQueryValueExW(key, name.as_ptr(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+        guardian_RegCloseKey(key);
+        rc == ERROR_SUCCESS
     }
 }

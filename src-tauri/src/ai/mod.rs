@@ -494,6 +494,50 @@ pub fn step_gate(name: &str, args: &Value, s: &StepSafety) -> crate::agentsafe::
     })
 }
 
+/// What a step's result hands the model: `Some((label, always))` when the tool returns text
+/// someone else wrote. `always`: it counts as untrusted content even when clean (a page, a
+/// transcript, Shelf items); names and titles count only when they carry something.
+fn result_source(name: &str, args: &Value) -> Option<(&'static str, bool)> {
+    if crate::control::tools::is_control_tool(name) {
+        let call = crate::control::tools::parse(name, args).ok()?;
+        if let Some(label) = crate::control::safety::facts(&call, None).reads_untrusted {
+            return Some((label, true));
+        }
+        return matches!(call, crate::control::tools::Call::Windows).then_some(("window titles", false));
+    }
+    matches!(name, "search_files" | "list_windows").then_some(("names on this PC", false))
+}
+
+/// Agent safety for what a step returned, before the model reads it. A request's first check
+/// (`scan_context`) covers what the person attached; this covers what the model fetched for
+/// itself part-way through (a page, a transcript, the Shelf), which is someone else's text just
+/// the same. Flagged spans are set aside, and from here on `safety` treats the request's later
+/// steps as possibly planned from that text. Returns the text for the model and a flag to show.
+pub fn absorb_result(name: &str, args: &Value, text: String, safety: &mut StepSafety) -> (String, Option<SafetyFlagEvent>) {
+    let Some((label, always)) = result_source(name, args) else { return (text, None) };
+    let scanned = crate::agentsafe::gate::scan_text(&text, "tool", label);
+    let flagged = !scanned.injection.is_clean() || !scanned.reasons.is_empty();
+    if !always && !flagged {
+        return (text, None);
+    }
+    safety.untrusted = true;
+    safety.granted = false;
+    if !flagged {
+        return (text, None);
+    }
+    let total = safety.injection.unwrap_or_default().merge(scanned.injection);
+    safety.injection = (!total.is_clean()).then_some(total);
+    let flag = SafetyFlagEvent {
+        id: String::new(),
+        source: "context".into(),
+        label: label.into(),
+        verdict: if scanned.injection.high > 0 || scanned.injection.exfiltration { "block" } else { "ask" }.into(),
+        set_aside: scanned.set_aside.len() as u32,
+        reasons: SafetyNote::from_reasons(&scanned.reasons),
+    };
+    (scanned.text, Some(flag))
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ToolResultEvent {
     pub id: String,
@@ -713,18 +757,25 @@ pub const MAX_ROUNDS: usize = 6;
 /// Lens Magic can explain any part of Lens by its real name. docs/plans/guide-and-tutorial.md.
 pub const FEATURE_MAP: &str = include_str!("feature_map.md");
 
-/// The feature map without its generated-file comment, and without Desktop pet while Pets are
-/// hidden (`crate::pets::available`), so Lens Magic never sends people looking for it.
+/// The feature map without its generated-file comment, and without Desktop pet or Lens Arcade
+/// while they are hidden (`crate::pets::available`, `commands::mobile::arcade_available`), so Lens
+/// Magic never sends people looking for them.
 pub(crate) fn feature_map_text() -> String {
     let t = FEATURE_MAP.trim();
     let t = match t.strip_prefix("<!--").and_then(|r| r.split_once("-->")) {
         Some((_, rest)) => rest.trim(),
         None => t,
     };
-    if crate::pets::available() {
+    let pets = crate::pets::available();
+    let arcade = crate::commands::mobile::arcade_available();
+    if pets && arcade {
         return t.to_string();
     }
-    t.lines().filter(|l| !l.starts_with("- Desktop pet:")).collect::<Vec<_>>().join("\n")
+    t.lines()
+        .filter(|l| pets || !l.starts_with("- Desktop pet:"))
+        .filter(|l| arcade || !l.starts_with("- Lens Arcade:"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub fn system_prompt(tools: bool, extra: &str) -> String {
@@ -1145,7 +1196,7 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
 
     // Agent safety: scan what was attached before any model sees it. Flagged spans are set
     // aside, and steps the model plans after reading someone else's text wait for the person.
-    let (context, safety, flags) = scan_context(&req.context);
+    let (context, mut safety, flags) = scan_context(&req.context);
     for mut flag in flags {
         flag.id = id.to_string();
         deps.sink.safety(&flag);
@@ -1198,8 +1249,18 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             .map(|(n, (_, name, input))| prepare_step(id, &call_id(n), name, input, deps, &safety, plan(n)))
             .collect();
         let mut results = Vec::new();
-        for (n, (step, (tid, _, _))) in prepared.into_iter().zip(out.tool_calls.iter()).enumerate() {
-            let (ok, message) = finish_step(id, &call_id(n), step, deps, &mut ran_tools);
+        for (n, (step, (tid, name, input))) in prepared.into_iter().zip(out.tool_calls.iter()).enumerate() {
+            let (ok, mut message) = finish_step(id, &call_id(n), step, deps, &mut ran_tools);
+            if ok {
+                // What the step fetched is someone else's text: scan it before the model reads
+                // it, and check the steps planned after it the way attached text is checked.
+                let (text, flag) = absorb_result(name, input, message, &mut safety);
+                message = text;
+                if let Some(mut flag) = flag {
+                    flag.id = id.to_string();
+                    deps.sink.safety(&flag);
+                }
+            }
             results.push(Block::ToolResult { id: tid.clone(), content: message, is_error: !ok });
         }
         messages.push(ChatMessage { role: Role::User, content: results });

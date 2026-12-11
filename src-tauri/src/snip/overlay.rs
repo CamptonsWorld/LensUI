@@ -146,6 +146,34 @@ pub enum Step {
     Done(Pick),
 }
 
+/// The longest the window layer spent handling one message during a snip, for its closing log
+/// line. While a message is being handled the overlay answers nobody, so this names where to look
+/// when the overlay was slow to answer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Slowest {
+    /// The message id (`WM_PAINT` is 0x000F, `WM_TIMER` 0x0113, …).
+    pub message: u32,
+    pub ms: u32,
+}
+
+impl Slowest {
+    pub fn note(&mut self, message: u32, took: std::time::Duration) {
+        let ms = took.as_millis().min(u32::MAX as u128) as u32;
+        if ms > self.ms {
+            *self = Slowest { message, ms };
+        }
+    }
+
+    /// "0x000F, 31 ms", or "under 1 ms" when nothing took a whole millisecond.
+    pub fn label(&self) -> String {
+        if self.ms == 0 {
+            "under 1 ms".into()
+        } else {
+            format!("0x{:04X}, {} ms", self.message, self.ms)
+        }
+    }
+}
+
 /// How far the pointer must move before a press becomes a drag.
 pub const DRAG_SLOP: i32 = 3;
 /// The smallest snip, in physical pixels.
@@ -802,6 +830,20 @@ mod tests {
         let px = |x: u32, y: u32| &img.px[((y * img.w + x) * 4) as usize..((y * img.w + x) * 4 + 4) as usize];
         assert_eq!(px(9, 0), &[255, 255, 255, 0]);
         assert_eq!(px(1, 8), &[10, 10, 10, 10]);
+    }
+
+    #[test]
+    fn the_slowest_message_is_the_one_named() {
+        use std::time::Duration;
+        let mut s = Slowest::default();
+        assert_eq!(s.label(), "under 1 ms");
+        s.note(0x0200, Duration::from_micros(400));
+        assert_eq!(s.label(), "under 1 ms", "nothing took a whole millisecond yet");
+        s.note(0x000F, Duration::from_millis(31));
+        s.note(0x0113, Duration::from_millis(4));
+        s.note(0x0200, Duration::from_millis(31));
+        assert_eq!(s, Slowest { message: 0x000F, ms: 31 }, "the first of the longest stays");
+        assert_eq!(s.label(), "0x000F, 31 ms");
     }
 
     #[test]

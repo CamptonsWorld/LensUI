@@ -347,6 +347,31 @@ pub(crate) fn start(app: &AppHandle) {
     }
 }
 
+/// WebView2's browser process ended, taking every Lens page with it (app::renderer). The pages
+/// cannot be reloaded, so the person would be left with no Dock, no Top Bar and no taskbar. Once
+/// per run: switch to a fresh Lens the way Restart Lens does, and if that cannot start, quit so
+/// Windows is put back.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn browser_gone() {
+    static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ONCE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let Some(app) = app_handle().get().cloned() else {
+        return;
+    };
+    thread::spawn(move || {
+        eprintln!("[Lens UI] WebView2's browser process ended; every Lens page went with it. Starting a fresh Lens.");
+        crate::guardian::log("WebView2's browser process ended; starting a fresh Lens");
+        // Let the other pages' failure reports arrive first.
+        thread::sleep(Duration::from_millis(500));
+        if let Err(e) = crate::source_update::restart_into_build(&app) {
+            crate::guardian::log(&format!("could not start a fresh Lens ({e}); quitting so Windows comes back"));
+            crate::commands::power::quit_in_background(&app);
+        }
+    });
+}
+
 /// A guarded page's renderer exited (app::renderer). Its watch thread picks that up within a
 /// quarter second; if no watch thread is running for it (it ended, or never started), one is
 /// started now so the page is still reloaded.

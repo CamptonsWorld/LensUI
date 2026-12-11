@@ -40,7 +40,7 @@ Never delete, overwrite or move a person's files outside `%APPDATA%\LensUI\` wit
 
 ### 3.2 Every change to Windows is one-click reversible
 
-Explorer folder icons, taskbar auto-hide, desktop icon changes, registry entries, Explorer menu entries, startup entries, window styling and shell mode are recorded and undone by **Settings › About › Remove all Lens changes**, and restore cleanly on exit or crash.
+Explorer folder icons, taskbar auto-hide, desktop icon changes, registry entries, Explorer menu entries, startup entries, window styling and shell mode are recorded and undone by **Settings › About › Remove all Lens changes**, and restore cleanly on exit or crash. How each part of Lens starts, stops and is put back however Lens ends is [`docs/SAFETY_PROTOCOL.md`](docs/SAFETY_PROTOCOL.md); a change to start-up, Quit or the guardian updates it.
 
 - A new OS change adds its undo to `win_uninstall::remove_all_lens_changes` in the same PR, with a test.
 - Show, then ask, then Undo: preview the change, one main button, and Undo beside the result (DESIGN P7).
@@ -93,6 +93,7 @@ When an agent acts on the desktop or in Lens Browser, the person can see it: the
 - Read [`CLAUDE.md`](CLAUDE.md) first: the doc order, the study plan rule and the repo's working rules.
 - Commit as CamptonsWorld (`14542623+CamptonsWorld@users.noreply.github.com`); work only in `CamptonsWorld/LensUI`.
 - **Agents working for an outside contributor** (in a fork) commit as that person, never as CamptonsWorld; every commit carries their `Signed-off-by:` and an `Assisted-by: <tool>` line. Follow [`docs/BUILD_WITH_AI.md`](docs/BUILD_WITH_AI.md) and run `bun run contrib:check` before the PR.
+- Never end the Lens a person is running with `taskkill /F` first: ask it to quit (`lens-ui.exe --quit` or `tools/dev/quit-lens.ps1`) and force only what is left (`docs/SAFETY_PROTOCOL.md` §4).
 - Never commit personal paths, API keys, `.env` files, logs or third-party `.exe` installers.
 - Merges, tags, releases, publishing and anything that reaches people outside the repo need Campton's yes.
 - Other agents may be working in parallel branches. Check open PRs before editing shared files (`DockSurface.tsx`, `ControlCenterSurface.tsx`, `lib.rs`, CSS tokens, generated files).

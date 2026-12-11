@@ -268,6 +268,27 @@ pub fn plan(displays: &[Display], blocks: &[Rect], icons: &[Icon], journal: &Jou
     out
 }
 
+/// The journal after the moves of `plan` were tried: `placed` holds the keys Explorer really moved.
+/// The plan's own journal assumes every move worked. A put-back Explorer refused left the icon
+/// where Lens had put it, so its entry is kept and the next pass (or the exit) tries again;
+/// forgetting it left the icon away from home for good. A new move Explorer refused left the icon
+/// where the person has it, so it is not written down as moved.
+pub fn settle(before: &Journal, plan: &Plan, placed: &[String]) -> Journal {
+    let done = |key: &String| placed.iter().any(|k| k == key);
+    let mut out = plan.journal.clone();
+    let (put_backs, fresh) = plan.moves.split_at(plan.put_back.min(plan.moves.len()));
+    out.moved.retain(|m| !fresh.iter().any(|(k, to)| *k == m.key && *to == m.to) || done(&m.key));
+    for (key, _) in put_backs {
+        if done(key) || out.moved.iter().any(|m| m.key == *key) {
+            continue;
+        }
+        if let Some(old) = before.moved.iter().find(|m| m.key == *key) {
+            out.moved.push(old.clone());
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -425,6 +446,36 @@ mod tests {
         assert_eq!(infer_pitch(&[4, 80, 156, 232, 80, 4], 70), 76);
         assert_eq!(infer_pitch(&[10], 76), 76);
         assert_eq!(infer_pitch(&[6, 120, 234], 76), 114);
+    }
+
+    #[test]
+    fn a_put_back_explorer_refused_is_kept_for_the_next_try() {
+        let d = [main_display()];
+        let icons = vec![icon("under", 10, 10), icon("other", 3, 10)];
+        let first = plan(&d, &[dock()], &icons, &Journal::default(), true);
+        let to = first.moves[0].1;
+        // Turned off: the plan puts it back and forgets it.
+        let moved = vec![Icon { key: "under".into(), at: to }, icon("other", 3, 10)];
+        let off = plan(&d, &[], &moved, &first.journal, false);
+        assert_eq!(off.put_back, 1);
+        assert!(off.journal.moved.is_empty());
+        // Explorer moved nothing: the icon is still where Lens put it, so Lens still owes it a way home.
+        let kept = settle(&first.journal, &off, &[]);
+        assert_eq!(kept.moved, first.journal.moved);
+        // It worked: nothing is owed.
+        assert!(settle(&first.journal, &off, &["under".to_string()]).moved.is_empty());
+        // And the next try puts it back.
+        let again = plan(&d, &[], &moved, &kept, false);
+        assert_eq!(again.moves, vec![("under".to_string(), icon("under", 10, 10).at)]);
+    }
+
+    #[test]
+    fn a_move_explorer_refused_is_not_written_down() {
+        let icons = vec![icon("under", 10, 10)];
+        let p = plan(&[main_display()], &[dock()], &icons, &Journal::default(), true);
+        assert_eq!(p.journal.moved.len(), 1);
+        assert!(settle(&Journal::default(), &p, &[]).moved.is_empty());
+        assert_eq!(settle(&Journal::default(), &p, &["under".to_string()]), p.journal);
     }
 
     #[test]

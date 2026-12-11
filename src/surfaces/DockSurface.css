@@ -321,35 +321,6 @@
   color: var(--lens-fg);
 }
 
-/* Intuitive Carved Bottom-Left Search Pill (Zero bounce on click!) */
-.dock-search-trigger {
-  height: var(--dock-effective-icon-size, var(--dock-icon-size));
-  padding: 0 13px 0 11px;
-  border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: rgb(0 0 0 / calc(0.46 * var(--lens-well-k)));
-  border: 1px solid rgb(var(--lens-ink) / 0.12);
-  box-shadow:
-    inset 0 2px 5px rgb(0 0 0 / calc(0.78 * var(--lens-shade-k))),
-    0 1px 0 rgb(var(--lens-ink) / 0.1);
-  color: rgb(var(--lens-ink) / 0.85);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: text;
-  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
-}
-
-.dock-search-trigger:hover {
-  background: rgb(0 0 0 / calc(0.62 * var(--lens-well-k)));
-  border-color: rgb(var(--lens-ink) / 0.24);
-  color: var(--lens-fg-strong);
-  box-shadow:
-    inset 0 2px 6px rgb(0 0 0 / calc(0.85 * var(--lens-shade-k))),
-    0 0 12px rgb(var(--lens-ink) / 0.08);
-}
-
 /* Subtle, weighted neighbor poise (zero aggressive jumping) */
 .dock-item-wrap:has(+ .dock-item-wrap:hover) .dock-item,
 .dock-item-wrap:hover + .dock-item-wrap .dock-item {
@@ -362,16 +333,6 @@
   background: rgb(var(--lens-ink) / 0.12);
   margin: 0 4px;
   flex-shrink: 0;
-}
-
-.dock-item.dock-item-outline-folder {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-.dock-item.dock-item-outline-folder:hover {
-  filter: drop-shadow(0 0 8px rgb(var(--lens-ink) / 0.42));
 }
 
 .dock-item-wrap {
@@ -549,18 +510,6 @@
   gap: 2px;
   pointer-events: auto;
   transform: translate(-50%, -100%);
-}
-
-.dock-ctx-header {
-  padding: 5px 8px 6px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--lens-fg-secondary);
-  border-bottom: 1px solid rgb(var(--lens-ink) / 0.08);
-  margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .dock-ctx-item {
@@ -745,41 +694,6 @@
   background: rgb(244 63 94 / 0.24);
   color: var(--lens-danger);
   opacity: 1;
-}
-
-/* Folder Stack Themed Icons */
-.folder-badge {
-  width: 74%;
-  height: 74%;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(var(--lens-ink) / 0.16);
-  box-shadow: 0 3px 8px rgb(0 0 0 / calc(0.4 * var(--lens-shade-k)));
-}
-.folder-theme-obsidian { background: linear-gradient(145deg, #272e3b, #12161f); color: #cbd5e1; }
-.folder-theme-accent {
-  background: linear-gradient(
-    145deg,
-    color-mix(in oklch, var(--lens-accent) 85%, white 15%),
-    color-mix(in oklch, var(--lens-accent) 65%, black 35%)
-  );
-  color: #ffffff;
-}
-.folder-theme-cobalt { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #fff; }
-.folder-theme-emerald { background: linear-gradient(145deg, #34d399, #059669); color: #fff; }
-.folder-theme-amber { background: linear-gradient(145deg, #fbbf24, #d97706); color: #18181b; }
-.folder-theme-rose { background: linear-gradient(145deg, #fb7185, #e11d48); color: #fff; }
-.folder-theme-violet { background: linear-gradient(145deg, #a78bfa, #6d28d9); color: #fff; }
-.folder-theme-frost { background: linear-gradient(145deg, #a5d8e6, #4c8ea3); color: #0f1b22; }
-.folder-theme-ember { background: linear-gradient(145deg, #fb923c, #c2410c); color: #fff; }
-.folder-theme-minimal { background: linear-gradient(145deg, #323742, #1b1e25); color: #d1d5db; }
-.folder-theme-neon {
-  background: linear-gradient(145deg, #0d121d, #090d16);
-  border-color: #38d2ff;
-  color: #38d2ff;
-  box-shadow: 0 0 12px rgb(56 210 255 / 0.35);
 }
 
 /* Unified Matte Glassware Linux-Inspired Icon Style Themes */
@@ -1943,14 +1857,6 @@
   color: var(--lens-on-fg);
   font-variant-numeric: tabular-nums;
   right: -8px;
-}
-
-.dock-ctx-hint {
-  margin-left: auto;
-  padding-left: 12px;
-  font-size: 10.5px;
-  font-weight: 500;
-  color: rgb(var(--lens-ink) / 0.5);
 }
 
 /* ---------- Attention (an app flashes its taskbar button; src/dock/attention.ts) ----------

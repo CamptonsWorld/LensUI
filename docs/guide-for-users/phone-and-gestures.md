@@ -2,7 +2,7 @@
 
 # Phone & gestures
 
-See and use your desktop from your phone, message Lens, answer your agents, and play the Arcade. About 4 minutes.
+See and use your desktop from your phone, message Lens, and answer your agents. About 4 minutes.
 
 > Needs: config.mobile exists — Lens Mobile isn't in this build yet. This lesson unlocks when it lands.
 
@@ -24,19 +24,13 @@ Desk shows your screen live. Tap to click, hold to right-click, drag with one fi
 
 ## 4. Try the remote
 
-Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to click, tap with two fingers to right-click and drag two fingers to scroll. Keys types into whatever is focused, Media is a remote for music and slides, and Play is a game controller.
+Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to click, tap with two fingers to right-click and drag two fingers to scroll. Keys types into whatever is focused, and Media is a remote for music and slides.
 
 ## 5. Wave at your camera (optional)
 
 **Where:** Settings › Hands-free › Camera gestures
 
 Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.
-
-## 6. Play a game
-
-**Where:** Settings › Lens Mobile › Lens Arcade
-
-Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from Remote › Play, your hand works when camera gestures are on, and the arrow keys always work.
 
 ---
 
