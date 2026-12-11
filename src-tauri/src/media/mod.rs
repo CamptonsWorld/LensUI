@@ -43,6 +43,29 @@ pub fn quiet_command(program: &std::path::Path) -> std::process::Command {
     cmd
 }
 
+/// Runs a short helper to its end, or stops it at `timeout` so a tool that hangs can never hold
+/// its caller for good. The exit status, or a plain error when it could not start or ran out of time.
+pub fn run_with_timeout(mut cmd: std::process::Command, timeout: std::time::Duration) -> Result<std::process::ExitStatus, String> {
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if std::time::Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("It took too long and was stopped.".into());
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e.to_string());
+            }
+        }
+    }
+}
+
 /// Looks for an executable on PATH (adds `.exe` on Windows).
 pub fn find_on_path(names: &[&str]) -> Option<std::path::PathBuf> {
     let path = std::env::var_os("PATH")?;
@@ -58,4 +81,26 @@ pub fn find_on_path(names: &[&str]) -> Option<std::path::PathBuf> {
         }
     }
     None
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_helper_that_hangs_is_stopped() {
+        // Quick and fine: its exit status comes back.
+        let mut ok = quiet_command(std::path::Path::new("cmd.exe"));
+        ok.args(["/C", "exit", "0"]);
+        assert!(run_with_timeout(ok, Duration::from_secs(20)).is_ok_and(|s| s.success()));
+        // Thirty seconds of pings, given half a second: stopped, with an error, well before it ends.
+        let mut slow = quiet_command(std::path::Path::new("ping.exe"));
+        slow.args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null());
+        let t0 = Instant::now();
+        assert!(run_with_timeout(slow, Duration::from_millis(500)).is_err());
+        assert!(t0.elapsed() < Duration::from_secs(10));
+        // A program that isn't there: an error, not a hang.
+        assert!(run_with_timeout(quiet_command(std::path::Path::new("lens-no-such-tool.exe")), Duration::from_secs(1)).is_err());
+    }
 }
