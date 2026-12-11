@@ -4,7 +4,8 @@
 // scene reads them exactly as it does in Lens.
 import { createRunner, type Runner } from "../../../src/playground/runner";
 import { readPalette } from "../../../src/playground/palette";
-import { SCENES, sceneById } from "../../../src/playground/registry";
+// Classic scenes only: the interactive wallpapers would push the home page past its weight budget.
+import { CLASSIC_SCENES as SCENES } from "../../../src/playground/classicScenes";
 import { defaultOptions, type PointerSample } from "../../../src/playground/types";
 // "Theme backdrop": the ambient scene matching the active pack (<html data-preset>).
 // Resolved by tools/site/live/build-live.mjs: src/playground/ambient when merged, else the vendored copy.
@@ -14,7 +15,7 @@ import type { Palette } from "../../../src/playground/types";
 export { packPalette };
 
 const ALL = [ambientModule, ...SCENES];
-const byId = (id: string) => ALL.find((s) => s.id === id) ?? sceneById(id);
+const byId = (id: string) => ALL.find((s) => s.id === id) ?? null;
 
 export interface MountOptions {
   scene: string;

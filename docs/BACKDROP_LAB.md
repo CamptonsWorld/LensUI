@@ -5,7 +5,7 @@ Lens Studio's background maker: animated gradients, light, glass and pattern loo
 take on in-browser gradient generators. The engine, shaders, looks, presets and names are written for Lens
 from scratch; no code, shaders, presets or assets were taken from any other product.
 
-- **Open it:** Settings › Appearance › Creator (compact), then **Open Backdrop Lab**, which opens the full
+- **Open it:** Settings › Appearance › Interactive wallpapers › **Make your own** (the compact Creator card became the interactive wallpapers in 0.7), which opens the full
   `Lens Studio` window (`?surface=studio`, built on first open).
 - **Code:** `src/studio/backdrop/` (engine in `engine/`, UI in `ui/`), the wallpaper scene in
   `src/studio/backdrop/scene.ts`, and exports in `src-tauri/src/studio/`.

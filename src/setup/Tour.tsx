@@ -45,7 +45,7 @@ import { normalize, scoreText } from "../search/fuzzy";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import type { Runner } from "../playground/runner";
 import { sceneById } from "../playground/registry";
-import { BACKDROP_SCENE, quickSum, WALLPAPER_CHOICES } from "./flow";
+import { quickSum, WALLPAPER_CHOICES } from "./flow";
 import "./tour.css";
 
 const reducedMotion = () =>
@@ -431,8 +431,8 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
   const [hover, setHover] = useState<string | null>(null);
   const shown = hover ?? value ?? WALLPAPER_CHOICES[0].id;
   const info = WALLPAPER_CHOICES.find((w) => w.id === shown)!;
-  // Backdrop Lab looks don't follow the pointer (the cursor-reactive scenes retired in 0.6).
-  const interactive = !!sceneById(BACKDROP_SCENE)?.interactive;
+  // The interactive wallpapers answer the pointer.
+  const interactive = !!sceneById(shown)?.interactive;
   const previewRef = useRef<HTMLDivElement>(null);
   const runnerRef = useRef<Runner | null>(null);
   const userIn = useRef(false);
@@ -467,8 +467,7 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
         {/* One live canvas at a time keeps this light; it is rebuilt when the scene changes. */}
         <PlaygroundView
           key={shown}
-          sceneId={BACKDROP_SCENE}
-          options={{ preset: shown }}
+          sceneId={shown}
           preview
           fps={30}
           dprCap={1}
@@ -520,7 +519,8 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
             onFocus={() => setHover(w.id)}
             onBlur={() => setHover(null)}
           >
-            <PlaygroundView sceneId={BACKDROP_SCENE} options={{ preset: w.id }} preview still dprCap={1} seed={7} className="tour-wall-mini" onRunner={warmThumb} />
+            {/* Stills, not live canvases: one GPU context for the big preview is plenty. */}
+            <img src={`/wallpapers/interactive/${w.id}.jpg`} alt="" className="tour-wall-mini" />
             <span className="tour-wall-name">{w.label}</span>
           </button>
         ))}

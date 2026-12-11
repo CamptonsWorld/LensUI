@@ -80,6 +80,8 @@ export interface WallpaperFacts {
   file: string | null;
   preset?: string | null;
   presetName?: string | null;
+  /** The interactive wallpaper's name when one is playing. */
+  sceneName?: string | null;
 }
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -109,6 +111,7 @@ export function summary(id: RowId, config: LensConfig, wallpaper?: WallpaperFact
     case "wallpaper": {
       if (!wallpaper) return "Your Windows wallpaper, unless you choose another";
       if (!wallpaper.enabled) return "Your Windows wallpaper";
+      if (wallpaper.sceneName) return `Interactive: ${wallpaper.sceneName}`;
       if (wallpaper.scene === "backdrop") return `Backdrop Lab: ${wallpaper.presetName || "your own look"}`;
       if (wallpaper.scene) return "A live wallpaper";
       return wallpaper.file ? `Your picture: ${wallpaper.file}` : "Your Windows wallpaper";

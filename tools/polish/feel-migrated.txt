@@ -79,7 +79,7 @@ src/wallpapers/SwitcherCard.tsx
 src/wallpapers/WallpaperPicker.tsx
 src/studio/backdrop/ui/BackdropLab.tsx
 src/studio/backdrop/ui/ControlsPanel.tsx
-src/studio/backdrop/ui/CreatorCard.tsx
+src/playground/wonders/ui/WondersCard.tsx
 src/studio/backdrop/ui/ExportSheet.tsx
 src/studio/backdrop/ui/LooksPanel.tsx
 src/studio/backdrop/ui/controls.tsx

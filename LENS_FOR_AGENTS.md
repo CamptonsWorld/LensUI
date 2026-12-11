@@ -79,8 +79,9 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Desktop row** | The desktop as one row at the top left (Folders, Apps, Images, Documents, Other), each a flyout; right-click to pin an item to stay loose on the desktop. Windows' icons step aside while it's on; no file moves | Off by default (`func.desktopRow`): setup › Make your desktop › Desktop icons (suggested on a first setup), the Desktop drawer, or Organise | `src/deskrow/`, `commands/desktop_widgets.rs` (the desktop host), `docs/plans/desktop-row.md` |
 | **Themes** | 21 packs, theme looks, `.lenstheme` files, day/night schedule | Settings › Appearance | `src/themes/`, `src/themeux/ThemeTab.tsx` |
 | **Lens Studio** | One editor for the whole look: a rail of nine parts (Looks, Desktop, Dock & bar, Windows, Lens Chat, Icons & pointer, Colour & type, Motion & feel, Save & share), Simple or Advanced (every look setting, by name), a live preview drawn from the draft, Lens Magic (recipes first, then the person's AI), and desks saved as `.lenstheme` files with a `desk` part. Everything is a draft until Apply (one Lens Control change, one undo) | Settings › Appearance › Make your own in Lens Studio; the Studio window opens on it | `src/studio/editor/`, plan `docs/plans/lens-studio.md` |
-| **Backdrop Lab** | The one animated desktop | Settings › Appearance › Creator, or `/backdrop` | `src/studio/`, `docs/BACKDROP_LAB.md` |
+| **Backdrop Lab** | Make your own animated look (its built-in looks retired in 0.7; people on one moved to the closest interactive wallpaper, with Undo) | Settings › Appearance › Interactive wallpapers › Make your own, or `/backdrop` | `src/studio/`, `docs/BACKDROP_LAB.md` |
 | **Wallpaper** | Pictures, switcher | Settings › Appearance › Customise, or `/wallpaper` | `src/wallpapers/` |
+| **Interactive wallpapers** | 13 GPU wallpapers that answer the cursor, clicks and (optionally) the music: Liquid Glass, Coral, Night Rain, Moon Sea, Paper Peaks, Fireflies (Lens's own), Ink (WebGL Fluid, MIT) and six Paper Shaders (Apache 2.0). Each has a Colours/Look choice and "Move to the music" | Settings › Appearance › Interactive wallpapers, the Wallpaper picker, setup, or "play the night rain wallpaper" in Command | `src/playground/wonders/`, plan `docs/plans/interactive-wallpapers.md`, credits `docs/licenses/wallpapers.md` |
 | **Pointers** | Cursor sets, spotlight (Ctrl+Shift+F8) | Settings › Appearance › Mouse pointer | `src/cursors/`, `win_cursors.rs` |
 | **Window styling** | Window buttons (Yellow · Green · Red), focus dim, borders, per-app rules | Settings › Windows & Keys › Window styling | `win_caption_engine.rs`, `win_dwm_engine.rs` |
 | **Tiling, workspaces, Alt+drag, hot corners, summon keys** | Window management | Settings › Windows & Keys, Desktop | `win_tiler.rs`, `win_workspaces.rs`, … |
@@ -120,7 +121,7 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 - Quick settings (`quick`): Quick settings · Quick theme · Quick window
 
 **Lens**
-- Appearance (`appearance`): Current theme · Choose a theme · Customise · Mouse pointer · Creator (Backdrop Lab)
+- Appearance (`appearance`): Current theme · Choose a theme · Customise · Mouse pointer · Interactive wallpapers (was Creator)
 - Dock & Bar (`dock`): Desktop layout (Lens, Mac-style, Windows-style, Classic Windows, Linux-style, Linux panel), quick looks, then Look (finish, rim, style) · Layout · Behaviour · Advanced · Top bar
 - Desktop (`desktop`): Desktop sessions · Widgets · Folder icons
 - Windows & Keys (`keys`): Virtual desktops · Windows integration · Keys, corners & monitors · Window styling · Shell mode

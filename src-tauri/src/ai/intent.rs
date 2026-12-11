@@ -104,27 +104,28 @@ pub const DOCK_STYLES: &[(&[&str], &str)] = &[
     (&["unified", "one pill", "single pill"], "unified"),
 ];
 
-/// Backdrop Lab looks you can name: (spoken names, preset id, shown name). Ids must exist in
-/// src/studio/backdrop/engine/presets.ts (a test in src/__tests__/backdropMigration.test.ts reads
-/// this table). Playground scenes retired in 0.6; their old names point at the look that replaced
-/// them (backdrop_migration::SCENE_MAP), except Falling Sand, which has no look-alike.
+/// Interactive wallpapers you can name: (spoken names, scene id, shown name). Ids must exist in
+/// src/playground/wonders/index.ts (a test in src/__tests__/backdropMigration.test.ts reads this
+/// table). The built-in Backdrop Lab looks and the older scenes retired in 0.6 and 0.7; their old
+/// names point at the wallpaper that replaced them (backdrop_migration::PRESET_TO_WONDER).
 pub const LOOKS: &[(&[&str], &str, &str)] = &[
-    (&["lens nebula", "nebula", "starfield", "star field", "stars", "space", "constellation", "constellations", "sky clock", "sky"], "lens-nebula", "Lens Nebula"),
-    (&["obsidian glow"], "lens-obsidian-glow", "Obsidian Glow"),
-    (&["lagoon", "flow field", "flow", "ink"], "soft-lagoon", "Lagoon"),
-    (&["peach mist"], "soft-peach-mist", "Peach Mist"),
-    (&["gallery beam"], "light-gallery-beam", "Gallery Beam"),
-    (&["edge of night"], "light-edge-of-night", "Edge of Night"),
-    (&["polar curtain", "aurora", "northern lights"], "nature-polar-curtain", "Polar Curtain"),
-    (&["moon sea", "rain on glass", "rain"], "nature-moon-sea", "Moon Sea"),
-    (&["afternoon wall"], "nature-afternoon-wall", "Afternoon Wall"),
-    (&["midnight tiles"], "pattern-midnight-tiles", "Midnight Tiles"),
-    (&["amethyst"], "glass-amethyst", "Amethyst"),
-    (&["night drive"], "glass-night-drive", "Night Drive"),
+    (&["liquid glass", "glass", "bubbles", "lava lamp"], "wonder-glass", "Liquid Glass"),
+    (&["coral", "reef", "reaction diffusion"], "wonder-coral", "Coral"),
+    (&["night rain", "rain", "rain on glass", "rainy window", "night drive", "midnight tiles", "afternoon wall"], "wonder-rain", "Night Rain"),
+    (&["moon sea", "moon", "sea", "ocean", "tides"], "wonder-sea", "Moon Sea"),
+    (&["paper peaks", "peaks", "mountains", "sky", "sky clock"], "wonder-peaks", "Paper Peaks"),
+    (&["fireflies", "firefly"], "wonder-fireflies", "Fireflies"),
+    (&["ink", "fluid", "fluid simulation"], "wonder-fluid", "Ink"),
+    (&["mesh gradient", "gradient", "lagoon", "flow", "flow field"], "wonder-paper-mesh", "Mesh Gradient"),
+    (&["liquid metal", "chrome", "metal"], "wonder-paper-liquid-metal", "Liquid Metal"),
+    (&["gem smoke", "smoke", "lens nebula", "nebula", "space", "stars", "starfield", "star field", "constellation", "constellations"], "wonder-paper-gem-smoke", "Gem Smoke"),
+    (&["smoke ring", "ring", "eclipse"], "wonder-paper-smoke-ring", "Smoke Ring"),
+    (&["god rays", "light rays", "sun rays", "gallery beam"], "wonder-paper-god-rays", "God Rays"),
+    (&["warp", "polar curtain", "aurora", "northern lights"], "wonder-paper-warp", "Warp"),
 ];
 
-/// "show the aurora scene", "play the lagoon backdrop", "moon sea wallpaper": a Backdrop Lab look
-/// by name, played as the live wallpaper. A bare one-word name ("rain", "sky", "space") needs the
+/// "show the aurora scene", "play the night rain wallpaper", "moon sea wallpaper": an interactive
+/// wallpaper by name (or an old name for one), played as the live wallpaper. A bare one-word name ("rain", "sky", "space") needs the
 /// word scene, wallpaper or backdrop so "play rain sounds" never lands here.
 fn parse_named_look(t: &str) -> Option<RawIntent> {
     let rest = strip_any(t, &["show the ", "show ", "play the ", "play ", "use the ", "use ", "switch to the ", "switch to ", "set the scene to ", "scene ", "wallpaper ", "start the ", "start "]);
@@ -141,7 +142,7 @@ fn parse_named_look(t: &str) -> Option<RawIntent> {
     if !(scened || name.contains(' ')) {
         return None;
     }
-    Some(RawIntent::new("set_wallpaper_scene", if scened { 0.93 } else { 0.85 }, format!("Show the {} backdrop", shown)).s("scene", *id))
+    Some(RawIntent::new("set_wallpaper_scene", if scened { 0.93 } else { 0.85 }, format!("Show the {} wallpaper", shown)).s("scene", *id))
 }
 
 /// Accent colours by name (Tailwind 500 shades, readable on dark and light packs).
@@ -1159,12 +1160,12 @@ mod tests {
         ("calm mode", "set_calm_mode", "enabled=true"),
         ("calm mode off", "set_calm_mode", "enabled=false"),
         ("next wallpaper", "next_wallpaper", ""),
-        ("show the aurora scene", "set_wallpaper_scene", "scene=nature-polar-curtain"),
-        ("play the lagoon backdrop", "set_wallpaper_scene", "scene=soft-lagoon"),
+        ("show the aurora scene", "set_wallpaper_scene", "scene=wonder-paper-warp"),
+        ("play the lagoon backdrop", "set_wallpaper_scene", "scene=wonder-paper-mesh"),
         ("make me a calm blue aurora backdrop", "make_backdrop", "prompt=calm blue aurora"),
         ("create a pink gradient", "make_backdrop", "prompt=pink"),
         ("backdrop warm sunset", "make_backdrop", "prompt=warm sunset"),
-        ("moon sea", "set_wallpaper_scene", "scene=nature-moon-sea"),
+        ("moon sea", "set_wallpaper_scene", "scene=wonder-sea"),
         ("accent purple", "set_accent", "color=#a855f7"),
         ("change the accent colour to teal", "set_accent", "color=#14b8a6"),
         ("make the dock slim", "set_dock_style", "style=slim"),

@@ -6,10 +6,10 @@
 import type { AutoChange, ItemMeta, LibraryItem, SwitcherSettings } from "../types/generated";
 import { hexToRgb, srgbToOklab } from "../studio/backdrop/engine/color";
 
-export type CardKind = "image" | "video" | "preset" | "living";
+export type CardKind = "image" | "video" | "preset" | "living" | "interactive";
 
 export interface Card {
-  /** Library id, or "preset:<id>" / "living:<id>" for the ones Lens draws itself. */
+  /** Library id, or "preset:<id>" / "living:<id>" / "scene:<id>" for the ones Lens draws itself. */
   id: string;
   kind: CardKind;
   name: string;
@@ -36,7 +36,7 @@ export const EMPTY_META: ItemMeta = {
   thumbed: false,
 };
 
-export const isLive = (c: Card) => c.kind === "preset" || c.kind === "living";
+export const isLive = (c: Card) => c.kind === "preset" || c.kind === "living" || c.kind === "interactive";
 
 const FALLBACK_PALETTE = ["#1B1B22", "#2C2C38", "#4A4A5C", "#8A8AA0", "#D8D8E4"];
 

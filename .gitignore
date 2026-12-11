@@ -99,6 +99,8 @@ tools/perf/out/
 tools/parity/lensmenu/shots/
 tools/parity/appmenu/shots/
 tools/parity/startask/shots/
+tools/parity/wonders/out/
+tools/parity/wonders/shots/
 
 # Desktop layouts and Liquid glass rig
 tools/parity/layouts/out-*.js

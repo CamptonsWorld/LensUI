@@ -17,8 +17,8 @@ import { DOCK_EDGES, dockEdgeClasses, dockEdgeOf, dockFinishClasses, dockFinishL
 import { PlaygroundView } from "../playground/PlaygroundView";
 import type { SceneOptions } from "../playground/types";
 import { LensCloud } from "../presence/LensCloud";
-import { BACKDROP_SCENE, WALLPAPER_CHOICES, type SetupChoices } from "./flow";
-import { DOCK_ICONS, warmThumb } from "./Tour";
+import { WALLPAPER_CHOICES, type SetupChoices } from "./flow";
+import { DOCK_ICONS } from "./Tour";
 import { DESKTOP_LAYOUTS, activeLayout } from "../themes/layouts";
 import { LayoutMini } from "../themeux/LayoutPicker";
 import "../dock/finishes.css";
@@ -32,7 +32,7 @@ export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: Lucid
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
   { id: "finish", label: "Material", Icon: Wand2, help: "What the Dock is made of, and its edge. Your app icons always stay in full colour." },
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
-  { id: "wallpaper", label: "Wallpaper", Icon: ImageIcon, help: "A Backdrop Lab look moving behind your icons. It pauses for games and on battery, and your Windows wallpaper is never changed." },
+  { id: "wallpaper", label: "Wallpaper", Icon: ImageIcon, help: "An interactive wallpaper behind your icons that answers your cursor. It pauses for games and on battery, and your Windows wallpaper is never changed." },
   { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Lens Magic, Quick Settings and the clock along the top of the screen." },
   { id: "icons", label: "Desktop icons", Icon: FolderOpen, help: "Your desktop as one row at the top left: Folders, Apps, Images, Documents and Other. No file moves." },
   { id: "widgets", label: "Widgets", Icon: LayoutGrid, help: "A clock, today's list, notes and what's playing, on your desktop under your windows." },
@@ -48,8 +48,8 @@ const EDGES = [
   { id: "top", label: "Top" },
 ] as const;
 
-/** The scene a wallpaper choice plays in: Backdrop Lab with that look (preset). */
-const sceneFor = (id: string): { sceneId: string; options?: SceneOptions } => ({ sceneId: BACKDROP_SCENE, options: { preset: id } as SceneOptions });
+/** The scene a wallpaper choice plays: the interactive wallpaper itself. */
+const sceneFor = (id: string): { sceneId: string; options?: SceneOptions } => ({ sceneId: id });
 
 interface Props {
   /** The config as it will be after Finish (base + every choice so far). */
@@ -296,7 +296,7 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
                     className={`dsk-wall ${choices.wallpaper === w.id ? "is-on" : ""}`}
                     onClick={() => setChoices((c) => ({ ...c, wallpaper: w.id }))}
                   >
-                    <PlaygroundView sceneId={sc.sceneId} options={sc.options} preview still dprCap={1} seed={7} className="dsk-wall-mini" onRunner={warmThumb} />
+                    <img src={`/wallpapers/interactive/${sc.sceneId}.jpg`} alt="" className="dsk-wall-mini" />
                     <span className="dsk-wall-name">{w.label}</span>
                   </button>
                 );

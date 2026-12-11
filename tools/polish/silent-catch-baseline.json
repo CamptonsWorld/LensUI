@@ -107,7 +107,6 @@
   "src/studio/backdrop/exporter.ts": 1,
   "src/studio/backdrop/scene.ts": 3,
   "src/studio/backdrop/ui/BackdropLab.tsx": 3,
-  "src/studio/backdrop/ui/CreatorCard.tsx": 1,
   "src/surfaces/CommandPaletteSurface.tsx": 9,
   "src/surfaces/ConversationSurface.tsx": 1,
   "src/surfaces/CursorFxSurface.tsx": 1,

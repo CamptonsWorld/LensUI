@@ -1,25 +1,26 @@
 /**
- * Settings › Appearance › Creator slot. Appearance opens often and themes switch fast, so nothing of
- * Backdrop Lab (code, GPU contexts, shader compiles) loads until the card is scrolled into view and
- * the window is idle. Until then a same-size placeholder holds the space.
+ * Settings › Appearance › Interactive wallpapers slot (the section was Creator). Appearance opens
+ * often and themes switch fast, so nothing of the wallpapers (code, stills, GPU contexts) loads
+ * until the card is scrolled into view and the window is idle. Until then a same-size placeholder
+ * holds the space.
  */
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { LensConfig } from "../../../types/lens";
 import "./lab.css";
 
-const CreatorCard = lazy(() => import("./CreatorCard").then((m) => ({ default: m.CreatorCard })));
+const WondersCard = lazy(() => import("../../../playground/wonders/ui/WondersCard").then((m) => ({ default: m.WondersCard })));
 
 type Props = { config: LensConfig | null; updateConfig: (c: LensConfig) => void };
 
 const Placeholder = React.forwardRef<HTMLDivElement>((_, ref) => (
   <div ref={ref} className="cc-card bd-creator-wait" aria-busy="true">
-    <div className="cc-label">Backdrop Lab</div>
-    <div className="cc-desc">Animated gradients, light and glass for your desktop.</div>
+    <div className="cc-label">Interactive wallpapers</div>
+    <div className="cc-desc">Wallpapers that answer your cursor, clicks and music.</div>
   </div>
 ));
 Placeholder.displayName = "CreatorPlaceholder";
 
-export const CreatorSlot: React.FC<Props> = (props) => {
+export const CreatorSlot: React.FC<Props> = () => {
   const ref = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -54,7 +55,7 @@ export const CreatorSlot: React.FC<Props> = (props) => {
   if (!show) return <Placeholder ref={ref} />;
   return (
     <Suspense fallback={<Placeholder />}>
-      <CreatorCard {...props} />
+      <WondersCard />
     </Suspense>
   );
 };

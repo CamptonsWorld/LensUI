@@ -764,8 +764,8 @@ export const ControlCenterSurface: React.FC = () => {
           {tab === "appearance" && (
             <>
               <div id="sec-creator" className="sh-anchor">
-                <div className="cc-section-title">Creator</div>
-                <div className="cc-section-sub">Make your own animated backgrounds and themes with Backdrop Lab.</div>
+                <div className="cc-section-title">Interactive wallpapers</div>
+                <div className="cc-section-sub">Wallpapers that answer your cursor, clicks and music. Point at one to try it.</div>
               </div>
               <CreatorSlot config={config} updateConfig={updateConfig} />
             </>

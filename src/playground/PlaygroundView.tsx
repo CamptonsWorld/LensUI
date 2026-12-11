@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { createRunner, type Runner, type RunnerStats } from "./runner";
 import { readPalette, watchPalette } from "./palette";
 import { sceneById } from "./registry";
+import { wonderById } from "./wonders";
 import { normaliseOptions, type DesktopInputEvent, type PointerSample, type SceneOptions } from "./types";
 import { b64ToBytes, bytesToB64 } from "./util";
 
@@ -192,5 +193,10 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = (props) => {
   useEffect(() => runnerRef.current?.setStill(!!props.still || prefersReducedMotion()), [props.still]);
   useEffect(() => runnerRef.current?.setRipples(!!props.ripples), [props.ripples]);
 
-  return <div ref={hostRef} className={`pg-host ${props.className ?? ""}`} style={props.style} aria-hidden="true" />;
+  // Interactive wallpapers keep their still behind the canvas: if the GPU scene can't start (no
+  // WebGL2, no float targets) or stops after a lost context, the still shows instead of black.
+  const style: React.CSSProperties | undefined = wonderById(sceneId)
+    ? { backgroundImage: `url(/wallpapers/interactive/${sceneId}.jpg)`, backgroundSize: "cover", backgroundPosition: "center", ...props.style }
+    : props.style;
+  return <div ref={hostRef} className={`pg-host ${props.className ?? ""}`} style={style} aria-hidden="true" />;
 };
