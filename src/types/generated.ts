@@ -924,6 +924,15 @@ export type BrowserSettings = BrowserPrefs & {
    * default: until it is on, nothing typed leaves this PC before Enter (`suggest_endpoint`).
    */
   searchSuggest: boolean;
+  /**
+   * Where you land after closing the open tab: "beside" (the next tab down or along, else the
+   * one before; the default, like Chrome, Edge and Firefox) or "recent" (the tab you used last).
+   * Either way a tab you just opened goes back to the tab you opened it from, and a pinned tab
+   * is never woken up unless you were on it.
+   */
+  afterClose: string;
+  /** Closing a pinned tab puts it back on its own page (true, default) or keeps the page it was on. */
+  pinCloseResets: boolean;
 };
 
 /** Rust: `browserel::BrowserState` */
@@ -2644,8 +2653,21 @@ export interface LayoutPrefs {
   badge: string;
   /** The words beside the picture: "space" (default), "name" or "none". */
   badgeLabel: string;
-  /** Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane". */
+  /**
+   * Pinned tabs with side tabs and a tab row: "row" (icons in the row), "pane" (icons at the
+   * top of the pane) or "hidden" (shown only while one is open; still pinned, still in search).
+   */
   pins: string;
+  /**
+   * Which end of the tab row pinned tabs sit at: "start" or "end". Mirrors layout.ts `pinSide`
+   * (it was TS-only before 0.7.2, so every save quietly dropped it back to "start").
+   */
+  pinSide: string;
+  /**
+   * A row of bookmarks under the address bar: "off" (default), "always" or "newtab" (only on the
+   * new tab page), like the bookmarks bar in other browsers.
+   */
+  bookmarksBar: string;
   advanced: boolean;
 }
 
