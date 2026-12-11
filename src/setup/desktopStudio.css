@@ -82,6 +82,7 @@
 /* Example desktop icons (Windows' layout: columns top-down from the top left). */
 .dsk-icons { position: absolute; left: 1.6%; top: 7%; bottom: 16%; z-index: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); align-content: start; gap: 4px 2px; transition: opacity var(--lens-dur-base) var(--lens-ease-out), transform var(--lens-dur-base) var(--lens-ease-out); }
 .dsk-icons.is-tidied { opacity: 0; transform: scale(0.92); }
+.dsk-icons.is-under-widgets { opacity: 0; transform: scale(0.96); pointer-events: none; }
 .dsk-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 54px; padding: 3px 0; border-radius: 4px; }
 .dsk-icon-art { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); }
 .dsk-icon-art.is-folder { background: linear-gradient(#ffd66b, #f0b429); color: #7a5600; }

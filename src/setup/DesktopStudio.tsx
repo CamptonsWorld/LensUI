@@ -483,8 +483,10 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
           <span className="dsk-wallpaper dsk-wallpaper-plain" />
         )}
 
-        {/* Example desktop icons, the way Windows lays them out. The tidy row puts them away. */}
-        <div className={`dsk-icons ${rowOn ? "is-tidied" : ""}`} aria-hidden>
+        {/* Example desktop icons, the way Windows lays them out. The tidy row puts them away, and they
+            step aside while widgets show (widgets fill from the top left, where these sit); on the
+            Desktop icons step the widgets step aside instead. */}
+        <div className={`dsk-icons ${rowOn ? "is-tidied" : ""} ${!rowOn && widgetsOn && focus !== "icons" ? "is-under-widgets" : ""}`} aria-hidden>
           {DESK_EXAMPLES.map(({ name, Icon, tone }) => (
             <span key={name} className="dsk-icon">
               <span className={`dsk-icon-art is-${tone}`}>
