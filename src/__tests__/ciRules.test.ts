@@ -23,6 +23,7 @@ const QUEUES: Record<string, string> = {
   "release.yml": "a tag with half its installers",
   "brain.yml": "a pushed branch without its PR text",
   "feedback-claude.yml": "an issue half labelled",
+  "family-sync.yml": "a mirror with half a release and no tag",
 };
 
 /** Everything a job can run on, with matrix expressions spelled out. */
