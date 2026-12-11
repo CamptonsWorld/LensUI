@@ -710,7 +710,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               {heading("Welcome to Lens", true)}
               <p className="wiz-lead">Let's make Windows yours. Pick what you like and skip the rest. Nothing changes until you press Finish.</p>
             </div>
-            <button data-weight="medium" type="button" className="tour-nav tour-next tour-hello-go" onClick={next}>
+            <button data-weight="medium" type="button" className="tour-nav tour-next tour-hello-go" data-wiz-next onClick={next}>
               Get started <ArrowRight size={16} aria-hidden />
             </button>
           </div>
@@ -1218,7 +1218,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             </button>
           )}
         </div>
-        <button data-weight="medium" type="button" className={`tour-nav tour-next ${page === "desktop" ? "is-in-page" : ""} ${page === "welcome" ? "is-hidden-here" : ""}`} data-wiz-next onClick={next} aria-hidden={page === "welcome" || undefined} tabIndex={page === "welcome" ? -1 : undefined}>
+        <button data-weight="medium" type="button" className={`tour-nav tour-next ${page === "desktop" ? "is-in-page" : ""} ${page === "welcome" ? "is-hidden-here" : ""}`} data-wiz-next={page !== "welcome" || undefined} onClick={next} aria-hidden={page === "welcome" || undefined} tabIndex={page === "welcome" ? -1 : undefined}>
           {nextLabel} {index < last && <ArrowRight size={16} aria-hidden />}
         </button>
       </footer>

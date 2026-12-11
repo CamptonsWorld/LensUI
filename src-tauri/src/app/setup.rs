@@ -223,7 +223,7 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
             }
             // Lens's app windows (Now Playing, Studio...) cover a Dock like any app's window.
             let own_app = if crate::app::watcher::is_own_app_label(label) {
-                win.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0)
+                win.fast_hwnd().map(crate::app::fastwin::windows_hwnd::as_isize).unwrap_or(0)
             } else {
                 0
             };
@@ -499,7 +499,11 @@ pub(crate) fn run_setup(
     // screen until Lens takes over the desktop.
     crate::app::mainwatch::start(&handle);
     // Before the reveal can happen: a fresh Lens holds it for the first-run setup.
-    crate::app::first_setup::begin(initial_config.onboarding_completed, running_as_shell);
+    crate::app::first_setup::begin(
+        initial_config.onboarding_completed,
+        running_as_shell,
+        crate::app::integration::automated(&handle),
+    );
     crate::app::loadguard::start(&handle);
     // Hold to size: the caption engine opens the size flyout through this handle.
     crate::commands::size_flyout::init(&handle);

@@ -589,7 +589,7 @@ fn wire_browser_welcome(handle: &AppHandle) {
 /// A build that opens a DevTools port (the E2E and failsafe tests). The failsafe suite's
 /// `first-run-windows` scenario sets `LENS_E2E_FIRST_RUN_WINDOWS=1` to get the real first-run
 /// behaviour (setup, then the browser welcome) under automation too.
-fn automated(app: &AppHandle) -> bool {
+pub(crate) fn automated(app: &AppHandle) -> bool {
     let devtools = app.config().app.windows.iter().any(|w| w.additional_browser_args.as_deref().is_some_and(|a| a.contains("remote-debugging-port")));
     automated_from(devtools, std::env::var("LENS_E2E_FIRST_RUN_WINDOWS").ok().as_deref())
 }

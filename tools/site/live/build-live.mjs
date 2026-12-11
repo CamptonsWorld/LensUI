@@ -74,7 +74,9 @@ const common = {
   jsx: "automatic",
   target: ["es2020"],
   loader: { ".css": "css", ".png": "dataurl", ".svg": "dataurl" },
-  define: { "process.env.NODE_ENV": '"production"' },
+  // Mission Control is dev-only (vite.config.ts, tools/mission/guard.mjs): these demos ship in the
+  // app (setup-live) and on the website, so its surface and code are left out here too.
+  define: { "process.env.NODE_ENV": '"production"', __LENS_ADMIN__: "false" },
   logLevel: "error",
   legalComments: "none",
 };

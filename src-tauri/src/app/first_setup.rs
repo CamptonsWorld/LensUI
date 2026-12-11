@@ -28,10 +28,11 @@ pub(crate) fn wanted(onboarding_completed: bool, swapping: bool, as_shell: bool)
     !onboarding_completed && !swapping && !as_shell
 }
 
-/// Decides once, at the start of setup.
-pub(crate) fn begin(onboarding_completed: bool, as_shell: bool) -> bool {
+/// Decides once, at the start of setup. `automated`: a test build with a DevTools port, where
+/// the tests drive every window themselves (app::integration::automated), so nothing is held.
+pub(crate) fn begin(onboarding_completed: bool, as_shell: bool, automated: bool) -> bool {
     let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
-    let hold = wanted(onboarding_completed, swapping, as_shell);
+    let hold = wanted(onboarding_completed, swapping, as_shell) && !automated;
     HOLD.store(hold, Ordering::SeqCst);
     if hold {
         eprintln!("[Lens UI] First run: the setup comes first; Lens takes over the desktop after Finish.");
