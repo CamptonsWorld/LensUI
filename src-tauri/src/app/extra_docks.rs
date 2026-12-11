@@ -634,7 +634,7 @@ pub(crate) fn tick(
         }
         let focused = is_foreground(&win) && st.pointer_seen.map(|t| t.elapsed().as_millis() < DOCK_FOCUS_GRACE_MS).unwrap_or(false);
         let mut menu_open = rep.menu_open;
-        let changed = foreground_changed_since_open(menu_open, &mut st.menu_foreground, foreground_hwnd().unwrap_or(0));
+        let changed = foreground_changed_since_open(menu_open, &mut st.menu_foreground, foreground_hwnd().unwrap_or(0), !foreground_is_other_app());
         let guard = dock_guard_at(
             DockGuardInput {
                 menu_open,
