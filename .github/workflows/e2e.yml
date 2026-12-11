@@ -264,7 +264,8 @@ jobs:
         run: bash tools/test/install-test-tools.sh "playwright@${PLAYWRIGHT_VERSION}" axe-core@4
 
       - name: Build harness
-        run: node tools/robust/build.mjs
+        # Setup's live demos (public/setup-live/, tools/setup-live/build.mjs) are served with public/.
+        run: node tools/robust/build.mjs && node tools/setup-live/build.mjs
 
       - name: No window loops calls to Lens while idle
         if: always()
