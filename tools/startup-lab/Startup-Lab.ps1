@@ -14,8 +14,43 @@ if (-not (Test-Path (Join-Path $repo "node_modules\vite"))) {
   bun install
   if ($LASTEXITCODE) { throw "bun install failed" }
 }
-$busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-if ($busy) { Write-Host "Port $Port is taken. Run again with -Port 1432." -ForegroundColor Yellow; exit 3 }
+# An earlier Startup Lab still on the port is stopped, so this one starts fresh (and rebuilds the
+# demos it was holding open). Only the Lab's own processes go: its server, the tools it started, and
+# the shims, launcher and console that ran it. Anything else holding the port is left alone.
+$busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($busy) {
+  $all = @(Get-CimInstance Win32_Process)
+  $byId = @{}; foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
+  $isLab = { param($p) $p -and $p.CommandLine -match "tools[\\/]startup-lab[\\/](vite\.config\.mjs|Startup-Lab\.(bat|ps1))" }
+  $owner = $byId[[int]$busy.OwningProcess]
+  if (-not (& $isLab $owner)) {
+    Write-Host "Port $Port is taken by another program. Run again with -Port 1432." -ForegroundColor Yellow; exit 3
+  }
+  # This launcher and the console that started it are never stopped.
+  $mine = @{}; $id = [int]$PID
+  while ($byId.ContainsKey($id) -and -not $mine.ContainsKey($id)) { $mine[$id] = $true; $id = [int]$byId[$id].ParentProcessId }
+  # Climb from the server through its shims to the earlier launcher's console.
+  $top = $owner
+  while ($true) {
+    $parent = $byId[[int]$top.ParentProcessId]
+    if (-not $parent -or $mine.ContainsKey([int]$parent.ProcessId)) { break }
+    if (-not ((& $isLab $parent) -or $parent.CommandLine -match "proto(\.exe)?`"? run bun")) { break }
+    $top = $parent
+  }
+  # Then everything under it, children first.
+  $kill = New-Object System.Collections.Generic.List[int]
+  function Add-LabTree([int]$root) {
+    foreach ($c in $all | Where-Object { [int]$_.ParentProcessId -eq $root -and [int]$_.ProcessId -ne $root }) { Add-LabTree ([int]$c.ProcessId) }
+    if (-not $mine.ContainsKey($root)) { $kill.Add($root) }
+  }
+  Add-LabTree ([int]$top.ProcessId)
+  Write-Host "Stopping the earlier Startup Lab on port $Port..."
+  foreach ($k in $kill) { Stop-Process -Id $k -Force -ErrorAction SilentlyContinue }
+  for ($i = 0; $i -lt 20 -and (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+  if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
+    Write-Host "Port $Port is still taken. Close the earlier Startup Lab console and run again." -ForegroundColor Yellow; exit 3
+  }
+}
 
 $env:LENS_LAB_PORT = "$Port"
 $vite = Start-Process -PassThru -NoNewWindow -FilePath "bun" -ArgumentList "node_modules/vite/bin/vite.js", "--config", "tools/startup-lab/vite.config.mjs"
