@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { hideSurface } from "../failsafe/calls";
+import { hideSurface, logFail } from "../failsafe/calls";
 import { listen } from "@tauri-apps/api/event";
 import { Search, AppWindow, X, CornerDownLeft, ArrowBigUp } from "lucide-react";
 import { useLensState, useRunningWindows, useSurfaceGlide } from "../hooks/useLensState";
@@ -26,6 +26,11 @@ import "./OverviewSurface.css";
 function appLabel(w: RunningWindow): string {
   const base = w.processName.replace(/\.exe$/i, "");
   return base.length > 0 ? base.charAt(0).toUpperCase() + base.slice(1) : "App";
+}
+
+/** Pure: the window-level Escape acts only when the root's own handler didn't already (it marks the key handled). */
+export function escapeIsForWindow(key: string, handled: boolean): boolean {
+  return key === "Escape" && !handled;
 }
 
 interface Group {
@@ -189,7 +194,7 @@ export const OverviewSurface: React.FC = () => {
   const switchTo = useCallback(
     (hwnd: number) => {
       hide();
-      invoke("focus_window_cmd", { hwnd }).catch(() => {});
+      invoke("focus_window_cmd", { hwnd }).catch(logFail("Overview", "switch to that window"));
     },
     [hide]
   );
@@ -245,9 +250,23 @@ export const OverviewSurface: React.FC = () => {
     };
   }, [hide, switchTo]);
 
+  // Escape works wherever the focus is. After a click on the panel's empty parts the focus sits
+  // on the page itself, where the handler on the root never hears the key (B-37, as in Search).
+  const queryRef = useRef("");
+  queryRef.current = query;
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (!escapeIsForWindow(e.key, e.defaultPrevented)) return;
+      if (queryRef.current) setQuery("");
+      else hide();
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [hide]);
+
   const closeWindow = useCallback((hwnd: number) => {
     setCloseRequested((prev) => new Set(prev).add(hwnd));
-    invoke("window_action_cmd", { hwnd, action: "close" }).catch(() => {});
+    invoke("window_action_cmd", { hwnd, action: "close" }).catch(logFail("Overview", "close that window"));
     // If the app refuses to close (unsaved changes), show it again.
     window.setTimeout(() => {
       setCloseRequested((prev) => {

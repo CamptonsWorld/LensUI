@@ -41,6 +41,15 @@ export function displayTile(screens: MonitorBrightness[] | null): TileState {
 }
 
 /**
+ * Whether the open-window thumbnails should be on screen: only while the flyout can be seen and
+ * has windows to show. Lens Core drops them when the flyout hides, so they must be asked for
+ * again each time it is shown, also when the window list is the same as last time.
+ */
+export function thumbsWanted(pageVisible: boolean, count: number): boolean {
+  return pageVisible && count > 0;
+}
+
+/**
  * Coalesces rapid slider calls: at most one in flight, and the latest value always wins.
  * Without it a drag fires dozens of overlapping Windows calls that land out of order.
  */

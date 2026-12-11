@@ -99,6 +99,9 @@ export const NotePreview: React.FC<{ items: Item[]; date?: Date; demo?: boolean 
     hold.current = null;
   };
 
+  // A hold that is still counting when the sheet closes must not send afterwards.
+  useEffect(() => holdEnd, []);
+
   const contactName = contacts?.find((c) => c.id === to)?.title ?? "";
 
   return (

@@ -8,7 +8,6 @@ import { useStartupBlock } from "../hooks/useStartupBlock";
 import { Skeleton, ToastHost } from "../ui";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { FOLDER_THEMES, FRAME_STYLES, applyThemePack } from "../themes/packs";
 import { chooseTheme } from "../themes/choiceUndo";
 import { WindowRulesCard } from "../components/WindowRulesCard";
@@ -116,6 +115,11 @@ interface ProcessEntry {
   memoryMb: number;
 }
 
+/** Pure: the CPU, memory and process numbers are read only for the page that draws them, and only while Settings can be seen. */
+export function statsWanted(page: string, hidden: boolean): boolean {
+  return page === "tasks" && !hidden;
+}
+
 export const ControlCenterSurface: React.FC = () => {
   const startupBlock = useStartupBlock();
   const { config, winTheme, updateConfig: saveConfig } = useLensState();
@@ -202,6 +206,7 @@ export const ControlCenterSurface: React.FC = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [shownTick, setShownTick] = useState(0);
   const [topProcesses, setTopProcesses] = useState<ProcessEntry[]>([]);
   const [cpuHistory, setCpuHistory] = useState<number[]>([18, 22, 20, 26, 24, 29, 25, 21, 24, 28, 26, 23]);
   const [monitorMode, setMonitorMode] = useState<"windows" | "processes">("windows");
@@ -216,34 +221,23 @@ export const ControlCenterSurface: React.FC = () => {
   const [folderThemeChoice, setFolderThemeChoice] = useState("accent");
   const [folderStatus, setFolderStatus] = useState<string | null>(null);
   const [newSessionName, setNewSessionName] = useState("");
-  const [windhawkStatus, setWindhawkStatus] = useState<{
-    installed: boolean;
-    exePath: string | null;
-    modSourcePath: string;
-    modInstalledInWindhawk: boolean;
-  } | null>(null);
-  const [windhawkMsg, setWindhawkMsg] = useState<string | null>(null);
-
-  const refreshWindhawk = () => {
-    invoke<{
-      installed: boolean;
-      exePath: string | null;
-      modSourcePath: string;
-      modInstalledInWindhawk: boolean;
-    }>("get_windhawk_status_cmd")
-      .then(setWindhawkStatus)
-      .catch(quiet); // background read; the card shows "not found" until one works
-  };
-
   const refreshProcesses = () => {
     invoke<ProcessEntry[]>("list_top_processes_cmd")
       .then((p) => setTopProcesses(Array.isArray(p) ? p : []))
       .catch(quiet); // polled every 2.5 s
   };
 
+  // The live numbers are drawn on System & Tasks only: nothing is asked for, and Settings does
+  // not render again every 2.5 s, on any other page or while Settings is hidden.
   useEffect(() => {
-    refreshWindhawk();
+    if (!statsWanted(tab, document.hidden)) {
+      const onShown = () => !document.hidden && setShownTick((n) => n + 1);
+      if (tab !== "tasks") return;
+      document.addEventListener("visibilitychange", onShown);
+      return () => document.removeEventListener("visibilitychange", onShown);
+    }
     const pollStats = () => {
+      if (document.hidden) return;
       invoke<NonNullable<typeof telemetry>>("get_telemetry_cmd")
         .then((t) => {
           setTelemetry(t);
@@ -252,15 +246,13 @@ export const ControlCenterSurface: React.FC = () => {
         .catch(quiet); // polled every 2.5 s
     };
     pollStats();
-    if (tab === "tasks") {
-      refreshProcesses();
-    }
+    refreshProcesses();
     const timer = window.setInterval(() => {
       pollStats();
-      if (tab === "tasks") refreshProcesses();
+      if (!document.hidden) refreshProcesses();
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [tab]);
+  }, [tab, shownTick]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -284,9 +276,6 @@ export const ControlCenterSurface: React.FC = () => {
   // native window to fit each page tore the page mid-switch. Pages scroll inside it instead.
 
   if (!config) return null;
-
-  const _appWindow = getCurrentWindow();
-  void _appWindow;
 
   const pageDef = getPage(tab);
   const PageComponent = PAGE_COMPONENTS[tab];
@@ -378,8 +367,12 @@ export const ControlCenterSurface: React.FC = () => {
   };
 
   const handleRevertFolder = async (path: string) => {
-    await invoke("revert_folder_theme_cmd", { folderPath: path });
-    setFolderStatus(`Reverted ${path}`);
+    try {
+      await invoke("revert_folder_theme_cmd", { folderPath: path });
+      setFolderStatus(`Reverted ${path}`);
+    } catch (err) {
+      setFolderStatus(`Error: ${String(err)}`);
+    }
   };
 
   return (
@@ -669,7 +662,7 @@ export const ControlCenterSurface: React.FC = () => {
                             type="button"
                             className="cc-chip"
                             style={{ padding: "4px 9px", fontSize: 11 }}
-                            onClick={() => invoke("focus_window_cmd", { hwnd: w.hwnd })}
+                            onClick={() => invoke("focus_window_cmd", { hwnd: w.hwnd }).catch(oops("switch to that window"))}
                           >
                             Focus
                           </button>
@@ -677,7 +670,7 @@ export const ControlCenterSurface: React.FC = () => {
                             type="button"
                             className="cc-chip"
                             style={{ padding: "4px 7px" }}
-                            onClick={() => invoke("window_action_cmd", { hwnd: w.hwnd, action: "minimize" })}
+                            onClick={() => invoke("window_action_cmd", { hwnd: w.hwnd, action: "minimize" }).catch(oops("minimise that window"))}
                           >
                             <Minus size={12} />
                           </button>
@@ -685,7 +678,7 @@ export const ControlCenterSurface: React.FC = () => {
                             type="button"
                             className="cc-chip"
                             style={{ padding: "4px 8px", color: "var(--lens-danger)", borderColor: "color-mix(in srgb, var(--lens-danger) 25%, transparent)" }}
-                            onClick={() => invoke("window_action_cmd", { hwnd: w.hwnd, action: "close" })}
+                            onClick={() => invoke("window_action_cmd", { hwnd: w.hwnd, action: "close" }).catch(oops("close that window"))}
                           >
                             <X size={12} />
                           </button>
@@ -1006,21 +999,21 @@ export const ControlCenterSurface: React.FC = () => {
                   <button data-weight="medium"
                     type="button"
                     className="cc-btn-ghost"
-                    onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" })}
+                    onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" }).catch(oops("switch desktop"))}
                   >
                     ← Previous desktop
                   </button>
                   <button data-weight="medium"
                     type="button"
                     className="cc-btn-ghost"
-                    onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" })}
+                    onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" }).catch(oops("switch desktop"))}
                   >
                     Next desktop →
                   </button>
                   <button data-weight="medium"
                     type="button"
                     className="cc-btn"
-                    onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" })}
+                    onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" }).catch(oops("add a desktop"))}
                   >
                     + New Windows desktop
                   </button>
@@ -1221,7 +1214,7 @@ export const ControlCenterSurface: React.FC = () => {
                   <button data-weight="medium"
                     type="button"
                     className="cc-btn"
-                    onClick={() => invoke("toggle_surface", { label: "widgets" })}
+                    onClick={() => invoke("toggle_surface", { label: "widgets" }).catch(oops("open the widget drawer"))}
                   >
                     Toggle Widget Drawer Now
                   </button>
