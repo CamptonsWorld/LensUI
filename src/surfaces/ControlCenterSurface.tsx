@@ -106,6 +106,7 @@ import { PageErrorBoundary } from "../settings/ui/ErrorBoundary";
 import { markReported, oops, quiet } from "../ui/oops";
 import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
+import { statsWanted } from "./surfaceRules";
 
 
 interface ProcessEntry {
@@ -115,10 +116,6 @@ interface ProcessEntry {
   memoryMb: number;
 }
 
-/** Pure: the CPU, memory and process numbers are read only for the page that draws them, and only while Settings can be seen. */
-export function statsWanted(page: string, hidden: boolean): boolean {
-  return page === "tasks" && !hidden;
-}
 
 export const ControlCenterSurface: React.FC = () => {
   const startupBlock = useStartupBlock();

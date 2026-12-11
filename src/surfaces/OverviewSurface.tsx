@@ -9,6 +9,7 @@ import type * as Gen from "../types/generated";
 import { moveTargetFor, workspaceCounts } from "../utils/overviewWorkspaces";
 import { ackKeyhook, type KeyhookMessage } from "../shell/keyhookResponder";
 import "./OverviewSurface.css";
+import { escapeIsForWindow } from "./surfaceRules";
 
 /**
  * Lens Overview — every open window at a glance, grouped by app.
@@ -28,10 +29,6 @@ function appLabel(w: RunningWindow): string {
   return base.length > 0 ? base.charAt(0).toUpperCase() + base.slice(1) : "App";
 }
 
-/** Pure: the window-level Escape acts only when the root's own handler didn't already (it marks the key handled). */
-export function escapeIsForWindow(key: string, handled: boolean): boolean {
-  return key === "Escape" && !handled;
-}
 
 interface Group {
   key: string;

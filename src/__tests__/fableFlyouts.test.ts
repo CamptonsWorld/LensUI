@@ -3,10 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { thumbsWanted } from "../quicksettings/live";
-import { maySwitchView } from "../surfaces/DesktopFolderSurface";
-import { statsWanted } from "../surfaces/ControlCenterSurface";
-import { escapeIsForWindow } from "../surfaces/OverviewSurface";
-import { dndBlocks, keepWindowFor } from "../surfaces/NotificationOverlaySurface";
+import { dndBlocks, escapeIsForWindow, keepWindowFor, maySwitchView, statsWanted } from "../surfaces/surfaceRules";
 
 const read = (...p: string[]) => readFileSync(join(import.meta.dir, "..", ...p), "utf8");
 

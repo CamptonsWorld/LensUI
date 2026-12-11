@@ -7,6 +7,7 @@ import { Bell, Calendar, Music, Timer, Monitor, Sparkles, RotateCw, X } from "lu
 import { useLensState } from "../hooks/useLensState";
 import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
+import { dndBlocks, keepWindowFor } from "./surfaceRules";
 
 interface LensNotification {
   id: string;
@@ -35,15 +36,7 @@ function runAction(id: string) {
 export const TOAST_MS = 5500;
 export const QUESTION_MS = 20000;
 
-/** Pure: Do not disturb holds back everything but a timer the person set. */
-export function dndBlocks(dnd: boolean, category: string | undefined): boolean {
-  return dnd && category !== "timer";
-}
 
-/** Pure: the overlay window stays while a toast is still on it. */
-export function keepWindowFor(shown: number): boolean {
-  return shown > 0;
-}
 
 function CategoryIcon({ category }: { category: string }) {
   switch (category) {

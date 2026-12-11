@@ -16,6 +16,7 @@ import { DrawerHome, type UndoOffer } from "./desktop/DrawerHome";
 import { OrganisePanel, type GroupChange } from "./desktop/OrganisePanel";
 import { listDesktopItems, openDesktopItem, organiseHistory, organiseUndo, type OrganiseRun } from "./desktop/api";
 import { formatWhen, type DItem } from "./desktop/organiseModel";
+import { maySwitchView } from "./surfaceRules";
 
 const ROUNDED_ARIAL = '"Arial Rounded MT Bold", "Arial Rounded", "Segoe UI Variable", sans-serif';
 
@@ -42,15 +43,6 @@ const DRAG_SLOP = 5;
 /** An Organise run is offered for undo in the drawer's footer for this long. */
 const UNDO_OFFER_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Pure: may a view switch (drawer <-> Organise) still resize the window once its glide-out is
- * done? Not when the drawer began closing, or closed, meanwhile: the late resize then left the
- * window at the drawer's size, on top, with only the tab drawn in it. Lens Core reads "open" from
- * that size, so the tab sat in the wrong place inside an unseen window that took every click.
- */
-export function maySwitchView(s: { expanded: boolean; closing: boolean }): boolean {
-  return s.expanded && !s.closing;
-}
 
 /** The items in view inside the drawer, in reading order. */
 function flyTargets(root: HTMLElement | null): HTMLElement[] {
