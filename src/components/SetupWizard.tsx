@@ -77,7 +77,7 @@ import {
 } from "../setup/flow";
 import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
 import { BarColourPicker } from "../setup/BarColourPicker";
-import { TabPlaceCards, type TabsAt } from "../setup/TabPlaceCards";
+import { TabPlaceCards, type SidebarSide, type TabRowPlace } from "../setup/TabPlaceCards";
 import { useWelcomeTilt } from "../setup/useWelcomeTilt";
 import { LiveFrame } from "../setup/LiveFrame";
 import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
@@ -125,23 +125,11 @@ const SCHEMES: { id: ColourScheme; label: string }[] = [
   { id: "light", label: "Light" },
   { id: "auto", label: "Day & night" },
 ];
-/** Where Lens Browser's tabs go, as setup's browser page offers it: in the side pane (either
- *  side) or on top, above or under the address bar. Each is one of Lens Browser's own layouts
- *  (src/browser/tabModes.ts): on top, the tab style decides the row — joined sits above the
- *  address bar (as in Chrome and Edge), dynamic under it. */
-/** The browser look for each tab place (what the demo shows and what Finish writes). */
-function browserLook(at: TabsAt): Record<string, unknown> {
-  if (at === "above") return { tabsLayout: "horizontal", tabStyle: "joined", tabRow: true, tabRowAbove: false };
-  if (at === "under") return { tabsLayout: "horizontal", tabStyle: "dynamic", tabRow: true, tabRowAbove: false };
-  return { tabsLayout: "vertical", tabRow: false, tabRowAbove: false, sidebar: { ...DEFAULT_SIDEBAR, side: at } };
-}
-/** Which card an existing browser look is, or null when it's none of the four (say, the side pane
- *  with a tab row as well, Lens Browser's first look). */
-function tabsAtOf(a: { tabsLayout?: string; tabStyle?: string; tabRow?: boolean; sidebar?: { side?: string } } | undefined): TabsAt | null {
-  if (!a) return null;
-  if (a.tabsLayout === "horizontal") return a.tabStyle === "joined" || a.tabStyle === "curved" ? "above" : a.tabStyle === "dynamic" || !a.tabStyle ? "under" : null;
-  if (a.tabRow !== false) return null;
-  return a.sidebar?.side === "right" ? "right" : "left";
+/** Where Lens Browser's tabs go, as setup's browser page asks it: the sidebar is always there, on
+ *  the left or the right, and the tab row sits above or below the address bar (src/browser/tabModes.ts
+ *  geometry; Settings › Appearance › Tab row). Every combination is allowed. */
+function browserLook(side: SidebarSide, row: TabRowPlace): Record<string, unknown> {
+  return { tabsLayout: "vertical", tabRow: true, tabRowAbove: row === "above", sidebar: { ...DEFAULT_SIDEBAR, side } };
 }
 /** The browser demo loads once (with ?follow=1 it takes each choice live, src/browser/layoutGlide.ts). */
 const browserDemoSrc = "browser.html?scene=newtab&follow=1";
@@ -345,8 +333,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   // Lens Browser's first choices (src/browser/setupFlow.ts): where tabs go, the search engine,
   // what to bring from another browser and a Google sign-in. A draft too; Finish writes it, and
   // Lens Browser then skips the same questions in its own setup.
-  // null: keep the browser's tabs as they are (none of the four cards picked yet).
-  const [tabsAt, setTabsAt] = useState<TabsAt | null>(null);
+  // Picked from the browser's own settings when setup opens; Finish writes them only once changed.
+  const [sideAt, setSideAt] = useState<SidebarSide>("left");
+  const [rowAt, setRowAt] = useState<TabRowPlace>("below");
+  const [tabsTouched, setTabsTouched] = useState(false);
   const [searchUrl, setSearchUrl] = useState<string | null>(null);
   const [currentSearch, setCurrentSearch] = useState("");
   const [sources, setSources] = useState<ImportSource[]>([]);
@@ -360,7 +350,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     browserState()
       .then((v) => {
         const a = v.state.settings.appearance;
-        setTabsAt(tabsAtOf(a));
+        setSideAt(a?.sidebar?.side === "right" ? "right" : "left");
+        setRowAt(a?.tabsLayout !== "horizontal" && a?.tabRow !== false && a?.tabRowAbove ? "above" : "below");
         setCurrentSearch(v.state.settings.searchUrl);
       })
       .catch(quiet);
@@ -376,9 +367,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
         const draft = { ...initialDraft(s0), searchUrl: searchUrl ?? s0.searchUrl };
         const next = applyDraft(s0, draft);
         // The picked card's look, exactly as the demo showed it (nothing picked: tabs stay as they are).
-        if (tabsAt && next.appearance) {
-          const look = browserLook(tabsAt);
-          next.appearance = { ...next.appearance, ...look, sidebar: { ...next.appearance.sidebar!, ...((look.sidebar as object) ?? {}) } } as typeof next.appearance;
+        if (tabsTouched && next.appearance) {
+          const look = browserLook(sideAt, rowAt);
+          next.appearance = { ...next.appearance, ...look, sidebar: { ...next.appearance.sidebar!, side: sideAt } } as typeof next.appearance;
         }
         const delta = diffSettings(s0, next);
         return delta ? settingsPatch(delta as Record<string, unknown>) : undefined;
@@ -820,10 +811,21 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               <div className="cc-card wiz-switches wiz-browser-picks">
                 <div className="wiz-switch wiz-pick-row">
                   <div className="tux-row-text">
-                    <div className="cc-label">Tabs</div>
+                    <div className="cc-label">Where tabs go</div>
                   </div>
-                  <TabPlaceCards value={tabsAt} onChange={setTabsAt} />
-                  <div className="cc-desc">A tab row as well: Lens Browser › Settings › Appearance › Tab row.</div>
+                  <TabPlaceCards
+                    side={sideAt}
+                    row={rowAt}
+                    onSide={(v) => {
+                      setSideAt(v);
+                      setTabsTouched(true);
+                    }}
+                    onRow={(v) => {
+                      setRowAt(v);
+                      setTabsTouched(true);
+                    }}
+                  />
+                  <div className="cc-desc">Tabs without a sidebar, and more: Lens Browser › Settings › Appearance.</div>
                 </div>
                 <div className="wiz-switch wiz-pick-row">
                   <div className="tux-row-text">
@@ -871,7 +873,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             <LiveFrame
               className="wiz-live"
               src={browserDemoSrc}
-              live={{ lens: "browser", appearance: tabsAt ? browserLook(tabsAt) : undefined, searchUrl: searchUrl ?? (currentSearch || undefined) }}
+              live={{ lens: "browser", appearance: tabsTouched ? browserLook(sideAt, rowAt) : undefined, searchUrl: searchUrl ?? (currentSearch || undefined) }}
               title="Lens Browser"
               config={preview}
               width={1280}

@@ -1,8 +1,19 @@
-/* Setup's "where tabs go" cards (TabPlaceCards.tsx): four equal cards, each a tiny browser window. Fixed
+/* Setup's "where tabs go" (TabPlaceCards.tsx): two rows of two cards, each a tiny browser window. Fixed
    sizes, so picking one never moves the column. */
+.tpc-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tpc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
 .tpc {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .tpc-card {
@@ -113,9 +124,9 @@
 }
 :root[data-motion="reduce"] .tpc-card { transition: none; }
 
-/* Narrow screens: two by two. */
+/* Narrow screens: the two questions stack. */
 @media (max-width: 760px) {
-  .tpc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tpc-rows { grid-template-columns: 1fr; }
 }
 
 /* Laptop heights (1366×768 and the like): smaller pictures, so the whole browser page fits. */

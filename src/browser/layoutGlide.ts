@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 type Appearance = Record<string, unknown> | undefined;
 
 /** The appearance fields that move things around (colour-only changes already ease on their own). */
-const LAYOUT_KEYS = ["tabsLayout", "sidebar", "density", "tabStyle", "layout", "frame", "tabRow"] as const;
+const LAYOUT_KEYS = ["tabsLayout", "sidebar", "density", "tabStyle", "layout", "frame", "tabRow", "tabRowAbove"] as const;
 
 export function layoutChanged(before: Appearance, after: Appearance): boolean {
   if (!before || !after) return false;
