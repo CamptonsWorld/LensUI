@@ -382,6 +382,19 @@ pub(crate) fn set_own_app_window(hwnd: isize, is_app: bool) {
     }
 }
 
+/// Lens's own windows (by label) that a person uses like any app: they can be moved, maximised or
+/// made full screen over a Dock. Registered as app windows when built (app/setup.rs), so a
+/// maximised Now Playing on another display hides that display's "overlap" Dock like any app
+/// did. Before, the Dock on Campton's 175% display stayed out over a maximised Now Playing all
+/// session ("dock-m2560_m517: hide=overlap covered=false"). Flyouts, Settings (it docks onto
+/// the Dock), Search and Snip are not here: they never cover a Dock as an app would.
+pub(crate) const OWN_APP_LABELS: [&str; 5] = ["nowplaying", "studio", "apps", "cleaner", "arcade"];
+
+/// Pure: whether the Lens window with this label covers a Dock like another app's window.
+pub(crate) fn is_own_app_label(label: &str) -> bool {
+    OWN_APP_LABELS.contains(&label)
+}
+
 /// Pure: whether a window takes part in the overlap test by who owns it. Other apps always do;
 /// Lens's own windows only when they are registered app windows (Lens Browser).
 pub(crate) fn owner_counts_for_overlap(pid: u32, self_pid: u32, hwnd: isize, own_app_windows: &[isize]) -> bool {
@@ -1320,7 +1333,7 @@ pub(crate) fn spawn_watcher(
                         // in use. "In use" is checked here rather than trusted: see DockGuard below.
                         let mut menu_open = *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner());
                         let fg_now = foreground_hwnd().unwrap_or(0);
-                        let foreground_changed = foreground_changed_since_open(menu_open, &mut menu_foreground, fg_now);
+                        let foreground_changed = foreground_changed_since_open(menu_open, &mut menu_foreground, fg_now, !foreground_is_other_app());
                     let dock_focused = is_foreground(&dock_win);
                         // The Dock window is a tall see-through strip, so "over the Dock" means over the
                         // pill or over the open flyout (both reported by the Dock in CSS px).
@@ -1352,6 +1365,14 @@ pub(crate) fn spawn_watcher(
                                 .unwrap_or(false);
                             active_within(focused, &mut palette_idle_since, Instant::now(), FLYOUT_IDLE_MS)
                         };
+                        // Search holds out the Dock of the display it is on: opened on another
+                        // display, that display's Dock stays (extra_docks::tick), not this one.
+                        let palette_in_use = palette_in_use
+                            && watcher_handle
+                                .get_webview_window("palette")
+                                .and_then(|w| crate::app::outside_click::rect_of(&w))
+                                .map(|r| crate::app::extra_docks::centre_on(r, (mon_left, mon_top, mon_right, mon_bottom)))
+                                .unwrap_or(true);
                         if !palette_vis_now {
                             palette_idle_since = None;
                         }
@@ -2193,10 +2214,17 @@ pub(crate) fn extra_bar_step(st: &mut ExtraBarState, auto_hide: &str, covered: b
 }
 
 /// Pure: remembers the window in front when the menu flag turns on and says whether a different
-/// one is in front now. Forgets it when the menu closes.
-pub(crate) fn foreground_changed_since_open(menu_open: bool, at_open: &mut Option<isize>, fg_now: isize) -> bool {
+/// one is in front now. Forgets it when the menu closes. A Lens window in front (`fg_is_lens`) is
+/// never remembered: a right-click on the Dock activates the Dock for a moment, then Windows hands
+/// the front back to the app you were in. Remembering the Dock made that hand-back look like
+/// "another app took the front", and the menu closed (and the Dock hid) as soon as the pointer
+/// left the icon for it.
+pub(crate) fn foreground_changed_since_open(menu_open: bool, at_open: &mut Option<isize>, fg_now: isize, fg_is_lens: bool) -> bool {
     if !menu_open {
         *at_open = None;
+        return false;
+    }
+    if fg_is_lens {
         return false;
     }
     let first = *at_open.get_or_insert(fg_now);
@@ -2324,18 +2352,47 @@ mod hide_robustness_tests {
         let mut s_since = None;
         let mut at_open = None;
         let chrome = 0x1234;
-        let changed = foreground_changed_since_open(true, &mut at_open, chrome);
+        let changed = foreground_changed_since_open(true, &mut at_open, chrome, false);
         let on_card = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: true, ..Default::default() };
         let g = dock_guard_at(on_card, &mut since, &mut s_since, Instant::now());
         assert!(!g.clear_stale_menu && g.blocks_hide);
         // The Start menu takes the front while the card is open: now it closes.
-        let changed = foreground_changed_since_open(true, &mut at_open, 0x9999);
+        let changed = foreground_changed_since_open(true, &mut at_open, 0x9999, false);
         assert!(changed);
         let g = dock_guard_at(DockGuardInput { foreground_changed: changed, ..on_card }, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu);
         // Menu closed: forgotten, so the next one starts fresh.
-        assert!(!foreground_changed_since_open(false, &mut at_open, 0x9999));
-        assert!(!foreground_changed_since_open(true, &mut at_open, 0x9999));
+        assert!(!foreground_changed_since_open(false, &mut at_open, 0x9999, false));
+        assert!(!foreground_changed_since_open(true, &mut at_open, 0x9999, false));
+    }
+
+    #[test]
+    fn a_right_click_menu_survives_the_pointer_moving_up_to_it() {
+        // ORION, 11 Dec 2026: "Right-clicking something on the dock and moving up through the
+        // window closes the dock." lens.log: "dock menu open: fg other app=false dock fg=true over
+        // pill=true clicked=true", then "fg other app=true dock fg=false over pill=true": the
+        // right-click activated the Dock and Windows gave the front straight back to the app.
+        let (mut since, mut s_since, mut at_open) = (None, None, None);
+        let (dock, app) = (0xD0C, 0x1234);
+        let t0 = Instant::now();
+        let ms = |n: u64| t0 + Duration::from_millis(n);
+        // The menu flag turns on while the Dock is in front: not remembered.
+        assert!(!foreground_changed_since_open(true, &mut at_open, dock, true));
+        // The app is back in front, the pointer still on the icon, then crossing the gap, then on
+        // the menu, for a few seconds: the menu stays and holds the Dock out the whole way.
+        let mut t = 0;
+        for (over_pill, over_menu) in [(true, false), (false, false), (false, true), (false, true)] {
+            let changed = foreground_changed_since_open(true, &mut at_open, app, false);
+            assert!(!changed, "the app that was in front coming back is not a change");
+            let i = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_pill: over_pill, cursor_over_dock_window: over_menu, ..Default::default() };
+            let g = dock_guard_at(i, &mut since, &mut s_since, ms(t));
+            assert!(!g.clear_stale_menu && g.blocks_hide, "at {t} ms: pill={over_pill} menu={over_menu}");
+            t += 65;
+        }
+        // Another app really taking the front still closes it.
+        let changed = foreground_changed_since_open(true, &mut at_open, 0x9999, false);
+        let g = dock_guard_at(DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: true, ..Default::default() }, &mut since, &mut s_since, ms(t));
+        assert!(changed && g.clear_stale_menu);
     }
 
     #[test]
@@ -2686,6 +2743,23 @@ mod own_app_window_tests {
         // browser hides an "overlap" Dock and Top Bar.
         assert!(owner_counts_for_overlap(me, me, 0x300, &[0x300]));
         assert!(!owner_counts_for_overlap(me, me, 0x200, &[0x300]));
+    }
+
+    #[test]
+    fn lens_app_windows_cover_a_dock_but_its_own_surfaces_do_not() {
+        // Campton's 175% display: Now Playing maximised there, its Dock stayed out all session.
+        for l in ["nowplaying", "studio", "apps", "cleaner", "arcade"] {
+            assert!(is_own_app_label(l), "{l}");
+        }
+        for l in ["dock", "dock-m2560_m517", "topbar", "settings", "palette", "snip", "dockmenu", "quicksettings", "widgets"] {
+            assert!(!is_own_app_label(l), "{l}");
+        }
+        // Every one is a real window in tauri.conf.json, so a rename can't drop it silently.
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let labels: Vec<&str> = conf["app"]["windows"].as_array().unwrap().iter().filter_map(|w| w["label"].as_str()).collect();
+        for l in OWN_APP_LABELS {
+            assert!(labels.contains(&l), "{l} is not a window in tauri.conf.json");
+        }
     }
 
     #[test]

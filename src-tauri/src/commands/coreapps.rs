@@ -103,6 +103,18 @@ pub(crate) fn open_core_app_at(app: &AppHandle, id: &str, view: Option<&str>, fi
         .visible(false)
         .build()
         .map_err(|e| e.to_string())?;
+    // A Lens app is an app window to the person: maximised over a Dock, it hides an "overlap"
+    // Dock like any other app (app/watcher.rs leaves Lens's own windows out unless registered).
+    {
+        use crate::app::fastwin::FastWin as _;
+        let hwnd = win.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0);
+        crate::app::watcher::set_own_app_window(hwnd, true);
+        win.on_window_event(move |e| {
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                crate::app::watcher::set_own_app_window(hwnd, false);
+            }
+        });
+    }
     let _ = win.show();
     let _ = win.set_focus();
     Ok(())
