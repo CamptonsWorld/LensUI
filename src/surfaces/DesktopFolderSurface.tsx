@@ -29,6 +29,16 @@ const DRAG_SLOP = 5;
 /** An Organise run is offered for undo in the drawer's footer for this long. */
 const UNDO_OFFER_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Pure: may a view switch (drawer <-> Organise) still resize the window once its glide-out is
+ * done? Not when the drawer began closing, or closed, meanwhile: the late resize then left the
+ * window at the drawer's size, on top, with only the tab drawn in it. Lens Core reads "open" from
+ * that size, so the tab sat in the wrong place inside an unseen window that took every click.
+ */
+export function maySwitchView(s: { expanded: boolean; closing: boolean }): boolean {
+  return s.expanded && !s.closing;
+}
+
 /** The items in view inside the drawer, in reading order. */
 function flyTargets(root: HTMLElement | null): HTMLElement[] {
   if (!root) return [];
@@ -83,6 +93,8 @@ export const DesktopFolderSurface: React.FC = () => {
     updateConfig({ ...(config as ConfigWithGroups), desktopGroups: next } as LensConfig);
   };
   const [expanded, setExpanded] = useState(false);
+  const expandedRef = useRef(false);
+  expandedRef.current = expanded;
   // "home" is the drawer; "organise" is the wide Organise view.
   const [mode, setMode] = useState<"home" | "organise">("home");
   const [items, setItems] = useState<DItem[]>([]);
@@ -115,6 +127,7 @@ export const DesktopFolderSurface: React.FC = () => {
   // drawer in; closing glides the drawer out first and then shrinks the window around the tab.
   const drawerRef = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
+  const switchingRef = useRef(false);
   const setNativeExpanded = (open: boolean, wide = false) =>
     invoke<[number, number] | null>("set_desktop_folder_expanded_cmd", { expanded: open, wide })
       .then((o) => {
@@ -124,6 +137,9 @@ export const DesktopFolderSurface: React.FC = () => {
   const collapseRef = useRef<() => void>(() => {});
 
   useEffect(() => {
+    // A page that starts over (a reload after a crash) starts as the tab: tell Lens Core, or the
+    // window keeps the drawer's size, on top, around a tab that isn't where it is drawn.
+    void setNativeExpanded(false);
     refresh();
     // A hidden tab (Lens hidden, another app full screen) skips the poll and asks again when shown.
     const timer = window.setInterval(() => !document.hidden && refresh(), 5000);
@@ -189,6 +205,7 @@ export const DesktopFolderSurface: React.FC = () => {
       .catch(quiet)
       .finally(() => {
         closingRef.current = false;
+        switchingRef.current = false;
         setExpanded(false);
         setMode("home");
         void setNativeExpanded(false);
@@ -197,14 +214,18 @@ export const DesktopFolderSurface: React.FC = () => {
   collapseRef.current = collapse;
 
   // Drawer <-> Organise: glide the panel out, resize the window in one step, glide the new view in.
-  const switchingRef = useRef(false);
   const switchMode = (next: "home" | "organise") => {
     if (switchingRef.current || next === mode) return;
     switchingRef.current = true;
     void glideOut(drawerRef.current, { scale: 0.98, opacity: 0 }, { duration: "fast" })
-      .finished.then(() => setNativeExpanded(true, next === "organise"))
-      .then(() => {
+      .finished.then(() => {
+        // Closed, or closing, while the view glided out: the drawer's close owns the window now.
+        if (!maySwitchView({ expanded: expandedRef.current, closing: closingRef.current })) return false;
+        return setNativeExpanded(true, next === "organise").then(() => true);
+      })
+      .then((go) => {
         switchingRef.current = false;
+        if (!go || !maySwitchView({ expanded: expandedRef.current, closing: closingRef.current })) return;
         setMode(next);
         if (next === "home") refreshHistory();
       });
