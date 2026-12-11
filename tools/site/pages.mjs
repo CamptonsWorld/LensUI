@@ -548,7 +548,16 @@ function appTile(id, c, m = {}) {
 </article>`;
 }
 
-export function download({ log, stars = null }) {
+/** The two SmartScreen screens a first-time installer sees, drawn (not a screenshot), step marks on what to click.
+ *  Also rendered to docs/media/install-smartscreen.png for the GitHub release notes (tools/site/install-shot.mjs). */
+export const smartscreenSteps = (file = "Lens.UI_x64-setup.exe") => `<ol class="ss-steps">
+  <li class="ss-step"><p class="ss-n"><span>1</span><em>Choose <b>More info</b></em></p>
+    <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p><u class="ss-hit">More info</u></p><div class="ss-btns"><span class="ss-b">Don't run</span></div></div></li>
+  <li class="ss-step"><p class="ss-n"><span>2</span><em>Choose <b>Run anyway</b></em></p>
+    <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p class="ss-meta">App: ${esc(file)}<br>Publisher: Unknown publisher</p><div class="ss-btns"><span class="ss-b ss-hit">Run anyway</span><span class="ss-b">Don't run</span></div></div></li>
+</ol>`;
+
+export function download({ log, stars = null, release = null }) {
   return `
 <section class="hero dl-hero" aria-labelledby="dl-h">
   <div class="inner">
@@ -562,7 +571,7 @@ export function download({ log, stars = null }) {
     <div class="platforms">
       <article class="plat on">
         <div class="plat-h">${OS_ICON.windows}<h3>Windows 10 &amp; 11</h3><span class="tag ok">Beta</span></div>
-        <p>Windows 10 (1809 or newer) or 11. <a class="btn small" href="${REPO}/releases">Installer on GitHub Releases</a> (from 0.3.0). The installers are not yet code-signed, so SmartScreen warns the first time: choose <b>More info › Run anyway</b>. Updates are signed.</p>
+        <p>Windows 10 (1809 or newer) or 11. <a class="btn small" href="${release?.url ?? `${REPO}/releases`}">${release ? `Get ${esc(release.tag)} on GitHub` : "Installer on GitHub Releases"}</a> Windows may ask once before it runs: <a href="#install">see how to install</a>. Updates are signed.</p>
         <p>To build from source you need <a href="https://www.rust-lang.org/tools/install">Rust</a> and <a href="https://bun.sh">Bun</a>.</p>
         <pre><code>git clone ${REPO.toLowerCase()}
 cd lensui
@@ -587,6 +596,20 @@ bun run tauri dev</code></pre>
       <tr><td>Theme files (<code>.lenstheme</code>)</td><td>Import and export</td><td colspan="2">Plain JSON you can keep and share; nothing reads them there yet</td></tr>
       <tr><td>This website's live demo and Theme lab</td><td colspan="3">Any modern browser</td></tr>
     </tbody></table></div>
+  </div>
+</section>
+<section id="install" class="sec tight" aria-labelledby="in-h">
+  <div class="inner">
+    <div class="head"><h2 id="in-h">Installing on Windows</h2><p>The first time you run the installer, Windows may show a blue “Windows protected your PC” screen. Two clicks and it carries on.</p></div>
+    ${smartscreenSteps(release?.file)}
+    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. We're signing Lens through Microsoft's Azure Artifact Signing, so this screen should show up less as more people install it.</p>
+    <div class="in-check">
+      <h3>Check your download <span class="fine">(optional)</span></h3>
+      ${release?.sha ? `<p>The SHA-256 of <code>${esc(release.file)}</code> (${esc(release.tag)}):</p>
+      <div class="in-hash"><code id="in-sha">${release.sha}</code><button type="button" class="btn small" data-copy="#in-sha">Copy</button></div>
+      <p>In PowerShell, in the folder you saved it to, run <code>Get-FileHash .\\${esc(release.file)}</code>. The Hash it prints should match, ignoring upper and lower case.${release.sums ? ` Every file's checksum is in <a href="${release.sums}">SHA256SUMS.txt</a>.` : ""}</p>`
+      : `<p>Each release lists a SHA-256 checksum for every file in <code>SHA256SUMS.txt</code>, next to the installer on <a href="${REPO}/releases">GitHub Releases</a>. In PowerShell, run <code>Get-FileHash</code> on the installer and compare the two, ignoring upper and lower case.</p>`}
+    </div>
   </div>
 </section>
 <section id="releases" class="sec tight" aria-labelledby="rel-h">

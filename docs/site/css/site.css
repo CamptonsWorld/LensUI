@@ -1610,3 +1610,26 @@ button.mini, a.mini { cursor: pointer; }
   .ft-layout { gap: 12px; padding-top: 20px; }
   .ft, .ft-head { scroll-margin-top: 30px; }
 }
+
+/* ---- download.html: installing on Windows (SmartScreen steps, checksum) ---- */
+.ss-steps { list-style: none; padding: 0; margin: 22px 0 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ss-n { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 0.95rem; color: var(--fg-2); }
+.ss-n span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); color: var(--bg); font: 700 0.78rem var(--sans); }
+.ss-n em { font-style: normal; }
+.ss-n b { color: var(--fg); }
+.ss-win { position: relative; padding: 22px 22px 18px; border-radius: 12px; background: #0b5cad; color: #fff; font: 0.84rem/1.45 "Segoe UI", var(--sans); box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 24px 60px -28px rgb(0 0 0 / .6); min-height: 220px; display: flex; flex-direction: column; }
+.ss-win p { margin: 0 0 12px; color: rgb(255 255 255 / .92); }
+.ss-win .ss-t { font-size: 1.25rem; font-weight: 300; color: #fff; margin-bottom: 14px; }
+.ss-win u { color: #fff; }
+.ss-meta { font-size: 0.8rem; }
+.ss-btns { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+.ss-b { padding: 5px 18px; border: 1px solid rgb(255 255 255 / .85); font-size: 0.8rem; }
+.ss-hit { outline: 2.5px solid #fde047; outline-offset: 4px; border-radius: 3px; }
+.in-why { max-width: 72ch; margin: 0 0 22px; }
+.in-check { padding: 16px 18px; border-radius: 14px; background: var(--sunk); max-width: 860px; }
+.in-check h3 { margin: 0 0 8px; font-size: 1rem; }
+.in-check p { margin: 0 0 10px; color: var(--fg-2); font-size: 0.92rem; }
+.in-check p:last-child { margin-bottom: 0; }
+.in-hash { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.in-hash code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.82rem; padding: 8px 10px; border-radius: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 720px) { .ss-steps { grid-template-columns: 1fr; } }
