@@ -282,6 +282,160 @@ mod keeper {
         run(base | CREATE_BREAKAWAY_FROM_JOB).or_else(|_| run(base))
     }
 
+    /// How the launcher got the guardian going.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) enum Started {
+        /// Out of Lens's job (or Lens is in none).
+        BrokeAway,
+        /// Lens's job forbids leaving it (`cargo run`, `tauri dev`, some launchers), so Explorer
+        /// started it: the guardian then belongs to Explorer's job, not Lens's.
+        ThroughExplorer,
+        /// Inside Lens's job: it ends if that job is closed.
+        InsideJob,
+    }
+
+    /// Starts the guardian so that whatever ends Lens does not end it too. A job that kills
+    /// everything in it when it closes (cargo's, for one) would otherwise take the guardian with
+    /// Lens, and nothing would put Windows back.
+    pub(super) fn start_guardian(exe: &std::path::Path, args: &[String]) -> std::io::Result<(u32, Started)> {
+        let base = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
+        let run = |flags: u32| {
+            Command::new(exe).args(args).creation_flags(flags).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+        };
+        if let Ok(c) = run(base | CREATE_BREAKAWAY_FROM_JOB) {
+            return Ok((c.id(), Started::BrokeAway));
+        }
+        if let Some(pid) = spawn_under_shell(exe, args) {
+            return Ok((pid, Started::ThroughExplorer));
+        }
+        run(base).map(|c| (c.id(), Started::InsideJob))
+    }
+
+    /// Starts `exe args` with Explorer as its parent process, so it takes Explorer's job instead
+    /// of this one (PROC_THREAD_ATTRIBUTE_PARENT_PROCESS). None if there is no Explorer or Windows
+    /// refuses.
+    fn spawn_under_shell(exe: &std::path::Path, args: &[String]) -> Option<u32> {
+        use windows::core::{PCWSTR, PWSTR};
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
+        use windows::Win32::System::Threading::{
+            CreateProcessW, DeleteProcThreadAttributeList, InitializeProcThreadAttributeList, OpenProcess,
+            UpdateProcThreadAttribute, EXTENDED_STARTUPINFO_PRESENT, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_CREATE_PROCESS,
+            PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTUPINFOEXW,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
+        const PARENT_PROCESS: usize = 0x0002_0000;
+
+        let mut shell_pid = 0u32;
+        // SAFETY: plain Win32 calls on values this function owns; every handle is closed and the
+        // attribute list freed before returning.
+        unsafe {
+            let shell = GetShellWindow();
+            if shell.0.is_null() {
+                return None;
+            }
+            GetWindowThreadProcessId(shell, Some(&mut shell_pid));
+            if shell_pid == 0 {
+                return None;
+            }
+            let parent: HANDLE = OpenProcess(PROCESS_CREATE_PROCESS, false, shell_pid).ok()?;
+            let mut size = 0usize;
+            let _ = InitializeProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut()), 1, 0, &mut size);
+            let mut buf = vec![0u8; size.max(64)];
+            let list = LPPROC_THREAD_ATTRIBUTE_LIST(buf.as_mut_ptr().cast());
+            let mut pid = None;
+            if InitializeProcThreadAttributeList(list, 1, 0, &mut size).is_ok() {
+                let parent_value = parent;
+                if UpdateProcThreadAttribute(
+                    list,
+                    0,
+                    PARENT_PROCESS,
+                    Some(&parent_value as *const HANDLE as *const std::ffi::c_void),
+                    std::mem::size_of::<HANDLE>(),
+                    None,
+                    None,
+                )
+                .is_ok()
+                {
+                    let mut si = STARTUPINFOEXW::default();
+                    si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+                    si.lpAttributeList = list;
+                    let mut line: Vec<u16> = command_line(exe, args).encode_utf16().chain(std::iter::once(0)).collect();
+                    let app: Vec<u16> = exe.as_os_str().to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+                    let mut pi = PROCESS_INFORMATION::default();
+                    let flags = PROCESS_CREATION_FLAGS(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP) | EXTENDED_STARTUPINFO_PRESENT;
+                    if CreateProcessW(
+                        PCWSTR(app.as_ptr()),
+                        PWSTR(line.as_mut_ptr()),
+                        None,
+                        None,
+                        false,
+                        flags,
+                        None,
+                        PCWSTR::null(),
+                        &si.StartupInfo,
+                        &mut pi,
+                    )
+                    .is_ok()
+                    {
+                        pid = Some(pi.dwProcessId);
+                        let _ = CloseHandle(pi.hThread);
+                        let _ = CloseHandle(pi.hProcess);
+                    }
+                }
+                DeleteProcThreadAttributeList(list);
+            }
+            let _ = CloseHandle(parent);
+            pid
+        }
+    }
+
+    /// `"exe" arg arg`: the guardian's arguments are flags and numbers, never with spaces.
+    pub(super) fn command_line(exe: &std::path::Path, args: &[String]) -> String {
+        let mut s = format!("\"{}\"", exe.display());
+        for a in args {
+            s.push(' ');
+            s.push_str(a);
+        }
+        s
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_guardian_command_line_quotes_the_exe() {
+            let exe = std::path::Path::new(r"C:\Users\a b\lens-guardian.exe");
+            assert_eq!(
+                command_line(exe, &["--lens-guardian".into(), "12".into(), "34".into()]),
+                r#""C:\Users\a b\lens-guardian.exe" --lens-guardian 12 34"#
+            );
+        }
+
+        #[test]
+        fn explorer_can_start_a_program_for_lens() {
+            use windows::Win32::UI::WindowsAndMessaging::GetShellWindow;
+            // SAFETY: a read-only Win32 call.
+            if unsafe { GetShellWindow() }.0.is_null() {
+                return; // no Explorer (CI service session)
+            }
+            let cmd = std::path::PathBuf::from(std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".into()));
+            let pid = spawn_under_shell(&cmd, &["/c".into(), "exit".into()]);
+            assert!(pid.is_some_and(|p| p > 0));
+        }
+
+        #[test]
+        fn the_launcher_tries_to_leave_the_job_before_staying_in_it() {
+            let src = include_str!("mod.rs");
+            let body = &src[src.find("fn start_guardian").unwrap()..src.find("fn spawn_under_shell").unwrap()];
+            let away = body.find("CREATE_BREAKAWAY_FROM_JOB").unwrap();
+            let shell = body.find("spawn_under_shell(").unwrap();
+            let inside = body.find("run(base).map").unwrap();
+            assert!(away < shell && shell < inside);
+            assert!(src.contains("keeper::start_guardian(&exe, &[GUARDIAN_FLAG.into()"));
+        }
+    }
+
     /// The exe the guardian runs from: a copy of this one in the guardian folder (made once per
     /// build), or this exe itself if the copy cannot be made.
     fn guardian_exe() -> PathBuf {
@@ -536,9 +690,20 @@ pub fn early_exit_code() -> Option<i32> {
 #[cfg(windows)]
 fn run_launcher(pid: u32, created: u64) -> i32 {
     let Ok(exe) = std::env::current_exe() else { return 0 };
-    match keeper::spawn_hidden(&exe, &[GUARDIAN_FLAG.into(), pid.to_string(), created.to_string()]) {
+    match keeper::start_guardian(&exe, &[GUARDIAN_FLAG.into(), pid.to_string(), created.to_string()]) {
         // The guardian's pid is the exit code; the launcher ends now so the guardian is nobody's child.
-        Ok(child) => child.id() as i32,
+        Ok((gpid, how)) => {
+            match how {
+                keeper::Started::BrokeAway => {}
+                keeper::Started::ThroughExplorer => log(&format!(
+                    "guardian {gpid} started through Explorer: Lens {pid} runs in a job that would end it with Lens"
+                )),
+                keeper::Started::InsideJob => log(&format!(
+                    "guardian {gpid} shares Lens {pid}'s job and ends if that job is closed; the next Lens puts back what is left"
+                )),
+            }
+            gpid as i32
+        }
         Err(e) => {
             log(&format!("launcher: could not start the guardian: {e}"));
             0
