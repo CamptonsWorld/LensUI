@@ -163,4 +163,4 @@ UI: `src/snip/LiveTextLayer.tsx`. Windows OCR runs on this PC; nothing is sent.
 - Print Screen takeover with and without the "Make Print Screen key yieldable" policy.
 - ffmpeg `gdigrab` recording at 60 fps, mic devices, `WDA_EXCLUDEFROMCAPTURE` keeping the border out of the video (Windows 10 2004+).
 - Scrolling capture in browsers, Office and chat apps (smooth scrolling, lazy-loaded content).
-- Pin click-through and dragging; WebView2 drag-out of the PNG (`DownloadURL`) into Explorer/Discord.
+- Pin click-through and dragging; WebView2 drag-out of the PNG (`DownloadURL`) into Explorer/Discord: with the Select tool (V), or with a frame on, press the image (not a mark) and drag. There is no grip button on the image any more (ORION 2026-12-10).

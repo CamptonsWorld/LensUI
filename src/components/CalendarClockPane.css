@@ -1,0 +1,327 @@
+/* Top Bar clock flyout (CalendarClockPane). Light-scheme colours keep every text at 4.5:1 or more. */
+
+/* Clock header: no card, so the flyout's close button sits in open space, never over it. */
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 36px 0 2px;
+  min-height: 62px;
+}
+
+.cal-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cal-head-time {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--lens-fg);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.cal-head-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+}
+
+.cal-head-zone {
+  font-size: 10.5px;
+  color: var(--lens-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--lens-fg);
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.cal-icon-btn:hover {
+  background: rgb(var(--lens-ink) / 0.1);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+
+.cal-weekday {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--lens-fg-muted);
+  padding: 1px 0 2px;
+}
+
+.cal-day {
+  position: relative;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--lens-fg);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.cal-day:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+}
+
+.cal-day.is-selected {
+  font-weight: 700;
+  background: rgb(var(--lens-ink) / 0.14);
+  border-color: rgb(var(--lens-ink) / 0.28);
+}
+
+.cal-day.is-today {
+  font-weight: 700;
+  background: var(--lens-fg);
+  color: var(--lens-on-fg);
+  border-color: transparent;
+}
+
+.cal-day-dot {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+.cal-day.is-today .cal-day-dot {
+  background: var(--lens-on-fg);
+}
+
+.cal-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+  cursor: pointer;
+}
+
+.cal-link-btn:hover {
+  color: var(--lens-fg);
+  background: rgb(var(--lens-ink) / 0.08);
+}
+
+.cal-field {
+  height: 30px;
+  background: var(--lens-pack-base, #0d0d10);
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  border-radius: 7px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: var(--lens-fg);
+  outline: none;
+}
+
+.cal-field::placeholder {
+  color: var(--lens-fg-muted);
+}
+
+.cal-field:focus-visible {
+  border-color: var(--lens-focus-ring, var(--lens-accent));
+}
+
+/* Wide enough for "04:00 PM" and the clock button; the picker's icon follows the scheme. */
+.cal-time {
+  flex: none;
+  width: 108px;
+  padding: 0 4px 0 8px;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-scheme="light"] .cal-time {
+  color-scheme: light;
+}
+
+.cal-add {
+  flex: none;
+  width: 32px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--lens-fg);
+  color: var(--lens-on-fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cal-add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cal-empty {
+  font-size: 11px;
+  color: var(--lens-fg-muted);
+}
+
+.cal-ev {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgb(var(--lens-ink) / 0.04);
+}
+
+.cal-ev-check {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid rgb(var(--lens-ink) / 0.32);
+  display: grid;
+  place-items: center;
+  color: #052e1c;
+  cursor: pointer;
+}
+
+.cal-ev-check[aria-checked="true"] {
+  background: #34d399;
+  border-color: #34d399;
+}
+
+.cal-ev-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-ev-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--lens-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-ev.is-done .cal-ev-title {
+  color: var(--lens-fg-muted);
+  text-decoration: line-through;
+}
+
+.cal-ev-delete {
+  color: var(--lens-fg-muted);
+  padding: 3px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cal-ev-delete:hover {
+  color: var(--lens-fg);
+  background: rgb(var(--lens-ink) / 0.1);
+}
+
+.cal-timer {
+  font-size: 16px;
+  font-weight: 700;
+  color: #34d399;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-timer-btn {
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cal-timer-btn.is-primary {
+  background: var(--lens-fg);
+  color: var(--lens-on-fg);
+}
+
+.cal-timer-btn.is-quiet {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+
+.cal-timer-btn.is-quiet:hover {
+  background: rgb(var(--lens-ink) / 0.14);
+}
+
+.cal-zones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cal-zone {
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgb(var(--lens-ink) / 0.04);
+  text-align: center;
+}
+
+.cal-zone-city {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--lens-fg-muted);
+}
+
+.cal-zone-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-bell-on {
+  color: #60a5fa;
+}
+
+:root[data-scheme="light"] .cal-day-dot {
+  background: #b45309;
+}
+:root[data-scheme="light"] .cal-day.is-today .cal-day-dot {
+  background: var(--lens-on-fg);
+}
+:root[data-scheme="light"] .cal-ev-time {
+  color: #92400e;
+}
+:root[data-scheme="light"] .cal-timer {
+  color: #047857;
+}
+:root[data-scheme="light"] .cal-bell-on {
+  color: #1d4ed8;
+}

@@ -5,6 +5,7 @@ import { magicOpenFor } from "../magic/contract";
 import { emit, listen } from "@tauri-apps/api/event";
 import { Bell, Calendar, Music, Timer, Monitor, Sparkles, RotateCw, X } from "lucide-react";
 import { useLensState } from "../hooks/useLensState";
+import { useCalendarAlarms } from "../hooks/useCalendarAlarms";
 import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
 import { dndBlocks, keepWindowFor } from "./surfaceRules";
@@ -58,6 +59,8 @@ function CategoryIcon({ category }: { category: string }) {
 }
 
 export const NotificationOverlaySurface: React.FC = () => {
+  // Calendar reminders and the Focus timer pop up from here: this window always runs.
+  useCalendarAlarms();
   useLensState();
   const [items, setItems] = useState<LensNotification[]>([]);
   const hoveredRef = useRef<Set<string>>(new Set());

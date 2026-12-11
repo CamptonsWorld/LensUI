@@ -575,6 +575,94 @@ pub fn default_backup_path() -> PathBuf {
     ))
 }
 
+// ---------------------------------------------------------------- automatic backups
+
+/// Automatic backups live in `%APPDATA%\LensUI\backups\auto` (docs/FAILSAFE.md §12).
+pub const AUTO_BACKUP_DIR: &str = "auto";
+/// How many automatic backups are kept; the oldest go first.
+pub const AUTO_BACKUP_KEEP: usize = 7;
+
+/// `auto-YYYY-MM-DD-HHMM-v<version>.lensbackup` (UTC), so names sort oldest to newest.
+pub fn auto_backup_name(now_secs: u64, version: &str) -> String {
+    let (y, mo, d, h, mi, _) = civil_from_unix(now_secs as i64);
+    let version: String = version.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')).take(32).collect();
+    format!("auto-{:04}-{:02}-{:02}-{:02}{:02}-v{}.{}", y, mo, d, h, mi, version, BACKUP_EXT)
+}
+
+/// (day "YYYY-MM-DD", version) of an automatic backup's file name; None for any other file.
+fn parse_auto_name(name: &str) -> Option<(&str, &str)> {
+    let rest = name.strip_prefix("auto-")?.strip_suffix(&format!(".{}", BACKUP_EXT))?;
+    // "YYYY-MM-DD-HHMM" is 15 characters, then "-v".
+    if rest.len() < 18 || !rest.is_char_boundary(15) {
+        return None;
+    }
+    let (stamp, tail) = rest.split_at(15);
+    let version = tail.strip_prefix("-v")?;
+    let ok = stamp.bytes().enumerate().all(|(i, b)| if matches!(i, 4 | 7 | 10) { b == b'-' } else { b.is_ascii_digit() });
+    if !ok || version.is_empty() {
+        return None;
+    }
+    Some((&stamp[..10], version))
+}
+
+/// Pure: one automatic backup a day, plus one whenever Lens starts as a new version (so the
+/// settings from before an update are always there to go back to).
+pub fn auto_backup_due(existing: &[String], now_secs: u64, version: &str) -> bool {
+    let today = auto_backup_name(now_secs, version);
+    let Some((today_day, this_version)) = parse_auto_name(&today) else { return true };
+    let mut autos: Vec<(&str, &str, &String)> =
+        existing.iter().filter_map(|n| parse_auto_name(n).map(|(d, v)| (d, v, n))).collect();
+    autos.sort_by(|a, b| a.2.cmp(b.2));
+    match autos.last() {
+        None => true,
+        Some((day, v, _)) => *day != today_day || *v != this_version,
+    }
+}
+
+/// Pure: the automatic backups to delete so only the newest `keep` stay. Other files are never named.
+pub fn auto_backups_to_prune(existing: &[String], keep: usize) -> Vec<String> {
+    let mut autos: Vec<&String> = existing.iter().filter(|n| parse_auto_name(n).is_some()).collect();
+    autos.sort();
+    let extra = autos.len().saturating_sub(keep);
+    autos.into_iter().take(extra).cloned().collect()
+}
+
+/// The newest automatic backup in `dir`, if there is one.
+pub fn latest_auto_backup(dir: &Path) -> Option<PathBuf> {
+    let auto = dir.join("backups").join(AUTO_BACKUP_DIR);
+    fs::read_dir(&auto)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| parse_auto_name(n).is_some())
+        .max()
+        .map(|n| auto.join(n))
+}
+
+/// Writes today's automatic backup of `dir` (normally %APPDATA%\LensUI) when one is due, then
+/// keeps only the newest seven. Settings only: never training data, never agents.json, and secrets
+/// are scrubbed as in every backup. Returns the new file, or None when nothing was due.
+pub fn run_auto_backup(dir: &Path, version: &str) -> Result<Option<PathBuf>, String> {
+    if !dir.join("config.json").is_file() {
+        return Ok(None); // Nothing to keep yet (first run).
+    }
+    let auto = dir.join("backups").join(AUTO_BACKUP_DIR);
+    let names: Vec<String> = fs::read_dir(&auto)
+        .map(|rd| rd.filter_map(|e| e.ok()).filter_map(|e| e.file_name().into_string().ok()).collect())
+        .unwrap_or_default();
+    let now = now_ms() / 1000;
+    if !auto_backup_due(&names, now, version) {
+        return Ok(None);
+    }
+    let (path, _) = export_backup_to(dir, &auto.join(auto_backup_name(now, version)), false)?;
+    let mut all = names;
+    all.push(path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string());
+    for old in auto_backups_to_prune(&all, AUTO_BACKUP_KEEP) {
+        let _ = fs::remove_file(auto.join(old));
+    }
+    Ok(Some(path))
+}
+
 /// Unix seconds -> (year, month, day, hour, minute, second) in UTC. (Howard Hinnant's algorithm.)
 pub fn civil_from_unix(t: i64) -> (i64, u32, u32, u32, u32, u32) {
     let days = t.div_euclid(86_400);

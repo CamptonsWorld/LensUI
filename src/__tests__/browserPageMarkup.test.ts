@@ -89,6 +89,16 @@ describe("Lens markup in a page", () => {
     expect(() => built('<div><script>alert(1)</script></div>')).toThrow();
     expect(() => built('<iframe src="https://example.com"></iframe>')).toThrow();
     expect(built('<button onclick="steal()" ONLOAD="x" data-id="a">A</button>')).toBe('button[data-id="a"]("A")');
+    // No script URL in a link or an SVG link, however it's spelled; no SVG animation that could set one.
+    expect(built('<a href="javascript:steal()">A</a>')).toBe('a("A")');
+    expect(built('<a href=" JaVa&#x09;Script:steal()">A</a>')).toBe('a("A")');
+    expect(built('<a href="https://lensdesktop.com" target="_blank">A</a>')).toBe('a[href="https://lensdesktop.com" target="_blank"]("A")');
+    expect(built('<svg><a xlink:href="javascript:x()"><text>t</text></a></svg>')).toBe('svg:svg(svg:a(svg:text("t")))');
+    expect(built('<img src="data:image/png;base64,AAAA" alt="">')).toBe('img[src="data:image/png;base64,AAAA" alt=""]()');
+    expect(built('<a href="data:text/html,&lt;script&gt;">A</a>')).toBe('a("A")');
+    expect(() => built('<svg><a><animate attributeName="href" to="javascript:x()"/></a></svg>')).toThrow();
+    expect(() => built('<svg><set attributeName="href" to="javascript:x()"/></svg>')).toThrow();
+    expect(() => built('<svg><foreignObject><div>x</div></foreignObject></svg>')).toThrow();
   });
 
   test("fill replaces what was there", () => {

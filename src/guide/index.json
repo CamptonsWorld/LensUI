@@ -12415,6 +12415,23 @@
    "source": "docs/FAILSAFE.md"
   },
   {
+   "id": "doc.failsafe.14",
+   "kind": "doc",
+   "title": "Failsafe engineering: 12. Automatic settings backups",
+   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (settings, window rules, themes, cursors; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written on the very first run, before a config.json exists. A failure is logged and never stops Lens.",
+   "path": [
+    "Docs",
+    "Failsafe engineering",
+    "12. Automatic settings backups"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FAILSAFE.md",
+    "heading": "12. Automatic settings backups"
+   },
+   "source": "docs/FAILSAFE.md"
+  },
+  {
    "id": "doc.feeds.0",
    "kind": "doc",
    "title": "Lens Feeds",
@@ -18379,7 +18396,7 @@
    "id": "doc.themes-audit.9",
    "kind": "doc",
    "title": "Theme audit: Like Midnight (4)",
-   "text": "Pack Distance from the featured look Its closest pack overall --- --- --- Daltonized Dark 0.37 GitHub Dark (0.14) GitHub Dark 0.48 Daltonized Dark (0.14) Windows Mesh 0.50 Daltonized Dark (0.46) Claude Midnight 0.74 Claude Dark Brand (0.59)",
+   "text": "Pack Distance from the featured look Its closest pack overall --- --- --- Daltonized Dark 0.37 GitHub Dark (0.14) GitHub Dark 0.48 Daltonized Dark (0.14) Windows Mesh 0.53 Daltonized Dark (0.46) Claude Midnight 0.74 Claude Dark Brand (0.59)",
    "path": [
     "Docs",
     "Theme audit",

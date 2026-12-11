@@ -11,6 +11,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
+### Added
+- **Your settings are backed up by themselves.** Once a day, and whenever Lens starts as a new
+  version, Lens saves a backup of your settings to `%APPDATA%\LensUI\backups\auto`. The newest
+  seven are kept. In Settings, Backup and restore has **Use the newest** to go back to one.
+
 ### Fixed
 - **A clean start at sign-in.** While "Start Lens?" is on screen nothing else of Lens runs: no
   hooks, keys, tray icon, wallpaper or services, only the Dock and Top Bar loading out of sight.
@@ -24,6 +29,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   asks before starting with Windows, and that Lens Browser brings your sign-ins along.
 - **No second ask after an update.** Restart to update at a sign-in start brings the new Lens
   straight up.
+- **Windows Mesh uses Windows-style window buttons** (minimise, maximise, close on the right),
+  not the coloured Mac circles.
+- **Lens's own buttons inside web pages can't carry a script link.** Links built by Lens refuse
+  `javascript:` and similar addresses, and SVG animation that could set one.
 - **Your taskbar comes back out of auto-hide after a crash.** When Lens died and started again,
   the new Lens could take Lens's own auto-hide for yours and keep the taskbar hidden for good.
   Lens now marks the auto-hide it turns on, every way back turns it off, and a PC already caught
