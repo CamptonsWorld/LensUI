@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ownDropEvents } from "../dock/hooks/useFileDrop";
+import { ownDropEvents } from "../dock/hooks/dropTarget";
 
 describe("Dock file drop", () => {
   test("listens for its own window's drag events only", () => {

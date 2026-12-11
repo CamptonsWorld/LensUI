@@ -7,16 +7,7 @@ import { listen, type Options } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { logFail } from "../../failsafe/calls";
 import type { DragDropPayload } from "../model";
-
-/**
- * Listen options for this window's own drag events. A bare `listen` hears every Lens window's
- * (its target is "any"): a file dropped on Settings, the Launcher or another display's Dock was
- * measured against this page too, and opened with whichever icon sat at the same spot here, once
- * per Dock. Tauri sends a window's drag events to its webview, so that is the target.
- */
-export function ownDropEvents(label: string): Options {
-  return { target: { kind: "WebviewWindow", label } };
-}
+import { ownDropEvents } from "./dropTarget";
 
 /** Returns the Dock item under a file drag (its `data-dock-drag-key`), or null. */
 export function useFileDrop(fileDropOn: boolean): string | null {
