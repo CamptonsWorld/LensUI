@@ -189,35 +189,6 @@
   from { opacity: 0.8; transform: scale(0.8); }
   to { opacity: 0; transform: scale(1.5); }
 }
-.wiz-chips {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-.wiz-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--lens-border);
-  background: rgb(var(--lens-ink) / 0.05);
-  font-size: 14px;
-  font-weight: 600;
-  animation: wiz-pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
-}
-.wiz-chip svg {
-  color: var(--lens-accent);
-}
-.wiz-chip[data-i="1"] { animation-delay: 380ms; }
-.wiz-chip[data-i="2"] { animation-delay: 460ms; }
-.wiz-chip[data-i="3"] { animation-delay: 540ms; }
-.wiz-chip[data-i="0"] { animation-delay: 300ms; }
 
 /* Wide slides: Dock, Colours, Your apps, Extras, Done */
 .wiz-full .wiz-dock-grid {
@@ -851,4 +822,3 @@ button.wiz-map-card:hover {
 
 /* A light beta mark on Welcome. */
 .wiz-beta { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-accent); background: color-mix(in srgb, var(--lens-accent) 14%, transparent); }
-.wiz-beta-note { opacity: 0.75; font-size: 12.5px; }

@@ -11,6 +11,7 @@ import { applyPatch } from "../../../src/hooks/configPatch";
 import { STARTER_PETS } from "../../../src/pets/art/starters";
 import { synthHand } from "../../../src/gestures/classify";
 import { DEFAULT_VOICE_CONFIG } from "../../../src/voice/contract";
+import { version as LENS_VERSION } from "../../../package.json";
 const params = new URLSearchParams(location.search);
 const preset = params.get("preset") || "obsidian";
 const W = (globalThis as any);
@@ -457,12 +458,14 @@ const handlers: Record<string, (a: any) => any> = {
   get_training_stats_cmd: () => ({ pairCount: 0, filePath: "", fileSizeBytes: 0, recentPairs: [], macros: [] }),
   get_windhawk_status_cmd: () => ({ installed: false, exePath: null, modSourcePath: "", modInstalledInWindhawk: false }),
   // Lens setup scenes: ?setup=first shows the first-launch setup, ?setup=update the "What's new" path.
+  // First run and the steady state report this checkout's own version (package.json); "What's new"
+  // keeps the 0.4.0 → 0.5.0 step its notes are written for.
   setup_status_cmd: () =>
     params.get("setup") === "first"
-      ? { version: "0.5.0", seenVersion: "", onboardingCompleted: false, forced: false }
+      ? { version: LENS_VERSION, seenVersion: "", onboardingCompleted: false, forced: false }
       : params.get("setup") === "update"
         ? { version: "0.5.0", seenVersion: "0.4.0", onboardingCompleted: true, forced: false }
-        : { version: "0.5.0", seenVersion: "0.5.0", onboardingCompleted: true, forced: false },
+        : { version: LENS_VERSION, seenVersion: LENS_VERSION, onboardingCompleted: true, forced: false },
 };
 // Magic Dashboard (docs/plans/MAGIC_WAVES.md, wave M1): the window's commands, and with
 // ?dashdata=1 a little clearly-invented local data for its lanes (Messages, Feeds, Shelf and

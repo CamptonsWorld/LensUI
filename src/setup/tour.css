@@ -155,8 +155,40 @@
 }
 
 /* ── Welcome ────────────────────────────────────────────────────────────────────────────── */
+/* Four groups (orb, hello, the two ways through, one quiet line) in a centred column, with the
+   same room between each. */
 .wiz-full .tour-hello {
+  gap: 32px;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.tour-hello .tour-orb-big {
+  width: 112px;
+  height: 112px;
+}
+.tour-hello-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 14px;
+}
+.tour-hello-head .wiz-h1,
+.tour-hello-head .wiz-lead {
+  margin: 0;
+}
+.tour-hello .wiz-lead {
+  max-width: 520px;
+}
+.tour-hello .tour-path {
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tour-hello-fine {
+  max-width: 460px;
+  font-size: 12px;
+  line-height: 18px;
+  opacity: 0.7;
 }
 .tour-installed {
   align-self: center;
@@ -1726,6 +1758,13 @@
     width: 200px;
     height: 200px;
   }
+  .tour-hello .tour-orb-big {
+    width: 136px;
+    height: 136px;
+  }
+  .wiz-full .tour-hello {
+    gap: 36px;
+  }
   .tour-orb-small {
     width: 88px;
     height: 88px;
@@ -2080,7 +2119,7 @@
   inset: 0;
   border-radius: inherit;
   background: rgb(var(--lens-ink) / 0.55);
-  transform: scaleX(var(--tab-fill, 0));
+  transform: scaleX(0);
   transform-origin: left center;
   transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -2088,6 +2127,15 @@
   background: rgb(var(--lens-ink) / 0.3);
   transform: scaleY(1.5);
 }
+/* How full each bar is, in eighths (data-fill, SetupWizard). */
+.tour-tab[data-fill="1"] .tour-tab-bar::after { transform: scaleX(0.125); }
+.tour-tab[data-fill="2"] .tour-tab-bar::after { transform: scaleX(0.25); }
+.tour-tab[data-fill="3"] .tour-tab-bar::after { transform: scaleX(0.375); }
+.tour-tab[data-fill="4"] .tour-tab-bar::after { transform: scaleX(0.5); }
+.tour-tab[data-fill="5"] .tour-tab-bar::after { transform: scaleX(0.625); }
+.tour-tab[data-fill="6"] .tour-tab-bar::after { transform: scaleX(0.75); }
+.tour-tab[data-fill="7"] .tour-tab-bar::after { transform: scaleX(0.875); }
+.tour-tab[data-fill="8"] .tour-tab-bar::after { transform: scaleX(1); }
 /* The current step fills in white (dark ink on light packs). */
 .tour-tab.is-now .tour-tab-bar::after {
   background: #fff;

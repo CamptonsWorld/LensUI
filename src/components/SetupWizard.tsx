@@ -16,13 +16,7 @@ import {
   Compass,
   FileText,
   HelpCircle,
-  KeyRound,
-  Image as ImageIcon,
-  LayoutGrid,
   Monitor,
-  Music2,
-  Palette,
-  PanelBottom,
   Search,
   Settings2,
   ShieldCheck,
@@ -635,54 +629,33 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
       <div className="wiz-stage" ref={stageRef}>
         {page === "welcome" && (
+          // Four groups with even room between them: the orb, the hello, the two ways through, one
+          // quiet line. What setup covers is in the path cards, not a row of chips.
           <div className="wiz-slide wiz-hello tour-hello">
             <RainbowOrb />
-            <div className="tour-installed">
-              <Check size={13} strokeWidth={3} aria-hidden /> Lens {version ? `${version} ` : ""}is installed
-              <span className="wiz-beta">Beta</span>
+            <div className="tour-hello-head">
+              <div className="tour-installed">
+                <Check size={13} strokeWidth={3} aria-hidden /> Lens {version ? `${version} ` : ""}is installed
+                <span className="wiz-beta">Beta</span>
+              </div>
+              {heading("Welcome to Lens", true)}
+              <p className="wiz-lead">Let's make Windows yours. Pick what you like and skip the rest. Nothing changes until you press Finish.</p>
             </div>
-            {heading("Welcome to Lens", true)}
-            <p className="wiz-lead">
-              Let's make Windows yours. See how Lens works, build your Dock in your colours, set up your browser, then choose the rest. Skip anything. Nothing changes until you press
-              Finish.
-            </p>
-            <p className="wiz-sub wiz-beta-note">Lens is in beta, so a few things may still change. Tell us what breaks from Settings › Help &amp; Feedback.</p>
             <div className="tour-path" role="radiogroup" aria-label="How much to see">
               <button data-weight="medium" type="button" role="radio" aria-checked={tour} className={`tour-path-btn ${tour ? "is-on" : ""}`} onClick={() => setTour(true)}>
                 <span className="tour-path-title">
                   <Sparkles size={15} aria-hidden /> The full tour
                 </span>
-                <span className="tour-path-desc">Everything below, plus a try of Lens Music and AI. About 3 minutes.</span>
+                <span className="tour-path-desc">Everything, plus a try of Lens Music and AI. About 3 minutes.</span>
               </button>
               <button data-weight="medium" type="button" role="radio" aria-checked={!tour} className={`tour-path-btn ${!tour ? "is-on" : ""}`} onClick={() => setTour(false)}>
                 <span className="tour-path-title">
                   <ArrowRight size={15} aria-hidden /> Quick setup
                 </span>
-                <span className="tour-path-desc">Only the choices: your Dock and colours, your browser, apps and features. About 90 seconds.</span>
+                <span className="tour-path-desc">Just the choices. About 90 seconds.</span>
               </button>
             </div>
-            <ul className="wiz-chips" aria-label="What's next">
-              {[
-                { Icon: PanelBottom, t: "Dock" },
-                { Icon: Palette, t: "Colours" },
-                { Icon: ImageIcon, t: "Live wallpapers" },
-                { Icon: Monitor, t: "Top Bar & Search" },
-                { Icon: Sparkles, t: "Widgets" },
-                { Icon: Compass, t: "Lens Browser" },
-                { Icon: LayoutGrid, t: "Lens Apps" },
-                { Icon: Music2, t: "Lens Music", tourOnly: true },
-                { Icon: WandSparkles, t: "AI, if you want it", tourOnly: true },
-                { Icon: KeyRound, t: "Gestures, voice and more" },
-              ]
-                .filter((c) => tour || !("tourOnly" in c))
-                .map(({ Icon, t }, i) => (
-                  <li key={t} className="wiz-chip" data-i={i}>
-                    <Icon size={16} aria-hidden />
-                    {t}
-                  </li>
-                ))}
-            </ul>
-            <p className="wiz-fine">Esc skips setup. Alt+← and Alt+→ change slide. Everything here is in Settings later.</p>
+            <p className="wiz-fine tour-hello-fine">Lens is in beta. Everything here is in Settings later. Tell us what breaks from Settings › Help &amp; Feedback.</p>
           </div>
         )}
 
@@ -1164,9 +1137,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             {pages.map((p, i) => (
               <li key={p} className="tour-tab-item">
                 {/* Each bar fills like a progress bar: done ones are full, the current one fills to how
-                    far you are on it (Build your Dock a step at a time), later ones are empty. */}
+                    far you are on it (Build your Dock a step at a time, in eighths), later ones are empty. */}
                 <button
-                  style={{ "--tab-fill": i < index ? 1 : i > index ? 0 : p === "desktop" ? (studioAt + 1) / STUDIO_STEPS.length : 1 } as React.CSSProperties}
+                  data-fill={i < index ? 8 : i > index ? 0 : p === "desktop" ? Math.round(((studioAt + 1) / STUDIO_STEPS.length) * 8) : 8}
                   data-weight="light"
                   type="button"
                   className={`tour-tab ${i === index ? "is-now" : i < index ? "is-done" : ""}`}
