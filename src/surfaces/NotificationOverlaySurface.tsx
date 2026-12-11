@@ -7,6 +7,7 @@ import { Bell, Calendar, Music, Timer, Monitor, Sparkles, RotateCw, X } from "lu
 import { useLensState } from "../hooks/useLensState";
 import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
+import { dndBlocks, keepWindowFor } from "./surfaceRules";
 
 interface LensNotification {
   id: string;
@@ -34,6 +35,8 @@ function runAction(id: string) {
 /** Plain toasts leave after 5.5 s; a question waits longer for an answer. */
 export const TOAST_MS = 5500;
 export const QUESTION_MS = 20000;
+
+
 
 function CategoryIcon({ category }: { category: string }) {
   switch (category) {
@@ -88,9 +91,15 @@ export const NotificationOverlaySurface: React.FC = () => {
       category?: string;
       actions?: NotificationAction[];
     }>("lens://notification", (e) => {
-      const dnd = localStorage.getItem("lens_dnd") === "1";
-      if (dnd && e.payload.category !== "timer") {
-        void hideSurface("notifications");
+      let dnd = false;
+      try {
+        dnd = localStorage.getItem("lens_dnd") === "1";
+      } catch {
+        // storage blocked: Do not disturb can't be read, so the notification shows
+      }
+      if (dndBlocks(dnd, e.payload.category)) {
+        // A timer's toast may be up (it shows through Do not disturb): it keeps its window.
+        if (!keepWindowFor(shownRef.current.length)) void hideSurface("notifications");
         return;
       }
       const n: LensNotification = {
@@ -104,6 +113,9 @@ export const NotificationOverlaySurface: React.FC = () => {
       };
 
       setItems((prev) => {
+        // A toast pushed out under the pointer gets no mouseleave: forget its hover, or its
+        // "still hovered?" check ticks for good.
+        for (const old of prev.slice(0, -3)) hoveredRef.current.delete(old.id);
         const next = [...prev.slice(-3), n];
         shownRef.current = next;
         return next;

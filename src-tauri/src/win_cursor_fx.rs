@@ -82,6 +82,13 @@ impl FxSettings {
         self.keystrokes || self.spotlight
     }
 
+    /// Some effect draws where the pointer is as it moves (a trail, or the spotlight's circle).
+    /// Click rings, the locator and the key chips carry their own position, so they need no
+    /// frame for a plain move.
+    pub fn follows_pointer(&self) -> bool {
+        self.glow_trail || self.comet_trail || self.spotlight
+    }
+
     pub fn to_json(&self) -> String {
         json_write(&[
             ("ripples".into(), JVal::Bool(self.ripples)),
@@ -540,6 +547,13 @@ pub fn build_frame(
         f.keys.drain(..f.keys.len() - 8);
     }
     f
+}
+
+/// Whether the overlay needs a frame now. A plain move only counts when an effect follows the
+/// pointer: with only click rings, shake-to-find or the key chips on, moving the mouse used to
+/// send a frame to the overlay (and redraw it) at the screen's refresh rate for nothing. Pure.
+pub fn frame_due(s: &FxSettings, moved: bool, has_events: bool, shake: bool) -> bool {
+    has_events || shake || (moved && s.follows_pointer())
 }
 
 // =============================================================================================
@@ -1073,7 +1087,12 @@ mod platform {
             if moved && s.shake_to_find && shake.feed(now, pos.0) {
                 shake_hit = true;
             }
-            if !(moved || !pending.is_empty() || shake_hit) || !throttle.ready(now) {
+            if !frame_due(&s, moved, !pending.is_empty(), shake_hit) {
+                // Seen, not drawn: without this the idle wait above would spin.
+                last_moves = moves;
+                continue;
+            }
+            if !throttle.ready(now) {
                 continue;
             }
             last_moves = moves;
@@ -1322,6 +1341,29 @@ mod tests {
         assert!(is_game_process("r5apex.exe"));
         assert!(!is_game_process("searchhost.exe"));
         assert!(!is_game_process("code.exe"));
+    }
+
+    #[test]
+    fn a_plain_move_only_draws_when_an_effect_follows_the_pointer() {
+        let only = |f: fn(&mut FxSettings)| {
+            let mut s = FxSettings::default();
+            f(&mut s);
+            s
+        };
+        // Click rings, shake-to-find and key chips: a move alone sends nothing.
+        for s in [only(|s| s.ripples = true), only(|s| s.shake_to_find = true), only(|s| s.keystrokes = true)] {
+            assert!(!s.follows_pointer());
+            assert!(!frame_due(&s, true, false, false));
+            // A click, a key or a shake still goes out at once.
+            assert!(frame_due(&s, false, true, false));
+            assert!(frame_due(&s, true, false, true));
+        }
+        // Trails and the spotlight follow the pointer.
+        for s in [only(|s| s.glow_trail = true), only(|s| s.comet_trail = true), only(|s| s.spotlight = true)] {
+            assert!(s.follows_pointer());
+            assert!(frame_due(&s, true, false, false));
+            assert!(!frame_due(&s, false, false, false));
+        }
     }
 
     #[test]

@@ -368,16 +368,18 @@ pub async fn mc_doc(path: String, branch: Option<String>) -> Result<docs::Doc, S
     blocking(move || docs::read(&path, branch.as_deref())).await
 }
 
-#[tauri::command]
+// Off the main thread: lists a folder in the dev checkout.
+#[tauri::command(async)]
 pub fn mc_brain_index() -> Vec<String> {
-    docs::brain_index()
+    crate::blocking::block_here(docs::brain_index)
 }
 
 // ── local Lens ───────────────────────────────────────────────────────────────────────────────
 
-#[tauri::command]
+// Off the main thread: reads lens.log and the crash folder.
+#[tauri::command(async)]
 pub fn mc_local(app: AppHandle) -> Value {
-    local::snapshot(&app)
+    crate::blocking::block_here(|| local::snapshot(&app))
 }
 
 #[tauri::command]
@@ -385,15 +387,15 @@ pub fn mc_log_since(after: u64, limit: Option<usize>) -> Vec<Value> {
     local::log_since(after, limit.unwrap_or(300))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mc_crash(name: String) -> Result<String, String> {
-    local::crash(&name)
+    crate::blocking::block_here(|| local::crash(&name))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mc_state_get(name: String) -> Result<Value, String> {
     super::state_path(&name).ok_or("Unknown state file.")?;
-    Ok(super::read_state(&name))
+    Ok(crate::blocking::block_here(|| super::read_state(&name)))
 }
 
 #[tauri::command]
@@ -401,9 +403,9 @@ pub fn mc_state_set(name: String, value: Value) -> Result<(), String> {
     super::write_state(&name, &value)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mc_audit(limit: Option<usize>) -> Vec<String> {
-    audit::tail(&super::audit_path(), limit.unwrap_or(200).clamp(1, 2000))
+    crate::blocking::block_here(|| audit::tail(&super::audit_path(), limit.unwrap_or(200).clamp(1, 2000)))
 }
 
 // ── writes: plan, then apply ─────────────────────────────────────────────────────────────────

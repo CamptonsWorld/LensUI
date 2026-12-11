@@ -91,6 +91,7 @@ export class BackdropRenderer {
   private pulse = 0;
   private lost = false;
   private disposed = false;
+  private released = false;
   /** Test builds: draw a mask of NaN / Inf look pixels (red) instead of the image. */
   debugNaN = false;
   private readonly opts: RendererOptions;
@@ -447,20 +448,48 @@ export class BackdropRenderer {
     return out;
   }
 
-  dispose(): void {
+  /**
+   * Frees everything this renderer made and, unless `keepContext` is set, gives the GPU context
+   * back at once. A WebView keeps only about 16 live contexts per page and drops the oldest without
+   * asking, so waiting for the canvas to be collected could cost the Lab's live canvas (or the
+   * wallpaper) its context after a few exports or re-opened previews. Keep the context only when
+   * the same canvas may get a new renderer (a context given back can't draw again), and call
+   * `release()` once the canvas is gone.
+   */
+  dispose(opts: { keepContext?: boolean } = {}): void {
     if (this.disposed) return;
     this.disposed = true;
     this.canvas.removeEventListener("webglcontextlost", this.onLostEvt as EventListener);
     this.canvas.removeEventListener("webglcontextrestored", this.onRestoredEvt as EventListener);
     const gl = this.gl;
+    this.state = this.pending = null;
+    this.imageSource = null;
     if (gl.isContextLost()) return;
-    for (const p of this.looks.values()) gl.deleteProgram(p);
-    gl.deleteProgram(this.finish);
+    const drop = (p: WebGLProgram) => {
+      for (const s of (p as WebGLProgram & { _shaders?: WebGLShader[] })._shaders ?? []) gl.deleteShader(s);
+      gl.deleteProgram(p);
+    };
+    for (const p of this.looks.values()) drop(p);
+    drop(this.finish);
+    this.looks.clear();
+    this.uniforms.clear();
     this.freeTarget(this.tA);
     this.freeTarget(this.tB);
     this.freeTarget(this.tS);
+    this.tA = this.tB = this.tS = null;
     gl.deleteTexture(this.lutA);
     gl.deleteTexture(this.lutB);
     gl.deleteTexture(this.image);
+    gl.deleteVertexArray(this.vao);
+    if (!opts.keepContext) this.release();
+  }
+
+  /** Gives the GPU context back (after `dispose({ keepContext: true })`, once the canvas is gone). */
+  release(): void {
+    if (!this.disposed || this.released) return;
+    this.released = true;
+    const gl = this.gl;
+    if (gl.isContextLost()) return;
+    (gl.getExtension("WEBGL_lose_context") as { loseContext?: () => void } | null)?.loseContext?.();
   }
 }

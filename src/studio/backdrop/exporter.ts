@@ -79,8 +79,13 @@ export async function recordVideo(
   if (!mime) throw new Error(opts.format === "mp4" ? "MP4 recording isn't available in this version of Windows' web view. Choose WebM." : "Video recording isn't available here.");
   const c = offscreen(opts.w, opts.h);
   const r = new BackdropRenderer(c, { preserve: true });
-  r.replace(s);
-  r.render(0);
+  try {
+    r.replace(s);
+    r.render(0);
+  } catch (e) {
+    r.dispose();
+    throw e;
+  }
   const stream = c.captureStream(0);
   const track = stream.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: opts.bitrate ?? Math.round(opts.w * opts.h * opts.fps * 0.12) });
