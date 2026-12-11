@@ -93,6 +93,9 @@ impl Ctx {
         for (l, p) in [("Your user folder", &self.home), ("Downloads", &self.downloads), ("Desktop", &self.desktop), ("Pictures", &self.pictures), ("Videos", &self.videos), ("Music", &self.music)] {
             g.add_folder(l, p);
         }
+        if let Some(users) = self.home.parent() {
+            g.add_profile_dir("A user folder", users);
+        }
         g
     }
 }
