@@ -377,6 +377,7 @@ fn progress(id: &str, stage: &str, pct: u8, emit: &Emit) {
 fn run_child(ctl: &JobCtl, mut cmd: std::process::Command, on_stderr: &mut dyn FnMut(&str)) -> Result<String, String> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| format!("Couldn't start the tool: {}", e))?;
+    crate::failsafe::job::adopt(&child); // downloads and transcribing end with Lens
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     if let Ok(mut slot) = ctl.child.lock() {
