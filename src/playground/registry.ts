@@ -1,35 +1,14 @@
 import type { SceneModule } from "./types";
-import { sandScene } from "./scenes/sand";
-import { fluidScene } from "./scenes/fluid";
-import { flowFieldScene } from "./scenes/flowfield";
-import { constellationScene } from "./scenes/constellation";
-import { rainScene } from "./scenes/rain";
-import { auroraScene } from "./scenes/aurora";
-import { starfieldScene } from "./scenes/starfield";
-import { skyClockScene } from "./scenes/skyclock";
-import { ambientModule } from "./ambient/module";
-import { backdropScene } from "../studio/backdrop/scene";
-import { LIVING_SCENES } from "./living/module";
 import { WONDER_SCENES } from "./wonders";
+import { CLASSIC_SCENES } from "./classicScenes";
+
+export { CLASSIC_SCENES };
 
 /** Gallery order: the interactive wallpapers, then playful, then calm. */
 export const SCENES: SceneModule[] = [
   // Interactive wallpapers: GPU scenes that answer the cursor, the clock and the music.
   ...WONDER_SCENES,
-  sandScene,
-  fluidScene,
-  flowFieldScene,
-  constellationScene,
-  auroraScene,
-  rainScene,
-  starfieldScene,
-  skyClockScene,
-  // Theme backdrop: the slow ambient scene matching the active theme pack (docs/AMBIENT.md).
-  ambientModule,
-  // Backdrop Lab looks as a live wallpaper (docs/BACKDROP_LAB.md).
-  backdropScene,
-  // Living Themes: the real sky, Sun and Moon (docs/LIVING_THEMES.md).
-  ...LIVING_SCENES,
+  ...CLASSIC_SCENES,
 ];
 
 export function sceneById(id: string | null | undefined): SceneModule | null {
