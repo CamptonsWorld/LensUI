@@ -11,6 +11,7 @@
 //
 //   node tests/e2e/switch.mjs     (E2E debug build; needs Playwright and Notepad)
 import { spawn, execFileSync } from "node:child_process";
+import { killTestLens } from "./kill-lens.mjs";
 import { readFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { startLens, page, invoke, sleep, lensCount } from "./lens.mjs";
@@ -190,7 +191,7 @@ try {
   else pass("update switch: nothing else opened or closed on screen");
   checkWindowsStayed(sw, "update switch");
 } finally {
-  try { execFileSync("taskkill", ["/F", "/IM", "lens-ui.exe"], { stdio: "ignore" }); } catch {}
+  killTestLens({ tree: false });
   for (const p of pads) { try { process.kill(p.pid); } catch {} }
   for (let i = 0; i < 20 && lensCount() > 0; i++) await sleep(250);
 }

@@ -32,6 +32,7 @@
 // Env: LENS_EXE, E2E_CDP_PORT, FAILSAFE_ONLY=<id,id>, FAILSAFE_RUN=1 (needed outside CI).
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
+import { killTestLens } from "./kill-lens.mjs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 
@@ -67,7 +68,7 @@ const lensProcessCount = () => Number(ps("(Get-Process lens-ui -ErrorAction Sile
 
 function killLens() {
   try {
-    execFileSync("taskkill", ["/IM", "lens-ui.exe", "/T", "/F"], { stdio: "ignore" });
+    killTestLens();
   } catch {}
 }
 

@@ -140,6 +140,9 @@ if ($running.Count -and -not $KeepRunning) {
     Say "Lens is running from this folder's build ($($running[0].Path)). It has to close so the new build can replace it." 'Yellow'
     $answer = if ([Environment]::UserInteractive -and -not $env:CI) { Read-Host '  Close it now? (Y/N)' } else { 'Y' }
     if ($answer -notmatch '^[Yy]') { Say 'Close Lens and run the build again.' 'Yellow'; exit 3 }
+    # The normal Quit first (Lens puts Windows back itself); force only a Lens that is still there.
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'tools\dev\quit-lens.ps1') | Out-Null
+    $running = @($running | Where-Object { -not $_.HasExited })
     $running | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 800
     # Lens gives the taskbar back when it exits normally; a forced close doesn't.
@@ -232,7 +235,7 @@ $known = @(
     @{ re = 'linker `link\.exe` not found|link\.exe.*not found|error: linker'; why = 'The Microsoft C++ linker (link.exe) is missing.'; fix = $buildToolsFix },
     @{ re = "LNK1181|cannot open input file '(kernel32|ole32|user32|ntdll|advapi32)\.lib'"; why = 'The Windows SDK libraries are missing.'; fix = "$buildToolsFix  (adds the Windows SDK)" },
     @{ re = 'LNK1102|out of memory|memory allocation of \d+ bytes failed|paging file is too small|os error 1455|0xc0000409|STATUS_STACK_BUFFER_OVERRUN|LLVM ERROR'; why = 'The compiler ran out of memory during the final compile or link.'; fix = 'Close other apps and run: Build-Lens-UI.bat -LowMemory   If it still fails, let Windows manage the page file size (System > About > Advanced system settings > Performance > Advanced > Virtual memory).' },
-    @{ re = 'os error 32|os error 5\)|Access is denied|being used by another process|LNK1104|LNK1168'; why = 'A file in src-tauri\target is locked, usually by a running Lens or by antivirus scanning it.'; fix = 'Close Lens (taskkill /F /IM lens-ui.exe), then try again. If it keeps happening, add the src-tauri\target folder to your antivirus exclusions.' },
+    @{ re = 'os error 32|os error 5\)|Access is denied|being used by another process|LNK1104|LNK1168'; why = 'A file in src-tauri\target is locked, usually by a running Lens or by antivirus scanning it.'; fix = 'Close Lens (Quit from its tray icon, or powershell -File tools\dev\quit-lens.ps1), then try again. If it keeps happening, add the src-tauri\target folder to your antivirus exclusions.' },
     @{ re = 'not enough space on the disk|No space left on device|os error 112'; why = 'The disk is full.'; fix = 'Free about 8 GB (or delete src-tauri\target to start clean) and try again.' },
     @{ re = 'is not supported by the following package|requires rustc \d|rustc \d+\.\d+.* is not supported'; why = 'Your Rust is too old for one of the packages.'; fix = 'Run: rustup update stable' },
     @{ re = 'failed to (download|get|fetch)|spurious network error|Could not resolve host|SSL connect error|timed out|error sending request'; why = 'A download failed (packages from crates.io or npm, or Tauri''s NSIS/WiX tools from GitHub).'; fix = 'Check your internet connection or proxy and run the build again; finished steps are kept.' },

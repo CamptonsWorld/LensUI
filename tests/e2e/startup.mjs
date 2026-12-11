@@ -28,6 +28,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync, appendFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join, resolve } from "node:path";
+import { killTestLens } from "./kill-lens.mjs";
 import { Worker } from "node:worker_threads";
 import { judgeStart } from "./startup-judge.mjs";
 
@@ -62,7 +63,7 @@ function logSince(offset) {
   try { return readFileSync(LOG).subarray(offset).toString("utf8"); } catch { return ""; }
 }
 function killLens() {
-  try { execFileSync("taskkill", ["/F", "/IM", "lens-ui.exe"], { stdio: "ignore" }); } catch {}
+  killTestLens({ tree: false });
 }
 
 function busyCpu() {
