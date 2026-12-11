@@ -35,15 +35,20 @@ interface Props {
   /** A message the frame's page keeps current (sent once ready, then on every change), so a choice
    *  made beside it changes the frame in place instead of loading a new page. */
   live?: Record<string, unknown>;
+  /** Called once the demo has painted and faded in. */
+  onShown?: () => void;
 }
 
-export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, height, fit = "width", zoom = 0.82, interactive = false, className = "", onAct, onWindow, live }) => {
+export const LiveFrame: React.FC<Props> = ({ src, title, config, icons, width, height, fit = "width", zoom = 0.82, interactive = false, className = "", onAct, onWindow, live, onShown }) => {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [shown, setShown] = useState(false);
-  const acts = useRef({ onAct, onWindow });
-  acts.current = { onAct, onWindow };
+  const acts = useRef({ onAct, onWindow, onShown });
+  acts.current = { onAct, onWindow, onShown };
+  useEffect(() => {
+    if (shown) acts.current.onShown?.();
+  }, [shown]);
 
   // Size and scale go to the box as CSS variables (LiveFrame.css), measured as the box resizes.
   useLayoutEffect(() => {

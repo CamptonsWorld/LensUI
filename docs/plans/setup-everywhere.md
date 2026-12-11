@@ -12,7 +12,9 @@ motion on every PC. No notice, no setting; reduced motion is honoured as before.
 - **lite**: the faintest star layer goes, the glass buttons blur 8 px instead of 20 px, the live
   wallpaper previews draw at 20 fps and 0.6× resolution, and on a software GPU (SwiftShader,
   Microsoft Basic Render, no WebGL) the wallpaper previews draw their 2D stand-in instead of building
-  a GL context. Every transition keeps its duration and easing.
+  a GL context, and the Build your Dock page starts its live demos one after another (the Dock
+  first, then the Top Bar, then the desktop row) instead of together. Every transition keeps its
+  duration and easing.
 - **Both**: nothing in setup's background animates while setup isn't the window in front.
 
 The first tier comes from cheap signals (cores, memory, renderer name, a big screen on few cores, a
@@ -41,8 +43,14 @@ The other pages are bound by starting the live demos' scripts (Dock page 1.1 to 
 at full speed, 4 to 6 s at 4× slowdown). Prefetching the next demo and warming it in a hidden frame
 were both tried and measured: neither helped consistently, so neither shipped.
 
+Starting the Dock page's demos one after another (lite, 4× CPU slowdown, median of five runs each):
+the Dock shows in 5130 ms instead of 6456 ms, and the longest single task is 939 ms instead of
+1011 ms. The total work is the same; the Dock, the part you try, simply comes first. Runs vary by
+±1.5 s, so the gain is real but modest.
+
 ## Follow-up (not in this job)
 
 - Feed the same tier to real Lens surfaces: the Backdrop wallpaper, glass blur in the Dock and Top
   Bar, the desktop widgets' animations.
-- Start the Dock page's three demos one after another on lite, so no single task is long.
+- The live demos each start the whole Lens shell bundle; a slimmer entry per demo is the next
+  real saving for every page (1 to 3.5 s to a preview at full speed).

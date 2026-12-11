@@ -462,6 +462,10 @@ export const PREVIEW_SCREEN = { width: 1600, height: 1000 };
  */
 export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string; widgetsOn: boolean; rowOn?: boolean; focus?: StudioStep }> = ({ preview, wallpaper, widgetsOn, rowOn = false, focus }) => {
   const tier = useTier();
+  // Lite (src/setup/perfTier.ts): the demos start one after another (the Dock, then the Top Bar,
+  // then the desktop row), so no single start-up holds the page. Full starts them together.
+  const lite = tier === "lite";
+  const [started, setStarted] = useState(0);
   const own = useOwnWallpaper();
   const icons = usePinnedIcons(preview);
   const barOn = preview.topBar.enabled !== false;
@@ -504,9 +508,9 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
             <WindowSample order={WINDOW_BUTTONS.find((b) => b.id === windowButtonsOf(preview))?.order} styleVariant={preview.windowControls?.style} big />
           </div>
         )}
-        {(rowOn || (widgetsOn && focus !== "icons")) && <LiveFrame className="dsk-live dsk-live-desk" src="shell.html?surface=deskwidgets&quiet=1&row=1&label=deskwidgets" title="Your desktop row and widgets" config={desk} width={width} height={height} fit="cover" />}
-        {barOn && <LiveFrame className="dsk-live dsk-live-bar" src="shell.html?surface=topbar&quiet=1&label=topbar" title="Your Top Bar" config={preview} width={width} height={height} fit="cover" />}
-        <LiveFrame className="dsk-live dsk-live-dock" src="dock.html?quiet=1&label=dock" title="Your Dock" config={preview} icons={icons} width={width} height={height} fit="cover" interactive />
+        {(rowOn || (widgetsOn && focus !== "icons")) && (!lite || started >= 2) && <LiveFrame className="dsk-live dsk-live-desk" src="shell.html?surface=deskwidgets&quiet=1&row=1&label=deskwidgets" title="Your desktop row and widgets" config={desk} width={width} height={height} fit="cover" />}
+        {barOn && (!lite || started >= 1) && <LiveFrame className="dsk-live dsk-live-bar" src="shell.html?surface=topbar&quiet=1&label=topbar" title="Your Top Bar" config={preview} width={width} height={height} fit="cover" onShown={() => setStarted((n) => Math.max(n, 2))} />}
+        <LiveFrame className="dsk-live dsk-live-dock" src="dock.html?quiet=1&label=dock" title="Your Dock" config={preview} icons={icons} width={width} height={height} fit="cover" interactive onShown={() => setStarted((n) => Math.max(n, barOn ? 1 : 2))} />
         {barAuto && !reached && <div className="dsk-bar-reach" aria-hidden onPointerEnter={() => setReached(true)} />}
       </div>
       <div className="dsk-caption">
