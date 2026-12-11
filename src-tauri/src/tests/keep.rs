@@ -217,7 +217,6 @@ const NOT_YET_KEPT: &[&str] = &[
     "commands/apps.rs",
     "commands/browser.rs",
     "commands/coreapps.rs",
-    "commands/desktop_organise.rs",
     "failsafe/boot.rs",
     "icon_room/mod.rs",
     "mission/commands.rs",
