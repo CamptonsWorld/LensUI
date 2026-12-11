@@ -107,7 +107,10 @@ let s;
 try {
   // 1. Cold start.
   const startFile = join(OUT, "switch-start.jsonl");
-  const probe1 = sampler(40, startFile, padPids);
+  // Long enough for the slowest start this step allows (60 s) plus the 6 s look after it; the
+  // sampler is stopped below as soon as that look is over. At 40 s a slow start left no samples
+  // after the switch, and the checks on them passed without looking at anything.
+  const probe1 = sampler(100, startFile, padPids);
   await sleep(1500);
   s = await startLens();
   const t0 = Date.now();
@@ -124,6 +127,7 @@ try {
   if (early.size) fail(`cold start: shown before Lens took over: ${[...early].join(", ")}`);
   else pass("cold start: only the loading bar before the switch");
   // First-run setup is expected on a fresh profile, after the switch.
+  if (!after.length) fail("cold start: no samples of the screen after the switch, so nothing after it was checked");
   const extra = new Set(after.flatMap((x) => named(x.lens)).filter((t) => !SURFACES.has(t) && t !== "Lens setup"));
   if (extra.size) fail(`cold start: other Lens windows on screen after the switch: ${describe(after, (t) => !SURFACES.has(t) && t !== "Lens setup", revealAt)}`);
   else pass("cold start: only the Dock, Top Bar and desktop tab after the switch");

@@ -142,6 +142,9 @@ public static class Desk {
   public static string Freeze(int ms) {
     var sw = System.Diagnostics.Stopwatch.StartNew();
     long mainMax = 0, ovMax = 0, gapMax = 0, last = 0; int n = 0, hung = 0, slow = 0; bool ovSeen = false;
+    // When the overlay first showed and when its slowest answer came (ms into this sample), and how
+    // many answers were over 250 ms: a failure then says "once, as it opened" or "all the way through".
+    long ovFirst = -1, ovMaxAt = -1; int ovSlow = 0;
     IntPtr dock = FindWindowW(null, "Lens Dock"), bar = FindWindowW(null, "Lens Top Bar");
     while (sw.ElapsedMilliseconds < ms) {
       long t0 = sw.ElapsedMilliseconds;
@@ -154,13 +157,16 @@ public static class Desk {
         mainMax = Math.Max(mainMax, a);
       }
       foreach (IntPtr h in Overlays()) {
-        ovSeen = true; long a = Ask(h); if (a < 0) { hung++; a = 2000; }
-        ovMax = Math.Max(ovMax, a);
+        ovSeen = true; if (ovFirst < 0) ovFirst = sw.ElapsedMilliseconds;
+        long at = sw.ElapsedMilliseconds; long a = Ask(h); if (a < 0) { hung++; a = 2000; }
+        if (a > 250) ovSlow++;
+        if (a > ovMax) { ovMax = a; ovMaxAt = at; }
       }
       long spent = sw.ElapsedMilliseconds - t0;
       if (spent < 100) System.Threading.Thread.Sleep((int)(100 - spent));
     }
     return "{\"samples\":" + n + ",\"mainMaxMs\":" + mainMax + ",\"overlayMaxMs\":" + ovMax + ",\"overlaySeen\":" + (ovSeen ? "true" : "false")
+      + ",\"overlayFirstSeenMs\":" + ovFirst + ",\"overlayMaxAtMs\":" + ovMaxAt + ",\"overlaySlow\":" + ovSlow
       + ",\"maxGapMs\":" + gapMax + ",\"hung\":" + hung + ",\"slowMain\":" + slow + ",\"dock\":" + (dock != IntPtr.Zero ? "true" : "false") + "}";
   }
   public static string Watch(string title, int ms) {

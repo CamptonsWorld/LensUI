@@ -501,7 +501,8 @@ reaching anyone again.
 
 - [ ] **CI is green on the PR with the `ready` label**, including **End-to-end on Windows** (the
   heavy checks only run once the label is on; §9.6). Its first step is the
-  start-up smoke (`tests/e2e/startup.mjs`): Lens starts three times and once with every CPU core
+  start-up smoke (`tests/e2e/startup.mjs`): Lens starts once to get the new exe past Windows (judged
+  on Lens's own part of that start), then three times and once with every CPU core
   busy; each time the Dock and Top Bar must report ready within the budget, with no load guard
   retry, no "stopped answering", no give-up and no panic in the log. A red smoke blocks the merge.
   Do not merge over it, re-run it into green or loosen its budget in the same PR.
