@@ -39,7 +39,11 @@
   const lensDom = (() => {
     const SVG_NS = "http://www.w3.org/2000/svg";
     const VOID = /^(?:area|br|col|hr|img|input|source|track|wbr)$/;
-    const NEVER = /^(?:script|iframe|object|embed|frame|base|meta|link)$/;
+    const NEVER = /^(?:script|iframe|object|embed|frame|base|meta|link|animate|animatemotion|animatetransform|set|handler|foreignobject)$/;
+    // Attributes that take a URL: never a javascript:, vbscript: or data: one (data: images are fine) (whitespace and
+    // control characters are ignored first, as the browser does).
+    const URL_ATTR = /^(?:href|xlink:href|src|action|formaction|data|poster|background|ping)$/i;
+    const BAD_URL = /^(?:javascript:|vbscript:|data:(?!image\/))/i;
     const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
     const decode = (t) => (t.indexOf("&") < 0 ? t : t.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (all, e) => {
       if (e[0] !== "#") return Object.prototype.hasOwnProperty.call(NAMED, e.toLowerCase()) ? NAMED[e.toLowerCase()] : all;
@@ -84,7 +88,10 @@
           const key = svg ? a[1] : a[1].toLowerCase();
           // Never an event handler or an inline frame's document.
           if (/^on/i.test(key) || key.toLowerCase() === "srcdoc") continue;
-          el.setAttribute(key, decode(a[2] != null ? a[2] : a[3] != null ? a[3] : a[4] != null ? a[4] : ""));
+          const value = decode(a[2] != null ? a[2] : a[3] != null ? a[3] : a[4] != null ? a[4] : "");
+          // eslint-disable-next-line no-control-regex
+          if (URL_ATTR.test(key) && BAD_URL.test(value.replace(/[\u0000-\u0020]/g, ""))) continue;
+          el.setAttribute(key, value);
         }
         const gt = s.indexOf(">", at);
         const selfClosed = gt > 0 && s[gt - 1] === "/";

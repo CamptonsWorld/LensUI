@@ -502,6 +502,15 @@ pub(crate) fn run_setup(
     // `lens-ui.exe --quit` runs this Lens's own Quit; the Start menu keeps a way out.
     crate::guardian::handback::listen(&handle);
     let _ = std::thread::Builder::new().name("lens-start-menu".into()).spawn(crate::guardian::handback::ensure_start_menu_links);
+    // Today's automatic settings backup (one a day and one per new version, newest seven kept), off
+    // the main thread so it never slows the start (docs/FAILSAFE.md §12).
+    let _ = std::thread::Builder::new().name("lens-auto-backup".into()).spawn(|| {
+        match crate::win_backup::run_auto_backup(&crate::config::config_dir(), env!("CARGO_PKG_VERSION")) {
+            Ok(Some(p)) => eprintln!("[Lens] Settings backed up: backups\\auto\\{}", p.file_name().and_then(|n| n.to_str()).unwrap_or("")),
+            Ok(None) => {}
+            Err(e) => eprintln!("[Lens] Automatic settings backup skipped: {e}"),
+        }
+    });
     crate::app::loadguard::start(&handle);
     // Hold to size: the caption engine opens the size flyout through this handle.
     crate::commands::size_flyout::init(&handle);

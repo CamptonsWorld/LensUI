@@ -109,7 +109,8 @@ describe("accent tokens: contrast audit", () => {
       }
     }
     expect(bad).toEqual([]);
-  });
+    // ~1,700 accents on every pack: allow more than the default 5 s on a slow or busy PC.
+  }, 30_000);
 
   test("the surfaces are the ones the theme contrast audit checks", () => {
     for (const p of allPacks().filter((x) => x.tier !== "Custom")) {

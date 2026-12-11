@@ -453,3 +453,13 @@ Lens changes and the uninstaller take them away.
 The full order in which Lens's parts start and stop, and what each does however Lens ends, is in
 [SAFETY_PROTOCOL.md](SAFETY_PROTOCOL.md).
 
+## 12. Automatic settings backups
+
+`win_backup::run_auto_backup` runs on its own thread at every start (`app/setup.rs`). It writes
+`%APPDATA%\LensUI\backups\auto\auto-YYYY-MM-DD-HHMM-v<version>.lensbackup` (UTC) when the
+newest automatic backup is from another day or another Lens version, then deletes all but the
+newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up
+(settings, window rules, themes, cursors; never training data or `agents.json`; secrets scrubbed),
+so Restore reads it as is. Nothing is written on the very first run, before a `config.json` exists.
+A failure is logged and never stops Lens.
+
