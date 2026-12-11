@@ -12,7 +12,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { MAGIC_MOUSE_SECTION, AGENT_SECTION } from "./pages.mjs";
+import { MAGIC_MOUSE_SECTION, AGENT_SECTION, MOBILE_SECTION } from "./pages.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = resolve(here, "../../docs/site");
@@ -359,8 +359,8 @@ async function waitDesk(page, sel = "#lab-desk") {
   // The big hero demo desk is off for now; the page opens on the Dock widget, then the features in order.
   expect(!(await page.$("#desk-host, #stage, #sc-tabs")), "the hero demo desk is hidden");
   const order = await D(() => [...document.querySelectorAll("main > section[id]")].map((x) => x.id).join(","));
-  if (MAGIC_MOUSE_SECTION) expect(new RegExp(`f-dock,f-browser,f-magic,f-mobile,themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest", order);
-  else expect(new RegExp(`f-dock,f-browser,f-mobile,themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order) && !/f-magic/.test(order) && (AGENT_SECTION || !/\bbyo\b/.test(order)), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
+  if (MAGIC_MOUSE_SECTION) expect(new RegExp(`f-dock,f-browser,f-magic,${MOBILE_SECTION ? "f-mobile," : ""}themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest", order);
+  else expect(new RegExp(`f-dock,f-browser,${MOBILE_SECTION ? "f-mobile," : ""}themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order) && !/f-magic/.test(order) && (AGENT_SECTION || !/\bbyo\b/.test(order)) && (MOBILE_SECTION || !/f-mobile/.test(order)), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
   // Header: no shift on scroll, Download appears once the hero's scrolls away.
   const h0 = await page.$eval("#bar", (b) => b.offsetHeight);
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);

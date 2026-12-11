@@ -17,6 +17,10 @@ export const MAGIC_MOUSE_SECTION = false;
 // home page (ORION, 2026-12-11: "remove say it lens does it from the site", "the area").
 // Set to true to bring it back; the section, its exhibit (js/exhibits.js) and its styles stay.
 export const AGENT_SECTION = false;
+// Lens Mobile (control your PC from your phone) is hidden on the site for now (ORION, 2026-12-11: "lets also
+// hide mobile control from site for now"): its home section and its Features entry. Set to true to bring
+// both back; the section, the phone demo (mobile/, js/exhibits.js) and its styles stay.
+export const MOBILE_SECTION = false;
 // Each exhibit plays three steps, slowly and on repeat: [step id, step label, caption].
 /** A tiny real Dock plate wearing a finish or rim: the app's own finishes.css paints it (media/dock-finishes.css). */
 const finChip = (cls, kind = "fin") => `<span class="dw-chip dfp ${cls}${kind === "rim" ? " dw-chip-rim" : ""}" aria-hidden="true"><span class="dfp-plate"><span class="dfp-tile"><span class="dfp-app dfp-app-1"></span></span><span class="dfp-tile"><span class="dfp-app dfp-app-3"></span></span></span></span>`;
@@ -311,7 +315,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
   </div>
 </section>` : ""}
 
-<section id="f-mobile" class="sec xsec" aria-labelledby="f-mobile-h">
+${MOBILE_SECTION ? `<section id="f-mobile" class="sec xsec" aria-labelledby="f-mobile-h">
   <div class="inner">
     <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Your whole PC, on your phone.</h2><p>See your desktop live, message Lens, and answer your agents from the sofa. No app to install.</p></div>
     <div class="mob" data-exhibit="phone" data-offscreen-still>
@@ -333,7 +337,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     </div>
   </div>
 </section>
-
+` : ""}
 <section id="themes" class="sec extras-start" aria-labelledby="themes-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.theme}</span>Themes</p><h2 id="themes-h">Every theme, live.</h2><p>${packs.length || 89} looks for the whole desktop. Point to preview, click to keep, or press <kbd>T</kbd> to shuffle.</p></div>
@@ -643,6 +647,7 @@ const NAV_GROUPS = [["Your desktop", ["dock", "themes", "windows", "living-deskt
  * @param {(lesson: string) => {href: string, title: string} | null} o.lesson
  */
 export function featuresPage({ features, trust, poster, doc, lesson }) {
+  features = features.filter((f) => MOBILE_SECTION || f.id !== "mobile");
   const byId = Object.fromEntries(features.map((f) => [f.id, f]));
   const grouped = new Set(NAV_GROUPS.flatMap(([, ids]) => ids));
   const groups = [...NAV_GROUPS, ...(features.some((f) => !grouped.has(f.id)) ? [["More", features.filter((f) => !grouped.has(f.id)).map((f) => f.id)]] : [])]

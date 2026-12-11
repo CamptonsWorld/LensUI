@@ -16,7 +16,7 @@ import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_COMMUNITY } from "./lib/layout.mjs";
 import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
-import { home, download, featuresPage, AGENT_SECTION } from "./pages.mjs";
+import { home, download, featuresPage, AGENT_SECTION, MOBILE_SECTION } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES, TRUST } from "./content/features.mjs";
@@ -191,7 +191,7 @@ const siteEntries = gi.entries.map((e) => {
 });
 // Feature → stage pane (selecting it through the chips) or a home section.
 const ANCHOR = { dock: "docks", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", pointers: "stage", command: "scene/everyday", voice: "scene/voice", browser: "scene/browser-ai", ai: AGENT_SECTION ? "byo" : "f-browser", snip: "scene/snip", guide: "stage", tester: "platforms", mobile: "f-mobile" };
-const featureEntries = FEATURES.map((f) => ({ id: `site.feature.${f.id}`, kind: "card", title: f.title, text: `${f.lede} ${f.bullets.join(" ")}`, path: ["Lens", f.title], href: `#${ANCHOR[f.id] ?? "stage"}`, clip: f.clips.find((id) => clips.some((c) => c.id === id)) ?? null }));
+const featureEntries = FEATURES.filter((f) => MOBILE_SECTION || f.id !== "mobile").map((f) => ({ id: `site.feature.${f.id}`, kind: "card", title: f.title, text: `${f.lede} ${f.bullets.join(" ")}`, path: ["Lens", f.title], href: `#${ANCHOR[f.id] ?? "stage"}`, clip: f.clips.find((id) => clips.some((c) => c.id === id)) ?? null }));
 write("data/guide-index.json", JSON.stringify({ version: 1, source: guideFile, entries: [...featureEntries, ...siteEntries, ...searchDocs.map((d) => ({ ...d, text: d.text.slice(0, 300) }))] }));
 
 linkPrefix = "docs/"; // pages below live at the site root
