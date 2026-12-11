@@ -43,7 +43,7 @@ More: [DOCK_STYLES.md](./docs/DOCK_STYLES.md)
 
 ### Themes & look
 
-Twenty-one theme packs that restyle the dock, bar, panels and app window frames together.
+Theme packs and looks that restyle the Dock, Top Bar, panels and app window frames together.
 
 <p align="center"><img src="./docs/media/themes.gif" alt="Theme packs restyle every surface at once" width="860"></p>
 
@@ -173,7 +173,7 @@ Restore scripts work even when Lens isn't running: [`Restore-Windows-Taskbar.bat
 
 | Feature | Windows 10 | Windows 11 |
 | :--- | :--- | :--- |
-| Dock, Top Bar, themes, Backdrop Lab, Command, Shelf | Windows 10 (1809+) and 11 | Windows 10 (1809+) and 11 |
+| Dock, Top Bar, themes, Backdrop Lab, Command, Shelf | Yes (1809+) | Yes |
 | Dark title bars on other apps | Yes (1809+) | Yes |
 | Window frame colours and rounded corners | No | Yes |
 | Glass backdrops (Mica / acrylic) | No | 22H2 and later |

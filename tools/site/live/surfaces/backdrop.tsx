@@ -1,0 +1,59 @@
+// The real Backdrop Lab for the website (src/studio/StudioSurface on its Backdrop Lab view). Everything
+// runs here in the visitor's browser on the same engine and state as in Lens (src/studio/backdrop):
+// exports, share codes and "Make a theme" download as files, and "Set as live wallpaper" hands the look to
+// the page, which plays it behind the section (docs/site/js/backdroplab.js).
+import "./embed";
+import "../../../../src/styles/tokens.css";
+import "../../../../src/styles/global.css";
+import "../../../../src/styles/raised.css";
+import "../../../../src/styles/flyoutFinish.css";
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BackdropLab } from "../../../../src/studio/backdrop/ui/BackdropLab";
+
+const W = globalThis as any;
+const up = (m: unknown) => { try { window.parent?.postMessage(m, location.origin); } catch { /* no host */ } };
+
+/** Saves bytes as a download in the visitor's browser; answers where it went, for the Lab's own toast. */
+function download(name: string, ext: string, data: string, type: string): string {
+  const b64 = data.includes("base64,") ? data.split("base64,")[1] : data;
+  const isText = type.startsWith("application/json");
+  const blob = isText ? new Blob([data], { type }) : new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type });
+  const a = document.createElement("a");
+  const file = `${name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Backdrop"}.${ext}`;
+  a.href = URL.createObjectURL(blob);
+  a.download = file;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+  return `your Downloads folder (${file})`;
+}
+const TYPES: Record<string, string> = { png: "image/png", webm: "video/webm", mp4: "video/mp4", lensbg: "application/json" };
+
+// The wallpaper this page plays: the Lab reads it back the way it reads Lens's.
+let wallpaper: any = null;
+W.__lensSiteCmd = {
+  studio_save_export: (a: any) => download(a.name, a.ext, a.data, TYPES[a.ext] ?? "application/octet-stream"),
+  studio_save_still_wallpaper: (a: any) => { up({ lens: "backdrop-still", png: a.data }); return `Backdrop - ${a.name}.png`; },
+  save_theme_file_cmd: (a: any) => download(a.name, "lenstheme", a.json, "application/json"),
+  studio_open_exports_folder: () => null,
+  get_wallpaper_state_cmd: () => ({ settings: wallpaper ?? { enabled: false, file: "", fit: "cover", blur: 0, dim: 0, saturation: 100, pauseWhenCovered: true, pauseOnBattery: true, accentHex: "", followAccent: false, scene: "", sceneOptions: {}, fps: 30, calm: false, interactive: false, ripples: false, workspaceScenes: {}, idleEnabled: false, idleMinutes: 10, idleScene: "" }, path: null, kind: null, attached: !!wallpaper?.enabled, folder: "" }),
+  set_wallpaper_settings_cmd: (a: any) => {
+    wallpaper = a.settings;
+    up({ lens: "backdrop-wallpaper", settings: a.settings });
+    return W.__lensSiteCmd.get_wallpaper_state_cmd();
+  },
+};
+// The page can put a look in (a preset from its own buttons) or take the wallpaper away.
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.lens !== "backdrop-clear") return;
+  wallpaper = wallpaper ? { ...wallpaper, enabled: false } : null;
+});
+
+// Backdrop Lab as the Studio window draws it, without the window's own buttons: on the page it isn't a window.
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <div className="lens-glass bd-studio" data-studio-view="backdrop">
+    <BackdropLab windowControls={null} />
+  </div>,
+);

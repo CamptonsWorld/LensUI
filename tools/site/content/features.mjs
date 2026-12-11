@@ -43,7 +43,7 @@ export const FEATURES = [
   {
     id: "themes",
     title: "Themes & look",
-    lede: "Twenty-one theme packs that restyle the dock, bar, panels and app window frames together.",
+    lede: "Theme packs and looks that restyle the Dock, Top Bar, panels and app window frames together.",
     status: "built",
     clips: ["themes"],
     bullets: [
@@ -79,6 +79,23 @@ export const FEATURES = [
       "Lens Nebula, Lagoon, Gallery Beam, Polar Curtain, Moon Sea, Afternoon Wall, Midnight Tiles, Night Drive and more, or one in your theme's colours.",
       "Make your own in Backdrop Lab: press Inspire, tweak it, then set it live or turn it into a theme.",
       "Moving wallpapers pause when a window fills the screen or you're on battery, and always rest while battery saver is on.",
+    ],
+    docs: ["docs/BACKDROP_LAB.md"],
+    lesson: "living-desktop",
+  },
+  {
+    id: "backdrop-lab",
+    title: "Backdrop Lab",
+    readme: false, // the website's features page and home page; the README covers it under Moving desktop
+    lede: "Lens Studio's background maker: animated gradients, light, glass and pattern looks you make yourself.",
+    status: "built",
+    clips: [],
+    still: ["shot-backdrop-lab.webp", "Backdrop Lab with a gradient preview, its looks on the left and its controls on the right"],
+    bullets: [
+      "Looks in six families (soft, light, nature, pattern, glass and photo) and ready-made presets, each with its own controls and handles you drag on the canvas.",
+      "Inspire makes a new look from a mood, or from words like “a calm blue aurora”. Adjust it the same way: “slower and more purple”.",
+      "Set it as your live wallpaper, save a still, export a picture or a looping video, or turn it into a readable theme.",
+      "Exported loops repeat exactly, and every colour is checked so text stays readable on the theme it makes.",
     ],
     docs: ["docs/BACKDROP_LAB.md"],
     lesson: "living-desktop",
@@ -188,6 +205,35 @@ export const FEATURES = [
     docs: [],
   },
   {
+    id: "small-apps",
+    title: "Small apps, already there",
+    readme: false,
+    lede: "Themed tools for the jobs Windows makes awkward, built into Lens and opened from the Dock.",
+    status: "built",
+    clips: ["music"],
+    bullets: [
+      "Lens Music: Now Playing for Spotify, browsers and any app that reports media, with controls on the Dock and the Top Bar.",
+      "Lens Cleaner finds caches, temp files and leftovers, shows what each one is, and undoes a clean-up in one click.",
+      "Monitor names what is slowing your PC right now. Power shows battery health, Network shows which apps use it, and Startup shows what runs when you sign in.",
+      "Timer, Calculator, Color picker, Notes with stickies, and a Clipboard history kept encrypted on your PC.",
+    ],
+    docs: [],
+  },
+  {
+    id: "apps",
+    title: "Lens Apps",
+    readme: false,
+    lede: "Free and open-source apps, one click away. Official releases, checked before they install.",
+    status: "built",
+    clips: [],
+    bullets: [
+      "A store of open-source apps such as Krita, Blender, OBS Studio, Ollama and AFFiNE, each with screenshots from its own repository.",
+      "Each app installs from its official release, and Lens checks the download before it runs.",
+      "Names, screenshots and trademarks belong to each project; Lens isn't affiliated with any of them.",
+    ],
+    docs: ["docs/LENS_APPS.md"],
+  },
+  {
     id: "tester",
     title: "Tester Hub",
     lede: "For people testing Lens builds: what changed, what to test today and a report you can send.",
@@ -211,7 +257,7 @@ export const TRUST = [
 ];
 
 export const WORKS_ON = [
-  ["Dock, Top Bar, themes, Backdrop Lab, Command, Shelf", "Windows 10 (1809+) and 11", "Windows 10 (1809+) and 11"],
+  ["Dock, Top Bar, themes, Backdrop Lab, Command, Shelf", "Yes (1809+)", "Yes"],
   ["Dark title bars on other apps", "Yes (1809+)", "Yes"],
   ["Window frame colours and rounded corners", "No", "Yes"],
   ["Glass backdrops (Mica / acrylic)", "No", "22H2 and later"],

@@ -312,6 +312,8 @@ document.querySelectorAll("[data-open-app]").forEach((b) => b.addEventListener("
   const dlg = document.getElementById("pop");
   if (dlg) {
     const pic = dlg.querySelector(".pop-pic"), go = dlg.querySelector(".pop-go"), open = dlg.querySelector(".pop-open");
+    // A link to a demo on this page closes the card on the way there.
+    go.addEventListener("click", () => { if (go.getAttribute("href")?.startsWith("#")) dlg.close(); });
     let from = null;
     const show = (b) => {
       from = b;
@@ -332,7 +334,7 @@ document.querySelectorAll("[data-open-app]").forEach((b) => b.addEventListener("
       let pts = [];
       try { pts = JSON.parse(d.popPoints || "[]"); } catch { /* none */ }
       dlg.querySelector(".pop-pts").replaceChildren(...pts.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
-      go.hidden = !d.popHref; if (d.popHref) { go.href = d.popHref; go.textContent = "Visit the website"; }
+      go.hidden = !d.popHref; if (d.popHref) { go.href = d.popHref; go.textContent = d.popHref.startsWith("#") ? "Try it on this page" : "Visit the website"; }
       open.hidden = !d.popOpen; open.dataset.app = d.popOpen ?? "";
       dlg.showModal();
     };

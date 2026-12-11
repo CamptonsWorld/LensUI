@@ -1490,6 +1490,24 @@ button.mini, a.mini { cursor: pointer; }
 .bw-setup { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 14px; border: 0; border-radius: 999px; cursor: pointer;
   font: 600 .92rem var(--sans); color: var(--fg); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 1px var(--line-2); transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
 .bw-setup:hover { background: rgb(var(--ink) / .12); }
+/* Backdrop Lab: the real Lab in the same frame as the browser; "Set as live wallpaper" plays the look behind
+   the whole section (the Playground's backdrop scene), fading into the page at the edges. */
+.bl-sec { position: relative; isolation: isolate; overflow: hidden; }
+.bl-wall { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .8s var(--lens-ease-out);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); }
+.bl-wall canvas, .bl-wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.bl-sec.is-live .bl-wall { opacity: .92; }
+.bl-sec.is-live .head h2, .bl-sec.is-live .head p, .bl-sec.is-live .kicker { text-shadow: 0 1px 18px rgb(0 0 0 / .55); color: #fff; }
+.bl { display: grid; gap: 14px; max-width: 1180px; margin: 8px auto 0; }
+.bl .xf iframe { position: absolute; inset: 0; }
+.bl-bar { display: flex; align-items: center; gap: 16px; padding: 14px 8px 6px; }
+.bl-cap { margin: 0; min-width: 0; flex: 1; color: var(--fg-2); font-size: .96rem; line-height: 1.45; text-wrap: pretty; }
+.bl-cap b { color: var(--fg); font-weight: 650; }
+.bl-acts { flex: none; display: flex; gap: 8px; }
+.bl-acts .bw-all { margin: 0; display: inline-flex; align-items: center; text-decoration: none; }
+.bl-acts [hidden] { display: none; }
+@media (max-width: 900px) { .bl-bar { flex-direction: column; align-items: stretch; text-align: center; } .bl-acts { flex-wrap: wrap; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .bl-wall { transition: none; } }
 /* "Where tabs go": the browser's six layouts as small frame pictures, and a way into all of its settings. */
 .bw-look { display: flex; align-items: center; gap: 12px; padding: 4px 8px 8px; border-top: 1px solid var(--line-2); margin: 8px 0 0; padding-top: 12px; }
 .bw-look-l { flex: none; color: var(--fg-2); font: 600 .9rem var(--sans); }
@@ -1564,3 +1582,54 @@ button.mini, a.mini { cursor: pointer; }
 .cm-grid h3 { margin: 0 0 6px; font-size: 1rem; }
 .cm-grid p { margin: 0; color: var(--fg-2); }
 .cm-cap { margin: 12px 0 0; }
+
+/* ---- features.html: every feature, laid out like Docs ---- */
+.ft-nav a[aria-current] { color: var(--fg); background: rgb(var(--ink) / 0.06); }
+.ft-page { max-width: 78ch; padding-bottom: 64px; }
+.ft-head { padding-bottom: 8px; }
+.ft-head h1 { font-size: clamp(2rem, 4vw, 2.6rem); margin: 0 0 10px; }
+.ft { padding: 40px 0 8px; border-top: 1px solid var(--line); margin-top: 32px; scroll-margin-top: -24px; }
+.ft h2 { margin: 0 0 6px; font-size: 1.5rem; }
+.ft-lede { margin: 0 0 18px; color: var(--fg-2); font-size: 1.06rem; }
+.ft-media { margin: 0 0 18px; }
+.ft-media img { border-radius: 0; }
+.ft ul { padding-left: 1.2em; margin: 0 0 16px; }
+.ft-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.ft-links a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 0.88rem; color: var(--fg-2); background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--line); text-decoration: none; }
+.ft-links a:hover { color: var(--fg); background: rgb(var(--ink) / 0.09); }
+.ft-links .ft-try { color: var(--fg); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-2); }
+.ft-trust { display: grid; gap: 14px; margin: 12px 0 0; }
+.ft-trust div { padding: 14px 16px; border-radius: 12px; background: var(--sunk); }
+.ft-trust dt { font-weight: 600; margin-bottom: 4px; }
+.ft-trust dd { margin: 0; color: var(--fg-2); font-size: 0.94rem; }
+.ft .table-wrap { overflow-x: auto; margin: 12px 0 18px; }
+@media (max-width: 860px) {
+  .ft-nav { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 58px; z-index: 5; margin: 0 -24px; padding: 8px 24px; background: var(--bg); box-shadow: 0 1px 0 var(--line); scrollbar-width: none; }
+  .ft-nav .nav-h { display: none; }
+  .ft-nav a { flex: none; white-space: nowrap; }
+  .ft-layout { gap: 12px; padding-top: 20px; }
+  .ft, .ft-head { scroll-margin-top: 30px; }
+}
+
+/* ---- download.html: installing on Windows (SmartScreen steps, checksum) ---- */
+.ss-steps { list-style: none; padding: 0; margin: 22px 0 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ss-n { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 0.95rem; color: var(--fg-2); }
+.ss-n span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); color: var(--bg); font: 700 0.78rem var(--sans); }
+.ss-n em { font-style: normal; }
+.ss-n b { color: var(--fg); }
+.ss-win { position: relative; padding: 22px 22px 18px; border-radius: 12px; background: #0b5cad; color: #fff; font: 0.84rem/1.45 "Segoe UI", var(--sans); box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 24px 60px -28px rgb(0 0 0 / .6); min-height: 220px; display: flex; flex-direction: column; }
+.ss-win p { margin: 0 0 12px; color: rgb(255 255 255 / .92); }
+.ss-win .ss-t { font-size: 1.25rem; font-weight: 300; color: #fff; margin-bottom: 14px; }
+.ss-win u { color: #fff; }
+.ss-meta { font-size: 0.8rem; }
+.ss-btns { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+.ss-b { padding: 5px 18px; border: 1px solid rgb(255 255 255 / .85); font-size: 0.8rem; }
+.ss-hit { outline: 2.5px solid #fde047; outline-offset: 4px; border-radius: 3px; }
+.in-why { max-width: 72ch; margin: 0 0 22px; }
+.in-check { padding: 16px 18px; border-radius: 14px; background: var(--sunk); max-width: 860px; }
+.in-check h3 { margin: 0 0 8px; font-size: 1rem; }
+.in-check p { margin: 0 0 10px; color: var(--fg-2); font-size: 0.92rem; }
+.in-check p:last-child { margin-bottom: 0; }
+.in-hash { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.in-hash code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.82rem; padding: 8px 10px; border-radius: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 720px) { .ss-steps { grid-template-columns: 1fr; } }

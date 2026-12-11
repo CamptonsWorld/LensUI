@@ -771,7 +771,67 @@ function phone(ex) {
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && pc) tour(); }, { threshold: 0.35 }).observe(ex);
 }
 
-const KINDS = { magic, agent, browser, phone };
+// ---- Backdrop Lab: the real Lab (live/app/backdrop.html, tools/site/live/surfaces/backdrop.tsx) ----------
+// Everything in it runs in the visitor's browser on Lens's own engine. "Set as live wallpaper" plays the
+// look behind this section with the same scene Lens's wallpaper uses (the Playground's "backdrop" scene,
+// live/playground); "Still" shows the picture it saved. "Put it on the demo desk" hands the look to the
+// Theme lab's desk. Exports and "Make a theme" download as files from inside the Lab.
+const SITE = new URL("..", import.meta.url);
+function backdrop(ex) {
+  const xs = ex.querySelector(".xstage"), holder = ex.querySelector(".xf"), sec = ex.closest(".bl-sec");
+  const wall = sec?.querySelector(".bl-wall"), cap = ex.querySelector(".bl-cap");
+  const deskB = ex.querySelector(".bl-desk"), clearB = ex.querySelector(".bl-clear");
+  stage(xs);
+  const f = mount(holder);
+  let pg = null, play = null, opts = null, img = null, seen = false;
+  const say = (html) => { cap.innerHTML = html; };
+  const still = () => reducedMotion() || !seen || document.hidden;
+  const off = () => {
+    play?.dispose(); play = null; img?.remove(); img = null; opts = null;
+    sec?.classList.remove("is-live"); clearB.hidden = true;
+  };
+  async function live(o) {
+    img?.remove(); img = null;
+    opts = { ...o };
+    pg ??= await import(new URL("live/playground/playground.js", SITE).href);
+    if (!play) play = pg.mount(wall, { scene: "backdrop", fps: 30, still: still(), ripples: false, options: opts });
+    else { play.setScene("backdrop"); for (const [k, v] of Object.entries(opts)) play.setOption(k, v); }
+    sec?.classList.add("is-live"); clearB.hidden = false;
+  }
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== f.contentWindow || !e.data) return;
+    const m = e.data;
+    if (m.lens === "backdrop-still" && m.png) {
+      play?.dispose(); play = null;
+      if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; wall.append(img); }
+      img.src = m.png;
+      sec?.classList.add("is-live"); clearB.hidden = false;
+      say("<b>Still wallpaper.</b> That's the picture Lens would put on your desktop. Set it live again to bring the motion back.");
+    } else if (m.lens === "backdrop-wallpaper" && m.settings) {
+      const st = m.settings;
+      if (!st.enabled) { off(); say("Wallpaper off. In Lens, your old wallpaper comes back the same way."); }
+      else if (st.scene === "backdrop") { void live(st.sceneOptions?.backdrop ?? {}); say("<b>It's your wallpaper now.</b> In Lens it plays behind your windows, the way it plays behind this page, and it pauses for games and on battery."); }
+    }
+  });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; play?.setStill(still()); }, { threshold: 0.05 }).observe(sec ?? ex);
+  document.addEventListener("visibilitychange", () => play?.setStill(still()));
+  clearB.addEventListener("click", () => {
+    off();
+    try { f.contentWindow?.postMessage({ lens: "backdrop-clear" }, location.origin); } catch { /* gone */ }
+    say("Wallpaper off. Pick another look, or set this one live again.");
+  });
+  // The Lab keeps the look you're on (lens.backdrop.current); the desk plays the same code.
+  deskB.addEventListener("click", async () => {
+    let o = opts;
+    if (!o) { try { const c = JSON.parse(f.contentWindow?.localStorage.getItem("lens.backdrop.current") ?? "null"); if (c) o = { preset: "custom", code: c }; } catch { /* no look yet */ } }
+    document.getElementById("themes")?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+    const d = await window.lensSite?.labReady;
+    if (!d) return;
+    d.setWallpaper("backdrop", o ?? {});
+  });
+}
+
+const KINDS = { magic, agent, browser, phone, backdrop };
 export function init() {
   document.querySelectorAll("[data-exhibit]").forEach((ex) => near(ex, () => KINDS[ex.dataset.exhibit]?.(ex)));
   // The site's own light/dark switch re-themes the exhibits.

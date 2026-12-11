@@ -150,7 +150,7 @@ const chainPlugin = {
     b.onLoad({ filter: /__tests__[\\/]fixtures[\\/].*\.json$/ }, (a) => ({ contents: readFileSync(a.path, "utf8"), loader: "text" }));
   },
 };
-export const APP_SURFACES = ["shell", "browser", "command", "cleaner", "coreapps", "music", "approval", "magic", "presence", "voice", "snip", ...(process.env.LENS_SITE_COMMUNITY === "1" ? ["forum", "chat"] : [])];
+export const APP_SURFACES = ["shell", "browser", "command", "cleaner", "coreapps", "music", "approval", "magic", "presence", "voice", "snip", "backdrop", ...(process.env.LENS_SITE_COMMUNITY === "1" ? ["forum", "chat"] : [])];
 export async function buildApp(outRoot = join(root, "docs/site/live")) {
   const out = fresh(join(outRoot, "app"));
   const entryPoints = Object.fromEntries(APP_SURFACES.map((n) => [n, join(here, "surfaces", existsSync(join(here, "surfaces", `${n}.tsx`)) ? `${n}.tsx` : `${n}.ts`)]));
