@@ -11,6 +11,7 @@ import { SwitcherCard } from "../../wallpapers/SwitcherCard";
 import { matchLookPointer } from "../../themes/featuredPointer";
 import { PackCard } from "../../components/ThemeGallery";
 import { CurrentThemeHero } from "../../themeux/ThemeTab";
+import { DockBarColours } from "../../dock/DockBarColours";
 import { DockFinishPicker } from "../../dock/DockFinishPicker";
 import { DockStylePicker } from "../../dock/DockStylePicker";
 import { DEFAULT_AI_CONFIG } from "../../ai/contract";
@@ -144,6 +145,9 @@ const Dock: React.FC<SimpleProps> = ({ config, accent, updateConfig }) => {
       </Card>
       <Card title="Material" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
+      </Card>
+      <Card title="Colours" desc="The Dock and the Top Bar in a colour of their own, over any material." wide>
+        <DockBarColours config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Size" desc={`${dock.iconSize} px icons`}>
         <div className="ss-size">

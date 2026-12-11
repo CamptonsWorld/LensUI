@@ -186,6 +186,12 @@ export interface SetupChoices {
   wallpaperLab?: Record<string, unknown>;
   /** Window buttons (windowControls.order / enabled, Experimental): undefined = keep. */
   windowButtons?: WindowButtonsId;
+  /** The Dock's own colour ("#rrggbb", "" = follow its material) and how solid, 40..100. */
+  dockColor?: string;
+  dockOpacity?: number;
+  /** The Top Bar's own colour ("" = wear the Dock's) and how solid, 40..100. */
+  barColor?: string;
+  barOpacity?: number;
 }
 
 /** The window button orders Settings › Appearance › Windows offers, plus Windows' own buttons. */
@@ -217,6 +223,10 @@ export const DEFAULT_DARK_LOOK = "obsidian";
 export const isLightLook = (id: string): boolean => packById(id)?.scheme === "light";
 
 /** Featured looks for a scheme ("auto" shows all of them). */
+/** The looks setup offers: Lens's own dark and light, plus a few popular colourways. Every other
+ *  look is in Settings › Appearance (ORION, Dec 10: "we have too many presets"). */
+export const SETUP_COLOURWAYS: readonly string[] = ["obsidian", "midnight", "catppuccin-mocha", "gruvbox-warm", "alabaster-daylight", "paper-minimal"];
+
 export function looksFor(scheme: ColourScheme): typeof FEATURED_LOOKS {
   if (scheme === "auto") return FEATURED_LOOKS;
   return FEATURED_LOOKS.filter((l) => isLightLook(l.id) === (scheme === "light"));
@@ -276,10 +286,14 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   if (choices.dockFinish) next = withDockFinish(next, choices.dockFinish);
   if (choices.dockRim) next = withDockEdge(next, choices.dockRim);
   if (choices.monitor) next = { ...next, func: { ...next.func, targetMonitor: choices.monitor } };
+  if (choices.dockColor !== undefined || choices.dockOpacity !== undefined)
+    next = { ...next, dock: { ...next.dock, ...(choices.dockColor !== undefined && { plateColor: choices.dockColor }), ...(choices.dockOpacity !== undefined && { plateOpacity: choices.dockOpacity }) } };
   if (choices.topBar) {
     const tb = Object.fromEntries(Object.entries(choices.topBar).filter(([, v]) => v !== undefined));
     if (Object.keys(tb).length) next = { ...next, topBar: { ...next.topBar, ...tb } };
   }
+  if (choices.barColor !== undefined || choices.barOpacity !== undefined)
+    next = { ...next, topBar: { ...next.topBar, ...(choices.barColor !== undefined && { barColor: choices.barColor }), ...(choices.barOpacity !== undefined && { barOpacity: choices.barOpacity }) } };
   const x = choices.extras;
   if (x.runOnStartup !== undefined) next = { ...next, func: { ...next.func, runOnStartup: x.runOnStartup } };
   if (x.hideNativeTaskbar !== undefined) next = { ...next, func: { ...next.func, hideNativeTaskbar: x.hideNativeTaskbar } };
@@ -307,6 +321,8 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.dockEdge) out.push(`Dock position: ${choices.dockEdge}`);
   if (choices.dockFinish) out.push(`Dock finish: ${dockFinishLabel(choices.dockFinish)}`);
   if (choices.dockRim) out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
+  if (choices.dockColor !== undefined) out.push(`Dock colour: ${choices.dockColor || "from its material"}${choices.dockColor && (choices.dockOpacity ?? 100) < 100 ? `, ${choices.dockOpacity}% solid` : ""}`);
+  if (choices.barColor !== undefined) out.push(`Top Bar colour: ${choices.barColor || "same as the Dock"}${choices.barColor && (choices.barOpacity ?? 100) < 100 ? `, ${choices.barOpacity}% solid` : ""}`);
   if (choices.monitor) out.push(`Dock and Top Bar: ${choices.monitor === "cursor" ? "every display" : "main display only"}`);
   if (choices.topBar?.enabled !== undefined) out.push(`Top Bar: ${choices.topBar.enabled ? "on" : "off"}`);
   if (choices.topBar?.floating !== undefined) out.push(`Top Bar style: ${choices.topBar.floating ? "floating" : "full width"}`);

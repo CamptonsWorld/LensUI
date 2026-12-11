@@ -2,7 +2,8 @@ import React, { Suspense, lazy, useEffect, useRef, useState, useLayoutEffect } f
 import "../dock/islands/islands.css";
 import { screenPoint } from "../ui/screenPoint";
 import "../dock/finishes.css";
-import { dockFinishClasses, dockEdgeClasses } from "../dock/finishes";
+import { dockEdgeClasses } from "../dock/finishes";
+import { barColourVars, dockColourOf, finishClassesWith } from "../dock/barColour";
 import { useUnifiedSearch } from "../search/useUnifiedSearch";
 import { TabHint, acceptTab } from "../search/TabHint";
 import { McpBridge } from "../components/McpBridge";
@@ -1052,8 +1053,9 @@ export const DockSurface: React.FC = () => {
   return (
     <div
       data-guide-id="dock"
-      className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
+      className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${finishClassesWith(config.dock?.finish, dockColourOf(config))} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
       style={{
+        ...barColourVars(dockColourOf(config)),
         ["--dock-effective-icon-size" as string]: `${
           effectiveIconSize
         }px`,

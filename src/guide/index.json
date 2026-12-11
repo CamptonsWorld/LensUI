@@ -1241,6 +1241,24 @@
    "source": "src/themeux/DockTab.tsx"
   },
   {
+   "id": "setting.dock.docktab.colours",
+   "kind": "setting",
+   "title": "Colours",
+   "text": "Give the Dock and the Top Bar a colour of their own, over any material.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Colours"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Colours"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
    "id": "setting.dock.docktab.icon-size-for",
    "kind": "setting",
    "title": "Icon size for",

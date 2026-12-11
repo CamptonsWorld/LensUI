@@ -59,6 +59,7 @@ import {
   compareVersions,
   extrasFor,
   looksFor,
+  SETUP_COLOURWAYS,
   isLightLook,
   DEFAULT_LIGHT_LOOK,
   DEFAULT_DARK_LOOK,
@@ -492,6 +493,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           dockStyle: undefined,
           dockEdge: undefined,
           dockFinish: undefined,
+          dockColor: undefined,
+          dockOpacity: undefined,
+          barColor: undefined,
+          barOpacity: undefined,
           dockRim: undefined,
           monitor: undefined,
           topBar: undefined,
@@ -585,7 +590,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
         </div>
         {scheme === "auto" && <p className="wiz-sub">Light from 7:00, dark from 19:00. Change the times in Settings › Appearance › Schedule.</p>}
         <div className="wiz-pack-grid" role="radiogroup" aria-label="Featured looks">
-          {looksFor(scheme).map((l) => (
+          {looksFor(scheme).filter((l) => SETUP_COLOURWAYS.includes(l.id) || l.id === preview.theme.preset).map((l) => (
             <PackCard
               key={l.id}
               pack={lookPack(l)}

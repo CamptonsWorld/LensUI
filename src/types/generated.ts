@@ -1707,6 +1707,13 @@ export interface DockConfig {
    * Windows taskbar follow Windows' own pin order (B-22).
    */
   pinsUserOrdered: boolean;
+  /**
+   * The Dock's own colour over its material: "" follows the material and theme (default), or a
+   * "#rrggbb" set directly (Build your Dock, Settings › Dock & Bar). src/dock/barColour.ts.
+   */
+  plateColor: string;
+  /** How solid that colour is, 40..=100 (percent). Only read while `plate_color` is set. */
+  plateOpacity: number;
 }
 
 /** Rust: `commands::dock::DockPreviewClipCss` */
@@ -6063,6 +6070,10 @@ export interface TopBarConfig {
    * Kept, and ignored, so older config files still load.
    */
   orbOpensHome: boolean;
+  /** The Top Bar's own colour: "" wears the Dock's colour (default), or a "#rrggbb" set directly. */
+  barColor: string;
+  /** How solid that colour is, 40..=100 (percent). Only read while `bar_color` is set. */
+  barOpacity: number;
 }
 
 /** Rust: `music::spotify::TrackItem` */

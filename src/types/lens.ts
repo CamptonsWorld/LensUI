@@ -91,6 +91,10 @@ export interface DockConfig {
   suggestedApps?: boolean;
   /** Set once pins are reordered in Lens; until then Windows' taskbar order is followed (B-22). */
   pinsUserOrdered?: boolean;
+  /** The Dock's own colour ("#rrggbb"); "" follows its material (src/dock/barColour.ts). */
+  plateColor?: string;
+  /** 40..100 */
+  plateOpacity?: number;
 }
 
 export interface FuncConfig {
@@ -189,6 +193,10 @@ export interface TopBarConfig {
   homeFullScreen?: boolean;
   /** Retired: the orb always opens Lens Browser; ignored. */
   orbOpensHome?: boolean;
+  /** The Top Bar's own colour ("#rrggbb"); "" wears the Dock's. */
+  barColor?: string;
+  /** 40..100 */
+  barOpacity?: number;
 }
 
 export interface MediaNowPlaying {

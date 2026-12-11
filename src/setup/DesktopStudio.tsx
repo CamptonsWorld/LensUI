@@ -22,6 +22,7 @@ import { BACKDROP_SCENE, WALLPAPER_CHOICES, WINDOW_BUTTONS, windowButtonsOf, typ
 import { TrafficLights } from "../components/TrafficLights";
 import { warmThumb } from "./Tour";
 import { LiveFrame } from "./LiveFrame";
+import { BarColourPicker } from "./BarColourPicker";
 import "../dock/finishes.css";
 import "../dock/DockFinishPreview.css";
 import "./desktopStudio.css";
@@ -85,6 +86,7 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
       return DOCK_STYLES.find((d) => d.id === dockStyleOf(preview))?.label ?? "Floating";
     case "finish": {
       const edge = dockEdgeOf(preview);
+      if (preview.dock.plateColor) return `${dockFinishLabel(dockFinishOf(preview))} · ${preview.dock.plateColor.toUpperCase()}`;
       return `${dockFinishLabel(dockFinishOf(preview))}${edge !== "none" ? ` · ${DOCK_EDGES.find((e) => e.id === edge)?.label ?? edge}` : ""}`;
     }
     case "place": {
@@ -185,6 +187,13 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
                     };
                   })
                 }
+              />
+              <BarColourPicker
+                label="Dock colour"
+                followLabel="From the material"
+                color={preview.dock.plateColor ?? ""}
+                opacity={preview.dock.plateOpacity ?? 100}
+                onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { dockColor: color }), ...(opacity !== undefined && { dockOpacity: opacity }) }))}
               />
             </div>
           )}
@@ -287,6 +296,13 @@ export const DesktopStudio: React.FC<Props> = ({ step, onStep: setStep, preview,
                   ))}
                 </div>
                 <StudioSwitch label="Music controls" desc="Play, pause and skip from the bar while something plays." on={tb.showMediaControls ?? true} onChange={(on) => setTopBar({ showMediaControls: on })} />
+                <BarColourPicker
+                  label="Top Bar colour"
+                  followLabel="Same as the Dock"
+                  color={tb.barColor ?? ""}
+                  opacity={tb.barOpacity ?? 100}
+                  onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { barColor: color }), ...(opacity !== undefined && { barOpacity: opacity }) }))}
+                />
               </div>
             </div>
           )}
