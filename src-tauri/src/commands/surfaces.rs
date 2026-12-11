@@ -996,14 +996,21 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
         .or_else(|| win.current_monitor().ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(mon) = mon else { return };
-    let work = mon.work_area();
-    let _ = win.set_size(PhysicalSize::new(work.size.width, work.size.height));
+    // The first-run setup is the whole screen (app::first_setup): nothing of Lens is on screen yet
+    // and the taskbar is Windows' own, so it covers that too. Otherwise the work area.
+    let (pos, size) = if label == "setup" && crate::app::first_setup::holding() {
+        (*mon.position(), *mon.size())
+    } else {
+        let work = mon.work_area();
+        (work.position, work.size)
+    };
+    let _ = win.set_size(PhysicalSize::new(size.width, size.height));
     // The page, not the window, fills the work area. A resizable Lens window keeps Windows'
     // invisible 8 px resize border round its page (app/frame_guard.rs), so the window itself goes
     // that far past the edges; placed at the corner, the page started 8 px in and a strip of
     // wallpaper showed down the left (Campton, 2026-12-09).
     let (dx, dy) = page_offset(&win);
-    let _ = win.set_position(PhysicalPosition::new(work.position.x - dx, work.position.y - dy));
+    let _ = win.set_position(PhysicalPosition::new(pos.x - dx, pos.y - dy));
 }
 
 /// How far the page's top-left sits inside the window's (the left and top border), in physical px.

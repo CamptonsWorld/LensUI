@@ -8,6 +8,9 @@
 //!   when the pill is wider, centred on the pill, and fused onto it (1 px overlap, no seam).
 //! * Unified: exactly like Floating (same width rule, centred, fused on top of the pill). Its pill
 //!   floats `UNIFIED_FLOAT_GAP` above the edge, so the pill's top is that much higher.
+//! * Studio and Islands: their pill spans the whole edge, so it is never matched: Settings opens at
+//!   its own width, centred and fused like Floating (ORION 2026-12-10: the floating Dock opens to
+//!   its size, but not everything should go full screen on the other styles).
 //! * Taskbar: like the Windows 11 Start menu. A fixed panel above the bar with Windows' gap,
 //!   at the start side when the icons are left-aligned, centred when they are centred. Never fused.
 //!
@@ -83,11 +86,19 @@ pub fn opens_like_windows(style: &str) -> bool {
     style.eq_ignore_ascii_case("taskbar")
 }
 
+/// True for the styles whose pill runs the whole length of the edge (the full-width bars).
+pub fn spans_edge(style: &str) -> bool {
+    ["taskbar", "studio", "islands"].iter().any(|s| style.eq_ignore_ascii_case(s))
+}
+
 /// Width of Settings in physical px for a style: its own width, never the pill's, except that a
-/// wider pill is matched so the fused join lines up.
+/// wider pill is matched so the fused join lines up. A pill that spans the whole edge is never
+/// matched, or Settings and search would open full screen wide.
 pub fn settings_width(m: &Monitor, dock: &DockInput, desired_w_logical: f64) -> u32 {
     let logical = if opens_like_windows(dock.style) {
         desired_w_logical.min(START_W)
+    } else if spans_edge(dock.style) {
+        desired_w_logical
     } else {
         desired_w_logical.max(dock.pill_w_logical)
     };
@@ -160,7 +171,7 @@ mod tests {
         ("floating", 640.0),
         ("slim", 420.0),
         ("taskbar", 1920.0),
-        ("studio", 900.0),
+        ("studio", 1920.0),
         ("minimal", 360.0),
         ("split", 1500.0),
         ("islands", 1920.0),
@@ -178,7 +189,9 @@ mod tests {
                 } else {
                     assert!(w >= SETTINGS_W - 1.0, "{style}@{scale}: {w}");
                     assert!(w <= (1920.0 - 2.0 * SIDE_MARGIN) + 1.0, "{style}@{scale}: {w}");
-                    if pill > SETTINGS_W && pill < 1896.0 {
+                    if spans_edge(style) {
+                        assert!((w - SETTINGS_W).abs() < 1.0, "full-width bar is never matched: {style}@{scale}: {w}");
+                    } else if pill > SETTINGS_W && pill < 1896.0 {
                         assert!((w - pill).abs() < 1.0, "wider pill is matched: {style}@{scale}");
                     }
                 }
@@ -331,6 +344,24 @@ mod tests {
         assert_eq!(float_gap("Unified", 1.5), 12);
         assert_eq!(float_gap("floating", 1.5), 0);
         assert!(!opens_like_windows("unified"));
+    }
+
+    #[test]
+    fn full_width_styles_never_open_flyouts_full_screen_wide() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let m = mon(scale);
+            for style in ["studio", "islands"] {
+                for (own, desired) in [(SETTINGS_W, 720.0), (SEARCH_W, 412.0)] {
+                    let r = flyout_rect_bottom(&m, &dock(style, "center", 1920.0, scale), own, desired);
+                    assert!((r.w as f64 / scale - own).abs() < 1.0, "{style}@{scale}: {}", r.w);
+                    assert_eq!(r.x, m.x + (m.w - r.w as i32) / 2, "centred: {style}@{scale}");
+                }
+            }
+            // Floating still opens to the size of a wide pill.
+            let f = settings_width(&m, &dock("floating", "center", 1100.0, scale), SETTINGS_W) as f64 / scale;
+            assert!((f - 1100.0).abs() < 1.0, "@{scale}: {f}");
+        }
+        assert!(spans_edge("Islands") && spans_edge("taskbar") && !spans_edge("unified") && !spans_edge("split"));
     }
 
     #[test]

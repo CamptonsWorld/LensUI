@@ -46,7 +46,8 @@ import { haloAllowed, useTopbarClickThrough } from "../topbar/clickThrough";
 import { MEDIA_SAFETY_ASK_MS, sameTopMedia } from "../topbar/media";
 import { hoverOpenHandlers } from "../topbar/hoverOpen";
 import { oops } from "../ui/oops";
-import { dockEdgeClasses, dockFinishClasses } from "../dock/finishes";
+import { dockEdgeClasses } from "../dock/finishes";
+import { barColourVars, finishClassesWith, topBarColourOf, topBarFinishOf } from "../dock/barColour";
 import "../dock/finishes.css";
 
 export const TopBarSurface: React.FC = () => {
@@ -162,12 +163,9 @@ export const TopBarSurface: React.FC = () => {
         setSearchQuery("");
       }
     });
-    // Focus moving into the search palette is normal, so the bar no longer closes itself on blur;
+    // Focus moving into the search palette is normal, so the bar doesn't close itself on blur;
     // the watcher closes it on a click outside the bar and palette, or when neither has focus.
-    const onBlur = () => {};
-    window.addEventListener("blur", onBlur);
     return () => {
-      window.removeEventListener("blur", onBlur);
       unlisten.then((fn) => fn());
       unlistenSearch.then((fn) => fn());
     };
@@ -182,7 +180,7 @@ export const TopBarSurface: React.FC = () => {
 
   return (
     <div className={`topbar-wrapper ${!visible ? "is-hidden" : ""} ${isFloating ? "is-floating" : ""}`}>
-      <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight }}>
+      <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${finishClassesWith(topBarFinishOf(config), topBarColourOf(config))} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight, ...barColourVars(topBarColourOf(config)) }}>
       <div className="topbar-left">
         {/* The Lens orb: click for Lens Browser (or Home), right-click for the Lens menu (docs/plans/lens-menu.md). */}
         <LensOrbButton />
@@ -212,7 +210,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 5px" }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" }).catch(logFail("Top Bar", "switch desktop"))}
       aria-label="Previous desktop"
     >
       <ChevronLeft size={14} strokeWidth={2.3} />
@@ -222,7 +220,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 8px", fontSize: 11.5, fontWeight: 500 }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "overview" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "overview" }).catch(logFail("Top Bar", "show the desktops"))}
       aria-label="Desktops overview"
     >
       <Layers size={13} strokeWidth={2.2} />
@@ -233,7 +231,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 5px" }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" }).catch(logFail("Top Bar", "switch desktop"))}
       aria-label="Next desktop"
     >
       <ChevronRight size={14} strokeWidth={2.3} />
@@ -243,7 +241,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 5px" }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" }).catch(logFail("Top Bar", "add a desktop"))}
       aria-label="New desktop"
     >
       <Plus size={14} strokeWidth={2.3} />
@@ -434,7 +432,7 @@ export const TopBarSurface: React.FC = () => {
 
             <KeyboardTopBarModule />
             <BatteryTopBarModule
-              onClick={() => invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" })}
+              onClick={() => invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" }).catch(logFail("Top Bar", "open Quick settings"))}
             />
 
             <button

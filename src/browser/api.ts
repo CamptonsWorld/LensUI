@@ -170,6 +170,11 @@ export interface BrowserSettings {
   linkRules?: LinkRule[];
   /** Search suggestions from the search engine as you type (off by default: what you type goes to that engine). */
   searchSuggest?: boolean;
+  /** After closing the open tab: "beside" (the next tab, else the one before; default) or "recent"
+   *  (the tab used last). A tab you just opened always goes back to where you were. */
+  afterClose?: "beside" | "recent";
+  /** Closing a pinned tab puts it back on its own page (default) or keeps the page it was on. */
+  pinCloseResets?: boolean;
   // Settings panes (src-tauri/src/browser/prefs.rs). Missing in settings saved before they existed.
   /** Engine tracking prevention. "strict" also blocks most third-party cookies. */
   trackingLevel?: TrackingLevel;
@@ -568,6 +573,12 @@ export const passwordsImport = (path: string) => invoke<PasswordsImported>("brow
 /** Counts in a picked file before anything is saved (setup shows them; Done saves). */
 export const passwordsPreview = (path: string) => invoke<PasswordsImported>("browser_passwords_preview", { path });
 export const passwordsSummary = () => invoke<PasswordsSummary>("browser_passwords_summary");
+/** Opens that browser on its own "save passwords as a file" page (src-tauri/src/browser/bring.rs). False: its program wasn't found. */
+export const passwordsOpenExport = (browser: string) => invoke<boolean>("browser_passwords_open_export", { browser });
+/** The newest passwords file saved to Downloads, Documents or the Desktop since `sinceMs`, or null. */
+export const passwordsWatch = (sinceMs: number) => invoke<string | null>("browser_passwords_watch", { sinceMs });
+/** Deletes a passwords file Lens was given in this run (anyone who opens it can read the passwords). */
+export const passwordsRemoveFile = (path: string) => invoke<void>("browser_passwords_remove_file", { path });
 /** User names saved for the open page's site. */
 export const passwordsFor = () => invoke<string[]>("browser_passwords_for");
 /** Fills a saved sign-in into the open page: "filled", "user" (a user name step) or "none". */
@@ -618,7 +629,7 @@ export const mediaDownload = (url: string) => invoke<number>("browser_media_down
 
 export interface CaptionReply {
   done: boolean;
-  error?: "no_captions" | "not_youtube" | "bad_track" | string;
+  error?: "no_captions" | "not_youtube" | "bad_track" | "captions_blocked" | "ad_playing" | string;
   video?: { id: string; title: string; author: string; seconds: number } | null;
   track?: { lang: string; name: string; auto: boolean };
   tracks?: { lang: string; name: string; auto: boolean }[];

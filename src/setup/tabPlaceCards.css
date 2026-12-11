@@ -1,0 +1,143 @@
+/* Setup's "where tabs go" (TabPlaceCards.tsx): two rows of two cards, each a tiny browser window. Fixed
+   sizes, so picking one never moves the column. */
+.tpc-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tpc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tpc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tpc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 112px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  color: var(--lens-fg-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+.tpc-card:hover {
+  color: var(--lens-fg);
+  background: rgb(var(--lens-ink) / 0.05);
+}
+.tpc-card.is-on {
+  color: var(--lens-fg);
+  border-color: var(--lens-accent, var(--lens-border-strong));
+  background: rgb(var(--lens-ink) / 0.08);
+}
+.tpc-card:focus-visible {
+  outline: 2px solid var(--lens-accent, var(--lens-border-strong));
+  outline-offset: 2px;
+}
+.tpc-label {
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 500;
+}
+.tpc-card.is-on .tpc-label {
+  font-weight: 600;
+}
+
+/* The tiny window. */
+.tpc-win {
+  display: flex;
+  gap: 3px;
+  height: 52px;
+  padding: 4px;
+  border-radius: 7px;
+  background: rgb(var(--lens-ink) / 0.06);
+  border: 1px solid rgb(var(--lens-ink) / 0.1);
+}
+.tpc-win.is-right {
+  flex-direction: row-reverse;
+}
+.tpc-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 26%;
+  padding: 3px;
+  border-radius: 4px;
+  background: rgb(var(--lens-ink) / 0.08);
+}
+.tpc-pane i,
+.tpc-tabs i {
+  display: block;
+  border-radius: 2px;
+  background: rgb(var(--lens-ink) / 0.18);
+}
+.tpc-pane i {
+  height: 4px;
+}
+.tpc-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.tpc-tabs {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+.tpc-tabs i {
+  flex: 1;
+  max-width: 22%;
+}
+.tpc-pane i.is-on,
+.tpc-tabs i.is-on {
+  background: var(--lens-accent, rgb(var(--lens-ink) / 0.4));
+}
+.tpc-addr {
+  height: 7px;
+  border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.14);
+}
+.tpc-page {
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(var(--lens-ink) / 0.04);
+}
+.tpc-card:not(.is-on) .tpc-pane i.is-on,
+.tpc-card:not(.is-on) .tpc-tabs i.is-on {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tpc-card { transition: none; }
+}
+:root[data-motion="reduce"] .tpc-card { transition: none; }
+
+/* Narrow screens: the two questions stack. */
+@media (max-width: 760px) {
+  .tpc-rows { grid-template-columns: 1fr; }
+}
+
+/* Laptop heights (1366×768 and the like): smaller pictures, so the whole browser page fits. */
+@media (max-height: 860px) {
+  .tpc-card { min-height: 0; gap: 6px; padding: 6px; }
+  .tpc-win { height: 34px; padding: 3px; }
+  .tpc-pane i { height: 3px; }
+  .tpc-tabs { height: 5px; }
+  .tpc-addr { height: 5px; }
+}
+@media (max-height: 860px) {
+  .wiz-browser-picks .wiz-seg-btn { padding: 0 10px; }
+  .wiz-browser-picks .wiz-seg { gap: 6px; }
+}

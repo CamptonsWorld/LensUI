@@ -120,6 +120,8 @@ The pill never changes size, so it can't be clipped by the Dock or Top Bar windo
 
 How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover`, the settings face with `face="settings"` and the folded note with `face="folded"`.
 
+**On every Dock style** (2026-12-10, `src/music/miniDock.css`): the pill keeps its own size everywhere and never stretches across a bar. Floating, Slim, Minimal, Split and Unified: in the Dock's row, at the end the gear picks. Taskbar and Studio: a slimmer 36 px pill in the bar's far end (`.dock-bar-end` in DockSurface), beside the tray and clock, so it no longer pushes them off the bar; "left end" on a centred bar puts it at the start of the empty side. Islands: an island of its own, same height and surface as the others. A Dock on the left or right edge (`vertical`): a narrow column with the cover, Play/Pause and Next that opens the whole pill beside it, toward the screen, when pointed at or focused. Before/after rig: `?surface=dock&music=1&dockStyle=<style>&dockIcon=<px>&dockPos=left` in tools/parity.
+
 Read `musicConfig` once with `music.config()` and refresh it on `lens://music/now` or when Settings saves. The existing Top Bar media controls (`win_media.rs`, `topBar.showMediaControls`) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.
 
 ### 4. Theme follows the music (every surface root: Dock, Top Bar, Control Center, Command…)

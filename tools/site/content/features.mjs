@@ -155,7 +155,6 @@ export const FEATURES = [
       "A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.",
       "Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.",
       "Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.",
-      "Lens Arcade: three party games for phones, hands or the keyboard.",
     ],
     docs: ["docs/MOBILE.md", "docs/GESTURES.md"],
     lesson: "phone-and-gestures",

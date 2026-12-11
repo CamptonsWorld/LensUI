@@ -2,7 +2,8 @@ import React, { Suspense, lazy, useEffect, useRef, useState, useLayoutEffect } f
 import "../dock/islands/islands.css";
 import { screenPoint } from "../ui/screenPoint";
 import "../dock/finishes.css";
-import { dockFinishClasses, dockEdgeClasses } from "../dock/finishes";
+import { dockEdgeClasses } from "../dock/finishes";
+import { barColourVars, dockColourOf, finishClassesWith } from "../dock/barColour";
 import { useUnifiedSearch } from "../search/useUnifiedSearch";
 import { TabHint, acceptTab } from "../search/TabHint";
 import { McpBridge } from "../components/McpBridge";
@@ -10,6 +11,7 @@ import { AskDockPopover, AskModeToggle, preloadAskPanel, useAskMode } from "../d
 import { SuggestedApps, recordDockLaunch } from "../dock/ai/SuggestedApps";
 import { VoiceDockView, DockMicButton, useVoiceDock } from "../dock/voice/VoiceDock";
 import { useMiniPlacement } from "../music/useMiniPlacement";
+import { useMiniPrefs } from "../music/miniPrefs";
 import type { DockStyleId as VoiceDockStyle, Edge as VoiceEdge } from "../dock/voice/dockMorph";
 import "../dock/ai/aiDock.css";
 import type { AiContext } from "../ai/surfaceApi";
@@ -135,6 +137,7 @@ export const DockSurface: React.FC = () => {
   // Voice: the Dock becomes the voice module while you talk (docs/VOICE.md).
   const voiceDock = useVoiceDock(dockVisible, mainDock);
   const musicMini = useMiniPlacement();
+  const miniSide = useMiniPrefs().side;
   const [dockSearchOpen, setDockSearchOpen] = useState(false);
   const [dockSearchClosing, setDockSearchClosing] = useState(false);
   const [dockSearchQuery, setDockSearchQuery] = useState("");
@@ -639,7 +642,10 @@ export const DockSurface: React.FC = () => {
     document.addEventListener("mouseout", onDocLeave);
     const onBlur = () => {
       setHoverCard(null);
-      closeMenu();
+      // The open menu is not closed here: a right-click activates the Dock for a moment and
+      // Windows hands the front straight back to the app you were in, so the menu closed (and
+      // the Dock hid) on the way up to it. The watcher closes it on a click outside, another app
+      // taking the front, or the pointer staying away (lens://dock-dismiss-menus).
       // Ignore the transient Win32 focus handoff right after expanding the Dock window, but check
       // again once it is over: focus that really went to another app still closes search.
       const check = () => {
@@ -779,6 +785,16 @@ export const DockSurface: React.FC = () => {
   const dockStyle = normalizeDockStyle(dockExtras.style);
   const isBar = dockStyleInfo(dockStyle).fullWidth;
   const alignment = resolveDockAlignment(dockStyle, dockExtras.alignment);
+  // The music mini player. Every style shows it at its own size (never stretched across a bar);
+  // on a left or right Dock it stands as a narrow column and opens the full player beside it.
+  const miniEl = musicMini === "dock" ? (
+    <Suspense fallback={null}>
+      <MiniPlayer variant="dock" vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
+    </Suspense>
+  ) : null;
+  // "Left end" on a centred, horizontal bar: the empty side opposite the tray, where Windows puts
+  // its widgets. Everywhere else the player keeps to its end of the apps or the tray.
+  const miniInSpacer = !!miniEl && isBar && miniSide === "start" && alignment !== "left" && !(edge === "left" || edge === "right");
   const systemInDock = resolveSystemArea(config.dock, config.topBar) === "dock";
   const showLauncherButton = dockShowsLauncher(dockStyle);
   // Magic button (wave M4): with the Taskbar style, the start button opens Lens Magic Start.
@@ -1046,8 +1062,9 @@ export const DockSurface: React.FC = () => {
   return (
     <div
       data-guide-id="dock"
-      className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
+      className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${finishClassesWith(config.dock?.finish, dockColourOf(config))} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
       style={{
+        ...barColourVars(dockColourOf(config)),
         ["--dock-effective-icon-size" as string]: `${
           effectiveIconSize
         }px`,
@@ -1250,7 +1267,9 @@ export const DockSurface: React.FC = () => {
         )}
 
         {/* The Dock row. It never changes while search is open: the search shelf rises above it. */}
-        {isBar && <div className="dock-bar-spacer" aria-hidden="true" />}
+        {isBar && (miniInSpacer
+          ? <div className="dock-bar-spacer has-mini">{miniEl}</div>
+          : <div className="dock-bar-spacer" aria-hidden="true" />)}
         <div className="dock-icons-row">
           {showLauncherButton && (
             <div className="dock-item-wrap dock-launcher-slot" data-reflow-key="launcher">
@@ -1553,11 +1572,7 @@ export const DockSurface: React.FC = () => {
           </>
         )}
         </div>
-        {musicMini === "dock" && (
-          <Suspense fallback={null}>
-            <MiniPlayer variant="dock" onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
-          </Suspense>
-        )}
+        {!isBar && miniEl}
         {voiceDock.enabled && (
           <>
             <VoiceDockView
@@ -1576,13 +1591,20 @@ export const DockSurface: React.FC = () => {
         )}
         <DockNotice />
         <DockFindChip find={dockKeys.find} />
-        {isBar && systemInDock && (
-          <DockSystemArea
-            trayHost={config.func.trayHost ?? false}
-            unread={unreadTotal}
-            vertical={isVertical}
-            variant="bar"
-          />
+        {/* The bar styles' far end: the music player beside the tray and clock, at its own size.
+            Without the player this box is display: contents, so the bar lays out as it always has. */}
+        {isBar && (
+          <div className={`dock-bar-end${miniEl && !miniInSpacer ? " has-mini" : ""}`}>
+            {!miniInSpacer && miniEl}
+            {systemInDock && (
+              <DockSystemArea
+                trayHost={config.func.trayHost ?? false}
+                unread={unreadTotal}
+                vertical={isVertical}
+                variant="bar"
+              />
+            )}
+          </div>
         )}
       </nav>
       {dockStyle === "split" && systemInDock && (

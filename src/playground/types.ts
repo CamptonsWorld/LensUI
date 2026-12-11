@@ -67,6 +67,9 @@ export interface SceneContext {
   seed: number;
   /** Small previews (gallery thumbnails): scenes should use fewer particles. */
   preview: boolean;
+  /** The GPU is software here (a preview only): a scene that can should skip WebGL and draw its
+   *  light 2D stand-in, since building a GL context alone takes seconds on such a machine. */
+  noGpu?: boolean;
 }
 
 export interface SceneInstance {

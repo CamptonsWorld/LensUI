@@ -7,6 +7,7 @@ import { join } from "node:path";
 import appsCatalog from "../../catalog/apps/catalog.json";
 import pluginsCatalog from "../../catalog/plugins/catalog.json";
 import { ARCADE_GAMES } from "../arcade/games";
+import { ARCADE_ON } from "../features";
 import { LIVING_PAINTERS } from "../playground/living/themes";
 import { PRESETS } from "../studio/backdrop/engine/presets";
 import { extrasCounts, storeBackdrops, storeGames, storeLivingWallpapers, storeLooks } from "../store/extras";
@@ -31,14 +32,15 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const BANNED = /extension|sandbox|manifest|permission|trending|popular|!|—/i;
 
 describe("sections", () => {
-  test("seven, in order, each with a label and a real icon", () => {
-    expect(STORE_SECTIONS.map((s) => s.id)).toEqual(["overview", "apps", "plugins", "games", "wallpapers", "themes", "library"]);
-    expect(STORE_SECTIONS.map((s) => s.label)).toEqual(["Overview", "Apps", "Plugins", "Games", "Wallpapers", "Themes", "Library"]);
+  test("seven, in order, each with a label and a real icon (Games only with the Arcade)", () => {
+    const withGames = <T,>(a: T[], games: T) => (ARCADE_ON ? [...a.slice(0, 3), games, ...a.slice(3)] : a);
+    expect(STORE_SECTIONS.map((s) => s.id)).toEqual(withGames(["overview", "apps", "plugins", "wallpapers", "themes", "library"], "games"));
+    expect(STORE_SECTIONS.map((s) => s.label)).toEqual(withGames(["Overview", "Apps", "Plugins", "Wallpapers", "Themes", "Library"], "Games"));
     for (const s of STORE_SECTIONS) {
       expect(s.Icon).toBeTruthy();
       expect(s.icon).toMatch(/^[a-z0-9-]+$/);
     }
-    expect(sectionLabel("games")).toBe("Games");
+    expect(sectionLabel("games")).toBe(ARCADE_ON ? "Games" : "Lens Apps");
   });
 
   test("old view names and URL values map to a section", () => {
@@ -48,7 +50,7 @@ describe("sections", () => {
     expect(sectionFromView("library")).toBe("library");
     expect(sectionFromView("plugins")).toBe("plugins");
     expect(sectionFromView("Themes")).toBe("themes");
-    expect(sectionFromView("arcade")).toBe("games");
+    expect(sectionFromView("arcade")).toBe(ARCADE_ON ? "games" : undefined);
     expect(sectionFromView("nope")).toBeUndefined();
     expect(sectionFromView(null)).toBeUndefined();
     for (const s of STORE_SECTIONS) expect(sectionFromView(s.id)).toBe(s.id);
@@ -65,7 +67,7 @@ describe("sections", () => {
   });
 
   test("the deep link takes every section and the old names", () => {
-    expect(storeParams("?surface=apps&view=games").view).toBe("games");
+    expect(storeParams("?surface=apps&view=games").view).toBe(ARCADE_ON ? "games" : undefined);
     expect(storeParams("?surface=apps&view=discover").view).toBe("apps");
     expect(storeParams("?surface=apps&view=updates").view).toBe("library");
     expect(storeParams("?surface=apps").view).toBeUndefined();

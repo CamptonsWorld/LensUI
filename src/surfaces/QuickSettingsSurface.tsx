@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SWAP_SHIFT } from "../ui/motion/flow";
 import { useGrowFromTrigger } from "../ui/motion/origin";
 import { FlyoutClose } from "../ui/FlyoutClose";
@@ -115,6 +115,12 @@ export const QuickSettingsSurface: React.FC = () => {
   const [folderStatus, setFolderStatus] = useState<string | null>(null);
 
   const flickRef = useRef<HTMLDivElement | null>(null);
+  // One scroll area serves every tab: each tab opens at its top, not where the last one was left
+  // (the calendar used to open scrolled, its clock cut off under the Top Bar).
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [activeTab]);
   const dragStartX = useRef<number | null>(null);
   const activeTabRef = useRef<QsTab>("quick");
   activeTabRef.current = activeTab;
@@ -157,6 +163,8 @@ export const QuickSettingsSurface: React.FC = () => {
       const t = e.payload?.tab as QsTab | undefined;
       if (t && ["quick", "theme", "all", "network", "audio", "calendar", "notifications"].includes(t)) {
         switchTab(t);
+        // Opened again on the same tab: start from its top too.
+        if (bodyRef.current) bodyRef.current.scrollTop = 0;
       }
       refresh();
     });
@@ -178,6 +186,9 @@ export const QuickSettingsSurface: React.FC = () => {
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      // Left/Right flick between Quick, Theme and All only; the calendar, Wi-Fi, sound and
+      // notification pop-outs aren't part of that row, so the keys there stay where they are.
+      if (!FLICK_TABS.includes(activeTabRef.current as "quick" | "theme" | "all")) return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
         flickStep(1);
@@ -334,7 +345,7 @@ export const QuickSettingsSurface: React.FC = () => {
           </div>
         )}
 
-        <div className="qs-body">
+        <div className="qs-body" ref={bodyRef}>
           {/* ==================== DEDICATED CALENDAR & ANALOG CIRCLE CLOCK ==================== */}
           {activeTab === "calendar" && <CalendarClockPane />}
           {activeTab === "notifications" && <NotificationCenterPane />}

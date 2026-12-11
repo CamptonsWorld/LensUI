@@ -1,7 +1,7 @@
 // The Guide leaves out features that are built but not shipped yet (src/features.ts), so search,
 // Lens Magic's offline answers and tips never point at something people can't open.
-import { PETS_ON } from "../features";
-import type { GuideEntry, GuideIndex } from "./types";
+import { ARCADE_ON, PETS_ON } from "../features";
+import type { GuideEntry, GuideIndex, Lesson } from "./types";
 
 /** Lens Pets: its Settings page, its feature card and its two docs. */
 const PET_SOURCES = new Set(["docs/PETS.md", "docs/pet.md"]);
@@ -10,13 +10,59 @@ export function isPetEntry(e: GuideEntry): boolean {
   return e.target?.tab === "pets" || e.id === "feature.pets" || PET_SOURCES.has(e.source);
 }
 
+/** Lens Arcade: its feature card, its Settings section and its part of docs/MOBILE.md. */
+export function isArcadeEntry(e: GuideEntry): boolean {
+  return (
+    e.id === "feature.arcade" ||
+    e.target?.section === "arcade" ||
+    e.target?.anchor === "mobile.arcade" ||
+    (e.target?.heading ?? "").toLowerCase().includes("arcade")
+  );
+}
+
+/** Sentences about the Arcade inside text that is otherwise about something still shown, as
+ *  they read without it. Exact phrases from the docs and lessons; guideHidden tests check each one
+ *  still matches, so a reworded doc fails a test instead of leaking the Arcade. */
+export const ARCADE_PHRASES: readonly (readonly [string, string])[] = [
+  [", answer your agents, and play the Arcade.", ", and answer your agents."],
+  [", Media is a remote for music and slides, and Play is a game controller.", ", and Media is a remote for music and slides."],
+  [" and a game controller for the Lens Arcade", ""],
+  [" Camera gestures, which work with the Arcade too, are in GESTURES.", " Camera gestures are in GESTURES."],
+  ["In the Lens Arcade, and in Practice,", "In Practice,"],
+  ["Only in games : only in the Lens Arcade and Practice.", "Only in Practice : only in Practice."],
+];
+
+export function withoutArcadeText(text: string): string {
+  let out = text;
+  for (const [from, to] of ARCADE_PHRASES) out = out.split(from).join(to);
+  return out;
+}
+
+/** A lesson without its Arcade step (the step that opens or checks it), renumbered. */
+function lessonWithoutArcade(l: Lesson): Lesson {
+  const steps = l.steps
+    .filter((s) => !/arcade/i.test(`${s.show ?? ""} ${s.check ?? ""} ${s.anchor ?? ""} ${s.target?.label ?? ""}`))
+    .map((s, i) => ({ ...s, n: i + 1, text: withoutArcadeText(s.text) }));
+  return { ...l, summary: withoutArcadeText(l.summary), steps };
+}
+
 /** The index as people may see it in this build. */
-export function withoutHidden(index: GuideIndex, petsOn: boolean = PETS_ON): GuideIndex {
-  if (petsOn) return index;
-  return {
-    ...index,
-    tabs: index.tabs.filter((t) => t.id !== "pets"),
-    entries: index.entries.filter((e) => !isPetEntry(e)),
-    lessons: index.lessons.filter((l) => !JSON.stringify(l).includes('"tab":"pets"')),
-  };
+export function withoutHidden(index: GuideIndex, petsOn: boolean = PETS_ON, arcadeOn: boolean = ARCADE_ON): GuideIndex {
+  let out = index;
+  if (!petsOn) {
+    out = {
+      ...out,
+      tabs: out.tabs.filter((t) => t.id !== "pets"),
+      entries: out.entries.filter((e) => !isPetEntry(e)),
+      lessons: out.lessons.filter((l) => !JSON.stringify(l).includes('"tab":"pets"')),
+    };
+  }
+  if (!arcadeOn) {
+    out = {
+      ...out,
+      entries: out.entries.filter((e) => !isArcadeEntry(e)).map((e) => ({ ...e, title: withoutArcadeText(e.title), text: withoutArcadeText(e.text) })),
+      lessons: out.lessons.map(lessonWithoutArcade),
+    };
+  }
+  return out;
 }

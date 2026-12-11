@@ -6,6 +6,8 @@ Short, practical how-tos. They are generated from the same data the in-app Guide
 
 ## Lessons
 
+- [A tour of your desktop](./desktop-tour.md) — The Lens orb, Quick settings, the Dock and Settings.
+- [A tour of Settings](./settings-tour.md) — Where the main pages are, and how to ask the Guide.
 - [First 5 minutes with Lens](./first-five-minutes.md) — Find your way around: Settings, the dock, the top bar and how to get back to normal Windows.
 - [Make it yours: themes, accents, dock and pointers](./make-it-yours.md) — Pick a theme pack, an accent colour, a dock style and a mouse pointer that fit together.
 - [Windows like a pro](./windows-like-a-pro.md) — Snapping, Alt+drag, hot corners, workspaces and summon keys.
@@ -13,12 +15,12 @@ Short, practical how-tos. They are generated from the same data the in-app Guide
 - [Lens Command, Mini, Shelf and context packs](./command-and-shelf.md) — One box for asking and doing, a pocket version, and a standing clipboard for context.
 - [Right-click everything](./right-click-everything.md) — The Lens menu in your browser and in File Explorer.
 - [Voice control](./voice-control.md) — Say "Lens, minimise this" and more, with push-to-talk or a wake phrase.
-- [Lens Browser and agent approvals](./browser-and-approvals.md) — How Lens asks before acting, in the browser and on the desktop.
+- [Lens Browser in five minutes](./browser-and-approvals.md) — Tabs that tidy themselves, a peek at any link, two pages side by side, and how to get anything back.
 - [AI privacy explained](./ai-privacy.md) — What Lens AI can see, where it goes, and how to keep it all on this PC.
 - [Undo anything](./undo-anything.md) — Every change Lens makes to Windows can be reversed.
 - [Keyboard map](./keyboard-map.md) — The shortcuts worth remembering.
 - [Free up space safely](./free-up-space.md) — Find what's taking up room on your drive and clean it without losing anything you care about.
-- [Phone & gestures](./phone-and-gestures.md) — Use your phone as a trackpad, keyboard and remote, wave at the camera, and play the Arcade.
+- [Phone & gestures](./phone-and-gestures.md) — See and use your desktop from your phone, message Lens, and answer your agents.
 
 ## Reference
 

@@ -3,6 +3,7 @@
 // changes the browser the way it does in Lens. Each command takes the current view and answers the next
 // one; entry.tsx keeps that view. Pages never load: the page area is a placeholder (DemoPage).
 import type { BrowserView, Split, Tab } from "../../../src/browser/api";
+import { nextAfterClose } from "../../../src/browser/model";
 
 type V = BrowserView;
 type Cmd = (v: V, a: any) => V;
@@ -20,13 +21,11 @@ function leaveSplit(splits: Split[], id: string): Split[] {
     return rest.length < 2 ? [] : [{ ...x, left: rest[0], right: rest[1], more: rest.slice(2) }];
   });
 }
-/** The tab to show when the open one goes away: its split partner, else the last one used in the space. */
+/** The tab to show when the open one goes away: model.ts nextAfterClose (mirrors the core's
+ *  next_after), with the tab it was opened from while you haven't left it. */
+let cameFrom: [string, string] | null = null;
 function nextActive(v: V, gone: Tab): string | null {
-  const partner = (v.state.splits ?? []).find((x) => members(x).includes(gone.id));
-  const p = partner ? members(partner).find((m) => m !== gone.id && v.state.tabs.some((t) => t.id === m)) : undefined;
-  if (p) return p;
-  const rest = tabsIn(v, gone.spaceId).filter((t) => t.id !== gone.id).sort((a, b) => b.lastActiveMs - a.lastActiveMs);
-  return rest[0]?.id ?? null;
+  return nextAfterClose(v.state, gone, cameFrom && cameFrom[0] === gone.id ? cameFrom[1] : null);
 }
 function newTab(v: V, url: string, o: Partial<Tab> = {}): [Tab, number] {
   const id = `v${v.state.nextId}`;
@@ -45,15 +44,20 @@ function toUrl(v: V, input: string): string {
 
 export const demoCommands: Record<string, Cmd> = {
   browser_state: (v) => v,
-  browser_tab_activate: (v, { id }) => st(v, { activeTab: id, tabs: v.state.tabs.map((t) => (t.id === id ? { ...t, life: "live", lastActiveMs: Date.now() } : t)) }, [...new Set([...v.live, id])]),
+  browser_tab_activate: (v, { id }) => {
+    // Picking another tab forgets where the new one came from (model.rs activate).
+    if (cameFrom && cameFrom[0] !== id) cameFrom = null;
+    return st(v, { activeTab: id, tabs: v.state.tabs.map((t) => (t.id === id ? { ...t, life: "live", lastActiveMs: Date.now() } : t)) }, [...new Set([...v.live, id])]);
+  },
   // A pinned tab is put away (asleep, still pinned); anything else closes and can come back.
   browser_tab_close: (v, { id }) => {
     const tab = v.state.tabs.find((t) => t.id === id);
     if (!tab) return v;
     const splits = leaveSplit(v.state.splits ?? [], id);
     const active = v.state.activeTab === id ? nextActive(v, tab) : v.state.activeTab;
+    if (v.state.activeTab === id) cameFrom = null;
     if (tab.pinned) {
-      const tabs = v.state.tabs.map((t) => (t.id === id ? { ...t, url: t.pinUrl ?? t.url, title: t.pinTitle ?? t.title, life: "sleeping" as const } : t));
+      const tabs = v.state.tabs.map((t) => (t.id === id ? { ...t, ...(v.state.settings.pinCloseResets === false ? {} : { url: t.pinUrl ?? t.url, title: t.pinTitle ?? t.title }), life: "sleeping" as const } : t));
       return st(v, { tabs, splits, activeTab: active }, v.live.filter((x) => x !== id));
     }
     const closed = [...(v.state.closed ?? []), { tab, closedMs: Date.now() }].slice(-25);
@@ -98,6 +102,7 @@ export const demoCommands: Record<string, Cmd> = {
   browser_open: (v, { url }) => {
     if (!url) return st(v, { activeTab: null });
     const [tab, nextId] = newTab(v, url);
+    cameFrom = v.state.activeTab ? [tab.id, v.state.activeTab] : null;
     return st(v, { tabs: [...v.state.tabs, tab], activeTab: tab.id, nextId }, [...v.live, tab.id]);
   },
   browser_open_background: (v, { url }) => {

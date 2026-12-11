@@ -168,3 +168,29 @@ fn day_and_night_hours_pick_the_source() {
     let plain = AutoChange { source: "favorites".into(), ..AutoChange::default() };
     assert_eq!(source_at(&plain, 23), "favorites");
 }
+
+#[test]
+fn the_clock_only_lists_folders_when_a_change_can_be_due() {
+    let t0 = 1_000_000_000u64;
+    let timer = AutoChange { enabled: true, every_minutes: 30, ..AutoChange::default() };
+    // A plain timer: nothing to list until the time is up.
+    assert!(!needs_scan(&timer, t0 + 60_000, t0));
+    assert!(!needs_scan(&timer, t0 + 29 * 60_000, t0));
+    assert!(needs_scan(&timer, t0 + 30 * 60_000, t0));
+    // Day and night sets: the picture showing may have left the set, so it has to look.
+    let sets = AutoChange { day_night: true, ..timer.clone() };
+    assert!(needs_scan(&sets, t0 + 60_000, t0));
+    // Off, or not on a timer: never.
+    assert!(!needs_scan(&AutoChange { enabled: false, ..sets }, t0 + 999 * 60_000, t0));
+    assert!(!needs_scan(&AutoChange { every_minutes: 0, ..timer.clone() }, t0 + 999 * 60_000, t0));
+    // Whatever it says, it never hides a change that is due.
+    for mins in [0u64, 5, 29, 30, 31, 600] {
+        for in_pool in [true, false] {
+            for auto in [&timer, &AutoChange { day_night: true, ..timer.clone() }] {
+                if due(auto, t0 + mins * 60_000, t0, in_pool) {
+                    assert!(needs_scan(auto, t0 + mins * 60_000, t0), "{mins} min, in pool {in_pool}");
+                }
+            }
+        }
+    }
+}

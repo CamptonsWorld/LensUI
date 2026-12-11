@@ -1,19 +1,22 @@
 # Supply-chain checks (docs/plans/gaps-0.6.md G12): known-vulnerable Rust crates and JS packages.
 # Runs on every PR that touches a lockfile, and weekly so new advisories show up on their own.
+# Not on pushes to main: the PR already ran it for the same lockfile (DESIGN.md §9.6 rule 2).
 name: audit
 
 on:
   pull_request:
     paths: ["src-tauri/Cargo.lock", "src-tauri/Cargo.toml", "bun.lock", "package.json", ".github/workflows/audit.yml"]
-  push:
-    branches: [main]
-    paths: ["src-tauri/Cargo.lock", "bun.lock"]
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push cancels the run it replaces (DESIGN.md §9.6).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cargo-audit:

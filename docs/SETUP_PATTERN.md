@@ -35,7 +35,7 @@ is `src/setup/catalogue.ts`.
 7. **Teach the map once.** Lens setup's How Lens works page names the few places that lead to
    everything else (the orb, Settings, the Guide, Search and Palette, Help & Feedback, this setup)
    and the three promises (nothing changes until you say so, Windows stays underneath, private by
-   default). It stays in Quick setup: knowing where things are is not a tour.
+   default).
 8. **The Done page is the receipt.** One line per change Finish will make, in plain words, and
    nothing it won't make. Queued setups are listed as such ("Voice: its setup opens next").
 9. **Name everything, offer only what's new.** A first setup offers every feature; an update offers
@@ -45,7 +45,7 @@ is `src/setup/catalogue.ts`.
 
 ## Length and words
 
-- Quick setup about 90 seconds, the full tour about 4 minutes. One idea per page.
+- One path, about 3 minutes, every page skippable. One idea per page.
 - Headlines six words or fewer. One line of help per step. Voice rules: [VOICE_AND_STYLE.md](VOICE_AND_STYLE.md).
 - Say what a setup will need before asking for it ("about 150 MB", "your camera").
 

@@ -16,6 +16,7 @@ import "./newTab.css";
 import { Avatar, SiteIcon } from "./Sidebar";
 import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
+import { pictureCss, usePicture } from "./newTabPicture";
 import { newTabOf, weatherMood, type NewTabPrefs, type SectionId } from "./newTabPrefs";
 import { ClockWidget, NoteWidget, useTabWeather, type TabWeather } from "./NewTabWidgets";
 import { SpaceField } from "./SpaceField";
@@ -177,14 +178,16 @@ export function StartPage(p: StartProps) {
     if (hero && last && (last[0] === "mark" || last[0] === "search") && last.length < 2) last.push(id);
     else groups.push([id]);
   }
+  const picture = usePicture();
   const style = {
-    "--lb-backdrop": backdropCss(p.backdrop ?? "halo"),
+    "--lb-backdrop": p.backdrop === "picture" && picture ? pictureCss(picture) : backdropCss(p.backdrop ?? "halo"),
     ...(n.markSize !== 160 ? { "--nt-mark": `${n.markSize}px` } : {}),
   } as React.CSSProperties;
   // The stage holds what stays put while the page scrolls: the halo, the stars and the Customise
   // key. (2026-12-06: the old coloured Lens glow, .lb-glow, is gone from this page for good; its
   // oval and dark falloff were the leftover marks Campton saw.)
-  const bd = p.backdrop ?? "halo";
+  // "Your picture" with no picture kept reads as Plain.
+  const bd = p.backdrop === "picture" && !picture ? "none" : p.backdrop ?? "halo";
   return (
     <div className="lb-newtab-stage" style={style} data-backdrop={bd} data-weather={mood}>
       {/* Today's weather, as a soft sky over the backdrop (2026-12-07, Campton: "weather dress up"). */}

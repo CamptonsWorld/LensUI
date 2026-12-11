@@ -142,7 +142,7 @@ pub fn new_window(app: &AppHandle, opener: &str, url: &str, user_initiated: bool
 }
 
 /// (Ctrl, Shift) as they are held right now.
-fn keys_held() -> (bool, bool) {
+pub(crate) fn keys_held() -> (bool, bool) {
     #[cfg(windows)]
     {
         use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;

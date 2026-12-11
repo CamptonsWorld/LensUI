@@ -69,7 +69,10 @@ pub(crate) fn begin(app: &AppHandle, running_as_shell: bool) -> bool {
         (cfg.func.ask_on_startup, cfg.onboarding_completed)
     };
     let autostart = crate::app::autostart_guard::has_autostart_arg(std::env::args());
-    let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
+    // An update switch, or the installer starting the new Lens after an update the person chose a
+    // moment ago (it passes this Lens's --autostart on): never ask again.
+    let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some()
+        || crate::app::autostart_guard::take_update_restart();
     if !wanted(autostart, ask_on, setup_done, swapping, running_as_shell) {
         return false;
     }

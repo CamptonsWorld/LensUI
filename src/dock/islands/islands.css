@@ -141,3 +141,9 @@
 .lds-caret {
   color: var(--lens-fg-secondary);
 }
+
+/* The music player is its own island, the same height and finish as the others, with the
+ * islands' own gap between it and the tray (src/music/miniDock.css sizes its contents). */
+.dock-stage.dock-style-islands.is-bar .dock-bar-end.has-mini {
+  gap: 12px;
+}

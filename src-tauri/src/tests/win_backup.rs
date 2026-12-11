@@ -227,3 +227,30 @@ fn new_installs_pin_lens_browser_first() {
     let cfg = crate::config::LensConfig::default();
     assert_eq!(cfg.dock.pinned_apps.first().map(|p| p.path.as_str()), Some(crate::coreapps::BROWSER_PIN));
 }
+
+#[test]
+fn automatic_backups_one_a_day_and_one_per_new_version_newest_seven_kept() {
+    // 2026-12-11 17:06 UTC
+    let now = 1_797_008_760u64;
+    let name = auto_backup_name(now, "0.7.2");
+    assert!(name.starts_with("auto-2026-12-11-"), "{name}");
+    assert!(name.ends_with("-v0.7.2.lensbackup"), "{name}");
+    assert_eq!(parse_auto_name(&name), Some(("2026-12-11", "0.7.2")));
+    assert_eq!(parse_auto_name("LensUI-20261211-170600.lensbackup"), None);
+    assert_eq!(parse_auto_name("auto-notadate-xx-v1.lensbackup"), None);
+
+    // None yet: due. Same day, same version: not due. Next day or a new version: due.
+    assert!(auto_backup_due(&[], now, "0.7.2"));
+    assert!(!auto_backup_due(std::slice::from_ref(&name), now + 3600, "0.7.2"));
+    assert!(auto_backup_due(std::slice::from_ref(&name), now + 86_400, "0.7.2"));
+    assert!(auto_backup_due(std::slice::from_ref(&name), now + 60, "0.7.3"));
+    // Hand-made exports and stray files don't count.
+    assert!(auto_backup_due(&["LensUI-20261211-170600.lensbackup".into(), "notes.txt".into()], now, "0.7.2"));
+
+    // Ten days of backups: the three oldest go, and nothing else is touched.
+    let mut names: Vec<String> = (0..10).map(|d| auto_backup_name(now + d * 86_400, "0.7.2")).collect();
+    names.push("keep-me.lensbackup".into());
+    let gone = auto_backups_to_prune(&names, AUTO_BACKUP_KEEP);
+    assert_eq!(gone, names[..3].to_vec());
+    assert!(auto_backups_to_prune(&names[..5], AUTO_BACKUP_KEEP).is_empty());
+}

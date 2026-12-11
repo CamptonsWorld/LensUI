@@ -15,6 +15,16 @@ const out = join(root, "docs/guide-for-users");
 const index = JSON.parse(readFileSync(indexFile, "utf8"));
 const tabs = Object.fromEntries(index.tabs.map((t) => [t.id, t.label]));
 
+// The Lens Arcade is hidden for now (src/features.ts, ARCADE_ON), so the user guide leaves it out
+// the way the app's Guide does: its lesson step goes, and the sentences about it read as they do in
+// Lens (ARCADE_PHRASES in src/guide/hidden.ts). LENS_ARCADE=1 keeps it.
+const ARCADE_ON = process.env.LENS_ARCADE === "1";
+const hiddenTs = readFileSync(join(root, "src/guide/hidden.ts"), "utf8");
+const phraseBlock = hiddenTs.match(/ARCADE_PHRASES[^=]*=\s*\[([\s\S]*?)\n\];/)?.[1] ?? "";
+const ARCADE_PHRASES = [...phraseBlock.matchAll(/\[\s*("(?:[^"\\]|\\.)*")\s*,\s*("(?:[^"\\]|\\.)*")\s*\]/g)].map((m) => [JSON.parse(m[1]), JSON.parse(m[2])]);
+if (!ARCADE_ON && !ARCADE_PHRASES.length) throw new Error("gen-user-docs: ARCADE_PHRASES not found in src/guide/hidden.ts");
+const noArcade = (t) => (ARCADE_ON ? t : ARCADE_PHRASES.reduce((acc, [from, to]) => acc.split(from).join(to), t));
+
 function where(show) {
   if (!show) return "";
   const [surface, tab, label] = show.split(":");
@@ -35,9 +45,10 @@ function lesson(md) {
       if (d) directives[d[1]] = d[2];
       else text.push(l);
     }
-    return { title: title.trim(), text: text.join("\n").trim(), where: where(directives.show), success: directives.success };
+    return { title: title.trim(), text: noArcade(text.join("\n").trim()), where: where(directives.show), success: directives.success, arcade: /arcade/i.test(`${directives.show ?? ""} ${directives.check ?? ""}`) };
   });
-  return { meta, steps };
+  if (meta.summary) meta.summary = noArcade(meta.summary);
+  return { meta, steps: steps.filter((s) => ARCADE_ON || !s.arcade) };
 }
 
 rmSync(out, { recursive: true, force: true });

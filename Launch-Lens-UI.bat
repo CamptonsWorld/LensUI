@@ -27,6 +27,8 @@ if defined LENS_SHOW_SETUP echo [Lens] This folder was updated: Lens setup and W
 
 rem --- Close any running Lens and free the dev port -------------------------------------------
 echo [Lens] Closing any running Lens...
+rem Ask Lens to quit the normal way first (it puts Windows back); force only what is left.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\dev\quit-lens.ps1" >nul 2>&1
 taskkill /F /IM lens-ui.exe >nul 2>&1
 for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":1420" ^| findstr "LISTENING"') do (
     taskkill /F /PID %%a >nul 2>&1

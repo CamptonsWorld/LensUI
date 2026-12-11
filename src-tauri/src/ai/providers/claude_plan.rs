@@ -249,6 +249,7 @@ impl Runner for ProcessRunner {
             cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         let mut child = cmd.spawn().map_err(|_| NOT_INSTALLED.to_string())?;
+        crate::failsafe::job::adopt(&child); // the run ends with Lens
         // The question goes in on stdin, then stdin closes so Claude Code starts.
         let input = stdin.to_string();
         let mut sin = child.stdin.take().ok_or("Couldn't start Claude Code.")?;

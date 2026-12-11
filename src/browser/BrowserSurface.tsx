@@ -5,6 +5,8 @@ import {
   Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, Settings, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
+import { glideLayout, layoutChanged } from "./layoutGlide";
+import { SEARCH_ENGINES } from "./setupFlow";
 import { useLensState } from "../hooks/useLensState";
 import { useScopedAccent } from "../themes/useScopedAccent";
 import { browserAccentLook } from "./accentLook";
@@ -16,7 +18,7 @@ import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
-  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
+  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemoveFile, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
@@ -33,7 +35,8 @@ import { clampRatio, members, pairFor, pairOnRow, placeAfter, splitOf, splitTile
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
-import { addressInPane, frameBox, frameVars, layoutOf, paneWidth } from "./layout";
+import { addressInPane, bookmarksBarOn, frameBox, frameVars, layoutOf, paneWidth, pinsWhere } from "./layout";
+import { BookmarksBar } from "./BookmarksBar";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf } from "./look";
 import { youOf } from "./you";
@@ -71,6 +74,7 @@ import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import "./layout.css";
+import "./layoutGlide.css";
 import { HoverTips } from "./HoverTips";
 import { DocView } from "./DocView";
 import { SiteStudio } from "./SiteStudio";
@@ -133,6 +137,8 @@ export interface BrowserInitial {
   chatIntro?: boolean;
   /** Parity: Claude Code's state for Claude on your plan (Lens chat's setup). */
   chatPlan?: PlanStatus | null;
+  /** Setup's demo: take new views from the state event while it runs (the choices beside it). */
+  follow?: boolean;
   /** Parity only: draws a stand-in page where the real tab webview would sit. */
   mockPage?: React.ReactNode;
   now?: number;
@@ -293,6 +299,12 @@ function frameWindow() {
   }
 }
 
+/** The new tab's search box names the engine it searches with, when it's one Lens knows. */
+function newTabPlaceholder(searchUrl: string | undefined): string | undefined {
+  const e = SEARCH_ENGINES.find((x) => x.url === searchUrl);
+  return e ? `Search ${e.name} or enter an address` : undefined;
+}
+
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
   const [view, setViewState] = useState<BrowserView | null>(initial?.view ?? null);
@@ -311,6 +323,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
+  // A new tab puts the caret in the address bar without its dropdown; the first key you type
+  // opens it (2026-12-10, Campton: "Don't auto-open address bar on new tab ... but do allow
+  // instant typing up there, then when begin typing, the dropdown occurs"). A click opens it too.
+  const [addrQuiet, setAddrQuiet] = useState(false);
+  useEffect(() => { if (!editing || address) setAddrQuiet(false); }, [editing, address]);
   // Find in page (FindBar.tsx; docs/plans/find-and-share.md).
   const finder = useFinder({ live: !initial, seed: initial?.find !== undefined ? { text: initial.find, total: initial.findTotal, index: initial.findIndex } : undefined, onError: oops("search the page") });
   const find = finder.query;
@@ -475,7 +492,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     text: address,
     setText: setAddress,
     // Opens the moment the address bar is clicked, like Chrome's (2026-12-05, Campton).
-    open: editing && !!s && (addrStill !== undefined || !live),
+    open: editing && !!s && (addrStill !== undefined || !live) && !(addrQuiet && !address),
     current: url,
     tabs: spaceTabs,
     bookmarks: s?.bookmarks ?? [],
@@ -516,7 +533,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const delta = diffSettings(s.settings, { ...s.settings, ...patch });
     if (!delta) return;
     if (live) frameSettings.queue(delta);
-    setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
+    const show = () => setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
+    // A new layout glides into place (layoutGlide.ts); anything else shows at once.
+    const after = layPatch(s.settings, delta);
+    const full = (a: unknown) => ({ ...DEFAULT_APPEARANCE, ...((a as object) ?? {}) }) as Record<string, unknown>;
+    if (layoutChanged(full(s.settings.appearance), full(after.appearance)) || after.searchUrl !== s.settings.searchUrl) glideLayout(show);
+    else show();
   };
   useEffect(() => {
     if (!live) return;
@@ -850,7 +872,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   useEffect(() => {
     if (initial) return;
     const pending = takePendingStore();
-    if (pending) setStore(pending);
+    if (pending) setStore(isStoreSection(pending) ? pending : "overview");
     const un = listen<{ section?: unknown }>(STORE_EVENT, (e) => {
       const section = e.payload?.section;
       setChatView(null);
@@ -896,6 +918,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return f && f.kind === "chat" ? retarget(st, f.id, id) : openLensTab(st, "chat", id, spaceRef.current);
   }), []);
 
+  // Setup's demo (initial.follow): the choices made beside it arrive as new views, and a new layout
+  // glides in the same way a change made in Settings does.
+  const followRef = useRef(view);
+  followRef.current = view;
+  useEffect(() => {
+    if (!initial?.follow) return;
+    const un = listen<BrowserView>(EVT_BROWSER_STATE, (e) => {
+      const show = () => setViewState(e.payload);
+      const was = followRef.current?.state.settings;
+      const now = e.payload.state.settings;
+      // A new layout glides; a new search engine cross-fades the box that names it.
+      // A view with no appearance of its own wears the defaults (so the first change glides too).
+      const full = (a: unknown) => ({ ...DEFAULT_APPEARANCE, ...((a as object) ?? {}) }) as Record<string, unknown>;
+      if (layoutChanged(full(was?.appearance), full(now.appearance)) || (was && was.searchUrl !== now.searchUrl)) glideLayout(show);
+      else show();
+    });
+    return () => void un.then((f) => f()).catch(quiet);
+  }, [initial?.follow]);
   useEffect(() => {
     if (!live) return;
     browserState().then(setView).catch(quiet);
@@ -966,7 +1006,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     ro.observe(el);
     send();
     return () => ro.disconnect();
-  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove]);
+  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove, lay.bookmarksBar, startOpen]);
 
   useLayoutEffect(() => {
     if (live || !pageRef.current) return;
@@ -1289,6 +1329,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setAddress("");
           setChatView(null);
           setStartOpen(true);
+          setAddrQuiet(true);
           setEditing(true);
           window.setTimeout(() => addrRef.current?.focus(), 0);
           break;
@@ -2016,8 +2057,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
-  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
-  const pinsInRow = tabRow && lay.pins !== "pane";
+  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane, or
+  // hides them until one is open.
+  const pinsAt = pinsWhere(lay, { horizontal, tabRow });
+  const pinsInRow = pinsAt.inRow;
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   // The address, keys and window buttons at the top of the left pane (no top row while it's open).
   const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
@@ -2074,6 +2117,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             onBlur={() => window.setTimeout(() => { if (addrMenuRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
+            onMouseDown={() => setAddrQuiet(false)}
             aria-controls="lb-suggest"
             aria-activedescendant={active ? `lb-suggest-${rows.indexOf(active)}` : undefined}
             autoFocus
@@ -2187,13 +2231,23 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     </>
   );
 
+  // A bookmark (a pane tile or the bookmarks bar): its page if it's already open, like Arc's pinned
+  // apps; otherwise a new tab, or one behind with Ctrl or a middle click.
+  const openBookmark = (u: string, bg?: boolean) => {
+    if (bg) return void apply(openBackground(u));
+    setChatView(null);
+    const open = openTabFor(s, u);
+    if (open) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(open)); }
+    return void go(u, true);
+  };
+
   const strip = horizontal || tabRow ? (
     <TabStrip
       corner={corner("strip")}
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
-      hidePinned={tabRow && !pinsInRow}
+      hidePinned={pinsAt.stripHides}
       pinsAtEnd={lay.pinSide === "end"}
       fresh={showStart && !inSettings && !store && !lensFront}
       lensFront={lensFront}
@@ -2406,7 +2460,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
-          pinsInRow={pinsInRow}
+          pinsInRow={pinsInRow || pinsAt.hidden}
+          pinsHidden={pinsAt.hidden}
           peeking={!sideOpen}
           onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
@@ -2514,14 +2569,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
           onUnpair={(id) => void apply(splitCmd("leave", { tab: id }))}
           dragging={dragTab}
-          onOpenUrl={(u, bg) => {
-            if (bg) return void apply(openBackground(u));
-            setChatView(null);
-            // A bookmark tile whose page is already open switches to it, like Arc's pinned apps.
-            const open = openTabFor(s, u);
-            if (open) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(open)); }
-            return void go(u, true);
-          }}
+          onOpenUrl={openBookmark}
           onChat={(id) => { setPanel(null); openChat(id); }}
           onNewChat={() => {
             setPanel(null);
@@ -2592,6 +2640,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         )}
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
+
+        {bookmarksBarOn(lay, showStart && !inSettings && !store && !lensFront) ? (
+          <BookmarksBar bookmarks={s.bookmarks} onOpen={openBookmark} onAll={() => setPanel("bookmarks")} />
+        ) : null}
 
         <FindBar
           finder={finder}
@@ -2801,6 +2853,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               searchBox={
                 <SearchBox
                   className="lb-newtab-search"
+                  placeholder={newTabPlaceholder(s.settings.searchUrl)}
                   known={pref(s.settings, "suggestions")}
                   tabs={spaceTabs}
                   bookmarks={s.bookmarks}
@@ -2939,7 +2992,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               .then(() => (delta ? settingsPatch(delta) : browserState()))
               .then(setView)
               .then(() => (from ? importRun(from.browser, from.profile, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => { flash(`Imported from ${from.label}. Remove it any time in Import.`); return browserState().then(setView); }) : undefined))
-              .then(() => (pwFile ? passwordsImport(pwFile.path).then((r) => flash(`${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`)) : undefined))
+              .then(() =>
+                pwFile
+                  ? passwordsImport(pwFile.path).then((r) => {
+                      const saved = `${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`;
+                      // Sealed in Lens now: the plain-text file goes, unless setup was told to keep it.
+                      if (pwFile.remove === false) return flash(saved);
+                      return passwordsRemoveFile(pwFile.path)
+                        .then(() => flash(`${saved}. ${pwFile.name} deleted.`))
+                        .catch(() => flash(`${saved}. Delete ${pwFile.name} yourself with Shift+Delete.`));
+                    })
+                  : undefined,
+              )
               .catch(oops("finish setting up Lens Browser"));
           }}
         />

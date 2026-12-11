@@ -32,6 +32,8 @@ export interface RunnerOptions {
   ripples?: boolean;
   /** Highest device pixel ratio to render at (sharpness vs cost). */
   dprCap?: number;
+  /** See SceneContext.noGpu. */
+  noGpu?: boolean;
   onStats?: (s: RunnerStats) => void;
   persist?: Persistence | null;
   /** Save at most this often (ms). */
@@ -105,6 +107,7 @@ export function createRunner(o: RunnerOptions): Runner {
     options: o.options,
     seed: o.seed ?? ((Math.random() * 2 ** 31) | 0),
     preview: !!o.preview,
+    noGpu: !!o.noGpu,
   });
 
   const input: InputState = { x: -1, y: -1, inside: false, buttons: 0, alt: false, events: [] };

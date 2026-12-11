@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Monitor, Moon, Palette, Sun } from "lucide-react";
+import { ImagePlus, Monitor, Moon, Palette, Sun, Trash2 } from "lucide-react";
+import { clearPicture, pickPicture, usePicture } from "./newTabPicture";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type Appearance, type SidebarPrefs } from "./api";
 import { Toggle } from "./AiPanel";
 import { sidebarPrefs } from "./tabAi";
@@ -422,11 +423,48 @@ export function ThemeGallery({ value, onPick }: { value: string | null; onPick(i
 
 /** The new-tab backdrop, as small swatches. */
 export function BackdropPicker({ value, onChange }: { value: string; onChange(id: string): void }) {
+  // "Your picture" (newTabPicture.ts): with none kept yet, its tile asks for a file.
+  const picture = usePicture();
+  const file = useRef<HTMLInputElement>(null);
+  const [cant, setCant] = useState(false);
+  const choose = () => file.current?.click();
   return (
-    <div className="lb-backdrops" role="radiogroup" aria-label="New tab backdrop">
-      {BACKDROPS.map((b) => (
-        <button key={b.id} type="button" role="radio" aria-checked={value === b.id} aria-label={b.label} data-weight="medium" className="lb-backdrop" style={{ background: `${b.id === "halo" ? "radial-gradient(70% 90% at 50% 0%, rgb(56 189 248 / .45), rgb(168 85 247 / .3) 45%, transparent 75%), " : b.css === "none" ? "" : `${b.css}, `}var(--lens-bg-base)` }} onClick={() => onChange(b.id)} />
-      ))}
-    </div>
+    <>
+      <div className="lb-backdrops" role="radiogroup" aria-label="New tab backdrop">
+        {BACKDROPS.map((b) =>
+          b.id === "picture" ? (
+            <button key={b.id} type="button" role="radio" aria-checked={value === b.id && !!picture} aria-label={picture ? b.label : "Add your own picture"} data-weight="medium" className={`lb-backdrop lb-backdrop-pic${picture ? "" : " is-empty"}`} style={picture ? { background: `url("${picture}") center / cover no-repeat` } : undefined} onClick={() => (picture ? onChange(b.id) : choose())}>
+              {picture ? null : <ImagePlus size={14} aria-hidden />}
+            </button>
+          ) : (
+            <button key={b.id} type="button" role="radio" aria-checked={value === b.id} aria-label={b.label} data-weight="medium" className="lb-backdrop" style={{ background: `${b.id === "halo" ? "radial-gradient(70% 90% at 50% 0%, rgb(56 189 248 / .45), rgb(168 85 247 / .3) 45%, transparent 75%), " : b.css === "none" ? "" : `${b.css}, `}var(--lens-bg-base)` }} onClick={() => onChange(b.id)} />
+          ),
+        )}
+      </div>
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-hidden
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (!f) return;
+          void pickPicture(f).then((ok) => {
+            setCant(!ok);
+            if (ok) onChange("picture");
+          });
+        }}
+      />
+      {value === "picture" && picture ? (
+        <div className="lb-backdrop-pic-keys">
+          <button type="button" data-weight="light" className="lb-btn lb-btn-sm" onClick={choose}><ImagePlus size={13} /> Change picture</button>
+          <button type="button" data-weight="light" className="lb-btn lb-btn-sm" onClick={() => { clearPicture(); onChange("halo"); }}><Trash2 size={13} /> Remove</button>
+        </div>
+      ) : null}
+      {cant ? <p className="lb-backdrop-pic-note" role="status">That file couldn't be used. Try a JPG or PNG.</p> : null}
+    </>
   );
 }

@@ -108,6 +108,7 @@ describe("helpers", () => {
     expect(M.toMarkdown({ author: "Ada", handle: "ada", text: "hi\nthere", url: "https://x.com/ada/status/1" }))
       .toBe("> hi\n> there\n>\n> — Ada (@ada)\n\nhttps://x.com/ada/status/1");
     expect(M.timeLink("https://www.youtube.com/watch?v=abc123&list=x", 75.9)).toBe("https://youtu.be/abc123?t=75");
+    expect(M.timeLink("https://www.youtube.com/shorts/abc123", 12.4)).toBe("https://youtu.be/abc123?t=12");
   });
   test("mark stays inside the viewport; list flips above near the bottom", () => {
     const vp = { width: 800, height: 600 };

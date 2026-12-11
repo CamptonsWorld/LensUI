@@ -61,6 +61,7 @@
 
 /* ---------- Make it yours › Layout ---------- */
 .lb-layout { display: grid; gap: 8px; }
+.lb-pins-marks { display: grid; gap: 8px; }
 .lb-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .lb-preset {
   all: unset; box-sizing: border-box; display: grid; gap: 6px; padding: 6px; border-radius: 12px;

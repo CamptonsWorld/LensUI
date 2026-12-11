@@ -7,11 +7,85 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-11
+
+The first beta for people outside the team. Windows may show **"Windows protected your PC"**
+(SmartScreen) the first time you run the installer, because the installer is new and not yet
+widely downloaded: choose **More info**, then **Run anyway**.
+
+### Known gaps
+- **Lens Browser doesn't do these yet:** a private window, browser extensions, or a second
+  browser window.
+- **Updating closes Lens by force.** The installer ends a running Lens without asking it to quit
+  first, so anything unsaved in a Lens window is lost. Quit Lens before updating to be safe.
+
 ### Changed
+- **Website: Backdrop Lab, a Features page and install help.** The home page runs the real
+  Backdrop Lab, every feature has its own place on features.html, and the download page shows
+  the SmartScreen steps and the installer's SHA-256.
 - **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
+### Added
+- **Your settings are backed up by themselves.** Once a day, and whenever Lens starts as a new
+  version, Lens saves a backup of your settings to `%APPDATA%\LensUI\backups\auto`. The newest
+  seven are kept. In Settings, Backup and restore has **Use the newest** to go back to one.
+- **Give Windows back.** A Start menu link (and `lens-ui.exe --give-windows-back`) that closes
+  Lens and puts back your taskbar, desktop icons and wallpaper. **Lens in Safe Mode** sits beside
+  it. Remove all Lens changes takes both away.
+- **`lens-ui.exe --quit`** asks a running Lens to quit cleanly, for scripts.
+- **Why Lens ended.** Every exit is recorded in `%APPDATA%\LensUI\crashes\exits.log`, and a
+  frozen Lens you choose to close leaves a crash dump there first.
+- **docs/SAFETY_PROTOCOL.md**: the six safety segments, the start and quit order, and what
+  happens however Lens ends.
+
 ### Fixed
+- **Lens Browser: closing a tab goes to the tab beside it, never a pinned tab.** Open pinned
+  tabs have a ×, you choose where pinned tabs and a new bookmarks bar show, and the Pinned side
+  now saves.
+- **The Top Bar calendar fits and its reminders fire.** It opens at the top under the Top Bar,
+  reminders and the Focus timer pop up even when the calendar is closed, and the bell turns
+  Do Not Disturb on for real.
+- **Lens Snip has no grip on the picture.** Drag the snip into another app with the Select tool.
+- **A clean start at sign-in.** While "Start Lens?" is on screen nothing else of Lens runs: no
+  hooks, keys, tray icon, wallpaper or services, only the Dock and Top Bar loading out of sight.
+  Not now leaves Windows exactly as it was. The wallpaper and the desktop row now change in the
+  same moment as the Dock appears, never seconds before.
+- **Start with Windows off means off.** A sign-in entry left by an older or another copy of Lens is
+  removed and that start stops before anything shows. Older entries get the sign-in flag, so they
+  wait for the desktop and ask first.
+- **A fresh Lens opens its setup first, full screen.** The Dock, Top Bar and wallpaper come on
+  screen once, after Finish, in the colours and layout just picked. Setup now mentions that Lens
+  asks before starting with Windows, and that Lens Browser brings your sign-ins along.
+- **No second ask after an update.** Restart to update at a sign-in start brings the new Lens
+  straight up.
+- **Windows Mesh uses Windows-style window buttons** (minimise, maximise, close on the right),
+  not the coloured Mac circles.
+- **Lens's own buttons inside web pages can't carry a script link.** Links built by Lens refuse
+  `javascript:` and similar addresses, and SVG animation that could set one.
+- **Your taskbar comes back out of auto-hide after a crash.** When Lens died and started again,
+  the new Lens could take Lens's own auto-hide for yours and keep the taskbar hidden for good.
+  Lens now marks the auto-hide it turns on, every way back turns it off, and a PC already caught
+  by this is healed once.
+- **The guardian survives Lens Live restarts.** Under `tauri dev` the guardian shared the job that
+  ends Lens on every rebuild, so nothing put Windows back until the next Lens started. Explorer
+  now starts it when that job won't let it go.
+- **The guardian never gives up.** If the process that puts Windows back ends while Lens runs,
+  Lens starts another after 2, 5, 15 and then every 60 s, and logs why it ended.
+- **The sign-in repair stays in place.** While Lens has changed anything outside itself, the entry
+  that puts Windows back at the next sign-in is checked every 15 s and written again if removed.
+- **A frozen Lens steps out of the way.** After 3 s without an answer, every Lens window is hidden
+  from view until Lens answers again.
+- **Helper programs end with Lens.** whisper, ffmpeg, yt-dlp and the other programs Lens starts
+  for its work end when Lens ends, however it ends. Apps you open from Lens keep running.
+- **No click or stuck headset when Lens quits.** Lens's sounds close their audio output shortly
+  after they play and fade out first on Quit; Voice stops before the windows go, and the
+  microphone never opens before Lens is on screen.
+- **Lens comes back if WebView2's browser process dies.** Every Lens page went with it and the
+  taskbar stayed hidden, so the desktop had no Dock and no taskbar. Lens now switches to a fresh
+  Lens, or quits so Windows comes back.
+- **Scripts ask Lens to quit before forcing it.** The launch, build and live scripts, and the
+  test suites, no longer end the Lens you are using by force.
 - Docks on other displays no longer repeat theme switches, Magic jobs or file opens.
 - Files you drop open only from the Dock they land on, and running apps that aren't pinned can be reordered again.
 - A snip closes when a display changes, and each snip opens a fresh editor.
@@ -19,6 +93,20 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - Lens Magic checks with you before sending to the cloud when privacy is set to ask each time, and checks the pages it reads.
 - The word-learning card shows on YouTube and Gmail.
 - Page notes keep what you type.
+- The desktop tab sits in the right place after you close the drawer mid-switch, and an organiser undo that couldn't finish can be tried again.
+- Esc closes Overview and the desktop row's menu, and Do not disturb no longer hides a timer you set.
+- Quick settings shows window pictures every time it opens, and Settings reads CPU numbers only on the Tasks page.
+- Lens Mobile turns back on after a Wi-Fi change, and a phone you removed stays removed.
+- Voice uses a new model or language straight away, and the mic test closes the microphone on its own.
+- Backdrop Lab frees memory after an export, and pointer effects run lighter.
+- The cleaner checks where a file really is before removing it, and never removes a folder that holds a protected one.
+- Leftover folders after an uninstall are never a shared Windows folder.
+- Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
+
+### Removed
+- **Lens Arcade is hidden for now.** Settings › Lens Mobile, Lens Apps' Games, the setup, the
+  Guide, Lens Magic and the phone's Play tab no longer show it. Its games are kept and come back
+  with it.
 
 ## [0.7.1] - 2026-12-10
 

@@ -251,7 +251,7 @@ The other 83 packs, filed under the featured look each is closest to. Community 
 |---|---|---|
 | Daltonized Dark | 0.37 | GitHub Dark (0.14) |
 | GitHub Dark | 0.48 | Daltonized Dark (0.14) |
-| Windows Mesh | 0.50 | Daltonized Dark (0.46) |
+| Windows Mesh | 0.53 | Daltonized Dark (0.46) |
 | Claude Midnight | 0.74 | Claude Dark Brand (0.59) |
 
 ### Like Catppuccin Mocha (16)

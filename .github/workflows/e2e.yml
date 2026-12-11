@@ -2,6 +2,8 @@
 #  * robustness   — PRs labelled `ready`: perf budgets, reduced-motion check, visual regression, accessibility,
 #                   theme switching (tools/robust/theme-switch.mjs), a short soak + chaos pass.
 #                   Headless Chromium on the real frontend, Tauri mocked.
+#  * controls     — PRs labelled `ready`, beside robustness: no window loops calls while idle, the
+#                   Hyper suite, autocorrect and the QA crawl (press everything in every window).
 #  * windows-e2e  — PRs labelled `ready`: builds the real app and drives its WebView2 windows on Windows over
 #                   CDP, then checks Windows was put back the way it was (tools/e2e/probe.ps1), then
 #                   proves "Remove all Lens changes" leaves nothing behind (tests/e2e/remove-all.mjs).
@@ -80,9 +82,11 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    # About 45 minutes since the autocorrect and QA crawl steps joined (35 before). At 40 every run
-    # was cancelled before the soak, on every branch.
-    timeout-minutes: 55
+    # About 30 minutes on a PR, 40 nightly. The steps that press every control (idle calls, the
+    # Hyper suite, autocorrect, the QA crawl) run beside it in `controls`: together they had grown
+    # to 65 minutes nightly, so every nightly run that got that far was cancelled at the limit
+    # before the soak, and the main channel never had a green run to publish.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
@@ -95,14 +99,16 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
+      # Normally 20 s; a stuck download once took 27 minutes and got the job cancelled. Each try has
+      # a 5 minute limit and a failed or hung try is repeated once (tools/test/install-test-tools.sh).
       - name: Install test tools (not in the lockfile)
-        run: |
-          npm install --no-save --no-package-lock playwright@${PLAYWRIGHT_VERSION} axe-core@4
-          npx playwright install --with-deps chromium
+        timeout-minutes: 12
+        run: bash tools/test/install-test-tools.sh "playwright@${PLAYWRIGHT_VERSION}" axe-core@4
 
       - name: Build harness
         # The feel scene (DESIGN.md §5.5) is built next to the harness, into tools/robust/out/feel/.
-        run: node tools/robust/build.mjs && node tools/parity/feel/build.mjs
+        # Setup's live demos (public/setup-live/, tools/setup-live/build.mjs) are served with public/.
+        run: node tools/robust/build.mjs && node tools/parity/feel/build.mjs && node tools/setup-live/build.mjs
 
       - name: Perf budgets (4× CPU throttle)
         run: node tools/perf/run.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.update_baselines) && '--update' || '' }}
@@ -162,11 +168,6 @@ jobs:
         if: always()
         run: node tools/robust/desktop-tab.mjs
 
-      - name: No window loops calls to Lens while idle
-        if: always()
-        # Every window, left alone for 3 s, stays under 20 calls a second (tools/robust/idle-calls.mjs).
-        run: node tools/robust/idle-calls.mjs
-
       - name: Accessibility (axe-core)
         if: always()
         run: node tools/a11y/run.mjs
@@ -188,26 +189,6 @@ jobs:
         # Search and Settings opening, closing and toggled fast, dark and light, captured at 1/10 speed
         # (tools/robust/dock-seam-motion.mjs).
         run: node tools/robust/dock-seam-motion.mjs
-
-      # Hyper suite (tools/hyper/run.mjs, docs/TESTING.md): every Settings switch and choice, every
-      # surface, and the cross-cutting rules, with a coverage report of every inventoried feature.
-      # Fails only on failures not listed in tools/hyper/known.json; nightly runs the full tier.
-      - name: Hyper suite (every control, every surface, the rules)
-        run: node tools/hyper/run.mjs ${{ github.event_name == 'schedule' && '--full' || '' }}
-
-      - name: Autocorrect in a real text box (Lens Browser's script)
-        if: always()
-        run: node tools/robust/autocorrect.mjs
-
-      - name: QA crawl (press everything in every window)
-        if: always()
-        # tools/qa/crawl.mjs: every surface in src/main.tsx, every button, tab, switch, menu item,
-        # select and text box, depth first. Fails on new crashes and errors (tools/qa/known.json);
-        # controls that do nothing are listed in tools/qa/out/report.md for a person.
-        # The nightly deadline (10 min) stays inside this step's 12: at 25 min the step was killed
-        # every night before the crawl could write its report.
-        timeout-minutes: 12
-        run: node tools/qa/crawl.mjs --max 250 --workers 2 ${{ github.event_name == 'schedule' && '--budget 120 --deadline 600 --preset obsidian,alabaster-daylight' || '--budget 20 --deadline 420' }}
 
       - name: Soak + chaos (short)
         if: always() && github.event_name != 'schedule'
@@ -238,8 +219,6 @@ jobs:
             tools/a11y/out/
             tools/robust/out/theme-rig/
             tools/robust/out/dock-scenes/
-            tools/hyper/out/
-            tools/qa/out/
             tools/visual/out/report.json
             tools/visual/out/diff/
             tools/robust/out-layout/
@@ -260,6 +239,69 @@ jobs:
           name: visual-actual
           path: tools/visual/out/actual/
           if-no-files-found: ignore
+
+  controls:
+    name: Every control and window (idle calls, Hyper suite, QA crawl; headless)
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    # About 20 minutes on a PR, 27 nightly (idle calls 5, Hyper 10 with --full, the crawl up to 12).
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install test tools (not in the lockfile)
+        timeout-minutes: 12
+        run: bash tools/test/install-test-tools.sh "playwright@${PLAYWRIGHT_VERSION}" axe-core@4
+
+      - name: Build harness
+        # Setup's live demos (public/setup-live/, tools/setup-live/build.mjs) are served with public/.
+        run: node tools/robust/build.mjs && node tools/setup-live/build.mjs
+
+      - name: No window loops calls to Lens while idle
+        if: always()
+        # Every window, left alone for 3 s, stays under 20 calls a second (tools/robust/idle-calls.mjs).
+        run: node tools/robust/idle-calls.mjs
+
+      # Hyper suite (tools/hyper/run.mjs, docs/TESTING.md): every Settings switch and choice, every
+      # surface, and the cross-cutting rules, with a coverage report of every inventoried feature.
+      # Fails only on failures not listed in tools/hyper/known.json; nightly runs the full tier.
+      - name: Hyper suite (every control, every surface, the rules)
+        if: always()
+        run: node tools/hyper/run.mjs ${{ github.event_name == 'schedule' && '--full' || '' }}
+
+      - name: Autocorrect in a real text box (Lens Browser's script)
+        if: always()
+        run: node tools/robust/autocorrect.mjs
+
+      - name: QA crawl (press everything in every window)
+        if: always()
+        # tools/qa/crawl.mjs: every surface in src/main.tsx, every button, tab, switch, menu item,
+        # select and text box, depth first. Fails on new crashes and errors (tools/qa/known.json);
+        # controls that do nothing are listed in tools/qa/out/report.md for a person.
+        # The nightly deadline (10 min) stays inside this step's 12: at 25 min the step was killed
+        # every night before the crawl could write its report.
+        timeout-minutes: 12
+        run: node tools/qa/crawl.mjs --max 250 --workers 2 ${{ github.event_name == 'schedule' && '--budget 120 --deadline 600 --preset obsidian,alabaster-daylight' || '--budget 20 --deadline 420' }}
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robustness-reports-controls
+          path: |
+            tools/hyper/out/
+            tools/qa/out/
+          if-no-files-found: warn
 
   windows-e2e:
     name: End-to-end on Windows (real app over CDP)

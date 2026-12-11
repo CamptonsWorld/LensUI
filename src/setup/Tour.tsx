@@ -3,6 +3,7 @@
 // people can try right on the slide. None of these change anything on the PC: power buttons,
 // toggles and searches here only answer on the slide. Animations move only transform and opacity
 // and stop under reduced motion (setup.css / tour.css).
+import { softwareGpu, useTier } from "./perfTier";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BatteryMedium,
@@ -42,10 +43,12 @@ import { CORE_APPS, iconUrl } from "../coreapps/registry";
 import { lensAppIconUrl } from "../icons/lensApps";
 import { DEFAULT_GESTURE, IDLE, step, type GestureState } from "../magic/mouse/gesture";
 import { normalize, scoreText } from "../search/fuzzy";
+import type { SceneOptions } from "../playground/types";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import type { Runner } from "../playground/runner";
 import { sceneById } from "../playground/registry";
 import { BACKDROP_SCENE, quickSum, WALLPAPER_CHOICES } from "./flow";
+import { ThumbnailService, presetById } from "../studio/backdrop/engine";
 import "./tour.css";
 
 const reducedMotion = () =>
@@ -427,8 +430,19 @@ export const TryTopBar: React.FC = () => {
 // ── Live wallpapers ───────────────────────────────────────────────────────────────────────────
 
 /** Live previews of Lens's wallpapers: the picked one runs big, the rest are still frames. */
-export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void }> = ({ value, onPick }) => {
+export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void; /** A look made in Backdrop Lab is picked: neither Keep nor a preset is. */ custom?: boolean; /** That look's Backdrop Lab options, shown in the big preview. */ customLook?: Record<string, unknown> }> = ({ value, onPick, custom = false, customLook }) => {
   const [hover, setHover] = useState<string | null>(null);
+  const tier = useTier();
+  // The small tiles are still frames from one shared renderer (one GPU context, not one per tile).
+  // Made in an effect (not a memo), so a remount gets a live one.
+  const [thumbs, setThumbs] = useState<ThumbnailService | null>(null);
+  useEffect(() => {
+    const t = new ThumbnailService(180, 288);
+    t.idleRefresh = false;
+    setThumbs(t);
+    return () => t.dispose();
+  }, []);
+  const own = !hover && custom && customLook ? customLook : null;
   const shown = hover ?? value ?? WALLPAPER_CHOICES[0].id;
   const info = WALLPAPER_CHOICES.find((w) => w.id === shown)!;
   // Backdrop Lab looks don't follow the pointer (the cursor-reactive scenes retired in 0.6).
@@ -466,12 +480,13 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
       >
         {/* One live canvas at a time keeps this light; it is rebuilt when the scene changes. */}
         <PlaygroundView
-          key={shown}
+          key={own ? `own:${String(own.code)}` : shown}
           sceneId={BACKDROP_SCENE}
-          options={{ preset: shown }}
+          options={(own ?? { preset: shown }) as SceneOptions}
           preview
-          fps={30}
-          dprCap={1}
+          fps={tier === "lite" ? 20 : 30}
+          dprCap={tier === "lite" ? 0.6 : 1}
+          noGpu={tier === "lite" && softwareGpu()}
           domInput={interactive}
           seed={7}
           className="tour-wall-canvas"
@@ -486,8 +501,8 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
           </span>
         </div>
         <div className="tour-wall-caption" aria-live="polite">
-          <span className={`tour-wall-state ${value === shown ? "is-picked" : ""}`}>{value === shown ? "Your pick" : "Preview"}</span>
-          <strong>{info.label}</strong> {info.blurb}
+          <span className={`tour-wall-state ${own || value === shown ? "is-picked" : ""}`}>{own || value === shown ? "Your pick" : "Preview"}</span>
+          {own ? <><strong>Your own look</strong> Made in Backdrop Lab.</> : <><strong>{info.label}</strong> {info.blurb}</>}
           {interactive && <TryTag>Move your pointer here</TryTag>}
         </div>
       </div>
@@ -496,8 +511,8 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
           type="button"
           role="radio"
           data-weight="medium"
-          aria-checked={!value}
-          className={`tour-wall-thumb tour-wall-keep ${!value ? "is-on" : ""}`}
+          aria-checked={!value && !custom}
+          className={`tour-wall-thumb tour-wall-keep ${!value && !custom ? "is-on" : ""}`}
           onClick={() => onPick(undefined)}
         >
           <span className="tour-wall-keep-art" aria-hidden>
@@ -520,13 +535,26 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
             onFocus={() => setHover(w.id)}
             onBlur={() => setHover(null)}
           >
-            <PlaygroundView sceneId={BACKDROP_SCENE} options={{ preset: w.id }} preview still dprCap={1} seed={7} className="tour-wall-mini" onRunner={warmThumb} />
+            <WallThumb svc={thumbs} id={w.id} />
             <span className="tour-wall-name">{w.label}</span>
           </button>
         ))}
       </div>
     </div>
   );
+};
+
+/** One small still of a Backdrop look, drawn by the stage's shared renderer. */
+const WallThumb: React.FC<{ svc: ThumbnailService | null; id: string }> = ({ svc, id }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const st = presetById(id)?.state;
+    if (!c || !svc || !st) return;
+    svc.add(c, st);
+    return () => svc.remove(c);
+  }, [svc, id]);
+  return <canvas ref={ref} className="tour-wall-mini" aria-hidden />;
 };
 
 /** Still thumbnails: run a couple of seconds of the scene (with a pointer sweep for the ones that
@@ -747,11 +775,12 @@ const TABS = [
   { id: "agent", title: "Compare laptops", icon: Bot },
 ] as const;
 
-export const TryBrowser: React.FC = () => {
+/** `tabs`: down the side (left or right) or along the top, as picked on the setup's browser page. */
+export const TryBrowser: React.FC<{ tabs?: "left" | "right" | "top" }> = ({ tabs = "left" }) => {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("start");
   const [space, setSpace] = useState("Personal");
   return (
-    <div className="tour-screen tour-browser" role="group" aria-label="Lens Browser to try">
+    <div className={`tour-screen tour-browser is-tabs-${tabs}`} role="group" aria-label="Lens Browser to try">
       <aside className="tour-br-side">
         <div className="tour-br-spaces" role="radiogroup" aria-label="Spaces">
           {["Personal", "Work"].map((s) => (
@@ -760,7 +789,7 @@ export const TryBrowser: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="tour-br-tabs" role="tablist" aria-label="Tabs" aria-orientation="vertical">
+        <div className="tour-br-tabs" role="tablist" aria-label="Tabs" aria-orientation={tabs === "top" ? "horizontal" : "vertical"}>
           {TABS.map(({ id, title, icon: I }) => (
             <button key={id} type="button" role="tab" data-weight="light" aria-selected={tab === id} className={`tour-br-tab ${tab === id ? "is-on" : ""}`} onClick={() => setTab(id)}>
               <I size={13} aria-hidden /> <span>{title}</span>

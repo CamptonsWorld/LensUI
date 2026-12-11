@@ -15,6 +15,7 @@ import { Pill, Section } from "./pieces";
 import { PluginPill } from "./PluginPill";
 import { PluginList } from "./Plugins";
 import { GAME_ICON, playGame } from "./Games";
+import { ARCADE_ON } from "../features";
 import { LookChip } from "./Themes";
 import type { Catalog, CatalogApp } from "./types";
 import type { Ctl } from "./useAppsController";
@@ -199,7 +200,7 @@ export function Overview({ catalog, ctl, plugins, live, onOpen, onOpenPlugin, on
         </div>
         <aside className="la-ov-side">
           <Picks catalog={catalog} ctl={ctl} plugins={plugins} live={live} onOpen={onOpen} onOpenPlugin={onOpenPlugin} />
-          <ArcadeCard onSection={onSection} />
+          {ARCADE_ON && <ArcadeCard onSection={onSection} />}
         </aside>
       </div>
     </div>

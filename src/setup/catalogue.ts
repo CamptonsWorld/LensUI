@@ -15,6 +15,7 @@ import type { LensConfig } from "../types/lens";
 import { DEFAULT_COMMAND_SETTINGS } from "../command/settings";
 import { withBar } from "../magic/selection/model";
 import type { LaterStep } from "./queue";
+import { ARCADE_ON } from "../features";
 
 export type ChoiceTag = "recommended" | "optional" | "windows" | "own-setup";
 
@@ -68,8 +69,9 @@ export const FEATURES: readonly SetupFeature[] = [
     id: "magicMouse",
     guide: "magicmenu",
     label: "Magic Mouse",
-    desc: "Hold the left button a moment, then let go for the Magic menu or drag to grab part of the screen. A click is still a click.",
-    tag: "optional",
+    desc: "Hold the left button a moment and let go: the Magic menu opens where you are. Hold and drag: that part of the screen opens in Lens Snip to copy, read the text from, save or ask about. A click is still a click, and it steps aside in games and full-screen apps.",
+    windows: "Swaps your mouse pointer for the Lens pointer while it's on; turning it off puts yours back.",
+    tag: "windows",
     where: "Settings › Help & Feedback › Magic",
     since: "0.7.0",
   },
@@ -161,6 +163,9 @@ export const FEATURES: readonly SetupFeature[] = [
     since: "0.7.0",
     later: { kind: "settings", target: "keys#styling" },
   },
+  // Slot for Lens Buddy (0.7.3; held from 0.7.2 by Campton, 2026-12-10): its own short setup (pick a figure, a voice, where it sits) goes
+  // here as tag "own-setup" with `later` pointing at the Buddy setup window, once Buddy ships
+  // (plan: thread "Lens Buddy"). Until then Buddy is not listed, like other unfinished features.
 ];
 
 /** The order groups show in, and their headings. */
@@ -175,7 +180,7 @@ export const GROUPS: readonly { tag: ChoiceTag; title: string; line: string }[] 
  * Lens's parts that need no choice: where they are. Shown on the Your Lens page so the setup
  * names everything Lens offers (guide/features.json is the full list; the test checks it).
  */
-export const FIND_LATER: readonly { guide: string; label: string; where: string }[] = [
+const ALL_FIND_LATER: readonly { guide: string; label: string; where: string }[] = [
   { guide: "dashboard", label: "Dashboard", where: "Click the Lens orb, far left of the Top Bar" },
   { guide: "palette", label: "Palette", where: "Alt+Space, from anywhere" },
   { guide: "shelf", label: "Shelf", where: "The tab on the screen edge, or inside Lens Command" },
@@ -189,6 +194,9 @@ export const FIND_LATER: readonly { guide: string; label: string; where: string 
   { guide: "updates", label: "Updates", where: "The Update pill in the Top Bar, or Settings › Update" },
   { guide: "studio", label: "Lens Studio", where: "Settings › Appearance › Make your own in Lens Studio" },
 ];
+
+/** What the Your Lens page lists in this build: the Arcade only while it is shown (src/features.ts). */
+export const FIND_LATER: readonly { guide: string; label: string; where: string }[] = ALL_FIND_LATER.filter((f) => f.guide !== "arcade" || ARCADE_ON);
 
 /**
  * Features the setup covers on other pages, or on purpose leaves out, with why. Together with
@@ -224,6 +232,7 @@ export const COVERED_ELSEWHERE: Readonly<Record<string, string>> = {
   testerhub: "Optional extras (Tester mode)",
   pets: "Hidden until Desktop Pets are finished and tested",
   forum: "Hidden until the Lens server is live (builds with LENS_COMMUNITY=1)",
+  ...(ARCADE_ON ? {} : { arcade: "Hidden for now (builds with LENS_ARCADE=1)" }),
 };
 
 /** Whether a feature is already on in this config (on features aren't offered again). Music and
@@ -334,7 +343,7 @@ export const LENS_MAP: readonly MapPlace[] = [
 ];
 
 export const LENS_PROMISES: readonly { title: string; line: string }[] = [
-  { title: "Nothing changes until you say so", line: "Setup writes only when you press Finish, and Settings shows every change." },
+  { title: "Nothing changes until you say so", line: "Setup writes only when you press Finish. Lens starts with Windows only if you turn that on, and then it asks first." },
   { title: "Windows stays underneath", line: "Close Lens and Windows is exactly as it was. Remove all Lens changes in Settings undoes everything." },
   { title: "Private by default", line: "No telemetry. AI, the camera and the microphone stay off until you turn them on." },
 ];

@@ -35,6 +35,13 @@ export function TranscriptPanel({ url, seed, onAsk }: { url: string; seed?: Tran
     captions(navigator.language.slice(0, 2) || "en").then(setReply).catch((e) => setErr(String(e)));
   }, [url, seed]);
 
+  // An ad is playing: YouTube hands over the video's captions once it ends, so ask again.
+  useEffect(() => {
+    if (reply?.error !== "ad_playing") return;
+    const t = setTimeout(() => void captions(navigator.language.slice(0, 2) || "en").then(setReply).catch((e) => setErr(String(e))), 2500);
+    return () => clearTimeout(t);
+  }, [reply]);
+
   const cues: Cue[] = useMemo(() => (reply?.body ? parseCaptions(reply.body) : []), [reply]);
   const shown = filter ? cues.filter((c) => c.text.toLowerCase().includes(filter.toLowerCase())) : cues;
   const meta = { title: reply?.video?.title, author: reply?.video?.author, url };
@@ -46,11 +53,18 @@ export function TranscriptPanel({ url, seed, onAsk }: { url: string; seed?: Tran
   if (reply.error === "not_youtube") {
     return <div className="lb-empty"><Captions size={18} /><p>Open a YouTube video to see its transcript here.</p></div>;
   }
-  if (reply.error) {
+  if (reply.error === "ad_playing") return <div className="lb-empty"><Captions size={18} /><p className="lb-dim">The transcript shows once the ad ends.</p></div>;
+  if (reply.error || !cues.length) {
+    const none = reply.error === "no_captions";
     return (
       <div className="lb-empty">
         <AudioLines size={18} />
-        <p>This video has no captions.</p>
+        <p>{none ? "This video has no captions." : "YouTube didn't hand over this video's captions."}</p>
+        {none ? null : (
+          <button data-weight="light" className="lb-chip" onClick={() => { setReply(null); captions(navigator.language.slice(0, 2) || "en").then(setReply).catch((e) => setErr(String(e))); }}>
+            Try again
+          </button>
+        )}
         <p className="lb-dim">Lens can transcribe it on this PC with whisper. Downloading video from YouTube needs yt-dlp, which you set up in Settings › Transcription, and may be against the site's terms; only use it for videos you're allowed to save.</p>
         <button data-weight="medium"
           className="lb-btn"

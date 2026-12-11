@@ -5,7 +5,7 @@
 // button. Advanced: pick how (file type, date or Lens Magic) and where (Desktop folders, your
 // Windows folders or Lens groups), see every single move, change anything, then approve.
 // Either way nothing moves before the button, and every run can be undone.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowLeft,
@@ -175,6 +175,16 @@ export const OrganisePanel: React.FC<Props> = ({ items, groups, onGroups, groupC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [method, opts, target]);
 
+  // After an undo the items come back on the next desktop list: plan again from that list.
+  const replanRef = useRef(false);
+  useEffect(() => {
+    if (!replanRef.current) return;
+    replanRef.current = false;
+    if (method === "type") setPlan(planByType(items, opts, target));
+    else if (method === "date") setPlan(planByDate(items, opts, target));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+
   // ---- Lens Magic -----------------------------------------------------------------------------
   const provider = pickProvider(status);
   const scriptOnly = provider?.kind === "script";
@@ -250,7 +260,9 @@ export const OrganisePanel: React.FC<Props> = ({ items, groups, onGroups, groupC
         onChanged();
         loadHistory();
         setSkipped(new Set());
-        if (method !== "magic") setPlan(method === "type" ? planByType(items, opts, target) : planByDate(items, opts, target));
+        // The preview is rebuilt from the desktop list that comes back with the items in it (the
+        // list in hand is from before the undo, so a plan made from it had nothing to move).
+        replanRef.current = u.restored > 0;
       })
       .catch(oops("undo that"));
   };

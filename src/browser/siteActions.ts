@@ -64,7 +64,7 @@ export async function runSiteAction(ev: MenuEvent & { action: SiteActionId }, d:
       case "yt_transcript_download": {
         const r = await io.captions(d.lang);
         const cues = r.done && !r.error && r.body ? parseCaptions(r.body) : [];
-        if (!cues.length) return d.flash(r.error === "no_captions" || !r.error ? "This video has no captions to save" : "Couldn't read this video's captions. Try again in a moment.");
+        if (!cues.length) return d.flash(r.error === "no_captions" ? "This video has no captions to save" : r.error === "ad_playing" ? "Try again once the ad ends" : "YouTube didn't hand over the captions. Try again in a moment.");
         const { stem, files } = transcriptFiles(r.video, cues, { title: ev.title, url: link });
         await io.saveTexts(stem, link, files);
         return d.flash("Transcript saved to Downloads");
@@ -73,6 +73,7 @@ export async function runSiteAction(ev: MenuEvent & { action: SiteActionId }, d:
         if (!d.aiOn) return;
         // No captions (or none readable): Lens summarises the page instead.
         const r = await io.captions(d.lang).catch((e): CaptionReply => ({ done: true, error: String(e) }));
+        if (r?.error === "ad_playing") return d.flash("Try again once the ad ends");
         const text = r && r.done && !r.error && r.body ? toText(parseCaptions(r.body)).slice(0, SUMMARY_CHARS) : "";
         return d.summarise(text ? { selection: text, url: link, title: ev.title, page: false } : { url: link, title: ev.title, page: true });
       }

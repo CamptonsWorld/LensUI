@@ -10,6 +10,8 @@ import { TesterHubCard } from "../../tester/TesterHubCard";
 import { ReportProblem } from "../../report/ReportProblem";
 import { Troubleshoot } from "../../report/Troubleshoot";
 import { AboutLens } from "../../report/AboutLens";
+import { CreditsPanel } from "../../credits/CreditsPanel";
+import creditsData from "../../credits/credits.json";
 import { MagicPreviewSection } from "../../magicwaves/MagicPreviewSection";
 import { LinkRow, Row, Section, StateNote, Toggle, WinLink } from "../ui/primitives";
 import type { PageProps } from "./common";
@@ -78,6 +80,9 @@ export const AboutPage: React.FC<PageProps> = ({ section, config, updateConfig }
       <MagicPreviewSection config={config} updateConfig={updateConfig} section={section} />
       <Section id="aboutlens" title="About Lens" summary="Version, who makes it" defaultOpen={section === "aboutlens"} forceOpen={section === "aboutlens"}>
         <AboutLens />
+      </Section>
+      <Section id="credits" title="Open source" summary={`${creditsData.counts.projects} projects, ${creditsData.counts.packages} packages`} defaultOpen={section === "credits"} forceOpen={section === "credits"}>
+        <CreditsPanel />
       </Section>
       <LinkRow>
         <WinLink uri="ms-settings:about" label="About this PC" />

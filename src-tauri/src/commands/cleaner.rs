@@ -532,14 +532,15 @@ pub(crate) fn cleaner_biggest(root: String, kind: Option<String>, limit: Option<
     Ok(t.biggest(kind.as_deref().filter(|k| *k != "all"), limit.unwrap_or(50).clamp(1, 500)))
 }
 
-#[tauri::command]
+// Off the main thread: these read the disk and start another program.
+#[tauri::command(async)]
 pub(crate) fn cleaner_reveal(path: String) -> Result<(), String> {
-    cleaner::win::reveal(Path::new(&path))
+    crate::blocking::block_here(|| cleaner::win::reveal(Path::new(&path)))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cleaner_open(uri: String) -> Result<(), String> {
-    cleaner::win::open_uri(&uri)
+    crate::blocking::block_here(|| cleaner::win::open_uri(&uri))
 }
 
 // ------------------------------------------------------------------------------ standouts
@@ -618,7 +619,8 @@ struct MoveProgress {
 pub(crate) async fn cleaner_move(app: AppHandle, path: String, dest_dir: String) -> Result<String, String> {
     let ctx = detectors::Ctx::from_env();
     let g = ctx.guard();
-    g.check_user(Path::new(&path)).map_err(|d| d.reason())?;
+    // As written and where it really is: a path through a junction can't reach a protected folder.
+    g.resolved().check_user(Path::new(&path)).map_err(|d| d.reason())?;
     if cleaner::guard::has_parent_ref(Path::new(&dest_dir)) {
         return Err("Pick a folder on another drive.".into());
     }
@@ -673,13 +675,16 @@ fn load_history() -> history::History {
     history::parse(&std::fs::read_to_string(history_path()).unwrap_or_default())
 }
 
-#[tauri::command]
+// Off the main thread: reads two files and asks the drive for its size (slow on a sleeping disk).
+#[tauri::command(async)]
 pub(crate) fn cleaner_history(root: String) -> HistoryView {
-    let h = load_history();
-    let series = h.series(&root, 30);
-    let total = cleaner::win::disk_space(Path::new(&root)).map(|d| d.0).unwrap_or(0);
-    let week_ago = cleaner::day_string(cleaner::now_ms().saturating_sub(7 * 86_400_000));
-    HistoryView { enabled: load_settings().history, sudden: history::sudden_growth(&series, total), growth: h.growth(&week_ago, 6), jumps: h.jumps(&root, 30, total, 3), series }
+    crate::blocking::block_here(|| {
+        let h = load_history();
+        let series = h.series(&root, 30);
+        let total = cleaner::win::disk_space(Path::new(&root)).map(|d| d.0).unwrap_or(0);
+        let week_ago = cleaner::day_string(cleaner::now_ms().saturating_sub(7 * 86_400_000));
+        HistoryView { enabled: load_settings().history, sudden: history::sudden_growth(&series, total), growth: h.growth(&week_ago, 6), jumps: h.jumps(&root, 30, total, 3), series }
+    })
 }
 
 fn snapshot_now() {
@@ -737,15 +742,23 @@ pub(crate) fn uninstall_verb() -> Result<String, String> {
     Ok(if removed.is_empty() { "Nothing to remove.".into() } else { "\"Free up space with Lens\" removed from drives in File Explorer.".into() })
 }
 
-#[tauri::command]
+// Off the main thread: both read or write the settings file and the registry, and saving takes a
+// drive snapshot when history is on.
+#[tauri::command(async)]
 pub(crate) fn cleaner_settings_get() -> CleanerSettings {
-    let mut s = load_settings();
-    s.explorer_verb = crate::bridge::reg::is_installed(&verb_plan());
-    s
+    crate::blocking::block_here(|| {
+        let mut s = load_settings();
+        s.explorer_verb = crate::bridge::reg::is_installed(&verb_plan());
+        s
+    })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cleaner_settings_set(next: CleanerSettings) -> Result<CleanerSettings, String> {
+    crate::blocking::block_here(|| settings_set(next))
+}
+
+fn settings_set(next: CleanerSettings) -> Result<CleanerSettings, String> {
     let mut s = next.clamp();
     let prev = load_settings();
     s.last_weekly_ms = prev.last_weekly_ms;

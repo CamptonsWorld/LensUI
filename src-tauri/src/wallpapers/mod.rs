@@ -402,6 +402,13 @@ pub fn due(auto: &AutoChange, now_ms: u64, last_change_ms: u64, current_in_pool:
     auto.every_minutes > 0 && now_ms.saturating_sub(last_change_ms) >= auto.every_minutes as u64 * 60_000
 }
 
+/// Whether the clock has to list the folders to decide. On a plain timer the answer is known
+/// from the clock alone, so the once-a-minute tick does not walk up to `MAX_ITEMS` files for
+/// nothing; only the day and night sets need to know whether the picture showing is in the set.
+pub fn needs_scan(auto: &AutoChange, now_ms: u64, last_change_ms: u64) -> bool {
+    auto.enabled && (auto.day_night || due(auto, now_ms, last_change_ms, true))
+}
+
 /// File name a library item gets inside the wallpapers folder.
 pub fn linked_name(id: &str, source_name: &str) -> Option<String> {
     if !is_item_id(id) {
@@ -798,6 +805,9 @@ pub fn tick(paused: bool, started: bool, hour: u32, sign_in_done: bool) -> Resul
     }
     let sign_in = started && auto.at_sign_in && !sign_in_done;
     if !sign_in {
+        if !needs_scan(auto, now_ms(), lib.last_change_ms) {
+            return Ok(None);
+        }
         let (items, _, _) = scan(&lib);
         remember(&items);
         let ids = pool(&items, source_at(auto, hour));

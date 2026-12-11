@@ -78,7 +78,10 @@ export function AppThumb({ app, live = true, hover = false, large = false, insta
       if (!hover && !large) setIndex(0);
       return;
     }
-    const t = window.setInterval(() => setIndex((i) => (i + 1) % shots.length), large ? 3200 : 1300);
+    const t = window.setInterval(() => {
+      // A hidden window keeps the shot it has: no fetch, no render.
+      if (!document.hidden) setIndex((i) => (i + 1) % shots.length);
+    }, large ? 3200 : 1300);
     return () => window.clearInterval(t);
   }, [hover, large, reduced, shots.length]);
 

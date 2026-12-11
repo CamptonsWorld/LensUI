@@ -1,0 +1,82 @@
+{
+  "$comment": "Lens family mirrors (docs/plans/family-repos.md). On every published Lens release, tools/family/sync.mjs copies each entry's paths, with their history, into its own repo, adds family/<name>/ on top, tags the Lens version, and runs the entry's builds. Paths that don't exist yet are skipped; an entry with none is skipped. Work never happens in the mirrors: changes go to CamptonsWorld/LensUI.",
+  "owner": "CamptonsWorld",
+  "repos": [
+    {
+      "name": "LensDocs",
+      "about": "Lens's docs and in-app guide, synced from LensUI on every release.",
+      "paths": [
+        "docs/",
+        "guide/",
+        "DESIGN.md",
+        "CAMPTON_PHILOSOPHY.md",
+        "PRIVACY.md",
+        "SECURITY.md",
+        "CONTRIBUTING.md"
+      ]
+    },
+    {
+      "name": "LensBackdropLab",
+      "about": "Lens's animated background maker (WebGL), synced from LensUI on every release. Try it in the browser.",
+      "paths": [
+        "src/studio/backdrop/",
+        "src-tauri/src/studio/",
+        "tools/parity/backdrop/",
+        "src/__tests__/backdrop.test.ts",
+        "docs/BACKDROP_LAB.md"
+      ],
+      "pages": {
+        "build": "node tools/parity/backdrop/build.mjs",
+        "dir": "tools/parity/backdrop/out"
+      }
+    },
+    {
+      "name": "LensBuddy",
+      "about": "Lens Buddy: the character format, starter Buddies, wardrobe and renderer, synced from LensUI on every release.",
+      "$comment": "Folder list from the Lens Buddy thread (Dec 10); it confirms the final list, including the standalone app folder, before Buddy lands.",
+      "paths": [
+        "src/buddy/",
+        "tools/buddy/",
+        "tools/parity/buddy/",
+        "docs/plans/buddy.md"
+      ],
+      "pathGlobs": [
+        "src/__tests__/buddy*.test.ts"
+      ],
+      "hold": "Waits for the Lens Buddy thread to confirm the final folder list (Buddy isn't in LensUI yet)."
+    },
+    {
+      "name": "LensExtension",
+      "about": "The Lens browser extension for Chrome, Edge and Firefox, synced from LensUI on every release.",
+      "paths": [
+        "extensions/browser/",
+        "docs/BROWSER_BRIDGE.md"
+      ],
+      "release": {
+        "build": "node extensions/browser/build.mjs",
+        "files": "extensions/browser/dist/*.zip"
+      }
+    },
+    {
+      "name": "LensPlugins",
+      "about": "Lens plugins: the plugin format, first-party plugins, examples and the catalog, synced from LensUI on every release.",
+      "paths": [
+        "plugins/",
+        "catalog/plugins/",
+        "docs/PLUGINS.md"
+      ]
+    },
+    {
+      "name": "LensThemes",
+      "about": "Lens theme packs and the theme guides, synced from LensUI on every release.",
+      "paths": [
+        "src/themes/community/",
+        "docs/themes/",
+        "docs/LIVING_THEMES.md",
+        "docs/THEME_LOOKS.md",
+        "docs/CHAT_THEMES.md",
+        "docs/THEMES_CLAUDE.md"
+      ]
+    }
+  ]
+}

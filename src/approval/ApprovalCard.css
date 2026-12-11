@@ -1,9 +1,12 @@
 /* "Needs your OK" — one shell, typed bodies. 4 px grid; type 15/13/12/11; tokens only.
-   --ap-attn: the warm header colour; --ap-mono: source, captions, amounts, key chips. */
+   One family throughout: Lens's own (--font-sans, DESIGN.md §2.2). No monospace anywhere on the
+   card (Campton 2026-12-10: the card must use Lens's fonts, be sleek and look clickable);
+   numbers that must not jitter use tabular figures instead. Every control is a raised key
+   (DESIGN.md §4.2), so "Allow for this session" reads as a button, not as a caption.
+   --ap-attn: the warm header colour. */
 .ap-card {
   --ap-pad: 16px;
   --ap-attn: #f2c14e;
-  --ap-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   --ap-good: #34d399;
   --ap-bad: #f43f5e;
   position: relative;
@@ -13,7 +16,7 @@
   width: 100%;
   max-width: 440px;
   box-sizing: border-box;
-  padding: 12px var(--ap-pad) 12px;
+  padding: 14px var(--ap-pad) var(--ap-pad);
   border-radius: calc(var(--lens-radius, 8px) + 4px);
   /* A solid, matte card one step above whatever it floats over (DESIGN.md: matte by default, never
      see-through). The standalone window is transparent and sits over chats and pages, and on
@@ -35,6 +38,7 @@
   font-family: var(--font-sans, system-ui);
   font-size: 13px;
   line-height: 20px;
+  -webkit-font-smoothing: antialiased;
   animation: ap-in var(--lens-dur-open) var(--lens-ease-open);
   outline: none;
 }
@@ -50,6 +54,7 @@
     0 2px 6px rgb(0 0 0 / 0.08);
 }
 .ap-card.is-compact { --ap-pad: 12px; gap: 4px; max-width: 360px; }
+
 @keyframes ap-in {
   from { opacity: 0; transform: translateY(6px) scale(0.985); }
   to { opacity: 1; transform: none; }
@@ -59,15 +64,18 @@
 /* Shell */
 .ap-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .ap-head-icon { color: var(--ap-attn); flex: none; }
-.ap-head-title { font-weight: 600; font-size: 12px; color: var(--ap-attn); }
+.ap-head-title { font-weight: 650; font-size: 12px; letter-spacing: 0.01em; color: var(--ap-attn); }
 .phase-done .ap-head-title, .phase-done .ap-head-icon { color: var(--ap-good); }
 .phase-denied .ap-head-title, .phase-failed .ap-head-title { color: var(--lens-fg-secondary); }
+/* Who is asking: a quiet label (not a button), the app's name in Lens's type. */
 .ap-source {
   margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 55%;
-  color: var(--lens-fg-secondary); font-size: 11px; font-family: var(--ap-mono);
+  height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg); font-size: 12px; font-weight: 600;
 }
 .ap-source-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ap-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--lens-fg-secondary); }
+.ap-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--lens-fg-secondary); }
 .ap-dot.tone-trusted { background: var(--ap-good); }
 .ap-dot.tone-danger { background: var(--ap-bad); }
 .ap-icon-btn {
@@ -79,7 +87,7 @@
 .ap-icon-btn svg.is-rot { transform: rotate(-90deg); }
 .ap-card.is-still .ap-icon-btn svg { transition: none; }
 
-.ap-question { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.ap-question { margin: 2px 0 0; font-size: 15px; line-height: 20px; font-weight: 650; letter-spacing: -0.01em; color: var(--lens-fg-strong, var(--lens-fg)); text-wrap: balance; }
 .ap-reason { margin: 0; color: var(--lens-fg-secondary); font-size: 13px; }
 
 /* Details grid */
@@ -90,15 +98,15 @@
 
 /* Payment */
 .ap-money { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; }
-.ap-amount { font-family: var(--ap-mono); font-size: 24px; line-height: 32px; font-weight: 700; color: var(--lens-fg-strong, var(--lens-fg)); letter-spacing: 0.01em; }
-.ap-method { font-family: var(--ap-mono); font-size: 11px; color: var(--lens-fg-secondary); }
+.ap-amount { font-size: 24px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lens-fg-strong, var(--lens-fg)); letter-spacing: -0.01em; }
+.ap-method { font-size: 12px; color: var(--lens-fg-secondary); }
 .ap-warning { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ap-bad); font-size: 12px; font-weight: 500; }
 
 /* Send */
 .ap-send { border-radius: 8px; border: 1px solid rgb(var(--lens-ink) / 0.1); background: rgb(var(--lens-ink) / 0.03); padding: 8px 12px; }
 .ap-send-to { margin: 0 0 4px; font-size: 12px; color: var(--lens-fg-secondary); }
 .ap-send-to b { color: var(--lens-fg); font-weight: 600; }
-.ap-to { font-family: var(--ap-mono); font-size: 10px; letter-spacing: 0.08em; margin-right: 4px; }
+.ap-to { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-right: 4px; }
 .ap-send-msg { margin: 0; color: var(--lens-fg-strong, var(--lens-fg)); font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Click / form */
@@ -106,8 +114,8 @@
 .ap-site-bar { display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px 8px; font-size: 11px; font-weight: 600; color: #18181b; background: #fff; border-bottom: 1px solid #ececf0; }
 .ap-site-dot { width: 8px; height: 8px; border-radius: 50%; background: #da3743; }
 .ap-site img { display: block; width: 100%; max-height: 200px; object-fit: contain; background: #fafafa; }
-.ap-capture { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--ap-mono); font-size: 11px; color: var(--lens-fg-secondary); }
-.ap-showtab { margin-left: auto; height: auto !important; font-family: var(--ap-mono); font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.ap-capture { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--lens-fg-secondary); }
+.ap-showtab { margin-left: auto; height: auto !important; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 
 /* Look / window previews */
 .ap-preview { border-radius: 8px; background: rgb(var(--lens-ink) / 0.035); border: 1px solid rgb(var(--lens-ink) / 0.06); }
@@ -138,20 +146,27 @@
 .ap-thumb.is-blank { box-sizing: border-box; padding: 6px; background: var(--lens-pack-elevated, var(--lens-surface-solid)); }
 .ap-win-meta { display: flex; flex-direction: column; min-width: 0; }
 .ap-win-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ap-win-app { font-size: 12px; color: var(--lens-fg-secondary); font-family: var(--ap-mono); }
+.ap-win-app { font-size: 12px; color: var(--lens-fg-secondary); }
 
-.ap-reversible { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--ap-good); }
+.ap-reversible { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 600; color: var(--ap-good); }
 .ap-reversible.is-final { color: var(--ap-bad); }
-.ap-when { color: var(--lens-fg-muted, var(--lens-fg-secondary)); }
+.ap-when { color: var(--lens-fg-muted, var(--lens-fg-secondary)); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* This task can */
-.ap-tasks { border-top: 1px solid rgb(var(--lens-ink) / 0.08); padding-top: 4px; }
+/* This task can: a full-width row you can press (hover fill, count, chevron that turns), not a
+   tracked-out caption. Section label per DESIGN.md §2.2: 11-12px semibold, 0.04em, secondary. */
+.ap-tasks { border-top: 1px solid rgb(var(--lens-ink) / 0.08); padding-top: 6px; margin-top: 2px; }
 .ap-tasks summary {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 24px; cursor: pointer; list-style: none;
-  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lens-fg-secondary); font-family: var(--ap-mono);
+  display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 -8px; padding: 0 8px; border-radius: 8px;
+  cursor: pointer; list-style: none; user-select: none;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--lens-fg-secondary);
+  transition: background-color var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out), color var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
 }
+.ap-tasks summary:hover { background: rgb(var(--lens-ink) / 0.06); color: var(--lens-fg); }
 .ap-tasks summary::-webkit-details-marker { display: none; }
-.ap-tasks[open] summary svg { transform: rotate(180deg); }
+.ap-tasks-chev { margin-left: auto; transition: transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out); }
+.ap-tasks[open] .ap-tasks-chev { transform: rotate(90deg); }
+.ap-card.is-still .ap-tasks-chev, .ap-card.is-still .ap-tasks summary { transition: none; }
 .ap-tasks ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .ap-tasks li { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; font-size: 12px; color: var(--lens-fg-secondary); }
 .ap-tasks li.is-used { color: var(--lens-fg); }
@@ -161,37 +176,51 @@
 .ap-tasks li.lvl-blocked .ap-task-icon { color: var(--ap-bad); }
 .ap-ask-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ap-attn); box-sizing: border-box; }
 .ap-task-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ap-principle { font-size: 11px; line-height: 16px; color: var(--lens-fg-muted, var(--lens-fg-secondary)); font-family: var(--ap-mono); }
-.ap-task-level { font-size: 11px; line-height: 20px; color: var(--lens-fg-muted, var(--lens-fg-secondary)); font-family: var(--ap-mono); white-space: nowrap; }
+.ap-principle { font-size: 11px; line-height: 16px; color: var(--lens-fg-muted, var(--lens-fg-secondary)); }
+.ap-task-level { font-size: 11px; line-height: 20px; font-weight: 600; color: var(--lens-fg-muted, var(--lens-fg-secondary)); white-space: nowrap; }
 .ap-tasks li.lvl-ask.is-used .ap-task-level { color: var(--ap-attn); }
 
 .ap-message { margin: 0; font-size: 12px; color: var(--lens-fg-secondary); }
 .ap-message.is-bad { color: var(--ap-bad); }
 
-/* Footer */
-.ap-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-height: 32px; }
+/* Footer: every action is a raised key (DESIGN.md §4.2, src/styles/raised.css supplies the fill,
+   edge, top highlight, lip and the press feel). Allow is the one main action (accent fill). */
+.ap-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-height: 32px; }
 .ap-spacer { flex: 1; }
 .ap-btn, .ap-link { font: inherit; cursor: pointer; }
 .ap-btn {
-  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; height: 32px;
-  padding: 0 6px 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; user-select: none;
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 650; white-space: nowrap; user-select: none;
 }
-.ap-btn:disabled { opacity: 0.6; cursor: default; }
-.ap-secondary { border: 1px solid rgb(var(--lens-ink) / 0.14); background: rgb(var(--lens-ink) / 0.04); color: var(--lens-fg); }
-.ap-secondary:hover { background: var(--lens-bg-hover); }
-.ap-primary { border: 1px solid transparent; background: var(--lens-fg); color: var(--lens-on-fg); touch-action: none; }
-.ap-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--lens-on-fg) 24%, transparent); transform-origin: left; transform: scaleX(0); pointer-events: none; }
+.ap-btn:has(.ap-kbd) { padding-right: 6px; }
+.ap-btn:disabled { opacity: 0.4; cursor: default; }
+/* Without raised.css (an older surface), still a solid key. */
+.ap-secondary:not(.lens-raised) { border: 1px solid rgb(var(--lens-ink) / 0.14); background: rgb(var(--lens-ink) / 0.06); color: var(--lens-fg); }
+.ap-primary { touch-action: none; }
+.ap-primary:not(.lens-raised) { border: 1px solid transparent; background: var(--lens-accent-fill, var(--lens-fg)); color: var(--lens-on-accent-fill, var(--lens-on-fg)); }
+/* "Allow for this session": a real key, one step quieter than Deny (secondary ink, icon), so it
+   reads as something you press without competing with the main action. */
+.ap-session { padding: 0 12px 0 10px; gap: 6px; font-size: 12px; font-weight: 600; }
+.ap-session svg { flex: none; color: var(--lens-fg-secondary); }
+.ap-session:hover:not(:disabled) svg { color: var(--lens-fg); }
+.is-compact .ap-btn { padding: 0 12px; }
+.is-compact .ap-session { padding: 0 10px 0 8px; }
+.is-compact .ap-kbd { display: none; }
+.ap-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--lens-on-accent-fill, var(--lens-on-fg)) 24%, transparent); transform-origin: left; transform: scaleX(0); pointer-events: none; }
 .ap-btn-label { position: relative; }
+/* The key hint: a small sunk chip in Lens's type, never a glyph box or a mono font. */
 .ap-kbd {
-  position: relative; font: inherit; font-family: var(--ap-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
-  min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 5px;
-  border: 1px solid currentColor; opacity: 0.55;
+  position: relative; font: inherit; font-size: 11px; font-weight: 600; line-height: 1;
+  min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.08); box-shadow: inset 0 1px 1px rgb(0 0 0 / calc(0.25 * var(--lens-shade-k, 1)));
+  color: var(--lens-fg-secondary);
 }
+.ap-primary .ap-kbd { background: color-mix(in srgb, var(--lens-on-accent-fill, var(--lens-on-fg)) 12%, transparent); color: inherit; opacity: 0.75; box-shadow: none; }
 .ap-link {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0; border: 0; background: transparent;
-  color: var(--lens-fg-secondary); font-size: 12px; white-space: nowrap;
+  color: var(--lens-fg-secondary); font-size: 12px; font-weight: 600; white-space: nowrap;
 }
-.ap-link:hover { color: var(--lens-fg); text-decoration: underline; }
+.ap-link:hover { color: var(--lens-fg); text-decoration: underline; text-underline-offset: 3px; }
 .ap-btn:focus-visible, .ap-link:focus-visible, .ap-icon-btn:focus-visible, .ap-tasks summary:focus-visible {
   outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent)); outline-offset: 2px;
 }
@@ -211,7 +240,7 @@
 :root[data-scheme="light"] .ap-pill .ap-pill-dot { background: #b7791f; }
 @keyframes ap-pulse { 50% { opacity: 0.35; } }
 .ap-pill kbd {
-  font: inherit; font-size: 10px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--lens-fg-secondary);
+  font: inherit; font-size: 11px; font-weight: 600; color: var(--lens-fg-secondary);
   border: 1px solid rgb(var(--lens-ink) / 0.14); border-radius: 5px; padding: 0 4px; height: 16px; display: inline-grid; place-items: center;
 }
 :root[data-motion="reduce"] .ap-pill .ap-pill-dot, :root[data-motion="reduce"] .ap-card { animation: none; }
@@ -224,7 +253,7 @@
 /* The standalone window fits itself to this (ApprovalSurface): no empty see-through area below the
    card that hides and blocks what's under it. The bottom padding leaves room for the card's shadow. */
 .ap-window { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 16px 40px; box-sizing: border-box; }
-.ap-queue { font-size: 11px; color: var(--lens-fg-secondary); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+.ap-queue { font-size: 11px; font-weight: 600; color: var(--lens-fg-secondary); font-variant-numeric: tabular-nums; }
 
 /* Dithered presentation backdrop (Control Center explainer, site, screenshots). */
 .ap-dither {
@@ -246,13 +275,13 @@
 /* "Approve similar actions for this task" — scope is always visible. */
 .ap-similar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px; border-radius: 8px; background: rgb(var(--lens-ink) / 0.035); border: 1px dashed rgb(var(--lens-ink) / 0.14); }
 .ap-similar-btn { height: 24px; color: var(--lens-fg); font-weight: 600; }
-.ap-scope { font-family: var(--ap-mono); font-size: 11px; color: var(--lens-fg-secondary); padding: 0 6px; height: 20px; display: inline-flex; align-items: center; border-radius: 5px; background: rgb(var(--lens-ink) / 0.06); }
+.ap-scope { font-size: 11px; font-weight: 600; color: var(--lens-fg-secondary); padding: 0 6px; height: 20px; display: inline-flex; align-items: center; border-radius: 5px; background: rgb(var(--lens-ink) / 0.06); }
 .ap-span { margin-left: auto; height: 24px; border-radius: 6px; border: 1px solid rgb(var(--lens-ink) / 0.14); background: transparent; color: var(--lens-fg); font: inherit; font-size: 12px; padding: 0 4px; }
 .ap-span:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent)); outline-offset: 2px; }
 .ap-span option { color: #18181b; }
 
 /* Honest "can't access that" badge (no source). */
-.ap-nosource { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 5px; font: 600 10px/1 ui-monospace, "Cascadia Code", Consolas, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lens-fg-secondary); border: 1px dashed rgb(var(--lens-ink) / 0.24); }
+.ap-nosource { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 5px; font: 600 11px/1 var(--font-sans, system-ui); letter-spacing: 0.02em; color: var(--lens-fg-secondary); border: 1px dashed rgb(var(--lens-ink) / 0.24); }
 .ap-noaccess { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 8px; border: 1px solid rgb(var(--lens-ink) / 0.1); background: rgb(var(--lens-ink) / 0.03); font-size: 13px; color: var(--lens-fg); max-width: 440px; }
 .ap-noaccess p { margin: 0; }
 .ap-noaccess .ap-noaccess-reason { color: var(--lens-fg-secondary); }
@@ -274,7 +303,7 @@
 .ap-seg button:disabled { opacity: 0.4; cursor: default; }
 .ap-trust { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; min-height: 36px; border-bottom: 1px solid rgb(var(--lens-ink) / 0.06); }
 .ap-chip-input { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.ap-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; border-radius: 6px; background: rgb(var(--lens-ink) / 0.06); font-family: var(--ap-mono, ui-monospace, monospace); font-size: 11px; }
+.ap-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; border-radius: 6px; background: rgb(var(--lens-ink) / 0.06); font-size: 11px; font-weight: 600; }
 .ap-chip button { border: 0; background: transparent; color: var(--lens-fg-secondary); cursor: pointer; font: inherit; }
 .ap-input { height: 28px; min-width: 180px; border-radius: 6px; border: 1px solid rgb(var(--lens-ink) / 0.14); background: transparent; color: var(--lens-fg); font: inherit; font-size: 12px; padding: 0 8px; }
 .ap-toggle { display: flex; align-items: center; gap: 8px; min-height: 32px; }
@@ -292,17 +321,17 @@
 .ap-plan-step { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid rgb(var(--lens-ink) / 0.08); }
 .ap-plan-n {
   flex: none; width: 20px; height: 20px; border-radius: 6px; display: inline-grid; place-items: center;
-  font-family: var(--ap-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--lens-fg-secondary);
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--lens-fg-secondary);
   border: 1px solid rgb(var(--lens-ink) / 0.14);
 }
 .ap-plan-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ap-plan-what { font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); overflow-wrap: anywhere; }
-.ap-plan-state { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 16px; font-family: var(--ap-mono); color: var(--lens-fg-muted, var(--lens-fg-secondary)); }
+.ap-plan-state { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--lens-fg-muted, var(--lens-fg-secondary)); }
 .ap-plan-icon { width: 14px; height: 14px; display: inline-grid; place-items: center; flex: none; }
 .ap-plan-step.is-waiting .ap-plan-state { color: var(--ap-attn); }
 .ap-plan-step.is-done .ap-plan-icon, .ap-plan-step.is-allowed .ap-plan-icon { color: var(--ap-good); }
 .ap-plan-step.is-failed .ap-plan-state, .ap-plan-step.is-blocked .ap-plan-state { color: var(--ap-bad); }
 .ap-plan-step.is-denied .ap-plan-what, .ap-plan-step.is-blocked .ap-plan-what { color: var(--lens-fg-secondary); text-decoration: line-through; text-decoration-color: rgb(var(--lens-ink) / 0.3); }
 .ap-plan-actions { flex: none; display: inline-flex; gap: 6px; }
-.ap-plan-btn { height: 28px; padding: 0 10px; font-size: 12px; }
+.ap-plan-btn { height: 28px; padding: 0 12px; font-size: 12px; }
 .ap-plan .ap-foot .ap-btn:last-child { padding: 0 12px; }

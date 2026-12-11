@@ -175,7 +175,8 @@ async function crawlSurface(browser, base, surface, preset, max, budget) {
   };
   let page = await open();
   let reloads = 0;
-  page.on("framenavigated", () => reloads++);
+  // The window's own page only: setup's live demos are iframes that navigate on their own.
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) reloads++; });
   const seen = new Set();
   const queue = await discover(page, seen);
   const startReloads = reloads;

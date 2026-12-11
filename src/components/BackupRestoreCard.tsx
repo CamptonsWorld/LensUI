@@ -56,6 +56,16 @@ export const BackupRestoreCard: React.FC = () => {
   }, [confirming, manifest.length]);
   const preview = removeAllPreview(manifest);
 
+  const fillLatestAuto = async () => {
+    try {
+      const path = await invoke<string | null>("latest_auto_backup_cmd");
+      if (path) setRestorePath(path);
+      else setStatus("There's no automatic backup yet. Lens makes the first one the next time it starts.");
+    } catch (e) {
+      setStatus(`Couldn't look for automatic backups: ${String(e)}`);
+    }
+  };
+
   const exportBackup = async () => {
     setBusy(true);
     try {
@@ -153,6 +163,13 @@ export const BackupRestoreCard: React.FC = () => {
         <button data-weight="medium" type="button" className="cc-btn-ghost" disabled={busy || !restorePath.trim()} onClick={restoreBackup}>
           Restore
         </button>
+        <button data-weight="medium" type="button" className="cc-btn-ghost" disabled={busy} onClick={fillLatestAuto}>
+          Use the newest
+        </button>
+      </div>
+      <div className="cc-desc">
+        Lens also backs up your settings by itself once a day and after each update, and keeps the newest seven. Use
+        the newest puts the latest one here.
       </div>
 
       {status && (

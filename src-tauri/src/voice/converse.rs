@@ -121,6 +121,7 @@ pub fn speak(text: &str, voice: &str, on_progress: Arc<dyn Fn(u64, Progress) + S
         cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd.spawn().map_err(|e| format!("Couldn't start Windows speech: {}", e))?;
+    crate::failsafe::job::adopt(&child);
     if let Some(mut pipe) = child.stdin.take() {
         let _ = pipe.write_all(text.as_bytes());
     }

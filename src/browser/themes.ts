@@ -18,6 +18,8 @@ export const BACKDROPS: { id: string; label: string; css: string }[] = [
   // Moving backdrops (layout.css animates them slowly; still under reduced motion).
   { id: "drift", label: "Drift, moving", css: "radial-gradient(40% 50% at 20% 20%, rgb(56 189 248 / .30), transparent 70%), radial-gradient(40% 50% at 80% 30%, rgb(168 85 247 / .28), transparent 70%), radial-gradient(50% 50% at 50% 90%, rgb(52 211 153 / .20), transparent 70%)" },
   { id: "tide", label: "Tide, moving", css: "radial-gradient(70% 40% at 50% 100%, rgb(14 165 233 / .30), transparent 70%), radial-gradient(60% 40% at 30% 0%, rgb(20 184 166 / .22), transparent 70%)" },
+  // Your own picture (newTabPicture.ts); its css comes from the kept file, plain until there is one.
+  { id: "picture", label: "Your picture", css: "none" },
   { id: "glow", label: "Glow, moving", css: "conic-gradient(from 0deg at 50% 40%, rgb(239 68 68 / .16), rgb(234 179 8 / .16), rgb(34 197 94 / .16), rgb(14 165 233 / .16), rgb(168 85 247 / .16), rgb(239 68 68 / .16))" },
 ];
 

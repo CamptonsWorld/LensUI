@@ -73,8 +73,8 @@ export const PlanCard: React.FC<PlanCardProps> = ({ steps, source = "Lens", onDe
             </span>
             {s.state === "waiting" ? (
               <span className="ap-plan-actions">
-                <button type="button" className="ap-btn ap-secondary ap-plan-btn" aria-label={`Deny step ${s.index + 1}: ${s.summary}`} onClick={() => void onDecide(s.id, false)}>Deny</button>
-                <button type="button" className="ap-btn ap-primary ap-plan-btn" aria-label={`Allow step ${s.index + 1}: ${s.summary}`} data-first-allow={s.id === firstWaiting ? "" : undefined} onClick={() => void onDecide(s.id, true)}>Allow</button>
+                <button type="button" className="ap-btn ap-secondary ap-plan-btn lens-raised" data-weight="medium" aria-label={`Deny step ${s.index + 1}: ${s.summary}`} onClick={() => void onDecide(s.id, false)}>Deny</button>
+                <button type="button" className="ap-btn ap-primary ap-plan-btn lens-raised is-primary" data-weight="heavy" aria-label={`Allow step ${s.index + 1}: ${s.summary}`} data-first-allow={s.id === firstWaiting ? "" : undefined} onClick={() => void onDecide(s.id, true)}>Allow</button>
               </span>
             ) : null}
           </li>
@@ -85,12 +85,12 @@ export const PlanCard: React.FC<PlanCardProps> = ({ steps, source = "Lens", onDe
       ) : null}
       {waiting.length > 1 ? (
         <footer className="ap-foot">
-          <button type="button" className="ap-btn ap-secondary" onClick={() => void all(false)}>
+          <button type="button" className="ap-btn ap-secondary lens-raised" data-weight="medium" onClick={() => void all(false)}>
             <span className="ap-btn-label">Deny all</span>
             <kbd className="ap-kbd">Esc</kbd>
           </button>
           <span className="ap-spacer" />
-          <button type="button" className="ap-btn ap-secondary" onClick={() => void all(true)}>
+          <button type="button" className="ap-btn ap-secondary lens-raised" data-weight="medium" onClick={() => void all(true)}>
             <span className="ap-btn-label">Allow all {waiting.length}</span>
           </button>
         </footer>

@@ -1,7 +1,7 @@
 // The Settings hub's map: every page, its sections, and the Windows Settings pages Lens can open.
 // Pure data + helpers (no React), so search and deep links are unit-testable.
 
-import { PETS_ON } from "../features";
+import { ARCADE_ON, PETS_ON } from "../features";
 
 export type GroupId = "quick" | "lens" | "windows" | "status";
 
@@ -477,13 +477,27 @@ export const ALL_PAGES: PageDef[] = [
       { id: "tester", label: "Tester Hub" },
       { id: "magic", label: "Magic (preview)", keywords: ["magic dashboard", "magic mouse", "magic button", "shelf notes", "studio", "preview"] },
       { id: "aboutlens", label: "About Lens", keywords: ["about lens", "version", "founder", "who made lens", "campton", "licence", "license", "source code"] },
+      { id: "credits", label: "Open source", keywords: ["credits", "open source", "thanks", "third party", "licences", "licenses", "libraries", "acknowledgements", "attribution", "roll the credits"] },
     ],
   },
 ];
 
 /** Windows Settings pages Lens can open directly (ms-settings URIs, all documented by Microsoft). */
 /** The pages people see: Pets stays hidden until it ships (src/features.ts). */
-export const PAGES: PageDef[] = ALL_PAGES.filter((p) => p.id !== "pets" || PETS_ON);
+/** Lens Mobile without the Lens Arcade, for builds that hide it (src/features.ts, ARCADE_ON):
+ *  no section, control, search words or description line that points at it. */
+export function withoutArcade(p: PageDef): PageDef {
+  if (p.id !== "mobile") return p;
+  return {
+    ...p,
+    description: "Your phone as a trackpad, keyboard and remote.",
+    controls: p.controls.filter((c) => c !== "Lens Arcade"),
+    keywords: p.keywords.filter((k) => !["arcade", "games", "controller"].includes(k)),
+    sections: p.sections.filter((s) => s.id !== "arcade"),
+  };
+}
+
+export const PAGES: PageDef[] = ALL_PAGES.filter((p) => p.id !== "pets" || PETS_ON).map((p) => (ARCADE_ON ? p : withoutArcade(p)));
 
 export interface WinSetting {
   label: string;

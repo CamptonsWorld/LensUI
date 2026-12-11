@@ -21,6 +21,12 @@ pub(crate) fn export_backup_cmd(include_training: bool) -> Result<serde_json::Va
     })
 }
 
+/// The newest automatic backup (docs/FAILSAFE.md §12), for "Use the newest automatic backup".
+#[tauri::command]
+pub(crate) fn latest_auto_backup_cmd() -> Option<String> {
+    win_backup::latest_auto_backup(&config::config_dir()).map(|p| p.to_string_lossy().into_owned())
+}
+
 #[tauri::command(async)]
 pub(crate) fn import_backup_cmd(
     app: AppHandle,

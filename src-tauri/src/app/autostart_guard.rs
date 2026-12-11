@@ -121,6 +121,112 @@ pub(crate) fn remove_run_entry() {
 #[cfg(not(windows))]
 pub(crate) fn remove_run_entry() {}
 
+// ---------------------------------------------------------------------------------------------
+// "Start with Windows" is the only thing that starts Lens at sign-in (docs/plans/clean-startup.md)
+// ---------------------------------------------------------------------------------------------
+
+/// What a start does with Lens's `Run` entry, given the stored "Start with Windows" setting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RunEntryFix {
+    Leave,
+    /// The setting is off but an entry is left (an older Lens, another copy of Lens, a restored
+    /// backup): it goes, and a sign-in start that came from it stops before anything shows.
+    Remove,
+    /// An entry from an older Lens without [`AUTOSTART_ARG`]: its starts looked like a click on
+    /// the shortcut, so they skipped the sign-in wait and the "Start Lens?" card. Rewritten.
+    AddArg(String),
+}
+
+/// Pure: the fix for `value` (the `Run\LensUI` value, if any). `setting_on` is None when the
+/// settings could not be read, and then nothing is touched.
+pub(crate) fn run_entry_fix(value: Option<&str>, setting_on: Option<bool>) -> RunEntryFix {
+    let (Some(v), Some(on)) = (value, setting_on) else {
+        return RunEntryFix::Leave;
+    };
+    if !on {
+        return RunEntryFix::Remove;
+    }
+    let rest = v.trim().strip_prefix('"').map(|r| r.split_once('"').map_or("", |(_, a)| a)).unwrap_or(v);
+    if has_autostart_arg(rest.split_whitespace()) {
+        RunEntryFix::Leave
+    } else {
+        RunEntryFix::AddArg(run_value_for(&run_value_exe(v)))
+    }
+}
+
+/// Pure: the stored "Start with Windows" switch in the settings file's text (None: unreadable).
+pub(crate) fn stored_run_on_startup(config_text: &str) -> Option<bool> {
+    let doc: serde_json::Value = serde_json::from_str(config_text).ok()?;
+    Some(doc.get("func")?.get("runOnStartup").and_then(|v| v.as_bool()).unwrap_or(false))
+}
+
+/// Every start, before the sign-in wait: brings the `Run` entry in line with the setting. A
+/// sign-in start whose setting is off removes the entry and returns an exit code: nothing of Lens
+/// starts, shows or hooks, and the next sign-in is plain Windows.
+pub(crate) fn respect_startup_setting(running_as_shell: bool) -> Option<i32> {
+    #[cfg(windows)]
+    {
+        let value = crate::win_shell::read_hkcu_string(RUN_KEY, RUN_VALUE);
+        let setting = std::fs::read_to_string(crate::config::config_path())
+            .ok()
+            .and_then(|t| stored_run_on_startup(&t));
+        match run_entry_fix(value.as_deref(), setting) {
+            RunEntryFix::Leave => {}
+            RunEntryFix::Remove => {
+                remove_run_entry();
+                eprintln!("[Lens UI] Start with Windows is off: removed the sign-in entry that was left.");
+            }
+            RunEntryFix::AddArg(v) => {
+                if crate::win_shell::write_hkcu_string(RUN_KEY, RUN_VALUE, &v).is_ok() {
+                    eprintln!("[Lens UI] Updated the sign-in entry so a sign-in start waits and asks first.");
+                }
+            }
+        }
+        if !running_as_shell && has_autostart_arg(std::env::args()) && setting == Some(false) {
+            eprintln!("[Lens UI] Started at sign-in although Start with Windows is off; not starting.");
+            return Some(0);
+        }
+    }
+    let _ = running_as_shell;
+    None
+}
+
+/// Set just before an update installs: the installer starts the new Lens with this Lens's own
+/// arguments, so after an update chosen at a sign-in start it would wait and ask "Start Lens?"
+/// all over again, seconds after the person was using Lens.
+fn update_restart_marker() -> std::path::PathBuf {
+    crate::config::config_dir().join("update-restart.marker")
+}
+
+/// How long the marker counts: an installer that takes longer than this is not "a second ago".
+pub(crate) const UPDATE_RESTART_FRESH: Duration = Duration::from_secs(10 * 60);
+
+pub(crate) fn note_update_restart() {
+    let _ = std::fs::write(update_restart_marker(), b"1");
+}
+
+/// Pure: a marker written `age` ago still counts.
+pub(crate) fn update_restart_fresh(age: Option<Duration>) -> bool {
+    age.is_some_and(|a| a <= UPDATE_RESTART_FRESH)
+}
+
+/// True once for the start that follows an update install (the marker is used up).
+pub(crate) fn take_update_restart() -> bool {
+    static TAKEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *TAKEN.get_or_init(|| {
+        let path = update_restart_marker();
+        let age = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| std::time::SystemTime::now().duration_since(t).ok());
+        let exists = path.exists();
+        if exists {
+            let _ = std::fs::remove_file(&path);
+        }
+        exists && update_restart_fresh(age)
+    })
+}
+
 /// A development build started at sign-in (by the `Run` entry or as the shell) undoes that
 /// registration and exits before creating any window. Returns the exit code when it should exit.
 pub(crate) fn dev_signin_exit_code(running_as_shell: bool) -> Option<i32> {
@@ -218,6 +324,41 @@ standalone version with Build-Lens-UI.bat.",
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_run_entry_follows_the_setting() {
+        let new = r#""C:\Lens UI\lens-ui.exe" --autostart"#;
+        let old = r#""C:\Lens UI\lens-ui.exe""#;
+        assert_eq!(run_entry_fix(None, Some(true)), RunEntryFix::Leave, "no entry: setup adds it");
+        assert_eq!(run_entry_fix(Some(new), None), RunEntryFix::Leave, "unreadable settings: hands off");
+        assert_eq!(run_entry_fix(Some(new), Some(true)), RunEntryFix::Leave);
+        assert_eq!(run_entry_fix(Some(new), Some(false)), RunEntryFix::Remove, "setting off wins");
+        assert_eq!(run_entry_fix(Some(old), Some(false)), RunEntryFix::Remove);
+        assert_eq!(
+            run_entry_fix(Some(old), Some(true)),
+            RunEntryFix::AddArg(r#""C:\Lens UI\lens-ui.exe" --autostart"#.to_string()),
+            "an older entry gets the sign-in flag"
+        );
+        // A folder named like the flag is still a program path, not the flag.
+        let odd = r#""C:\--autostart\lens-ui.exe""#;
+        assert!(matches!(run_entry_fix(Some(odd), Some(true)), RunEntryFix::AddArg(_)));
+    }
+
+    #[test]
+    fn reads_the_stored_start_with_windows_switch() {
+        assert_eq!(stored_run_on_startup(r#"{"func":{"runOnStartup":true}}"#), Some(true));
+        assert_eq!(stored_run_on_startup(r#"{"func":{"runOnStartup":false}}"#), Some(false));
+        assert_eq!(stored_run_on_startup(r#"{"func":{}}"#), Some(false), "default is off");
+        assert_eq!(stored_run_on_startup(r#"{}"#), None);
+        assert_eq!(stored_run_on_startup("not json"), None);
+    }
+
+    #[test]
+    fn only_a_recent_update_skips_the_ask() {
+        assert!(update_restart_fresh(Some(Duration::from_secs(5))));
+        assert!(!update_restart_fresh(Some(UPDATE_RESTART_FRESH + Duration::from_secs(1))));
+        assert!(!update_restart_fresh(None));
+    }
 
     #[test]
     fn detects_debug_build_paths() {

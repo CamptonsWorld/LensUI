@@ -180,6 +180,25 @@ pub const CHANGES: &[Change] = &[
         undo: undo_crash_guardian,
     },
     Change {
+        id: "start-menu-way-out",
+        label: "Give Windows back and Safe Mode in the Start menu",
+        scope: Scope::Persistent,
+        // Added at start if missing (release builds); `--give-windows-back` and `--safe-mode`.
+        writes: &["%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Give Windows back.lnk", "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Lens in Safe Mode.lnk"],
+        sources: &["guardian/handback.rs"],
+        undo: undo_start_menu_way_out,
+    },
+    Change {
+        id: "taskbar-autohide-marker",
+        label: "Note of the taskbar auto-hide Lens turned on",
+        scope: Scope::LensData,
+        // %APPDATA%\LensUI\taskbar-autohide.json, in Lens's own data (so no `writes`): it exists
+        // only while Lens has Windows' auto-hide on that the person did not turn on.
+        writes: &[],
+        sources: &["guardian/autohide.rs"],
+        undo: undo_autohide_marker,
+    },
+    Change {
         id: "window-styling",
         label: "Window styling",
         scope: Scope::Session,
@@ -523,6 +542,16 @@ fn undo_desktop_row(config: &mut LensConfig) -> Result<String, String> {
 
 fn undo_crash_guardian(_: &mut LensConfig) -> Result<String, String> {
     crate::guardian::remove_signin_entry()
+}
+
+fn undo_start_menu_way_out(_: &mut LensConfig) -> Result<String, String> {
+    crate::guardian::handback::remove_start_menu_links()
+}
+
+fn undo_autohide_marker(_: &mut LensConfig) -> Result<String, String> {
+    // The taskbar is shown by then (its own row): the note goes with Lens's auto-hide.
+    crate::guardian::autohide::clear();
+    Ok("No note of Lens's taskbar auto-hide left.".to_string())
 }
 
 fn undo_window_styling(config: &mut LensConfig) -> Result<String, String> {
