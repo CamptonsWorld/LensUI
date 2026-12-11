@@ -634,7 +634,10 @@ export const DockSurface: React.FC = () => {
     document.addEventListener("mouseout", onDocLeave);
     const onBlur = () => {
       setHoverCard(null);
-      closeMenu();
+      // The open menu is not closed here: a right-click activates the Dock for a moment and
+      // Windows hands the front straight back to the app you were in, so the menu closed (and
+      // the Dock hid) on the way up to it. The watcher closes it on a click outside, another app
+      // taking the front, or the pointer staying away (lens://dock-dismiss-menus).
       // Ignore the transient Win32 focus handoff right after expanding the Dock window, but check
       // again once it is over: focus that really went to another app still closes search.
       const check = () => {
