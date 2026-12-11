@@ -170,6 +170,11 @@ export interface BrowserSettings {
   linkRules?: LinkRule[];
   /** Search suggestions from the search engine as you type (off by default: what you type goes to that engine). */
   searchSuggest?: boolean;
+  /** After closing the open tab: "beside" (the next tab, else the one before; default) or "recent"
+   *  (the tab used last). A tab you just opened always goes back to where you were. */
+  afterClose?: "beside" | "recent";
+  /** Closing a pinned tab puts it back on its own page (default) or keeps the page it was on. */
+  pinCloseResets?: boolean;
   // Settings panes (src-tauri/src/browser/prefs.rs). Missing in settings saved before they existed.
   /** Engine tracking prevention. "strict" also blocks most third-party cookies. */
   trackingLevel?: TrackingLevel;

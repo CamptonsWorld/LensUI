@@ -36,11 +36,16 @@ export interface LayoutPrefs {
   /** The words beside that picture: the space you're in (default), your name, or nothing. */
   badgeLabel: "space" | "name" | "none";
   /** Where pinned tabs sit with side tabs and a tab row: as icons at the start of the row (default,
-   *  2026-12-07, Campton) or at the top of the pane. Tabs on top always keep them in the strip. */
-  pins: "row" | "pane";
+   *  2026-12-07, Campton) or at the top of the pane. Tabs on top always keep them in the strip.
+   *  "hidden": nowhere until one is open (it shows while it's open, with its ×); they stay pinned and
+   *  Search tabs (Ctrl Shift A) still finds them (2026-12-11, ORION: "where pinned tabs are … or off"). */
+  pins: "row" | "pane" | "hidden";
   /** Which end of the tab row pinned tabs sit at: the start (default) or the end (2026-12-09,
    *  Campton: "pinned can be on one side or the other"). */
   pinSide: "start" | "end";
+  /** A row of your bookmarks under the address bar: off (default), always, or only on the new tab
+   *  page, like the bookmarks bar in Chrome and Edge (2026-12-11, ORION). */
+  bookmarksBar: "off" | "always" | "newtab";
   /** Shows every control in Make it yours. */
   advanced: boolean;
 }
@@ -67,6 +72,7 @@ export const DEFAULT_LAYOUT: LayoutPrefs = {
   badgeLabel: "space",
   pins: "row",
   pinSide: "start",
+  bookmarksBar: "off",
   advanced: false,
 };
 
@@ -96,8 +102,9 @@ export function layoutOf(a: Pick<Appearance, "layout"> | null | undefined): Layo
     showFoot: bool(l.showFoot, d.showFoot),
     badge: l.badge === "lens" ? "lens" : "you",
     badgeLabel: l.badgeLabel === "name" || l.badgeLabel === "none" ? l.badgeLabel : "space",
-    pins: l.pins === "pane" ? "pane" : "row",
+    pins: l.pins === "pane" || l.pins === "hidden" ? l.pins : "row",
     pinSide: l.pinSide === "end" ? "end" : "start",
+    bookmarksBar: l.bookmarksBar === "always" || l.bookmarksBar === "newtab" ? l.bookmarksBar : "off",
     advanced: bool(l.advanced, d.advanced),
   };
 }
@@ -226,4 +233,17 @@ export function frameBox(l: LayoutPrefs): { gap: number; radius: number; inset: 
 export function frameVars(l: LayoutPrefs): Record<string, string> {
   const f = frameBox(l);
   return f ? { "--lb-frame-gap": `${f.gap}px`, "--lb-frame-radius": `${f.radius}px`, "--lb-frame-inset": `${f.inset - 1}px` } : {};
+}
+
+/** Where pinned tabs show for this layout (BrowserSurface): in the tab row, in the pane, or only
+ *  while one is open. Tabs on top always draw them in the strip unless hidden. */
+export function pinsWhere(l: LayoutPrefs, o: { horizontal: boolean; tabRow: boolean }): { inRow: boolean; hidden: boolean; stripHides: boolean } {
+  const hidden = l.pins === "hidden";
+  const inRow = !o.horizontal && o.tabRow && l.pins === "row";
+  return { inRow, hidden, stripHides: hidden || (!o.horizontal && o.tabRow && !inRow) };
+}
+
+/** The bookmarks bar is up: always, or on the new tab page only. */
+export function bookmarksBarOn(l: LayoutPrefs, onNewTab: boolean): boolean {
+  return l.bookmarksBar === "always" || (l.bookmarksBar === "newtab" && onNewTab);
 }

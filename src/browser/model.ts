@@ -1,5 +1,5 @@
 // Pure helpers for the Lens Browser sidebar and address bar (unit-tested in src/__tests__/browser.test.ts).
-import type { BrowserState, Folder, Tab } from "./api";
+import type { Bookmark, BrowserState, Folder, Tab } from "./api";
 
 export interface SidebarFolder {
   folder: Folder;
@@ -41,6 +41,29 @@ export function sidebarModel(s: BrowserState): SidebarModel {
  */
 export function openPinned(pinned: Tab[], activeTab: string | null | undefined, opened: ReadonlySet<string> = new Set()): Tab[] {
   return pinned.filter((t) => t.id === activeTab || (opened.has(t.id) && t.life !== "sleeping"));
+}
+
+/**
+ * The tab to show when the open tab `gone` closes: mirrors `BrowserState::next_after` in
+ * src-tauri/src/browser/model.rs (the website demo and the harness use this one). Its split
+ * partner; the tab it was opened from, if you went straight there and back (`cameFrom`); then the
+ * next tab after it, else the one before (same folder first, never inside a closed folder), or the
+ * tab used last with `afterClose: "recent"`. Never a pinned tab you weren't just on (2026-12-11,
+ * ORION: "closing a browser tab opens a pinned tab accidently"). Null: the new tab page shows.
+ */
+export function nextAfterClose(s: BrowserState, gone: Tab, cameFrom?: string | null): string | null {
+  const split = (s.splits ?? []).find((x) => [x.left, x.right, ...(x.more ?? [])].includes(gone.id));
+  const partner = split && [split.left, split.right, ...(split.more ?? [])].find((m) => m !== gone.id && s.tabs.some((t) => t.id === m));
+  if (partner) return partner;
+  const usable = (t: Tab) => t.id !== gone.id && t.spaceId === gone.spaceId && !t.archivedMs;
+  const from = cameFrom ? s.tabs.find((t) => t.id === cameFrom) : undefined;
+  if (from && usable(from)) return from.id;
+  const closedFolder = (t: Tab) => !!t.folderId && t.folderId !== (gone.folderId ?? null) && s.folders.some((f) => f.id === t.folderId && f.collapsed);
+  const pool = s.tabs.filter((t) => usable(t) && !t.pinned && !closedFolder(t)).sort((a, b) => a.order - b.order);
+  if (!pool.length) return null;
+  if (s.settings.afterClose === "recent") return [...pool].sort((a, b) => b.lastActiveMs - a.lastActiveMs)[0].id;
+  const near = (group: Tab[]) => (group.find((t) => t.order > gone.order) ?? [...group].reverse().find((t) => t.order < gone.order) ?? group[0])?.id ?? null;
+  return near(pool.filter((t) => (t.folderId ?? null) === (gone.folderId ?? null))) ?? near(pool.filter((t) => !t.folderId)) ?? near(pool);
 }
 
 /** Where a dragged tab lands: index among the space's tabs, plus target folder. */
@@ -156,4 +179,16 @@ export function openTabFor(s: BrowserState, url: string): string | null {
   const want = key(url);
   const hit = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs && key(t.url) === want).sort((a, b) => b.lastActiveMs - a.lastActiveMs)[0];
   return hit?.id ?? null;
+}
+
+/** The bookmarks bar's order: what you saved yourself (no folder) and what another browser kept on
+ *  its own bar ("Bookmarks bar", "Favorites bar", "Bookmarks Toolbar"), oldest first, as they were
+ *  saved; everything else waits under All bookmarks. With none of those, the first saved ones. */
+export function barBookmarks(all: Bookmark[], max = 40): Bookmark[] {
+  const onBar = (b: Bookmark) => {
+    const f = (b.folder ?? "").trim().toLowerCase();
+    return !f || /^(bookmarks bar|favorites bar|favourites bar|bookmarks toolbar|favorites)$/.test(f);
+  };
+  const pick = all.filter(onBar);
+  return (pick.length ? pick : all).slice().sort((a, b) => a.createdMs - b.createdMs).slice(0, max);
 }

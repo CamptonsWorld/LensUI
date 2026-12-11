@@ -35,7 +35,8 @@ import { clampRatio, members, pairFor, pairOnRow, placeAfter, splitOf, splitTile
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
-import { addressInPane, frameBox, frameVars, layoutOf, paneWidth } from "./layout";
+import { addressInPane, bookmarksBarOn, frameBox, frameVars, layoutOf, paneWidth, pinsWhere } from "./layout";
+import { BookmarksBar } from "./BookmarksBar";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf } from "./look";
 import { youOf } from "./you";
@@ -1005,7 +1006,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     ro.observe(el);
     send();
     return () => ro.disconnect();
-  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove]);
+  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove, lay.bookmarksBar, startOpen]);
 
   useLayoutEffect(() => {
     if (live || !pageRef.current) return;
@@ -2056,8 +2057,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
-  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
-  const pinsInRow = tabRow && lay.pins !== "pane";
+  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane, or
+  // hides them until one is open.
+  const pinsAt = pinsWhere(lay, { horizontal, tabRow });
+  const pinsInRow = pinsAt.inRow;
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   // The address, keys and window buttons at the top of the left pane (no top row while it's open).
   const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
@@ -2228,13 +2231,23 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     </>
   );
 
+  // A bookmark (a pane tile or the bookmarks bar): its page if it's already open, like Arc's pinned
+  // apps; otherwise a new tab, or one behind with Ctrl or a middle click.
+  const openBookmark = (u: string, bg?: boolean) => {
+    if (bg) return void apply(openBackground(u));
+    setChatView(null);
+    const open = openTabFor(s, u);
+    if (open) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(open)); }
+    return void go(u, true);
+  };
+
   const strip = horizontal || tabRow ? (
     <TabStrip
       corner={corner("strip")}
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
-      hidePinned={tabRow && !pinsInRow}
+      hidePinned={pinsAt.stripHides}
       pinsAtEnd={lay.pinSide === "end"}
       fresh={showStart && !inSettings && !store && !lensFront}
       lensFront={lensFront}
@@ -2447,7 +2460,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
-          pinsInRow={pinsInRow}
+          pinsInRow={pinsInRow || pinsAt.hidden}
+          pinsHidden={pinsAt.hidden}
           peeking={!sideOpen}
           onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
@@ -2555,14 +2569,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
           onUnpair={(id) => void apply(splitCmd("leave", { tab: id }))}
           dragging={dragTab}
-          onOpenUrl={(u, bg) => {
-            if (bg) return void apply(openBackground(u));
-            setChatView(null);
-            // A bookmark tile whose page is already open switches to it, like Arc's pinned apps.
-            const open = openTabFor(s, u);
-            if (open) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(open)); }
-            return void go(u, true);
-          }}
+          onOpenUrl={openBookmark}
           onChat={(id) => { setPanel(null); openChat(id); }}
           onNewChat={() => {
             setPanel(null);
@@ -2633,6 +2640,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         )}
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
+
+        {bookmarksBarOn(lay, showStart && !inSettings && !store && !lensFront) ? (
+          <BookmarksBar bookmarks={s.bookmarks} onOpen={openBookmark} onAll={() => setPanel("bookmarks")} />
+        ) : null}
 
         <FindBar
           finder={finder}

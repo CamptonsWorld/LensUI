@@ -646,6 +646,7 @@ const scenes: Record<string, BrowserInitial> = {
   },
   customise: { view, panel: "customise", chats, mockPage: <MockPage />, now: NOW },
   settings: { view, settingsPane: "look", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "settings-tabs": { view, settingsPane: "tabs", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
   profile: { view: { ...view, state: { ...view.state, spaces: view.state.spaces.map((sp, i) => (i === 0 ? { ...sp, color: SPACE_COLOURS[0] } : i === 2 ? { ...sp, color: SPACE_COLOURS[6] } : sp)) } }, settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
   "settings-import": { view, settingsPane: "import", chats, mockPage: <MockPage />, now: NOW, importSeed: { sources: importSources } },
   "settings-horizontal": { view: withAppearance({ tabsLayout: "horizontal" }), settingsPane: "privacy", chats, mockPage: <MockPage />, now: NOW },
@@ -924,6 +925,15 @@ if (appearanceOver && scenes[scene]?.view) {
   const st = sc.view.state;
   const cur = { ...DEFAULT_APPEARANCE, ...((st.settings as any).appearance ?? {}) };
   scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
+}
+
+// ?pinned=1: Stripe and Hacker News are pinned, Hacker News asleep and the tab used last, the way
+// a mail or music pin sits (2026-12-11, the "closing a tab opens a pinned tab" check:
+// tools/parity/browser/tab-close.mjs).
+if (p.get("pinned") === "1" && scenes[scene]?.view) {
+  const st = scenes[scene].view.state;
+  const tabs = st.tabs.map((x: Tab) => (x.id === "t1" ? { ...x, pinned: true, pinUrl: x.url, pinTitle: x.title } : x.id === "t2" ? { ...x, pinned: true, pinUrl: x.url, pinTitle: x.title, life: "sleeping" as const, lastActiveMs: NOW } : x));
+  scenes[scene] = { ...scenes[scene], view: { ...scenes[scene].view, live: scenes[scene].view.live.filter((x: string) => x !== "t2"), state: { ...st, tabs } } };
 }
 
 // ?follow=1 (setup's demo): the browser takes new views from the state event, so the choices made

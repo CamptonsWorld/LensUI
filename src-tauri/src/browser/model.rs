@@ -231,8 +231,15 @@ pub struct LayoutPrefs {
     pub badge: String,
     /// The words beside the picture: "space" (default), "name" or "none".
     pub badge_label: String,
-    /// Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane".
+    /// Pinned tabs with side tabs and a tab row: "row" (icons in the row), "pane" (icons at the
+    /// top of the pane) or "hidden" (shown only while one is open; still pinned, still in search).
     pub pins: String,
+    /// Which end of the tab row pinned tabs sit at: "start" or "end". Mirrors layout.ts `pinSide`
+    /// (it was TS-only before 0.7.2, so every save quietly dropped it back to "start").
+    pub pin_side: String,
+    /// A row of bookmarks under the address bar: "off" (default), "always" or "newtab" (only on the
+    /// new tab page), like the bookmarks bar in other browsers.
+    pub bookmarks_bar: String,
     pub advanced: bool,
 }
 
@@ -256,6 +263,8 @@ impl Default for LayoutPrefs {
             badge: "you".into(),
             badge_label: "space".into(),
             pins: "row".into(),
+            pin_side: "start".into(),
+            bookmarks_bar: "off".into(),
             advanced: false,
         }
     }
@@ -525,6 +534,19 @@ pub struct BrowserSettings {
     /// default: until it is on, nothing typed leaves this PC before Enter (`suggest_endpoint`).
     #[serde(default)]
     pub search_suggest: bool,
+    /// Where you land after closing the open tab: "beside" (the next tab down or along, else the
+    /// one before; the default, like Chrome, Edge and Firefox) or "recent" (the tab you used last).
+    /// Either way a tab you just opened goes back to the tab you opened it from, and a pinned tab
+    /// is never woken up unless you were on it.
+    #[serde(default = "beside")]
+    pub after_close: String,
+    /// Closing a pinned tab puts it back on its own page (true, default) or keeps the page it was on.
+    #[serde(default = "yes")]
+    pub pin_close_resets: bool,
+}
+
+fn beside() -> String {
+    "beside".into()
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -618,6 +640,8 @@ impl Default for BrowserSettings {
             site_buttons: true,
             prefs: Default::default(),
             search_suggest: false,
+            after_close: beside(),
+            pin_close_resets: true,
         }
     }
 }
@@ -647,6 +671,11 @@ pub struct BrowserState {
     /// Split views: two tabs shown side by side while either is active.
     #[serde(default)]
     pub splits: Vec<Split>,
+    /// (new tab, the tab it was opened from): a tab opened in front remembers where you were, so
+    /// closing it straight away takes you back there (like Chrome's opener). Forgotten as soon as
+    /// you pick another tab. Not saved.
+    #[serde(skip)]
+    pub came_from: Option<(String, String)>,
 }
 
 /// Tabs side by side: two, or up to four on one page (2026-12-06, Campton). `left` takes `ratio`
@@ -738,6 +767,7 @@ impl Default for BrowserState {
             closed: vec![],
             site_permissions: Default::default(),
             splits: vec![],
+            came_from: None,
         };
         let id = s.add_space("Personal");
         s.active_space = id;
@@ -1053,7 +1083,7 @@ impl BrowserState {
             if t.space_id == space {
                 continue;
             }
-            let from = t.space_id.clone();
+            let next = (self.active_tab.as_deref() == Some(id.as_str())).then(|| self.next_after(t)).flatten();
             self.leave_split(id);
             let order = self.tabs.iter().filter(|t| t.space_id == space).map(|t| t.order).max().unwrap_or(-1) + 1;
             if let Some(t) = self.tab_mut(id) {
@@ -1064,7 +1094,8 @@ impl BrowserState {
                 t.audible = false;
             }
             if self.active_tab.as_deref() == Some(id.as_str()) {
-                self.active_tab = self.most_recent_in(&from);
+                self.active_tab = next;
+                self.came_from = None;
             }
             moved.push(id.clone());
         }
@@ -1090,8 +1121,9 @@ impl BrowserState {
             t.last_active_ms = t.last_active_ms.max(1);
         }
         let n = self.archive(&take, now);
-        if self.active_tab.as_ref().is_some_and(|a| take.contains(a)) {
-            self.active_tab = self.most_recent_in(space);
+        if let Some(gone) = self.active_tab.clone().filter(|a| take.contains(a)).and_then(|a| self.tab(&a).cloned()) {
+            self.active_tab = self.next_after(&gone);
+            self.came_from = None;
         }
         Ok((folder, n))
     }
@@ -1167,6 +1199,8 @@ impl BrowserState {
             pin_title: None,
             volume: 100,
         });
+        // Where you were, if it's in the same space: closing this tab straight away goes back there.
+        self.came_from = self.active_tab.clone().filter(|was| self.tab(was).is_some_and(|w| w.space_id == space)).map(|was| (id.clone(), was));
         self.active_space = space;
         self.active_tab = Some(id.clone());
         Ok(id)
@@ -1177,11 +1211,12 @@ impl BrowserState {
     /// `behind` keeps the person where they are: the new tab waits asleep until they pick it.
     pub fn open_from_page(&mut self, url: &str, opener: &str, behind: bool, now: u64) -> Result<String, String> {
         let space = self.tab(opener).map(|t| t.space_id.clone());
-        let (was_tab, was_space) = (self.active_tab.clone(), self.active_space.clone());
+        let (was_tab, was_space, was_from) = (self.active_tab.clone(), self.active_space.clone(), self.came_from.clone());
         let id = self.open_tab(url, space.as_deref(), Some(opener), now)?;
         if behind {
             self.active_tab = was_tab;
             self.active_space = was_space;
+            self.came_from = was_from;
             if let Some(t) = self.tab_mut(&id) {
                 t.life = TabLife::Sleeping;
             }
@@ -1237,22 +1272,57 @@ impl BrowserState {
         super::filter::host_of(url).and_then(|h| self.settings.site_zoom.get(&h).copied())
     }
 
-    /// Closes a tab; returns the tab that should become active (most recently used in the space).
+    /// Closes a tab; returns the tab that should become active (`next_after`).
     pub fn close_tab(&mut self, id: &str) -> Option<String> {
         let Some(tab) = self.tab(id).cloned() else { return self.active_tab.clone() };
         // A pinned tab is put away, not removed: it stays in its place, asleep, back on its own page.
         if tab.pinned {
             return self.put_away(id);
         }
-        // Closing one side of a split leaves the other side open, and it takes over.
-        let partner = self.split_partner(id);
+        let next = (self.active_tab.as_deref() == Some(id)).then(|| self.next_after(&tab)).flatten();
         self.leave_split(id);
         self.tabs.retain(|t| t.id != id);
         self.remember_closed(tab.clone(), 0);
         if self.active_tab.as_deref() == Some(id) {
-            self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| self.most_recent_in(&tab.space_id));
+            self.active_tab = next;
+            self.came_from = None;
         }
         self.active_tab.clone()
+    }
+
+    /// The tab to show when the open tab `gone` closes or leaves (2026-12-11, ORION: "closing a
+    /// browser tab opens a pinned tab accidently"). In order:
+    /// 1. the other side of its split view, which is already on screen;
+    /// 2. the tab it was opened from, if you went straight there and back (Chrome's opener rule);
+    /// 3. "beside" (default): the next tab after it, else the one before it, in the same folder
+    ///    first, then the loose tabs, never a tab inside a closed folder; "recent": the tab used last;
+    /// 4. nothing, so the new tab page shows.
+    ///
+    /// A pinned tab is never picked in 3: pinned tabs sit apart (often asleep, often a mail or
+    /// music site), and jumping to one wakes and loads it. Only 1 and 2 can land on one, since
+    /// you were just on it. Chrome and Edge do the same with "the tab to the right".
+    pub fn next_after(&self, gone: &Tab) -> Option<String> {
+        if let Some(p) = self.split_partner(&gone.id).filter(|p| self.tab(p).is_some()) {
+            return Some(p);
+        }
+        let usable = |t: &Tab| t.id != gone.id && t.space_id == gone.space_id && t.archived_ms.is_none();
+        if let Some((_, from)) = self.came_from.as_ref().filter(|(new, from)| new == &gone.id && self.tab(from).is_some_and(usable)) {
+            return Some(from.clone());
+        }
+        let closed_folder = |t: &Tab| t.folder_id.as_ref().is_some_and(|f| f.as_str() != gone.folder_id.as_deref().unwrap_or("") && self.folders.iter().any(|x| &x.id == f && x.collapsed));
+        let mut pool: Vec<&Tab> = self.tabs.iter().filter(|t| usable(t) && !t.pinned && !closed_folder(t)).collect();
+        if pool.is_empty() {
+            return None;
+        }
+        if self.settings.after_close == "recent" {
+            return pool.iter().max_by_key(|t| t.last_active_ms).map(|t| t.id.clone());
+        }
+        pool.sort_by_key(|t| t.order);
+        let near = |group: Vec<&&Tab>| -> Option<String> {
+            group.iter().find(|t| t.order > gone.order).or_else(|| group.iter().rev().find(|t| t.order < gone.order)).or_else(|| group.first()).map(|t| t.id.clone())
+        };
+        let same: Vec<&&Tab> = pool.iter().filter(|t| t.folder_id == gone.folder_id).collect();
+        near(same).or_else(|| near(pool.iter().filter(|t| t.folder_id.is_none()).collect())).or_else(|| near(pool.iter().collect()))
     }
 
     /// Pins or unpins a tab. Pinning remembers the page it is on as the tab's own page.
@@ -1274,25 +1344,23 @@ impl BrowserState {
     /// A pinned tab closed: asleep, back on its own page, still pinned. The open tab moves on to
     /// the most recent other tab in its space. Returns the open tab.
     pub fn put_away(&mut self, id: &str) -> Option<String> {
-        let partner = self.split_partner(id);
+        let Some(gone) = self.tab(id).cloned() else { return self.active_tab.clone() };
+        let next = (self.active_tab.as_deref() == Some(id)).then(|| self.next_after(&gone)).flatten();
+        let resets = self.settings.pin_close_resets;
         self.leave_split(id);
         let Some(t) = self.tab_mut(id) else { return self.active_tab.clone() };
-        let space = t.space_id.clone();
         t.life = TabLife::Sleeping;
         t.badge = None;
         t.busy = false;
         t.audible = false;
-        if let Some(u) = t.pin_url.clone() {
-            if u != t.url {
-                t.url = u;
-                t.title = t.pin_title.clone().unwrap_or_default();
-                t.scroll_y = 0.0;
-            }
+        if let Some(u) = t.pin_url.clone().filter(|u| resets && *u != t.url) {
+            t.url = u;
+            t.title = t.pin_title.clone().unwrap_or_default();
+            t.scroll_y = 0.0;
         }
         if self.active_tab.as_deref() == Some(id) {
-            self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| {
-                self.tabs.iter().filter(|x| x.space_id == space && x.archived_ms.is_none() && x.id != id).max_by_key(|x| x.last_active_ms).map(|x| x.id.clone())
-            });
+            self.active_tab = next;
+            self.came_from = None;
         }
         self.active_tab.clone()
     }
@@ -1439,6 +1507,10 @@ impl BrowserState {
         t.life = TabLife::Live;
         let space = t.space_id.clone();
         self.active_space = space;
+        // Picking another tab forgets where the new one was opened from (Chrome does the same).
+        if self.came_from.as_ref().is_some_and(|(new, _)| new != id) {
+            self.came_from = None;
+        }
         self.active_tab = Some(id.to_string());
         Ok(woke)
     }
@@ -1934,8 +2006,14 @@ impl BrowserState {
         if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
             ly.badge_label = lyd.badge_label;
         }
-        if ly.pins != "row" && ly.pins != "pane" {
+        if !["row", "pane", "hidden"].contains(&ly.pins.as_str()) {
             ly.pins = lyd.pins;
+        }
+        if !["start", "end"].contains(&ly.pin_side.as_str()) {
+            ly.pin_side = lyd.pin_side;
+        }
+        if !["off", "always", "newtab"].contains(&ly.bookmarks_bar.as_str()) {
+            ly.bookmarks_bar = lyd.bookmarks_bar;
         }
         ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
         ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);

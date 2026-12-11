@@ -53,6 +53,8 @@ interface Props {
   onKeepOpen?(): void;
   /** The tab row under the address bar is showing, so pinned tabs are there, not in the pane. */
   pinsInRow?: boolean;
+  /** Pinned tabs hidden (Layout › Pinned tabs: Hidden): only an open one shows, in the list. */
+  pinsHidden?: boolean;
   /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
   onNewHold?(el: HTMLElement, hover?: boolean): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
@@ -625,6 +627,8 @@ export function Sidebar(props: Props) {
     });
   }, [s.activeTab, m.pinned.map((t) => `${t.id}:${t.life}`).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const pinnedOpen = openPinned(m.pinned, s.activeTab, pinOpened).filter(match);
+  // The icon rail keeps every pinned tab as a tile, unless they're hidden: then only open ones.
+  const railPins = props.pinsHidden ? openPinned(m.pinned, s.activeTab, pinOpened) : m.pinned;
   const tabCount = m.pinned.length + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
   // ---- Icons only: a narrow stack of tiles ----
@@ -641,10 +645,10 @@ export function Sidebar(props: Props) {
         <button data-weight="medium" className="lb-stile" aria-label="Find a tab (Ctrl Shift A)" onClick={() => props.onPrefs?.({ mode: "full" })}>
           <Search size={15} />
         </button>
-        {m.pinned.length || pins.length ? (
+        {railPins.length || pins.length ? (
           <div className="lb-stiles" aria-label="Pinned">
-            {m.pinned.map((t) => (
-              <button data-weight="medium" key={t.id} className={`lb-stile${t.id === s.activeTab ? " is-active" : ""}`} aria-label={`Pinned: ${tabLabel(t)}`} aria-current={t.id === s.activeTab ? "page" : undefined} onClick={() => p.onActivate(t.id)} onAuxClick={(e) => e.button === 1 && p.onPin(t.id, false)}>
+            {railPins.map((t) => (
+              <button data-weight="medium" key={t.id} className={`lb-stile${t.id === s.activeTab ? " is-active" : ""}`} aria-label={`Pinned: ${tabLabel(t)}`} aria-current={t.id === s.activeTab ? "page" : undefined} onClick={() => p.onActivate(t.id)} onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}>
                 <Avatar url={t.url} title={t.title} size={18} />
               </button>
             ))}
@@ -887,7 +891,7 @@ export function Sidebar(props: Props) {
               {m.pinned.length && !props.pinsInRow ? (
                 <div className="lb-htiles lb-pinrow" aria-label="Pinned tabs">
                   {m.pinned.map((t) => (
-                    <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
+                    <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} live={t.life !== "sleeping"} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} onX={t.life !== "sleeping" || t.id === s.activeTab ? () => { p.arm(); p.onClose(t.id); } : undefined} />
                   ))}
                 </div>
               ) : null}
@@ -1054,7 +1058,7 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
  * that isn't loaded shows just its icon, so it reads as kept, not open (2026-12-06, Campton). It
  * carries its tab id, so a right-click gives the tab's menu (Unpin and the rest).
  */
-function Tile({ url, title, label, active, asleep, live, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; live?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
+function Tile({ url, title, label, active, asleep, live, tabId, onClick, onAux, onX }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; live?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void; onX?(): void }) {
   const tint = useTint(url);
   // Hovered, an icon-only pin grows to a full tile and nudges its neighbours along (2026-12-06,
   // Campton); a click opens it. The width changes in one frame and FLIP glides everything there.
@@ -1086,8 +1090,15 @@ function Tile({ url, title, label, active, asleep, live, tabId, onClick, onAux }
       style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}
       onClick={onClick}
       onAuxClick={(e) => e.button === 1 && onAux()}
+      onKeyDown={onX ? (e) => { if (e.key === "Delete") { e.preventDefault(); onX(); } } : undefined}
     >
       <Avatar url={url} title={title} size={20} />
+      {/* An open pinned tab's ×: back to its pin, asleep on its own page (2026-12-11, ORION). */}
+      {onX ? (
+        <span className="lb-htile-x" role="button" data-weight="medium" tabIndex={-1} aria-label={`Close ${label}, it stays pinned`} onClick={(e) => { e.stopPropagation(); onX(); }}>
+          <X size={10} />
+        </span>
+      ) : null}
     </button>
   );
 }

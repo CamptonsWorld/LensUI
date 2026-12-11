@@ -267,8 +267,11 @@ export function TabStrip(p: StripProps) {
               {splitIds.has(t.id) && !compactIcon ? <Columns2 size={11} className="lb-dim" aria-hidden /> : null}
               {vol && !compactIcon ? <span className="lb-tab-vol lb-mono" aria-hidden>{vol}</span> : null}
               {t.badge === "approve" && p.ai && !compactIcon ? <span className="lb-pill">approve</span> : null}
-              {compactIcon || t.pinned ? null : (
-                <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={`Close ${label}`} onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}><X size={11} /></button>
+              {/* An open pinned tab has its × too: it goes back to its pin, asleep on its own page
+                  (2026-12-11, ORION: "an opened pinned tab doesn't have the x to close it back to its
+                  pinned state"). One that's only a kept icon has nothing to close. */}
+              {compactIcon || (t.pinned && !active && t.life === "sleeping") ? null : (
+                <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={t.pinned ? `Close ${label}, it stays pinned` : `Close ${label}`} onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}><X size={11} /></button>
               )}
             </div>
           );

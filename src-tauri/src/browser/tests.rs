@@ -29,6 +29,7 @@ fn refuses_non_web_urls() {
 #[test]
 fn closing_the_active_tab_picks_the_most_recent() {
     let mut s = state();
+    s.settings.after_close = "recent".into();
     let a = s.open_tab("https://a.test", None, None, 10).unwrap();
     let b = s.open_tab("https://b.test", None, None, 20).unwrap();
     let c = s.open_tab("https://c.test", None, None, 30).unwrap();
@@ -938,4 +939,179 @@ fn hand_off_shares_a_tab_address_only_when_ai_apps_may_see_it() {
     let mut gifts = MemoryPolicy::default();
     gifts.private_spaces.push("Gifts".into());
     assert_eq!(shareable_url(tab("https://shop.example/", Some("Gifts"), false), &gifts), None, "Spaces marked private in settings");
+}
+
+// ---- Which tab shows after a close (2026-12-11, ORION: "closing a browser tab opens a pinned tab
+// accidently") ----
+
+#[test]
+fn closing_a_tab_never_jumps_to_a_pinned_tab() {
+    let mut s = state();
+    let mail = s.open_tab("https://mail.test", None, None, 1).unwrap();
+    s.set_pinned(&mail, true).unwrap();
+    let a = s.open_tab("https://a.test", None, None, 2).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 3).unwrap();
+    // You read your mail last (most recent), then went to b and closed it.
+    s.activate(&mail, 50).unwrap();
+    s.tab_mut(&mail).unwrap().life = TabLife::Sleeping;
+    s.activate(&b, 40).unwrap();
+    s.tab_mut(&mail).unwrap().last_active_ms = 99;
+    assert_eq!(s.close_tab(&b).as_deref(), Some(a.as_str()), "the tab beside, not the pinned mail");
+    // The last loose tab closing leaves the new tab page, not a pinned tab woken up.
+    assert_eq!(s.close_tab(&a), None);
+    assert_eq!(s.tab(&mail).unwrap().life, TabLife::Sleeping, "the pinned tab stays asleep");
+}
+
+#[test]
+fn closing_a_tab_goes_to_the_next_one_then_the_one_before() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    let c = s.open_tab("https://c.test", None, None, 3).unwrap();
+    s.activate(&b, 10).unwrap();
+    assert_eq!(s.close_tab(&b).as_deref(), Some(c.as_str()), "the next tab");
+    assert_eq!(s.close_tab(&c).as_deref(), Some(a.as_str()), "the last one goes back one");
+}
+
+#[test]
+fn a_tab_you_just_opened_closes_back_to_where_you_were() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    let _c = s.open_tab("https://c.test", None, None, 3).unwrap();
+    s.activate(&a, 10).unwrap();
+    // A link from a opens in front, right after a (before b).
+    let link = s.open_from_page("https://a.test/more", &a, false, 11).unwrap();
+    assert_eq!(s.close_tab(&link).as_deref(), Some(a.as_str()), "back to the page it came from");
+    // Ctrl+T from b, then straight back out.
+    s.activate(&b, 20).unwrap();
+    let fresh = s.open_tab("https://new.test", None, None, 21).unwrap();
+    assert_eq!(s.close_tab(&fresh).as_deref(), Some(b.as_str()));
+    // Pick another tab in between and the link forgets where it came from: plain "beside" then.
+    let link2 = s.open_from_page("https://a.test/again", &a, false, 30).unwrap();
+    s.activate(&b, 31).unwrap();
+    s.activate(&link2, 32).unwrap();
+    assert_eq!(s.close_tab(&link2).as_deref(), Some(b.as_str()), "the next tab, not the opener");
+}
+
+#[test]
+fn a_tab_opened_from_a_pinned_tab_goes_back_to_it() {
+    let mut s = state();
+    let mail = s.open_tab("https://mail.test", None, None, 1).unwrap();
+    s.set_pinned(&mail, true).unwrap();
+    let _a = s.open_tab("https://a.test", None, None, 2).unwrap();
+    s.activate(&mail, 10).unwrap();
+    let link = s.open_from_page("https://mail.test/attachment", &mail, false, 11).unwrap();
+    assert_eq!(s.close_tab(&link).as_deref(), Some(mail.as_str()), "you were just on it");
+}
+
+#[test]
+fn a_tab_opened_behind_keeps_the_opener_rule_of_the_open_tab() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    // b was opened from a; a Ctrl+click from b opens behind and must not change that.
+    let _bg = s.open_from_page("https://b.test/x", &b, true, 3).unwrap();
+    assert_eq!(s.active_tab.as_deref(), Some(b.as_str()));
+    assert_eq!(s.close_tab(&b).as_deref(), Some(a.as_str()));
+}
+
+#[test]
+fn closing_a_pinned_tab_moves_on_beside_it_not_to_another_pin() {
+    let mut s = state();
+    let p1 = s.open_tab("https://one.test", None, None, 1).unwrap();
+    let p2 = s.open_tab("https://two.test", None, None, 2).unwrap();
+    s.set_pinned(&p1, true).unwrap();
+    s.set_pinned(&p2, true).unwrap();
+    let a = s.open_tab("https://a.test", None, None, 3).unwrap();
+    s.activate(&p2, 5).unwrap();
+    s.activate(&p1, 6).unwrap();
+    s.activate(&a, 7).unwrap();
+    s.activate(&p1, 8).unwrap();
+    assert_eq!(s.close_tab(&p1).as_deref(), Some(a.as_str()));
+    assert_eq!(s.tab(&p2).unwrap().life, TabLife::Live, "untouched");
+    assert!(s.tab(&p1).unwrap().pinned);
+}
+
+#[test]
+fn closing_a_pinned_tab_can_keep_its_page() {
+    let mut s = state();
+    let p = s.open_tab("https://mail.test/inbox", None, None, 1).unwrap();
+    s.set_pinned(&p, true).unwrap();
+    s.tab_mut(&p).unwrap().url = "https://mail.test/thread/9".into();
+    s.settings.pin_close_resets = false;
+    s.close_tab(&p);
+    assert_eq!(s.tab(&p).unwrap().url, "https://mail.test/thread/9");
+    assert_eq!(s.tab(&p).unwrap().life, TabLife::Sleeping);
+}
+
+#[test]
+fn closing_skips_tabs_inside_a_closed_folder() {
+    let mut s = state();
+    let space = s.active_space.clone();
+    let f = s.add_folder(&space, "Later").unwrap();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    let c = s.open_tab("https://c.test", None, None, 3).unwrap();
+    s.move_tab(&c, 2, Some(&f)).unwrap();
+    s.folders.iter_mut().for_each(|x| x.collapsed = true);
+    s.activate(&b, 10).unwrap();
+    assert_eq!(s.close_tab(&b).as_deref(), Some(a.as_str()), "not c, tucked in a closed folder");
+}
+
+#[test]
+fn closing_inside_a_folder_stays_in_that_folder() {
+    let mut s = state();
+    let space = s.active_space.clone();
+    let f = s.add_folder(&space, "Work").unwrap();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let w1 = s.open_tab("https://w1.test", None, None, 2).unwrap();
+    let w2 = s.open_tab("https://w2.test", None, None, 3).unwrap();
+    let _z = s.open_tab("https://z.test", None, None, 4).unwrap();
+    s.move_tab(&w1, 1, Some(&f)).unwrap();
+    s.move_tab(&w2, 0, Some(&f)).unwrap();
+    s.activate(&w1, 10).unwrap();
+    assert_eq!(s.close_tab(&w1).as_deref(), Some(w2.as_str()));
+    let _ = a;
+}
+
+#[test]
+fn moving_the_open_tab_to_another_space_moves_on_beside_it() {
+    let mut s = state();
+    let mail = s.open_tab("https://mail.test", None, None, 1).unwrap();
+    s.set_pinned(&mail, true).unwrap();
+    let a = s.open_tab("https://a.test", None, None, 2).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 3).unwrap();
+    s.activate(&mail, 50).unwrap();
+    s.activate(&b, 60).unwrap();
+    s.tab_mut(&mail).unwrap().last_active_ms = 99;
+    let work = s.add_space("Work");
+    s.move_to_space(std::slice::from_ref(&b), &work).unwrap();
+    assert_eq!(s.active_tab.as_deref(), Some(a.as_str()));
+}
+
+#[test]
+fn pin_side_and_bookmarks_bar_survive_a_save() {
+    let mut s = state();
+    let patch = serde_json::json!({ "appearance": { "layout": { "pinSide": "end", "pins": "hidden", "bookmarksBar": "always" } } });
+    let doc = {
+        let mut v = serde_json::to_value(&s.settings).unwrap();
+        v["appearance"]["layout"]["pinSide"] = patch["appearance"]["layout"]["pinSide"].clone();
+        v["appearance"]["layout"]["pins"] = patch["appearance"]["layout"]["pins"].clone();
+        v["appearance"]["layout"]["bookmarksBar"] = patch["appearance"]["layout"]["bookmarksBar"].clone();
+        v
+    };
+    s.settings = serde_json::from_value(doc).unwrap();
+    s.repair_settings();
+    let ly = &s.settings.appearance.layout;
+    assert_eq!((ly.pin_side.as_str(), ly.pins.as_str(), ly.bookmarks_bar.as_str()), ("end", "hidden", "always"));
+    let back = serde_json::to_value(&s.settings).unwrap();
+    assert_eq!(back["appearance"]["layout"]["pinSide"], "end");
+    // Odd values fall back.
+    s.settings.appearance.layout.pin_side = "middle".into();
+    s.settings.appearance.layout.bookmarks_bar = "sometimes".into();
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.layout.pin_side, "start");
+    assert_eq!(s.settings.appearance.layout.bookmarks_bar, "off");
+    assert_eq!(s.settings.after_close, "beside");
 }

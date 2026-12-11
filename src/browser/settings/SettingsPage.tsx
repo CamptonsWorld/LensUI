@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import {
   blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, navigate, passwordsClear, passwordsImport, passwordsPick, passwordsRemoveFile, passwordsSummary, importDetect, pickFolder, pref, sentRequests, settingsReset,
-  PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type ImportSource, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
+  DEFAULT_APPEARANCE, PERMISSION_KINDS, type Appearance, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type ImportSource, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
 } from "../api";
 import { Toggle } from "../AiPanel";
 import { oops, quiet } from "../oops";
@@ -21,6 +21,8 @@ import { openSettingsAt } from "../../update/useLensUpdate";
 import { hslHex } from "../CustomisePanel";
 import { SettingsNav } from "./SettingsNav";
 import { frameSettings } from "../settingsSave";
+import { layoutOf, setLayout, type LayoutPrefs } from "../layout";
+import { pinChoices, pinsShown } from "../LayoutPanel";
 import {
   ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, EXTRAS, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
   cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
@@ -811,8 +813,44 @@ function TabsPane(p: SettingsPageProps) {
   const clean = cleanValue(when, value);
   const kind = RULE_KINDS.find((k) => k.id === when)!;
   const rules = s.linkRules ?? [];
+  const look: Appearance = { ...DEFAULT_APPEARANCE, ...(p.view.state.settings.appearance ?? {}) };
+  const lay = layoutOf(look);
+  const setLay = (patch: Partial<LayoutPrefs>) => p.save({ appearance: setLayout(look, patch) });
+  const pins = pinsShown(look);
+  const vertical = look.tabsLayout !== "horizontal";
   return (
     <Pane id="tabs">
+      {/* 2026-12-11, ORION: closing a tab opened a pinned one, and "make sure people have where
+          pinned tabs are / bookmarks etc or off". The same layout choices live in Make it yours › Layout. */}
+      <Group title="Closing tabs">
+        <Row label="After you close a tab" sub="A tab you just opened always goes back to the page you opened it from. Pinned tabs never open by themselves." words="close next previous last used order">
+          <Pick label="After you close a tab" value={s.afterClose ?? "beside"} options={[["beside", "Go to the tab beside it"], ["recent", "Go to the tab you used last"]]} onChange={(v) => p.save({ afterClose: v })} />
+        </Row>
+        <Row label="Closing a pinned tab" sub="It stays pinned either way, and sleeps until you open it again." words="pinned close reset own page">
+          <Pick label="Closing a pinned tab" value={s.pinCloseResets === false ? "keep" : "reset"} options={[["reset", "Goes back to its own page"], ["keep", "Keeps the page it was on"]]} onChange={(v) => p.save({ pinCloseResets: v === "reset" })} />
+        </Row>
+      </Group>
+      <Group title="Pinned tabs and bookmarks">
+        <Row label="Pinned tabs" sub={pins === "hidden" ? "Hidden until one is open. Search tabs (Ctrl Shift A) finds them all." : "Where your pinned tabs sit."} words="pinned pins row pane hidden off">
+          <Pick label="Pinned tabs" value={pins} options={pinChoices(look)} onChange={(v) => setLay({ pins: v })} />
+        </Row>
+        {pins === "row" ? (
+          <Row label="Pinned side" sub="Which end of the tab row they sit at." words="pinned start end left right">
+            <Pick label="Pinned side" value={lay.pinSide} options={[["start", "Start of the row"], ["end", "End of the row"]]} onChange={(v) => setLay({ pinSide: v })} />
+          </Row>
+        ) : null}
+        <Row label="Bookmarks bar" sub="A row of your bookmarks under the address bar." words="bookmarks bar favorites toolbar">
+          <Pick label="Bookmarks bar" value={lay.bookmarksBar} options={[["off", "Off"], ["newtab", "On new tabs"], ["always", "Always"]]} onChange={(v) => setLay({ bookmarksBar: v })} />
+        </Row>
+        {vertical ? (
+          <Row label="Bookmark tiles in the pane" sub="Your sites as tiles above your tabs." words="bookmarks tiles pinned sites">
+            <Toggle label="Bookmark tiles in the pane" on={lay.showTiles} onChange={(on) => setLay({ showTiles: on })} />
+          </Row>
+        ) : null}
+        <Row label="Bookmark star in the address bar" words="bookmark star add favorite">
+          <Toggle label="Bookmark star in the address bar" on={lay.showBookmark} onChange={(on) => setLay({ showBookmark: on })} />
+        </Row>
+      </Group>
       <Group title="Memory">
         <Row label="Tabs sleep after" sub="A sleeping tab keeps its place and frees its memory. Tabs playing sound stay awake." words="sleeping memory saver">
           <Pick label="Tabs sleep after" value={s.sleepAfterMin} other={minutesLabel} options={SLEEP_AFTER.map((m) => [m, minutesLabel(m)] as [number, string])} onChange={(v) => p.save({ sleepAfterMin: v })} />

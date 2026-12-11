@@ -382,3 +382,25 @@
 :root[data-look-controls="glass"] .lb-root .lb-winbtns .traffic-lights.traffic-style-caption { gap: 0; height: 19px; }
 :root[data-look-controls="glass"] .lb-root .lb-winbtns .traffic-style-caption .traffic-btn { width: 26px; height: 19px; border-radius: 0; }
 :root[data-look-controls="glass"] .lb-root .lb-winbtns .traffic-style-caption .tl-red { width: 42px; }
+
+/* An open pinned tab's × on its tile in the pane (2026-12-11): shows on hover, focus, or while it's the
+   open tab, top right of the tile. */
+.lb-root .lb-side .lb-htile { position: relative; }
+.lb-root .lb-htile-x {
+  position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 999px;
+  color: var(--lens-fg-secondary); background: var(--lb-key, var(--lens-bg-elevated)); box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border));
+  opacity: 0; transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-root .lb-htile:hover .lb-htile-x, .lb-root .lb-htile:focus-visible .lb-htile-x, .lb-root .lb-htile.is-active .lb-htile-x { opacity: 1; }
+.lb-root .lb-htile-x:hover { color: var(--lens-fg); background: var(--lb-key-hover, var(--lens-bg-hover)); }
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-htile-x { transition: none; } }
+
+/* The bookmarks bar (BookmarksBar.tsx): one quiet row under the address bar. */
+.lb-root .lb-bmbar { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; border-bottom: 1px solid var(--lb-lines, var(--lens-border)); flex: none; min-width: 0; }
+.lb-root .lb-bmbar-row { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.lb-root .lb-bmbar-item { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 180px; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--lens-fg-secondary); cursor: default; }
+.lb-root .lb-bmbar-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-root .lb-bmbar-item:hover { background: var(--lb-key-hover, var(--lens-bg-hover)); color: var(--lens-fg); }
+.lb-root .lb-bmbar-item:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -2px; }
+.lb-root .lb-bmbar-all { margin-left: auto; color: var(--lens-fg-muted); }
+.lb-root .lb-bmbar-empty { font-size: 12px; color: var(--lens-fg-muted); padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
