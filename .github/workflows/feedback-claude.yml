@@ -27,6 +27,8 @@ permissions:
   issues: write
   id-token: write
 
+# One run per issue, never cancelled: a run stopped halfway would leave an issue half labelled
+# (the exception DESIGN.md §9.6 rule 3 allows).
 concurrency:
   group: feedback-claude-${{ github.event.issue.number || inputs.issue }}
   cancel-in-progress: false

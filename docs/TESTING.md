@@ -191,7 +191,7 @@ median: write `:root[data-x] .a, :root[data-x] .b` or `:where(.a), :where(.b)` i
 
 **Updating the budgets** after an intended change:
 1. Run the workflow manually with "update baselines".
-2. Download `robustness-reports`.
+2. Download `robustness-reports` (the Hyper suite and QA crawl reports are in `robustness-reports-controls`).
 3. Copy its `budgets.json` over `tools/perf/budgets.json`.
 
 Always take the runner's numbers; budgets from a developer machine don't transfer.

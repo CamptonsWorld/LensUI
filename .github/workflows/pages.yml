@@ -24,6 +24,7 @@ on:
       - "docs/guide-for-users/**"
       - "tools/site/**"
       - "tools/media/**"
+      - "tools/test/install-test-tools.sh"
       - "src/themes/**"
       - "src/playground/**"
       - "src/surfaces/DockSurface*"
@@ -66,11 +67,13 @@ jobs:
           # The Lens server's address. Empty until the forum opens: the Forum page then shows its preview.
           LENS_FORUM_SERVER: ${{ vars.LENS_FORUM_SERVER }}
         run: node tools/site/build.mjs
+      # A time limit and one retry (tools/test/install-test-tools.sh): a stuck download once took
+      # 27 minutes in the robustness workflow.
+      - name: Install test tools (not in the lockfile)
+        timeout-minutes: 12
+        run: bash tools/test/install-test-tools.sh playwright@1 axe-core@4
       - name: Check the site (links, accessibility, weight, screenshots)
-        run: |
-          npm install --no-save --no-package-lock playwright@1 axe-core@4
-          npx playwright install --with-deps chromium
-          node tools/site/check.mjs --shots site-shots
+        run: node tools/site/check.mjs --shots site-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
