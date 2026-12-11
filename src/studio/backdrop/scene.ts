@@ -84,6 +84,8 @@ function parseKeyframes(text: unknown): Keyframes | null {
 
 /** Lowest wallpaper resolution scale the adaptive step goes to (a weak GPU or software GL). */
 const MIN_QUALITY = 0.25;
+/** How often the kept frame (shown if the GPU context is lost) is refreshed. */
+export const KEEP_EVERY_MS = 3000;
 
 export const backdropScene: SceneModule = {
   id: BACKDROP_SCENE_ID,
@@ -160,10 +162,14 @@ export const backdropScene: SceneModule = {
         keep.setAttribute("aria-hidden", "true");
         keep.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none";
       }
-      keep.width = Math.max(1, Math.round(ctx.canvas.width / 4));
-      keep.height = Math.max(1, Math.round(ctx.canvas.height / 4));
-      keep.getContext("2d")?.drawImage(ctx.canvas, 0, 0, keep.width, keep.height);
+      // Setting a canvas's size clears and reallocates it, so only when it changed.
+      const kw = Math.max(1, Math.round(ctx.canvas.width / 4));
+      const kh = Math.max(1, Math.round(ctx.canvas.height / 4));
+      if (keep.width !== kw) keep.width = kw;
+      if (keep.height !== kh) keep.height = kh;
+      keep.getContext("2d")?.drawImage(ctx.canvas, 0, 0, kw, kh);
     };
+    let lastKeep = -Infinity;
     const showKeep = (on: boolean) => {
       if (!keep || !parent) return;
       if (on && !keep.isConnected) parent.append(keep);
@@ -282,6 +288,9 @@ export const backdropScene: SceneModule = {
         }).catch(() => () => {})
       );
       poll = window.setInterval(() => {
+        // Paused, covered, hidden or a still frame: step() isn't running, so nothing would use
+        // the answer. Ask nothing until the wallpaper is moving again.
+        if (!live()) return;
         if (opts.warmWhenBusy) invoke<{ cpuUsage: number }>("get_telemetry_cmd").then((t) => (react.cpu = (Number(t?.cpuUsage) || 0) / 100)).catch(() => {});
         if (opts.focusCalm) invoke<{ active: boolean }>("get_dnd_status_cmd").then((d) => (react.focus = !!d?.active)).catch(() => {});
       }, 5000);
@@ -331,7 +340,13 @@ export const backdropScene: SceneModule = {
         if (disposed) return;
         if (!renderer) return drawFallback();
         if (halfRate && frameNo++ % 2 === 1) return;
-        if (renderer.render(clock.time) && !ctx.preview && Math.floor(clock.time) % 3 === 0) snapshot();
+        if (!renderer.render(clock.time) || ctx.preview) return;
+        // One kept frame every few seconds (it used to be copied on every frame of every third second).
+        const now = performance.now();
+        if (now - lastKeep >= KEEP_EVERY_MS) {
+          lastKeep = now;
+          snapshot();
+        }
       },
       resize(w, h, d) {
         width = w;
