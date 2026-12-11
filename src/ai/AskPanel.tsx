@@ -238,7 +238,8 @@ export const AskPanel: React.FC<AskPanelProps> = ({
   const [sentShelfIds, setSentShelfIds] = useState<string[]>([]);
   const [mention, setMention] = useState<{ query: string; start: number; caret: number } | null>(null);
   const [mentionIdx, setMentionIdx] = useState(0);
-  const { state, ask, cancel, decide, reset } = useAiRequest();
+  // This panel shows its own consent card before a cloud send (`sendGate` below).
+  const { state, ask, cancel, decide, reset } = useAiRequest({ ownConsentCard: true });
   // Several steps proposed at once are one plan: one list, an Allow / Deny per step.
   const plan = planSteps(state.tools);
   const inPlan = planIds(plan);

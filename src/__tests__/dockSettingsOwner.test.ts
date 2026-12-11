@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { hidingDockClosesSettings, settingsHostedBy } from "../dock/settingsOwner";
+import { hidingDockClosesSettings, isMainDock, settingsHostedBy } from "../dock/settingsOwner";
 
 describe("which Dock Settings belongs to", () => {
   test("Settings opened from the main Dock belongs to the main Dock only", () => {
@@ -54,5 +54,31 @@ describe("which Dock may close Settings", () => {
   test("Settings dragged off the Dock stays when the Dock hides", () => {
     expect(hidingDockClosesSettings("dock", "dock", true, false, true, false)).toBe(false);
     expect(hidingDockClosesSettings("dock", "dock", true, false, true, true)).toBe(true);
+  });
+});
+
+// Every display's Dock runs the same page and hears the same global events. The theme schedule,
+// the MCP bridge and the Lens Magic bridge ("start a timer", "notify me") ran once per Dock: with
+// two displays one request started two timers and sent two notifications.
+describe("jobs only the main Dock does", () => {
+  test("only the window labelled dock is the main Dock", () => {
+    expect(isMainDock("dock")).toBe(true);
+    expect(isMainDock("dock-1920_0")).toBe(false);
+    expect(isMainDock("dock-m2560_m517")).toBe(false);
+    expect(isMainDock("")).toBe(false);
+  });
+
+  const surface = readFileSync(new URL("../surfaces/DockSurface.tsx", import.meta.url), "utf8");
+  test("the theme schedule runs from the main Dock alone", () => {
+    expect(surface).toContain("useThemeSchedule(config, updateConfig, mainDock)");
+  });
+  test("the MCP and Lens Magic bridges mount on the main Dock alone", () => {
+    expect(surface).toContain("{mainDock && <McpBridge");
+    expect(surface).toMatch(/\{mainDock && painted && \(\s*<Suspense fallback=\{null\}>\s*<AiApplyBridge/);
+  });
+  test("only the main Dock tells voice whether the Dock shows it", () => {
+    expect(surface).toContain("useVoiceDock(dockVisible, mainDock)");
+    const voice = readFileSync(new URL("../dock/voice/VoiceDock.tsx", import.meta.url), "utf8");
+    expect(voice).toMatch(/if \(!owner\) return;\s*voiceSetDockUi\(visible\)/);
   });
 });

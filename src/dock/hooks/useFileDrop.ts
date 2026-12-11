@@ -3,15 +3,23 @@
 // Magic drop target: Magic lives in the Top Bar orb, its shortcut and Lens Browser, DESIGN.md §3.8.)
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { listen, type Options } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { logFail } from "../../failsafe/calls";
 import type { DragDropPayload } from "../model";
+import { ownDropEvents } from "./dropTarget";
 
 /** Returns the Dock item under a file drag (its `data-dock-drag-key`), or null. */
 export function useFileDrop(fileDropOn: boolean): string | null {
   const [dropKey, setDropKey] = useState<string | null>(null);
   useEffect(() => {
     if (!fileDropOn) return;
+    let own: Options;
+    try {
+      own = ownDropEvents(getCurrentWindow().label);
+    } catch {
+      return; // not a Lens window (a preview page): nothing can be dropped here
+    }
     const target = (p?: { x: number; y: number }) => {
       if (!p) return null;
       const dpr = window.devicePixelRatio || 1;
@@ -21,8 +29,8 @@ export function useFileDrop(fileDropOn: boolean): string | null {
     const offs = [
       listen<DragDropPayload>("tauri://drag-over", (e) => {
         setDropKey(target(e.payload?.position)?.dataset.dockDragKey ?? null);
-      }),
-      listen<DragDropPayload>("tauri://drag-leave", () => setDropKey(null)),
+      }, own),
+      listen<DragDropPayload>("tauri://drag-leave", () => setDropKey(null), own),
       listen<DragDropPayload>("tauri://drag-drop", (e) => {
         const t = target(e.payload?.position);
         setDropKey(null);
@@ -30,7 +38,7 @@ export function useFileDrop(fileDropOn: boolean): string | null {
         const appPath = t?.dataset.dockLaunchPath;
         if (!appPath || files.length === 0) return;
         invoke("open_files_with_app_cmd", { appPath, files }).catch(logFail("Dock", "open the dropped files"));
-      }),
+      }, own),
     ];
     return () => offs.forEach((u) => u.then((fn) => fn()));
   }, [fileDropOn]);

@@ -214,7 +214,7 @@ export function DockMicButton({ size = 36, live, onEffect }: { size?: number; li
 }
 
 /** Live wiring for the Dock: voice events → morph state; tells Lens the Dock shows voice. */
-export function useVoiceDock(visible: boolean) {
+export function useVoiceDock(visible: boolean, owner = true) {
   const [morph, dispatch] = useReducer(reduceMorph, IDLE);
   const [levels, setLevels] = useState<number[]>(Array(32).fill(0));
   const [live, setLive] = useState(false);
@@ -225,12 +225,15 @@ export function useVoiceDock(visible: boolean) {
       .then((s) => setEnabled(!!s?.config?.enabled && s.phase !== "off"))
       .catch(() => setEnabled(false));
   }, []);
+  // One page tells Lens whether the Dock shows voice (`owner`, the main Dock): another display's
+  // Dock hiding must not say "no Dock" while the main one is up.
   useEffect(() => {
+    if (!owner) return;
     voiceSetDockUi(visible).catch(() => {});
     return () => {
       voiceSetDockUi(false).catch(() => {});
     };
-  }, [visible]);
+  }, [visible, owner]);
   useEffect(() => {
     const uns = [
       listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
