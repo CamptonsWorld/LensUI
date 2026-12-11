@@ -7,6 +7,18 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-11
+
+The first beta for people outside the team. Windows may show **"Windows protected your PC"**
+(SmartScreen) the first time you run the installer, because the installer is new and not yet
+widely downloaded: choose **More info**, then **Run anyway**.
+
+### Known gaps
+- **Lens Browser doesn't do these yet:** a private window, browser extensions, or a second
+  browser window.
+- **Updating closes Lens by force.** The installer ends a running Lens without asking it to quit
+  first, so anything unsaved in a Lens window is lost. Quit Lens before updating to be safe.
+
 ### Changed
 - **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
@@ -15,8 +27,20 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Your settings are backed up by themselves.** Once a day, and whenever Lens starts as a new
   version, Lens saves a backup of your settings to `%APPDATA%\LensUI\backups\auto`. The newest
   seven are kept. In Settings, Backup and restore has **Use the newest** to go back to one.
+- **Give Windows back.** A Start menu link (and `lens-ui.exe --give-windows-back`) that closes
+  Lens and puts back your taskbar, desktop icons and wallpaper. **Lens in Safe Mode** sits beside
+  it. Remove all Lens changes takes both away.
+- **`lens-ui.exe --quit`** asks a running Lens to quit cleanly, for scripts.
+- **Why Lens ended.** Every exit is recorded in `%APPDATA%\LensUI\crashes\exits.log`, and a
+  frozen Lens you choose to close leaves a crash dump there first.
+- **docs/SAFETY_PROTOCOL.md**: the six safety segments, the start and quit order, and what
+  happens however Lens ends.
 
 ### Fixed
+- **The Top Bar calendar fits and its reminders fire.** It opens at the top under the Top Bar,
+  reminders and the Focus timer pop up even when the calendar is closed, and the bell turns
+  Do Not Disturb on for real.
+- **Lens Snip has no grip on the picture.** Drag the snip into another app with the Select tool.
 - **A clean start at sign-in.** While "Start Lens?" is on screen nothing else of Lens runs: no
   hooks, keys, tray icon, wallpaper or services, only the Dock and Top Bar loading out of sight.
   Not now leaves Windows exactly as it was. The wallpaper and the desktop row now change in the
@@ -72,16 +96,6 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - The cleaner checks where a file really is before removing it, and never removes a folder that holds a protected one.
 - Leftover folders after an uninstall are never a shared Windows folder.
 - Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
-
-### Added
-- **Give Windows back.** A Start menu link (and `lens-ui.exe --give-windows-back`) that closes
-  Lens and puts back your taskbar, desktop icons and wallpaper. **Lens in Safe Mode** sits beside
-  it. Remove all Lens changes takes both away.
-- **`lens-ui.exe --quit`** asks a running Lens to quit cleanly, for scripts.
-- **Why Lens ended.** Every exit is recorded in `%APPDATA%\LensUI\crashes\exits.log`, and a
-  frozen Lens you choose to close leaves a crash dump there first.
-- **docs/SAFETY_PROTOCOL.md**: the six safety segments, the start and quit order, and what
-  happens however Lens ends.
 
 ### Removed
 - **Lens Arcade is hidden for now.** Settings › Lens Mobile, Lens Apps' Games, the setup, the

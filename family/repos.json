@@ -38,7 +38,7 @@
         "src/buddy/",
         "tools/buddy/",
         "tools/parity/buddy/",
-        "docs/plans/lens-buddy.md"
+        "docs/plans/buddy.md"
       ],
       "pathGlobs": [
         "src/__tests__/buddy*.test.ts"
