@@ -138,7 +138,8 @@ fn attr(tag: &str, name: &str) -> Option<String> {
 /// spaces and control characters in the scheme, and read character references there too.
 fn runs_script(href: &str) -> bool {
     let h = href.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect::<String>().to_ascii_lowercase();
-    let head = h.split(['/', '?', '#']).next().unwrap_or("");
+    // Not split at '#': a character reference such as `&#9;` can sit inside the scheme.
+    let head = h.split(['/', '?']).next().unwrap_or("");
     match head.split_once(':') {
         Some((scheme, _)) => matches!(scheme, "javascript" | "vbscript" | "data") || scheme.contains('&'),
         None => false,
