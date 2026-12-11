@@ -232,6 +232,7 @@ Safety net until Lens restarts.
 | A helper program running when Lens is killed | `failsafe::job` unit tests | The helper ends with Lens; apps the person opened from Lens keep running |
 | A Lens that died with auto-hide on, then a new Lens started | `guardian::autohide`, `guardian::journal` and `win_taskbar` unit tests | The new Lens does not take Lens's auto-hide for the person's; the taskbar comes back out of auto-hide |
 | Something removes the sign-in restore entry while Lens hides the taskbar | `guardian::journal` unit tests; release build on a real PC | Lens writes it again within 15 s and logs it |
+| WebView2's browser process killed (every Lens page goes with it) | `app::renderer` unit tests; release build on a real PC | Lens starts a fresh Lens the way Restart Lens does, or quits so Windows comes back; never a desktop with no Dock and no taskbar |
 | Quit while a sound plays or Voice listens | `soundOutput.test.ts`, `power::tests::quit_keeps_the_safety_protocol_order` | Voice stops first; the sound fades over 60 ms and its output closes before the windows go |
 | A clean Quit; an update swap to a new Lens; a swap whose new Lens dies | `tests/e2e/failsafe.mjs` (`guardian-quit`), `guardian::journal` unit tests | Nothing to do on Quit; the taskbar stays hidden while the new Lens runs; everything comes back if it is gone too |
 
@@ -251,6 +252,8 @@ check on hardware:
 * Sleep and resume, and a display unplugged, with the Dock visible: the liveness check must not
   reload a healthy page.
 * Killing `msedgewebview2.exe` (the GPU process and the browser process, not only a renderer).
+  Before 0.7.2 a killed browser process left the pages dead with the taskbar still hidden; Lens
+  now switches to a fresh Lens (`loadguard::browser_gone`).
 * A fullscreen game in front while a hook handler is benched: input must be unaffected.
 * Release build size and start-up time after the move from `panic = "abort"` to `"unwind"`.
 

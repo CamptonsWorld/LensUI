@@ -149,7 +149,8 @@ that has stopped working; they are already invisible while the slower steps run.
 | Update restart | As Quit (instant swap keeps them for the new Lens) | Handed over to the new Lens | Released | Stopped first | Stopped | `handover`; acts only if the new Lens dies too |
 | Panic | Panic hook hides them | Panic hook puts back the taskbar and wallpaper | Released by the hook | Stopped by the hook | Stopped; helpers end (job) | Puts back the rest from the journal |
 | Native crash | End with the process | Not put back by Lens | Windows removes them | Windows closes streams | Helpers end (job) | Puts back everything; logs the exit code |
-| WebView2 crash | That page reloads | Unchanged | Unchanged | That page's sound stops | Unchanged | Nothing: Lens is still running |
+| WebView2 renderer crash | That page reloads | Unchanged | Unchanged | That page's sound stops | Unchanged | Nothing: Lens is still running |
+| WebView2 browser process ends | Every page is gone; Lens switches to a fresh Lens (or quits) | Handed to the fresh Lens, or put back by Quit | Released | Gone with the pages | Stopped | `handover` or `clean` |
 | Killed (Task Manager, `taskkill /F`, End process tree) | End with the process | Not put back by Lens | Windows removes them | Windows closes streams | Helpers end (job) | Puts back everything; logs "ended from outside" |
 | Frozen | Cloaked after 3 s | Taskbar and icons back after 6 s | Windows drops a stuck hook | Streams stay until it ends | Running | Asks at 20 s; on Yes writes a dump, ends Lens, puts back everything |
 | Sign-out, shut down, restart | Ended by Windows | Put back by the session-end restore | Released | Stopped | Stopped | Sees `clean` |

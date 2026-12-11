@@ -30,6 +30,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **No click or stuck headset when Lens quits.** Lens's sounds close their audio output shortly
   after they play and fade out first on Quit; Voice stops before the windows go, and the
   microphone never opens before Lens is on screen.
+- **Lens comes back if WebView2's browser process dies.** Every Lens page went with it and the
+  taskbar stayed hidden, so the desktop had no Dock and no taskbar. Lens now switches to a fresh
+  Lens, or quits so Windows comes back.
 - **Scripts ask Lens to quit before forcing it.** The launch, build and live scripts, and the
   test suites, no longer end the Lens you are using by force.
 - Docks on other displays no longer repeat theme switches, Magic jobs or file opens.
