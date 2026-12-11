@@ -13,13 +13,13 @@ await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const AAA = ["reader", "newtab", "newtab-empty", "suggest", "loading", "error-dns", "error-cert", "error-offline", "history", "downloads", "downloads-empty", "import-pick"];
 const ONLY = process.env.PARITY_SCENES?.split(",");
-const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-languages", "settings-search", "settings-extras", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
+const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-languages", "settings-search", "settings-extras", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "tab-pair", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-drift", "newtab-glow", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain", "launcher-google", "settings-google", "settings-google-off", "setup-google"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -55,6 +55,22 @@ for (const preset of PRESETS) {
       await page.locator('.lb-side [aria-label="New"]').first().click();
       await page.waitForTimeout(300);
       if (!(await page.locator(".lb-plus-menu").count())) errors.push("the + menu did not open");
+    }
+    if (scene === "launcher-google") {
+      const plus = page.locator(".lb-strip-new").first();
+      const b = await plus.boundingBox();
+      if (b) {
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.waitForTimeout(700);
+        if (!(await page.locator(".lb-launch .lb-launch-tiles.is-google .lb-launch-tile").count())) errors.push("no Google tiles in the + list");
+        if ((await page.locator('.lb-launch [aria-description*="opened lately"]').count()) !== 3) errors.push("not three recent Google files");
+        await page.screenshot({ path: new URL(`./shots/${preset}-launcher-google-open.png`, import.meta.url).pathname });
+      } else errors.push("no + in the tab row");
+    }
+    if (scene === "settings-google") {
+      await page.locator(".lbs-more > summary").first().click();
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: new URL(`./shots/${preset}-settings-google-more.png`, import.meta.url).pathname });
     }
     if (scene === "launcher") {
       const plus = page.locator(".lb-strip-new").first();
@@ -107,7 +123,8 @@ for (const preset of PRESETS) {
         const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[aria-label]")?.getAttribute("aria-label"), [sb.x + sb.width / 2, sb.y + sb.height / 2]);
         if (under !== "Keep the pane open") errors.push(`the pointer lands on "${under}", not Keep the pane open`);
       }
-      if (!(await page.locator('.lb-peek .lb-side-top [aria-label="Browser settings"]').count())) errors.push("no settings gear at the top of the pane");
+      // The gear sits at the bottom left of the pane, floating or docked (2026-12-08, Campton).
+      if (!(await page.locator('.lb-peek .lb-side-foot [aria-label="Browser settings"]').count())) errors.push("no settings gear at the foot of the pane");
       // A click inside (the You button) must act, not dock the pane.
       const you = page.locator(".lb-peek .lb-hspace").first();
       if (await you.count()) {
@@ -320,8 +337,9 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   const agentJs = await readFile(join(out, "page_agent.js"), "utf8");
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const html = (body) => `<!DOCTYPE html><html><head><script>${agentJs}</script><script>window.__portSeen = String(window.__lensSitePort) + "/" + typeof window.LensMarks;</script></head><body style="margin:0;font:14px system-ui">${body}</body></html>`;
-  await ctx.route("https://www.youtube.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
-    body: html(`<div id="movie_player" class="html5-video-player" style="position:relative;width:960px;height:540px;background:#000"><video style="width:100%;height:100%"></video></div><script>document.getElementById("movie_player").addEventListener("click", () => { window.__playerClicked = true; });</script>`) }));
+  // YouTube enforces Trusted Types; the fixture does too, so an HTML string anywhere fails here.
+  await ctx.route("https://www.youtube.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": "require-trusted-types-for 'script'" },
+    body: html(`<div id="movie_player" class="html5-video-player" style="position:relative;width:960px;height:540px;background:#000"><video style="width:100%;height:100%"></video><div class="ytp-chrome-bottom" style="position:absolute;left:12px;right:12px;bottom:0;height:48px"><div class="ytp-right-controls" style="float:right;height:48px;display:flex"><button class="ytp-subtitles-button" style="width:48px">CC</button><button class="ytp-fullscreen-button" style="width:48px">[ ]</button></div></div></div><script>document.getElementById("movie_player").addEventListener("click", () => { window.__playerClicked = true; });</script>`) }));
   await ctx.route("https://x.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
     body: html(`<main style="width:600px;margin:40px auto">${[1, 2].map((i) => `<article data-testid="tweet" style="display:block;position:relative;height:300px;border-bottom:1px solid #ccc"><button aria-label="More" data-testid="caret" style="position:absolute;right:8px;top:8px;width:30px;height:30px">…</button><a href="/lens/status/${i}0"><time datetime="2026-12-01">1h</time></a><div data-testid="tweetText">Post number ${i}</div>${i === 1 ? '<div data-testid="videoPlayer"><video></video></div>' : ""}</article>`).join("")}</main><script>document.querySelector("article").addEventListener("click", () => { window.__postOpened = true; });</script>`) }));
   const page = await ctx.newPage();
@@ -333,20 +351,35 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   await page.waitForTimeout(200);
   check("site buttons: the page can't take the port or the shared logic", (await page.evaluate(() => window.__portSeen)) === "undefined/undefined" && (await page.evaluate(() => window.__lensSitePort)) === undefined);
   let st = await status(1);
-  const ytIds = (st.youtube?.buttons || []).map((b) => b.id).join(",");
-  check("site buttons: YouTube bar shows Save transcript, Summarise, Picture in picture", st.youtube?.shown && ytIds === "yt_transcript_download,yt_summarize,pip", JSON.stringify(st).slice(0, 200));
+  const cc = await page.locator(".ytp-subtitles-button").boundingBox();
+  check("YouTube orb: shows in the player's right-hand controls, before CC", st.youtube?.shown && st.youtube.inControls && st.youtube.orb.x < cc.x, JSON.stringify(st.youtube));
+  check("YouTube orb: nothing blocked by Trusted Types", !errs.some((e) => /TrustedHTML/i.test(e)), errs.join(" | "));
+  const openList = async (n) => {
+    const o = (await status(n)).youtube.orb;
+    await page.mouse.click(o.x, o.y);
+    await page.waitForTimeout(150);
+    return (await status(n + 1)).youtube;
+  };
+  let yo = await openList(10);
+  check("YouTube orb: the list offers Transcript, Save transcript, Allow video downloads, Summarise, Copy time link, Picture in picture", yo.open && yo.rows.map((r) => r.id).join(",") === "yt_transcript,yt_transcript_download,yt_video_setup,yt_summarize,yt_copy_time,pip", JSON.stringify(yo.rows.map((r) => r.id)));
+  check("YouTube orb: opening it doesn't reach the player", !(await page.evaluate(() => window.__playerClicked)));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(250);
+  check("YouTube orb: Esc closes the list", !(await status(12)).youtube.open);
   await run(2, { op: "menu", on: true, ai: false, videoSaves: true });
   await page.waitForTimeout(100);
-  st = await status(3);
-  check("site buttons: Download after the terms note, no Summarise with AI off", (st.youtube?.buttons || []).map((b) => b.id).join(",") === "yt_transcript_download,media_download,pip", JSON.stringify(st.youtube));
-  const tr = st.youtube.buttons.find((b) => b.id === "yt_transcript_download");
+  yo = await openList(13);
+  check("YouTube orb: Download once video downloads are on, no Transcript or Summarise with AI off", yo.rows.map((r) => r.id).join(",") === "yt_transcript_download,media_download,yt_copy_time,pip", JSON.stringify(yo.rows.map((r) => r.id)));
+  const tr = yo.rows.find((r) => r.id === "yt_transcript_download");
   await page.mouse.move(tr.x, tr.y);
   await page.mouse.click(tr.x, tr.y);
   let evs = (await run(4, { op: "events" })).data;
-  check("site buttons: a click is queued for Lens, and the player doesn't see it", evs.some((e) => e.action === "yt_transcript_download" && e.linkUrl === "https://www.youtube.com/watch?v=x") && !(await page.evaluate(() => window.__playerClicked)), JSON.stringify(evs).slice(0, 200));
+  check("YouTube orb: a pick is queued for Lens, and the player doesn't see it", evs.some((e) => e.action === "yt_transcript_download" && e.linkUrl === "https://www.youtube.com/watch?v=x") && !(await page.evaluate(() => window.__playerClicked)), JSON.stringify(evs).slice(0, 200));
+  await page.waitForTimeout(1000);
+  check("YouTube orb: the list closes itself after a pick", !(await status(15)).youtube.open);
   await run(5, { op: "menu", on: false });
   await page.waitForTimeout(100);
-  check("site buttons: off with the Lens menu", !(await status(6)).youtube?.shown);
+  check("YouTube orb: gone with the Lens menu off", !(await status(6)).youtube?.shown);
 
   await page.goto("https://x.com/home");
   await page.waitForTimeout(150);

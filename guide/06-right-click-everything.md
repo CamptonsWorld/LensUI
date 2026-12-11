@@ -9,7 +9,7 @@ order: 6
 ## Connect your browser
 show: settings:ai:Browser extension
 
-Install the Lens browser extension, then use Install bridge in Settings › AI & Command › Connections. The extension never talks to the internet; it only talks to Lens on this PC.
+Install the Lens browser extension, then use Install bridge in Settings › Lens Magic › Connections. The extension never talks to the internet; it only talks to Lens on this PC.
 
 ## Right-click on a page
 anchor: browser

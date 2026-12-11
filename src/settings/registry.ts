@@ -1,6 +1,8 @@
 // The Settings hub's map: every page, its sections, and the Windows Settings pages Lens can open.
 // Pure data + helpers (no React), so search and deep links are unit-testable.
 
+import { PETS_ON } from "../features";
+
 export type GroupId = "quick" | "lens" | "windows" | "status";
 
 export type PageId =
@@ -14,6 +16,7 @@ export type PageId =
   | "ai"
   | "music"
   | "mobile"
+  | "handsfree"
   | "pets"
   | "store"
   // Windows
@@ -64,7 +67,8 @@ export const GROUPS: { id: GroupId; label: string }[] = [
   { id: "status", label: "Status" },
 ];
 
-export const PAGES: PageDef[] = [
+/** Every page, shown or not. */
+export const ALL_PAGES: PageDef[] = [
   // ---------------- Quick
   {
     id: "quick",
@@ -109,7 +113,7 @@ export const PAGES: PageDef[] = [
     controls: ["Dock style", "Screen edge", "Auto-hide"],
     keywords: ["dock", "taskbar", "top bar", "menu bar", "magnification", "auto hide", "pin", "launcher", "clock", "tray", "labels", "slim", "floating", "islands", "unified"],
     sections: [
-      { id: "style", label: "Dock style", keywords: ["floating", "slim", "taskbar", "studio", "minimal", "split", "islands", "unified", "one pill"] },
+      { id: "style", label: "Dock style", keywords: ["floating", "slim", "taskbar", "studio", "minimal", "split", "islands", "unified", "one pill", "desktop layout", "layout", "mac-style", "windows-style", "linux-style", "classic windows", "finish", "liquid", "liquid glass", "glass", "material"] },
       { id: "behaviour", label: "Behaviour", keywords: ["auto hide", "previews", "lock"] },
       {
         id: "advanced",
@@ -165,25 +169,24 @@ export const PAGES: PageDef[] = [
     keywords: ["ai", "lens magic", "magic", "claude", "openai", "chatgpt", "gemini", "openrouter", "groq", "mistral", "ollama", "local model", "command", "shelf", "clipboard history", "browser extension", "transcription", "whisper", "mcp", "agents", "privacy", "routines", "skills"],
     sections: [
       { id: "meet", label: "Meet Lens Magic", keywords: ["what is lens magic", "promise", "telemetry", "privacy", "where", "orb"] },
-      { id: "make", label: "Make it yours", keywords: ["routines", "skills", "skill.md", "custom commands", "start work", "automations"] },
       { id: "engine", label: "AI engine", keywords: ["claude", "openai", "gemini", "openrouter", "groq", "mistral", "ollama", "lm studio", "privacy", "api key", "any model"] },
       { id: "command", label: "Lens Command", keywords: ["hotkey", "mini", "slash commands"] },
-      { id: "clipboard", label: "Clipboard history", keywords: ["paste", "history"] },
-      { id: "connections", label: "Connections", keywords: ["browser", "explorer", "claude desktop"] },
-      { id: "transcription", label: "Transcription", keywords: ["whisper", "subtitles"] },
-      { id: "mcp", label: "AI apps (MCP)", keywords: ["claude code", "mcp"] },
-      { id: "presence", label: "Lens at work", keywords: ["orb", "show steps", "watch ai", "captions", "pause lens", "stop", "claude is controlling", "overlay"] },
-      { id: "agents", label: "Agents", keywords: ["automations", "macros"] },
-      { id: "voice", label: "Voice", keywords: ["voice", "speech", "hold to talk", "wake word", "lens", "dictation", "conversation"] },
       { id: "magic", label: "Magic right-click", keywords: ["magic menu", "ctrl alt right click", "context window"] },
       { id: "selectionbar", label: "Selection bar", keywords: ["selection bar", "select text", "cut copy paste", "magic search", "selection bubble", "popclip", "mini menu"] },
-      { id: "rightclick", label: "Right-click menu", keywords: ["context menu", "actions", "custom actions", "explorer verbs"] },
-      { id: "packs", label: "Context packs & clipper", keywords: ["packs", "micro save", "obsidian", "clipper", "templates"] },
       { id: "snip", label: "Lens Snip", keywords: ["screenshot", "snipping", "capture", "redact", "ocr", "record", "pin"] },
+      { id: "clipboard", label: "Clipboard history", keywords: ["paste", "history"] },
       { id: "browser", label: "Lens Browser", keywords: ["browser", "tabs", "spaces", "import bookmarks", "agent"] },
+      { id: "make", label: "Make it yours", keywords: ["routines", "skills", "skill.md", "custom commands", "start work", "automations"] },
+      { id: "guide", label: "Guide", keywords: ["lessons", "help", "tutorial", "how do i"] },
+      { id: "connections", label: "Connections", keywords: ["browser", "explorer", "claude desktop"] },
+      { id: "mcp", label: "AI apps (MCP)", keywords: ["claude code", "mcp"] },
       { id: "permissions", label: "Permissions", keywords: ["grants", "allowed", "ask first", "blocked", "audit log"] },
       { id: "safety", label: "Agent safety", keywords: ["scam", "phishing", "prompt injection", "sandbox"] },
-      { id: "guide", label: "Guide", keywords: ["lessons", "help", "tutorial", "how do i"] },
+      { id: "presence", label: "Lens at work", keywords: ["orb", "show steps", "watch ai", "captions", "pause lens", "stop", "claude is controlling", "overlay"] },
+      { id: "agents", label: "Agents", keywords: ["automations", "macros"] },
+      { id: "packs", label: "Context packs & clipper", keywords: ["packs", "micro save", "obsidian", "clipper", "templates"] },
+      { id: "rightclick", label: "Right-click menu", keywords: ["context menu", "actions", "custom actions", "explorer verbs"] },
+      { id: "transcription", label: "Transcription", keywords: ["whisper", "subtitles"] },
     ],
   },
   {
@@ -201,15 +204,28 @@ export const PAGES: PageDef[] = [
     id: "mobile",
     group: "lens",
     label: "Lens Mobile",
-    description: "Your phone as a trackpad, keyboard and remote, camera gestures, and the Lens Arcade.",
+    description: "Your phone as a trackpad, keyboard and remote, and the Lens Arcade.",
     icon: "smartphone",
     color: "#60A5FA",
-    controls: ["Pair a phone", "Camera gestures", "Lens Arcade"],
-    keywords: ["phone", "mobile", "remote", "trackpad", "touchpad", "keyboard", "qr code", "pair", "iphone", "android", "presenter", "slides", "gesture", "gestures", "webcam", "hand", "arcade", "games", "controller"],
+    controls: ["Pair a phone", "Lens Arcade"],
+    keywords: ["phone", "mobile", "remote", "trackpad", "touchpad", "keyboard", "qr code", "pair", "iphone", "android", "presenter", "slides", "arcade", "games", "controller"],
     sections: [
       { id: "phone", label: "Lens Mobile", keywords: ["pair", "qr code", "phone", "remote"] },
-      { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap"] },
       { id: "arcade", label: "Lens Arcade", keywords: ["games", "arcade", "play", "controller"] },
+    ],
+  },
+  {
+    id: "handsfree",
+    group: "lens",
+    label: "Hands-free",
+    description: "Move your desktop with your hand at the webcam, or talk to it.",
+    icon: "hand",
+    color: "#2DD4BF",
+    controls: ["Camera gestures", "Where you sit", "Voice"],
+    keywords: ["hands-free", "hands free", "gesture", "gestures", "webcam", "hand", "voice", "speech", "talk", "wake word"],
+    sections: [
+      { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap", "always looking", "calibrate", "recalibrate", "where you sit", "sensitivity", "swipe direction", "practice", "usb webcam"] },
+      { id: "voice", label: "Voice", keywords: ["voice", "speech", "hold to talk", "wake word", "lens", "dictation", "conversation", "microphone", "read aloud"] },
     ],
   },
   {
@@ -466,6 +482,9 @@ export const PAGES: PageDef[] = [
 ];
 
 /** Windows Settings pages Lens can open directly (ms-settings URIs, all documented by Microsoft). */
+/** The pages people see: Pets stays hidden until it ships (src/features.ts). */
+export const PAGES: PageDef[] = ALL_PAGES.filter((p) => p.id !== "pets" || PETS_ON);
+
 export interface WinSetting {
   label: string;
   uri: string;
@@ -550,6 +569,13 @@ export const LEGACY_TABS: Record<string, PageId> = {
   about: "about",
 };
 
+/** `page#section` links whose section now lives on another page. */
+export const MOVED_SECTIONS: Record<string, { page: PageId; section: string }> = {
+  "mobile#gestures": { page: "handsfree", section: "gestures" },
+  "ai#voice": { page: "handsfree", section: "voice" },
+  "agents#voice": { page: "handsfree", section: "voice" },
+};
+
 export function getPage(id: PageId): PageDef {
   return PAGES.find((p) => p.id === id) ?? PAGES[0];
 }
@@ -564,6 +590,9 @@ export function resolveTarget(input: string | null | undefined): { page: PageId;
   s = s.replace(/^lens:\/\/settings\/?/i, "");
   const [rawPage, rawSection] = s.split("#");
   const key = (rawPage || "").toLowerCase();
+  // Sections that moved to another page (Hands-free, 2026-12-08): old links still land on them.
+  const moved = MOVED_SECTIONS[`${key}#${rawSection ?? ""}`];
+  if (moved) return moved;
   const page = (PAGES.find((p) => p.id === key)?.id ?? LEGACY_TABS[key]) as PageId | undefined;
   if (!page) return null;
   // Legacy ids that became sections land on that section.

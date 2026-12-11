@@ -107,3 +107,11 @@ describe("safety", () => {
     expect(code).not.toMatch(/organiseApply|desktop_organise|recycle|rename/i);
   });
 });
+
+describe("right-click menu", () => {
+  test("is placed from its measured size, not a fixed guess", () => {
+    const src = readFileSync(new URL("../deskrow/DeskRow.tsx", import.meta.url), "utf8");
+    expect(src).toContain("placeMenu(menu, el.offsetWidth, el.offsetHeight");
+    expect(src).not.toMatch(/innerHeight - \d+|innerWidth - 232/);
+  });
+});

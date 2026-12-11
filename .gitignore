@@ -33,6 +33,7 @@ desktop.ini
 # Parity harness output
 tools/parity/out/
 tools/parity/shots/
+tools/parity/featuresetup/shots/
 tools/parity/screens/shots/
 tools/parity/ai/out/
 tools/parity/ai/shots/
@@ -100,3 +101,11 @@ tools/parity/appmenu/shots/
 tools/parity/startask/shots/
 tools/parity/wonders/out/
 tools/parity/wonders/shots/
+
+# Desktop layouts and Liquid glass rig
+tools/parity/layouts/out-*.js
+tools/parity/layouts/shots/
+tools/parity/forum/out/
+tools/parity/forum/shots/
+tools/parity/studio/out/
+tools/parity/studio/shots/

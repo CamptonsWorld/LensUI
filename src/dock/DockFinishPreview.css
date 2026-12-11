@@ -7,20 +7,25 @@
   padding: 0 6px 6px;
   box-sizing: border-box;
   border-radius: calc(var(--lens-radius, 8px) * 0.6);
-  /* A stand-in wallpaper with real colour, so glass, outline and plate-less finishes visibly
-     differ from solid ones (a Dock always sits on someone's wallpaper). */
-  background:
-    radial-gradient(90% 120% at 12% 0%, rgb(96 132 230 / 0.75), transparent 62%),
-    radial-gradient(80% 110% at 100% 100%, rgb(236 132 92 / 0.6), transparent 62%),
-    linear-gradient(135deg, #2c2f5a, #5b3a6e 55%, #3a2a3c);
   border: 1px solid rgb(var(--lens-ink) / 0.1);
   overflow: hidden;
   contain: paint;
 }
+/* A stand-in wallpaper with real colour, so glass, outline and plate-less finishes visibly
+   differ from solid ones (a Dock always sits on someone's wallpaper). The Dock style cards
+   (DockScenePreview with `wallpaper`) sit on the same one. */
+.dfp,
+.dfp-wall {
+  background:
+    radial-gradient(90% 120% at 12% 0%, rgb(96 132 230 / 0.75), transparent 62%),
+    radial-gradient(80% 110% at 100% 100%, rgb(236 132 92 / 0.6), transparent 62%),
+    linear-gradient(135deg, #2c2f5a, #5b3a6e 55%, #3a2a3c);
+}
 .dfp-s14 { --dock-effective-icon-size: 14px; --dock-full-icon-size: 14px; }
 .dfp-s15 { --dock-effective-icon-size: 15px; --dock-full-icon-size: 15px; }
 .dfp-s18 { --dock-effective-icon-size: 18px; --dock-full-icon-size: 18px; }
-:root[data-scheme="light"] .dfp {
+:root[data-scheme="light"] .dfp,
+:root[data-scheme="light"] .dfp-wall {
   background:
     radial-gradient(90% 120% at 12% 0%, rgb(140 175 245 / 0.8), transparent 62%),
     radial-gradient(80% 110% at 100% 100%, rgb(250 175 140 / 0.7), transparent 62%),

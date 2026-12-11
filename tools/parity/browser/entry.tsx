@@ -15,10 +15,11 @@ import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, LEARN_DEFAULTS } from "../../..
 import { applyDither } from "../../../src/style/dither";
 import "../../../src/style/dither.css";
 import "../../../src/browser/Browser.css";
-import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type BrowserView, type SidebarPrefs, type Tab } from "../../../src/browser/api";
+import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type Appearance, type BrowserSettings, type BrowserView, type SidebarPrefs, type Tab } from "../../../src/browser/api";
 import { propose } from "../../../src/browser/tabAi";
 import type { Doc } from "../../../src/browser/workspace";
-import { applyPreset, PRESETS } from "../../../src/browser/layout";
+import { applyPreset, matchingPreset, PRESETS } from "../../../src/browser/layout";
+import { demoCommands } from "./demoCore";
 import type { AgentItem, PendingOk } from "../../../src/browser/agent";
 import { SitePage } from "./sitePage";
 import { SiteIcon } from "../../../src/browser/Sidebar";
@@ -81,6 +82,9 @@ const SHIPPED_LAYOUT = { ...DEFAULT_APPEARANCE.layout };
 // The website (?site=1): a clean sidebar. Lens's own apps as tabs in one "Lens" folder, the page the AI
 // is working on, and nothing else (no sample tabs, pinned sites, folders or media row).
 if (p.get("site") === "1") {
+  // The site's desk drags windows over this one and its own hero already runs the live logo: keep
+  // Lens Browser's orb still here (a second live shader halved the desk's frame rate in the site check).
+  document.documentElement.dataset.heroOrb = "still";
   const icon = (n: string) => new URL(`../../media/icons/lens-${n}.svg`, location.href).href;
   const LENS = [["apps", "Lens Apps"], ["music", "Lens Music"], ["notes", "Notes"], ["messages", "Lens Messages"], ["feeds", "Lens Feeds"]] as const;
   view.state.folders = [{ id: "lens", spaceId: "s1", name: "Lens", collapsed: false }];
@@ -337,6 +341,16 @@ const aiStatusMock = {
   active: "ollama",
   privacy: "ask_each_time",
 } as any;
+// ?via=app (chat-shots.mjs): Lens Magic answers in the Claude app, on the person's Claude plan.
+if (p.get("via") === "app") {
+  aiStatusMock.active = "claude";
+  aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "claude" ? { ...x, label: "Claude app (your Claude plan)", model: "claude-app", needs_key: false, has_key: false } : x));
+}
+// &cc=none|installed|ready (chat-shots.mjs): Claude Code on this PC, for Claude on your plan.
+const ccParam = p.get("cc");
+const chatPlan = ccParam ? { installed: ccParam !== "none", npmOnly: false, signedIn: ccParam === "ready", otherSignIn: false } : undefined;
+// &local=0: no model on this PC either.
+if (p.get("local") === "0") aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "local" ? { ...x, available: false } : x));
 
 const hist = (url: string, title: string, agoMin: number, visits: number) => ({ url, title, lastVisitMs: NOW - agoMin * 60_000, visits });
 const historySeed = [
@@ -460,6 +474,7 @@ const scenes: Record<string, BrowserInitial> = {
   cycler: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, cycler: 2, recent: recentSeed },
   make: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, makeOpen: true },
   doc: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, docOpen: "d1" },
+  studio: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, studio: true },
   "doc-outline": { view: withSidebar({ width: 232 }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed.map((d) => (d.id === "d1" ? { ...d, zoom: 0.75 } : d)), docOpen: "d1" },
   "doc-empty": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: [{ id: "e1", title: "", created: NOW, at: NOW, blocks: [{ id: "x", kind: "text", text: "" }] }], docOpen: "e1" },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
@@ -470,6 +485,8 @@ const scenes: Record<string, BrowserInitial> = {
   signins: { view, panel: "signins", chats, mockPage: <MockPage />, now: NOW, nav: { ...back, hasLogin: true }, signins: ["sam@harborvine.test", "orders@harborvine.test"] },
   "addr-open": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, suggestions: historySeed },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Dragging tabs in the pane with grouping off (the order you drag them into).
+  "pane-drag": { view: withSidebar({ group: "none" }, { splits: [] }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
@@ -525,6 +542,8 @@ const scenes: Record<string, BrowserInitial> = {
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
   // Pinned tabs (2026-12-06): loaded ones on a plate, the rest just their icon, kept for next time.
   pins: { view: withState({ tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Pinned tabs at the end of the row (Make it yours › Layout › Pinned side).
+  "pins-end": { view: withState({ settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: { pinSide: "end" } } }, tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },
   // The new tab at 1024×700 with one site hidden from "Most used" (shoot.mjs SIZES).
   "newtab-small": { view: withState({ closed: closedSeed, settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, newtabHidden: ["docs.rs"] } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },
@@ -560,6 +579,8 @@ const scenes: Record<string, BrowserInitial> = {
   frame: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- Ardia lessons pass: split view, the ads-and-trackers shield, the fuller Arc import ----
   split: { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.58 }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 14 } },
+  // Two loose tabs paired in the left pane: one row with two halves (docs/plans/tab-pairs.md).
+  "tab-pair": { view: withState({ activeTab: "t9", splits: [{ left: "t9", right: "t1", ratio: 0.5 }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back },
   "split-four": { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.5, more: ["t1", "t2"] }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back },
   "split-drop": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, dragTab: "t9" },
   shield: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 27 } },
@@ -574,6 +595,11 @@ const scenes: Record<string, BrowserInitial> = {
   // Layout presets (docs/plans/browser-layouts.md), each through applyPreset as Make it yours does it.
   ...Object.fromEntries(PRESETS.map((p) => [`layout-${p.id}`, { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, p.id, DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back }])),
   "launcher": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Google apps in the + list (docs/plans/google-apps.md): on, with three recent Google files in history.
+  "launcher-google": { view: withState({ settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }, googleApps: { on: true, apps: ["docs", "sheets", "slides", "drive", "gmail", "calendar"], opens: "home", recent: true, account: 0 } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, history: [...historySeed, hist("https://docs.google.com/document/d/1QxPlanForQ1abcdef/edit", "Q1 plan - Google Docs", 12, 4), hist("https://docs.google.com/spreadsheets/d/1BudgetSheetabcdef/edit#gid=0", "Team budget - Google Sheets", 95, 9), hist("https://docs.google.com/presentation/d/1PitchDeckabcdefg/edit", "Harbor & Vine pitch - Google Slides", 300, 2)] },
+  "settings-google": { view: withState({ settings: { ...view.state.settings, googleApps: { on: true, apps: ["docs", "sheets", "slides", "drive", "gmail", "calendar"], opens: "home", recent: true, account: 0 } } }), settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "settings-google-off": { view, settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "setup-google": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "import", sources: importSources, draft: { importFrom: { browser: "chrome", profile: "Default", label: "Chrome" }, googleApps: true } } },
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // The foot keys are off by default now (they live in the You menu); this scene turns them on.
@@ -791,49 +817,115 @@ const DEMO_NAMES: Record<string, number> = { home: 0, chat: 1, results: 2, notes
 // quiet placeholder with the site's icon (nothing is fetched from the web).
 let cur: BrowserView = DEMO_STEPS[0].view;
 const curSubs = new Set<() => void>();
-const commit = (next: BrowserView) => { cur = next; curSubs.forEach((f) => f()); return next; };
-const withS = (patch: Partial<BrowserView["state"]>, live = cur.live) => commit({ ...cur, live, state: { ...cur.state, ...patch } });
-if (lensHome) (globalThis as any).__lensMock = {
-  browser_tab_activate: ({ id }: { id: string }) => withS({ activeTab: id }, [...new Set([...cur.live, id])]),
-  browser_tab_close: ({ id }: { id: string }) => withS({ tabs: cur.state.tabs.filter((x) => x.id !== id), activeTab: cur.state.activeTab === id ? null : cur.state.activeTab }, cur.live.filter((x) => x !== id)),
-  browser_tab_pin: ({ id, on }: { id: string; on: boolean }) => withS({ tabs: cur.state.tabs.map((x) => (x.id === id ? { ...x, pinned: on } : x)) }),
-  browser_tab_sleep: ({ id }: { id: string }) => withS({}, cur.live.filter((x) => x !== id)),
-  browser_tab_mute: ({ id, on }: { id: string; on: boolean }) => withS({ tabs: cur.state.tabs.map((x) => (x.id === id ? { ...x, muted: on } : x)) }),
-  browser_folder_toggle: ({ id }: { id: string }) => withS({ folders: cur.state.folders.map((f) => (f.id === id ? { ...f, collapsed: !f.collapsed } : f)) }),
-  browser_space_switch: ({ id }: { id: string }) => withS({ activeSpace: id, activeTab: null }),
-  browser_open: ({ url }: { url: string | null }) => {
-    if (!url) return withS({ activeTab: null });
-    const id = `v${cur.state.nextId}`;
-    let title = url;
-    try { title = new URL(url).host.replace(/^www\./, ""); } catch { /* not a URL */ }
-    return withS({ tabs: [...cur.state.tabs, t(id, url, title, { order: cur.state.tabs.length, spaceId: cur.state.activeSpace })], activeTab: id, nextId: cur.state.nextId + 1 }, [...cur.live, id]);
-  },
-};
+// The steps a visitor clicks around in (home, Make it yours, setup) keep the visitor's own tabs, folders and
+// spaces from one to the next; the tour's task steps show their own.
+const OWN_STEPS = new Set([DEMO_NAMES.home, DEMO_NAMES.customise, DEMO_NAMES.setup]);
+let demoStep = 0;
+let visitor: BrowserView | null = null;
+const commit = (next: BrowserView) => { cur = next; if (OWN_STEPS.has(demoStep)) visitor = next; curSubs.forEach((f) => f()); return next; };
+if (lensHome) (globalThis as any).__lensMock = Object.fromEntries(Object.entries(demoCommands).map(([cmd, run]) => [cmd, (a: any) => {
+  const out: any = run(cur, a);
+  // Most commands answer the next view; a few wrap it (navigate, save as folder) or answer something else.
+  const next = out?.state ? out : out?.view?.state ? out.view : null;
+  if (next && next !== cur) commit(next);
+  return out;
+}]));
 /** The page area while the visitor clicks around: the open tab's icon and name, and where pages go. */
 function DemoPage() {
   const v = React.useSyncExternalStore((f) => { curSubs.add(f); return () => curSubs.delete(f); }, () => cur);
-  const tab = v.state.tabs.find((x) => x.id === v.state.activeTab);
-  if (!tab) return null;
+  // In a split each tile holds one of these: it shows the tab of its own tile (tiles go in split order).
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [tile, setTile] = React.useState(-1);
+  React.useLayoutEffect(() => {
+    const box = ref.current?.closest(".lb-split-mock");
+    setTile(box?.parentElement ? [...box.parentElement.children].filter((c) => c.classList.contains("lb-split-mock")).indexOf(box) : -1);
+  });
+  const split = tile >= 0 ? (v.state.splits ?? []).find((x) => [x.left, x.right, ...(x.more ?? [])].includes(v.state.activeTab ?? "")) : undefined;
+  const id = split ? [split.left, split.right, ...(split.more ?? [])][tile] : v.state.activeTab;
+  const tab = v.state.tabs.find((x) => x.id === id);
+  if (!tab) return <div ref={ref} />;
   return (
-    <div className="lb-demo-page" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 12, background: "var(--lens-bg-base)", color: "var(--lens-fg-muted)", font: "13px/1.5 var(--lens-font-sans, system-ui)", textAlign: "center" }}>
+    <div ref={ref} className="lb-demo-page" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 12, background: "var(--lens-bg-base)", color: "var(--lens-fg-muted)", font: "13px/1.5 var(--lens-font-sans, system-ui)", textAlign: "center" }}>
       <SiteIcon url={tab.url} title={tab.title} size={28} />
       <b style={{ color: "var(--lens-fg)", fontSize: 16, fontWeight: 600 }}>{tab.title}</b>
       <span>In Lens Browser, the page opens here.</span>
     </div>
   );
 }
+// The visitor's look: every change made in Settings, the setup or the site's layout picker (index.html,
+// docs/site/js/exhibits.js) stays on as the tour or the picker moves between steps.
+const LAYOUT_KEYS = ["tabsLayout", "tabStyle", "tabRow", "tabRowAbove", "density", "sidebar", "layout"] as const;
+const SITE_SETTINGS = DEMO_STEPS[0].view.state.settings;
+let look: BrowserSettings | null = null;
+const lookOf = () => look ?? SITE_SETTINGS;
+const appearanceOf = (x: BrowserSettings) => ({ ...DEFAULT_APPEARANCE, ...((x as any).appearance ?? {}) }) as Appearance;
+/** Tells the site which layout the browser is in now, so its picker can show it. */
+function tellSite() {
+  try {
+    const top = window.parent as Window & typeof globalThis;
+    if (top && top !== window) top.dispatchEvent(new top.CustomEvent("lens-demo-look", { detail: { preset: matchingPreset(appearanceOf(lookOf())) } }));
+  } catch { /* not framed by the site */ }
+}
 function Demo() {
-  const [step, setStep] = React.useState(0);
+  const [at, setAt] = React.useState({ step: 0, gen: 0, more: false });
   React.useEffect(() => {
+    const go = (step: number, more = false) => setAt((x) => ({ step: Math.max(0, Math.min(DEMO_STEPS.length - 1, step)), gen: x.gen + 1, more }));
     (globalThis as any).__lensDemo = {
-      step: (k: number | string) => setStep(Math.max(0, Math.min(DEMO_STEPS.length - 1, typeof k === "string" ? DEMO_NAMES[k] ?? 0 : k))),
+      step: (k: number | string) => go(typeof k === "string" ? DEMO_NAMES[k] ?? 0 : k),
       steps: DEMO_STEPS.length,
+      // One of the Layout presets (Settings › Appearance › Layout), laid over the visitor's look.
+      layout: (id: string) => {
+        const base = lookOf();
+        look = { ...base, appearance: applyPreset(appearanceOf(base), id, { ...DEFAULT_SIDEBAR, ...(appearanceOf(base).sidebar ?? {}) }) } as BrowserSettings;
+        go(DEMO_NAMES.home);
+      },
+      preset: () => matchingPreset(appearanceOf(lookOf())),
+      // Settings › Appearance with More options open: every part of the look, as in Lens.
+      settings: () => go(DEMO_NAMES.customise, true),
+      // The tour starts from the browser as the site first shows it: its own tabs and layout, the
+      // visitor's colours and theme kept.
+      reset: () => {
+        visitor = null;
+        if (look) {
+          const a = appearanceOf(look), site = appearanceOf(SITE_SETTINGS);
+          look = { ...look, appearance: { ...a, ...Object.fromEntries(LAYOUT_KEYS.map((k) => [k, (site as any)[k]])) } } as BrowserSettings;
+        }
+        tellSite();
+      },
     };
+    tellSite();
   }, []);
-  // Each step starts from its own state; clicks after that go through the stand-in core above.
-  cur = DEMO_STEPS[step].view;
-  const initial = DEMO_STEPS[step];
-  return <BrowserSurface key={step} initial={initial.mockPage ? initial : { ...initial, mockPage: <DemoPage /> }} />;
+  // Each step starts from its own state (the visitor's tabs on their own steps); clicks after that go
+  // through the stand-in core above.
+  demoStep = at.step;
+  const seed = DEMO_STEPS[at.step];
+  const own = OWN_STEPS.has(at.step) && visitor ? visitor : seed.view;
+  cur = { ...own, state: { ...own.state, settings: lookOf() } };
+  const initial: BrowserInitial = {
+    ...seed,
+    view: cur,
+    lookMore: at.more || undefined,
+    mockPage: seed.mockPage ?? <DemoPage />,
+    onSettings: (x) => { look = x; tellSite(); },
+  };
+  return <BrowserSurface key={`${at.step}-${at.gen}`} initial={initial} />;
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={scenes[scene] ?? scenes.frame} />);
+// ?appearance=<JSON>: lays these Appearance fields over the scene's own, so a check can turn one
+// control at a time and look at what changed (tools/parity/browser/appearance.mjs).
+// Appearance scenes show More options open (what they were made to check); ?more=0 folds it, and
+// the "settings" scene shows the tab as it first opens.
+for (const [name, sc] of Object.entries(scenes)) {
+  if (sc && sc.lookMore === undefined) scenes[name] = { ...sc, lookMore: p.has("more") ? p.get("more") !== "0" : name !== "settings" };
+}
+const appearanceOver = p.get("appearance");
+if (appearanceOver && scenes[scene]?.view) {
+  const sc = scenes[scene];
+  const st = sc.view.state;
+  const cur = { ...DEFAULT_APPEARANCE, ...((st.settings as any).appearance ?? {}) };
+  scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
+}
+
+// The mock's commands answer from the scene's own view, so a click (switch tab, move a tab) keeps its settings and tabs.
+if (scenes[scene]?.view) (globalThis as any).__lensBrowserView = scenes[scene].view;
+ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={{ ...(scenes[scene] ?? scenes.frame), chatPlan }} />);

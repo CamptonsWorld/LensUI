@@ -150,6 +150,18 @@ describe("zoom, history, downloads", () => {
   });
   test("short host names drop the common endings only", () => {
     expect([shortHost("github.com"), shortHost("docs.rs"), shortHost("localhost")]).toEqual(["github", "docs.rs", "localhost"]);
+    expect([shortHost("news.ycombinator.com"), shortHost("dashboard.stripe.com"), shortHost("www.figma.com")]).toEqual(["ycombinator", "stripe", "figma"]);
+  });
+  test("short host names keep different sites apart", () => {
+    const hosts = ["mail.google.com", "docs.google.com", "calendar.google.com", "lens.github.io", "camp.github.io", "lens-ui.vercel.app", "blog.pages.dev", "shop.netlify.app"];
+    const names = hosts.map(shortHost);
+    expect(names).toEqual(["mail.google", "docs.google", "calendar.google", "lens", "camp", "lens-ui", "blog", "shop"]);
+    expect(new Set(names).size).toBe(hosts.length);
+    expect([shortHost("app.slack.com"), shortHost("m.youtube.com"), shortHost("github.io")]).toEqual(["slack", "youtube", "github"]);
+  });
+  test("most used: two tiles with the same short name show their full hosts", () => {
+    const hist = ["https://lens.github.io/", "https://lens.vercel.app/", "https://mail.google.com/", "https://docs.google.com/"].map((url, i) => ({ url, title: "", lastVisitMs: 1, visits: 10 - i }));
+    expect(mostUsed(hist, []).map((s) => s.name)).toEqual(["lens.github.io", "lens.vercel.app", "mail.google", "docs.google"]);
   });
   test("file names come from Windows paths and URLs", () => {
     expect(fileName("C:\\Users\\me\\Downloads\\report final.pdf")).toBe("report final.pdf");

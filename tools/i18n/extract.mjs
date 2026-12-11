@@ -18,7 +18,9 @@ const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirect
 const PROP_DIRS = ["src/settings"];
 const PROP_FILES = ["src/settings/pages/TypingSection.tsx"];
 const strings = new Map();
-const add = (s, where) => {
+const add = (s, at) => {
+  // Forward slashes on every OS, so a Windows run writes the same file as CI.
+  const where = at.split("\\").join("/");
   const text = s.replace(/\\"/g, '"').replace(/\\n/g, "\n");
   // Skip things that are not words: ids, units, single symbols, paths, template pieces.
   if (!/[A-Za-z]{2}/.test(text) || /^[a-z0-9_.:-]+$/.test(text) || /^(ms-settings|https?):/.test(text) || text.includes("${")) return;

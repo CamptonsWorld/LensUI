@@ -101,7 +101,7 @@ fn json_rpc_tools_actions_audit_and_loopback() {
     // tools/list
     let tl: Value = serde_json::from_str(&handle_line(r#"{"jsonrpc":"2.0","id":6,"method":"tools/list"}"#, &mut s, &h).unwrap()).unwrap();
     let tools = tl["result"]["tools"].as_array().unwrap();
-    let expected = 11 + crate::ai::tools::MCP_EXTRA.len() + crate::control::tools::TOOLS.len();
+    let expected = 11 + crate::ai::tools::MCP_EXTRA.len() + crate::control::tools::shown().count();
     assert_eq!(tools.len(), expected);
     let mut names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     for t in tools { assert_eq!(t["inputSchema"]["type"].as_str(), Some("object")); assert_eq!(t["annotations"]["destructiveHint"] == Value::Bool(true), t["name"] == "close_app"); }
@@ -216,7 +216,16 @@ fn json_rpc_tools_actions_audit_and_loopback() {
         let call = format!(r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"set_volume","arguments":{{"level":{level}}}}}}}"#);
         assert!(matches!(forward(&mut l, &call), Sent::Reply(_)));
         let log = std::fs::read_to_string(dir.join("mcp-audit.jsonl")).unwrap();
-        let line = log.lines().rev().find(|x| x.contains(&format!("level={level}")) || x.contains(&format!("{level}"))).unwrap_or_default().to_string();
+        // Match on this call's tool and arguments: the whole line also holds a timestamp, which can
+        // contain the level's digits and pick out another call's line.
+        let line = log
+            .lines()
+            .rev()
+            .find(|x| {
+                serde_json::from_str::<serde_json::Value>(x).is_ok_and(|v| v["tool"] == "set_volume" && v["args"].as_str().is_some_and(|a| a.contains(&level.to_string())))
+            })
+            .unwrap_or_default()
+            .to_string();
         assert!(line.contains(&format!("\"client\":\"{who}\"")), "{who}: {line}");
     }
     stop_server();
@@ -593,7 +602,8 @@ fn a_connection_that_dropped_before_the_request_is_replaced_and_the_request_sent
     let connect = move || connect_link(port, "t", None, Duration::from_secs(3));
     let mut b = Bridge { link: None, hello: None, connect: &connect };
     assert!(b.send(INIT).unwrap().contains("result"));
-    b.link.as_ref().unwrap().writer.shutdown(std::net::Shutdown::Both).unwrap();
+    // Windows may already see the socket as closed (NotConnected); either way the link is gone.
+    let _ = b.link.as_ref().unwrap().writer.shutdown(std::net::Shutdown::Both);
     assert!(b.send(SLOW_CALL).unwrap().contains("\"ok\":true"));
     let log = seen.lock().unwrap().clone();
     assert_eq!(log.iter().filter(|l| l.contains("set_volume")).count(), 1, "{log:?}");

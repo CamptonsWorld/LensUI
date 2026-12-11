@@ -24,12 +24,42 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-/* Rims are the smaller choice: one row of six wherever there is room for it. */
+/* Six to a family: one row of six wherever there is room, for materials and rims alike, so a
+   whole family reads at a glance and the cards stay close to the size of the Dock they show. */
 @container (min-width: 640px) {
+  .dfk-grid-finishes,
   .dfk-grid-edges {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
   }
+}
+/* Dock styles (DockStylePicker): eight shapes, four to a row, each a small screen as wide as its
+   card so the full-width styles (Taskbar, Studio, Islands) show their whole width. */
+.dfk-grid-styles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (max-width: 520px) {
+  .dfk-grid-styles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Drawn at Dock-thumbnail scale: the small screen is zoomed so its icons match the material
+   cards' below it. */
+.dfk-style > :first-child {
+  width: 100%;
+  zoom: 1.5;
+}
+/* One line on the picked style, so a name like Islands or Unified explains itself. */
+.dfk-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lens-fg-secondary);
+}
+.dfk-note strong {
+  font-weight: 600;
+  color: var(--lens-fg);
 }
 .dfk-tabs {
   display: flex;
@@ -91,6 +121,10 @@
   text-align: center;
   cursor: pointer;
   transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+/* The thumbnail fills its card, so every card in a row shows the same width of wallpaper. */
+.dfk-card > .dfp {
+  justify-self: stretch;
 }
 .dfk-card:hover {
   background: var(--lens-bg-hover);

@@ -13,20 +13,31 @@ import { oops } from "../ui/oops";
 const visible = () => document.visibilityState === "visible";
 
 /** Polls a command while the window is visible. */
-function usePoll<T>(cmd: string, ms: number, initial: T | null = null): [T | null, () => void] {
+function usePoll<T>(cmd: string, ms: number, initial: T | null = null): [T | null, () => void, boolean] {
   const [v, setV] = useState<T | null>(initial);
-  const load = useMemo(() => () => invoke<T>(cmd).then(setV).catch(() => {}), [cmd]);
+  // Failed (or answered nothing) on the last try: the row says so instead of "Reading…" for ever.
+  const [failed, setFailed] = useState(false);
+  const load = useMemo(
+    () => () =>
+      invoke<T>(cmd)
+        .then((r) => {
+          setFailed(r == null);
+          setV(r ?? null);
+        })
+        .catch(() => setFailed(true)),
+    [cmd],
+  );
   useEffect(() => {
     load();
     const t = window.setInterval(() => visible() && load(), ms);
     return () => window.clearInterval(t);
   }, [load, ms]);
-  return [v, load];
+  return [v, load, failed];
 }
 
 /** One slider per screen; a screen that can't be dimmed says so instead of showing a dead slider. */
 export const BrightnessRows: React.FC = () => {
-  const [screens, reload] = usePoll<MonitorBrightness[]>("list_brightness_cmd", 15000);
+  const [screens, reload, failed] = usePoll<MonitorBrightness[]>("list_brightness_cmd", 15000);
   const [err, setErr] = useState<string | null>(null);
   const [local, setLocal] = useState<Record<string, number>>({});
   const senders = useRef(new Map<string, (v: number) => void>());
@@ -44,7 +55,7 @@ export const BrightnessRows: React.FC = () => {
     }
     return f;
   };
-  if (!screens) return <div className="qsl-note">Reading your screens…</div>;
+  if (!screens) return <div className="qsl-note">{failed ? "Couldn't read your screens' brightness. Lens tries again in a moment." : "Reading your screens…"}</div>;
   if (screens.length === 0) return <div className="qsl-note">No screen here accepts brightness changes from Windows.</div>;
   return (
     <>

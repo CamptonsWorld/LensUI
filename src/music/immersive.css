@@ -215,3 +215,60 @@
   .lm-imm-art { width: min(30vh, 60vw); height: min(30vh, 60vw); }
   .lm-imm-lyrics { height: 36vh; }
 }
+
+/* ==== Looks (2026-12-08, ORION: "add modes like immersive… in our own style"). One switcher in the
+   controls (or M) picks: Cover and lyrics (as before), Full picture, Lyrics only, Cover only.
+   Still matte: the picture is the artwork itself under a flat shade, panels are solid tints with a
+   hairline, never frosted glass. docs/plans/lens-music.md §Immersive looks. */
+.lm-imm-looks { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--imm-fill); box-shadow: inset 0 0 0 1px var(--imm-line); }
+.lm-imm-look { width: 32px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--imm-ink-2); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-imm-look:hover { background: var(--imm-fill); color: var(--imm-ink); }
+.lm-imm-look.is-on { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); }
+.lm-imm-side-end { gap: 12px; }
+
+/* The song chip in the controls: shown when the look hides the big title. */
+.lm-imm-song { display: none; align-items: center; gap: 10px; min-width: 0; padding: 4px 14px 4px 4px; border-radius: 12px; background: var(--imm-fill); box-shadow: inset 0 0 0 1px var(--imm-line); }
+.lm-imm-song img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; }
+.lm-imm-song-text { display: grid; min-width: 0; line-height: 1.25; }
+.lm-imm-song-text b { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-imm-song-text span { font-size: 12px; color: var(--imm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-imm-look-picture .lm-imm-song, .lm-imm-look-lyrics.lm-imm-art-lyrics .lm-imm-song { display: inline-flex; }
+.lm-imm-look-picture .lm-imm-nudge, .lm-imm-look-lyrics.lm-imm-art-lyrics .lm-imm-nudge { display: none; }
+
+/* -- Full picture: the cover fills the window; title at the lower left; lyrics on a solid panel;
+      the controls float as one bar. Always light ink: the shade keeps it dark on every theme. */
+.lm-imm-picture { position: absolute; inset: 0; pointer-events: none; }
+.lm-imm-picture img { position: absolute; inset: -2%; width: 104%; height: 104%; object-fit: cover; }
+.lm-imm-picture-shade { position: absolute; inset: 0; background:
+  linear-gradient(90deg, rgb(9 9 11 / 0.72) 0%, rgb(9 9 11 / 0.25) 45%, rgb(9 9 11 / 0.55) 100%),
+  linear-gradient(180deg, rgb(9 9 11 / 0.2) 0%, transparent 40%, rgb(9 9 11 / 0.85) 100%); }
+.lm-imm-look-picture { --imm-ink: #fafafa; --imm-ink-2: rgb(250 250 250 / 0.8); --imm-ink-3: rgb(250 250 250 / 0.55); --imm-line: rgb(255 255 255 / 0.14); --imm-fill: rgb(255 255 255 / 0.1); --imm-fill-press: rgb(255 255 255 / 0.16); --imm-base: #09090b; }
+.lm-imm-look-picture .lm-imm-field { display: none; }
+.lm-imm-look-picture .lm-imm-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); align-items: end; padding: 6vh 4vw 20vh; }
+.lm-imm-look-picture.lm-imm-art-only .lm-imm-stage { grid-template-columns: minmax(0, 1fr); justify-items: start; text-align: left; }
+.lm-imm-look-picture .lm-imm-left { justify-items: start; align-self: end; }
+.lm-imm-look-picture .lm-imm-art { display: none; }
+.lm-imm-look-picture .lm-imm-title { font-size: clamp(32px, 5vw, 72px); line-height: 1.02; text-shadow: 0 2px 24px rgb(0 0 0 / 0.45); }
+.lm-imm-look-picture .lm-imm-sub { font-size: clamp(14px, 1.5vw, 20px); }
+.lm-imm-look-picture .lm-imm-lyrics { align-self: stretch; height: auto; max-height: 68vh; padding: 4vh 3vw; border-radius: calc(var(--lens-radius, 8px) + 12px); background: rgb(9 9 11 / 0.62); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.06); -webkit-mask-image: none; mask-image: none; }
+.lm-imm-look-picture .lm-imm-lines { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 84%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 84%, transparent 100%); }
+.lm-imm-look-picture .lm-imm-line-text { font-size: clamp(22px, 2.6vw, 40px); }
+.lm-imm-look-picture .lm-imm-controls { bottom: 3vh; padding: 14px 20px 16px; border-radius: 22px; background: rgb(14 14 18 / 0.82); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 48px rgb(0 0 0 / 0.45); }
+.lm-imm-look-picture .lm-imm-scrim { display: none; }
+
+/* -- Lyrics only: the words in the middle, large; the song sits in the controls. */
+.lm-imm-look-lyrics.lm-imm-art-lyrics .lm-imm-stage { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 6vh 10vw 20vh; }
+.lm-imm-look-lyrics.lm-imm-art-lyrics .lm-imm-left { display: none; }
+.lm-imm-look-lyrics .lm-imm-lyrics { width: min(1100px, 80vw); height: 70vh; }
+.lm-imm-look-lyrics .lm-imm-line { text-align: center; transform-origin: 50% 50%; justify-items: center; }
+.lm-imm-look-lyrics .lm-imm-line-text { font-size: clamp(26px, 3.8vw, 60px); }
+.lm-imm-look-lyrics .lm-imm-scrim { background: radial-gradient(closest-side, transparent 30%, var(--imm-scrim) 150%); }
+
+/* -- Cover only: one large cover and the title under it (Cover and lyrics without lyrics). */
+.lm-imm-look-cover .lm-imm-art { width: min(58vh, 48vw); height: min(58vh, 48vw); }
+.lm-imm-look-cover .lm-imm-title { font-size: clamp(26px, 3.6vw, 52px); }
+
+@media (max-width: 900px) {
+  .lm-imm-look-picture .lm-imm-stage { grid-template-columns: minmax(0, 1fr); }
+  .lm-imm-song-text { display: none; }
+}

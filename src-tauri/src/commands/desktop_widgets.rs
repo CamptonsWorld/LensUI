@@ -9,8 +9,11 @@
 //! - shown or hidden: hidden while a fullscreen app or an anti-cheat protected game is in front;
 //! - click-through: the window takes the pointer only over a widget the page reported (or while a
 //!   drag, a menu or edit mode holds it);
-//! - stacking: at the bottom, above the desktop when the desktop itself is in front (Win+D), in
-//!   front only in edit mode;
+//! - stacking: at the bottom, just above the desktop window when the desktop itself is in front
+//!   (Win+D, or a click on the bare desktop), in front only in edit mode. Never `HWND_TOP` outside
+//!   edit mode: a click on the bare desktop leaves every app window where it was, and lifting the
+//!   host to the top drew the desktop row over them (2026-12-08, Campton: "the desktop button
+//!   showing over certain windows");
 //! - placement: the work area of Lens's monitor, checked every 2 s with `place::place_window` (one
 //!   checked `SetWindowPos`, placed again when a DPI change resized it on the way), which also puts
 //!   the window back after Explorer restarts or a monitor changes;
@@ -226,11 +229,11 @@ fn set_edit(app: &AppHandle, on: bool, why: &str) {
             let _ = crate::app::place::set_click_through(&w, false);
             platform::set_activatable(&w, true);
             platform::show_noactivate(&w);
-            platform::z(&w, ZPlace::Front);
+            platform::z(&w, ZPlace::Front, 0);
             let _ = w.set_focus();
         } else {
             platform::set_activatable(&w, false);
-            platform::z(&w, ZPlace::Bottom);
+            platform::z(&w, ZPlace::Bottom, 0);
         }
     }
 }
@@ -375,6 +378,8 @@ fn run_host(app: &AppHandle) {
     let mut last_cover: Option<Instant> = None;
     let mut last_z: Option<Instant> = None;
     let mut desktop_front = false;
+    // The desktop window in front (Progman or WorkerW), so the host can sit right above it.
+    let mut desktop_hwnd: isize = 0;
     let mut held_fg = false;
     let mut away_since: Option<Instant> = None;
     let mut pointer_over: Option<bool> = None;
@@ -412,7 +417,13 @@ fn run_host(app: &AppHandle) {
             last_facts = Some(Instant::now());
             let (fullscreen_front, protected_front, desktop, ours) = platform::front_facts(&win);
             let facts = dw::HostFacts { on: true, fullscreen_front, protected_front, editing };
-            desktop_front = desktop;
+            let desktop_now = desktop.unwrap_or(0);
+            if desktop_now != desktop_hwnd {
+                // Another desktop window came forward (Win+D raises a WorkerW): stack again.
+                z_now = None;
+            }
+            desktop_front = desktop.is_some();
+            desktop_hwnd = desktop_now;
             // Edit mode ends when the person has gone to another app.
             if editing {
                 if ours {
@@ -457,8 +468,8 @@ fn run_host(app: &AppHandle) {
             let editing = EDITING.load(Ordering::SeqCst);
             // Stacking: re-asserted every 3 s too (Explorer restarting re-stacks the desktop).
             let want_z = dw::z_place(editing, desktop_front);
-            if Some(want_z) != z_now || (want_z == ZPlace::Bottom && due(&last_z, Duration::from_secs(3))) {
-                platform::z(&win, want_z);
+            if Some(want_z) != z_now || (want_z != ZPlace::Front && due(&last_z, Duration::from_secs(3))) {
+                platform::z(&win, want_z, desktop_hwnd);
                 z_now = Some(want_z);
                 last_z = Some(Instant::now());
             }
@@ -511,9 +522,9 @@ mod platform {
     use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
     use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, SetWindowLongPtrW, SetWindowPos,
-        ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_BOTTOM, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW,
-        WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, SetWindowLongPtrW,
+        SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        SW_SHOWNOACTIVATE, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     };
 
     fn hwnd(w: &tauri::WebviewWindow) -> Option<HWND> {
@@ -552,11 +563,29 @@ mod platform {
         }
     }
 
-    pub fn z(w: &tauri::WebviewWindow, place: ZPlace) {
+    /// The window to insert the host after so it sits directly above `desktop` and below every
+    /// window that is already above it. `HWND_TOP` only when nothing ordinary is above the desktop
+    /// (Win+D raised it to the top of the non-topmost windows): inserting after a topmost window
+    /// would make the host topmost too.
+    unsafe fn above_desktop(host: HWND, desktop: HWND) -> HWND {
+        let mut above = GetWindow(desktop, GW_HWNDPREV).ok().filter(|p| !p.0.is_null());
+        if above == Some(host) {
+            above = GetWindow(host, GW_HWNDPREV).ok().filter(|p| !p.0.is_null());
+        }
+        match above {
+            Some(p) if (GetWindowLongW(p, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0) == 0 => p,
+            _ => HWND_TOP,
+        }
+    }
+
+    /// Stacks the host. `desktop` is the desktop window in front (0 when it isn't).
+    pub fn z(w: &tauri::WebviewWindow, place: ZPlace, desktop: isize) {
         let Some(h) = hwnd(w) else { return };
         let after = match place {
             ZPlace::Bottom => HWND_BOTTOM,
-            ZPlace::AboveDesktop | ZPlace::Front => HWND_TOP,
+            ZPlace::AboveDesktop if desktop != 0 => unsafe { above_desktop(h, HWND(desktop as *mut c_void)) },
+            ZPlace::AboveDesktop => HWND_BOTTOM,
+            ZPlace::Front => HWND_TOP,
         };
         unsafe {
             let _ = SetWindowPos(h, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
@@ -585,22 +614,23 @@ mod platform {
         }
     }
 
-    /// (fullscreen app in front, protected game in front, the desktop is in front, the host is in front)
-    pub fn front_facts(w: &tauri::WebviewWindow) -> (bool, bool, bool, bool) {
+    /// (fullscreen app in front, protected game in front, the desktop window when it is in front,
+    /// the host is in front)
+    pub fn front_facts(w: &tauri::WebviewWindow) -> (bool, bool, Option<isize>, bool) {
         unsafe {
             let fg = GetForegroundWindow();
             if fg.0.is_null() {
-                return (false, false, false, false);
+                return (false, false, None, false);
             }
             let ours = hwnd(w).map(|h| h == fg).unwrap_or(false);
             let class = class_of(fg);
             if crate::magic_waves::desktop_widgets::is_desktop_class(&class) {
-                return (false, false, true, false);
+                return (false, false, Some(fg.0 as isize), false);
             }
             let mut pid = 0u32;
             GetWindowThreadProcessId(fg, Some(&mut pid));
             if pid == std::process::id() || pid == 0 {
-                return (false, false, false, ours);
+                return (false, false, None, ours);
             }
             let protected = exe_of(pid).map(|p| crate::win_rules::is_anti_cheat_process(&p.to_lowercase())).unwrap_or(false);
             let d3d = matches!(SHQueryUserNotificationState(), Ok(s) if s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE);
@@ -619,7 +649,7 @@ mod platform {
                     }
                 }
             }
-            (fullscreen, protected, false, ours)
+            (fullscreen, protected, None, ours)
         }
     }
 }
@@ -634,12 +664,12 @@ mod platform {
     pub fn show_noactivate(w: &tauri::WebviewWindow) {
         crate::app::place::show_window(w);
     }
-    pub fn z(_w: &tauri::WebviewWindow, _p: ZPlace) {}
+    pub fn z(_w: &tauri::WebviewWindow, _p: ZPlace, _desktop: isize) {}
     pub fn cursor() -> Option<(i32, i32)> {
         None
     }
-    pub fn front_facts(_w: &tauri::WebviewWindow) -> (bool, bool, bool, bool) {
-        (false, false, false, false)
+    pub fn front_facts(_w: &tauri::WebviewWindow) -> (bool, bool, Option<isize>, bool) {
+        (false, false, None, false)
     }
 }
 

@@ -234,7 +234,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
           case "save": {
             const r = await snipExport({ id: info.id, png: png(), action: id, ocrText, title: info.sourceTitle || undefined });
             markDone(id);
-            flash(r.path && id === "save" ? `Saved — ${r.path}` : r.message);
+            flash(r.path && id === "save" ? `Saved as ${r.path.split(/[\\/]/).pop()}` : r.message);
             break;
           }
           case "pin":

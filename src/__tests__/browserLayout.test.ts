@@ -2,7 +2,7 @@
 // default look untouched (docs/plans/browser-layouts.md).
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type Appearance } from "../browser/api";
-import { addressInPane, applyPreset, DEFAULT_LAYOUT, frameBox, frameVars, layoutOf, matchingPreset, PRESETS, setLayout } from "../browser/layout";
+import { addressInPane, applyPreset, DEFAULT_LAYOUT, frameBox, frameVars, layoutOf, matchingPreset, PANE_ADDRESS_MIN, paneWidth, PRESETS, setLayout } from "../browser/layout";
 import { buttonsHost } from "../browser/windowFrame";
 
 const base: Appearance = { ...DEFAULT_APPEARANCE };
@@ -74,5 +74,25 @@ describe("layout model", () => {
     // A square corner inside a radius-r curve clears it at r(1 - 1/√2) ≈ 0.29r, plus the 1 px border.
     expect(f.inset).toBeGreaterThanOrEqual(1 + 10 * (1 - Math.SQRT1_2));
     expect(frameBox({ ...DEFAULT_LAYOUT, pageFrame: true, frameRadius: 0 })!.inset).toBe(1);
+  });
+});
+
+describe("the address in the pane", () => {
+  test("the pane never squeezes the address below the Search anything box it replaces", () => {
+    expect(paneWidth(DEFAULT_SIDEBAR.width, true)).toBe(PANE_ADDRESS_MIN);
+    expect(paneWidth(200, true)).toBe(PANE_ADDRESS_MIN);
+    expect(paneWidth(400, true)).toBe(400);
+  });
+  test("without the address the saved width stands", () => {
+    expect(paneWidth(200, false)).toBe(200);
+    expect(paneWidth(DEFAULT_SIDEBAR.width, false)).toBe(DEFAULT_SIDEBAR.width);
+  });
+});
+
+describe("pinned side", () => {
+  test("pinned tabs sit at the start of the row unless you pick the end", () => {
+    expect(layoutOf(base).pinSide).toBe("start");
+    expect(layoutOf({ layout: { pinSide: "end" } as never }).pinSide).toBe("end");
+    expect(layoutOf({ layout: { pinSide: "middle" } as never }).pinSide).toBe("start");
   });
 });

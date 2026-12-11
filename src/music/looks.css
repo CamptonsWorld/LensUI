@@ -1,0 +1,35 @@
+/* Every rule starts with `:root`: the built app may load this sheet before music.css (see musicAlign.css). */
+/* Lens Music's appearance (looks.ts, Settings › Music › Appearance, 2026-12-09). The default look
+   sets no attribute, so none of this applies to it. Text stays light on every background: each one
+   is a dark surface (the theme one is the accent mixed into near-black). */
+
+/* Background */
+:root .lm-np[data-bg] .lm-backdrop-art { display: none; }
+:root .lm-np[data-bg="theme"] .lm-backdrop { background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--lens-accent-ui, #7c6cff) 26%, #0b0b0f) 0%, #0b0b0f 70%); }
+:root .lm-np[data-bg="theme"] .lm-hero-wash { background: linear-gradient(180deg, color-mix(in srgb, var(--lens-accent-ui, #7c6cff) 34%, #0d0d11) 0%, #0d0d11 70%); }
+:root .lm-np[data-bg="plain"] .lm-backdrop { background: #0c0c0f; }
+:root .lm-np[data-bg="plain"] .lm-backdrop::after { display: none; }
+:root .lm-np[data-bg="plain"] .lm-hero-wash { background: #111115; }
+:root .lm-np[data-bg="plain"] .lm-dither { display: none; }
+
+/* Size of everything in the window */
+:root .lm-np[data-size="small"] { zoom: 0.9; }
+:root .lm-np[data-size="large"] { zoom: 1.12; }
+
+/* Type */
+:root .lm-np[data-font="system"] { --lm-display: var(--lm-text); }
+:root .lm-np[data-font="rounded"] { --lm-text: var(--lm-display); }
+
+/* Cover corners */
+:root .lm-np.lm-np[data-cover="square"] :is(.lm-art, .lm-row-art, .lm-q-art, .lm-bar-art, .lm-lib-cover:not(.is-round), .lm-sug-art:not(.is-round), .lm-pl-thumb, .lm-pl-cover, .lm-pl-cover-img) { border-radius: 2px; }
+:root .lm-np.lm-np[data-cover="round"] :is(.lm-art, .lm-row-art, .lm-q-art, .lm-bar-art, .lm-lib-cover, .lm-sug-art, .lm-pl-thumb, .lm-pl-cover, .lm-pl-cover-img) { border-radius: 50%; }
+
+/* Song rows */
+:root .lm-np.lm-np[data-rows="compact"] .lm-row { min-height: 34px; }
+:root .lm-np[data-rows="compact"] .lm-row .lm-row-art { width: 28px; height: 28px; }
+:root .lm-np[data-rows="compact"]:not(.lm-mode-compact) .lm-list-rows, :root .lm-np[data-rows="compact"] .lm-lib-rows { gap: 2px; }
+:root .lm-np[data-rows="compact"] .lm-q-art { width: 34px; height: 34px; }
+
+/* Settings › Music › Appearance rows (MusicSettingsExtras.tsx). */
+:root .lm-look-row { display: grid; gap: 4px; margin-top: 14px; }
+:root .lm-look-row .cc-chip-grid { margin-top: 4px; }

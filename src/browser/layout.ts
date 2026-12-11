@@ -38,6 +38,9 @@ export interface LayoutPrefs {
   /** Where pinned tabs sit with side tabs and a tab row: as icons at the start of the row (default,
    *  2026-12-07, Campton) or at the top of the pane. Tabs on top always keep them in the strip. */
   pins: "row" | "pane";
+  /** Which end of the tab row pinned tabs sit at: the start (default) or the end (2026-12-09,
+   *  Campton: "pinned can be on one side or the other"). */
+  pinSide: "start" | "end";
   /** Shows every control in Make it yours. */
   advanced: boolean;
 }
@@ -63,6 +66,7 @@ export const DEFAULT_LAYOUT: LayoutPrefs = {
   badge: "you",
   badgeLabel: "space",
   pins: "row",
+  pinSide: "start",
   advanced: false,
 };
 
@@ -93,6 +97,7 @@ export function layoutOf(a: Pick<Appearance, "layout"> | null | undefined): Layo
     badge: l.badge === "lens" ? "lens" : "you",
     badgeLabel: l.badgeLabel === "name" || l.badgeLabel === "none" ? l.badgeLabel : "space",
     pins: l.pins === "pane" ? "pane" : "row",
+    pinSide: l.pinSide === "end" ? "end" : "start",
     advanced: bool(l.advanced, d.advanced),
   };
 }
@@ -193,6 +198,18 @@ export function setLayout(a: Appearance, patch: Partial<LayoutPrefs>): Appearanc
 /** The address and keys move into the pane: only with the full pane on show, tabs vertical. */
 export function addressInPane(a: Appearance, o: { sideOpen: boolean; horizontal: boolean; stack: boolean }): boolean {
   return layoutOf(a).addressInSidebar && o.sideOpen && !o.horizontal && !o.stack;
+}
+
+/** The narrowest the pane gets while it holds the address, keys and window buttons (logical px). */
+export const PANE_ADDRESS_MIN = 300;
+
+/**
+ * The pane's drawn width: the saved width, but never so narrow that the address squeezes below the
+ * Search anything box it replaces (2026-12-08, Campton: "too squashed"). The saved width is kept, so
+ * turning the address back off returns the pane to it.
+ */
+export function paneWidth(width: number, addressInPane: boolean): number {
+  return addressInPane ? Math.max(width, PANE_ADDRESS_MIN) : width;
 }
 
 /**

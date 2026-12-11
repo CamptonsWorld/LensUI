@@ -1,6 +1,7 @@
-// Lens Browser's own colours and styles (Make it yours › Colours and style): any surface colour,
-// flat or raised keys, line weight. Missing fields keep the theme's own look. Pure; tested in
-// src/__tests__/browserLook.test.ts. Plan: docs/plans/browser-layouts.md.
+// Lens Browser's own colours and styles (Appearance › Colours): any surface colour, flat or raised
+// keys, line weight. Missing fields keep the theme's own look. What each colour paints is worked
+// out in palette.ts. Pure; tested in src/__tests__/browserLook.test.ts and browserPalette.test.ts.
+// Plans: docs/plans/browser-layouts.md, docs/plans/browser-appearance.md.
 import type { Appearance } from "./api";
 
 export type ColorKey = "frame" | "page" | "raised" | "text" | "quiet" | "lines";
@@ -39,7 +40,6 @@ export function lookOf(a: Pick<Appearance, "look"> | null | undefined): LookPref
   };
 }
 
-/** CSS variables for your colours (written on the browser root). */
 /** Contrast ratio of two #rrggbb colours (WCAG), or null when either isn't one. */
 export function contrast(a: string, b: string): number | null {
   const lum = (h: string) => {
@@ -57,32 +57,8 @@ export function contrast(a: string, b: string): number | null {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** Text and quiet text below this on the page colour would be hard to read, so they're left out. */
+/** Text and quiet text below this on the frame, a card or a page would be hard to read, so they're left out (palette.ts). */
 export const MIN_TEXT_CONTRAST = 3;
-
-export function lookVars(l: LookPrefs): Record<string, string> {
-  const out: Record<string, string> = {};
-  const c = l.colors;
-  for (const k of COLOR_KEYS) {
-    const v = c[k.id];
-    if (!v) continue;
-    // Words you can't read would hide the very control that undoes them: keep the theme's.
-    if ((k.id === "text" || k.id === "quiet") && c.page) {
-      const r = contrast(v, c.page);
-      if (r !== null && r < MIN_TEXT_CONTRAST) continue;
-    }
-    if (k.id === "lines") {
-      // The Lines style decides first: none hides them, bold colours the strong line instead.
-      if (l.borders === "none") continue;
-      if (l.borders === "bold") {
-        out["--lens-border-strong"] = v;
-        continue;
-      }
-    }
-    out[k.token] = v;
-  }
-  return out;
-}
 
 /** Root classes for the key and line styles ("" for the default look). */
 export function lookClasses(l: LookPrefs): string {

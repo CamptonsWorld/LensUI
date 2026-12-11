@@ -65,6 +65,19 @@ const fakePc = (scenario) => {
         this.push({ t: "windows", list: windows });
       }
       if (m.t === "list") this.push({ t: "windows", list: windows });
+      if (m.t === "agents") {
+        const now = Date.now();
+        this.push({
+          t: "agents",
+          waiting: [{ id: "q1", client: "Claude", at: now - 20000, text: "Move 14 screenshots from Desktop into Pictures\\Screenshots." }],
+          running: [{ id: "r1", goal: "Sum up this week's downloads" }],
+          recent: [
+            { client: "TribeCode", tool: "open_app", outcome: "approved", ts: now - 300000 },
+            { client: "ai", tool: "snap_window", outcome: "ok", ts: now - 1500000 },
+            { client: "Claude", tool: "close_window", outcome: "declined", ok: false, ts: now - 3600000 },
+          ],
+        });
+      }
     }
     close() {}
   }
@@ -85,6 +98,9 @@ const shots = [
   { name: "09-pairing", tab: "pad", unpaired: true },
   { name: "10-settings", tab: "pad", toured: true, sheet: true },
   { name: "11-limited", tab: "pad", toured: true, level: "remote" },
+  { name: "12-desk", tab: "desk", toured: true },
+  { name: "13-chat", tab: "chat", toured: true },
+  { name: "14-agents", tab: "agents", toured: true },
 ];
 for (const s of shots) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

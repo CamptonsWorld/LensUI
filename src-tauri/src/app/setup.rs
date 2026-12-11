@@ -38,7 +38,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
 pub(crate) fn apply_win11_obsidian_backdrop(_window: &tauri::WebviewWindow, _acrylic: bool) {}
 
 /// Surfaces that may be marked `"create": false` in tauri.conf.json and built on first use.
-pub(crate) const LAZY_LABELS: [&str; 19] = [
+pub(crate) const LAZY_LABELS: [&str; 20] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
@@ -56,6 +56,8 @@ pub(crate) const LAZY_LABELS: [&str; 19] = [
     "petmaker",
     "petchat",
     "petlab",
+    // Feature setups (camera gestures, voice): full screen, built the first time one opens.
+    "featuresetup",
     // Built at start-up only when their feature is on (performance pass, docs/plans/performance.md):
     // the voice HUD and conversation panel with voice on, the rest on first use.
     "voicehud",
@@ -68,8 +70,8 @@ pub(crate) const LAZY_LABELS: [&str; 19] = [
 /// Lazy windows never built at start-up, only when first opened: Lens Command and Cleaner, the
 /// tester hub, Lens Studio and the three pet windows (most people never open the Pet maker or
 /// the Pet lab, and a pet's chat opens on its first talk).
-const FIRST_USE_ONLY: [&str; 10] =
-    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "approval", "nowplaying", "apps"];
+const FIRST_USE_ONLY: [&str; 11] =
+    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "approval", "nowplaying", "apps", "featuresetup"];
 
 /// The voice HUD and conversation panel: needed only while voice is on.
 const VOICE_WINDOWS: [&str; 2] = ["voicehud", "conversation"];
@@ -100,8 +102,8 @@ const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
 /// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
 /// shows them without building them), and windows that a loop of their own keeps (desktop
 /// widgets, the lyrics line, the gestures camera).
-const REAPABLE: [&str; 13] = [
-    "cleaner", "setup", "testerhub", "studio", "petmaker", "petchat", "petlab",
+const REAPABLE: [&str; 14] = [
+    "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab",
     "approval", "nowplaying", "apps", "tour", "arcade",
     // Only while the Edge Shelf is off (turning it on builds it again).
     "edgeshelf",
@@ -234,11 +236,36 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
     }
 }
 
+/// Lens Music is a transparent, shadowless window whose page draws its own 8 px rounded edge.
+/// Windows 11 rounds the window itself to the same 8 px, so nothing square (a light wedge at the
+/// corners) can show outside the page's edge, and the web view paints no background of its own.
+/// Maximised or full screen, Windows squares the corners again by itself (docs/MUSIC.md §2).
+fn round_music_window(win: &tauri::WebviewWindow) {
+    let _ = win.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+    #[cfg(windows)]
+    if let Ok(raw) = win.fast_hwnd() {
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+        let corner = DWMWCP_ROUND;
+        // SAFETY: a live window handle and the attribute's own 4-byte value.
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                raw,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &corner as *const _ as *const _,
+                std::mem::size_of_val(&corner) as u32,
+            );
+        }
+    }
+}
+
 /// What position_dock_and_bars does for a surface at startup, for one freshly built window.
 pub(crate) fn first_open_setup(app: &AppHandle, label: &str, win: &tauri::WebviewWindow) {
     // Launcher and Overview never had the native backdrop applied; keep them as they were.
     if label != "launcher" && label != "overview" {
         apply_win11_obsidian_backdrop(win, true);
+    }
+    if label == "nowplaying" {
+        round_music_window(win);
     }
     let Some(state) = app.try_state::<AppState>() else {
         return;
@@ -434,12 +461,6 @@ fn build_lazy_windows(handle: &AppHandle, labels: &[&'static str]) {
     // An update swap: the old Lens steps aside when this one takes over the desktop
     // (app::loadguard reveal signals it), not before.
     crate::source_update::catch_up_after_swap();
-    // Frameless windows that sit on the desktop never get a Windows title bar painted on them.
-    for (label, win) in handle.webview_windows() {
-        if matches!(label.as_str(), "dock" | "topbar" | "deskwidgets" | "desktopfolder") || label.starts_with("topbar-") {
-            crate::app::place::guard_caption(&win);
-        }
-    }
     if all_built {
         eprintln!("[Lens UI] Start-up windows built.");
     } else {

@@ -1214,6 +1214,47 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Desktop layouts (src/themeux/LayoutPicker.tsx): six miniatures, three a row. */
+.tux-layouts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@container (max-width: 520px) {
+  .tux-layouts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.tux-layout {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgb(var(--lens-ink) / 0.03);
+  color: var(--lens-fg);
+  text-align: center;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.tux-layout:hover {
+  background: rgb(var(--lens-ink) / 0.07);
+}
+.tux-layout.active {
+  border-color: color-mix(in srgb, var(--lens-accent-ui) 55%, rgb(var(--lens-ink) / 0.16));
+  background: rgb(var(--lens-ink) / 0.08);
+}
+.tux-layout:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+.tux-layout-mini {
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 4px;
+}
+
 .tux-dock-preset {
   display: grid;
   gap: 4px;
@@ -1650,7 +1691,7 @@
   line-height: 15px;
   color: var(--lens-fg-secondary);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1850,3 +1891,9 @@
 .cc-num { font-variant-numeric: tabular-nums; }
 .cc-btn-row { display: inline-flex; gap: 8px; flex: none; }
 .cc-rules { display: grid; gap: 6px; margin-top: 6px; }
+/* Settings › AI: TribeCode's address row, and the honest line under a saved integration. */
+.cc-agents-tribe { display: flex; align-items: center; gap: 8px; }
+.cc-agents-tribe .cc-input { flex: 1; font-size: 11.5px; padding: 5px 9px; }
+.cc-agents-tribe .cc-btn, .cc-agents-tribe .cc-chip { padding: 5px 10px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; }
+.cc-agents-error { font-size: 11px; color: var(--lens-danger); }
+.cc-agents-note { font-size: 10.5px; color: var(--lens-fg-secondary); margin-top: 2px; }

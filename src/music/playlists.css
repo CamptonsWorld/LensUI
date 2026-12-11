@@ -1,0 +1,63 @@
+/* Every rule starts with `:root`: the built app may load this sheet before music.css (see musicAlign.css). */
+/* Lens playlists and folders (PlaylistViews.tsx, 2026-12-09). Same rows, pills and menus as the rest
+   of Lens Music; only the playlist page's header and the left pane's list are new. */
+
+/* ---- Left pane */
+:root .lm-np .lm-pl-head { display: flex; align-items: center; justify-content: space-between; }
+:root .lm-np .lm-pl-add { width: 24px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--lm-ink-2); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-pl-add:hover, :root .lm-np .lm-pl-add[aria-expanded="true"] { background: rgb(255 255 255 / 0.1); color: var(--lm-ink); }
+:root .lm-np .lm-pl-add:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+:root .lm-np .lm-pl-head .lm-menu, :root .lm-np .lm-pl-menu { right: 0; left: auto; min-width: 160px; max-width: calc(var(--lm-rail-w, 196px) - 20px); z-index: 30; }
+:root .lm-np .lm-pl-item > .lm-pl-menu, :root .lm-np .lm-pl-folder > .lm-pl-menu { left: 0; right: 0; top: 100%; max-width: none; }
+:root .lm-np .lm-pl-item, :root .lm-np .lm-pl-folder { position: relative; display: flex; flex-direction: column; }
+:root .lm-np .lm-pl-item > .lm-nav-item, :root .lm-np .lm-pl-folder > .lm-nav-item { width: 100%; }
+:root .lm-np .lm-pl-item.is-nested > .lm-nav-item { padding-left: 26px; }
+:root .lm-np .lm-pl-thumb { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 5px; object-fit: cover; display: inline-grid; place-items: center; overflow: hidden; }
+:root .lm-np .lm-pl-thumb.lm-pl-mosaic { display: grid; grid-template-columns: 1fr 1fr; }
+:root .lm-np .lm-pl-thumb.lm-pl-mosaic img, :root .lm-np .lm-pl-cover-img.lm-pl-mosaic img { width: 100%; height: 100%; object-fit: cover; }
+:root .lm-np .lm-pl-thumb-add { border: 1px dashed rgb(255 255 255 / 0.3); color: var(--lm-ink-2); }
+:root .lm-np .lm-pl-item.is-over > .lm-nav-item, :root .lm-np .lm-pl-folder.is-over > .lm-nav-item { background: color-mix(in srgb, var(--lens-accent-ui) 22%, transparent); box-shadow: inset 0 0 0 1px var(--lens-accent-ui); }
+:root .lm-np .lm-pl-item.is-flash > .lm-nav-item { animation: lm-pl-flash 1.1s var(--lens-ease-out, ease-out); }
+@keyframes lm-pl-flash { 0% { background: color-mix(in srgb, var(--lens-accent-ui) 35%, transparent); } 100% { background: transparent; } }
+:root .lm-np .lm-pl-hint { padding: 2px 10px 6px 34px; font-size: 11.5px; color: var(--lm-ink-3); }
+:root .lm-np .lm-nav-item.is-editing { cursor: default; }
+:root .lm-np .lm-pl-rename { flex: 1 1 auto; min-width: 0; height: 24px; padding: 0 6px; border: 1px solid var(--lens-accent-ui); border-radius: 6px; background: rgb(0 0 0 / 0.35); color: var(--lm-ink); font: inherit; outline: none; }
+:root .lm-np .lm-pl-undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 4px 0; padding: 6px 10px; border-radius: 9px; background: rgb(255 255 255 / 0.08); font-size: 12px; color: var(--lm-ink-2); }
+:root .lm-np .lm-menu-label { padding: 6px 12px 2px; font-size: 11px; font-weight: 700; color: var(--lm-ink-3); }
+:root .lm-np .lm-menu button { display: flex; align-items: center; gap: 10px; }
+:root .lm-np .lm-menu button:disabled { opacity: 0.55; cursor: default; }
+:root .lm-np .lm-menu-note { margin-left: auto; font-size: 11px; color: var(--lm-ink-3); }
+:root .lm-np .lm-menu .is-danger { color: #ff8a80; }
+
+/* ---- The playlist's page */
+:root .lm-np .lm-pl-top { display: flex; align-items: flex-end; gap: 28px; padding: 8px 32px 20px; flex: 0 0 auto; }
+:root .lm-np .lm-pl-cover { position: relative; flex: 0 0 auto; width: clamp(150px, 17vw, 220px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: rgb(255 255 255 / 0.06); cursor: pointer; box-shadow: 0 20px 44px rgb(0 0 0 / 0.5); }
+:root .lm-np .lm-pl-cover-img { width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; }
+:root .lm-np .lm-pl-cover-img.lm-pl-mosaic { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+:root .lm-np .lm-pl-cover-img.lm-cover-none svg { width: 44px; height: 44px; opacity: 0.4; }
+:root .lm-np .lm-pl-cover-cta { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 13px; font-weight: 700; opacity: 0; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-pl-cover:hover .lm-pl-cover-cta, :root .lm-np .lm-pl-cover:focus-visible .lm-pl-cover-cta { opacity: 1; }
+:root .lm-np .lm-pl-cover:has(.lm-cover-none) .lm-pl-cover-cta { opacity: 1; background: transparent; color: var(--lm-ink-2); }
+:root .lm-np .lm-pl-cover:has(.lm-cover-none) .lm-pl-cover-img { visibility: hidden; }
+:root .lm-np .lm-pl-cover:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 3px; }
+:root .lm-np .lm-pl-text { min-width: 0; flex: 1 1 auto; display: grid; gap: 8px; }
+:root .lm-np .lm-pl-kind { font-size: 12px; font-weight: 700; color: var(--lm-ink-2); }
+:root .lm-np .lm-pl-title { margin: 0; }
+:root .lm-np .lm-pl-title-btn { max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px; }
+:root .lm-np .lm-pl-title-btn:hover { background: rgb(255 255 255 / 0.06); }
+:root .lm-np .lm-pl-title-btn:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+:root .lm-np .lm-pl-title-input { width: 100%; margin: 0; padding: 0 6px; border: 1px solid var(--lens-accent-ui); border-radius: 8px; background: rgb(0 0 0 / 0.3); color: var(--lm-ink); outline: none; }
+:root .lm-np .lm-pl-meta { font-size: 13px; font-weight: 600; color: var(--lm-ink-2); }
+:root .lm-np .lm-pl .lm-actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+:root .lm-np .lm-pl-note { font-size: 12.5px; line-height: 1.45; color: var(--lm-ink-2); }
+
+:root .lm-np:not(.lm-mode-compact) .lm-pl .lm-row.lm-pl-row { grid-template-columns: 14px 24px 40px minmax(0, 1.4fr) minmax(0, 1fr) 52px 32px 32px; cursor: grab; }
+:root .lm-np:not(.lm-mode-compact) .lm-pl .lm-row.lm-pl-row.is-dragging { opacity: 0.45; }
+:root .lm-np .lm-pl-grip { color: var(--lm-ink-3); display: inline-grid; place-items: center; }
+:root .lm-np .lm-pl-find { margin: 18px 4px 8px; display: grid; gap: 10px; }
+:root .lm-np .lm-pl-find-head { font-family: var(--lm-display); font-size: 17px; font-weight: 800; }
+:root .lm-np .lm-pl-search { max-width: 420px; }
+:root .lm-np:not(.lm-mode-compact) .lm-pl .lm-row.lm-pl-pick { grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) auto; }
+:root .lm-np .lm-pl-add-btn { display: inline-flex; align-items: center; gap: 5px; }
+@media (prefers-reduced-motion: reduce) { :root .lm-np .lm-pl-item.is-flash > .lm-nav-item { animation: none; } }
+:root .lm-np .lm-pl-note .lm-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; color: var(--lm-ink); }

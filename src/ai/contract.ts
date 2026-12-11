@@ -61,7 +61,7 @@ export interface AiConfig {
 
 export type AgentSkinId = "matte" | "workroom";
 
-export type ClaudeVia = "key" | "app" | "code";
+export type ClaudeVia = "key" | "app" | "code" | "plan";
 
 /** One of the other cloud AIs Lens Magic can use with your own key (`ai_cloud_presets`). */
 export interface CloudPreset {
@@ -78,7 +78,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   privacy: "local_only",
   allow_tools: true,
   claude_model: "claude-sonnet-5-5",
-  max_tokens: 1024,
+  max_tokens: 4096,
   local_endpoint: "",
   local_model: "",
   local_allowed_hosts: [],
@@ -121,6 +121,9 @@ export interface AiRequest {
   /** How this ask reaches Claude, over the saved route. Lens Browser passes "key" so a Claude
    *  answer comes back in the page (src/browser/hookups.ts). */
   claude_via?: ClaudeVia;
+  /** Room for a longer answer on this ask: Lens uses at least this many tokens (64 to 16,000),
+   *  never fewer than the saved setting. Lens Browser's chat asks for 8,192 so code isn't cut off. */
+  max_tokens?: number;
 }
 
 export interface Intent {

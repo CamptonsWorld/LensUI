@@ -2,7 +2,8 @@
 // (docs/plans/browser-layouts.md).
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_APPEARANCE, type Appearance } from "../browser/api";
-import { contrast, DEFAULT_LOOK, lookClasses, lookOf, lookVars } from "../browser/look";
+import { contrast, DEFAULT_LOOK, lookClasses, lookOf } from "../browser/look";
+import { browserPalette } from "../browser/palette";
 import { browserFromPart, browserPart } from "../browser/lookFile";
 import { applyPreset, layoutOf } from "../browser/layout";
 import { DEFAULT_SIDEBAR } from "../browser/api";
@@ -13,13 +14,13 @@ import type { LensConfig } from "../types/lens";
 describe("browser look", () => {
   test("nothing set keeps the theme's own look", () => {
     expect(lookOf(DEFAULT_APPEARANCE)).toEqual(DEFAULT_LOOK);
-    expect(lookVars(DEFAULT_LOOK)).toEqual({});
+    expect(browserPalette(DEFAULT_APPEARANCE).vars).toEqual({});
     expect(lookClasses(DEFAULT_LOOK)).toBe("");
   });
   test("only real colours for known surfaces get through", () => {
     const l = lookOf({ look: { colors: { frame: "#112233", page: "red", bogus: "#000000" } as never, keys: "wobbly" as never, borders: "bold" } });
     expect(l.colors).toEqual({ frame: "#112233" });
-    expect(lookVars(l)).toEqual({ "--lb-plate": "#112233" });
+    expect(browserPalette({ scheme: "auto", look: l }).vars["--lb-plate"]).toBe("#112233");
     expect(l.keys).toBe("raised");
     expect(lookClasses({ ...l, keys: "flat" })).toBe(" lb-keys-flat lb-borders-bold");
   });
@@ -81,17 +82,16 @@ describe("theme files carry a Dock and a browser look", () => {
 
 describe("look colours stay readable (Fable pass)", () => {
   test("text too close to the page colour is left out, readable text stays", () => {
-    const base = lookOf({ look: { colors: { page: "#101010", text: "#141414" } } } as never);
-    expect(lookVars(base)["--lens-fg"]).toBeUndefined();
-    const ok = lookOf({ look: { colors: { page: "#101010", text: "#f0f0f0" } } } as never);
-    expect(lookVars(ok)["--lens-fg"]).toBe("#f0f0f0");
+    const vars = (look: unknown) => browserPalette({ scheme: "auto", look } as never).vars;
+    expect(vars({ colors: { page: "#101010", text: "#141414" } })["--lens-fg"]).toBeUndefined();
+    expect(vars({ colors: { page: "#101010", text: "#f0f0f0" } })["--lens-fg"]).toBe("#f0f0f0");
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
   });
   test("the Lines style wins over a Lines colour", () => {
-    const none = lookOf({ look: { colors: { lines: "#ff0000" }, borders: "none" } } as never);
-    expect(lookVars(none)["--lens-border"]).toBeUndefined();
-    const bold = lookOf({ look: { colors: { lines: "#ff0000" }, borders: "bold" } } as never);
-    expect(lookVars(bold)["--lens-border-strong"]).toBe("#ff0000");
-    expect(lookVars(bold)["--lens-border"]).toBeUndefined();
+    const vars = (look: unknown) => browserPalette({ scheme: "auto", look } as never).vars;
+    expect(vars({ colors: { lines: "#ff0000" }, borders: "none" })["--lens-border"]).toBeUndefined();
+    const bold = vars({ colors: { lines: "#ff0000" }, borders: "bold" });
+    expect(bold["--lens-border-strong"]).toBe("#ff0000");
+    expect(bold["--lens-border"]).toBeUndefined();
   });
 });

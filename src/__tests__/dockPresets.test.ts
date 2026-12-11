@@ -20,13 +20,15 @@ describe("Dock quick looks", () => {
     const c = sampleConfig();
     const next = applyDockPreset(c, "glass");
     expect(next.dock.style).toBe("floating");
-    expect(next.dock.finish).toBe("frost");
+    expect(next.dock.finish).toBe("liquid");
     expect(next.dock.edge).toBe("none");
     expect(next.dock.position).toBe(c.dock.position);
     expect(next.dock.autoHide).toBe(c.dock.autoHide);
     expect(next.topBar).toEqual(c.topBar);
     expect(activeDockPreset(next)).toBe("glass");
     expect(activeDockPreset({ ...next, dock: { ...next.dock, finish: "grove" } })).toBe(null);
+    // Another icon size is a customised Dock, so coming back to the look restores the size exactly.
+    expect(activeDockPreset({ ...next, dock: { ...next.dock, iconSize: next.dock.iconSize + 6 } })).toBe(null);
     expect(applyDockPreset(c, "nope")).toBe(c);
   });
 

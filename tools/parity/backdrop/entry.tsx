@@ -60,6 +60,8 @@ async function run() {
     try {
       localStorage.setItem("lens.backdrop.coach", q.get("coach") === "1" ? "false" : "true");
       localStorage.setItem("lens.backdrop.handleHint", "1");
+      // The Studio window opens on the Lens Studio editor now; this scene is Backdrop Lab.
+      localStorage.setItem("lens.studio.view", "backdrop");
       if (q.get("id")) localStorage.setItem("lens.backdrop.current", JSON.stringify((await import("../../../src/studio/backdrop/engine")).encodeState(presetById(q.get("id")!)!.state)));
     } catch {}
     document.body.style.background = "#000";

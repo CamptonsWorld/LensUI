@@ -366,7 +366,9 @@ function agent(ex) {
 // ---- Lens Browser: the real browser with Lens home on, a guided tour and the real setup ----------------
 // The real BrowserSurface (browser.html?site=1&home=1), Lens home: pinned sites as icons in the tab row; tabs, folders and chats in the sidebar,
 // the new tab page in the middle and no right pane. It's the visitor's to click around (the frame's stand-in
-// core keeps tabs, folders and spaces working). "Take the tour" walks six stops, about 6 s each: a ring is
+// core keeps tabs, folders, spaces and splits working, tools/parity/browser/demoCore.ts). "Where tabs go" under it
+// lays the browser's own Layout presets on it and "All browser settings" opens its Settings, so the look a
+// visitor picks stays on between steps. "Take the tour" walks seven stops, about 6 s each: a ring is
 // drawn around one real part of the browser, measured from that element's own rect inside the frame (same
 // origin) every frame, so it lands on its target at any width; the caption says what the part does. Back,
 // Pause, Next and the dots steer it; touching the browser ends it. "Make it yours" opens the browser's
@@ -378,16 +380,18 @@ const BW_STOPS = [
   { name: "Spaces", state: "home", ring: [".lb-side-top"], cap: "Switch spaces here. Work and Home each keep their own tabs and folders." },
   { name: "Your sites", state: "home", ring: [".lb-strip .lb-stab.is-pinned"], cap: "Pinned sites sit in the tab row as their own icons. One click opens one." },
   { name: "Tabs and folders", state: "home", ring: [".lb-tabs-zone", ".lb-folders"], cap: "Open tabs run down the side, with room for long titles. Folders keep a trip or a project together." },
-  { name: "Make it yours", state: "customise", ring: [".lb-pagesheet .lb-themes"], cap: "Pick a theme, an accent and where tabs go. It all changes as you click.", act: "theme" },
+  { name: "Where tabs go", state: "home", ring: [".lb-root"], cap: "Tabs down the side, along the top, or as a rail of icons. Pick one under the browser and it changes as you click.", act: "layouts", ms: 8000 },
+  { name: "Make it yours", state: "customise", ring: [".lb-settingsview .lb-themes"], cap: "The browser's own Settings: a theme, an accent, the tab row, the sidebar and the new tab page. It all changes as you click.", act: "theme" },
   { name: "Lens chat", state: "home", ring: [".lb-hchats"], cap: "Ask in plain words. The chat opens in the middle and Lens works the browser for you.", act: "chat", ms: 9000 },
   { name: "Needs your OK", state: "ok", ring: [".lb-ok-float"], cap: "Lens wrote the shortlist into Notes. Booking the table waits for you, on top of any page.", ms: 7000 },
 ];
-const BW_IDLE = "Everything here works: open a tab, fold a folder, or pick a theme in Settings.";
+const BW_IDLE = "Everything here works: open a tab, fold a folder, split two tabs, or make a new space.";
 function browser(ex) {
   const xs = ex.querySelector(".xstage"), holder = ex.querySelector(".xf");
   const play = ex.querySelector(".bw-play"), playL = ex.querySelector(".bw-play-l"), cap = ex.querySelector(".bw-cap");
   const ctl = ex.querySelector(".bw-ctl"), dotsEl = ex.querySelector(".bw-dots"), pauseB = ex.querySelector('[data-bw="pause"]');
   const ring = ex.querySelector(".bw-ring"), setupB = ex.querySelector(".bw-setup");
+  const lays = [...ex.querySelectorAll(".bw-lay")], allB = ex.querySelector(".bw-all");
   stage(xs);
   mount(holder);
   const win = () => { try { return holder.querySelector("iframe")?.contentWindow; } catch { return null; } };
@@ -445,10 +449,19 @@ function browser(ex) {
     if (live(g)) put(text);
   };
   const acts = {
-    // Picks a theme in the real Customise sheet, so the browser changes colour under the ring.
+    // Picks a theme in the browser's real Settings, so the browser changes colour under the ring.
     theme: async (g) => {
       if (!(await hold(2400, g))) return;
-      (await find('.lb-pagesheet .lb-themes [role="radio"]:nth-child(4)', g))?.click();
+      (await find('.lb-settingsview .lb-themes [role="radio"]:nth-child(4)', g))?.click();
+    },
+    // Walks the layout picker under the browser: tabs on top, an icon rail, then back to Lens.
+    layouts: async (g) => {
+      for (const id of ["top", "rail", "lens"]) {
+        if (!(await hold(id === "top" ? 1400 : 2200, g))) return;
+        lays.forEach((b) => b.classList.toggle("is-try", b.dataset.lay === id));
+        layout(id);
+      }
+      if (await hold(900, g)) lays.forEach((b) => b.classList.remove("is-try"));
     },
     // Starts a chat from the sidebar's new-chat button, types the ask, then Lens is at work in the middle.
     chat: async (g) => {
@@ -476,7 +489,9 @@ function browser(ex) {
     at = Math.max(0, Math.min(BW_STOPS.length - 1, i));
     const stop = BW_STOPS[at];
     ex.classList.add("is-playing"); ctl.hidden = false; playL.textContent = "End tour";
-    mark(); say(stop);
+    mark(); say(stop); lays.forEach((b) => b.classList.remove("is-try"));
+    // Only the "Where tabs go" stop changes the layout; any other stop shows the browser's own (the theme stays).
+    if (stop.act !== "layouts" && win()?.__lensDemo?.preset?.() !== "lens") { win()?.__lensDemo?.reset?.(); state = ""; }
     await enter(stop.state, g);
     if (!live(g)) return;
     aim(stop.ring);
@@ -489,11 +504,12 @@ function browser(ex) {
   }
   function end(msg, label = "Take the tour") {
     run++; paused = false;
-    ex.classList.remove("is-playing", "is-paused"); ctl.hidden = true; ring.classList.remove("is-on");
+    ex.classList.remove("is-playing", "is-paused"); ctl.hidden = true; ring.classList.remove("is-on"); lays.forEach((b) => b.classList.remove("is-try"));
     playL.textContent = label; pauseB.setAttribute("aria-label", "Pause");
     if (msg) cap.textContent = msg;
   }
-  const start = () => { paused = false; ex.classList.remove("is-paused"); state = ""; void go(0); };
+  // The tour starts from the browser as the site first shows it (the visitor's theme and colours stay).
+  const start = () => { paused = false; ex.classList.remove("is-paused"); state = ""; win()?.__lensDemo?.reset?.(); void go(0); };
   play.addEventListener("click", () => (playing() ? end("Tour ended. The browser is yours to try.") : start()));
   ctl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-bw]");
@@ -506,6 +522,30 @@ function browser(ex) {
   setupB.addEventListener("click", () => {
     end("This is the browser's own setup. Pick how tabs look and a theme, then press Done.");
     state = "setup"; win()?.__lensDemo?.step("setup");
+  });
+  // Where tabs go: the browser's own Layout presets, laid on the live browser (it keeps the visitor's tabs
+  // and look). The frame says which layout it's in after any change, Settings or setup included.
+  const showLay = (id) => lays.forEach((b) => { const on = b.dataset.lay === id; b.setAttribute("aria-checked", String(on)); b.tabIndex = on || (!lays.some((x) => x.dataset.lay === id) && b === lays[0]) ? 0 : -1; });
+  const layout = (id) => { state = "home"; win()?.__lensDemo?.layout?.(id); showLay(id); };
+  window.addEventListener("lens-demo-look", (e) => showLay(e.detail?.preset));
+  lays.forEach((b, i) => {
+    b.addEventListener("click", () => {
+      if (playing()) end();
+      layout(b.dataset.lay);
+      const em = document.createElement("b"); em.textContent = `${b.textContent.trim()}. `;
+      cap.replaceChildren(em, b.dataset.line, " Your tabs stay where they are.");
+    });
+    b.addEventListener("keydown", (e) => {
+      const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const n = lays[(i + d + lays.length) % lays.length]; n.focus(); n.click();
+    });
+  });
+  // Every setting the browser has, as in Lens: Settings › Appearance with More options open.
+  allB.addEventListener("click", () => {
+    end("The browser's own Settings. Everything works here: themes, the tab row, the sidebar, the new tab page and more.");
+    state = "customise"; win()?.__lensDemo?.settings?.();
   });
   // Touching the browser hands it back to the visitor.
   holder.addEventListener("xf-ready", () => {

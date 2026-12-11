@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
-  PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
+  PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Unlink2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
@@ -14,7 +14,7 @@ import { SettingsNav } from "./settings/SettingsNav";
 import type { PaneId } from "./settings/panes";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
-import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
+import { avatar, hostOf, openTabFor, sidebarModel, tabLabel } from "./model";
 import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
@@ -23,6 +23,11 @@ import { CreateFlyout } from "./CreateFlyout";
 import type { CreateKind, Doc, TalkId } from "./workspace";
 import { domOrder, pickHow } from "./tabSelect";
 import { volumeMark } from "./tabTools";
+import { ICON } from "./chatIcons";
+import { canJoin, keepPairsTogether, members, moveAfter, paneRows, rowZone, tilePlace, tileStep, type PaneRow } from "./split";
+
+/** A tab's own hue for its row (from its site icon), as the --lb-tab-hue custom property. */
+const tabHue = (t: Tab) => ({ "--lb-tab-hue": avatar(t.url, t.title).hue }) as React.CSSProperties;
 
 export interface ChatRef {
   id: string;
@@ -77,6 +82,15 @@ interface Props {
   loading?: boolean;
   onToggleFolder(id: string): void;
   onDrop(tabId: string, beforeId: string | null, folder: string | null): void;
+  /** A tab dropped on the middle of another tab's row: open the two side by side, the dragged
+   *  tab on the half it was dropped on (docs/plans/tab-pairs.md). */
+  onPair?(dragged: string, target: string, side: "left" | "right"): void;
+  /** A tab dropped on the middle of a side by side row: it joins that split (up to four tabs). */
+  onJoin?(dragged: string, target: string): void;
+  /** Take one tab out of side by side; the others stay together while two or more are left. */
+  onUnpair?(tabId: string): void;
+  /** The tab being dragged anywhere in Lens Browser (the tab row too), so the pane can mark drops. */
+  dragging?: string | null;
   onOpenUrl(url: string, background?: boolean): void;
   onChat(id: string): void;
   onCollapse(): void;
@@ -115,6 +129,8 @@ interface Props {
   onStoreClose?(): void;
   /** The settings section showing in the page area: the pane lists the sections (null: your tabs). */
   settings?: PaneId | null;
+  /** Settings is open on a section other than Profile, wherever its sections are listed: the gear stays pressed. */
+  settingsOn?: boolean;
   onSettingsSection?(id: PaneId): void;
   onSettingsClose?(): void;
   /** The foot's profile key: opens the profile page (Settings › Profile). */
@@ -187,7 +203,101 @@ function LensMark() {
   );
 }
 
-type RowProps = Props & { arm(): void; stack: boolean };
+type RowProps = Props & { arm(): void; stack: boolean; drag: React.MutableRefObject<string | null> };
+
+/** Clears every drop mark in the pane (the line or the pair wash under a dragged tab). */
+function clearDropMarks(from: Element | null | undefined) {
+  from?.closest(".lb-side")?.querySelectorAll<HTMLElement>("[data-drop]").forEach((el) => { delete el.dataset.drop; delete el.dataset.side; });
+}
+
+/** The tab drawn after `el` in the pane (what "drop below this row" goes before), or null. */
+function nextTabAfter(el: HTMLElement): string | null {
+  const rows = Array.from(el.closest(".lb-scroll")?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? []);
+  const own = new Set(Array.from(el.matches("[data-tab-id]") ? [el] : el.querySelectorAll<HTMLElement>("[data-tab-id]"), (x) => x.dataset.tabId));
+  let last = -1;
+  rows.forEach((r, i) => { if (own.has(r.dataset.tabId)) last = i; });
+  return rows[last + 1]?.dataset.tabId ?? null;
+}
+
+/** Drag handlers for a row in the pane: its top and bottom edges reorder (a line shows where),
+ *  its middle pairs the dragged tab with it. On a lone tab the half under the pointer washes and
+ *  is the side the dragged tab takes; on a side by side row (`split`) the whole row washes and the
+ *  tab joins it, while it has room. `ids` are the tabs the row already shows. The icons-only
+ *  pane draws no side by side rows, so there the middle doesn't pair. */
+function rowDrop(p: RowProps, ids: string[], folder: string | null, split: boolean) {
+  const where = (e: React.DragEvent<HTMLElement>, id: string | null) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const side = split ? "all" : e.clientX < r.left + r.width / 2 ? "left" : "right";
+    // Only a drag the pane knows about (from the pane or the tab row) pairs, so a pair never
+    // happens without its mark showing first.
+    const pair = !!id && !p.stack && (split ? !!p.onJoin && canJoin(id, ids) : !!p.onPair && !ids.includes(id));
+    return { zone: rowZone(e.clientY, r.top, r.height, pair), side };
+  };
+  const known = () => p.drag.current ?? p.dragging ?? null;
+  return {
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      e.preventDefault();
+      const id = known();
+      if (!id || ids.includes(id)) return;
+      e.stopPropagation();
+      const { zone, side } = where(e, id);
+      const el = e.currentTarget;
+      if (el.dataset.drop !== zone || el.dataset.side !== side) {
+        clearDropMarks(el);
+        el.dataset.drop = zone;
+        el.dataset.side = side;
+      }
+    },
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+      delete e.currentTarget.dataset.drop;
+      delete e.currentTarget.dataset.side;
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      const id = e.dataTransfer.getData("text/lens-tab");
+      const el = e.currentTarget;
+      const { zone, side } = where(e, known() === id ? id : null);
+      clearDropMarks(el);
+      p.drag.current = null;
+      p.onDragTab?.(null);
+      if (!id) return;
+      e.stopPropagation();
+      if (ids.includes(id)) return;
+      if (zone === "pair") {
+        p.arm();
+        return split ? p.onJoin?.(id, ids[0]) : p.onPair?.(id, ids[0], side === "left" ? "left" : "right");
+      }
+      // Dropped just below the row it already follows: it's in place, nothing moves (unless it
+      // is going into another folder, where it goes before the tab that follows it).
+      let to = zone === "after" ? moveAfter(id, nextTabAfter(el)) : { before: ids[0] };
+      if (!to) {
+        if ((p.view.state.tabs.find((t) => t.id === id)?.folderId ?? null) === folder) return;
+        const own = el.closest(".lb-scroll")?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`);
+        to = { before: own ? nextTabAfter(own) : null };
+      }
+      p.arm();
+      // Grouped by time or by site, the list sorts itself and a dragged tab would spring back to
+      // its group. A drag says you want your own order, so grouping turns off (Make it yours ›
+      // Group tabs turns it back on).
+      if (p.prefs && p.prefs.group !== "none") p.onPrefs?.({ group: "none" });
+      p.onDrop(id, to.before, folder);
+    },
+  };
+}
+
+/**
+ * Where a tab dropped on `target` goes: before it when dropped on its top half, after it on its
+ * bottom half (2026-12-09, Campton: "allow drag to reorder for tabs in the left pane"; a drop always
+ * landed before the tab under it, so a tab could never move down by one). Returns the tab to place
+ * it before, or null for the end. `order`: the space's tab ids in order. Pure, tested in
+ * browserSidebar.test.ts.
+ */
+export function paneDropBefore(order: string[], moving: string, target: string, after: boolean): string | null {
+  const rest = order.filter((id) => id !== moving);
+  const i = rest.indexOf(target);
+  if (i < 0) return target;
+  return after ? rest[i + 1] ?? null : target;
+}
 
 function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps; nested?: boolean }) {
   const sleeping = t.life === "sleeping" && !active;
@@ -204,7 +314,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       data-picked={picked || undefined}
       tabIndex={0}
       draggable
-      style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
+      style={tabHue(t)}
       className={`lb-tab${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
       onClick={(e) => {
         const how = pickHow(e);
@@ -224,13 +334,9 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       }}
       onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
       data-weight="light"
-      onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); p.onDragTab?.(t.id); }}
-      onDragEnd={() => p.onDragTab?.(null)}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        const id = e.dataTransfer.getData("text/lens-tab");
-        if (id && id !== t.id) { e.stopPropagation(); p.arm(); p.onDrop(id, t.id, t.folderId ?? null); }
-      }}
+      onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); e.dataTransfer.effectAllowed = "move"; p.drag.current = t.id; p.onDragTab?.(t.id); }}
+      onDragEnd={(e) => { p.drag.current = null; clearDropMarks(e.currentTarget); p.onDragTab?.(null); }}
+      {...rowDrop(p, [t.id], t.folderId ?? null, false)}
     >
       {active && !p.stack ? <span className="lb-tab-mark" aria-hidden /> : null}
       {active && p.loading ? <Loader2 size={16} className="lb-spin lb-dim" aria-label="Loading" /> : <Avatar url={t.url} title={t.title} />}
@@ -263,6 +369,100 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
         </>
       )}
     </div>
+  );
+}
+
+/** Two to four tabs open side by side, drawn as one row (docs/plans/tab-pairs.md): two as two
+ *  halves, three or four in a small grid laid out like the page (splitTiles). Click a part to open
+ *  it, drag a part out to take it out of side by side, drop another tab on the row to add it. */
+function SplitRow({ tabs, p, nested }: { tabs: Tab[]; p: RowProps; nested?: boolean }) {
+  const activeId = p.view.state.activeTab;
+  const n = tabs.length;
+  const on = tabs.some((t) => t.id === activeId);
+  const names = listNames(tabs.map(tabLabel));
+  // Separate takes one tab out: the one on screen, or the last. With two that ends the pair.
+  const out = tabs.find((t) => t.id === activeId) ?? tabs[n - 1];
+  const part = (t: Tab, i: number) => {
+    const active = t.id === activeId;
+    const label = tabLabel(t);
+    return (
+      <div
+        key={t.id}
+        role="tab"
+        data-tab-id={t.id}
+        data-half={tilePlace(n, i)}
+        aria-selected={active}
+        aria-label={`${label}, side by side, ${tilePlace(n, i)}`}
+        tabIndex={0}
+        draggable
+        data-weight="light"
+        style={tabHue(t)}
+        className={`lb-tab lb-pair-half${active ? " is-active" : ""}${t.life === "sleeping" && !active ? " is-sleeping" : ""}`}
+        onClick={() => p.onActivate(t.id)}
+        onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onActivate(t.id); }
+          if (e.key === "Delete") { p.arm(); p.onClose(t.id); }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            const all = Array.from(e.currentTarget.closest(".lb-scroll")?.querySelectorAll<HTMLElement>(".lb-tab") ?? []);
+            const parts = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>(".lb-pair-half") ?? []);
+            const k = tileStep(n, i, e.key);
+            const next = k !== null ? parts[k]
+              : e.key === "ArrowDown" ? all[all.indexOf(parts[parts.length - 1]) + 1]
+              : e.key === "ArrowUp" ? all[all.indexOf(parts[0]) - 1]
+              : all[all.indexOf(e.currentTarget) + (e.key === "ArrowRight" ? 1 : -1)];
+            next?.focus();
+          }
+        }}
+        onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/lens-tab", t.id); p.drag.current = t.id; p.onDragTab?.(t.id); }}
+        onDragEnd={(e) => { p.drag.current = null; clearDropMarks(e.currentTarget); p.onDragTab?.(null); }}
+      >
+        {active && p.loading ? <Loader2 size={16} className="lb-spin lb-dim" aria-label="Loading" /> : <Avatar url={t.url} title={t.title} />}
+        <span className="lb-tab-title">{label}</span>
+      </div>
+    );
+  };
+  return (
+    <div
+      role="group"
+      aria-label={`Side by side: ${names}`}
+      data-n={n}
+      className={`lb-pair${on ? " is-active" : ""}${nested ? " is-nested" : ""}`}
+      {...rowDrop(p, tabs.map((t) => t.id), tabs[0].folderId ?? null, true)}
+    >
+      {n === 2 ? <>{part(tabs[0], 0)}<span className="lb-pair-gap" aria-hidden />{part(tabs[1], 1)}</> : tabs.map(part)}
+      {p.onUnpair ? (
+        <button
+          data-weight="medium"
+          className="lb-icon-btn sm lb-pair-act"
+          aria-label={n === 2 ? `Separate ${names}` : `Take ${tabLabel(out)} out of side by side`}
+          data-tip="Separate"
+          onClick={(e) => { e.stopPropagation(); p.arm(); p.onUnpair!(out.id); }}
+        >
+          <Unlink2 size={12} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** A list of tabs as rows: the tabs of one side by side split are one row. The icons-only pane
+ *  keeps every tab its own tile. */
+function Rows({ tabs, p, nested }: { tabs: Tab[]; p: RowProps; nested?: boolean }) {
+  const rows: PaneRow<Tab>[] = p.stack ? tabs.map((tab) => ({ kind: "tab", tab })) : paneRows(tabs, p.view.state.splits);
+  const activeId = p.view.state.activeTab;
+  return (
+    <>
+      {rows.map((r) => (r.kind === "split"
+        ? <SplitRow key={r.tabs.map((t) => t.id).join("|")} tabs={r.tabs} p={p} nested={nested} />
+        : <TabRow key={r.tab.id} t={r.tab} active={r.tab.id === activeId} p={p} nested={nested} />))}
+    </>
   );
 }
 
@@ -339,9 +539,16 @@ export function Sidebar(props: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const flip = useRef<FlipCapture | null>(null);
   const arm = () => {
-    flip.current = captureFlip(listRef.current?.querySelectorAll(".lb-tab, .lb-folder-head"));
+    flip.current = captureFlip(listRef.current?.querySelectorAll(".lb-tab:not(.lb-pair-half), .lb-pair, .lb-folder-head"));
   };
-  const p: RowProps = { ...props, arm, stack };
+  const drag = useRef<string | null>(null);
+  const p: RowProps = { ...props, arm, stack, drag };
+  // A drag that ended anywhere (dropped elsewhere, released outside, cancelled with Esc) leaves no mark behind.
+  useEffect(() => {
+    if (props.dragging) return;
+    drag.current = null;
+    document.querySelectorAll<HTMLElement>(".lb-side [data-drop]").forEach((el) => { delete el.dataset.drop; delete el.dataset.side; });
+  }, [props.dragging]);
 
   // Find a tab: the funnel in the foot (or Ctrl Shift A) opens it above the list, with Lens's tab actions.
   const [find, setFind] = useState("");
@@ -356,7 +563,8 @@ export function Sidebar(props: Props) {
   // The page on screen always stays listed, whatever the filter says.
   const match = (t: Tab) => !q || t.id === s.activeTab || tabLabel(t).toLowerCase().includes(q) || hostOf(t.url).includes(q);
 
-  const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A side by side pair stays one row even when grouping would put its tabs apart.
+  const sections = useMemo(() => keepPairsTogether(tabSections(m.loose.filter(match), prefs.group, now), s.splits), [m.loose, prefs.group, now, q, s.splits]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
   const youRef = useRef<HTMLButtonElement>(null);
@@ -374,19 +582,29 @@ export function Sidebar(props: Props) {
     );
   // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
   const fullMenu = youBadge || props.showFoot === false;
+  // The settings gear stays pressed while any section but Profile is open.
+  const gearOn = props.settingsOn ?? (!!props.settings && props.settings !== "you");
+  // One gear, always at the bottom left of the pane, whatever else the foot shows (2026-12-08,
+  // Campton: it must never go missing). It used to sit at the top right, and left with the top
+  // row's keys when the address moved into the pane.
+  const gear = p.onSettings ? <FootBtn label="Browser settings" gear on={gearOn} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null;
   const holdFns = useHold((el, hover) => props.onNewHold?.(el, hover));
   const hold = props.onNewHold ? holdFns : {};
   const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   const storeBadges = useStoreBadges();
 
-  const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
+  const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}|${(s.splits ?? []).map((x) => members(x).join("+")).join(",")}`;
   useLayoutEffect(() => {
     flip.current?.play({ mode: "move", duration: "base" });
     flip.current = null;
   }, [layoutKey]);
 
   const space = s.spaces.find((x) => x.id === s.activeSpace);
-  const openUrls = new Set(m.pinned.map((t) => t.url));
+  // A pinned tab already drawn as its own tile in the pane (icons only, or with the tab row off)
+  // drops its bookmark tile so it isn't there twice. With the tab row on, pinned tabs sit in that
+  // row, so the bookmark tile stays and lights up while its page is open (2026-12-09, Campton:
+  // "pinned tabs fail to show when open", YouTube vanished from the tiles once opened).
+  const openUrls = new Set(stack || !props.pinsInRow ? m.pinned.map((t) => t.url) : []);
   const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, stack ? 6 - m.pinned.length : 8));
   const dropLoose = (e: React.DragEvent) => {
     const id = e.dataTransfer.getData("text/lens-tab");
@@ -448,8 +666,9 @@ export function Sidebar(props: Props) {
             ))}
           </div>
         </div>
+        {/* The settings gear: always here, at the bottom left, in every shape of the pane (2026-12-08, Campton). */}
         <div className="lb-side-foot">
-          {p.onSettings ? <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Browser settings" onClick={p.onSettings}><Settings size={14} /></button> : null}
+          {gear}
         </div>
       </nav>
     );
@@ -545,8 +764,7 @@ export function Sidebar(props: Props) {
           <span className="lb-side-keys lb-push">{top.keys}</span>
         ) : (
           <>
-            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : props.peeking ? <span className="lb-push" /> : null}
-            {props.peeking ? null : hideKey(p.onSettings ? "" : " lb-push")}
+            {props.peeking ? <span className="lb-push" /> : hideKey(" lb-push")}
           </>
         )}
         {top?.lightsStart ? null : props.corner}
@@ -598,9 +816,12 @@ export function Sidebar(props: Props) {
           )}
           {props.showTiles !== false && pins.length ? (
             <div className="lb-htiles" aria-label="Pinned sites">
-              {pins.map((b) => (
-                <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
-              ))}
+              {pins.map((b) => {
+                // Open and loaded: a dot under it; on screen: lit. A pinned tab that's asleep reads as kept, not open.
+                const open = openTabFor(s, b.url);
+                const loaded = !!open && s.tabs.find((t) => t.id === open)?.life !== "sleeping";
+                return <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} active={!!open && open === s.activeTab} live={loaded} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />;
+              })}
             </div>
           ) : null}
 
@@ -659,9 +880,9 @@ export function Sidebar(props: Props) {
                 </div>
               ) : null}
               {libOpen && props.sheet ? (
-                // The Library slides down right under its button, above your tabs; the same button
-                // closes it (2026-12-05, Campton: no jump to another screen with a small ×).
-                <div className="lb-lib-drawer" role="region" aria-label="Library">
+                // The Library slides down right under its button, above your tabs. Its × or Escape
+                // closes it (2026-12-08, Campton: opened from your menu, there was no way to close it).
+                <div className="lb-lib-drawer" role="region" aria-label="Library" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); props.onClosePanel?.(); } }}>
                   {props.sheet.head}
                   <div className="lb-lib-drawer-body">{props.sheet.body}</div>
                 </div>
@@ -669,7 +890,7 @@ export function Sidebar(props: Props) {
               {sections.map((sec) => (
                 <div key={sec.id} className="lb-section" role="presentation">
                   {sec.label && prefs.group === "site" ? <div className="lb-section-label">{sec.label}</div> : null}
-                  {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
+                  <Rows tabs={sec.tabs} p={p} />
                 </div>
               ))}
               {props.lensTabs}
@@ -717,7 +938,7 @@ export function Sidebar(props: Props) {
                         </button>
                       );
                     })()}
-                    {shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />)}
+                    <Rows tabs={shown} p={p} nested />
                   </div>
                 );
               })}
@@ -727,7 +948,7 @@ export function Sidebar(props: Props) {
               <div className="lb-hchats" aria-label="Chats with Lens">
                 <div className="lb-hlabel">
                   <span>Chats</span>
-                  <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="New chat with Lens" onClick={props.onNewChat}><SquarePen size={13} /></button>
+                  <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="New chat with Lens" onClick={props.onNewChat}><SquarePen size={ICON.sm} /></button>
                 </div>
                 {props.chats.length ? (
                   props.chats.slice(0, 8).map((c) => (
@@ -762,6 +983,7 @@ export function Sidebar(props: Props) {
           finished file hasn't been looked at yet. */}
       {props.showFoot === false ? null : (
       <div className="lb-side-foot lb-hfoot">
+        {gear}
         <FootBtn label={`You and your space: ${spaceLabel(space?.name)}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
@@ -771,19 +993,19 @@ export function Sidebar(props: Props) {
             <span className="lb-foot-dot" aria-hidden />
           </FootBtn>
         ) : null}
-        {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
         {props.make ? (
-          <span className={p.onSettings ? undefined : "lb-push"}>
+          <span className="lb-push">
             <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
           </span>
         ) : null}
       </div>
       )}
-      {/* With the foot's buttons off (the default layout), the "+" keeps its own slim row. */}
-      {props.showFoot === false && props.make ? (
+      {/* With the foot's other buttons off (the default layout), the gear and the "+" keep a slim row. */}
+      {props.showFoot === false && (gear || props.make) ? (
         <div className="lb-side-foot lb-make-row">
+          {gear}
           <span className="lb-push" />
-          <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+          {props.make ? <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} /> : null}
         </div>
       ) : null}
       {props.grip}
@@ -791,9 +1013,9 @@ export function Sidebar(props: Props) {
   );
 }
 
-function FootBtn({ label, on, push, onClick, children }: { label: string; on?: boolean; push?: boolean; onClick(): void; children: React.ReactNode }) {
+function FootBtn({ label, on, gear, onClick, children }: { label: string; on?: boolean; gear?: boolean; onClick(): void; children: React.ReactNode }) {
   return (
-    <button data-weight="medium" className={`lb-icon-btn lb-foot-btn${on ? " is-on" : ""}${push ? " lb-push" : ""}`} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick}>
+    <button data-weight="medium" className={`lb-icon-btn lb-foot-btn${on ? " is-on" : ""}${gear ? " lb-gear" : ""}`} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick}>
       {children}
     </button>
   );
@@ -814,7 +1036,7 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
  * that isn't loaded shows just its icon, so it reads as kept, not open (2026-12-06, Campton). It
  * carries its tab id, so a right-click gives the tab's menu (Unpin and the rest).
  */
-function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
+function Tile({ url, title, label, active, asleep, live, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; live?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
   const tint = useTint(url);
   // Hovered, an icon-only pin grows to a full tile and nudges its neighbours along (2026-12-06,
   // Campton); a click opens it. The width changes in one frame and FLIP glides everything there.
@@ -838,9 +1060,9 @@ function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { ur
       onPointerLeave={() => grow(false)}
       onFocus={() => grow(true)}
       onBlur={() => grow(false)}
-      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
+      className={`lb-htile${active ? " is-active" : ""}${live && !active ? " is-live" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
       data-tab-id={tabId}
-      aria-label={asleep ? `${label} (pinned, not loaded)` : label}
+      aria-label={asleep ? `${label} (pinned, not loaded)` : live && !active ? `${label} (open)` : label}
       aria-current={active ? "page" : undefined}
       data-tile={url}
       style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}

@@ -136,6 +136,7 @@ fn build_provider(cfg: &AiConfig, id: &str) -> Result<Box<dyn Provider>, String>
         "script" => Ok(Box::new(ScriptProvider)),
         "claude" => match crate::ai::providers::claude_app::ClaudeApp::from_via(&cfg.claude_via) {
             Some(app) => Ok(Box::new(crate::ai::providers::claude_app::ClaudeAppProvider::new(app))),
+            None if cfg.claude_via == crate::ai::providers::claude_plan::VIA => Ok(Box::new(crate::ai::providers::claude_plan::ClaudePlanProvider::new())),
             None => Ok(Box::new(ClaudeProvider::new(&cfg.claude_model, store.get("claude")?, transport()))),
         },
         "local" => {
@@ -206,6 +207,24 @@ pub(crate) async fn claude_app_try(via: String) -> Result<(), String> {
     .map_err(|_| "Couldn't open Claude.".to_string())?
 }
 
+/// Lens chat's setup for "Your Claude plan": is Claude Code here and signed in to a plan?
+/// Runs `claude auth status` with no window; never reads a token (providers::claude_plan).
+#[tauri::command]
+pub(crate) async fn claude_plan_status() -> Result<crate::ai::providers::claude_plan::PlanStatus, String> {
+    tauri::async_runtime::spawn_blocking(crate::ai::providers::claude_plan::status)
+        .await
+        .map_err(|_| "Couldn't check Claude Code.".to_string())
+}
+
+/// Opens Claude Code's own sign-in (`claude auth login`) in its own window. The person signs in
+/// there with their Claude plan; Lens never sees it.
+#[tauri::command]
+pub(crate) async fn claude_plan_sign_in() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(crate::ai::providers::claude_plan::open_sign_in)
+        .await
+        .map_err(|_| "Couldn't open Claude Code's sign-in.".to_string())?
+}
+
 #[tauri::command]
 pub(crate) async fn ai_set_secret(provider: String, secret: String) -> Result<(), String> {
     // DPAPI is quick, but keep file and crypto work off the main thread.
@@ -243,7 +262,7 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         if let crate::ai::privacy::Gate::Deny(why) = crate::ai::privacy::gate(cfg.privacy, false, "Claude") {
             return Err(why);
         }
-        if !SecretStore::system().has("claude") {
+        if cfg.claude_via != crate::ai::providers::claude_plan::VIA && !SecretStore::system().has("claude") {
             return Err("Add your Claude API key in Lens settings › Lens Magic to use Claude.".into());
         }
     }

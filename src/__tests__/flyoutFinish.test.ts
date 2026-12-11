@@ -48,7 +48,7 @@ describe("Flyouts in the Dock's style", () => {
   test("a finish and a rim give the same classes as the Dock itself", () => {
     expect(flyoutFinishClasses("paper", "chamfer")).toBe("lens-fx df-on df-paper df-ink-dark de-on de-chamfer");
     expect(flyoutFinishClasses("saddle", "none")).toBe("lens-fx df-on df-saddle df-ink-light");
-    expect(flyoutFinishClasses("frost", "razor")).toBe("lens-fx df-on df-frost de-on de-razor");
+    expect(flyoutFinishClasses("liquid", "razor")).toBe("lens-fx df-on df-liquid de-on de-razor");
     expect(flyoutFinishClasses("classic", "groove")).toBe("lens-fx df-classic de-on de-groove");
   });
 

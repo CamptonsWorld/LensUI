@@ -5,13 +5,14 @@
 // returns to where it came from. Matte: no blur layers, no glass. View model: immersive.ts.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Languages, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Columns2, Disc3, Image as ImageIcon, Languages, Pause, Play, SkipBack, SkipForward, TextQuote } from "lucide-react";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { captureFlip, glide, reducedMotion, staggerDelay } from "../ui/motion";
 import { music, type LyricsResult, type MusicConfig } from "./api";
 import { formatTime, type NowPlaying as NP, type RGB } from "./model";
 import { ambientField, controlsHidden, immersiveModel, originPose, type AmbientLayer, type LyricsView } from "./immersiveModel";
 import { LEVEL_ASK_MS, glowFrame, glowPlan, smoothLevel } from "./soundGlow";
+import { LOOKS, loadLook, lookShowsLyrics, nextLook, saveLook, type ImmersiveLook } from "./immersiveLook";
 import "./immersive.css";
 
 export type ImmersiveFrom = "nowplaying" | "dock" | "command";
@@ -72,6 +73,13 @@ function layerStyle(l: AmbientLayer): React.CSSProperties {
   } as React.CSSProperties;
 }
 
+const LOOK_ICONS: Record<ImmersiveLook, React.ReactNode> = {
+  split: <Columns2 size={16} />,
+  picture: <ImageIcon size={16} />,
+  lyrics: <TextQuote size={16} />,
+  cover: <Disc3 size={16} />,
+};
+
 const opacityStyle = (opacity: number): React.CSSProperties => ({ opacity });
 
 export const ImmersiveView: React.FC<Props> = (p) => {
@@ -86,6 +94,12 @@ export const ImmersiveView: React.FC<Props> = (p) => {
   const [overControls, setOverControls] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const [leaving, setLeaving] = useState(false);
+  // The look: Cover and lyrics, Full picture, Lyrics only or Cover only (kept on this PC).
+  const [look, setLookState] = useState<ImmersiveLook>(loadLook);
+  const setLook = (v: ImmersiveLook) => {
+    setLookState(v);
+    saveLook(v);
+  };
 
   // Rendering pauses while the window is hidden or minimised.
   useEffect(() => {
@@ -104,7 +118,7 @@ export const ImmersiveView: React.FC<Props> = (p) => {
       positionMs: position,
       durationMs: now.durationMs,
       lyrics: p.lyrics,
-      lyricsEnabled: !!cfg?.lyrics && cfg?.immersiveLyrics !== false,
+      lyricsEnabled: !!cfg?.lyrics && cfg?.immersiveLyrics !== false && lookShowsLyrics(look),
       offsetMs: p.offsetMs,
       translated: p.translated,
       view: p.view,
@@ -166,6 +180,7 @@ export const ImmersiveView: React.FC<Props> = (p) => {
       else if (e.key === "ArrowLeft" && now.controls.seek) void music.control("seek", Math.max(0, position - 5000));
       else if (e.key.toLowerCase() === "n") void music.control("next");
       else if (e.key.toLowerCase() === "p") void music.control("prev");
+      else if (e.key.toLowerCase() === "m") setLook(nextLook(look));
       else if (e.key === "]") p.onNudge(1);
       else if (e.key === "[") p.onNudge(-1);
     };
@@ -247,7 +262,7 @@ export const ImmersiveView: React.FC<Props> = (p) => {
   return (
     <div
       ref={root}
-      className={`lm-imm ${p.light ? "is-light" : "is-dark"} lm-imm-${model.layout} ${idle ? "is-idle" : ""} ${still ? "is-still" : ""}`}
+      className={`lm-imm ${p.light ? "is-light" : "is-dark"} lm-imm-${model.layout} lm-imm-look-${look} ${idle ? "is-idle" : ""} ${still ? "is-still" : ""}`}
       style={vars}
       role="dialog"
       aria-label="Immersive now playing"
@@ -264,6 +279,13 @@ export const ImmersiveView: React.FC<Props> = (p) => {
         ))}
         <span className="lm-imm-scrim" />
       </div>
+      {/* Full picture: the cover fills the window, shaded so the words read over it. */}
+      {look === "picture" && now.hasSession && (
+        <div className="lm-imm-picture" aria-hidden="true">
+          <img src={p.art} alt="" />
+          <span className="lm-imm-picture-shade" />
+        </div>
+      )}
       {glowOn && <div ref={glowRef} className="lm-imm-glow" aria-hidden="true" />}
 
       <div className="lm-imm-stage">
@@ -315,6 +337,10 @@ export const ImmersiveView: React.FC<Props> = (p) => {
         </div>
         <div className="lm-imm-row">
           <div className="lm-imm-side">
+            <span className="lm-imm-song">
+              <img src={p.art} alt="" />
+              <span className="lm-imm-song-text"><b>{model.title}</b>{model.subtitle && <span>{model.subtitle}</span>}</span>
+            </span>
             {model.lyric && (
               <span className="lm-imm-nudge" role="group" aria-label="Lyric timing for this song">
                 <button type="button" data-weight="medium" className="lm-imm-chip" aria-label="Lyrics later by half a second" onClick={() => p.onNudge(-1)}>−0.5 s</button>
@@ -324,13 +350,19 @@ export const ImmersiveView: React.FC<Props> = (p) => {
             )}
           </div>
           <div className="lm-imm-transport">
-            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Previous" disabled={!now.controls.prev} onClick={() => void music.control("prev")}><SkipBack size={22} fill="currentColor" /></button>
-            <button type="button" data-weight="heavy" className="lm-imm-btn lm-imm-play" aria-label={model.playing ? "Pause" : "Play"} disabled={!(model.playing ? now.controls.pause : now.controls.play)} onClick={() => void music.control("play_pause")}>
+            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Previous" data-tip="Previous" disabled={!now.controls.prev} onClick={() => void music.control("prev")}><SkipBack size={22} fill="currentColor" /></button>
+            <button type="button" data-weight="heavy" className="lm-imm-btn lm-imm-play" aria-label={model.playing ? "Pause" : "Play"} data-tip={model.playing ? "Pause" : "Play"} disabled={!(model.playing ? now.controls.pause : now.controls.play)} onClick={() => void music.control("play_pause")}>
               {model.playing ? <Pause size={26} fill="currentColor" /> : <Play size={26} fill="currentColor" />}
             </button>
-            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Next" disabled={!now.controls.next} onClick={() => void music.control("next")}><SkipForward size={22} fill="currentColor" /></button>
+            <button type="button" data-weight="medium" className="lm-imm-btn" aria-label="Next" data-tip="Next" disabled={!now.controls.next} onClick={() => void music.control("next")}><SkipForward size={22} fill="currentColor" /></button>
           </div>
           <div className="lm-imm-side lm-imm-side-end">
+            <span className="lm-imm-looks" role="radiogroup" aria-label="Look (M)">
+              {LOOKS.map((l) => (
+                <button key={l.id} type="button" role="radio" aria-checked={look === l.id} aria-label={l.label} data-weight="medium"
+                  className={`lm-imm-look ${look === l.id ? "is-on" : ""}`} onClick={() => setLook(l.id)}>{LOOK_ICONS[l.id]}</button>
+              ))}
+            </span>
             {model.lyric && hasTranslation && (
               <span className="lm-imm-views" role="radiogroup" aria-label="Lyrics shown">
                 <Languages size={15} aria-hidden="true" />

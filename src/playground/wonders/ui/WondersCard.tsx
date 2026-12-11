@@ -15,6 +15,7 @@ import { PlaygroundView } from "../../PlaygroundView";
 import { normaliseOptions, type SceneOptions, type SettingField } from "../../types";
 import { WONDER_SCENES, wonderById } from "..";
 import { playWonder, restoreWonder } from "../apply";
+import { setPendingStudioView } from "../../../wallpapers/open";
 import "./wonders.css";
 
 const still = (id: string) => `/wallpapers/interactive/${id}.jpg`;
@@ -131,7 +132,7 @@ export const WondersCard: React.FC = () => {
             <Button size="sm" variant="primary" disabled={playing} onClick={setWallpaper}>
               <Monitor size={13} aria-hidden /> {playing ? "On your desktop" : "Set as wallpaper"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => invoke("toggle_surface", { label: "studio" }).catch(oops("open Backdrop Lab"))}>
+            <Button size="sm" variant="ghost" onClick={() => { setPendingStudioView("backdrop"); invoke("open_surface", { label: "studio" }).catch(oops("open Backdrop Lab")); }}>
               <ExternalLink size={13} aria-hidden /> Make your own
             </Button>
           </div>

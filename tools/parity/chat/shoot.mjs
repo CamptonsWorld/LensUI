@@ -15,7 +15,7 @@ const refs = process.env.CHAT_REFS || "/mnt/project-files/lens-chat/refs";
 const pw = await import(process.env.ROBUST_PLAYWRIGHT || "playwright");
 const chromium = pw.chromium ?? pw.default.chromium;
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
-const SCENES = ["split", "convo", "audio", "group", "emoji", "stickers", "rec", "magic", "info", "menu", "thread", "reply", "list", "about", "avatars"];
+const SCENES = ["split", "convo", "audio", "group", "emoji", "stickers", "rec", "magic", "info", "menu", "thread", "reply", "list", "about", "avatars", "look", "look-paper", "look-terminal", "look-colour", "look-more", "look-fade"];
 /** Reference crops (ref file, x, y, w, h in its pixels) for the scenes that copy a layout. */
 const OVERLAYS = {
   split: ["ref4.png", 30, 176, 444, 327],

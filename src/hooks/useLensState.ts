@@ -12,6 +12,8 @@ import { setTypingConfig } from "../autocorrect/live";
 import { applyUiScale } from "../shell/uiScale";
 import { applyDockEdge } from "../shell/dockEdge";
 import { applyFlyoutFinish } from "../shell/flyoutFinish";
+import { applyLiquidGlass } from "../themes/glass/liquid";
+import { dockFinishInfo } from "../dock/finishes";
 import { applyShapeStyle } from "../themes/shapes/shapes";
 import "../themes/shapes/expressive.css";
 import "../themes/dotmatrix/dotmatrix.css";
@@ -110,6 +112,20 @@ export function applyThemeToDocument(cfg: LensConfig, winTheme: WindowsThemeInfo
   applyDockEdge(cfg.dock.position);
   // Every menu and flyout of the desktop wears the Dock's finish and rim (src/shell/flyoutFinish.ts)
   applyFlyoutFinish(cfg.dock.finish, cfg.dock.edge);
+  // Liquid glass: the wallpaper's blurred still behind the glass, tinted just enough for 4.5:1 text
+  // on this theme (src/themes/glass/liquid.ts). Nothing happens unless the finish is Liquid.
+  {
+    const scheme = pack?.scheme === "light" ? "light" : "dark";
+    const text = pack ? textTokensFor(pack) : TEXT_TOKENS.dark;
+    applyLiquidGlass({
+      finish: dockFinishInfo(cfg.dock.finish).id,
+      scheme,
+      base: (pack?.base ?? (scheme === "light" ? "#F4F4F5" : "#09090B")).toUpperCase(),
+      inks: [text.fg, text.secondary],
+      transparency: winTheme.transparencyEnabled !== false,
+      highContrast: cfg.theme.contrast === "high",
+    });
+  }
   installKeyhookResponder();
 
   // Inject user Custom CSS override safely

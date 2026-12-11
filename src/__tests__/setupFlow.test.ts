@@ -205,12 +205,14 @@ describe("the first-run tour", () => {
     expect(full).toEqual([...FULL_FIRST_RUN]);
     const quick = pagesFor("first", { tour: false, notes: 0, extras: 4 });
     for (const p of TOUR_PAGES) expect(quick).not.toContain(p);
-    expect(quick).toEqual(["welcome", "colour", "desktop", "store", "apps", "extras", "done"]);
+    // How Lens works stays in Quick setup: knowing where things are is not a tour.
+    expect(quick).toEqual(["welcome", "basics", "colour", "desktop", "store", "apps", "features", "done"]);
   });
 
-  test("after an update: What's new, new extras when there are any, then Done", () => {
+  test("after an update: What's new, new extras or features when there are any, then Done", () => {
     expect(pagesFor("update", { tour: true, notes: 1, extras: 0 })).toEqual(["whatsnew", "done"]);
-    expect(pagesFor("update", { tour: true, notes: 1, extras: 2 })).toEqual(["whatsnew", "extras", "done"]);
+    expect(pagesFor("update", { tour: true, notes: 1, extras: 2 })).toEqual(["whatsnew", "features", "done"]);
+    expect(pagesFor("update", { tour: true, notes: 0, extras: 0, features: 3 })).toEqual(["features", "done"]);
     expect(pagesFor("forced", { tour: true, notes: 0, extras: 0 })).toEqual(["done"]);
   });
 

@@ -267,3 +267,25 @@ export function moveFromPad(prev: Pad, now: Pad): Move | null {
   if (now.y < -0.7 && prev.y >= -0.7) return "up";
   return null;
 }
+
+// ------------------------------------------------------------------ Players
+
+export interface ArcadePlayer {
+  id: string;
+  name: string;
+  kind: "phone" | "hand" | "keys";
+}
+
+/**
+ * The player list with the phones Lens Mobile reports now. Returns `cur` itself when nothing
+ * changed, so the 3-second phone check never re-renders the Arcade (a new array each time made the
+ * window ask again at once, tens of thousands of times a second, and froze it on a game press).
+ */
+export function withPhones(cur: ArcadePlayer[], list: { player: number; name: string }[]): ArcadePlayer[] {
+  const phones = list.map((p) => ({ id: `p${p.player}`, name: p.name, kind: "phone" as const }));
+  const keep = cur.filter((p) => p.kind !== "phone");
+  const was = cur.filter((p) => p.kind === "phone");
+  const same = was.length === phones.length && was.every((p, i) => p.id === phones[i].id && p.name === phones[i].name);
+  // Phones lead the list; anything else (hand, keyboard) keeps its order after them.
+  return same && cur.slice(0, phones.length).every((p) => p.kind === "phone") ? cur : [...phones, ...keep];
+}
