@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Lock, LogOut, Moon, Power, RotateCcw } from "lucide-react";
 import { logFail } from "../failsafe/calls";
 import { failText } from "./oops";
+import { confirmStep, isRepeatClick } from "./powerArm";
 import "./powerButtons.css";
 
 export type PowerButtonAction = "sleep" | "restart" | "shutdown" | "lock" | "signout";
@@ -51,6 +52,7 @@ export const PowerButtons: React.FC<{
 }> = ({ where, onDone, compact, session, className }) => {
   const buttons = session ? [...POWER_BUTTONS, ...SESSION_BUTTONS] : POWER_BUTTONS;
   const [armed, setArmed] = useState<PowerButtonAction | null>(null);
+  const armedAt = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
 
@@ -66,13 +68,16 @@ export const PowerButtons: React.FC<{
     timer.current = window.setTimeout(() => setArmed(null), POWER_ARM_MS);
   };
 
-  const press = (action: PowerButtonAction) => {
+  const press = (action: PowerButtonAction, e?: { detail?: number }) => {
     setError(null);
     if (needsConfirm(action) && armed !== action) {
       setArmed(action);
+      armedAt.current = performance.now();
       disarmLater();
       return;
     }
+    // A double-click (or a second click before "Shut down?" can be read) never confirms.
+    if (needsConfirm(action) && (isRepeatClick(e) || confirmStep(action, armed, armedAt.current, performance.now()) === "wait")) return;
     setArmed(null);
     const label = buttons.find((p) => p.id === action)?.label.toLowerCase() ?? action;
     invoke("power_action_cmd", { action })
@@ -115,7 +120,7 @@ export const PowerButtons: React.FC<{
             aria-label={isArmed ? `${p.label}: click again to confirm` : p.label}
             onClick={(e) => {
               e.stopPropagation();
-              press(p.id);
+              press(p.id, e);
             }}
           >
             {p.icon}

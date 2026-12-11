@@ -18,7 +18,8 @@ import { PlaygroundView } from "../playground/PlaygroundView";
 import type { SceneOptions } from "../playground/types";
 import { LensCloud } from "../presence/LensCloud";
 import { BACKDROP_SCENE, WALLPAPER_CHOICES, type SetupChoices } from "./flow";
-import { DOCK_ICONS, warmThumb } from "./Tour";
+import { DOCK_ICONS } from "./Tour";
+import { WallThumb } from "./wallThumb";
 import { DESKTOP_LAYOUTS, activeLayout } from "../themes/layouts";
 import { LayoutMini } from "../themeux/LayoutPicker";
 import "../dock/finishes.css";
@@ -283,24 +284,21 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
                 </span>
                 <span className="dsk-wall-name">Keep mine</span>
               </button>
-              {WALLPAPER_CHOICES.map((w) => {
-                const sc = sceneFor(w.id);
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={choices.wallpaper === w.id}
-                    aria-label={`${w.label}. ${w.blurb}`}
-                    data-weight="medium"
-                    className={`dsk-wall ${choices.wallpaper === w.id ? "is-on" : ""}`}
-                    onClick={() => setChoices((c) => ({ ...c, wallpaper: w.id }))}
-                  >
-                    <PlaygroundView sceneId={sc.sceneId} options={sc.options} preview still dprCap={1} seed={7} className="dsk-wall-mini" onRunner={warmThumb} />
-                    <span className="dsk-wall-name">{w.label}</span>
-                  </button>
-                );
-              })}
+              {WALLPAPER_CHOICES.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={choices.wallpaper === w.id}
+                  aria-label={`${w.label}. ${w.blurb}`}
+                  data-weight="medium"
+                  className={`dsk-wall ${choices.wallpaper === w.id ? "is-on" : ""}`}
+                  onClick={() => setChoices((c) => ({ ...c, wallpaper: w.id }))}
+                >
+                  <WallThumb preset={w.id} className="dsk-wall-mini" />
+                  <span className="dsk-wall-name">{w.label}</span>
+                </button>
+              ))}
             </div>
           )}
 

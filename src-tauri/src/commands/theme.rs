@@ -213,7 +213,8 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         let _ = crate::win_theme::restore_windows_accent();
         crate::app::theme_apply::forget_written_accent();
     }
-    if dwm_changed {
+    // Not while a first run holds other apps' windows back until setup is done (app::first_run).
+    if dwm_changed && !crate::app::first_run::held() {
         apply_theme_to_system(&new_config, accent_changed);
     }
     // The experimental in-app hook follows its switch at once, both ways: on installs it (when
@@ -273,6 +274,8 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         win_caption_engine::set_caption_engine_config(&new_config.window_controls, new_config.theme.border_radius);
     }
 
+    crate::app::first_run::on_config_saved(&prev_config, &new_config);
+    crate::app::hotkeys::on_config_saved(&app, &prev_config, &new_config);
     let saved = config::replace(new_config);
     config::queue_config_save(saved.clone());
     let _ = app.emit("lens://config-updated", &*saved);

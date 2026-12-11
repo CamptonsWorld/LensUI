@@ -1,6 +1,8 @@
 /* Lens setup's hands-on pages and its space backdrop (src/setup/Tour.tsx, docs/SETUP.md).
    Only transform and opacity animate; every animation stops under reduced motion (both the
-   Windows setting and Lens's own), and the backdrop is a handful of composited layers. */
+   Windows setting and Lens's own), and the backdrop is a handful of composited layers.
+   No will-change on the endless animations: the browser gives a running animation its layer and
+   takes it back when the animation stops or rests (docs/SAFETY_STANDARDS.md S2). */
 
 .wiz-full {
   --tour-star: 255 255 255;
@@ -39,7 +41,6 @@
     radial-gradient(26% 22% at 70% 78%, color-mix(in srgb, var(--tour-r4) 16%, transparent), transparent 70%),
     radial-gradient(20% 18% at 28% 82%, color-mix(in srgb, var(--tour-r2) 10%, transparent), transparent 70%);
   animation: tour-nebula 40s ease-in-out infinite alternate;
-  will-change: transform;
 }
 :root[data-scheme="light"] .tour-nebula {
   opacity: 0.65;
@@ -56,7 +57,6 @@
   height: 1px;
   border-radius: 50%;
   box-shadow: var(--tour-stars);
-  will-change: transform;
   animation: tour-drift linear infinite;
 }
 .tour-stars-0 { animation-duration: 240s; opacity: 0.55; }
@@ -114,17 +114,25 @@
 .tour-orb-glow {
   position: absolute;
   inset: -16%;
+  opacity: 0.3;
+  animation: tour-spin 14s linear infinite reverse;
+}
+/* The blur sits on a still child, so it is painted once and the turning parent only moves it
+   (a blur on the turning element itself is redone every frame). */
+.tour-orb-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
   background: conic-gradient(from 90deg, var(--tour-r1), var(--tour-r2), var(--tour-r3), var(--tour-r4), var(--tour-r5), var(--tour-r6), var(--tour-r1));
   filter: blur(34px);
-  opacity: 0.3;
-  animation: tour-spin 14s linear infinite reverse;
-  will-change: transform;
 }
 .tour-orb-small .tour-orb-glow {
   inset: -8%;
-  filter: blur(16px);
   opacity: 0.32;
+}
+.tour-orb-small .tour-orb-glow::before {
+  filter: blur(16px);
 }
 /* The real app icon: silver bezel, rainbow nebula. */
 .tour-orb-icon {
@@ -148,7 +156,6 @@
   mask: radial-gradient(circle, transparent 83%, #000 85%, #000 92%, transparent 94%);
   mix-blend-mode: screen;
   animation: tour-spin 7s linear infinite;
-  will-change: transform;
 }
 @keyframes tour-spin {
   to { transform: rotate(360deg); }
@@ -754,6 +761,12 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+/* A still wallpaper thumbnail (wallThumb.tsx): a 2D canvas filling its tile. */
+.setup-wall-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .tour-wall-name {
   position: absolute;
@@ -1641,6 +1654,13 @@
   display: none;
 }
 
+/* ── Hidden window: every setup animation rests (Tour.tsx sets is-resting) ───────────────── */
+.wiz.is-resting *,
+.wiz.is-resting *::before,
+.wiz.is-resting *::after {
+  animation-play-state: paused !important;
+}
+
 
 /* ── Full screen: setup fills the display (1080p and up get bigger type and bigger demos) ─── */
 .wiz.wiz-full .wiz-stage {
@@ -1771,7 +1791,6 @@
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--tour-hue-a) 55%, transparent), transparent 68%);
   animation: tour-blob 9s ease-in-out infinite alternate;
-  will-change: transform;
 }
 .tour-new-blob-2 {
   left: auto;
@@ -2105,7 +2124,6 @@
   position: absolute;
   inset: 0;
   transition: transform var(--lens-dur-slower) var(--lens-ease-out);
-  will-change: transform;
 }
 .tour-par-0 { transform: translate3d(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -12px), 0); }
 .tour-par-1 { transform: translate3d(calc(var(--px, 0) * -28px), calc(var(--py, 0) * -28px), 0); }

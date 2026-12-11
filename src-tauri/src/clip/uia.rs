@@ -265,6 +265,16 @@ fn reader() -> &'static Mutex<Option<mpsc::Sender<ReadJob>>> {
             .spawn(move || {
                 let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
                 let auto: Option<IUIAutomation> = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok();
+                // Pay the cold cost now, not on the first selection: the first call across to an
+                // app is what makes a first read outlast its budget. It asks which element has
+                // the keyboard and nothing else (the same first step every read takes, before the
+                // rules are checked; no text, no value). A read that arrives meanwhile goes to a
+                // fresh thread, as with any busy reader.
+                if let Some(a) = auto.as_ref().filter(|_| !crate::input::paused()) {
+                    READER_BUSY.store(true, Ordering::SeqCst);
+                    let _ = unsafe { a.GetFocusedElement() };
+                    READER_BUSY.store(false, Ordering::SeqCst);
+                }
                 while let Ok(j) = rx.recv() {
                     READER_BUSY.store(true, Ordering::SeqCst);
                     let r = match &auto {

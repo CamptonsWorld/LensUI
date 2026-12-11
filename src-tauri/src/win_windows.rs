@@ -578,34 +578,46 @@ pub fn focus_window(hwnd_raw: isize) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
-        SetForegroundWindow, ShowWindow, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, IsIconic,
+        SetForegroundWindow, ShowWindowAsync, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
     };
     unsafe {
         let hwnd = HWND(hwnd_raw as *mut _);
         let fg = GetForegroundWindow();
 
+        // These are other apps' windows: Lens asks and never waits for them (the async form,
+        // docs/SAFETY_STANDARDS.md S3). A frozen app gets the request when it wakes up.
         // Intuitive toggle: clicking an already-focused, non-minimized window minimizes it (like Windows taskbar)
         if fg == hwnd && !IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
             return;
         }
 
         if IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+            let _ = ShowWindowAsync(hwnd, SW_RESTORE);
         } else {
-            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = ShowWindowAsync(hwnd, SW_SHOW);
         }
 
-        // Attach thread input briefly so Windows 11 foreground lock never silently blocks SetForegroundWindow
+        // Attach thread input briefly so Windows 11 foreground lock never silently blocks SetForegroundWindow.
+        // Never when the window in front or the one asked for is not responding: sharing a frozen
+        // app's input queue would freeze this thread with it.
         let cur_tid = GetCurrentThreadId();
         let fg_tid = if !fg.0.is_null() {
             GetWindowThreadProcessId(fg, None)
         } else {
             0
         };
-        let attached = fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
-        let _ = BringWindowToTop(hwnd);
+        let target_hung = IsHungAppWindow(hwnd).as_bool();
+        let fg_hung = !fg.0.is_null() && IsHungAppWindow(fg).as_bool();
+        let attached = !target_hung
+            && !fg_hung
+            && fg_tid != 0
+            && fg_tid != cur_tid
+            && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+        if !target_hung {
+            let _ = BringWindowToTop(hwnd);
+        }
         let _ = SetForegroundWindow(hwnd);
         if attached {
             let _ = AttachThreadInput(cur_tid, fg_tid, false);
@@ -618,7 +630,7 @@ pub fn window_action(hwnd_raw: isize, action: &str) {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongW, IsZoomed, PostMessageW, SetWindowPos, GWL_EXSTYLE, HWND_NOTOPMOST,
-        HWND_TOPMOST, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_NOMOVE, SWP_NOSIZE,
+        HWND_TOPMOST, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_ASYNCWINDOWPOS, SWP_NOMOVE, SWP_NOSIZE,
         WM_SYSCOMMAND, WS_EX_TOPMOST,
     };
     unsafe {
@@ -633,7 +645,8 @@ pub fn window_action(hwnd_raw: isize, action: &str) {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE,
+                // Queued to the app that owns the window, so a frozen app cannot hold Lens up.
+                SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
             );
             return;
         }
@@ -691,6 +704,10 @@ pub fn launch_path_advanced(path: &str, mode: &str) -> Result<(), String> {
             }
             "force_quit" => {
                 if let Some(exe) = std::path::Path::new(path).file_name().and_then(|s| s.to_str()) {
+                    // Never Explorer, Windows itself or security software (docs/SAFETY_STANDARDS.md S3).
+                    if crate::safety::is_protected_name(exe) {
+                        return Err(format!("Lens doesn't force quit {exe}: Windows needs it. Close its windows instead."));
+                    }
                     std::process::Command::new("taskkill")
                         .args(["/F", "/IM", exe])
                         .creation_flags(CREATE_NO_WINDOW)

@@ -169,8 +169,9 @@ pub(crate) async fn list_top_processes_cmd() -> Vec<ProcessEntry> {
 
 #[tauri::command]
 pub(crate) async fn kill_process_pid_cmd(pid: u32) -> Result<(), String> {
-    if pid < 100 || pid == std::process::id() {
-        return Err("Refusing to terminate protected system or LensUI process.".into());
+    // Windows itself, Explorer, security software and Lens are never ended (docs/SAFETY_STANDARDS.md S3).
+    if tauri::async_runtime::spawn_blocking(move || crate::safety::is_protected_pid(pid)).await.unwrap_or(true) {
+        return Err("Lens doesn't end this one: Windows, Explorer or your security software needs it.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]

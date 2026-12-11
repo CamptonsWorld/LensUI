@@ -75,6 +75,10 @@ its behaviour in `src-tauri/windows/hooks.nsh`.
 
 ## Cutting a release
 
+Every release meets [`docs/SAFETY_STANDARDS.md`](SAFETY_STANDARDS.md) first: CI runs
+`node tools/safety/check.mjs`, and its release checklist (fresh PC, Skip leaves Windows as it was,
+no WebView2, 8 GB laptop, kill while the taskbar is hidden, uninstall) is done by hand.
+
 1. Update the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`
    (all three must match; the workflow refuses a tag that disagrees with `tauri.conf.json`).
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version. Re-read [claims.md](claims.md) against those notes: if

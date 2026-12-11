@@ -1629,9 +1629,9 @@
     {
       "capability": "change_settings",
       "category": "Behaviour",
-      "default": true,
+      "default": false,
       "description": "Hides the Windows taskbar while Lens runs (restored when Lens quits).",
-      "example": "{\"args\":{\"changes\":{\"func.hideNativeTaskbar\":false}},\"tool\":\"lens_set\"}",
+      "example": "{\"args\":{\"changes\":{\"func.hideNativeTaskbar\":true}},\"tool\":\"lens_set\"}",
       "label": "Hide Windows taskbar",
       "path": "func.hideNativeTaskbar",
       "reversible": true,

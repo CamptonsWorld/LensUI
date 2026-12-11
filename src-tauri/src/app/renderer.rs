@@ -13,7 +13,7 @@
 //! A page that throws while rendering is not a renderer failure: its own boundary
 //! (`src/failsafe/SurfaceBoundary.tsx`) shows its notice and reloads it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 
@@ -60,9 +60,41 @@ pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
         #[cfg(not(test))]
         crate::app::loadguard::kick(label);
         false
-    } else {
+    } else if reload_allowed(label, std::time::Instant::now()) {
         true
+    } else {
+        // A page that keeps dying (low memory, a GPU fault) is not reloaded forever: that loop
+        // can take a weak PC down with it (docs/SAFETY_STANDARDS.md S2). It stays closed until
+        // it is opened again.
+        crate::tester::log("error", "renderer", &format!("{label} keeps crashing; not reloading it again for now"));
+        eprintln!("[Lens UI] The {label} page keeps crashing; Lens stops reloading it for now.");
+        false
     }
+}
+
+/// At most this many automatic reloads of one page ...
+const MAX_RELOADS: usize = 3;
+/// ... within this window.
+const RELOAD_WINDOW: std::time::Duration = std::time::Duration::from_secs(300);
+
+fn reload_history() -> &'static Mutex<HashMap<String, Vec<std::time::Instant>>> {
+    static H: OnceLock<Mutex<HashMap<String, Vec<std::time::Instant>>>> = OnceLock::new();
+    H.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Whether `label` may be reloaded once more now, and records the reload when it may.
+fn reload_allowed(label: &str, now: std::time::Instant) -> bool {
+    let mut all = reload_history().lock().unwrap_or_else(|e| e.into_inner());
+    budget_take(all.entry(label.to_string()).or_default(), now)
+}
+
+fn budget_take(history: &mut Vec<std::time::Instant>, now: std::time::Instant) -> bool {
+    history.retain(|t| now.duration_since(*t) < RELOAD_WINDOW);
+    if history.len() >= MAX_RELOADS {
+        return false;
+    }
+    history.push(now);
+    true
 }
 
 /// Starts watching the renderer behind `webview`. Called from the app-wide page-load hook, so
@@ -236,5 +268,16 @@ mod tests {
         assert!(on_failure("settings", 1));
         assert!(!take_dead("settings"));
         assert!(!on_failure("settings", 6));
+    }
+
+    #[test]
+    fn a_page_that_keeps_dying_stops_reloading() {
+        let t0 = std::time::Instant::now();
+        let mut h = Vec::new();
+        for _ in 0..MAX_RELOADS {
+            assert!(budget_take(&mut h, t0));
+        }
+        assert!(!budget_take(&mut h, t0 + std::time::Duration::from_secs(10)), "fourth crash in 5 minutes");
+        assert!(budget_take(&mut h, t0 + RELOAD_WINDOW + std::time::Duration::from_secs(1)), "budget comes back");
     }
 }

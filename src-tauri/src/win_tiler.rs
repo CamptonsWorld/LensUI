@@ -51,10 +51,15 @@ fn classify_window(process_name: &str, title: &str) -> &'static str {
 fn place_window(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
+        IsHungAppWindow, SetWindowPos, ShowWindow, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
     };
     let hwnd = HWND(hwnd_raw as *mut _);
     unsafe {
+        // Restoring a window waits on the app that owns it: one that has stopped answering is
+        // skipped, and the move itself is queued to the app (docs/SAFETY_STANDARDS.md S3).
+        if IsHungAppWindow(hwnd).as_bool() {
+            return;
+        }
         let _ = ShowWindow(hwnd, SW_RESTORE);
         let _ = SetWindowPos(
             hwnd,
@@ -63,7 +68,7 @@ fn place_window(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32) {
             y,
             w.max(240),
             h.max(180),
-            SWP_NOZORDER | SWP_NOACTIVATE,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
         );
     }
 }
@@ -77,7 +82,7 @@ pub fn tile_windows(
     work_h: i32,
 ) -> Result<String, String> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_MINIMIZE};
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_MINIMIZE};
 
     let all = list_running_windows();
     let mut active: Vec<_> = all.into_iter().filter(|w| !w.is_minimized).collect();
@@ -158,7 +163,8 @@ pub fn tile_windows(
             if group_wins.len() >= 1 && !other_wins.is_empty() {
                 for ow in &other_wins {
                     unsafe {
-                        let _ = ShowWindow(HWND(ow.hwnd as *mut _), SW_MINIMIZE);
+                        // Queued to the app: a frozen one cannot hold Lens up.
+                        let _ = ShowWindowAsync(HWND(ow.hwnd as *mut _), SW_MINIMIZE);
                     }
                     minimized += 1;
                 }
@@ -1671,7 +1677,7 @@ fn retile_now() {
                         0,
                         0,
                         0,
-                        ffi::SWP_NOMOVE | ffi::SWP_NOSIZE | ffi::SWP_NOACTIVATE,
+                        ffi::SWP_NOMOVE | ffi::SWP_NOSIZE | ffi::SWP_NOACTIVATE | ffi::SWP_ASYNCWINDOWPOS,
                     );
                 }
             }

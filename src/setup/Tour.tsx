@@ -46,6 +46,7 @@ import { PlaygroundView } from "../playground/PlaygroundView";
 import type { Runner } from "../playground/runner";
 import { sceneById } from "../playground/registry";
 import { BACKDROP_SCENE, quickSum, WALLPAPER_CHOICES } from "./flow";
+import { WallThumb } from "./wallThumb";
 import "./tour.css";
 
 const reducedMotion = () =>
@@ -75,6 +76,18 @@ const STARS = [starShadows(110, 7, 0), starShadows(46, 31, 0.6), starShadows(16,
  *  The star layers lean a few pixels toward the pointer (nearer layers more), one rAF per move. */
 export const Cosmos: React.FC = () => {
   const ref = useRef<HTMLDivElement>(null);
+  // A hidden setup window draws nothing: every animation on the page rests until it is shown again.
+  useEffect(() => {
+    const root = ref.current?.closest(".wiz");
+    if (!root) return;
+    const sync = () => root.classList.toggle("is-resting", document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      root.classList.remove("is-resting");
+    };
+  }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el || reducedMotion()) return;
@@ -426,7 +439,8 @@ export const TryTopBar: React.FC = () => {
 
 // ── Live wallpapers ───────────────────────────────────────────────────────────────────────────
 
-/** Live previews of Lens's wallpapers: the picked one runs big, the rest are still frames. */
+/** Live previews of Lens's wallpapers: the picked one runs big, the rest are still frames drawn by
+ *  one shared renderer (wallThumb.tsx), so the step holds two GPU contexts, not nine. */
 export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | undefined) => void }> = ({ value, onPick }) => {
   const [hover, setHover] = useState<string | null>(null);
   const shown = hover ?? value ?? WALLPAPER_CHOICES[0].id;
@@ -520,7 +534,7 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
             onFocus={() => setHover(w.id)}
             onBlur={() => setHover(null)}
           >
-            <PlaygroundView sceneId={BACKDROP_SCENE} options={{ preset: w.id }} preview still dprCap={1} seed={7} className="tour-wall-mini" onRunner={warmThumb} />
+            <WallThumb preset={w.id} className="tour-wall-mini" />
             <span className="tour-wall-name">{w.label}</span>
           </button>
         ))}
@@ -528,18 +542,6 @@ export const WallpaperStage: React.FC<{ value?: string; onPick: (id: string | un
     </div>
   );
 };
-
-/** Still thumbnails: run a couple of seconds of the scene (with a pointer sweep for the ones that
- *  follow the mouse) so the frame shows what it looks like, then stay still. */
-export function warmThumb(r: Runner | null) {
-  if (!r) return;
-  try {
-    for (let i = 0; i <= 12; i++) r.push({ kind: "move", x: 20 + i * 12, y: 30 + Math.sin(i / 2) * 22, button: -1, buttons: 0, delta: 0, alt: false });
-    r.advance(90, 1 / 30);
-  } catch {
-    /* a scene that can't warm up keeps its first frame */
-  }
-}
 
 // ── Magic Mouse ───────────────────────────────────────────────────────────────────────────────
 

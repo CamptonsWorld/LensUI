@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Zap, BatteryCharging, Leaf } from "lucide-react";
 import type { BatteryStatus } from "../../types/generated";
@@ -6,6 +6,7 @@ import { Hero, HeroTile, LinkRow, Row, Section, Segmented, Select, StateNote, Wi
 import { optimistic, useResource } from "../useResource";
 import type { PageProps } from "./common";
 import { CoreAppLink } from "../../coreapps/CoreAppLink";
+import { confirmStep, isRepeatClick } from "../../ui/powerArm";
 
 type Mode = "efficiency" | "balanced" | "performance";
 const MODES: { id: Mode; label: string }[] = [
@@ -25,6 +26,7 @@ export const PowerPage: React.FC<PageProps> = ({ section }) => {
   const bat = useResource<BatteryStatus>("get_battery_cmd", {}, { pollMs: 30000 });
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const confirmAt = useRef(0);
   const b = bat.data;
   const mode = (["efficiency", "balanced", "performance"].includes(b?.powerMode ?? "") ? b?.powerMode : "balanced") as Mode;
 
@@ -32,8 +34,14 @@ export const PowerPage: React.FC<PageProps> = ({ section }) => {
     b &&
     optimistic(b, { ...b, powerMode: m }, bat.set, () => invoke<BatteryStatus>("set_power_mode_cmd", { mode: m }), setErr, "the power mode");
 
-  const action = (a: string) => {
-    if (confirm !== a) return setConfirm(a);
+  const action = (a: string, e?: { detail?: number }) => {
+    // Every action here asks first. A double-click, or a second click before the question can be
+    // read, never confirms (src/ui/powerArm.ts).
+    if (confirm !== a) {
+      confirmAt.current = performance.now();
+      return setConfirm(a);
+    }
+    if (isRepeatClick(e) || confirmStep(a, confirm, confirmAt.current, performance.now()) === "wait") return;
     setConfirm(null);
     invoke("power_action_cmd", { action: a }).catch((e) => setErr(String(e)));
   };
@@ -88,7 +96,7 @@ export const PowerPage: React.FC<PageProps> = ({ section }) => {
             ["restart", "Restart"],
             ["shutdown", "Shut down"],
           ].map(([id, label]) => (
-            <button data-weight="heavy" key={id} type="button" className={`cc-btn ${confirm === id ? "sh-danger" : ""}`} onClick={() => action(id)}>
+            <button data-weight="heavy" key={id} type="button" className={`cc-btn ${confirm === id ? "sh-danger" : ""}`} onClick={(e) => action(id, e)}>
               {confirm === id ? `Click again to ${label.toLowerCase()}` : label}
             </button>
           ))}

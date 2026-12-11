@@ -174,7 +174,7 @@ pub const CHANGES: &[Change] = &[
         id: "crash-guardian",
         label: "Taskbar restore at next sign-in",
         scope: Scope::Persistent,
-        // Kept only while a release build has the taskbar hidden; Windows deletes it when it runs.
+        // Kept only while Lens has the taskbar hidden; Windows deletes it when it runs.
         writes: &["HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce::LensUIRestore"],
         sources: &["guardian/win.rs"],
         undo: undo_crash_guardian,
