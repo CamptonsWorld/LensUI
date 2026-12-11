@@ -17011,7 +17011,7 @@
    "id": "doc.setup.3",
    "kind": "doc",
    "title": "Lens setup: Pages",
-   "text": "First launch is one sweep: how Lens works, the choices, a hands-on tour where every page is something to try ( src/setup/Tour.tsx , styles in src/setup/tour.css ). The tour pages change nothing on the PC: the power buttons, toggles, searches and AI plans on them only answer on the slide; the switch beside a demo (Turn on Lens Music, Turn on Magic Mouse, Set up AI when I finish) is the same draft choice as on the Choose page. Welcome offers The full tour (default) or Quick setup , which leaves out the tour pages but keeps How Lens works ( TOUR PAGES , pagesFor in src/setup/flow.ts ). First launch / Run setup again Tour page? After an update --- --- --- Welcome: \"Lens is installed\", the Lens icon, full tour or quick setup What's new in version : a screen-wide rainbow banner, cards for what was Added ( whatsNewView ) with their details and a × to hide each, the rest folded under \"Everything",
+   "text": "First launch is one sweep: how Lens works, the choices, a hands-on tour where every page is something to try ( src/setup/Tour.tsx , styles in src/setup/tour.css ). The tour pages change nothing on the PC: the power buttons, toggles, searches and AI plans on them only answer on the slide; the switch beside a demo (Turn on Lens Music, Turn on Magic Mouse, Set up AI when I finish) is the same draft choice as on the Choose page. Welcome is one welcome with one way in, Get started : every first setup shows every page, each skippable ( pagesFor in src/setup/flow.ts ). The Lens orb and the words lean toward the mouse a little ( src/setup/useWelcomeTilt.ts ; still with reduced motion). First launch / Run setup again Tour page? After an update --- --- --- Welcome: \"Lens is installed\", the Lens orb (it leans toward the mouse), Get started What's new in version : a screen-wide rainbow banner, cards",
    "path": [
     "Docs",
     "Lens setup",
@@ -17197,7 +17197,7 @@
    "id": "doc.setup-pattern.2",
    "kind": "doc",
    "title": "The Lens setup pattern: Length and words",
-   "text": "- Quick setup about 90 seconds, the full tour about 4 minutes. One idea per page. - Headlines six words or fewer. One line of help per step. Voice rules: VOICE AND STYLE.md. - Say what a setup will need before asking for it (\"about 150 MB\", \"your camera\").",
+   "text": "- One path, about 3 minutes, every page skippable. One idea per page. - Headlines six words or fewer. One line of help per step. Voice rules: VOICE AND STYLE.md. - Say what a setup will need before asking for it (\"about 150 MB\", \"your camera\").",
    "path": [
     "Docs",
     "The Lens setup pattern",

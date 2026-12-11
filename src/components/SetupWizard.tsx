@@ -78,6 +78,7 @@ import {
 } from "../setup/flow";
 import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
 import { TabPlaceCards, type TabsAt } from "../setup/TabPlaceCards";
+import { useWelcomeTilt } from "../setup/useWelcomeTilt";
 import { LiveFrame } from "../setup/LiveFrame";
 import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
@@ -301,11 +302,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const tick = (id: FeatureId, on: boolean) => setChoices((c) => ({ ...c, features: { ...c.features, [id]: on } }));
   const offers = (id: FeatureId) => offered.some((f) => f.id === id);
 
-  // The full tour by default; "Quick setup" on Welcome keeps only the pages that make choices.
-  const [tour, setTour] = useState(true);
   const pages: Page[] = useMemo(
-    () => pagesFor(isUpdate ? "update" : "first", { tour, notes: notes.length, extras: extras.length, features: offered.length }),
-    [isUpdate, tour, notes.length, extras.length, offered.length],
+    () => pagesFor(isUpdate ? "update" : "first", { notes: notes.length, extras: extras.length, features: offered.length }),
+    [isUpdate, notes.length, extras.length, offered.length],
   );
   const [index, setIndex] = useState(0);
   const page = pages[Math.min(index, pages.length - 1)];
@@ -555,7 +554,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     ),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
   ];
-  const nextLabel = page === "welcome" ? (tour ? "Start the tour" : "Let's go") : studioNext ? `Next: ${studioNext.label}` : index === last ? "Finish" : "Next";
+  const helloRef = useRef<HTMLDivElement>(null);
+  useWelcomeTilt(helloRef, page === "welcome");
+  const nextLabel = page === "welcome" ? "Get started" : studioNext ? `Next: ${studioNext.label}` : index === last ? "Finish" : "Next";
   const heading = (text: string, big = false) => (
     <h1 id="wiz-heading" ref={headingRef} tabIndex={-1} className={big ? "wiz-h1" : "wiz-h2"}>
       {text}
@@ -662,10 +663,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
       <div className="wiz-stage" ref={stageRef}>
         {page === "welcome" && (
-          // Four groups with even room between them: the orb, the hello, the two ways through, one
-          // quiet line. What setup covers is in the path cards, not a row of chips.
-          <div className="wiz-slide wiz-hello tour-hello">
-            <RainbowOrb />
+          // One welcome: the Lens orb, the hello and one button in. The orb and the words lean toward
+          // the pointer a little (useWelcomeTilt), the orb more than the words.
+          <div className="wiz-slide wiz-hello tour-hello" ref={helloRef}>
+            <div className="tour-hello-orb">
+              <RainbowOrb />
+            </div>
             <div className="tour-hello-head">
               <div className="tour-installed">
                 <Check size={13} strokeWidth={3} aria-hidden /> Lens {version ? `${version} ` : ""}is installed
@@ -674,21 +677,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               {heading("Welcome to Lens", true)}
               <p className="wiz-lead">Let's make Windows yours. Pick what you like and skip the rest. Nothing changes until you press Finish.</p>
             </div>
-            <div className="tour-path" role="radiogroup" aria-label="How much to see">
-              <button data-weight="medium" type="button" role="radio" aria-checked={tour} className={`tour-path-btn ${tour ? "is-on" : ""}`} onClick={() => setTour(true)}>
-                <span className="tour-path-title">
-                  <Sparkles size={15} aria-hidden /> The full tour
-                </span>
-                <span className="tour-path-desc">Everything, plus a try of Lens Music and AI. About 3 minutes.</span>
-              </button>
-              <button data-weight="medium" type="button" role="radio" aria-checked={!tour} className={`tour-path-btn ${!tour ? "is-on" : ""}`} onClick={() => setTour(false)}>
-                <span className="tour-path-title">
-                  <ArrowRight size={15} aria-hidden /> Quick setup
-                </span>
-                <span className="tour-path-desc">Just the choices. About 90 seconds.</span>
-              </button>
-            </div>
-            <p className="wiz-fine tour-hello-fine">Lens is in beta. Everything here is in Settings later. Tell us what breaks from Settings › Help &amp; Feedback.</p>
+            <button data-weight="medium" type="button" className="tour-nav tour-next tour-hello-go" onClick={next}>
+              Get started <ArrowRight size={16} aria-hidden />
+            </button>
           </div>
         )}
 
@@ -1183,7 +1174,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
             </button>
           )}
         </div>
-        <button data-weight="medium" type="button" className={`tour-nav tour-next ${page === "desktop" ? "is-in-page" : ""}`} data-wiz-next onClick={next}>
+        <button data-weight="medium" type="button" className={`tour-nav tour-next ${page === "desktop" ? "is-in-page" : ""} ${page === "welcome" ? "is-hidden-here" : ""}`} data-wiz-next onClick={next} aria-hidden={page === "welcome" || undefined} tabIndex={page === "welcome" ? -1 : undefined}>
           {nextLabel} {index < last && <ArrowRight size={16} aria-hidden />}
         </button>
       </footer>

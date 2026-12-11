@@ -442,9 +442,6 @@ export type SetupPage =
   | "features"
   | "done";
 
-/** Pages that only show and let you try (they change nothing); Quick setup leaves them out. */
-export const TOUR_PAGES: readonly SetupPage[] = ["music", "ai"];
-
 // 2026-12-10, Campton: simpler. Dock and colours are one page (like the site's dock demo); the Top
 // Bar slide went into that page's Top Bar step; Lens Apps went into "Lens's own apps"; Magic Mouse
 // is one honest switch on Choose; the browser page sets your first browser choices. Backdrop Lab
@@ -452,8 +449,8 @@ export const TOUR_PAGES: readonly SetupPage[] = ["music", "ai"];
 export const FULL_FIRST_RUN: readonly SetupPage[] = ["welcome", "basics", "desktop", "wallpaper", "browser", "music", "apps", "ai", "features", "done"];
 
 /** The pages to show, in order. */
-export function pagesFor(reason: SetupReason, opts: { tour: boolean; notes: number; extras: number; features?: number }): SetupPage[] {
-  if (reason === "first") return FULL_FIRST_RUN.filter((p) => opts.tour || !TOUR_PAGES.includes(p));
+export function pagesFor(reason: SetupReason, opts: { notes: number; extras: number; features?: number }): SetupPage[] {
+  if (reason === "first") return [...FULL_FIRST_RUN];
   const p: SetupPage[] = [];
   if (opts.notes) p.push("whatsnew");
   // Extras and features share one page: Choose what Lens does.

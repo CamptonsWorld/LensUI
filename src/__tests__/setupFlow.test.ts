@@ -21,7 +21,6 @@ import {
   whatsNewSince,
   pagesFor,
   FULL_FIRST_RUN,
-  TOUR_PAGES,
   WALLPAPER_CHOICES,
   withWallpaperScene,
   whatsNewView,
@@ -201,20 +200,17 @@ describe("setup starts from the person's desktop colours", () => {
 });
 
 describe("the first-run tour", () => {
-  test("the full tour shows every page; Quick setup keeps only the pages that choose something", () => {
-    const full = pagesFor("first", { tour: true, notes: 0, extras: 4 });
-    expect(full).toEqual([...FULL_FIRST_RUN]);
-    const quick = pagesFor("first", { tour: false, notes: 0, extras: 4 });
-    for (const p of TOUR_PAGES) expect(quick).not.toContain(p);
-    // How Lens works stays in Quick setup: knowing where things are is not a tour.
-    expect(quick).toEqual(["welcome", "basics", "desktop", "wallpaper", "browser", "apps", "features", "done"]);
+  test("a first setup is one path: every page, Welcome first and Done last", () => {
+    const pages = pagesFor("first", { notes: 0, extras: 4 });
+    expect(pages).toEqual([...FULL_FIRST_RUN]);
+    expect(pages).toEqual(["welcome", "basics", "desktop", "wallpaper", "browser", "music", "apps", "ai", "features", "done"]);
   });
 
   test("after an update: What's new, new extras or features when there are any, then Done", () => {
-    expect(pagesFor("update", { tour: true, notes: 1, extras: 0 })).toEqual(["whatsnew", "done"]);
-    expect(pagesFor("update", { tour: true, notes: 1, extras: 2 })).toEqual(["whatsnew", "features", "done"]);
-    expect(pagesFor("update", { tour: true, notes: 0, extras: 0, features: 3 })).toEqual(["features", "done"]);
-    expect(pagesFor("forced", { tour: true, notes: 0, extras: 0 })).toEqual(["done"]);
+    expect(pagesFor("update", { notes: 1, extras: 0 })).toEqual(["whatsnew", "done"]);
+    expect(pagesFor("update", { notes: 1, extras: 2 })).toEqual(["whatsnew", "features", "done"]);
+    expect(pagesFor("update", { notes: 0, extras: 0, features: 3 })).toEqual(["features", "done"]);
+    expect(pagesFor("forced", { notes: 0, extras: 0 })).toEqual(["done"]);
   });
 
   test("every live wallpaper on offer is a real Backdrop Lab preset", () => {

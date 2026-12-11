@@ -155,23 +155,38 @@
 }
 
 /* ── Welcome ────────────────────────────────────────────────────────────────────────────── */
-/* Four groups (orb, hello, the two ways through, one quiet line) in a centred column, with the
-   same room between each. */
+/* One welcome in a centred column: the orb, the hello and one button in, with even room between
+   them. The orb and the words lean toward the pointer (useWelcomeTilt.ts sets --tilt-x/-y, -1 to 1):
+   the orb moves and tilts most, the words a third as much. Transforms only, so nothing reflows. */
 .wiz-full .tour-hello {
   gap: 32px;
   width: 100%;
   max-width: 640px;
   margin-inline: auto;
+  perspective: 900px;
 }
 .tour-hello .tour-orb-big {
-  width: 112px;
-  height: 112px;
+  width: 148px;
+  height: 148px;
+}
+/* translate, not transform: the page's rise-in animation keeps hold of transform on these blocks. */
+.tour-hello-orb {
+  translate: calc(var(--tilt-x, 0) * 16px) calc(var(--tilt-y, 0) * 12px);
+  perspective: 600px;
+}
+.tour-hello-orb .tour-orb {
+  transform: rotateY(calc(var(--tilt-x, 0) * 16deg)) rotateX(calc(var(--tilt-y, 0) * -14deg));
+}
+/* The orb's highlight slides toward the pointer. */
+.tour-hello-orb .tour-orb-glint {
+  translate: calc(var(--tilt-x, 0) * 8px) calc(var(--tilt-y, 0) * 8px);
 }
 .tour-hello-head {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  translate: calc(var(--tilt-x, 0) * 5px) calc(var(--tilt-y, 0) * 4px);
 }
 .tour-hello-head .wiz-h1,
 .tour-hello-head .wiz-lead {
@@ -180,15 +195,12 @@
 .tour-hello .wiz-lead {
   max-width: 520px;
 }
-.tour-hello .tour-path {
-  width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* The one way in; the footer's own button stays out of sight on this page (same place, no jump). */
+.tour-hello .tour-hello-go {
+  align-self: center;
 }
-.tour-hello-fine {
-  max-width: 460px;
-  font-size: 12px;
-  line-height: 18px;
-  opacity: 0.7;
+.tour-next.is-hidden-here {
+  visibility: hidden;
 }
 .tour-installed {
   align-self: center;
@@ -1759,8 +1771,8 @@
     height: 200px;
   }
   .tour-hello .tour-orb-big {
-    width: 136px;
-    height: 136px;
+    width: 180px;
+    height: 180px;
   }
   .wiz-full .tour-hello {
     gap: 36px;
