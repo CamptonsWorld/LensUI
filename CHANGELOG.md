@@ -20,6 +20,9 @@ widely downloaded: choose **More info**, then **Run anyway**.
   first, so anything unsaved in a Lens window is lost. Quit Lens before updating to be safe.
 
 ### Changed
+- **Website: Backdrop Lab, a Features page and install help.** The home page runs the real
+  Backdrop Lab, every feature has its own place on features.html, and the download page shows
+  the SmartScreen steps and the installer's SHA-256.
 - **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 

@@ -200,11 +200,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Install help (SmartScreen steps, checksum) goes under the notes: .github/release-notes-install.md
+          $install = (Get-Content .github/release-notes-install.md -Raw).Replace('<version>', $env:TAG.TrimStart('v'))
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
           $existing = gh release view $env:TAG 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG (Get-ChildItem release/*).FullName --clobber
           } elseif ($env:LENS_SIGNED -eq '1') {
-            gh release create $env:TAG (Get-ChildItem release/*).FullName --draft --title "Lens $env:TAG" --notes "Draft. Paste the CHANGELOG section for $env:TAG here, then publish. Installers are not Authenticode-signed yet; Windows SmartScreen will warn."
+            Set-Content -Path $notesFile -Encoding utf8NoBOM -Value "Draft. Paste the CHANGELOG section for $env:TAG here, then publish.`n`n$install"
+            gh release create $env:TAG (Get-ChildItem release/*).FullName --draft --title "Lens $env:TAG" --notes-file $notesFile
           } else {
-            gh release create $env:TAG (Get-ChildItem release/*).FullName --draft --title "Lens $env:TAG" --notes "Draft pre-release. Paste the CHANGELOG section for $env:TAG here, then publish. Installers are not Authenticode-signed yet; Windows SmartScreen will warn (More info > Run anyway). In-app updates are off in this build because the updater signing key is not configured yet; install new versions from this page."
+            Set-Content -Path $notesFile -Encoding utf8NoBOM -Value "Draft pre-release. Paste the CHANGELOG section for $env:TAG here, then publish. In-app updates are off in this build because the updater signing key is not configured yet; install new versions from this page.`n`n$install"
+            gh release create $env:TAG (Get-ChildItem release/*).FullName --draft --title "Lens $env:TAG" --notes-file $notesFile
           }

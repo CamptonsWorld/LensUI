@@ -664,7 +664,7 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
   // ---- backdrop: the real ambient theme scene, with a little parallax (no cursor glow: the app has none,
   // and its soft gradient banded into rings on dark themes) -------------------------------------------------
   const wall = cv.querySelector(".lx-wall");
-  let pg = null, play = null;
+  let pg = null, play = null, pendingWall = null;
   let par = null;
   let parRaf = 0;
   cv.addEventListener("pointermove", (e) => {
@@ -683,6 +683,8 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     pg = await import(new URL("live/playground/playground.js", SITE).href);
     const p = pack ?? { base: "#09090b", accent: "#fafafa", scheme: "dark" };
     play = pg.mount(wall, { scene: "ambient", fps: 24, seed: n * 7, still: still(), ripples: false, options: { motion: "lively" }, palette: pg.packPalette({ base: p.base ?? "#09090b", accent: accent ?? p.accent, scheme: p.scheme }) });
+    // A wallpaper asked for before the backdrop was up (Backdrop Lab's "Put it on the demo desk").
+    if (pendingWall) { const [id, o] = pendingWall; pendingWall = null; api.setWallpaper(id, o); }
   }
   const WALLS = ["ambient", "drift-aurora", "aurora", "star-drift", "glow-contours", "caustics"];
   let wi = 0;
@@ -783,7 +785,7 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     },
     search(open2 = true, q, opts = {}) { send({ lens: "search", open: open2, focus: opts.focus !== false, ...(q != null ? { q } : {}) }); },
     /** Any backdrop scene from the Lens playground, e.g. the living "living-sky". */
-    setWallpaper(id, opts = {}) { if (!play) return; play.setScene(id); for (const [k2, v] of Object.entries(opts)) play.setOption(k2, v); wi = -1; if (pack) play.setPalette(pg.packPalette({ base: baseOf(pack), accent: accent ?? pack.accent, scheme: pack.scheme })); },
+    setWallpaper(id, opts = {}) { if (!play) { pendingWall = [id, opts]; return; } play.setScene(id); for (const [k2, v] of Object.entries(opts)) play.setOption(k2, v); wi = -1; if (pack) play.setPalette(pg.packPalette({ base: baseOf(pack), accent: accent ?? pack.accent, scheme: pack.scheme })); },
     /** Puts the theme's own backdrop back (tours start from it). */
     resetWallpaper() { if (!play || wi === 0) return; wi = 0; play.setScene("ambient"); play.setOption("motion", "lively"); if (pack) play.setPalette(pg.packPalette({ base: baseOf(pack), accent: accent ?? pack.accent, scheme: pack.scheme })); },
     nextWallpaper() { if (!play) return; const id = WALLS[++wi % WALLS.length]; play.setScene(id); if (id === "ambient") play.setOption("motion", "lively"); if (pack) play.setPalette(pg.packPalette({ base: baseOf(pack), accent: accent ?? pack.accent, scheme: pack.scheme })); },

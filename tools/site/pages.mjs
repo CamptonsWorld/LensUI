@@ -375,6 +375,24 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
   </div>
 </section>
 
+<section id="f-backdrop" class="sec xsec bl-sec" aria-labelledby="f-backdrop-h">
+  <div class="bl-wall" aria-hidden="true"></div>
+  <div class="inner">
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>Backdrop Lab</p><h2 id="f-backdrop-h">Make a wallpaper that moves.</h2><p>The real Backdrop Lab from Lens, running in your browser. Pick a look, drag its handles, change the colours, then set it live, export it or make a theme from it.</p></div>
+    <div class="bl bx" data-exhibit="backdrop" data-offscreen-still>
+      <div class="bw-frame"><div class="xstage" data-w="1180" data-h="740"><div class="xf" data-xf="backdrop.html" data-marker=".bd-studio" role="group" aria-label="Backdrop Lab, the real app, live. Click around to try it."></div></div>
+      <div class="bl-bar">
+        <p class="bl-cap" aria-live="polite">Everything here works. <b>Set as live wallpaper</b> plays it behind this page, <b>Export</b> saves a picture or a video loop, and <b>Make a theme</b> saves a .lenstheme you can open in Lens.</p>
+        <div class="bl-acts">
+          <button type="button" class="bw-all bl-desk" data-weight="medium">Put it on the demo desk</button>
+          <button type="button" class="bw-all bl-clear" data-weight="medium" hidden>Take the wallpaper away</button>
+          <a class="bw-all bl-full" href="live/app/backdrop.html?preset=obsidian" target="_blank" rel="noopener">Open full screen</a>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
 <section id="byo" class="sec xsec" aria-labelledby="byo-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Bring your own AI</p><h2 id="byo-h">Say it. Lens does it.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
@@ -419,7 +437,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
   <div class="inner">
     <div class="head center"><h2 id="more-h">And the extras.</h2></div>
     <div class="ex-grid">
-      ${extra("backdrop-lab", "Backdrop Lab", "Animated gradient wallpapers, set live or saved as a theme.", { img: "shot-backdrop-lab.webp", alt: "Backdrop Lab with a gradient preview and its controls" })}
+      ${extra("backdrop-lab", "Backdrop Lab", "Animated gradient wallpapers, set live or saved as a theme.", { img: "shot-backdrop-lab.webp", alt: "Backdrop Lab with a gradient preview and its controls", href: "#f-backdrop" })}
       ${extra("snip", "Snip", "Capture, blur what's private, mark it up, send it.", { clip: "snip" })}
       ${extra("shelf", "The Shelf", "A clipboard for everything you collect.", { clip: "shelf-packs" })}
       ${extra("voice", "Voice", "Hold a key and say “Lens, tile my windows”.", { clip: "voice" })}
@@ -502,7 +520,7 @@ export const appGlyph = (id) => {
   if (!g) return "";
   return `<span class="app-ic" style="--a:${g.a}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g>${g.main}</g><g class="acc">${g.acc}</g></svg></span>`;
 };
-const extra = (id, t, line, { clip: c, img, alt } = {}) => `<article class="ex">${c ? clip(c, t) : img ? `<figure class="clip still"><img src="media/${img}" alt="${esc(alt ?? t)}" loading="lazy" width="1100" height="619"></figure>` : ""}<h3><button type="button" class="ex-more" ${popAttrs(id, t, line, c ? `media/poster-${c}.webp` : `media/${img}`, { clip: c ? `media/${c}.mp4` : "" })}>${esc(t)}<span class="sr">: more about it</span></button></h3><p>${esc(line)}</p></article>`;
+const extra = (id, t, line, { clip: c, img, alt, href } = {}) => `<article class="ex">${c ? clip(c, t) : img ? `<figure class="clip still"><img src="media/${img}" alt="${esc(alt ?? t)}" loading="lazy" width="1100" height="619"></figure>` : ""}<h3><button type="button" class="ex-more" ${popAttrs(id, t, line, c ? `media/poster-${c}.webp` : `media/${img}`, { clip: c ? `media/${c}.mp4` : "", href })}>${esc(t)}<span class="sr">: more about it</span></button></h3><p>${esc(line)}</p></article>`;
 /** The data a card's pop-out shows: its picture on top, the name and line, three descriptors, an action. */
 const popAttrs = (id, t, line, img, { clip: v = "", open = "", href = "" } = {}) => `data-pop="${esc(id)}" data-pop-t="${esc(t)}" data-pop-line="${esc(line)}" data-pop-img="${esc(img)}"${v ? ` data-pop-clip="${esc(v)}"` : ""}${open ? ` data-pop-open="${esc(open)}"` : ""}${href ? ` data-pop-href="${esc(href)}"` : ""} data-pop-points="${esc(JSON.stringify(POP[id] ?? []))}" aria-haspopup="dialog"`;
 
@@ -528,7 +546,16 @@ function appTile(id, c, m = {}) {
 </article>`;
 }
 
-export function download({ log, stars = null }) {
+/** The two SmartScreen screens a first-time installer sees, drawn (not a screenshot), step marks on what to click.
+ *  Also rendered to docs/media/install-smartscreen.png for the GitHub release notes (tools/site/install-shot.mjs). */
+export const smartscreenSteps = (file = "Lens.UI_x64-setup.exe") => `<ol class="ss-steps">
+  <li class="ss-step"><p class="ss-n"><span>1</span><em>Choose <b>More info</b></em></p>
+    <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p><u class="ss-hit">More info</u></p><div class="ss-btns"><span class="ss-b">Don't run</span></div></div></li>
+  <li class="ss-step"><p class="ss-n"><span>2</span><em>Choose <b>Run anyway</b></em></p>
+    <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p class="ss-meta">App: ${esc(file)}<br>Publisher: Unknown publisher</p><div class="ss-btns"><span class="ss-b ss-hit">Run anyway</span><span class="ss-b">Don't run</span></div></div></li>
+</ol>`;
+
+export function download({ log, stars = null, release = null }) {
   return `
 <section class="hero dl-hero" aria-labelledby="dl-h">
   <div class="inner">
@@ -542,7 +569,7 @@ export function download({ log, stars = null }) {
     <div class="platforms">
       <article class="plat on">
         <div class="plat-h">${OS_ICON.windows}<h3>Windows 10 &amp; 11</h3><span class="tag ok">Beta</span></div>
-        <p>Windows 10 (1809 or newer) or 11. <a class="btn small" href="${REPO}/releases">Installer on GitHub Releases</a> (from 0.3.0). The installers are not yet code-signed, so SmartScreen warns the first time: choose <b>More info › Run anyway</b>. Updates are signed.</p>
+        <p>Windows 10 (1809 or newer) or 11. <a class="btn small" href="${release?.url ?? `${REPO}/releases`}">${release ? `Get ${esc(release.tag)} on GitHub` : "Installer on GitHub Releases"}</a> Windows may ask once before it runs: <a href="#install">see how to install</a>. Updates are signed.</p>
         <p>To build from source you need <a href="https://www.rust-lang.org/tools/install">Rust</a> and <a href="https://bun.sh">Bun</a>.</p>
         <pre><code>git clone ${REPO.toLowerCase()}
 cd lensui
@@ -569,6 +596,20 @@ bun run tauri dev</code></pre>
     </tbody></table></div>
   </div>
 </section>
+<section id="install" class="sec tight" aria-labelledby="in-h">
+  <div class="inner">
+    <div class="head"><h2 id="in-h">Installing on Windows</h2><p>The first time you run the installer, Windows may show a blue “Windows protected your PC” screen. Two clicks and it carries on.</p></div>
+    ${smartscreenSteps(release?.file)}
+    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. We're signing Lens through Microsoft's Azure Artifact Signing, so this screen should show up less as more people install it.</p>
+    <div class="in-check">
+      <h3>Check your download <span class="fine">(optional)</span></h3>
+      ${release?.sha ? `<p>The SHA-256 of <code>${esc(release.file)}</code> (${esc(release.tag)}):</p>
+      <div class="in-hash"><code id="in-sha">${release.sha}</code><button type="button" class="btn small" data-copy="#in-sha">Copy</button></div>
+      <p>In PowerShell, in the folder you saved it to, run <code>Get-FileHash .\\${esc(release.file)}</code>. The Hash it prints should match, ignoring upper and lower case.${release.sums ? ` Every file's checksum is in <a href="${release.sums}">SHA256SUMS.txt</a>.` : ""}</p>`
+      : `<p>Each release lists a SHA-256 checksum for every file in <code>SHA256SUMS.txt</code>, next to the installer on <a href="${REPO}/releases">GitHub Releases</a>. In PowerShell, run <code>Get-FileHash</code> on the installer and compare the two, ignoring upper and lower case.</p>`}
+    </div>
+  </div>
+</section>
 <section id="releases" class="sec tight" aria-labelledby="rel-h">
   <div class="inner split">
     <div><h2 id="rel-h">Releases</h2><p class="muted">Signed builds will appear on GitHub, with an updater that checks Lens's signing key.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
@@ -581,4 +622,65 @@ bun run tauri dev</code></pre>
     <div class="table"><table><thead><tr><th scope="col">Feature</th><th scope="col">Windows 10</th><th scope="col">Windows 11</th></tr></thead><tbody>${WORKS_ON.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join("")}</tbody></table></div>
   </div>
 </section>`;
+}
+
+// ---- Features page (features.html): every feature on one page, laid out like Docs ---------------
+/** Where "Try it live" goes on the home page for each feature (a section, or a tour scene). */
+export const FEATURE_TRY = { ai: "byo", dock: "f-dock", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", "backdrop-lab": "f-backdrop", pointers: "stage", command: "scene/everyday", voice: "scene/voice", mobile: "f-mobile", browser: "f-browser", snip: "scene/snip", guide: "stage", "small-apps": "more", apps: "apps", tester: "platforms" };
+const NAV_GROUPS = [["Your desktop", ["dock", "themes", "windows", "living-desktop", "backdrop-lab", "pointers"]], ["Getting things done", ["command", "voice", "ai", "browser", "snip", "mobile"]], ["Apps and help", ["small-apps", "apps", "guide", "tester"]]];
+/**
+ * @param {object} o
+ * @param {Array} o.features   FEATURES (content/features.mjs)
+ * @param {Array} o.trust      TRUST rows
+ * @param {(id: string) => string | null} o.poster   poster file for a clip (media/…) or null when the clip is missing
+ * @param {(doc: string) => {href: string, title: string}} o.doc   where a doc path links to
+ * @param {(lesson: string) => {href: string, title: string} | null} o.lesson
+ */
+export function featuresPage({ features, trust, poster, doc, lesson }) {
+  const byId = Object.fromEntries(features.map((f) => [f.id, f]));
+  const grouped = new Set(NAV_GROUPS.flatMap(([, ids]) => ids));
+  const groups = [...NAV_GROUPS, ...(features.some((f) => !grouped.has(f.id)) ? [["More", features.filter((f) => !grouped.has(f.id)).map((f) => f.id)]] : [])]
+    .map(([h, ids]) => [h, ids.filter((id) => byId[id])]);
+  const nav = `<nav class="doc-nav ft-nav" aria-label="Features">
+  <a href="#top">Overview</a>
+  ${groups.map(([h, ids]) => `<p class="nav-h">${esc(h)}</p>${ids.map((id) => `<a href="#${id}">${esc(byId[id].title)}</a>`).join("")}`).join("\n  ")}
+  <p class="nav-h">Good to know</p><a href="#trust">How Lens behaves</a><a href="#works-on">Works on</a>
+</nav>`;
+  const media = (f) => {
+    const c = f.clips.find((id) => poster(id));
+    if (c) return `<figure class="clip ft-media" data-clip><video preload="none" muted playsinline loop poster="${poster(c)}" aria-label="${esc(f.title)}"><source src="media/${c}.mp4" type="video/mp4"></video><button type="button" class="clip-play" aria-label="Play: ${esc(f.title)}"><span aria-hidden="true">▶</span></button></figure>`;
+    if (f.still) return `<figure class="clip ft-media"><img src="media/${f.still[0]}" alt="${esc(f.still[1] ?? f.title)}" loading="lazy"></figure>`;
+    return "";
+  };
+  const section = (f) => {
+    const links = [`<a class="ft-try" href="./#${FEATURE_TRY[f.id] ?? "stage"}">Try it live</a>`];
+    const l = f.lesson && lesson(f.lesson);
+    if (l) links.push(`<a href="${l.href}">How-to: ${esc(l.title)}</a>`);
+    for (const d of f.docs ?? []) { const r = doc(d); links.push(`<a href="${r.href}">${esc(r.title)}</a>`); }
+    return `<section id="${f.id}" class="ft" aria-labelledby="${f.id}-h">
+  <h2 id="${f.id}-h">${esc(f.title)}</h2>
+  <p class="ft-lede">${esc(f.lede)}</p>
+  ${media(f)}
+  <ul>${f.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+  <p class="ft-links">${links.join("")}</p>
+</section>`;
+  };
+  return `<div class="inner doc-layout ft-layout">${nav}<article class="prose ft-page">
+<header id="top" class="ft-head">
+  <p class="kicker">Features</p>
+  <h1>Everything in Lens.</h1>
+  <p class="ft-lede">Every part of Lens on one page: what it does, a short clip, and where to try it. Everything is off until you turn it on, and every change can be undone.</p>
+</header>
+${groups.flatMap(([, ids]) => ids).map((id) => section(byId[id])).join("\n")}
+<section id="trust" class="ft" aria-labelledby="trust-h">
+  <h2 id="trust-h">How Lens behaves</h2>
+  <dl class="ft-trust">${trust.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl>
+</section>
+<section id="works-on" class="ft" aria-labelledby="wo-h-ft">
+  <h2 id="wo-h-ft">Works on</h2>
+  <p>Expected support, based on the Windows features each part uses. Testing on real machines is ongoing.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Feature</th><th scope="col">Windows 10</th><th scope="col">Windows 11</th></tr></thead><tbody>${WORKS_ON.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="ft-links"><a class="ft-try" href="download.html">Download Lens</a><a href="docs/">Read the docs</a></p>
+</section>
+</article></div>`;
 }

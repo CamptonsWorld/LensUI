@@ -359,8 +359,8 @@ async function waitDesk(page, sel = "#lab-desk") {
   // The big hero demo desk is off for now; the page opens on the Dock widget, then the features in order.
   expect(!(await page.$("#desk-host, #stage, #sc-tabs")), "the hero demo desk is hidden");
   const order = await D(() => [...document.querySelectorAll("main > section[id]")].map((x) => x.id).join(","));
-  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,f-magic,f-mobile,themes,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest", order);
-  else expect(/f-dock,f-browser,f-mobile,themes,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
+  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,f-magic,f-mobile,themes,f-backdrop,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest", order);
+  else expect(/f-dock,f-browser,f-mobile,themes,f-backdrop,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
   // Header: no shift on scroll, Download appears once the hero's scrolls away.
   const h0 = await page.$eval("#bar", (b) => b.offsetHeight);
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
@@ -840,6 +840,16 @@ async function waitDesk(page, sel = "#lab-desk") {
     await page.click("#f-browser .bw-play");
     expect(await page.waitForFunction(() => document.querySelector('#f-browser .bw-lay[data-lay="lens"]')?.getAttribute("aria-checked") === "true", null, { timeout: 4000 }).then(() => true, () => false), "the tour puts the browser back in its first layout");
     await page.click("#f-browser .bw-play");
+    // Backdrop Lab: the real Lab, live; "Set as live wallpaper" plays the look behind its section.
+    await page.evaluate(() => document.getElementById("f-backdrop")?.scrollIntoView({ block: "start" }));
+    const labUp = await page.waitForFunction(() => !!document.querySelector("#f-backdrop .xf iframe")?.contentDocument?.querySelector(".bd-studio .bd-chip, .bd-studio button"), null, { timeout: 15000 }).then(() => true, () => false);
+    expect(labUp, "Backdrop Lab is the real Lab, live on the page");
+    if (labUp) {
+      await page.evaluate(() => { const d = document.querySelector("#f-backdrop .xf iframe").contentDocument; [...d.querySelectorAll("button")].find((b) => /Set as live wallpaper/.test(b.textContent))?.click(); });
+      expect(await page.waitForFunction(() => document.getElementById("f-backdrop")?.classList.contains("is-live"), null, { timeout: 8000 }).then(() => true, () => false), "“Set as live wallpaper” plays the look behind the Backdrop Lab section");
+      await page.click("#f-backdrop .bl-clear");
+      expect(!(await page.evaluate(() => document.getElementById("f-backdrop").classList.contains("is-live"))), "“Take the wallpaper away” takes it away");
+    }
   }
   // The Guide: the orb opens it, / too; a chip acts on the desk; Esc collapses it.
   await page.click("#guide-orb");

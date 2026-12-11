@@ -16,10 +16,10 @@ import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_COMMUNITY } from "./lib/layout.mjs";
 import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
-import { home, download } from "./pages.mjs";
+import { home, download, featuresPage } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
-import { FEATURES } from "./content/features.mjs";
+import { FEATURES, TRUST } from "./content/features.mjs";
 import { feedbackPage } from "./content/feedback.mjs";
 import { forumPage, chatPage } from "./content/community.mjs";
 import { buildPage } from "./content/build.mjs";
@@ -44,6 +44,26 @@ try {
   if (r.ok) stars = (await r.json()).stargazers_count || null; // 0 stars → no count
 } catch { /* offline */ }
 setStars(stars);
+// ---- the newest release's installer and its SHA-256, for "Check your download" on download.html --------
+// GitHub lists a digest for each release file; SHA256SUMS.txt (release.yml) is the fallback. Offline → none.
+// LENS_SITE_RELEASE_JSON=<file> stands in for the API answer (testing).
+let release = null;
+try {
+  const gh = { accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
+  const list = process.env.LENS_SITE_RELEASE_JSON ? JSON.parse(readFileSync(process.env.LENS_SITE_RELEASE_JSON, "utf8"))
+    : await fetch("https://api.github.com/repos/CamptonsWorld/LensUI/releases?per_page=10", { headers: gh, signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : []));
+  const rel = list.find((r) => !r.draft);
+  const exe = rel?.assets?.find((a) => /setup\.exe$/i.test(a.name)) ?? rel?.assets?.find((a) => /\.exe$/i.test(a.name));
+  if (exe) {
+    let sha = /^sha256:([0-9a-f]{64})$/i.exec(exe.digest ?? "")?.[1] ?? null;
+    const sums = rel.assets.find((a) => a.name === "SHA256SUMS.txt");
+    if (!sha && sums && !process.env.LENS_SITE_RELEASE_JSON) {
+      const txt = await fetch(sums.browser_download_url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.text() : ""));
+      sha = txt.split("\n").map((l) => l.trim().split(/\s+/)).find(([, n]) => n === exe.name)?.[0] ?? null;
+    }
+    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null, pre: !!rel.prerelease };
+  }
+} catch { /* offline */ }
 
 // ---- data ----------------------------------------------------------------------------------
 const packs = await writePacks(join(site, "data/packs.json"));
@@ -203,7 +223,7 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
 write("index.html", page({ title: "", desc: "Lens, the everything desktop. An open-source desktop where look, apps and AI finally work as one, for Windows 10 and 11. Try it live.", path: "index.html", body: home({ visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
-write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars }) }));
+write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release }), scripts: ["js/download.js"] }));
 
 // Testers: today's checklist from the daily notes.
 let latestSrc = "research/daily";
@@ -280,6 +300,16 @@ writeFileSync(join(site, ".nojekyll"), "");
 
 // Old URLs from the first version of the site point somewhere useful.
 const moved = (to) => `<!DOCTYPE html><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><p><a href="${to}">This page moved.</a></p>`;
-for (const [from, to] of [["features.html", "./#features"], ["try.html", "./#stage"], ["changelog.html", "download.html#releases"]]) write(from, moved(to));
+// Features: its own page, like Docs (ORION, 2026-12-11: "make this go to a new page like docs does, to show everything, clean cut").
+write("features.html", page({
+  title: "Features", desc: "Everything in Lens: the Dock, themes, Backdrop Lab, windows, Lens Command, voice, Lens Magic, Lens Browser, small apps and more.", path: "features.html", scripts: ["js/features.js"],
+  body: featuresPage({
+    features: FEATURES, trust: TRUST,
+    poster: (id) => (!existsSync(join(site, `media/${id}.mp4`)) ? null : existsSync(join(site, `media/poster-${id}.webp`)) ? `media/poster-${id}.webp` : existsSync(join(site, `media/${id}.webp`)) ? `media/${id}.webp` : null),
+    doc: (d) => { const r = refFor(d); return r ? { href: `docs/${r.slug}.html`, title: r.title } : { href: `${REPO}/blob/main/${d}`, title: ({ "docs/THEMES_ROADMAP.md": "Themes roadmap" })[d] ?? (read(d)?.match(/^# (.+)$/m)?.[1] ?? basename(d, ".md")).replace(/[`*]/g, "") }; },
+    lesson: (slug) => { const u = userPages.find((d) => d.slug === slug); return u ? { href: `docs/${u.slug}.html`, title: u.title } : null; },
+  }),
+}));
+for (const [from, to] of [["try.html", "./#stage"], ["changelog.html", "download.html#releases"]]) write(from, moved(to));
 write("vision.html", moved(visionHref));
 console.log(`[site] ${userPages.length + REF.length + 5} pages · ${clips.length} clips · ${packs.length} packs · guide index ${siteEntries.length + featureEntries.length + searchDocs.length} entries · tester notes: ${latestSrc}`);
