@@ -27,6 +27,92 @@
 
   const clip = (s, n) => (s && s.length > n ? s.slice(0, n) : s || "");
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  // ---- Lens's own markup, built node by node ----
+  // Pages that ask for Trusted Types (YouTube, Gmail and other Google sites) refuse a string given
+  // to innerHTML, also inside a closed shadow root: the right-click menu, Magic and the site
+  // buttons threw there and never showed. So Lens's templates are read by this small parser
+  // and built with createElement and text nodes, which no page policy stops. It reads what
+  // Lens writes (tags, quoted attributes, the entities esc() makes, <style> as plain text,
+  // inline SVG) and refuses anything that could run script. The site buttons and language
+  // learning get it through their ports.
+  /*LENS_DOM_START*/
+  const lensDom = (() => {
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const VOID = /^(?:area|br|col|hr|img|input|source|track|wbr)$/;
+    const NEVER = /^(?:script|iframe|object|embed|frame|base|meta|link)$/;
+    const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+    const decode = (t) => (t.indexOf("&") < 0 ? t : t.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (all, e) => {
+      if (e[0] !== "#") return Object.prototype.hasOwnProperty.call(NAMED, e.toLowerCase()) ? NAMED[e.toLowerCase()] : all;
+      const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    }));
+    const ATTR = /\s*([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/y;
+    /** The nodes `html` describes, as a fragment of `doc`. */
+    function build(doc, html) {
+      const s = String(html);
+      const frag = doc.createDocumentFragment();
+      // Open elements: [node, tag name, inside an <svg>].
+      const open = [[frag, "", false]];
+      const top = () => open[open.length - 1];
+      const text = (t) => { if (t) top()[0].appendChild(doc.createTextNode(t)); };
+      let i = 0;
+      while (i < s.length) {
+        const lt = s.indexOf("<", i);
+        if (lt < 0) { text(decode(s.slice(i))); break; }
+        text(decode(s.slice(i, lt)));
+        if (s.startsWith("<!--", lt)) { const end = s.indexOf("-->", lt + 4); i = end < 0 ? s.length : end + 3; continue; }
+        if (s[lt + 1] === "/") {
+          const gt = s.indexOf(">", lt);
+          const name = s.slice(lt + 2, gt < 0 ? s.length : gt).trim().toLowerCase();
+          for (let k = open.length - 1; k > 0; k--) if (open[k][1] === name) { open.length = k; break; }
+          i = gt < 0 ? s.length : gt + 1;
+          continue;
+        }
+        const m = /^[a-zA-Z][a-zA-Z0-9-]*/.exec(s.slice(lt + 1, lt + 65));
+        if (!m) { text("<"); i = lt + 1; continue; }
+        const raw = m[0];
+        const name = raw.toLowerCase();
+        if (NEVER.test(name)) throw new Error("Lens markup can't hold <" + name + ">");
+        const svg = name === "svg" || top()[2];
+        const el = svg ? doc.createElementNS(SVG_NS, raw) : doc.createElement(name);
+        let at = lt + 1 + raw.length;
+        for (;;) {
+          ATTR.lastIndex = at;
+          const a = ATTR.exec(s);
+          if (!a || !a[1]) break;
+          at = ATTR.lastIndex;
+          const key = svg ? a[1] : a[1].toLowerCase();
+          // Never an event handler or an inline frame's document.
+          if (/^on/i.test(key) || key.toLowerCase() === "srcdoc") continue;
+          el.setAttribute(key, decode(a[2] != null ? a[2] : a[3] != null ? a[3] : a[4] != null ? a[4] : ""));
+        }
+        const gt = s.indexOf(">", at);
+        const selfClosed = gt > 0 && s[gt - 1] === "/";
+        i = gt < 0 ? s.length : gt + 1;
+        top()[0].appendChild(el);
+        if (name === "style" && !svg) {
+          // A style sheet is plain text up to its end tag (CSS is full of > and &).
+          const end = s.toLowerCase().indexOf("</style", i);
+          const css = s.slice(i, end < 0 ? s.length : end);
+          if (css) el.appendChild(doc.createTextNode(css));
+          const close = end < 0 ? -1 : s.indexOf(">", end);
+          i = close < 0 ? s.length : close + 1;
+          continue;
+        }
+        if (!selfClosed && !(VOID.test(name) && !svg)) open.push([el, name, svg]);
+      }
+      return frag;
+    }
+    /** Replaces what is inside `target` (an element or a shadow root) with `html`. */
+    function fill(target, html) {
+      const made = build(target.ownerDocument || D, html);
+      while (target.firstChild) target.removeChild(target.firstChild);
+      target.appendChild(made);
+    }
+    return { build, fill };
+  })();
+  /*LENS_DOM_END*/
+
 
   // ---- Console for agents (lens_browser_console, docs/plans/browser-build-loop-tools.md) ----
   // The page's last 200 console lines and uncaught errors since it loaded, each cut to 1,000
@@ -875,7 +961,7 @@
       : "";
     menuHost = D.createElement("lens-menu");
     const root = menuHost.attachShadow({ mode: "closed" });
-    setMarkup(root, `<style>
+    lensDom.fill(root, `<style>
       :host{all:initial}
       .m{position:fixed;z-index:2147483647;box-sizing:border-box;min-width:224px;max-width:300px;max-height:calc(100vh - 12px);overflow:auto;padding:5px;border-radius:12px;
          background:#0b0b0e;color:#fafafa;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.04);
@@ -1025,40 +1111,6 @@
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.sparkles}</svg>`;
-  // Builds Lens's own markup with createElement, never innerHTML: sites that enforce Trusted Types
-  // (YouTube, Google) make an innerHTML write throw, which left no right-click menu and no Magic
-  // flyout there. The markup is Lens's own (labels go through esc), so a small parser is enough:
-  // tags with double-quoted attributes, text with esc's entities, <style> kept as raw text.
-  const SVG_NS = "http://www.w3.org/2000/svg";
-  const VOID = /^(img|hr|br|input|path|rect|circle|line|polyline|polygon|ellipse|stop)$/i;
-  const unesc = (t) => t.replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_, k) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'", nbsp: "\u00a0" })[k]);
-  function setMarkup(parent, markup) {
-    while (parent.firstChild) parent.removeChild(parent.firstChild);
-    const stack = [parent];
-    const re = /<style>([\s\S]*?)<\/style>|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
-    let m;
-    while ((m = re.exec(String(markup)))) {
-      const top = stack[stack.length - 1];
-      if (m[1] !== undefined) {
-        const st = natCreate.call(D, "style");
-        st.textContent = m[1];
-        top.appendChild(st);
-      } else if (m[2]) {
-        if (stack.length > 1) stack.pop();
-      } else if (m[3]) {
-        const tag = m[3];
-        const svg = tag.toLowerCase() === "svg" || (top.namespaceURI === SVG_NS && top !== parent);
-        const el = svg ? D.createElementNS(SVG_NS, tag) : natCreate.call(D, tag);
-        const ar = /([\w:-]+)(?:="([^"]*)")?/g;
-        let a;
-        while ((a = ar.exec(m[4] || ""))) el.setAttribute(a[1], a[2] === undefined ? "" : unesc(a[2]));
-        top.appendChild(el);
-        if (!m[5] && !VOID.test(tag)) stack.push(el);
-      } else if (m[6]) {
-        top.appendChild(D.createTextNode(unesc(m[6])));
-      }
-    }
-  }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const reduceMotion = () => { try { return W.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
   const ours = (el) => !!el && (el === magicHost || el === menuHost);
@@ -1081,7 +1133,7 @@
     magicHost = D.createElement("lens-magic");
     magicRoot = magicHost.attachShadow({ mode: "closed" });
     const frames = MAGIC_CURSORS.length ? MAGIC_CURSORS : [MAGIC_FALLBACK];
-    setMarkup(magicRoot, `<style>
+    lensDom.fill(magicRoot, `<style>
       :host{all:initial}
       .ov{position:fixed;inset:0;z-index:2147483646;cursor:${frames[0]};background:rgba(0,0,0,.06)}
       .ov.has{background:transparent}
@@ -1314,7 +1366,7 @@
     f.className = "f";
     f.setAttribute("role", "menu");
     f.setAttribute("aria-label", `Lens Magic: ${set.label}`);
-    setMarkup(f, `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`);
+    lensDom.fill(f, `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`);
     magicRoot.appendChild(f);
     const pos = MS.flyoutPosition(area, { w: 252, h: f.offsetHeight || 320 }, { w: innerWidth, h: innerHeight });
     f.style.left = `${pos.x}px`;
@@ -1668,6 +1720,8 @@
     },
     settings: () => ({ on: siteOn, ai: aiItems, transcripts: transcriptItems, videoSaves, mark: LENS_MARK }),
     listen(fn) { siteListener = typeof fn === "function" ? fn : null; },
+    // Lens's markup without an HTML sink (lensDom above).
+    fill: (target, html) => lensDom.fill(target, html),
     status(fn) { siteStatus = typeof fn === "function" ? fn : null; },
   });
   Object.defineProperty(W, "__lensSitePort", {
@@ -1710,6 +1764,7 @@
     },
     settings: () => learnSettings,
     listen(fn) { learnListener = typeof fn === "function" ? fn : null; },
+    fill: (target, html) => lensDom.fill(target, html),
     inbox(fn) { learnInbox = typeof fn === "function" ? fn : null; },
     status(fn) { learnStatus = typeof fn === "function" ? fn : null; },
     act(fn) { learnAct = typeof fn === "function" ? fn : null; },
@@ -1740,8 +1795,6 @@
     // The build loop: the page's console since it loaded (newest `limit`), and which document this is.
     console: (c) => conRead(c),
     loadInfo: () => ({ doc: DOC_ID, ready: D.readyState }),
-    // The command palette's Print: the page's own print dialog, a moment after the palette closes.
-    print: () => { setTimeout(() => W.print(), 60); return true; },
     events: () => events.splice(0, events.length),
     captionsStart: (c) => { startCaptions(String(c.job), String(c.lang || "en")); return { ok: true }; },
     job: (c) => { const r = jobs.get(String(c.job)); if (r && r.done) jobs.delete(String(c.job)); return r || { done: false }; },
@@ -1759,7 +1812,8 @@
     pip: () => { const v = D.querySelector("video"); if (!v || !v.requestPictureInPicture) return { ok: false }; v.requestPictureInPicture().catch(() => {}); return { ok: true }; },
     pipState: () => ({ ok: true, on: !!D.pictureInPictureElement }),
     find: (c) => find(c),
-    // Ctrl+P from the frame (the page handles its own Ctrl+P in the key listener above).
+    // Ctrl+P from the frame and the command palette's Print (the page handles its own Ctrl+P in
+    // the key listener above).
     print: () => { setTimeout(() => W.print(), 0); return { ok: true }; },
     menu: (c) => {
       menuEnabled = !!c.on; aiItems = c.ai !== false; transcriptItems = c.transcripts !== false; if (!menuEnabled) closeMenu();
