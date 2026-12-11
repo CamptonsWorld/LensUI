@@ -323,7 +323,7 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.windowButtons) out.push(`Window buttons: ${WINDOW_BUTTONS.find((b) => b.id === choices.windowButtons)?.label ?? choices.windowButtons}`);
   if (choices.dockEdge) out.push(`Dock position: ${choices.dockEdge}`);
   if (choices.dockFinish) out.push(`Dock finish: ${dockFinishLabel(choices.dockFinish)}`);
-  if (choices.dockRim) out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
+  if (choices.dockRim && choices.dockRim !== "none") out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
   if (choices.dockColor !== undefined) out.push(`Dock colour: ${choices.dockColor || "from its material"}${choices.dockColor && (choices.dockOpacity ?? 100) < 100 ? `, ${choices.dockOpacity}% solid` : ""}`);
   if (choices.barFinish !== undefined) out.push(`Top Bar material: ${choices.barFinish ? dockFinishLabel(choices.barFinish) : "same as the Dock"}`);
   if (choices.barColor !== undefined) out.push(`Top Bar colour: ${choices.barColor || "same as the Dock"}${choices.barColor && (choices.barOpacity ?? 100) < 100 ? `, ${choices.barOpacity}% solid` : ""}`);

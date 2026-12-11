@@ -556,6 +556,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       (id) => dockStyleLabel(id),
     ),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
+    ...(tabsTouched ? [`Lens Browser: sidebar on the ${sideAt}, tabs ${rowAt} the address bar`] : []),
+    ...(searchUrl && searchUrl !== currentSearch ? [`Search with: ${SEARCH_ENGINES.find((e) => e.url === searchUrl)?.name ?? searchUrl}`] : []),
+    ...(source && bringFrom ? [`Bring over from ${source.label}: bookmarks, history and open tabs`] : []),
+    ...(googleSignIn ? ["Sign in to Google when Lens Browser opens"] : []),
   ];
   // How hard setup works this machine: same look and motion, lighter where it can't keep up.
   useSetupTier(wizRef, `${page}:${studioStep}`);
@@ -937,7 +941,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
         {page === "apps" && (
           <div className="wiz-slide wiz-slide-wide">
             <div>
-              {eyebrow(stepOf)}
+              {eyebrow(`${stepOf} · Lens Apps`)}
               {heading("Lens's own apps")}
               <p className="wiz-sub">They're already here, free. Tick the ones you want on your Dock.</p>
             </div>
