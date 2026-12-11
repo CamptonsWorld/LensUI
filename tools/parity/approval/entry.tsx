@@ -347,6 +347,21 @@ if (scene === "plan" || scene === "plan-mixed") {
       ))}
     </div>
   );
+} else if (scene === "over-chat") {
+  // The standalone "Needs your OK" window over a chat in the Lens Browser (what a person actually
+  // sees): the card must read as one solid surface, never a see-through outline over the text.
+  const line = (w: string, t: string) => <p style={{ margin: "0 0 14px", width: w, font: "13.5px/21px var(--font-sans)", color: "var(--lens-fg-secondary)" }}>{t}</p>;
+  app.render(
+    <div style={{ position: "relative", minHeight: "100vh", background: "var(--lens-bg-base, #08080b)", padding: "64px 24px 0 80px", boxSizing: "border-box", overflow: "hidden" }}>
+      {line("640px", "Lens can help with that: open the Dock settings and choose a smaller icon size, or ask me to do it for you.")}
+      {line("600px", "Changed 4 settings (Dock auto-hide, Dock icon size, Launch animation, Magnification). Say undo to put them back.")}
+      {line("640px", "The Dock now hides when a window overlaps it. Move the pointer to the bottom edge and it slides up here.")}
+      {line("560px", "You can also press Win+Space and type a setting's name to change it from anywhere.")}
+      {line("620px", "Opened in Claude with your question typed. Press Enter there to send it.")}
+      {line("600px", "When Claude answers, its steps show up here and anything that changes your desktop waits for your OK.")}
+      <main className="ap-window" style={{ position: "absolute", left: 0, top: 0, width: 520, minHeight: 0 }}>{cardFor("settings", { tasksOpen: false })}</main>
+    </div>
+  );
 } else if (scene === "pill") {
   app.render(
     desk(

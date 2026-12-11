@@ -10,6 +10,7 @@ import { loadUsage, onUsageLoaded, recordUsage } from "./usage";
 import type { CalcResult } from "./calc";
 import type * as Gen from "../types/generated";
 import { coreAppMatches, coreAppSearchItems } from "../coreapps/registry";
+import { oops } from "../ui/oops";
 
 export type FileHit = Gen.FileHit;
 
@@ -225,7 +226,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
         path: w.exePath,
         badge: w.isFocused ? "Active" : "Open",
         run: () => {
-          invoke("focus_window_cmd", { hwnd: w.hwnd });
+          invoke("focus_window_cmd", { hwnd: w.hwnd }).catch(oops("switch to that window"));
         },
       });
     }
@@ -240,7 +241,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
         path: app.path,
         badge: "App",
         run: () => {
-          invoke("launch_app_cmd", { path: app.path });
+          invoke("launch_app_cmd", { path: app.path }).catch(oops(`open ${app.name}`));
         },
       });
     }
@@ -253,7 +254,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
         path: f.path,
         badge: "Folder",
         run: () => {
-          invoke("launch_app_cmd", { path: f.path });
+          invoke("launch_app_cmd", { path: f.path }).catch(oops(`open ${f.name}`));
         },
       });
     }
@@ -267,7 +268,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
         ext: rf.ext,
         badge: rf.ageLabel || "Recent",
         run: () => {
-          invoke("launch_app_cmd", { path: rf.path });
+          invoke("launch_app_cmd", { path: rf.path }).catch(oops(`open ${rf.name}`));
         },
       });
     }
@@ -280,7 +281,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
         keywords: s.keywords,
         badge: "Settings",
         run: () => {
-          invoke("open_windows_setting_cmd", { uri: s.uri });
+          invoke("open_windows_setting_cmd", { uri: s.uri }).catch(oops(`open ${s.title}`));
         },
       });
     }
@@ -295,7 +296,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
         badge: "Script",
         confirm: `Press Enter again to run ${sc.fileName}`,
         run: () => {
-          invoke("run_user_script_cmd", { fileName: sc.fileName, confirmed: true });
+          invoke("run_user_script_cmd", { fileName: sc.fileName, confirmed: true }).catch(oops(`run ${sc.fileName}`));
         },
       });
     }
@@ -341,7 +342,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
           modified: h.modified,
           badge: h.isDir ? "Folder" : (h.ext || "File").toUpperCase(),
           run: () => {
-            invoke("launch_app_cmd", { path: h.path });
+            invoke("launch_app_cmd", { path: h.path }).catch(oops(`open ${h.name}`));
           },
         });
       }

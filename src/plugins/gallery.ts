@@ -14,11 +14,14 @@
  *       "preview": "data:image/png;base64,…"  (or an https URL, shown as a placeholder for now),
  *       "url": "https://example.com/dusk.lenstheme",  (future download)
  *       "sha256": "…",                                (future integrity check)
- *       "theme": { "lenstheme": 1, … }               (optional inline theme file)
+ *       "theme": { "lenstheme": 1, … },              (optional inline theme file)
+ *       "by": { "name": "…", "url": "https://…" }, "licence": "MIT", "madeWith": "…"  (credit, src/contrib/credit.ts)
  *     }
  *   ]
  * }
  */
+import { readCredit, type Credit } from "../contrib/credit";
+
 export interface GalleryEntry {
   id: string;
   name: string;
@@ -30,6 +33,8 @@ export interface GalleryEntry {
   url: string | null;
   sha256: string | null;
   theme: Record<string, unknown> | null;
+  /** Maker, licence and AI used (docs/BUILD_WITH_AI.md). From the entry, else from its inline theme. */
+  credit: Credit;
 }
 
 export interface GalleryIndex {
@@ -41,6 +46,12 @@ export interface GalleryIndex {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max).trim() : "";
+
+function entryCredit(t: Record<string, unknown>) {
+  const own = readCredit(t);
+  if (own.by || own.licenceStated || own.madeWith || !isObj(t.theme)) return own;
+  return readCredit(t.theme);
+}
 
 export function parseGalleryIndex(raw: unknown): GalleryIndex {
   if (!isObj(raw) || raw.lensGallery !== 1 || !Array.isArray(raw.themes)) {
@@ -67,6 +78,7 @@ export function parseGalleryIndex(raw: unknown): GalleryIndex {
       url,
       sha256: sha,
       theme: isObj(t.theme) && t.theme.lenstheme === 1 ? t.theme : null,
+      credit: entryCredit(t),
     });
   }
   return { name: text(raw.name, 80) || "Theme gallery", updated: text(raw.updated, 40), themes };

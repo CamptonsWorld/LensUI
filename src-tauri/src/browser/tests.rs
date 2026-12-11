@@ -423,7 +423,8 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     use super::host::{magic_cursor_css, page_agent_script, MAGIC_SNIP_LOGIC, PAGE_AGENT};
     let s = page_agent_script();
     // The logic runs first (the agent reads it at start-up), then the agent with the slot filled.
-    assert!(s.starts_with(MAGIC_SNIP_LOGIC));
+    // (Compared on LF: the composed script drops the CRs a Windows checkout may add.)
+    assert!(s.starts_with(&MAGIC_SNIP_LOGIC.replace('\r', "")));
     assert!(PAGE_AGENT.contains("[] /*__LENS_MAGIC_CURSORS__*/"));
     assert!(!s.contains("/*__LENS_MAGIC_CURSORS__*/"));
     let frames = magic_cursor_css(4);
@@ -438,7 +439,14 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // 2026-12-06: 220 KB to 290 KB for Settings › Languages (learn_logic.js + learn_page.js, 64 KB; the word list
     // itself rides the settings, one language at a time). Next: compact the scripts when composing, or inject
     // learn_page.js only once Languages turns something on (docs/plans/language-learning.md, next waves).
-    assert!(s.len() < 290_000, "tab script stays small: {}", s.len());
+    // 2026-12-08: 290 KB to 292 KB for lens_browser_console (the console ring and a preview of logged values
+    // that never runs a getter or walks a big object; docs/plans/browser-build-loop-tools.md).
+    // 2026-12-07: line endings are normalised when composing, so a Windows checkout measures the same.
+    assert!(!s.contains('\r'), "no CRLF in the composed script");
+    // 2026-12-09: 292 KB to 307 KB for the Lens orb in YouTube's player controls and its list
+    // (site_actions.js, built from DOM nodes because YouTube enforces Trusted Types; docs/plans/youtube-orb.md),
+    // then to 310 KB for the right-click menu built without innerHTML (page_agent.js setMarkup; context-menu.md §7).
+    assert!(s.len() < 310_000, "tab script stays small: {}", s.len());
 }
 
 #[test]
@@ -908,4 +916,23 @@ fn repair_drops_split_extras_that_are_gone_repeated_or_too_many() {
     assert_eq!(s.splits[0].more, vec![c, d]);
     let old: Split = serde_json::from_str(r#"{"left":"x","right":"y"}"#).unwrap();
     assert!(old.more.is_empty());
+}
+
+// ---- Claude Code hand-off: which page address may leave Lens ---------------------------------
+
+#[test]
+fn hand_off_shares_a_tab_address_only_when_ai_apps_may_see_it() {
+    use crate::commands::browser::shareable_url;
+    use crate::control::grants::MemoryPolicy;
+    let p = MemoryPolicy::default();
+    let tab = |url: &str, space: Option<&str>, locked: bool| Some((url.to_string(), space.map(str::to_string), locked));
+    assert_eq!(shareable_url(tab("http://localhost:5173/", Some("Code"), false), &p).as_deref(), Some("http://localhost:5173/"));
+    assert_eq!(shareable_url(tab("https://www.mybank.example/accounts", Some("Work"), false), &p), None, "banking pages");
+    assert_eq!(shareable_url(tab("https://diary.example/", Some("Private"), false), &p), None, "private Spaces");
+    assert_eq!(shareable_url(tab("https://news.example/", Some("Work"), true), &p), None, "locked Spaces");
+    assert_eq!(shareable_url(tab("lens://newtab", None, false), &p), None, "only web pages");
+    assert_eq!(shareable_url(None, &p), None, "no such tab");
+    let mut gifts = MemoryPolicy::default();
+    gifts.private_spaces.push("Gifts".into());
+    assert_eq!(shareable_url(tab("https://shop.example/", Some("Gifts"), false), &gifts), None, "Spaces marked private in settings");
 }

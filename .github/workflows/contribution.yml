@@ -1,0 +1,55 @@
+# Contribution check (docs/BUILD_WITH_AI.md): sign-off, size, dependencies, binaries, secrets,
+# a plan for features, and the PR's "AI:" line. Seconds on Linux, no install, no secrets.
+#
+# Safe for pull requests from forks: `pull_request` (never `pull_request_target`) gives a read-only
+# token and no secrets, and the PR body reaches the script through an environment variable, never
+# pasted into a command. Maintainers (owner, members, collaborators) skip the sign-off and AI lines.
+name: contribution
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Contribution check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch the base branch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+
+      - name: Check
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          MAINTAINER: ${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+        # The script comes from the base branch, so a pull request can't change the rules it is
+        # checked by (the PR that first adds the script is checked by its own copy).
+        run: |
+          if git cat-file -e "origin/${BASE_REF}:tools/contrib/check.mjs" 2>/dev/null; then
+            git show "origin/${BASE_REF}:tools/contrib/check.mjs" > "${RUNNER_TEMP}/contrib-check.mjs"
+          else
+            cp tools/contrib/check.mjs "${RUNNER_TEMP}/contrib-check.mjs"
+          fi
+          node "${RUNNER_TEMP}/contrib-check.mjs" --ci --base "origin/${BASE_REF}" --head "${HEAD_SHA}"

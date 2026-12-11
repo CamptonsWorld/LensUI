@@ -7,6 +7,7 @@ import { DEFAULT_SIDEBAR, type Appearance } from "./api";
 import { Toggle } from "./AiPanel";
 import { applyPreset, FRAME_GAP, FRAME_RADIUS, layoutOf, matchingPreset, PRESETS, setLayout, type LayoutPrefs, type PresetId } from "./layout";
 import { COLOR_KEYS, lookOf, type LookPrefs } from "./look";
+import { COLOR_LINES } from "./palette";
 import { MARK, moveSection, newTabOf, SECTIONS, TILES, toggleSection, type NewTabPrefs, type SectionId } from "./newTabPrefs";
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange(v: T): void; label: string }) {
@@ -55,14 +56,18 @@ export function PresetPic({ id }: { id: Exclude<PresetId, "custom"> }) {
   );
 }
 
-/** Layout: presets, then the parts of the one you're on. */
-export function LayoutSection({ value, onChange }: { value: Appearance; onChange(a: Appearance): void }) {
+/**
+ * Layout: presets, then the parts of the one you're on. Appearance shows the presets as a card of
+ * their own and the parts under More options (`part`); setup shows both together.
+ */
+export function LayoutSection({ value, onChange, part }: { value: Appearance; onChange(a: Appearance): void; part?: "presets" | "parts" }) {
   const l = layoutOf(value);
   const current = matchingPreset(value);
   const set = (patch: Partial<LayoutPrefs>) => onChange(setLayout(value, patch));
   const vertical = value.tabsLayout !== "horizontal";
   return (
     <div className="lb-layout">
+      {part === "parts" ? null : (
       <div className="lb-presets" role="radiogroup" aria-label="Layout">
         {PRESETS.map((p) => (
           <button
@@ -80,7 +85,10 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
           </button>
         ))}
       </div>
-      {current === "custom" ? <p className="lb-hint lb-layout-custom">Your own layout. Pick a preset to start again from one.</p> : null}
+      )}
+      {part !== "parts" && current === "custom" ? <p className="lb-hint lb-layout-custom">Your own layout. Pick a preset to start again from one.</p> : null}
+      {part === "presets" ? null : (
+      <>
       <div className="lb-make-toggles">
         <Switch label="Address in the pane" hint={vertical ? undefined : "with side tabs"} on={l.addressInSidebar} onChange={(addressInSidebar) => set({ addressInSidebar })} />
         <Switch label="Frame around the page" on={l.pageFrame} onChange={(pageFrame) => set({ pageFrame })} />
@@ -96,6 +104,12 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
         <div className="lb-make-row">
           <span className="lb-label">Pinned tabs</span>
           <Seg label="Pinned tabs" value={l.pins} onChange={(pins) => set({ pins })} options={[["row", "Icons in the tab row"], ["pane", "In the pane"]]} />
+        </div>
+      ) : null}
+      {!vertical || (value.tabRow !== false && l.pins === "row") ? (
+        <div className="lb-make-row">
+          <span className="lb-label">Pinned side</span>
+          <Seg label="Pinned side" value={l.pinSide} onChange={(pinSide) => set({ pinSide })} options={[["start", "Start of the row"], ["end", "End of the row"]]} />
         </div>
       ) : null}
       {vertical ? (
@@ -131,6 +145,8 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
           <Switch label="Buttons at the foot of the pane" on={l.showFoot} onChange={(showFoot) => set({ showFoot })} />
         </div>
       ) : null}
+      </>
+      )}
     </div>
   );
 }
@@ -198,7 +214,7 @@ export function NewTabSection({ value, onChange }: { value: Appearance; onChange
   );
 }
 
-/** Colours and style: any surface colour of the browser, flat or raised keys, line weight. */
+/** Your colours: any colour of the browser with what it changes beside it, flat or raised keys, line weight. */
 export function LookSection({ value, onChange }: { value: Appearance; onChange(a: Appearance): void }) {
   const l = lookOf(value);
   const set = (patch: Partial<LookPrefs>) => onChange({ ...value, look: { ...l, ...patch } });
@@ -220,7 +236,7 @@ export function LookSection({ value, onChange }: { value: Appearance; onChange(a
               <label className={`lb-color-swatch k-${k.id}${v ? "" : " is-theme"}`}>
                 <input type="color" value={v ?? "#808080"} aria-label={`${k.label} colour`} onChange={(e) => setColor(k.id, e.target.value)} />
               </label>
-              <span className="lb-color-name">{k.label}<small className="lb-dim">{v ? v.toUpperCase() : "From the theme"}</small></span>
+              <span className="lb-color-name">{k.label}<small className="lb-dim lb-color-line">{COLOR_LINES[k.id]}</small><small className="lb-dim">{v ? v.toUpperCase() : "From the theme"}</small></span>
               {v ? <button data-weight="medium" className="lb-icon-btn sm" aria-label={`${k.label}: back to the theme's colour`} onClick={() => setColor(k.id, null)}><RotateCcw size={12} /></button> : null}
             </li>
           );

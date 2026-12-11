@@ -37,8 +37,8 @@ describe("tabs", () => {
     expect(openTabFor(s, "https://other.example")).toBeNull();
   });
   test("the new tab page leaves the address bar empty", () => {
-    expect(surface).toContain("const blankAddr = showStart && !inSettings && !store;");
-    expect(surface).toContain("const crumbs = blankAddr ? [] : breadcrumb(url);");
+    expect(surface).toContain("const blankAddr = !lensAddr && showStart && !inSettings && !store;");
+    expect(surface).toContain("const crumbs = pageAddr ? breadcrumb(url) : lensAddr ? [lensAddr.title] : [];");
   });
 });
 
@@ -57,7 +57,9 @@ describe("Campton's 2026-12-05 night notes", () => {
     expect(row).toContain("lb-strip-new");
   });
   test("the site mixer shows only when it matters, and picture in picture only while something plays", () => {
-    expect(surface).toContain("!blankAddr && siteMatters ? (");
+    // 2026-12-08: pageAddr is !blankAddr && !lensAddr (a Lens tab in front hides the site controls too).
+    expect(surface).toContain("const pageAddr = !blankAddr && !lensAddr;");
+    expect(surface).toContain("pageAddr && siteMatters ? (");
     // 2026-12-06: a playing video here, or another tab playing (popped out from here).
     expect(surface).toContain("nav.videoPlaying");
     expect(surface).toMatch(/\{pipFrom \? \(\s*<button[^>]*aria-label=\{pipFrom\.id/);

@@ -163,3 +163,9 @@
   .lbs.has-nav > .lbs-nav { border-right: 0; border-bottom: 1px solid var(--lens-border); padding: 12px; }
   .lbs.has-nav .lbs-nav-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
 }
+
+/* Profile › Google apps: the rest under More options (DESIGN §4.3). */
+.lbs-more { margin-top: 2px; }
+.lbs-more > summary { cursor: default; padding: 8px 0; font-size: 12.5px; font-weight: 600; color: var(--lens-fg-secondary); }
+.lbs-more > summary:hover { color: var(--lens-fg); }
+.lbs-more > summary:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; border-radius: 4px; }

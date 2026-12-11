@@ -29,7 +29,7 @@ The preview from PR 206 is real and wired, but small and unproven:
 | Hidden `gestures` window, bundled MediaPipe Hand Landmarker (WASM, 320 × 240, 5 fps asleep, 15 fps awake) | Built |
 | Classifier: open palm wakes, swipes, quick pinch, point hold, fist hold, 700 ms cooldown | Built, tested with synthetic hands |
 | Actions: next / previous desktop, Overview, show desktop, play / pause, voice, stop watching | Built |
-| Settings › Lens Mobile › Camera gestures, Practice view, Top Bar camera chip | Built |
+| Settings › Hands-free › Camera gestures, Practice view, Top Bar camera chip | Built |
 | Camera allowed only in that window; an AI can't switch gestures on (`control/catalogue.rs`) | Built |
 | Real webcam, real WebView2 camera permission, CPU cost, false triggers in normal use | **Never checked on a real PC** |
 | Pinch-and-slide volume, thumbs on cards, remapping, any hint of what gestures exist once awake | Not built |
@@ -149,7 +149,7 @@ What the ask didn't say and the feature needs.
 - **States.** Off · on but camera closed (waiting for music, a game, or its moment) · camera open, asleep · awake · sliding · paused for 10 minutes · no camera · camera busy · model missing. Each has one plain line in Settings and the chip.
 - **When the camera may be on.** While media plays (default), only in games and Practice, always. Wave 2 adds "while I hold a key". Never while locked.
 - **Calm-down (wave 2).** The camera closes for: another app using the camera (a call always wins), fullscreen games, battery saver, Remote Desktop, sleep. It comes back by itself. Same rule as the presence ladder (CAMPTON_PHILOSOPHY §7.3).
-- **Settings.** One home: Settings › Lens Mobile › Camera gestures. Switch, when, sensitivity, swipe direction, hints, a row per gesture (action or off), Practice. Search finds it by "gesture", "webcam", "hand", "wave".
+- **Settings.** One home: Settings › Hands-free › Camera gestures (Lens Mobile until 2026-12-08). Switch, when, sensitivity, swipe direction, hints, a row per gesture (action or off), Practice. Search finds it by "gesture", "webcam", "hand", "wave".
 - **How it's found.** Off by default and never pushed. A row in setup's Extras (wave 3), the Guide lesson "Phone and gestures", Lens Says in the Arcade as the playful tutorial, and Lens can point people to the setting when asked. Lens can never switch it on (blocked in the control catalogue).
 - **Undo.** Every action is one a key already does and is undone the same way (swipe back, pinch again). Volume shows the level and can be slid back. Nothing a gesture does is one-way.
 - **Many displays.** Actions apply to the display the pointer is on (DESIGN.md P3); the chip lights on every Top Bar.
@@ -202,20 +202,54 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
 - 2026-12-04 **decided:** no clicking hand cursor; gestures run named low-risk actions only.
 - 2026-12-04 **decided:** one home in Settings › Lens Mobile; the name stays Camera gestures.
 - 2026-12-04 **decided:** keep MediaPipe Hand Landmarker plus Lens's own rules (see Research).
+- 2026-12-08 **decided:** only a hand that looks like the person at the PC counts: walking past
+  (one way for over a second, or growing or shrinking) never does, and once the setup's "where you
+  sit" page has run, the hand must be about its calibrated size and in its zone. Otherwise nothing
+  fires, Lens doesn't wake, and an awake Lens sleeps within a second. Asked for by Campton after
+  gestures fired as they walked away.
+- 2026-12-08 **decided:** "Always looking" (`gestures.alwaysLooking`), off by default: no
+  open-palm wake; a hand that counts is awake at once. The engagement checks still apply, a hand
+  just raised into view isn't a swipe up, and a fist still pauses.
+- 2026-12-08 **decided:** checks go to every frame as soon as any hand is in view (not only once
+  awake), and back to 5 a second 2 s after it leaves, so a pinch made straight away still counts.
+- 2026-12-08 **decided:** pinch, hold and slide really changes the volume in the setup and
+  Practice; a still pinch held up to 1.5 s is a pinch; swipes need about a hand-width (from the
+  test trace on a real desk: a C920 at 15–30 frames a second, the hand about 0.15 of the picture).
 - **open (Campton):** default for "when the camera may be on". Today: while media plays. Always is more magical and more exposed. Recommended: keep "while media plays" until wave 2's false-trigger session is clean, then offer Always in setup.
-- **open (Campton):** should gestures get their own Settings page once the hand panel ships, or stay under Lens Mobile? Recommended: stay, with a link from Settings › Lens Magic.
+- 2026-12-08 **decided (Campton, on the decision card):** camera gestures and voice share a new Settings page, **Hands-free** (Lens group, after Lens Mobile). Lens Mobile keeps the phone remote and the Arcade; Voice leaves Lens Magic, which keeps a one-line pointer. Old links (`mobile#gestures`, `ai#voice`) land on the new page (`MOVED_SECTIONS` in `src/settings/registry.ts`).
+  - **Layout note:** it's a move, not a redesign. The page has a hero with two tiles (the Camera gestures switch, and Voice, which scrolls to its section), then the Camera gestures section exactly as it was on Lens Mobile, then the Voice card exactly as it was on Lens Magic. Lens Mobile's hero keeps a Camera gestures tile that opens Hands-free, so nobody looking in the old place is lost. The Top Bar camera chip opens Hands-free › Camera gestures; the phone chip still opens Lens Mobile.
 - **open:** recording real hand tracks on Campton's PC for test fixtures (points only, no video). Needs a yes before wave 2.
 
 ## Proof
 
 | Checked | How | Result |
 |---|---|---|
-| Classifier rules | `bun test src/__tests__/gestures.test.ts` | 19 pass (2026-12-04) |
+| Classifier rules | `bun test src/__tests__/gestures.test.ts` | 37 pass on Windows (2026-12-08; 19 on 2026-12-04) |
+| Wake, quick pinch, pinch-and-slide volume | test trace, live on Campton's PC (C920) | work (2026-12-08); swipes, point, fist: retest pending |
 | Mapping and the low-risk list, volume steps | `cargo test gestures::` | 7 pass on Linux (2026-12-04) |
 | Settings and chip looks | parity screenshots, dark and light | taken, in `/mnt/project-files/gestures/` |
 | Real webcam, WebView2 camera permission, CPU, false triggers | **not checked on a real PC yet** (wave 2) | |
 
 ## Where it stands (handoff)
+
+Updated 2026-12-08, later: tuned live with Campton from the test trace. Wake, quick pinch and
+pinch-and-slide volume worked on the real PC (volume read back from Windows each step). Swipes,
+point and fist still need a live run after the engagement gate, calibration and Always looking.
+
+Updated 2026-12-08: fix-up and setup (branch `claude/camera-gestures-setup`).
+
+- **Fixed:** the hidden window's checks no longer depend on page timers (frames are read as they
+  arrive, and Rust pushes the plan); the camera can't be opened twice or left on after a stop; a
+  missing model isn't retried every 2 s; a busy camera is retried after 30 s; the camera closes
+  while the PC is locked; Practice stops when Settings is hidden (it used to keep the camera on
+  behind a suspended Settings page); Practice's slide text was backwards; Practice follows the
+  sensitivity; the page waits for Lens's camera permission answer before asking.
+- **Built:** the camera gestures setup and tutorial (docs/GESTURES.md "Setting up"), and the same
+  setup for voice. `gestures.setupDone` is new.
+- **Still not checked on a real PC:** everything in wave 2 below. First: does
+  `MediaStreamTrackProcessor` deliver frames in the hidden window on WebView2, and what rate does
+  the setup's camera page report?
+
 
 Updated 2026-12-04, end of wave 1.
 

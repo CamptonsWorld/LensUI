@@ -81,7 +81,7 @@ The Dock is Lens's replacement for the Windows taskbar: one bar of pinned and ru
 ### 5. Context menu and Magic
 | Feature | Sub | Status | Evidence |
 |---|---|---|---|
-| App menu | Windows, Min / Max / Top, New window, Run as administrator, Lens ›, Open file location, divider, pin/unpin, Close; a real menu (roles, names), sentence case, kept on screen and under the Top Bar (B-110) | works | `src/dock/DockContextMenu.tsx`, `placement.ts` (`placeDockMenu`) |
+| App menu | Windows, Min / Max / Top, New window, Run as administrator, Show in File Explorer, divider, pin/unpin, Close, then the Lens section (docs/plans/context-menu.md §5b); a real menu (roles, names), sentence case, kept on screen and under the Top Bar (B-110) | works | `src/dock/DockContextMenu.tsx`, `placement.ts` (`placeDockMenu`) |
 | Dock menu | Quick settings, Theme and look, Dock and Top Bar, Search, icon size (the size in use, B-109), Windows taskbar, Dock position, window previews, lock | works | `DockContextMenu.tsx`, `advanced.ts` (`pickMenuIconSize`) |
 | Failures | Anything the person did that Lens Core refuses is said beside the Dock and logged (B-106) | works (harness) | `src/dock/act.ts`, `DockNotice.tsx` |
 | Launcher pins | Pinned apps carry a small pin glyph in the Launcher grid and results; right-click offers Pin to Dock / Unpin from Dock | works | `src/surfaces/LauncherSurface.tsx` |

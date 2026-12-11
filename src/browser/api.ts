@@ -1,5 +1,6 @@
 // Typed wrappers for the Lens Browser commands (src-tauri/src/commands/browser.rs).
 import { invoke } from "@tauri-apps/api/core";
+import { DEFAULT_GOOGLE_PREFS, type GoogleAppsPrefs } from "./googleApps";
 import type { LayoutPrefs } from "./layout";
 import type { NewTabPrefs } from "./newTabPrefs";
 import type { LookPrefs } from "./look";
@@ -131,6 +132,9 @@ export interface BrowserAi {
   /** Which AI answers in Lens Browser: "" follows Lens Magic; else a row of "Use your AI"
    *  (src/browser/hookups.ts). */
   engine?: string;
+  /** What a task on a page may do (Settings › AI › Tasks on pages); missing = DEFAULT_CAPS.
+   *  Lens Core never lets a task do more (gating.rs `within`). */
+  taskCaps?: Capabilities;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true, tabRow: true };
@@ -194,6 +198,8 @@ export interface BrowserSettings {
   permissionDefaults?: Partial<Record<PermissionKind, "ask" | "block">>;
   /** Settings › Languages: learning words while you browse, and translating pages. */
   learn?: LearnPrefs;
+  /** Settings › Profile › Google apps: Google tiles and recent Google files in the + list (googleApps.ts). Off by default. */
+  googleApps?: GoogleAppsPrefs;
 }
 
 export type TrackingLevel = "off" | "basic" | "balanced" | "strict";
@@ -256,6 +262,7 @@ export const PREF_DEFAULTS = {
   pinchZoom: true,
   swipeNav: true,
   learn: LEARN_DEFAULTS,
+  googleApps: DEFAULT_GOOGLE_PREFS,
 };
 
 /** A setting's value, or its default when the saved settings predate it. */
@@ -420,6 +427,9 @@ export interface Capabilities {
 
 export const DEFAULT_CAPS: Capabilities = { readPage: true, search: true, navigate: true, fillForms: true, submit: true, payments: false };
 
+/** What every task starts with: Settings › AI › Tasks on pages, or the defaults. */
+export const taskCapsOf = (ai?: Partial<BrowserAi> | null): Capabilities => ({ ...DEFAULT_CAPS, ...(ai?.taskCaps ?? {}) });
+
 export interface ActResult {
   decision: Decision;
   ran: boolean;
@@ -540,7 +550,10 @@ export const historyRemove = (url: string) => invoke<void>("browser_history_remo
 export const searchSuggest = (query: string) => invoke<string[]>("browser_search_suggest", { query });
 /** Clears finished downloads from the list (files stay). With `id`, removes only that one. */
 export const downloadsClear = (id?: number) => invoke<Download[]>("browser_downloads_clear", { id: id ?? null });
+/** Saves a whole copy of the settings. Only for setup's Done; everything else sends its change with `settingsPatch`. */
 export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("browser_settings_set", { settings });
+/** Saves only the fields in `patch`, merged into the current settings (src/browser/settingsSave.ts). */
+export const settingsPatch = (patch: Record<string, unknown>) => invoke<BrowserView>("browser_settings_patch", { patch });
 export const settingsReset = () => invoke<BrowserView>("browser_settings_reset");
 /** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
 export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
@@ -567,6 +580,9 @@ export interface BrowserAccount { name: string; initials: string; picture?: stri
 export const browserAccount = () => invoke<BrowserAccount>("browser_account");
 /** A still of the open page (PNG data URL) for the pane's hover preview; null with no page. */
 export const pageStill = () => invoke<string | null>("browser_page_still");
+/** A tab's address when Lens may hand it to an outside AI app (Claude Code): null for banking
+ *  pages, private Spaces and locked Spaces. Lens decides (MemoryPolicy::may_share). */
+export const shareableUrl = (tab: string) => invoke<string | null>("browser_shareable_url", { tab });
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 /** The page's own print dialog (the command palette's Print; Ctrl+P inside the page does the same). */
 export const pagePrint = () => invoke<boolean>("browser_page", { op: "print", tab: null });
@@ -595,6 +611,8 @@ export const magicCapture = (rect: { x: number; y: number; w: number; h: number 
 export const downloadReveal = (id: number) => invoke<void>("browser_download_reveal", { id });
 /** Saves text files ([ext, text] pairs: txt, srt or md) into Downloads and lists them there. */
 export const saveTexts = (stem: string, url: string, files: [string, string][]) => invoke<string[]>("browser_save_texts", { stem, url, files });
+/** Site studio's .zip (base64) into Downloads as `<stem>.zip`; only from the person's press. Returns the path. */
+export const saveSiteZip = (stem: string, b64: string) => invoke<string>("browser_save_site_zip", { stem, b64 });
 /** Saves the open page's (or a post's) video into Downloads with yt-dlp. Progress comes with the downloads event. */
 export const mediaDownload = (url: string) => invoke<number>("browser_media_download", { url });
 

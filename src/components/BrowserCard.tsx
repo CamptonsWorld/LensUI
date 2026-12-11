@@ -1,20 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
-  blockingStatus, blockingUpdate, browserOpen, browserState, faviconsClear, historyClear, linkRuleAdd, linkRuleRemove, permissionForget, permissionsList, sentRequests, settingsSet,
-  type BlockingStatus, type BrowserSettings, type LinkRule, type SentRequest, type SitePermissions, type Space,
+  blockingStatus, blockingUpdate, browserOpen, browserState, EVT_BROWSER_STATE, faviconsClear, historyClear, linkRuleAdd, linkRuleRemove, permissionForget, permissionsList, sentRequests, settingsPatch,
+  type BlockingStatus, type BrowserSettings, type BrowserView, type LinkRule, type SentRequest, type SitePermissions, type Space,
 } from "../browser/api";
+import { createSaver, diffSettings, layPatch } from "../browser/settingsSave";
+import { ENGINES, AWAKE_AT_MOST, SLEEP_AFTER, minutesLabel } from "../browser/settings/panes";
 import { cleanValue, ruleLine, RULE_KINDS } from "../browser/linkRules";
 import { SENDS } from "../browser/setupFlow";
 import { SitePermissionsList } from "../browser/SitePermissions";
 import { SEARCH_ENGINES } from "../browser/setupFlow";
 
-const ENGINES: [string, string][] = [
-  ["https://duckduckgo.com/?q={q}", "DuckDuckGo"],
-  ["https://www.google.com/search?q={q}", "Google"],
-  ["https://www.bing.com/search?q={q}", "Bing"],
-  ["https://search.brave.com/search?q={q}", "Brave Search"],
-  ["https://www.startpage.com/do/search?q={q}", "Startpage"],
-];
+/** A list's choices with the value in use added when it isn't one of them, so the box never shows another. */
+const withCurrent = (list: readonly number[], cur: number) => (list.includes(cur) ? [...list] : [...list, cur].sort((a, b) => a - b));
 
 /** Settings › Lens Magic › Lens Browser. */
 export function BrowserCard() {
@@ -24,16 +22,26 @@ export function BrowserCard() {
   const [lists, setLists] = useState<BlockingStatus | null>(null);
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [sent, setSent] = useState<SentRequest[] | null>(null);
+  // This card sends only the switch it changed, and follows the browser's own changes while it is
+  // open. It used to keep the copy it opened with and save all of it on every switch, which put
+  // back anything changed in the browser since: its layout, a site's zoom, a saved word
+  // (src/browser/settingsSave.ts).
+  const saver = useMemo(() => createSaver<BrowserView>(settingsPatch, { quietMs: 0 }), []);
   useEffect(() => {
-    browserState().then((v) => { setS(v.state.settings); setSpaces(v.state.spaces); }).catch(() => {});
+    const take = (v: BrowserView) => { setS(saver.overlay(v.state.settings)); setSpaces(v.state.spaces); };
+    browserState().then(take).catch(() => {});
     permissionsList().then(setPerms).catch(() => {});
     blockingStatus().then(setLists).catch(() => {});
-  }, []);
+    const un = listen<BrowserView>(EVT_BROWSER_STATE, (e) => take(e.payload));
+    const off = saver.listen({ saved: take, failed: (e) => { setMsg(String(e)); browserState().then(take).catch((again) => setMsg(String(again))); } });
+    return () => { off(); void un.then((fn) => fn()); };
+  }, [saver]);
   const save = (patch: Partial<BrowserSettings>) => {
     if (!s) return;
-    const next = { ...s, ...patch };
-    setS(next);
-    void settingsSet(next).catch((e) => setMsg(String(e)));
+    const delta = diffSettings(s, { ...s, ...patch });
+    if (!delta) return;
+    saver.queue(delta);
+    setS((cur) => (cur ? layPatch(cur, delta) : cur));
   };
   if (!s) return null;
   // Lens knows the suggest address of the engines in setup; a custom engine gets nothing.
@@ -52,7 +60,7 @@ export function BrowserCard() {
           </div>
         </div>
         <span className="cc-btn-row">
-          <button className="cc-btn-ghost" data-weight="medium" onClick={() => { const next = { ...s, setupSeen: false }; setS(next); void settingsSet(next).then(() => browserOpen()).catch((e) => setMsg(String(e))); }}>Run setup again</button>
+          <button className="cc-btn-ghost" data-weight="medium" onClick={() => { save({ setupSeen: false }); void saver.flush().then(() => browserOpen()).catch((e) => setMsg(String(e))); }}>Run setup again</button>
           <button className="cc-btn" data-weight="medium" onClick={() => void browserOpen().catch((e) => setMsg(String(e)))}>Open</button>
         </span>
       </div>
@@ -62,8 +70,8 @@ export function BrowserCard() {
           <div className="cc-desc">Sleeping tabs keep their place but free their memory. Tabs playing sound stay awake.</div>
         </div>
         <select className="cc-input" aria-label="Sleep tabs after" value={s.sleepAfterMin} onChange={(e) => save({ sleepAfterMin: Number(e.target.value) })}>
-          {[0, 5, 15, 30, 60, 240].map((m) => (
-            <option key={m} value={m}>{m === 0 ? "Never" : m < 60 ? `${m} min` : `${m / 60} h`}</option>
+          {withCurrent(SLEEP_AFTER, s.sleepAfterMin).map((m) => (
+            <option key={m} value={m}>{minutesLabel(m)}</option>
           ))}
         </select>
       </div>
@@ -73,7 +81,7 @@ export function BrowserCard() {
           <div className="cc-desc">Older tabs sleep first.</div>
         </div>
         <select className="cc-input" aria-label="Tabs awake at most" value={s.maxLiveTabs} onChange={(e) => save({ maxLiveTabs: Number(e.target.value) })}>
-          {[2, 4, 6, 10, 20].map((n) => <option key={n} value={n}>{n}</option>)}
+          {withCurrent(AWAKE_AT_MOST, s.maxLiveTabs).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
       <div className="cc-row" style={{ marginTop: 12 }}>
@@ -83,6 +91,8 @@ export function BrowserCard() {
         </div>
         <select className="cc-input" aria-label="Search engine" value={s.searchUrl} onChange={(e) => save({ searchUrl: e.target.value })}>
           {ENGINES.map(([u, n]) => <option key={u} value={u}>{n}</option>)}
+          {/* One you added in the browser (Settings › Search) shows as itself, not as the first in the list. */}
+          {ENGINES.some(([u]) => u === s.searchUrl) ? null : <option value={s.searchUrl}>Your own search engine</option>}
         </select>
       </div>
       <div className="cc-row cc-row-gap">

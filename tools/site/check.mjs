@@ -35,7 +35,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html", "feedback.html"];
+const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html", "feedback.html", ...(process.env.LENS_SITE_COMMUNITY === "1" ? ["forum.html", "chat.html"] : [])];
 // Extra appearance variants checked on the home page: [label, localStorage "lens-site" value]
 const VARIANTS = [
   ["accent-mint", { mode: "light", accent: "mint" }],
@@ -146,7 +146,8 @@ for (const scheme of ["dark", "light"]) {
         // The exhibits are the app's real surfaces, each a lazy chunk, so two budgets: the first
         // view, and the whole page after every exhibit has been scrolled into view.
         if (firstBytes > 1.2 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(firstBytes / 1024)} KB on first load > 1.2 MB`);
-        if (bytes > 2.2 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(bytes / 1024)} KB with everything loaded > 2.2 MB`);
+        // 2.2 MB to 2.3 MB in 0.7.1 (Campton, 2026-12-10): the phone demo runs Lens Mobile's new look.
+        if (bytes > 2.3 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(bytes / 1024)} KB with everything loaded > 2.3 MB`);
         for (const h of await page.$$eval("a[href], img[src], link[href], script[src], iframe[src]", (els) => els.map((e) => e.href || e.src))) {
           if (h.startsWith(base)) links.add(h.split("#")[0]);
         }
@@ -804,12 +805,12 @@ async function waitDesk(page, sel = "#lab-desk") {
       return g.left <= t.l + 1 && g.top <= t.t + 1 && g.right >= t.r - 1 && g.bottom >= t.b - 1 && g.left >= t.l - 14 * k && g.top >= t.t - 14 * k && g.right <= t.r + 14 * k && g.bottom <= t.b + 14 * k;
     }, sel);
     await page.click("#f-browser .bw-play");
-    expect((await page.locator("#f-browser .bw-dot").count()) === 6 && (await page.isVisible('#f-browser [data-bw="pause"]')), "the tour has six stops with dots, Back, Pause and Next");
+    expect((await page.locator("#f-browser .bw-dot").count()) === 7 && (await page.isVisible('#f-browser [data-bw="pause"]')), "the tour has seven stops with dots, Back, Pause and Next");
     await page.click('#f-browser [data-bw="next"]');
     await page.waitForTimeout(300);
     expect(await (async () => { for (const end = Date.now() + 6000; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(".lb-strip .lb-stab.is-pinned")) return true; return false; })(), "Next moves the tour's ring onto the pinned sites, measured from the frame");
     expect(/Your sites/.test(await page.textContent("#f-browser .bw-cap")), "the caption names the part the ring is on");
-    await page.evaluate(() => { void document.querySelector("#f-browser [data-exhibit]")._magic.go(5); });
+    await page.evaluate(() => { void document.querySelector("#f-browser [data-exhibit]")._magic.go(6); });
     const okUp = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); const r = ok?.getBoundingClientRect(); return !!ok && getComputedStyle(ok).visibility === "visible" && r.top >= 0 && r.bottom <= 660 && !d.querySelector(".lb-panel"); }, null, { timeout: 8000 }).then(() => true, () => false);
     expect(okUp, "the last stop is “Needs your OK” floating inside the window, not in a side pane");
     // The card slides in and the ring follows it each frame, so give a slow CI runner time to settle.
@@ -821,6 +822,24 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(await page.waitForFunction(() => !document.querySelector("#f-browser [data-exhibit]")._magic.playing, null, { timeout: 3000 }).then(() => true, () => false), "touching the browser ends the tour");
     await page.click("#f-browser .bw-setup");
     expect(await page.waitForFunction(() => !!document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector(".lb-setup-modes"), null, { timeout: 8000 }).then(() => true, () => false), "“Set it up your way” opens the browser's real setup on the tab-style step");
+    // Where tabs go: the browser's own layouts, on the live browser; the look a visitor picks stays on.
+    const inFrame = (fn, arg) => page.evaluate(([fn, arg]) => new Function("d", "arg", `return (${fn})(d, arg)`)(document.querySelector("#f-browser .xf iframe")?.contentDocument, arg), [String(fn), arg]);
+    expect((await page.locator("#f-browser .bw-lay").count()) === 6, "“Where tabs go” offers the browser's six layouts");
+    await page.click("#f-browser .bw-all");
+    expect(await page.waitForFunction(() => !!document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector(".lb-settingsview .lb-themes"), null, { timeout: 8000 }).then(() => true, () => false), "“All browser settings” opens the browser's own Settings › Appearance");
+    await inFrame((d) => d.querySelectorAll('.lb-settingsview .lb-themes [role="radio"]')[5]?.click());
+    await page.waitForTimeout(300);
+    const themed = await inFrame((d) => getComputedStyle(d.querySelector(".lb-root")).getPropertyValue("--lens-accent"));
+    await page.click('#f-browser .bw-lay[data-lay="top"]');
+    expect(await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return !!d?.querySelector(".lb-root.no-side") && !d.querySelector(".lb-settingsview"); }, null, { timeout: 8000 }).then(() => true, () => false), "picking “Tabs on top” puts the tabs along the top of the live browser");
+    expect(await page.getAttribute('#f-browser .bw-lay[data-lay="top"]', "aria-checked") === "true", "the picked layout shows as picked");
+    expect(themed && (await inFrame((d) => getComputedStyle(d.querySelector(".lb-root")).getPropertyValue("--lens-accent"))) === themed, "a layout pick keeps the theme the visitor chose");
+    await page.click('#f-browser .bw-lay[data-lay="lens"]');
+    // The tour starts from the browser as the site first shows it.
+    await page.click('#f-browser .bw-lay[data-lay="rail"]');
+    await page.click("#f-browser .bw-play");
+    expect(await page.waitForFunction(() => document.querySelector('#f-browser .bw-lay[data-lay="lens"]')?.getAttribute("aria-checked") === "true", null, { timeout: 4000 }).then(() => true, () => false), "the tour puts the browser back in its first layout");
+    await page.click("#f-browser .bw-play");
   }
   // The Guide: the orb opens it, / too; a chip acts on the desk; Esc collapses it.
   await page.click("#guide-orb");

@@ -27,15 +27,19 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `api.spotify.com` | Spotify playback and info | Only while Spotify is connected |
 | `api.x.com` | X feed (Feeds) | Only while X is connected in Feeds |
 | `bsky.social` | Bluesky feed (Feeds) | Only while Bluesky is connected in Feeds |
+| `commons.wikimedia.org` | Artist photo and its credit (Lens Music) | With Fill in artist and album pages on; sends the photo's file name (the picture itself comes from upload.wikimedia.org) |
+| `community.lensdesktop.com` | Lens Forum and Lens Chat with people (Lens's own server; hidden until it is live) | Only when you open Lens Forum or chat with a person. Reading sends nothing about you; posting signs in with your Lens ID (your name and public key, no email) |
+| `coverartarchive.org` | Album covers (Lens Music) | With Fill in artist and album pages on, for albums Lens hasn't seen play; sends the album's MusicBrainz id (pictures come from archive.org) |
 | `duckduckgo.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `easylist.to` | Lens Browser ad and tracker filter lists | Weekly while ad blocking is on (on by default) |
-| `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
+| `en.wikipedia.org` | Magic Search Wikipedia results, and artist bios in Lens Music | When you run a Magic Search (the search text is sent), and with Fill in artist and album pages on (off by default) for an artist page you open; sends the artist's name |
 | `fsn1-speed.hetzner.com` | Network speed test | Only when you run a speed test and pick this server |
 | `generativelanguage.googleapis.com` | Google Gemini as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
-| `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day once the update key is set; downloads only after you press Download or Install |
+| `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day on releases (hourly if you choose the main channel) once the update key is set; downloads only after you press Download or Install |
 | `html.duckduckgo.com` | Magic Search web results | Only when you run a Magic Search; the search text is sent |
 | `huggingface.co` | Whisper speech models for voice and transcription | Only after you press Download; checked against a pinned SHA-256 |
 | `lrclib.net` | Synced lyrics | While synced lyrics are on (off by default) and a song plays; sends title, artist, album, length |
+| `musicbrainz.org` | Artist and album pages (Lens Music) | While Fill in artist and album pages is on (off by default), for an artist or album page you open and the song that has played 20 s; sends the artist and album name |
 | `oauth.reddit.com` | Reddit feed (Feeds) | Only while Reddit is connected in Feeds |
 | `oauth2.googleapis.com` | YouTube sign-in tokens (Feeds) | Only while YouTube is connected in Feeds |
 | `objects.githubusercontent.com` | Where GitHub release downloads redirect | Same as github.com downloads |
@@ -43,6 +47,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `platform.twitter.com` | X timeline embed (Dashboard X lane) | Only after you OK the X lane (Magic Dashboard, off by default) |
 | `proof.ovh.net` | Network speed test | Only when you run a speed test and pick this server |
 | `raw.githubusercontent.com` | Lens Apps screenshots and icons | When you open Lens Apps |
+| `report.lensdesktop.com` | Help & Feedback › Send: your report goes privately to Campton (no account) | Only when you press Send; sends exactly the report you previewed and the reply address you typed, if any |
 | `search.brave.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `speed.cloudflare.com` | Network speed test | Only when you run a speed test and pick this server |
 | `suggestqueries.google.com` | Search suggestions from your search engine (Lens Browser address bar) | Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent |
@@ -51,6 +56,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.googleapis.com` | YouTube subscriptions (Feeds) | Only while YouTube is connected in Feeds |
 | `www.reddit.com` | Reddit sign-in (Feeds) | Only when you connect Reddit in Feeds |
 | `www.startpage.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
+| `www.wikidata.org` | Artist photo and bio (Lens Music) | With Fill in artist and album pages on; sends the artist's Wikidata id |
 | `www.youtube.com` | YouTube channel feeds | Only for channels you add to Feeds |
 
 ## Opened only when you click (in your browser or Lens Browser)
@@ -61,6 +67,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `app.element.io` | Messages hub web app | When you open it |
 | `app.slack.com` | Messages hub web app | When you open it |
 | `bsky.app` | Bluesky post links | When you open a post |
+| `calendar.google.com` | Lens Browser + list: Google Calendar tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `campton.live` | Settings › Help & Feedback › About Lens: the founder's website | Only when you click the campton.live button |
 | `camptonsworld.github.io` | Lens website | When you click |
 | `chat.google.com` | Messages hub web app | When you open it |
@@ -72,20 +79,30 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `developer.mozilla.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `developer.spotify.com` | Make a Spotify app ID | When you click |
 | `discord.com` | Messages hub web app | When you open it |
+| `docs.google.com` | Lens Browser + list: Google Docs, Sheets, Slides and Forms tiles and recent files | Only with Google apps on (Settings › Profile, off by default) and when you click |
+| `drive.google.com` | Lens Browser + list: Google Drive tile and recent Drive files | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `gemini.google.com` | Lens Browser + menu: Ask with Gemini (opens Gemini in a tab, signed in as you) | When you click |
 | `hn.algolia.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `images.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `kagi.com` | Search engine choice and !bang shortcuts in Lens Browser | When you search with it chosen, or type its bang and press Enter |
+| `keep.google.com` | Lens Browser + list: Google Keep tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
+| `listen.tidal.com` | Lens Music playlists: Open searches TIDAL for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `mail.google.com` | Messages hub web app | When you open it |
+| `meet.google.com` | Lens Browser + list: Google Meet tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `messages.google.com` | Messages hub web app | When you open it |
+| `music.amazon.com` | Lens Music playlists: Open searches Amazon Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
+| `music.apple.com` | Lens Music playlists: Open searches Apple Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
+| `music.youtube.com` | Lens Music playlists: Open searches YouTube Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `news.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `news.ycombinator.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `ollama.com` | Get Ollama for a model on this PC (Lens Browser › AI) | When you click |
 | `open.spotify.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
+| `photos.google.com` | Lens Browser + list: Google Photos tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
+| `soundcloud.com` | Lens Music playlists: Open searches SoundCloud for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `sourceforge.net` | Equalizer APO download page | When you click |
 | `stackoverflow.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `teams.microsoft.com` | Messages hub web app | When you open it |
@@ -94,9 +111,12 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `web.whatsapp.com` | Messages hub web app | When you open it |
 | `wiki.archlinux.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.amazon.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.beeper.com` | Beeper link | When you press Get Beeper |
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.deezer.com` | Lens Music playlists: Open searches Deezer for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `www.ebay.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.facebook.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
 | `www.goodreads.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.google.com` | Search engine choice; the search box's web row | When you search the web |
 | `www.imdb.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
@@ -110,6 +130,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.perplexity.ai` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.pinterest.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.thesaurus.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.threads.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
 | `www.tiktok.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.urbandictionary.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.wolframalpha.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
@@ -124,6 +145,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `developer.chrome.com` | Link in the in-app guide | When you click |
 | `developer.microsoft.com` | WebView2 download link in the notice for an outdated runtime | Shown only when WebView2 is older than 120 |
 | `learn.microsoft.com` | Link in the in-app guide | When you click |
+| `lensdesktop.com` | Contact address in Lens Music's User-Agent for MusicBrainz and Wikimedia | Never contacted by this |
 | `spicetify.app` | Mentioned in a Spicetify help line | Never contacted |
 | `web.dev` | Link in the in-app guide | When you click |
 | `www.apache.org` | Licence link in the third-party notices (in-app guide) | When you click |

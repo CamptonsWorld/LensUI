@@ -1043,6 +1043,26 @@ fn browser_ask_can_use_the_claude_key_route() {
 }
 
 #[test]
+fn an_ask_can_ask_for_a_longer_answer() {
+    assert_eq!(AiConfig::default().max_tokens, 4096);
+    let mut cfg = AiConfig::default();
+    AiRequest { max_tokens: Some(8192), ..Default::default() }.apply_overrides(&mut cfg, "local");
+    assert_eq!(cfg.max_tokens, 8192, "Lens Browser's chat gets room for code");
+
+    let mut cfg = AiConfig { max_tokens: 12_000, ..Default::default() };
+    AiRequest { max_tokens: Some(8192), ..Default::default() }.apply_overrides(&mut cfg, "claude");
+    assert_eq!(cfg.max_tokens, 12_000, "never fewer than the saved setting");
+
+    let mut cfg = AiConfig::default();
+    AiRequest { max_tokens: Some(1_000_000), ..Default::default() }.apply_overrides(&mut cfg, "cloud");
+    assert_eq!(cfg.max_tokens, 16_000, "capped like the saved setting");
+
+    let mut cfg = AiConfig { max_tokens: 1024, ..Default::default() };
+    AiRequest::default().apply_overrides(&mut cfg, "local");
+    assert_eq!(cfg.max_tokens, 1024, "a saved value stays when the ask doesn't say");
+}
+
+#[test]
 fn system_prompt_carries_the_feature_map() {
     let p = system_prompt(false, "");
     assert!(p.contains("- Dashboard:"), "Magic knows the Dashboard by name");

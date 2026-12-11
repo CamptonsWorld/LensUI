@@ -257,21 +257,19 @@
   height: 26px;
   border-radius: 8px;
   color: var(--lens-fg);
-  background:
-    linear-gradient(180deg, rgb(var(--lens-ink) / 0.07), rgb(var(--lens-ink) / 0.03));
-  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.07), inset 0 1px 0 rgb(var(--lens-ink) / 0.06);
-  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+  /* Flat matte chip (DESIGN.md: depth from luminance steps, no gradients or glows). */
+  background: rgb(var(--lens-ink) / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.07);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
 }
 .sh-hero-icon svg { stroke-width: 2.1; }
 .sh-hero-tile.clickable:hover .sh-hero-icon {
-  background: linear-gradient(180deg, rgb(var(--lens-ink) / 0.1), rgb(var(--lens-ink) / 0.05));
+  background: rgb(var(--lens-ink) / 0.08);
 }
 .sh-hero-tile.active .sh-hero-icon {
   color: var(--lens-on-accent-ui);
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--lens-accent-ui) 90%, #fff),
-    var(--lens-accent-ui));
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 6px color-mix(in srgb, var(--lens-accent-ui) 30%, transparent);
+  background: var(--lens-accent-ui);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 .sh-hero-tile.disabled .sh-hero-icon { box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.05); background: transparent; }
 .sh-hero-label {
@@ -279,9 +277,11 @@
   font-weight: 600;
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
+  /* Two lines before cutting: "Animation effects" read as "Animation eff…" at 760 px. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .sh-hero-value {
   font-size: 12px;
@@ -1064,3 +1064,46 @@
 .sh-controller-links { display: flex; gap: 6px; }
 /* Sound: the "Other apps" heading sits inside the Playing now block, a step quieter than it. */
 .sh-mix-subhead { margin-top: 6px; opacity: 0.8; }
+
+/* Header keys: Report a problem, Guide and Close sit together as one row of round raised keys
+   (DESIGN.md §4.2), the same 28px size, a little closer together than the rest of the header. */
+.sh-pagehead .sh-headkey {
+  color: var(--lens-fg-secondary);
+}
+.sh-pagehead .sh-headkey:hover:not(:disabled) {
+  color: var(--lens-fg);
+}
+.sh-pagehead .sh-headkey + .sh-headkey,
+.sh-pagehead .sh-headkey + .lens-flyout-close {
+  margin-left: -6px;
+}
+.sh-pagehead .lens-flyout-close.is-inline {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgb(var(--lens-ink) / 0.12);
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 9%, var(--lens-bg-elevated, #18181b));
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.09),
+    0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1))),
+    0 2px 6px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k, 1)));
+}
+.sh-pagehead .lens-flyout-close.is-inline:hover {
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 14%, var(--lens-bg-elevated, #18181b));
+}
+/* One glyph box and one stroke for all three keys, so Close's × doesn't read smaller and bolder. */
+.sh-pagehead .lens-flyout-close.is-inline svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+/* Section groups on a long page (SectionGroup.tsx): a small heading over its sections. */
+.sh-group { margin-top: 14px; }
+.sh-group:first-child { margin-top: 0; }
+.sh-group-title {
+  padding: 0 4px 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: rgb(var(--lens-ink) / 0.55);
+}
+.sh-group-fold { margin: 0 0 10px; }

@@ -95,6 +95,8 @@ export type Action =
   | { type: "layout"; layout: LayoutId }
   | { type: "cards"; cards: Card[] }
   | { type: "dismiss"; id: string }
+  /** The way back: every dismissed card returns. */
+  | { type: "restore" }
   | { type: "opened"; id: string }
   | { type: "learn"; on: boolean }
   | { type: "forget" };
@@ -107,6 +109,8 @@ export function reduce(s: DashboardState, a: Action): DashboardState {
       return { ...s, cards: a.cards };
     case "dismiss":
       return s.dismissed.includes(a.id) ? s : { ...s, dismissed: [...s.dismissed, a.id] };
+    case "restore":
+      return s.dismissed.length ? { ...s, dismissed: [] } : s;
     case "opened":
       return s.learn ? { ...s, opens: { ...s.opens, [a.id]: (s.opens[a.id] ?? 0) + 1 } } : s;
     case "learn":

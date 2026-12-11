@@ -8,7 +8,7 @@ The Lens menu in your browser and in File Explorer. About 3 minutes.
 
 **Where:** Settings › Lens Magic › Browser extension
 
-Install the Lens browser extension, then use Install bridge in Settings › AI & Command › Connections. The extension never talks to the internet; it only talks to Lens on this PC.
+Install the Lens browser extension, then use Install bridge in Settings › Lens Magic › Connections. The extension never talks to the internet; it only talks to Lens on this PC.
 
 ## 2. Right-click on a page
 

@@ -3,6 +3,7 @@
 //!
 //!   lens browse tabs | open <url> [--new-tab] | read [--mode compact|readable|snapshot] [--tab id]
 //!   lens browse click <n> | type <n> <text…> | select <n> <value> | submit <n> | screenshot | transcript
+//!   lens browse reload [--hard] | console [--errors] [--limit n] | split <url>   (the build loop)
 //!   lens computer windows | focus <id> | window <id> <minimize|maximize|restore|close|pin|unpin>
 //!   lens computer do <action> [key=value …]       (Lens desktop actions: focus_app, snap_window…)
 //!   lens setup                                     (writes %APPDATA%\LensUI\bin\lens.cmd)
@@ -41,6 +42,11 @@ pub const HELP: &str = "lens: use Lens Browser and your desktop from a terminal 
   lens browse submit <n>                   submit (always shows Lens's approval card)
   lens browse screenshot [--tab <id>]      save a PNG of the page and print its path
   lens browse transcript [--tab <id>]      the video's captions
+  lens browse reload [--hard] [--tab <id>] load the page again (--hard skips the cache)
+  lens browse console [--errors] [--limit <n>] [--tab <id>]
+                                           the page's recent console lines and uncaught errors
+  lens browse split <url or words> [--tab <id>]
+                                           open a page beside this one, side by side
   lens computer windows                    list open windows
   lens computer focus <id>                 bring a window to the front
   lens computer window <id> <minimize|maximize|restore|close|pin|unpin>
@@ -62,7 +68,7 @@ fn positional(args: &[String]) -> Vec<String> {
             skip = false;
             continue;
         }
-        if matches!(a.as_str(), "--tab" | "--mode" | "--wait") {
+        if matches!(a.as_str(), "--tab" | "--mode" | "--wait" | "--limit") {
             skip = true;
             continue;
         }
@@ -109,6 +115,22 @@ pub fn parse(args: &[String]) -> Result<Cmd, String> {
         }
         (Some("browse"), Some("screenshot")) => tool("lens_browser_screenshot", with_tab(json!({}), args)),
         (Some("browse"), Some("transcript")) => tool("lens_browser_transcript", with_tab(json!({}), args)),
+        (Some("browse"), Some("reload")) => tool("lens_browser_reload", with_tab(json!({ "hard": args.iter().any(|a| a == "--hard") }), args)),
+        (Some("browse"), Some("console")) => {
+            let mut v = json!({ "level": if args.iter().any(|a| a == "--errors") { "errors" } else { "all" } });
+            if let Some(n) = flag(args, "--limit") {
+                let n = n.parse::<u64>().ok().filter(|n| (1..=200).contains(n)).ok_or("--limit is a number from 1 to 200.")?;
+                v["limit"] = json!(n);
+            }
+            tool("lens_browser_console", with_tab(v, args))
+        }
+        (Some("browse"), Some("split")) => {
+            let input = p[2..].join(" ");
+            if input.trim().is_empty() {
+                return Err("Open what beside this page? `lens browse split http://localhost:5173`".into());
+            }
+            tool("lens_browser_split", with_tab(json!({ "input": input }), args))
+        }
         (Some("browse"), Some(verb @ ("click" | "submit"))) => {
             tool("lens_browser_act", with_tab(json!({ "element": element(p.get(2))?, "action": verb }), args))
         }
@@ -362,6 +384,15 @@ mod tests {
         assert_eq!(tool("browse select 7 8:00"), ("lens_browser_act".into(), json!({ "element": 7, "action": "select", "value": "8:00" })));
         assert_eq!(tool("browse submit 21").1["action"], "submit");
         assert_eq!(tool("browse screenshot --tab t2"), ("lens_browser_screenshot".into(), json!({ "tab": "t2" })));
+        // The build loop: reload, read the console, put a page beside this one.
+        assert_eq!(tool("browse reload"), ("lens_browser_reload".into(), json!({ "hard": false })));
+        assert_eq!(tool("browse reload --hard --tab t3"), ("lens_browser_reload".into(), json!({ "hard": true, "tab": "t3" })));
+        assert_eq!(tool("browse console"), ("lens_browser_console".into(), json!({ "level": "all" })));
+        assert_eq!(tool("browse console --errors --limit 20"), ("lens_browser_console".into(), json!({ "level": "errors", "limit": 20 })));
+        assert!(parse(&a("browse console --limit 0")).is_err());
+        assert!(parse(&a("browse console --limit lots")).is_err());
+        assert_eq!(tool("browse split http://localhost:5173"), ("lens_browser_split".into(), json!({ "input": "http://localhost:5173" })));
+        assert!(parse(&a("browse split")).is_err());
     }
 
     #[test]

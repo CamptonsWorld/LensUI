@@ -7,6 +7,7 @@ import { allSkills, BUILT_IN_SKILLS, makeSkill, parseSkill, removeSkill, saveSki
 import { addNote, notesPreamble, rememberText, removeNote } from "../browser/ask/notes";
 import { answerPrompt, conversation, dequeue, enqueue, isQuestion, toFront, unqueue } from "../browser/ask/converse";
 import { organisable, organisePrompt, parseOrganise } from "../browser/ask/organise";
+import { plainOf, quoteOf } from "../browser/ask/export";
 import type { AgentItem } from "../browser/agent";
 
 const NOW = new Date(2026, 11, 6, 12, 0, 0).getTime();
@@ -199,5 +200,21 @@ describe("files and /export", () => {
     expect(md).toBe("# Work\n\n## Pinned\n- [A page](https://a.test/page)\n\n## Errands\n- [B draft](https://b.test/page)\n\n## Open tabs\n- [C page](https://c.test/page)");
     expect(tabsMarkdown([], [])).toBe("");
     expect(stemOf("**Harbor & Vine** is the better pick for Friday")).toBe("Harbor Vine is the better pick");
+  });
+});
+
+describe("plainOf and quoteOf (reply options, 2026-12-09)", () => {
+  test("drops Markdown marks, keeps words, links' words and code", () => {
+    const md = "# Plan\n\n**Bold** and *soft* and `code`, see [the docs](https://x.y).\n\n- one\n- two\n\n```ts\nconst a = *b*;\n```\n";
+    expect(plainOf(md)).toBe("Plan\n\nBold and soft and code, see the docs.\n\n• one\n• two\n\nconst a = *b*;");
+  });
+  test("leaves plain text and snake_case alone", () => {
+    expect(plainOf("Use my_var_name, 2 * 3 * 4.")).toBe("Use my_var_name, 2 * 3 * 4.");
+  });
+  test("quoteOf: one short line pointing at the answer", () => {
+    expect(quoteOf("**Yes.** It works.")).toBe("About “Yes. It works.”: ");
+    const q = quoteOf("word ".repeat(60));
+    expect(q.length).toBeLessThan(110);
+    expect(q).toContain("…”: ");
   });
 });

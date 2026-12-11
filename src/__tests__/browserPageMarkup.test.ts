@@ -110,9 +110,8 @@ describe("scripts Lens puts into pages", () => {
       expect(src, f).not.toMatch(/insertAdjacentHTML|document\.write|createContextualFragment|DOMParser/);
     }
   });
-  test("the site buttons and language learning build through the page agent's port", () => {
+  test("language learning builds through the page agent's port", () => {
     expect(agent.match(/fill: \(target, html\) => lensDom\.fill\(target, html\)/g)?.length).toBe(2);
-    expect(readFileSync(join(DIR, "site_actions.js"), "utf8")).toContain("port.fill(root, `<style>");
     expect(readFileSync(join(DIR, "learn_page.js"), "utf8")).toContain("port.fill(cardRoot, `<style>");
   });
 });

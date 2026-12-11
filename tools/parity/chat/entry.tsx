@@ -9,6 +9,7 @@ import { lighten, packById } from "../../../src/themes/packs";
 import type { Chat } from "../../../src/chat/model";
 import { andreaAudio, andreaChat, CHATS, NOW, tribeChat } from "./sample";
 
+import { CHAT_THEMES, DEFAULT_LOOK, DEFAULT_LOOKS, chatThemeById, withTheme, type ChatLooks } from "../../../src/chat/themes/chatThemes";
 const p = new URLSearchParams(location.search);
 const scene = p.get("scene") || "split";
 const preset = p.get("preset") || "obsidian";
@@ -28,7 +29,7 @@ const fakeAsk: LensChatProps["ask"] = async (_c, ask, onText) => {
   return out;
 };
 
-type S = { w: number; h: number; chats: Chat[]; layout?: "split" | "single"; initial?: LensChatProps["initial"] };
+type S = { look?: string; more?: boolean; fade?: boolean; w: number; h: number; chats: Chat[]; layout?: "split" | "single"; initial?: LensChatProps["initial"] };
 const SCENES: Record<string, S> = {
   split: { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "andrea" } },
   convo: { w: 400, h: 770, chats: [andreaChat], layout: "single", initial: { open: "andrea" } },
@@ -44,16 +45,44 @@ const SCENES: Record<string, S> = {
   reply: { w: 420, h: 760, chats: [tribeChat], layout: "single", initial: { open: "tribe", replyTo: "t1", draft: "Bring the dark ones too" } },
   list: { w: 380, h: 640, chats: CHATS, layout: "single" },
   about: { w: 780, h: 640, chats: CHATS, layout: "split", initial: { open: "lumina", pop: "about" } },
+  // Chat looks (src/chat/themes): the look page, and a few themes worn by a real conversation.
+  look: { w: 860, h: 820, chats: CHATS, layout: "split", initial: { open: "tribe", pop: "look" }, look: "obsidian" },
+  "look-paper": { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "tribe" }, look: "paper" },
+  "look-terminal": { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "andrea" }, look: "terminal" },
+  "look-more": { w: 860, h: 850, chats: CHATS, layout: "split", initial: { open: "andrea", pop: "look", lookMore: true }, look: "midnight", more: true },
+  "look-fade": { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "andrea" }, look: "midnight", fade: true },
+  "look-colour": { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "andrea" }, look: "" },
+};
+
+// The website (&site=1) shows what Lens Chat does today: chats with characters. Chats with people,
+// groups and bridges are left out there, and so are pet faces (Desktop Pets are hidden for now).
+const SITE = p.get("site") === "1";
+const noPets = <T,>(v: T): T => (Array.isArray(v) ? (v.map(noPets) as T) : v && typeof v === "object" ? ((v as { kind?: string; petId?: string }).petId ? ({ kind: "initials" } as T) : (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, noPets(x)])) as T)) : v);
+const forSite = (s: S): S => {
+  const chats = noPets(CHATS.filter((c) => c.contact.kind === "agent"));
+  return { ...s, chats, initial: { ...s.initial, open: chats[0]?.id } };
 };
 
 const Gallery: React.FC = () => {
-  const s = SCENES[scene] ?? SCENES.split;
+  const s = SITE ? forSite(SCENES[scene] ?? SCENES.split) : SCENES[scene] ?? SCENES.split;
   const [chats, setChats] = useState(s.chats);
+  const start = s.look === undefined ? undefined : s.look && chatThemeById(s.look) ? withTheme(DEFAULT_LOOK, s.look) : withTheme(DEFAULT_LOOK, CHAT_THEMES.find((t) => t.family === "Colour")!.id);
+  const worn = start && (s.fade || s.more) ? { ...start, fill: "gradient" as const, mine: "#7c3aed", mine2: "#db2777", backdrop: "gradient" as const, shadow: "soft" as const, composer: "pill" as const, days: "line" as const, radius: 20 } : start;
+  const [looks, setLooks] = useState<ChatLooks | undefined>(worn ? { ...DEFAULT_LOOKS, all: worn } : undefined);
+  React.useEffect(() => {
+    if (!s.more) return;
+    // The options sit under the themes: bring them into the shot.
+    const t = setTimeout(() => {
+      const labels = [...document.querySelectorAll(".cl-body .cl-label")];
+      labels.find((l) => l.textContent === "Make it yours")?.scrollIntoView({ block: "start" });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [s.more]);
   if (scene === "avatars") return <Avatars />;
   return (
-    <div style={{ padding: 24, background: "var(--lens-bg-base)", minHeight: "100%", boxSizing: "border-box" }}>
+    <div style={{ padding: 24, background: SITE ? "transparent" : "var(--lens-bg-base)", minHeight: "100%", boxSizing: "border-box" }}>
       <div id="frame" style={{ width: s.w, height: s.h }}>
-        <LensChat chats={chats} onChats={setChats} now={NOW} initial={s.initial} layout={s.layout} ask={fakeAsk} />
+        <LensChat chats={chats} onChats={setChats} now={NOW} initial={s.initial} layout={s.layout} ask={fakeAsk} looks={looks} onLooks={looks ? setLooks : undefined} />
       </div>
     </div>
   );

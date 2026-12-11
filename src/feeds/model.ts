@@ -1,6 +1,7 @@
 // Lens Feeds — pure UI model: source metadata, filters, time labels, voice intents, and the
 // deck layout. No Tauri imports, so everything here is unit-tested (src/__tests__/feeds.test.ts).
 import type { ItemDto, SourceView, TimelineDto } from "../types/generated";
+import { channel, shownSource } from "./channels";
 
 export type { ItemDto, SourceView, TimelineDto };
 export type FilterId = "all" | "people" | "news" | "video" | "dev";
@@ -35,7 +36,13 @@ export const SOURCES: Record<string, SourceMeta> = {
 };
 
 export function sourceMeta(id: string): SourceMeta {
-  return SOURCES[id] ?? { id, label: id, mono: id.slice(0, 1).toUpperCase(), color: "#71717a", route: "", canPost: false };
+  const known = SOURCES[id];
+  if (known) return known;
+  // Channels with no feed source of their own (Threads through Mastodon, side-by-side sites,
+  // messengers) still get their dot and name from the channel list.
+  const c = channel(id);
+  if (c) return { id, label: c.label, mono: c.mono, color: c.color, route: c.line, canPost: false };
+  return { id, label: id, mono: id.slice(0, 1).toUpperCase(), color: "#71717a", route: "", canPost: false };
 }
 
 /** Relative time like "now", "4m", "3h", "2d", or a short date. */
@@ -164,4 +171,19 @@ export function statusLine(tl: TimelineDto | null): string {
   if (bad) bits.push(`${bad} source${bad > 1 ? "s" : ""} need${bad > 1 ? "" : "s"} attention`);
   if (tl.hiddenByMutes) bits.push(`${tl.hiddenByMutes} muted`);
   return bits.join(" · ");
+}
+
+/**
+ * Marks posts from Threads accounts that arrived through Mastodon as Threads, on the row and on
+ * its "also on" dots, so the feed says where a post really came from (src/feeds/channels.ts).
+ */
+export function withShownSources(tl: TimelineDto): TimelineDto {
+  let changed = false;
+  const items = tl.items.map((it) => {
+    const source = shownSource(it.source, it.authorHandle);
+    if (source === it.source) return it;
+    changed = true;
+    return { ...it, source };
+  });
+  return changed ? { ...tl, items } : tl;
 }

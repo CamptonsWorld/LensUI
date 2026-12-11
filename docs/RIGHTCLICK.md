@@ -160,23 +160,23 @@ These are additive changes under HKCU, reversible, and every root carries the `L
 
 **Windows 11's compact menu.** Everything above is the classic registry menu, so on Windows 11 it appears under **Show more options** (Shift+F10). A top-level entry in the compact menu needs an `IExplorerCommand` COM handler registered through an app identity: a sparse MSIX package (signed, with `<desktop4:FileExplorerContextMenus>` and `<com:ComServer>` pointing at a small in-process DLL that forwards to `lens-ui.exe --action …`). That needs Authenticode signing, which Lens doesn't have yet (docs/RELEASING.md). Plan, once signing exists: ship the handler DLL and the sparse package with the installer, register it per user on first run when the person turns the Explorer menu on, list it in the change registry, and keep the classic verbs for Windows 10. Until then Settings says where to find it.
 
-## Lens in every menu ("Lens ›")
+## Lens in every menu (the Lens section)
 
-Lens's own right-click menus end with one **Lens ›** row (the small Lens logo). Hovering it for 160 ms, clicking it, or pressing → / Enter pans the menu sideways into the Magic actions for the same item; ← / Esc / Backspace pan back. Picking an action opens the Magic window for that item and runs it there (answers, confirmations and undo look the same as everywhere else); the last row, **More in Lens…**, opens the Magic window without running anything.
+Lens's own right-click menus end with a **Lens section**: a hairline, the Lens mark and "Lens", then the item's top Lens rows in place (docs/plans/context-menu.md §5b; it replaced the old "Lens ›" row that panned sideways). Picking a row opens the Magic window for that item and runs it there (answers, confirmations and undo look the same as everywhere else); **More in Lens…** opens the Magic window without running anything. With Lens's AI off the AI rows drop out, and the section disappears when nothing is left.
 
 | Where | Its own rows | Then |
 |---|---|---|
-| Dock app | windows, Min · Max · Top, New Window, Run as Admin, File Location, Unpin… | Lens › |
-| Shelf item | Use as context, Copy, Pin/Unpin, Remove | Lens › |
+| Dock app | windows, Min · Max · Top, New window, Run as administrator, Show in File Explorer, Pin to Dock / Unpin from Dock, Close | Lens section |
+| Launcher app, file or folder | Open, Run as administrator (apps), Show in File Explorer, Pin to Dock (apps) | Lens section |
+| Desktop row item | Open, Pin to desktop / Put back in the row, Show in File Explorer | Lens section |
+| Shelf item | Use as context, Copy, Pin/Unpin, Remove | Lens section |
 | Notification | (no menu of its own) | right-click opens the Magic window directly |
 
-- **One component.** `src/magic/LensPan.tsx` (`LensPan` wraps a menu's rows; `LensMenuRow` is the row) and `src/magic/LensContextMenu.tsx` for items that had no menu. The panel's rows use the host menu's row class, so they look and navigate like the rest of the menu. Only one panel is in the page at a time.
-- **Same rows as the Magic window.** `src/magic/lensPanModel.ts` builds the item's target exactly as `magic::target::resolve` does and lists the window's first six rows (`rowsFor`), honouring your right-click order, hidden actions and Magic's AI setting.
-- **Running the pick.** `magic_open({ lens: { …, run } })` carries the row id; the backend accepts only an id-shaped value (`LensTargetInput::run_id`) and passes it in `MagicOpen.run`. The window runs it only when the open came from a Lens menu, is under 5 s old and targets a Lens item (`shouldRun`), so a late `magic_last` can never replay it.
-- **Motion.** The panel glides in with transform and opacity, and the menu's box reveals by clip (`captureFlip` "clip"), never layout. Reduced motion makes it instant.
-- **Keyboard and screen readers.** The row is a `menuitem` with `aria-haspopup="menu"` and `aria-expanded`; the panel is a `menu`. Focus moves to the first action when it pans in and back to the row when it pans out; the focus ring shows only for keyboard pans.
+- **One component.** `src/magic/LensSection.tsx`, in `LensContextMenu.tsx` (Shelf, launcher), `src/dock/LensMenuHost.tsx` (the Dock's seam to Magic) and `src/deskrow/DeskRow.tsx`. Rows take the host menu's row class.
+- **Same rows as the Magic window.** `src/magic/lensPanModel.ts` builds the item's target exactly as `magic::target::resolve` does and lists the window's first four rows (`rowsFor`), honouring your right-click order, hidden actions and Magic's AI setting.
+- **Running the pick.** `magic_open({ lens: { …, run } })` carries the row id; the backend accepts only an id-shaped value (`LensTargetInput::run_id`) and passes it in `MagicOpen.run`. The window runs it only when the open came from a Lens menu, is under 5 s old and targets a Lens item (`shouldRun`), so a late `magic_last` can never replay it. Files and folders (`fileItem`, `folderItem`) need a path.
 - **Shortcuts kept.** Alt+right-click on a Dock app still opens the Magic window straight away, and the global Magic trigger (off by default) is unchanged.
-- **Parity.** `tools/parity/magic` scenes `lensMenu`, `lensRowFocus`, `lensPanned` in every preset.
+- **Parity.** `tools/parity/magic` scenes `lensMenu`, `lensRowFocus` in every preset.
 
 ## Snippets for other packages
 

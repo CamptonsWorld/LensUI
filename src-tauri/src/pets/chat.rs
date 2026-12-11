@@ -291,6 +291,9 @@ fn anchor() -> &'static Mutex<Option<(f64, f64)>> {
 /// Open the pet chat beside the pet. (x, y) is the top centre of the pet in screen px (physical).
 #[tauri::command]
 pub(crate) fn pet_chat_open(app: AppHandle, state: tauri::State<crate::app::AppState>, x: Option<f64>, y: Option<f64>) {
+    if !super::available() {
+        return;
+    }
     if let (Some(x), Some(y)) = (x, y) {
         if x.is_finite() && y.is_finite() {
             *anchor().lock().unwrap_or_else(|e| e.into_inner()) = Some((x, y));

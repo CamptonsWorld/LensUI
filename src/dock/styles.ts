@@ -25,7 +25,7 @@ export const DOCK_STYLES: readonly DockStyleInfo[] = [
     id: "floating",
     label: "Floating",
     description: "The centred Lens Dock. Grounded to the edge, full-size icons.",
-    recommendedIconSize: 40,
+    recommendedIconSize: 34,
     fullWidth: false,
     systemInDockByDefault: false,
   },
@@ -225,8 +225,8 @@ export const DOCK_OPTIONS: readonly {
   description: string;
 }[] = [
   { path: "dock.style", label: "Dock style", kind: "choice", defaultValue: "floating", description: "Shape of the Dock (see DOCK_STYLES)." },
-  { path: "dock.finish", label: "Dock finish", kind: "choice", defaultValue: "matte", description: "Material of the Dock plate and tiles, with any style (see DOCK_FINISHES)." },
-  { path: "dock.edge", label: "Dock edge", kind: "choice", defaultValue: "none", description: "Rim treatment over the finish: chamfer, pillow, trench, stepped, lip, groove or razor." },
+  { path: "dock.finish", label: "Dock material", kind: "choice", defaultValue: "matte", description: "Material of the Dock plate and tiles, with any style (see DOCK_FINISHES)." },
+  { path: "dock.edge", label: "Dock edge", kind: "choice", defaultValue: "none", description: "Rim treatment over the material: chamfer, pillow, trench, stepped, lip, groove or razor." },
   { path: "dock.alignment", label: "Taskbar icons", kind: "choice", defaultValue: "center", description: "Centre or left-align apps on the Taskbar style." },
   { path: "dock.systemArea", label: "Clock & system icons", kind: "choice", defaultValue: "auto", description: "In the Dock, in the Top Bar, or automatic per style." },
   { path: "dock.magnification", label: "Magnification", kind: "choice", defaultValue: "off", description: "Off, subtle or classic icon growth under the pointer." },

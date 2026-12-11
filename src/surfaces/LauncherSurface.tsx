@@ -26,6 +26,7 @@ import { TabHint, acceptTab } from "../search/TabHint";
 import { CATEGORIES } from "../search/quick";
 import { LazyPathIcon, ResultIcon, resultBadge } from "../search/ResultIcon";
 import { FileIcon } from "../icons/fileIcons";
+import { contextOrigin, LensContextMenu, type MenuAt } from "../magic/LensContextMenu";
 import type { InstalledApp, PinnedApp } from "../types/lens";
 import "./LauncherSurface.css";
 
@@ -90,10 +91,11 @@ function slug(text: string): string {
 }
 
 interface MenuState {
-  x: number;
-  y: number;
+  at: MenuAt;
+  byKeyboard: boolean;
   name: string;
   path: string;
+  kind: "app" | "file" | "folder";
 }
 
 export const LauncherSurface: React.FC = () => {
@@ -241,12 +243,11 @@ export const LauncherSurface: React.FC = () => {
     setMenu(null);
   };
 
-  const openMenu = (e: React.MouseEvent, name: string, path: string) => {
+  // Right-click an app, file or folder: its own rows, then the Lens section (docs/plans/context-menu.md §5b).
+  const openMenu = (e: React.MouseEvent<HTMLElement>, name: string, path: string, kind: MenuState["kind"] = "app") => {
     e.preventDefault();
-    // Keep the menu inside the window
-    const x = Math.min(e.clientX, window.innerWidth - 216);
-    const y = Math.min(e.clientY, window.innerHeight - 176);
-    setMenu({ x, y, name, path });
+    e.stopPropagation();
+    setMenu({ ...contextOrigin(e.nativeEvent, e.currentTarget.getBoundingClientRect()), name, path, kind });
   };
 
   const runPower = (action: PowerAction) => {
@@ -381,7 +382,7 @@ export const LauncherSurface: React.FC = () => {
                     onClick={() => search.activate(item)}
                     onContextMenu={(e) => {
                       if (item.path && (item.kind === "app" || item.kind === "file" || item.kind === "folder")) {
-                        openMenu(e, item.title, item.path);
+                        openMenu(e, item.title, item.path, item.kind);
                       } else e.preventDefault();
                     }}
                   >
@@ -462,7 +463,7 @@ export const LauncherSurface: React.FC = () => {
                     data-weight="medium"
                     className="ln-chip"
                     onClick={() => launch(f.path)}
-                    onContextMenu={(e) => openMenu(e, f.name, f.path)}
+                    onContextMenu={(e) => openMenu(e, f.name, f.path, f.isDir ? "folder" : "file")}
                   >
                     <span className="ln-icon" style={{ width: 22, height: 22 }}>
                       <FileIcon
@@ -547,32 +548,29 @@ export const LauncherSurface: React.FC = () => {
         </div>
 
         {menu && (
-          <div
-            className="ln-menu"
-            style={{ left: menu.x, top: menu.y }}
-            onClick={(e) => e.stopPropagation()}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            <div className="ln-menu-title">{menu.name}</div>
-            <button type="button" data-weight="light" className="ln-menu-item" onClick={() => launch(menu.path)}>
-              <AppWindow size={13} strokeWidth={2.3} /> Open
-            </button>
-            <button type="button" data-weight="light" className="ln-menu-item" onClick={() => launch(menu.path, "admin")}>
-              <ShieldCheck size={13} strokeWidth={2.3} /> Run as administrator
-            </button>
-            <button type="button" data-weight="light" className="ln-menu-item" onClick={() => launch(menu.path, "reveal")}>
-              <Folder size={13} strokeWidth={2.3} /> Show in folder
-            </button>
-            <button
-              type="button"
-              data-weight="light"
-              className="ln-menu-item"
-              onClick={() => togglePin(menu.name, menu.path)}
-            >
-              {isPinned(menu.path) ? <PinOff size={13} strokeWidth={2.3} /> : <Pin size={13} strokeWidth={2.3} />}{" "}
-              {isPinned(menu.path) ? "Unpin from Dock" : "Pin to Dock"}
-            </button>
-          </div>
+          <LensContextMenu
+            at={menu.at}
+            byKeyboard={menu.byKeyboard}
+            item={{ kind: menu.kind === "app" ? "dockItem" : menu.kind === "folder" ? "folderItem" : "fileItem", id: menu.path, label: menu.name, path: menu.path }}
+            onClose={() => setMenu(null)}
+            actions={[
+              { id: "open", label: "Open", icon: <AppWindow size={14} strokeWidth={2.3} aria-hidden />, onSelect: () => launch(menu.path) },
+              ...(menu.kind === "app"
+                ? [{ id: "admin", label: "Run as administrator", icon: <ShieldCheck size={14} strokeWidth={2.3} aria-hidden />, onSelect: () => launch(menu.path, "admin") }]
+                : []),
+              { id: "reveal", label: "Show in File Explorer", icon: <Folder size={14} strokeWidth={2.3} aria-hidden />, onSelect: () => launch(menu.path, "reveal") },
+              ...(menu.kind === "app"
+                ? [
+                    {
+                      id: "pin",
+                      label: isPinned(menu.path) ? "Unpin from Dock" : "Pin to Dock",
+                      icon: isPinned(menu.path) ? <PinOff size={14} strokeWidth={2.3} aria-hidden /> : <Pin size={14} strokeWidth={2.3} aria-hidden />,
+                      onSelect: () => togglePin(menu.name, menu.path),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         )}
       </div>
     </div>

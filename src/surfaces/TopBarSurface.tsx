@@ -409,7 +409,7 @@ export const TopBarSurface: React.FC = () => {
           <div className="topbar-utility-group" data-guide-id="topbar.quick">
             <PluginSlot slot="topbar-right" />
             <TrayStrip enabled={config?.func.trayHost ?? false} />
-            {!(config?.func.trayHost ?? false) && (
+            {!(config?.func.trayHost ?? false) && config?.topBar?.showTrayKey === true && (
               <button
                 type="button"
                 className="topbar-util-icon"
@@ -425,7 +425,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "notifications", section: "notifications" })
+                invoke("open_quicksettings_tab_cmd", { tab: "notifications", section: "notifications" }).catch(oops("open your notifications"))
               }
               aria-label="Notifications"
             >
@@ -442,7 +442,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "network", section: "network" })
+                invoke("open_quicksettings_tab_cmd", { tab: "network", section: "network" }).catch(oops("open Wi-Fi and network"))
               }
               aria-label="Wi-Fi and network"
             >
@@ -454,7 +454,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "audio", section: "audio" })
+                invoke("open_quicksettings_tab_cmd", { tab: "audio", section: "audio" }).catch(oops("open sound"))
               }
               {...volumeHover.props}
               aria-label="Volume and audio mixer"
@@ -467,7 +467,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" })
+                invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" }).catch(oops("open Quick Settings"))
               }
               {...quickHover.props}
               aria-label="Quick settings"
@@ -481,7 +481,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
             className="topbar-clock"
             onClick={() =>
-              invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" })
+              invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" }).catch(oops("open the calendar"))
             }
             aria-label={`${dateStr} · ${timeStr}, open calendar and clock`}
           >

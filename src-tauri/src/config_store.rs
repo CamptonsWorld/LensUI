@@ -30,10 +30,31 @@ pub fn init(store: Arc<Mutex<LensConfig>>) {
 }
 
 fn publish(cfg: LensConfig) -> Arc<LensConfig> {
+    trace_gestures_switch(&cfg);
     let arc = Arc::new(cfg);
     *SNAP.write().unwrap_or_else(|e| e.into_inner()) = Some(arc.clone());
     VERSION.fetch_add(1, Ordering::AcqRel);
     arc
+}
+
+/// Test trace only (LENS_GESTURE_TRACE=1): every change of `gestures.enabled`, with the thread
+/// and the call path, so a switch that turns itself off can be traced to its caller.
+fn trace_gestures_switch(next: &LensConfig) {
+    if crate::gestures::trace_path().is_none() {
+        return;
+    }
+    let was = SNAP.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| c.gestures.enabled);
+    if was.is_some_and(|w| w == next.gestures.enabled) {
+        return;
+    }
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let frames: Vec<&str> = bt.lines().map(str::trim).filter(|l| l.contains("lens_ui::")).take(10).collect();
+    let thread = std::thread::current().name().unwrap_or("?").to_string();
+    crate::gestures::trace(&[format!(
+        "CONFIG gestures.enabled {was:?} -> {} on thread {thread} by {}",
+        next.gestures.enabled,
+        frames.join(" < ")
+    )]);
 }
 
 /// Settings before [`init`] (a unit test, a command-line run).

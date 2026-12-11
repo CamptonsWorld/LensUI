@@ -135,3 +135,6 @@ button.lmg-row:hover, .lmg-row.is-active { background: rgb(var(--lens-ink) / 0.0
 .lmg-chip-routine { display: inline-flex; align-items: center; gap: 5px; }
 .lmg-chip-routine:disabled { opacity: 0.5; cursor: default; }
 .lmg-agent { margin-top: 8px; }
+
+/* The way back for tips hidden one by one (2026-12-08). */
+.lmg-tips-back { align-self: flex-start; margin-top: 8px; }
