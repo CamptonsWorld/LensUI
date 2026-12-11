@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { LensConfig, PinnedApp, RunningWindow } from "../types/lens";
 import { appLabel, dockFail } from "../dock/act";
 import { MENU_ICON_SIZES, menuIconSize, pickMenuIconSize } from "../dock/advanced";
-import { assignWindows, countNotifications, dockBadgeLabel, matchesPinnedApp, notifBadgeFor, orderGroups, pickBadge, processKnown } from "../dock/model";
+import { assignWindows, countNotifications, dockBadgeLabel, matchesPinnedApp, notifBadgeFor, orderGroups, pickBadge, processKnown, reorderUnpinned, unpinnedItemKey } from "../dock/model";
 import { cardBox, placeDockMenu } from "../dock/placement";
 import { browseResults, homeRows, inTab } from "../dock/searchItems";
 import { setCallReporter } from "../failsafe/calls";
@@ -256,5 +256,33 @@ describe("Dock search rows", () => {
     expect(browseResults(s, "recent").map((r) => r.kind)).toEqual(["recent", "recent", "files"]);
     expect(browseResults(s, "all")).toHaveLength(6);
     expect(inTab("action", "apps")).toBe(false);
+  });
+});
+
+// Running apps that are not pinned can be dragged into another order. The drag handlers name
+// icons by item key ("unpin-chrome.exe") and the order is kept by group key ("chrome.exe"); they
+// were compared as they were, so nothing matched and the drag did nothing.
+describe("dragging running apps that are not pinned", () => {
+  const keys = ["chrome.exe", "code.exe", "notepad.exe"];
+  const item = unpinnedItemKey;
+
+  test("an icon dragged onto another takes its place", () => {
+    expect(reorderUnpinned(keys, item("notepad.exe"), item("chrome.exe"))).toEqual(["notepad.exe", "chrome.exe", "code.exe"]);
+    expect(reorderUnpinned(keys, item("chrome.exe"), item("code.exe"))).toEqual(["code.exe", "chrome.exe", "notepad.exe"]);
+    expect(keys).toEqual(["chrome.exe", "code.exe", "notepad.exe"]);
+  });
+
+  test("nothing moves for the same icon, a pinned icon or one that has gone", () => {
+    expect(reorderUnpinned(keys, item("code.exe"), item("code.exe"))).toBeNull();
+    expect(reorderUnpinned(keys, item("code.exe"), "pin-lens-browser")).toBeNull();
+    expect(reorderUnpinned(keys, item("gone.exe"), item("code.exe"))).toBeNull();
+    // A bare group key is not an item key.
+    expect(reorderUnpinned(keys, "chrome.exe", "code.exe")).toBeNull();
+  });
+
+  test("the Dock page draws and drags unpinned icons by the same key", () => {
+    const src = readFileSync(join(import.meta.dir, "../surfaces/DockSurface.tsx"), "utf8");
+    expect(src).toContain("const itemKey = unpinnedItemKey(key);");
+    expect(src).toContain("reorderUnpinned(extraGroupKeysRef.current, fromKey, toKey)");
   });
 });

@@ -510,6 +510,60 @@ pub fn run_claude_code(install: bool, exe: &str, app_token: Option<&str>) -> Res
     claude_code_step(&path, install, exe, app_token)
 }
 
+/// How long `claude mcp add|remove` may take before Lens gives up on it.
+const CLAUDE_CODE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// What a command printed, without the app's token: Claude Code echoes the command line it
+/// saved, and that line carries the token. The card shows this text, so the token stays out.
+pub fn without_token(printed: &str, app_token: Option<&str>) -> String {
+    match app_token.filter(|t| !t.is_empty()) {
+        Some(t) => printed.replace(t, "(token)"),
+        None => printed.to_string(),
+    }
+}
+
+/// Reads a pipe to its end on its own thread, keeping the first 64 KB.
+fn drain<R: std::io::Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut kept = Vec::new();
+        let Some(mut pipe) = pipe else { return kept };
+        let mut buf = [0u8; 4096];
+        while let Ok(n) = pipe.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            let room = (64 * 1024usize).saturating_sub(kept.len()).min(n);
+            kept.extend_from_slice(&buf[..room]);
+        }
+        kept
+    })
+}
+
+/// Runs a command with nothing to read from (so it can't sit waiting for an answer) and waits
+/// at most `limit`; one still running then is ended. Returns (it succeeded, what it printed).
+pub fn run_capped(mut cmd: std::process::Command, limit: std::time::Duration) -> Result<(bool, String), String> {
+    use std::process::Stdio;
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("Couldn't run Claude Code: {e}"))?;
+    let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let start = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(std::time::Duration::from_millis(50)),
+            // Out of time (or the wait itself failed): end it. The readers are left to finish on
+            // their own, because something the command started may still hold the pipes open.
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("Claude Code didn't answer in time. Try again, or run the command yourself.".into());
+            }
+        }
+    };
+    let text = format!("{}{}", String::from_utf8_lossy(&out.join().unwrap_or_default()), String::from_utf8_lossy(&err.join().unwrap_or_default()));
+    Ok((status.success(), text))
+}
+
 fn claude_code_step(path: &Path, install: bool, exe: &str, app_token: Option<&str>) -> Result<String, String> {
     let mut cmd = std::process::Command::new(path);
     cmd.args(claude_code_args(install, exe, app_token));
@@ -518,9 +572,9 @@ fn claude_code_step(path: &Path, install: bool, exe: &str, app_token: Option<&st
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let out = cmd.output().map_err(|e| format!("Couldn't run Claude Code: {e}"))?;
-    let text: String = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)).trim().chars().take(2000).collect();
-    if out.status.success() || (install && already_added(&text)) || (!install && not_there(&text)) {
+    let (success, printed) = run_capped(cmd, CLAUDE_CODE_TIMEOUT)?;
+    let text: String = without_token(&printed, app_token).trim().chars().take(2000).collect();
+    if success || (install && already_added(&text)) || (!install && not_there(&text)) {
         Ok(text)
     } else {
         Err(if text.is_empty() { "Claude Code didn't accept the change.".into() } else { format!("Claude Code said: {text}") })
@@ -663,6 +717,34 @@ mod tests {
     use super::*;
 
     const EXE: &str = "C:\\Program Files\\Lens UI\\lens-ui.exe";
+
+    #[test]
+    fn what_claude_code_prints_is_shown_without_the_token() {
+        let printed = "Added stdio MCP server lens-ui with command: lens-ui.exe --mcp-stdio --app tok-4f9a2c to user config";
+        let shown = without_token(printed, Some("tok-4f9a2c"));
+        assert!(!shown.contains("tok-4f9a2c"));
+        assert!(shown.contains("--app (token) to user config"));
+        assert_eq!(without_token(printed, None), printed);
+        assert_eq!(without_token(printed, Some("")), printed, "an empty token replaces nothing");
+    }
+
+    #[test]
+    fn a_command_that_never_ends_is_given_up_on() {
+        use std::process::Command;
+        use std::time::{Duration, Instant};
+        let shell = |script: &str| {
+            let mut c = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+            c.args([if cfg!(windows) { "/C" } else { "-c" }, script]);
+            c
+        };
+        let (ok, text) = run_capped(shell("echo added"), Duration::from_secs(20)).unwrap();
+        assert!(ok);
+        assert!(text.contains("added"));
+        let started = Instant::now();
+        let stuck = run_capped(shell(if cfg!(windows) { "ping -n 60 127.0.0.1 >NUL" } else { "sleep 60" }), Duration::from_millis(300));
+        assert!(stuck.unwrap_err().contains("in time"));
+        assert!(started.elapsed() < Duration::from_secs(20), "Lens stops waiting at the limit");
+    }
 
     #[test]
     fn creates_a_fresh_config() {

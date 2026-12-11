@@ -12,6 +12,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
 ### Fixed
+- Docks on other displays no longer repeat theme switches, Magic jobs or file opens.
+- Files you drop open only from the Dock they land on, and running apps that aren't pinned can be reordered again.
+- A snip closes when a display changes, and each snip opens a fresh editor.
+- Clipboard history loads without slowing start, and links that run script paste as plain text.
+- Lens Magic checks with you before sending to the cloud when privacy is set to ask each time, and checks the pages it reads.
+- The word-learning card shows on YouTube and Gmail.
+- Page notes keep what you type.
 - The desktop tab sits in the right place after you close the drawer mid-switch, and an organiser undo that couldn't finish can be tried again.
 - Esc closes Overview and the desktop row's menu, and Do not disturb no longer hides a timer you set.
 - Quick settings shows window pictures every time it opens, and Settings reads CPU numbers only on the Tasks page.

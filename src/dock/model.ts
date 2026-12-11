@@ -231,6 +231,26 @@ export function assignWindows(pinnedApps: PinnedApp[], windows: RunningWindow[])
   return { pinnedRows, extraGroups };
 }
 
+/** The Dock item key (`data-dock-drag-key`) of a running app that is not pinned. */
+export const unpinnedItemKey = (groupKey: string): string => `unpin-${groupKey}`;
+
+/**
+ * The order of the unpinned groups after one icon is dragged onto another, both named by their
+ * item keys. Null when nothing moves. The drag handlers pass item keys ("unpin-chrome.exe") while
+ * the order is kept by group key ("chrome.exe"): compared as they were, nothing ever matched and
+ * running apps could not be dragged into another order.
+ */
+export function reorderUnpinned(groupKeys: readonly string[], fromItemKey: string, toItemKey: string): string[] | null {
+  if (fromItemKey === toItemKey) return null;
+  const from = groupKeys.findIndex((k) => unpinnedItemKey(k) === fromItemKey);
+  const to = groupKeys.findIndex((k) => unpinnedItemKey(k) === toItemKey);
+  if (from === -1 || to === -1) return null;
+  const next = [...groupKeys];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
 /** Running groups in the order the person dragged them into; never-dragged ones keep their place after. */
 export function orderGroups(groups: WindowGroup[], order: string[]): WindowGroup[] {
   return [...groups].sort((a, b) => {
