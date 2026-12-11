@@ -11,6 +11,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Website: Forum and Chat are off the site for now.** They are gone from the header and their pages
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
+### Fixed
+- Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
+
 ## [0.7.1] - 2026-12-10
 
 ### Added
