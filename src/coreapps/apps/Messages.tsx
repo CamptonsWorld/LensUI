@@ -20,9 +20,11 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
   const [rows, setRows] = useState<Conversation[]>([]);
   useEffect(() => {
     void messagesApi.inbox().then(setRows).catch(quiet);
-    let un: (() => void) | null = null;
-    void listen(EVT_UNREAD, () => void messagesApi.inbox().then(setRows).catch(quiet)).then((u) => (un = u));
-    return () => un?.();
+    // Unsubscribes even when the app closes before the subscription is ready.
+    const un = listen(EVT_UNREAD, () => void messagesApi.inbox().then(setRows).catch(quiet));
+    return () => {
+      un.then((f) => f()).catch(quiet);
+    };
   }, []);
   const chats = useMemo(() => [...own, ...rows.map(fromInbox)], [own, rows]);
   const onChats = useCallback((next: Chat[]) => {

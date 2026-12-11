@@ -28,7 +28,9 @@ export function LocalLens() {
   useEffect(() => {
     if (paused) return;
     let alive = true;
-    const tick = () =>
+    const tick = () => {
+      // Nothing is asked while the window is hidden; the next tick after it shows catches up.
+      if (document.hidden) return;
       call<LogLine[]>("mc_log_since", { after: last.current, limit: 300 })
         .then((n) => {
           if (!alive || !n.length) return;
@@ -36,6 +38,7 @@ export function LocalLens() {
           setLines((prev) => [...prev, ...n].slice(-1000));
         })
         .catch(() => {});
+    };
     tick();
     const t = window.setInterval(tick, 1500);
     return () => {
