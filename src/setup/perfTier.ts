@@ -111,7 +111,8 @@ export function useSetupTier(root: React.RefObject<HTMLElement | null>, pageKey:
       .then((b) => {
         if (!b.charging && b.level < 0.2) setTier((t = "lite"));
       })
-      .catch(() => undefined);
+      // No battery reading (a desktop, or the API is off): the tier stays as the other signals say.
+      .catch((e) => console.debug("Setup: no battery reading", e));
   }, []);
 
   // Watch real frames while setup is in front; ask for a step down when too many are missed.
