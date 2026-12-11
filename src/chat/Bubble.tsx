@@ -4,6 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCheck, Clock3, CornerDownRight, Pause, Play, X } from "lucide-react";
 import { clock, type Chat, type Message, type Receipt } from "./model";
 
+/** One to three emoji and nothing else: a look may show those large (themes/chatThemes.ts `emoji`). */
+export const emojiOnly = (text: string): boolean => {
+  const t = text.trim();
+  return t.length > 0 && t.length <= 24 && /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*\s*){1,3}$/u.test(t);
+};
+
 export const ReceiptIcon: React.FC<{ r?: Receipt; size?: number }> = ({ r, size = 13 }) => {
   if (!r) return null;
   const common = { size, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -119,7 +125,7 @@ export const Bubble: React.FC<{
         ) : null}
         {kind === "media" ? <MediaGrid m={m} /> : null}
         {kind === "audio" ? <AudioBubble m={m} mine={mine} /> : null}
-        {m.text ? <p className="lc-text">{m.text}</p> : null}
+        {m.text ? <p className="lc-text" data-emoji-only={emojiOnly(m.text) || undefined}>{m.text}</p> : null}
         {m.translated ? (
           <>
             <hr className="lc-tr-rule" />

@@ -1,7 +1,7 @@
 /* The Magic selection bar (docs/plans/SELECTION_BAR.md §1). One matte Obsidian pill: solid
    surface, hairline border, no blur, no glass. Lens tokens only, so every theme pack (light ones
    included) works. Presses have weight (DESIGN.md §5.2): data-weight + data-pressed from press.ts. */
-html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0; overflow: hidden; }
+html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) { background: transparent; margin: 0; overflow: hidden; }
 
 .sbar-root {
   display: inline-block;
@@ -10,34 +10,75 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
   color: var(--lens-fg);
 }
 
+/* Tone (§1.1). "Against the page" picks the opposite of what is behind the bar, so it never sinks
+   into a dark page or a white one; Light and Dark hold one. Fixed Obsidian and Alabaster values on
+   purpose: the bar sits on someone else's app, so the theme pack can't be what decides contrast.
+   Text holds 12:1 or better on both fills. With no tone the bar follows the Lens theme as before. */
+.sbar-root[data-tone="dark"] {
+  --sbar-fill: #0c0c0f;
+  --lens-fg: #fafafa;
+  --lens-fg-secondary: #b4b4bd;
+  --lens-fg-muted: #8b8b95;
+  --lens-border: rgb(255 255 255 / 0.1);
+  --lens-border-strong: rgb(255 255 255 / 0.2);
+  --lens-bg-hover: rgb(255 255 255 / 0.1);
+  --lens-ink: 255 255 255;
+  --sbar-rim: rgb(0 0 0 / 0.5);
+  color: #fafafa;
+}
+.sbar-root[data-tone="light"] {
+  --sbar-fill: #fcfcfd;
+  --lens-fg: #121214;
+  --lens-fg-secondary: #4b4b55;
+  --lens-fg-muted: #6c6c76;
+  --lens-border: rgb(0 0 0 / 0.1);
+  --lens-border-strong: rgb(0 0 0 / 0.18);
+  --lens-bg-hover: rgb(0 0 0 / 0.07);
+  --lens-ink: 0 0 0;
+  --sbar-rim: rgb(0 0 0 / 0.28);
+  color: #121214;
+}
+
+/* Size. Regular is a tight pill (Campton 2026-12-09: the first cut was "way too big with too
+   much whitespace"): 26 px keys, the words close to their icons, 2 px around the row. Large is
+   the old 32 px key for touch and big screens. */
+.sbar-root { --sbar-key: 26px; --sbar-pad: 7px; --sbar-gap: 5px; --sbar-row: 2px; --sbar-radius: 10px; }
+.sbar-root .sbar-btn svg { width: 13px; height: 13px; }
+.sbar-root[data-size="small"] { --sbar-key: 22px; --sbar-pad: 6px; --sbar-gap: 4px; --sbar-radius: 9px; font-size: 11px; }
+.sbar-root[data-size="small"] .sbar-btn svg { width: 12px; height: 12px; }
+.sbar-root[data-size="large"] { --sbar-key: 32px; --sbar-pad: 9px; --sbar-gap: 6px; --sbar-row: 3px; --sbar-radius: 12px; font-size: 13px; }
+.sbar-root[data-size="large"] .sbar-btn svg { width: 15px; height: 15px; }
+.sbar-root.is-embedded { padding: 0; }
+
 .sbar {
-  --sbar-fill: var(--lens-pack-elevated, #111116);
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--sbar-fill);
+  background: var(--sbar-fill, var(--lens-pack-elevated, #111116));
   border: 1px solid var(--lens-border-strong);
-  border-radius: 12px;
-  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 8px 24px rgb(0 0 0 / 0.34), 0 2px 6px rgb(0 0 0 / 0.24);
+  border-radius: var(--sbar-radius);
+  /* The outer hairline (--sbar-rim) is the edge that still reads when the bar and the page are
+     the same tone (Light held over a white page). */
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 0 0 1px var(--sbar-rim, transparent), 0 8px 24px rgb(0 0 0 / 0.34), 0 2px 6px rgb(0 0 0 / 0.24);
   overflow: hidden;
   will-change: transform, opacity;
 }
 
-.sbar-row { display: flex; align-items: center; padding: 3px; gap: 0; }
-.sbar-group { display: flex; align-items: center; gap: 1px; }
-.sbar-group + .sbar-group { margin-left: 3px; padding-left: 3px; border-left: 1px solid var(--lens-border); }
+.sbar-row { display: flex; align-items: center; padding: var(--sbar-row); gap: 0; }
+.sbar-group { display: flex; align-items: center; gap: 0; }
+.sbar-group + .sbar-group { margin-left: 2px; padding-left: 2px; border-left: 1px solid var(--lens-border); }
 
 .sbar-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  min-width: 32px;
-  padding: 0 8px;
+  gap: var(--sbar-gap);
+  height: var(--sbar-key);
+  min-width: var(--sbar-key);
+  padding: 0 6px;
   justify-content: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: calc(var(--sbar-radius) - 3px);
   background: transparent;
   color: var(--lens-fg);
   font: inherit;
@@ -68,17 +109,20 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
 .sbar-btn[data-weight="heavy"] { transition-duration: var(--lens-dur-fast), var(--lens-press-release-heavy, 260ms), var(--lens-dur-fast); }
 
 /* Magic Search is the one labelled, primary button: a faint Lens-cloud edge, nothing more. */
-.sbar-btn.is-search { padding: 0 10px; font-weight: 600; }
+.sbar-btn.is-search { padding: 0 var(--sbar-pad) 0 calc(var(--sbar-pad) + 3px); font-weight: 600; }
 .sbar-btn.is-search::before {
   content: "";
   position: absolute;
-  inset: 6px auto 6px 4px;
+  inset: 5px auto 5px 3px;
   width: 2px;
   border-radius: 1px;
   background: linear-gradient(to bottom, #ff5f6d, #ffc371, #4ade80, #38bdf8, #a78bfa, #f472b6);
   opacity: 0.85;
 }
+.sbar-btn.has-label { padding: 0 var(--sbar-pad); }
 .sbar-label { white-space: nowrap; }
+/* Words only: no icons, so the groups' hairlines do the separating. */
+.sbar-root[data-labels="text"] .sbar-btn.is-search { padding-left: calc(var(--sbar-pad) + 4px); }
 .sbar-key {
   font: 500 10px/14px var(--font-mono, "Cascadia Code", Consolas, monospace);
   color: var(--lens-fg-muted);
@@ -91,7 +135,7 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 11px 6px;
+  padding: 0 9px 4px;
   color: var(--lens-fg-secondary);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
@@ -107,9 +151,9 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
 .sbar-more-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 9px;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px;
   border: 0;
   border-radius: 7px;
   background: transparent;

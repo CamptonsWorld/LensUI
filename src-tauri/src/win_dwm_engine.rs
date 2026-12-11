@@ -76,24 +76,19 @@ pub fn tracked_windows() -> (Vec<isize>, Vec<isize>) {
 pub fn release_tracked_now() {
     #[cfg(windows)]
     {
-        use windows::Win32::Foundation::{COLORREF, HWND};
+        use windows::Win32::Foundation::HWND;
         use windows::Win32::Graphics::Dwm::{
             DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
             DWMWA_WINDOW_CORNER_PREFERENCE,
         };
-        use windows::Win32::UI::WindowsAndMessaging::{
-            GetWindowLongW, IsHungAppWindow, IsWindow, SetLayeredWindowAttributes, SetWindowLongW,
-            GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
-        };
+        use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, IsWindow};
         let layered: Vec<isize> = layered_set().try_lock().map(|mut s| s.drain().collect()).unwrap_or_default();
         let styled: Vec<isize> = styled_set().try_lock().map(|mut s| s.drain().collect()).unwrap_or_default();
         unsafe {
             for raw in layered {
                 let hwnd = HWND(raw as *mut _);
                 if IsWindow(hwnd).as_bool() && !IsHungAppWindow(hwnd).as_bool() {
-                    let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
-                    let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-                    SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED.0) as i32);
+                    unlayer(hwnd);
                 }
             }
             let def_color: u32 = 0xFFFF_FFFF; // DWMWA_COLOR_DEFAULT
@@ -110,6 +105,75 @@ pub fn release_tracked_now() {
             }
         }
     }
+}
+
+/// `WS_EX_NOREDIRECTIONBITMAP`: the app draws through DirectComposition (Chrome, Edge, Electron
+/// apps such as Claude, VS Code, Discord; WinUI and Store apps).
+const EX_NOREDIRECTIONBITMAP: u32 = 0x0020_0000;
+const EX_LAYERED: u32 = 0x0008_0000;
+/// `LWA_ALPHA`, the only flag Lens's opacity layer ever sets.
+const LAYER_ALPHA_ONLY: u32 = 0x2;
+
+/// Whether Lens may put its see-through layer (`WS_EX_LAYERED`) on another app's window with
+/// extended style `ex`.
+///
+/// Never on a DirectComposition window: a layer there makes Windows stop drawing the app's frame
+/// and fall back to the old Windows 7 Basic one (pale blue title bar, classic buttons), and the
+/// app keeps that frame even after the layer comes off, until it is restarted. That is the frame
+/// Campton saw around the Claude app on 2026-12-08 (EXSTYLE 0x00280100). And never on a window
+/// the app layered itself: its alpha is the app's, and Lens could not give it back.
+pub(crate) fn may_layer(ex: u32) -> bool {
+    ex & EX_NOREDIRECTIONBITMAP == 0 && ex & EX_LAYERED == 0
+}
+
+/// Whether a window carries a layer an earlier Lens left on it: a DirectComposition window made
+/// layered and fully opaque with Lens's exact settings (alpha 255, `LWA_ALPHA`, no colour key).
+/// No app does that to itself, since it only costs it its frame.
+pub(crate) fn is_left_over_layer(ex: u32, alpha: u8, flags: u32, key: u32) -> bool {
+    ex & EX_NOREDIRECTIONBITMAP != 0 && ex & EX_LAYERED != 0 && alpha == 255 && flags == LAYER_ALPHA_ONLY && key == 0
+}
+
+#[cfg(windows)]
+unsafe fn has_left_over_layer(hwnd: windows::Win32::Foundation::HWND, ex: u32) -> bool {
+    use windows::Win32::Foundation::COLORREF;
+    use windows::Win32::UI::WindowsAndMessaging::{GetLayeredWindowAttributes, LAYERED_WINDOW_ATTRIBUTES_FLAGS};
+    if ex & EX_LAYERED == 0 || ex & EX_NOREDIRECTIONBITMAP == 0 {
+        return false;
+    }
+    let (mut key, mut alpha, mut flags) = (COLORREF(0), 0u8, LAYERED_WINDOW_ATTRIBUTES_FLAGS(0));
+    if GetLayeredWindowAttributes(hwnd, Some(&mut key), Some(&mut alpha), Some(&mut flags)).is_err() {
+        return false;
+    }
+    is_left_over_layer(ex, alpha, flags.0, key.0)
+}
+
+/// Hands another app's window back fully opaque and without the layer, then asks it to measure
+/// its frame again, so it draws its own title bar instead of a frame Windows fell back to. The
+/// frame request is posted (`SWP_ASYNCWINDOWPOS`), so a busy app never holds Lens up. The only
+/// way Lens takes its layer off a window; the guardian does the same after a crash.
+#[cfg(windows)]
+pub(crate) unsafe fn unlayer(hwnd: windows::Win32::Foundation::HWND) {
+    use windows::Win32::Foundation::{COLORREF, HWND};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetLayeredWindowAttributes, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA,
+        SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        SWP_NOZORDER,
+    };
+    let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+    if ex & EX_LAYERED == 0 {
+        return;
+    }
+    let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+    SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !EX_LAYERED) as i32);
+    let _ = SetWindowPos(
+        hwnd,
+        HWND::default(),
+        0,
+        0,
+        0,
+        0,
+        SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
+    );
 }
 
 fn parse_hex_bgr(hex: &str, fallback: u32) -> u32 {
@@ -299,14 +363,9 @@ fn caption_set() -> &'static Mutex<std::collections::HashMap<isize, u32>> {
 /// run are reset, once) and when styling is switched off or Lens quits (`force`: every window).
 #[cfg(windows)]
 unsafe fn release_hwnd(hwnd: windows::Win32::Foundation::HWND, force: bool) {
-    use windows::Win32::Foundation::COLORREF;
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
         DWMWA_WINDOW_CORNER_PREFERENCE,
-    };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongW, SetLayeredWindowAttributes, SetWindowLongW, GWL_EXSTYLE, LWA_ALPHA,
-        WS_EX_LAYERED,
     };
 
     let key = hwnd.0 as isize;
@@ -315,9 +374,7 @@ unsafe fn release_hwnd(hwnd: windows::Win32::Foundation::HWND, force: bool) {
         .map(|mut s| s.remove(&key))
         .unwrap_or(false);
     if was_layered {
-        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
-        SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED.0) as i32);
+        unlayer(hwnd);
     }
     let was_styled = styled_set()
         .lock()
@@ -472,23 +529,25 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
             rule.alpha.unwrap_or(theme_alpha)
         };
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if alpha < 252 {
-            if (ex & WS_EX_LAYERED.0) == 0 {
+        let ours = layered_set().lock().map(|s| s.contains(&key)).unwrap_or(false);
+        if !ours && has_left_over_layer(hwnd, ex) {
+            // An older Lens made this window see-through and never gave it back: hand it back now,
+            // so the app draws its own title bar again instead of the Windows 7 frame.
+            unlayer(hwnd);
+        }
+        if alpha < 252 && (ours || may_layer(ex)) {
+            if !ours {
                 SetWindowLongW(hwnd, GWL_EXSTYLE, (ex | WS_EX_LAYERED.0) as i32);
                 if let Ok(mut set) = layered_set().lock() {
                     set.insert(key);
                 }
             }
             let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
-        } else {
-            let was_ours = layered_set()
-                .lock()
-                .map(|mut s| s.remove(&key))
-                .unwrap_or(false);
-            if was_ours {
-                let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
-                SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED.0) as i32);
+        } else if ours {
+            if let Ok(mut set) = layered_set().lock() {
+                set.remove(&key);
             }
+            unlayer(hwnd);
         }
         true
     }
@@ -898,22 +957,18 @@ pub fn revert_dwm_theme() {
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::{COLORREF, HWND};
-        use windows::Win32::UI::WindowsAndMessaging::{
-            GetWindowLongW, IsHungAppWindow, IsWindow, SetLayeredWindowAttributes, SetWindowLongW,
-            GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
-        };
+        use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, IsWindow, SetLayeredWindowAttributes, LWA_ALPHA};
         if let Ok(mut set) = layered_set().lock() {
             for raw in set.drain() {
                 let hwnd = HWND(raw as *mut _);
                 unsafe {
                     if IsWindow(hwnd).as_bool() {
-                        // Solid again with a call that sends the app nothing. The style change
-                        // waits on the app, so a frozen one keeps the (now invisible) layered
-                        // flag and cannot hold up Quit, as in `release_tracked_now`.
-                        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
-                        if !IsHungAppWindow(hwnd).as_bool() {
-                            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-                            SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED.0) as i32);
+                        // A frozen app only gets the call that sends it nothing (solid again); the
+                        // style change waits on the app, so it is skipped and cannot hold up Quit.
+                        if IsHungAppWindow(hwnd).as_bool() {
+                            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+                        } else {
+                            unlayer(hwnd);
                         }
                     }
                 }
@@ -930,4 +985,46 @@ pub fn revert_dwm_theme() {
     // Remove all, quit and tray exit all come through here: take the in-app hook out too, so
     // no app is left with Lens code loaded after Lens is gone (B-05).
     stop_dwm_hook_engine();
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+
+    // Extended styles read on Campton's PC, 2026-12-08.
+    const CLAUDE_BEFORE: u32 = 0x0020_0100; // NOREDIRECTIONBITMAP | WINDOWEDGE (Electron)
+    const CLAUDE_BROKEN: u32 = 0x0028_0100; // the same with a layer: the Windows 7 frame
+    const CHROME: u32 = 0x0020_0100;
+    const NOTEPAD: u32 = 0x0000_0100;
+
+    #[test]
+    fn directcomposition_windows_never_get_a_layer() {
+        assert!(!may_layer(CLAUDE_BEFORE), "Electron apps keep their own frame");
+        assert!(!may_layer(CHROME));
+        assert!(may_layer(NOTEPAD), "classic windows can still be see-through");
+    }
+
+    #[test]
+    fn a_window_the_app_layered_itself_is_left_alone() {
+        assert!(!may_layer(NOTEPAD | 0x0008_0000));
+    }
+
+    #[test]
+    fn only_lens_exact_left_over_layer_is_taken_off() {
+        assert!(is_left_over_layer(CLAUDE_BROKEN, 255, 0x2, 0), "what the Claude app carried");
+        assert!(!is_left_over_layer(CLAUDE_BROKEN, 200, 0x2, 0), "see-through on purpose");
+        assert!(!is_left_over_layer(CLAUDE_BROKEN, 255, 0x1, 0x00FF_00FF), "the app's colour key");
+        assert!(!is_left_over_layer(NOTEPAD | 0x0008_0000, 255, 0x2, 0), "not DirectComposition");
+        assert!(!is_left_over_layer(CLAUDE_BEFORE, 255, 0x2, 0), "no layer");
+    }
+
+    #[test]
+    fn layers_go_on_and_come_off_in_one_place_each() {
+        // A Windows checkout may carry CRLF: compare on LF.
+        let src = include_str!("win_dwm_engine.rs").replace('\r', "");
+        let code: String = src.split("#[cfg(test)]\nmod layer_tests").next().unwrap_or(&src).to_string();
+        assert_eq!(code.matches("| WS_EX_LAYERED").count(), 1, "a layer goes on only in style_hwnd, after may_layer");
+        assert!(code.contains("alpha < 252 && (ours || may_layer(ex))"));
+        assert_eq!(code.matches("& !EX_LAYERED").count() + code.matches("& !WS_EX_LAYERED").count(), 1, "a layer comes off only in unlayer");
+    }
 }

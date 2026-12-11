@@ -231,7 +231,7 @@ const FEATURES: { name: string; where: string; words: string }[] = [
   { name: "Lens Browser", where: "Dock › Lens Browser", words: "web internet tabs" },
   { name: "Lens Music", where: "Settings › Music", words: "spotify song lyrics now playing" },
   { name: "Widgets", where: "Command › /widgets", words: "clock notes today desktop" },
-  { name: "Magic Mouse", where: "Settings › Help & Feedback › Magic", words: "grab snip pointer hold" },
+  { name: "Magic Mouse", where: "Settings › Help & Feedback › Tester mode, then Magic", words: "grab snip pointer hold" },
   { name: "Sleep", where: "Search or Quick Settings", words: "power suspend" },
   { name: "Restart", where: "Search or Quick Settings", words: "power reboot" },
   { name: "Shut down", where: "Search or Quick Settings", words: "power off turn" },

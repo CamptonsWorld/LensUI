@@ -73,6 +73,8 @@ describe("strip model", () => {
     const m = stripModel(s);
     expect(m.loose.map((t) => t.id)).toEqual(["b", "a", "d"]);
     expect(m.chips.map((c) => [c.folder.name, c.tabs.map((t) => t.id)])).toEqual([["Errands", ["c", "d"]]]);
+    // Pinned side: End of the row (2026-12-09, Campton).
+    expect(stripModel(s, false, true).loose.map((t) => t.id)).toEqual(["a", "d", "b"]);
   });
 });
 

@@ -44,7 +44,7 @@ const readme = `<!-- The feature tour below is generated from tools/site/content
 
 <p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
-> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are not yet code-signed, so Windows may show "Windows protected your PC": choose **More info › Run anyway** (signing is planned for 0.7). New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [\`Restore-Windows-Taskbar.bat\`](./Restore-Windows-Taskbar.bat) handy while you try it.
+> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are not yet code-signed, so Windows may show "Windows protected your PC": choose **More info › Run anyway** (signing is planned for 0.8). New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [\`Restore-Windows-Taskbar.bat\`](./Restore-Windows-Taskbar.bat) handy while you try it.
 >
 > The clips in this README are rendered from the real Lens interface in a headless browser; the Windows side (other apps, the real desktop) is simulated in them. Recordings from real Windows machines will replace them.
 
@@ -116,6 +116,15 @@ After the first launch, open Settings and press **Run self-test**. If anything l
 - Reference: [Dock styles](./docs/DOCK_STYLES.md) · [Window styling](./docs/WINDOW_STYLING.md) · [Productivity](./docs/PRODUCTIVITY.md) · [Backdrop Lab](./docs/BACKDROP_LAB.md) · [Pointers](./docs/CURSORS.md) · [AI](./docs/AI.md) · [Command](./docs/COMMAND.md) · [Shelf](./docs/SHELF.md) · [Browser bridge](./docs/BROWSER_BRIDGE.md) · [Transcription](./docs/TRANSCRIPTION.md) · [MCP](./docs/MCP.md) · [Plugins](./docs/PLUGINS.md)
 - Project: [Master plan](./docs/MASTERPLAN.md) · [Roadmap](./docs/ROADMAP.md) · [Design system](./DESIGN.md) · [Releasing](./docs/RELEASING.md) · [Tester Hub](./docs/TESTER_HUB.md) · [Media](./docs/media/README.md)
 
+## Build Lens with your AI
+
+Lens is open source, and you can change it with any AI that writes code: Claude Code, Codex, Cursor, Copilot or a local model. Ask it for the feature you want, send the change in, and if it's accepted it ships in the next release with your name on it.
+
+- **Share** a look, a desk, a Dock style or a plugin: it's a file, so people can use it as soon as you share it.
+- **Change Lens** itself (a feature, a fix, a setting): send a pull request. It's checked automatically, reviewed, and credited in [CONTRIBUTORS.md](./CONTRIBUTORS.md) and the release notes.
+
+Start with [docs/BUILD_WITH_AI.md](./docs/BUILD_WITH_AI.md): a prompt to paste into your AI, the rules it follows, and how credit works.
+
 ## Contributing
 
 Issues and pull requests are welcome. Before opening a pull request:
@@ -123,6 +132,7 @@ Issues and pull requests are welcome. Before opening a pull request:
 - Read [AGENTS.md](./AGENTS.md): never touch user files outside \`%APPDATA%\\LensUI\\\` without confirmation, and keep every OS change reversible.
 - Run \`bun run build\` and \`bun run test\`, and on Windows \`cargo clippy\` and \`cargo test\` in \`src-tauri\`.
 - CI renders every surface in a headless browser and fails on crashes or console errors; look at its screenshots for visual changes.
+- Sign off each commit (\`git commit -s\`), say which AI helped, and run \`bun run contrib:check\`.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 

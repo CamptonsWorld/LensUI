@@ -1,14 +1,15 @@
 // The "+" at the foot of the left pane (docs/plans/browser-workspace.md): one place to make
-// things (a tab, a doc, a task list, a folder, a space), ask Lens with the AI you already use, and
+// things (a tab, a doc, a task list, a site in Site studio, a folder, a space), ask Lens with the AI you already use, and
 // get back to your recent docs. The key turns into a close key while the flyout is open.
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, CheckSquare, FileText, FolderPlus, Layers, Plus, SquarePlus, X } from "lucide-react";
+import { ArrowUp, CheckSquare, FileText, FolderPlus, LayoutTemplate, Layers, Plus, SquarePlus, X } from "lucide-react";
 import { CREATE_ITEMS, docTitle, docWhen, taskCount, TALK_ROUTES, type CreateKind, type Doc, type TalkId } from "./workspace";
 
 const ICON: Record<CreateKind, React.ReactNode> = {
   tab: <SquarePlus size={16} />,
   doc: <FileText size={16} />,
   tasks: <CheckSquare size={16} />,
+  site: <LayoutTemplate size={16} />,
   folder: <FolderPlus size={16} />,
   space: <Layers size={16} />,
 };

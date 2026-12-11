@@ -96,7 +96,8 @@
     ws.binaryType = "arraybuffer";
     ws.onmessage = function (ev) {
       if (typeof ev.data === "string") {
-        var m = JSON.parse(ev.data);
+        var m;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === "challenge") {
           // One challenge per connection: a second one would restart the counters under the same key.
           if (skey || !/^[0-9a-f]{32}$/.test(m.c)) return;
@@ -212,6 +213,8 @@
 
   function setLocks() {
     ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked"].forEach(function (id) { $(id).hidden = level === "full"; });
+    // Closing windows acts as you at the PC, so only Everything phones get the X.
+    document.body.classList.toggle("remoteonly", level !== "full");
   }
 
   // ------------------------------------------------------------------ tabs
@@ -532,10 +535,19 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  // One of the page's own icons (the <symbol>s at the top of index.html).
+  function icon(id) {
+    var NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "svg"), u = document.createElementNS(NS, "use");
+    g.setAttribute("aria-hidden", "true");
+    u.setAttribute("href", "#" + id);
+    g.appendChild(u);
+    return g;
+  }
   function iconImg(src) {
     var i = el("img");
     i.alt = "";
-    if (src && /^data:image\/(png|jpeg|svg\+xml);base64,/.test(src)) i.src = src;
+    // Pictures only: PNG, JPEG or SVG as data (Lens's own app icons are URL-encoded SVG).
+    if (src && /^data:image\/(png|jpeg|svg\+xml)(;base64)?,/.test(src)) i.src = src;
     return i;
   }
   function renderApps(apps) {
@@ -558,14 +570,24 @@
     w.textContent = "";
     if (!list.length) { w.appendChild(el("p", "empty", "No open windows.")); return; }
     list.forEach(function (x) {
-      var b = el("button", "win" + (x.front ? " front" : ""));
+      var row = el("div", "win" + (x.front ? " front" : ""));
+      var b = el("button", "winmain");
+      b.setAttribute("aria-label", "Switch to " + (x.app || x.title));
       b.appendChild(iconImg(x.icon));
       var d = el("div");
       d.appendChild(el("b", "", x.app || x.title));
       d.appendChild(el("small", "", x.title));
       b.appendChild(d);
       b.addEventListener("click", function () { act({ t: "focus", id: x.id }); buzz(8); });
-      w.appendChild(b);
+      row.appendChild(b);
+      var c = el("button", "winx");
+      c.setAttribute("aria-label", "Close " + (x.app || x.title));
+      c.appendChild(icon("i-x"));
+      c.addEventListener("click", function () {
+        if (act({ t: "win", id: x.id, a: "close" })) { toast("Closing " + (x.app || x.title)); row.classList.add("closing"); buzz(10); }
+      });
+      row.appendChild(c);
+      w.appendChild(row);
     });
   }
 
@@ -1021,9 +1043,23 @@
   } else {
     showPairing();
   }
+  // Back from the lock screen or another app. A phone that slept or changed Wi-Fi often keeps a
+  // socket that still says "open" but reaches nothing (the PC never answers pings), so after a long
+  // time away start a fresh connection rather than showing "Connected" over a dead one.
+  var hiddenAt = 0;
+  var STALE_AFTER = 45000;
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && dev && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
-    if (document.visibilityState === "visible") { frameAsked = 0; askFrame(); }
+    if (document.visibilityState !== "visible") { hiddenAt = Date.now(); return; }
+    var away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (dev && ws && ws.readyState === 1 && away > STALE_AFTER) {
+      ws.onclose = null;
+      try { ws.close(); } catch (e) { /* already gone */ }
+      ws = null;
+    }
+    if (dev && (!ws || ws.readyState > 1)) { retry = 0; clearTimeout(later.h); connect(); }
+    frameAsked = 0;
+    askFrame();
   });
 
   // For the screenshot harness and tests only (no effect on a real connection).

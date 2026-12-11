@@ -185,6 +185,32 @@ Nothing here has run on Windows yet. With the PR 22 build:
 - The pet menu doesn't wear the Dock's finish yet (DESIGN.md §3.9); it uses matte Obsidian tokens.
 - Settle down resets if the pet window reloads.
 
+### 7.3 Release gate (2026-12-08)
+
+Pets are hidden in every build until the feature is complete and tested on a real PC (asked for
+on 2026-12-08, ahead of 0.7.0 "first strangers"). All the code still builds and its tests still
+run; only the ways in are closed:
+
+- No Settings › Pets page, no Settings search result and no `lens://settings/pets` deep link
+  (`ALL_PAGES` keeps it; `PAGES` leaves it out, src/settings/registry.ts).
+- No pet window, Pet maker, Pet lab or pet chat opens (`pets::available` in
+  src-tauri/src/pets/mod.rs; `open_surface` refuses `petmaker`, `petchat` and `petlab`).
+- AI apps and Lens Magic don't see the `lens_pet_*` tools, the `lens://pet/spec` resource, the
+  `pet.*` settings or the pet lines of the MCP instructions, the feature map and the Lens Chat
+  agent primer. A call to a pet tool answers "Desktop pets aren't in this version of Lens yet."
+- The Guide and Lens Magic's offline answers leave out the Pets tab, Desktop pet and docs/PETS.md
+  and docs/pet.md (src/guide/hidden.ts).
+- Lens Magic's Workroom keeps its own helper in the seat.
+
+A pet someone already adopted stays on disk with its settings; it comes back when Pets do.
+
+**To test Pets:** set `LENS_PETS=1` before building or before `Launch-Lens-UI.bat`. Vite turns it
+into `__LENS_PETS__` (src/features.ts) and Rust reads it at compile time (`pets::available`), so
+one variable switches both sides. Rebuild after changing it.
+
+**To ship Pets:** make `PETS_ON` in src/features.ts and `pets::available` default to on, drop
+the "Pets stay hidden" tests, and add Pets back to the changelog.
+
 ## 8. Decisions
 
 | # | Question | Recommendation | Answer |

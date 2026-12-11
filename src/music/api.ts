@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
-  DiscordStatus, EqStatus, LastfmStatus, RemoteInfo, LyricOffset, LyricsResult, MusicConfig, NowPlaying, Played, PlaylistItem, Queue, SpicetifyPreview, SpotifyBegin, SpotifyStatus, TrackItem,
+  AlbumInfo, ArtistInfo, DiscordStatus, EqStatus, LastfmStatus, RemoteInfo, LyricOffset, ListPlayed, ListSong, LyricsResult, MusicConfig, NowPlaying, Played, PlaylistItem, Queue, SpicetifyPreview, SpotifyBegin, SpotifyStatus, TrackItem,
 } from "../types/generated";
 import { livePosition } from "./model";
 
@@ -23,6 +23,10 @@ export const music = {
   clearLyricsCache: () => invoke<void>("music_lyrics_clear_cache"),
   history: () => invoke<Played[]>("music_history"),
   clearHistory: () => invoke<void>("music_history_clear"),
+  catalogArtist: (name: string) => invoke<ArtistInfo>("music_catalog_artist", { name }),
+  catalogAlbum: (album: string, artist: string) => invoke<AlbumInfo>("music_catalog_album", { album, artist }),
+  catalogCover: (mbid: string) => invoke<string | null>("music_catalog_cover", { mbid }),
+  clearCatalog: () => invoke<void>("music_catalog_clear"),
   level: () => invoke<number>("music_level"),
   spicetifyPreview: (tokens: SpicetifyTokens) => invoke<SpicetifyPreview>("music_spicetify_preview", { tokens }),
   spicetifyExport: (tokens: SpicetifyTokens, install: boolean) => invoke<string[]>("music_spicetify_export", { tokens, install }),
@@ -32,6 +36,8 @@ export const music = {
   spotifyDisconnect: () => invoke<void>("music_spotify_disconnect"),
   spotifyQueue: () => invoke<Queue>("music_spotify_queue"),
   spotifyAdd: (uri: string) => invoke<void>("music_spotify_add", { uri }),
+  /** Plays a Lens playlist on Spotify, in order (Premium); says which songs it couldn't find. */
+  spotifyPlayList: (songs: ListSong[]) => invoke<ListPlayed>("music_spotify_play_list", { songs }),
   spotifyPlaylists: () => invoke<PlaylistItem[]>("music_spotify_playlists"),
   spotifySave: (uri: string, saved: boolean) => invoke<void>("music_spotify_save", { uri, saved }),
   spotifyIsSaved: (uri: string) => invoke<boolean>("music_spotify_is_saved", { uri }),

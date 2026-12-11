@@ -11,6 +11,10 @@ const STOP = new Set(
 /** Words people say → words the index uses. Applied to queries and documents alike. */
 const SYNONYMS: Record<string, string> = {
   colour: "color",
+  // The Dock's material was called its finish until 0.7; people still search for the old word.
+  finish: "material",
+  finishes: "material",
+  materials: "material",
   colours: "color",
   cursor: "pointer",
   cursors: "pointer",

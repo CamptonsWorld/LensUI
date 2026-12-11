@@ -161,6 +161,33 @@ pub async fn browser_link_rule_remove(app: AppHandle, id: String) -> Result<Brow
     .await
 }
 
+/// The address Lens may hand to an outside AI app (Claude Code, through the chat's hand-off) for
+/// a tab: nothing for banking pages, private Spaces or locked Spaces, under the same memory
+/// settings as Lens Control's browser tools (`MemoryPolicy::may_share`). The title is never
+/// handed over; it's the page's own words.
+#[tauri::command]
+pub fn browser_shareable_url(tab: String) -> Option<String> {
+    let info = {
+        let r = rt();
+        r.state.tab(&tab).map(|t| {
+            let space = r.state.spaces.iter().find(|s| s.id == t.space_id);
+            let locked = space.map_or(false, |s| s.locked && !r.unlocked.contains(&s.id));
+            (t.url.clone(), space.map(|s| s.name.clone()), locked)
+        })
+    };
+    let policy = crate::control::lens::grants().lock().unwrap_or_else(|e| e.into_inner()).memory.clone();
+    shareable_url(info, &policy)
+}
+
+/// Pure: the tab's address when an AI app may see it. `info` is (address, Space name, locked).
+pub fn shareable_url(info: Option<(String, Option<String>, bool)>, policy: &crate::control::grants::MemoryPolicy) -> Option<String> {
+    let (url, space, locked) = info?;
+    if locked || url.trim().is_empty() || !(url.starts_with("http://") || url.starts_with("https://")) {
+        return None;
+    }
+    policy.may_share(&url, space.as_deref()).ok().map(|_| url)
+}
+
 #[tauri::command]
 pub fn browser_state() -> BrowserView {
     host::view_of(&rt())
@@ -438,7 +465,8 @@ pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), S
 }
 
 /// Reloads the page skipping the HTTP cache (the DevTools protocol works with the tools closed).
-fn hard_reload(view: &tauri::Webview) -> Result<(), String> {
+/// Also `lens_browser_reload` with `hard` (browser/agent_control.rs).
+pub(crate) fn hard_reload(view: &tauri::Webview) -> Result<(), String> {
     #[cfg(windows)]
     {
         view.with_webview(|pv| {
@@ -675,19 +703,37 @@ pub fn browser_downloads_clear(app: AppHandle, id: Option<u64>) -> Vec<Download>
     list
 }
 
-#[tauri::command]
-pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> Result<BrowserView, String> {
-    blocking(move || {
-        {
-            let mut r = rt();
-            r.state.settings = settings;
-            r.state.repair_settings();
-            r.state.repair_link_rules();
+/// One settings change at a time: the frame, Lens Settings' Lens Browser card and Saved themes can
+/// all save, and each change's follow-up work (filters, engine switches, the page helper) must
+/// land in the order the changes did.
+static SETTINGS_APPLY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Puts new settings in place and does only the work the change needs
+/// (`settings_patch::effects`): a colour or layout change saves and tells the frame, nothing more.
+/// `next` works the new settings out from the current ones, under the browser lock.
+fn apply_settings(app: &AppHandle, next: impl FnOnce(&BrowserSettings) -> Result<BrowserSettings, String>) -> Result<BrowserView, String> {
+    use crate::browser::settings_patch;
+    let _one = SETTINGS_APPLY.lock().unwrap_or_else(|e| e.into_inner());
+    let fx = {
+        let mut r = rt();
+        let old = r.state.settings.clone();
+        r.state.settings = next(&old)?;
+        r.state.repair_settings();
+        r.state.repair_link_rules();
+        let fx = settings_patch::effects(&old, &r.state.settings);
+        if fx.blocking {
             crate::browser::blocklist::publish(r.state.settings.block_trackers, &r.state.settings.blocking_allow);
-            crate::browser::prefs::publish(&r.state.settings.prefs);
         }
+        crate::browser::prefs::publish(&r.state.settings.prefs);
+        fx
+    };
+    if fx.engine {
         apply_prefs_to_open_tabs();
+    }
+    if fx.blocking {
         crate::browser::host::refilter_open_tabs();
+    }
+    if fx.frame {
         // Make it yours › Window: the title bar comes and goes at once (lock released first).
         let (window, unified) = {
             let r = rt();
@@ -696,14 +742,29 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
         if let Some(w) = window {
             host::apply_frame(&w, unified);
         }
+    }
+    if fx.menu {
         let op = host::menu_op();
         let views: Vec<_> = rt().views.values().cloned().collect();
         for v in views {
             let _ = host::eval_op(&v, op.clone(), Duration::from_secs(1));
         }
-        changed(&app)
-    })
-    .await
+    }
+    changed(app)
+}
+
+/// Saves a whole copy of the settings (setup's Done, Reset). Anything that changes a setting or
+/// two uses `browser_settings_patch`, so an older copy can't put back what changed since.
+#[tauri::command]
+pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> Result<BrowserView, String> {
+    blocking(move || apply_settings(&app, |_| Ok(settings))).await
+}
+
+/// Saves one window's changes to the browser's settings: `patch` holds only the fields that
+/// window changed and is merged into the current settings (`settings_patch::apply_patch`).
+#[tauri::command]
+pub async fn browser_settings_patch(app: AppHandle, patch: Value) -> Result<BrowserView, String> {
+    blocking(move || apply_settings(&app, |current| crate::browser::settings_patch::apply_patch(current, &patch))).await
 }
 
 /// Hands the engine switches and the Accessibility page style to every open tab. Init scripts
@@ -773,15 +834,10 @@ pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::Cl
 }
 
 /// Settings › Reset: every browser setting back to its default. Tabs, spaces, bookmarks,
-/// history, link rules and download rules stay.
+/// history, link rules, download rules and saved words stay (`settings_patch::reset`).
 #[tauri::command]
 pub async fn browser_settings_reset(app: AppHandle) -> Result<BrowserView, String> {
-    let fresh = {
-        let r = rt();
-        let old = &r.state.settings;
-        BrowserSettings { setup_seen: true, link_rules: old.link_rules.clone(), download_rules: old.download_rules.clone(), ..BrowserSettings::default() }
-    };
-    browser_settings_set(app, fresh).await
+    blocking(move || apply_settings(&app, |current| Ok(crate::browser::settings_patch::reset(current)))).await
 }
 
 // ---- Saved sign-ins (browser/passwords.rs) ------------------------------------------------------
@@ -1135,7 +1191,9 @@ pub async fn browser_agent_act(app: AppHandle, req: ActRequest) -> Result<ActRes
         if !rt().state.settings.ai.enabled {
             return Err("AI is turned off in Lens Browser.".into());
         }
-        let caps = req.caps.unwrap_or_default();
+        // Settings › AI › Tasks on pages is the ceiling: a request can be stricter, never looser.
+        let limit = rt().state.settings.ai.task_caps.clone();
+        let caps = req.caps.unwrap_or_else(|| limit.clone()).within(&limit);
         let (tab_id, view) = host::view_for(req.tab.as_deref())?;
         // While the agent works on a tab, that tab's permission requests are denied unasked.
         crate::browser::permissions::note_agent_step(&tab_id, host::now());
@@ -1405,6 +1463,25 @@ pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files
                 shown
             })
             .collect())
+    })
+    .await
+}
+
+/// Site studio's "Download .zip" (docs/plans/site-studio.md): the zip it made, base64, saved into
+/// Downloads as `<stem>.zip` and listed with the downloads. Only ever runs from the person's press.
+#[tauri::command]
+pub async fn browser_save_site_zip(app: AppHandle, stem: String, b64: String) -> Result<String, String> {
+    blocking(move || {
+        use base64::Engine;
+        if b64.len() > crate::browser::media_dl::MAX_SITE_ZIP / 3 * 4 + 8 {
+            return Err("That site is too large to save as a zip. Download it as one HTML file instead.".into());
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(b64.as_bytes()).map_err(|_| "That isn't a zip Lens can save.".to_string())?;
+        let dir = crate::browser::media_dl::downloads_dir(&app);
+        let path = crate::browser::media_dl::write_site_zip(&dir, &stem, &bytes)?;
+        let shown = path.display().to_string();
+        host::download_add(&app, &shown, Some(shown.clone()));
+        Ok(shown)
     })
     .await
 }

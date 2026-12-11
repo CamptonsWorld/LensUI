@@ -1,7 +1,9 @@
-// "Lens ›" in Lens's own right-click menus: the panel lists the same rows the Magic window will,
-// a pre-chosen row only runs when it is fresh and from a Lens menu, keys pan in and out, and the
-// stand-alone menu stays on screen.
+// The Lens section of Lens's own right-click menus (docs/plans/context-menu.md §5b): it lists the
+// same rows the Magic window will, a pre-chosen row only runs when it is fresh and from a Lens menu,
+// every surface's menu ends with it, and the stand-alone menu stays on screen.
 import { describe, expect, mock, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 mock.module("@tauri-apps/api/core", () => ({
   invoke: async () => null,
@@ -19,8 +21,8 @@ const { placeMenu } = await import("../magic/LensContextMenu");
 const cfg = { ...DEFAULT_MAGIC, enabled: true };
 const dock = { kind: "dockItem" as const, id: "code", label: "Visual Studio Code", path: "C:\\Users\\you\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe" };
 
-describe("Lens panel rows", () => {
-  test("the panel's target is the one the backend builds for a Lens item", () => {
+describe("Lens section rows", () => {
+  test("the section's target is the one the backend builds for a Lens item", () => {
     // The Magic preview set mirrors magic::target::resolve for a dock item.
     const preview = PREVIEW_SETS.dockItem[0];
     const ours = pan.targetFor(dock);
@@ -40,8 +42,8 @@ describe("Lens panel rows", () => {
   });
 
   test("every row id can travel to the backend as a pre-chosen row", () => {
-    for (const kind of ["dockItem", "shelfItem", "notification"] as const) {
-      const { rows } = pan.panelRows({ ...dock, kind }, cfg);
+    for (const kind of ["dockItem", "shelfItem", "notification", "fileItem", "folderItem"] as const) {
+      const { rows } = pan.panelRows({ ...dock, kind, path: "C:\\Users\\you\\notes.txt" }, cfg);
       expect(rows.length).toBeGreaterThan(0);
       for (const r of rows) expect(pan.isRunId(r.id)).toBe(true);
     }
@@ -77,20 +79,45 @@ describe("pre-chosen row", () => {
   });
 });
 
-describe("keys", () => {
-  test("→, Enter and Space pan in from the Lens row; other keys don't", () => {
-    for (const k of ["ArrowRight", "Enter", " "]) expect(pan.panKey(k, false)).toBe("pan");
-    for (const k of ["ArrowLeft", "ArrowDown", "Escape", "a"]) expect(pan.panKey(k, false)).toBe("none");
+describe("files and folders from the launcher and the desktop row", () => {
+  const file = { kind: "fileItem" as const, id: "f", label: "notes.txt", path: "C:\\Users\\you\\notes.txt" };
+  test("they reach Magic as the file or folder the backend makes of them", () => {
+    expect(pan.targetFor(file).kind).toBe("file");
+    expect(pan.targetFor({ ...file, kind: "folderItem" }).kind).toBe("folder");
+    expect(pan.panelRows(file, cfg).rows.map((r) => r.label)).toContain("Summarise");
   });
-
-  test("←, Esc and Backspace pan back out of the panel", () => {
-    for (const k of ["ArrowLeft", "Escape", "Backspace"]) expect(pan.panKey(k, true)).toBe("back");
-    for (const k of ["ArrowRight", "ArrowDown", "Enter"]) expect(pan.panKey(k, true)).toBe("none");
+  test("a pre-chosen row runs for them only when the open came from a Lens menu", () => {
+    const t = pan.targetFor(file);
+    expect(pan.shouldRun({ run: "summarize", via: "lens", atMs: 1000, targets: [t] }, 1500)).toBe("summarize");
+    // A file right-clicked in Explorer is not a Lens item.
+    expect(pan.shouldRun({ run: "summarize", via: "lens", atMs: 1000, targets: [{ ...t, detail: "12 KB" }] }, 1500)).toBeNull();
   });
+});
 
-  test("right-to-left swaps the arrows", () => {
-    expect(pan.panKey("ArrowLeft", false, true)).toBe("pan");
-    expect(pan.panKey("ArrowRight", true, true)).toBe("back");
+describe("what a desktop-row item is to Lens", () => {
+  test("a shortcut or program is an app, a folder a folder, the rest files", async () => {
+    const { lensItem } = await import("../deskrow/model");
+    const it = (name: string, ext: string, isDir = false, isShortcut = false) => lensItem({ name, path: `C:\\Desktop\\${name}`, ext, isDir, isShortcut });
+    expect(it("Figma.lnk", ".lnk", false, true).kind).toBe("dockItem");
+    expect(it("tool.exe", "exe").kind).toBe("dockItem");
+    expect(it("Work", "", true).kind).toBe("folderItem");
+    expect(it("plan.pdf", ".pdf").kind).toBe("fileItem");
+  });
+});
+
+describe("every Lens menu ends with the Lens section", () => {
+  const src = (p: string) => readFileSync(join(import.meta.dir, "..", p), "utf8");
+  test("Dock app, Shelf, launcher and desktop row", () => {
+    expect(src("dock/LensMenuHost.tsx")).toContain("<LensSection");
+    expect(src("dock/DockContextMenu.tsx")).toContain("<DockLensSection");
+    expect(src("magic/LensContextMenu.tsx")).toContain("<LensSection");
+    expect(src("command/ShelfDrawer.tsx")).toContain("<LensContextMenu");
+    expect(src("surfaces/LauncherSurface.tsx")).toContain("<LensContextMenu");
+    expect(src("deskrow/DeskRow.tsx")).toContain("<LensSection");
+  });
+  test("the section wears the Lens mark at hero quality, and the old pan is gone", () => {
+    expect(src("magic/LensSection.tsx")).toContain("<LensMark size={18} />");
+    expect(existsSync(join(import.meta.dir, "../magic/LensPan.tsx"))).toBe(false);
   });
 });
 

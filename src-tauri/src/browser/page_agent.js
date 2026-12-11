@@ -27,6 +27,99 @@
 
   const clip = (s, n) => (s && s.length > n ? s.slice(0, n) : s || "");
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+
+  // ---- Console for agents (lens_browser_console, docs/plans/browser-build-loop-tools.md) ----
+  // The page's last 200 console lines and uncaught errors since it loaded, each cut to 1,000
+  // characters. They stay in the page until an agent asks; nothing is sent anywhere. Values are
+  // shown shallowly (10 keys or items, one level), so logging a big object costs next to nothing.
+  const DOC_ID = Math.random().toString(36).slice(2, 10);
+  const CON_MAX = 200;
+  const CON_TEXT = 1000;
+  const conLines = [];
+  let conDropped = 0;
+  let conBusy = false;
+  const perfNow = W.performance && W.performance.now ? W.performance.now.bind(W.performance) : () => 0;
+  const conShort = (v, depth) => {
+    if (v === null) return "null";
+    const t = typeof v;
+    if (t === "string") return clip(v, CON_TEXT);
+    if (t === "function") return `function ${v.name || "anonymous"}`;
+    if (t !== "object") return String(v);
+    if (v instanceof Error) {
+      const stack = typeof v.stack === "string" ? v.stack.split("\n").slice(1, 6).join("\n") : "";
+      return `${v.name || "Error"}: ${v.message || ""}${stack ? "\n" + stack : ""}`;
+    }
+    if (W.Element && v instanceof W.Element) return `<${v.tagName.toLowerCase()}${v.id ? "#" + v.id : ""}>`;
+    // Typed arrays, Maps, Sets by size; at most 10 own data keys; getters and Proxy get traps never run.
+    if (ArrayBuffer.isView(v)) return `${conTag(v)}(${v.length ?? v.byteLength})`;
+    if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength})`;
+    if (v instanceof Map || v instanceof Set) return `${v instanceof Map ? "Map" : "Set"}(${v.size})`;
+    const out = [];
+    let more = false;
+    if (Array.isArray(v)) {
+      const d = conDesc(v, "length");
+      const len = d && typeof d.value === "number" ? d.value : 0;
+      if (depth > 0) return `Array(${len})`;
+      for (let i = 0; i < Math.min(len, 10); i++) out.push(conVal(conDesc(v, String(i))));
+      return `[${out.join(", ")}${len > 10 ? ", …" : ""}]`;
+    }
+    if (depth > 0) return "{…}";
+    try {
+      for (const k in v) {
+        if (out.length >= 10) { more = true; break; }
+        const d = conDesc(v, k);
+        if (d !== undefined) out.push(`${k}: ${conVal(d)}`); // undefined: inherited
+      }
+    } catch (_) { more = true; }
+    if (more) out.push("…");
+    return `{${out.join(", ")}}`;
+  };
+  // An own property's descriptor (null when a Proxy trap throws), shown without running a getter.
+  const conDesc = (v, k) => { try { return Object.getOwnPropertyDescriptor(v, k); } catch (_) { return null; } };
+  const conVal = (d) => { try { return d === null ? "(unreadable)" : !d ? "undefined" : "value" in d ? conShort(d.value, 1) : "(getter)"; } catch (_) { return "(unreadable)"; } };
+  const conTag = (v) => { try { return Object.prototype.toString.call(v).slice(8, -1); } catch (_) { return "TypedArray"; } };
+  const conPush = (level, text, source) => {
+    if (conBusy) return;
+    conBusy = true;
+    try {
+      conLines.push({ level, text: clip(String(text), CON_TEXT), at: Math.round(perfNow()) / 1000, source: clip(source || "", 300) });
+      if (conLines.length > CON_MAX) { conLines.shift(); conDropped++; }
+    } catch (_) { /* a value that throws when read is left out */ } finally { conBusy = false; }
+  };
+  const conArgs = (args) => { try { return args.map((a) => conShort(a, 0)).join(" "); } catch (_) { return "(a value Lens couldn't read)"; } };
+  if (W.console) {
+    for (const level of ["log", "info", "warn", "error", "debug"]) {
+      const orig = W.console[level];
+      if (typeof orig !== "function") continue;
+      try {
+        W.console[level] = function (...args) {
+          if (!conBusy) {
+            let text = "";
+            conBusy = true;
+            try { text = conArgs(args); } finally { conBusy = false; }
+            conPush(level, text, "");
+          }
+          return orig.apply(this, args);
+        };
+      } catch (_) { /* a locked console stays as it is */ }
+    }
+  }
+  W.addEventListener("error", (e) => {
+    const el = e.target;
+    if (el && el !== W && el.tagName) {
+      conPush("error", `Failed to load ${el.tagName.toLowerCase()} ${clip(String(el.currentSrc || el.src || el.href || ""), 500)}`, "resource");
+    } else {
+      const where = e.filename ? `${e.filename}:${e.lineno || 0}:${e.colno || 0}` : "";
+      conPush("error", `Uncaught ${e.error ? conArgs([e.error]) : e.message || "error"}`, where);
+    }
+  }, true);
+  W.addEventListener("unhandledrejection", (e) => conPush("error", `Uncaught (in promise) ${conArgs([e.reason])}`, ""), true);
+  // The newest `limit` lines (all, or errors only) and which document this is.
+  const conRead = (c) => {
+    const n = Math.max(0, Math.min(CON_MAX, Math.floor(Number(c.limit)) || 50));
+    const list = c.errors ? conLines.filter((l) => l.level === "error") : conLines;
+    return { doc: DOC_ID, url: location.href, ready: D.readyState, total: conLines.length, dropped: conDropped, lines: n ? list.slice(-n) : [] };
+  };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
@@ -680,7 +773,7 @@
       : "";
     menuHost = D.createElement("lens-menu");
     const root = menuHost.attachShadow({ mode: "closed" });
-    root.innerHTML = `<style>
+    setMarkup(root, `<style>
       :host{all:initial}
       .m{position:fixed;z-index:2147483647;box-sizing:border-box;min-width:224px;max-width:300px;max-height:calc(100vh - 12px);overflow:auto;padding:5px;border-radius:12px;
          background:#0b0b0e;color:#fafafa;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.04);
@@ -700,7 +793,7 @@
         button:hover:not([disabled]),button:focus-visible{background:rgba(9,9,11,.07)} button:focus-visible{outline-color:rgba(9,9,11,.5)}
         .sep{background:rgba(9,9,11,.1)} .kb{color:#71717a} .lh{color:#3f3f46}
       }
-    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`;
+    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`);
     const m = root.querySelector(".m");
     menuHost.__m = m;
     D.documentElement.appendChild(menuHost);
@@ -740,9 +833,26 @@
     });
     const byKey = !e.clientX && !e.clientY;
     try { (byKey ? m.querySelector("button:not([disabled])") || m : m).focus({ preventScroll: true }); } catch (_) {}
-    menuStats.opened++; menuStats.last = { title: set.title, groups: set.groups.map((g) => g.map((r) => r.id)), lens: set.lens.map((r) => r.id), labels: rows.map((r) => r.label) };
+    menuStats.opened++; menuStats.openedAt = performance.now(); menuStats.last = { title: set.title, groups: set.groups.map((g) => g.map((r) => r.id)), lens: set.lens.map((r) => r.id), labels: rows.map((r) => r.label) };
   }
-  const menuStats = { opened: 0, last: null, rect: null };
+  const menuStats = { opened: 0, last: null, rect: null, error: "", openedAt: 0 };
+  // Opens Lens's menu and says whether it is showing. If anything about this click breaks the
+  // menu, the page's own menu shows instead (the event is not cancelled), so a right-click always
+  // gives a menu, and the reason is kept for the menu check (menuStatus().error).
+  function openMenuSafe(e) {
+    try {
+      openMenu(e);
+    } catch (err) {
+      closeMenu();
+      menuStats.error = String((err && (err.stack || err.message)) || err).slice(0, 400);
+      try { console.warn("[Lens] right-click menu:", menuStats.error); } catch (_) {}
+      return false;
+    }
+    return !!menuHost;
+  }
+  // A focus change or resize in the moment the menu opens is Lens or Windows settling (a bar
+  // stepping aside, the tab taking focus), not the person leaving: it doesn't close the menu.
+  const menuSettled = () => performance.now() - menuStats.openedAt > 300;
   // ---- Magic snip: hold the right button, then drag over anything (magic_snip.js) ----
   // Hold and let go = Magic on the thing under the pointer; hold and drag = an area. A quick
   // right-click is untouched. The flyout's choice goes to Lens through the same queue as the
@@ -813,6 +923,40 @@
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.sparkles}</svg>`;
+  // Builds Lens's own markup with createElement, never innerHTML: sites that enforce Trusted Types
+  // (YouTube, Google) make an innerHTML write throw, which left no right-click menu and no Magic
+  // flyout there. The markup is Lens's own (labels go through esc), so a small parser is enough:
+  // tags with double-quoted attributes, text with esc's entities, <style> kept as raw text.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const VOID = /^(img|hr|br|input|path|rect|circle|line|polyline|polygon|ellipse|stop)$/i;
+  const unesc = (t) => t.replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_, k) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'", nbsp: "\u00a0" })[k]);
+  function setMarkup(parent, markup) {
+    while (parent.firstChild) parent.removeChild(parent.firstChild);
+    const stack = [parent];
+    const re = /<style>([\s\S]*?)<\/style>|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
+    let m;
+    while ((m = re.exec(String(markup)))) {
+      const top = stack[stack.length - 1];
+      if (m[1] !== undefined) {
+        const st = natCreate.call(D, "style");
+        st.textContent = m[1];
+        top.appendChild(st);
+      } else if (m[2]) {
+        if (stack.length > 1) stack.pop();
+      } else if (m[3]) {
+        const tag = m[3];
+        const svg = tag.toLowerCase() === "svg" || (top.namespaceURI === SVG_NS && top !== parent);
+        const el = svg ? D.createElementNS(SVG_NS, tag) : natCreate.call(D, tag);
+        const ar = /([\w:-]+)(?:="([^"]*)")?/g;
+        let a;
+        while ((a = ar.exec(m[4] || ""))) el.setAttribute(a[1], a[2] === undefined ? "" : unesc(a[2]));
+        top.appendChild(el);
+        if (!m[5] && !VOID.test(tag)) stack.push(el);
+      } else if (m[6]) {
+        top.appendChild(D.createTextNode(unesc(m[6])));
+      }
+    }
+  }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const reduceMotion = () => { try { return W.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
   const ours = (el) => !!el && (el === magicHost || el === menuHost);
@@ -835,7 +979,7 @@
     magicHost = D.createElement("lens-magic");
     magicRoot = magicHost.attachShadow({ mode: "closed" });
     const frames = MAGIC_CURSORS.length ? MAGIC_CURSORS : [MAGIC_FALLBACK];
-    magicRoot.innerHTML = `<style>
+    setMarkup(magicRoot, `<style>
       :host{all:initial}
       .ov{position:fixed;inset:0;z-index:2147483646;cursor:${frames[0]};background:rgba(0,0,0,.06)}
       .ov.has{background:transparent}
@@ -856,7 +1000,7 @@
       hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:4px 2px}
       .more{opacity:.7}
       @media (prefers-color-scheme: light){.f,.hint{background:#fafafa;color:#09090b;border-color:rgba(9,9,11,.14)} button:hover,button:focus-visible,button.on{background:rgba(9,9,11,.07)} .orb{box-shadow:0 0 0 2px #fafafa,0 0 0 3px rgba(9,9,11,.2)} hr{border-top-color:rgba(9,9,11,.1)} .note{color:#7a5a00}}
-    </style><div class="ov" part="overlay"></div><div class="r"></div><div class="hint">Drag over anything \u00b7 let go for what's under the pointer \u00b7 Esc cancels</div>`;
+    </style><div class="ov" part="overlay"></div><div class="r"></div><div class="hint">Drag over anything \u00b7 let go for what's under the pointer \u00b7 Esc cancels</div>`);
     D.documentElement.appendChild(magicHost);
     const ov = magicRoot.querySelector(".ov");
     ov.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1068,7 +1212,7 @@
     f.className = "f";
     f.setAttribute("role", "menu");
     f.setAttribute("aria-label", `Lens Magic: ${set.label}`);
-    f.innerHTML = `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`;
+    setMarkup(f, `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`);
     magicRoot.appendChild(f);
     const pos = MS.flyoutPosition(area, { w: 252, h: f.offsetHeight || 320 }, { w: innerWidth, h: innerHeight });
     f.style.left = `${pos.x}px`;
@@ -1160,7 +1304,7 @@
     const res = magicStep({ type: "move", x: e.clientX, y: e.clientY, t: e.timeStamp });
     if (res.kind === "passthrough") {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenu(d); }
+      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenuSafe(d); }
       return;
     }
     if (res.kind === "armed") magicArm();
@@ -1176,7 +1320,7 @@
     if (res.kind === "click") {
       magicStats.clicks++;
       // Platforms that send the menu on press (not Windows) had it held back: open it now.
-      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenu(d); }
+      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenuSafe(d); }
       return;
     }
     if (res.kind === "hold") {
@@ -1210,18 +1354,19 @@
   // event first, and keeps its menu.
   addEventListener("contextmenu", (e) => {
     if (!menuEnabled || e.shiftKey || e.defaultPrevented) return;
-    e.preventDefault();
     if (MS && magicOn && gs && gs.phase === "pressed") {
+      e.preventDefault();
       const path = e.composedPath ? e.composedPath() : [];
       deferredMenu = { clientX: e.clientX, clientY: e.clientY, target: (path[0] && path[0].nodeType === 1 ? path[0] : e.target) };
       return;
     }
-    openMenu(e);
+    // The page's own menu is cancelled only once Lens's is showing.
+    if (openMenuSafe(e)) e.preventDefault();
   });
   addEventListener("mousedown", (e) => { if (menuHost && !e.composedPath().includes(menuHost)) closeMenu(); }, true);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && menuHost) { e.preventDefault(); closeMenu(true); } }, true);
-  addEventListener("blur", () => closeMenu());
-  addEventListener("resize", () => closeMenu());
+  addEventListener("blur", () => { if (menuSettled()) closeMenu(); });
+  addEventListener("resize", () => { if (menuSettled()) closeMenu(); });
   addEventListener("scroll", () => closeMenu(), { passive: true });
 
   // ---- Find in page (page_find.js is the matcher; docs/plans/find-and-share.md) ----
@@ -1405,7 +1550,7 @@
   // One hand-off: site_actions.js takes the port in the same script run, before any page script
   // exists, and the property is gone after that first read. Only the site-button ids below can be
   // queued through it, and Lens checks every one again before acting.
-  const SITE_IDS = ["yt_transcript_download", "yt_summarize", "media_download", "post_copy", "post_summarize"];
+  const SITE_IDS = ["yt_transcript", "yt_transcript_download", "yt_summarize", "yt_video_setup", "media_download", "post_copy", "post_summarize"];
   let siteOn = true;
   let videoSaves = false;
   let siteListener = null;
@@ -1419,7 +1564,7 @@
       events.push({ action: id, selection: clip(String(c.text || ""), 20000), linkUrl: clip(String(c.url || ""), 2000), imageUrl: "", hasVideo: !!c.hasVideo, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, copied: !!c.copied, at: Date.now() });
       if (events.length > 20) events.shift();
     },
-    settings: () => ({ on: siteOn, ai: aiItems, videoSaves }),
+    settings: () => ({ on: siteOn, ai: aiItems, transcripts: transcriptItems, videoSaves, mark: LENS_MARK }),
     listen(fn) { siteListener = typeof fn === "function" ? fn : null; },
     status(fn) { siteStatus = typeof fn === "function" ? fn : null; },
   });
@@ -1490,6 +1635,9 @@
     describe: (c) => describe(Number(c.ref)),
     act: (c) => act(c.action || {}),
     status: () => status(),
+    // The build loop: the page's console since it loaded (newest `limit`), and which document this is.
+    console: (c) => conRead(c),
+    loadInfo: () => ({ doc: DOC_ID, ready: D.readyState }),
     // The command palette's Print: the page's own print dialog, a moment after the palette closes.
     print: () => { setTimeout(() => W.print(), 60); return true; },
     events: () => events.splice(0, events.length),

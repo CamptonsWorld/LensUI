@@ -106,7 +106,7 @@
 .lm-q-head { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 8px; }
 .lm-q-title { font-size: 15px; font-weight: 700; }
 .lm-q-count { font-size: 12px; color: var(--lm-ink-3); }
-.lm-q-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+.lm-q-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .lm-q-list > * { flex-shrink: 0; }
 .lm-q-section { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lm-ink-3); padding: 12px 4px 4px; }
 .lm-q-hint { font-size: 11px; font-weight: 500; color: var(--lm-ink-3); }
@@ -383,7 +383,7 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-list-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px 10px; }
 .lm-list-title { font-size: 15px; font-weight: 800; }
 .lm-list-n { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lm-ink-2); }
-.lm-list-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-bottom: 130px; scrollbar-width: thin; }
+.lm-list-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-bottom: 130px; }
 .lm-row { display: grid; grid-template-columns: 28px 32px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 120px) 48px; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px 0 8px; border-radius: 10px; background: var(--lm-row); font-size: 13px; font-weight: 700; flex-shrink: 0; }
 .lm-row:hover { background: var(--lm-row-hover); }
 .lm-row-i { font-size: 12px; color: var(--lm-ink-2); text-align: center; }
@@ -740,3 +740,262 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
   .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: minmax(0, 1fr); }
   .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-left: 12px; }
 }
+
+/* ==== Folded mini player (2026-12-08): Hide leaves one small sunk key in the same spot, so the way
+   back is where the player was. Stays folded across songs and restarts (miniPrefs.folded). */
+.lm-mini-folded { flex: 0 0 auto; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 999px; cursor: pointer;
+  color: var(--lens-fg-secondary, var(--lens-fg, #fafafa));
+  background: rgb(0 0 0 / calc(0.48 * var(--lens-well-k, 1)));
+  border: 1px solid rgb(0 0 0 / calc(0.65 * var(--lens-well-k, 1)));
+  box-shadow:
+    inset 0 2px 5px rgb(0 0 0 / calc(0.8 * var(--lens-shade-k, 1))),
+    0 1px 0 rgb(var(--lens-ink, 255 255 255) / 0.12);
+  transition: color var(--lens-dur-fast) var(--lens-ease-out), background-color var(--lens-dur-fast) var(--lens-ease-out);
+  animation: lm-fold-in var(--lens-dur-open) var(--lens-ease-open); }
+.lm-mini-folded.is-on { color: var(--lens-accent-ui); }
+.lm-mini-folded.is-start { order: -1; }
+.lm-mini-folded:hover { color: var(--lens-fg, #fafafa); background: rgb(0 0 0 / calc(0.58 * var(--lens-well-k, 1))); }
+.lm-mini-folded:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+.lm-mini-folded-topbar { width: 28px; height: 28px; }
+@keyframes lm-fold-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .lm-mini-folded { animation: none; } }
+:root[data-motion="reduce"] .lm-mini-folded { animation: none; }
+/* Windows-style caption buttons keep their own size (src/styles/global.css). */
+.lm-winbtns .traffic-lights.traffic-style-caption { gap: 0; }
+.lm-winbtns .traffic-style-caption .traffic-btn { width: 32px; height: 26px; }
+/* ==== Refine round (2026-12-08, ORION: "some of the text feels a little too small… the panes feel
+   a little small… things budging into each other in the top row and on the right side… the font…
+   missing images… the scroll bars look terrible… the scrubber… the window isn't round… don't lose
+   the look"). Same layout and colours; bigger type and panes, one line of air between parts, a
+   reading font for lists with the rounded face kept for titles, real covers, quiet scroll bars, a
+   scrubber with room, and a rounded window. docs/plans/lens-music.md §Refine. */
+
+/* The window: rounded like every Lens window (square when maximised or full screen). The window is
+   transparent (tauri.conf.json), so the corners show the desktop. */
+.lm-window { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--lens-radius, 8px) + 2px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); isolation: isolate; }
+.lm-window[data-square] { border-radius: 0; box-shadow: none; }
+.lm-window > .lm-np, .lm-window > .lm-imm { position: absolute; inset: 0; }
+
+/* Type: Windows' reading font for lists and labels (real weights, so a 13 px label isn't a block of
+   bold); the rounded Lens face stays on titles and lyrics, where it is the look. */
+.lm-np {
+  --lm-text: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
+  --lm-display: var(--font-sans, "Arial Rounded MT Bold", "Segoe UI Variable", Arial, sans-serif);
+  font-family: var(--lm-text);
+  font-size: 13.5px;
+}
+.lm-np .lm-title, .lm-np .lm-q-title, .lm-np .lm-list-title, .lm-np .lm-rail-brand-name, .lm-np .lm-empty-title, .lm-np .lm-line { font-family: var(--lm-display); }
+.lm-np .lm-mono { font-family: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Scroll bars: a thin rounded thumb that brightens on hover, no track and no arrows. */
+.lm-np * { scrollbar-width: auto; scrollbar-color: auto; }
+.lm-np ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+.lm-np ::-webkit-scrollbar-track, .lm-np ::-webkit-scrollbar-corner { background: transparent; }
+.lm-np ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.lm-np ::-webkit-scrollbar-thumb { min-height: 40px; border: 3px solid transparent; border-radius: 999px; background: rgb(255 255 255 / 0.14) padding-box; }
+.lm-np :hover::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.26); }
+.lm-np ::-webkit-scrollbar-thumb:hover { background-color: rgb(255 255 255 / 0.42); }
+
+/* Columns: a wider rail and Now playing column. */
+.lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 196px) minmax(0, 1fr) var(--lm-queue-w, 300px); }
+.lm-np.lm-mode-expanded.lm-no-queue:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 196px) minmax(0, 1fr); }
+.lm-np.lm-mode-expanded.lm-no-rail:not(.lm-empty) { grid-template-columns: minmax(0, 1fr) var(--lm-queue-w, 300px); }
+.lm-np.lm-mode-expanded > .lm-titlebar { width: var(--lm-queue-w, 300px); height: 48px; padding: 0 16px; }
+.lm-np.lm-mode-expanded .lm-main { margin: 8px 0 10px; border-radius: 14px; }
+
+/* Rail */
+.lm-np.lm-mode-expanded .lm-rail { padding: 12px 10px 12px 12px; }
+.lm-np.lm-mode-expanded .lm-search { margin-bottom: 10px; }
+.lm-np.lm-mode-expanded .lm-search .lens-pill-input { height: 32px; padding: 0 32px 0 13px; font-size: 13px; }
+.lm-np.lm-mode-expanded .lm-search > svg { right: 12px; width: 14px; height: 14px; }
+.lm-np.lm-mode-expanded .lm-nav-item { height: 34px; gap: 10px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; font-weight: 600; }
+.lm-np.lm-mode-expanded .lm-nav-item svg { width: 16px; height: 16px; }
+.lm-np.lm-mode-expanded .lm-nav-n { font-size: 12px; font-weight: 600; }
+.lm-np.lm-mode-expanded .lm-rail-section { padding: 16px 10px 6px; font-size: 12px; font-weight: 700; }
+.lm-np.lm-mode-expanded .lm-rail-brand { gap: 8px; padding: 6px 4px 6px 8px; border-radius: 12px; }
+.lm-np.lm-mode-expanded .lm-rail-brand-name, .lm-np .lm-rail-brand-name { font-size: 13px; }
+.lm-np .lm-rail-logo { width: 22px; height: 22px; }
+.lm-np .lm-rail-settings { width: 28px; height: 28px; }
+
+/* Stage toolbar and hero: more air between the keys, the cover and the title. */
+.lm-np.lm-mode-expanded .lm-stage-tools { height: 52px; padding: 10px 12px 0; gap: 6px; }
+.lm-np.lm-mode-expanded .lm-tool { width: 32px; height: 32px; }
+.lm-np.lm-mode-expanded .lm-tool svg { width: 16px; height: 16px; }
+.lm-np.lm-mode-expanded .lm-hero { gap: 28px; padding: 4px 32px 0; }
+.lm-np.lm-mode-expanded .lm-art { width: clamp(180px, 17vw, 240px); height: clamp(180px, 17vw, 240px); border-radius: 12px; }
+.lm-np.lm-mode-expanded .lm-title { font-size: clamp(28px, 2.7vw, 40px); line-height: 1.12; }
+.lm-np.lm-mode-expanded .lm-artists { margin-top: 12px; height: 26px; gap: 10px; }
+.lm-np.lm-mode-expanded .lm-artist-line { font-size: 16px; font-weight: 600; }
+.lm-np.lm-mode-expanded .lm-avatar { width: 26px; height: 26px; font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-chips { margin-top: 12px; gap: 6px; }
+.lm-np.lm-mode-expanded .lm-chip { height: 24px; padding: 0 10px; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; }
+.lm-np.lm-mode-expanded .lm-chip svg { width: 12px; height: 12px; }
+.lm-np.lm-mode-expanded .lm-actions { margin-top: 18px; height: 38px; gap: 10px; }
+.lm-np.lm-mode-expanded .lm-pill { width: auto; min-width: 112px; height: 38px; padding: 0 20px; gap: 8px; font-size: 14px; font-weight: 700; }
+.lm-np.lm-mode-expanded .lm-pill svg { width: 16px; height: 16px; }
+.lm-np.lm-mode-expanded .lm-pill-round { width: 44px; height: 38px; }
+
+/* Song list: a cover on every row, one roomy line per song, and it stops above the player bar
+   (it no longer slides under it). */
+.lm-np:not(.lm-mode-compact) .lm-list { padding: 0 24px; margin-top: 24px; margin-bottom: 116px; }
+.lm-np:not(.lm-mode-compact) .lm-list-head { height: 32px; padding: 0 4px 0 8px; margin-bottom: 6px; }
+.lm-np:not(.lm-mode-compact) .lm-list-head .lm-tool { width: 28px; height: 28px; }
+.lm-np:not(.lm-mode-compact) .lm-list-n { font-size: 12.5px; }
+.lm-np:not(.lm-mode-compact) .lm-list-rows { gap: 4px; padding: 0 4px 12px 0; mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); }
+.lm-np:not(.lm-mode-compact) .lm-row::before { content: none; }
+.lm-np:not(.lm-mode-compact) .lm-row {
+  margin: 0; padding: 0 8px 0 12px; min-height: 56px; border-radius: 10px; background: var(--lm-row);
+  grid-template-columns: 24px 40px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 132px) 52px 32px; column-gap: 14px;
+  font-size: 13.5px; font-weight: 600;
+}
+.lm-np:not(.lm-mode-compact) .lm-row:hover { background: var(--lm-row-hover); }
+.lm-np:not(.lm-mode-compact) .lm-row-i { font-size: 12.5px; text-align: right; color: var(--lm-ink-2); }
+.lm-np .lm-row-art { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08); }
+.lm-np:not(.lm-mode-compact) .lm-row-artist { font-size: 13px; font-weight: 500; }
+.lm-np:not(.lm-mode-compact) .lm-row-meta { gap: 3px; line-height: 1.2; padding: 0; }
+.lm-np:not(.lm-mode-compact) .lm-row-meta b { font-size: 12.5px; font-weight: 600; }
+.lm-np:not(.lm-mode-compact) .lm-row-meta span { font-size: 12px; font-weight: 500; }
+.lm-np:not(.lm-mode-compact) .lm-row-dur { font-size: 12.5px; }
+.lm-np:not(.lm-mode-compact) .lm-row .lm-tool.is-bare { width: 30px; height: 30px; }
+
+/* A song Lens never saw a cover for: a quiet tile with a note, not a made-up colour. */
+.lm-np .lm-cover-none { display: inline-grid; place-items: center; background: rgb(255 255 255 / 0.07); color: var(--lm-ink-3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+
+/* Player bar: taller, the seek line with room for its times, bigger keys and song text. */
+.lm-np.lm-mode-expanded .lm-bar { left: 16px; right: 16px; bottom: 12px; height: auto; gap: 8px; padding: 12px 18px 12px; border-radius: 16px; }
+.lm-np.lm-mode-expanded .lm-scrub { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 12px; height: 20px; margin: 0; }
+.lm-np.lm-mode-expanded .lm-time { min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--lm-ink-2); }
+.lm-np.lm-mode-expanded .lm-time:first-child { text-align: right; }
+.lm-np.lm-mode-expanded .lm-scrub input[type="range"] { width: 100%; height: 6px; margin: 0; }
+.lm-np .lm-scrub input[type="range"]::-webkit-slider-thumb { width: 14px; height: 14px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.lm-np.lm-mode-expanded .lm-bar-row { gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 400px) minmax(0, 1fr); }
+.lm-np.lm-mode-expanded .lm-transport { gap: 8px; }
+.lm-np.lm-mode-expanded .lm-bar-btn { width: 34px; height: 34px; }
+.lm-np.lm-mode-expanded .lm-bar-btn svg { width: 17px; height: 17px; }
+.lm-np.lm-mode-expanded .lm-play-ring { width: 44px; height: 44px; margin: 0 4px; }
+.lm-np.lm-mode-expanded .lm-play { width: 44px; height: 44px; }
+.lm-np.lm-mode-expanded .lm-play svg { width: 18px; height: 18px; }
+.lm-np.lm-mode-expanded .lm-bar-song { height: 50px; padding: 5px 14px 5px 5px; gap: 12px; border-radius: 11px; }
+.lm-np.lm-mode-expanded .lm-bar-art { width: 40px; height: 40px; border-radius: 7px; }
+.lm-np.lm-mode-expanded .lm-bar-text { gap: 3px; }
+.lm-np.lm-mode-expanded .lm-bar-name { font-size: 13.5px; font-weight: 700; }
+.lm-np.lm-mode-expanded .lm-bar-sub { font-size: 12px; font-weight: 500; color: var(--lm-ink-2); }
+.lm-np.lm-mode-expanded .lm-bar-right { gap: 8px; }
+.lm-np.lm-mode-expanded .lm-vol { max-width: 96px; }
+
+/* Now playing column: the window buttons get their own row; covers and text a size up; the
+   counters that said the same thing twice are gone. */
+.lm-np.lm-mode-expanded .lm-queue { padding: 8px 14px 12px 10px; }
+.lm-np.lm-mode-expanded .lm-q-pills { height: 40px; justify-content: flex-start; margin: 0 0 14px; padding: 0 4px; }
+.lm-np.lm-mode-expanded .lm-q-pills .lm-tool { width: 32px; height: 30px; }
+.lm-np.lm-mode-expanded .lm-q-pills .lm-tool svg { width: 15px; height: 15px; }
+.lm-np.lm-mode-expanded .lm-q-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; padding: 0 4px 0 6px; margin-bottom: 4px; }
+.lm-np.lm-mode-expanded .lm-q-head.is-next { margin-top: 20px; }
+.lm-np.lm-mode-expanded .lm-q-title { font-size: 15px; }
+.lm-np.lm-mode-expanded .lm-q-count { padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lm-np.lm-mode-expanded .lm-q-row, .lm-np.lm-mode-expanded .lm-q-list .lm-q-row { min-height: 56px; gap: 12px; padding: 0 8px 0 6px; border-radius: 9px; }
+.lm-np.lm-mode-expanded .lm-q-row.is-now { margin: 0; }
+.lm-np.lm-mode-expanded .lm-q-list .lm-q-row:hover { background: var(--lm-row-hover); }
+.lm-np.lm-mode-expanded .lm-q-art { width: 44px; height: 44px; border-radius: 6px; }
+.lm-np .lm-q-i { flex: 0 0 18px; text-align: right; font-size: 12px; color: var(--lm-ink-2); }
+.lm-np.lm-mode-expanded .lm-q-text { gap: 2px; }
+.lm-np.lm-mode-expanded .lm-q-name { font-size: 13.5px; font-weight: 600; }
+.lm-np.lm-mode-expanded .lm-q-sub { font-size: 12px; font-weight: 500; color: var(--lm-ink-2); }
+.lm-np.lm-mode-expanded .lm-q-list { gap: 2px; padding-right: 2px; }
+.lm-np.lm-mode-expanded .lm-q-foot { position: static; margin-top: auto; justify-content: center; padding-top: 12px; }
+.lm-np.lm-mode-expanded .lm-ends { height: 32px; padding: 0 14px; gap: 8px; font-size: 12.5px; }
+
+@media (max-width: 1180px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 196px) minmax(0, 1fr); }
+  .lm-np.lm-mode-expanded > .lm-titlebar { width: 100%; }
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: 48px; }
+  .lm-np:not(.lm-mode-compact) .lm-row { grid-template-columns: 24px 40px minmax(0, 1.6fr) minmax(0, 1fr) 52px 32px; }
+  .lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+@media (max-width: 860px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: minmax(0, 1fr); }
+  .lm-np:not(.lm-mode-compact) .lm-row { grid-template-columns: 24px 40px minmax(0, 1fr) 52px 32px; }
+  .lm-np:not(.lm-mode-compact) .lm-row-artist { display: none; }
+}
+
+/* Refine round, pass 2 (ORION on the before/after: "still budged without room" at the stage's top
+   left). The stage sits lower, its keys come in from the rounded corner, and the cover starts a
+   clear row below them. */
+.lm-np.lm-mode-expanded .lm-main { margin-top: 14px; }
+.lm-np.lm-mode-expanded .lm-stage-tools { height: 64px; padding: 16px 18px 0; }
+.lm-np.lm-mode-expanded .lm-hero { padding: 26px 36px 0; }
+.lm-np.lm-mode-expanded .lm-art { width: clamp(176px, 16vw, 224px); height: clamp(176px, 16vw, 224px); }
+.lm-np.lm-mode-expanded .lm-list { padding: 0 28px; }
+.lm-np.lm-mode-expanded .lm-rail { padding-top: 16px; }
+.lm-np.lm-mode-expanded .lm-queue { padding-top: 14px; }
+
+/* ==== Library (2026-12-08, ORION: "add these featuresets… the ones you think make most sense").
+   Home, Songs, Albums, Artists, Pins, and an artist's or album's page, all from this PC's
+   listening (library.ts). Same rows, chips and keys as the rest of the window. */
+.lm-np .lm-link { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: none; border-radius: 4px; }
+.lm-np .lm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lm-np .lm-link:focus-visible, .lm-np .lm-lib-card:focus-visible, .lm-np .lm-chip-link:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+.lm-np .lm-chip-link { cursor: pointer; color: inherit; font-family: inherit; }
+.lm-np .lm-chip-link:hover { background: rgb(255 255 255 / 0.16); }
+
+.lm-np .lm-lib { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-bottom: 116px; }
+.lm-np .lm-lib-head { display: flex; align-items: baseline; gap: 12px; padding: 8px 32px 12px; }
+.lm-np .lm-lib-title { margin: 0; font-family: var(--lm-display); font-size: clamp(26px, 2.4vw, 34px); font-weight: 800; letter-spacing: -0.01em; }
+.lm-np .lm-lib-count { font-size: 13px; font-weight: 600; color: var(--lm-ink-2); }
+.lm-np .lm-lib-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 24px 16px 28px; -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); }
+.lm-np .lm-lib-body .lm-lib-rows { overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.lm-np .lm-lib-section { margin: 20px 4px 12px; font-family: var(--lm-display); font-size: 17px; font-weight: 800; }
+.lm-np .lm-lib-section:first-child { margin-top: 4px; }
+.lm-np .lm-lib-empty { padding: 24px 4px; font-size: 13.5px; }
+
+.lm-np .lm-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 16px 14px; }
+.lm-np .lm-lib-card { display: grid; gap: 6px; padding: 10px; border: 0; border-radius: 12px; background: var(--lm-row); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.lm-np .lm-lib-card:hover { background: var(--lm-row-hover); }
+.lm-np .lm-lib-cover { width: 100%; aspect-ratio: 1; height: auto; border-radius: 8px; object-fit: cover; box-shadow: 0 8px 20px rgb(0 0 0 / 0.35); }
+.lm-np .lm-lib-cover.is-round { border-radius: 50%; }
+.lm-np span.lm-lib-cover { display: grid; place-items: center; }
+.lm-np .lm-lib-grid.is-artists .lm-lib-card { justify-items: center; text-align: center; background: transparent; }
+.lm-np .lm-lib-grid.is-artists .lm-lib-card:hover { background: var(--lm-row); }
+.lm-np .lm-lib-name { margin-top: 4px; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lm-np .lm-lib-sub { font-size: 12px; font-weight: 500; color: var(--lm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* An artist's page: a wide header from their newest cover under a flat shade, the name large. */
+.lm-np .lm-artist-hero { position: relative; flex: 0 0 auto; height: clamp(220px, 34vh, 320px); margin: 0 0 8px; overflow: hidden; display: flex; align-items: flex-end; }
+.lm-np .lm-artist-hero-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.lm-np .lm-artist-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(10 10 12 / 0.15) 0%, rgb(10 10 12 / 0.35) 45%, rgb(13 13 16 / 0.96) 100%); }
+.lm-np .lm-artist-hero-text { position: relative; display: grid; gap: 10px; justify-items: start; padding: 0 32px 18px; }
+.lm-np .lm-artist-name { margin: 0; font-family: var(--lm-display); font-size: clamp(36px, 5vw, 68px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 2px 20px rgb(0 0 0 / 0.4); }
+.lm-np .lm-artist-page .lm-chips, .lm-np .lm-album-page .lm-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.lm-np .lm-artist-page .lm-chip, .lm-np .lm-album-page .lm-chip { height: 24px; padding: 0 10px; gap: 5px; font-size: 11px; font-weight: 700; }
+.lm-np .lm-artist-page .lm-actions, .lm-np .lm-album-page .lm-actions { margin-top: 6px; display: flex; gap: 10px; }
+.lm-np .lm-lib .lm-pill { height: 36px; padding: 0 18px; gap: 8px; font-size: 13.5px; font-weight: 700; }
+.lm-np .lm-artist-page .lm-stage-tools ~ * { position: relative; }
+.lm-np.lm-mode-expanded .lm-main:has(.lm-artist-page) .lm-stage-tools { position: absolute; top: 0; left: 0; right: 0; z-index: 5; }
+.lm-np .lm-album-page .lm-album-hero { padding-bottom: 16px; }
+.lm-np .lm-album-page .lm-art { box-shadow: 0 20px 44px rgb(0 0 0 / 0.5); }
+.lm-np .lm-album-page span.lm-art { display: grid; place-items: center; }
+/* Home's shelves: one row each, as many cards as fit. */
+.lm-np .lm-lib-grid.is-row { grid-auto-rows: 0; row-gap: 0; overflow: hidden; }
+.lm-np .lm-lib-grid.is-row > :first-child { grid-row: 1; }
+.lm-np .lm-lib-grid.is-row { grid-template-rows: auto; }
+.lm-np .lm-album-page .lm-lib-body { padding-top: 8px; }
+.lm-np.lm-mode-expanded .lm-q-list { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent); }
+
+/* Fill in artist and album pages (catalog.ts): photo credit, About, discography, full track lists. */
+.lm-np .lm-artist-hero.has-photo .lm-artist-hero-art { object-position: 50% 22%; }
+.lm-np .lm-cat-credit { position: absolute; right: 14px; bottom: 10px; font-size: 11px; font-weight: 500; color: rgb(255 255 255 / 0.72); max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-np .lm-cat-offer { display: flex; align-items: center; gap: 12px; margin: 4px 4px 12px; padding: 12px 14px; border-radius: 12px; background: var(--lm-row); border: 1px solid var(--lm-line); font-size: 13px; line-height: 1.45; color: var(--lm-ink-2); }
+.lm-np .lm-cat-offer > svg { flex: 0 0 auto; color: var(--lm-ink); }
+.lm-np .lm-cat-offer > span { flex: 1 1 auto; min-width: 0; }
+.lm-np .lm-cat-offer .lm-pill { flex: 0 0 auto; }
+.lm-np .lm-cat-loading { padding: 4px 4px 10px; }
+.lm-np .lm-cat-about { margin: 4px 4px 6px; max-width: 72ch; display: grid; gap: 6px; }
+.lm-np .lm-cat-about p { margin: 0; font-size: 14px; line-height: 1.55; font-weight: 500; color: var(--lm-ink-2); }
+.lm-np .lm-cat-meta { font-size: 12px; color: var(--lm-ink-3); }
+.lm-np .lm-cat-src { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+.lm-np .lm-lib-card.is-played .lm-lib-sub { color: var(--lm-ink-2); }
+.lm-np .lm-cat-disc { margin: 12px 4px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lm-ink-3); }
+.lm-np:not(.lm-mode-compact) .lm-cat-tracks .lm-row { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 170px) 52px; min-height: 46px; }
+.lm-np .lm-cat-tracks .lm-row.is-unplayed { background: transparent; color: var(--lm-ink-2); font-weight: 500; }
+.lm-np .lm-cat-tracks .lm-row.is-unplayed:hover { background: var(--lm-row); }
+.lm-set-pair { display: inline-flex; gap: 8px; align-items: center; }

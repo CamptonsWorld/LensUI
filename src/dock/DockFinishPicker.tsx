@@ -28,7 +28,9 @@ export const DockFinishPicker: React.FC<{
   updateConfig: (next: LensConfig) => void;
   /** Only the Everyday finishes (a shorter list for tight spaces); default all families. */
   compact?: boolean;
-}> = ({ config, updateConfig, compact = false }) => {
+  /** A small "Material" label over the tabs, for when the picker shares a card with the Dock styles. */
+  heading?: boolean;
+}> = ({ config, updateConfig, compact = false, heading = false }) => {
   const current = dockFinishOf(config);
   const edge = dockEdgeOf(config);
   const [pending, setPending] = useState<string | null>(null);
@@ -83,10 +85,11 @@ export const DockFinishPicker: React.FC<{
   return (
     <div className="dfk" data-guide-id="dock.finish">
       <div className="dfk-family">
+        {heading && !compact && <div className="dfk-family-label">Material</div>}
         {compact ? (
           <div className="dfk-family-label">{famLabel}</div>
         ) : (
-          <div className="dfk-tabs" role="tablist" aria-label="Dock finish families">
+          <div className="dfk-tabs" role="tablist" aria-label="Dock material families">
             {DOCK_FINISH_FAMILIES.map((f, i) => (
               <button
                 data-weight="light"
@@ -109,7 +112,7 @@ export const DockFinishPicker: React.FC<{
             ))}
           </div>
         )}
-        <div className="dfk-grid" role="radiogroup" aria-label={`${famLabel} Dock finishes`}>
+        <div className="dfk-grid dfk-grid-finishes" role="radiogroup" aria-label={`${famLabel} Dock materials`}>
           {DOCK_FINISHES.filter((f) => f.family === shownFamily).map((f) => (
             <button
               data-weight="light"

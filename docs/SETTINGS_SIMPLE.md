@@ -29,7 +29,7 @@ B wins on friendliness: one obvious place to look, nothing covers the page, deep
 
 | Page | Cards (visual aid) |
 |---|---|
-| Appearance | Theme (8 real pack previews, "All themes ›"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator) |
+| Appearance | Theme (8 real pack previews, "All themes ›"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator); Dock style and material (the eight Dock styles as real mini Docks, then material and rim; the same pickers as Dock & Bar, added 2026-12-09) |
 | Dock & Bar | Dock style (6 real mini Docks); Size (slider and live icon preview); Auto-hide (animated window and Dock illustration and choice); Screen edge (4 edge diagrams) |
 | Windows & Keys | Window buttons (real dots: Yellow·Green·Red default, Green first, Mac order, Windows buttons); Start with Windows (respects the dev-build guard); Hot corners (corner pulse); Alt + drag (moving window and Alt key) |
 | AI & Command | Lens assistant on/off with engine tiles (Offline / On this PC / Claude, "Connect Claude ›"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / settings) |

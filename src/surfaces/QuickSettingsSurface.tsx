@@ -54,6 +54,7 @@ import { AccountModule } from "../components/AccountModule";
 import { AudioDeviceModule } from "../components/AudioDeviceModule";
 import { BrightnessRows, ConnectionTiles, NightLightPanel, WindowThumbs, useVolumeSender } from "../quicksettings/LiveRows";
 import "./QuickSettingsSurface.css";
+import { oops } from "../ui/oops";
 
 interface QuickState {
   volume: number;
@@ -380,7 +381,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 <PillFillBar
                   label={qs.muted ? "Master (Muted)" : "Master Volume"}
                   value={qs.muted ? 0 : qs.volume}
-                  fillColor={qs.muted ? "#FB7185" : "#60A5FA"}
+                  fillColor={qs.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent-ui)"}
                   icon={qs.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
                   onIconClick={toggleMute}
                   onChange={setVolume}
@@ -392,7 +393,7 @@ export const QuickSettingsSurface: React.FC = () => {
                     key={s.pid}
                     label={s.name}
                     value={s.muted ? 0 : s.volume}
-                    fillColor={s.muted ? "#71717A" : "#38BDF8"}
+                    fillColor={s.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent-ui)"}
                     icon={
                       s.iconDataUrl ? (
                         <img
@@ -513,7 +514,7 @@ export const QuickSettingsSurface: React.FC = () => {
                     key={s.pid}
                     label={s.name}
                     value={s.muted ? 0 : s.volume}
-                    fillColor={s.muted ? "#71717A" : "#38BDF8"}
+                    fillColor={s.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent-ui)"}
                     icon={
                       s.iconDataUrl ? (
                         <img
@@ -801,6 +802,22 @@ export const QuickSettingsSurface: React.FC = () => {
                   </button>
                 </div>
 
+                {config.func.hideNativeTaskbar && !config.func.trayHost && (
+                  <div className="qs-row">
+                    <div>
+                      <div className="qs-row-title">System tray</div>
+                      <div className="qs-row-sub">Shows the Windows tray icons for a few seconds</div>
+                    </div>
+                    <button data-weight="medium"
+                      type="button"
+                      className="qs-seg-btn qs-row-btn"
+                      onClick={() => invoke("peek_native_taskbar_cmd", { seconds: 8 }).catch(logFail("Quick settings", "show the system tray"))}
+                    >
+                      Show
+                    </button>
+                  </div>
+                )}
+
                 <div className="qs-row">
                   <div>
                     <div className="qs-row-title">Run on Startup</div>
@@ -863,7 +880,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 className="qs-popout-btn"
                 onClick={() => {
                   void hideSurface("quicksettings");
-                  invoke("open_surface", { label: "settings" });
+                  invoke("open_surface", { label: "settings" }).catch(oops("open Settings"));
                 }}
               >
                 <ExternalLink size={14} strokeWidth={2.5} />
@@ -881,7 +898,7 @@ export const QuickSettingsSurface: React.FC = () => {
             >
               <AccountModule />
 
-              <div className="qs-section-label">Live System Telemetry</div>
+              <div className="qs-section-label">How your PC is doing</div>
               <div className="qs-telemetry-strip">
                 <div className="qs-stat-box">
                   <span className="qs-stat-label">CPU</span>
@@ -936,7 +953,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 className="qs-expand-btn"
                 onClick={() => {
                   void hideSurface("quicksettings");
-                  invoke("toggle_surface", { label: "widgets" });
+                  invoke("toggle_surface", { label: "widgets" }).catch(oops("open the widget drawer"));
                 }}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
@@ -951,7 +968,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 className="qs-popout-btn"
                 onClick={() => {
                   void hideSurface("quicksettings");
-                  invoke("open_surface", { label: "settings" });
+                  invoke("open_surface", { label: "settings" }).catch(oops("open Settings"));
                 }}
               >
                 <SlidersHorizontal size={14} strokeWidth={2.5} />

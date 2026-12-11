@@ -1490,6 +1490,22 @@ button.mini, a.mini { cursor: pointer; }
 .bw-setup { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 14px; border: 0; border-radius: 999px; cursor: pointer;
   font: 600 .92rem var(--sans); color: var(--fg); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 1px var(--line-2); transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
 .bw-setup:hover { background: rgb(var(--ink) / .12); }
+/* "Where tabs go": the browser's six layouts as small frame pictures, and a way into all of its settings. */
+.bw-look { display: flex; align-items: center; gap: 12px; padding: 4px 8px 8px; border-top: 1px solid var(--line-2); margin: 8px 0 0; padding-top: 12px; }
+.bw-look-l { flex: none; color: var(--fg-2); font: 600 .9rem var(--sans); }
+.bw-lays { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.bw-lay { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 10px; cursor: pointer; font: 600 .86rem var(--sans);
+  color: var(--fg-2); background: rgb(var(--ink) / .04); box-shadow: inset 0 0 0 1px var(--line-2); transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
+.bw-lay svg { flex: none; opacity: .8; }
+.bw-lay:hover { color: var(--fg); background: rgb(var(--ink) / .09); }
+.bw-lay[aria-checked="true"] { color: var(--fg); background: rgb(var(--ink) / .12); box-shadow: inset 0 0 0 1.5px var(--fg); }
+.bw-lay[aria-checked="true"] svg { opacity: 1; }
+.bw-lay.is-try { box-shadow: inset 0 0 0 1.5px var(--hue); }
+.bw-lay:focus-visible, .bw-all:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
+.bw-all { flex: none; margin-left: auto; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; font: 600 .88rem var(--sans); color: var(--fg); background: none; box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.bw-all:hover { background: rgb(var(--ink) / .08); }
+@media (max-width: 1100px) { .bw-look { flex-wrap: wrap; } .bw-all { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .bw-ring, .bw-dot::before { transition: none; } }
 .bw-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin: 4px 0 0; color: var(--fg-3); font-size: .9rem; }
 .bw-facts span:not(:last-child)::after { content: "·"; margin: 0 12px; color: var(--fg-3); }
@@ -1499,6 +1515,11 @@ button.mini, a.mini { cursor: pointer; }
   .bw-bar { flex-direction: column; align-items: stretch; text-align: center; gap: 10px; padding: 12px 6px 6px; }
   .bw-play, .bw-setup, .bw-ctl { justify-content: center; }
   .bw-setup { margin-left: 0; }
+  .bw-look { flex-direction: column; align-items: stretch; text-align: center; }
+  .bw-lays { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bw-lay span { display: none; }
+  .bw-lay { justify-content: center; padding: 0; }
+  .bw-lay svg { width: 30px; height: 22px; }
   .bw-facts { display: grid; gap: 2px; text-align: center; }
   .bw-facts span::after { display: none; }
 }
@@ -1526,3 +1547,20 @@ button.mini, a.mini { cursor: pointer; }
 .fb-tag-ok { color: var(--fg); }
 .fb-empty { color: var(--fg-3); font-size: 0.92rem; }
 
+
+/* ---- Forum and Chat pages (tools/site/content/community.mjs, js/community.js) ---- */
+.cm-top { padding: 56px 0 8px; }
+.cm-top h1 { margin: 0 0 10px; }
+.cm-note { max-width: 62ch; margin-top: 18px; }
+.cm-body { padding: 24px 0; }
+.cm-body h2 { margin: 28px 0 16px; }
+.cm-live { display: grid; gap: 14px; justify-items: center; }
+.cm-live .cm-stage { justify-self: stretch; }
+.cm-cap { text-align: center; }
+.cm-stage { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+:root[data-scheme="light"] .cm-stage { background: transparent; }
+.cm-stage .xf { position: absolute; inset: 0; }
+.cm-grid { margin: 0 0 8px; }
+.cm-grid h3 { margin: 0 0 6px; font-size: 1rem; }
+.cm-grid p { margin: 0; color: var(--fg-2); }
+.cm-cap { margin: 12px 0 0; }

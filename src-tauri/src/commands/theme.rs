@@ -130,7 +130,10 @@ pub(crate) fn apply_system_wide(cfg: &LensConfig, write_win_accent: bool, epoch:
 /// Saves the whole settings. Applies them in memory and to Lens at once; the disk write follows
 /// on the save thread (config_store), so the window that saved never waits on the disk.
 #[tauri::command]
-pub(crate) fn save_config_cmd(app: AppHandle, new_config: LensConfig) -> Result<(), String> {
+pub(crate) fn save_config_cmd(app: AppHandle, window: tauri::Window, new_config: LensConfig) -> Result<(), String> {
+    if crate::gestures::trace_path().is_some() && config::snapshot().gestures.enabled != new_config.gestures.enabled {
+        crate::gestures::trace(&[format!("CONFIG save from window {} sets gestures.enabled {}", window.label(), new_config.gestures.enabled)]);
+    }
     apply_config(&app, new_config);
     Ok(())
 }

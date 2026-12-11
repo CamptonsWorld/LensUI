@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronDown, Check, RotateCcw, Pipette } from "lucide-react";
+import { ChevronDown, Check, LayoutGrid, RotateCcw, Pipette } from "lucide-react";
 import type { LensConfig, WindowsThemeInfo } from "../types/lens";
 import {
   CONTROL_STYLES,
@@ -13,6 +13,7 @@ import {
 } from "../themes/packs";
 import { applyFeaturedLook, featuredPacks, isFeatured } from "../themes/featured";
 import { chooseTheme } from "../themes/choiceUndo";
+import { activeLayout, applyLayout, layoutById } from "../themes/layouts";
 import { matchLookPointer } from "../themes/featuredPointer";
 import { readSchedule } from "../themes/schedule";
 import { SHAPE_STYLES, normalizeShapeStyle } from "../themes/shapes/shapes";
@@ -36,6 +37,8 @@ import { ACCENT_CHROMA_MIN, ACCENT_STRENGTHS, chroma, normalizeAccentStrength, p
 import { textTokensFor, TEXT_TOKENS } from "../themes/contrastAudit";
 import { AccentStrengthPreview } from "./AccentStrengthPreview";
 import { DockFinishPicker } from "../dock/DockFinishPicker";
+import { DockStylePicker } from "../dock/DockStylePicker";
+import { openStudioOn } from "../studio/editor/bridge";
 import { DOCK_EDGES, DOCK_FINISHES } from "../dock/finishes";
 import { FILE_ICON_CHOICES, normalizeFileIcons } from "../icons/fileIcons";
 import { FONT_NAMES, FONT_STACKS } from "../themes/looks/look";
@@ -185,6 +188,7 @@ const TRAFFIC: Record<string, [string, string, string]> = {
   "traffic-muted": ["#3ec969", "#f0be4a", "#f06761"],
   "minimal-dots": ["#34d399", "#fbbf24", "#fb7185"],
   "accent-pills": ["#22c55e", "#eab308", "#ef4444"],
+  caption: ["#a1a1aa", "#a1a1aa", "#c42b1c"],
 };
 
 function isLightHex(hex: string): boolean {
@@ -265,17 +269,27 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
   const [undo, setUndo] = useState<(() => void) | null>(null);
   const wallId = pack.look?.wallpaper;
   const wall = wallId ? presetById(wallId) : undefined;
-  const dock = pack.dockStyle ? normalizeDockStyle(pack.dockStyle) : null;
+  // A layout moves the Dock too, so when the look has one it is offered instead of the Dock style.
+  const layout = layoutById(pack.layout);
+  const layoutIsSet = !layout || activeLayout(config) === layout.id;
+  const dock = pack.dockStyle && !layout ? normalizeDockStyle(pack.dockStyle) : null;
   const dockIsSet = !dock || dockStyleOf(config) === dock;
   const finish = pack.look?.dock?.finish;
   const edge = pack.look?.dock?.edge;
   const finishIsSet = (!finish || config.dock.finish === finish) && (!edge || config.dock.edge === edge);
   const finishName = finish ? DOCK_FINISHES.find((f) => f.id === finish)?.label ?? finish : DOCK_EDGES.find((e) => e.id === edge)?.label ?? edge;
-  if (!wall && dockIsSet && finishIsSet) return null;
+  if (!wall && dockIsSet && finishIsSet && layoutIsSet) return null;
+  const useLayout = () => {
+    if (!layout) return;
+    const prev = config;
+    updateConfig(applyLayout(config, layout.id));
+    setStatus(`Layout set to ${layout.label}.`);
+    setUndo(() => () => updateConfig(prev));
+  };
   const useFinish = () => {
     const prev = config;
     updateConfig({ ...config, dock: { ...config.dock, ...(finish ? { finish } : {}), ...(edge ? { edge } : {}) } });
-    setStatus(`Dock finish set to ${finishName}.`);
+    setStatus(`Dock material set to ${finishName}.`);
     setUndo(() => () => updateConfig(prev));
   };
   const useDock = () => {
@@ -312,6 +326,11 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
       {wall && (
         <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={useWallpaper}>
           {wall.name} wallpaper
+        </button>
+      )}
+      {!layoutIsSet && layout && (
+        <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" aria-label={`${layout.label} layout. ${layout.description}`} onClick={useLayout}>
+          {layout.label} layout
         </button>
       )}
       {!dockIsSet && dock && (
@@ -449,6 +468,9 @@ export const CurrentThemeHero: React.FC<{
               <RotateCcw size={12} /> Reset to {pack.label}
             </button>
           )}
+          <button type="button" data-weight="medium" className="lens-raised is-small" onClick={() => openStudioOn("looks")}>
+            <LayoutGrid size={13} aria-hidden /> Make your own in Lens Studio
+          </button>
         </div>
       </div>
 
@@ -791,17 +813,20 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
     <>
       {/* ===== a. Current theme: always the first thing on the page ===== */}
       {!hideHero && <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyPack} />}
-      {/* ===== Dock finish: what the Dock is made of, right under the theme (Campton, 2026-12-01) ===== */}
-      <section className="tux-block" aria-label="Dock finish" data-guide-id="appearance.dockFinish">
+      {/* ===== The Dock's look, right under the theme (Campton, 2026-12-01): its style (shape), then
+          what it is made of and its rim. Styles joined the material here on 2026-12-09. Simple mode
+          shows the same pickers as a card above this page, so it is left out there. ===== */}
+      {!hideHero && <section className="tux-block" aria-label="Dock style and material" data-guide-id="appearance.dockFinish">
         <div className="tux-block-head">
-          <div className="tux-h2">Dock finish</div>
+          <div className="tux-h2">Dock style and material</div>
           <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={() => onOpenTab("dock")}>
             More Dock options
           </button>
         </div>
-        <div className="tux-help">What the Dock is made of and the rim around it. Works with any Dock style.</div>
-        <DockFinishPicker config={config} updateConfig={updateConfig} />
-      </section>
+        <div className="tux-help">The shape of your Dock, what it is made of, and the rim around it. Any material goes with any style.</div>
+        <DockStylePicker config={config} updateConfig={updateConfig} heading />
+        <DockFinishPicker config={config} updateConfig={updateConfig} heading />
+      </section>}
       {noFrameColours && (
         <div className="cc-card" role="note">
           <div className="cc-label">

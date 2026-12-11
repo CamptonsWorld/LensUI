@@ -4,8 +4,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { lensAppIconSvg, lensAppIconUrl } from "../icons/lensApps";
 import { oops } from "../ui/oops";
+import { COMMUNITY_ON } from "../features";
 
-export type CoreAppId = "monitor" | "startup" | "timer" | "calculator" | "color" | "notes" | "power" | "network" | "clipboard" | "feeds" | "messages";
+export type CoreAppId = "monitor" | "startup" | "timer" | "calculator" | "color" | "notes" | "power" | "network" | "clipboard" | "feeds" | "messages" | "forum";
 
 export interface CoreAppInfo {
   id: CoreAppId;
@@ -20,7 +21,8 @@ export interface CoreAppInfo {
   settingsTab?: string;
 }
 
-export const CORE_APPS: CoreAppInfo[] = [
+/** Every core app Lens is built with, shipped or not (mirrors Rust). Lists people see use CORE_APPS. */
+export const ALL_CORE_APPS: CoreAppInfo[] = [
   {
     id: "monitor",
     title: "Lens Monitor",
@@ -105,7 +107,17 @@ export const CORE_APPS: CoreAppInfo[] = [
     keywords: "chat messages inbox unread agents chatgpt claude gemini ollama pet discord slack telegram whatsapp matrix signal teams",
     settingsTab: "notifications#messages",
   },
+  {
+    id: "forum",
+    title: "Lens Forum",
+    short: "Forum",
+    blurb: "Ask, answer and show your desk, signed in with your Lens ID.",
+    keywords: "forum community help questions answers topics boards themes share discussion",
+  },
 ];
+
+/** Lens Forum stays out of every list until the Lens server is live (src/features.ts). */
+export const CORE_APPS: CoreAppInfo[] = ALL_CORE_APPS.filter((a) => a.id !== "forum" || COMMUNITY_ON);
 
 export const PIN_PREFIX = "lens-app:";
 

@@ -7,6 +7,8 @@ export type { ProbeDto, ApprovalDto, DigestDto, FeedsSettings, PostResult, Sourc
 export const feedsApi = {
   settings: () => invoke<FeedsSettings>("feeds_get_settings"),
   setSettings: (settings: FeedsSettings) => invoke<FeedsSettings>("feeds_set_settings", { settings }),
+  /** The one door for the tab readers: a settings save can't switch one on. */
+  readerSet: (site: string, on: boolean) => invoke<FeedsSettings>("feeds_reader_set", { site, on }),
   sources: () => invoke<SourceView[]>("feeds_sources_list"),
   addSource: (source: SourceCfg) => invoke<SourceView[]>("feeds_source_add", { source }),
   removeSource: (id: string) => invoke<SourceView[]>("feeds_source_remove", { id }),

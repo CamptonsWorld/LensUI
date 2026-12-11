@@ -31,7 +31,7 @@ describe("Music mini player", () => {
   });
   test("pointed at: Previous, Like, volume down and up in notches, settings and hide", () => {
     const html = render({ hover: true });
-    for (const l of ["Previous song", "Like", "Volume down", "Volume up", "Mini player settings", "Hide until the next song"]) expect(html).toContain(`aria-label="${l}"`);
+    for (const l of ["Previous song", "Like", "Volume down", "Volume up", "Mini player settings", "Hide the music player"]) expect(html).toContain(`aria-label="${l}"`);
     expect(html).toContain('role="meter"');
   });
   test("settings face: move to the Top Bar, which end of the Dock, visualizer, app name, all settings", () => {
@@ -55,5 +55,30 @@ describe("mini player visualizer cost", () => {
   test("follows Lens's motion setting", () => {
     expect(src).toContain("reducedMotion()");
     expect(src).toContain('attributeFilter: ["data-motion"]');
+  });
+});
+
+// 2026-12-08 (ORION): Hide used to last only until the next song, with no way back meanwhile. Now it
+// folds the pill to a small note in the same spot, saved on this PC, until it is shown again.
+describe("hiding the mini player", () => {
+  test("folded: a small note to bring it back, nothing else", () => {
+    const html = render({ face: "folded" });
+    expect(html).toContain("lm-mini-folded");
+    expect(html).toContain("Show the music player");
+    expect(html).not.toContain("lm-mini-slot");
+  });
+  test("the folded state is saved on this PC, not per song", () => {
+    const g = globalThis as { localStorage?: unknown };
+    const had = g.localStorage;
+    g.localStorage = { getItem: (k: string) => (k === "lens.music.mini" ? JSON.stringify({ folded: true }) : null) };
+    try {
+      expect(readMiniPrefs().folded).toBe(true);
+    } finally {
+      g.localStorage = had;
+    }
+    const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../music/MiniPlayer.tsx"), "utf8") as string;
+    expect(src).not.toContain("hiddenFor");
+    expect(src).toContain("saveMiniPrefs({ folded: true })");
+    expect(src).toContain("prefs.folded");
   });
 });

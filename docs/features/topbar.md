@@ -28,7 +28,8 @@ The Top Bar is Lens's slim bar along the top of the screen. It holds the launche
 | Media pill | Prev / play-pause / next, now playing, `showMediaControls` | works | `:247-277`; Dock & Bar › Top Bar › Media controls |
 | Ask Lens (Guide) | Opens the Guide | works | `:307` |
 | Search bubble | Click/focus opens the palette; state machine closed→opening→open→closing | works | `searchMachine.ts`, `topbarSearch.test.ts` |
-| Right cluster | Peek system tray, notifications, Wi-Fi, volume, Quick Settings | works | `:386-436` |
+| Right cluster | Notifications, Wi-Fi, volume, Quick Settings | works | `:386-436` |
+| Tray key (^) | Peeks the Windows tray for 8 s. Off by default since 2026-12-09 (`topBar.showTrayKey`); the same peek is Quick Settings › System tray › Show whenever the Windows taskbar is hidden and Lens isn't hosting the tray | works | Dock & Bar › Top Bar › Tray key |
 | Dashboard button | Only when `magicWaves.dashboard` is on; opens the Magic Dashboard | works (flag off by default) | `TopBarSurface.tsx:296`, #103/#104 |
 | Height / floating | `height`, `floating` | works | Dock & Bar › Top Bar (Bar style, Bar height); `QuickSettingsSurface.tsx:748` |
 

@@ -87,6 +87,34 @@ pub(crate) async fn bug_report_preview(app: AppHandle, req: crate::report::Repor
         .unwrap_or_default()
 }
 
+/// Send: rebuilds the report from the same request (so what goes is exactly the preview) and posts
+/// it to the report relay, which files it privately for Campton. Returns the report's reference.
+/// Only runs when the person presses Send; nothing else in Lens calls it.
+#[tauri::command]
+pub(crate) async fn bug_report_send(app: AppHandle, req: crate::report::ReportRequest, contact: String) -> Result<String, String> {
+    let preview = bug_report_preview(app, req.clone()).await;
+    let body = crate::report::send_body(&req.kind, &preview, &contact, env!("CARGO_PKG_VERSION"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let resp = crate::http::lens_https()?
+            .post(crate::report::RELAY_URL)
+            .timeout(std::time::Duration::from_secs(20))
+            .header("content-type", "application/json")
+            .body(body.to_string())
+            .send()
+            .map_err(|_| "Couldn't reach the report service. Check your connection, or use Copy or Save instead.".to_string())?;
+        let status = resp.status();
+        let v: serde_json::Value = resp.text().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        if !status.is_success() {
+            let why = v.get("error").and_then(|e| e.as_str()).unwrap_or("The report service said no.");
+            return Err(format!("{why} You can still use Copy or Save."));
+        }
+        crate::tester::log("info", "report", "Sent a report");
+        Ok(v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Opens the prefilled GitHub issue in the default browser. Nothing is uploaded by Lens.
 #[tauri::command]
 pub(crate) fn bug_report_open_issue(url: String) -> Result<(), String> {

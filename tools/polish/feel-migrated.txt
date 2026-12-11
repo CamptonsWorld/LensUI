@@ -117,6 +117,7 @@ src/browser/ApprovalCard.tsx
 src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
 src/browser/FindBar.tsx
+src/browser/HeroOrb.tsx
 src/browser/QrPopover.tsx
 src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
@@ -152,6 +153,7 @@ src/coreapps/apps/Calculator.tsx
 src/coreapps/apps/Clipboard.tsx
 src/coreapps/apps/Color.tsx
 src/coreapps/apps/Feeds.tsx
+src/coreapps/apps/Forum.tsx
 src/coreapps/apps/Messages.tsx
 src/coreapps/apps/Monitor.tsx
 src/coreapps/apps/Network.tsx
@@ -162,6 +164,7 @@ src/coreapps/apps/Timer.tsx
 src/coreapps/shell/AppIcon.tsx
 src/coreapps/shell/AppShell.tsx
 src/coreapps/shell/ui.tsx
+src/music/Bars.tsx
 src/music/DockMusicCard.tsx
 src/music/Immersive.tsx
 src/music/LyricsLineSurface.tsx
@@ -203,3 +206,8 @@ src/browser/NewTabWidgets.tsx
 src/browser/SpaceField.tsx
 src/browser/ChatPage.tsx
 src/browser/LensTabs.tsx
+src/browser/SiteStudio.tsx
+src/music/LibraryViews.tsx
+src/music/ResizeEdges.tsx
+src/music/PlaylistViews.tsx
+src/music/SearchBox.tsx

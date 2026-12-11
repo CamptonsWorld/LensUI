@@ -12,9 +12,12 @@ export interface MiniPrefs {
   side: "start" | "end";
   /** Volume points per notch (wheel and the − / + keys). */
   step: number;
+  /** Hidden from the pill's own Hide key: folded to a small note in the same spot until shown
+   *  again. Kept on this PC, so it stays hidden across songs, restarts and every Lens window. */
+  folded: boolean;
 }
 
-export const MINI_DEFAULTS: MiniPrefs = { visualizer: true, showSource: true, side: "end", step: 4 };
+export const MINI_DEFAULTS: MiniPrefs = { visualizer: true, showSource: true, side: "end", step: 4, folded: false };
 const KEY = "lens.music.mini";
 const EVENT = "lens-music-mini";
 
@@ -28,6 +31,7 @@ export function readMiniPrefs(): MiniPrefs {
       showSource: typeof v.showSource === "boolean" ? v.showSource : MINI_DEFAULTS.showSource,
       side: v.side === "start" ? "start" : "end",
       step: [2, 4, 5, 10].includes(step) ? step : MINI_DEFAULTS.step,
+      folded: v.folded === true,
     };
   } catch {
     return { ...MINI_DEFAULTS }; // storage blocked (private window, harness): the defaults

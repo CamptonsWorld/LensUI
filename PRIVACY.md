@@ -24,9 +24,11 @@ Windows back, and the uninstaller can delete that folder.
   only, with no relay server and no account. Messages between the phone and the PC are encrypted
   with a key from the pairing QR code. Paired phones are kept in `%APPDATA%\LensUI`, encrypted for
   your Windows account.
-- **Crash reports and Report a problem:** written on your PC. Lens never uploads them; Report a
-  problem shows you exactly what would be shared (with user names, e-mail addresses and keys
-  removed) and then lets *you* open a GitHub issue, copy it or save it.
+- **Crash reports and Report a problem:** written on your PC. Lens sends a report only when you
+  press Send in Report a problem, and shows you exactly what goes first (with user names, e-mail
+  addresses and keys removed). Send needs no account: it goes through `report.lensdesktop.com` to a
+  private issue only Campton can read, with the reply address you typed, if any.
+  The relay keeps no copy. You can open a GitHub issue, copy the report or save it instead.
 - **Connections from AI apps** (Claude Desktop, Claude Code and other MCP clients) talk to Lens on
   your PC. What they may do is set in Settings › Lens Magic, and changes ask first unless you
   chose otherwise.
@@ -59,7 +61,7 @@ adds a host that isn't listed there. In short:
 
 | What | Host | When | What is sent |
 |---|---|---|---|
-| Update check | `github.com` | Every hour on the "Every update to main" channel (the default during the beta), once a day on releases, every 30 minutes for a copy run from its source folder. Off in Settings › Help & Feedback › Updates | Your Lens version (standard request) |
+| Update check | `github.com` | Once a day on "Releases only" (the default for new installs), every hour on the "Every update to main" channel, every 30 minutes for a copy run from its source folder. Off in Settings › Help & Feedback › Updates | Your Lens version (standard request) |
 | Downloads you ask for | `github.com`, `objects.githubusercontent.com`, `huggingface.co` | Only after you press Download or Install; files are checked against pinned SHA-256 fingerprints | Nothing beyond the request |
 | Lens Apps | `api.github.com`, `raw.githubusercontent.com`, and winget | When you open Lens Apps or install/update an app | Which app |
 | Ad and tracker blocking in Lens Browser | `easylist.to` | Weekly while blocking is on (on by default), once you've opened Lens Browser | Nothing beyond the request |
@@ -67,11 +69,13 @@ adds a host that isn't listed there. In short:
 | Magic Search | `html.duckduckgo.com`, `en.wikipedia.org` | Only when you run a Magic Search | The search text |
 | Search suggestions in Lens Browser | the engine you picked: `duckduckgo.com`, `suggestqueries.google.com`, `api.bing.com`, `search.brave.com`, `ac.ecosia.org` or `www.startpage.com` | Only while Search suggestions as you type is on (off by default). Answers, history and site suggestions stay on this PC | What you type in the address bar |
 | Synced lyrics | `lrclib.net` | While synced lyrics are on (off by default) | Song title, artist, album, length |
+| Artist and album pages in Lens Music | `musicbrainz.org`, `www.wikidata.org`, `commons.wikimedia.org` and `upload.wikimedia.org`, `en.wikipedia.org`, `coverartarchive.org` and `archive.org` | While Fill in artist and album pages is on (off by default): when you open an artist or album page, and for the song that's playing once it has played 20 seconds. Answers are kept on this PC | The artist and album name, and the databases' own ids |
 | Spotify | `accounts.spotify.com`, `api.spotify.com` | Only while you've connected Spotify | What Spotify needs to control playback |
 | Last.fm | `ws.audioscrobbler.com` | Only while connected (off by default) | What you listen to |
 | Feeds you connect | `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `www.youtube.com`, `www.reddit.com`, `oauth.reddit.com`, `bsky.social`, `api.x.com` | Only for accounts and feeds you add | Sign-in tokens; requests for your feed |
 | Dashboard X lane | `platform.twitter.com`, `syndication.twitter.com` | Only after you OK it (Magic Dashboard, off by default) | X's own embed request |
 | Widgets you approve | `api.open-meteo.com`, `api.coingecko.com`, `api.github.com` | Only for widgets you added; each shows its sites first | The location, coins or repository you typed |
+| Lens Forum and Lens Chat with people (hidden until the Lens server is live) | `community.lensdesktop.com` | Only when you open Lens Forum, or chat with a person | Reading: nothing about you. Posting or chatting: your Lens ID (a public key) and the name on it, what you post, and sealed chat envelopes the server can't read. Never an email or a password |
 | Calculator currency | `api.frankfurter.app` | Only when you convert a currency | The currency |
 | Speed test | `speed.cloudflare.com`, `fsn1-speed.hetzner.com`, `proof.ovh.net` | Only when you run one, to the server you pick | Nothing beyond the download |
 | Your AI provider | `api.anthropic.com` (Claude), `api.openai.com` (OpenAI), `generativelanguage.googleapis.com` (Gemini), `openrouter.ai`, `api.groq.com`, `api.mistral.ai`, or the address you set | Only the one you picked, with Lens Magic on, your own key, and a privacy mode that allows it | The request and its context |

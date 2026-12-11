@@ -53,7 +53,7 @@ function edgeSvg(edge) {
   return `<svg class="dsp dsp-edge" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><rect class="dsp-screen" x="0.5" y="0.5" width="111" height="63" rx="3"/><path class="dsp-arrow" d="${arrow}"/>${dock}</svg>`;
 }
 // The Dock flow's steps: [tab name, panel heading]. One step shows at a time, under the live dock.
-const DK_STEPS = [["Type", "Pick a dock type"], ["Finish", "Choose a finish"], ["Size", "Size and place"], ["Feel", "How it feels"]];
+const DK_STEPS = [["Type", "Pick a dock type"], ["Material", "Choose a material"], ["Size", "Size and place"], ["Feel", "How it feels"]];
 const DK_SIZES = [["s", "Small", "Smaller icons, a slimmer dock."], ["m", "Medium", "The type's own size."], ["l", "Large", "Bigger icons, easy to hit."]];
 const DK_SPACING = [["compact", "Compact", "Icons close together."], ["normal", "Normal", "The usual room between icons."], ["roomy", "Roomy", "More air between icons."]];
 const DK_MAG = [["off", "Off", "A gentle lift on hover, no zoom."], ["subtle", "Subtle", "Icons grow a little under the pointer."], ["classic", "Big", "Icons swell under the pointer, neighbours too."]];
@@ -85,6 +85,20 @@ const BW_IC = {
   resume: BW(`<path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5z"/>`).replace("<svg", `<svg class="bw-i-resume"`),
   setup: BW(`<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4h2a4 4 0 0 0 4-4c0-4.4-4.5-8-10-8z"/>`),
 };
+// "Where tabs go": the browser's own Layout presets (src/browser/layout.ts PRESETS, same ids, names and lines),
+// as small pictures of the frame. Picking one lays it on the live browser above (docs/site/js/exhibits.js).
+const LG = (d) => `<svg viewBox="0 0 30 22" width="34" height="25" fill="currentColor" aria-hidden="true"><rect x=".75" y=".75" width="28.5" height="20.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/>${d}</svg>`;
+// Tabs are solid, the address bar and the pane are faint.
+const T = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2"/>`;
+const A = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" opacity=".38"/>`;
+const BW_LAYOUTS = [
+  ["lens", "Lens", "Tabs in the pane, plus a slim row under the address bar.", LG(A(3, 3, 7, 16) + T(4.5, 5, 4, 2.4) + T(4.5, 9, 4, 2.4) + A(12, 3, 15, 3) + T(12, 8, 6, 2.4) + T(19.5, 8, 6, 2.4))],
+  ["top", "Tabs on top", "A strip of tabs across the top, the address bar under it.", LG(T(3, 3, 7, 3) + T(11, 3, 7, 3) + T(19, 3, 5, 3) + A(3, 8, 24, 3))],
+  ["side", "Side tabs", "Tabs down the side, the address bar across the top.", LG(A(3, 3, 24, 3) + T(3, 8, 6, 2.6) + T(3, 12, 6, 2.6) + T(3, 16, 6, 2.6))],
+  ["sidebar", "Sidebar", "Everything in the pane, the page in a frame beside it.", LG(A(3, 3, 7, 3) + T(3, 8, 7, 2.6) + T(3, 12, 7, 2.6) + `<rect x="12.5" y="3.5" width="14" height="15" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".6"/>`)],
+  ["compact", "Compact", "One slim row: the address, then tab icons.", LG(A(3, 3, 12, 3.4) + T(17, 3, 3, 3.4) + T(21.5, 3, 3, 3.4))],
+  ["rail", "Icon rail", "A narrow rail of tab icons, the address bar across the top.", LG(A(8, 3, 19, 3) + T(3, 3, 3, 3) + T(3, 8, 3, 3) + T(3, 13, 3, 3))],
+];
 const BROWSER_FACTS = ["Built from scratch, on the engine Windows already has", "Moves in from Chrome, Edge, Firefox, Arc and more", "Any AI you like, or none", "No telemetry, ever"];
 // What Lens Browser does differently, true on main today (docs/BROWSER_AAA.md, docs/LENS_BROWSER.md,
 // docs/BROWSER_RESEARCH.md for what other AI browsers do).
@@ -203,7 +217,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 <link rel="stylesheet" href="media/dock-finishes.css">
 <section id="f-dock" class="sec xsec feature dockw-sec" aria-labelledby="f-dock-h">
   <div class="inner">
-    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-dock">${DOCK_MARK}</span>The Magic Dock</p><h2 id="f-dock-h">Make the dock yours.</h2><p>Pick a type, then a finish, a size and how it feels. This is the real Lens dock, live.</p></div>
+    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-dock">${DOCK_MARK}</span>The Magic Dock</p><h2 id="f-dock-h">Make the dock yours.</h2><p>Pick a type, then a material, a size and how it feels. This is the real Lens dock, live.</p></div>
     <div class="dk" id="dockw">
       <div class="dk-stage"><div id="dock-desk" class="desk-host"></div></div>
       <div class="dk-flow">
@@ -216,7 +230,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           </div>
           <div class="dk-p" role="tabpanel" id="dk-p-1" aria-labelledby="dk-t-1" data-step="1" hidden>
             <div class="dk-ph"><h3>${esc(DK_STEPS[1][1])}</h3><p class="dw-hint" id="dw-fin-hint" aria-hidden="true">${dockFinishes.finishes.length} materials, on any type</p></div>
-            <div class="dw-tabs" id="dw-fin-tabs" role="tablist" aria-label="Finish families">${dockFinishes.families.map((fam, i) => `<button type="button" role="tab" class="dw-tab" id="dw-tab-${fam.id}" aria-controls="dw-fam-${fam.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-fam="${fam.id}">${esc(fam.label)}<span class="dw-tab-dot" aria-hidden="true"></span></button>`).join("")}</div>
+            <div class="dw-tabs" id="dw-fin-tabs" role="tablist" aria-label="Material families">${dockFinishes.families.map((fam, i) => `<button type="button" role="tab" class="dw-tab" id="dw-tab-${fam.id}" aria-controls="dw-fam-${fam.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-fam="${fam.id}">${esc(fam.label)}<span class="dw-tab-dot" aria-hidden="true"></span></button>`).join("")}</div>
             <div class="dw-fins" id="dw-fins">${dockFinishes.families.map((fam, i) => `<div class="dw-tiles" role="radiogroup" id="dw-fam-${fam.id}" aria-labelledby="dw-tab-${fam.id}" data-fam="${fam.id}"${i === 0 ? "" : " hidden"}>${dockFinishes.finishes.filter((f) => f.family === fam.id).map((f) => `<button type="button" role="radio" class="dw-tile" data-finish="${f.id}" data-label="${esc(f.label)}" data-line="${esc(f.description)}" aria-checked="${f.id === "matte"}" tabindex="${f.id === "matte" ? 0 : -1}">${finChip(f.id === "classic" ? "df-classic" : `df-on df-${f.id}${f.ink && f.ink !== "theme" ? ` df-ink-${f.ink}` : ""}`)}<span class="dw-tile-l">${esc(f.label)}</span></button>`).join("")}</div>`).join("")}</div>
             ${seg("dw-rims", "Rim", dockFinishes.edges.map((e) => [e.id, e.id === "none" ? "None" : e.label, e.id === "none" ? "No extra rim." : e.description]), "none", "rim")}
           </div>
@@ -228,8 +242,8 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           </div>
           <div class="dk-p" role="tabpanel" id="dk-p-3" aria-labelledby="dk-t-3" data-step="3" hidden>
             <div class="dk-ph"><h3>${esc(DK_STEPS[3][1])}</h3><p class="dw-hint">Every change shows on the dock above.</p></div>
-            ${seg("dw-mag", "Magnify", DK_MAG, "subtle")}
-            ${seg("dw-launch", "On click", DK_LAUNCH, "bounce")}
+            ${seg("dw-mag", "Magnify", DK_MAG, "off")}
+            ${seg("dw-launch", "On click", DK_LAUNCH, "lift")}
             ${seg("dw-run", "Running", DK_MARKS, "line")}
             <div class="dk-row"><p class="dk-rl" id="dw-acc-l">Accent</p><div class="dw-acc" id="dw-acc" role="radiogroup" aria-labelledby="dw-acc-l">${PICK_ACCENTS.map(([h, n], i) => radio(i, CHECK_SVG, h ? "" : "auto", ` data-acc="${h}" data-name="${esc(n)}" aria-label="${esc(n)}" style="--c:${h || "#fafafa"};--on:${inkOn(h || "#fafafa")}"`)).join("")}</div></div>
           </div>
@@ -262,8 +276,13 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           <button type="button" class="bw-ic" data-bw="next" aria-label="Next">${BW_IC.next}</button>
           <span class="bw-dots"></span>
         </div>
-        <p class="bw-cap" aria-live="polite">Everything here works: open a tab, fold a folder, or pick a theme in Settings.</p>
+        <p class="bw-cap" aria-live="polite">Everything here works: open a tab, fold a folder, split two tabs, or make a new space.</p>
         <button type="button" class="bw-setup" data-weight="medium">${BW_IC.setup}<span>Make it yours</span></button>
+      </div>
+      <div class="bw-look">
+        <span class="bw-look-l" id="bw-look-l">Where tabs go</span>
+        <div class="bw-lays" role="radiogroup" aria-labelledby="bw-look-l">${BW_LAYOUTS.map(([id, label, line], i) => `<button type="button" role="radio" class="bw-lay" data-lay="${id}" data-line="${esc(line)}" aria-label="${esc(label)}" aria-checked="${i === 0}" tabindex="${i ? -1 : 0}" title="${esc(line)}">${BW_LAYOUTS[i][3]}<span>${esc(label)}</span></button>`).join("")}</div>
+        <button type="button" class="bw-all" data-weight="medium">All browser settings</button>
       </div></div>
       <p class="bw-facts">${BROWSER_FACTS.map((f) => `<span>${esc(f)}</span>`).join("")}</p>
     </div>

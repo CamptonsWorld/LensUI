@@ -8,6 +8,7 @@
 
 #![allow(dead_code)]
 
+pub mod catalog;
 pub mod color;
 pub mod desktop_lyrics;
 pub mod discord;
@@ -103,6 +104,25 @@ pub struct MusicConfig {
     /// Whenever Spotify opens, Lens Music opens over its window (the answer to that question;
     /// Settings › Music turns it off again).
     pub spotify_overlay: bool,
+    /// Artist and album pages are filled in from open music databases (MusicBrainz, Wikidata,
+    /// Wikipedia, Cover Art Archive): photo, about, every album with its year, full track lists.
+    /// Opt-in; sends only artist and album names (`catalog.rs`).
+    pub catalog: bool,
+    /// Lens Music's look (Settings › Music › Appearance, 2026-12-09). Unknown values fall back to
+    /// the first one, so an old or hand-edited file never breaks the window.
+    /// Background: "art" (the cover, blurred) | "theme" (the Lens theme's colours) | "plain".
+    pub look_background: String,
+    /// Size of everything in the window: "small" | "normal" | "large".
+    pub look_size: String,
+    /// Type: "lens" (rounded titles, Windows' reading font for lists) | "system" | "rounded".
+    pub look_font: String,
+    /// Cover corners: "rounded" | "square" | "round".
+    pub look_cover: String,
+    /// Song rows: "comfortable" | "compact".
+    pub look_rows: String,
+    /// The left pane and the right column show when the window opens (S and Q still toggle them).
+    pub look_rail: bool,
+    pub look_queue: bool,
 }
 
 impl Default for MusicConfig {
@@ -143,6 +163,14 @@ impl Default for MusicConfig {
             remote_idle_min: 10,
             spotify_offer_done: false,
             spotify_overlay: false,
+            catalog: false,
+            look_background: "art".into(),
+            look_size: "normal".into(),
+            look_font: "lens".into(),
+            look_cover: "rounded".into(),
+            look_rows: "comfortable".into(),
+            look_rail: true,
+            look_queue: true,
         }
     }
 }

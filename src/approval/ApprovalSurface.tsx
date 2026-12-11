@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ApprovalCard } from "./ApprovalCard";
 import { PlanCard } from "./PlanCard";
 import { planFromRequests, stepFromRequest } from "./plan";
 import { allowForSession, approveRequest, denyMcp, trustSimilar, undoChange, usePendingApprovals } from "./api";
 import "./ApprovalCard.css";
 import { useLensState } from "../hooks/useLensState";
+import { logFail } from "../failsafe/calls";
 
 /**
  * The standalone topmost "Needs your OK" window: MCP requests that arrive while Lens is in the
@@ -24,14 +25,35 @@ export const ApprovalSurface: React.FC = () => {
       .catch(() => undefined);
   }, [requests.length]);
 
+  // Fit the window to the card. It is transparent and always on top, so a window taller than its
+  // card left an empty see-through box over the chat or page below that still caught clicks.
+  const shell = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = shell.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let last = 0;
+    const fit = () => {
+      const h = Math.min(Math.ceil(el.getBoundingClientRect().height), Math.floor(window.screen.availHeight * 0.9));
+      if (h < 40 || Math.abs(h - last) < 2) return;
+      last = h;
+      import("@tauri-apps/api/window")
+        .then(({ getCurrentWindow, LogicalSize }) => getCurrentWindow().setSize(new LogicalSize(520, h)))
+        .catch(logFail("Needs your OK", "fit the window to the card"));
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    fit();
+    return () => ro.disconnect();
+  });
+
   // Several waiting steps of one assistant plan: one list with an Allow / Deny per step.
   const [answered, setAnswered] = useState<Record<string, "approved" | "denied">>({});
   const plan = planFromRequests(requests, first);
 
-  if (!first) return <main className="ap-window" />;
+  if (!first) return <main ref={shell} className="ap-window" />;
   if (plan) {
     return (
-      <main className="ap-window">
+      <main ref={shell} className="ap-window">
         <PlanCard
           key={plan.map((r) => r.id).join("|")}
           source={first.source}
@@ -50,7 +72,7 @@ export const ApprovalSurface: React.FC = () => {
     );
   }
   return (
-    <main className="ap-window">
+    <main ref={shell} className="ap-window">
       {requests.length > 1 ? <p className="ap-queue">{requests.length} requests waiting · oldest first</p> : null}
       <ApprovalCard
         key={first.id}

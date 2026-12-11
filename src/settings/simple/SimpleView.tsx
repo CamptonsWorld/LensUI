@@ -11,14 +11,14 @@ import { SwitcherCard } from "../../wallpapers/SwitcherCard";
 import { matchLookPointer } from "../../themes/featuredPointer";
 import { PackCard } from "../../components/ThemeGallery";
 import { CurrentThemeHero } from "../../themeux/ThemeTab";
-import { useStylePick } from "../../dock/useStylePick";
 import { DockFinishPicker } from "../../dock/DockFinishPicker";
-import { DOCK_STYLES, DockScenePreview, dockAlignmentOf } from "../../dock/styles";
+import { DockStylePicker } from "../../dock/DockStylePicker";
 import { DEFAULT_AI_CONFIG } from "../../ai/contract";
 import { openConnectAi } from "../../lensmagic/ConnectAiHost";
 import { Segmented, Toggle } from "../../ui";
 import { useStartupBlock } from "../../hooks/useStartupBlock";
 import type { PageId } from "../registry";
+import { openSettingsAt } from "../../update/useLensUpdate";
 import "./simple.css";
 
 
@@ -57,7 +57,7 @@ const Card: React.FC<{ title: string; desc?: string; wide?: boolean; children: R
   </section>
 );
 
-const Appearance: React.FC<SimpleProps> = ({ config, winTheme, onApplyConfig, updateConfig, onMore }) => {
+const Appearance: React.FC<SimpleProps> = ({ config, winTheme, accent, onApplyConfig, updateConfig, onMore }) => {
   const packs = featuredPacks();
   // The config before the last theme click: one press on Undo puts the whole look back.
   const [undo, setUndo] = useState<LensConfig | null>(null);
@@ -78,8 +78,14 @@ const Appearance: React.FC<SimpleProps> = ({ config, winTheme, onApplyConfig, up
       <div className="ss-hero">
         <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyConfig} />
       </div>
-      <Card title="Dock finish" desc="What the Dock is made of, and the rim around it. Works with any Dock style." wide>
-        <DockFinishPicker config={config} updateConfig={updateConfig} />
+      {/* The Dock's whole look in one card: its style (shape), then its material and rim. Any
+          material goes with any style, so the two are picked side by side (Campton, 2026-12-09). */}
+      <Card title="Dock style and material" desc="The shape of your Dock, what it is made of, and the rim around it. Any material goes with any style." wide className="ss-docklook">
+        <DockStylePicker config={config} updateConfig={updateConfig} accent={accent} heading />
+        <DockFinishPicker config={config} updateConfig={updateConfig} heading />
+        <button data-weight="light" type="button" className="ss-link" onClick={() => void openSettingsAt("dock")}>
+          Size, auto-hide and screen edge ›
+        </button>
       </Card>
       <Card title="Theme" desc="Twelve whole looks: colours, Dock, corners, font, backdrop and motion change together." wide>
         <div className="ss-packs" role="radiogroup" aria-label="Theme">
@@ -129,31 +135,14 @@ const Appearance: React.FC<SimpleProps> = ({ config, winTheme, onApplyConfig, up
 };
 
 const Dock: React.FC<SimpleProps> = ({ config, accent, updateConfig }) => {
-  const [style, pickStyle] = useStylePick(config, updateConfig);
-  const alignment = dockAlignmentOf(config);
   const dock = config.dock;
   const setDock = (patch: Partial<LensConfig["dock"]>) => updateConfig({ ...config, dock: { ...dock, ...patch } });
-  const styles = DOCK_STYLES;
   return (
     <div className="ss-grid">
       <Card title="Dock style" desc="Each one is the real Dock, shown small." wide>
-        <div className="ss-docks" role="radiogroup" aria-label="Dock style">
-          {styles.map((d) => (
-            <button data-weight="medium"
-              key={d.id}
-              type="button"
-              role="radio"
-              aria-checked={style === d.id}
-              className={`ss-dock ${style === d.id ? "on" : ""}`}
-              onClick={() => pickStyle(d.id)}
-            >
-              <DockScenePreview styleId={d.id} accent={accent} alignment={alignment} height={52} />
-              <span className="ss-dock-name">{d.label}</span>
-            </button>
-          ))}
-        </div>
+        <DockStylePicker config={config} updateConfig={updateConfig} accent={accent} />
       </Card>
-      <Card title="Finish" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
+      <Card title="Material" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Size" desc={`${dock.iconSize} px icons`}>
@@ -357,10 +346,10 @@ const Ai: React.FC<SimpleProps> = ({ config, updateConfig, onMore }) => {
         </button>
       </Card>
       <Card title="Voice" desc="Hold to talk, or say “Lens…”.">
-        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => onMore("voice"))}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => void openSettingsAt("handsfree#voice"))}>
           Try the assistant ›
         </button>
-        <button data-weight="light" type="button" className="ss-link" onClick={() => onMore("voice")}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => void openSettingsAt("handsfree#voice")}>
           Voice settings ›
         </button>
       </Card>

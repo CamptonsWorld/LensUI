@@ -46,3 +46,36 @@ export function codeFile(lang: string, text: string): { stem: string; ext: strin
   const stem = named && named[2].toLowerCase() === ext ? named[1] : `code-${l.replace(/[^a-z0-9]+/g, "") || "snippet"}`;
   return { stem, ext };
 }
+
+/** A chat answer as plain text, for "Copy as plain text": no Markdown marks, links as their words,
+ *  code blocks kept as their code. */
+export function plainOf(md: string): string {
+  const blocks = md.split(/^```[^\n]*\n?/m);
+  return blocks
+    .map((part, i) => {
+      // Odd parts sat between fences: code, kept as written.
+      if (i % 2 === 1) return part.replace(/\n$/, "");
+      return part
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/^#{1,6}\s+/gm, "")
+        .replace(/^>\s?/gm, "")
+        .replace(/^(\s*)[-*+]\s+/gm, "$1• ")
+        .replace(/(\*\*|__)(.+?)\1/g, "$2")
+        .replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, "$1$2")
+        .replace(/(^|[^\w_])_(?!\s)([^_\n]+?)_(?!\w)/g, "$1$2")
+        .replace(/~~(.+?)~~/g, "$1")
+        .replace(/`([^`\n]+)`/g, "$1")
+        .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, "");
+    })
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** One line that points a follow-up ask at an answer: “Lens's first words…”. */
+export function quoteOf(text: string, max = 90): string {
+  const flat = plainOf(text).replace(/\s+/g, " ").trim();
+  const cut = flat.length > max ? `${flat.slice(0, max).replace(/\s+\S*$/, "")}…` : flat;
+  return `About “${cut}”: `;
+}

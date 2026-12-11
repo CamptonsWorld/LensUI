@@ -67,6 +67,8 @@ type Box = { x: number; y: number; w: number; h: number };
 const toItems = (d: DeskItem[]): GridItem[] => d.map((i) => ({ ...i }));
 const toDesk = (g: GridItem[]): DeskItem[] => g.map((i) => ({ id: i.id, kind: i.kind, size: i.size, col: i.col, row: i.row, params: i.params }));
 const quiet = () => {};
+/** How long Undo stays after Remove Widget. */
+const REMOVE_UNDO_MS = 8000;
 
 export interface DeskWidgetsProps {
   api?: DeskApi;
@@ -87,6 +89,10 @@ export const DeskWidgetsSurface: React.FC<DeskWidgetsProps> = ({ api = deskApi, 
   const [store, setStore] = useState<WidgetStore>(EMPTY_STORE);
   const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [error, setError] = useState<string | null>(null);
+  /** The widget just removed, kept a few seconds so Undo puts it back as it was (P7). */
+  const [removed, setRemoved] = useState<GridItem | null>(null);
+  const undoTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
   const root = useRef<HTMLDivElement>(null);
   const flip = useRef<{ play: () => void } | null>(null);
   /** A widget just added from the gallery grows from its preview (DESIGN.md §5.3). */
@@ -193,7 +199,7 @@ export const DeskWidgetsSurface: React.FC<DeskWidgetsProps> = ({ api = deskApi, 
   useLayoutEffect(() => {
     if (initial) return;
     const rects: [number, number, number, number][] = [];
-    root.current?.querySelectorAll<HTMLElement>(".dwg-item, .dwg-menu").forEach((el) => {
+    root.current?.querySelectorAll<HTMLElement>(".dwg-item, .dwg-menu, .dwg-undo").forEach((el) => {
       const r = el.getBoundingClientRect();
       rects.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]);
     });
@@ -246,7 +252,16 @@ export const DeskWidgetsSurface: React.FC<DeskWidgetsProps> = ({ api = deskApi, 
     if (editor === id) setEditor(null);
     const el = root.current?.querySelector(`.dwg-item[data-id="${CSS.escape(id)}"]`);
     await glide(el, { opacity: 1, scale: 1 }, { opacity: 0, scale: 0.9 }, { duration: "fast", ease: "exit", hold: true }).finished;
+    const gone = items.find((i) => i.id === id) ?? null;
     commit(removeItem(items, id));
+    setRemoved(gone);
+    window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setRemoved(null), REMOVE_UNDO_MS);
+  };
+  const undoRemove = () => {
+    window.clearTimeout(undoTimer.current);
+    if (removed && !items.some((i) => i.id === removed.id)) commit(addItem(items, removed, grid));
+    setRemoved(null);
   };
   const add = (req: AddRequest, at?: { col: number; row: number }) => {
     const id = newId(req.kind);
@@ -395,6 +410,12 @@ export const DeskWidgetsSurface: React.FC<DeskWidgetsProps> = ({ api = deskApi, 
         />
       )}
       {editing && editorItem && <WidgetEditor item={editorItem} store={store} onChange={(p) => setParams(editorItem.id, p)} onClose={() => setEditor(null)} />}
+      {removed && (
+        <p className="dwg-undo" role="status">
+          Removed “{kindDef(removed.kind)?.name ?? "widget"}”.
+          <button type="button" data-weight="medium" onClick={undoRemove}>Undo</button>
+        </p>
+      )}
       {error && (
         <p className="dwg-error" role="alert" onClick={() => setError(null)}>
           {error}

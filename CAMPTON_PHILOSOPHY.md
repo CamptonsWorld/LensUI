@@ -7,7 +7,7 @@ The top-level design philosophy behind **Lens**, **Tribe Code** and **ThumbDesk*
 | Who it's for | Campton first. Then every person or AI agent who builds on a Campton product. |
 | Where it lives | The root of [CamptonsWorld/LensUI](https://github.com/CamptonsWorld/LensUI/blob/main/CAMPTON_PHILOSOPHY.md) and [CamptonsWorld/TribeCode](https://github.com/CamptonsWorld/TribeCode/blob/main/CAMPTON_PHILOSOPHY.md) (the same file), plus a copy on Campton's desktop. |
 | Rank | Below each product's own rules. Where a product doc says something more specific (Lens `DESIGN.md`, Tribe Code `docs/DESIGN-SYSTEM.md`), the product doc wins. Where a product doc is silent, this decides. |
-| Last reviewed | 4 December 2026 |
+| Last reviewed | 8 December 2026: Liquid Glass as a chosen material, Layouts apart from themes, hidden-with-a-way-back, not ready not shown, Simple and Advanced rules, held patches |
 | How to change it | Change it in the same PR as the decision, in both repos. Mark anything undecided as **open**. |
 
 Related: Lens [`DESIGN.md`](https://github.com/CamptonsWorld/LensUI/blob/main/DESIGN.md) (surface rules), [`docs/brain/IDENTITY.md`](https://github.com/CamptonsWorld/LensUI/blob/main/docs/brain/IDENTITY.md) (mission and promises), [`AGENTS.md`](https://github.com/CamptonsWorld/LensUI/blob/main/AGENTS.md) (safety contract), [`LENS_FOR_AGENTS.md`](https://github.com/CamptonsWorld/LensUI/blob/main/LENS_FOR_AGENTS.md) (everything Lens can do, for AI agents), [`docs/VOICE_AND_STYLE.md`](https://github.com/CamptonsWorld/LensUI/blob/main/docs/VOICE_AND_STYLE.md) (how the words sound), `brand/README.md` (the visual kit). Tribe Code: [`docs/VISION.md`](https://github.com/CamptonsWorld/TribeCode/blob/main/docs/VISION.md), [`docs/DESIGN-SYSTEM.md`](https://github.com/CamptonsWorld/TribeCode/blob/main/docs/DESIGN-SYSTEM.md), [`docs/FLINT-TIERS.md`](https://github.com/CamptonsWorld/TribeCode/blob/main/docs/FLINT-TIERS.md), [`docs/ai/`](https://github.com/CamptonsWorld/TribeCode/blob/main/docs/ai).
@@ -65,7 +65,7 @@ These hold in every Campton product. Each has the thing it never allows, because
 
 ## 3. UX: how it should feel to use
 
-- **Simple first, depth on demand.** The first screen shows what most people need; the rest is one step away (Simple and Advanced, "More"). One hero per screen.
+- **Simple first, depth on demand.** The first screen shows what most people need, as visual cards; the rest is one step away under "More options" on the same page, and Advanced is that page already open. One hero per screen. When a setting seems too advanced, move it, don't remove it (Lens: DESIGN.md §4.3).
 - **Show, then ask.** Preview the change; one main button; Undo beside the result. Never apply on hover, never three equal buttons.
 - **The real thing, not a mock-up.** Demos, the website and screenshots run the real surfaces on sample data. A hand-drawn demo that doesn't match the app is a bug.
 - **Things come from somewhere.** A pop-out grows from the button that opened it and returns there; it opens on the display you invoked it from. Nothing appears from nowhere or floats loose.
@@ -73,6 +73,8 @@ These hold in every Campton product. Each has the thing it never allows, because
 - **Clicks feel physical.** Every press is seen, has weight and springs back. No dead clicks, no layout shifts, every clickable thing has a hover and the right cursor.
 - **Find it in the first minute.** The headline features (Lens Browser, Lens Magic, the Workshop) are one click away from first launch: a pin, a shortcut, the welcome.
 - **Teach along the way, briefly.** One hint at a time, in context, dismissible forever. Guides are the safety net, not the path.
+- **Hidden stays hidden, with a way back.** Whatever a person hides or dismisses stays hidden across restarts and updates, and has an easy way back where they'd look for it (Campton 2026-12-08). Never something that pops back by itself, never a hide with no way back.
+- **Not ready, not shown.** A feature that isn't finished and tested hides behind a build flag instead of shipping half-working (Campton 2026-12-08, Lens Pets).
 - **Phones are first-class** where the product reaches them (Tribe Code at 390 px in the same release; Lens Mobile as the phone remote).
 - **Accessibility is the floor.** 4.5:1 text contrast on every theme and material, keyboard presses play the same press as the pointer, reduced motion respected, hit targets ≥ 32 px.
 - **Plain language for people.** No "repo", "ship", "sync", "host", internal ids or window labels in primary UI text.
@@ -84,9 +86,10 @@ These hold in every Campton product. Each has the thing it never allows, because
 **Flat matte craft. Depth from luminance steps and 1 px hairlines. Colour is earned. One signature colour moment per product.**
 
 - **Matte, never glossy.** Solid surfaces, hairline borders, a faint top highlight at most. No glows, neon, glare, heavy gradients or "AI sparkle". It should look like a tool made by people who care.
-- **What Campton means by "glassmorphic flat matte".** The *feel* of glass (layered panels, a material you can pick, a crisp rim, light catching an edge) built with *matte* means: a solid base under every panel so text is readable over any wallpaper, a finish (Lens's Dock finishes: Matte, Paper, Saddle, Slate…) and a rim, and depth from luminance. **No backdrop blur and no see-through panels** in new code: they cost frames and readability. When a request says "glassy", build the layered matte version and show it.
+- **What Campton means by "glassmorphic flat matte".** The *feel* of glass (layered panels, a material you can pick, a crisp rim, light catching an edge) built with *matte* means: a tinted base under every panel so text is readable over any wallpaper, a finish (Lens's Dock finishes: Matte, Paper, Saddle, Slate…) and a rim, and depth from luminance. That is the default.
+- **Liquid Glass is a material you choose, built without live blur** (Campton 2026-12-08: "the glassmorphic liquid glass thing that Mac has"). The product paints a pre-blurred still of what is behind the panel (in Lens, the wallpaper) with a static rim and highlight, so it costs nothing per frame; the tint is computed so text holds 4.5:1; and it falls back to matte when the OS asks for less transparency, high contrast or forced colours. **No live `backdrop-filter` in new code** still holds: it costs frames and readability. When a request says "glassy", offer both and show them.
 - **Colour is earned.** Surfaces, text and resting controls stay monochrome (Lens: Obsidian `#09090b` / `#fafafa`; Tribe Code: Obsidian Slate `#12151A`). Colour appears for: full-colour app icons (never greyscaled), the person's accent on what is *on or selected*, semantic meaning (live, danger), and the product's one signature moment (Lens: the rainbow Lens cloud orb, which billows and never spins; Tribe Code: the Ember flame).
-- **Tokens, never raw values.** Every colour, radius, duration and curve comes from the token files (`src/styles/*.css` and `src/ui/motion/tokens.ts` in Lens; `docs/design-tokens.json`, `app/ui/styles.css`, `app/ui/motion.css` in Tribe Code). Themes change colour and material, never layout.
+- **Tokens, never raw values.** Every colour, radius, duration and curve comes from the token files (`src/styles/*.css` and `src/ui/motion/tokens.ts` in Lens; `docs/design-tokens.json`, `app/ui/styles.css`, `app/ui/motion.css` in Tribe Code). Themes change colour and material, never layout; where the bars sit is a separate Layout choice, previewed with Undo. A theme that imitates another system (classic Windows, macOS, a Linux desktop) is faithful to it, or it isn't shipped under that name.
 - **Type.** One rounded sans everywhere (Lens: Arial Rounded MT Bold, Segoe UI Variable; Tribe Code: Inter / Inter Display). Monospace only for code, keys and paths, never for labels. Tabular numbers wherever numbers update. Strong type and spacing replace boxes and lines.
 - **Icons.** Bold Lucide-style line icons, no bubbles around utility icons, one matte tile set for the product's own apps.
 - **Generated art has a house style.** Pixel art that is generated but not crude: real silhouettes and shading built from a controlled palette, nearest-neighbour crisp at every scale, matching the craft level of good indie pixel artists, with deep customisation (Tribe Code's office characters and pixel founder portrait are the reference; Lens desktop pets follow).
@@ -221,10 +224,10 @@ The workflow behind every product, for Campton and for every agent working with 
 5. **Deep research first** when the feature is new: competitors, open-source references (with licences), platform docs. Patterns are learned; code is never copied without its licence.
 6. **Build in waves with agents.** Plan, then parallel agents per wave (each with a narrow, clear brief), then integrate, then the next wave. Each wave ends merged, not half-done.
 7. **Light testing, frugal usage.** Targeted tests and a smoke set, not the whole suite every time. CI is a budget: cheap checks on every push, heavy checks once when the PR has the `ready` label, batch merges, cancel stale runs, docs don't build the app. Keep expensive model usage low; use the strongest model where judgment matters.
-8. **Full permissions, minimal interruptions.** Campton wants threads to push, merge and release without asking. Ask only for what can't be undone or what changes the goal, and then once, with a recommendation. Surface approvals and decision cards in the project chat where they're easy to find.
+8. **Full permissions, minimal interruptions.** Campton wants threads to do the work without stopping to ask. Merges, tags, releases and anything published still get one yes, batched where possible; finished patches can wait in a held queue (for example until a release ships) rather than block. Ask only for what can't be undone or what changes the goal, and then once, with a recommendation. Surface approvals and decision cards in the project chat where they're easy to find.
 9. **Keep Campton posted, often.** Results and merges as they land, short and plain, with screenshots or before/after images for anything visual.
 10. **Ship it.** Merge, release, update the running copy on Campton's PC so they see it fresh. Done means live.
-11. **Identity.** Every commit on Campton's repos is authored as **CamptonsWorld** (`14542623+CamptonsWorld@users.noreply.github.com`). Never the PC's global git identity.
+11. **Identity.** Every commit on Campton's repos is authored as **CamptonsWorld** (`14542623+CamptonsWorld@users.noreply.github.com`), and PRs are opened under CamptonsWorld. Never the PC's global git identity.
 12. **Write it down.** Decisions go into the product's design doc or this file in the same PR; lasting facts go into project memory so the next thread doesn't have to ask again.
 
 ---
@@ -275,7 +278,9 @@ Tests, goldens, what was checked on a real PC and what wasn't.
 Things that were implied across the projects but never written, now decided here unless marked **open**:
 
 - **One philosophy across products.** Lens and Tribe Code had separate rules that agreed in spirit; this file is the shared root they both point to.
-- **"Glassmorphic" defined** as layered matte with a solid base, finish and rim, no blur (§4).
+- **"Glassmorphic" defined** as layered matte with a tinted base, finish and rim (§4); **Liquid Glass** added on 2026-12-08 as a chosen material built from a still, never live blur.
+- **Hidden with a way back** and **not ready, not shown** are product-wide UX rules (§3), from Lens's music pill and Pets.
+- **Simple and Advanced** has concrete layout rules (hero, cards, More options, Advanced = open), first written for Lens Settings (§3).
 - **AI tiers and badges** extend from Flint to every product, Lens Magic included (§7.1).
 - **The presence ladder** for AI and desktop pets: Off, Resting, Passive, Lively, Showtime (§7.3).
 - **Agent guides are part of the product:** each product ships a map for AI agents, kept true in the same PR as the feature (§7.1, rule 8).

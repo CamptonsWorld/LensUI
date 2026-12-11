@@ -1,4 +1,5 @@
 // Renders Lens Music for screenshots: ?scene=…&preset=…[&tint=1]
+import { placeholderArt } from "../../../src/music/art";
 import React, { useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -6,7 +7,11 @@ import "../../../src/styles/global.css";
 import "../../../src/styles/raised.css";
 import "../../../src/surfaces/ControlCenterSurface.css";
 import { useLensState } from "../../../src/hooks/useLensState";
+// Same order as the built app: the window's own sheets load before music.css and ui.css
+// (Vite puts the shared chunks last), so a rule that only wins by coming later shows up here too.
+import "../../../src/music/musicAlign.css";
 import { NowPlayingView } from "../../../src/music/NowPlaying";
+import "../../../src/ui/ui.css";
 import { MiniPlayer } from "../../../src/music/MiniPlayer";
 import { MusicCard } from "../../../src/components/MusicCard";
 import { nowPlayingScene } from "../../../src/music/scene";
@@ -18,6 +23,27 @@ const p = new URLSearchParams(location.search);
 const scene = p.get("scene") || "np-expanded";
 const tint = p.get("tint") === "1";
 const now = SAMPLE as unknown as NowPlaying;
+// Immersive's look for the imm-* scenes (?look=picture|lyrics|cover), as the switcher saves it.
+// ?pins=1 pins an album and an artist for the rail's Pins.
+if (p.get("pins")) localStorage.setItem("lens.music.pins.v1", JSON.stringify([{ kind: "album", album: "Lens Sessions, Vol. 1", artist: "The Placeholders" }, { kind: "artist", name: "Mira Vale" }]));
+if (p.get("look")) localStorage.setItem("lens.music.immersiveLook.v1", p.get("look")!);
+else localStorage.removeItem("lens.music.immersiveLook.v1");
+// Lens playlists for the playlist scenes (?pl=1 seeds two lists and a folder; ?plopen=<id> opens one).
+if (p.get("pl")) {
+  const art = (k: string) => placeholderArt(k, 96);
+  const song = (title: string, artist: string, album: string, k: string | null, durationMs: number) => ({ title, artist, album, source: "Spotify", art: k ? art(k) : null, durationMs, addedMs: 1 });
+  localStorage.setItem("lens.music.playlists.v1", JSON.stringify({
+    folders: [{ id: "fd_demo", name: "Moods", open: true }],
+    playlists: [
+      { id: "pl_drive", name: "Night drive", cover: null, folder: null, createdMs: 1, songs: [
+        song("Glass Canyon", "Mira Vale", "Echo Field", "glass-canyon", 201_000), song("Slow Static", "North Arcade", "Low Orbit", "slow-static", 188_000),
+        song("Copper Skyline", "Mira Vale & North Arcade", "Copper Skyline – Single", "copper", 175_000), song("Lantern", "North Arcade", "Low Orbit", "lantern", 214_000),
+        song("Night Ferry", "Harbour Choir", "Crossings (Deluxe)", null, 262_000)] },
+      { id: "pl_focus", name: "Focus", cover: null, folder: "fd_demo", createdMs: 1, songs: [song("Paper Tides", "The Placeholders", "Lens Sessions, Vol. 1", null, 236_000)] },
+      { id: "pl_new", name: "New playlist", cover: null, folder: null, createdMs: 1, songs: [] },
+    ],
+  }));
+} else localStorage.removeItem("lens.music.playlists.v1");
 // Original placeholder lines, "translated" for the both-views scene (no real lyrics anywhere).
 const FRENCH = ["Pluie néon sur le port", "Chaque fenêtre garde une lumière", "Je laisse la radio tout bas", "Pour entendre la ville respirer", "Au coin de la rue, trouver le matin", "Des bateaux de papier sur la marée", "Chaque écho me ramène", "Lumières du port, lumières du port"];
 
@@ -182,9 +208,13 @@ function App() {
     );
   }
   const mode = scene.includes("compact") ? "compact" : scene.includes("fullscreen") ? "fullscreen" : "expanded";
+  // The window as the app builds it (NowPlayingSurface): rounded, over a wallpaper so the corners show.
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
-      <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }} />
+    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg,#3a1420,#14202e 60%,#2a1830)" }}>
+      <div className="lm-window" data-square={mode === "fullscreen" ? "" : undefined}>
+        <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }}
+          start={{ view: (p.get("view") as never) ?? undefined, playlist: p.get("plopen") ?? undefined, page: p.get("artist") ? { kind: "artist", name: p.get("artist")! } : p.get("album") ? { kind: "album", album: p.get("album")!, artist: p.get("by") ?? "" } : undefined }} />
+      </div>
     </div>
   );
 }

@@ -49,11 +49,14 @@ export interface StripProps {
   lensTabs?: React.ReactNode;
   /** A Lens tab is in front, so no page tab shows as the open one. */
   lensFront?: boolean;
+  /** Pinned tabs sit at the end of the row instead of the start (Make it yours › Layout). */
+  pinsAtEnd?: boolean;
 }
 
-/** Tabs of the active space in strip order: pinned first, loose tabs, then folder chips. */
-export function stripModel(s: BrowserState, hidePinned = false) {
-  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs && !(hidePinned && t.pinned && t.id !== s.activeTab)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
+/** Tabs of the active space in strip order: pinned first (or last), loose tabs, then folder chips. */
+export function stripModel(s: BrowserState, hidePinned = false, pinsAtEnd = false) {
+  const side = pinsAtEnd ? -1 : 1;
+  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs && !(hidePinned && t.pinned && t.id !== s.activeTab)).sort((a, b) => side * (Number(b.pinned) - Number(a.pinned)) || a.order - b.order);
   const folders = s.folders.filter((f) => f.spaceId === s.activeSpace);
   const inFolder = (t: Tab) => !!t.folderId && folders.some((f) => f.id === t.folderId);
   // The active tab always shows in the strip, even when it lives in a folder.
@@ -90,7 +93,7 @@ export function dragShift(j: number, d: number, k: number, w: number): number {
 
 export function TabStrip(p: StripProps) {
   const s = p.state;
-  const { loose, chips } = stripModel(s, p.hidePinned);
+  const { loose, chips } = stripModel(s, p.hidePinned, p.pinsAtEnd);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const holdFns = useHold((el, hover) => p.onNewHold?.(el, hover));
@@ -144,7 +147,9 @@ export function TabStrip(p: StripProps) {
     const centers = kids.map((k) => { const r = k.getBoundingClientRect(); return r.left + r.width / 2; });
     const gap = parseFloat(getComputedStyle(rowRef.current!).columnGap || "0") || 0;
     const pinned = loose.filter((x) => x.pinned).length;
-    const [lo, hi] = t.pinned ? [0, pinned - 1] : [pinned, loose.length - 1];
+    // Pinned tabs stay together at their end of the row.
+    const first = p.pinsAtEnd ? loose.length - pinned : 0;
+    const [lo, hi] = t.pinned ? [first, first + pinned - 1] : p.pinsAtEnd ? [0, loose.length - pinned - 1] : [pinned, loose.length - 1];
     // Where on the tab it was grabbed, so the tab's middle (not the pointer) decides the swap.
     setDrag({ id: t.id, d: i, w: el.getBoundingClientRect().width + gap, centers, k: i, lo, hi, off: x - centers[i] });
   };
@@ -215,6 +220,9 @@ export function TabStrip(p: StripProps) {
               </div>
             );
           }
+          // A hairline between the pinned tabs and the rest, so the two groups read apart.
+          const prev = loose[i - 1];
+          const seam = !!prev && prev.pinned !== t.pinned;
           const label = tabLabel(t);
           // A pinned tab is just its icon; hovered, it opens out to its name and nudges the rest
           // along (2026-12-06, Campton). A click opens it.
@@ -226,6 +234,7 @@ export function TabStrip(p: StripProps) {
               key={t.id}
               role="tab"
               data-tab-id={t.id}
+              data-seam={seam || undefined}
               aria-selected={active}
               aria-label={`${label}${picked ? ", selected" : ""}${t.pinned ? ", pinned" : ""}${t.life === "sleeping" ? ", sleeping" : ""}${splitIds.has(t.id) ? ", in split view" : ""}${vol ? `, volume ${vol}` : ""}`}
               data-picked={picked || undefined}

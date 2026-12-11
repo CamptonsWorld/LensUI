@@ -9,6 +9,7 @@ One slim inbox over the messengers you already use, done the legitimate way. See
 | **Web-app space** | Discord, Slack, Telegram Web, WhatsApp Web, Messenger, Instagram DMs, Teams, Gmail, Outlook, Google Chat, LinkedIn | Unread count from the page title only (`(3) Slack`, `* Slack`, `• Discord`) | Badge, mention alerts from toasts, Open |
 | **Desktop only** | Signal | Badges from Windows notifications | Open Signal Desktop (`sgnl://`) |
 | **Matrix** | Your own homeserver, and any bridges *you* run | Rooms, unread/highlight counts, last message (unless E2EE) | Read, catch-up, quick reply with approval |
+| **Beeper link** | The Beeper on this PC, for people who already use Beeper | Chats from the messengers linked in Beeper, unread and mention counts, recent text lines | Read, catch-up, quick reply with approval |
 | **Notification mirror** | Any catalogue app with toasts | Toast title/body (optional previews) | Mentions, VIP alerts, previews |
 
 Each web-app space is the service's own site in a Lens Browser space with its own profile and sign-in. Navigation off the app's hosts (`catalogue::allowed_in_space`) opens outside. Lens never reads DOM content, never automates sending, and never stores message text from web apps.
@@ -41,6 +42,16 @@ Commands: `messages_catalogue`, `messages_get_settings`, `messages_set_settings`
 ## Notification mirror
 
 Uses the existing `win_notifications::fetch_windows_toasts()` (`UserNotificationListener`). Windows only grants that listener to apps with package identity, so in an unpackaged dev build the call reports a status/reason and returns no items; the inbox still works from title badges. To ship it: register Lens with a sparse MSIX package (signed, Windows 10 2004 / build 19041+), declare the `userNotificationListener` capability, and request access once from Settings. Only toasts whose app name matches a catalogue entry the user turned on are used.
+
+## Beeper link
+
+For people who keep their messengers in Beeper. Lens calls Beeper Desktop's documented local API at
+`http://localhost:23373` and nowhere else, with a token the person makes in Beeper (Settings ›
+Integrations › Approved connections) and pastes into Settings › Messages or the Feeds & Messages
+setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute
+while an inbox is open, a chat's recent lines are read when it is opened and not kept, and a reply
+is sent only after the approval card. Commands: `messages_beeper_status|connect|disconnect|sync|lines`.
+Rules and unknowns: [plans/social-feed-inbox.md](plans/social-feed-inbox.md).
 
 ## Matrix
 
