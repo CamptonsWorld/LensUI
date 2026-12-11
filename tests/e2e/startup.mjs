@@ -23,9 +23,16 @@
 // Env: LENS_EXE, STARTUP_RUNS (default 3 normal starts), STARTUP_BUDGET_MS (default 20000: the
 // Dock and Top Bar must report ready this long after the exe starts), STARTUP_BUSY_BUDGET_MS
 // (default 60000), STARTUP_BUSY=0 to skip the busy start, STARTUP_COLD_BUDGET_MS (default 60000:
-// the whole first start), STARTUP_COLD=0 to skip the first-start pass (then start 1 is the cold one).
+// the whole first start), STARTUP_COLD=0 to skip the first-start pass (then start 1 is the cold one),
+// STARTUP_FRESH=1 to begin with a Lens that has never been set up (the release gate).
+//
+// A Lens that has never been set up opens its setup first and takes over the desktop only after
+// Finish (docs/plans/clean-startup.md). With STARTUP_FRESH=1 the gate first checks exactly that
+// (the setup-first line in Lens's own log, nothing going wrong), then marks setup as finished in
+// config.json, as on a returning person's PC, and every start after it must take over the desktop
+// as before. A debug E2E build never holds for setup (it has a DevTools port), so it skips this.
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync, appendFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync, appendFileSync, renameSync } from "node:fs";
 import { cpus } from "node:os";
 import { join, resolve } from "node:path";
 import { killTestLens } from "./kill-lens.mjs";
@@ -41,6 +48,11 @@ const BUSY = process.env.STARTUP_BUSY !== "0";
 const COLD = process.env.STARTUP_COLD !== "0";
 const COLD_BUDGET = Number(process.env.STARTUP_COLD_BUDGET_MS || 60000);
 const LOG = join(process.env.APPDATA || "", "LensUI", "logs", "lens.log");
+const CONFIG = join(process.env.APPDATA || "", "LensUI", "config.json");
+const FRESH = process.env.STARTUP_FRESH === "1";
+const FRESH_LIMIT = 60000;
+// app::first_setup: a Lens that has never been set up shows its setup before the desktop.
+const SETUP_FIRST = /First run: the setup comes first; Lens takes over the desktop after Finish\./;
 const OUT = join(root, "tests/e2e/out");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -118,6 +130,51 @@ async function start(label, budget, cold = false) {
   return { label, ok, cold, readyMs, firstLineMs, ownMs, budget, wholeBudget: cold ? COLD_BUDGET : budget, problems: why };
 }
 
+// A Lens that has never been set up: its setup comes first, and nothing goes wrong meanwhile.
+async function freshOpensSetup() {
+  killLens();
+  await sleep(1500);
+  const offset = logSize();
+  const out = [];
+  const t0 = Date.now();
+  const proc = spawn(EXE, [], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, LENS_SAFE_MODE_CHOICE: "normal" } });
+  proc.stdout.on("data", (b) => out.push(String(b)));
+  proc.stderr.on("data", (b) => out.push(String(b)));
+  const text = () => out.join("") + logSince(offset);
+  let seenMs = null;
+  while (Date.now() - t0 < FRESH_LIMIT && proc.exitCode === null) {
+    if (SETUP_FIRST.test(text())) { seenMs = Date.now() - t0; break; }
+    await sleep(100);
+  }
+  if (seenMs !== null) await sleep(5000);
+  const all = text();
+  const bad = all.split(/\r?\n/).filter((l) => BAD.some((re) => re.test(l)));
+  const exited = proc.exitCode;
+  killLens();
+  const why = [];
+  if (seenMs === null) why.push(`no "setup comes first" line within ${FRESH_LIMIT} ms`);
+  if (exited !== null) why.push(`Lens exited (code ${exited})`);
+  why.push(...bad);
+  const ok = why.length === 0;
+  console.log(`${ok ? "PASS" : "FAIL"} a fresh Lens opens its setup first${seenMs === null ? "" : `: after ${seenMs} ms`}${why.length ? `\n    ${why.join("\n    ")}` : ""}`);
+  if (!ok) console.log(`---- log tail (fresh Lens) ----\n${all.split(/\r?\n/).slice(-60).join("\n")}\n----`);
+  return { label: "a fresh Lens opens its setup first", ok, cold: false, readyMs: null, firstLineMs: null, ownMs: null, budget: FRESH_LIMIT, wholeBudget: FRESH_LIMIT, problems: why };
+}
+
+// Setup finished, as on a returning person's PC: every other setting stays as the fresh Lens
+// wrote it (config::load_config saves its defaults on a first start).
+function markSetUp() {
+  const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+  let cfg;
+  try { cfg = JSON.parse(readFileSync(CONFIG, "utf8")); } catch (e) {
+    console.log(`FAIL marking setup as finished: no readable ${CONFIG} after the fresh start (${e.message})`);
+    process.exit(1);
+  }
+  cfg.onboardingCompleted = true;
+  cfg.setupSeenVersion = version;
+  writeFileSync(CONFIG, JSON.stringify(cfg, null, 2));
+}
+
 if (!existsSync(EXE)) {
   console.error(`No Lens exe at ${EXE}. Build it first.`);
   process.exit(2);
@@ -125,6 +182,12 @@ if (!existsSync(EXE)) {
 console.log(`Start-up smoke: ${EXE}\n  ${COLD ? `the first start of this build (Lens's own part within ${BUDGET} ms, ${COLD_BUDGET} ms in all), then ` : ""}${RUNS} normal start(s) within ${BUDGET} ms${BUSY ? `, one with every core busy within ${BUSY_BUDGET} ms` : ""}`);
 
 const results = [];
+if (FRESH) {
+  // The gate runs on a clean runner; anywhere else, a config already there is kept beside it.
+  if (existsSync(CONFIG)) renameSync(CONFIG, `${CONFIG}.before-startup-smoke-${Date.now()}`);
+  results.push(await freshOpensSetup());
+  markSetUp();
+}
 if (COLD) results.push(await start("first start of this build", BUDGET, true));
 for (let i = 1; i <= RUNS; i++) results.push(await start(`start ${i}`, BUDGET));
 if (BUSY) {
