@@ -42,6 +42,13 @@ function complete(spec: string, made: unknown): unknown {
   const base = real.get(spec);
   if (!base) return made;
   if (made && typeof (made as Promise<unknown>).then === "function") {
+    // A promise that has already settled (an async factory that awaits nothing, the usual case) is
+    // read on the spot: handing bun a promise for a module the preload has already loaded never
+    // settles on Windows (bun 1.4), and the test file hangs.
+    const now = Bun.peek(made as Promise<unknown>);
+    if (now !== made && Bun.peek.status(made as Promise<unknown>) === "fulfilled") {
+      return { ...base, ...(now as Record<string, unknown>) };
+    }
     return (made as Promise<Record<string, unknown>>).then((m) => ({ ...base, ...m }));
   }
   return { ...base, ...(made as Record<string, unknown>) };
