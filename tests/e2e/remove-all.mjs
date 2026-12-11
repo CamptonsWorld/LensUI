@@ -241,7 +241,8 @@ async function main() {
     // The sign-in restore entry is Lens's own, written by the running Lens before the "before"
     // snapshot (it is set while the taskbar is hidden). Remove all taking it away is the point.
     const ownSignin = new Set(manifest.filter((r) => r.id === "crash-guardian").flatMap((r) => r.writes));
-    const leftovers = diffSnapshots(before, after).filter((d) => !(ownSignin.has(d.entry) && d.added.every((l) => l === "<absent>")));
+    const goneOwn = (d) => ownSignin.has(d.entry) && d.added.every((l) => l === "<absent>");
+    const leftovers = diffSnapshots(before, after).filter((d) => !goneOwn(d));
     for (const d of leftovers) {
       problems.push(`leftover in ${d.entry}\n      added:   ${d.added.join("\n               ") || "-"}\n      missing: ${d.missing.join("\n               ") || "-"}`);
     }
@@ -251,7 +252,7 @@ async function main() {
     for (let i = 0; i < 40 && lensProcessCount() > 0; i++) await sleep(500);
     await s.browser.close().catch(() => {});
     const afterQuit = snapshot(persistent);
-    for (const d of diffSnapshots(before, afterQuit)) {
+    for (const d of diffSnapshots(before, afterQuit).filter((d) => !goneOwn(d))) {
       if (!leftovers.some((l) => l.entry === d.entry)) problems.push(`changed again while quitting: ${d.entry}\n      added:   ${d.added.join(" | ") || "-"}\n      missing: ${d.missing.join(" | ") || "-"}`);
     }
     report = { manifest, proven, notes, steps, leftovers, before, applied, after, afterQuit };
