@@ -4,6 +4,7 @@ import { DRAWER_WIDGETS, toggleWidget } from "../settings/widgetAccess";
 import { topBarEnabled, withTopBarEnabled } from "../topbar/enabled";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { HookStatus } from "../components/HookStatus";
+import { PerformanceCard } from "../components/PerformanceCard";
 import { useStartupBlock } from "../hooks/useStartupBlock";
 import { Skeleton, ToastHost } from "../ui";
 import { invoke } from "@tauri-apps/api/core";
@@ -1347,6 +1348,8 @@ export const ControlCenterSurface: React.FC = () => {
                     }
                   />
                 </div>
+
+                <PerformanceCard config={config} updateConfig={updateConfig} />
 
                 <div className="cc-row">
                   <div>

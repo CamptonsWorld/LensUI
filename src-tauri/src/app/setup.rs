@@ -116,12 +116,18 @@ fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
             .try_state::<AppState>()
             .map(|_| crate::config::snapshot().edge_shelf_enabled())
             .unwrap_or(true);
-    reap_wait(label, shelf_on)
+    reap_wait(label, shelf_on).or_else(|| kept_page_wait(label, crate::app::perf_tier::current().closes_kept_pages_after()))
 }
 
 /// [`reap_after`] without the app: pure (tested).
 pub(crate) fn reap_wait(label: &str, edge_shelf_on: bool) -> Option<Duration> {
     (REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on)).then_some(REAP_AFTER)
+}
+
+/// The pages kept built and suspended (Settings, Search, the widgets, Quick settings, the
+/// launcher, Overview) are closed too after `after` hidden, on the Light tier. Pure (tested).
+pub(crate) fn kept_page_wait(label: &str, after: Option<Duration>) -> Option<Duration> {
+    after.filter(|_| crate::app::suspend::SUSPENDABLE.contains(&label))
 }
 
 /// Windows closed by the reaper and not built since: their next build waits for the page.
@@ -151,7 +157,7 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
             if crate::commands::power::quitting() {
                 return; // Quit closes every window itself
             }
-            for &label in REAPABLE.iter() {
+            for &label in REAPABLE.iter().chain(crate::app::suspend::SUSPENDABLE.iter()) {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);
                     continue;
@@ -646,7 +652,10 @@ pub(crate) fn start_live(
             if VOICE_WINDOWS.contains(&label) {
                 return crate::voice::config::VoiceConfig::load().enabled;
             }
-            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
+            // Light (app/perf_tier.rs) builds these on first use too, as "on demand" does.
+            !FIRST_USE_ONLY.contains(&label)
+                && !initial_config.func.lazy_windows
+                && crate::app::perf_tier::current().builds_pages_up_front()
         })
         .collect();
     // A fresh Lens: the setup is built first and opens at once, full screen, before the take-over
@@ -1052,6 +1061,17 @@ mod tests {
             "lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip",
         ] {
             assert_eq!(reap_wait(label, false), None, "{label} must not be closed by the reaper");
+        }
+    }
+    #[test]
+    fn light_also_closes_the_kept_pages_and_nothing_else() {
+        let ten = Some(Duration::from_secs(600));
+        for label in ["settings", "palette", "widgets", "quicksettings", "launcher", "overview"] {
+            assert_eq!(kept_page_wait(label, ten), ten, "{label} closes on Light");
+            assert_eq!(kept_page_wait(label, None), None, "{label} stays on Balanced and Full");
+        }
+        for label in ["dock", "topbar", "notifications", "desktopfolder", "wallpaper", "lensmenu", "magicstart", "snip"] {
+            assert_eq!(kept_page_wait(label, ten), None, "{label} is never closed for the tier");
         }
     }
 }

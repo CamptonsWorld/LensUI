@@ -68,7 +68,7 @@
   "categories": {
     "AI access": 18,
     "Alt+drag": 6,
-    "Behaviour": 23,
+    "Behaviour": 25,
     "Camera gestures": 11,
     "Clipboard": 10,
     "Command & Shelf": 1,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 283,
+  "count": 285,
   "entries": [
     {
       "capability": "change_settings",
@@ -1766,6 +1766,28 @@
     {
       "capability": "change_settings",
       "category": "Behaviour",
+      "default": "auto",
+      "description": "How much Lens may use on this PC: Auto (picked from memory and processor threads), Light (fewest pages, the backdrop at 15 fps and resting after 2 idle minutes), Balanced or Full. Applies after restarting Lens.",
+      "example": "{\"args\":{\"changes\":{\"func.perfTier\":\"light\"}},\"tool\":\"lens_set\"}",
+      "label": "Performance",
+      "path": "func.perfTier",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "auto",
+          "light",
+          "balanced",
+          "full"
+        ],
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Behaviour",
       "default": "normal",
       "description": "How long Quick Settings and Settings on the Dock wait before closing when the pointer leaves.",
       "example": "{\"args\":{\"changes\":{\"func.popoutCloseDelay\":\"short\"}},\"tool\":\"lens_set\"}",
@@ -1794,6 +1816,21 @@
       "path": "func.runOnStartup",
       "reversible": true,
       "risk": "confirm",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Behaviour",
+      "default": true,
+      "description": "Lens's own pages share one renderer process, which saves memory. Turn off to give each page its own. Applies after restarting Lens.",
+      "example": "{\"args\":{\"changes\":{\"func.sharePages\":false}},\"tool\":\"lens_set\"}",
+      "label": "Lens pages share one engine",
+      "path": "func.sharePages",
+      "reversible": true,
+      "risk": "low",
       "schema": {
         "type": "boolean"
       },

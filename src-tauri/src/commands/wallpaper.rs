@@ -228,8 +228,11 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
 /// (the main screen) or "wallpaper-<key>" (another screen); none = the settings as saved (cards).
 #[tauri::command]
 pub(crate) fn get_wallpaper_state_cmd(app: AppHandle, label: Option<String>) -> win_wallpaper::WallpaperState {
-    let base = win_wallpaper::current_state();
+    let mut base = win_wallpaper::current_state();
     let Some(label) = label else { return base };
+    // A wallpaper window draws at most the tier's frame rate (app/perf_tier.rs); the cards (no
+    // label) see the setting as saved.
+    base.settings.fps = win_wallpaper::capped_fps(base.settings.fps, crate::app::perf_tier::current().backdrop_fps_cap());
     let all = screens(&app);
     let rects: Vec<_> = all.iter().map(|s| s.1).collect();
     let me = if label == "wallpaper" {

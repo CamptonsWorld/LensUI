@@ -1787,6 +1787,45 @@
    "source": "src/components/ShortcutsCard.tsx"
   },
   {
+   "id": "card.system.performancecard",
+   "kind": "card",
+   "title": "Performance",
+   "text": "Applies after restarting Lens. Performance · Lens pages share one engine. Performance",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Windows integration & shortcuts",
+    "Performance"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "card": "PerformanceCard",
+    "label": "Performance"
+   },
+   "source": "src/components/PerformanceCard.tsx"
+  },
+  {
+   "id": "setting.system.performancecard.lens-pages-share-one-engine",
+   "kind": "setting",
+   "title": "Lens pages share one engine",
+   "text": "Uses much less memory: the Dock, Top Bar and every Lens panel run in one web engine instead of one each. Turn off if a Lens panel misbehaves. Applies after restarting Lens.",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Windows integration & shortcuts",
+    "Performance",
+    "Lens pages share one engine"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "card": "PerformanceCard",
+    "label": "Lens pages share one engine"
+   },
+   "source": "src/components/PerformanceCard.tsx"
+  },
+  {
    "id": "card.system.shellkeyscard",
    "kind": "card",
    "title": "Start key & Alt+Tab",
@@ -21904,7 +21943,7 @@
     {
      "n": 3,
      "title": "Let it rest when you can't see it",
-     "text": "Pause when a window fills the screen stops a moving wallpaper while an app covers it, and Pause on battery saves power when you're unplugged. It always rests while Windows battery saver is on.",
+     "text": "Pause when a window fills the screen stops a moving wallpaper while apps cover it (one big window, or a few side by side), and Pause on battery saves power when you're unplugged. It always rests while Windows battery saver is on or the screen is locked, and after a while without input: 2 minutes on Light, 10 on Balanced, never on Full (Settings › Windows & Keys › Performance). Light also runs it at 15 frames a second at most.",
      "show": "settings:theme:Pause when a window fills the screen",
      "target": {
       "surface": "settings",

@@ -5,6 +5,7 @@
 //!
 //! Every feature here is OFF by default and fully reversible (AGENTS.md).
 
+use crate::app::page_share::LensArgs;
 use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::collections::HashMap;
@@ -386,6 +387,7 @@ fn show_playground_idle(app: &AppHandle, show: bool) {
             "playground-idle",
             tauri::WebviewUrl::App("index.html?surface=wallpaper&idle=1".into()),
         )
+        .lens_args()
         .title("Lens Idle")
         .decorations(false)
         .always_on_top(true)

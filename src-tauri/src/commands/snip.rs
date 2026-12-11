@@ -4,6 +4,7 @@
 //! Nothing runs until Lens Snip is turned on (Settings › Theme & Look… › Snip). Every action is one
 //! the user picks: nothing is uploaded, shared or sent on its own.
 
+use crate::app::page_share::LensArgs;
 use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -792,6 +793,7 @@ fn build_overlay_once(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
         OVERLAY,
         WebviewUrl::App("index.html?surface=snip".into()),
     )
+    .lens_args()
     .title("Lens Snip")
     .decorations(false)
     .transparent(true)
@@ -1442,6 +1444,7 @@ fn open_pin(app: &AppHandle, snip: &Snip, img: Img) -> Result<String, String> {
         &label,
         WebviewUrl::App(format!("index.html?surface=snip&view=pin&label={label}").into()),
     )
+    .lens_args()
     .title("Lens Pin")
     .decorations(false)
     .always_on_top(true)
@@ -1725,6 +1728,7 @@ fn open_record_frame(app: &AppHandle, rect: &Rect) {
                 label,
                 WebviewUrl::App(format!("index.html?surface=snip&view={view}").into()),
             )
+            .lens_args()
             .title("Lens Recording")
             .decorations(false)
             .transparent(true)

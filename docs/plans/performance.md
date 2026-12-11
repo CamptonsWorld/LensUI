@@ -411,6 +411,69 @@ each one woke the engine's thread; top-level ones fell through to a full sync. C
 - Next try: keep the wide ranges but return early on the high-volume events that need no sync,
   then check the e2e and the `[Lens Perf] wake-ups` lines in lens.log before and after.
 
+## 0.7.3: the performance release
+
+Targets, sources and the full gap table: the "Lens performance: targets, gap and fix plan" doc
+(2026-12-11). Measured as private working set in Task Manager, lens-ui.exe plus its WebView2
+processes, Lens Browser closed.
+
+| Tier | Memory | CPU at rest | Start |
+| --- | --- | --- | --- |
+| Light | 450 MB or less | 0.5% or less | 5 s or less |
+| Balanced (default) | 700 MB or less | 1% or less | 5 s or less |
+| Full | 1.2 GB or less | 3% animating, 0.5% covered | 5 s or less |
+
+Watcher and other wake-ups: about one a second at rest. These replace the "<900 MB" budget of
+2026-12-10.
+
+**Where 0.7.1 stood on CAMPTOP (2026-12-11, 3 screens, backdrop scene at 30 fps, widgets, Dock
+previews):** 747 MB private, 1,833 MB committed, 25 processes, 17 renderers (942 MB; 6 hidden
+pages 330 MB), GPU process 671 MB and 42% of Lens's CPU, 0.31 cores average. Caption engine 25
+wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
+`Desktop\LensUI-handoff\perf-targets\`.
+
+### Built for 0.7.3
+
+1. **Lens pages share one engine** (`app/page_share.rs`). Every Lens window runs with
+   `--process-per-site`, so pages from `tauri.localhost` share one renderer instead of one each.
+   All Lens webviews share one WebView2 environment and WebView2 refuses a webview whose arguments
+   differ (0x8007139F), so the arguments are decided once in `lib.rs` before the first window:
+   written into every config window, and taken by every window built in code through
+   `.lens_args()`. A source-scan test fails when a new `WebviewWindowBuilder` forgets it. Lens
+   Browser tabs and pop-ups keep their own profile environments. Off with Settings › Windows & Keys
+   "Lens pages share one engine" (`func.sharePages`), in Safe Mode (switch `sharedPages`, checked
+   directly too, since a config saved before 0.7.3 has no key to force), or `LENS_SEPARATE_PAGES=1`.
+   Cost: one renderer runs every page's script and a renderer crash takes every Lens page (the
+   renderer watchdog reloads each one). Hidden pages are suspended already, so they add no script.
+2. **Light, Balanced, Full** (`app/perf_tier.rs`, `func.perfTier`, default "auto"). Auto picks
+   Light on 8 GB or less or 4 threads or fewer, otherwise Balanced; Full is only by choice. Light
+   builds rarely used windows on first use (same as `func.lazy_windows`), closes the six kept
+   pages (Settings, palette, widgets, Quick Settings, launcher, Overview) after 10 minutes hidden,
+   caps the backdrop at 15 fps and rests it after 2 minutes without input. Balanced rests it after
+   10 minutes. Full never rests it for idle. Settings › Windows & Keys shows the row and what Auto picked
+   (`perf_tier_cmd`). Applies at the next start.
+3. **The backdrop rests when nobody can see it** (`win_wallpaper.rs`). Covered now means windows
+   hide at least 95% of the screen between them (`coverage`, Lively's rule; two side-by-side
+   windows count), not only one maximised window. Also rests while the screen is locked (input
+   desktop is not "Default") and after the tier's idle time. Reasons in order: locked, covered,
+   idle, battery saver, battery.
+4. **A quieter watcher** (`app/watcher.rs`). The band near a screen edge that keeps the watcher at
+   full pace is now an eighth of the shorter side (120 px or more) instead of a quarter (240 px or
+   more), so a pointer resting in the middle of a window lets it park. `[Lens Perf] wake-ups`
+   lines now end with what held it awake (`watcher held: busy 12, edge 700`), so the next cut can
+   go where the passes are.
+5. **Buddy budget** (when Lens Buddy lands): 150 MB or less and 2% of a core or less while shown,
+   nothing while hidden. The debug build cost +399 MB and +0.46 cores on 2026-12-11; measure the
+   release build with `measure.ps1` before it ships on by default.
+
+### Still to do
+
+- The caption engine (25 wake-ups a second) and the telemetry widget: next, using the held line.
+- On-demand pages in a second host (a second site, so the always-on pages stay small).
+- Smaller see-through windows (Dock strip), after 0.7.3.
+- Measure before and after on CAMPTOP with `measure.ps1`: memory, renderers, GPU process, wake-ups,
+  Dock ready time, and that the Dock and Top Bar still reveal from every edge on every screen.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see

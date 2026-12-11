@@ -286,6 +286,20 @@ pub fn run() {
     }
 
     let initial_config = config::load_config_for_run();
+    // Lens's pages share renderer processes unless turned off (app/page_share.rs). Decided here,
+    // before the first window: every Lens webview must be built with the same arguments.
+    let mut context = tauri::generate_context!();
+    app::page_share::apply(
+        &mut context,
+        app::page_share::wanted(
+            initial_config.func.share_pages,
+            app::page_share::held_off(),
+            std::env::var(app::page_share::SEPARATE_ENV).ok().as_deref(),
+        ),
+    );
+    // Light, Balanced or Full for this run (app/perf_tier.rs): which pages are built at start
+    // and how hard the backdrop works.
+    app::perf_tier::init(&initial_config.func.perf_tier);
     // Shell Mode is retired (win_shell::SHELL_MODE_RETIRED). An override left behind by an older
     // Lens is removed at every start, Tester mode or not, before it can take over the next sign-in.
     if !running_as_shell && win_shell::get_shell_mode_status().enabled {
@@ -367,6 +381,7 @@ pub fn run() {
         })
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![
+            app::perf_tier::perf_tier_cmd,
             commands::studio::studio_report_draft,
             commands::studio::studio_take_pending,
             commands::control::control_catalogue,
@@ -1344,7 +1359,7 @@ pub fn run() {
             lens_handler(invoke)
         }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Lens")
         .run(|_app_handle, event| {
             if let tauri::RunEvent::Exit = event {

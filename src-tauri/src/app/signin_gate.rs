@@ -88,10 +88,6 @@ fn now_ms() -> u64 {
 #[cfg(windows)]
 fn observe() -> Observation {
     use windows::core::PCWSTR;
-    use windows::Win32::System::StationsAndDesktops::{
-        CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_ACCESS_FLAGS,
-        DESKTOP_CONTROL_FLAGS, UOI_NAME,
-    };
     use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
 
@@ -99,9 +95,24 @@ fn observe() -> Observation {
     let tray = unsafe { FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()) }
         .map(|h| !h.0.is_null())
         .unwrap_or(false);
+    let unlocked = input_desktop_is_default();
+    let shift = unsafe { (GetAsyncKeyState(0x10) as u16 & 0x8000) != 0 };
+    Observation { tray, unlocked, shift }
+}
+
+#[cfg(not(windows))]
+fn observe() -> Observation {
+    Observation { tray: true, unlocked: true, shift: false }
+}
+
+/// The input desktop is the normal one: not the lock screen, UAC or the sign-in screen. Also used
+/// by the wallpaper, which rests while the screen is locked (win_wallpaper.rs).
+#[cfg(windows)]
+pub(crate) fn input_desktop_is_default() -> bool {
+    use windows::Win32::System::StationsAndDesktops::{CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, UOI_NAME};
     // The lock screen, UAC and the sign-in screen are other desktops ("Winlogon"); opening the
     // input desktop fails there or names it differently.
-    let unlocked = unsafe {
+    unsafe {
         match OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_ACCESS_FLAGS(0x0001)) {
             Ok(desk) => {
                 let mut buf = [0u16; 64];
@@ -120,14 +131,7 @@ fn observe() -> Observation {
             }
             Err(_) => false,
         }
-    };
-    let shift = unsafe { (GetAsyncKeyState(0x10) as u16 & 0x8000) != 0 };
-    Observation { tray, unlocked, shift }
-}
-
-#[cfg(not(windows))]
-fn observe() -> Observation {
-    Observation { tray: true, unlocked: true, shift: false }
+    }
 }
 
 #[cfg(test)]

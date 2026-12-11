@@ -393,11 +393,31 @@ pub fn pause_reason_with_saver(
     on_battery: bool,
     battery_saver: bool,
 ) -> Option<&'static str> {
+    pause_reason_at_rest(s, covered, on_battery, battery_saver, false, false)
+}
+
+/// Like `pause_reason_with_saver`, plus the two times nobody can see the wallpaper move: the
+/// screen is locked (or on another secure desktop), and no keyboard or mouse input for the tier's
+/// idle time (app/perf_tier.rs; never on Full). Pure.
+pub fn pause_reason_at_rest(
+    s: &WallpaperSettings,
+    covered: bool,
+    on_battery: bool,
+    battery_saver: bool,
+    locked: bool,
+    idle: bool,
+) -> Option<&'static str> {
     if !s.enabled {
         return None;
     }
+    if locked {
+        return Some("locked");
+    }
     if s.pause_when_covered && covered {
         return Some("covered");
+    }
+    if idle {
+        return Some("idle");
     }
     if battery_saver {
         return Some("battery-saver");
@@ -423,6 +443,38 @@ pub fn covers(win: Rect, area: Rect) -> bool {
         && win.top <= area.top
         && win.right >= area.right
         && win.bottom >= area.bottom
+}
+
+/// A screen counts as covered when windows hide at least this share of it, together (Lively's
+/// rule: two windows side by side cover a screen as well as one maximised window does).
+pub const COVERED_SHARE: f32 = 0.95;
+
+/// Pure: the share (0 to 1) of `area` that `windows` cover between them, sampled at the middle of
+/// each cell of a 32 x 18 grid. Overlapping windows count once.
+pub fn coverage(area: Rect, windows: &[Rect]) -> f32 {
+    const COLS: i32 = 32;
+    const ROWS: i32 = 18;
+    let w = (area.right - area.left).max(0) as i64;
+    let h = (area.bottom - area.top).max(0) as i64;
+    if w == 0 || h == 0 {
+        return 0.0;
+    }
+    let mut hit = 0u32;
+    for row in 0..ROWS {
+        let y = area.top as i64 + (2 * row as i64 + 1) * h / (2 * ROWS as i64);
+        for col in 0..COLS {
+            let x = area.left as i64 + (2 * col as i64 + 1) * w / (2 * COLS as i64);
+            if windows.iter().any(|r| (r.left as i64) <= x && x < r.right as i64 && (r.top as i64) <= y && y < r.bottom as i64) {
+                hit += 1;
+            }
+        }
+    }
+    hit as f32 / (COLS * ROWS) as f32
+}
+
+/// Pure: the frame rate a wallpaper window draws at, under the tier's cap (app/perf_tier.rs).
+pub fn capped_fps(fps: u32, cap: Option<u32>) -> u32 {
+    cap.map_or(fps, |c| fps.min(c))
 }
 
 /// Position of a monitor rect inside a parent window whose top-left is `parent`.
@@ -1059,6 +1111,15 @@ pub fn foreground_cover_rect() -> Option<Rect> {
 /// it or its work area (a maximised window).
 #[cfg(windows)]
 pub fn screen_covered(origin: Option<(i32, i32)>, fg: Rect) -> bool {
+    match screen_rects(origin) {
+        Some((work, full)) => covers(fg, work) || covers(fg, full),
+        None => false,
+    }
+}
+
+/// (work area, whole screen) of the screen whose top-left is `origin` (None: the main screen).
+#[cfg(windows)]
+fn screen_rects(origin: Option<(i32, i32)>) -> Option<(Rect, Rect)> {
     unsafe {
         let (x, y) = origin.unwrap_or((0, 0));
         let mon = ffi::MonitorFromPoint(ffi::POINT { x, y }, ffi::MONITOR_DEFAULTTOPRIMARY);
@@ -1069,10 +1130,18 @@ pub fn screen_covered(origin: Option<(i32, i32)>, fg: Rect) -> bool {
             dwFlags: 0,
         };
         if ffi::GetMonitorInfoW(mon, &mut mi) == 0 {
-            return false;
+            return None;
         }
-        covers(fg, to_rect(mi.rcWork)) || covers(fg, to_rect(mi.rcMonitor))
+        Some((to_rect(mi.rcWork), to_rect(mi.rcMonitor)))
     }
+}
+
+/// True when app windows (not Lens's own, not tool windows, not minimised or cloaked) hide at
+/// least [`COVERED_SHARE`] of that screen's work area between them. `windows` comes from the
+/// window store once per look, for every screen.
+#[cfg(windows)]
+pub fn screen_mostly_covered(origin: Option<(i32, i32)>, windows: &[Rect]) -> bool {
+    !windows.is_empty() && screen_rects(origin).is_some_and(|(work, _)| coverage(work, windows) >= COVERED_SHARE)
 }
 
 /// The screen origin in another screen's wallpaper label ("wallpaper-1920_0", "wallpaper-m1080_0").
@@ -1144,22 +1213,43 @@ where
             }
             let active = s.enabled && is_attached();
             #[cfg(windows)]
-            let (fg, battery, saver) = if active {
+            let (fg, windows, battery, saver) = if active {
                 (
                     if s.pause_when_covered { foreground_cover_rect() } else { None },
+                    // Every app window's rect, read once for all screens (window store, no hooks).
+                    if s.pause_when_covered {
+                        crate::window_store::overlap_rects_live()
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(|(left, top, right, bottom)| Rect { left, top, right, bottom })
+                            .collect::<Vec<_>>()
+                    } else {
+                        Vec::new()
+                    },
                     s.pause_on_battery && on_battery(),
                     battery_saver_on(),
                 )
             } else {
-                (None, false, false)
+                (None, Vec::new(), false, false)
             };
             #[cfg(windows)]
-            let covered_at = |origin: Option<(i32, i32)>| fg.map(|r| screen_covered(origin, r)).unwrap_or(false);
+            let covered_at = |origin: Option<(i32, i32)>| {
+                fg.map(|r| screen_covered(origin, r)).unwrap_or(false) || screen_mostly_covered(origin, &windows)
+            };
             #[cfg(not(windows))]
             let (battery, saver) = (false, false);
             #[cfg(not(windows))]
             let covered_at = |_origin: Option<(i32, i32)>| false;
-            let now = pause_reason_with_saver(s, covered_at(None), battery, saver);
+            // Nobody sees it move: the lock screen, or no input for the tier's idle time.
+            #[cfg(windows)]
+            let locked = active && !crate::app::signin_gate::input_desktop_is_default();
+            #[cfg(not(windows))]
+            let locked = false;
+            let idle = active
+                && crate::app::perf_tier::current()
+                    .backdrop_rests_after_idle()
+                    .is_some_and(|after| crate::win_desktop_input::idle_ms() >= after.as_millis() as u64);
+            let now = pause_reason_at_rest(s, covered_at(None), battery, saver, locked, idle);
             if first || now != last {
                 last = now;
                 on_change(now);
@@ -1168,7 +1258,7 @@ where
             last_screens.retain(|k, _| labels.contains(k));
             for label in labels {
                 let Some(origin) = screen_origin_of_label(&label) else { continue };
-                let r = pause_reason_with_saver(s, covered_at(Some(origin)), battery, saver);
+                let r = pause_reason_at_rest(s, covered_at(Some(origin)), battery, saver, locked, idle);
                 if first || last_screens.get(&label) != Some(&r) {
                     last_screens.insert(label.clone(), r);
                     on_screen(&label, r);

@@ -132,6 +132,10 @@ export interface FuncConfig {
   targetMonitor?: string;
   /** Build rarely used windows on first open (takes effect after restart). */
   lazyWindows?: boolean;
+  /** Lens's own pages share one renderer process (applies after restart). On by default. */
+  sharePages?: boolean;
+  /** "auto" | "light" | "balanced" | "full" (applies after restart). */
+  perfTier?: string;
   /** Tap the Win key to open the Lens Launcher. Off by default. */
   winKeyLauncher?: boolean;
   /** Alt+Tab opens Lens Overview. Off by default. */

@@ -275,6 +275,15 @@ pub struct FuncConfig {
     /// opened (saves WebView2 memory). OFF by default; takes effect after restarting Lens.
     #[serde(default)]
     pub lazy_windows: bool,
+    /// Lens's own pages share renderer processes (`--process-per-site`, app/page_share.rs):
+    /// one renderer for every Lens page instead of one each (about 600 MB less on a PC with
+    /// many Lens windows). ON by default; applies after restarting Lens; Safe Mode turns it off.
+    #[serde(default = "default_true")]
+    pub share_pages: bool,
+    /// How much Lens may use on this PC: "auto" (picked from the PC's memory and processor
+    /// threads), "light", "balanced" or "full" (app/perf_tier.rs). Applies after restarting Lens.
+    #[serde(default = "default_perf_tier")]
+    pub perf_tier: String,
     /// Tap the Win key to open the Lens Launcher. OFF by default.
     #[serde(default)]
     pub win_key_launcher: bool,
@@ -346,6 +355,10 @@ pub struct WindowControlsConfig {
     /// buttons (docs/WINDOW_STYLING.md). On by default.
     #[serde(default = "default_true")]
     pub custom_title_bars: bool,
+}
+
+fn default_perf_tier() -> String {
+    "auto".into()
 }
 
 fn default_true() -> bool {
@@ -677,6 +690,8 @@ impl Default for LensConfig {
                 clipboard_history: false,
                 target_monitor: "cursor".into(),
                 lazy_windows: false,
+                share_pages: true,
+                perf_tier: default_perf_tier(),
                 win_key_launcher: false,
                 alt_tab_overview: false,
                 per_monitor_bars: false,

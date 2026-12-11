@@ -63,6 +63,50 @@ pub(crate) fn line(prev: &[(&'static str, u64)], now: &[(&'static str, u64)], se
         .join(", ")
 }
 
+/// Why a watcher pass didn't park (app/watcher.rs, `park_blocker`), in the order it checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Held {
+    /// A mouse button went down or is held.
+    Clicked,
+    /// Something inside the pass is open, moving or waiting out a delay.
+    Busy,
+    /// One of the loop's own delays (reveal, leave, idle, away) is running.
+    Timers,
+    /// The pointer rests near a screen edge.
+    Edge,
+    /// The pointer moved in the last 250 ms.
+    Moving,
+}
+
+const HELD_NAMES: [&str; 5] = ["clicked", "busy", "timers", "edge", "moving"];
+
+static HELD: [AtomicU64; 5] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+/// Counts one watcher pass that couldn't park, and why.
+#[inline]
+pub(crate) fn held(why: Held) {
+    HELD[why as usize].fetch_add(1, Ordering::Relaxed);
+}
+
+/// Pure: " · watcher held: busy 12, edge 700" from two readings (the passes in between), or ""
+/// when every pass in between could park.
+pub(crate) fn held_line(prev: &[u64; 5], now: &[u64; 5]) -> String {
+    let parts: Vec<String> = HELD_NAMES
+        .iter()
+        .zip(prev.iter().zip(now.iter()))
+        .filter_map(|(name, (a, b))| (b > a).then(|| format!("{} {}", name, b - a)))
+        .collect();
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" · watcher held: {}", parts.join(", "))
+    }
+}
+
+fn held_totals() -> [u64; 5] {
+    std::array::from_fn(|i| HELD[i].load(Ordering::Relaxed))
+}
+
 /// Writes one line to lens.log (stderr) and the Tester log at debug level. Called every 60 s.
 pub(crate) fn log_now() {
     static LAST: Mutex<Option<(std::time::Instant, Vec<(&'static str, u64)>)>> = Mutex::new(None);
@@ -72,7 +116,11 @@ pub(crate) fn log_now() {
         Some((at, prev)) => (at.elapsed().as_secs_f64(), prev.clone()),
         None => (0.0, Vec::new()),
     };
-    let text = line(&prev, &now, secs);
+    static LAST_HELD: Mutex<[u64; 5]> = Mutex::new([0; 5]);
+    let held_now = held_totals();
+    let mut held_prev = LAST_HELD.lock().unwrap_or_else(|e| e.into_inner());
+    let text = format!("{}{}", line(&prev, &now, secs), held_line(&held_prev, &held_now));
+    *held_prev = held_now;
     eprintln!("[Lens Perf] wake-ups: {}", text);
     crate::tester::log("debug", "perf", &format!("Wake-ups: {}", text));
     *last = Some((std::time::Instant::now(), now));
@@ -100,6 +148,15 @@ mod tests {
         assert_eq!(NAMES[Counter::IdleWorkers as usize], "idle-workers");
         assert_eq!(NAMES[Counter::StallSupervisor as usize], "stall-supervisor");
         assert_eq!(totals().len(), COUNTS.len());
+    }
+
+    #[test]
+    fn the_held_line_names_only_what_held_the_watcher_since_the_last_line() {
+        assert_eq!(held_line(&[0; 5], &[0; 5]), "");
+        assert_eq!(held_line(&[3, 10, 0, 5, 1], &[3, 22, 0, 705, 1]), " · watcher held: busy 12, edge 700");
+        assert_eq!(held_line(&[0; 5], &[1, 0, 0, 0, 2]), " · watcher held: clicked 1, moving 2");
+        assert_eq!(HELD_NAMES[Held::Edge as usize], "edge");
+        assert_eq!(HELD_NAMES[Held::Moving as usize], "moving");
     }
 
     #[test]

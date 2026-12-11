@@ -10,6 +10,7 @@
 //! two opt-in network actions (currency rates, speed test), which only run when the user presses
 //! their button.
 
+use crate::app::page_share::LensArgs;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -92,6 +93,7 @@ pub(crate) fn open_core_app_at(app: &AppHandle, id: &str, view: Option<&str>, fi
         url.push_str(&url_encode(&f));
     }
     let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
+        .lens_args()
         .title(a.title)
         .inner_size(a.size.0, a.size.1)
         .min_inner_size(560.0, 440.0)
@@ -151,6 +153,7 @@ pub(crate) async fn coreapp_sticky_open(app: AppHandle, note_id: String) -> Resu
         &label,
         WebviewUrl::App(format!("index.html?surface=coreapp&app=sticky&note={}", &label[STICKY_PREFIX.len()..]).into()),
     )
+    .lens_args()
     .title("Lens Sticky")
     .inner_size(260.0, 240.0)
     .min_inner_size(160.0, 120.0)
