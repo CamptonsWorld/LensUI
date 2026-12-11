@@ -1582,3 +1582,31 @@ button.mini, a.mini { cursor: pointer; }
 .cm-grid h3 { margin: 0 0 6px; font-size: 1rem; }
 .cm-grid p { margin: 0; color: var(--fg-2); }
 .cm-cap { margin: 12px 0 0; }
+
+/* ---- features.html: every feature, laid out like Docs ---- */
+.ft-nav a[aria-current] { color: var(--fg); background: rgb(var(--ink) / 0.06); }
+.ft-page { max-width: 78ch; padding-bottom: 64px; }
+.ft-head { padding-bottom: 8px; }
+.ft-head h1 { font-size: clamp(2rem, 4vw, 2.6rem); margin: 0 0 10px; }
+.ft { padding: 40px 0 8px; border-top: 1px solid var(--line); margin-top: 32px; scroll-margin-top: -24px; }
+.ft h2 { margin: 0 0 6px; font-size: 1.5rem; }
+.ft-lede { margin: 0 0 18px; color: var(--fg-2); font-size: 1.06rem; }
+.ft-media { margin: 0 0 18px; }
+.ft-media img { border-radius: 0; }
+.ft ul { padding-left: 1.2em; margin: 0 0 16px; }
+.ft-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.ft-links a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 0.88rem; color: var(--fg-2); background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--line); text-decoration: none; }
+.ft-links a:hover { color: var(--fg); background: rgb(var(--ink) / 0.09); }
+.ft-links .ft-try { color: var(--fg); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-2); }
+.ft-trust { display: grid; gap: 14px; margin: 12px 0 0; }
+.ft-trust div { padding: 14px 16px; border-radius: 12px; background: var(--sunk); }
+.ft-trust dt { font-weight: 600; margin-bottom: 4px; }
+.ft-trust dd { margin: 0; color: var(--fg-2); font-size: 0.94rem; }
+.ft .table-wrap { overflow-x: auto; margin: 12px 0 18px; }
+@media (max-width: 860px) {
+  .ft-nav { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 58px; z-index: 5; margin: 0 -24px; padding: 8px 24px; background: var(--bg); box-shadow: 0 1px 0 var(--line); scrollbar-width: none; }
+  .ft-nav .nav-h { display: none; }
+  .ft-nav a { flex: none; white-space: nowrap; }
+  .ft-layout { gap: 12px; padding-top: 20px; }
+  .ft, .ft-head { scroll-margin-top: 30px; }
+}

@@ -16,10 +16,10 @@ import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_COMMUNITY } from "./lib/layout.mjs";
 import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
-import { home, download } from "./pages.mjs";
+import { home, download, featuresPage } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
-import { FEATURES } from "./content/features.mjs";
+import { FEATURES, TRUST } from "./content/features.mjs";
 import { feedbackPage } from "./content/feedback.mjs";
 import { forumPage, chatPage } from "./content/community.mjs";
 import { buildPage } from "./content/build.mjs";
@@ -269,6 +269,16 @@ writeFileSync(join(site, ".nojekyll"), "");
 
 // Old URLs from the first version of the site point somewhere useful.
 const moved = (to) => `<!DOCTYPE html><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><p><a href="${to}">This page moved.</a></p>`;
-for (const [from, to] of [["features.html", "./#features"], ["try.html", "./#stage"], ["changelog.html", "download.html#releases"]]) write(from, moved(to));
+// Features: its own page, like Docs (ORION, 2026-12-11: "make this go to a new page like docs does, to show everything, clean cut").
+write("features.html", page({
+  title: "Features", desc: "Everything in Lens: the Dock, themes, Backdrop Lab, windows, Lens Command, voice, Lens Magic, Lens Browser, small apps and more.", path: "features.html", scripts: ["js/features.js"],
+  body: featuresPage({
+    features: FEATURES, trust: TRUST,
+    poster: (id) => (!existsSync(join(site, `media/${id}.mp4`)) ? null : existsSync(join(site, `media/poster-${id}.webp`)) ? `media/poster-${id}.webp` : existsSync(join(site, `media/${id}.webp`)) ? `media/${id}.webp` : null),
+    doc: (d) => { const r = refFor(d); return r ? { href: `docs/${r.slug}.html`, title: r.title } : { href: `${REPO}/blob/main/${d}`, title: ({ "docs/THEMES_ROADMAP.md": "Themes roadmap" })[d] ?? (read(d)?.match(/^# (.+)$/m)?.[1] ?? basename(d, ".md")).replace(/[`*]/g, "") }; },
+    lesson: (slug) => { const u = userPages.find((d) => d.slug === slug); return u ? { href: `docs/${u.slug}.html`, title: u.title } : null; },
+  }),
+}));
+for (const [from, to] of [["try.html", "./#stage"], ["changelog.html", "download.html#releases"]]) write(from, moved(to));
 write("vision.html", moved(visionHref));
 console.log(`[site] ${userPages.length + REF.length + 5} pages · ${clips.length} clips · ${packs.length} packs · guide index ${siteEntries.length + featureEntries.length + searchDocs.length} entries · tester notes: ${latestSrc}`);

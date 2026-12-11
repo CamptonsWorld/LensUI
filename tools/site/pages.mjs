@@ -602,3 +602,64 @@ bun run tauri dev</code></pre>
   </div>
 </section>`;
 }
+
+// ---- Features page (features.html): every feature on one page, laid out like Docs ---------------
+/** Where "Try it live" goes on the home page for each feature (a section, or a tour scene). */
+export const FEATURE_TRY = { ai: "byo", dock: "f-dock", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", "backdrop-lab": "f-backdrop", pointers: "stage", command: "scene/everyday", voice: "scene/voice", mobile: "f-mobile", browser: "f-browser", snip: "scene/snip", guide: "stage", "small-apps": "more", apps: "apps", tester: "platforms" };
+const NAV_GROUPS = [["Your desktop", ["dock", "themes", "windows", "living-desktop", "backdrop-lab", "pointers"]], ["Getting things done", ["command", "voice", "ai", "browser", "snip", "mobile"]], ["Apps and help", ["small-apps", "apps", "guide", "tester"]]];
+/**
+ * @param {object} o
+ * @param {Array} o.features   FEATURES (content/features.mjs)
+ * @param {Array} o.trust      TRUST rows
+ * @param {(id: string) => string | null} o.poster   poster file for a clip (media/…) or null when the clip is missing
+ * @param {(doc: string) => {href: string, title: string}} o.doc   where a doc path links to
+ * @param {(lesson: string) => {href: string, title: string} | null} o.lesson
+ */
+export function featuresPage({ features, trust, poster, doc, lesson }) {
+  const byId = Object.fromEntries(features.map((f) => [f.id, f]));
+  const grouped = new Set(NAV_GROUPS.flatMap(([, ids]) => ids));
+  const groups = [...NAV_GROUPS, ...(features.some((f) => !grouped.has(f.id)) ? [["More", features.filter((f) => !grouped.has(f.id)).map((f) => f.id)]] : [])]
+    .map(([h, ids]) => [h, ids.filter((id) => byId[id])]);
+  const nav = `<nav class="doc-nav ft-nav" aria-label="Features">
+  <a href="#top">Overview</a>
+  ${groups.map(([h, ids]) => `<p class="nav-h">${esc(h)}</p>${ids.map((id) => `<a href="#${id}">${esc(byId[id].title)}</a>`).join("")}`).join("\n  ")}
+  <p class="nav-h">Good to know</p><a href="#trust">How Lens behaves</a><a href="#works-on">Works on</a>
+</nav>`;
+  const media = (f) => {
+    const c = f.clips.find((id) => poster(id));
+    if (c) return `<figure class="clip ft-media" data-clip><video preload="none" muted playsinline loop poster="${poster(c)}" aria-label="${esc(f.title)}"><source src="media/${c}.mp4" type="video/mp4"></video><button type="button" class="clip-play" aria-label="Play: ${esc(f.title)}"><span aria-hidden="true">▶</span></button></figure>`;
+    if (f.still) return `<figure class="clip ft-media"><img src="media/${f.still[0]}" alt="${esc(f.still[1] ?? f.title)}" loading="lazy"></figure>`;
+    return "";
+  };
+  const section = (f) => {
+    const links = [`<a class="ft-try" href="./#${FEATURE_TRY[f.id] ?? "stage"}">Try it live</a>`];
+    const l = f.lesson && lesson(f.lesson);
+    if (l) links.push(`<a href="${l.href}">How-to: ${esc(l.title)}</a>`);
+    for (const d of f.docs ?? []) { const r = doc(d); links.push(`<a href="${r.href}">${esc(r.title)}</a>`); }
+    return `<section id="${f.id}" class="ft" aria-labelledby="${f.id}-h">
+  <h2 id="${f.id}-h">${esc(f.title)}</h2>
+  <p class="ft-lede">${esc(f.lede)}</p>
+  ${media(f)}
+  <ul>${f.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+  <p class="ft-links">${links.join("")}</p>
+</section>`;
+  };
+  return `<div class="inner doc-layout ft-layout">${nav}<article class="prose ft-page">
+<header id="top" class="ft-head">
+  <p class="kicker">Features</p>
+  <h1>Everything in Lens.</h1>
+  <p class="ft-lede">Every part of Lens on one page: what it does, a short clip, and where to try it. Everything is off until you turn it on, and every change can be undone.</p>
+</header>
+${groups.flatMap(([, ids]) => ids).map((id) => section(byId[id])).join("\n")}
+<section id="trust" class="ft" aria-labelledby="trust-h">
+  <h2 id="trust-h">How Lens behaves</h2>
+  <dl class="ft-trust">${trust.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl>
+</section>
+<section id="works-on" class="ft" aria-labelledby="wo-h-ft">
+  <h2 id="wo-h-ft">Works on</h2>
+  <p>Expected support, based on the Windows features each part uses. Testing on real machines is ongoing.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Feature</th><th scope="col">Windows 10</th><th scope="col">Windows 11</th></tr></thead><tbody>${WORKS_ON.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="ft-links"><a class="ft-try" href="download.html">Download Lens</a><a href="docs/">Read the docs</a></p>
+</section>
+</article></div>`;
+}
