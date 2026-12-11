@@ -19,7 +19,21 @@ export default defineConfig({
   root,
   // Setup's demos are the real Lens windows (public/setup-live, tools/setup-live/build.mjs): build them
   // when the Lab starts, so the setup it plays shows today's Dock, Top Bar, Browser and Backdrop Lab.
-  plugins: [react(), { name: "setup-live", configureServer() { execFileSync(process.execPath, [join(root, "tools/setup-live/build.mjs")], { stdio: "inherit" }); } }],
+  // In the config step, before Vite lists public/: built any later, the first loads miss the new files.
+  plugins: [
+    react(),
+    {
+      name: "setup-live",
+      config(_, { command }) {
+        if (command !== "serve") return;
+        try {
+          execFileSync(process.execPath, [join(root, "tools/setup-live/build.mjs")], { stdio: "inherit" });
+        } catch {
+          console.warn("[setup-live] build failed: showing the demos from the last build.");
+        }
+      },
+    },
+  ],
   clearScreen: false,
   // Its own cache, so it never fights the dev server Lens Live runs from the same folder.
   cacheDir: join(root, "node_modules/.vite-startup-lab"),
