@@ -334,14 +334,15 @@ pub fn apply(cfg: VoiceConfig, save: bool) -> Result<(), String> {
     if save {
         cfg.save()?;
     }
-    let (enabled_now, was_enabled, app) = {
+    let (enabled_now, was_enabled, app, engine_stale) = {
         let mut v = voice();
         let was = v.cfg.enabled;
+        let stale = engine_settings_changed(&v.cfg, &cfg);
         v.cfg = cfg.clone();
         v.machine.activation = activation_of(&cfg);
         v.machine.style = style_of(&cfg);
         v.vad = audio::Vad::new(cfg.sensitivity);
-        (cfg.enabled, was, v.app.clone())
+        (cfg.enabled, was, v.app.clone(), stale)
     };
     if enabled_now && !was_enabled || enabled_now && voice().machine.phase == Phase::Off {
         feed(Input::Enable);
@@ -351,17 +352,33 @@ pub fn apply(cfg: VoiceConfig, save: bool) -> Result<(), String> {
     if let Some(app) = app {
         register_hotkeys(&app, &cfg);
     }
-    if enabled_now {
-        // Warm the recogniser so the first command is quick.
-        std::thread::spawn(|| {
+    // The recogniser's lock is held while a model loads (up to 20 s) and while an utterance is
+    // recognised, and Settings calls this directly: everything that takes it runs on its own thread.
+    std::thread::spawn(move || {
+        if enabled_now {
+            if engine_stale {
+                // Another program, model, language or thread count: the one that is running was
+                // started with the old ones and would be used until Lens restarted.
+                *engine() = None;
+            }
+            // Warm the recogniser so the first command is quick.
             let _ = ensure_engine();
-        });
-    } else {
-        *engine() = None;
-    }
+        }
+        // Checked after the wait, so a quick off-and-on never leaves it running while voice is off.
+        let mut e = engine();
+        if !voice().cfg.enabled {
+            *e = None;
+        }
+    });
     sync_capture();
     emit_state();
     Ok(())
+}
+
+/// Whether the recogniser has to be started again for the new settings (pure): it is started once
+/// with the program, the model, the language and the thread count, and kept loaded.
+pub(crate) fn engine_settings_changed(old: &VoiceConfig, new: &VoiceConfig) -> bool {
+    old.whisper_server_path != new.whisper_server_path || old.whisper_model_path != new.whisper_model_path || old.language != new.language || old.threads != new.threads
 }
 
 fn register_hotkeys(app: &AppHandle, cfg: &VoiceConfig) {
@@ -1342,20 +1359,33 @@ fn run_tool(tool: &'static str, args: &Value) -> Result<(String, Option<String>)
 
 /// Runs a chain in order; one undo puts all of it back. Stops at the first failure.
 fn run_chain(calls: &[(&'static str, Value)]) -> Result<(String, Option<String>), String> {
-    let mut steps = Vec::new();
-    let mut msgs = Vec::new();
-    for (tool, args) in calls {
-        let (msg, step) = run_tool_raw(tool, args)?;
-        msgs.push(msg);
-        if let Some(s) = step {
-            steps.push(s);
-        }
-    }
+    let (steps, outcome) = chain_steps(calls, run_tool_raw);
     let label = if steps.is_empty() { None } else { Some(if steps.len() == 1 { steps[0].label() } else { format!("Undo all {} changes", steps.len()) }) };
+    // Kept when a later step failed too: what already changed can still be put back with "undo".
     if let Some(l) = label.clone() {
         push_undo(steps, l);
     }
-    Ok((msgs.join(" "), label))
+    outcome.map(|msgs| (msgs.join(" "), label))
+}
+
+/// Runs each step with `run` until one fails. Returns the undo steps of everything that did run
+/// (also when a later step failed) and either every message or the first error.
+pub(crate) fn chain_steps(
+    calls: &[(&'static str, Value)],
+    mut run: impl FnMut(&'static str, &Value) -> Result<(String, Option<undo::Step>), String>,
+) -> (Vec<undo::Step>, Result<Vec<String>, String>) {
+    let mut steps = Vec::new();
+    let mut msgs = Vec::new();
+    for (tool, args) in calls {
+        match run(*tool, args) {
+            Ok((msg, step)) => {
+                msgs.push(msg);
+                steps.extend(step);
+            }
+            Err(e) => return (steps, Err(e)),
+        }
+    }
+    (steps, Ok(msgs))
 }
 
 fn run_undo() -> Result<String, String> {
@@ -1499,14 +1529,21 @@ pub fn shutdown() {
 
 fn tick_loop() {
     let mut last_env = 0u64;
-    let mut off = false;
+    let mut wait = 100;
     loop {
-        // Voice off: nothing to time, so look once a second instead of ten times.
-        std::thread::sleep(Duration::from_millis(if off { 1_000 } else { 100 }));
+        std::thread::sleep(Duration::from_millis(wait));
         let t = now();
-        let enabled = voice().cfg.enabled;
-        off = !enabled;
+        let (enabled, testing) = {
+            let v = voice();
+            (v.cfg.enabled, v.test_mic_until != 0)
+        };
+        wait = tick_wait_ms(enabled, testing);
         if !enabled {
+            // The microphone test in Settings works with voice off, and has to end on its own
+            // then too: it used to keep the microphone open until Settings said stop.
+            if testing {
+                end_mic_test(t);
+            }
             continue;
         }
         feed(Input::Tick);
@@ -1579,17 +1616,37 @@ fn tick_loop() {
         }
 
         // Settings mic test ends on its own.
-        let test_over = {
-            let mut v = voice();
-            let over = v.test_mic_until != 0 && t > v.test_mic_until;
-            if over {
-                v.test_mic_until = 0;
-            }
-            over
-        };
-        if test_over {
-            sync_capture();
+        end_mic_test(t);
+    }
+}
+
+/// How long the ticker sleeps (pure). Voice off and no microphone test: nothing to time, so it
+/// looks once a second instead of ten times.
+pub(crate) fn tick_wait_ms(enabled: bool, testing_mic: bool) -> u64 {
+    if enabled || testing_mic {
+        100
+    } else {
+        1_000
+    }
+}
+
+/// Whether the Settings microphone test has run its time (pure). 0 means no test is running.
+pub(crate) fn mic_test_over(until: u64, now: u64) -> bool {
+    until != 0 && now > until
+}
+
+/// Closes the microphone once the Settings test has run its time.
+fn end_mic_test(t: u64) {
+    let over = {
+        let mut v = voice();
+        let over = mic_test_over(v.test_mic_until, t);
+        if over {
+            v.test_mic_until = 0;
         }
+        over
+    };
+    if over {
+        sync_capture();
     }
 }
 
@@ -1724,6 +1781,55 @@ mod bench {
             fired, total, pct(&mut early_ms, 0.5), pct(&mut early_ms, 0.95), pct(&mut final_ms, 0.5), pct(&mut final_ms, 0.95)
         );
         assert!(early_ms.is_empty() || pct(&mut early_ms, 0.95) < 700.0);
+    }
+}
+
+#[cfg(test)]
+mod upkeep_tests {
+    use super::*;
+
+    #[test]
+    fn a_new_model_or_language_restarts_the_recogniser() {
+        let old = VoiceConfig::default();
+        assert!(!engine_settings_changed(&old, &old.clone()));
+        // Settings that the recogniser never sees leave it loaded.
+        assert!(!engine_settings_changed(&old, &VoiceConfig { enabled: true, sounds: false, sensitivity: 0.9, ..old.clone() }));
+        assert!(engine_settings_changed(&old, &VoiceConfig { whisper_model_path: "C:\\m\\ggml-small.bin".into(), ..old.clone() }));
+        assert!(engine_settings_changed(&old, &VoiceConfig { whisper_server_path: "C:\\w\\whisper-server.exe".into(), ..old.clone() }));
+        assert!(engine_settings_changed(&old, &VoiceConfig { language: "de".into(), ..old.clone() }));
+        assert!(engine_settings_changed(&old, &VoiceConfig { threads: 8, ..old.clone() }));
+    }
+
+    #[test]
+    fn the_microphone_test_ends_with_voice_off_too() {
+        // Voice off and nothing to time: once a second. A running test is timed ten times a
+        // second whether voice is on or not, so it always closes the microphone.
+        assert_eq!(tick_wait_ms(false, false), 1_000);
+        assert_eq!(tick_wait_ms(false, true), 100);
+        assert_eq!(tick_wait_ms(true, false), 100);
+        assert!(!mic_test_over(0, 99_999), "no test running");
+        assert!(!mic_test_over(8_000, 7_999));
+        assert!(mic_test_over(8_000, 8_001));
+    }
+
+    #[test]
+    fn a_chain_that_fails_part_way_can_still_be_undone() {
+        let calls: Vec<(&'static str, Value)> = vec![("set_volume", json!({ "level": 30 })), ("set_dnd", json!({ "enabled": true })), ("set_mute", json!({ "muted": true }))];
+        let mut ran = Vec::new();
+        let (steps, outcome) = chain_steps(&calls, |tool, _| {
+            ran.push(tool);
+            if tool == "set_dnd" {
+                return Err("Windows refused that.".to_string());
+            }
+            Ok((format!("{tool} done."), Some(undo::Step::Tool(tool, Vec::new()))))
+        });
+        assert_eq!(outcome, Err("Windows refused that.".to_string()));
+        assert_eq!(ran, vec!["set_volume", "set_dnd"], "stops at the first failure");
+        assert_eq!(steps, vec![undo::Step::Tool("set_volume", Vec::new())], "the volume change is still on the undo list");
+        // All fine: every message, every undo step, in order.
+        let (steps, outcome) = chain_steps(&calls, |tool, _| Ok((format!("{tool} done."), Some(undo::Step::Tool(tool, Vec::new())))));
+        assert_eq!(outcome.map(|m| m.len()), Ok(3));
+        assert_eq!(steps.len(), 3);
     }
 }
 
