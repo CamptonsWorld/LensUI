@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Bluetooth, ChevronRight, Monitor, Moon, Sun, Volume2, VolumeX, Wifi } from "lucide-react";
 import { PillFillBar } from "../components/PillFillBar";
 import type { BluetoothState, MonitorBrightness, NightLightSchedule, RunningWindow, WifiState } from "../types/generated";
-import { bluetoothTile, displayTile, latestOnly, soundTile, wifiTile } from "./live";
+import { bluetoothTile, displayTile, latestOnly, soundTile, thumbsWanted, wifiTile } from "./live";
 import "./live.css";
 import { oops } from "../ui/oops";
 
@@ -108,7 +108,7 @@ export const NightLightPanel: React.FC<{ enabled: boolean; warmth: number; onTog
           <span className="qsl-night-state">{enabled ? `On · ${warmth}%` : sched?.mode === "custom" ? `Scheduled ${sched.from}–${sched.to}` : "Off"}</span>
           <ChevronRight size={14} className="qsl-chev" />
         </button>
-        <button data-weight="light" type="button" aria-label="Turn Night light on or off" className={`qs-switch amber ${enabled ? "on" : ""}`} onClick={onToggle}>
+        <button data-weight="light" type="button" role="switch" aria-checked={enabled} aria-label="Night light" className={`qs-switch amber ${enabled ? "on" : ""}`} onClick={onToggle}>
           <span className="qs-switch-knob" />
         </button>
       </div>
@@ -204,8 +204,16 @@ export const WindowThumbs: React.FC = () => {
   const shown = (wins ?? []).filter((w) => !w.isMinimized).slice(0, 6);
   const refs = useRef(new Map<number, HTMLButtonElement>());
   const key = shown.map((w) => w.hwnd).join(",");
+  // Shown again with the same windows: the thumbnails were dropped when the flyout hid, so the
+  // effect below has to run again (it used to wait for the window list to change: empty boxes).
+  const [seen, setSeen] = useState(visible);
   useEffect(() => {
-    if (!shown.length) return;
+    const on = () => setSeen(visible());
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  useEffect(() => {
+    if (!thumbsWanted(seen, shown.length)) return;
     const t = window.setTimeout(() => {
       const tiles = shown
         .map((w) => {
@@ -218,15 +226,12 @@ export const WindowThumbs: React.FC = () => {
       const background = getComputedStyle(document.documentElement).getPropertyValue("--lens-pack-base").trim() || "#141418";
       invoke("dock_preview_show_cmd", { tiles, background, surface: "quicksettings" }).catch(() => {});
     }, 260); // after the flyout's entrance glide, so the boxes are where they'll stay
-    const hide = () => document.visibilityState !== "visible" && invoke("dock_preview_hide_cmd").catch(() => {});
-    document.addEventListener("visibilitychange", hide);
     return () => {
       window.clearTimeout(t);
-      document.removeEventListener("visibilitychange", hide);
       invoke("dock_preview_hide_cmd").catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, seen]);
   if (!wins) return null;
   if (!shown.length) return <div className="qsl-note">No open windows.</div>;
   return (
