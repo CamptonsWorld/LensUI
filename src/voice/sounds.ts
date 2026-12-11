@@ -1,14 +1,13 @@
 // Tiny earcons for voice (WebAudio, no files): a rising blip when listening starts, a falling
-// one when it stops, a soft low tone on errors. Off when the user turns sounds off.
-
-let ctx: AudioContext | null = null;
+// one when it stops, a soft low tone on errors. Off when the user turns sounds off. They play
+// through the one shared output (src/ui/sound/output.ts), which is closed when quiet.
+import { output, releaseAfter } from "../ui/sound/output";
 
 function tone(freqs: number[], ms: number, gain = 0.05) {
   try {
-    const AC = (globalThis as unknown as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!AC) return;
-    ctx = ctx ?? new AC();
-    const c = ctx;
+    const out = output();
+    if (!out) return;
+    const c = out.ctx;
     const t0 = c.currentTime;
     const osc = c.createOscillator();
     const g = c.createGain();
@@ -18,9 +17,10 @@ function tone(freqs: number[], ms: number, gain = 0.05) {
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + ms / 1000);
-    osc.connect(g).connect(c.destination);
+    osc.connect(g).connect(out.master);
     osc.start(t0);
     osc.stop(t0 + ms / 1000 + 0.02);
+    releaseAfter(ms + 20);
   } catch {
     /* audio unavailable: stay silent */
   }

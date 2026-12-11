@@ -587,6 +587,15 @@ fn perform(fx: Effect) {
     }
 }
 
+/// Pure: the microphone may open for voice (the settings test aside).
+pub(crate) fn mic_allowed(revealed: bool, quitting: bool) -> bool {
+    revealed && !quitting
+}
+
+fn mic_allowed_now() -> bool {
+    mic_allowed(crate::app::loadguard::revealed(), crate::commands::power::quitting())
+}
+
 /// Starts or stops the microphone to match what the state needs: the wake listener, an
 /// utterance, a spoken yes/no, or the settings mic test. Nothing else keeps the mic open.
 fn sync_capture() {
@@ -594,7 +603,11 @@ fn sync_capture() {
     let t = now();
     let wake = (v.cfg.wants_wake() && !v.machine.is_paused() || v.machine.in_conversation()) && !v.machine.is_muted();
     let answer = v.cfg.enabled && v.cfg.confirm_by_voice && v.machine.expects_answer() && !v.machine.is_muted();
-    let need = v.cfg.enabled && (wake || answer || v.utterance.is_some()) || v.test_mic_until > t;
+    // The microphone opens only once Lens has taken over the desktop and while it is not quitting:
+    // never during start-up, where a Bluetooth headset would switch to its hands-free mode and
+    // Windows could turn other sound down (docs/SAFETY_PROTOCOL.md, segment 4). The settings mic
+    // test is the person's own click on a page they opened, so it may open it at any time.
+    let need = v.cfg.enabled && (wake || answer || v.utterance.is_some()) && mic_allowed_now() || v.test_mic_until > t;
     // After a microphone error, wait before trying again (no tight retry loop).
     let backoff = v.mic_error.is_some() && t.saturating_sub(v.mic_error_at) < 5_000;
     // Another microphone was picked (Settings or the voice setup) while one is open: close it, and
