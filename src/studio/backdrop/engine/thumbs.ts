@@ -95,14 +95,20 @@ export class ThumbnailService {
     if (!this.renderer || document.hidden) return;
     const now = performance.now();
     const secs = (now - this.start) / 1000;
-    // Budget: at most 3 tiles per tick (≈ 36 tiles/s at 160×96).
+    // Budget: at most 3 tiles per tick (≈ 36 tiles/s at 160×96). A tile whose look is still compiling
+    // waits for a later tick instead of stalling the page on it; where looks can't compile in the
+    // background, only one new look compiles per tick.
     let budget = 3;
+    let compiles = this.renderer.compilesInBackground ? Infinity : 1;
     const list = [...this.tiles.values()].filter((t) => t.visible).sort((a, b) => Number(b.hot) - Number(a.hot) || a.drawnAt - b.drawnAt);
     for (const t of list) {
       if (budget <= 0) break;
       const age = now - t.drawnAt;
       const due = t.drawnAt === 0 || (t.hot && !this.reduced) || (!this.reduced && this.idleRefresh && age > 2500);
       if (!due) continue;
+      if (!this.renderer.readyFor(t.state)) {
+        if (this.renderer.compilesInBackground || compiles-- <= 0) continue;
+      }
       this.drawInto(t.canvas, t.state, t.hot ? secs : 3 + t.phase + (this.reduced ? 0 : secs * 0.15));
       t.drawnAt = now;
       budget--;

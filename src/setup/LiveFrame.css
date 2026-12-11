@@ -18,3 +18,21 @@
 }
 .live-frame.is-interactive > iframe { pointer-events: auto; }
 .live-frame.is-shown > iframe { opacity: 1; }
+
+/* Until the demo has painted, a quiet stand-in where it goes (no blank flash, no layout shift):
+   a soft surface with a slow sheen that stops under reduced motion. */
+.live-frame:not(.is-shown)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(100deg, transparent 30%, rgb(var(--lens-ink) / 0.05) 50%, transparent 70%) 0 0 / 250% 100%,
+    rgb(var(--lens-ink) / 0.035);
+  animation: lf-sheen 1.6s var(--lens-ease-out, ease-out) infinite;
+  pointer-events: none;
+}
+@keyframes lf-sheen { from { background-position: 100% 0, 0 0; } to { background-position: -150% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .live-frame:not(.is-shown)::before { animation: none; }
+}
