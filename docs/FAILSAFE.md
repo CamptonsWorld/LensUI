@@ -343,7 +343,10 @@ shown. Writes are whole-file-and-rename, so it is never read half written.
 **The guardian process.** At start-up Lens copies its exe to `lens-guardian-<size>-<time>.exe` in
 the same folder (once per build) and starts it with `--lens-guardian <pid>`. That copy never opens
 a window or a web view; it waits on the Lens process. It is started through a launcher that exits
-at once, so it is not Lens's child: End process tree and `taskkill /T` leave it running. Running
+at once, so it is not Lens's child: End process tree and `taskkill /T` leave it running. When Lens
+runs inside a job that forbids leaving it and ends everything in it when it closes (`cargo run` and
+`tauri dev`, so Lens Live), the launcher has Explorer start the guardian instead, so it is in
+Explorer's job and outlives Lens; guardian.log says when it did. Running
 from a copy means it never holds `lens-ui.exe` open, so the installer, a rebuild and the
 source-folder update can always replace it. If the guardian ends while Lens runs, Lens starts
 another after 2, 5, 15, then every 60 s, and never gives up; it copies the exe again if the copy is

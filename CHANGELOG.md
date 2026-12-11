@@ -16,6 +16,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   the new Lens could take Lens's own auto-hide for yours and keep the taskbar hidden for good.
   Lens now marks the auto-hide it turns on, every way back turns it off, and a PC already caught
   by this is healed once.
+- **The guardian survives Lens Live restarts.** Under `tauri dev` the guardian shared the job that
+  ends Lens on every rebuild, so nothing put Windows back until the next Lens started. Explorer
+  now starts it when that job won't let it go.
 - **The guardian never gives up.** If the process that puts Windows back ends while Lens runs,
   Lens starts another after 2, 5, 15 and then every 60 s, and logs why it ended.
 - **The sign-in repair stays in place.** While Lens has changed anything outside itself, the entry
