@@ -9,7 +9,7 @@
 //!      closed) rather than trusting an unverified file.
 
 use super::sha256::sha256_file;
-use super::{find_on_path, lens_dir, quiet_command};
+use super::{find_on_path, lens_dir, quiet_command, run_with_timeout};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -267,10 +267,25 @@ pub fn download_plan(ids: &[String]) -> DownloadPlan {
     }
 }
 
-/// `curl.exe` (built into Windows 10 1803+) with HTTPS only and a size ceiling.
+/// Longest a download may take before curl gives up, whatever its speed.
+pub const DOWNLOAD_MAX_S: u32 = 3_600;
+/// Unpacking the small whisper.cpp zip takes a second or two; this is the point where it hung.
+const UNPACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// `curl.exe` (built into Windows 10 1803+) with HTTPS only, a size ceiling and its own time
+/// limits: 30 s to connect, stopped after a minute below 1 KB/s (a stalled connection), and an
+/// hour at most, so a download can never wait for good.
 pub fn curl_args(url: &str, out: &Path, max_mb: u32) -> Vec<String> {
     vec![
         "--location".into(),
+        "--connect-timeout".into(),
+        "30".into(),
+        "--speed-limit".into(),
+        "1024".into(),
+        "--speed-time".into(),
+        "60".into(),
+        "--max-time".into(),
+        DOWNLOAD_MAX_S.to_string(),
         "--fail".into(),
         "--silent".into(),
         "--show-error".into(),
@@ -328,14 +343,9 @@ pub fn run_download(ids: &[String], confirmed: bool) -> Result<Vec<String>, Stri
             let tar = find_on_path(&["tar"]).ok_or("tar.exe wasn't found to unpack the zip.")?;
             let out_dir = dest.join(d.id);
             std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-            let ok = quiet_command(&tar)
-                .arg("-xf")
-                .arg(&final_path)
-                .arg("-C")
-                .arg(&out_dir)
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false);
+            let mut unpack = quiet_command(&tar);
+            unpack.arg("-xf").arg(&final_path).arg("-C").arg(&out_dir);
+            let ok = run_with_timeout(unpack, UNPACK_TIMEOUT).map(|s| s.success()).unwrap_or(false);
             if !ok {
                 return Err(format!("Unpacking {} failed.", d.label));
             }
@@ -376,6 +386,10 @@ mod tests {
         let joined = a.join(" ");
         assert!(joined.contains("--proto =https --proto-redir =https"));
         assert!(joined.contains("--max-filesize"));
+        // It can never wait for good: a connect limit, a stall limit and an overall limit.
+        assert!(joined.contains("--connect-timeout 30"));
+        assert!(joined.contains("--speed-limit 1024 --speed-time 60"));
+        assert!(joined.contains(&format!("--max-time {}", DOWNLOAD_MAX_S)));
         assert_eq!(a.last().unwrap(), "https://x.test/f.bin");
         assert_eq!(a[a.len() - 2], "--");
     }

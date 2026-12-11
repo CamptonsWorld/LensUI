@@ -124,6 +124,11 @@ struct Hub {
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
 static SERIAL: AtomicU64 = AtomicU64::new(1);
+/// Which start this is. A listener, a phone's session or the pusher from an earlier start sees
+/// that the number moved on and ends, so it can never serve into a later start's hub.
+static GEN: AtomicU64 = AtomicU64::new(0);
+/// A listener was left waiting on an address this PC no longer has (see `stop`).
+static ORPHAN: AtomicBool = AtomicBool::new(false);
 static HUB: Mutex<Option<Hub>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static NOTE: Mutex<Option<String>> = Mutex::new(None);
@@ -209,15 +214,59 @@ pub fn start(app: &AppHandle, level: &str) -> Result<MobileInfo, String> {
     start_core(level)
 }
 
+/// Whether this start is still the one serving.
+fn current(gen: u64) -> bool {
+    GEN.load(Ordering::SeqCst) == gen
+}
+
+/// Marks start `gen` as over: no hub, not running, and the windows are told. Nothing changes when a
+/// later start has taken over. True when it was this start that ended.
+fn finish(gen: u64) -> bool {
+    if !current(gen) {
+        return false;
+    }
+    if let Ok(mut g) = HUB.lock() {
+        *g = None;
+    }
+    RUNNING.store(false, Ordering::SeqCst);
+    emit_info();
+    true
+}
+
 fn start_core(level: &str) -> Result<MobileInfo, String> {
     if is_running() {
-        return Ok(info());
+        if !STOP.load(Ordering::SeqCst) {
+            return Ok(info());
+        }
+        // Turned off a moment ago and the listener is still closing. Answering with the old state
+        // here used to leave Lens Mobile off while Settings showed it on, so give the listener a
+        // moment, then start again from a clean state either way.
+        for _ in 0..50 {
+            if !is_running() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if is_running() {
+            ORPHAN.store(true, Ordering::SeqCst);
+            finish(GEN.load(Ordering::SeqCst));
+        }
     }
     // The end-to-end test runs where there's no home network: it names an address to use.
     #[cfg(test)]
     let lan_address = || std::env::var("LENS_MOBILE_TEST_ADDR").ok().and_then(|a| a.parse().ok()).or_else(lan_address);
     let local = lan_address().ok_or("This PC isn't on a home network (no private IPv4 address), so Lens Mobile can't start. Connect to Wi-Fi or Ethernet at home and try again.")?;
     let listener = std::net::TcpListener::bind((local, DEFAULT_PORT))
+        .or_else(|e| {
+            // A listener left behind on this address by an earlier start still holds the port:
+            // wake it so it lets go, then try once more (phones remember the port).
+            if !ORPHAN.swap(false, Ordering::SeqCst) {
+                return Err(e);
+            }
+            crate::wake::nudge_listener(std::net::SocketAddr::from((local, DEFAULT_PORT)));
+            std::thread::sleep(Duration::from_millis(100));
+            std::net::TcpListener::bind((local, DEFAULT_PORT))
+        })
         .or_else(|_| std::net::TcpListener::bind((local, 0)))
         .map_err(|_| "Couldn't open a port for Lens Mobile.".to_string())?;
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(DEFAULT_PORT);
@@ -228,29 +277,29 @@ fn start_core(level: &str) -> Result<MobileInfo, String> {
     if let Ok(mut n) = NOTE.lock() {
         *n = None;
     }
+    let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     STOP.store(false, Ordering::SeqCst);
     RUNNING.store(true, Ordering::SeqCst);
-    std::thread::Builder::new()
-        .name("lens-mobile".into())
-        .spawn(move || {
-            while !STOP.load(Ordering::SeqCst) {
-                match listener.accept() {
-                    Ok(_) if STOP.load(Ordering::SeqCst) => break,
-                    Ok((stream, peer)) => {
-                        let ip = peer.ip();
-                        let _ = std::thread::Builder::new().name("lens-mobile-conn".into()).spawn(move || serve(stream, ip));
-                    }
-                    Err(_) => std::thread::sleep(Duration::from_millis(500)),
+    let spawned = std::thread::Builder::new().name("lens-mobile".into()).spawn(move || {
+        while !STOP.load(Ordering::SeqCst) && current(gen) {
+            match listener.accept() {
+                Ok(_) if STOP.load(Ordering::SeqCst) || !current(gen) => break,
+                Ok((stream, peer)) => {
+                    let ip = peer.ip();
+                    let _ = std::thread::Builder::new().name("lens-mobile-conn".into()).spawn(move || serve(stream, ip, gen));
                 }
+                Err(_) => std::thread::sleep(Duration::from_millis(500)),
             }
-            if let Ok(mut g) = HUB.lock() {
-                *g = None;
-            }
-            RUNNING.store(false, Ordering::SeqCst);
-            emit_info();
-        })
-        .map_err(|e| e.to_string())?;
-    std::thread::Builder::new().name("lens-mobile-push".into()).spawn(pusher).ok();
+        }
+        // The port is free before anyone is told it stopped, so turning it on again gets it back.
+        drop(listener);
+        finish(gen);
+    });
+    if let Err(e) = spawned {
+        finish(gen);
+        return Err(e.to_string());
+    }
+    std::thread::Builder::new().name("lens-mobile-push".into()).spawn(move || pusher(gen)).ok();
     emit_info();
     Ok(info())
 }
@@ -258,15 +307,25 @@ fn start_core(level: &str) -> Result<MobileInfo, String> {
 /// Stops serving; every phone is disconnected (their held buttons are released).
 pub fn stop() {
     STOP.store(true, Ordering::SeqCst);
+    let gen = GEN.load(Ordering::SeqCst);
     let addr = hub(|h| {
         for c in &h.conns {
             let _ = c.tx.send(r#"{"t":"bye","text":"Lens Mobile was turned off on your PC"}"#.into());
         }
         std::net::SocketAddr::from((h.local, h.port))
     });
-    if let Some(addr) = addr {
-        crate::wake::nudge_listener(addr);
-    }
+    let Some(addr) = addr else { return };
+    // Wakes the listener out of its blocking accept; it then ends by itself. Off this thread: when
+    // the address is gone the attempt takes its whole second, and Settings calls this directly.
+    std::thread::spawn(move || {
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(1_000)).is_err() {
+            // The PC no longer has that address (the Wi-Fi changed, it slept), so nothing can
+            // reach the listener to wake it. Lens Mobile used to stay "on" and refuse to start
+            // again until Lens restarted; mark it stopped here instead.
+            ORPHAN.store(true, Ordering::SeqCst);
+            finish(gen);
+        }
+    });
 }
 
 /// A new QR code (replaces any waiting one).
@@ -430,7 +489,7 @@ pub fn gate(local: Ipv4Addr, port: u16, peer: IpAddr, h: &Head) -> Result<(), (u
     Ok(())
 }
 
-fn serve(mut stream: TcpStream, peer: IpAddr) {
+fn serve(mut stream: TcpStream, peer: IpAddr, gen: u64) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
@@ -479,7 +538,7 @@ fn serve(mut stream: TcpStream, peer: IpAddr) {
         return;
     }
     let leftover = buf[end + 4..].to_vec();
-    session(stream, peer, device, phone_nonce, leftover);
+    session(stream, peer, device, phone_nonce, leftover, gen);
 }
 
 // ------------------------------------------------------------------------------- a phone's session
@@ -503,7 +562,7 @@ fn pc_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Your PC".into())
 }
 
-fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8; 16], mut buf: Vec<u8>) {
+fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8; 16], mut buf: Vec<u8>, gen: u64) {
     let challenge = match random_bytes32() {
         Ok(b) => {
             let mut c = [0u8; 16];
@@ -548,7 +607,7 @@ fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8
     let mut chunk = [0u8; 8192];
     let hello_deadline = now_ms() + 10_000;
     'outer: loop {
-        if STOP.load(Ordering::SeqCst) {
+        if STOP.load(Ordering::SeqCst) || !current(gen) {
             let _ = link.send(r#"{"t":"bye","text":"Lens Mobile was turned off on your PC"}"#);
             let _ = link.stream.write_all(&ws::close(4002));
             break;
@@ -604,7 +663,7 @@ fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8
                             }
                             last_ctr = ctr as i64;
                             let now = now_ms();
-                            if now - win.0 >= 1000 {
+                            if now.saturating_sub(win.0) >= 1000 {
                                 win = (now, 0);
                             }
                             win.1 += 1;
@@ -651,37 +710,59 @@ fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8
 /// Lets a phone in after its sealed hello: a remembered phone, or the QR code being used now.
 fn admit(serial: u64, device: &str, name: &str, pairing: bool, tx: mpsc::Sender<String>) -> Result<String, &'static str> {
     let out = hub(|h| {
-        if h.conns.len() >= MAX_CONNECTIONS {
-            return Err("full");
+        let r = admit_in(h, serial, device, name, pairing, tx, now_ms(), random_bytes32);
+        if r.is_ok() {
+            let _ = devices::save(&h.store);
         }
-        let now = now_ms();
-        let mut rekey = None;
-        if pairing {
-            // One code, one phone: a second connection that picked up the same code before the
-            // first one finished is refused.
-            if !h.pending.as_ref().is_some_and(|p| token_eq(&p.id, device) && p.expires_ms > now) {
-                return Err("unknown");
-            }
-            // The code is used up the moment a phone proves it has the key, and the phone gets a
-            // new key of its own (inside this sealed welcome), so a photo of the QR code is
-            // worthless from now on.
-            h.pending = None;
-            let fresh = random_bytes32().map_err(|_| "error")?;
-            let hexk: String = fresh.iter().map(|b| format!("{:02x}", b)).collect();
-            rekey = Some(seal::b64url(&fresh));
-            h.store.add(devices::Device { id: device.into(), name: name.into(), key: hexk, added_ms: now, last_seen_ms: now });
-        } else {
-            h.store.seen(device, name, now);
-        }
-        let _ = devices::save(&h.store);
-        h.conns.push(Conn { serial, device: device.into(), name: name.into(), tx });
-        Ok((h.level, rekey))
+        r
     })
     .unwrap_or(Err("off"))?;
     emit_info();
     let apps = apps_json();
     let rekey = out.1.map(|k| format!(r#","rekey":"{}""#, k)).unwrap_or_default();
     Ok(format!(r#"{{"t":"welcome","pc":{},"level":"{}","player":{},"apps":{}{}}}"#, serde_json::to_string(&pc_name()).unwrap_or_default(), out.0.as_str(), serial, apps, rekey))
+}
+
+/// `admit`'s decision, on the hub alone: the caller saves the phones and tells the windows.
+/// `fresh_key` makes the new phone's own key when a QR code is being used.
+#[allow(clippy::too_many_arguments)]
+fn admit_in(
+    h: &mut Hub,
+    serial: u64,
+    device: &str,
+    name: &str,
+    pairing: bool,
+    tx: mpsc::Sender<String>,
+    now: u64,
+    fresh_key: impl FnOnce() -> Result<[u8; 32], String>,
+) -> Result<(Level, Option<String>), &'static str> {
+    if h.conns.len() >= MAX_CONNECTIONS {
+        return Err("full");
+    }
+    let mut rekey = None;
+    if pairing {
+        // One code, one phone: a second connection that picked up the same code before the
+        // first one finished is refused.
+        if !h.pending.as_ref().is_some_and(|p| token_eq(&p.id, device) && p.expires_ms > now) {
+            return Err("unknown");
+        }
+        // The code is used up the moment a phone proves it has the key, and the phone gets a
+        // new key of its own (inside this sealed welcome), so a photo of the QR code is
+        // worthless from now on.
+        h.pending = None;
+        let fresh = fresh_key().map_err(|_| "error")?;
+        let hexk: String = fresh.iter().map(|b| format!("{:02x}", b)).collect();
+        rekey = Some(seal::b64url(&fresh));
+        h.store.add(devices::Device { id: device.into(), name: name.into(), key: hexk, added_ms: now, last_seen_ms: now });
+    } else if h.store.find(device).is_none() {
+        // Removed in Settings after this connection read its key and before its hello arrived:
+        // a removed phone is refused from then on, with no window where it still gets in.
+        return Err("unknown");
+    } else {
+        h.store.seen(device, name, now);
+    }
+    h.conns.push(Conn { serial, device: device.into(), name: name.into(), tx });
+    Ok((h.level, rekey))
 }
 
 fn level() -> Level {
@@ -1173,8 +1254,8 @@ fn push_now(tx: &mpsc::Sender<String>, force: bool) {
 }
 
 /// Every 1.5 s while phones are connected: what's playing, when it changed.
-fn pusher() {
-    while is_running() && !STOP.load(Ordering::SeqCst) {
+fn pusher(gen: u64) {
+    while is_running() && !STOP.load(Ordering::SeqCst) && current(gen) {
         std::thread::sleep(Duration::from_millis(1500));
         let txs: Vec<mpsc::Sender<String>> = hub(|h| h.conns.iter().map(|c| c.tx.clone()).collect()).unwrap_or_default();
         if txs.is_empty() {
@@ -1308,6 +1389,71 @@ mod tests {
 
     fn info_devices_names() -> String {
         info().devices.iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(",")
+    }
+
+    fn test_hub() -> Hub {
+        Hub { local: LOCAL, port: DEFAULT_PORT, pending: None, store: devices::Store::default(), conns: Vec::new(), level: Level::Full, limiter: RateLimiter::default() }
+    }
+
+    fn phone(id: &str) -> devices::Device {
+        devices::Device { id: id.into(), name: "Pixel".into(), key: "ab".repeat(32), added_ms: 1, last_seen_ms: 1 }
+    }
+
+    #[test]
+    fn a_removed_phone_is_refused_even_mid_handshake() {
+        let mut h = test_hub();
+        h.store.add(phone("0123456789abcdef"));
+        let key = || Ok([7u8; 32]);
+        // A remembered phone gets in and its "last seen" moves.
+        let (tx, _rx) = mpsc::channel();
+        assert_eq!(admit_in(&mut h, 1, "0123456789abcdef", "Pixel 9", false, tx, 50, key), Ok((Level::Full, None)));
+        assert_eq!(h.store.find("0123456789abcdef").map(|d| (d.name.as_str(), d.last_seen_ms)), Some(("Pixel 9", 50)));
+        assert_eq!(h.conns.len(), 1);
+        // The person removes it while a second connection of the same phone is between the
+        // challenge and its hello: that connection already holds the key, and is still refused.
+        h.store.remove("0123456789abcdef");
+        h.conns.clear();
+        let (tx, _rx) = mpsc::channel();
+        assert_eq!(admit_in(&mut h, 2, "0123456789abcdef", "Pixel 9", false, tx, 60, key), Err("unknown"));
+        assert!(h.conns.is_empty());
+    }
+
+    #[test]
+    fn a_code_pairs_one_phone_and_the_hub_takes_four() {
+        let mut h = test_hub();
+        h.pending = Some(Pending { id: "feedfacefeedface".into(), key: [1u8; 32], expires_ms: 1_000 });
+        let key = || Ok([7u8; 32]);
+        let (tx, _rx) = mpsc::channel();
+        let (level, rekey) = admit_in(&mut h, 1, "feedfacefeedface", "Phone", true, tx, 10, key).unwrap();
+        assert_eq!(level, Level::Full);
+        assert_eq!(rekey, Some(seal::b64url(&[7u8; 32])), "the phone gets a key of its own");
+        assert!(h.pending.is_none(), "the code is used up");
+        assert_eq!(h.store.find("feedfacefeedface").map(|d| d.key.clone()), Some("07".repeat(32)));
+        // The same code again (a photo of it): refused.
+        let (tx, _rx) = mpsc::channel();
+        assert_eq!(admit_in(&mut h, 2, "feedfacefeedface", "Other", true, tx, 11, key), Err("unknown"));
+        // An expired code: refused.
+        h.pending = Some(Pending { id: "0000000000000001".into(), key: [1u8; 32], expires_ms: 5 });
+        let (tx, _rx) = mpsc::channel();
+        assert_eq!(admit_in(&mut h, 3, "0000000000000001", "Late", true, tx, 11, key), Err("unknown"));
+        // Four phones at most.
+        for i in 0..MAX_CONNECTIONS as u64 {
+            let (tx, _rx) = mpsc::channel();
+            let _ = admit_in(&mut h, 10 + i, "feedfacefeedface", "Phone", false, tx, 12, key);
+        }
+        assert_eq!(h.conns.len(), MAX_CONNECTIONS);
+        let (tx, _rx) = mpsc::channel();
+        assert_eq!(admit_in(&mut h, 99, "feedfacefeedface", "Phone", false, tx, 13, key), Err("full"));
+    }
+
+    #[test]
+    fn an_earlier_start_cannot_end_a_later_one() {
+        // `finish` is what a listener calls when it ends, and what `stop` calls when the address
+        // is gone. Only the start that is serving may mark Lens Mobile as stopped.
+        let now = GEN.load(Ordering::SeqCst);
+        assert!(current(now));
+        assert!(!current(now + 1));
+        assert!(!finish(now + 1), "a start that isn't the current one changes nothing");
     }
 
     #[test]
