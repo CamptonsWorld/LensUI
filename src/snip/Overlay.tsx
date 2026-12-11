@@ -82,7 +82,7 @@ export const Overlay: React.FC = () => {
           if (ok) return;
           // A snip can have finished while this page was still asking: look once more before
           // closing, because closing also drops a waiting snip and hides the window it opened in.
-          const pending = phaseRef.current.kind === "idle" ? await snipTakePending().catch(() => null) : null;
+          const pending = phaseRef.current.kind === "idle" ? (await snipTakePending().catch(quiet)) ?? null : null; // a failed look counts as nothing waiting
           const next = afterNoSession(phaseRef.current.kind, pending);
           if (next.do === "open") openStudio(next.snip, null);
           else if (next.do === "close") close();
