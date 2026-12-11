@@ -341,3 +341,25 @@ export function desktopLineColor(palette: { color: RGB; weight: number }[]): str
   if (!vivid) return "#fafafa";
   return rgbToHex(ensureContrast(vivid, { r: 9, g: 9, b: 11 }, 7));
 }
+
+/**
+ * Runs `read` every `ms`, but only while the page can be seen: a Settings window that is closed
+ * (hidden, not destroyed) or minimised asks for nothing. It reads once when the page comes back,
+ * so what it shows is fresh. Returns the cleanup. `doc` and `timers` are passed in by tests.
+ */
+export function pollWhileVisible(
+  read: () => void,
+  ms: number,
+  doc: Pick<Document, "hidden" | "addEventListener" | "removeEventListener"> = document,
+  timers: { setInterval: (f: () => void, ms: number) => number; clearInterval: (id: number) => void } = window,
+): () => void {
+  const tick = () => {
+    if (!doc.hidden) read();
+  };
+  const id = timers.setInterval(tick, ms);
+  doc.addEventListener("visibilitychange", tick);
+  return () => {
+    timers.clearInterval(id);
+    doc.removeEventListener("visibilitychange", tick);
+  };
+}

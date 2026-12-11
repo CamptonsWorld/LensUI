@@ -9,6 +9,7 @@ import { openExternal } from "../ai/open";
 import { EVENT_REMOTE, music, type DiscordStatus, type EqStatus, type MusicConfig, type RemoteInfo } from "./api";
 import { encodeQr, qrSvg } from "./qr";
 import { remoteLine } from "./remoteText";
+import { pollWhileVisible } from "./model";
 import { defaultLanguage } from "./translate";
 import { setupSteps, type SetupStep } from "./setup";
 import { oops } from "../ui/oops";
@@ -177,9 +178,9 @@ export const MusicDiscordRows: React.FC<{ cfg: MusicConfig; save: Save; off: boo
     if (!cfg.discord) return setStatus(null);
     const read = () => music.discordStatus().then(setStatus).catch(() => {});
     read();
-    // Status text only (not an animation): refreshed every few seconds while the switch is on.
-    const t = window.setInterval(read, 3000);
-    return () => window.clearInterval(t);
+    // Status text only (not an animation): refreshed every few seconds while the switch is on
+    // and Settings can be seen.
+    return pollWhileVisible(read, 3000);
   }, [cfg.discord, cfg.discordAppId]);
   const validId = /^\d{17,20}$/.test(appId.trim());
   return (
@@ -220,10 +221,10 @@ export const MusicRemoteRows: React.FC<{ cfg: MusicConfig; save: Save; off: bool
   useEffect(() => {
     music.remoteStatus().then(setInfo).catch(() => {});
     const un = listen<RemoteInfo>(EVENT_REMOTE, (e) => setInfo(e.payload));
-    // Status text only: refreshed while this page is open (phones paired, the code used up).
-    const t = window.setInterval(() => music.remoteStatus().then(setInfo).catch(() => {}), 2000);
+    // Status text only: refreshed while this page is open and can be seen (phones paired, the code used up).
+    const stop = pollWhileVisible(() => music.remoteStatus().then(setInfo).catch(() => {}), 2000);
     return () => {
-      window.clearInterval(t);
+      stop();
       un.then((f) => f()).catch(() => {});
     };
   }, []);
