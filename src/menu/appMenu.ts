@@ -131,7 +131,7 @@ export async function runRow(row: MenuRow, t: MenuTarget, text: string, deps: { 
       return;
     case "copy":
       restore(t);
-      if (!exec("copy")) await navigator.clipboard?.writeText(text).catch(oops("Couldn't copy that. Try again."));
+      if (!exec("copy")) await navigator.clipboard?.writeText(text).catch(oops("copy that"));
       return;
     case "select_all": {
       const el = restore(t);

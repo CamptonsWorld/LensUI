@@ -186,6 +186,19 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   // Nothing takes the pointer once the row goes away.
   useEffect(() => () => void api.hits([], false), [api]);
 
+  // Escape closes the menu first, then the flyout (DESIGN.md §3.1).
+  const somethingOpen = !!menu || open !== null;
+  useEffect(() => {
+    if (!somethingOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (menu) setMenu(null);
+      else setOpen(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [somethingOpen, menu]);
+
   const toggle = (k: RowKind) => {
     setMenu(null);
     setOpen((cur) => (cur === k ? null : k));

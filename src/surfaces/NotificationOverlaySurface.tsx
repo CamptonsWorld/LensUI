@@ -35,6 +35,16 @@ function runAction(id: string) {
 export const TOAST_MS = 5500;
 export const QUESTION_MS = 20000;
 
+/** Pure: Do not disturb holds back everything but a timer the person set. */
+export function dndBlocks(dnd: boolean, category: string | undefined): boolean {
+  return dnd && category !== "timer";
+}
+
+/** Pure: the overlay window stays while a toast is still on it. */
+export function keepWindowFor(shown: number): boolean {
+  return shown > 0;
+}
+
 function CategoryIcon({ category }: { category: string }) {
   switch (category) {
     case "calendar":
@@ -88,9 +98,15 @@ export const NotificationOverlaySurface: React.FC = () => {
       category?: string;
       actions?: NotificationAction[];
     }>("lens://notification", (e) => {
-      const dnd = localStorage.getItem("lens_dnd") === "1";
-      if (dnd && e.payload.category !== "timer") {
-        void hideSurface("notifications");
+      let dnd = false;
+      try {
+        dnd = localStorage.getItem("lens_dnd") === "1";
+      } catch {
+        // storage blocked: Do not disturb can't be read, so the notification shows
+      }
+      if (dndBlocks(dnd, e.payload.category)) {
+        // A timer's toast may be up (it shows through Do not disturb): it keeps its window.
+        if (!keepWindowFor(shownRef.current.length)) void hideSurface("notifications");
         return;
       }
       const n: LensNotification = {
@@ -104,6 +120,9 @@ export const NotificationOverlaySurface: React.FC = () => {
       };
 
       setItems((prev) => {
+        // A toast pushed out under the pointer gets no mouseleave: forget its hover, or its
+        // "still hovered?" check ticks for good.
+        for (const old of prev.slice(0, -3)) hoveredRef.current.delete(old.id);
         const next = [...prev.slice(-3), n];
         shownRef.current = next;
         return next;

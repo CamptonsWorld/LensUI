@@ -162,12 +162,9 @@ export const TopBarSurface: React.FC = () => {
         setSearchQuery("");
       }
     });
-    // Focus moving into the search palette is normal, so the bar no longer closes itself on blur;
+    // Focus moving into the search palette is normal, so the bar doesn't close itself on blur;
     // the watcher closes it on a click outside the bar and palette, or when neither has focus.
-    const onBlur = () => {};
-    window.addEventListener("blur", onBlur);
     return () => {
-      window.removeEventListener("blur", onBlur);
       unlisten.then((fn) => fn());
       unlistenSearch.then((fn) => fn());
     };
@@ -212,7 +209,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 5px" }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" }).catch(logFail("Top Bar", "switch desktop"))}
       aria-label="Previous desktop"
     >
       <ChevronLeft size={14} strokeWidth={2.3} />
@@ -222,7 +219,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 8px", fontSize: 11.5, fontWeight: 500 }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "overview" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "overview" }).catch(logFail("Top Bar", "show the desktops"))}
       aria-label="Desktops overview"
     >
       <Layers size={13} strokeWidth={2.2} />
@@ -233,7 +230,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 5px" }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" }).catch(logFail("Top Bar", "switch desktop"))}
       aria-label="Next desktop"
     >
       <ChevronRight size={14} strokeWidth={2.3} />
@@ -243,7 +240,7 @@ export const TopBarSurface: React.FC = () => {
       type="button"
       className="topbar-icon-btn"
       style={{ height: 22, padding: "0 5px" }}
-      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" })}
+      onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" }).catch(logFail("Top Bar", "add a desktop"))}
       aria-label="New desktop"
     >
       <Plus size={14} strokeWidth={2.3} />
@@ -425,7 +422,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "notifications", section: "notifications" })
+                invoke("open_quicksettings_tab_cmd", { tab: "notifications", section: "notifications" }).catch(logFail("Top Bar", "open notifications"))
               }
               aria-label="Notifications"
             >
@@ -434,7 +431,7 @@ export const TopBarSurface: React.FC = () => {
 
             <KeyboardTopBarModule />
             <BatteryTopBarModule
-              onClick={() => invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" })}
+              onClick={() => invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" }).catch(logFail("Top Bar", "open Quick settings"))}
             />
 
             <button
@@ -442,7 +439,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "network", section: "network" })
+                invoke("open_quicksettings_tab_cmd", { tab: "network", section: "network" }).catch(logFail("Top Bar", "open Wi-Fi and network"))
               }
               aria-label="Wi-Fi and network"
             >
@@ -454,7 +451,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "audio", section: "audio" })
+                invoke("open_quicksettings_tab_cmd", { tab: "audio", section: "audio" }).catch(logFail("Top Bar", "open the volume mixer"))
               }
               {...volumeHover.props}
               aria-label="Volume and audio mixer"
@@ -467,7 +464,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
               className="topbar-util-icon"
               onClick={() =>
-                invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" })
+                invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" }).catch(logFail("Top Bar", "open Quick settings"))
               }
               {...quickHover.props}
               aria-label="Quick settings"
@@ -481,7 +478,7 @@ export const TopBarSurface: React.FC = () => {
               data-opens="quicksettings"
             className="topbar-clock"
             onClick={() =>
-              invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" })
+              invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" }).catch(logFail("Top Bar", "open the calendar"))
             }
             aria-label={`${dateStr} · ${timeStr}, open calendar and clock`}
           >
