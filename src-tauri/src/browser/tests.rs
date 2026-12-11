@@ -446,7 +446,10 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // 2026-12-09: 292 KB to 307 KB for the Lens orb in YouTube's player controls and its list
     // (site_actions.js, built from DOM nodes because YouTube enforces Trusted Types; docs/plans/youtube-orb.md),
     // then to 310 KB for the right-click menu built without innerHTML (page_agent.js setMarkup; context-menu.md §7).
-    assert!(s.len() < 310_000, "tab script stays small: {}", s.len());
+    // 2026-12-11: 310 KB to 320 KB when release/0.7.2 took in main's Fable sweep wave 1 (Lens's own
+    // markup built node by node, lensDom in page_agent.js, so the menu, Magic and site buttons work on
+    // Trusted Types pages): both sides grew page_agent.js and together they measure 316 KB.
+    assert!(s.len() < 320_000, "tab script stays small: {}", s.len());
 }
 
 #[test]
