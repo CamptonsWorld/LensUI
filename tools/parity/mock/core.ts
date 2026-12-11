@@ -1140,3 +1140,90 @@ if (params.get("surface") === "featuresetup") {
     return null;
   };
 }
+
+// Startup Lab (?lab=<run id>, tools/startup-lab/stage.js): every Lab window is its own page with its
+// own copy of this mock, but real Lens has one backend. So in a Lab run the saved config, the Lens
+// wallpaper settings, Lens Browser's saved settings and Lens Music's settings are shared by all its
+// windows: kept in sessionStorage under the run (a window that opens later starts from them) and sent
+// to the open ones, which fire the same events real Lens does. Setup's Finish then shows on the
+// sample desktop exactly as it would on a real one.
+const labRun = params.get("lab");
+if (labRun) {
+  const key = (k: string) => `lens-lab:${labRun}:${k}`;
+  const load = (k: string) => {
+    try {
+      return JSON.parse(sessionStorage.getItem(key(k)) || "null");
+    } catch {
+      return null;
+    }
+  };
+  const chan = new BroadcastChannel(`lens-lab:${labRun}`);
+  const share = (k: string, v: unknown) => {
+    sessionStorage.setItem(key(k), JSON.stringify(v));
+    chan.postMessage({ k, v });
+  };
+  let wallpaper: any = load("wallpaper");
+  let browserPatch: any = load("browser");
+  let musicCfg: any = load("music");
+  const mergeDeep = (a: any, b: any): any => {
+    if (!b || typeof b !== "object" || Array.isArray(b)) return b;
+    const out = { ...(a ?? {}) };
+    for (const [k, v] of Object.entries(b)) out[k] = v && typeof v === "object" && !Array.isArray(v) ? mergeDeep(out[k], v) : v;
+    return out;
+  };
+  const saved = load("config");
+  if (saved) config = saved;
+  const apply = (k: string, v: any) => {
+    if (k === "config") {
+      config = v;
+      emitLocal("lens://config-updated", config);
+      emitLocal("lens://config-changed", config);
+    } else if (k === "wallpaper") {
+      wallpaper = v;
+      emitLocal("lens://wallpaper-changed", null);
+    } else if (k === "browser") {
+      browserPatch = v;
+      emitLocal("lens://browser/state", handlers.browser_state?.(undefined));
+    } else if (k === "music") musicCfg = v;
+  };
+  chan.onmessage = (e) => apply(e.data.k, e.data.v);
+  const wrap = (cmd: string, after: (a: any, r: any) => void) => {
+    const h = handlers[cmd];
+    if (!h) return;
+    handlers[cmd] = (a: any) => {
+      const r = h(a);
+      after(a, r);
+      return r;
+    };
+  };
+  wrap("save_config_cmd", () => share("config", config));
+  wrap("save_config_patch_cmd", () => share("config", config));
+  wrap("control_apply", () => share("config", config));
+  handlers.set_wallpaper_settings_cmd = (a: any) => {
+    wallpaper = a?.settings ?? null;
+    share("wallpaper", wallpaper);
+    emitLocal("lens://wallpaper-changed", null);
+    return null;
+  };
+  const wpState = handlers.get_wallpaper_state_cmd;
+  handlers.get_wallpaper_state_cmd = (a: any) => {
+    const st = wpState(a);
+    return wallpaper ? { ...st, settings: { ...st.settings, ...wallpaper }, attached: true } : st;
+  };
+  const bState = handlers.browser_state;
+  if (bState) {
+    handlers.browser_state = (a: any) => {
+      const v = bState(a);
+      return browserPatch ? { ...v, state: { ...v.state, settings: mergeDeep(v.state.settings, browserPatch) } } : v;
+    };
+    wrap("browser_settings_patch", (a) => share("browser", (browserPatch = mergeDeep(browserPatch, a?.patch))));
+  }
+  const mGet = handlers.music_config_get;
+  if (mGet) handlers.music_config_get = (a: any) => (musicCfg ? { ...mGet(a), ...musicCfg } : mGet(a));
+  const mSet = handlers.music_config_set;
+  handlers.music_config_set = (a: any) => {
+    musicCfg = a?.config ?? null;
+    share("music", musicCfg);
+    return mSet ? mSet(a) : musicCfg;
+  };
+}

@@ -66,6 +66,8 @@ class Run {
     this.quiet = !!opts.quiet;
     this.slowmo = opts.auto ? 1 : s.slowmo || 1;
     this.t0 = performance.now();
+    // Each run is a fresh PC: its own shared config, wallpaper and settings (sessionStorage by id).
+    this.id = Date.now().toString(36);
     this.dead = false;
     this.frames = {};
     this.readyAt = {};
@@ -113,7 +115,8 @@ class Run {
     f.className = "hidden";
     f.title = name;
     Object.assign(f.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px`, zIndex: rect.z || 1 });
-    f.src = name === "boot" ? "/boot.html" : `./surface.html?surface=${name}&preset=${this.s.preset}${query ? "&" + query : ""}`;
+    // &lab=<run>: this run's windows share one backend (tools/parity/mock/core.ts, Startup Lab block).
+    f.src = name === "boot" ? "/boot.html" : `./surface.html?surface=${name}&preset=${this.s.preset}&lab=${this.id}${query ? "&" + query : ""}`;
     f.dataset.name = name;
     layers.append(f);
     this.frames[name] = f;

@@ -21,7 +21,8 @@ if (!url) {
   await server.listen();
   url = `http://127.0.0.1:${process.env.LENS_LAB_PORT}/tools/startup-lab/`;
 }
-const browser = await chromium.launch();
+// LAB_CHANNEL=msedge: use the installed Edge instead of Playwright's own Chromium.
+const browser = await chromium.launch(process.env.LAB_CHANNEL ? { channel: process.env.LAB_CHANNEL } : {});
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const labErrors = [];
 page.on("pageerror", (e) => labErrors.push(e.message));
@@ -40,9 +41,54 @@ for (const [name, sc, sel] of moments) {
   await page.screenshot({ path: join(shots, `${name}.png`) });
 }
 
+let failed = 0;
+// True to the page: a new person picks something other than the default on the Dock, Colours, Top
+// Bar, position, desktop row, widgets, wallpaper and browser pages, presses Finish, and the sample
+// desktop's own windows must wear exactly that (one backend per run, as in real Lens).
+{
+  await page.evaluate(() => { window.__m = window.lab.playOne({ who: "new", how: "signin", runOnStartup: true, askOnStartup: false, speed: "fast", preset: "obsidian", slowmo: 1 }); });
+  await page.waitForSelector("iframe[title=setup]:not(.hidden)", { timeout: 60000 });
+  await page.waitForTimeout(1200);
+  const sf = page.frames().find((f) => f.url().includes("surface=setup"));
+  const step = async (sel) => { await sf.click(sel); await page.waitForTimeout(500); };
+  await step('[aria-label^="Step 3:"]');
+  await sf.getByRole("radio", { name: /^Islands/ }).click();
+  await step('[data-studio-step="colours"]');
+  await sf.getByRole("group", { name: "Dock" }).getByRole("radio", { name: "Navy" }).click();
+  await sf.getByRole("group", { name: "Top Bar" }).getByRole("radio", { name: "White" }).click();
+  await sf.getByLabel("Top Bar: material").selectOption("liquid");
+  await step('[data-studio-step="topbar"]');
+  await sf.getByRole("radio", { name: "Floating" }).click();
+  await step('[data-studio-step="icons"]');
+  await sf.getByRole("switch", { name: /Tidy my desktop/ }).click();
+  await step('[data-studio-step="widgets"]');
+  await sf.getByRole("switch", { name: /widgets on my desktop/ }).click();
+  await step('[aria-label^="Step 5:"]');
+  await sf.getByRole("radiogroup", { name: "Sidebar" }).getByRole("radio", { name: "On the right" }).click();
+  await sf.getByRole("radiogroup", { name: "Tabs" }).getByRole("radio", { name: "Above the address bar" }).click();
+  const picked = await sf.evaluate(() => window.__lensConfig());
+  await step('[aria-label="Step 10: Done"]');
+  await page.waitForTimeout(1500);
+  await sf.getByRole("button", { name: /^finish/i }).first().click();
+  await page.waitForFunction(() => document.querySelector("iframe[title=dock]:not(.hidden)"), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: join(shots, "true-to-page.png") });
+  const fr = (n) => page.frames().find((f) => f.url().includes(`surface=${n}&`));
+  const dock = await fr("dock").evaluate(() => window.__lensConfig());
+  const top = await fr("topbar").evaluate(() => ({ c: window.__lensConfig(), floating: !!document.querySelector("[class*=float]") }));
+  const bad = [];
+  if (dock.dock.style !== "islands") bad.push(`Dock style ${dock.dock.style}`);
+  if (dock.dock.plateColor !== "#1e3a8a") bad.push(`Dock colour ${dock.dock.plateColor}`);
+  if (top.c.topBar.barColor !== "#f4f4f5") bad.push(`Top Bar colour ${top.c.topBar.barColor}`);
+  if (top.c.topBar.finish !== "liquid") bad.push(`Top Bar material ${top.c.topBar.finish}`);
+  if (top.c.topBar.floating !== true) bad.push("Top Bar not floating");
+  if (picked.theme.preset !== dock.theme.preset && !dock.theme.preset) bad.push("no look saved");
+  console.log(`${bad.length ? "FAIL" : "ok  "} true to the page after Finish ${bad.join("; ")}`);
+  if (bad.length) failed++;
+}
+
 const rows = await page.evaluate(() => window.lab.playAll());
 await page.screenshot({ path: join(shots, "lens-up.png") });
-let failed = 0;
 for (const r of rows) {
   const tag = `${r.who.padEnd(9)} ${r.how.padEnd(8)} run:${r.runOnStartup ? "on " : "off"} ask:${r.askOnStartup ? "on " : "off"} ${r.answer.padEnd(6)}`;
   if (r.bad.length) failed++;

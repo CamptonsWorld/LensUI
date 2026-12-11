@@ -21,6 +21,13 @@ for real: no hooks, keys, tray icon, services or desktop changes.
   (at sign-in or from the shortcut), Start with Windows, Ask before starting, a slow PC and a light
   or dark look. **Check every case** plays all 25 by itself, pressing the buttons, and lists any
   rule that broke.
+- **One backend per run:** each Lens page on the pretend screen is its own window, as in real Lens,
+  and they share one pretend backend for the run (`&lab=<run>`, the Startup Lab block at the end of
+  `tools/parity/mock/core.ts`): the saved config, the Lens wallpaper, Lens Browser's and Lens Music's
+  settings. So what setup's Finish writes is what the sample desktop wears, and **Check every case**
+  also runs a new person through setup with non-default picks and checks the Dock and Top Bar after
+  Finish. The panel names the commit it is playing; starting the Lab closes Lab windows left from an
+  earlier start.
 - **What Lens has done:** a light per thing Lens starts (hooks, keys, tray, services, wallpaper,
   desktop row, Dock and Top Bar) with the time it came on. A light that comes on before the answer
   to "Start Lens?" turns red.
