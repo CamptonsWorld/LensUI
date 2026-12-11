@@ -16,7 +16,7 @@ import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_COMMUNITY } from "./lib/layout.mjs";
 import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
-import { home, download, featuresPage } from "./pages.mjs";
+import { home, download, featuresPage, AGENT_SECTION } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES, TRUST } from "./content/features.mjs";
@@ -190,7 +190,7 @@ const siteEntries = gi.entries.map((e) => {
   return { id: e.id, kind: e.kind, title: e.title, text: (e.text ?? "").slice(0, 480), path: e.path, examples: e.examples, href, doc, clip: clips.some((c) => c.id === clip) ? clip : null };
 });
 // Feature → stage pane (selecting it through the chips) or a home section.
-const ANCHOR = { dock: "docks", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", pointers: "stage", command: "scene/everyday", voice: "scene/voice", browser: "scene/browser-ai", ai: "byo", snip: "scene/snip", guide: "stage", tester: "platforms", mobile: "f-mobile" };
+const ANCHOR = { dock: "docks", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", pointers: "stage", command: "scene/everyday", voice: "scene/voice", browser: "scene/browser-ai", ai: AGENT_SECTION ? "byo" : "f-browser", snip: "scene/snip", guide: "stage", tester: "platforms", mobile: "f-mobile" };
 const featureEntries = FEATURES.map((f) => ({ id: `site.feature.${f.id}`, kind: "card", title: f.title, text: `${f.lede} ${f.bullets.join(" ")}`, path: ["Lens", f.title], href: `#${ANCHOR[f.id] ?? "stage"}`, clip: f.clips.find((id) => clips.some((c) => c.id === id)) ?? null }));
 write("data/guide-index.json", JSON.stringify({ version: 1, source: guideFile, entries: [...featureEntries, ...siteEntries, ...searchDocs.map((d) => ({ ...d, text: d.text.slice(0, 300) }))] }));
 

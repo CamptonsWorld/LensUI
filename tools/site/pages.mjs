@@ -13,6 +13,10 @@ export const HERO_DESK = false;
 // The Magic Mouse section (hold for Magic, drag to grab) is off the home page for now (Campton, 2026-12-01).
 // Set to true to bring it back; the section, its exhibit (js/exhibits.js) and its styles stay.
 export const MAGIC_MOUSE_SECTION = false;
+// The "Say it. Lens does it." section (Bring your own AI: voice card, Lens cursor, approval card) is off the
+// home page (ORION, 2026-12-11: "remove say it lens does it from the site", "the area").
+// Set to true to bring it back; the section, its exhibit (js/exhibits.js) and its styles stay.
+export const AGENT_SECTION = false;
 // Each exhibit plays three steps, slowly and on repeat: [step id, step label, caption].
 /** A tiny real Dock plate wearing a finish or rim: the app's own finishes.css paints it (media/dock-finishes.css). */
 const finChip = (cls, kind = "fin") => `<span class="dw-chip dfp ${cls}${kind === "rim" ? " dw-chip-rim" : ""}" aria-hidden="true"><span class="dfp-plate"><span class="dfp-tile"><span class="dfp-app dfp-app-1"></span></span><span class="dfp-tile"><span class="dfp-app dfp-app-3"></span></span></span></span>`;
@@ -394,7 +398,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
   </div>
 </section>
 
-<section id="byo" class="sec xsec" aria-labelledby="byo-h">
+${AGENT_SECTION ? `<section id="byo" class="sec xsec" aria-labelledby="byo-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Bring your own AI</p><h2 id="byo-h">Say it. Lens does it.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
     <div class="agent-x xmain" data-exhibit="agent">
@@ -414,7 +418,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     </div>
   </div>
 </section>
-
+` : ""}
 <section id="apps" class="sec xsec" aria-labelledby="apps-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.apps}</span>Lens Apps</p><h2 id="apps-h">Free and open-source apps, one click away.</h2><p>Official releases, checked before they install.</p></div>
@@ -628,7 +632,7 @@ bun run tauri dev</code></pre>
 
 // ---- Features page (features.html): every feature on one page, laid out like Docs ---------------
 /** Where "Try it live" goes on the home page for each feature (a section, or a tour scene). */
-export const FEATURE_TRY = { ai: "byo", dock: "f-dock", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", "backdrop-lab": "f-backdrop", pointers: "stage", command: "scene/everyday", voice: "scene/voice", mobile: "f-mobile", browser: "f-browser", snip: "scene/snip", guide: "stage", "small-apps": "more", apps: "apps", tester: "platforms" };
+export const FEATURE_TRY = { ai: AGENT_SECTION ? "byo" : "f-browser", dock: "f-dock", themes: "themes", windows: "scene/tiling", "living-desktop": "scene/backdrops", "backdrop-lab": "f-backdrop", pointers: "stage", command: "scene/everyday", voice: "scene/voice", mobile: "f-mobile", browser: "f-browser", snip: "scene/snip", guide: "stage", "small-apps": "more", apps: "apps", tester: "platforms" };
 const NAV_GROUPS = [["Your desktop", ["dock", "themes", "windows", "living-desktop", "backdrop-lab", "pointers"]], ["Getting things done", ["command", "voice", "ai", "browser", "snip", "mobile"]], ["Apps and help", ["small-apps", "apps", "guide", "tester"]]];
 /**
  * @param {object} o

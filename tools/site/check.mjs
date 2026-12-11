@@ -12,7 +12,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { MAGIC_MOUSE_SECTION } from "./pages.mjs";
+import { MAGIC_MOUSE_SECTION, AGENT_SECTION } from "./pages.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = resolve(here, "../../docs/site");
@@ -359,8 +359,8 @@ async function waitDesk(page, sel = "#lab-desk") {
   // The big hero demo desk is off for now; the page opens on the Dock widget, then the features in order.
   expect(!(await page.$("#desk-host, #stage, #sc-tabs")), "the hero demo desk is hidden");
   const order = await D(() => [...document.querySelectorAll("main > section[id]")].map((x) => x.id).join(","));
-  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,f-magic,f-mobile,themes,f-backdrop,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest", order);
-  else expect(/f-dock,f-browser,f-mobile,themes,f-backdrop,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
+  if (MAGIC_MOUSE_SECTION) expect(new RegExp(`f-dock,f-browser,f-magic,f-mobile,themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest", order);
+  else expect(new RegExp(`f-dock,f-browser,f-mobile,themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order) && !/f-magic/.test(order) && (AGENT_SECTION || !/\bbyo\b/.test(order)), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
   // Header: no shift on scroll, Download appears once the hero's scrolls away.
   const h0 = await page.$eval("#bar", (b) => b.offsetHeight);
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
@@ -610,7 +610,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   // label and one sentence), and each step shows real surfaces.
   {
     const caps = await D(() => [...document.querySelectorAll("[data-exhibit] .xbar")].map((b) => { const c = b.querySelector(".xcap"), cs = getComputedStyle(c), bs = getComputedStyle(b); return { px: parseFloat(cs.fontSize), solid: !/rgba?\(.*,\s*0\)|transparent/.test(bs.backgroundColor), label: !!b.querySelector(".xcap-l")?.textContent.trim(), text: (b.querySelector(".xcap-t")?.textContent ?? "").trim().length }; }));
-    expect(caps.length >= (MAGIC_MOUSE_SECTION ? 2 : 1) && caps.every((c) => c.px >= 16 && c.solid && c.label && c.text > 20), "exhibit captions: ≥16 px on a solid strip, with a step label and a sentence", JSON.stringify(caps));
+    expect(caps.length >= (MAGIC_MOUSE_SECTION ? 1 : 0) + (AGENT_SECTION ? 1 : 0) && caps.every((c) => c.px >= 16 && c.solid && c.label && c.text > 20), "exhibit captions: ≥16 px on a solid strip, with a step label and a sentence", JSON.stringify(caps));
     if (MAGIC_MOUSE_SECTION) {
     const magicH = await D(() => document.querySelector("#f-magic h2")?.textContent + " | " + document.querySelector("#f-magic .kicker")?.textContent);
     expect(/Magic Mouse/.test(magicH) && !/Right-click anything/.test(magicH), "“Right-click anything” is now Magic Mouse", magicH);
@@ -627,6 +627,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     // "Say it. Lens does it.": the voice card hears the command, the Lens cursor opens Lens Browser from the
     // dock and types into it, picks a place, and the booking shows the real approval card. Each ring sits on
     // its real target (measured inside the frame) and follows it while the page scrolls.
+    if (AGENT_SECTION) {
     await page.evaluate(() => document.getElementById("byo").scrollIntoView({ block: "center" }));
     await page.waitForFunction(() => document.querySelector("#byo [data-exhibit]")._xloop && window.lensSite.agentDesk, null, { timeout: 10000 }).catch(() => {});
     const ag = async (k, ok, t = 20000) => { await D((i) => document.querySelector("#byo [data-exhibit]")._xloop.show(i), k); return page.waitForFunction(ok, null, { timeout: t }).then(() => true, () => false); };
@@ -641,6 +642,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(await ag(3, () => { const c = document.querySelector("#byo .ag-card"); return !c.hidden && c.querySelector("iframe")?.contentDocument?.querySelector("[class^='ap-']"); }), "Lens does it, step 4: the booking shows the real approval card");
     expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-now").length === 1), "the four steps light one at a time");
     expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-done").length === 3), "the four steps mark the earlier ones done");
+    }
   }
   // The Theme lab: hover previews, leaving restores, click keeps; no stray focus rings or half-faded windows.
   await page.evaluate(() => document.getElementById("themes").scrollIntoView({ block: "start" }));
@@ -773,15 +775,15 @@ async function waitDesk(page, sel = "#lab-desk") {
       const worn = await D(() => ({ now: window.lensSite.lab.pack?.id, want: window.lensSite.gallery.current.pack }));
       expect(worn.now === worn.want, "after Try scrolls up to the desk, the look stays on (no hover preview from a pick under the resting cursor)", JSON.stringify(worn));
     }
-    for (const id of [...(MAGIC_MOUSE_SECTION ? ["f-magic"] : []), "byo", "f-browser"]) {
+    for (const id of [...(MAGIC_MOUSE_SECTION ? ["f-magic"] : []), ...(AGENT_SECTION ? ["byo"] : []), "f-browser"]) {
       await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: "center" }), id);
       const ok = await page.waitForFunction((i) => { const hs = [...document.querySelectorAll(`#${i} .xf`)]; return hs.length && hs.every((h) => { if (h.closest("[hidden]")) return true; const d = h.querySelector("iframe")?.contentDocument; return h.classList.contains("is-ready") && d && (!h.dataset.marker || d.querySelector(h.dataset.marker)); }); }, id, { timeout: 20000 }).then(() => true, () => false);
       expect(ok, `#${id}: every exhibit frame holds its real surface`);
     }
     if (MAGIC_MOUSE_SECTION) expect((await page.locator("#mx .xdots i").count()) === 3 && !!(await page.$("#mx [data-xpause]")), "the Magic Mouse exhibit loops three steps, with Pause");
     // Agentic desktop: the action trail, one step waiting for an OK, the real desk and the real card.
-    expect((await page.locator("#byo .ag-plan > li").count()) === 4 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
-    expect(!!(await page.$("#byo #agent-desk .lx-dock")) && (await page.locator("#byo .ag-card .xf").count()) === 1, "the agent exhibit is a real desk and the real approval card");
+    if (AGENT_SECTION) expect((await page.locator("#byo .ag-plan > li").count()) === 4 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
+    if (AGENT_SECTION) expect(!!(await page.$("#byo #agent-desk .lx-dock")) && (await page.locator("#byo .ag-card .xf").count()) === 1, "the agent exhibit is a real desk and the real approval card");
     expect(!(await D(() => /asks first|AI that asks/i.test([...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent).join(" ")))), "“asks first” is not a headline");
     // Lens Browser: the real browser with Lens home on (tiles, tabs, folders and chats in the sidebar, Lens
     // chat in the middle, no right pane), opening on the new tab page. "Take the tour" rings one real part at a
