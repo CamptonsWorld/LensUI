@@ -41,6 +41,19 @@ interface Props {
 
 const HINT_KEY = "lens.backdrop.handleHint";
 
+/**
+ * Lets a renderer go. Its GPU context is given back once its canvas has left the page; while the
+ * canvas is still there (React re-running effects in development) the context is kept, because a
+ * canvas whose context was given back can't draw again.
+ */
+export function retire(r: BackdropRenderer | null, later: (fn: () => void) => void = (fn) => void window.setTimeout(fn, 0)): void {
+  if (!r) return;
+  r.dispose({ keepContext: true });
+  later(() => {
+    if (!(r.canvas as HTMLCanvasElement).isConnected) r.release();
+  });
+}
+
 export const LiveCanvas: React.FC<Props> = ({
   state,
   compare,
@@ -105,15 +118,19 @@ export const LiveCanvas: React.FC<Props> = ({
       onFailed?.();
     }
     return () => {
-      rA.current?.dispose();
+      retire(rA.current);
       rA.current = null;
+      // The compare canvas too: it was only let go when compare was switched off, so closing the
+      // Lab with A/B on left its GPU context behind.
+      retire(rB.current);
+      rB.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!compare || !cB.current) {
-      rB.current?.dispose();
+      retire(rB.current);
       rB.current = null;
       return;
     }
