@@ -12,6 +12,23 @@ up and migrates `%APPDATA%\LensUI` where it can.
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
 ### Fixed
+- **Your taskbar comes back out of auto-hide after a crash.** When Lens died and started again,
+  the new Lens could take Lens's own auto-hide for yours and keep the taskbar hidden for good.
+  Lens now marks the auto-hide it turns on, every way back turns it off, and a PC already caught
+  by this is healed once.
+- **The guardian never gives up.** If the process that puts Windows back ends while Lens runs,
+  Lens starts another after 2, 5, 15 and then every 60 s, and logs why it ended.
+- **The sign-in repair stays in place.** While Lens has changed anything outside itself, the entry
+  that puts Windows back at the next sign-in is checked every 15 s and written again if removed.
+- **A frozen Lens steps out of the way.** After 3 s without an answer, every Lens window is hidden
+  from view until Lens answers again.
+- **Helper programs end with Lens.** whisper, ffmpeg, yt-dlp and the other programs Lens starts
+  for its work end when Lens ends, however it ends. Apps you open from Lens keep running.
+- **No click or stuck headset when Lens quits.** Lens's sounds close their audio output shortly
+  after they play and fade out first on Quit; Voice stops before the windows go, and the
+  microphone never opens before Lens is on screen.
+- **Scripts ask Lens to quit before forcing it.** The launch, build and live scripts, and the
+  test suites, no longer end the Lens you are using by force.
 - Docks on other displays no longer repeat theme switches, Magic jobs or file opens.
 - Files you drop open only from the Dock they land on, and running apps that aren't pinned can be reordered again.
 - A snip closes when a display changes, and each snip opens a fresh editor.
@@ -28,6 +45,16 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - The cleaner checks where a file really is before removing it, and never removes a folder that holds a protected one.
 - Leftover folders after an uninstall are never a shared Windows folder.
 - Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
+
+### Added
+- **Give Windows back.** A Start menu link (and `lens-ui.exe --give-windows-back`) that closes
+  Lens and puts back your taskbar, desktop icons and wallpaper. **Lens in Safe Mode** sits beside
+  it. Remove all Lens changes takes both away.
+- **`lens-ui.exe --quit`** asks a running Lens to quit cleanly, for scripts.
+- **Why Lens ended.** Every exit is recorded in `%APPDATA%\LensUI\crashes\exits.log`, and a
+  frozen Lens you choose to close leaves a crash dump there first.
+- **docs/SAFETY_PROTOCOL.md**: the six safety segments, the start and quit order, and what
+  happens however Lens ends.
 
 ### Removed
 - **Lens Arcade is hidden for now.** Settings › Lens Mobile, Lens Apps' Games, the setup, the

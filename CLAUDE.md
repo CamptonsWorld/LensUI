@@ -14,6 +14,7 @@ The living docs, in the order they win a conflict:
 | [`docs/VOICE_AND_STYLE.md`](docs/VOICE_AND_STYLE.md) | How Lens sounds and the style every page keeps. |
 | [`CAMPTON_PHILOSOPHY.md`](CAMPTON_PHILOSOPHY.md) | Campton's philosophy and workflow across all their products, including the study plan rule. |
 | [`LENS_FOR_AGENTS.md`](LENS_FOR_AGENTS.md) | Everything Lens does, written for agents. Lens Magic and MCP clients guide people from it. |
+| [`docs/SAFETY_PROTOCOL.md`](docs/SAFETY_PROTOCOL.md) | The six safety segments: what each part owns, the start and quit order, and what happens however Lens ends. With [`docs/FAILSAFE.md`](docs/FAILSAFE.md) it decides any change to start-up, Quit or the guardian. |
 | [`docs/brain/`](docs/brain/README.md) | The fastest way to understand `main`: architecture, features, bugs, flows, scope. [`docs/brain/DOCS.md`](docs/brain/DOCS.md) maps every doc in the repo and says which are living, reference or history. |
 
 When two docs disagree, fix the lower one in the same PR.
