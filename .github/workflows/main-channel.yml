@@ -162,6 +162,7 @@ jobs:
         env:
           LENS_EXE: src-tauri/target/release/lens-ui.exe
           LENS_SAFE_MODE_CHOICE: normal
+          STARTUP_FRESH: "1"
         run: node tests/e2e/startup.mjs
 
       # The full gate: a nightly run reaches this job only after robustness passed on this commit
