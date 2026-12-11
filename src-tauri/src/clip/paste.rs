@@ -134,6 +134,18 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     Some(decode_entities(&rest[..end]))
 }
 
+/// A link address that runs script when followed, however it is spelt: browsers ignore case,
+/// spaces and control characters in the scheme, and read character references there too.
+fn runs_script(href: &str) -> bool {
+    let h = href.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect::<String>().to_ascii_lowercase();
+    // Not split at '#': a character reference such as `&#9;` can sit inside the scheme.
+    let head = h.split(['/', '?']).next().unwrap_or("");
+    match head.split_once(':') {
+        Some((scheme, _)) => matches!(scheme, "javascript" | "vbscript" | "data") || scheme.contains('&'),
+        None => false,
+    }
+}
+
 /// A small, forgiving HTML → Markdown converter for clipboard fragments: headings, bold, italic,
 /// code, links, images, lists, line breaks, paragraphs, blockquotes. Scripts and styles are dropped.
 pub fn html_to_markdown(html: &str) -> String {
@@ -273,7 +285,7 @@ pub fn html_to_markdown(html: &str) -> String {
                             out.push_str(&format!("]({href})"));
                         }
                     } else {
-                        let href = attr(tag, "href").filter(|h| !h.starts_with("javascript:"));
+                        let href = attr(tag, "href").filter(|h| !runs_script(h));
                         if href.is_some() {
                             out.push('[');
                         }
@@ -351,6 +363,19 @@ mod tests {
         assert!(md.starts_with("## Title\n\nSome **bold** and *soft* text with [a link](https://x.dev/a?b=1&c=2)."), "{md}");
         assert!(md.contains("- one\n- two"), "{md}");
         assert!(md.contains("1. first\n2. second"), "{md}");
+    }
+
+    #[test]
+    fn a_link_that_runs_script_is_pasted_as_plain_text_however_it_is_spelt() {
+        for href in ["javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "java&#9;script:alert(1)", "VBScript:x", "data:text/html,hi"] {
+            let md = html_to_markdown(&format!("<p>see <a href=\"{href}\">this page</a> now</p>"));
+            assert_eq!(md, "see this page now", "{href}");
+        }
+        // Ordinary addresses stay links, also ones with ':' or '&' after the start.
+        for href in ["https://x.dev/a?b=1&amp;c=2", "mailto:a@b.co", "obsidian://open?vault=a&amp;file=b", "page?a=1&amp;t=10:30", "#top", "/docs/a:b"] {
+            let md = html_to_markdown(&format!("<a href=\"{href}\">link</a>"));
+            assert!(md.starts_with("[link]("), "{href}: {md}");
+        }
     }
 
     #[test]

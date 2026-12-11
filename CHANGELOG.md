@@ -12,6 +12,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
   are no longer published. The code stays: building the site with `LENS_SITE_COMMUNITY=1` brings both back.
 
 ### Fixed
+- Docks on other displays no longer repeat theme switches, Magic jobs or file opens.
+- Files you drop open only from the Dock they land on, and running apps that aren't pinned can be reordered again.
+- A snip closes when a display changes, and each snip opens a fresh editor.
+- Clipboard history loads without slowing start, and links that run script paste as plain text.
+- Lens Magic checks with you before sending to the cloud when privacy is set to ask each time, and checks the pages it reads.
+- The word-learning card shows on YouTube and Gmail.
+- Page notes keep what you type.
 - Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
 
 ## [0.7.1] - 2026-12-10

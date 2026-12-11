@@ -330,16 +330,24 @@ impl ClipHistory {
     }
 }
 
-pub fn view_of(i: &ClipItem) -> ClipView {
-    let flat: String = i.text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut preview: String = flat.chars().take(PREVIEW_CHARS).collect();
-    if flat.chars().count() > PREVIEW_CHARS {
+/// The start of `text` on one line (every run of whitespace becomes one space), cut at
+/// [`PREVIEW_CHARS`] with an ellipsis. It reads only as far as the preview goes: the list is
+/// rebuilt on every clipboard change, for up to thousands of clips of up to megabytes each, in
+/// commands that run on Lens's main thread.
+fn preview_of(text: &str) -> String {
+    let mut flat = text.split_whitespace().enumerate().flat_map(|(n, word)| (n > 0).then_some(' ').into_iter().chain(word.chars()));
+    let mut preview: String = flat.by_ref().take(PREVIEW_CHARS).collect();
+    if flat.next().is_some() {
         preview.push('…');
     }
+    preview
+}
+
+pub fn view_of(i: &ClipItem) -> ClipView {
     ClipView {
         id: i.id,
         kind: i.kind,
-        preview,
+        preview: preview_of(&i.text),
         chars: i.text.chars().count(),
         has_html: i.html.is_some(),
         file_count: i.files.len(),
@@ -364,6 +372,39 @@ mod tests {
 
     fn text(t: &str) -> Capture {
         Capture { text: Some(t.into()), ..Default::default() }
+    }
+
+    /// The preview as it was first written: flatten the whole text, then cut it.
+    fn preview_the_long_way(text: &str) -> String {
+        let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut preview: String = flat.chars().take(PREVIEW_CHARS).collect();
+        if flat.chars().count() > PREVIEW_CHARS {
+            preview.push('…');
+        }
+        preview
+    }
+
+    #[test]
+    fn the_preview_reads_only_its_start_and_says_the_same() {
+        let exactly = "a".repeat(PREVIEW_CHARS);
+        let cases = [
+            String::new(),
+            "   \n\t ".into(),
+            "one  two\n\nthree\t four ".into(),
+            exactly.clone(),
+            format!("{exactly}b"),
+            format!("{exactly} b"),
+            format!("{exactly}   "),
+            format!("{} é", "ab ".repeat(79)),
+            "né ü — 日本語 ".repeat(40),
+            "word ".repeat(2000),
+        ];
+        for c in &cases {
+            assert_eq!(preview_of(c), preview_the_long_way(c), "{:?}", c.chars().take(40).collect::<String>());
+        }
+        assert_eq!(preview_of(&exactly), exactly, "exactly as long as the preview: no ellipsis");
+        assert!(preview_of(&format!("{exactly} b")).ends_with('…'));
+        assert_eq!(preview_of("one  two\n\nthree"), "one two three");
     }
 
     #[test]

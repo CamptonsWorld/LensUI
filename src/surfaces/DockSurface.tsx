@@ -52,7 +52,7 @@ import { menuIconSize, pickMenuIconSize } from "../dock/advanced";
 import { DockAppItem } from "../dock/DockAppItem";
 import { DockFindChip } from "../dock/DockFindChip";
 import { DockNotice } from "../dock/DockNotice";
-import { hidingDockClosesSettings, MAIN_DOCK_LABEL, settingsHostedBy } from "../dock/settingsOwner";
+import { hidingDockClosesSettings, isMainDock, MAIN_DOCK_LABEL, settingsHostedBy } from "../dock/settingsOwner";
 import { DockContextMenu } from "../dock/DockContextMenu";
 import { DockHoverCard, type DockCardMode } from "../dock/DockHoverCard";
 import { AIM_WINDOW_MS, HOVER_CLOSE_MS, activationTarget, aimingAtCard, hoverOpenDelay, type PointerSample } from "../dock/hoverIntent";
@@ -75,6 +75,8 @@ import {
   notifBadgeFor,
   orderGroups,
   prefersReducedMotion,
+  reorderUnpinned,
+  unpinnedItemKey,
   type DockContextMenu as DockMenuState,
   type DockExtras,
   type DockFilterTab,
@@ -97,6 +99,17 @@ const DockMusicCard = lazy(() => loadMusicCard().then((m) => ({ default: m.DockM
 export const DockSurface: React.FC = () => {
   const { config, updateConfig } = useLensState();
   const painted = useAfterFirstPaint();
+  // This page's window: the main Dock ("dock") or another display's own Dock (dock-<x>_<y>).
+  const [myLabel] = useState(() => {
+    try {
+      return getCurrentWindow().label;
+    } catch {
+      return MAIN_DOCK_LABEL;
+    }
+  });
+  // Every display's Dock runs this page. Jobs that must happen once (the theme schedule, the MCP
+  // and Lens Magic bridges, telling voice the Dock shows it) belong to the main Dock alone.
+  const mainDock = isMainDock(myLabel);
   // Ask in the Dock's search field and suggested apps (off until AI is turned on). The Dock has
   // no Lens Magic button of its own (DESIGN.md §3.8).
   const aiOn = !!config?.ai?.enabled;
@@ -110,8 +123,8 @@ export const DockSurface: React.FC = () => {
   }, [painted, aiOn]);
   const [askPrompt, setAskPrompt] = useState<string | null>(null);
   const [askCtx, setAskCtx] = useState<AiContext | undefined>(undefined);
-  // Day/night theme schedule runs from the Dock only, so exactly one window applies it.
-  useThemeSchedule(config, updateConfig, true);
+  // Day/night theme schedule runs from the main Dock only, so exactly one window applies it.
+  useThemeSchedule(config, updateConfig, mainDock);
   const runningWindows = useRunningWindows(900);
   // Lens Browser is a Lens window, so it never shows in runningWindows: its pin asks the browser.
   const browserOpen = useBrowserOpen();
@@ -120,7 +133,7 @@ export const DockSurface: React.FC = () => {
   const [pinnedIcons, setPinnedIcons] = useState<Record<string, string | null>>({});
   const [dockVisible, setDockVisible] = useState(true);
   // Voice: the Dock becomes the voice module while you talk (docs/VOICE.md).
-  const voiceDock = useVoiceDock(dockVisible);
+  const voiceDock = useVoiceDock(dockVisible, mainDock);
   const musicMini = useMiniPlacement();
   const [dockSearchOpen, setDockSearchOpen] = useState(false);
   const [dockSearchClosing, setDockSearchClosing] = useState(false);
@@ -144,13 +157,6 @@ export const DockSurface: React.FC = () => {
   // With a Dock on every display, Settings opens on the display it was invoked from and belongs
   // to that display's Dock (lens://settings-host). Only that Dock lights its gear, joins Settings
   // and may close it; the others carry on as if Settings were shut (src/dock/settingsOwner.ts).
-  const [myLabel] = useState(() => {
-    try {
-      return getCurrentWindow().label;
-    } catch {
-      return MAIN_DOCK_LABEL;
-    }
-  });
   const [settingsHost, setSettingsHost] = useState(MAIN_DOCK_LABEL);
   const settingsHere = settingsHostedBy(myLabel, settingsHost, settingsOpen);
   // The Dock stays joined to Settings until Settings has folded back into it (--lens-dur-close):
@@ -187,6 +193,8 @@ export const DockSurface: React.FC = () => {
   /** Pinned order while a drag is in progress: shown at once, saved to the config once on release. */
   const [dragPinOrder, setDragPinOrder] = useState<string[] | null>(null);
   const dragPinOrderRef = useRef<string[] | null>(null);
+  /** The unpinned groups in the order shown, for drags in progress. */
+  const extraGroupKeysRef = useRef<string[]>([]);
   /** Icons that moved during a reorder glide from where they were (FLIP). */
   const reorderFlip = useRef<FlipCapture | null>(null);
   const isVerticalRef = useRef(false);
@@ -761,7 +769,6 @@ export const DockSurface: React.FC = () => {
         return (ix === -1 ? 1e9 : ix) - (iy === -1 ? 1e9 : iy);
       })
     : config.dock.pinnedApps;
-  const pinnedFolders = config.dock.pinnedFolders;
   const dockExtras = config.dock as typeof config.dock & DockExtras;
   const edge = normalizeEdge(dockExtras.position);
   const isVertical = edge === "left" || edge === "right";
@@ -803,6 +810,8 @@ export const DockSurface: React.FC = () => {
   // order the person dragged them into (src/dock/model.ts).
   const { pinnedRows, extraGroups: extraGroupsRaw } = assignWindows(pinnedApps, runningWindows);
   const extraGroups = orderGroups(extraGroupsRaw, unpinnedOrder);
+  // The latest order for the drag handlers, which were created at pointer-down (as for pins).
+  extraGroupKeysRef.current = extraGroups.map((g) => g.key);
 
   reflow.render(
     [
@@ -849,16 +858,13 @@ export const DockSurface: React.FC = () => {
     if (!changed) setDragPinOrder(null);
   };
 
+  /** Moves a running app that is not pinned (kept for this session; item keys, src/dock/model.ts). */
   const reorderUnpinnedKeys = (fromKey: string, toKey: string) => {
-    if (fromKey === toKey) return;
-    const base = extraGroups.map((g) => g.key);
-    const fromIdx = base.indexOf(fromKey);
-    const toIdx = base.indexOf(toKey);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const [moved] = base.splice(fromIdx, 1);
-    base.splice(toIdx, 0, moved);
+    const next = reorderUnpinned(extraGroupKeysRef.current, fromKey, toKey);
+    if (!next) return;
     captureReorderFlip();
-    setUnpinnedOrder(base);
+    extraGroupKeysRef.current = next;
+    setUnpinnedOrder(next);
   };
 
   const beginItemDrag = (
@@ -1051,8 +1057,8 @@ export const DockSurface: React.FC = () => {
           : {}),
       }}
     >
-      <McpBridge config={config} updateConfig={updateConfig} />
-      {painted && (
+      {mainDock && <McpBridge config={config} updateConfig={updateConfig} />}
+      {mainDock && painted && (
         <Suspense fallback={null}>
           <AiApplyBridge config={config} updateConfig={updateConfig} />
         </Suspense>
@@ -1407,7 +1413,7 @@ export const DockSurface: React.FC = () => {
 
         {extraGroups.length > 0 && <div className="dock-divider" data-reflow-key="extras-divider" />}
         {extraGroups.map(({ key, primaryWin, wins }) => {
-          const itemKey = `unpin-${key}`;
+          const itemKey = unpinnedItemKey(key);
           const isSpotify = primaryWin.processName.toLowerCase().includes("spotify");
           const cleanLabel = primaryWin.processName.replace(/\.exe$/i, "");
           itemInfoRef.current.set(itemKey, { title: cleanLabel, isSpotify, wins, iconUrl: primaryWin.iconDataUrl });

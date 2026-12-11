@@ -73,6 +73,15 @@ fn live_view(app: &AppHandle, tab: Option<&str>) -> Result<(String, tauri::Webvi
     host::view_for(tab)
 }
 
+/// How long a page gets to paint after it is brought to the front for a picture.
+const FRONT_SETTLE: Duration = Duration::from_millis(350);
+
+/// True when a picture of `tab` can't be taken yet: it isn't in the content area (the active
+/// tab, or the other side of its split).
+pub fn needs_front(state: &super::model::BrowserState, tab: &str) -> bool {
+    !host::on_screen(state, tab)
+}
+
 /// Page text as untrusted data, after the agent-safety scan (same path as the browser's own agent).
 fn untrusted(app: &AppHandle, url: &str, text: &str) -> String {
     crate::commands::browser::browser_untrusted(app.clone(), url.to_string(), text.to_string())
@@ -98,6 +107,16 @@ pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
         }
         BrowserCall::Screenshot { tab } => {
             let (id, _) = live_view(app, tab.as_deref())?;
+            // The picture is taken of the content area, so the tab asked for has to be the one
+            // in it. A tab that was awake but behind another used to come back as a picture of
+            // whichever page was in front, under this tab's name.
+            if needs_front(&rt().state, &id) {
+                rt().state.activate(&id, host::now())?;
+                host::layout(app)?;
+                host::emit_state(app);
+                // The page needs a moment to paint where it was just shown.
+                std::thread::sleep(FRONT_SETTLE);
+            }
             screenshot(app, &id)
         }
         BrowserCall::Transcript { tab, lang } => {
@@ -361,6 +380,21 @@ mod tests {
         assert_eq!(page_crop((100, 50), (108, 81), (264.0, 52.0, 900.0, 700.0), 1.0), (272, 83, 900, 700));
         assert_eq!(page_crop((100, 50), (108, 81), (264.0, 52.0, 900.0, 700.0), 1.5), (404, 109, 1350, 1050));
         assert_eq!(page_crop((0, 0), (0, 0), (0.0, 0.0, 0.0, 0.0), f64::NAN), (0, 0, 1, 1));
+    }
+
+    #[test]
+    fn a_picture_is_only_taken_of_the_tab_in_front() {
+        let mut st = super::super::model::BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        let b = st.open_tab("https://b.test", None, None, 2).unwrap();
+        let c = st.open_tab("https://c.test", None, None, 3).unwrap();
+        st.activate(&a, 4).unwrap();
+        assert!(!needs_front(&st, &a), "already in front");
+        assert!(needs_front(&st, &b), "awake or not, it is behind another page");
+        st.split_with(&a, &c).unwrap();
+        assert!(!needs_front(&st, &c), "the other side of the split is on screen too");
+        st.activate(&b, 5).unwrap();
+        assert!(!needs_front(&st, &b) && needs_front(&st, &a));
     }
 
     #[test]

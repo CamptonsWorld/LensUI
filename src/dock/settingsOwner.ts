@@ -15,6 +15,15 @@
  */
 export const MAIN_DOCK_LABEL = "dock";
 
+/**
+ * The main Dock's page. Every display's Dock runs the same page and hears the same global events,
+ * so the jobs that must happen once belong to this one: the theme schedule, the MCP and Lens Magic
+ * bridges (an action asked for once ran once per display) and telling voice the Dock shows it.
+ */
+export function isMainDock(label: string): boolean {
+  return label === MAIN_DOCK_LABEL;
+}
+
 /** Settings is open and belongs to this Dock. */
 export function settingsHostedBy(label: string, host: string, settingsOpen: boolean): boolean {
   return settingsOpen && label === (host || MAIN_DOCK_LABEL);

@@ -392,14 +392,14 @@
     const voice = S.speak !== false ? voiceFor(lang) : null;
     [cardHost, cardRoot] = host("lens-learn-card");
     cardFor = { node, s, keys: !!keys, from: before, voice: !!voice };
-    cardRoot.innerHTML = `<style>${CSS_BASE}</style><div class="c" role="dialog" aria-label="${esc(s.tr)}, ${esc(langName)} for ${esc(s.en.toLowerCase())}">
+    port.fill(cardRoot, `<style>${CSS_BASE}</style><div class="c" role="dialog" aria-label="${esc(s.tr)}, ${esc(langName)} for ${esc(s.en.toLowerCase())}">
       <div class="w" lang="${s.shown ? esc(lang) : "en"}">${esc(s.shown ? s.tr : s.en)}</div>
       <div class="m">${s.shown ? `${esc(langName)} for <b lang="en">${esc(s.en.toLowerCase())}</b>` : `<b lang="${esc(lang)}">${esc(s.tr)}</b> in ${esc(langName)}`}</div>
       <div class="k">
         ${voice ? `<button data-a="hear">${ICON.hear}Hear it</button>` : ""}
         <button data-a="save" class="${saved ? "on" : ""}" aria-pressed="${saved}">${ICON.save}<span>${saved ? "Saved" : "Save"}</span></button>
         <button data-a="known" class="x">${ICON.known}I know it</button>
-      </div></div>`;
+      </div></div>`);
     const c = cardRoot.querySelector(".c");
     const rect = rectOf(node, s);
     const b = c.getBoundingClientRect();
@@ -778,7 +778,7 @@
         if (out[k] == null || !b.isConnected || lined.has(b)) return;
         const el = natCreate.call(D, "lens-learn-line");
         const sr = el.attachShadow({ mode: "closed" });
-        sr.innerHTML = `<style>:host{all:initial;display:block;font:inherit;color:inherit;letter-spacing:inherit;text-align:inherit;direction:inherit}div{margin:.3em 0 .1em;padding-inline-start:.7em;border-inline-start:2px solid ${accentOf()}99;opacity:.72}</style><div lang="${esc(to)}"></div>`;
+        port.fill(sr, `<style>:host{all:initial;display:block;font:inherit;color:inherit;letter-spacing:inherit;text-align:inherit;direction:inherit}div{margin:.3em 0 .1em;padding-inline-start:.7em;border-inline-start:2px solid ${accentOf()}99;opacity:.72}</style><div lang="${esc(to)}"></div>`);
         textSetter.call(sr.querySelector("div"), out[k].trim());
         lined.add(b);
         natAppend.call(b, el);
@@ -845,14 +845,14 @@
     }[state];
     let r;
     [pillHost, r] = host("lens-learn-pill");
-    r.innerHTML = `<style>${CSS_BASE}
+    port.fill(r, `<style>${CSS_BASE}
       .p{position:fixed;z-index:2147483646;right:14px;bottom:14px;max-width:calc(100vw - 28px);box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:12px;
          background:#0b0b0e;color:#fafafa;border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 28px rgba(0,0,0,.32);font:600 12px/16px "Segoe UI Variable Text","Segoe UI",Arial,system-ui,sans-serif;user-select:none}
       button.pr{background:#fafafa;color:#09090b;border-color:#fafafa}
       button.pr:hover,button.pr:focus-visible{background:#e4e4e7}
       .close{padding:0 8px;background:transparent;border-color:transparent;box-shadow:none}
       @media (prefers-color-scheme: light){.p{background:#fafafa;color:#09090b;border-color:rgba(9,9,11,.14);box-shadow:0 10px 28px rgba(0,0,0,.14)} button.pr{background:#09090b;color:#fafafa;border-color:#09090b} button.pr:hover,button.pr:focus-visible{background:#27272a}}
-    </style><div class="p"><span role="status" aria-live="polite">${esc(text)}</span>${keys.map(([a, l, pr]) => `<button data-a="${a}"${pr ? ' class="pr"' : ""}>${esc(l)}</button>`).join("")}<button data-a="x" class="close" aria-label="Close this note">\u2715</button></div>`;
+    </style><div class="p"><span role="status" aria-live="polite">${esc(text)}</span>${keys.map(([a, l, pr]) => `<button data-a="${a}"${pr ? ' class="pr"' : ""}>${esc(l)}</button>`).join("")}<button data-a="x" class="close" aria-label="Close this note">\u2715</button></div>`);
     const p = r.querySelector(".p");
     // The note slides in once; a change of state (Translating to Translated) swaps its words in place.
     if (!had && p.animate && !calm()) p.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: SPRING });

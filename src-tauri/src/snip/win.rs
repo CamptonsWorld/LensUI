@@ -283,17 +283,19 @@ pub fn foreground() -> Option<WindowInfo> {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(h, Some(&mut pid));
-        let mut buf = [0u16; 256];
-        let n = GetWindowTextW(h, &mut buf);
         let exe = process_exe(pid);
-        Some(WindowInfo {
-            hwnd: h.0 as isize as i64,
-            rect: frame_bounds(h).unwrap_or_default(),
-            title: String::from_utf16_lossy(&buf[..n.max(0) as usize]),
-            app: app_name(&exe),
-            exe,
-        })
+        Some(WindowInfo { hwnd: h.0 as isize as i64, rect: frame_bounds(h).unwrap_or_default(), title: title_without_asking(h), app: app_name(&exe), exe })
     }
+}
+
+/// A window's title as Windows has it on record, without sending the window a message.
+/// `GetWindowTextW` on a window of this process sends `WM_GETTEXT` and waits for its thread; when
+/// the window in front is Lens's own (the Dock's Snip button was just clicked) that thread is
+/// Lens's main thread, and a snip must never wait for it (B-151).
+fn title_without_asking(h: HWND) -> String {
+    let mut buf = [0u16; 256];
+    let n = unsafe { windows::Win32::UI::WindowsAndMessaging::InternalGetWindowText(h, &mut buf) }.max(0) as usize;
+    String::from_utf16_lossy(&buf[..n.min(buf.len())])
 }
 
 /// UI Automation element rects inside `hwnd` that contain the point, smallest last. Walks the
@@ -501,5 +503,40 @@ pub fn fullscreen_app_in_front() -> Option<(Rect, String)> {
             return Some((mon, String::from_utf16_lossy(&t[..n])));
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+    use windows::core::w;
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_OVERLAPPED};
+
+    /// The window in front can be one of Lens's own, and its thread (Lens's main thread) can be
+    /// busy. Reading its title must not wait for it: `GetWindowTextW` did, by sending the window
+    /// a message, and held the snip up until the thread answered.
+    #[test]
+    fn a_title_is_read_without_waiting_for_the_windows_thread() {
+        let (hwnd_tx, hwnd_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel::<()>();
+        let owner = std::thread::spawn(move || unsafe {
+            // A window of this process whose thread then answers no messages.
+            let h = CreateWindowExW(Default::default(), w!("STATIC"), w!("Busy window"), WS_OVERLAPPED, 0, 0, 10, 10, None, None, None, None)
+                .expect("a test window");
+            let _ = hwnd_tx.send(h.0 as isize);
+            let _ = done_rx.recv_timeout(Duration::from_secs(20));
+            let _ = DestroyWindow(h);
+        });
+        let h = hwnd_rx.recv_timeout(Duration::from_secs(5)).expect("the test window was made");
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(title_without_asking(hwnd_from(h as i64)));
+        });
+        let title = rx.recv_timeout(Duration::from_secs(2)).expect("the title came back while the window's thread was busy");
+        assert_eq!(title, "Busy window");
+        let _ = done_tx.send(());
+        let _ = owner.join();
     }
 }
