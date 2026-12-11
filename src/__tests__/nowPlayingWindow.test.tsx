@@ -1,7 +1,7 @@
 // The Lens Music window (src/music/NowPlaying.tsx): it can be moved and closed like every Lens
 // window, and it keeps the reference layout (2026-12-04): a rail, an artwork-tinted stage with a
 // floating player bar, and a Now Playing column. Each list shows in one place.
-import { describe, expect, mock, test } from "bun:test";
+import { beforeAll, describe, expect, mock, test } from "bun:test";
 mock.module("@tauri-apps/api/core", () => ({
   invoke: async () => null,
   convertFileSrc: (p: string) => p,
@@ -22,6 +22,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NowPlayingView } from "../music/NowPlaying";
 import { sourceCaps, type NowPlaying } from "../music/model";
+
+// The window reads saved choices from localStorage while it renders. Other test files put their own
+// in place or take it away, so this file brings an empty one of its own when none is there.
+beforeAll(() => {
+  const g = globalThis as { localStorage?: unknown };
+  if (!g.localStorage) {
+    const mem = new Map<string, string>();
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  }
+});
 
 const now = {
   hasSession: true,

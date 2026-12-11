@@ -26,6 +26,8 @@ permissions:
   id-token: write # build provenance attestation
   attestations: write
 
+# Never cancelled: a release stopped halfway would leave a tag with half its installers
+# (the exception DESIGN.md §9.6 rule 3 allows).
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false

@@ -24,7 +24,10 @@ const ONLY = (process.env.E2E_ONLY || "").split(",").filter(Boolean);
 
 /** Budgets for the freeze detector. */
 const MAIN_REPLY_MS = 1000; // Lens's main thread (Dock / Top Bar): never stuck this long
-const OVERLAY_REPLY_MS = 250; // the overlay's own thread
+// The overlay's own thread. Usual answers on CI are 0 to 10 ms (2026-12-10). On 2026-12-03 the
+// first open of a run answered in 275 ms three times; the cause is not known, so the budget
+// stays and a failure says when in the overlay's life the slow answer came and how many there were.
+const OVERLAY_REPLY_MS = 250;
 const SAMPLER_GAP_MS = 400; // the sampler waking 100 ms apart: longer means a starved desktop
 const OPEN_MS = 1500; // shortcut or click to overlay on screen
 
@@ -92,6 +95,13 @@ async function cleanup() {
   await d("notepad close");
 }
 
+/** When the overlay's slowest answer came and how many were slow (tools/e2e/desk.ps1 Freeze). */
+function slowOverlayNote(f) {
+  if (!(f.overlayMaxAtMs >= 0) || !(f.overlayFirstSeenMs >= 0)) return "";
+  const after = f.overlayMaxAtMs - f.overlayFirstSeenMs;
+  return `: ${after} ms after the overlay first showed, ${f.overlaySlow} slow answer(s) in ${f.samples} samples`;
+}
+
 /** Runs one promise under the freeze detector. */
 async function promise(id, text, fn, sampleMs = 7000) {
   if (ONLY.length && !ONLY.includes(id)) return;
@@ -111,7 +121,7 @@ async function promise(id, text, fn, sampleMs = 7000) {
   const frozen = [];
   if (f.hung) frozen.push(`${f.hung} sample(s) where a window did not answer within 2 s`);
   if (f.mainMaxMs > MAIN_REPLY_MS) frozen.push(`Lens's main thread took ${f.mainMaxMs} ms to answer (budget ${MAIN_REPLY_MS})`);
-  if (f.overlaySeen && f.overlayMaxMs > OVERLAY_REPLY_MS) frozen.push(`the overlay took ${f.overlayMaxMs} ms to answer (budget ${OVERLAY_REPLY_MS})`);
+  if (f.overlaySeen && f.overlayMaxMs > OVERLAY_REPLY_MS) frozen.push(`the overlay took ${f.overlayMaxMs} ms to answer (budget ${OVERLAY_REPLY_MS})${slowOverlayNote(f)}`);
   if (f.maxGapMs > SAMPLER_GAP_MS) frozen.push(`the desktop stalled the sampler for ${f.maxGapMs} ms`);
   if (frozen.length) {
     ok = false;

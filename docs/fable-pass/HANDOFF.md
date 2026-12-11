@@ -91,13 +91,27 @@ See the status table at the end of this file. Run chunks in the order A1, A2, A3
 | Chunk | State | PR |
 |---|---|---|
 | Prep | merged 2026-12-03 (squash 4a0c1315) | 2 |
-| A1 Start-up, main thread, updates, failsafe | PR 31 open (branch `fable/a1-20261203`), approved to merge when green. Its first run hung on a bug in the new `HeldLabel::take` (fixed in 6defe2dd); needs one green run Main merged in 2026-12-04 04:35 UTC after PR 36, on a fresh run. | 31|
+| A1 Start-up, main thread, updates, failsafe | MERGED 2026-12-04 (PR 31) | 31 |
 | A2 Window hooks, styling and input | not started; unblocked (new-repo PR 16 merged 2026-12-03). Start by reading what PR 16 changed, then the saved PR 270 patch and first-run output | — |
-| A3 Docks on every display and placement | PR 33 open (branch `fable/a3-20261203`), approved to merge when green; main merged in 2026-12-04 04:35 UTC after PR 36, on a fresh run | 33 |
+| A3 Docks on every display and placement | MERGED 2026-12-04 (PR 33) | 33 |
 | B1 Settings pipeline | MERGED 2026-12-04 as ac8bece9 (PR 36). Also carried: Lens Chat tooltip fix, headless job limit 55 min, rebuilt Settings, Lens Browser and Dock goldens | 36 |
-| B2 to E3 | not started | — |
+| B2 Dock surface, B3 Snip and clipboard, C1 AI and agent safety, C3 Lens Browser | sweep wave 1, 2026-12-08: PR 135 (branch `claude/project-thread-q8pe6t`), approved merge when green | 135 |
+| C2 Top Bar and flyouts, D1 voice/music/mobile, D2 themes and Backdrop Lab, D3 apps and cleaner | sweep wave 2, 2026-12-11: PR 162 (branch `fable/sweep-wave2-20261211`) | 162 |
+| E3 CI, E2E rigs, site | sweep wave 3a, 2026-12-11: branch `fable/sweep-e3-20261211` | see thread |
+| A2 window hooks, E1 setup, safety known gaps | waiting on PR 134 (first-run safety, still open 2026-12-11); its files overlap | — |
+| E2 design-consistency sweep | last, after the open sweep PRs merge | — |
 
 - `topbar-search-dismiss` (autohide.mjs): seen once on PR 33's re-run. The click that opens Search from the Top Bar is sometimes read as a click outside (`clicked=true close=true` on the first pass), so Search closes at once. Existing race in `watcher.rs` `search_click_outside`; a real bug for chunk A2, not runner noise.
 - Window buttons on real apps (the E2E step PR 16 added): fails about half the runs on every branch since 2026-12-03, not only Fable ones. Runners come in two speeds: on the slow kind browsers and VS Code take about 700 ms to get their buttons back after maximise (330 ms on the fast kind) and VS Code goes past the budget (948, 1083, 1168 ms seen) because its title bar repaints late. Also seen: "Chrome: its window never appeared", "Chrome dark: no buttons to click for close", "Firefox: clicking restore did nothing". PR 36 failed it three times in a row while PR 31 passed on the same main. First job of chunk A2: make this step steady (wait for the title bar to settle before timing, or time from the last repaint). Done 2026-12-05 in the "Fix the flaky window-buttons test" PR: settle is timed from Lens's first return, each later hide must be the engine's own "title bar repainted" step-aside with a return within 400 ms; colour mismatches must outlast the engine's follow read plus 300 ms; failed motion checks, clicks and app launches get one more try. The same PR re-baselined first paint (fcp) for the dock and playground perf scenarios from the median of 32 CI runs (dock ~520 -> ~890 ms at 4x throttle: a real first-paint regression worth winning back, not runner noise).
 - Main's stale goldens (13 Lens Browser, 28 Dock) were rebuilt in PR 36, merged 2026-12-04. When goldens differ on a PR that does not touch that surface, check whether main is stale before blaming the PR.
 - 2026-12-04: main broke CI for every branch in two ways, both fixed in PR 36: (1) Lens Chat (PR 39) failed two guardrail tests (native title= tooltips, inline styles); (2) the headless job (Fluidity, visuals, a11y, soak) grew past its 40 minute limit when the autocorrect and QA crawl steps joined and was cancelled every run; limit is now 55. If it creeps up again, split the job instead of raising the limit.
+
+### Sweep 2026-12-08 to 12-11 (thread "Run the full Fable sweep and upgrade")
+
+- One PR per wave of four parallel Fable chunks. Brief, off-limits lists and a report per chunk (bugs, tests, Needs a real PC, Not done):
+  `/mnt/project-files/fable-pass/sweep-2026-12-08/` (BRIEF.md, reports/*.md). Start any follow-up from the "Not done" lists there.
+- The Fable weekly limit stopped the sweep from 2026-12-08 06:00 UTC to 12-11 00:00 UTC; agents resume with their work saved.
+- Test lesson: bun tests that import React surface files load `@tauri-apps/api`, and another file's partial `mock.module` then breaks them depending on order.
+  E3 adds `tools/test/tauri-mock-preload.ts` (bunfig preload); until it lands, keep tested helpers in pure modules (`src/dock/hooks/dropTarget.ts`, `src/surfaces/surfaceRules.ts`).
+- `src-tauri/src/tests/keep.rs` lists files not yet loading through keep; a chunk that moves a settings file to keep must delete its line.
+- Hyper nightly is red on `aria-required-children` (studio, magicstart), so the main channel won't publish until it's fixed.

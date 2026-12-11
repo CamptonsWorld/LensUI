@@ -19,6 +19,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - Lens Magic checks with you before sending to the cloud when privacy is set to ask each time, and checks the pages it reads.
 - The word-learning card shows on YouTube and Gmail.
 - Page notes keep what you type.
+- Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
 
 ## [0.7.1] - 2026-12-10
 
