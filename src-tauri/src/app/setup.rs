@@ -498,6 +498,10 @@ pub(crate) fn run_setup(
     // The centred loading bar was opened first thing in `.setup` (lib.rs): the only thing on
     // screen until Lens takes over the desktop.
     crate::app::mainwatch::start(&handle);
+    crate::app::hang_cloak::start(&handle);
+    // `lens-ui.exe --quit` runs this Lens's own Quit; the Start menu keeps a way out.
+    crate::guardian::handback::listen(&handle);
+    let _ = std::thread::Builder::new().name("lens-start-menu".into()).spawn(crate::guardian::handback::ensure_start_menu_links);
     crate::app::loadguard::start(&handle);
     // Hold to size: the caption engine opens the size flyout through this handle.
     crate::commands::size_flyout::init(&handle);

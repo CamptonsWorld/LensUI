@@ -1,0 +1,194 @@
+//! When Lens's main thread stops answering, every Lens window gets out of the way
+//! (docs/FAILSAFE.md §11, "When Lens freezes").
+//!
+//! Every Lens window belongs to the main thread, so a frozen main thread leaves the Dock, the
+//! Top Bar, the caption buttons and the desktop widgets on screen, frozen, over other apps. The
+//! guardian brings the taskbar back after 6 s but cannot move another process's windows: a show
+//! or hide is a message to the frozen thread. This thread is not the main thread. It reads the
+//! main-thread watch (`mainwatch`, a ping every half second) and, after [`CLOAK_AFTER`] without
+//! an answer, cloaks every visible Lens top-level window (`DwmSetWindowAttribute(DWMWA_CLOAK)`,
+//! a call to the compositor, not to the window, and allowed for this process's own windows).
+//! When the main thread answers again the same windows are uncloaked. Nothing is sent to the
+//! frozen thread.
+//!
+//! `LENS_TEST_FREEZE_UI_SECS=<n>` (tests only, read in any build but set by nobody else): 30 s
+//! after start the main thread is held for n seconds, once.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+/// How long the main thread may go without answering before Lens's windows are cloaked.
+pub(crate) const CLOAK_AFTER: Duration = Duration::from_secs(3);
+const CHECK_EVERY: Duration = Duration::from_millis(250);
+pub(crate) const TEST_FREEZE_ENV: &str = "LENS_TEST_FREEZE_UI_SECS";
+const TEST_FREEZE_AFTER: Duration = Duration::from_secs(30);
+
+static STARTED: AtomicBool = AtomicBool::new(false);
+static CLOAKED: AtomicBool = AtomicBool::new(false);
+
+/// What the sentinel does on one check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    Nothing,
+    Cloak,
+    Uncloak,
+}
+
+/// Pure: `stalled`: how long the main thread has not answered (None: it answers).
+pub(crate) fn step(stalled: Option<Duration>, cloaked: bool, quitting: bool) -> Step {
+    match (stalled, cloaked) {
+        (Some(d), false) if d >= CLOAK_AFTER && !quitting => Step::Cloak,
+        (None, true) => Step::Uncloak,
+        _ => Step::Nothing,
+    }
+}
+
+/// True while Lens's windows are cloaked because the main thread is frozen.
+pub(crate) fn cloaked() -> bool {
+    CLOAKED.load(Ordering::SeqCst)
+}
+
+/// Pure: the test freeze, if the variable asks for one (1..=600 s).
+pub(crate) fn test_freeze_secs(value: Option<&str>) -> Option<u64> {
+    value?.trim().parse::<u64>().ok().filter(|s| (1..=600).contains(s))
+}
+
+#[cfg(windows)]
+mod win {
+    #![allow(non_snake_case)]
+    use std::ffi::c_void;
+    type HWND = isize;
+    type BOOL = i32;
+    type EnumProc = unsafe extern "system" fn(HWND, isize) -> BOOL;
+
+    #[link(name = "user32")]
+    extern "system" {
+        #[link_name = "EnumWindows"]
+        fn cloak_EnumWindows(cb: EnumProc, lparam: isize) -> BOOL;
+        #[link_name = "GetWindowThreadProcessId"]
+        fn cloak_GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
+        #[link_name = "IsWindowVisible"]
+        fn cloak_IsWindowVisible(hwnd: HWND) -> BOOL;
+        #[link_name = "IsWindow"]
+        fn cloak_IsWindow(hwnd: HWND) -> BOOL;
+    }
+    #[link(name = "dwmapi")]
+    extern "system" {
+        #[link_name = "DwmSetWindowAttribute"]
+        fn cloak_DwmSetWindowAttribute(hwnd: HWND, attr: u32, value: *const c_void, size: u32) -> i32;
+    }
+    const DWMWA_CLOAK: u32 = 13;
+
+    struct Ctx {
+        pid: u32,
+        found: Vec<HWND>,
+    }
+
+    unsafe extern "system" fn cb(hwnd: HWND, lparam: isize) -> BOOL {
+        crate::failsafe::guard::ffi_guard("hang_cloak.cb", 1, || {
+            let ctx = &mut *(lparam as *mut Ctx);
+            let mut pid = 0u32;
+            cloak_GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid == ctx.pid && cloak_IsWindowVisible(hwnd) != 0 {
+                ctx.found.push(hwnd);
+            }
+            1
+        })
+    }
+
+    /// Every visible top-level window of this process.
+    pub(super) fn own_visible_windows() -> Vec<isize> {
+        let mut ctx = Ctx { pid: std::process::id(), found: Vec::new() };
+        unsafe {
+            cloak_EnumWindows(cb, &mut ctx as *mut Ctx as isize);
+        }
+        ctx.found
+    }
+
+    /// Cloaks (true) or uncloaks a window. True when the compositor took it.
+    pub(super) fn set_cloak(hwnd: isize, on: bool) -> bool {
+        unsafe {
+            if cloak_IsWindow(hwnd) == 0 {
+                return false;
+            }
+            let v: BOOL = on as BOOL;
+            cloak_DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &v as *const BOOL as *const c_void, 4) >= 0
+        }
+    }
+}
+
+/// Starts the sentinel once (after the main-thread watch).
+pub(crate) fn start(app: &tauri::AppHandle) {
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::thread::Builder::new().name("lens-hang-cloak".into()).spawn(|| {
+            let mut cloaked_windows: Vec<isize> = Vec::new();
+            loop {
+                std::thread::sleep(CHECK_EVERY);
+                let quitting = crate::commands::power::quitting();
+                match step(crate::app::mainwatch::stalled_for(), cloaked(), quitting) {
+                    Step::Cloak => {
+                        cloaked_windows = win::own_visible_windows().into_iter().filter(|h| win::set_cloak(*h, true)).collect();
+                        CLOAKED.store(true, Ordering::SeqCst);
+                        eprintln!(
+                            "[Lens UI] The main thread is frozen; {} Lens window(s) stepped out of the way until it answers.",
+                            cloaked_windows.len()
+                        );
+                    }
+                    Step::Uncloak => {
+                        for h in cloaked_windows.drain(..) {
+                            win::set_cloak(h, false);
+                        }
+                        CLOAKED.store(false, Ordering::SeqCst);
+                        eprintln!("[Lens UI] The main thread answers again; Lens's windows are back.");
+                    }
+                    Step::Nothing => {}
+                }
+            }
+        });
+    }
+    if let Some(secs) = test_freeze_secs(std::env::var(TEST_FREEZE_ENV).ok().as_deref()) {
+        let app = app.clone();
+        let _ = std::thread::Builder::new().name("lens-test-freeze".into()).spawn(move || {
+            std::thread::sleep(TEST_FREEZE_AFTER);
+            eprintln!("[Lens UI] {TEST_FREEZE_ENV}: holding the main thread for {secs} s (test).");
+            let _ = app.run_on_main_thread(move || std::thread::sleep(Duration::from_secs(secs)));
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_step_aside_after_three_seconds_and_come_back() {
+        assert_eq!(step(None, false, false), Step::Nothing);
+        assert_eq!(step(Some(Duration::from_millis(2999)), false, false), Step::Nothing);
+        assert_eq!(step(Some(CLOAK_AFTER), false, false), Step::Cloak);
+        assert_eq!(step(Some(Duration::from_secs(9)), true, false), Step::Nothing, "once per freeze");
+        assert_eq!(step(None, true, false), Step::Uncloak);
+        assert_eq!(step(Some(Duration::from_secs(9)), false, true), Step::Nothing, "Quit hides them itself");
+    }
+
+    #[test]
+    fn the_test_freeze_is_only_on_when_asked() {
+        assert_eq!(test_freeze_secs(None), None);
+        assert_eq!(test_freeze_secs(Some("40")), Some(40));
+        assert_eq!(test_freeze_secs(Some("0")), None);
+        assert_eq!(test_freeze_secs(Some("lots")), None);
+        assert_eq!(test_freeze_secs(Some("9999")), None);
+    }
+
+    #[test]
+    fn it_starts_with_the_main_thread_watch() {
+        let setup = include_str!("setup.rs");
+        let watch = setup.find("crate::app::mainwatch::start(&handle);").unwrap();
+        assert!(setup[watch..].contains("crate::app::hang_cloak::start(&handle);"));
+    }
+}

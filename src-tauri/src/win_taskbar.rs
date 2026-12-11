@@ -15,6 +15,8 @@ pub fn user_autohide() -> bool {
 /// so the new Lens can no longer see what the person had).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn note_user_autohide(on: bool) {
+    // Never while the marker says the auto-hide is Lens's (guardian/autohide.rs).
+    let on = crate::guardian::autohide::person_autohide(on, crate::guardian::autohide::lens_turned_on());
     USER_AUTOHIDE.store(on, Ordering::SeqCst);
 }
 
@@ -142,8 +144,10 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                 return;
             }
             if hide && !by_lens {
-                // First hide since the taskbar was last the person's: remember their auto-hide.
-                USER_AUTOHIDE.store(is_auto, Ordering::SeqCst);
+                // First hide since the taskbar was last the person's: remember their auto-hide,
+                // unless a Lens that ended without putting things back left its own on.
+                let mine = crate::guardian::autohide::lens_turned_on();
+                USER_AUTOHIDE.store(crate::guardian::autohide::person_autohide(is_auto, mine), Ordering::SeqCst);
             }
         }
     }
@@ -160,7 +164,18 @@ pub fn set_native_taskbar_hidden(hide: bool) {
         let _ = (FindWindowW(PCWSTR(primary_class.as_ptr()), PCWSTR::null()), 0);
         {
             let hwnd = HWND(crate::win_tray::real_shell_tray_hwnd() as *mut _);
+            if hwnd.0.is_null() && !hide && TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst) {
+                // No taskbar to show (Explorer is gone, or the session is ending): it is still
+                // Lens's to put back, so the journal keeps saying so and the guardian, the next
+                // start or the sign-in entry finishes it (docs/FAILSAFE.md §11).
+                return;
+            }
             if !hwnd.0.is_null() {
+                let turn_on = autohide_to_set(hide, user_autohide());
+                if turn_on && !user_autohide() {
+                    // Lens turns auto-hide on: say so before it happens (guardian/autohide.rs).
+                    crate::guardian::autohide::mark_lens_turned_on();
+                }
                 // Toggle Windows Shell Auto-Hide state so the 48px work area is actually reclaimed on Win11
                 let mut abd = APPBARDATA {
                     cbSize: std::mem::size_of::<APPBARDATA>() as u32,
@@ -173,6 +188,9 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                     ..Default::default()
                 };
                 SHAppBarMessage(ABM_SETSTATE, &mut abd);
+                if !turn_on {
+                    crate::guardian::autohide::clear();
+                }
 
                 if hide {
                     let _ = ShowWindow(hwnd, SW_HIDE);
@@ -497,8 +515,14 @@ mod autohide_tests {
         let me = include_str!("win_taskbar.rs");
         let hide = &me[me.find("pub fn set_native_taskbar_hidden(hide: bool)").unwrap()..];
         let hide = &hide[..hide.find("pub fn set_desktop_icons_hidden").unwrap()];
-        assert!(hide.contains("if hide && !by_lens {") && hide.contains("USER_AUTOHIDE.store(is_auto"));
+        assert!(hide.contains("if hide && !by_lens {") && hide.contains("person_autohide(is_auto, mine)"));
         assert!(hide.contains("autohide_to_set(hide, user_autohide())"));
+        // The marker: written before Lens turns auto-hide on, cleared when it turns it off, and
+        // a taskbar that could not be shown stays Lens's to put back (guardian/autohide.rs).
+        let mark = hide.find("mark_lens_turned_on()").unwrap();
+        assert!(mark < hide.find("SHAppBarMessage(ABM_SETSTATE, &mut abd)").unwrap());
+        assert!(hide.contains("if !turn_on {") && hide.contains("autohide::clear()"));
+        assert!(hide.find("hwnd.0.is_null() && !hide").unwrap() < hide.find("TASKBAR_HIDDEN_BY_LENS.store(hide").unwrap());
     }
 }
 

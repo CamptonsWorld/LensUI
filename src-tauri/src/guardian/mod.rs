@@ -35,6 +35,9 @@
 //! Nothing here touches Shell, Winlogon, ProfileList or any sign-in setting. The only registry
 //! value is the RunOnce entry above (change registry row `crash-guardian`).
 
+pub mod autohide;
+pub mod exits;
+pub mod handback;
 pub mod journal;
 pub mod session;
 #[cfg(windows)]
@@ -150,7 +153,12 @@ mod live {
         pub started: Instant,
         pub signin_entry: bool,
         pub written: bool,
+        /// When the sign-in entry was last checked for in the registry.
+        pub checked: Instant,
     }
+
+    /// How often the sign-in entry is checked for.
+    pub(super) const ENTRY_CHECK: Duration = Duration::from_secs(15);
 
     pub(super) fn live() -> &'static (Mutex<Option<Live>>, Condvar) {
         static L: OnceLock<(Mutex<Option<Live>>, Condvar)> = OnceLock::new();
@@ -168,6 +176,8 @@ mod live {
         j.styled = journal::tidy(styled);
         j.pinned = journal::tidy(crate::win_focus_dim::pinned_hwnds());
         j.minimized = journal::tidy(crate::win_workspaces::lens_minimized_windows());
+        // Windows that have closed since are dropped: the lists hold only what still exists.
+        j.keep_windows(&win::is_window);
         j.wallpaper_attached = crate::win_wallpaper::is_attached();
         j.tray_host = crate::win_tray::tray_host_hwnd() != 0;
         if let Some(prev) = &l.inherited {
@@ -176,11 +186,10 @@ mod live {
         j
     }
 
-    /// The RunOnce entry exists only in release builds (a development build needs its dev server
-    /// and would open a console at sign-in) and only while the taskbar is hidden. A handover keeps
-    /// it: the updated Lens hides the taskbar too.
+    /// The RunOnce entry exists only in release builds and while Lens has changed anything
+    /// outside itself (journal::needs_signin_entry).
     fn want_signin_entry(j: &Journal) -> bool {
-        cfg!(not(debug_assertions)) && j.state != LensState::Clean && j.taskbar_hidden
+        journal::needs_signin_entry(j, super::autohide::lens_turned_on(), cfg!(not(debug_assertions)))
     }
 
     fn signin_command() -> Option<String> {
@@ -193,9 +202,19 @@ mod live {
         if want == l.signin_entry {
             return;
         }
-        let r = if want { signin_command().map(|c| win::set_restore_at_signin(Some(&c))).unwrap_or(Ok(())) } else { win::set_restore_at_signin(None) };
+        let r = if want {
+            match signin_command() {
+                Some(c) => win::set_restore_at_signin(Some(&c)),
+                None => Err("could not find this Lens's own exe".to_string()),
+            }
+        } else {
+            win::set_restore_at_signin(None)
+        };
         match r {
-            Ok(()) => l.signin_entry = want,
+            Ok(()) => {
+                l.signin_entry = want;
+                log(if want { "sign-in restore entry set" } else { "sign-in restore entry removed (nothing left to put back)" });
+            }
             Err(e) => {
                 log(&format!("sign-in restore entry: {e}"));
                 l.signin_entry = want; // do not retry every second
@@ -214,6 +233,16 @@ mod live {
             }
             if l.inherited.is_some() && (crate::win_taskbar::taskbar_hidden_by_lens() || l.started.elapsed() > Duration::from_secs(60)) {
                 l.inherited = None;
+            }
+            // The entry is checked now and then: something outside Lens may have removed it
+            // (CAMPTOP, 2026-12-10: missing while the taskbar was hidden). Written again if so.
+            if l.signin_entry && l.checked.elapsed() > ENTRY_CHECK {
+                l.checked = Instant::now();
+                if !win::restore_at_signin_present() {
+                    log("the sign-in restore entry was gone; writing it again");
+                    l.signin_entry = false;
+                    sync_signin_entry(l);
+                }
             }
             let snap = snapshot(l);
             if !l.written || !snap.same_changes(&l.journal) {
@@ -241,8 +270,6 @@ mod keeper {
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    /// Guardians started per Lens run before Lens gives up (one that keeps dying is broken).
-    const MAX_LAUNCHES: u32 = 5;
 
     /// Starts `exe args` hidden, out of Lens's job when the job allows it, with no inherited
     /// standard handles.
@@ -293,19 +320,31 @@ mod keeper {
         status.code().filter(|c| *c > 0).map(|c| c as u32)
     }
 
-    /// Starts the guardian and starts it again if it is killed, until Lens exits.
+    /// Starts the guardian and starts it again whenever it ends, for as long as Lens runs. It
+    /// never gives up: a guardian that keeps ending is started again 2 s, 5 s, 15 s and then
+    /// every 60 s later (journal::keeper_backoff), and each end is logged with its exit code.
     pub(super) fn run(pid: u32, created: u64) {
-        let exe = guardian_exe();
-        let mut launches = 0u32;
-        while !live::stopping() && launches < MAX_LAUNCHES {
-            launches += 1;
+        let mut exe = guardian_exe();
+        let mut failures = 0u32;
+        while !live::stopping() {
+            if !exe.exists() {
+                // The copy was removed (an antivirus, a clean-up): make it again.
+                log("the guardian exe copy is gone; making it again");
+                exe = guardian_exe();
+            }
             let Some(gpid) = launch(&exe, pid, created) else {
-                log("could not start the guardian");
-                std::thread::sleep(std::time::Duration::from_secs(5));
+                let wait = journal::keeper_backoff(failures);
+                failures += 1;
+                log(&format!("could not start the guardian; trying again in {} s", wait.as_secs()));
+                std::thread::sleep(wait);
                 continue;
             };
             eprintln!("[Lens] Guardian {gpid} is watching this Lens.");
-            let Some(watched) = win::Watched::open(gpid, 0) else { continue };
+            let Some(watched) = win::Watched::open(gpid, 0) else {
+                failures += 1;
+                continue;
+            };
+            let up = std::time::Instant::now();
             while !watched.ended_within(1000) {
                 if live::stopping() {
                     return;
@@ -314,11 +353,19 @@ mod keeper {
             if live::stopping() {
                 return;
             }
-            log(&format!("guardian {gpid} ended while Lens runs; starting another"));
-            std::thread::sleep(std::time::Duration::from_secs(2));
-        }
-        if launches >= MAX_LAUNCHES && !live::stopping() {
-            log("the guardian keeps ending; Lens carries on without one this run");
+            let code = watched.exit_code().unwrap_or(0);
+            // One that ran a while before it ended starts the backoff over.
+            if up.elapsed() > std::time::Duration::from_secs(300) {
+                failures = 0;
+            }
+            let wait = journal::keeper_backoff(failures);
+            failures += 1;
+            log(&format!(
+                "guardian {gpid} ended while Lens runs ({}); starting another in {} s",
+                exits::describe(code),
+                wait.as_secs()
+            ));
+            std::thread::sleep(wait);
         }
     }
 }
@@ -344,7 +391,7 @@ pub fn start() {
                 crate::win_taskbar::note_user_autohide(true);
             }
         }
-        let l = live::Live { journal: j, inherited, started: Instant::now(), signin_entry: false, written: false };
+        let l = live::Live { journal: j, inherited, started: Instant::now(), signin_entry: false, written: false, checked: Instant::now() };
         *live::live().0.lock().unwrap_or_else(|e| e.into_inner()) = Some(l);
         std::thread::Builder::new().name("lens-journal".into()).spawn(live::journal_thread).ok();
         // Sign-out, shut down and restart run none of Lens's exit paths: listen for them.
@@ -424,6 +471,13 @@ pub fn hang_restore_active() -> bool {
     hang_marker_path(std::process::id()).exists()
 }
 
+/// The guardian's sweep runs for the Lens it watches: while that Lens is running, its taskbar
+/// and auto-hide are its own.
+#[cfg(windows)]
+fn own_lens_hides_taskbar(own_pid: u32) -> bool {
+    own_pid != std::process::id() && win::alive(own_pid, 0)
+}
+
 /// Puts back what every Lens that is gone (and whose guardian is gone too) left behind.
 /// Returns how many it handled. `own_pid` is skipped.
 #[cfg(windows)]
@@ -440,6 +494,11 @@ pub fn sweep(own_pid: u32) -> usize {
         }
         remove_journal(j.pid);
         n += 1;
+    }
+    // Lens's auto-hide left on with no Lens running to own it: off, and the taskbar on screen.
+    if autohide::lens_turned_on() && !journal::live_lens_hides_taskbar(&read_all(), own_pid, &alive) && !own_lens_hides_taskbar(own_pid) {
+        win::ensure_taskbar(0);
+        log("Lens's taskbar auto-hide was still on with no Lens running; turned it off");
     }
     // Stray temporary files and markers of processes that are gone.
     if let Ok(rd) = std::fs::read_dir(guardian_dir()) {
@@ -468,6 +527,8 @@ pub fn early_exit_code() -> Option<i32> {
         GUARDIAN_FLAG => Some(run_guardian(num(1) as u32, num(2))),
         LAUNCH_FLAG => Some(run_launcher(num(1) as u32, num(2))),
         RESTORE_FLAG => Some(run_signin_restore()),
+        handback::QUIT_FLAG => Some(handback::run_quit()),
+        handback::GIVE_BACK_FLAG => Some(handback::run_give_back()),
         _ => None,
     }
 }
@@ -494,6 +555,13 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
         return 2;
     }
     log(&format!("watching Lens {pid}"));
+    // A Lens that ended while no guardian watched it (this one is new: the last one was killed
+    // or Lens is starting) is put back now, not at the next start.
+    let swept = sweep(pid);
+    if swept > 0 {
+        log(&format!("put back what {swept} earlier Lens run(s) left behind"));
+    }
+    let mut exit_code = None;
     if let Some(watched) = win::Watched::open(pid, created) {
         let mut hang = HangTracker::default();
         let clock = std::time::Instant::now();
@@ -521,6 +589,10 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
                             // Still not responding when the person answers: then close it.
                             if win::ask_close_lens() && win::lens_not_responding(pid, main_thread) {
                                 log(&format!("closing Lens {pid}, which stopped responding (the person said yes)"));
+                                // A snapshot of the frozen Lens first, so the freeze can be looked into.
+                                if let Some(name) = exits::write_minidump(pid) {
+                                    log(&format!("kept a snapshot of the frozen Lens: crashes\\{name}"));
+                                }
                                 win::terminate(pid);
                             }
                             asking.store(false, Ordering::SeqCst);
@@ -536,21 +608,28 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
             }
         }
         win::close_question();
+        exit_code = watched.exit_code();
     }
     let _ = std::fs::remove_file(hang_marker_path(pid));
-    after_lens_ended(pid);
+    after_lens_ended(pid, exit_code);
     0
 }
 
 /// The Lens `pid` has ended: put back what it left, unless it did that itself or handed over.
+/// `exit_code`: how its process ended, when the guardian could read it.
 #[cfg(windows)]
-fn after_lens_ended(pid: u32) {
+fn after_lens_ended(pid: u32, exit_code: Option<u32>) {
     let all = read_all();
     let alive = |p: u32, c: u64| win::alive(p, c);
     let j = all.iter().find(|j| j.pid == pid);
     let handover_alive = j.and_then(|j| j.handover_to).is_some_and(|p| win::alive(p, 0));
     let other = journal::live_lens_hides_taskbar(&all, pid, &alive);
-    match journal::on_exit(j, handover_alive, other) {
+    let outcome = journal::on_exit(j, handover_alive, other);
+    if let Some(code) = exit_code {
+        let clean = outcome == journal::OnExit::Nothing;
+        exits::record(pid, code, clean);
+    }
+    match outcome {
         journal::OnExit::Nothing => {
             let how = if j.is_some_and(|j| j.state == LensState::Handover) { "handed over to the updated Lens" } else { "quit cleanly" };
             log(&format!("Lens {pid} {how}"));
@@ -581,8 +660,9 @@ fn run_signin_restore() -> i32 {
         std::thread::sleep(std::time::Duration::from_millis(500));
     }
     let own = std::process::id();
-    // Read before the sweep removes the journals: the person's own auto-hide stays on.
-    let keep_autohide = read_all().iter().any(|j| j.taskbar_autohide);
+    // Read before the sweep removes the journals: the person's own auto-hide stays on (never
+    // Lens's: autohide.rs).
+    let keep_autohide = read_all().iter().any(|j| autohide::keep_on_restore(j.taskbar_autohide, j.version, j.taskbar_hidden, false));
     let n = sweep(own);
     let all = read_all();
     if !journal::live_lens_hides_taskbar(&all, own, &|p, c| win::alive(p, c)) {
