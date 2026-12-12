@@ -69,12 +69,45 @@ fn queue_style(hwnd: HWND) {
     }
 }
 
+/// Windows just shown for the first time, waiting for their check against the Top Bar, and the
+/// last few hundred already checked (a window shown again later, from a tray, is left alone).
+static FRESH: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+static CHECKED: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+const CHECKED_KEEP: usize = 512;
+
+/// Marks a window shown for the first time; false if it was seen before.
+fn mark_fresh(key: isize) -> bool {
+    let mut checked = CHECKED.lock().unwrap_or_else(|e| e.into_inner());
+    if checked.contains(&key) {
+        return false;
+    }
+    if checked.len() >= CHECKED_KEEP {
+        checked.remove(0);
+    }
+    checked.push(key);
+    FRESH.lock().unwrap_or_else(|e| e.into_inner()).push(key);
+    true
+}
+
+fn take_fresh(key: isize) -> bool {
+    let mut fresh = FRESH.lock().unwrap_or_else(|e| e.into_inner());
+    let before = fresh.len();
+    fresh.retain(|&k| k != key);
+    fresh.len() != before
+}
+
 /// Drains the queue: each window once per burst, in the order first asked.
 fn run_style_worker(rx: Receiver<isize>) {
     while let Ok(first) = rx.recv() {
         let batch = dedupe_batch(first, rx.try_iter());
         for key in batch {
             crate::win_dwm_engine::apply_opacity_to_hwnd(HWND(key as *mut _));
+            // A window that opened under the Top Bar moves just below it (0.7.3 clean-PC check).
+            if take_fresh(key) {
+                crate::failsafe::guard::ffi_guard("events.keep_clear", (), || {
+                    crate::app::open_place::keep_new_window_clear(key)
+                });
+            }
         }
     }
 }
@@ -120,8 +153,11 @@ unsafe fn window_event_cb_guarded(event: u32, hwnd: HWND, id_object: i32) {
             queue_style(prev);
         }
     }
-    // A destroyed window can no longer be inspected, so always treat it as a change.
-    if event != EVENT_OBJECT_DESTROY {
+    // A destroyed window can no longer be inspected, so always treat it as a change. Its handle
+    // can come back for a new window, which then gets its own Top Bar check.
+    if event == EVENT_OBJECT_DESTROY {
+        CHECKED.lock().unwrap_or_else(|e| e.into_inner()).retain(|&k| k != hwnd.0 as isize);
+    } else {
         // Top-level application windows only: skip child controls, tooltips, menus and overlays.
         let root = GetAncestor(hwnd, GA_ROOT);
         if root.0 != hwnd.0 {
@@ -137,6 +173,10 @@ unsafe fn window_event_cb_guarded(event: u32, hwnd: HWND, id_object: i32) {
             || event == EVENT_SYSTEM_FOREGROUND)
             && !is_own_window(hwnd)
         {
+            // Shown, not uncloaked: switching Windows desktops uncloaks windows the person placed.
+            if event == EVENT_OBJECT_SHOW {
+                mark_fresh(hwnd.0 as isize);
+            }
             queue_style(hwnd);
         }
     }

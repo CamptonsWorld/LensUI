@@ -234,6 +234,8 @@ export const DockSurface: React.FC = () => {
   // the panel with the search field rises straight out of the Dock's edge, centred on it.
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchOpenedAtRef = useRef<number>(0);
+  /** When Alt+Space last opened or closed this Dock's search (lens://dock-search-key). */
+  const searchKeyAtRef = useRef<number>(-Infinity);
   const dockSearchOpenRef = useRef<boolean>(false);
   // The ref is the one owner of "search is open" (set by open/close themselves), so a press in the
   // same frame as a previous one sees the latest intent; React state follows it.
@@ -598,7 +600,8 @@ export const DockSurface: React.FC = () => {
       if (!e.payload) {
         setHoverCard(null);
         closeMenu();
-        closeInDockLauncher();
+        // Alt+Space on a hidden Dock: a "still hidden" sent just before the key isn't a close.
+        if (performance.now() - searchKeyAtRef.current > 1000) closeInDockLauncher();
         // Settings belongs to the Dock it was opened from: another Dock's hide (or the watcher's
         // ~2 s re-send of "still hidden") must never close it (src/dock/settingsOwner.ts).
         if (hidingDockClosesSettings(me.label, settingsHostRef.current, shownBefore, e.payload, settingsOpenRef.current, settingsDockedRef.current)) {
@@ -731,6 +734,21 @@ export const DockSurface: React.FC = () => {
       window.clearTimeout(t1);
     };
   }, [hoverCard, ctxMenu, dockSearchOpen, dockSearchClosing]);
+
+  // Alt+Space with no search pill on the Top Bar opens this Dock's search, and closes it again
+  // (commands/surfaces.rs search_key). The latest open and close, not the first render's.
+  const searchKeyRef = useRef<() => void>(() => {});
+  searchKeyRef.current = () => {
+    searchKeyAtRef.current = performance.now();
+    if (dockSearchOpenRef.current) closeInDockLauncher();
+    else openInDockLauncher();
+  };
+  useEffect(() => {
+    const unlisten = getCurrentWindow().listen("lens://dock-search-key", () => searchKeyRef.current());
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
 
   // Alt+1..9 (registered by the backend when enabled) activates the Nth dock app.
   useEffect(() => {

@@ -111,6 +111,118 @@ pub(crate) fn keep_clear(app: &AppHandle, label: &str) {
     }
 }
 
+/// Shortest a resizable window is made to fit below the Top Bar, in physical px.
+const MIN_FIT_H: i32 = 240;
+
+/// Pure: a new app window whose top edge sits under the Top Bar (`bar`, the bar's own rect) moves
+/// down to just below it, so its title bar isn't covered and the bar doesn't have to hide (0.7.3
+/// clean-PC check: Notepad opened under the bar, the bar hid, and its clock and keys went with
+/// it). A resizable window that would then run past the work area's bottom is made shorter.
+/// None when the window is already clear of the bar.
+pub(crate) fn below_top_bar(win: Rect, bar: Rect, work_bottom: i32, resizable: bool) -> Option<Rect> {
+    let (x, y, w, h) = win;
+    let (bx, by, bw, bh) = bar;
+    let bar_bottom = by + bh;
+    let across = x < bx + bw && x + w > bx;
+    if w <= 0 || h <= 0 || bh <= 0 || !across || y >= bar_bottom || y + h <= by {
+        return None;
+    }
+    let room = work_bottom - bar_bottom;
+    let h = if resizable && bar_bottom + h > work_bottom && room >= MIN_FIT_H { room } else { h };
+    Some((x, bar_bottom, w, h))
+}
+
+/// Lens's Top Bars on screen now, as `(x, y, w, h)`. Read without a message to Lens's main thread.
+#[cfg(windows)]
+fn shown_top_bars() -> Vec<Rect> {
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowRect, GetWindowThreadProcessId, InternalGetWindowText, IsWindowVisible};
+    unsafe extern "system" fn each(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        crate::failsafe::guard::ffi_guard("open_place.top_bars", BOOL(1), || {
+            let out = &mut *(lparam.0 as *mut Vec<Rect>);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid != std::process::id() || !IsWindowVisible(hwnd).as_bool() {
+                return BOOL(1);
+            }
+            let mut buf = [0u16; 32];
+            let n = InternalGetWindowText(hwnd, &mut buf).max(0) as usize;
+            if String::from_utf16_lossy(&buf[..n.min(buf.len())]) != "Lens Top Bar" {
+                return BOOL(1);
+            }
+            let mut r = RECT::default();
+            if GetWindowRect(hwnd, &mut r).is_ok() {
+                out.push((r.left, r.top, r.right - r.left, r.bottom - r.top));
+            }
+            BOOL(1)
+        })
+    }
+    let mut out: Vec<Rect> = Vec::new();
+    // SAFETY: the callback only reads window state and writes into `out`, which outlives the call.
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut Vec<Rect> as isize));
+    }
+    out
+}
+
+/// Moves another app's window, just shown for the first time, clear of the Top Bar when its
+/// title bar would be under it. Normal captioned windows only: never maximised, minimised,
+/// full-screen, topmost or tool windows. Off while the Top Bar is off or always hidden.
+#[cfg(windows)]
+pub(crate) fn keep_new_window_clear(hwnd: isize) {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
+        SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION, WS_CHILD,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_THICKFRAME,
+    };
+    let cfg = crate::config::snapshot();
+    if !cfg.top_bar.enabled || cfg.top_bar.auto_hide == "always" {
+        return;
+    }
+    // SAFETY: plain reads of another window's state, and one asynchronous move (never waits on it).
+    unsafe {
+        let h = HWND(hwnd as *mut _);
+        if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() || IsZoomed(h).as_bool() {
+            return;
+        }
+        let style = GetWindowLongW(h, GWL_STYLE) as u32;
+        let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
+        if style & WS_CAPTION.0 != WS_CAPTION.0 || style & WS_CHILD.0 != 0 {
+            return;
+        }
+        if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0) != 0 {
+            return;
+        }
+        let mut r = RECT::default();
+        if GetWindowRect(h, &mut r).is_err() {
+            return;
+        }
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() {
+            return;
+        }
+        let m = mi.rcMonitor;
+        if r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom {
+            return; // full screen: a game or a video, left alone
+        }
+        let win = (r.left, r.top, r.right - r.left, r.bottom - r.top);
+        let resizable = style & WS_THICKFRAME.0 != 0;
+        for bar in shown_top_bars() {
+            if let Some((x, y, w, nh)) = below_top_bar(win, bar, mi.rcWork.bottom, resizable) {
+                let mut flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
+                if nh == win.3 {
+                    flags |= SWP_NOSIZE;
+                }
+                let _ = SetWindowPos(h, None, x, y, w, nh, flags);
+                crate::tester::log("info", "surface", &format!("a new window opened under the Top Bar: moved down to y {y}"));
+                return;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,14 +277,29 @@ mod tests {
 
     #[test]
     fn surfaces_and_the_browser_use_it() {
-        let surfaces = include_str!("../commands/surfaces.rs");
+        let surfaces = include_str!("../commands/surfaces.rs").replace("\r\n", "\n");
         let glide = &surfaces[surfaces.find("pub(crate) fn glide_show_surface").unwrap()..];
         let glide = &glide[..glide.find("\n}\n").unwrap()];
         assert!(glide.find("carry_to_invoker(app, label)").unwrap() < glide.find("open_place::keep_clear(app, label)").unwrap());
-        let host = include_str!("../browser/host.rs");
+        let host = include_str!("../browser/host.rs").replace("\r\n", "\n");
         let open = &host[host.find("pub fn open_frame").unwrap()..];
         let open = &open[..open.find("\n}\n").unwrap()];
         let placed = open.find("place_fresh_frame(app, &window)").unwrap();
         assert!(open.find("apply_frame(&window, unified)").unwrap() < placed && placed < open.find("let _ = window.show();").unwrap());
+    }
+
+    #[test]
+    fn a_new_window_under_the_top_bar_moves_just_below_it() {
+        let bar = (0, 0, 1920, 34);
+        // Notepad's first spot on a fresh PC: its title bar under the bar.
+        assert_eq!(below_top_bar((26, 26, 900, 600), bar, 1032, true), Some((26, 34, 900, 600)));
+        // Already clear, or on another screen: left alone.
+        assert_eq!(below_top_bar((26, 40, 900, 600), bar, 1032, true), None);
+        assert_eq!(below_top_bar((2000, 0, 900, 600), bar, 1032, true), None);
+        // Too tall for the room left: a resizable window is made shorter, a fixed one keeps its size.
+        assert_eq!(below_top_bar((0, 0, 1000, 1032), bar, 1032, true), Some((0, 34, 1000, 998)));
+        assert_eq!(below_top_bar((0, 0, 1000, 1032), bar, 1032, false), Some((0, 34, 1000, 1032)));
+        // A hidden bar (no height) moves nothing.
+        assert_eq!(below_top_bar((26, 26, 900, 600), (0, 0, 1920, 0), 1032, true), None);
     }
 }

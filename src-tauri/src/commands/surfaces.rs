@@ -428,10 +428,71 @@ pub(crate) fn sync_topbar_search_cmd(app: AppHandle, state: State<AppState>, que
             crate::app::place::place_window(&win, x, y, pal_w, pal_h);
         }
         glide_show_surface(&app, "palette", false);
+        // The query is typed in the bar, so the bar takes the keyboard (0.7.3 clean-PC check: a
+        // click opened Search, but typing went nowhere).
+        if let Some(tb) = app.get_webview_window("topbar") {
+            let _ = tb.set_focus();
+            crate::app::renderer::focus_page(&tb);
+        }
         let _ = app.emit("lens://topbar-search-open", true);
         let _ = app.emit("lens://palette-anchor", "top-right");
     }
     let _ = app.emit("lens://palette-query", &query);
+}
+
+/// Where Alt+Space (and the tray's and a hot corner's Search) sends you. Search is typed in the
+/// Top Bar's pill or in the Dock's own search: with the pill off (the default since 0.7.3) the key
+/// opens the Dock's search (0.7.3 clean-PC check: it showed the results panel with no field to
+/// type in). Pressed again while search is open, it closes it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SearchKey {
+    Close,
+    TopBar,
+    Dock,
+    Launcher,
+}
+
+pub(crate) fn search_key_goes(palette_open: bool, bar_has_search: bool, dock: bool) -> SearchKey {
+    if palette_open {
+        SearchKey::Close
+    } else if bar_has_search {
+        SearchKey::TopBar
+    } else if dock {
+        SearchKey::Dock
+    } else {
+        SearchKey::Launcher
+    }
+}
+
+pub(crate) fn search_key(app: AppHandle) {
+    let cfg = crate::config::snapshot();
+    let palette_open = app
+        .get_webview_window("palette")
+        .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
+        .unwrap_or(false);
+    let dock = app.get_webview_window("dock");
+    match search_key_goes(palette_open, cfg.top_bar.enabled && cfg.top_bar.show_search, dock.is_some()) {
+        SearchKey::Close => hide_surface(app.clone(), app.state::<AppState>(), "palette".into()),
+        SearchKey::TopBar => sync_topbar_search_cmd(app.clone(), app.state::<AppState>(), String::new(), true),
+        SearchKey::Dock => {
+            let Some(dock) = dock else { return };
+            // The Dock takes the keyboard first, and is held shown before its page opens search,
+            // so the watcher neither hides it nor closes the search as a menu nobody points at.
+            crate::app::place::set_click_through(&dock, false);
+            let _ = dock.set_focus();
+            crate::app::watcher::search_opened_by_key(true);
+            *app.state::<AppState>().dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = true;
+            crate::app::watcher::nudge();
+            let _ = app.emit_to("dock", "lens://dock-search-key", ());
+        }
+        SearchKey::Launcher => toggle_surface(app, "launcher".into()),
+    }
+}
+
+/// Search from a button in a page (Lens Magic's quick actions): the same as Alt+Space.
+#[tauri::command]
+pub(crate) fn open_search_cmd(app: AppHandle) {
+    search_key(app);
 }
 
 #[tauri::command]
@@ -1084,6 +1145,28 @@ pub(crate) fn peek_native_taskbar_cmd(seconds: u64) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod search_key_tests {
+    use super::*;
+
+    #[test]
+    fn alt_space_opens_a_search_you_can_type_in() {
+        // The pill is off by default: the Dock's search, which has its own field.
+        assert_eq!(search_key_goes(false, false, true), SearchKey::Dock);
+        assert_eq!(search_key_goes(false, true, true), SearchKey::TopBar);
+        assert_eq!(search_key_goes(true, false, true), SearchKey::Close, "a second press closes it");
+        assert_eq!(search_key_goes(false, false, false), SearchKey::Launcher, "no Dock: the launcher's field");
+        // Every way in uses it, never the bare results panel.
+        let setup = include_str!("../app/setup.rs").replace("\r\n", "\n");
+        let key = &setup[setup.find("on_shortcut(palette_shortcut").unwrap()..];
+        assert!(key[..key.find("});").unwrap()].contains("search_key(h_pal.clone())"));
+        let tray = include_str!("../app/tray.rs");
+        assert!(tray.contains("\"open_palette\" => crate::commands::surfaces::search_key(app.clone())"));
+        let shell = include_str!("shell.rs");
+        assert!(shell.contains("\"palette\" => crate::commands::surfaces::search_key(app.clone())"));
+    }
 }
 
 #[cfg(test)]

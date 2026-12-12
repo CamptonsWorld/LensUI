@@ -354,7 +354,7 @@ const Ai: React.FC<SimpleProps> = ({ config, updateConfig, onMore }) => {
         </button>
       </Card>
       <Card title="Voice" desc="Hold to talk, or say “Lens…”.">
-        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => void openSettingsAt("handsfree#voice"))}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("show_command_cmd", { payload: { layout: "full" } }).catch(() => void openSettingsAt("handsfree#voice"))}>
           Try the assistant ›
         </button>
         <button data-weight="light" type="button" className="ss-link" onClick={() => void openSettingsAt("handsfree#voice")}>

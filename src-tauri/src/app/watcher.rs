@@ -562,6 +562,9 @@ pub(crate) fn spawn_watcher(
         let mut extra_bars_restated_at = Instant::now();
         let mut settings_unfocused_since: Option<Instant> = None;
         let mut search_idle_since: Option<Instant> = None;
+        // The Top Bar search line is logged when what it reports changes, not on every pass
+        // (0.7.3 clean-PC check: 87 lines in under a minute with the search open).
+        let mut search_logged: Option<(bool, bool, bool, bool)> = None;
         // Whether the Top Bar currently lets clicks through (None until first decided).
         let mut topbar_halo_sent: Option<(i32, i32, bool)> = None;
         // Re-apply the Top Bar's state on the next pass even if it did not change (after a stall).
@@ -939,7 +942,9 @@ pub(crate) fn spawn_watcher(
                                     &mut search_idle_since,
                                     Instant::now(),
                                 );
-                            if tick_crossed(prev_tick, tick, 8, 0) || close {
+                            let seen = (pal_focused, bar_focused, pointer_in, close);
+                            if search_logged != Some(seen) {
+                                search_logged = Some(seen);
                                 eprintln!(
                                     "[Lens UI] [watcher] search open: palette fg={} bar fg={} pointer in={} clicked={} close={} phase={:?}",
                                     pal_focused, bar_focused, pointer_in, clicked, close,
@@ -954,6 +959,7 @@ pub(crate) fn spawn_watcher(
                                 }
                             } else {
                                 search_idle_since = None;
+                                search_logged = None;
                             }
                             // Quick Settings only holds the bar up while it is used: focused, or the
                             // pointer on it or on the bar (plus a short grace). A panel left open behind
@@ -1362,9 +1368,10 @@ pub(crate) fn spawn_watcher(
                             dock_pointer_seen = Some(Instant::now());
                         }
                         let dock_focused = dock_focused
-                            && dock_pointer_seen
+                            && (dock_pointer_seen
                                 .map(|t| t.elapsed().as_millis() < DOCK_FOCUS_GRACE_MS)
-                                .unwrap_or(false);
+                                .unwrap_or(false)
+                                || search_by_key());
                         let palette_in_use = palette_vis_now && {
                             let focused = watcher_handle
                                 .get_webview_window("palette")
@@ -1446,6 +1453,7 @@ pub(crate) fn spawn_watcher(
                         menu_log_last = None;
                     }
                         if guard.clear_stale_menu {
+                            search_opened_by_key(false);
                             *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = false;
                             menu_open = false;
                             let _ = watcher_handle.emit_to("dock", "lens://dock-dismiss-menus", ());
@@ -1789,6 +1797,18 @@ pub(crate) const PARK_MAX_MS: u64 = 250;
 pub(crate) const POINTER_STILL_MS: u128 = 250;
 
 static WATCHER_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
+
+/// The Dock's search was opened from the keyboard (Alt+Space with no search pill on the Top Bar).
+/// While the Dock has the keyboard its search is in use, though the pointer is nowhere near it.
+static SEARCH_BY_KEY: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn search_opened_by_key(on: bool) {
+    SEARCH_BY_KEY.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn search_by_key() -> bool {
+    SEARCH_BY_KEY.load(std::sync::atomic::Ordering::Relaxed)
+}
 static CHANGE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Something the watcher decides on may have changed: a parked watcher runs a pass now.

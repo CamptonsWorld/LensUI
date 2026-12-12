@@ -462,6 +462,30 @@ pub(crate) fn context_foreground() -> ForegroundContext {
     }
 }
 
+/// Whether the window in front is one of Lens's own (Settings, the approval card, Lens Browser).
+/// Lens Command closes on a click away, but not when that click lands on Lens itself.
+#[tauri::command]
+pub(crate) fn foreground_is_lens() -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+        // SAFETY: plain reads of the foreground window and its process id.
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.0.is_null() {
+                return false;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+            pid == std::process::id()
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 /// Remembers the app in front before Lens takes focus. Call from the Command/Mini hotkey handler.
 #[tauri::command]
 pub(crate) fn context_remember() {

@@ -78,6 +78,23 @@ time: choose **More info**, then **Run anyway**.
   and Settings said Wi-Fi was "On"; it now says "No adapter".
 - **One Windows desktop isn't reported as an error.** A fresh PC has never made a second desktop,
   and the Desktop page said Windows' desktops "could not be read". It now says how to add one.
+- **Alt+Space opens a search you can type in.** With the Top Bar's search off, it showed the
+  results panel with no box to type in; it now opens the Dock's search, and a second press closes
+  it. Lens Magic's Search button goes to the same place.
+- **Lens Command works with Lens Magic off.** Typing went to the Ask box, which needs Lens Magic;
+  it now starts in Do, so sums, "open spotify", "timer 5 minutes" and / commands work. A click
+  away or one Esc closes it.
+- **Search finds Lens's own apps and Settings pages.** "music" and "snip" found nothing of Lens's;
+  Lens Music, Lens Snip, Lens Browser and the Settings pages now show up.
+- **New windows open below the Top Bar.** On a fresh PC, Notepad and other apps opened with their
+  title bar under the bar, out of reach. Lens moves a new window just below it.
+- **Tuck away leaves no picture of your icons behind.** Hiding the desktop icons now repaints the
+  desktop, so a still image of them no longer stays until something else redraws it.
+- **A power cut can't empty Lens's start record.** The file Lens uses to notice failed starts is
+  written whole or not at all.
+- **Setup says what it will change.** "Changes Windows" no longer says everything there is off
+  (Hide the Windows taskbar arrives ticked), and Search says where it is now: Alt+Space, or the
+  Dock's search key.
 - **Lens Music follows your theme's accent.** It read every theme's accent as white, so its
   switches, chips and highlights never took the theme's colour; a theme or accent change now
   shows at once, without reopening Lens Music.

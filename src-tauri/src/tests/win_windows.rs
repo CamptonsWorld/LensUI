@@ -70,7 +70,7 @@ fn window_list_serializes_icon_key() {
 #[test]
 fn pages_list_lens_app_windows_and_lens_acts_on_other_apps_only() {
     // 0.7.3 clean-PC check: the Top Bar's window view said "0 windows" with Lens Browser open.
-    let me = include_str!("../win_windows.rs");
+    let me = include_str!("../win_windows.rs").replace("\r\n", "\n");
     assert!(me.contains("pub fn list_running_windows() -> Vec<RunningWindow> {\n    enumerate_windows(&[])"));
     assert!(me.contains("enumerate_windows(&crate::app::watcher::own_app_windows())"));
     assert!(me.contains("strip_icons(list_page_windows())"));

@@ -184,11 +184,20 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       return dashboardOn ? [...base, ...dashboardTemplates(base, true)] : base;
     });
   }, [dashboardOn, templates.length === 0]);
+  // With Lens Magic off there's no one to ask, so Command starts in Do: the offline engine does
+  // sums, timers, settings and opening apps, and / runs Lens's own commands (0.7.3 clean-PC check:
+  // Enter on "2+2" with AI off gave no answer).
+  const aiOff = ai?.active === "off";
+  const startMode: Mode = aiOff && settings.defaultMode === "ask" ? "do" : settings.defaultMode;
+  // An open that names its mode (Lens Magic's buttons, the tests) keeps it.
+  const openedWithMode = useRef(false);
+  const startModeRef = useRef(startMode);
+  startModeRef.current = startMode;
   useEffect(() => {
-    if (initial) return; // a scripted start (tests, parity) keeps its own mode
-    setMode(settings.defaultMode);
+    if (initial || openedWithMode.current) return; // a scripted start (tests, parity) keeps its own mode
+    setMode(startMode);
     setDrawer(settings.showShelfDrawer);
-  }, [settings.defaultMode, settings.showShelfDrawer]);
+  }, [startMode, settings.showShelfDrawer]);
 
   const clipQuery = mode === "clipboard" ? text : "";
   const { clips, status: clipState } = useClips(clipQuery, clipKind);
@@ -281,8 +290,12 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       setActiveTile(0);
       loadAppContext();
     }
+    openedWithMode.current = !!payload?.mode;
     if (payload?.mode) setMode(payload.mode);
+    else setMode(startModeRef.current);
     if (typeof payload?.text === "string") setText(payload.text);
+    // Lens Magic may have been turned on or off since the last open.
+    aiStatus().then(setAi).catch(() => setAi(null));
     if (!settings.keepThread) dispatch({ type: "clear" });
     const offered = offerContext();
     if (payload?.run && typeof payload.text === "string" && payload.text.trim()) {
@@ -363,13 +376,15 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   }, [thread.length]);
 
   // ── parsing ─────────────────────────────────────────────────────────────────────────────────
-  const slash = useMemo(() => (mode === "ask" ? parseSlash(text, templates) : null), [mode, text, templates]);
+  const slash = useMemo(() => (mode === "ask" || mode === "do" ? parseSlash(text, templates) : null), [mode, text, templates]);
+  // AI off: / offers Lens's own commands (/notes, /timer, /note…), not prompts that need a model.
+  const slashTemplates = useMemo(() => (aiOff ? templates.filter((t) => !t.template) : templates), [aiOff, templates]);
   const mention = useMemo(() => (mode === "ask" ? mentionAtCaret(text, caret) : null), [mode, text, caret]);
   const popover = useMemo(() => {
     if (mention) return { kind: "mention" as const, items: mentionSuggestions(mention.partial) };
-    if (slash?.completing) return { kind: "slash" as const, items: slashSuggestions(slash.typed, templates) };
+    if (slash?.completing) return { kind: "slash" as const, items: slashSuggestions(slash.typed, slashTemplates) };
     return null;
-  }, [mention, slash, templates]);
+  }, [mention, slash, slashTemplates]);
   const [pop, setPop] = useState(0);
   useEffect(() => setPop(0), [popover?.kind, text]);
 
@@ -447,6 +462,32 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
 
   // ── running things ──────────────────────────────────────────────────────────────────────────
   const hide = () => invoke("hide_surface", { label: "command" }).catch(() => {});
+  // A click away closes Command, as it does Alt+Space's box, unless an answer is still coming
+  // (or waits for your OK). 0.7.3 clean-PC check: it stayed open over everything.
+  const answering = thread.some((i) => i.kind === "answer" && i.status === "streaming");
+  const answeringRef = useRef(answering);
+  answeringRef.current = answering;
+  useEffect(() => {
+    if (initial) return; // a scripted start (tests, parity) stays put
+    let t = 0;
+    const onBlur = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        if (document.hasFocus() || answeringRef.current) return;
+        // Stays for Lens's own windows: the approval card, or Settings opened from an answer.
+        void invoke<boolean>("foreground_is_lens")
+          .then((own) => {
+            if (!own && !document.hasFocus()) void hide();
+          })
+          .catch(quiet);
+      }, 150);
+    };
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
 
   const ask = async (raw: string, chipsNow: ContextChip[], allowTools = false) => {
     const { mentions, rest } = parseMentions(raw);
@@ -807,14 +848,19 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       return;
     }
     if (mode === "do") {
-      if (text.trim()) void runDoMode(text);
+      // "/notes", "/timer 5m": slash commands run the same from Do as from Ask.
+      if (text.trim().startsWith("/")) ask(text, chips);
+      else if (text.trim()) void runDoMode(text);
       return;
     }
     if (ctrl && latestAnswer) {
       handlers.onPaste(latestAnswer.text);
       return;
     }
-    if (text.trim()) ask(text, chips);
+    // Lens Magic off: plain text goes to the offline engine (as in Do), which says so when it
+    // doesn't know the phrase, instead of a question no model can answer.
+    if (text.trim() && aiOff && !text.trim().startsWith("/") && !chips.length) void runDoMode(text);
+    else if (text.trim()) ask(text, chips);
   };
 
   runActiveRef.current = runActive;
@@ -940,8 +986,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       e.preventDefault();
       const streaming = thread.find((i) => i.kind === "answer" && i.status === "streaming");
       if (streaming) return handlers.onStop(streaming.key);
-      if (text) return setText("");
-      if (mode !== settings.defaultMode) return setMode(settings.defaultMode);
+      // One press closes (0.7.3 clean-PC check: it took two or three). Typed text goes with it.
+      setText("");
+      if (mode !== startMode) setMode(startMode);
       hide();
     }
   };
@@ -1162,7 +1209,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
                       <kbd className="cmd-kbd">↵</kbd>
                     </button>
                   ) : (
-                    <div className="cmd-empty"><p>{text.trim() ? "Not sure what that means yet — Enter asks the AI to work it out." : "Type a command. Lens handles common ones instantly, offline."}</p></div>
+                    <div className="cmd-empty"><p>{text.trim() ? (aiOff ? "Lens doesn't know that one yet. Type / to see its commands." : "Not sure what that means yet — Enter asks the AI to work it out.") : "Type a command. Lens handles common ones instantly, offline."}</p></div>
                   )}
                   {!intent && !text.trim() && !thread.length ? (
                     <div className="cmd-starters" aria-label="Examples">

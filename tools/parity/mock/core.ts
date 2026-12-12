@@ -473,6 +473,7 @@ const handlers: Record<string, (a: any) => any> = {
 // ?dashdata=1 a little clearly-invented local data for its lanes (Messages, Feeds, Shelf and
 // today's calendar), so the parity scenes show filled lanes. Without it the lanes stay empty.
 handlers.dashboard_available = () => !!(config as any).magicWaves?.dashboard;
+handlers.foreground_is_lens = () => false;
 handlers.open_dashboard = () => null;
 handlers.toggle_dashboard = () => true;
 handlers.dashboard_hide = () => null;

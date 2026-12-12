@@ -913,7 +913,7 @@ pub(crate) fn start_live(
     let h_pal = handle.clone();
     let _ = handle.global_shortcut().on_shortcut(palette_shortcut, move |_app, _s, ev| {
         if ev.state == ShortcutState::Pressed {
-            toggle_surface(h_pal.clone(), "palette".into());
+            crate::commands::surfaces::search_key(h_pal.clone());
         }
     });
     let h_wid = handle.clone();
