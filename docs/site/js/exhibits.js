@@ -17,7 +17,9 @@ function stage(el) {
   inner.style.width = `${W}px`; inner.style.height = `${H}px`;
   inner.append(...el.childNodes);
   el.append(inner);
-  const fit = () => { const k = el.clientWidth / W; inner.style.transform = `scale(${k})`; el.style.height = `${Math.round(H * k)}px`; el._k = k; };
+  // A stage that is hidden (display: none) measures 0 wide: it keeps its last size instead of going to
+  // 0 px tall, or it would open at 0 and grow a frame later, a jump for everything below it.
+  const fit = () => { if (!el.clientWidth) return; const k = el.clientWidth / W; inner.style.transform = `scale(${k})`; el.style.height = `${Math.round(H * k)}px`; el._k = k; };
   new ResizeObserver(fit).observe(el);
   fit();
   return { W, H, inner };
