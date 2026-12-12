@@ -13,7 +13,7 @@
 
 <p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
-> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat) handy while you try it.
+> **Status: beta 0.7.2, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat) handy while you try it.
 >
 > The clips in this README are rendered from the real Lens interface in a headless browser; the Windows side (other apps, the real desktop) is simulated in them. Recordings from real Windows machines will replace them.
 
@@ -97,20 +97,6 @@ More: [COMMAND.md](./docs/COMMAND.md) · [SHELF.md](./docs/SHELF.md) · [BROWSER
 - Speech is recognised locally with whisper.cpp. Audio is never saved or sent anywhere. Setup can download whisper.cpp and a speech model, checked against pinned SHA-256 fingerprints.
 - "Hey Lens" is opt-in and pauses in calls, games, full-screen apps and on the lock screen.
 
-### Lens Mobile & gestures
-
-Your whole PC on your phone: the desktop live, a chat with Lens, and your agents. Scan a QR code, no app to install.
-
-<p align="center"><img src="./docs/media/showcase/mobile.webp" alt="Lens Mobile on a phone: your desktop live with your open windows, Lens and Claude waiting for your OK, your Dock's apps, and the trackpad remote" width="860"></p>
-
-- Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.
-- Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.
-- A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.
-- Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.
-- Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.
-
-More: [MOBILE.md](./docs/MOBILE.md) · [GESTURES.md](./docs/GESTURES.md)
-
 ### Lens Browser
 
 A light, calm browser you can shape into any layout, with Lens on every page.
@@ -143,6 +129,27 @@ Capture, then do the useful part before anything is saved.
 - An offline index of every setting, theme, dock style, command and shortcut. It only knows things that exist.
 - Show me opens the right Settings tab and highlights the setting.
 - Eleven short lessons that notice when you have done each step.
+
+### Small apps, already there
+
+Themed tools for the jobs Windows makes awkward, built into Lens and opened from the Dock.
+
+<p align="center"><img src="./docs/media/music.gif" alt="Music: now playing in the dock, with controls on hover" width="860"></p>
+
+- Lens Music: Now Playing for Spotify, browsers and any app that reports media, with controls on the Dock and the Top Bar.
+- Lens Cleaner finds caches, temp files and leftovers, shows what each one is, and undoes a clean-up in one click.
+- Monitor names what is slowing your PC right now. Power shows battery health, Network shows which apps use it, and Startup shows what runs when you sign in.
+- Timer, Calculator, Color picker, Notes with stickies, and a Clipboard history kept encrypted on your PC.
+
+### Lens Apps
+
+Free and open-source apps, one click away. Official releases, checked before they install.
+
+- A store of open-source apps such as Krita, Blender, OBS Studio, Ollama and AFFiNE, each with screenshots from its own repository.
+- Each app installs from its official release, and Lens checks the download before it runs.
+- Names, screenshots and trademarks belong to each project; Lens isn't affiliated with any of them.
+
+More: [LENS_APPS.md](./docs/LENS_APPS.md)
 
 ### Tester Hub
 
@@ -182,7 +189,7 @@ Expected support, based on the Windows features each part uses; real-machine tes
 
 ## Install
 
-1. Download **`Lens UI_<version>_x64-setup.exe`** from the latest [GitHub Release](https://github.com/CamptonsWorld/LensUI/releases/latest).
+1. Press **Download for Windows** on the [download page](https://lensdesktop.com/download.html), or take **`Lens.UI_<version>_x64-setup.exe`** from the latest [GitHub Release](https://github.com/CamptonsWorld/LensUI/releases/latest). That one file is all you need on Windows 10 (1809 or newer) or 11: Rust, Bun and Git are only for building Lens from source.
 2. Run it. The installer is code-signed, but Lens is new, so Windows SmartScreen may still say "Windows protected your PC": choose **More info › Run anyway**.
 3. It installs for your account only (no administrator prompt) and adds Lens to the Start menu. If the Microsoft Edge WebView2 Runtime is missing (rare on Windows 10, built into Windows 11), the installer fetches it.
 4. Lens opens a short setup on first launch. Nothing changes until you press **Finish**.
@@ -190,6 +197,8 @@ Expected support, based on the Windows features each part uses; real-machine tes
 To remove Lens, uninstall it from **Settings › Apps** like any app. The uninstaller first puts back everything Lens changed in Windows (taskbar, desktop icons, start-with-Windows, shell mode, folder icons and the rest of the list in Settings › Remove all Lens changes) and writes what it did to `%TEMP%\LensUI-uninstall.log`. Tick **Delete the application data** to also remove your Lens settings.
 
 The `.msi` on the same page is for IT deployment (per-machine, needs admin). It doesn't run the clean-up step, so use **Remove all Lens changes** in Settings before uninstalling it. winget and a portable `.zip` come later.
+
+Known issues in the current beta are listed on the [download page](https://lensdesktop.com/download.html#known).
 
 ### Build from source
 
@@ -217,7 +226,8 @@ After the first launch, open Settings and press **Run self-test**. If anything l
 ## Documentation
 
 - [User guide](./docs/guide-for-users/README.md): short how-tos for every area, generated from Lens's own settings.
-- [Website](https://lensdesktop.com/): the real dock with super search, a guided tour, live themes, Ask Lens and the open-source apps.
+- [Website](https://lensdesktop.com/): the real Dock, Lens Browser, Backdrop Lab and every theme, live in your browser. [Features](https://lensdesktop.com/features.html) lists everything on one page, and [Download](https://lensdesktop.com/download.html) has the installer and known issues.
+- [Credits](https://lensdesktop.com/credits.html): every open-source project Lens is built on, with its people and licence.
 - Reference: [Dock styles](./docs/DOCK_STYLES.md) · [Window styling](./docs/WINDOW_STYLING.md) · [Productivity](./docs/PRODUCTIVITY.md) · [Backdrop Lab](./docs/BACKDROP_LAB.md) · [Pointers](./docs/CURSORS.md) · [AI](./docs/AI.md) · [Command](./docs/COMMAND.md) · [Shelf](./docs/SHELF.md) · [Browser bridge](./docs/BROWSER_BRIDGE.md) · [Transcription](./docs/TRANSCRIPTION.md) · [MCP](./docs/MCP.md) · [Plugins](./docs/PLUGINS.md)
 - Project: [Master plan](./docs/MASTERPLAN.md) · [Roadmap](./docs/ROADMAP.md) · [Design system](./DESIGN.md) · [Releasing](./docs/RELEASING.md) · [Tester Hub](./docs/TESTER_HUB.md) · [Media](./docs/media/README.md)
 

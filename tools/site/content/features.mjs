@@ -206,7 +206,6 @@ export const FEATURES = [
   {
     id: "small-apps",
     title: "Small apps, already there",
-    readme: false,
     lede: "Themed tools for the jobs Windows makes awkward, built into Lens and opened from the Dock.",
     status: "built",
     clips: ["music"],
@@ -221,7 +220,6 @@ export const FEATURES = [
   {
     id: "apps",
     title: "Lens Apps",
-    readme: false,
     lede: "Free and open-source apps, one click away. Official releases, checked before they install.",
     status: "built",
     clips: [],
