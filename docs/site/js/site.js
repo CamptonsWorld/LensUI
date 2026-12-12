@@ -52,7 +52,7 @@ let notch;
 function buildNotch() {
   notch = document.createElement("div");
   notch.className = "appear";
-  notch.innerHTML = `<button class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Light mode"><span class="ms-track"><span class="ms-thumb"></span></span><span class="ms-sun">${ICON.light}</span><span class="ms-moon">${ICON.dark}</span><span class="ms-lbl">Dark</span></button>`;
+  notch.innerHTML = `<button class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Light mode"><span class="ms-track"><svg class="ms-i ms-i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ms-i ms-i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span class="ms-thumb"><svg class="ms-i ms-i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ms-i ms-i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></span></span><span class="ms-lbl">Dark</span></button>`;
   (document.getElementById("theme-slot") ?? document.body).append(notch);
   notch.querySelector(".mode-switch").addEventListener("click", () => set({ mode: root.dataset.scheme === "light" ? "dark" : "light", ...(prefs.accent === "pack" ? { accent: "rainbow", pack: null } : {}) }));
 }
@@ -220,4 +220,86 @@ rainbowFlow();
 {
   const io = new IntersectionObserver((es) => { for (const e of es) e.target.classList.toggle("is-offscreen", !e.isIntersecting); }, { rootMargin: "0px" });
   document.querySelectorAll("[data-offscreen-still]").forEach((el) => io.observe(el));
+}
+
+// ---- Space backdrop: the one behind Lens's first-run tour (src/setup/Tour.tsx, Cosmos) --------------
+// Same star maths, layers, nebula colours and timings, fixed behind every page. Three star layers drift
+// and lean a few pixels toward the pointer, the nebula turns slowly, and a shooting star passes now and
+// then. Still under reduced motion; stops while the tab is hidden.
+{
+  const stars = (count, seed, size, field = 1600) => {
+    let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647); const out = [];
+    for (let i = 0; i < count; i++) {
+      const x = Math.round(rnd() * field), y = Math.round(rnd() * field), a = (0.35 + rnd() * 0.65).toFixed(2);
+      // Each star twice across, so wide screens are covered (the field is 1600 px).
+      for (const dx of [0, field]) out.push(`${x + dx}px ${y}px 0 ${size}px rgb(var(--sx-star) / ${a})`);
+    }
+    return out.join(",");
+  };
+  if (!document.querySelector(".sx-cosmos")) {
+    const el = document.createElement("div");
+    el.className = "sx-cosmos"; el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="sx-nebula"></div>${[0, 1, 2].map((i) => `<span class="sx-par sx-par-${i}"><i class="sx-stars sx-stars-${i}"></i></span>`).join("")}<i class="sx-shoot"></i><i class="sx-shoot sx-shoot-2"></i>`;
+    [[110, 7, 0], [46, 31, 0.6], [16, 97, 1.1]].forEach(([n, seed, size], i) => el.querySelector(`.sx-stars-${i}`).style.setProperty("--sx-stars", stars(n, seed, size)));
+    document.body.prepend(el);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      let frame = 0, x = 0, y = 0;
+      // It moves only while the top of the page is in view. Further down it is a still picture: moving
+      // stars behind every glass panel made the browser redraw the whole page each frame (measured:
+      // half the frame rate on every section), and its drifting layers held large graphics memory.
+      let live = false;
+      const setLive = () => { const on = scrollY < innerHeight * 0.8 && !document.hidden; if (on !== live) { live = on; el.classList.toggle("is-live", on); if (!on) { el.style.removeProperty("--px"); el.style.removeProperty("--py"); } } };
+      addEventListener("scroll", setLive, { passive: true }); addEventListener("resize", setLive); document.addEventListener("visibilitychange", setLive); setLive();
+      addEventListener("pointermove", (e) => { if (!live) return; x = e.clientX / Math.max(1, innerWidth) - 0.5; y = e.clientY / Math.max(1, innerHeight) - 0.5; if (!frame) frame = requestAnimationFrame(() => { frame = 0; el.style.setProperty("--px", x.toFixed(3)); el.style.setProperty("--py", y.toFixed(3)); }); }, { passive: true });
+      document.addEventListener("visibilitychange", () => el.classList.toggle("is-paused", document.hidden));
+    }
+  }
+}
+
+// ---- The hero lens looks toward the pointer: Setup's Welcome (src/setup/useWelcomeTilt.ts) -----------
+// Same maths and amounts as the app: the pointer's place goes to the hero as --tilt-x and --tilt-y
+// (-1 to 1, eased each frame); the lens moves and tilts most, the words a third as much, and the lens's
+// highlight slides the same way. Mouse or pen only; still under reduced motion; eases back to rest when
+// the pointer leaves the page.
+{
+  const el = document.querySelector(".hero-copy");
+  const mark = el?.querySelector(".hero-mark");
+  if (el && mark && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let tx = 0, ty = 0, x = 0, y = 0, frame = 0;
+    const tick = () => {
+      x += (tx - x) * 0.12; y += (ty - y) * 0.12;
+      el.style.setProperty("--tilt-x", x.toFixed(4)); el.style.setProperty("--tilt-y", y.toFixed(4));
+      mark.lookAt?.(x, y);
+      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.0005 ? requestAnimationFrame(tick) : 0;
+    };
+    const kick = () => { if (!frame) frame = requestAnimationFrame(tick); };
+    // Aim from the lens itself, so it turns to face the pointer from wherever it sits on the page.
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
+      const r = mark.getBoundingClientRect();
+      if (r.bottom < -200 || r.top > innerHeight + 200) { tx = 0; ty = 0; kick(); return; }
+      tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (innerWidth / 2)));
+      ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (innerHeight / 2)));
+      kick();
+    }, { passive: true });
+    const rest = () => { tx = 0; ty = 0; kick(); };
+    document.documentElement.addEventListener("pointerleave", rest);
+    addEventListener("blur", rest);
+  }
+}
+
+// ---- Support popout: the header's Support pill and any [data-support-open] open one bubble ------------
+// Without script (or without <dialog>) the same controls are plain links to support.html.
+{
+  const pop = document.getElementById("sp-pop");
+  if (pop?.showModal) {
+    const close = () => { if (!pop.open) return; pop.classList.add("is-out"); setTimeout(() => { pop.classList.remove("is-out"); pop.close(); }, reducedMotion() ? 0 : 160); };
+    document.addEventListener("click", (e) => {
+      const t = e.target instanceof Element ? e.target : null;
+      const opener = t?.closest("[data-support-open]");
+      if (opener && !e.metaKey && !e.ctrlKey && !e.shiftKey && opener.getAttribute("aria-current") !== "page") { e.preventDefault(); if (!pop.open) pop.showModal(); return; }
+      if (t?.closest("[data-support-close]") || t === pop) close();
+    });
+    pop.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  }
 }

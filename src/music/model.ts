@@ -250,14 +250,19 @@ export function musicAccent(artwork: RGB | null, packAccent: string, packBase: s
 }
 
 /** Deep, artwork-tinted gradient for the hero header and the frosted background. */
-export function heroGradient(palette: { color: RGB; weight: number }[], base: string): string {
+export function heroGradient(palette: { color: RGB; weight: number }[], base: string, light = false): string {
   const b = hexToRgb(base) ?? { r: 9, g: 9, b: 11 };
   const a = palette[0]?.color ?? b;
   const v = pickVivid(palette) ?? a;
-  const top = rgbToHex(mix(b, v, 0.62));
-  const mid = rgbToHex(mix(b, a, 0.38));
+  // On a light theme the cover colours wash the paper instead of soaking it, so dark ink stays readable.
+  const [kv, ka] = light ? HERO_MIX_LIGHT : HERO_MIX_DARK;
+  const top = rgbToHex(mix(b, v, kv));
+  const mid = rgbToHex(mix(b, a, ka));
   return `linear-gradient(180deg, ${top} 0%, ${mid} 55%, ${rgbToHex(b)} 100%)`;
 }
+/** How much of the cover's vivid and main colours go into the top and middle of the hero. */
+export const HERO_MIX_DARK: [number, number] = [0.62, 0.38];
+export const HERO_MIX_LIGHT: [number, number] = [0.3, 0.16];
 
 // ------------------------------------------------------------------------- sources
 

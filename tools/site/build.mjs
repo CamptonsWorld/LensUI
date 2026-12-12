@@ -16,7 +16,7 @@ import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_COMMUNITY } from "./lib/layout.mjs";
 import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
-import { home, download, featuresPage, AGENT_SECTION, MOBILE_SECTION } from "./pages.mjs";
+import { home, download, featuresPage, supportPage, testersPage, AGENT_SECTION, MOBILE_SECTION } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES, TRUST } from "./content/features.mjs";
@@ -224,7 +224,7 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   if (!html.includes('src="demo.js"')) throw new Error("mobile demo: could not inject demo.js into the phone page");
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
-write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
+write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits: JSON.parse(read("src/credits/credits.json") ?? "null"), visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
 write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release, version: siteVersion }), scripts: ["js/download.js"] }));
 
 // Testers: today's checklist from the daily notes.
@@ -235,26 +235,9 @@ if (!latest) { latest = read("docs/tester/LATEST.example.json"); latestSrc = "ex
 let L = null;
 try { L = JSON.parse(latest); } catch {}
 const RISK = { high: "bad", med: "warn", low: "ok" };
-write("test.html", page({
-  title: "Testers", desc: "Today's Lens test checklist and how to report what you find.", path: "test.html",
-  body: `<section class="hero" style="padding-top:56px"><div class="inner"><p class="eyebrow">For testers</p><h1>Today's test plan.</h1>
-<p class="lede">Lens is in beta. Testing on real Windows PCs is the most useful thing anyone can do for it right now.</p>
-${latestSrc === "example" ? `<p class="note warn">No daily notes have been published yet, so this shows the example plan. The daily notes start once the research task's first run lands.</p>` : ""}
-<p class="meta">${L ? `${esc(L.date ?? "")} · build ${esc(L.build_ref ?? "")}` : ""} · source: ${esc(latestSrc)}</p></div></section>
-<section style="padding-top:24px"><div class="inner">
-${L?.test_steps?.length ? `<h2 id="steps">Please test</h2><div class="table"><table><thead><tr><th>Risk</th><th>Area</th><th>Steps</th><th>Expected</th></tr></thead><tbody>${L.test_steps.map((s) => `<tr id="${esc(s.id)}"><td class="meta"><span class="dot ${RISK[s.risk] ?? ""}"></span>${esc(s.risk)}</td><td>${esc(s.area)}</td><td>${esc(Array.isArray(s.steps) ? s.steps.join(" → ") : s.steps)}</td><td>${esc(s.expected)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-${L?.changes?.length ? `<h2 id="changes" style="margin-top:40px">What changed</h2><div class="grid">${L.changes.map((c) => `<div class="card"><p class="meta">${esc(c.area)}${c.pr ? ` · <a href="${REPO}/pull/${esc(String(c.pr).replace("#", ""))}">#${esc(String(c.pr).replace("#", ""))}</a>` : ""}</p><h3>${esc(c.title)}</h3><p>${esc(c.detail)}</p></div>`).join("")}</div>` : ""}
-${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues</h2><ul>${L.known_issues.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : ""}
-<h2 id="report" style="margin-top:40px">How to report</h2>
-<ol>
-  <li>In Lens, open <strong>Settings › Help &amp; Feedback</strong>. The same checklist is there, with Pass, Fail and Skip for each step.</li>
-  <li>While testing, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd> to mark a moment in the session log.</li>
-  <li>Press <strong>Export test report</strong>. You'll see exactly what goes in the zip first; API keys, personal paths and clipboard contents are stripped.</li>
-  <li>Press <strong>Report an issue</strong>, or <a href="${REPO}/issues/new?labels=tester-report&amp;title=Tester%20report%3A%20">open one here</a>, and drag the zip in.</li>
-</ol>
-<p class="note">Nothing is uploaded automatically. You decide what to attach.</p>
-</div></section>`,
-}));
+write("test.html", page({ title: "Testers", desc: "Today's Lens test checklist, how Lens evolves from reports, and how to report what you find.", path: "test.html", body: testersPage({ L, src: latestSrc, version: siteVersion, repo: REPO }) }));
+write("support.html", page({ title: "Support Lens", desc: "Lens is free. Support the project, the maker, or the fund for the open-source creators Lens is built on.", path: "support.html", body: supportPage({ credits: JSON.parse(read("src/credits/credits.json") ?? "null"), version: siteVersion }) }));
+
 
 // Feedback: write a report, look for a match, watch what's being fixed (docs/plans/feedback-hub.md).
 // The board is a build-time snapshot of public issues; js/feedback.js refreshes it live on load.

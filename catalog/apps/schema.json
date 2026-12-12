@@ -31,10 +31,10 @@
           "repo": { "type": ["string", "null"], "pattern": "^https://" },
           "author": { "type": "string", "description": "Who makes it (maintainer or organisation), for credits: \"by <author>\", linked to repo." },
           "thumb": {
-            "description": "One real screenshot for cards (the website's Lens Apps grid), or null when the repo has none. src: a pinned raw.githubusercontent.com URL in the project's own repos; site: the 640x400 copy tools/site/app-thumbs.mjs makes.",
+            "description": "One real screenshot for cards (the website's Lens Apps grid), or null when there is none to point to. src: a pinned raw.githubusercontent.com URL in the project's own repos, or the address the project's own listing file names (then listed: that file, pinned); site: the 640x400 copy tools/site/app-thumbs.mjs makes.",
             "oneOf": [
               { "type": "null" },
-              { "type": "object", "required": ["src", "site"], "properties": { "src": { "type": "string", "pattern": "^https://raw\\.githubusercontent\\.com/" }, "site": { "type": "string", "pattern": "^docs/media/apps/[a-z0-9-]+\\.webp$" } } }
+              { "type": "object", "required": ["src", "site"], "properties": { "src": { "type": "string", "pattern": "^https://" }, "listed": { "type": "string", "pattern": "^https://raw\\.githubusercontent\\.com/[^/]+/[^/]+/[0-9a-f]{40}/" }, "credit": { "type": "string" }, "site": { "type": "string", "pattern": "^docs/media/apps/[a-z0-9-]+\\.webp$" } } }
             ]
           },
           "stars": { "type": ["string", "null"] },

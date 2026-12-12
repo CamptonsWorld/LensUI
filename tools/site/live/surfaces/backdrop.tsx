@@ -10,6 +10,7 @@ import "../../../../src/styles/flyoutFinish.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BackdropLab } from "../../../../src/studio/backdrop/ui/BackdropLab";
+import { runDiag } from "./backdrop-diag";
 
 const W = globalThis as any;
 const up = (m: unknown) => { try { window.parent?.postMessage(m, location.origin); } catch { /* no host */ } };
@@ -51,8 +52,13 @@ addEventListener("message", (e) => {
   wallpaper = wallpaper ? { ...wallpaper, enabled: false } : null;
 });
 
+// backdrop.html?diag=1 is the graphics check instead of the Lab (see backdrop-diag.ts).
+const DIAG = new URLSearchParams(location.search).get("diag") === "1";
+if (DIAG) { runDiag(document.getElementById("root")!); up({ lens: "win", a: "ready" }); }
+// The page keeps a note that a start is under way; this says the Lab came up and is still alive.
+else setTimeout(() => up({ lens: "backdrop-alive" }), 5000);
 // Backdrop Lab as the Studio window draws it, without the window's own buttons: on the page it isn't a window.
-ReactDOM.createRoot(document.getElementById("root")!).render(
+if (!DIAG) ReactDOM.createRoot(document.getElementById("root")!).render(
   <div className="lens-glass bd-studio" data-studio-view="backdrop">
     <BackdropLab windowControls={null} />
   </div>,

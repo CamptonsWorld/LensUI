@@ -25,6 +25,9 @@ export class ThumbnailService {
   reduced = false;
   /** False in embeds: tiles stay still unless hovered (no slow background refresh). */
   idleRefresh = true;
+  /** The look whose compile was started last and may still be running. */
+  private waiting: BackdropState | null = null;
+  private compiledAt = 0;
 
   constructor(private w = 160, private h = 96) {
     try {
@@ -100,12 +103,26 @@ export class ThumbnailService {
     // background, only one new look compiles per tick.
     let budget = 3;
     let compiles = this.renderer.compilesInBackground ? Infinity : 1;
+    // Even in the background, start one new look per tick. Starting every tile's look at once (about
+    // thirty shader programs) kept the graphics process busy for seconds on first open and the page
+    // stopped answering (ORION 2026-12-12: "backdrop lab ... froze").
+    let starts = 1;
+    // And only one look compiles at a time: the next starts once the last has finished. In an embed
+    // (the website) with no background compiling, they are also spaced out, so the page stays usable.
+    if (this.waiting && !this.renderer.readyFor(this.waiting)) starts = 0;
+    else this.waiting = null;
+    if (!this.idleRefresh && !this.renderer.compilesInBackground && now - this.compiledAt < 400) starts = 0;
     const list = [...this.tiles.values()].filter((t) => t.visible).sort((a, b) => Number(b.hot) - Number(a.hot) || a.drawnAt - b.drawnAt);
     for (const t of list) {
       if (budget <= 0) break;
       const age = now - t.drawnAt;
       const due = t.drawnAt === 0 || (t.hot && !this.reduced) || (!this.reduced && this.idleRefresh && age > 2500);
       if (!due) continue;
+      if (!this.renderer.startedFor(t.state)) {
+        if (starts-- <= 0) continue;
+        this.waiting = t.state;
+        this.compiledAt = now;
+      }
       if (!this.renderer.readyFor(t.state)) {
         if (this.renderer.compilesInBackground || compiles-- <= 0) continue;
       }

@@ -199,7 +199,9 @@ describe("media", () => {
     const withThumb = catalog.apps.filter((a) => a.thumb);
     expect(withThumb.length).toBeGreaterThanOrEqual(8);
     for (const a of withThumb) {
-      expect(a.thumb!.src).toMatch(/^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\//);
+      // Pinned in the project's own repository, or named by its own listing file, which is pinned.
+      expect((a.thumb as { listed?: string }).listed ?? a.thumb!.src).toMatch(/^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\//);
+      expect(a.thumb!.src).toMatch(/^https:\/\//);
       expect(a.thumb!.site).toBe(`docs/media/apps/${a.id}.webp`);
       expect(!!a.author).toBe(true);
       const f = `${import.meta.dir}/../../${a.thumb!.site}`;

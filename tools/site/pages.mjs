@@ -5,6 +5,9 @@ import { esc } from "./lib/markdown.mjs";
 import { WORKS_ON } from "./content/features.mjs";
 import { THUMBDESK } from "./content/thumbdesk.mjs";
 import { REPO } from "./lib/layout.mjs";
+import { SUPPORT, HEART_SVG, SP_ICON } from "./lib/support.mjs";
+export { SUPPORT };
+const HEART = HEART_SVG;
 
 
 // The big hero demo desk (js/showcases.js tours) is off for now: the page opens on the Dock widget.
@@ -69,6 +72,11 @@ const DK_LAUNCH = [["lift", "Lift", "The icon rises as the app opens."], ["bounc
 const DK_MARKS = [["line", "Line", "A short line under running apps."], ["dot", "Dot", "A dot under running apps."], ["none", "None", "No mark under running apps."]];
 /** A row of text options (one radio group with a sliding ring): [value, name, line] each. */
 const seg = (id, label, opts, pick, key = "v") => `<div class="dk-row"><p class="dk-rl" id="${id}-l">${esc(label)}</p><div class="dk-seg" id="${id}" role="radiogroup" aria-labelledby="${id}-l"><span class="dw-ind" aria-hidden="true"></span>${opts.map(([v, n, line]) => `<button type="button" role="radio" class="dk-opt" data-${key}="${v}" data-label="${esc(n)}" data-line="${esc(line)}" aria-checked="${v === pick}" tabindex="${v === pick ? 0 : -1}">${esc(n)}</button>`).join("")}</div></div>`;
+// The Dock's and the Top Bar's own colour, as in Build your Dock (src/setup/BarColourPicker.tsx): follow,
+// the same eight swatches (src/dock/barColour.ts BAR_SWATCHES), or any colour from the picker.
+const BAR_SWATCHES = [["#0b0b0f", "Black"], ["#1f2430", "Graphite"], ["#f4f4f5", "White"], ["#1e3a8a", "Navy"], ["#14532d", "Forest"], ["#4c1d95", "Violet"], ["#7f1d1d", "Wine"], ["#c2410c", "Ember"]];
+const PIPETTE = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z"/></svg>`;
+const barColour = (id, label, follow, which) => `<div class="dk-row"><p class="dk-rl" id="${id}-l">${esc(label)}</p><div class="bc" id="${id}" role="radiogroup" aria-labelledby="${id}-l" data-bar="${which}"><button type="button" role="radio" class="bc-follow" aria-checked="true" data-hex="" data-weight="light">${esc(follow)}</button>${BAR_SWATCHES.map(([hex, n]) => `<button type="button" role="radio" class="bc-sw" aria-checked="false" aria-label="${esc(n)}" data-hex="${hex}" data-name="${esc(n)}" style="--c:${hex}" data-weight="light"></button>`).join("")}<label class="bc-sw bc-any" data-name="Your colour"><span class="bc-anyc"></span>${PIPETTE}<input type="color" value="#1f2430" aria-label="${esc(label)}: any colour"></label></div></div>`;
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
 const word = (n) => WORDS[n] ?? String(n);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -166,6 +174,28 @@ const POP = {
   shelf: ["A clipboard for everything you collect", "Drop files, links, text and images on it", "Drag them back out where you need them"],
   voice: ["Hold a key and speak", "“Lens, tile my windows”, “open Music”, “dark mode”", "Speech stays on your PC unless you pick a cloud model"],
 };
+/** "Small tools, built in." (was "And the extras"): one stage, a list beside it. Lines and points come from content/features.mjs. */
+// One glyph per extra, drawn like Lens's own app icons: a bold white line on a matte tile.
+const XT_ICON = {
+  snip: `<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 12 12M20 4 8.1 15.9M14.8 14.8 20 20"/>`,
+  shelf: `<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"/>`,
+  voice: `<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>`,
+  mini: `<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>`,
+  rightclick: `<path d="M9 9l5 12 1.8-5.2L21 14ZM7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2"/>`,
+  focus: `<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"/>`,
+  pointers: `<path d="M4 4l7.1 17 2.5-7.4L21 11.1zM18 3v4M16 5h4"/>`,
+  guide: `<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>`,
+};
+const EXTRAS = [
+  { id: "snip", name: "Lens Snip", clip: "snip", poster: "poster-snip.webp", line: "Capture, blur what's private, mark it up, send it.", points: ["Region, window or screen, with a loupe", "Suggests blurring e-mails, API keys and card-like numbers it finds", "One key to copy, pin to the screen or add to the Shelf"] },
+  { id: "shelf", name: "The Shelf", clip: "shelf-packs", poster: "poster-shelf-packs.webp", line: "A clipboard for everything you collect.", points: ["Keeps selections, pages, files and transcripts", "Drop things on it, drag them back out where you need them", "Clipboard history is encrypted and skips password managers"] },
+  { id: "voice", name: "Voice", clip: "voice", poster: "poster-voice.webp", line: "Hold a key and say “Lens, tile my windows”.", points: ["Windows, apps, themes, volume and timers, with confirm and undo", "Speech is recognised on your PC", "“Hey Lens” is opt-in and pauses in calls and games"] },
+  { id: "mini", name: "Lens Mini", clip: "command-mini", poster: "poster-command-mini.webp", line: "A command bar that opens at your pointer.", points: ["Opens where your pointer is", "Expands into Lens Command", "One thread for answers, actions and approvals"] },
+  { id: "rightclick", name: "Right-click", clip: "right-click", poster: "poster-right-click.webp", line: "One menu everywhere, fitted to what you clicked.", points: ["Works in the browser and in File Explorer", "Summarise, translate or add to the Shelf", "Or pack what you clicked as context for Claude"] },
+  { id: "focus", name: "Focus borders", clip: "focus-borders", poster: "poster-focus-borders.webp", line: "The window you're in stands out.", points: ["Dims the windows you're not using", "A solid or gradient border on the active one", "Full-screen apps and games are left alone"] },
+  { id: "pointers", name: "Pointer effects", clip: "cursor-effects", poster: "cursor-effects.webp", line: "Glow trails and click ripples in your accent.", points: ["Six pointer families, sharp from 32 to 128 px", "Click ripples, trails, a spotlight and shake to find", "Your original pointers are saved first, and one button puts them back"] },
+  { id: "guide", name: "Ask Lens", clip: "guide", poster: "guide.webp", line: "Answers “how do I…” and shows you where.", points: ["An offline index of every setting, theme and shortcut", "Show me opens the right Settings tab and highlights the setting", "Eleven short lessons that notice when you've done each step"] },
+];
 const SUITE = ["artcraft", "wordcraft", "deckcraft", "gridcraft"];
 const PICKS = ["thumbdesk", "concat", "degenview", "ollama", "obs-studio", "krita", "blender", "affine"];
 const LINES = {
@@ -187,7 +217,7 @@ export function home(o) {
   // A stage reserves its room before its frames load (no layout shift).
   return homeHtml(o).replace(/data-w="(\d+)" data-h="(\d+)"/g, (m, w, h) => `${m} style="aspect-ratio:${w}/${h}"`);
 }
-function homeHtml({ version = "", visionHref, apps = {}, catalog = [], packs = [], stars = null, dockStyles = [], dockFinishes = { families: [], finishes: [], edges: [] } }) {
+function homeHtml({ version = "", credits = null, visionHref, apps = {}, catalog = [], packs = [], stars = null, dockStyles = [], dockFinishes = { families: [], finishes: [], edges: [] } }) {
   void packs;
   const PAUSE = `<button type="button" class="sb-btn x-pause" data-xpause aria-pressed="false"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><span class="sr">Pause</span></button>`;
   // The caption strip under each exhibit: a solid matte bar, the step's label and one clear sentence.
@@ -224,7 +254,7 @@ function homeHtml({ version = "", visionHref, apps = {}, catalog = [], packs = [
 <link rel="stylesheet" href="media/dock-finishes.css">
 <section id="f-dock" class="sec xsec feature dockw-sec" aria-labelledby="f-dock-h">
   <div class="inner">
-    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-dock">${DOCK_MARK}</span>The Magic Dock</p><h2 id="f-dock-h">Make the dock yours.</h2><p>Pick a type, then a material, a size and how it feels. This is the real Lens dock, live.</p></div>
+    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-dock">${DOCK_MARK}</span>The Magic Dock</p><h2 id="f-dock-h">Make the dock yours.</h2><p>The real Lens Dock and Top Bar, live. Your music sits in the Dock, and the Top Bar turns see-through under the pointer so clicks reach the app behind. Pick a type, a material, a size and how it feels.</p></div>
     <div class="dk" id="dockw">
       <div class="dk-stage"><div id="dock-desk" class="desk-host"></div></div>
       <div class="dk-flow">
@@ -240,6 +270,8 @@ function homeHtml({ version = "", visionHref, apps = {}, catalog = [], packs = [
             <div class="dw-tabs" id="dw-fin-tabs" role="tablist" aria-label="Material families">${dockFinishes.families.map((fam, i) => `<button type="button" role="tab" class="dw-tab" id="dw-tab-${fam.id}" aria-controls="dw-fam-${fam.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-fam="${fam.id}">${esc(fam.label)}<span class="dw-tab-dot" aria-hidden="true"></span></button>`).join("")}</div>
             <div class="dw-fins" id="dw-fins">${dockFinishes.families.map((fam, i) => `<div class="dw-tiles" role="radiogroup" id="dw-fam-${fam.id}" aria-labelledby="dw-tab-${fam.id}" data-fam="${fam.id}"${i === 0 ? "" : " hidden"}>${dockFinishes.finishes.filter((f) => f.family === fam.id).map((f) => `<button type="button" role="radio" class="dw-tile" data-finish="${f.id}" data-label="${esc(f.label)}" data-line="${esc(f.description)}" aria-checked="${f.id === "matte"}" tabindex="${f.id === "matte" ? 0 : -1}">${finChip(f.id === "classic" ? "df-classic" : `df-on df-${f.id}${f.ink && f.ink !== "theme" ? ` df-ink-${f.ink}` : ""}`)}<span class="dw-tile-l">${esc(f.label)}</span></button>`).join("")}</div>`).join("")}</div>
             ${seg("dw-rims", "Rim", dockFinishes.edges.map((e) => [e.id, e.id === "none" ? "None" : e.label, e.id === "none" ? "No extra rim." : e.description]), "none", "rim")}
+            ${barColour("dw-dockc", "Dock colour", "From the material", "dock")}
+            ${barColour("dw-barc", "Top Bar colour", "Same as the Dock", "bar")}
           </div>
           <div class="dk-p" role="tabpanel" id="dk-p-2" aria-labelledby="dk-t-2" data-step="2" hidden>
             <div class="dk-ph"><h3>${esc(DK_STEPS[2][1])}</h3></div>
@@ -337,9 +369,56 @@ ${MOBILE_SECTION ? `<section id="f-mobile" class="sec xsec" aria-labelledby="f-m
   </div>
 </section>
 ` : ""}
+<section id="f-backdrop" class="sec xsec bl-sec" aria-labelledby="f-backdrop-h">
+  <div class="bl-wall" aria-hidden="true"></div>
+  <div class="inner">
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>Backdrop Lab</p><h2 id="f-backdrop-h">Make a wallpaper that moves.</h2><p>The real Backdrop Lab from Lens, running in your browser when you start it. Pick a look, drag its handles, change the colours, then set it live, export it or make a theme from it.</p></div>
+    <div class="bl bx" data-exhibit="backdrop" data-offscreen-still>
+      <div class="bw-frame"><div class="xstage" data-w="1180" data-h="740"><div class="xf" data-xf="backdrop.html" data-marker=".bd-studio" role="group" aria-label="Backdrop Lab, the real app, live. Click around to try it."></div><button type="button" class="bl-start"><img src="media/backdrop-lab.webp" alt="" loading="lazy" decoding="async" width="1180" height="740"><span class="bl-go"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Start the Backdrop Lab</span><span class="bl-note"><span class="bl-note-ok">Runs on your graphics card. It rests again when you scroll away.</span><span class="bl-note-bad">Last time the Lab stopped this page on this device. You can try again, or run the graphics check below to see why.</span></span></button></div>
+      <div class="bl-bar">
+        <p class="bl-cap" aria-live="polite">Everything here works. <b>Set as live wallpaper</b> plays it behind this page, <b>Export</b> saves a picture or a video loop, and <b>Make a theme</b> saves a .lenstheme you can open in Lens.</p>
+        <div class="bl-acts">
+          <button type="button" class="bw-all bl-desk" data-weight="medium">Put it on the demo desk</button>
+          <button type="button" class="bw-all bl-clear" data-weight="medium" hidden>Take the wallpaper away</button>
+          <button type="button" class="bw-all bl-check" data-weight="medium">Graphics check</button>
+          <a class="bw-all bl-full" href="live/app/backdrop.html?preset=obsidian" target="_blank" rel="noopener">Open full screen</a>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
 <section id="themes" class="sec extras-start" aria-labelledby="themes-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.theme}</span>Themes</p><h2 id="themes-h">Every theme, live.</h2><p>${packs.length || 89} looks for the whole desktop. Point to preview, click to keep, or press <kbd>T</kbd> to shuffle.</p></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.theme}</span>Themes</p><h2 id="themes-h">Themes people build.</h2><p>${TG_COUNT} whole-desktop looks, from frosted glass to CRT glow, and ${packs.length || 89} colour themes under them. Open one, drag its windows, then try it on the demo desk.</p></div>
+        <link rel="stylesheet" href="css/themeshow.css">
+    <div class="tg" id="theme-gallery" data-offscreen-still aria-labelledby="tg-h">
+      <div class="tg-head">
+        <div><h3 id="tg-h">Looks people build</h3><p>Frost Glass leads. Each look sets fonts, materials, title bars, the Dock and a moving wallpaper.</p></div>
+        <div class="tg-filters" role="group" aria-label="Show styles">${TG_FAMILIES.map(([id, t], i) => `<button type="button" data-fam="${id}" aria-pressed="${i ? "false" : "true"}">${esc(t)}</button>`).join("")}</div>
+      </div>
+      <div class="tg-main">
+        <div class="tg-stage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Theme looks. Use the arrow keys to move.">
+          <div class="tg-slides" aria-live="off"></div>
+          <button type="button" class="tg-nav prev" data-step="-1" aria-label="Previous look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" class="tg-nav next" data-step="1" aria-label="Next look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          <div class="tg-prog" aria-hidden="true"><i></i></div>
+        </div>
+        <aside class="tg-side" aria-live="polite">
+          <p class="tg-count"><span class="tg-n">01</span> / <span class="tg-of">${TG_COUNT}</span> <span class="tg-fam"></span></p>
+          <h4 class="tg-name">Frost Glass</h4>
+          <p class="tg-style"></p>
+          <p class="tg-blurb"></p>
+          <div class="tg-pal" role="img" aria-label="The look\u2019s palette"></div>
+          <dl class="tg-specs"></dl>
+          <div class="tg-acts"><button type="button" class="btn small primary" data-try>Try on the demo desk</button><button type="button" class="tg-pause" data-pause aria-pressed="false" aria-label="Pause the slideshow"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pz" d="M8 5v14M16 5v14"/><path class="pl" d="M7 4l13 8-13 8z"/></svg></button></div>
+          <p class="tg-near"></p>
+        </aside>
+      </div>
+      <div class="tg-strip" role="tablist" aria-label="All looks"></div>
+      <p class="fine tg-fine">Every look here ships in Lens as a built-in theme, with its own fonts, materials, title bars and a Backdrop Lab wallpaper. Try it puts the real theme, its Dock and its wallpaper on the demo desk. Original names and artwork, no OS logos or wallpapers. A <code>.lenstheme</code> carries the whole look, checked field by field when it is imported.</p>
+    </div>
+    <div class="lab-head"><h3>Try a theme on the desk.</h3><p>${packs.length || 89} colour themes for the whole desktop. Point to preview, click to keep, or press <kbd>T</kbd> to shuffle.</p></div>
     <div class="lab">
       <div id="lab-desk" class="desk-host"></div>
       <aside class="lab-side" aria-label="Theme controls">
@@ -353,53 +432,61 @@ ${MOBILE_SECTION ? `<section id="f-mobile" class="sec xsec" aria-labelledby="f-m
         <p class="lab-now" aria-live="polite"></p>
       </aside>
     </div>
-    <link rel="stylesheet" href="css/themeshow.css">
-    <div class="tg" id="theme-gallery" data-offscreen-still aria-labelledby="tg-h">
-      <div class="tg-head">
-        <div><h3 id="tg-h">Looks people build</h3><p>From tiling setups to CRT glow. Open the icons, drag the windows, try one on the demo desk.</p></div>
-        <div class="tg-filters" role="group" aria-label="Show styles">${TG_FAMILIES.map(([id, t], i) => `<button type="button" data-fam="${id}" aria-pressed="${i ? "false" : "true"}">${esc(t)}</button>`).join("")}</div>
-      </div>
-      <div class="tg-main">
-        <div class="tg-stage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Theme looks. Use the arrow keys to move.">
-          <div class="tg-slides" aria-live="off"></div>
-          <button type="button" class="tg-nav prev" data-step="-1" aria-label="Previous look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <button type="button" class="tg-nav next" data-step="1" aria-label="Next look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-          <div class="tg-prog" aria-hidden="true"><i></i></div>
-        </div>
-        <aside class="tg-side" aria-live="polite">
-          <p class="tg-count"><span class="tg-n">01</span> / <span class="tg-of">${TG_COUNT}</span> <span class="tg-fam"></span></p>
-          <h4 class="tg-name">Neon Tiles</h4>
-          <p class="tg-style"></p>
-          <p class="tg-blurb"></p>
-          <div class="tg-pal" role="img" aria-label="The look\u2019s palette"></div>
-          <dl class="tg-specs"></dl>
-          <div class="tg-acts"><button type="button" class="btn small primary" data-try>Try on the demo desk</button><button type="button" class="tg-pause" data-pause aria-pressed="false" aria-label="Pause the slideshow"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pz" d="M8 5v14M16 5v14"/><path class="pl" d="M7 4l13 8-13 8z"/></svg></button></div>
-          <p class="tg-near"></p>
-        </aside>
-      </div>
-      <div class="tg-strip" role="tablist" aria-label="All looks"></div>
-      <p class="fine tg-fine">Every look here ships in Lens as a built-in theme, with its own fonts, materials, title bars and a Backdrop Lab wallpaper. Try it puts the real theme, its Dock and its wallpaper on the demo desk. Original names and artwork, no OS logos or wallpapers. A <code>.lenstheme</code> carries the whole look, checked field by field when it is imported.</p>
-    </div>
   </div>
 </section>
 
-<section id="f-backdrop" class="sec xsec bl-sec" aria-labelledby="f-backdrop-h">
-  <div class="bl-wall" aria-hidden="true"></div>
+
+
+<section id="more" class="sec xsec" aria-labelledby="more-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>Backdrop Lab</p><h2 id="f-backdrop-h">Make a wallpaper that moves.</h2><p>The real Backdrop Lab from Lens, running in your browser. Pick a look, drag its handles, change the colours, then set it live, export it or make a theme from it.</p></div>
-    <div class="bl bx" data-exhibit="backdrop" data-offscreen-still>
-      <div class="bw-frame"><div class="xstage" data-w="1180" data-h="740"><div class="xf" data-xf="backdrop.html" data-marker=".bd-studio" role="group" aria-label="Backdrop Lab, the real app, live. Click around to try it."></div></div>
-      <div class="bl-bar">
-        <p class="bl-cap" aria-live="polite">Everything here works. <b>Set as live wallpaper</b> plays it behind this page, <b>Export</b> saves a picture or a video loop, and <b>Make a theme</b> saves a .lenstheme you can open in Lens.</p>
-        <div class="bl-acts">
-          <button type="button" class="bw-all bl-desk" data-weight="medium">Put it on the demo desk</button>
-          <button type="button" class="bw-all bl-clear" data-weight="medium" hidden>Take the wallpaper away</button>
-          <a class="bw-all bl-full" href="live/app/backdrop.html?preset=obsidian" target="_blank" rel="noopener">Open full screen</a>
-        </div>
-      </div></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>${EXTRAS.length} more in the box</p><h2 id="more-h">Small tools, built in.</h2><p>Pick one and watch it. Each is part of Lens, with nothing more to install.</p></div>
+    <div class="xt" id="extras" data-offscreen-still>
+      <div class="xt-list" role="tablist" aria-label="Extras" aria-orientation="vertical">${EXTRAS.map((e, i) => `<button type="button" role="tab" class="xt-tab" id="xt-t-${e.id}" aria-controls="xt-stage" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-clip-id="${e.clip}" data-poster="media/${e.poster}" data-name="${esc(e.name)}" data-line="${esc(e.line)}" data-points="${esc(JSON.stringify(e.points))}"><span class="xt-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${XT_ICON[e.id] ?? ""}</svg></span><span class="xt-tt"><b>${esc(e.name)}</b><span>${esc(e.line)}</span></span></button>`).join("")}</div>
+      <div class="xt-stage" id="xt-stage" role="tabpanel" aria-labelledby="xt-t-${EXTRAS[0].id}">
+        <figure class="xt-pic"><video muted playsinline loop preload="none" poster="media/${EXTRAS[0].poster}" aria-label="${esc(EXTRAS[0].name)}"><source src="media/${EXTRAS[0].clip}.mp4" type="video/mp4"></video></figure>
+        <div class="xt-body"><h3 class="xt-name">${esc(EXTRAS[0].name)}</h3><ul class="xt-pts">${EXTRAS[0].points.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+      </div>
     </div>
   </div>
 </section>
+${credits ? (() => {
+  const c = credits.counts, total = credits.licences.reduce((n, l) => n + l.n, 0) || 1;
+  const HUES = ["#818cf8", "#38bdf8", "#3ddc97", "#ffd43b", "#ff9f43"];
+  const lic = [...credits.licences.slice(0, 5), { name: "Other", n: credits.licences.slice(5).reduce((n, l) => n + l.n, 0) }].filter((l) => l.n).map((l) => ({ ...l, pct: Math.round((l.n / total) * 1000) / 10 }));
+  const appsN = Array.isArray(catalog) ? catalog.length : 0;
+  const names = (tier, n) => credits.featured.filter((f) => f.tier === tier).slice(0, n).map((f) => f.name);
+  const feedRow = (f) => `<li class="oc-row"><a href="${esc(f.repo ? `https://github.com/${f.repo}` : f.url)}" rel="noopener"><span class="oc-row-t"><b>${esc(f.name)}</b><span class="oc-row-by">${esc(f.by)}</span>${f.licence ? `<span class="cr-chip">${esc(f.licence)}</span>` : ""}</span><span class="oc-row-l">${esc(f.line)}</span></a></li>`;
+  return `<section id="f-open" class="sec xsec oc-sec" aria-labelledby="f-open-h">
+  <div class="inner">
+    <div class="head center"><p class="kicker"><span class="k-ic">${GH}</span>Open source</p><h2 id="f-open-h">Made from open source, with every name on it.</h2><p>Lens is MIT-licensed and built from ${c.projects} open-source projects. It lists each one with its people and its licence, and Lens Apps installs ${appsN || "more"} open-source apps from their makers' own releases.</p></div>
+    <div class="oc">
+      <div class="oc-info">
+        <dl class="oc-stats">
+          <div><dt>Projects in the build</dt><dd>${c.projects}</dd></div>
+          <div><dt>Packages</dt><dd>${c.packages}</dd></div>
+          <div><dt>People named</dt><dd>${c.people}</dd></div>
+          ${appsN ? `<div><dt>Apps in Lens Apps</dt><dd>${appsN}</dd></div>` : ""}
+        </dl>
+        <div class="oc-lic"><div class="cr-bar" role="img" aria-label="Licences in the build: ${esc(lic.map((l) => `${l.name} ${l.pct}%`).join(", "))}">${lic.map((l, i) => `<span style="flex-grow:${l.n};background:${HUES[i] ?? "rgb(var(--ink) / .28)"}"></span>`).join("")}</div>
+          <p class="oc-keys">${lic.map((l, i) => `<span><i style="background:${HUES[i] ?? "rgb(var(--ink) / .28)"}"></i>${esc(l.name)} ${l.pct}%</span>`).join("")}</p></div>
+        <ul class="oc-facts">
+          <li><b>Lens itself</b><span>MIT licence. The whole app is on <a href="${REPO}">GitHub</a>: read it, build it, change it.</span></li>
+          <li><b>Built on</b><span>${esc(names("foundation", 4).join(", "))} and ${c.projects - 4} more, read from the lock files for every release.</span></li>
+          <li><b>Open data</b><span>${esc(names("data", 5).join(", "))} feed the music pages, lyrics, weather and maps.</span></li>
+          <li><b>Lens Apps</b><span>Each app shows who makes it and its licence, and installs from its maker's official release.</span></li>
+        </ul>
+        <div class="oc-acts"><a class="btn primary" href="credits.html">See every credit</a><button type="button" class="btn ghost" data-oc-roll hidden>Roll the credits</button><a class="btn ghost" href="build.html">Build Lens with us</a></div>
+      </div>
+      <div class="oc-feed" data-oc-feed data-offscreen-still>
+        <div class="oc-feed-h"><h3>Credits feed</h3><p><span class="oc-live" aria-hidden="true"></span><span data-oc-count>6 of ${credits.featured.length + credits.projects.filter((p) => !credits.featured.some((f) => f.name.toLowerCase() === p.name.toLowerCase())).length}</span></p></div>
+        <ul class="oc-list" aria-label="Open-source projects Lens is made from">${credits.featured.slice(0, 6).map(feedRow).join("")}</ul>
+        <div class="oc-feed-f"><span>Straight from this build: every project, one after another.</span><button type="button" class="oc-pause" data-oc-pause aria-pressed="false">Pause</button></div>
+      </div>
+    </div>
+  <div class="sp-band"><p class="sp-band-t"><b>Lens is free for everyone.</b> Support helps it grow, and a share goes on to open-source creators.</p><a class="sp-open" href="support.html" data-support-open>${HEART_SVG}<span>Support Lens</span></a></div>
+    </div>
+</section>`;
+})() : ""}
 
 ${AGENT_SECTION ? `<section id="byo" class="sec xsec" aria-labelledby="byo-h">
   <div class="inner">
@@ -441,17 +528,6 @@ ${AGENT_SECTION ? `<section id="byo" class="sec xsec" aria-labelledby="byo-h">
   </div>
 </section>
 
-<section id="more" class="sec" aria-labelledby="more-h">
-  <div class="inner">
-    <div class="head center"><h2 id="more-h">And the extras.</h2></div>
-    <div class="ex-grid">
-      ${extra("backdrop-lab", "Backdrop Lab", "Animated gradient wallpapers, set live or saved as a theme.", { img: "shot-backdrop-lab.webp", alt: "Backdrop Lab with a gradient preview and its controls", href: "#f-backdrop" })}
-      ${extra("snip", "Snip", "Capture, blur what's private, mark it up, send it.", { clip: "snip" })}
-      ${extra("shelf", "The Shelf", "A clipboard for everything you collect.", { clip: "shelf-packs" })}
-      ${extra("voice", "Voice", "Hold a key and say “Lens, tile my windows”.", { clip: "voice" })}
-    </div>
-  </div>
-</section>
 ${maker()}
 <dialog class="pop" id="pop" aria-labelledby="pop-t">
   <figure class="pop-pic"></figure>
@@ -523,6 +599,97 @@ const APP_GLYPH = {
   blender: G('<path d="M12 3.5l7.5 4.25v8.5L12 20.5l-7.5-4.25v-8.5z"/><path d="M4.5 7.75L12 12l7.5-4.25M12 12v8.5"/>', '<circle cx="12" cy="12" r="1.2"/>', "#fb923c"),
   affine: G('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 9h6M7 12.5h4"/>', '<rect x="13.5" y="11" width="4" height="4" rx="1"/>', "#818cf8"),
 };
+// ---- Support Lens (mock-up, from the Dec 11 support page design) -------------------------------------
+// Three ways in, as ORION asked: the project, the maker, and the fund for open-source creators.
+// GitHub Sponsors and Ko-fi were picked on Dec 10; the links go live when the accounts exist.
+/** The three support buttons. `base` is the path back to the site root; on the support page itself the
+ * first two go straight to the platform. */
+export const supportButtons = ({ base = "", direct = false } = {}) => {
+  const to = (id, url) => (direct && url ? url : `${base}support.html#${id}`);
+  return `<div class="sp-btns" role="group" aria-label="Support Lens">
+  <a class="sp-btn sp-project" href="${to("project", SUPPORT.sponsors)}"><span class="sp-ic">${SP_ICON.project}</span><span><b>Support Lens</b><small>Sponsor the project on GitHub</small></span></a>
+  <a class="sp-btn sp-maker" href="${to("maker", SUPPORT.kofi)}"><span class="sp-ic">${SP_ICON.maker}</span><span><b>Support Campton</b><small>Tip the maker once on Ko-fi</small></span></a>
+  <a class="sp-btn sp-fund" href="${base}support.html#fund"><span class="sp-ic">${SP_ICON.fund}</span><span><b>Open-source creators fund</b><small>A share of support goes to the projects Lens is made from</small></span></a>
+</div>`;
+};
+
+export function supportPage({ credits, version = "" }) {
+  const n = credits?.counts ?? {};
+  const top = (credits?.featured ?? []).filter((f) => f.repo).slice(0, 10);
+  return `<section class="hero sp-hero" style="padding-top:56px"><div class="inner">
+<p class="eyebrow">Support Lens</p>
+<h1>Back Lens and the people it's built on.</h1>
+<p class="lede">Lens is one person's work, given to everybody, built on the work of hundreds of others. Support pays for the next version, and a share of it goes on to the open-source projects Lens stands on.</p>
+${supportButtons({ direct: true })}
+<p class="meta">Monthly or one-time. Nothing in Lens is ever locked for anyone.</p>
+</div></section>
+<section style="padding-top:24px"><div class="inner">
+<div class="sp-two">
+  <div class="card sp-card" id="project"><p class="eyebrow">The project</p><h2>Support Lens</h2>
+    <p>Lens has no paid version, no locked feature and no ads. Sponsoring it on GitHub pays for the time to build it, the test PCs, and the servers behind bug reports.</p>
+    <p><a class="btn primary" href="${SUPPORT.sponsors}">${HEART} Sponsor on GitHub</a></p></div>
+  <div class="card sp-card" id="maker"><p class="eyebrow">The maker</p><h2>Support Campton</h2>
+    <p>${esc(FOUNDER_LINE)} A one-time tip on Ko-fi goes to Campton directly, and you need no account to give one.</p>
+    <p>${SUPPORT.kofi ? `<a class="btn" href="${SUPPORT.kofi}">Tip once on Ko-fi</a>` : `<span class="btn" aria-disabled="true">Tip once on Ko-fi</span> <span class="meta">The Ko-fi page opens soon.</span>`} <a class="btn ghost" href="${FOUNDER_SITE}">campton.live</a></p></div>
+</div>
+<div class="card sp-card sp-fundcard" id="fund"><p class="eyebrow">The fund</p><h2>Open-source creators fund</h2>
+  <p>Every Dock, theme and app in Lens stands on free software that other people wrote and gave away: ${n.projects ?? ""} projects by ${n.people ?? ""} people. Each month, a share of what comes in is paid to a few of those projects, and every payout is listed here.</p>
+  <dl class="sp-keys"><div><dt>${SP_ICON.project}</dt><dd><b>Lens.</b> Time to build it, test PCs, the bug-report servers</dd></div><div><dt>${SP_ICON.fund}</dt><dd><b>Open-source creators.</b> A share each month to the projects Lens is built on</dd></div></dl>
+  <div class="table"><table><thead><tr><th>Month</th><th>Came in</th><th>Passed on</th><th>Went to</th></tr></thead><tbody><tr><td colspan="4" class="meta">The list starts with the first month of support. It is built from a file in the Lens repo, so anyone can check it.</td></tr></tbody></table></div>
+  <h3>Or give to them directly</h3>
+  <p class="sp-chips">${top.map((f) => `<a href="https://github.com/${esc(f.repo)}" rel="noopener">${esc(f.name)}</a>`).join("")}<a class="sp-all" href="credits.html">All ${n.projects ?? ""} projects</a></p>
+</div>
+<h2 style="margin-top:44px">Questions</h2>
+<dl class="sp-faq">
+  <div><dt>Will Lens stay free if nobody gives?</dt><dd>Yes. Support changes how fast Lens grows, never whether it's free.</dd></div>
+  <div><dt>What do supporters get?</dt><dd>A thank-you. No features, because nothing is locked.</dd></div>
+  <div><dt>Can I give to the open-source projects directly?</dt><dd>Yes. The links above go to each project's own page.</dd></div>
+  <div><dt>Is it tax-deductible?</dt><dd>No. Support goes to Campton personally, not to a charity.</dd></div>
+</dl>
+</div></section>`;
+}
+
+// ---- Testers: today's plan as cards, and how Lens evolves ----------------------------------------------
+const RISK_CLASS = { high: "bad", med: "warn", low: "ok" };
+const RISK_WORD = { high: "Check first", med: "Worth a look", low: "Quick check" };
+export function testersPage({ L, src, version = "", repo }) {
+  const steps = L?.test_steps ?? [];
+  const order = { high: 0, med: 1, low: 2 };
+  const sorted = [...steps].sort((a, b) => (order[a.risk] ?? 3) - (order[b.risk] ?? 3));
+  const EVOLVE = [
+    ["You try it", `Each plan on this page names what changed and what to check. Ten minutes on a real Windows PC finds things no lab does.`],
+    ["You report it", `Press <strong>Report an issue</strong> in Lens, or use the <a href="feedback.html#write">Feedback page</a>. You read every word before anything is sent.`],
+    ["It's fixed in the open", `Reports become public issues, and every fix is a public pull request on <a href="${repo}/pulls">GitHub</a>. Anyone can read one or <a href="build.html">send one</a>.`],
+    ["It ships to you", `Fixes go out as a numbered release. Lens updates itself, and the <a href="${repo}/releases">release notes</a> name each change.`],
+  ];
+  return `<section class="hero tp-hero" style="padding-top:56px"><div class="inner">
+<p class="eyebrow">For testers</p><h1>Today's test plan.</h1>
+<p class="lede tp-lede">Lens is in beta${version ? ` (${esc(version)})` : ""}. Testing on real Windows PCs is the most useful thing anyone can do for it right now.</p>
+<p class="tp-jump"><a class="btn primary" href="#steps">See the ${steps.length || ""} checks</a><a class="btn ghost" href="#evolves">How Lens evolves</a><a class="btn ghost" href="#report">How to report</a></p>
+<p class="meta tp-meta">${L ? `Plan dated ${esc(L.date ?? "")} · build ${esc(L.build_ref ?? "")}` : ""}${src === "example" ? " · example plan, shown until the first daily notes are published" : ""}</p>
+</div></section>
+<section style="padding-top:24px"><div class="inner">
+${sorted.length ? `<h2 id="steps">Please test</h2>
+<ol class="tp-steps">${sorted.map((s, i) => `<li class="tp-step" id="${esc(s.id)}">
+  <div class="tp-step-h"><span class="tp-num" aria-hidden="true">${i + 1}</span><b>${esc(s.area)}</b><span class="tp-risk ${RISK_CLASS[s.risk] ?? ""}"><span class="dot ${RISK_CLASS[s.risk] ?? ""}"></span>${esc(RISK_WORD[s.risk] ?? s.risk)}</span></div>
+  <div class="tp-step-b"><div><p class="tp-k">Do this</p><p>${esc(Array.isArray(s.steps) ? s.steps.join(" → ") : s.steps)}</p></div><div><p class="tp-k">You should see</p><p>${esc(s.expected)}</p></div></div>
+</li>`).join("")}</ol>` : ""}
+${L?.changes?.length ? `<h2 id="changes" style="margin-top:44px">What changed</h2><div class="grid">${L.changes.map((c) => `<div class="card"><p class="meta">${esc(c.area)}${c.pr ? ` · <a href="${repo}/pull/${esc(String(c.pr).replace("#", ""))}">#${esc(String(c.pr).replace("#", ""))}</a>` : ""}</p><h3>${esc(c.title)}</h3><p>${esc(c.detail)}</p></div>`).join("")}</div>` : ""}
+${L?.known_issues?.length ? `<h2 id="known" style="margin-top:44px">Known issues</h2><ul class="tp-known">${L.known_issues.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : ""}
+<h2 id="evolves" style="margin-top:56px">How Lens evolves</h2>
+<p class="tp-sub">Lens changes because people use it and say what happened. The loop is public from end to end.</p>
+<ol class="tp-loop">${EVOLVE.map(([t, d], i) => `<li><span class="tp-num" aria-hidden="true">${i + 1}</span><h3>${t}</h3><p>${d}</p></li>`).join("")}</ol>
+<h2 id="report" style="margin-top:56px">How to report</h2>
+<ol class="tp-report">
+  <li>In Lens, open <strong>Settings › Help &amp; Feedback</strong>. The same checklist is there, with Pass, Fail and Skip for each step.</li>
+  <li>While testing, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd> to mark a moment in the session log.</li>
+  <li>Press <strong>Export test report</strong>. You'll see exactly what goes in the zip first; API keys, personal paths and clipboard contents are stripped.</li>
+  <li>Press <strong>Report an issue</strong>, or <a href="${repo}/issues/new?labels=tester-report&amp;title=Tester%20report%3A%20">open one here</a>, and drag the zip in.</li>
+</ol>
+<p class="note">Nothing is uploaded automatically. You decide what to attach.</p>
+</div></section>`;
+}
+
 export const appGlyph = (id) => {
   const g = APP_GLYPH[id];
   if (!g) return "";
@@ -541,7 +708,10 @@ function appTile(id, c, m = {}) {
   const thumb = c?.thumb?.site ? c.thumb.site.replace(/^docs\//, "") : null;
   const shot = thumb
     ? `<figure class="apt-shot"><img src="${esc(thumb)}" alt="Screenshot of ${esc(name)}" loading="lazy" decoding="async" width="640" height="400"></figure>`
-    : `<div class="apt-shot is-glyph">${appGlyph(id)}</div>`;
+    : m.files?.icon
+      // No screenshot we can point to yet: the project's own icon, large, instead of a drawn glyph.
+      ? `<div class="apt-shot is-icon"><img src="media/apps/${esc(m.files.icon)}" alt="${esc(name)} icon" loading="lazy" decoding="async" width="128" height="128"></div>`
+      : `<div class="apt-shot is-glyph">${appGlyph(id)}</div>`;
   return `<article class="apt" data-app-card="${esc(id)}">
   ${shot}
   <div class="apt-body">
