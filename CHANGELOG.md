@@ -72,8 +72,9 @@ time: choose **More info**, then **Run anyway**.
 - **Setup's Lens Browser page is ready when you get to it.** On a slower PC it stood blank for
   about 5 seconds; it now starts loading on the page before.
 - **Lens Browser shows in your window lists.** The Top Bar's window view and Quick Settings showed
-  no windows while it was open, and the Monitor's window list left it out. They now list it, and
-  Lens's other app windows, like any app's window. The Dock still shows it on its own pin.
+  no windows while it was open, and the Monitor's window list and the Dock's search left it out.
+  They now list it, and Lens's other app windows, like any app's window. The Dock still shows it
+  on its own pin.
 - **A PC with no Wi-Fi shows a network key.** On a wired desktop the Top Bar showed a Wi-Fi icon
   and Settings said Wi-Fi was "On"; it now says "No adapter".
 - **One Windows desktop isn't reported as an error.** A fresh PC has never made a second desktop,
@@ -83,7 +84,7 @@ time: choose **More info**, then **Run anyway**.
   it. Lens Magic's Search button goes to the same place.
 - **Lens Command works with Lens Magic off.** Typing went to the Ask box, which needs Lens Magic;
   it now starts in Do, so sums, "open spotify", "timer 5 minutes" and / commands work. A click
-  away or one Esc closes it.
+  away or one Esc closes it. A sum like 12*7 answers at once instead of staying on "Thinking…".
 - **Search finds Lens's own apps and Settings pages.** "music" and "snip" found nothing of Lens's;
   Lens Music, Lens Snip, Lens Browser and the Settings pages now show up.
 - **New windows open below the Top Bar.** On a fresh PC, Notepad and other apps opened with their

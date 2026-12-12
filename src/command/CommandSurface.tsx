@@ -11,7 +11,7 @@ import {
 import { useLensState } from "../hooks/useLensState";
 import type { RunningWindow } from "../types/lens";
 import {
-  aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus, useAiEvents, type AiStatus, type Intent,
+  aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
 } from "./ai";
 import {
   MODE_LABEL, MODES, cycleMode, destinationOf, mentionAtCaret, mentionSuggestions, parseMentions, parseSlash,
@@ -19,7 +19,7 @@ import {
 } from "./parse";
 import { buildRequest, resolveProvider } from "./request";
 import { useCommandSettings } from "./settings";
-import { newKey, threadReducer, type BridgeRequest, type ContextChip, type ThreadItem } from "./thread";
+import { EarlyEvents, newKey, threadReducer, type BridgeRequest, type ContextChip, type ThreadItem } from "./thread";
 import { ThreadCard, type CardHandlers } from "./cards/Cards";
 import { SafetyFlagBanners } from "../agentsafe/SafetyFlags";
 import { ShelfDrawer, useShelf, KIND_ICON } from "./ShelfDrawer";
@@ -193,11 +193,14 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   const openedWithMode = useRef(false);
   const startModeRef = useRef(startMode);
   startModeRef.current = startMode;
+  // Until the first open the page stays as Settings set it (compact Ask draws nothing): each open
+  // picks the start mode itself, so a page built early doesn't lay out Do's examples unseen.
+  const openedOnce = useRef(false);
   useEffect(() => {
     if (initial || openedWithMode.current) return; // a scripted start (tests, parity) keeps its own mode
-    setMode(startMode);
+    setMode(openedOnce.current ? startMode : settings.defaultMode);
     setDrawer(settings.showShelfDrawer);
-  }, [startMode, settings.showShelfDrawer]);
+  }, [startMode, settings.defaultMode, settings.showShelfDrawer]);
 
   const clipQuery = mode === "clipboard" ? text : "";
   const { clips, status: clipState } = useClips(clipQuery, clipKind);
@@ -290,6 +293,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       setActiveTile(0);
       loadAppContext();
     }
+    openedOnce.current = true;
     openedWithMode.current = !!payload?.mode;
     if (payload?.mode) setMode(payload.mode);
     else setMode(startModeRef.current);
@@ -348,26 +352,41 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   }, [linked]);
 
   // ── AI events ───────────────────────────────────────────────────────────────────────────────
+  // Events for a request no card holds yet wait in `early` until `attach` (thread.ts EarlyEvents).
+  const attachedIds = useRef(new Set<string>());
+  const early = useRef(new EarlyEvents<{ delta?: AiDelta; done?: AiDone }>());
+  const onAiDelta = (d: AiDelta) => dispatch({ type: "delta", reqId: d.id, text: d.text });
   useAiEvents({
-    onDelta: (d) => dispatch({ type: "delta", reqId: d.id, text: d.text }),
-    onDone: (d) => {
-      dispatch({ type: "done", done: d });
-      const route = answerFor.current[d.id];
-      if (route?.output === "shelf" && !d.error) {
-        // Read the finished text from the thread on the next tick.
-        window.setTimeout(() => {
-          const item = threadRef.current.find((i) => i.kind === "answer" && i.reqId === d.id);
-          if (item && item.kind === "answer" && item.text.trim()) {
-            shelfAdd({ kind: "answer", title: route.title, text: item.text }, shelf)
-              .then(() => dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: "Saved to Shelf", detail: route.title, ok: true, ts: Date.now() } }))
-              .catch(() => {});
-          }
-        }, 0);
-      }
-    },
+    onDelta: (d) => (attachedIds.current.has(d.id) ? onAiDelta(d) : early.current.hold(d.id, { delta: d })),
+    onDone: (d) => (attachedIds.current.has(d.id) ? onAiDoneRef.current(d) : early.current.hold(d.id, { done: d })),
     onToolProposal: (p) => dispatch({ type: "proposal", proposal: p, ts: Date.now() }),
     onToolResult: (r) => dispatch({ type: "toolResult", result: r }),
   });
+  const onAiDoneRef = useRef<(d: AiDone) => void>(() => {});
+  onAiDoneRef.current = (d: AiDone) => {
+    dispatch({ type: "done", done: d });
+    const route = answerFor.current[d.id];
+    if (route?.output === "shelf" && !d.error) {
+      // Read the finished text from the thread on the next tick.
+      window.setTimeout(() => {
+        const item = threadRef.current.find((i) => i.kind === "answer" && i.reqId === d.id);
+        if (item && item.kind === "answer" && item.text.trim()) {
+          shelfAdd({ kind: "answer", title: route.title, text: item.text }, shelf)
+            .then(() => dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: "Saved to Shelf", detail: route.title, ok: true, ts: Date.now() } }))
+            .catch(() => {});
+        }
+      }, 0);
+    }
+  };
+  /** Gives the answer card `key` its request id, and any events that came before it. */
+  const attach = (key: string, reqId: string) => {
+    attachedIds.current.add(reqId);
+    dispatch({ type: "attachReq", key, reqId });
+    for (const e of early.current.take(reqId)) {
+      if (e.delta) onAiDelta(e.delta);
+      if (e.done) onAiDoneRef.current(e.done);
+    }
+  };
   const threadRef = useRef(thread);
   threadRef.current = thread;
 
@@ -626,9 +645,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     try {
       const id = await aiAsk(built.req);
       answerFor.current[id] = { output: template?.output ?? "thread", title: template ? `${template.name}` : built.display.slice(0, 60) };
-      dispatch({ type: "attachReq", key: ansKey, reqId: id });
+      attach(ansKey, id);
     } catch (err) {
-      dispatch({ type: "attachReq", key: ansKey, reqId: `failed-${ansKey}` });
+      attach(ansKey, `failed-${ansKey}`);
       dispatch({ type: "done", done: { id: `failed-${ansKey}`, provider: "", model: "", error: String(err) || "AI is not set up yet. Choose a provider in Settings › Lens Magic." } });
     }
   };
@@ -781,7 +800,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
         dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: `Run ${routine.name}`, detail: "Your routine · offline", ok: true, ts: Date.now() } });
         const rKey = newKey("a");
         dispatch({ type: "push", item: { kind: "answer", key: rKey, reqId: null, text: "", status: "streaming", ts: Date.now() } });
-        dispatch({ type: "attachReq", key: rKey, reqId });
+        attach(rKey, reqId);
       } catch (e) {
         dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: `Run ${routine.name}`, detail: String(e), ok: false, ts: Date.now() } });
       }
@@ -813,7 +832,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     }
     const ansKey = newKey("a");
     dispatch({ type: "push", item: { kind: "answer", key: ansKey, reqId: null, text: "", status: "streaming", ts: Date.now() } });
-    dispatch({ type: "attachReq", key: ansKey, reqId: out.reqId });
+    attach(ansKey, out.reqId);
   };
 
   const runActive = (shift: boolean, ctrl: boolean) => {
@@ -1211,6 +1230,13 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
                   ) : (
                     <div className="cmd-empty"><p>{text.trim() ? (aiOff ? "Lens doesn't know that one yet. Type / to see its commands." : "Not sure what that means yet — Enter asks the AI to work it out.") : "Type a command. Lens handles common ones instantly, offline."}</p></div>
                   )}
+                  {/* The same first-time tip as Ask (one id, so closing either closes both): with
+                      Lens Magic off, Command opens here. */}
+                  {!intent && !text.trim() && !thread.length ? (
+                    <Hint id="command-intro" title="One box for everything">
+                      Type what you want done, like dark mode or 12*7, or type / for Lens's commands. Tab switches modes. Nothing runs until you press Enter.
+                    </Hint>
+                  ) : null}
                   {!intent && !text.trim() && !thread.length ? (
                     <div className="cmd-starters" aria-label="Examples">
                       {DO_EXAMPLES.map((ex) => (

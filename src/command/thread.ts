@@ -77,6 +77,34 @@ export type ThreadAction =
 
 export const MAX_THREAD = 200;
 
+/** Stream events for a request no card holds yet. An offline answer (a sum, a conversion) can
+ *  finish before invoke hands back its id, so its events come first; they wait here until the
+ *  card is attached (0.7.3 clean-PC check: "12*7" sat on "Thinking…" with Lens Magic off).
+ *  Only the last few ids are kept: requests other pages started are never claimed. */
+export class EarlyEvents<E> {
+  private held = new Map<string, E[]>();
+  constructor(private readonly keep = 16) {}
+
+  hold(id: string, e: E): void {
+    const list = this.held.get(id) ?? [];
+    list.push(e);
+    // Newest last, so the oldest id is the first one dropped.
+    this.held.delete(id);
+    this.held.set(id, list.length > 5000 ? list.slice(-5000) : list);
+    while (this.held.size > this.keep) {
+      const oldest = this.held.keys().next().value;
+      if (oldest === undefined) break;
+      this.held.delete(oldest);
+    }
+  }
+
+  take(id: string): E[] {
+    const list = this.held.get(id) ?? [];
+    this.held.delete(id);
+    return list;
+  }
+}
+
 export function threadReducer(state: ThreadItem[], a: ThreadAction): ThreadItem[] {
   switch (a.type) {
     case "push": {

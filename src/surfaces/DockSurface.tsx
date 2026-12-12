@@ -784,10 +784,12 @@ export const DockSurface: React.FC = () => {
   }, [config?.dock.pinnedApps]);
 
   // Same ranking as the Launcher and Command Palette (src/search). Must run before the early return.
+  // Search lists every open window, Lens Browser included (0.7.3 clean-PC check: its Running
+  // tab said 0 with Lens Browser open); only the Dock's own icons leave Lens's windows out.
   const dockSearch = useUnifiedSearch(dockSearchOpen ? dockSearchQuery : "", {
     surface: "dock",
     onDone: () => closeInDockLauncher(),
-    windows: runningWindows,
+    windows: allWindows,
     config,
     updateConfig,
     limit: 40,
@@ -1112,7 +1114,7 @@ export const DockSurface: React.FC = () => {
 
   // What the search panel lists (src/dock/searchItems.ts); typed queries rank like the Launcher.
   const searchSources = {
-    windows: runningWindows,
+    windows: allWindows,
     home: homeData,
     installedApps,
     focus: (hwnd: number) => {
