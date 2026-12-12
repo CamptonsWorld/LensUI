@@ -32,6 +32,10 @@ Three things follow from it, and they decide every case this file doesn't cover:
 - **Less, so the rest can breathe.** Fewer words, fewer boxes, fewer choices at once. If a screen needs a paragraph to explain itself, the screen is wrong.
 - **A little magic, shown not claimed.** Lens earns delight by doing something lovely (an icon that's really the app's icon, a panel that grows out of the button you pressed, a desk tidied in one tap). It never announces that it is magical, powerful or intelligent.
 
+### The headline
+
+**The everything open-source desktop.** That is what Lens is called, word for word, wherever a line sits under the name: the installer, setup, About Lens, the site hero and link previews, the README, release notes and store listings. Don't paraphrase it ("the open-source desktop for everybody", "a calm, themeable desktop"), and don't stack a second tagline next to it. The line that follows it, where there's room, says what is in the box: "A Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11."
+
 ---
 
 ## 2. How Lens sounds
@@ -113,14 +117,38 @@ Early copy described the AI the way every AI product does: **"an AI beside the p
 | supercharge, unlock your / new, leverage, empower, elevate your, harness the | Marketing | A plain verb |
 | next-level, game-changing, revolutionary | Hype | Say what changed |
 | Oops | Cute error voice | Say what happened and what to do |
+| work(s) as one, woven through / into | Vague: names no part and no result | Name the parts and what they do |
+| wherever you are, all in one place | Vague | Say which places |
+| to the next level, like never before, reimagined, the way it should be, beautifully simple | Hype that could describe any product | Say what changed |
+| your digital life / computing experience | Vague | "your PC", "your desktop" |
+| calm, themeable desktop | The old tagline | The headline (§1) |
 
 A line that genuinely needs one (quoting a competitor, a test fixture) ends with `// voice-lint: ok`.
 
-### 4.2 Avoid (the agent flags these; not linted because they have honest uses)
+### 4.2 No vague copy
+
+Campton's rule: no line that sounds like it was written by an AI for any product. A line earns its place by naming something a person could check: a part of Lens, a number, an action or a result.
+
+- **The stranger test.** Cover the word "Lens". If the line could sit on any app's page (a note app, a bank, a game), rewrite it.
+- **Nouns you can point at.** "A Dock, Top Bar, launcher and browser" beats "look, apps and AI". "Blurs e-mails and card numbers" beats "keeps you safe".
+- **Verbs that happen on screen.** "Copies the text", "Pins it", "Moves 12 files" beat "helps", "empowers", "enhances", "experience".
+- **No unmeasured adjectives.** "Light", "fast", "calm", "powerful", "smart", "beautiful" only with the number or the thing that shows it ("Light on your PC" only once the memory numbers are measured, §8).
+- **No mood without a fact.** "A little magic" and "people first" are fine as a person's own voice (the founder line, the Lens Magic brand line), never as the only thing a headline or lede says.
+- **One idea, then stop.** If a sentence needs "finally", "truly", "really" or "all", cut the word and see if it still says something.
+
+| Vague (don't) | Concrete (do) |
+|---|---|
+| An open-source desktop where look, apps and AI finally work as one. | A Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. |
+| A light, calm browser you can shape into any layout. | Six layouts, split view, spaces and tabs that sleep. |
+| Capture, then do the useful part before anything is saved. | Grab part of the screen, blur what's private, then copy it, copy its text or pin it. |
+| One place for context. | Clipboard history that stays put, a command bar at your pointer and the same right-click menu everywhere. |
+| AI that helps wherever you are. | The AI you pick, in the Dock, the launcher and the browser. |
+
+### 4.3 Avoid (the agent flags these; not linted because they have honest uses)
 
 simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs), agentic, context window, LLM, prompt (say "ask"), seamless in prose, "we're excited", "welcome to the future", "with your OK" in headlines, any second exclamation of the brand line.
 
-### 4.3 Our words
+### 4.4 Our words
 
 | Say | Not |
 |---|---|
@@ -271,6 +299,7 @@ Run it on every string you add or change (the `lens-voice` agent runs the same l
 - [ ] Does it lead with what the person gets, not with how Lens works?
 - [ ] Is the helper called **Lens** / **Lens Magic**, never "the AI", "assistant", "agent" or "helper"?
 - [ ] Is any safety line on the step where the decision happens, said once, as a fact, and absent from headlines and welcomes?
+- [ ] Does it pass the stranger test (§4.2): a part, a number or an action, not a mood?
 - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words.
 - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)?
 - [ ] Does it claim only what is built and checked?

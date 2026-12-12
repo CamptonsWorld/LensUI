@@ -196,8 +196,8 @@ function homeHtml({ version = "", visionHref, apps = {}, catalog = [], packs = [
 <section class="hero" aria-labelledby="hero-h">
   <div class="inner hero-copy">
     <span class="hero-logo hero-mark" data-logo data-speed="0.8" data-site="./"><img class="poster" src="brand/lens-logo.svg" alt="The Lens logo: a silver lens holding a rainbow nebula" width="144" height="144" fetchpriority="high"></span>
-    <h1 id="hero-h">The <span class="lens-rainbow">everything</span> desktop.</h1>
-    <p class="lede">An open-source desktop where look, apps and AI finally work as one.</p>
+    <h1 id="hero-h">The <span class="lens-rainbow">everything</span> <span class="nowrap">open-source desktop.</span></h1>
+    <p class="lede">A Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11.</p>
     <div class="actions">
       <a class="btn primary hero-dl" data-dl href="download.html">${OS_ICON.windows}<span class="lbl">Download for Windows</span></a>
       <a class="btn ghost hero-gh" href="${REPO}">${GH}<span>View on GitHub</span>${stars != null ? `<span class="stars" aria-label="${stars} stars">★ ${fmtStars(stars)}</span>` : ""}</a>
@@ -272,7 +272,7 @@ function homeHtml({ version = "", visionHref, apps = {}, catalog = [], packs = [
 
 <section id="f-browser" class="sec xsec feature bw-sec" aria-labelledby="f-browser-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your sites, tabs and chats with Lens, all in one sidebar. Click around, or take the tour.</p></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A browser that's part of your desktop.</h2><p>Your sites, tabs and chats with Lens, all in one sidebar. Click around, or take the tour.</p></div>
     <div class="bw bx" data-exhibit="browser" data-offscreen-still>
       <div class="bw-frame"><div class="xstage" data-w="1180" data-h="660"><div class="xf" data-xf="browser.html?site=1&home=1&scene=home" data-marker=".lb-root" role="group" aria-label="Lens Browser, the real app, live. Click around to try it."></div><div class="bw-ring" aria-hidden="true"></div></div>
       <div class="bw-bar">
@@ -469,7 +469,7 @@ ${maker()}
  * campton.live. The app shows the same line in Settings › Help & Feedback › About Lens
  * (src/report/founder.ts); keep the two saying the same thing.
  */
-export const FOUNDER_LINE = "I made Lens: a friendly, open-source desktop for everybody, with AI as a tool and people first.";
+export const FOUNDER_LINE = "I made Lens: the everything open-source desktop, free for anyone, with AI as a tool and people first.";
 export const FOUNDER_SITE = "https://campton.live";
 const ARROW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
 const maker = () => `<section id="maker" class="maker" aria-labelledby="maker-h">
@@ -583,8 +583,8 @@ export function download({ log, stars = null, release = null, version = "" }) {
   return `
 <section class="hero dl-hero" aria-labelledby="dl-h">
   <div class="inner">
-    <h1 id="dl-h">Get the <span class="lens-rainbow">everything</span> desktop.</h1>
-    <p class="lede">Lens is a desktop for Windows 10 and 11. It's free, open source and in beta. One installer, and nothing else to set up first.</p>
+    <h1 id="dl-h">Get the <span class="lens-rainbow">everything</span> <span class="nowrap">open-source desktop.</span></h1>
+    <p class="lede">Free, in beta, for Windows 10 and 11. One installer, and nothing else to set up first.</p>
     <div class="actions dl-get" id="get">
       <a class="btn primary hero-dl dl-main" data-dl ${exeHref}>${OS_ICON.windows}<span class="lbl">Download for Windows</span></a>
     </div>

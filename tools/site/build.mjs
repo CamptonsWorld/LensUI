@@ -163,7 +163,7 @@ write("docs/index.html", page({
   title: "Docs", desc: "Lens how-to guides and reference docs.", path: "docs/index.html", scripts: ["js/docs-search.js"],
   body: `<div class="inner doc-layout">${docNav("index")}<article class="prose">
 <h1>Documentation</h1>
-<p class="lede">How to use the everything desktop: short how-tos generated from the same data as the in-app Guide, plus the developer reference.</p>
+<p class="lede">How to use the everything open-source desktop: short how-tos generated from the same data as the in-app Guide, plus the developer reference.</p>
 <form role="search" id="docs-search" style="display:flex;gap:8px;margin:18px 0 4px"><label class="sr" for="docs-q">Search the docs</label><input id="docs-q" type="search" placeholder="Search the docs: hot corners, undo, voice…" style="flex:1"><button class="btn" type="submit">Search</button></form>
 <ul class="search-results" id="docs-results" aria-live="polite"></ul>
 <h2 id="how-to">How-to</h2>
@@ -224,7 +224,7 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   if (!html.includes('src="demo.js"')) throw new Error("mobile demo: could not inject demo.js into the phone page");
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
-write("index.html", page({ title: "", desc: "Lens, the everything desktop. An open-source desktop where look, apps and AI finally work as one, for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
+write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
 write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release, version: siteVersion }), scripts: ["js/download.js"] }));
 
 // Testers: today's checklist from the daily notes.

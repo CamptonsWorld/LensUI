@@ -1,6 +1,6 @@
 # Contributing to Lens
 
-Thank you for helping build **Lens**, the everything desktop for Windows 10 and 11: one calm, themeable desktop (Dock, Top Bar, launcher, Settings, Lens Browser, Lens Magic and more) that runs on top of Explorer, reversible to the last change. Lens is MIT licensed and made by Campton.
+Thank you for helping build **Lens**, the everything open-source desktop for Windows 10 and 11: one app for the Dock, Top Bar, launcher, Settings, Lens Browser, Lens Magic and more, running on top of Explorer, reversible to the last change. Lens is MIT licensed and made by Campton.
 
 ## Using your own AI
 
