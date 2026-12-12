@@ -62,6 +62,9 @@ time: choose **More info**, then **Run anyway**.
   Light holds the bars still; Full moves everything on every screen, as before.
 
 ### Fixed
+- **Lens Music follows your theme's accent.** It read every theme's accent as white, so its
+  switches, chips and highlights never took the theme's colour; a theme or accent change now
+  shows at once, without reopening Lens Music.
 - **Settings no longer flashes and closes itself the first time you open it.** Settings is built
   the first time you use it; a second press while it was being built showed it half-ready, then
   the first press closed it again, and the Dock's gear went out and on again. Presses while it

@@ -54,7 +54,11 @@ const IMM_FIELD_DARK = ["#060607", "#1a1a1f"];
 /** Lens's own accent (the theme's), read from the page. */
 function themeAccent(): string {
   const v = typeof document !== "undefined" ? getComputedStyle(document.documentElement).getPropertyValue("--lens-accent").trim() : "";
-  return v.startsWith("#") ? v : "#fafafa";
+  if (v.startsWith("#")) return v;
+  // --lens-accent is a registered colour, so its computed value reads back as rgb(r, g, b), not
+  // the hex that was set. Only the hex was understood before, so every theme came out as white.
+  const m = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(v);
+  return m ? `#${[m[1], m[2], m[3]].map((n) => Math.min(255, Number(n)).toString(16).padStart(2, "0")).join("")}` : "#fafafa";
 }
 
 interface Props {
@@ -314,7 +318,11 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const hero = useMemo(() => heroGradient(palette, base), [palette, base]);
   // Accents from the artwork, checked for 4.5:1 on every part of the hero; the theme accent otherwise.
   const heroBgs = useMemo(() => heroBackgrounds(palette, base, pickVivid(palette)), [palette, base]);
-  const tint = useMemo(() => pickTint(cfg?.artTint === false ? [] : palette, heroBgs, themeAccent()), [palette, heroBgs, cfg?.artTint]);
+  // Read on every render (the window re-renders while it plays), so a theme or accent change shows
+  // at once. It used to be read only when the song or the setting changed, so with "Accent from
+  // the cover" off Lens Music kept the old theme's accent until it was reopened.
+  const ownAccent = themeAccent();
+  const tint = useMemo(() => pickTint(cfg?.artTint === false ? [] : palette, heroBgs, ownAccent), [palette, heroBgs, cfg?.artTint, ownAccent]);
   // The tint feeds the accent tokens (switches, selected chips, fills, focus rings) at the theme's
   // strength, so they are contrast-checked on the hero like the rest of Lens's controls.
   const accentVars = useScopedAccent(tintLook(tint, heroBgs, "dark"), tintInk(tint));
@@ -333,7 +341,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const light = typeof document !== "undefined" && document.documentElement.dataset.scheme === "light";
   // Immersive sits on its own field (paper on light themes, near-black on dark): checked against that.
   const immField = light ? IMM_FIELD_LIGHT : IMM_FIELD_DARK;
-  const immTint = useMemo(() => pickTint(cfg?.artTint === false ? [] : palette, immField, themeAccent()), [palette, immField, cfg?.artTint]);
+  const immTint = useMemo(() => pickTint(cfg?.artTint === false ? [] : palette, immField, ownAccent), [palette, immField, cfg?.artTint, ownAccent]);
   const immAccentVars = useScopedAccent(tintLook(immTint, immField, light ? "light" : "dark"), tintInk(immTint));
   const totalOffset = (cfg?.lyricsOffsetMs ?? 0) + songOffset;
   const { main, sub } = splitTitle(now?.title ?? "", now?.album ?? "");
