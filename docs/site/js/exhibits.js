@@ -831,24 +831,13 @@ function backdrop(ex) {
     small: "The live Lab needs a stronger graphics card than this device seems to have. Here are its looks as pictures.",
   };
   const gal = ex.querySelector(".bl-gal");
-  let galBuilt = false, alive = 0;
-  const pics = async (why) => {
+  let alive = 0;
+  // The grid is in the page already (written at build time), so it opens at its full size.
+  const pics = (why) => {
     clearTimeout(alive);
     rest();
     ex.classList.add("is-pics"); gal.hidden = false;
     gal.querySelector(".bl-gal-why").textContent = `${WHY[why] ?? WHY.small} Pick one to see it behind this page.`;
-    if (galBuilt) return;
-    galBuilt = true;
-    const box = gal.querySelector(".bl-looks");
-    let looks = [];
-    try { looks = await (await fetch(new URL("media/backdrop/looks.json", SITE))).json(); } catch { /* the note alone */ }
-    for (const l of looks) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "bl-look"; b.dataset.look = l.id;
-      const i = Object.assign(document.createElement("img"), { alt: "", loading: "lazy", decoding: "async", width: 640, height: 400, src: new URL(`media/backdrop/${l.id}.webp`, SITE).href });
-      const n = document.createElement("span"); n.textContent = l.name;
-      b.append(i, n); box.append(b);
-    }
   };
   const begin = (src) => {
     if (f) return;
@@ -879,7 +868,7 @@ function backdrop(ex) {
   });
   ex.querySelector(".bl-check")?.addEventListener("click", (e) => { e.stopPropagation(); rest(); begin("diag"); });
   const rest = () => { clearTimeout(alive); if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
-  startB?.addEventListener("click", () => { const why = machine(); if (why) void pics(why); else begin(); });
+  startB?.addEventListener("click", () => { const why = machine(); if (why) pics(why); else begin(); });
   if (!startB) begin();
   let pg = null, play = null, opts = null, img = null, seen = false;
   const say = (html) => { cap.innerHTML = html; };

@@ -7,6 +7,10 @@ import { THUMBDESK } from "./content/thumbdesk.mjs";
 import { REPO } from "./lib/layout.mjs";
 import { SUPPORT, HEART_SVG, SP_ICON } from "./lib/support.mjs";
 export { SUPPORT };
+import { readFileSync } from "node:fs";
+// The Backdrop Lab's looks as stills (tools/site/shoot-backdrop-looks.mjs): the grid Start opens on a
+// machine the live Lab would be too much for. Written into the page so it opens at its full size.
+const BACKDROP_LOOKS = (() => { try { return JSON.parse(readFileSync(new URL("../../docs/media/backdrop/looks.json", import.meta.url), "utf8")); } catch { return []; } })();
 const HEART = HEART_SVG;
 
 
@@ -375,7 +379,7 @@ ${MOBILE_SECTION ? `<section id="f-mobile" class="sec xsec" aria-labelledby="f-m
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>Backdrop Lab</p><h2 id="f-backdrop-h">Make a wallpaper that moves.</h2><p>The real Backdrop Lab from Lens, running in your browser when you start it. Pick a look, drag its handles, change the colours, then set it live, export it or make a theme from it.</p></div>
     <div class="bl bx" data-exhibit="backdrop" data-offscreen-still>
       <div class="bw-frame"><div class="xstage" data-w="1180" data-h="740"><div class="xf" data-xf="backdrop.html" data-marker=".bd-studio" role="group" aria-label="Backdrop Lab, the real app, live. Click around to try it."></div><button type="button" class="bl-start"><img src="media/backdrop-lab.webp" alt="" loading="lazy" decoding="async" width="1180" height="740"><span class="bl-go"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Start the Backdrop Lab</span><span class="bl-note"><span class="bl-note-ok">Runs on your graphics card. It rests again when you scroll away.</span><span class="bl-note-bad">Last time the Lab stopped this page on this device, so it opens as pictures now.</span></span></button></div>
-      <div class="bl-gal" hidden><p class="bl-gal-why" role="status"></p><div class="bl-looks" role="group" aria-label="Backdrop Lab looks, as pictures"></div><p class="bl-gal-foot"><button type="button" class="bw-all bl-live" data-weight="medium">Try the live Lab anyway</button></p></div>
+      <div class="bl-gal" hidden><p class="bl-gal-why" role="status"></p><div class="bl-looks" role="group" aria-label="Backdrop Lab looks, as pictures">${BACKDROP_LOOKS.map((l) => `<button type="button" class="bl-look" data-look="${esc(l.id)}" aria-pressed="false"><img src="media/backdrop/${esc(l.id)}.webp" alt="" loading="lazy" decoding="async" width="640" height="400"><span>${esc(l.name)}</span></button>`).join("")}</div><p class="bl-gal-foot"><button type="button" class="bw-all bl-live" data-weight="medium">Try the live Lab anyway</button></p></div>
       <div class="bl-bar">
         <p class="bl-cap" aria-live="polite">Everything here works. <b>Set as live wallpaper</b> plays it behind this page, <b>Export</b> saves a picture or a video loop, and <b>Make a theme</b> saves a .lenstheme you can open in Lens.</p>
         <div class="bl-acts">

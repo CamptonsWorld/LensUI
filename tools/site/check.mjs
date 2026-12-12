@@ -728,7 +728,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   }
   // Icons: every icon on the page comes from the shared set (or the brand folder, or the apps' own repos).
   // The founder's portrait at the end of the home page (media/founder-*) is a picture, not an icon.
-  const odd = await D(() => [...document.querySelectorAll("main img, #desk-host img, #lab-desk img")].map((i) => i.getAttribute("src") ?? "").filter((s) => s && !/media\/icons\/|media\/apps\/|media\/shot-|media\/core-|media\/surface-|media\/founder-|media\/showcase\/|media\/backdrop-lab\.|brand\//.test(s)));
+  const odd = await D(() => [...document.querySelectorAll("main img, #desk-host img, #lab-desk img")].map((i) => i.getAttribute("src") ?? "").filter((s) => s && !/media\/icons\/|media\/apps\/|media\/shot-|media\/core-|media\/surface-|media\/founder-|media\/showcase\/|media\/backdrop-lab\.|media\/backdrop\/|brand\//.test(s)));
   expect(!odd.length, "icons come from the shared icon set", odd.slice(0, 5).join(", "));
   // The sections: one exhibit each, and every exhibit is a real surface.
   {
