@@ -835,6 +835,30 @@ function backdrop(ex) {
   let pg = null, play = null, opts = null, img = null, seen = false;
   const say = (html) => { cap.innerHTML = html; };
   const firstSay = cap.innerHTML;
+  const SAY = {
+    picked: (name) => `<b>${name}.</b> In Lens this look moves, and you can change its colours, shape and speed.`,
+    still: "<b>Still wallpaper.</b> That's the picture Lens would put on your desktop. Set it live again to bring the motion back.",
+    labOff: "Wallpaper off. In Lens, your old wallpaper comes back the same way.",
+    live: "<b>It's your wallpaper now.</b> In Lens it plays behind your windows, the way it plays behind this page, and it pauses for games and on battery.",
+    off: "Wallpaper off. Pick another look, or set this one live again.",
+  };
+  // The caption changes as the Lab is used, often from a press inside the Lab's own frame, which is no
+  // input on this page. A caption one line taller would push the whole page below it down, so the bar
+  // keeps room for the tallest caption it can show, measured with this page's fonts and width (and with
+  // "Take the wallpaper away" showing, the narrowest the caption gets).
+  const roomy = () => {
+    const keep = cap.innerHTML, was = clearB.hidden;
+    const longest = [...ex.querySelectorAll(".bl-look span")].map((x) => x.textContent).sort((a, b) => b.length - a.length)[0] ?? "Ribbed glass";
+    cap.style.minHeight = ""; clearB.hidden = false;
+    let h = 0;
+    for (const t of [firstSay, SAY.picked(longest), SAY.still, SAY.labOff, SAY.live, SAY.off]) { cap.innerHTML = t; h = Math.max(h, cap.offsetHeight); }
+    cap.innerHTML = keep; clearB.hidden = was;
+    cap.style.minHeight = `${h}px`;
+  };
+  roomy();
+  let roomyW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== roomyW) { roomyW = innerWidth; roomy(); } });
+  document.fonts?.ready.then(roomy);
   const still = () => reducedMotion() || !seen || document.hidden;
   const off = () => {
     play?.dispose(); play = null; img?.remove(); img = null; opts = null;
@@ -880,7 +904,7 @@ function backdrop(ex) {
     if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; wall.append(img); }
     img.src = b.querySelector("img").src;
     sec?.classList.add("is-live"); clearB.hidden = false;
-    say(`<b>${b.textContent}.</b> In Lens this look moves, and you can change its colours, shape and speed.`);
+    say(SAY.picked(b.textContent));
   });
   ex.querySelector(".bl-check")?.addEventListener("click", (e) => { e.stopPropagation(); rest(); begin("diag"); });
   const rest = () => { clearTimeout(alive); if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
@@ -902,11 +926,11 @@ function backdrop(ex) {
       if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; wall.append(img); }
       img.src = m.png;
       sec?.classList.add("is-live"); clearB.hidden = false;
-      say("<b>Still wallpaper.</b> That's the picture Lens would put on your desktop. Set it live again to bring the motion back.");
+      say(SAY.still);
     } else if (m.lens === "backdrop-wallpaper" && m.settings) {
       const st = m.settings;
-      if (!st.enabled) { off(); say("Wallpaper off. In Lens, your old wallpaper comes back the same way."); }
-      else if (st.scene === "backdrop") { void live(st.sceneOptions?.backdrop ?? {}); say("<b>It's your wallpaper now.</b> In Lens it plays behind your windows, the way it plays behind this page, and it pauses for games and on battery."); }
+      if (!st.enabled) { off(); say(SAY.labOff); }
+      else if (st.scene === "backdrop") { void live(st.sceneOptions?.backdrop ?? {}); say(SAY.live); }
     }
   });
   new IntersectionObserver(([e]) => {
@@ -918,7 +942,7 @@ function backdrop(ex) {
   clearB.addEventListener("click", () => {
     off();
     try { f?.contentWindow?.postMessage({ lens: "backdrop-clear" }, location.origin); } catch { /* gone */ }
-    say("Wallpaper off. Pick another look, or set this one live again.");
+    say(SAY.off);
   });
   // The Lab keeps the look you're on (lens.backdrop.current); the desk plays the same code.
   deskB.addEventListener("click", async () => {
