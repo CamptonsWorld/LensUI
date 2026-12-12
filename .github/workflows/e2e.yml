@@ -88,7 +88,7 @@ jobs:
     # before the soak, and the main channel never had a green run to publish.
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
 
@@ -248,7 +248,7 @@ jobs:
     # About 20 minutes on a PR, 27 nightly (idle calls 5, Hyper 10 with --full, the crawl up to 12).
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
 
@@ -310,7 +310,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45 # ~20 min warm, ~35 cold
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -468,7 +468,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Linux system libraries for Tauri
         run: |
