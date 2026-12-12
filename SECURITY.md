@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Lens is in beta. Security fixes go to `main` and ship in the next release; only the **latest release** is supported. Lens updates itself from signed update manifests, so staying current is the fix. Installers are not code-signed yet (Windows SmartScreen will warn); check downloads against the release page on `github.com/CamptonsWorld/LensUI`.
+Lens is in beta. Security fixes go to `main` and ship in the next release; only the **latest release** is supported. Lens updates itself from signed update manifests, so staying current is the fix. Installers are code-signed (Microsoft Artifact Signing); check downloads against the release page on `github.com/CamptonsWorld/LensUI`.
 
 ## What Lens guarantees
 
