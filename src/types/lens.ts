@@ -302,6 +302,8 @@ export interface RunningWindow {
   iconDataUrl?: string | null;
   /** Names the icon in the keyed list (`lens://windows-changed`, `get_window_list_cmd`). */
   iconKey?: string | null;
+  /** One of Lens's own app windows (Lens Browser, Lens Apps...): listed like any app, not on the Dock. */
+  lens?: boolean;
 }
 
 export type FolderEntry = Gen.FolderEntry;

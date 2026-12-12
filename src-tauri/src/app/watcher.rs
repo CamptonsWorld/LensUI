@@ -373,6 +373,11 @@ pub(crate) fn pass_overlaps(cache: &mut Option<Vec<OverlapRect>>, zone: OverlapR
 /// window (the Dock, the bar, flyouts, Settings) stays out of the overlap test.
 static OWN_APP_WINDOWS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
+/// Lens's own app windows now (Lens Browser and the `OWN_APP_LABELS` windows that are built).
+pub(crate) fn own_app_windows() -> Vec<isize> {
+    OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Registers (`true`) or forgets (`false`) one of Lens's own app windows for the overlap test.
 pub(crate) fn set_own_app_window(hwnd: isize, is_app: bool) {
     let mut list = OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());

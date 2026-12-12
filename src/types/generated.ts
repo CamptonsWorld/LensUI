@@ -4697,6 +4697,13 @@ export interface RunningWindow {
   iconDataUrl: string | null;
   /** Names this window's icon; set only when Lens has one for it. */
   iconKey: string | null;
+  /**
+   * One of Lens's own app windows (Lens Browser, Lens Apps, Lens Music...). Only the lists
+   * pages show have these (`list_page_windows`): the Top Bar's window view, Quick Settings and
+   * Monitor list them like any app (0.7.3 clean-PC check: "0 windows" with Lens Browser open);
+   * the Dock leaves them to its own pins.
+   */
+  lens: boolean;
 }
 
 /** Rust: `commands::agentsafe::SafetyCheckRequest` */

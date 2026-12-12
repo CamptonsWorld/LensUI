@@ -11,6 +11,7 @@ fn win(exe: &str, icon: Option<&str>) -> RunningWindow {
         is_maximized: false,
         icon_data_url: icon.map(String::from),
         icon_key: None,
+        lens: false,
     }
 }
 
@@ -64,4 +65,19 @@ fn window_list_serializes_icon_key() {
     let v = serde_json::to_value(&w).unwrap();
     assert_eq!(v["iconKey"], "k");
     assert!(v["iconDataUrl"].is_null());
+}
+
+#[test]
+fn pages_list_lens_app_windows_and_lens_acts_on_other_apps_only() {
+    // 0.7.3 clean-PC check: the Top Bar's window view said "0 windows" with Lens Browser open.
+    let me = include_str!("../win_windows.rs");
+    assert!(me.contains("pub fn list_running_windows() -> Vec<RunningWindow> {\n    enumerate_windows(&[])"));
+    assert!(me.contains("enumerate_windows(&crate::app::watcher::own_app_windows())"));
+    assert!(me.contains("strip_icons(list_page_windows())"));
+    // Their title is read without a message to Lens's own (possibly busy) main thread.
+    let own = &me[me.find("if pid == ctx.self_pid {").unwrap()..];
+    let own = &own[..own.find("return BOOL(1);\n        }\n").unwrap()];
+    assert!(own.contains("InternalGetWindowText") && !own.contains("GetWindowTextW"));
+    let dock = include_str!("../commands/dock.rs");
+    assert!(dock.contains("spawn_blocking(crate::win_windows::list_page_windows)"));
 }

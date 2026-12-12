@@ -112,7 +112,7 @@ pub(crate) fn set_dock_menu_open(state: State<AppState>, webview_window: tauri::
 
 #[tauri::command]
 pub(crate) async fn get_running_windows() -> Vec<RunningWindow> {
-    tauri::async_runtime::spawn_blocking(list_running_windows)
+    tauri::async_runtime::spawn_blocking(crate::win_windows::list_page_windows)
         .await
         .unwrap_or_default()
 }

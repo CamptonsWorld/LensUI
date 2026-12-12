@@ -37,3 +37,13 @@ fn workspace_sanitising_targets_guids_and_vd_plans() {
     assert_eq!(plan_vd_switch(2, 0, 3), (2, 0));
     assert_eq!(plan_vd_switch(0, 0, 0), (0, 0));
 }
+
+#[test]
+fn one_windows_desktop_is_not_reported_as_a_read_failure() {
+    // A fresh PC has never made a second desktop, so Windows has no desktop list yet.
+    let one = groups_note(true);
+    assert!(one.starts_with("Windows has one desktop"), "{one}");
+    assert!(one.contains("Windows key + Ctrl + D"), "{one}");
+    assert!(!one.contains("could not be read"), "{one}");
+    assert!(groups_note(false).contains("could not be read"));
+}

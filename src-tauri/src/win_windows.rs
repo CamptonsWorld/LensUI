@@ -19,6 +19,11 @@ pub struct RunningWindow {
     pub icon_data_url: Option<String>,
     /// Names this window's icon; set only when Lens has one for it.
     pub icon_key: Option<String>,
+    /// One of Lens's own app windows (Lens Browser, Lens Apps, Lens Music...). Only the lists
+    /// pages show have these (`list_page_windows`): the Top Bar's window view, Quick Settings and
+    /// Monitor list them like any app (0.7.3 clean-PC check: "0 windows" with Lens Browser open);
+    /// the Dock leaves them to its own pins.
+    pub lens: bool,
 }
 
 /// One cached icon read. Failures are kept too, so a window list (rebuilt up to ~8 times a
@@ -102,7 +107,17 @@ pub fn icon_for_key(key: &str) -> Option<String> {
 
 /// The window list with icons by key instead of inline: what the pages receive.
 pub fn list_running_windows_keyed() -> Vec<RunningWindow> {
-    strip_icons(list_running_windows())
+    strip_icons(list_page_windows())
+}
+
+/// The windows of other apps: what Lens acts on (tiling, voice, Lens Magic, Lens Mobile).
+pub fn list_running_windows() -> Vec<RunningWindow> {
+    enumerate_windows(&[])
+}
+
+/// What pages list as open windows: other apps' windows and Lens's own app windows (`lens`).
+pub fn list_page_windows() -> Vec<RunningWindow> {
+    enumerate_windows(&crate::app::watcher::own_app_windows())
 }
 
 fn strip_icons(mut list: Vec<RunningWindow>) -> Vec<RunningWindow> {
@@ -434,7 +449,7 @@ pub fn extract_icon_for_path(_path: &str) -> Option<String> {
 }
 
 #[cfg(windows)]
-pub fn list_running_windows() -> Vec<RunningWindow> {
+fn enumerate_windows(own_apps: &[isize]) -> Vec<RunningWindow> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
@@ -444,14 +459,16 @@ pub fn list_running_windows() -> Vec<RunningWindow> {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
-        GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, GWL_EXSTYLE,
-        WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetWindowThreadProcessId, InternalGetWindowText, IsIconic, IsWindowVisible, IsZoomed,
+        GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
 
-    struct EnumCtx {
+    struct EnumCtx<'a> {
         windows: Vec<RunningWindow>,
         fg_hwnd: isize,
         self_pid: u32,
+        own_apps: &'a [isize],
+        self_exe: String,
     }
 
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
@@ -493,6 +510,32 @@ pub fn list_running_windows() -> Vec<RunningWindow> {
         let mut pid: u32 = 0;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
         if pid == ctx.self_pid {
+            // Lens's own app windows are listed when asked for, with their title read without a
+            // message to the main thread (InternalGetWindowText).
+            if !ctx.own_apps.contains(&(hwnd.0 as isize)) {
+                return BOOL(1);
+            }
+            let mut buf = [0u16; 256];
+            let n = InternalGetWindowText(hwnd, &mut buf).max(0) as usize;
+            let title = String::from_utf16_lossy(&buf[..n.min(buf.len())]);
+            if title.trim().is_empty() {
+                return BOOL(1);
+            }
+            let exe_path = ctx.self_exe.clone();
+            let process_name = std::path::Path::new(&exe_path).file_name().and_then(|s| s.to_str()).unwrap_or("lens-ui.exe").to_string();
+            let icon_data_url = extract_icon_for_path(&exe_path);
+            ctx.windows.push(RunningWindow {
+                hwnd: hwnd.0 as isize,
+                title,
+                process_name,
+                exe_path,
+                is_focused: (hwnd.0 as isize) == ctx.fg_hwnd,
+                is_minimized: IsIconic(hwnd).as_bool(),
+                is_maximized: IsZoomed(hwnd).as_bool(),
+                icon_data_url,
+                icon_key: None,
+                lens: true,
+            });
             return BOOL(1);
         }
 
@@ -551,6 +594,7 @@ pub fn list_running_windows() -> Vec<RunningWindow> {
             is_maximized: IsZoomed(hwnd).as_bool(),
             icon_data_url,
             icon_key: None,
+            lens: false,
         });
 
         BOOL(1)
@@ -562,6 +606,8 @@ pub fn list_running_windows() -> Vec<RunningWindow> {
             windows: Vec::new(),
             fg_hwnd: fg.0 as isize,
             self_pid: std::process::id(),
+            own_apps,
+            self_exe: std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
         };
         let _ = EnumWindows(Some(enum_proc), LPARAM(&mut ctx as *mut EnumCtx as isize));
         ctx.windows
@@ -569,7 +615,7 @@ pub fn list_running_windows() -> Vec<RunningWindow> {
 }
 
 #[cfg(not(windows))]
-pub fn list_running_windows() -> Vec<RunningWindow> {
+fn enumerate_windows(_own_apps: &[isize]) -> Vec<RunningWindow> {
     vec![]
 }
 

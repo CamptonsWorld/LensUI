@@ -20,6 +20,7 @@ import {
   Plus,
   Search,
   Layers,
+  Network,
   Wifi,
   Volume2,
   Settings,
@@ -181,6 +182,13 @@ export const TopBarSurface: React.FC = () => {
   const isFloating = config.topBar?.floating ?? false;
   const tb = config.topBar;
   const shows = (id: Parameters<typeof itemShown>[1]) => itemShown(tb, id);
+  // A PC with no Wi-Fi (a wired desktop) gets a network key, not a Wi-Fi one (0.7.3 clean-PC
+  // check). Asked once: an adapter doesn't come and go while Lens runs.
+  const [wired, setWired] = useState(false);
+  useEffect(() => {
+    // A read that timed out has no reason, and keeps the Wi-Fi key.
+    invoke<{ available?: boolean; reason?: string }>("get_wifi_cmd").then((w) => setWired(w?.available === false && !!w.reason)).catch(quiet);
+  }, []);
   const clockShown = !systemInDock && shows("clock");
   const clockCentred = clockShown && tb?.clockPosition === "center";
   const clock = clockShown ? (
@@ -474,7 +482,7 @@ export const TopBarSurface: React.FC = () => {
               }
               aria-label="Wi-Fi and network"
             >
-              <Wifi size={16} strokeWidth={2.6} />
+              {wired ? <Network size={16} strokeWidth={2.6} /> : <Wifi size={16} strokeWidth={2.6} />}
             </button>
             )}
 

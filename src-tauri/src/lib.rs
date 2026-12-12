@@ -161,8 +161,8 @@ use win_windhawk::{
     get_windhawk_status, launch_windhawk_installer, sync_lens_windhawk_mod, WindhawkStatus,
 };
 use win_windows::{
-    extract_icon_for_path, focus_window, launch_path, launch_path_advanced, list_running_windows,
-    window_action, RunningWindow,
+    extract_icon_for_path, focus_window, launch_path, launch_path_advanced, window_action,
+    RunningWindow,
 };
 
 // Commands and app helpers call each other by bare name (as they did when they all lived in

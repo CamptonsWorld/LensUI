@@ -71,6 +71,13 @@ time: choose **More info**, then **Run anyway**.
   the Dock allows, instead of small in the top-left corner under the Top Bar.
 - **Setup's Lens Browser page is ready when you get to it.** On a slower PC it stood blank for
   about 5 seconds; it now starts loading on the page before.
+- **Lens Browser shows in your window lists.** The Top Bar's window view and Quick Settings showed
+  no windows while it was open, and the Monitor's window list left it out. They now list it, and
+  Lens's other app windows, like any app's window. The Dock still shows it on its own pin.
+- **A PC with no Wi-Fi shows a network key.** On a wired desktop the Top Bar showed a Wi-Fi icon
+  and Settings said Wi-Fi was "On"; it now says "No adapter".
+- **One Windows desktop isn't reported as an error.** A fresh PC has never made a second desktop,
+  and the Desktop page said Windows' desktops "could not be read". It now says how to add one.
 - **Lens Music follows your theme's accent.** It read every theme's accent as white, so its
   switches, chips and highlights never took the theme's colour; a theme or accent change now
   shows at once, without reopening Lens Music.

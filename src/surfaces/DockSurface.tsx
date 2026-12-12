@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState, useLayoutEffect } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import "../dock/islands/islands.css";
 import { screenPoint } from "../ui/screenPoint";
 import "../dock/finishes.css";
@@ -129,8 +129,10 @@ export const DockSurface: React.FC = () => {
   const [askCtx, setAskCtx] = useState<AiContext | undefined>(undefined);
   // Day/night theme schedule runs from the main Dock only, so exactly one window applies it.
   useThemeSchedule(config, updateConfig, mainDock);
-  const runningWindows = useRunningWindows(900);
-  // Lens Browser is a Lens window, so it never shows in runningWindows: its pin asks the browser.
+  // Lens's own app windows (Lens Browser, Lens Apps...) are in the list pages show, but not the
+  // Dock's: Lens Browser's pin asks the browser itself, and the rest have no Dock icon of their own.
+  const allWindows = useRunningWindows(900);
+  const runningWindows = useMemo(() => (allWindows.some((w) => w.lens) ? allWindows.filter((w) => !w.lens) : allWindows), [allWindows]);
   const browserOpen = useBrowserOpen();
   // Apps asking for attention (taskbar flash): urgent colour, one bounce, highlight until activated.
   const attention = useAttention(runningWindows);

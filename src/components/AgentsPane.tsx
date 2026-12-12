@@ -320,7 +320,8 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
             brightness: -1,
           })),
         ]);
-        const focused = wins.find((w) => w.isFocused);
+        // Lens's own windows aren't an app switch to record.
+        const focused = wins.find((w) => w.isFocused && !w.lens);
         const curExe = focused?.exePath || "";
         const curPreset = configRef.current.theme.preset;
         const curOpacity = Math.round(configRef.current.theme.glassOpacity * 100);
