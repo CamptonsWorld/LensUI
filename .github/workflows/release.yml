@@ -7,6 +7,10 @@
 #    secrets.TAURI_SIGNING_PRIVATE_KEY            contents of the minisign private key file
 #    secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD   its password (may be empty)
 #    vars.TAURI_UPDATER_PUBKEY                    contents of the matching .pub file
+#  Windows code signing (Azure Artifact Signing, docs/RELEASING.md "Code signing"):
+#    vars.AZURE_CLIENT_ID    the lens-github-signing app registration (logs in with GitHub OIDC,
+#    vars.AZURE_TENANT_ID    no secret); its federated credential trusts environment "release".
+#  Without them the installers are built unsigned, as before.
 #  The private key is never committed. Without these the installers are still built and attached
 #  to a draft release (not a pre-release: /releases/latest must find it), with no latest.json: people can download and install Lens, and the
 #  in-app updater stays off for that build (it shows "updates aren't available in this build").
@@ -23,7 +27,7 @@ on:
 
 permissions:
   contents: write
-  id-token: write # build provenance attestation
+  id-token: write # build provenance attestation + Azure code signing login (OIDC)
   attestations: write
 
 # Never cancelled: a release stopped halfway would leave a tag with half its installers
@@ -40,8 +44,16 @@ jobs:
     name: Windows installers
     runs-on: windows-latest
     timeout-minutes: 60
+    # The Azure federated credential trusts this environment only (subject
+    # repo:CamptonsWorld/LensUI:environment:release), so no other workflow can sign as Lens.
+    environment: release
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARTIFACT_SIGNING_ENDPOINT: https://wus2.codesigning.azure.net/
+      ARTIFACT_SIGNING_ACCOUNT: lens-signing
+      ARTIFACT_SIGNING_PROFILE: lens-public
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,11 +71,56 @@ jobs:
             Write-Host "::warning::Updater signing key not configured (TAURI_SIGNING_PRIVATE_KEY / TAURI_UPDATER_PUBKEY). Building unsigned installers as a draft release without in-app updates. See docs/RELEASING.md."
             "LENS_SIGNED=0" >> $env:GITHUB_ENV
           }
+          if ($env:AZURE_CLIENT_ID -and $env:AZURE_TENANT_ID) {
+            "LENS_CODESIGN=1" >> $env:GITHUB_ENV
+          } else {
+            Write-Host "::warning::Code signing not configured (vars.AZURE_CLIENT_ID / AZURE_TENANT_ID). The installers will not be code-signed, so SmartScreen will warn. See docs/RELEASING.md."
+            "LENS_CODESIGN=0" >> $env:GITHUB_ENV
+          }
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $want = $env:TAG.TrimStart('v')
           if ($conf.version -ne $want) { throw "Tag $env:TAG does not match tauri.conf.json version $($conf.version)." }
 
       - uses: dtolnay/rust-toolchain@stable
+
+      # The Artifact Signing client (a signtool plug-in) runs on .NET 10.
+      - name: Set up .NET for code signing
+        if: env.LENS_CODESIGN == '1'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up code signing (Azure Artifact Signing)
+        if: env.LENS_CODESIGN == '1'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'artifact-signing'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $pkg = Join-Path $dir 'client.zip'
+          Invoke-WebRequest -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.151/microsoft.artifactsigning.client.1.0.151.nupkg' -OutFile $pkg
+          Expand-Archive -Path $pkg -DestinationPath (Join-Path $dir 'client') -Force
+          $dlib = Join-Path $dir 'client/bin/x64/Azure.CodeSigning.Dlib.dll'
+          if (-not (Test-Path $dlib)) { throw "Artifact Signing client has no $dlib." }
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
+            Where-Object { $_.Directory.Parent.Name -match '^\d+(\.\d+){2,3}$' } |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $signtool) { throw 'signtool.exe not found in the Windows SDK.' }
+          # Only the GitHub OIDC login (workload identity) may be used: never a cached or
+          # interactive one.
+          $metadata = [ordered]@{
+            Endpoint               = $env:ARTIFACT_SIGNING_ENDPOINT
+            CodeSigningAccountName = $env:ARTIFACT_SIGNING_ACCOUNT
+            CertificateProfileName = $env:ARTIFACT_SIGNING_PROFILE
+            ExcludeCredentials     = @('EnvironmentCredential', 'ManagedIdentityCredential', 'SharedTokenCacheCredential',
+              'VisualStudioCredential', 'VisualStudioCodeCredential', 'AzureCliCredential', 'AzurePowerShellCredential',
+              'AzureDeveloperCliCredential', 'InteractiveBrowserCredential')
+          }
+          $metaFile = Join-Path $dir 'metadata.json'
+          $metadata | ConvertTo-Json | Set-Content -Path $metaFile -Encoding utf8NoBOM
+          "LENS_SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
+          "LENS_SIGN_DLIB=$dlib" >> $env:GITHUB_ENV
+          "LENS_SIGN_METADATA=$metaFile" >> $env:GITHUB_ENV
+          Write-Host "signtool: $($signtool.FullName)"
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -103,14 +160,23 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
-          if ($env:LENS_SIGNED -ne '1') {
+          # Code signing: Tauri calls tools/signing/sign.ps1 for every file it signs, before the
+          # updater signatures are made, so both signatures cover the same bytes.
+          $bundle = @{}
+          if ($env:LENS_CODESIGN -eq '1') {
+            $script = Join-Path $env:GITHUB_WORKSPACE 'tools/signing/sign.ps1'
+            $bundle.windows = @{ signCommand = @{ cmd = 'pwsh'; args = @('-NoProfile', '-NonInteractive', '-File', $script, '%1') } }
+          }
+          if ($env:LENS_SIGNED -ne '1' -and $env:LENS_CODESIGN -ne '1') {
             bun run tauri build --bundles nsis,msi
             exit $LASTEXITCODE
           }
-          $override = @{
-            bundle  = @{ createUpdaterArtifacts = $true }
-            plugins = @{ updater = @{ pubkey = $env:TAURI_UPDATER_PUBKEY } }
-          } | ConvertTo-Json -Depth 5 -Compress
+          $override = @{ bundle = $bundle }
+          if ($env:LENS_SIGNED -eq '1') {
+            $override.bundle.createUpdaterArtifacts = $true
+            $override.plugins = @{ updater = @{ pubkey = $env:TAURI_UPDATER_PUBKEY } }
+          }
+          $override = $override | ConvertTo-Json -Depth 6 -Compress
           Set-Content -Path release-override.json -Value $override -Encoding utf8NoBOM
           bun run tauri build --bundles nsis,msi --config release-override.json
 
@@ -125,6 +191,18 @@ jobs:
           # start as a returning person's PC (tests/e2e/startup.mjs).
           STARTUP_FRESH: "1"
         run: node tests/e2e/startup.mjs
+
+      - name: Check code signatures
+        if: env.LENS_CODESIGN == '1'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe) + @(Get-ChildItem src-tauri/target/release/bundle/msi/*.msi) +
+            @(Get-Item src-tauri/target/release/lens-ui.exe)
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature -FilePath $f.FullName
+            Write-Host "$($f.Name): $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "$($f.Name) is not code-signed ($($s.Status))." }
+          }
 
       - name: Mission Control stays out (bundle)
         run: node tools/mission/guard.mjs dist
