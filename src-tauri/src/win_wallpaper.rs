@@ -1240,7 +1240,8 @@ where
             let (battery, saver) = (false, false);
             #[cfg(not(windows))]
             let covered_at = |_origin: Option<(i32, i32)>| false;
-            // Nobody sees it move: the lock screen, or no input for the tier's idle time.
+            // Nobody sees it move: the lock screen, or no keyboard or mouse use for the tier's idle
+            // time (a game controller left plugged in does not count: input::person_idle_ms).
             #[cfg(windows)]
             let locked = active && !crate::app::signin_gate::input_desktop_is_default();
             #[cfg(not(windows))]
@@ -1248,7 +1249,7 @@ where
             let idle = active
                 && crate::app::perf_tier::current()
                     .backdrop_rests_after_idle()
-                    .is_some_and(|after| crate::win_desktop_input::idle_ms() >= after.as_millis() as u64);
+                    .is_some_and(|after| crate::input::keyboard_mouse_idle_ms() >= after.as_millis() as u64);
             let now = pause_reason_at_rest(s, covered_at(None), battery, saver, locked, idle);
             if first || now != last {
                 last = now;

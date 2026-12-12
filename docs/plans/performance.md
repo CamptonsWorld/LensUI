@@ -489,6 +489,19 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
 ### Still to do
 
 - The telemetry widget, and whatever the 0.7.3 measure shows next (the held line says where).
+- Measured Dec 12 on CAMPTOP (5 min per run, 0.7.2 dev Lens vs the 0.7.3 build): private memory
+  876 MB -> 448 MB on Balanced, 355 MB on Light; 18 renderers -> 1; CPU 54% -> 30% / 20% of a
+  core. Two things on that PC were not Lens: a DualShock 4 on USB reported ~250 times a second,
+  which kept `GetLastInputInfo` at 0 ms (so the idle rests never started), and Task Manager's
+  process list sent ~150 NAMECHANGE events a second on child objects, which is the window store's
+  "160 wake-ups a second" (`on_event` already drops them after the counter, so only the wake-up
+  costs). Fixed for 0.7.3: the backdrop's idle rest uses `input::keyboard_mouse_idle_ms` (the
+  longer of Windows' idle and the time since Lens's own hooks last heard a key or the mouse, when
+  both hooks are in), and the input watchdog refreshes a "silent" keyboard hook once per quiet
+  spell (`KeySilence`) instead of every 6 s while a controller is plugged in. Idle mode and Pets
+  still use Windows' idle (a windowed controller game must not bring up idle mode). The watcher
+  still holds its 65 ms pace with the pointer resting in the top-edge band (CAMPTOP's pointer sat
+  at y = 18 all night): about 15 wake-ups a second, left as it is.
 - Checked Dec 12 and left alone: hidden Lens pages. The always-built pages with an endless orb
   (Lens Magic, the Lens menu, Magic Start, Magic Search) would cost up to ~5% of a core each if
   they kept drawing while hidden (the big orb morphs its blobs on the main thread), but on CAMPTOP

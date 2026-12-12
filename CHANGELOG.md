@@ -17,8 +17,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   the first time you use them, closes hidden ones after 10 minutes, and runs a moving wallpaper at
   15 frames a second at most.
 - **Moving wallpapers rest when nobody can see them:** when windows cover the screen together (not
-  only one maximised window), while the screen is locked, and after a while without input
-  (2 minutes on Light, 10 on Balanced, never on Full). Idle mode's own scene keeps playing.
+  only one maximised window), while the screen is locked, and after a while without keyboard or
+  mouse use (2 minutes on Light, 10 on Balanced, never on Full). A game controller left plugged in
+  no longer keeps it moving. Idle mode's own scene keeps playing.
 - **The Dock and Top Bar watcher wakes less** while the pointer rests away from the screen edges.
 - **Lens's window buttons listen only for what they use.** They used to wake for every menu, click,
   scroll and focus change in every app; now only for windows opening, closing, moving and
@@ -28,6 +29,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Light holds the bars still; Full moves everything on every screen, as before.
 
 ### Fixed
+- **A game controller left plugged in no longer makes Lens re-install its keyboard hook every
+  6 seconds.** Some controllers report many times a second even lying still; Lens took that for a
+  keyboard hook Windows had dropped. It now refreshes the hook once and waits for real typing.
 - **Report a problem: Send works.** Reports went to an address that never resolved, so Send
   failed with "Couldn't reach the report service"; they now go to the live relay.
 - **Selection bar shows in maximised apps again.** Lens counted any maximised window (a browser,
