@@ -30,6 +30,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         "title": "Changed",
         "items": [
+          "More ways to set up the Top Bar (Settings › Dock & Bar › Top Bar, and a Top Bar card in Simple): take any part off…",
           "The Top Bar's search pill is optional",
           "Lens uses less memory: its pages share one engine",
           "Performance: Auto, Light, Balanced or Full (Settings › Windows & Keys)",
@@ -39,6 +40,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "The music player moves where it counts"
         ],
         "details": [
+          "Quick settings stays, and \"Show all\" brings everything back); the clock as date and time or time only, in 12 or 24 hours, at the right or in the middle; the see-through ring around the pointer in…",
           "Turn it off in Settings › Dock & Bar › Top Bar › Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key still search either way.",
           "Lens's own windows (Dock, Top Bar, Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in Settings › Windows & Keys › \"Lens pages share one engine\"; Safe Mode…",
           "Auto picks Light on PCs with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (a virtual machine, or Windows' basic display adapter). Light opens rarely used windows the…",
@@ -51,6 +53,11 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         "title": "Fixed",
         "items": [
+          "Settings no longer flashes and closes itself the first time you open it",
+          "The Dock, Top Bar and Settings no longer vanish and come back during short freezes",
+          "A Dock no longer slides away under the pointer right after it appears (another screen's Dock lost track of where it…",
+          "The Lens Music player no longer runs under the system pill in the Split Dock on smaller screens or with big icons…",
+          "New check: nothing in the Dock or Top Bar is clipped, squashed, cut off or overlapping, in every Dock style at every…",
           "A game controller left plugged in no longer makes Lens re-install its keyboard hook every 6 seconds",
           "Report a problem: Send works",
           "Selection bar shows in maximised apps again",
@@ -65,6 +72,11 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "Removing the .msi install gives Windows back"
         ],
         "details": [
+          "Settings is built the first time you use it; a second press while it was being built showed it half-ready, then the first press closed it again, and the Dock's gear went out and on again. Presses…",
+          "Lens stepped its windows aside after 3 seconds without an answer from its main thread; most freezes on a real PC were 2.5 to 5.6 seconds while Lens was starting, so the Dock flashed every time. It…",
+          "",
+          "",
+          "It fails the build on the kind of crush the Dock's music player had in 0.7.1.",
           "Some controllers report many times a second even lying still; Lens took that for a keyboard hook Windows had dropped. It now refreshes the hook once and waits for real typing.",
           "Reports went to an address that never resolved, so Send failed with \"Couldn't reach the report service\"; they now go to the live relay.",
           "Lens counted any maximised window (a browser, an editor) as a full-screen game and never offered the bar there; only true full-screen apps (games, video) are skipped now. It no longer fades on its…",

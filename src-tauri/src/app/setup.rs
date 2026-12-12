@@ -341,11 +341,23 @@ pub(crate) fn ensure_window<F>(app: &AppHandle, label: &str, retry: F) -> Option
 where
     F: FnOnce(AppHandle) + Send + 'static,
 {
-    if let Some(win) = app.get_webview_window(label) {
-        return Some(win);
-    }
-    if !LAZY_LABELS.contains(&label) {
-        return None;
+    let exists = app.get_webview_window(label);
+    let building = lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
+    let startup = setup_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
+    match first_use_step(exists.is_some(), LAZY_LABELS.contains(&label), building, startup) {
+        FirstUse::Use => return exists,
+        FirstUse::NotLazy => return None,
+        // A press while the page is still being built on first use: the window exists, but its
+        // page has not said it is listening yet. Handing it out let a second press (the first
+        // seemed to do nothing) show a blank window, and then the first press's own retry found
+        // it open and closed it again: Settings flashed and shut itself (ORION, 2026-12-12). The
+        // first press's retry opens it once the page is ready; this press joins that one.
+        FirstUse::JoinPending => {
+            crate::tester::log("info", "surface", &format!("{label}: a press while its page is still being built joins the first one"));
+            eprintln!("[Lens UI] {label}: pressed again while its page is still being built on first use; the first press opens it");
+            return None;
+        }
+        FirstUse::WaitForStartup | FirstUse::Build => {}
     }
     if !lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string()) {
         // Already being built. A first-use build runs this caller's action itself when it is done;
@@ -383,6 +395,10 @@ where
                 }
                 thread::sleep(Duration::from_millis(25));
             }
+            eprintln!(
+                "[Lens UI] {label2}: built on first use, page ready after {} ms",
+                started.elapsed().as_millis()
+            );
             if !surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains(&label2) {
                 crate::tester::log("warn", "surface", &format!("the {label2} page did not report ready within 4 s (registered: {})", app2.get_webview_window(&label2).is_some()));
             }
@@ -393,6 +409,59 @@ where
         }
     });
     None
+}
+
+/// What `ensure_window` does with a press, from what it knows about the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FirstUse {
+    /// Built and settled: run the action on it.
+    Use,
+    /// Not a lazy surface and not there: nothing to do.
+    NotLazy,
+    /// Being built at start-up: wait for it, then run this press.
+    WaitForStartup,
+    /// Being built for an earlier press, whose retry runs when the page is ready: drop this one.
+    JoinPending,
+    /// Not built: build it, then run this press.
+    Build,
+}
+
+/// Pure: `exists` the window is registered, `lazy` the label is built on first use, `building` a
+/// build is in progress (first-use or start-up), `startup` that build is the start-up one.
+pub(crate) fn first_use_step(exists: bool, lazy: bool, building: bool, startup: bool) -> FirstUse {
+    match (exists, building, startup) {
+        // The start-up build registers the window before its page is up; it has no press of its
+        // own to run, so the press waits (as before) rather than being dropped.
+        (_, true, true) => FirstUse::WaitForStartup,
+        (true, true, false) => FirstUse::JoinPending,
+        (true, false, _) => FirstUse::Use,
+        (false, _, _) if !lazy => FirstUse::NotLazy,
+        (false, true, false) => FirstUse::JoinPending,
+        (false, false, _) => FirstUse::Build,
+    }
+}
+
+#[cfg(test)]
+mod first_use_tests {
+    use super::{first_use_step, FirstUse};
+
+    #[test]
+    fn a_second_press_during_a_first_use_build_never_gets_the_half_built_window() {
+        // The gear pressed twice while Settings builds on first use: the second press must not
+        // show the window before its page listens, or the first press's retry closes it again.
+        assert_eq!(first_use_step(true, true, true, false), FirstUse::JoinPending);
+        assert_eq!(first_use_step(false, true, true, false), FirstUse::JoinPending);
+    }
+
+    #[test]
+    fn settled_missing_and_startup_windows() {
+        assert_eq!(first_use_step(true, true, false, false), FirstUse::Use);
+        assert_eq!(first_use_step(true, false, false, false), FirstUse::Use);
+        assert_eq!(first_use_step(false, true, false, false), FirstUse::Build);
+        assert_eq!(first_use_step(false, false, false, false), FirstUse::NotLazy);
+        assert_eq!(first_use_step(false, true, true, true), FirstUse::WaitForStartup);
+        assert_eq!(first_use_step(true, true, true, true), FirstUse::WaitForStartup, "start-up build still running");
+    }
 }
 
 /// How long the start-up windows wait for the Dock and Top Bar before being built anyway.
@@ -451,8 +520,10 @@ fn build_lazy_windows(handle: &AppHandle, labels: &[&'static str]) {
         let h = handle.clone();
         thread::spawn(move || {
             let _ = build_window_from_config(&h, label);
-            setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+            // This order: for a moment the label is "start-up build" only, never "first-use
+            // build" only, which would drop a press as joined to a first-use build (first_use_step).
             lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+            setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
             let _ = tx.send(());
         });
         let built = rx.recv_timeout(LAZY_BUILD_LIMIT).is_ok();
@@ -1021,7 +1092,8 @@ mod tests {
     #[test]
     fn nothing_hooks_or_shows_before_start_lens_is_answered() {
         let me = include_str!("setup.rs");
-        let me = &me[..me.find("#[cfg(test)]").unwrap()];
+        // The main tests module (first_use_tests sits higher up and must not cut the source short).
+        let me = &me[..me.find("mod tests {").unwrap()];
         let run = &me[me.find("pub(crate) fn run_setup(").unwrap()..me.find("pub(crate) fn start_live(").unwrap()];
         let before_ask = &run[..run.find("start_ask::asked()").unwrap()];
         for held in [

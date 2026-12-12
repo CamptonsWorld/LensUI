@@ -6134,6 +6134,35 @@ export interface TopBarConfig {
    * so the top and bottom can differ. A theme or colourway never changes it.
    */
   finish: string;
+  /** The see-through ring around the pointer (0.7.3): its radius in CSS px (24..=96). */
+  haloSize: number;
+  /** How see-through the middle of the ring is, 30..=100 (percent). */
+  haloStrength: number;
+  /** The soft light edge drawn round the ring, so it reads over a dark wallpaper. */
+  haloEdge: boolean;
+  /**
+   * How close to the top of the screen (CSS px, 1..=24) the pointer must come to bring a hidden
+   * bar back. Was a fixed 4 px.
+   */
+  revealZone: number;
+  /**
+   * How far below a shown bar (CSS px, 0..=60) the pointer may wander before the hide delay
+   * starts. Was a fixed 10 px.
+   */
+  stayZone: number;
+  /**
+   * The parts of the bar the person took off (ids in src/topbar/items.ts). Empty = all shown.
+   * Way back: the same chips in Settings › Dock & Bar › Top Bar (DESIGN.md P12).
+   */
+  hiddenItems: string[];
+  /** "datetime" (Sat, Dec 12 · 3:13 PM) or "time". */
+  clockFormat: string;
+  /** "auto" (Windows' choice), "12" or "24". */
+  clockHours: string;
+  /** "right" (beside Quick settings) or "center" (the middle of the bar). */
+  clockPosition: string;
+  /** The bar's rim: "" wears the Dock's rim (default), or any Dock rim id. */
+  edge: string;
 }
 
 /** Rust: `music::spotify::TrackItem` */

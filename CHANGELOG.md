@@ -21,6 +21,14 @@ time: choose **More info**, then **Run anyway**.
   Lens Browser data and logs. It asks first and can keep a backup of your settings in Documents.
 
 ### Changed
+- **More ways to set up the Top Bar** (Settings › Dock & Bar › Top Bar, and a Top Bar card in
+  Simple): take any part off the bar (Launcher, All windows, Desktops, Notifications, Keyboard,
+  Battery, Wi-Fi, Volume, Clock; Quick settings stays, and "Show all" brings everything back); the
+  clock as date and time or time only, in 12 or 24 hours, at the right or in the middle; the
+  see-through ring around the pointer in any size from 24 to 96 px, as clear as you like, with or
+  without its light edge; how close to the top edge the pointer must come to bring the bar back
+  (1 to 24 px), and how far below it you can go before it starts to hide; and a rim of its own.
+  Its keys grow with a taller bar.
 - **The Top Bar's search pill is optional.** Turn it off in Settings › Dock & Bar › Top Bar ›
   Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key
   still search either way.
@@ -45,6 +53,24 @@ time: choose **More info**, then **Run anyway**.
   Light holds the bars still; Full moves everything on every screen, as before.
 
 ### Fixed
+- **Settings no longer flashes and closes itself the first time you open it.** Settings is built
+  the first time you use it; a second press while it was being built showed it half-ready, then
+  the first press closed it again, and the Dock's gear went out and on again. Presses while it
+  builds now join the first one, and the gear stays lit until Settings arrives.
+- **The Dock, Top Bar and Settings no longer vanish and come back during short freezes.** Lens
+  stepped its windows aside after 3 seconds without an answer from its main thread; most freezes
+  on a real PC were 2.5 to 5.6 seconds while Lens was starting, so the Dock flashed every time. It
+  now waits 6 seconds (12 while starting).
+- **A Dock no longer slides away under the pointer right after it appears** (another screen's
+  Dock lost track of where it was for a moment after each reveal), and **a Dock menu no longer
+  closes while the pointer is on it** when Windows hands the front to a different window.
+- **The Lens Music player no longer runs under the system pill** in the Split Dock on smaller
+  screens or with big icons, and **no longer runs over the Desktops strip** in the Top Bar on
+  screens 1280 px wide or less.
+- **New check: nothing in the Dock or Top Bar is clipped, squashed, cut off or overlapping**, in
+  every Dock style at every edge, at common screen sizes, with music playing or not, light and
+  dark (171 renders, tools/robust/fidelity.mjs). It fails the build on the kind of crush the
+  Dock's music player had in 0.7.1.
 - **A game controller left plugged in no longer makes Lens re-install its keyboard hook every
   6 seconds.** Some controllers report many times a second even lying still; Lens took that for a
   keyboard hook Windows had dropped. It now refreshes the hook once and waits for real typing.

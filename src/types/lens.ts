@@ -206,6 +206,26 @@ export interface TopBarConfig {
   barOpacity?: number;
   /** What the Top Bar is made of: "" wears the Dock's finish, or any Dock finish id. */
   finish?: string;
+  /** The see-through ring (0.7.3): radius in px, 24..96. Missing = 46. */
+  haloSize?: number;
+  /** How see-through its middle is, 30..100 (%). Missing = 72. */
+  haloStrength?: number;
+  /** The soft light edge round the ring. Missing = on. */
+  haloEdge?: boolean;
+  /** How close to the top edge (px, 1..24) the pointer must come to bring the bar back. Missing = 4. */
+  revealZone?: number;
+  /** How far below the bar (px, 0..60) the pointer may go before the hide delay starts. Missing = 10. */
+  stayZone?: number;
+  /** Parts taken off the bar (ids in src/topbar/items.ts). Missing = all shown. */
+  hiddenItems?: string[];
+  /** "datetime" or "time". Missing = "datetime". */
+  clockFormat?: string;
+  /** "auto", "12" or "24". Missing = "auto". */
+  clockHours?: string;
+  /** "right" or "center". Missing = "right". */
+  clockPosition?: string;
+  /** The bar's rim: "" wears the Dock's rim, or any Dock rim id. */
+  edge?: string;
 }
 
 export interface MediaNowPlaying {

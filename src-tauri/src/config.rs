@@ -466,6 +466,29 @@ pub struct TopBarConfig {
     /// so the top and bottom can differ. A theme or colourway never changes it.
     #[serde(default)]
     pub finish: String,
+    /// The see-through ring around the pointer (0.7.3): its radius in CSS px (24..=96).
+    pub halo_size: u32,
+    /// How see-through the middle of the ring is, 30..=100 (percent).
+    pub halo_strength: u32,
+    /// The soft light edge drawn round the ring, so it reads over a dark wallpaper.
+    pub halo_edge: bool,
+    /// How close to the top of the screen (CSS px, 1..=24) the pointer must come to bring a hidden
+    /// bar back. Was a fixed 4 px.
+    pub reveal_zone: u32,
+    /// How far below a shown bar (CSS px, 0..=60) the pointer may wander before the hide delay
+    /// starts. Was a fixed 10 px.
+    pub stay_zone: u32,
+    /// The parts of the bar the person took off (ids in src/topbar/items.ts). Empty = all shown.
+    /// Way back: the same chips in Settings › Dock & Bar › Top Bar (DESIGN.md P12).
+    pub hidden_items: Vec<String>,
+    /// "datetime" (Sat, Dec 12 · 3:13 PM) or "time".
+    pub clock_format: String,
+    /// "auto" (Windows' choice), "12" or "24".
+    pub clock_hours: String,
+    /// "right" (beside Quick settings) or "center" (the middle of the bar).
+    pub clock_position: String,
+    /// The bar's rim: "" wears the Dock's rim (default), or any Dock rim id.
+    pub edge: String,
 }
 
 impl Default for TopBarConfig {
@@ -486,6 +509,16 @@ impl Default for TopBarConfig {
             bar_color: String::new(),
             bar_opacity: 100,
             finish: String::new(),
+            halo_size: 46,
+            halo_strength: 72,
+            halo_edge: true,
+            reveal_zone: 4,
+            stay_zone: 10,
+            hidden_items: Vec::new(),
+            clock_format: "datetime".into(),
+            clock_hours: "auto".into(),
+            clock_position: "right".into(),
+            edge: String::new(),
         }
     }
 }

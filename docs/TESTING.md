@@ -254,6 +254,28 @@ from the pinned Playwright 1.63.0:
 To accept a change, copy the PNGs into `tools/parity/golden/`, or run
 `node tools/visual/run.mjs --update` on Linux with the same Playwright.
 
+### Fidelity (Dock and Top Bar)
+
+`tools/robust/fidelity.mjs` checks geometry rather than pixels, so a new style, control or size is
+covered without new goldens. It renders the Dock in all 8 styles at every edge, at 1920 and 1366
+wide, with the smallest and largest icon sizes, with Lens Music playing and not, in Obsidian and
+Alabaster Daylight, and the Top Bar from 1920 down to 1024 wide, at 28, 34 and 44 px, full width
+and floating, with the music player in it and with a Dock style that takes the clock, and the Top Bar's own choices (171 renders,
+about 6 minutes). Each render fails on:
+* **clipped:** a control, icon, picture or text outside a box that hides overflow, or off the window;
+* **squashed:** an icon drawn under 80 % of its size or out of shape, a picture stretched, a cover
+  that is not square, or a control under 14 px;
+* **cut text:** a label wider than its box with no ellipsis and no marquee;
+* **overlap:** two controls on top of each other;
+* **missing:** the Dock's gear, the music player, the clock or Search not on screen.
+
+Marquees under a mask, glows, tooltips, menus and the closed search field are skipped by rule;
+anything else that may sit outside its box on purpose takes `data-fidelity="skip"`. Each failure is
+saved to `tools/robust/out-fidelity/` with `report.json`. Why it exists: on 2026-12-10 the Dock's
+music player was crushed into a grid cell in the bar styles and the tray and clock fell off the
+Dock; with that fix taken out again, this check fails 12 of 12 bar-style music renders.
+`FIDELITY_ONLY=dock-split,topbar` runs a subset; `FIDELITY_SHOTS=1` saves every render.
+
 ### Accessibility
 
 `tools/a11y/run.mjs` injects axe-core into every Control Center tab and 12 surface states, in

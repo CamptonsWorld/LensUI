@@ -98,6 +98,7 @@ import { SettingsUpdateBanner } from "../update/SettingsUpdateBanner";
 // Simple-mode cards load only when Simple mode shows them, so Advanced pays nothing for them.
 const SimpleView = React.lazy(() => import("../settings/simple/SimpleView").then((m) => ({ default: m.SimpleView })));
 import { MoreOptions } from "../settings/simple/MoreOptions";
+import { TopBarClockRows, TopBarItemsRow, TopBarRingRows, TopBarZoneRows } from "../topbar/TopBarCustomize";
 import { ModeHint } from "../settings/simple/ModePill";
 import { effectiveMode, hasSimpleCards, modeUnchosen, moreStartsOpen, moreSummary, SIMPLE_RESETS, type SettingsMode } from "../settings/simple/mode";
 import { Section, WinLink } from "../settings/ui/primitives";
@@ -938,6 +939,14 @@ export const ControlCenterSurface: React.FC = () => {
                     }
                   />
                 </div>
+
+                <TopBarItemsRow config={config} updateConfig={updateConfig} />
+                <TopBarClockRows config={config} updateConfig={updateConfig} />
+
+                <div className="cc-divider" />
+                <TopBarRingRows config={config} updateConfig={updateConfig} />
+                <div className="cc-divider" />
+                <TopBarZoneRows config={config} updateConfig={updateConfig} />
 
                 <div className="cc-divider" />
                 <RotaryDial

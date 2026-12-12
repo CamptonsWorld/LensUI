@@ -874,11 +874,12 @@ pub(crate) fn spawn_watcher(
                             let cursor_in_mon_x = cursor
                                 .map(|(cx, _)| cx >= mon_left && cx <= mon_right)
                                 .unwrap_or(false);
+                            let (reveal_px, stay_px) = topbar_zones(&cfg.top_bar, scale);
                             let cursor_at_top_edge = cursor_in_mon_x
-                                && cursor.map(|(_, cy)| cy <= mon_top + 4).unwrap_or(false);
+                                && cursor.map(|(_, cy)| cy <= mon_top + reveal_px).unwrap_or(false);
                             let cursor_inside_bar = cursor_in_mon_x
                                 && cursor
-                                    .map(|(_, cy)| cy >= mon_top && cy <= mon_top + bar_h + 10)
+                                    .map(|(_, cy)| cy >= mon_top && cy <= mon_top + bar_h + stay_px)
                                     .unwrap_or(false);
 
                             // Keep Top Bar pinned open ONLY while Quick Settings or Search Palette is actually visible
@@ -1177,8 +1178,9 @@ pub(crate) fn spawn_watcher(
                             let (Ok(p), Ok(sz)) = (win.fast_outer_position(), win.fast_outer_size()) else { continue };
                             let (l, t, r) = (p.x, p.y, p.x + sz.width as i32);
                             let in_x = cursor.map(|(cx, _)| cx >= l && cx < r).unwrap_or(false);
-                            let at_edge = in_x && cursor.map(|(_, cy)| cy <= t + 4 && cy >= t - 4).unwrap_or(false);
-                            let inside = in_x && cursor.map(|(_, cy)| cy >= t && cy <= t + bar_h + 10).unwrap_or(false);
+                            let (reveal_px, stay_px) = topbar_zones(&cfg.top_bar, scale);
+                            let at_edge = in_x && cursor.map(|(_, cy)| cy <= t + reveal_px && cy >= t - 4).unwrap_or(false);
+                            let inside = in_x && cursor.map(|(_, cy)| cy >= t && cy <= t + bar_h + stay_px).unwrap_or(false);
                             let covered = cfg.top_bar.auto_hide != "never"
                                 && cfg.top_bar.auto_hide != "always"
                                 && pass_overlaps(&mut pass_rects, (l, t, r, t + bar_h));
@@ -1490,11 +1492,16 @@ pub(crate) fn spawn_watcher(
                                 );
                             if click_out {
                                 crate::tester::log("info", "surface", "Settings closed: a click outside it and the Dock");
+                                eprintln!("[Lens UI] Settings closed: a click outside it and the Dock (shown {:?} ms)", crate::commands::surfaces::shown_for_ms("settings"));
                                 settings_away_since = None;
                                 crate::commands::surfaces::glide_hide_surface(&watcher_handle, "settings");
                             } else if !active_within(in_use, &mut settings_away_since, Instant::now(), popout_delays(&cfg.func.popout_close_delay).1)
                                 && popout_may_auto_close(&watcher_handle, "settings")
                             {
+                                eprintln!(
+                                    "[Lens UI] Settings closed: pointer away from it and the Dock, and no keyboard focus in it (shown {:?} ms)",
+                                    crate::commands::surfaces::shown_for_ms("settings")
+                                );
                                 settings_away_since = None;
                                 crate::commands::surfaces::glide_hide_surface(&watcher_handle, "settings");
                             }
@@ -2043,6 +2050,34 @@ mod stall_tests {
 
 /// Auto-closing a pop-out is never done while the pointer button is held (a drag that left the
 /// panel) or when the person turned it off.
+/// The Top Bar's reveal and stay zones in physical px on a display at `scale`: how close to the top
+/// edge the pointer must come to bring a hidden bar back (`topBar.revealZone`, 1..=24 CSS px, was a
+/// fixed 4) and how far below a shown bar it may wander before the hide delay starts
+/// (`topBar.stayZone`, 0..=60, was a fixed 10). Every display's bar uses the same rule (P4).
+pub(crate) fn topbar_zones(tb: &crate::config::TopBarConfig, scale: f64) -> (i32, i32) {
+    let reveal = tb.reveal_zone.clamp(1, 24) as f64;
+    let stay = tb.stay_zone.min(60) as f64;
+    (((reveal * scale).round() as i32).max(1), (stay * scale).round() as i32)
+}
+
+#[cfg(test)]
+mod topbar_zone_tests {
+    #[test]
+    fn zones_default_to_the_old_fixed_values_and_scale_per_display() {
+        let tb = crate::config::TopBarConfig::default();
+        assert_eq!(super::topbar_zones(&tb, 1.0), (4, 10), "same as before 0.7.3");
+        assert_eq!(super::topbar_zones(&tb, 1.75), (7, 18), "the 175 % display");
+        let mut wide = tb.clone();
+        wide.reveal_zone = 200;
+        wide.stay_zone = 500;
+        assert_eq!(super::topbar_zones(&wide, 1.0), (24, 60), "clamped");
+        wide.reveal_zone = 0;
+        assert_eq!(super::topbar_zones(&wide, 1.0).0, 1, "never a zone nobody can reach");
+        let old: crate::config::TopBarConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!((old.reveal_zone, old.stay_zone, old.halo_size, old.halo_strength), (4, 10, 46, 72), "older settings files");
+    }
+}
+
 fn popout_may_auto_close(_app: &AppHandle, _label: &str) -> bool {
     let on = crate::config::snapshot().func.auto_close_popouts;
     // The button state this watcher pass sampled. Calling GetAsyncKeyState again here cleared
@@ -2282,7 +2317,7 @@ pub(crate) fn dock_guard_at(
     let menu_in_use = i.dock_focused || i.cursor_over_pill || i.cursor_over_dock_window;
     let mut clear_stale_menu = false;
     let menu_blocks = if i.menu_open
-        && (i.click_outside || (i.foreground_other_app && i.foreground_changed && !i.cursor_over_pill))
+        && (i.click_outside || (i.foreground_other_app && i.foreground_changed && !i.cursor_over_pill && !i.cursor_over_dock_window))
     {
         // Clicking anywhere outside the Dock, or another app taking the foreground after the menu
         // opened (like the Start menu, wherever the pointer is; only a press on the pill itself,
@@ -2338,9 +2373,15 @@ mod hide_robustness_tests {
         let away = DockGuardInput { menu_open: true, dock_focused: true, foreground_other_app: true, foreground_changed: true, ..Default::default() };
         let g = dock_guard_at(away, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu && !g.blocks_hide);
-        // Another app took the front while the pointer rests over the open panel: still closes.
+        // Another app took the front while the pointer rests on the open panel: the panel stays
+        // while the pointer is on it (CAMPTOP lens.log, 2026-12-12: 15 menus closed under the
+        // pointer, "over panel=true ... clear=true", after a right-click handed the front to a
+        // different window than the one in front at open), and closes the moment it leaves.
         let over_panel = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: true, cursor_over_dock_window: true, ..Default::default() };
         let g = dock_guard_at(over_panel, &mut since, &mut s_since, Instant::now());
+        assert!(!g.clear_stale_menu && g.blocks_hide);
+        let left = DockGuardInput { cursor_over_dock_window: false, ..over_panel };
+        let g = dock_guard_at(left, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu);
         // Pointer on the pill (the click that opens a menu, before it takes focus): keep it open.
         let on_dock = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: true, cursor_over_pill: true, ..Default::default() };
@@ -2390,10 +2431,12 @@ mod hide_robustness_tests {
         let on_card = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: true, ..Default::default() };
         let g = dock_guard_at(on_card, &mut since, &mut s_since, Instant::now());
         assert!(!g.clear_stale_menu && g.blocks_hide);
-        // The Start menu takes the front while the card is open: now it closes.
+        // The Start menu takes the front while the card is open: it closes once the pointer is off it.
         let changed = foreground_changed_since_open(true, &mut at_open, 0x9999, false);
         assert!(changed);
         let g = dock_guard_at(DockGuardInput { foreground_changed: changed, ..on_card }, &mut since, &mut s_since, Instant::now());
+        assert!(!g.clear_stale_menu, "never under the pointer");
+        let g = dock_guard_at(DockGuardInput { foreground_changed: changed, cursor_over_dock_window: false, ..on_card }, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu);
         // Menu closed: forgotten, so the next one starts fresh.
         assert!(!foreground_changed_since_open(false, &mut at_open, 0x9999, false));
@@ -2423,9 +2466,9 @@ mod hide_robustness_tests {
             assert!(!g.clear_stale_menu && g.blocks_hide, "at {t} ms: pill={over_pill} menu={over_menu}");
             t += 65;
         }
-        // Another app really taking the front still closes it.
+        // Another app really taking the front still closes it, once the pointer is off the menu.
         let changed = foreground_changed_since_open(true, &mut at_open, 0x9999, false);
-        let g = dock_guard_at(DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: true, ..Default::default() }, &mut since, &mut s_since, ms(t));
+        let g = dock_guard_at(DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: false, ..Default::default() }, &mut since, &mut s_since, ms(t));
         assert!(changed && g.clear_stale_menu);
     }
 
