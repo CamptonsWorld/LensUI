@@ -3321,7 +3321,7 @@
    "id": "setting.ai.selectionbarcard.hide-on-its-own",
    "kind": "setting",
    "title": "Hide on its own",
-   "text": "Pointing at the bar keeps it open.",
+   "text": "After you move the pointer on. A still pointer, or one on or by the bar, keeps it open.",
    "path": [
     "Settings",
     "Lens Magic",

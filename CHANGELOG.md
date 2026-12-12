@@ -7,6 +7,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+- **Selection bar shows in maximised apps again.** Lens counted any maximised window (a browser,
+  an editor) as a full-screen game and never offered the bar there; only true full-screen apps
+  (games, video) are skipped now. It no longer fades on its own while the pointer stays still or
+  rests by it; it fades after you move on (or right away if you move far off, click, type or scroll).
+- **Selection bar is ticked in first-run setup** (Recommended), so new installs have it on;
+  untick it there or turn it off in Settings › Lens Magic › Selection bar.
+
 ## [0.7.2] - 2026-12-11
 
 The first beta for people outside the team. Windows may show **"Windows protected your PC"**

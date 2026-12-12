@@ -209,6 +209,18 @@ pub fn looks_like_selection(down: (i32, i32), up: (i32, i32), held_ms: u32, mult
     (moved && held_ms >= 80) || multi_click
 }
 
+/// Is a window that covers `win` (left, top, right, bottom) a full-screen app on monitor `mon`?
+/// Only when it reaches every edge AND is neither maximised nor wearing a title bar: Windows puts
+/// a maximised window about 8 px past each edge of its monitor, so the edges alone would call every
+/// maximised app (a browser, an editor) "full screen" and the selection bar would never show there.
+/// Games, video and slideshows are borderless and not maximised, so they still count.
+pub fn covers_monitor_as_fullscreen(win: (i32, i32, i32, i32), mon: (i32, i32, i32, i32), maximised: bool, captioned: bool) -> bool {
+    if maximised || captioned {
+        return false;
+    }
+    win.0 <= mon.0 && win.1 <= mon.1 && win.2 >= mon.2 && win.3 >= mon.3
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -355,5 +367,21 @@ mod tests {
         assert!(!looks_like_selection((0, 0), (2, 2), 300, false), "a click is not a selection");
         assert!(!looks_like_selection((0, 0), (40, 0), 20, false), "a flick is not a selection");
         assert!(looks_like_selection((5, 5), (5, 5), 10, true), "double-click selects a word");
+    }
+
+    #[test]
+    fn a_maximised_or_titled_window_is_not_full_screen() {
+        let mon = (0, 0, 1920, 1080);
+        // Chrome maximised on CAMPTOP: 8 px past every edge.
+        assert!(!covers_monitor_as_fullscreen((-8, -8, 1928, 1088), mon, true, true));
+        assert!(!covers_monitor_as_fullscreen((-8, -8, 1928, 1088), mon, true, false));
+        // A window sized over the screen by hand but with its title bar.
+        assert!(!covers_monitor_as_fullscreen((0, 0, 1920, 1080), mon, false, true));
+        // A borderless game or a video in full screen.
+        assert!(covers_monitor_as_fullscreen((0, 0, 1920, 1080), mon, false, false));
+        // On a second screen.
+        assert!(covers_monitor_as_fullscreen((1920, 0, 3840, 1080), (1920, 0, 3840, 1080), false, false));
+        // Smaller than the screen.
+        assert!(!covers_monitor_as_fullscreen((0, 0, 1920, 1040), mon, false, false));
     }
 }
