@@ -226,8 +226,21 @@ a timestamp from `http://timestamp.acs.microsoft.com`, so it stays valid after i
 - `AZURE_CLIENT_ID`: Application (client) ID of `lens-github-signing`
 - `AZURE_TENANT_ID`: Directory (tenant) ID
 
-Without both, the workflow warns and builds unsigned installers, as before. The endpoint, account
-and profile names are in `release.yml`.
+Without both, the release fails. Lens never ships an unsigned installer by accident. The endpoint,
+account and profile names are in `release.yml`.
+
+**What gets signed and checked:** `lens_dwm_hook.dll` is signed right after it is rebuilt, because
+`lens-ui.exe` embeds it. Tauri then signs `lens-ui.exe`, the NSIS uninstaller and installer, and the
+MSI. "Check code signatures" requires every shipped file to be `Valid` with a timestamp, from the
+Microsoft ID Verified issuer, with the same publisher, and to pass `signtool verify /pa`. "Check
+updater signatures match the signed files" ([`verify_updater_sig.py`](../tools/signing/verify_updater_sig.py))
+confirms each `.sig` matches the signed bytes and the app's updater key. `SHA256SUMS.txt` is
+written from the signed files.
+
+**Signing an older release:** Actions › release › Run workflow (from `main`) with the tag, e.g.
+`v0.7.2`. The signing script comes from the workflow's commit, so tags made before signing existed
+are signed too. The release already exists, so the rebuilt, signed files replace its assets
+(`--clobber`), along with fresh `.sig`, `latest.json`, checksums and winget manifests.
 
 **If signing fails:** `AADSTS70021` (no matching federated identity record) means the subject
 doesn't match. Check that the job still says `environment: release` and the credential's subject
