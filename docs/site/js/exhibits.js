@@ -830,6 +830,14 @@ function backdrop(ex) {
     software: "This browser draws without a graphics card, which is too slow for the live Lab. Here are its looks as pictures.",
     small: "The live Lab needs a stronger graphics card than this device seems to have. Here are its looks as pictures.",
   };
+  let pg = null, play = null, opts = null, img = null, seen = false;
+  const say = (html) => { cap.innerHTML = html; };
+  const firstSay = cap.innerHTML;
+  const still = () => reducedMotion() || !seen || document.hidden;
+  const off = () => {
+    play?.dispose(); play = null; img?.remove(); img = null; opts = null;
+    sec?.classList.remove("is-live"); clearB.hidden = true;
+  };
   const gal = ex.querySelector(".bl-gal");
   let alive = 0;
   // The grid is in the page already (written at build time), so it opens at its full size.
@@ -844,6 +852,12 @@ function backdrop(ex) {
     const diag = src === "diag";
     if (!diag) store.set(String(Date.now()));
     ex.classList.remove("is-pics"); gal.hidden = true;
+    // A picture picked from the grid was behind the page: it goes, with its words, so the caption and
+    // the wallpaper never describe a look the live Lab isn't on.
+    if (gal.querySelector('.bl-look[aria-pressed="true"]')) {
+      off(); say(firstSay);
+      gal.querySelectorAll(".bl-look").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    }
     f = mount(holder, diag ? "backdrop.html?diag=1" : holder.dataset.xf); ex.classList.add("is-on"); heavy(true);
     // The Lab says it is up a few seconds after it loads. If it never does, its graphics did not start:
     // it is put away and the pictures take its place.
@@ -870,13 +884,6 @@ function backdrop(ex) {
   const rest = () => { clearTimeout(alive); if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
   startB?.addEventListener("click", () => { const why = machine(); if (why) pics(why); else begin(); });
   if (!startB) begin();
-  let pg = null, play = null, opts = null, img = null, seen = false;
-  const say = (html) => { cap.innerHTML = html; };
-  const still = () => reducedMotion() || !seen || document.hidden;
-  const off = () => {
-    play?.dispose(); play = null; img?.remove(); img = null; opts = null;
-    sec?.classList.remove("is-live"); clearB.hidden = true;
-  };
   async function live(o) {
     img?.remove(); img = null;
     opts = { ...o };

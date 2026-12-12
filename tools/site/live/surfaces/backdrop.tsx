@@ -66,6 +66,15 @@ if (STILLS) {
     return url;
   };
 }
+// The Lab's look tiles aren't drawn live here (one graphics context only), so a tile showing a look as
+// it comes (the Looks list) gets that look's still from docs/media/backdrop. Those stills are drawn
+// with the default colours; the Looks list compares shapes, so that is what they show. Presets and your
+// own looks keep their colours as a gradient.
+const plain = (s: any) => { const { stops: _s, space: _p, name: _n, ...rest } = s ?? {}; return JSON.stringify(rest); };
+const LOOK_KEYS = new Map(MODES.map((m) => [m.id as string, plain(defaultState(m.id))]));
+const stillOf = (s: any): string | null =>
+  LOOK_KEYS.get(s?.mode) === plain(s) ? new URL(`../../media/backdrop/${s.mode}.webp`, location.href).href : null;
+
 // backdrop.html?diag=1 is the graphics check instead of the Lab (see backdrop-diag.ts).
 const DIAG = STILLS || new URLSearchParams(location.search).get("diag") === "1";
 if (STILLS) up({ lens: "win", a: "ready" });
@@ -75,6 +84,6 @@ else setTimeout(() => up({ lens: "backdrop-alive" }), 5000);
 // Backdrop Lab as the Studio window draws it, without the window's own buttons: on the page it isn't a window.
 if (!DIAG) ReactDOM.createRoot(document.getElementById("root")!).render(
   <div className="lens-glass bd-studio" data-studio-view="backdrop">
-    <BackdropLab windowControls={null} />
+    <BackdropLab windowControls={null} stillOf={stillOf} />
   </div>,
 );
