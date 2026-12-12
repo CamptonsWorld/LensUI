@@ -18,9 +18,9 @@ const TIER_NAME: Record<string, string> = { light: "Light", balanced: "Balanced"
 
 /** What each tier does, in one line. */
 export const TIER_LINE: Record<string, string> = {
-  light: "Light: rarely opened panels load when you open them, the animated backdrop draws at most 15 frames a second and rests after 2 minutes without input.",
-  balanced: "Balanced: panels are ready at once, the animated backdrop rests after 10 minutes without input.",
-  full: "Full: everything ready at once, the animated backdrop never rests while it's on screen.",
+  light: "Light: rarely opened panels load when you open them, the animated backdrop draws at most 15 frames a second and rests after 2 minutes without input, and the music player holds still.",
+  balanced: "Balanced: panels are ready at once, the animated backdrop rests after 10 minutes without input, and the music player's bars move on the main screen only.",
+  full: "Full: everything ready at once, the animated backdrop never rests while it's on screen, and the music player moves on every screen.",
 };
 
 /** The line under the tier picker: what's in use now and what Auto picks on this PC. */

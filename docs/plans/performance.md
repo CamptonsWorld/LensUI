@@ -462,13 +462,30 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
    more), so a pointer resting in the middle of a window lets it park. `[Lens Perf] wake-ups`
    lines now end with what held it awake (`watcher held: busy 12, edge 700`), so the next cut can
    go where the passes are.
-5. **Buddy budget** (when Lens Buddy lands): 150 MB or less and 2% of a core or less while shown,
+5. **A quieter window buttons engine** (`win_caption_engine.rs`, `caption_track::HOOK_RANGES`). Its
+   WinEvent hooks spanned EVENT_SYSTEM_FOREGROUND..MINIMIZEEND and EVENT_OBJECT_DESTROY..
+   LOCATIONCHANGE, so every menu, mouse capture (each click in a browser), scroll, Alt+Tab, dialog,
+   focus, selection and state change in every app woke it, and the ones on a top-level window ran
+   a full sync. Lens Live on CAMPTOP, Dec 11 (174 samples over 3 hours): 36.9 wake-ups a second
+   typical, 135 at the 90th percentile, 1,530 at peaks. It now hooks exactly the events it acts on,
+   the same narrow set the window state (`window_store.rs`) uses. Cursor moves still arrive as
+   EVENT_OBJECT_LOCATIONCHANGE (no hook filter for them); they return at the first check.
+6. **The music player moves where it counts** (`src/music/motion.ts`). Each display's Dock ran its
+   own moving mini player: the visualizer asks for the sound level about 8 times a second and
+   glides between readings, and a long title scrolled forever, so a three-screen PC drew it three
+   times over all day (0.7.2 measure: about 8% of a core per Dock while Spotify played, and most
+   of the 15-20% GPU). Full: as before. Balanced: the visualizer moves on the main display's Dock or
+   Top Bar only, other displays' bars hold still (still showing "playing"), and a long title
+   scrolls through once per song. Light: no moving visualizer anywhere. Harness (headless, 20 s,
+   music playing): another display's Dock went from about 4.3% to 1.2% of a core, the main Dock
+   from 4.3% to 3.9%.
+7. **Buddy budget** (when Lens Buddy lands): 150 MB or less and 2% of a core or less while shown,
    nothing while hidden. The debug build cost +399 MB and +0.46 cores on 2026-12-11; measure the
    release build with `measure.ps1` before it ships on by default.
 
 ### Still to do
 
-- The caption engine (25 wake-ups a second) and the telemetry widget: next, using the held line.
+- The telemetry widget, and whatever the 0.7.3 measure shows next (the held line says where).
 - On-demand pages in a second host (a second site, so the always-on pages stay small).
 - Smaller see-through windows (Dock strip), after 0.7.3.
 - Measure before and after on CAMPTOP with `measure.ps1`: memory, renderers, GPU process, wake-ups,

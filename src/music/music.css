@@ -181,6 +181,9 @@
 .lm-mini-label { display: inline-flex; gap: 32px; max-width: 168px; overflow: hidden; white-space: nowrap; font-size: 12.5px; font-weight: 600; mask-image: linear-gradient(90deg, #000 85%, transparent); }
 .lm-mini-label:not(.lm-marquee) { mask-image: none; text-overflow: ellipsis; }
 .lm-mini-label.lm-marquee > span { animation: lm-marquee 14s linear infinite; flex: 0 0 auto; }
+/* Light and Balanced (src/music/motion.ts): through once when the song starts, then at rest. The
+ * second copy ends where the first began, so it stops without a jump. */
+.lm-mini-label.lm-marquee.is-once > span { animation-iteration-count: 1; }
 @keyframes lm-marquee { from { transform: translateX(0); } to { transform: translateX(calc(-100% - 32px)); } }
 .lm-mini-source { font-size: 10.5px; color: var(--lens-fg-muted, rgba(250, 250, 250, 0.5)); white-space: nowrap; }
 .lm-mini-scrub { position: absolute; left: 16px; right: 16px; bottom: -2px; opacity: 0; transition: opacity var(--lens-dur-fast); display: flex; }

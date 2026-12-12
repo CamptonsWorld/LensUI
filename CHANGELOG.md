@@ -19,6 +19,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   only one maximised window), while the screen is locked, and after a while without input
   (2 minutes on Light, 10 on Balanced, never on Full). Idle mode's own scene keeps playing.
 - **The Dock and Top Bar watcher wakes less** while the pointer rests away from the screen edges.
+- **Lens's window buttons listen only for what they use.** They used to wake for every menu, click,
+  scroll and focus change in every app; now only for windows opening, closing, moving and
+  changing focus.
+- **The music player moves where it counts.** On Balanced its bars move on the main screen's Dock
+  only (other screens' bars hold still), and a long song title scrolls through once, then rests.
+  Light holds the bars still; Full moves everything on every screen, as before.
 
 ### Fixed
 - **Report a problem: Send works.** Reports went to an address that never resolved, so Send

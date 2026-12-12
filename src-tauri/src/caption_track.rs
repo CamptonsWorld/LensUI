@@ -578,3 +578,60 @@ mod tests {
         assert!(!reads_agree(&[0x000000], &[0x101010]));
     }
 }
+
+/// The WinEvents the window buttons engine listens to, as hook ranges (first event, last event).
+/// Exactly the events it acts on (focus, a drag starting and ending, minimise and restore, a
+/// window appearing, hiding, closing or changing the stacking order, a window moving, a window
+/// cloaked to another desktop) and nothing between them. The hooks used to span
+/// EVENT_SYSTEM_FOREGROUND..EVENT_SYSTEM_MINIMIZEEND and EVENT_OBJECT_DESTROY..
+/// EVENT_OBJECT_LOCATIONCHANGE, which also took every menu, mouse capture (each click in a
+/// browser), scroll, Alt+Tab, dialog, focus, selection and state change in every app, each one a
+/// wake-up for Lens and some a full re-read of every window (0.7.2 measure: 37 wake-ups a second
+/// typical, over 1,500 at peaks). The window state (window_store.rs) has used the same narrow set
+/// since 0.6.
+pub const HOOK_RANGES: [(u32, u32); 6] = [
+    (0x0003, 0x0003), // EVENT_SYSTEM_FOREGROUND
+    (0x000A, 0x000B), // EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND
+    (0x0016, 0x0017), // EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND
+    (0x8001, 0x8004), // EVENT_OBJECT_DESTROY, _SHOW, _HIDE, _REORDER
+    (0x800B, 0x800B), // EVENT_OBJECT_LOCATIONCHANGE
+    (0x8017, 0x8018), // EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED
+];
+
+/// Whether one of [`HOOK_RANGES`] takes `event`.
+pub fn hooked(event: u32) -> bool {
+    HOOK_RANGES.iter().any(|&(lo, hi)| (lo..=hi).contains(&event))
+}
+
+#[cfg(test)]
+mod hook_tests {
+    use super::*;
+
+    #[test]
+    fn hooks_take_what_the_engine_acts_on_and_nothing_else() {
+        // Everything win_event_cb has a branch for (or a top-level window's SHOW for a new window).
+        for e in [0x0003, 0x000A, 0x000B, 0x0016, 0x0017, 0x8001, 0x8002, 0x8003, 0x8004, 0x800B, 0x8017, 0x8018] {
+            assert!(hooked(e), "{e:#x} must be hooked");
+        }
+        // The chatty ones in between: menus, mouse capture, dialogs, scrolling, Alt+Tab, focus,
+        // selection and state changes.
+        for e in [0x0004, 0x0005, 0x0006, 0x0007, 0x0008, 0x0009, 0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x8005, 0x8006, 0x8007, 0x8008, 0x8009, 0x800A, 0x800C, 0x800E] {
+            assert!(!hooked(e), "{e:#x} must not be hooked");
+        }
+        for &(lo, hi) in &HOOK_RANGES {
+            assert!(lo <= hi);
+        }
+    }
+
+    #[test]
+    fn the_engine_hooks_only_these_ranges() {
+        let src = include_str!("win_caption_engine.rs");
+        let start = src.find("pub fn start_caption_engine").expect("start_caption_engine");
+        let body = &src[start..];
+        assert!(body.contains("track::HOOK_RANGES"), "the engine hooks HOOK_RANGES");
+        // One hook call, in the loop over HOOK_RANGES; no wide literal ranges left.
+        let call = ["SetWin", "EventHook("].concat();
+        assert_eq!(body.matches(call.as_str()).count(), 1);
+        assert!(!body.contains("EVENT_SYSTEM_FOREGROUND,\n            EVENT_SYSTEM_MINIMIZEEND"));
+    }
+}
