@@ -1507,7 +1507,9 @@ button.mini, a.mini { cursor: pointer; }
 .bl { display: grid; gap: 14px; max-width: 1180px; margin: 8px auto 0; }
 .bl .xf iframe { position: absolute; inset: 0; }
 .bl-bar { display: flex; align-items: center; gap: 16px; padding: 14px 8px 6px; }
-.bl-cap { margin: 0; min-width: 0; flex: 1; color: var(--fg-2); font-size: .96rem; line-height: 1.45; text-wrap: pretty; }
+/* Room for three lines: the caption changes as the Lab is used (set live, still, off), and a caption one
+   line longer would push the rest of the page down with no click on this page (the click is in the Lab). */
+.bl-cap { margin: 0; min-width: 0; flex: 1; min-height: calc(3 * 1.45em); align-content: center; color: var(--fg-2); font-size: .96rem; line-height: 1.45; text-wrap: pretty; }
 .bl-cap b { color: var(--fg); font-weight: 650; }
 .bl-acts { flex: none; display: flex; gap: 8px; }
 .bl-acts .bw-all { margin: 0; display: inline-flex; align-items: center; text-decoration: none; }
