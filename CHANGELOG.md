@@ -7,13 +7,33 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Lens uses less memory: its pages share one engine.** Lens's own windows (Dock, Top Bar,
+  Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
+  Settings › Windows & Keys › "Lens pages share one engine"; Safe Mode turns it off too.
+- **Performance: Auto, Light, Balanced or Full** (Settings › Windows & Keys). Auto picks Light on
+  PCs with 8 GB of memory or less, or 4 processor threads or fewer. Light opens rarely used windows
+  the first time you use them, closes hidden ones after 10 minutes, and runs a moving wallpaper at
+  15 frames a second at most.
+- **Moving wallpapers rest when nobody can see them:** when windows cover the screen together (not
+  only one maximised window), while the screen is locked, and after a while without input
+  (2 minutes on Light, 10 on Balanced, never on Full). Idle mode's own scene keeps playing.
+- **The Dock and Top Bar watcher wakes less** while the pointer rests away from the screen edges.
+
 ### Fixed
+- **Report a problem: Send works.** Reports went to an address that never resolved, so Send
+  failed with "Couldn't reach the report service"; they now go to the live relay.
 - **Selection bar shows in maximised apps again.** Lens counted any maximised window (a browser,
   an editor) as a full-screen game and never offered the bar there; only true full-screen apps
   (games, video) are skipped now. It no longer fades on its own while the pointer stays still or
   rests by it; it fades after you move on (or right away if you move far off, click, type or scroll).
 - **Selection bar is ticked in first-run setup** (Recommended), so new installs have it on;
   untick it there or turn it off in Settings › Lens Magic › Selection bar.
+- **Layout Undo works again.** Undo after picking a desktop layout puts the one before back.
+- **New users' Settings open in Simple**, as setup promises, not in Advanced.
+- **First-run setup no longer goes under the Windows taskbar**; it fits the space above it.
+- **The Windows-style Dock's music player no longer covers the apps** beside it.
+- **Lens Browser's tab count matches the list** in the side panel.
 
 ## [0.7.2] - 2026-12-11
 
