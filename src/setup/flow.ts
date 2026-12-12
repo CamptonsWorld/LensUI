@@ -132,11 +132,25 @@ export function extraIsOn(config: LensConfig, id: ExtraId): boolean {
   }
 }
 
+/** Lens defaults that change Windows. A fresh Lens has them on, so the "already on" rule would
+ *  never offer them: the first setup shows them anyway, ticked as they stand, so the person sees
+ *  the change before Finish and can turn it off there (docs/SETUP_PATTERN.md rule 4). */
+export const ON_BY_DEFAULT: ExtraId[] = ["hideNativeTaskbar"];
+
 /** Extras to offer: all of them on a first launch; after an update, only the ones added since. */
 export function extrasFor(reason: SetupReason, seenVersion: string, config: LensConfig, extras: Extra[] = EXTRAS): Extra[] {
+  const fresh = reason === "first" && !config.onboardingCompleted;
   return extras.filter(
-    (e) => !extraIsOn(config, e.id) && (reason !== "update" || !seenVersion || compareVersions(e.since, seenVersion) > 0),
+    (e) =>
+      (!extraIsOn(config, e.id) || (fresh && ON_BY_DEFAULT.includes(e.id))) &&
+      (reason !== "update" || !seenVersion || compareVersions(e.since, seenVersion) > 0),
   );
+}
+
+/** The extras a first setup starts ticked: Lens's defaults that change Windows, as they stand. */
+export function startingExtras(reason: SetupReason, config: LensConfig): SetupChoices["extras"] {
+  if (reason !== "first" || config.onboardingCompleted) return {};
+  return Object.fromEntries(ON_BY_DEFAULT.filter((id) => extraIsOn(config, id)).map((id) => [id, true]));
 }
 
 // --- Choices and Finish ---------------------------------------------------------------------

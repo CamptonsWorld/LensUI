@@ -996,11 +996,15 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
         .or_else(|| win.current_monitor().ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(mon) = mon else { return };
-    // The work area, the first-run setup too (app::first_setup). Sized to the whole screen it went
-    // under the Windows taskbar, which is always on top and is still Windows' own until Finish:
-    // the bottom of every page (Next, Back) was hidden behind it (0.7.2 real-PC check).
+    // The first-run setup (app::first_setup) is the whole screen, taskbar included: it sits above
+    // the Windows taskbar while it is up, so nothing of Windows shows round it and nothing on
+    // Windows changes. Sized to the whole screen without that, the always-on-top taskbar hid the
+    // bottom of every page (Next, Back; 0.7.2 real-PC check). Every other setup: the work area,
+    // so Lens's own Dock stays usable beside it.
+    let cover = label == "setup" && crate::app::first_setup::holding();
     let work = mon.work_area();
-    let (pos, size) = setup_rect(*mon.position(), *mon.size(), work.position, work.size);
+    let (pos, size) = setup_rect(*mon.position(), *mon.size(), work.position, work.size, cover);
+    let _ = win.set_always_on_top(cover);
     let _ = win.set_size(PhysicalSize::new(size.width, size.height));
     // The page, not the window, fills the work area. A resizable Lens window keeps Windows'
     // invisible 8 px resize border round its page (app/frame_guard.rs), so the window itself goes
@@ -1010,16 +1014,17 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
     let _ = win.set_position(PhysicalPosition::new(pos.x - dx, pos.y - dy));
 }
 
-/// Pure: where setup goes on a display: its work area, so nothing that stays on top of other
-/// windows (the Windows taskbar during the first run, Lens's Dock afterwards) covers its pages.
-/// The whole display only when Windows reports no work area.
+/// Pure: where setup goes on a display. `cover` (the first-run setup, kept above the taskbar):
+/// the whole display. Otherwise its work area, so nothing that stays on top of other windows
+/// (Lens's Dock) covers its pages; the whole display only when Windows reports no work area.
 pub(crate) fn setup_rect(
     mon_pos: PhysicalPosition<i32>,
     mon_size: PhysicalSize<u32>,
     work_pos: PhysicalPosition<i32>,
     work_size: PhysicalSize<u32>,
+    cover: bool,
 ) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
-    if work_size.width == 0 || work_size.height == 0 {
+    if cover || work_size.width == 0 || work_size.height == 0 {
         (mon_pos, mon_size)
     } else {
         (work_pos, work_size)
@@ -1151,20 +1156,22 @@ mod setup_fit_tests {
     }
 
     #[test]
-    fn setup_stays_above_the_taskbar() {
+    fn setup_fits_the_work_area_and_the_first_run_covers_the_screen() {
         use super::setup_rect;
         use tauri::{PhysicalPosition as P, PhysicalSize as S};
-        // 0.7.2 real-PC check: the first-run setup filled the whole screen and the Windows taskbar
-        // (always on top, still Windows' own until Finish) hid its bottom.
-        let (pos, size) = setup_rect(P::new(0, 0), S::new(2560, 1600), P::new(0, 0), S::new(2560, 1516));
+        let (pos, size) = setup_rect(P::new(0, 0), S::new(2560, 1600), P::new(0, 0), S::new(2560, 1516), false);
         assert_eq!((pos, size), (P::new(0, 0), S::new(2560, 1516)));
-        let (pos, size) = setup_rect(P::new(-1920, 0), S::new(1920, 1080), P::new(-1920, 0), S::new(1920, 1040));
+        let (pos, size) = setup_rect(P::new(-1920, 0), S::new(1920, 1080), P::new(-1920, 0), S::new(1920, 1040), false);
         assert_eq!((pos, size), (P::new(-1920, 0), S::new(1920, 1040)), "another display");
-        let (_, size) = setup_rect(P::new(0, 0), S::new(1920, 1080), P::new(0, 0), S::new(0, 0));
+        let (_, size) = setup_rect(P::new(0, 0), S::new(1920, 1080), P::new(0, 0), S::new(0, 0), false);
         assert_eq!(size, S::new(1920, 1080), "no work area reported: the whole display");
-        // The rule itself: no "whole screen while holding" branch is left.
+        // The first run: the whole screen, taskbar included (clean-PC check, 0.7.3).
+        let (pos, size) = setup_rect(P::new(0, 0), S::new(1280, 720), P::new(0, 0), S::new(1280, 672), true);
+        assert_eq!((pos, size), (P::new(0, 0), S::new(1280, 720)));
+        // The rule itself: covering the screen goes with staying above the taskbar, or the
+        // always-on-top taskbar hides Next and Back again (0.7.2 real-PC check).
         let src = include_str!("surfaces.rs");
         let fit = &src[src.find("fn fit_setup_to_screen").unwrap()..src.find("pub(crate) fn setup_rect").unwrap()];
-        assert!(!fit.contains("first_setup::holding()"), "the first run uses the work area too");
+        assert!(fit.contains("set_always_on_top(cover)"), "a covering setup stays above the taskbar");
     }
 }

@@ -27,6 +27,10 @@ is `src/setup/catalogue.ts`.
    | **Changes Windows** | Off | It changes something outside Lens (startup apps, the taskbar, Print Screen, the Windows key). The row says what it changes and how it comes back. |
    | **Its own setup** | Off; ticking it queues its setup | It needs a device, a download, a key or a phone. Nothing turns on in Lens setup: its own setup opens after Finish, one at a time (`src/setup/queue.ts`). |
 
+   One exception: a Lens default that changes Windows (Hide the Windows taskbar) is shown on a
+   first setup ticked, as it stands, so the change is seen before Finish and can be turned off
+   there (`ON_BY_DEFAULT` in `src/setup/flow.ts`).
+
    The Recommended tag carries the accent; the others stay quiet, so the recommended path is the
    one the eye follows. After an update, nothing starts ticked.
 5. **Show, then ask.** Where a feature can be shown, the page lets you try it first (a practice
