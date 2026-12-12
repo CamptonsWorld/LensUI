@@ -7,6 +7,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-12
+
+Faster and lighter: on a test PC with three screens, Lens's memory at rest went from about 880 MB to
+about 450 MB (Balanced) or 360 MB (Light). The installer is code-signed, so Windows' "Windows
+protected your PC" screen names the publisher; while Lens is new it may still show it the first
+time: choose **More info**, then **Run anyway**.
+
 ### Added
 - **Uninstall Lens completely.** One click in the Start menu (Lens folder), beside lens-ui.exe in
   the install folder, or in Settings › Back up & restore. Lens closes, Windows gets its taskbar,
@@ -1589,7 +1596,10 @@ Lens build on Windows yet:
 
 - Initial import of Lens UI.
 
-[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.1...v0.7.0
 [0.5.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.5.0

@@ -15,6 +15,73 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    "version": "0.7.3",
+    "date": "2026-12-12",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Uninstall Lens completely"
+        ],
+        "details": [
+          "One click in the Start menu (Lens folder), beside lens-ui.exe in the install folder, or in Settings › Back up & restore. Lens closes, Windows gets its taskbar, desktop icons and wallpaper back, and…"
+        ]
+      },
+      {
+        "title": "Changed",
+        "items": [
+          "The Top Bar's search pill is optional",
+          "Lens uses less memory: its pages share one engine",
+          "Performance: Auto, Light, Balanced or Full (Settings › Windows & Keys)",
+          "Moving wallpapers rest when nobody can see them: when windows cover the screen together (not only one maximised…",
+          "The Dock and Top Bar watcher wakes less while the pointer rests away from the screen edges",
+          "Lens's window buttons listen only for what they use",
+          "The music player moves where it counts"
+        ],
+        "details": [
+          "Turn it off in Settings › Dock & Bar › Top Bar › Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key still search either way.",
+          "Lens's own windows (Dock, Top Bar, Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in Settings › Windows & Keys › \"Lens pages share one engine\"; Safe Mode…",
+          "Auto picks Light on PCs with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (a virtual machine, or Windows' basic display adapter). Light opens rarely used windows the…",
+          "A game controller left plugged in no longer keeps it moving. Idle mode's own scene keeps playing.",
+          "",
+          "They used to wake for every menu, click, scroll and focus change in every app; now only for windows opening, closing, moving and changing focus.",
+          "On Balanced its bars move on the main screen's Dock only (other screens' bars hold still), and a long song title scrolls through once, then rests. Light holds the bars still; Full moves everything…"
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "A game controller left plugged in no longer makes Lens re-install its keyboard hook every 6 seconds",
+          "Report a problem: Send works",
+          "Selection bar shows in maximised apps again",
+          "Selection bar is ticked in first-run setup (Recommended), so new installs have it on",
+          "Layout Undo works again",
+          "New users' Settings open in Simple, as setup promises, not in Advanced",
+          "First-run setup no longer goes under the Windows taskbar",
+          "The Windows-style Dock's music player no longer covers the apps beside it",
+          "Lens Browser's tab count matches the list in the side panel",
+          "Uninstalling asks Lens to quit first",
+          "\"Delete the application data\" leaves nothing behind",
+          "Removing the .msi install gives Windows back"
+        ],
+        "details": [
+          "Some controllers report many times a second even lying still; Lens took that for a keyboard hook Windows had dropped. It now refreshes the hook once and waits for real typing.",
+          "Reports went to an address that never resolved, so Send failed with \"Couldn't reach the report service\"; they now go to the live relay.",
+          "Lens counted any maximised window (a browser, an editor) as a full-screen game and never offered the bar there; only true full-screen apps (games, video) are skipped now. It no longer fades on its…",
+          "untick it there or turn it off in Settings › Lens Magic › Selection bar.",
+          "Undo after picking a desktop layout puts the one before back.",
+          "",
+          "it fits the space above it.",
+          "",
+          "",
+          "The uninstaller used to end Lens by force; now Lens quits by itself and is only ended if it doesn't.",
+          "It now also removes Lens's helper folder in Local AppData, its temporary files, the tools it downloaded and its registry key.",
+          "It used to leave the taskbar, Start with Windows and the right-click entries as Lens had them."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.2",
     "date": "2026-12-11",
     "sections": [
