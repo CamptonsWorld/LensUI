@@ -9,14 +9,14 @@ Bar, Launcher, Settings and pop-ups, and leaves Windows' own sign-in and shell a
 
 The first release meant for people who didn't build it: a small group of outside testers. It
 carries everything planned for 0.6 (0.6 was never released on its own) plus the Lens Browser hub,
-Lens Chat, Lens Pets and the performance work. New installs update from releases only. The
-installers are not code-signed yet, so Windows asks you to choose **More info › Run anyway**.
+Lens Chat, Lens Pets and the performance work. New installs update from releases only. From
+0.7.2 the installers are code-signed; Lens is new, so Windows may still show a warning: choose **More info › Run anyway**.
 The plan is [docs/plans/release-0.7.md](./plans/release-0.7.md); what landed is in
 [CHANGELOG.md](../CHANGELOG.md).
 
 ## Next: 0.8 feature freeze, 0.9 release candidate, 1.0
 
-- **0.8:** features freeze; Authenticode-signed installers; the testers' top bugs closed; a pass
+- **0.8:** features freeze; the testers' top bugs closed; a pass
   on more real PCs (Windows 10 22H2, laptops at 125 to 150 percent scaling).
 - **0.9:** release candidate, fixes only.
 - **1.0:** public launch, with a winget listing.
