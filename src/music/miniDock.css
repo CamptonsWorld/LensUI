@@ -57,3 +57,10 @@
 
 @media (prefers-reduced-motion: reduce) { .lm-mini-flyout { transition: none; } }
 :root[data-motion="reduce"] .lm-mini-flyout { transition: none; }
+
+/* Tight Dock (src/dock/miniFit.ts): the short pill keeps the cover, play and next. The title and
+   the extra keys are in Lens Music, one click on the cover away. */
+.lm-mini-dock.is-short .lm-mini-slot,
+.lm-mini-dock.is-short .lm-mini-progress,
+.lm-mini-dock.is-short .lm-mini-scrub { display: none; }
+.lm-mini-dock.is-short { gap: 2px; }

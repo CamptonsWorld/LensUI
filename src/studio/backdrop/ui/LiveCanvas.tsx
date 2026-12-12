@@ -174,7 +174,11 @@ export const LiveCanvas: React.FC<Props> = ({
   }, []);
 
   useEffect(() => {
-    const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
+    // Inside another page (the website's Lab) the preview is drawn at three quarters of its size and
+    // stretched: about half the pixels to shade, which is what a laptop's built-in graphics pays for.
+    let embedded = false;
+    try { embedded = window.parent !== window; } catch { embedded = true; }
+    const dpr = embedded ? 0.75 : Math.min(dprCap, window.devicePixelRatio || 1);
     for (const c of [cA.current, cB.current]) {
       if (!c) continue;
       c.width = Math.round(size.w * dpr);
@@ -195,15 +199,31 @@ export const LiveCanvas: React.FC<Props> = ({
     const probe = document.createElement("canvas");
     probe.width = 32;
     probe.height = 18;
+    // Inside another page (the website's Lab) the preview draws 30 times a second: it shares the tab.
+    let embedded = false;
+    try { embedded = window.parent !== window; } catch { embedded = true; }
+    const minGap = embedded ? 32 : 15;
+    // And it moves only while someone is using the Lab: for a few seconds after the pointer, a key or a
+    // touch, and for a moment when it opens. Left alone it holds a still frame and costs nothing, so a
+    // page that carries the Lab is not slowed by it (the site, measured: 10 frames a second with the
+    // Lab always drawing, 60 at rest).
+    let busyUntil = performance.now() + 6000;
+    const busy = () => { busyUntil = performance.now() + 8000; };
+    const left = () => { busyUntil = Math.min(busyUntil, performance.now() + 1500); };
+    if (embedded) {
+      for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(ev, busy, { passive: true });
+      document.documentElement.addEventListener("pointerleave", left);
+    }
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (document.hidden || now - last < 15 || !visible.current) return;
-      if (!active.current && now > dirtyUntil.current) {
+      if (document.hidden || now - last < minGap || !visible.current) return;
+      const on = embedded ? active.current && performance.now() < busyUntil : active.current;
+      if (!on && now > dirtyUntil.current) {
         last = now;
         return;
       }
       last = now;
-      const t = active.current ? clock.current.tick() : clock.current.time;
+      const t = on ? clock.current.tick() : clock.current.time;
       rA.current?.render(t);
       rB.current?.render(t);
       if (readRef.current && now - lastRead > 900 && cA.current) {
@@ -230,7 +250,11 @@ export const LiveCanvas: React.FC<Props> = ({
       }
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) document.removeEventListener(ev, busy);
+      document.documentElement.removeEventListener("pointerleave", left);
+    };
   }, []);
 
   // ── handles ──

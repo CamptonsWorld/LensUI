@@ -1,6 +1,6 @@
 # Notes for Claude sessions working on Lens
 
-Lens is "the everything desktop" for Windows 10 and 11: its own Dock, Top Bar, launcher, Settings, Lens Browser, Lens Magic, Voice, Lens Mobile and Backdrop Lab, on top of Explorer, in one design language. Tauri v2 (Rust in `src-tauri/`, React 19 + TypeScript in `src/`, built and tested with bun). MIT, beta, made by Campton.
+Lens is "the everything open-source desktop" for Windows 10 and 11: its own Dock, Top Bar, launcher, Settings, Lens Browser, Lens Magic, Voice, Lens Mobile and Backdrop Lab, on top of Explorer, in one design language. Tauri v2 (Rust in `src-tauri/`, React 19 + TypeScript in `src/`, built and tested with bun). MIT, beta, made by Campton.
 
 ## Read before changing anything
 

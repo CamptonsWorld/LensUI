@@ -1,7 +1,10 @@
 // Makes the Lens Apps thumbnails the website shows (docs/media/apps/<id>.webp, committed): one real
 // screenshot per app, taken from the project's own repository at the pinned commit the catalogue
 // records (catalog/apps/catalog.json › thumb.src), cut to 16:10 and 640 × 400 px, at most 60 KB.
-// Apps whose repository holds no screenshot have `thumb: null` and keep Lens's drawn tile.
+// Some projects keep their screenshots on their own site and only list them in the repository (the
+// store listing file). Those have `thumb.listed` (that file, pinned) and `thumb.src` is the address it
+// names: fetched over HTTPS, and a copy already in the cache is used as it is.
+// Apps with no screenshot we can point to have `thumb: null` and keep Lens's drawn tile.
 //
 // Fetching uses git (a shallow, tree-less fetch of the pinned commit, then the one blob), like
 // tools/site/fetch-app-media.mjs, so it works wherever github.com is reachable.
@@ -78,7 +81,12 @@ for (const a of apps) {
   if (existsSync(dest) && !force) { kept++; continue; }
   const raw = join(cache, `${a.id}-thumb.src`);
   try {
-    fetchBlob(a.thumb.src, raw);
+    if (RAW.test(a.thumb.src)) fetchBlob(a.thumb.src, raw);
+    else if (!existsSync(raw)) {
+      const r = await fetch(a.thumb.src);
+      if (!r.ok) throw new Error(`${a.thumb.src}: HTTP ${r.status}`);
+      writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
+    }
     execFileSync("python3", ["-I", "-c", PY, raw, dest, JSON.stringify(CROP[a.id] ?? null)]);
     made++;
     console.log(`[app-thumbs] ${a.id}: ${Math.round(statSync(dest).size / 1024)} KB`);

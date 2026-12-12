@@ -1923,7 +1923,11 @@
       "homepage": "https://krita.org",
       "repo": "https://invent.kde.org/graphics/krita",
       "author": "KDE",
-      "thumb": null,
+      "thumb": {
+        "src": "https://cdn.kde.org/screenshots/krita/splash.png",
+        "listed": "https://raw.githubusercontent.com/KDE/krita/3e209ff68cdfbfda7826d52fdd0a02d711d628ce/krita/org.kde.krita.appdata.xml",
+        "site": "docs/media/apps/krita.webp"
+      },
       "install": {
         "method": "winget",
         "wingetId": "KDE.Krita",
@@ -2320,7 +2324,11 @@
       "homepage": "https://obsproject.com",
       "repo": "https://github.com/obsproject/obs-studio",
       "author": "OBS Project",
-      "thumb": null,
+      "thumb": {
+        "src": "https://obsproject.com/assets/images/OBSDemoApp301Flathub.png",
+        "listed": "https://raw.githubusercontent.com/obsproject/obs-studio/2c85e9212c713b56d2aaff2817595beb55c60c41/frontend/cmake/linux/com.obsproject.Studio.metainfo.xml.in",
+        "site": "docs/media/apps/obs-studio.webp"
+      },
       "install": {
         "method": "winget",
         "wingetId": "OBSProject.OBSStudio",

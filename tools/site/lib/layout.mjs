@@ -2,6 +2,7 @@
 // indicator, the appearance popover built by js/site.js, GitHub with its stars, a Download button that
 // appears once the hero's scrolls away), the footer, the Guide orb and meta tags.
 import { esc } from "./markdown.mjs";
+import { supportPop } from "./support.mjs";
 
 export const REPO = "https://github.com/CamptonsWorld/LensUI";
 export const SITE_URL = "https://lensdesktop.com/";
@@ -41,7 +42,7 @@ export function page({ title, desc, body, path, scripts = [] }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title ? `${title} — Lens` : "Lens — the everything desktop")}</title>
+<title>${esc(title ? `${title} — Lens` : "Lens — the everything open-source desktop")}</title>
 <meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title || "Lens")}">
 <meta property="og:description" content="${esc(desc)}">
@@ -50,7 +51,7 @@ export function page({ title, desc, body, path, scripts = [] }) {
 <meta property="og:image" content="${SITE_URL}brand/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Lens logo, a silver lens holding a rainbow nebula, beside the words: Lens, the everything desktop">
+<meta property="og:image:alt" content="The Lens logo, a silver lens holding a rainbow nebula, beside the words: Lens, the everything open-source desktop">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${SITE_URL}brand/og.png">
 <meta name="theme-color" content="#0b0b0d">
@@ -68,6 +69,7 @@ export function page({ title, desc, body, path, scripts = [] }) {
     <nav id="site-nav" class="site-nav" aria-label="Site"><span class="nav-ind" aria-hidden="true"></span>${nav}</nav>
     <div class="end">
       <span class="theme-slot" id="theme-slot"></span>
+      <a class="sp-pill" data-support-open href="${base}support.html"${here.startsWith("support.html") ? ' aria-current="page"' : ""}><svg width="14" height="14" viewBox="0 0 24 24" fill="#fb7185" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 5 6.6 5c2 0 3.6 1.1 5.4 3 1.8-1.9 3.4-3 5.4-3 3.4 0 5.6 3.3 4.1 6.8C19.5 16.4 12 21 12 21z"/></svg><span>Support</span></a>
       <a class="gh" href="${REPO}" aria-label="Lens on GitHub${STARS != null ? `, ${STARS} stars` : ""}">${GH}${STARS != null ? `<span class="stars" aria-hidden="true">${fmt(STARS)}</span>` : ""}</a>
       <a class="btn small primary bar-dl" href="${base}download.html" data-dl><span class="lbl">Download</span></a>
       <button id="menu-btn" class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">${MENU}</button>
@@ -77,14 +79,16 @@ export function page({ title, desc, body, path, scripts = [] }) {
 <main id="main">
 ${body}
 </main>
+${supportPop({ base })}
 <footer class="site">
   <div class="inner foot-grid">
-    <div class="foot-brand"><img src="${base}brand/lens-logo-small.svg" alt="" width="28" height="28"><div><b>Lens</b><span>The everything desktop · Browser · Music · Cleaner · Backdrop Lab · Apps · open source (MIT)</span></div></div>
-    <nav aria-label="Footer"><a href="${base}docs/">Docs</a><a href="${base}download.html">Download</a><a href="${base}download.html#platforms">Platforms</a><a href="${base}test.html">Testers</a><a href="${base}build.html">Build Lens</a><a href="${base}credits.html">Credits</a><a href="${REPO}">GitHub</a></nav>
+    <div class="foot-brand"><img src="${base}brand/lens-logo-small.svg" alt="" width="28" height="28"><div><b>Lens</b><span>The everything open-source desktop · Browser · Music · Cleaner · Backdrop Lab · Apps · open source (MIT)</span></div></div>
+    <nav aria-label="Footer"><a href="${base}docs/">Docs</a><a href="${base}download.html">Download</a><a href="${base}download.html#platforms">Platforms</a><a href="${base}test.html">Testers</a><a href="${base}build.html">Build Lens</a><a href="${base}credits.html">Credits</a><a href="${base}support.html">Support Lens</a><a href="${REPO}">GitHub</a></nav>
     <div class="foot-help" role="group" aria-label="Help and feedback"><b>Help &amp; feedback</b><a href="${base}feedback.html#write">Report a bug</a><a href="${base}feedback.html?kind=enhancement#write">Suggest an idea</a><a href="${base}feedback.html#board">What's being fixed</a><a href="${REPO}/blob/main/PRIVACY.md">Privacy</a><span>Lens never sends reports by itself: in the app, Settings › Help &amp; Feedback shows you every word first.</span></div>
     <p class="fine">Made by <a href="${base}#maker">Campton</a>, for everybody. Windows 10 &amp; 11 today · macOS &amp; Linux on the roadmap. Not affiliated with Microsoft, Apple or Anthropic. Third-party names and logos belong to their owners; shown to illustrate apps you might pin. Brand icons from <a href="https://simpleicons.org">Simple Icons</a> (CC0).</p>
   </div>
 </footer>
+${process.env.LENS_SITE_STAMP ? `<div class="mock-stamp" role="note">${esc(process.env.LENS_SITE_STAMP)}</div>` : ""}
 <button id="guide-orb" class="guide-orb" type="button" aria-controls="guide-window" aria-expanded="false" aria-label="Ask Lens, the guide (press /)"><span class="orb-logo" aria-hidden="true"><span class="orb-glass"><span class="lens-cloud" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><img class="orb-ov" src="${base}brand/lens-logo-overlay.svg" alt="" width="60" height="60"></span><span class="orb-lbl" aria-hidden="true">Ask Lens <kbd>/</kbd></span></button>
 <script type="module" src="${base}js/site.js"></script>
 <script type="module" src="${base}js/logo.js"></script>

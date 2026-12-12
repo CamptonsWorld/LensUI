@@ -62,6 +62,10 @@ import { ExportSheet } from "./ExportSheet";
 import { LabSlider, Segmented, Tip, Toggle } from "./controls";
 import "./lab.css";
 
+/** True when the Lab runs inside another page (the website), where it shares a tab with other demos. */
+const isEmbedded = () => { try { return typeof window !== "undefined" && window.parent !== window; } catch { return true; } };
+
+
 interface Toast {
   text: string;
   undo?: () => void;
@@ -111,7 +115,14 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode }> = ({ wi
   const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
   const trial = useRef<ReturnType<typeof tryOnDesktop> | null>(null);
   const [trialLeft, setTrialLeft] = useState(0);
-  const svc = useMemo(() => (typeof document !== "undefined" ? new ThumbnailService(160, 96) : null), []);
+  const svc = useMemo(() => {
+    if (typeof document === "undefined") return null;
+    const t = new ThumbnailService(160, 96);
+    // Inside another page (the website's Lab): tiles stay still unless pointed at, so the Lab costs
+    // one moving picture, not thirty.
+    if (isEmbedded()) t.idleRefresh = false;
+    return t;
+  }, []);
   useEffect(() => () => svc?.dispose(), [svc]);
   useEffect(() => {
     if (svc) svc.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce";

@@ -127,6 +127,22 @@ export async function animateLogo(host) {
     glare.setAttribute("cx", (0.3 + (x - 0.3) * 0.25).toFixed(3));
     glare.setAttribute("cy", (0.22 + (y - 0.22) * 0.25).toFixed(3));
   });
+  // The page's tilt (js/site.js) slides the highlight toward the pointer wherever it is: x, y from -1 to 1.
+  host.lookAt = (x, y) => { if (!glare || reducedMotion()) return; glare.setAttribute("cx", (0.3 + x * 0.14).toFixed(3)); glare.setAttribute("cy", (0.22 + y * 0.14).toFixed(3)); };
+  // The browser can take the drawing context away (too many on one page, a graphics restart). Then the
+  // still logo underneath shows again instead of a blank disc, and the live one comes back, twice at most.
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    stop();
+    host.classList.remove("is-live");
+    canvas.remove(); overlay.remove();
+    delete host.dataset.animated;
+    const tries = Number(host.dataset.logoRetries || 0);
+    if (tries >= 2) return;
+    host.dataset.logoRetries = String(tries + 1);
+    const again = () => { if (document.hidden || !visible) { setTimeout(again, 4000); return; } animateLogo(host).catch(() => {}); };
+    setTimeout(again, 2500);
+  });
   // For tools/site/check.mjs: average main-thread cost of one frame.
   host.logoStats = () => ({ frames, avgMs: frames ? cost / frames : 0, running: running() });
   start();

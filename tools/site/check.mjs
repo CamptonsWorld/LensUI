@@ -145,9 +145,11 @@ for (const scheme of ["dark", "light"]) {
         report.pages[key][scheme] = { firstLoadKB: Math.round(firstBytes / 1024), allLoadedKB: Math.round(bytes / 1024), a11yIssues: a11y.length };
         // The exhibits are the app's real surfaces, each a lazy chunk, so two budgets: the first
         // view, and the whole page after every exhibit has been scrolled into view.
-        if (firstBytes > 1.2 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(firstBytes / 1024)} KB on first load > 1.2 MB`);
+        // 1.2 MB to 1.4 MB (2026-12-12, the new home page): the Dock demo at the top now sits under the real Top Bar.
+        if (firstBytes > 1.4 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(firstBytes / 1024)} KB on first load > 1.4 MB`);
         // 2.2 MB to 2.3 MB in 0.7.1 (Campton, 2026-12-10): the phone demo runs Lens Mobile's new look.
-        if (bytes > 2.3 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(bytes / 1024)} KB with everything loaded > 2.3 MB`);
+        // 2.3 MB to 2.5 MB (2026-12-12, the new home page): the open-source section, the support popout and the Top Bar.
+        if (bytes > 2.5 * 1024 * 1024) problems.push(`${scheme} ${p}: ${Math.round(bytes / 1024)} KB with everything loaded > 2.5 MB`);
         for (const h of await page.$$eval("a[href], img[src], link[href], script[src], iframe[src]", (els) => els.map((e) => e.href || e.src))) {
           if (h.startsWith(base)) links.add(h.split("#")[0]);
         }
@@ -201,7 +203,7 @@ async function dockIn(page, sel) {
   }
   return null;
 }
-const toLab = (page) => page.evaluate(() => document.getElementById("themes").scrollIntoView({ block: "start" }));
+const toLab = (page) => page.evaluate(() => (document.getElementById("lab-desk")?.closest(".lab") ?? document.getElementById("themes")).scrollIntoView({ block: "start" }));
 /**
  * A page point on a real window's own title strip that drags it: the first spot along its top that
  * isn't a button or a field (the frame decides the same way, tools/site/live/surfaces/embed.ts).
@@ -360,7 +362,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   expect(!(await page.$("#desk-host, #stage, #sc-tabs")), "the hero demo desk is hidden");
   const order = await D(() => [...document.querySelectorAll("main > section[id]")].map((x) => x.id).join(","));
   if (MAGIC_MOUSE_SECTION) expect(new RegExp(`f-dock,f-browser,f-magic,${MOBILE_SECTION ? "f-mobile," : ""}themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest", order);
-  else expect(new RegExp(`f-dock,f-browser,${MOBILE_SECTION ? "f-mobile," : ""}themes,f-backdrop,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order) && !/f-magic/.test(order) && (AGENT_SECTION || !/\bbyo\b/.test(order)) && (MOBILE_SECTION || !/f-mobile/.test(order)), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Backdrop Lab, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
+  else expect(new RegExp(`f-dock,f-browser,${MOBILE_SECTION ? "f-mobile," : ""}f-backdrop,themes,more,f-open,${AGENT_SECTION ? "byo," : ""}apps,overlays`).test(order) && !/f-magic/.test(order) && (AGENT_SECTION || !/\bbyo\b/.test(order)) && (MOBILE_SECTION || !/f-mobile/.test(order)), "the page runs Dock widget, Lens Browser, Lens Mobile, Backdrop Lab, Themes, the small tools, Open source, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
   // Header: no shift on scroll, Download appears once the hero's scrolls away.
   const h0 = await page.$eval("#bar", (b) => b.offsetHeight);
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
@@ -535,7 +537,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   {
     await page.evaluate(() => document.getElementById("f-dock").scrollIntoView({ block: "start" }));
     const wd = await (async () => { for (let t = 0; t < 40; t++) { const f = await dockIn(page, "#dock-desk"); if (f && (await f.$(".dock-pill").catch(() => null))) return f; await page.waitForTimeout(250); } return null; })();
-    expect(!!wd && (await D(() => !document.querySelector("#dock-desk .lx-topbar"))), "the Dock widget holds the real dock and no top bar");
+    expect(!!wd && (await D(() => !!document.querySelector("#dock-desk .lx-topbar"))), "the Dock widget holds the real dock under the real Top Bar");
     // The flow: four step tabs, one step showing at a time, and the section far shorter than the old widget.
     expect(await D(() => document.querySelectorAll(".dk-steps [role=tab]").length === 4 && [...document.querySelectorAll(".dk-p")].filter((p) => !p.hidden).length === 1 && !document.getElementById("dk-p-0").hidden), "the Dock flow has four steps and opens on Type, one step at a time");
     const secH = await D(() => document.getElementById("f-dock").getBoundingClientRect().height);
@@ -726,7 +728,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   }
   // Icons: every icon on the page comes from the shared set (or the brand folder, or the apps' own repos).
   // The founder's portrait at the end of the home page (media/founder-*) is a picture, not an icon.
-  const odd = await D(() => [...document.querySelectorAll("main img, #desk-host img, #lab-desk img")].map((i) => i.getAttribute("src") ?? "").filter((s) => s && !/media\/icons\/|media\/apps\/|media\/shot-|media\/core-|media\/surface-|media\/founder-|media\/showcase\/|brand\//.test(s)));
+  const odd = await D(() => [...document.querySelectorAll("main img, #desk-host img, #lab-desk img")].map((i) => i.getAttribute("src") ?? "").filter((s) => s && !/media\/icons\/|media\/apps\/|media\/shot-|media\/core-|media\/surface-|media\/founder-|media\/showcase\/|media\/backdrop-lab\.|brand\//.test(s)));
   expect(!odd.length, "icons come from the shared icon set", odd.slice(0, 5).join(", "));
   // The sections: one exhibit each, and every exhibit is a real surface.
   {
@@ -742,7 +744,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(sizes.mini <= 360 && sizes.main <= 1110, "exhibits stay a sensible size: small apps as small pictures, main features no wider than about 1100 px", JSON.stringify(sizes));
     // Lens Apps: a real screenshot on top of each card (Lens's drawn tile where the repo has none),
     // lazy, sized so nothing shifts, with who makes it (linked), the licence and a screenshot credit.
-    const apps = await D(() => [...document.querySelectorAll("#apps .apt")].map((c) => { const i = c.querySelector(".apt-shot img"); return { id: c.dataset.appCard, img: !!i, lazy: i?.loading === "lazy", sized: !!(i?.getAttribute("width") && i?.getAttribute("height")), glyph: !!c.querySelector(".apt-shot .app-ic svg"), by: !!c.querySelector(".apt-by a[href^='https://']"), credit: c.querySelector(".apt-credit")?.textContent ?? "", get: !!c.querySelector("[data-get]") }; }));
+    const apps = await D(() => [...document.querySelectorAll("#apps .apt")].map((c) => { const i = c.querySelector(".apt-shot:not(.is-icon) img"); return { id: c.dataset.appCard, img: !!i, lazy: i?.loading === "lazy", sized: !!(i?.getAttribute("width") && i?.getAttribute("height")), glyph: !!c.querySelector(".apt-shot .app-ic svg, .apt-shot.is-icon img"), by: !!c.querySelector(".apt-by a[href^='https://']"), credit: c.querySelector(".apt-credit")?.textContent ?? "", get: !!c.querySelector("[data-get]") }; }));
     const badApps = apps.filter((a) => !(a.img || a.glyph) || (a.img && (!a.lazy || !a.sized || !/^Screenshot: /.test(a.credit))) || !a.by || !a.get).map((a) => a.id);
     expect(apps.length === 12 && apps.filter((a) => a.img).length >= 8 && !badApps.length, "Lens Apps cards: a lazy, sized screenshot (or Lens's tile), “by” the maker linked to the source, the licence, a screenshot credit and Get", badApps.join(", "));
     expect(await D(() => /screenshots and trademarks belong to each project/i.test(document.querySelector("#apps .apps-fine")?.textContent ?? "")), "the Lens Apps note credits each project's names, screenshots and trademarks");
@@ -794,7 +796,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight pinned sites as icons in the tab row, two boxed folders, Chats, the You menu at the top of the pane, Most used on the new tab, and no right pane, pane toggle or foot keys");
     const icons = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return d && d.querySelectorAll(".lb-strip .lb-stab.is-pinned img.lb-av").length === 8 && d.querySelectorAll(".lb-side .lb-tab img.lb-av").length >= 6; }, null, { timeout: 8000 }).then(() => true, () => false);
     expect(icons, "every pinned site and tab in the browser demo wears its site's own icon, not a letter");
-    expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no picks, slide bar or tiles");
+    expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /part of your desktop/i.test(await page.textContent("#f-browser-h")), "the browser section is “A browser that's part of your desktop”: no picks, slide bar or tiles");
     expect(/take the tour/i.test(await page.textContent("#f-browser .bw-play")), "the browser demo's button says “Take the tour”");
     // The ring sits on its target: the frame's own rect for the part, scaled into the page.
     const ringOn = (sel) => page.evaluate((sel) => {
@@ -844,6 +846,9 @@ async function waitDesk(page, sel = "#lab-desk") {
     await page.click("#f-browser .bw-play");
     // Backdrop Lab: the real Lab, live; "Set as live wallpaper" plays the look behind its section.
     await page.evaluate(() => document.getElementById("f-backdrop")?.scrollIntoView({ block: "start" }));
+    // The Lab starts when asked (a poster and one button until then), so a page nobody presses stays light.
+    expect(!(await page.$("#f-backdrop .xf iframe")) && !!(await page.$("#f-backdrop .bl-start")), "Backdrop Lab waits behind its Start button");
+    await page.click("#f-backdrop .bl-start").catch(() => {});
     const labUp = await page.waitForFunction(() => !!document.querySelector("#f-backdrop .xf iframe")?.contentDocument?.querySelector(".bd-studio .bd-chip, .bd-studio button"), null, { timeout: 15000 }).then(() => true, () => false);
     expect(labUp, "Backdrop Lab is the real Lab, live on the page");
     if (labUp) {
@@ -962,7 +967,7 @@ async function waitDesk(page, sel = "#lab-desk") {
         const ICON = "[class*='-ic'], [class^='ic'], .k-ic, .why-ic, .app-ic, .sc-ic, .byo-ic, .learn-ic, .sb-btn, .btn, .kicker, .get-pill";
         for (const el of document.querySelectorAll("main svg, main img, header svg, header img, footer svg, footer img")) {
           // .dw-pic: the Dock picker's drawings are pictures bounded by their card (checked in the widget's own test).
-          if (el.closest(".xstage, .desk-host, .lab, .dr-frame, .hero-logo, figure, .mini-pic, .clip, .ov-media, .gw, iframe, .dw-pic")) continue;
+          if (el.closest(".xstage, .desk-host, .lab, .dr-frame, .hero-logo, figure, .mini-pic, .clip, .ov-media, .gw, iframe, .dw-pic, .apt-shot.is-icon")) continue;
           if (el.ownerSVGElement) continue;
           const r = el.getBoundingClientRect();
           if (r.width < 1) continue;

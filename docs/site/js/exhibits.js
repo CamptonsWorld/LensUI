@@ -782,7 +782,33 @@ function backdrop(ex) {
   const wall = sec?.querySelector(".bl-wall"), cap = ex.querySelector(".bl-cap");
   const deskB = ex.querySelector(".bl-desk"), clearB = ex.querySelector(".bl-clear");
   stage(xs);
-  const f = mount(holder);
+  // The Lab is the heaviest thing on the page (its own graphics contexts and some thirty looks), so it
+  // waits for a press on Start, and it is put away again once it has been off screen for a while. Until
+  // then the stage shows a picture of it. The look you were on is kept, so Start picks it up again.
+  const startB = ex.querySelector(".bl-start");
+  let f = null, away = 0;
+  if (startB) xs.append(startB); // out of the scaled stage, so its key keeps a readable size on phones
+  // While the Lab is up, the small always-moving things on the page (the guide orb's cloud) hold still:
+  // anything animating over the Lab makes the browser redraw the whole Lab each frame.
+  const heavy = (on) => document.documentElement.classList.toggle("is-heavy", on);
+  // Crash guard. On a few setups starting the Lab takes the whole page down (the graphics process dies),
+  // which no script can catch. So a note is left before each start and removed once the Lab says it is
+  // up. A note still there on the next visit means the last start killed the page: the key then says so
+  // and offers the graphics check, and nothing starts by itself.
+  const GUARD = "lens.site.labStart";
+  const store = { get: () => { try { return localStorage.getItem(GUARD); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem(GUARD, v) : localStorage.removeItem(GUARD); } catch { /* no storage */ } } };
+  if (store.get()) ex.classList.add("is-guarded");
+  const begin = (src) => {
+    if (f) return;
+    const diag = src === "diag";
+    if (!diag) store.set(String(Date.now()));
+    f = mount(holder, diag ? "backdrop.html?diag=1" : holder.dataset.xf); ex.classList.add("is-on"); heavy(true);
+  };
+  addEventListener("message", (e) => { if (e.origin === location.origin && f && e.source === f.contentWindow && e.data?.lens === "backdrop-alive") { store.set(null); ex.classList.remove("is-guarded"); } });
+  ex.querySelector(".bl-check")?.addEventListener("click", (e) => { e.stopPropagation(); rest(); begin("diag"); });
+  const rest = () => { if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
+  startB?.addEventListener("click", () => begin());
+  if (!startB) begin();
   let pg = null, play = null, opts = null, img = null, seen = false;
   const say = (html) => { cap.innerHTML = html; };
   const still = () => reducedMotion() || !seen || document.hidden;
@@ -799,7 +825,7 @@ function backdrop(ex) {
     sec?.classList.add("is-live"); clearB.hidden = false;
   }
   addEventListener("message", (e) => {
-    if (e.origin !== location.origin || e.source !== f.contentWindow || !e.data) return;
+    if (e.origin !== location.origin || !f || e.source !== f.contentWindow || !e.data) return;
     const m = e.data;
     if (m.lens === "backdrop-still" && m.png) {
       play?.dispose(); play = null;
@@ -813,17 +839,21 @@ function backdrop(ex) {
       else if (st.scene === "backdrop") { void live(st.sceneOptions?.backdrop ?? {}); say("<b>It's your wallpaper now.</b> In Lens it plays behind your windows, the way it plays behind this page, and it pauses for games and on battery."); }
     }
   });
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; play?.setStill(still()); }, { threshold: 0.05 }).observe(sec ?? ex);
+  new IntersectionObserver(([e]) => {
+    seen = e.isIntersecting; play?.setStill(still());
+    clearTimeout(away);
+    if (!seen && startB) away = setTimeout(rest, 12000);
+  }, { threshold: 0.05 }).observe(sec ?? ex);
   document.addEventListener("visibilitychange", () => play?.setStill(still()));
   clearB.addEventListener("click", () => {
     off();
-    try { f.contentWindow?.postMessage({ lens: "backdrop-clear" }, location.origin); } catch { /* gone */ }
+    try { f?.contentWindow?.postMessage({ lens: "backdrop-clear" }, location.origin); } catch { /* gone */ }
     say("Wallpaper off. Pick another look, or set this one live again.");
   });
   // The Lab keeps the look you're on (lens.backdrop.current); the desk plays the same code.
   deskB.addEventListener("click", async () => {
     let o = opts;
-    if (!o) { try { const c = JSON.parse(f.contentWindow?.localStorage.getItem("lens.backdrop.current") ?? "null"); if (c) o = { preset: "custom", code: c }; } catch { /* no look yet */ } }
+    if (!o) { try { const c = JSON.parse(localStorage.getItem("lens.backdrop.current") ?? "null"); if (c) o = { preset: "custom", code: c }; } catch { /* no look yet */ } }
     document.getElementById("themes")?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
     const d = await window.lensSite?.labReady;
     if (!d) return;

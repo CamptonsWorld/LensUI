@@ -36,12 +36,15 @@ interface Props {
   /** On a left or right Dock: a narrow column (cover, play, next) that opens the whole pill beside
    *  it when pointed at or focused, so a side Dock keeps every control without being widened. */
   vertical?: boolean;
+  /** Set by the Dock when room is tight (src/dock/miniFit.ts): "short" keeps the cover, play and
+   *  next; "key" is one small key that opens Lens Music. Neither changes the saved settings. */
+  fit?: "short" | "key";
 }
 
 /** How often the visualizer asks for the sound level, at most. */
 const LEVEL_MS = 120;
 
-export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face, vertical = false }) => {
+export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face, vertical = false, fit }) => {
   const live = useNowPlaying(2);
   const now = fixed?.now ?? live.now;
   const position = fixed?.position ?? live.position;
@@ -148,6 +151,15 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   // `position` is already live; freeze it so miniState doesn't extrapolate twice.
   const s = miniState(now ? { ...now, positionMs: position, updatedMs: 0 } : null, Date.now());
   if (!now || !s.visible) return null;
+  if (fit === "key" && !prefs.folded && face === undefined) {
+    // No room for the pill on this Dock: one key in its spot that opens Lens Music.
+    return (
+      <button type="button" data-weight="medium" className={`lm-mini-folded lm-mini-folded-${variant} is-fit${playing ? " is-on" : ""}${prefs.side === "start" ? " is-start" : ""}`}
+        aria-label={`Open Lens Music. Now playing: ${s.label}`} onClick={onOpen}>
+        <Music2 size={15} strokeWidth={2.4} aria-hidden />
+      </button>
+    );
+  }
   if (face === "folded" || (prefs.folded && face !== "settings" && !hover)) {
     // Folded: one small key in the same spot, so the way back is where the player was.
     return (
@@ -175,7 +187,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   const vars = { "--lm-pct": `${s.progress * 100}%`, "--lm-vol-k": String(lvl / 100) } as React.CSSProperties;
   const pill = (
     <div ref={side ? undefined : rootRef}
-      className={`lm-mini lm-mini-${variant}${hover ? " is-hover" : ""}${volShown ? " is-vol" : ""}${settings ? " is-settings" : ""}${prefs.side === "start" ? " is-start" : ""}`}
+      className={`lm-mini lm-mini-${variant}${hover ? " is-hover" : ""}${volShown ? " is-vol" : ""}${settings ? " is-settings" : ""}${prefs.side === "start" ? " is-start" : ""}${fit === "short" ? " is-short" : ""}`}
       role="group" aria-label={`Now playing: ${s.label}. Scroll to change the volume.`}
       style={vars}
       onMouseLeave={() => face !== "settings" && setSettings(false)}>

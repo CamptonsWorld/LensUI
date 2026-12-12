@@ -31,7 +31,7 @@
   ].map(function (a, i) { return { id: "a" + i, name: a[0], icon: ICONS[a[1]] || tile(a[2], a[3]), running: a[4] }; });
   var windows = [
     { id: "w1", app: "Spotify", title: "Harbour Lights - Neon Coast", icon: apps[2].icon, front: false },
-    { id: "w2", app: "Lens Browser", title: "Lens, the everything desktop", icon: apps[6].icon, front: true },
+    { id: "w2", app: "Lens Browser", title: "Lens, the everything open-source desktop", icon: apps[6].icon, front: true },
     { id: "w3", app: "Files", title: "Downloads", icon: apps[1].icon, front: false },
     { id: "w4", app: "Notes", title: "Saturday plans", icon: apps[7].icon, front: false },
   ];
@@ -118,7 +118,7 @@
         var hg = c.createLinearGradient(bx, 0, bx + ww - 28, 0); hg.addColorStop(0, "#4338ca"); hg.addColorStop(1, "#0e7490");
         rr(c, bx, by + 28, ww - 28, 92, 10); c.fillStyle = hg; c.fill();
         c.fillStyle = "#fff"; c.font = "700 30px Arial"; c.fillText("Lens", bx + 18, by + 84);
-        c.font = "14px Arial"; c.fillText("the everything desktop", bx + 100, by + 84);
+        c.font = "14px Arial"; c.fillText("the everything open-source desktop", bx + 100, by + 84);
         c.fillStyle = "#ececf0"; c.font = "700 16px Arial"; c.fillText("Your desktop, your way.", bx, by + 150);
         lines(c, bx, by + 166, ww - 40, 8, 22);
       } else if (w.app === "Notes") {

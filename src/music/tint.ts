@@ -5,7 +5,7 @@
 // accent sits on, without being washed out to plain white or black. Otherwise the theme accent is
 // used (also lifted to 4.5:1). Text on an accent fill gets whichever of near-black or near-white
 // reads best, and it is checked too.
-import { contrast, ensureContrast, hexToRgb, luminance, mix, rgbToHex, type RGB } from "./model";
+import { contrast, ensureContrast, hexToRgb, luminance, mix, rgbToHex, HERO_MIX_DARK, HERO_MIX_LIGHT, type RGB } from "./model";
 import type { PlainInk, ScopedLook } from "../themes/accentTokens";
 
 export interface Tint {
@@ -78,11 +78,12 @@ export function pickTint(palette: { color: RGB; weight: number }[], backgrounds:
 }
 
 /** The backgrounds Now Playing's accent sits on: the hero gradient's top, middle and base. */
-export function heroBackgrounds(palette: { color: RGB; weight: number }[], base: string, vivid: RGB | null): string[] {
+export function heroBackgrounds(palette: { color: RGB; weight: number }[], base: string, vivid: RGB | null, light = false): string[] {
   const b = hexToRgb(base) ?? INK_DARK;
   const a = palette[0]?.color ?? b;
   const v = vivid ?? a;
-  return [rgbToHex(mix(b, v, 0.62)), rgbToHex(mix(b, a, 0.38)), rgbToHex(b)];
+  const [kv, ka] = light ? HERO_MIX_LIGHT : HERO_MIX_DARK;
+  return [rgbToHex(mix(b, v, kv)), rgbToHex(mix(b, a, ka)), rgbToHex(b)];
 }
 
 /**

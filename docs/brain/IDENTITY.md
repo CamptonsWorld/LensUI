@@ -16,7 +16,9 @@ How to update: change this page in the same PR as the decision (a new colour rul
 
 **Make Windows calm, beautiful and yours, with a little magic everywhere, for free.**
 
-Lens is one coherent desktop (docks, top bar, themes, windows, wallpapers, pointers, a command layer, a browser and small apps) in one design language, with Lens Magic helping wherever you are, on the model you choose. (The safety promises below are how it behaves, not how we pitch it: see [VOICE_AND_STYLE.md §3](../VOICE_AND_STYLE.md#3-how-lens-talks-about-its-ai).)
+The headline, word for word wherever Lens is named: **the everything open-source desktop** ([VOICE_AND_STYLE.md §1](../VOICE_AND_STYLE.md#the-headline)).
+
+Lens is one coherent desktop (docks, top bar, themes, windows, wallpapers, pointers, a command layer, a browser and small apps) in one design language, with Lens Magic in the Dock, the launcher and the browser, on the model you choose. (The safety promises below are how it behaves, not how we pitch it: see [VOICE_AND_STYLE.md §3](../VOICE_AND_STYLE.md#3-how-lens-talks-about-its-ai).)
 
 ### The promises (non-negotiable)
 

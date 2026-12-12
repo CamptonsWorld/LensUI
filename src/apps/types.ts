@@ -52,6 +52,9 @@ export interface CatalogApp {
 /** A card thumbnail: `src` is the pinned original, `site` the 640x400 copy the website serves. */
 export interface AppThumb {
   src: string;
+  /** When the project keeps the image on its own site: its listing file (pinned) that names `src`. */
+  listed?: string;
+  credit?: string;
   site: string;
 }
 
