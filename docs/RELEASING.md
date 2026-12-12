@@ -229,6 +229,11 @@ a timestamp from `http://timestamp.acs.microsoft.com`, so it stays valid after i
 Without both, the workflow warns and builds unsigned installers, as before. The endpoint, account
 and profile names are in `release.yml`.
 
+**Signing an older release:** Actions › release › Run workflow (from `main`) with the tag, e.g.
+`v0.7.2`. The signing script comes from the workflow's commit, so tags made before signing existed
+are signed too. The release already exists, so the rebuilt, signed files replace its assets
+(`--clobber`), along with fresh `.sig`, `latest.json`, checksums and winget manifests.
+
 **If signing fails:** `AADSTS70021` (no matching federated identity record) means the subject
 doesn't match. Check that the job still says `environment: release` and the credential's subject
 is exactly the one above. A 403 from the signing endpoint means the role assignment is missing or

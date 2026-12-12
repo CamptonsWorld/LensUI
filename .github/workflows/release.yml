@@ -117,6 +117,14 @@ jobs:
           }
           $metaFile = Join-Path $dir 'metadata.json'
           $metadata | ConvertTo-Json | Set-Content -Path $metaFile -Encoding utf8NoBOM
+          # The signing script comes from the workflow's own commit, not the tag being built, so
+          # re-running this workflow from main on an older tag (workflow_dispatch) also signs it.
+          git fetch --depth=1 origin ${{ github.workflow_sha }}
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the workflow commit for the signing script.' }
+          $script = Join-Path $dir 'sign.ps1'
+          git show "${{ github.workflow_sha }}:tools/signing/sign.ps1" | Set-Content -Path $script -Encoding utf8NoBOM
+          if ($LASTEXITCODE -ne 0) { throw 'tools/signing/sign.ps1 is missing from the workflow commit.' }
+          "LENS_SIGN_SCRIPT=$script" >> $env:GITHUB_ENV
           "LENS_SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
           "LENS_SIGN_DLIB=$dlib" >> $env:GITHUB_ENV
           "LENS_SIGN_METADATA=$metaFile" >> $env:GITHUB_ENV
@@ -164,8 +172,7 @@ jobs:
           # updater signatures are made, so both signatures cover the same bytes.
           $bundle = @{}
           if ($env:LENS_CODESIGN -eq '1') {
-            $script = Join-Path $env:GITHUB_WORKSPACE 'tools/signing/sign.ps1'
-            $bundle.windows = @{ signCommand = @{ cmd = 'pwsh'; args = @('-NoProfile', '-NonInteractive', '-File', $script, '%1') } }
+            $bundle.windows = @{ signCommand = @{ cmd = 'pwsh'; args = @('-NoProfile', '-NonInteractive', '-File', $env:LENS_SIGN_SCRIPT, '%1') } }
           }
           if ($env:LENS_SIGNED -ne '1' -and $env:LENS_CODESIGN -ne '1') {
             bun run tauri build --bundles nsis,msi
