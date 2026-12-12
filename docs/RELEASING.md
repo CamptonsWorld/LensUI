@@ -92,8 +92,9 @@ its behaviour in `src-tauri/windows/hooks.nsh`.
    publish. Installed copies only see the update after publishing, because the updater reads
    `releases/latest/download/latest.json`, which skips drafts and pre-releases.
    The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
-   repository (those start a development build), and keep the SmartScreen steps (More info › Run
-   anyway) until the installers are Authenticode-signed.
+   repository (those start a development build). Signed installers can still see SmartScreen's
+   "unrecognized app" note until downloads build reputation, so keep the More info › Run anyway
+   steps in the install help.
 
 `build.yml` still builds an unsigned installer artifact on tags for CI history; the release
 workflow is the one that publishes.
@@ -195,22 +196,43 @@ If any step fails, Lens stays as it was and says why in plain words (the build's
 To pull a bad release: mark it as pre-release or delete it on GitHub. `latest/download` then points at
 the previous published release, and clients on "Tell me" stop being offered the bad one.
 
-## Code signing (Authenticode) — not set up yet
+## Code signing (Authenticode)
 
 The minisign key above only protects the updater. Windows SmartScreen looks at Authenticode
-signatures on the `.exe`/`.msi`, and unsigned installers show "Windows protected your PC".
+signatures on the `.exe`/`.msi`; unsigned installers show "Windows protected your PC".
 
-Options, cheapest first:
-- **Azure Artifact Signing** (formerly Trusted Signing; pay-monthly, no hardware token). Add a `bundle.windows.signCommand`
-  that calls the `trusted-signing-cli` / `signtool` with the Azure account, and store its client
-  ID/secret as Actions secrets.
-- **OV/EV certificate** from a CA. Set `bundle.windows.certificateThumbprint`,
-  `bundle.windows.digestAlgorithm: "sha256"` and `bundle.windows.timestampUrl` (for example
-  `http://timestamp.digicert.com`), and import the certificate in the workflow before building. EV
-  removes the SmartScreen warning immediately; OV builds reputation over downloads.
+Lens signs with **Azure Artifact Signing** (formerly Trusted Signing). The signature names the
+person whose identity Microsoft validated. The release workflow signs the app exe, the NSIS
+installer and uninstaller, and the MSI. It does this through `bundle.windows.signCommand` →
+[`tools/signing/sign.ps1`](../tools/signing/sign.ps1), before the updater signatures are made, so
+each `.sig` matches the signed file. Then "Check code signatures" fails the release if any of them
+isn't `Valid`.
 
-Sign before the updater signatures are produced (Tauri does this when signing is configured), so the
-`.sig` matches the signed file.
+**How it logs in:** GitHub OIDC, with no client secret. The Entra app registration
+`lens-github-signing` has a federated credential for subject
+`repo:CamptonsWorld/LensUI:environment:release`, and the release job runs in environment
+`release`. The app holds the **Artifact Signing Certificate Profile Signer** role on the
+`lens-signing` account. `sign.ps1` fetches a fresh OIDC token for every file, because a build
+outlives a single token.
+
+**Azure side (done Dec 2026):** subscription "Lens Subscription", resource group and Artifact
+Signing account `lens-signing` (West US 2, Basic, endpoint `https://wus2.codesigning.azure.net/`),
+an Individual/Public identity validation (renew it yearly in the portal before it expires), and the
+Public Trust certificate profile `lens-public`. Street address and postal code are left off the
+certificate. Azure issues short-lived certificates and rotates them by itself. Each signature carries
+a timestamp from `http://timestamp.acs.microsoft.com`, so it stays valid after its certificate expires.
+
+**Repository settings** (Settings › Secrets and variables › Actions › Variables):
+- `AZURE_CLIENT_ID`: Application (client) ID of `lens-github-signing`
+- `AZURE_TENANT_ID`: Directory (tenant) ID
+
+Without both, the workflow warns and builds unsigned installers, as before. The endpoint, account
+and profile names are in `release.yml`.
+
+**If signing fails:** `AADSTS70021` (no matching federated identity record) means the subject
+doesn't match. Check that the job still says `environment: release` and the credential's subject
+is exactly the one above. A 403 from the signing endpoint means the role assignment is missing or
+was made on the wrong resource.
 
 ## winget (later versions)
 
