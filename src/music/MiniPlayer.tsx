@@ -64,7 +64,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   // (src/music/motion.ts). Every display's Dock runs its own copy of the player.
   const [windowLabel] = useState(() => {
     try {
-      return getCurrentWindow().label;
+      return getCurrentWindow().label ?? ""; // a test stub may have no label
     } catch {
       return ""; // not in a Lens window (gallery, tests): the main one
     }
