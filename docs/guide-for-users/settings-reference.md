@@ -16,11 +16,11 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 - **Saved themes** — Save your current look as a .lenstheme file. Add a surface color to make it a pack of your own. To use someone else's theme, drop their file into the themes folder and press Refresh.
 - **Share Themes** — Export your current look to a .lenstheme file, or open one someone sent you.
 - **Accessibility & language** — Accessibility & language. Accessibility. motion, contrast and language. Applied by applyThemeToDocument (data-motion, data-contrast on <html>) and by the i18n module
-- Also here: Choose a theme, Accessibility, Customise, Accent colour, Accent strength, Shape of Lens, Text size and font, Dock and app icons, Dock finish, Wallpaper, Mouse pointer, Other apps' windows, Light and dark through the day, Save or share your look.
+- Also here: Dock style and material, Choose a theme, Accessibility, Customise, Accent colour, Accent strength, In Windows, Shape of Lens, Text size and font, Dock and app icons, Wallpaper, Mouse pointer, Other apps' windows, Light and dark through the day, Save or share your look.
 
 ## Dock & Bar
 
-- Also here: Dock style, Finish, Size, Icon size for, Other styles with their own size, Dividers, Hide the Windows taskbar, Live window previews, Lock the Dock, Suggest apps you usually open now, Minimise pulse, Show app names, Scroll to switch windows, Drop files on apps, Middle-click opens a new window, Close pop-outs when the pointer leaves, Enable Top Bar, Auto-hide, Bar style, Media controls, Pointer halo.
+- Also here: Dock style, Material and rim, Colours, Icon size for, Other styles with their own size, Dividers, Live window previews, Lock the Dock, Hide the Windows taskbar, Suggest apps you usually open now, Minimise pulse, Show app names, Scroll to switch windows, Drop files on apps, Middle-click opens a new window, Close pop-outs when the pointer leaves, Enable Top Bar, Auto-hide, Bar style, Media controls, Tray key, Pointer halo.
 
 ## Desktop
 
@@ -47,12 +47,12 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 - **drag windows** — Hold and drag anywhere inside a window to move it. Drag with the right button to resize from the nearest edge or corner. Fullscreen apps, games and administrator windows are never touched.
   Options: Hold, Never move, Right-drag resizes, Bring to front, Drag maximised windows out.
 - **App hotkeys** — One shortcut per app: it brings the app forward, hides it again if it's already in front, and starts it if it isn't running. Great for a drop-down terminal.
-- **Per-app window rules** — Give one app its own opacity, frame and corners — or have Lens leave its windows alone entirely.
+- **Per-app window rules** — Give one app its own opacity, frame and corners, or have Lens leave its windows alone. Browsers and apps built like them (Chrome, Edge, VS Code, Store apps) can't be made see-through.
   Options: Add a rule, Focus & borders, Dim inactive windows, Leave fullscreen apps alone, Never decorate, Pin a window on top.
 - **Apps and window buttons** — Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left alone; that can't be switched off.
-  Options: Buttons on the, Hold the green button for sizes, Another app.
+  Options: Buttons on the, Hold the green button for sizes, Also on apps with their own title bar, Another app.
 - **Shell mode (advanced)** — Start Lens instead of the Windows taskbar and desktop when you sign in. This account only.
-- Also here: Run Lens when Windows starts, Legacy in-app window styling (experimental), Create rarely used windows on demand, System tray in the Top Bar (experimental), Clipboard history, Keyboard tiling shortcuts, Alt+1–9 opens Dock apps, Global shortcuts.
+- Also here: Run Lens when Windows starts, Ask before starting Lens, Legacy in-app window styling (experimental), Create rarely used windows on demand, System tray in the Top Bar (experimental), Clipboard history, Keyboard tiling shortcuts, Alt+1–9 opens Dock apps, Global shortcuts.
 
 ## Lens Magic
 
@@ -62,40 +62,43 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
   Options: Who answers, Privacy, AI may suggest.
 - **Lens Command** — One box for asking, doing, your Shelf and clipboard history. Opens with.
   Options: Shortcut, Opens in, Offer as context when it opens, Look, Keep the conversation when it closes, Show the Shelf beside it, Lens Mini, Edge Shelf, Selection bar, Read the selection when I open Mini, Which AI each command uses.
-- **Clipboard history** — Keeps what you copy so you can paste it again from Lens Command. Stored encrypted on this PC only; never synced.
-  Options: Keep clips for, At most, Record images and files, Paste as plain text by default, Never record from, Clear.
-- **Connections** — Bring pages, files and videos into Lens from your browser, File Explorer and scripts, and give Claude access to Lens. Everything stays on this PC until you confirm a request in Lens.
-  Options: Browser extension, lens:// links, File Explorer right-click, Lens will write, Connect to Claude.
-- **Transcription** — Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded.
-  Options: Your tools, Save next to the original file, Transcribe web links, Live captions (experimental), Transcribe a file.
-- **AI Apps (MCP)** — Lets AI apps such as Claude Desktop see your open windows and change volume, brightness, night light, theme, tiling and workspaces. Plain-language requests always wait for your approval here.
-  Options: Allow AI apps to connect, Ask me before every change, Waiting for you, Connect Claude Desktop, Recent activity.
-- **Presence**
-- **Always listening** — First press starts listening, second press sends.
-  Options: Voice control, Hold to talk, Press twice instead of holding, Require “Lens” first, Require Lens first, Mute key, Wake phrase, Sensitivity, Microphone, Language, Speech engine, Pause during calls, Pause in fullscreen, Answer by voice, Typing by voice, Sounds, Read answers aloud, Voice, Conversation view, Where the voice card appears.
 - **Magic right-click** — One Lens window at the pointer, anywhere: what's under it, the right actions, window controls and an Ask box. Games, fullscreen apps and administrator windows are left alone.
   Options: Open with, Starts in, Leave these apps alone, Preview, Window actions, AI in this window, Frequent first.
-- **Selection bar** — After you select text anywhere, a small bar offers Cut, Copy and Paste (when they'd work), Magic Search and your actions. It never takes the keyboard from the app.
-  Options: Button labels, Cut button, Copy button, Paste button, Magic Search button, Your actions, Actions before More, Apps, Per-app actions, Open after a drag, Open after a double click, Open after a triple click, Selection bar delay, Minimum characters, Bar placement, Hide on its own, Auto-hide, Hide distance, Smart actions, Learn from use, Web results, Results from my files, AI for Magic Search, Magic Search hotkey.
-- **Right-click menu** — One menu everywhere: your browser, Lens Browser, File Explorer, the Shelf, the Dock and Lens Mini. The first show right away; the rest sit under More. Anything sent to Claude asks first.
-  Options: Learn from use, New action.
-- **Clipper** — Turn a page or selection into a Markdown note with a template, and save it straight into a folder you choose, such as your Obsidian vault. "Clip to notes" in the browser uses the first template.
-  Options: Folders Lens may save notes into.
+- **Selection bar** — After you select text anywhere, a small bar offers Copy, Search and your actions, with Paste and Cut where they'd work. It never takes the keyboard from the app.
+  Options: Colours, Buttons show, Size, Copy button, Search button, Your actions, Paste button, Cut button, Name a button when I point at it, Actions before More, Apps, Per-app actions, Open after a drag, Open after a double click, Open after a triple click, Selection bar delay, Minimum characters, Bar placement, Hide on its own, Auto-hide, Hide distance, Smart actions, Learn from use, Web results, Results from my files, AI for Magic Search, Magic Search hotkey.
 - **Before you save** — Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens.
-  Options: Saving and sharing, Recording, Lens Snip, Shortcut, Use the Print Screen key, Start in, After a capture, Include the pointer, Suggest what to hide, Text language, Frame, Save to, File name, Recent apps, Show recent apps, Pins, Format, Quality, Frames per second, Microphone, Keep a history, Keep for.
-- **Lens Browser** — Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and an agent that always asks before it submits. It keeps its own sign-ins, separate from your main browser, and nothing syncs.
-  Options: Sleep tabs after, Tabs awake at most, Search with, Lens blocks ads and trackers, Site icons, Lens right-click menu on pages, Hold right-click for Magic, Lens buttons on pages, Link rules, Privacy: what is sent, Site permissions.
+  Options: Saving and sharing, Recording, Lens Snip, Shortcut, Use the Print Screen key, One-key snip, Start in, After a capture, Include the pointer, Suggest what to hide, Text language, Frame, Save to, File name, Recent apps, Show recent apps, Pins, Format, Quality, Frames per second, Microphone, Keep a history, Keep for.
+- **Clipboard history** — Keeps what you copy so you can paste it again from Lens Command. Stored encrypted on this PC only; never synced.
+  Options: Keep clips for, At most, Record images and files, Paste as plain text by default, Never record from, Clear.
+- **Lens Browser** — Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in.
+  Options: Sleep tabs after, Tabs awake at most, Search with, Search suggestions as you type, Lens blocks ads and trackers, Site icons, Lens right-click menu on pages, Hold right-click for Magic, Mini player when you switch tabs, Site buttons on YouTube, X and Reddit, Lens buttons on pages, Link rules, Privacy: what is sent, Site permissions.
+- **Guide** — Ask "how do I…" and get the exact setting with a Show me button, or follow short interactive lessons. Works offline; nothing about what you use leaves this PC.
+  Options: Tip of the day, First-time tips, Lessons.
+- **Connections** — Bring pages, files and videos into Lens from your browser, File Explorer and scripts, and give Claude access to Lens. Everything stays on this PC until you confirm a request in Lens.
+  Options: Browser extension, lens:// links, File Explorer right-click, Lens will write, Connect to Claude.
+- **AI Apps (MCP)** — Lets AI apps such as Claude Desktop see your open windows and change volume, brightness, night light, theme, tiling and workspaces. Plain-language requests always wait for your approval here.
+  Options: Allow AI apps to connect, Ask me before every change, Waiting for you, Connect Claude Desktop, Recent activity.
 - **Permissions** — Permissions. Lens Magic ›
 - **Agent safety** — Checks every step an AI agent takes, from Lens, voice or Claude, before it runs. It works on this PC and sends nothing anywhere.
-- **Guide** — Ask "how do I…" and get the exact setting with a Show me button, or follow short interactive lessons. Works offline; nothing about what you use leaves this PC.
-  Options: Tip of the day, Lessons.
-- **Connected agents & MCP servers** — Manage local LLMs, Claude Desktop MCP servers, or custom stdio/HTTP tools.
+- **Presence**
+- **Saved agents & MCP servers** — Keep a list of MCP servers and AI tools here. Lens can't connect to MCP servers or cloud APIs from this list yet.
   Options: AGENTS.md — global agent safety & consistency rules.
+- **Clipper** — Turn a page or selection into a Markdown note with a template, and save it straight into a folder you choose, such as your Obsidian vault. "Clip to notes" in the browser uses the first template.
+  Options: Folders Lens may save notes into.
+- **Right-click menu** — One menu everywhere: your browser, Lens Browser, File Explorer, the Shelf, the Dock and Lens Mini. The first show right away; the rest sit under More. Anything sent to Claude asks first.
+  Options: Learn from use, New action.
+- **Transcription** — Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded.
+  Options: Your tools, Save next to the original file, Download videos with yt-dlp, Live captions (experimental), Transcribe a file.
 
 ## Music
 
-- **Mini player** — Hover Spotify in the Dock. These work even with Music off.
-  Options: Now Playing window, Connect Spotify (optional), Spotify theme for Spicetify (optional), Music, Sound glow, Level meter, Media controls in the Top Bar, Cover Spotify with Lens Music, Theme follows the music, Strength, Back to your accent after, Synced lyrics, Lyrics on the desktop, Recently played in Lens, Recently played, Scrobble to Last.fm, Dither texture, Sources, Use LRCLIB, Your .lrc folder, Timing, Now Playing wallpaper moves to the music, Audio-reactive scene.
+- **Mini player** — Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up.
+  Options: Now Playing window, Spotify, Spotify theme for Spicetify (optional), Music, Hidden for now, Visualizer, App name, Side of the Dock, Volume per notch, Sound glow, Level meter, Media controls in the Top Bar, Cover Spotify with Lens Music, Theme follows the music, Strength, Back to your accent after, Synced lyrics, Lyrics on the desktop, Recently played in Lens, Recently played, Fill in artist and album pages, Scrobble to Last.fm, Dither texture, Sources, Use LRCLIB, Your .lrc folder, Timing, Now Playing wallpaper moves to the music, Audio-reactive scene.
+
+## Hands-free
+
+- **Always listening** — First press starts listening, second press sends.
+  Options: Voice control, Hold to talk, Press twice instead of holding, Require “Lens” first, Require Lens first, Mute key, Wake phrase, Sensitivity, Microphone, Language, Speech engine, Pause during calls, Pause in fullscreen, Answer by voice, Typing by voice, Sounds, Read answers aloud, Voice, Conversation view, Where the voice card appears.
 
 ## Lens Apps
 
@@ -108,10 +111,10 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 ## Focus & Notifications
 
 - **Messaging hub**
-- **Feeds** — One slim column for RSS, Bluesky, Mastodon, Reddit, GitHub and YouTube — official APIs and feeds only, no scraping. Tokens are sealed on this PC.
-  Options: Sources, Mute words, Quiet hours, Refresh every, AI digest, OPML.
+- **Feeds** — One slim column for RSS, Bluesky, Mastodon, GitHub and YouTube, through their official feeds and sign-ins. Tokens are sealed on this PC.
+  Options: Sources, Read from my own tabs, Mute words, Quiet hours, Refresh every, AI digest, OPML.
 - **Messages** — One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count.
-  Options: Mirror notifications, Show previews, Badges on Dock icons, VIPs, Alert keywords, Matrix (advanced).
+  Options: Mirror notifications, Show previews, Badges on Dock icons, VIPs, Alert keywords, Beeper link, Matrix (advanced).
 
 ## Accessibility
 

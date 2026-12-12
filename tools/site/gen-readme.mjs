@@ -10,13 +10,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const clips = existsSync(join(root, "docs/media/clips.json")) ? JSON.parse(readFileSync(join(root, "docs/media/clips.json"), "utf8")) : [];
 const clip = (id) => clips.find((c) => c.id === id && c.gif);
 const SITE = "https://lensdesktop.com/";
+const VERSION = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+// Not shown for now, the same as on the website (MOBILE_SECTION in tools/site/pages.mjs).
+const HIDDEN = new Set(["mobile"]);
 
 const gif = (id, alt) => (clip(id) ? `<img src="./docs/media/${id}.gif" alt="${alt.replace(/"/g, "&quot;")}" width="860">` : "");
 const statusLine = (f) => (f.status === "dev" ? `> **In development** — in [pull request #${f.pr}](${REPO}/pull/${f.pr}), not in a build yet.\n\n` : "");
 
 // readme: false keeps a feature on the website only. readmeClips: how many of its clips the README shows
 // (default 1). still: a picture under docs/media/ when the feature has no clip.
-const tour = FEATURES.filter((f) => f.readme !== false).map((f) => {
+const tour = FEATURES.filter((f) => f.readme !== false && !HIDDEN.has(f.id)).map((f) => {
   const gifs = f.clips.map((id) => gif(id, clip(id)?.title ?? f.title)).filter(Boolean).slice(0, f.readmeClips ?? 1);
   const media = gifs.length ? gifs.join("<br>") : f.still ? `<img src="./docs/media/${f.still[0]}" alt="${f.still[1].replace(/"/g, "&quot;")}" width="860">` : "";
   const docs = f.docs.length ? `\nMore: ${f.docs.map((d) => `[${d.split("/").pop()}](./${d})`).join(" · ")}\n` : "";
@@ -44,7 +47,7 @@ const readme = `<!-- The feature tour below is generated from tools/site/content
 
 <p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
-> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [\`Restore-Windows-Taskbar.bat\`](./Restore-Windows-Taskbar.bat) handy while you try it.
+> **Status: beta ${VERSION}, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [\`Restore-Windows-Taskbar.bat\`](./Restore-Windows-Taskbar.bat) handy while you try it.
 >
 > The clips in this README are rendered from the real Lens interface in a headless browser; the Windows side (other apps, the real desktop) is simulated in them. Recordings from real Windows machines will replace them.
 
@@ -77,7 +80,7 @@ Expected support, based on the Windows features each part uses; real-machine tes
 
 ## Install
 
-1. Download **\`Lens UI_<version>_x64-setup.exe\`** from the latest [GitHub Release](${REPO}/releases/latest).
+1. Press **Download for Windows** on the [download page](${SITE}download.html), or take **\`Lens.UI_<version>_x64-setup.exe\`** from the latest [GitHub Release](${REPO}/releases/latest). That one file is all you need on Windows 10 (1809 or newer) or 11: Rust, Bun and Git are only for building Lens from source.
 2. Run it. The installer is code-signed, but Lens is new, so Windows SmartScreen may still say "Windows protected your PC": choose **More info › Run anyway**.
 3. It installs for your account only (no administrator prompt) and adds Lens to the Start menu. If the Microsoft Edge WebView2 Runtime is missing (rare on Windows 10, built into Windows 11), the installer fetches it.
 4. Lens opens a short setup on first launch. Nothing changes until you press **Finish**.
@@ -85,6 +88,8 @@ Expected support, based on the Windows features each part uses; real-machine tes
 To remove Lens, uninstall it from **Settings › Apps** like any app. The uninstaller first puts back everything Lens changed in Windows (taskbar, desktop icons, start-with-Windows, shell mode, folder icons and the rest of the list in Settings › Remove all Lens changes) and writes what it did to \`%TEMP%\\LensUI-uninstall.log\`. Tick **Delete the application data** to also remove your Lens settings.
 
 The \`.msi\` on the same page is for IT deployment (per-machine, needs admin). It doesn't run the clean-up step, so use **Remove all Lens changes** in Settings before uninstalling it. winget and a portable \`.zip\` come later.
+
+Known issues in the current beta are listed on the [download page](${SITE}download.html#known).
 
 ### Build from source
 
@@ -112,7 +117,8 @@ After the first launch, open Settings and press **Run self-test**. If anything l
 ## Documentation
 
 - [User guide](./docs/guide-for-users/README.md): short how-tos for every area, generated from Lens's own settings.
-- [Website](${SITE}): the real dock with super search, a guided tour, live themes, Ask Lens and the open-source apps.
+- [Website](${SITE}): the real Dock, Lens Browser, Backdrop Lab and every theme, live in your browser. [Features](${SITE}features.html) lists everything on one page, and [Download](${SITE}download.html) has the installer and known issues.
+- [Credits](${SITE}credits.html): every open-source project Lens is built on, with its people and licence.
 - Reference: [Dock styles](./docs/DOCK_STYLES.md) · [Window styling](./docs/WINDOW_STYLING.md) · [Productivity](./docs/PRODUCTIVITY.md) · [Backdrop Lab](./docs/BACKDROP_LAB.md) · [Pointers](./docs/CURSORS.md) · [AI](./docs/AI.md) · [Command](./docs/COMMAND.md) · [Shelf](./docs/SHELF.md) · [Browser bridge](./docs/BROWSER_BRIDGE.md) · [Transcription](./docs/TRANSCRIPTION.md) · [MCP](./docs/MCP.md) · [Plugins](./docs/PLUGINS.md)
 - Project: [Master plan](./docs/MASTERPLAN.md) · [Roadmap](./docs/ROADMAP.md) · [Design system](./DESIGN.md) · [Releasing](./docs/RELEASING.md) · [Tester Hub](./docs/TESTER_HUB.md) · [Media](./docs/media/README.md)
 
@@ -142,4 +148,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 `;
 
 writeFileSync(join(root, "README.md"), readme);
-console.log(`README.md written (${FEATURES.filter((f) => f.readme !== false).length} feature sections, ${clips.filter((c) => c.gif).length} clips available)`);
+console.log(`README.md written (${FEATURES.filter((f) => f.readme !== false && !HIDDEN.has(f.id)).length} feature sections, ${clips.filter((c) => c.gif).length} clips available)`);
