@@ -48,3 +48,10 @@ It resets the VM to `clean`, copies the installers in, runs the checks in the si
 (you can watch the VM window), copies the results to
 `Desktop\LensUI-handoff\vm-check\<tag>-<time>\` and resets the VM again. `-Keep` leaves the VM
 running afterwards to look around by hand. Exit code 0 = every check passed.
+
+## By hand, before a release
+
+`test-in-vm.ps1` covers install, start and uninstall. Before publishing a release, also walk
+[`FEATURE_TOUR.md`](FEATURE_TOUR.md) on the VM: setup both ways, every window, bar, search box,
+the desktop, Backdrop Lab on software rendering, and leaving and coming back (Give Windows back,
+Safe Mode, sign out, restart). Each step checks `lens.log` for new errors.
