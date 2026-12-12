@@ -315,14 +315,14 @@ pub(crate) fn music_level() -> f32 {
     }
 }
 
-/// Speaker peak level 0..1 for the Dock music pop-out's sound glow and level meter. It works with
-/// Music off (the pop-out uses Windows' media session directly) and answers 0 when both are
-/// turned off. The pop-out only asks while it is open and something is playing; Immersive asks
-/// only while it is on screen, playing, and its own sound glow is on.
+/// Speaker peak level 0..1 for the Dock music pop-out's sound glow and level meter, Immersive's
+/// glow and the Now playing window's live cover. It works with Music off (the pop-out uses
+/// Windows' media session directly) and answers 0 when all of them are turned off. Each asks only
+/// while it is on screen and something is playing.
 #[tauri::command]
 pub(crate) fn music_glow_level() -> f32 {
     let c = music::config();
-    if c.sound_glow || c.level_meter || c.immersive_glow {
+    if c.sound_glow || c.level_meter || c.immersive_glow || c.live_visual {
         music::levels::peak()
     } else {
         0.0

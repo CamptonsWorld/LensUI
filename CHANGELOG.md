@@ -8,6 +8,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Changed
+- **Lens Music: a live cover and a new Home.** Now playing in the right column is a big cover that
+  drifts slowly, with bars and a glow that move with your speakers' volume level (one number; no
+  sound is recorded). It holds still when paused, with reduced motion or on Light; turn it off in
+  Settings › Music › Live cover. Home greets you and opens with quick tiles (Liked songs, pins,
+  playlists, recent albums), one album picked for you and a Rediscover row. Shuffle, Repeat and the
+  window buttons sit higher, near the top edge.
 - **Lens uses less memory: its pages share one engine.** Lens's own windows (Dock, Top Bar,
   Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
   Settings › Windows & Keys › "Lens pages share one engine"; Safe Mode turns it off too.
