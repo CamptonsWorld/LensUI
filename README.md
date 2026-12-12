@@ -13,7 +13,7 @@
 
 <p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
-> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are not yet code-signed, so Windows may show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat) handy while you try it.
+> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat) handy while you try it.
 >
 > The clips in this README are rendered from the real Lens interface in a headless browser; the Windows side (other apps, the real desktop) is simulated in them. Recordings from real Windows machines will replace them.
 
@@ -162,7 +162,7 @@ More: [TESTER_HUB.md](./docs/TESTER_HUB.md)
 - **Every change can be undone.** Lens records what it changes and puts it back. Remove all Lens changes is one button.
 - **Games are left alone.** By default Lens loads nothing into other apps, and its overlays pause for full-screen apps and anti-cheat games. Two optional window-styling extras (the experimental styling hook and the Windhawk mod) do load into other apps; both stay off until you turn them on and skip known anti-cheat games. Leave them off if you play online games with anti-cheat.
 - **Local first.** The command engine and Guide work offline. Cloud AI is opt-in and shows what it would send.
-- **Open source.** MIT licensed, and you can build every part yourself. Updates are signed; the installers are not yet code-signed, so Windows SmartScreen warns the first time you run one.
+- **Open source.** MIT licensed, and you can build every part yourself. The installers are code-signed. Updates are signed too, and Lens checks each one before it installs it.
 
 Restore scripts work even when Lens isn't running: [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat), [`Restore-Windows-Shell.bat`](./Restore-Windows-Shell.bat) and [`Uninstall-Lens-UI.bat`](./Uninstall-Lens-UI.bat). No telemetry and no account.
 
@@ -183,7 +183,7 @@ Expected support, based on the Windows features each part uses; real-machine tes
 ## Install
 
 1. Download **`Lens UI_<version>_x64-setup.exe`** from the latest [GitHub Release](https://github.com/CamptonsWorld/LensUI/releases/latest).
-2. Run it. The installers are not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose **More info › Run anyway**.
+2. Run it. The installer is code-signed, but Lens is new, so Windows SmartScreen may still say "Windows protected your PC": choose **More info › Run anyway**.
 3. It installs for your account only (no administrator prompt) and adds Lens to the Start menu. If the Microsoft Edge WebView2 Runtime is missing (rare on Windows 10, built into Windows 11), the installer fetches it.
 4. Lens opens a short setup on first launch. Nothing changes until you press **Finish**.
 

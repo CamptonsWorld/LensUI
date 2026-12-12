@@ -252,7 +252,7 @@ export const TRUST = [
   ["Every change can be undone", "Lens records what it changes and puts it back. Remove all Lens changes is one button."],
   ["Games are left alone", "By default Lens loads nothing into other apps, and its overlays pause for full-screen apps and anti-cheat games. Two optional window-styling extras (the experimental styling hook and the Windhawk mod) do load into other apps; both stay off until you turn them on and skip known anti-cheat games. Leave them off if you play online games with anti-cheat."],
   ["Local first", "The command engine and Guide work offline. Cloud AI is opt-in and shows what it would send."],
-  ["Open source", "MIT licensed, and you can build every part yourself. Updates are signed; the installers are not yet code-signed, so Windows SmartScreen warns the first time you run one."],
+  ["Open source", "MIT licensed, and you can build every part yourself. The installers are code-signed. Updates are signed too, and Lens checks each one before it installs it."],
 ];
 
 export const WORKS_ON = [

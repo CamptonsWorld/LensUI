@@ -560,7 +560,7 @@ export const smartscreenSteps = (file = "Lens.UI_x64-setup.exe") => `<ol class="
   <li class="ss-step"><p class="ss-n"><span>1</span><em>Choose <b>More info</b></em></p>
     <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p><u class="ss-hit">More info</u></p><div class="ss-btns"><span class="ss-b">Don't run</span></div></div></li>
   <li class="ss-step"><p class="ss-n"><span>2</span><em>Choose <b>Run anyway</b></em></p>
-    <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p class="ss-meta">App: ${esc(file)}<br>Publisher: Unknown publisher</p><div class="ss-btns"><span class="ss-b ss-hit">Run anyway</span><span class="ss-b">Don't run</span></div></div></li>
+    <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p class="ss-meta">App: ${esc(file)}<br>Publisher: Campton Wilkins</p><div class="ss-btns"><span class="ss-b ss-hit">Run anyway</span><span class="ss-b">Don't run</span></div></div></li>
 </ol>`;
 
 export function download({ log, stars = null, release = null }) {
@@ -608,7 +608,7 @@ bun run tauri dev</code></pre>
   <div class="inner">
     <div class="head"><h2 id="in-h">Installing on Windows</h2><p>The first time you run the installer, Windows may show a blue “Windows protected your PC” screen. Two clicks and it carries on.</p></div>
     ${smartscreenSteps(release?.file)}
-    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. The installer isn't code-signed yet. Updates are signed, and Lens checks each one before it installs it.</p>
+    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. The installer is code-signed through Microsoft's Artifact Signing, so the screen names its publisher, and it should show up less as more people install Lens. Updates are signed too, and Lens checks each one before it installs it.</p>
     <div class="in-check">
       <h3>Check your download <span class="fine">(optional)</span></h3>
       ${release?.sha ? `<p>The SHA-256 of <code>${esc(release.file)}</code> (${esc(release.tag)}):</p>
@@ -620,7 +620,7 @@ bun run tauri dev</code></pre>
 </section>
 <section id="releases" class="sec tight" aria-labelledby="rel-h">
   <div class="inner split">
-    <div><h2 id="rel-h">Releases</h2><p class="muted">Every version is on GitHub. The installer isn't code-signed yet; updates are signed, and Lens checks each one before it installs it.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
+    <div><h2 id="rel-h">Releases</h2><p class="muted">Every version is on GitHub. Installers are code-signed. Updates are signed too, and Lens checks each one before it installs it.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
     <div><p class="label">Recent changes</p><ul class="search-results">${log.slice(0, 8).map(([h, d, s]) => `<li><a href="${REPO}/commit/${h}">${esc(s.replace(/\s*\(#?\d+\)$/, ""))}<span>${esc(d)} · ${h}</span></a></li>`).join("")}</ul></div>
   </div>
 </section>
