@@ -539,6 +539,14 @@ pub fn endpoint_path() -> PathBuf {
     crate::media::lens_dir().join("bridge-endpoint.json")
 }
 
+/// The process id of the running Lens's bridge, from its endpoint file (None when there is none).
+pub fn endpoint_pid() -> Option<u32> {
+    std::fs::read_to_string(endpoint_path())
+        .ok()
+        .and_then(|t| serde_json::from_str::<EndpointFile>(&t).ok())
+        .map(|f| f.pid)
+}
+
 pub fn is_running() -> bool {
     RUNNING.load(Ordering::SeqCst)
 }

@@ -1787,6 +1787,45 @@
    "source": "src/components/ShortcutsCard.tsx"
   },
   {
+   "id": "card.system.performancecard",
+   "kind": "card",
+   "title": "Performance",
+   "text": "Applies after restarting Lens. Performance · Lens pages share one engine. Performance",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Windows integration & shortcuts",
+    "Performance"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "card": "PerformanceCard",
+    "label": "Performance"
+   },
+   "source": "src/components/PerformanceCard.tsx"
+  },
+  {
+   "id": "setting.system.performancecard.lens-pages-share-one-engine",
+   "kind": "setting",
+   "title": "Lens pages share one engine",
+   "text": "Uses much less memory: the Dock, Top Bar and every Lens panel run in one web engine instead of one each. Turn off if a Lens panel misbehaves. Applies after restarting Lens.",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Windows integration & shortcuts",
+    "Performance",
+    "Lens pages share one engine"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "card": "PerformanceCard",
+    "label": "Lens pages share one engine"
+   },
+   "source": "src/components/PerformanceCard.tsx"
+  },
+  {
    "id": "card.system.shellkeyscard",
    "kind": "card",
    "title": "Start key & Alt+Tab",
@@ -3282,7 +3321,7 @@
    "id": "setting.ai.selectionbarcard.hide-on-its-own",
    "kind": "setting",
    "title": "Hide on its own",
-   "text": "Pointing at the bar keeps it open.",
+   "text": "After you move the pointer on. A still pointer, or one on or by the bar, keeps it open.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -5203,7 +5242,7 @@
    "id": "card.about.backuprestorecard",
    "kind": "card",
    "title": "Back up & restore",
-   "text": "Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out. Back up & restore · Include workflow recordings and training data · Remove all Lens changes. Backup restore. back up / restore all Lens settings (.lensbackup), and \"Remove all Lens changes\" (puts Windows back as it was). Backend: win_backup.rs, win_uninstall.rs",
+   "text": "Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out. Back up & restore · Include workflow recordings and training data · Remove all Lens changes · Uninstall Lens completely. Backup restore. back up / restore all Lens settings (.lensbackup), and \"Remove all Lens changes\" (puts Windows back as it was). Backend: win_backup.rs, win_uninstall.rs",
    "path": [
     "Settings",
     "Help & Feedback",
@@ -5254,6 +5293,26 @@
     "tab": "about",
     "card": "BackupRestoreCard",
     "label": "Remove all Lens changes",
+    "section": "backup"
+   },
+   "source": "src/components/BackupRestoreCard.tsx"
+  },
+  {
+   "id": "setting.about.backuprestorecard.uninstall-lens-completely",
+   "kind": "setting",
+   "title": "Uninstall Lens completely",
+   "text": "Closes Lens, gives Windows back and removes Lens with everything it saved. It asks first, and can keep a backup of your settings in Documents. Also in the Start menu and beside lens-ui.exe.",
+   "path": [
+    "Settings",
+    "Help & Feedback",
+    "Back up & restore",
+    "Uninstall Lens completely"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "about",
+    "card": "BackupRestoreCard",
+    "label": "Uninstall Lens completely",
     "section": "backup"
    },
    "source": "src/components/BackupRestoreCard.tsx"
@@ -6393,6 +6452,24 @@
     "surface": "settings",
     "tab": "dock",
     "label": "Media controls"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
+   "id": "setting.dock.inline.search",
+   "kind": "setting",
+   "title": "Search",
+   "text": "The search pill at the right of the bar. With it off, Alt+Space and the Dock's search key still search.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Top Bar",
+    "Search"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "label": "Search"
    },
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
@@ -12432,6 +12509,23 @@
    "source": "docs/FAILSAFE.md"
   },
   {
+   "id": "doc.failsafe.15",
+   "kind": "doc",
+   "title": "Failsafe engineering: 13. Uninstall Lens completely",
+   "text": "One way to take Lens off a PC and leave nothing behind: lens-ui.exe --uninstall-completely ( full uninstall.rs ). It is in the Start menu (Lens › Uninstall Lens completely ), beside lens-ui.exe in the install folder, and in Settings › Back up & restore. In order: 1. Asks once (Cancel is the default button), then whether to keep a settings backup in Documents. --yes skips both questions for scripts; add --keep-backup to keep one. 2. Asks the running Lens to quit and gives Windows back, exactly as Give Windows back (§11): only lens-ui.exe processes, never their tree, so apps started from the Dock stay open. If a Lens is still running after that, nothing is removed and it says so. 3. Saves the backup, if asked for. If that fails, it stops there and Lens stays installed. 4. Walks the change registry ( crate::changes ), then deletes %APPDATA%\\LensUI (kept when an undo failed: its backups live",
+   "path": [
+    "Docs",
+    "Failsafe engineering",
+    "13. Uninstall Lens completely"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FAILSAFE.md",
+    "heading": "13. Uninstall Lens completely"
+   },
+   "source": "docs/FAILSAFE.md"
+  },
+  {
    "id": "doc.feeds.0",
    "kind": "doc",
    "title": "Lens Feeds",
@@ -14899,7 +14993,7 @@
    "id": "doc.music.8",
    "kind": "doc",
    "title": "Lens Music: 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)",
-   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the scrolling title, small visualizer bars that move with the sound ( music glow level , polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide. - Hidden : Hide folds the pill to one small note key in the same spot ( miniPrefs.folded ). It stays folded across songs, restarts and every Lens window until you click the note, pick Show the music player in the Dock's right-click menu, or press Show it (or pick a place) in Settings › Music. Before 0.7 Hide lasted only until the next song and left nothing to click in the meantime. - Settings (the ge",
+   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the title (a long one scrolls round on Full, through once per song on Balanced and Light), small visualizer bars that move with the sound ( music glow level , polled about every 120 ms only while playing, visible and motion allowed; by Performance tier, src/music/motion.ts : on every display on Full, on the main display's Dock or Top Bar only on Balanced, held still on Light), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide. - Hidden : Hide folds the pill to one small note key in the same spot ( miniPrefs.folded ). It stays folded across songs, restarts and every Lens window until you click the note, p",
    "path": [
     "Docs",
     "Lens Music",
@@ -16691,7 +16785,7 @@
    "id": "doc.safety-protocol.2",
    "kind": "doc",
    "title": "Safety protocol: Lens in six segments: Segment 1: Shell surfaces",
-   "text": "Isolation. Each surface is its own WebView2 page with its own error boundary: it reloads once, offers Reload, and switches off after three faults (FAILSAFE §1). Every Lens window is a top-level window of the Lens process, so none outlives it. Load. Built hidden and click-through; revealed together once their pages report ready ( app/loadguard.rs ). A page that never reports ready stays hidden and is retried. Unload. lens://leaving fades every surface out together (150 ms), then they are hidden, and their pages are torn down last, just before the process exits. Health check. The liveness check reloads a page that stops answering; app/mainwatch.rs pings the main thread every 500 ms. Recovery. A WebView2 renderer that dies is reloaded; Lens keeps running. A frozen main thread: after 3 s every Lens window is cloaked ( app/hang cloak.rs ) so it cannot cover the person's work, and uncloaked wh",
+   "text": "Isolation. Each surface is its own WebView2 page with its own error boundary: it reloads once, offers Reload, and switches off after three faults (FAILSAFE §1). Every Lens window is a top-level window of the Lens process, so none outlives it. Load. Built hidden and click-through; revealed together once their pages report ready ( app/loadguard.rs ). A page that never reports ready stays hidden and is retried. Unload. lens://leaving fades every surface out together (150 ms), then they are hidden, and their pages are torn down last, just before the process exits. Health check. The liveness check reloads a page that stops answering; app/mainwatch.rs pings the main thread every 500 ms. Recovery. A WebView2 renderer that dies is reloaded; Lens keeps running. A frozen main thread: after 6 s (12 s while starting) every Lens window is cloaked ( app/hang cloak.rs ) so it cannot cover the person's ",
    "path": [
     "Docs",
     "Safety protocol: Lens in six segments",
@@ -16827,7 +16921,7 @@
    "id": "doc.safety-protocol.10",
    "kind": "doc",
    "title": "Safety protocol: Lens in six segments: 4. Ending Lens from a script or a tool",
-   "text": "Ask first, force last: 1. lens-ui.exe --quit (or tools/dev/quit-lens.ps1 ), which asks every running Lens to quit and waits up to 12 s (a busy PC can take that long to put everything back). Exit code 0 means none is left. 2. Only then taskkill /F , and only for the Lens the script started. The e2e suites use tests/e2e/kill-lens.mjs , which spares the installed Lens. A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade.",
+   "text": "Ask first, force last: 1. lens-ui.exe --quit (or tools/dev/quit-lens.ps1 ), which asks every running Lens to quit and waits up to 12 s (a busy PC can take that long to put everything back). Exit code 0 means none is left. 2. Only then taskkill /F , and only for the Lens the script started. The e2e suites use tests/e2e/kill-lens.mjs , which spares the installed Lens. A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade. The uninstallers follow the same order: --quit first, then end lens-ui.exe by name only if it is still running. Uninstall Lens completely ( --uninstall-completely , docs/FAILSAFE.md §13) asks, then quits Lens and gives Windows back before it deletes anything.",
    "path": [
     "Docs",
     "Safety protocol: Lens in six segments",
@@ -21904,7 +21998,7 @@
     {
      "n": 3,
      "title": "Let it rest when you can't see it",
-     "text": "Pause when a window fills the screen stops a moving wallpaper while an app covers it, and Pause on battery saves power when you're unplugged. It always rests while Windows battery saver is on.",
+     "text": "Pause when a window fills the screen stops a moving wallpaper while apps cover it (one big window, or a few side by side), and Pause on battery saves power when you're unplugged. It always rests while Windows battery saver is on or the screen is locked, and after a while without input: 2 minutes on Light, 10 on Balanced, never on Full (Settings › Windows & Keys › Performance). Light also runs it at 15 frames a second at most.",
      "show": "settings:theme:Pause when a window fills the screen",
      "target": {
       "surface": "settings",

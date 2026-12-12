@@ -68,7 +68,7 @@
   "categories": {
     "AI access": 18,
     "Alt+drag": 6,
-    "Behaviour": 23,
+    "Behaviour": 25,
     "Camera gestures": 11,
     "Clipboard": 10,
     "Command & Shelf": 1,
@@ -89,7 +89,7 @@
     "Testing": 1,
     "Theme": 16,
     "Theme schedule": 1,
-    "Top bar": 14,
+    "Top bar": 25,
     "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 283,
+  "count": 296,
   "entries": [
     {
       "capability": "change_settings",
@@ -1766,6 +1766,28 @@
     {
       "capability": "change_settings",
       "category": "Behaviour",
+      "default": "auto",
+      "description": "How much Lens may use on this PC: Auto (picked from memory and processor threads), Light (fewest pages, the backdrop at 15 fps and resting after 2 idle minutes), Balanced or Full. Applies after restarting Lens.",
+      "example": "{\"args\":{\"changes\":{\"func.perfTier\":\"light\"}},\"tool\":\"lens_set\"}",
+      "label": "Performance",
+      "path": "func.perfTier",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "auto",
+          "light",
+          "balanced",
+          "full"
+        ],
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Behaviour",
       "default": "normal",
       "description": "How long Quick Settings and Settings on the Dock wait before closing when the pointer leaves.",
       "example": "{\"args\":{\"changes\":{\"func.popoutCloseDelay\":\"short\"}},\"tool\":\"lens_set\"}",
@@ -1794,6 +1816,21 @@
       "path": "func.runOnStartup",
       "reversible": true,
       "risk": "confirm",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Behaviour",
+      "default": true,
+      "description": "Lens's own pages share one renderer process, which saves memory. Turn off to give each page its own. Applies after restarting Lens.",
+      "example": "{\"args\":{\"changes\":{\"func.sharePages\":false}},\"tool\":\"lens_set\"}",
+      "label": "Lens pages share one engine",
+      "path": "func.sharePages",
+      "reversible": true,
+      "risk": "low",
       "schema": {
         "type": "boolean"
       },
@@ -3824,6 +3861,70 @@
     {
       "capability": "change_look",
       "category": "Top bar",
+      "default": "datetime",
+      "description": "Sets the clock format option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.clockFormat\":\"datetime\"}},\"tool\":\"lens_set\"}",
+      "label": "Clock format",
+      "path": "topBar.clockFormat",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": "auto",
+      "description": "Sets the clock hours option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.clockHours\":\"auto\"}},\"tool\":\"lens_set\"}",
+      "label": "Clock hours",
+      "path": "topBar.clockHours",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": "right",
+      "description": "Sets the clock position option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.clockPosition\":\"right\"}},\"tool\":\"lens_set\"}",
+      "label": "Clock position",
+      "path": "topBar.clockPosition",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": "",
+      "description": "Sets the edge option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.edge\":\"\"}},\"tool\":\"lens_set\"}",
+      "label": "Edge",
+      "path": "topBar.edge",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
       "default": true,
       "description": "Sets the enabled option under Top bar.",
       "example": "{\"args\":{\"changes\":{\"topBar.enabled\":false}},\"tool\":\"lens_set\"}",
@@ -3897,6 +3998,51 @@
     {
       "capability": "change_look",
       "category": "Top bar",
+      "default": true,
+      "description": "Sets the halo edge option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.haloEdge\":false}},\"tool\":\"lens_set\"}",
+      "label": "Halo edge",
+      "path": "topBar.haloEdge",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": 46,
+      "description": "Sets the halo size option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.haloSize\":47}},\"tool\":\"lens_set\"}",
+      "label": "Halo size",
+      "path": "topBar.haloSize",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": 72,
+      "description": "Sets the halo strength option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.haloStrength\":73}},\"tool\":\"lens_set\"}",
+      "label": "Halo strength",
+      "path": "topBar.haloStrength",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
       "default": 34,
       "description": "Height of the top bar in pixels.",
       "example": "{\"args\":{\"changes\":{\"topBar.height\":44}},\"tool\":\"lens_set\"}",
@@ -3908,6 +4054,22 @@
         "maximum": 64,
         "minimum": 24,
         "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": [],
+      "description": "Sets the hidden items option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.hiddenItems\":[]}},\"tool\":\"lens_set\"}",
+      "label": "Hidden items",
+      "path": "topBar.hiddenItems",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxItems": 200,
+        "type": "array"
       },
       "store": "config"
     },
@@ -3989,11 +4151,41 @@
     {
       "capability": "change_look",
       "category": "Top bar",
+      "default": 4,
+      "description": "Sets the reveal zone option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.revealZone\":5}},\"tool\":\"lens_set\"}",
+      "label": "Reveal zone",
+      "path": "topBar.revealZone",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
       "default": true,
       "description": "Sets the show media controls option under Top bar.",
       "example": "{\"args\":{\"changes\":{\"topBar.showMediaControls\":false}},\"tool\":\"lens_set\"}",
       "label": "Show media controls",
       "path": "topBar.showMediaControls",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": true,
+      "description": "The search pill at the right of the top bar. On by default; with it off, search is still Alt+Space and the Dock's search key.",
+      "example": "{\"args\":{\"changes\":{\"topBar.showSearch\":false}},\"tool\":\"lens_set\"}",
+      "label": "Search on the top bar",
+      "path": "topBar.showSearch",
       "reversible": true,
       "risk": "low",
       "schema": {
@@ -4013,6 +4205,21 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": 10,
+      "description": "Sets the stay zone option under Top bar.",
+      "example": "{\"args\":{\"changes\":{\"topBar.stayZone\":11}},\"tool\":\"lens_set\"}",
+      "label": "Stay zone",
+      "path": "topBar.stayZone",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "integer"
       },
       "store": "config"
     },

@@ -67,8 +67,18 @@ describe("Skip and Finish", () => {
   test("skipping (no choices) changes only the seen markers", () => {
     const base = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
     const out = applyChoices(base, NO_CHOICES, "0.3.0");
-    expect(changedPaths(base, out).sort()).toEqual(["onboardingCompleted", "setupSeenVersion"]);
+    expect(changedPaths(base, out).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion"]);
     expect(markSeen(base, "0.3.0")).toEqual(out);
+  });
+
+  test("a first setup leaves Settings on Simple unless the person picked a mode", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "", settingsMode: "" as const };
+    expect(markSeen(fresh, "0.7.3").settingsMode).toBe("simple");
+    expect(applyChoices(fresh, NO_CHOICES, "0.7.3").settingsMode).toBe("simple");
+    expect(markSeen({ ...fresh, settingsMode: "advanced" }, "0.7.3").settingsMode).toBe("advanced");
+    // Someone set up before Simple existed keeps what they knew ("What's new" on an update).
+    const old = { ...fresh, onboardingCompleted: true, setupSeenVersion: "0.6.0" };
+    expect(markSeen(old, "0.7.3").settingsMode).toBe("");
   });
 
   test("the setup's defaults are the floating Dock: skipping never changes the Dock", () => {
@@ -81,7 +91,7 @@ describe("Skip and Finish", () => {
     const out = applyChoices(base, { extras: { runOnStartup: true }, dockEdge: "left" }, "0.3.0");
     expect(out.func.runOnStartup).toBe(true);
     expect(out.dock.position).toBe("left");
-    for (const p of changedPaths(base, out)) expect(["dock.position", "func.runOnStartup", "onboardingCompleted", "setupSeenVersion"]).toContain(p);
+    for (const p of changedPaths(base, out)) expect(["dock.position", "func.runOnStartup", "onboardingCompleted", "settingsMode", "setupSeenVersion"]).toContain(p);
   });
 
   test("a look never changes the Dock unless a Dock was picked", () => {
@@ -116,7 +126,7 @@ describe("Apps page", () => {
     const before = base.dock.pinnedApps ?? [];
     const out = applyChoices(base, { extras: {}, pins: [timer, notes, timer] }, "1");
     expect(out.dock.pinnedApps).toEqual([...before, timer, notes]);
-    expect(changedPaths(base, out).filter((p) => !["onboardingCompleted", "setupSeenVersion"].includes(p))).toEqual(["dock.pinnedApps"]);
+    expect(changedPaths(base, out).filter((p) => !["onboardingCompleted", "settingsMode", "setupSeenVersion"].includes(p))).toEqual(["dock.pinnedApps"]);
   });
 
   test("an app that is already pinned is not pinned twice", () => {
@@ -229,7 +239,7 @@ describe("the first-run tour", () => {
     });
     // The wallpaper is not part of the Lens config: applyChoices leaves the config alone for it.
     const base = sampleConfig();
-    expect(changedPaths(base, applyChoices(base, { extras: {}, wallpaper: "nature-polar-curtain" }, "0.3.0")).sort()).toEqual(["onboardingCompleted", "setupSeenVersion"]);
+    expect(changedPaths(base, applyChoices(base, { extras: {}, wallpaper: "nature-polar-curtain" }, "0.3.0")).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion"]);
     expect(describeChoices({ extras: {}, wallpaper: "nature-polar-curtain" }, (x) => x, (x) => x)).toContain("Live wallpaper: Polar Curtain");
   });
 

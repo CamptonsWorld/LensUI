@@ -74,8 +74,8 @@ jobs:
           if ($env:AZURE_CLIENT_ID -and $env:AZURE_TENANT_ID) {
             "LENS_CODESIGN=1" >> $env:GITHUB_ENV
           } else {
-            Write-Host "::warning::Code signing not configured (vars.AZURE_CLIENT_ID / AZURE_TENANT_ID). The installers will not be code-signed, so SmartScreen will warn. See docs/RELEASING.md."
-            "LENS_CODESIGN=0" >> $env:GITHUB_ENV
+            # Releases are code-signed from now on: never ship an unsigned installer by accident.
+            throw "Code signing not configured (vars.AZURE_CLIENT_ID / AZURE_TENANT_ID). Lens releases must be code-signed. See docs/RELEASING.md."
           }
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $want = $env:TAG.TrimStart('v')

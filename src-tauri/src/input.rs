@@ -220,6 +220,57 @@ pub fn hook_wanted(claims: &[(bool, WhenPaused)], paused: bool) -> bool {
     claims.iter().any(|&(claimed, when)| claimed && (!paused || when == WhenPaused::Observe))
 }
 
+/// Pure: how long the person has left the keyboard and mouse alone, for the rests that only
+/// make sense when nobody is using the PC (the moving wallpaper's idle rest).
+///
+/// `system_idle_ms` is Windows' last-input idle (`GetLastInputInfo`), which also counts other
+/// input devices: a game controller plugged in by USB can report about 250 times a second while
+/// it lies still (a DualShock 4 on CAMPTOP, 2026-12-12), and then Windows' number never grows
+/// past a few milliseconds. `hooks_idle_ms` is the time since Lens's own keyboard and mouse hooks
+/// last saw an event (`None` unless both hooks are in and have heard something): with it, only
+/// the keyboard and mouse count. It can never be shorter than Windows' number for the same input,
+/// so the longer of the two is taken.
+pub fn person_idle_ms(system_idle_ms: u64, hooks_idle_ms: Option<u64>) -> u64 {
+    hooks_idle_ms.map_or(system_idle_ms, |h| h.max(system_idle_ms))
+}
+
+/// The watchdog's guess that Windows silently dropped the keyboard hook, one look every 2 s:
+/// Windows saw input, the pointer stayed put and neither hook heard a thing, three looks running.
+/// Refreshing the hook is harmless, so the first guess acts at once. A device that is neither
+/// keyboard nor mouse (a game controller) looks exactly like that forever, though, so after one
+/// refresh that changed nothing the guess waits for the hooks to hear something again. Before
+/// 0.7.3 a plugged-in controller made Lens re-install its keyboard hook every 6 s, all day.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct KeySilence {
+    /// Quiet looks in a row.
+    pub silent: u32,
+    /// The hook was refreshed in this quiet spell and the hooks have heard nothing since.
+    pub refreshed: bool,
+}
+
+impl KeySilence {
+    /// One look. `quiet_input`: the keyboard hook is in, Windows saw input since the last look,
+    /// the pointer did not move and neither hook heard an event. `hooks_heard`: either hook heard
+    /// an event since the last look. True: refresh the keyboard hook now.
+    pub fn look(&mut self, quiet_input: bool, hooks_heard: bool) -> bool {
+        if hooks_heard {
+            *self = Self::default();
+            return false;
+        }
+        if !quiet_input {
+            self.silent = 0;
+            return false;
+        }
+        self.silent += 1;
+        if self.silent >= 3 && !self.refreshed {
+            self.silent = 0;
+            self.refreshed = true;
+            return true;
+        }
+        false
+    }
+}
+
 /// A handler has been inside the hook procedure for this long: Windows has already given up on
 /// the event (LowLevelHooksTimeout), so the thread is abandoned and replaced.
 pub const STALL_MS: u64 = 400;
@@ -350,6 +401,8 @@ mod rt {
     static MOUSE_HOOK: AtomicIsize = AtomicIsize::new(0);
     static KEY_EVENTS: AtomicU64 = AtomicU64::new(0);
     static MOUSE_EVENTS: AtomicU64 = AtomicU64::new(0);
+    /// `now_ms()` of the last key or mouse event either hook heard; 0 before the first.
+    static LAST_HOOK_INPUT: AtomicU64 = AtomicU64::new(0);
     /// `now_ms()` when the hook procedure started running handlers; 0 while it is not.
     static IN_PROC_SINCE: AtomicU64 = AtomicU64::new(0);
     /// Feature index + 1 of the handler that is running; 0 for none.
@@ -457,6 +510,7 @@ mod rt {
                 paused,
             };
             let now = now_ms();
+            LAST_HOOK_INPUT.store(now, Ordering::Relaxed);
             let slots = key_slots(now);
             IN_PROC_SINCE.store(now, Ordering::Relaxed);
             let swallow = dispatch(&slots, &ev, paused, |i| {
@@ -505,6 +559,7 @@ mod rt {
                 paused,
             };
             let now = now_ms();
+            LAST_HOOK_INPUT.store(now, Ordering::Relaxed);
             let slots = mouse_slots(now);
             IN_PROC_SINCE.store(now, Ordering::Relaxed);
             let swallow = dispatch(&slots, &ev, paused, |i| {
@@ -747,7 +802,7 @@ mod rt {
             let mut last_key = 0u64;
             let mut last_mouse = 0u64;
             let mut mouse_silent = 0u32;
-            let mut key_silent = 0u32;
+            let mut key_silence = KeySilence::default();
             WATCH_WAKE.register();
             loop {
                 while !any_claim()
@@ -809,23 +864,19 @@ mod rt {
                 let keys = KEY_EVENTS.load(Ordering::Relaxed);
                 let mice = MOUSE_EVENTS.load(Ordering::Relaxed);
                 mouse_silent = if mouse_on && moved && mice == last_mouse { mouse_silent + 1 } else { 0 };
-                key_silent = if key_on && input_seen && !moved && keys == last_key && mice == last_mouse {
-                    key_silent + 1
-                } else {
-                    0
-                };
+                let hooks_heard = keys != last_key || mice != last_mouse;
+                let refresh_keys = key_silence.look(key_on && input_seen && !moved && !hooks_heard, hooks_heard);
                 last_key = keys;
                 last_mouse = mice;
                 if mouse_silent >= 2 {
                     mouse_silent = 0;
-                    key_silent = 0;
+                    key_silence.silent = 0;
                     REINSTALLS.fetch_add(1, Ordering::Relaxed);
                     set_problem("Windows dropped the mouse hook; Lens installed it again.");
                     post(WM_INPUT_REINSTALL);
-                } else if key_silent >= 3 {
-                    // Could also be wheel or button input with no keyboard use: refreshing the
-                    // hook is harmless, so do it quietly.
-                    key_silent = 0;
+                } else if refresh_keys {
+                    // Could also be wheel or button input with no keyboard use, or a game
+                    // controller (KeySilence): refreshing the hook is harmless, so do it quietly.
                     REINSTALLS.fetch_add(1, Ordering::Relaxed);
                     post(WM_INPUT_REINSTALL);
                 }
@@ -874,6 +925,14 @@ mod rt {
         PAUSED.load(Ordering::Relaxed)
     }
 
+    /// Time since either hook last heard a key or mouse event, while both hooks are in and have
+    /// heard one (see [`super::person_idle_ms`]).
+    pub fn hooks_idle_ms() -> Option<u64> {
+        let last = LAST_HOOK_INPUT.load(Ordering::Relaxed);
+        let both_in = KEY_HOOK.load(Ordering::SeqCst) != 0 && MOUSE_HOOK.load(Ordering::SeqCst) != 0;
+        (both_in && last != 0).then(|| now_ms().saturating_sub(last))
+    }
+
     pub fn status() -> InputStatus {
         let now = now_ms();
         let names = |table: &[AtomicBool; FEATURES]| {
@@ -910,6 +969,9 @@ mod rt {
     }
     pub fn paused() -> bool {
         false
+    }
+    pub fn hooks_idle_ms() -> Option<u64> {
+        None
     }
     pub fn status() -> InputStatus {
         InputStatus::default()
@@ -954,6 +1016,11 @@ pub fn mouse_live(f: Feature) -> bool {
 /// A fullscreen game, a presentation or an excluded process is in front.
 pub fn paused() -> bool {
     rt::paused()
+}
+/// How long the person has left the keyboard and mouse alone ([`person_idle_ms`] with Windows'
+/// last-input idle and the hooks' own).
+pub fn keyboard_mouse_idle_ms() -> u64 {
+    person_idle_ms(crate::win_desktop_input::idle_ms(), rt::hooks_idle_ms())
 }
 pub fn status() -> InputStatus {
     rt::status()

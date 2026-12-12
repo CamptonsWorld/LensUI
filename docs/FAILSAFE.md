@@ -227,7 +227,7 @@ Safety net until Lens restarts.
 | Dev or asset server unreachable | `app/loadguard.rs`, `app/autostart_guard.rs` (B-21) | The window stays hidden and click-through, is retried with backoff; then the taskbar comes back |
 | Lens killed with `taskkill /T /F` (End process tree) while it hides the taskbar and Notepad is see-through | `tests/e2e/failsafe.mjs` (`guardian-killed`), `guardian::journal` unit tests | The taskbar is back and Notepad opaque within seconds; the journal is tidied away; the guardian exits |
 | Every Lens thread frozen (a debugger attaches and never answers) | `tests/e2e/failsafe.mjs` (`guardian-frozen`), `HangTracker` unit tests | The taskbar comes back while Lens is still frozen; everything else once the frozen Lens is gone |
-| Lens frozen for over 3 s (`LENS_TEST_FREEZE_UI_SECS=10`) | `hang_cloak` unit tests; release build on a real PC | Every Lens window is cloaked within a second of the 3 s mark and comes back when the thread answers |
+| Lens frozen for over 6 s (`LENS_TEST_FREEZE_UI_SECS=10`, held 100 s after start) | `hang_cloak` unit tests; release build on a real PC | Every Lens window is cloaked within a second of the 6 s mark and comes back when the thread answers; a freeze under 6 s (12 s in the first 90 s) leaves them alone |
 | The guardian killed, then Lens killed | `guardian::journal` unit tests (keeper never gives up); release build on a real PC | Lens starts a new guardian within 2 s; it sweeps and then puts everything back when Lens is killed |
 | A helper program running when Lens is killed | `failsafe::job` unit tests | The helper ends with Lens; apps the person opened from Lens keep running |
 | A Lens that died with auto-hide on, then a new Lens started | `guardian::autohide`, `guardian::journal` and `win_taskbar` unit tests | The new Lens does not take Lens's auto-hide for the person's; the taskbar comes back out of auto-hide |
@@ -405,7 +405,8 @@ once Lens has gone. The desktop icons go back on their own thread while Lens is 
 Lens waits for them (at most 2.5 s from the click) and tears its hidden pages down before it exits.
 
 **When Lens freezes.** Inside Lens, a watcher thread cloaks every Lens window after the main thread
-has been frozen for 3 s (`app/hang_cloak.rs`), so a frozen Dock or pop-out never sits over the
+has been frozen for 6 s (12 s in the first 90 s, while start-up pages are built; 3 s until 0.7.3 made
+the Dock flash on every short start-up freeze), so a frozen Dock or pop-out never sits over the
 person's work; they come back when it answers. The guardian checks Lens's UI thread every second or two: one of its
 windows reported hung by Windows (`IsHungAppWindow`), or a ping (`WM_NULL`) that goes unanswered
 for a second. The ping matters, because a thread frozen while idle has no message waiting and
@@ -463,3 +464,35 @@ newest seven automatic backups. It is the same document as Settings › Help & F
 so Restore reads it as is. Nothing is written on the very first run, before a `config.json` exists.
 A failure is logged and never stops Lens.
 
+
+## 13. Uninstall Lens completely
+
+One way to take Lens off a PC and leave nothing behind: `lens-ui.exe --uninstall-completely`
+(`full_uninstall.rs`). It is in the Start menu (Lens › **Uninstall Lens completely**), beside
+lens-ui.exe in the install folder, and in Settings › Back up & restore. In order:
+
+1. Asks once (Cancel is the default button), then whether to keep a settings backup in Documents.
+   `--yes` skips both questions for scripts; add `--keep-backup` to keep one.
+2. Asks the running Lens to quit and gives Windows back, exactly as **Give Windows back** (§11):
+   only lens-ui.exe processes, never their tree, so apps started from the Dock stay open. If a Lens
+   is still running after that, nothing is removed and it says so.
+3. Saves the backup, if asked for. If that fails, it stops there and Lens stays installed.
+4. Walks the change registry (`crate::changes`), then deletes `%APPDATA%\LensUI` (kept when an
+   undo failed: its backups live there), `%LOCALAPPDATA%\LensUI`, the WebView2 data in
+   `%LOCALAPPDATA%\com.lens.ui` and `%APPDATA%\com.lens.ui`, Lens's files in `%TEMP%`, the tools it
+   downloaded beside lens-ui.exe and `HKCU\Software\LensUI`.
+5. Writes `%TEMP%\LensUI-uninstall.log`, says what couldn't be finished (if anything), then starts
+   `uninstall.exe /P /DELETEAPPDATA` and ends, so the program can be deleted. Installed from the
+   .msi there is no uninstall.exe: Windows' Installed apps page opens instead.
+
+What stays: apps installed through Lens Apps, files the person saved (snips, downloads,
+.lensbackup files) and the log.
+
+The installers do their part too, so removing Lens from Installed apps is safe on its own:
+
+| | NSIS (.exe) | MSI |
+|---|---|---|
+| Running Lens | `--quit` first, then ends lens-ui.exe by name only if it is still running | `--quit` before Windows checks for files in use |
+| Windows changes | `--remove-changes` (every row of the change registry) | `--remove-changes` (deferred, as the person) |
+| Lens's data | With "Delete the application data": `%APPDATA%\LensUI`, `%LOCALAPPDATA%\LensUI`, WebView2 data, `%TEMP%` files, tools, `HKCU\Software\LensUI` | Kept (no such box); use Uninstall Lens completely |
+| Hooks | `windows/hooks.nsh` | `windows/wix-uninstall.wxs` |

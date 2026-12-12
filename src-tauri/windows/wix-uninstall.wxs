@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Lens's .msi uninstall hooks (tauri.conf.json > bundle.windows.wix.fragmentPaths), the .msi
+  side of windows/hooks.nsh. Without them, removing an .msi install left every change Lens made
+  to Windows in place (hidden taskbar, Start with Windows, right-click entries, lens:// links...).
+
+  On a real uninstall (never an upgrade):
+    1. LensQuit           asks a running Lens to quit by itself (lens-ui.exe with the quit flag), before
+                          Windows checks for files in use. Lens puts Windows back as it quits.
+    2. LensRemoveChanges  undoes every change Lens made (lens-ui.exe with the remove-changes flag, the same
+                          change registry as Settings > Remove all Lens changes), as the person,
+                          while lens-ui.exe still exists. Log: %TEMP%\LensUI-uninstall.log.
+  Both never stop the uninstall (Return="ignore"). Lens's settings stay, as the .msi has no
+  "delete the application data" box; Uninstall Lens completely removes them (docs/FAILSAFE.md §13).
+
+  Pulled in by the empty component group below (componentGroupRefs), which is how a Tauri .msi
+  takes a fragment.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <ComponentGroup Id="LensUninstallHooks" />
+
+    <CustomAction Id="LensQuit" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]lens-ui.exe&quot; --quit"
+                  Execute="immediate" Return="ignore" />
+    <CustomAction Id="LensRemoveChanges" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]lens-ui.exe&quot; --remove-changes"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LensQuit" Before="InstallValidate">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="LensRemoveChanges" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

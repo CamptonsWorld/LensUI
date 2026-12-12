@@ -80,7 +80,7 @@ export const FEATURES: readonly SetupFeature[] = [
     guide: "selectionbar",
     label: "Selection bar",
     desc: "Select text anywhere and a small bar offers Copy, Search, Ask Lens and your actions.",
-    tag: "optional",
+    tag: "recommended",
     where: "Settings › Lens Magic › Selection bar",
     since: "0.7.0",
   },

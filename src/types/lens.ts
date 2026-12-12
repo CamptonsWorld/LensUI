@@ -132,6 +132,10 @@ export interface FuncConfig {
   targetMonitor?: string;
   /** Build rarely used windows on first open (takes effect after restart). */
   lazyWindows?: boolean;
+  /** Lens's own pages share one renderer process (applies after restart). On by default. */
+  sharePages?: boolean;
+  /** "auto" | "light" | "balanced" | "full" (applies after restart). */
+  perfTier?: string;
   /** Tap the Win key to open the Lens Launcher. Off by default. */
   winKeyLauncher?: boolean;
   /** Alt+Tab opens Lens Overview. Off by default. */
@@ -189,6 +193,9 @@ export interface TopBarConfig {
   pointerHalo?: boolean;
   /** The ^ key that peeks the Windows tray for a few seconds. Missing = off. */
   showTrayKey?: boolean;
+  /** The search pill at the right of the bar. Missing = on. Alt+Space and the Dock's search key
+   *  still open search when it's off. */
+  showSearch?: boolean;
   /** Retired with the old Dashboard window (Home lives in Lens Browser's new tab); ignored. */
   homeFullScreen?: boolean;
   /** Retired: the orb always opens Lens Browser; ignored. */
@@ -199,6 +206,26 @@ export interface TopBarConfig {
   barOpacity?: number;
   /** What the Top Bar is made of: "" wears the Dock's finish, or any Dock finish id. */
   finish?: string;
+  /** The see-through ring (0.7.3): radius in px, 24..96. Missing = 46. */
+  haloSize?: number;
+  /** How see-through its middle is, 30..100 (%). Missing = 72. */
+  haloStrength?: number;
+  /** The soft light edge round the ring. Missing = on. */
+  haloEdge?: boolean;
+  /** How close to the top edge (px, 1..24) the pointer must come to bring the bar back. Missing = 4. */
+  revealZone?: number;
+  /** How far below the bar (px, 0..60) the pointer may go before the hide delay starts. Missing = 10. */
+  stayZone?: number;
+  /** Parts taken off the bar (ids in src/topbar/items.ts). Missing = all shown. */
+  hiddenItems?: string[];
+  /** "datetime" or "time". Missing = "datetime". */
+  clockFormat?: string;
+  /** "auto", "12" or "24". Missing = "auto". */
+  clockHours?: string;
+  /** "right" or "center". Missing = "right". */
+  clockPosition?: string;
+  /** The bar's rim: "" wears the Dock's rim, or any Dock rim id. */
+  edge?: string;
 }
 
 export interface MediaNowPlaying {

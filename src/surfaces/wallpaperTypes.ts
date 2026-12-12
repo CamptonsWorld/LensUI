@@ -53,3 +53,10 @@ export const FIT_TO_OBJECT_FIT: Record<string, string> = {
   fill: "fill",
   center: "none",
 };
+
+/** Pure: the pause a wallpaper window keeps from the pause monitor's reason (win_wallpaper.rs:
+ *  "locked", "covered", "idle", "battery-saver", "battery"). The idle-mode window plays through
+ *  "idle": it is what shows while nobody uses the PC. */
+export function pauseFor(reason: string | null, idleWindow: boolean): string | null {
+  return idleWindow && reason === "idle" ? null : reason;
+}

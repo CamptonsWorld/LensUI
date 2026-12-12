@@ -4,6 +4,7 @@ import { DRAWER_WIDGETS, toggleWidget } from "../settings/widgetAccess";
 import { topBarEnabled, withTopBarEnabled } from "../topbar/enabled";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { HookStatus } from "../components/HookStatus";
+import { PerformanceCard } from "../components/PerformanceCard";
 import { useStartupBlock } from "../hooks/useStartupBlock";
 import { Skeleton, ToastHost } from "../ui";
 import { invoke } from "@tauri-apps/api/core";
@@ -97,6 +98,7 @@ import { SettingsUpdateBanner } from "../update/SettingsUpdateBanner";
 // Simple-mode cards load only when Simple mode shows them, so Advanced pays nothing for them.
 const SimpleView = React.lazy(() => import("../settings/simple/SimpleView").then((m) => ({ default: m.SimpleView })));
 import { MoreOptions } from "../settings/simple/MoreOptions";
+import { TopBarClockRows, TopBarItemsRow, TopBarRingRows, TopBarZoneRows } from "../topbar/TopBarCustomize";
 import { ModeHint } from "../settings/simple/ModePill";
 import { effectiveMode, hasSimpleCards, modeUnchosen, moreStartsOpen, moreSummary, SIMPLE_RESETS, type SettingsMode } from "../settings/simple/mode";
 import { Section, WinLink } from "../settings/ui/primitives";
@@ -876,6 +878,26 @@ export const ControlCenterSurface: React.FC = () => {
 
                 <div className="cc-row">
                   <div>
+                    <div className="cc-label">Search</div>
+                    <div className="cc-desc">The search pill at the right of the bar. With it off, Alt+Space and the Dock's search key still search.</div>
+                  </div>
+                  <button data-weight="light"
+                    type="button"
+                    role="switch"
+                    aria-checked={config.topBar?.showSearch !== false}
+                    aria-label="Search on the Top Bar"
+                    className={`cc-toggle ${config.topBar?.showSearch !== false ? "on" : ""}`}
+                    onClick={() =>
+                      updateConfig({
+                        ...config,
+                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), showSearch: config.topBar?.showSearch === false },
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="cc-row">
+                  <div>
                     <div className="cc-label">Tray key</div>
                     <div className="cc-desc">A small ^ at the right of the bar that shows the Windows tray icons for a few seconds. Quick settings has the same Show button.</div>
                   </div>
@@ -917,6 +939,14 @@ export const ControlCenterSurface: React.FC = () => {
                     }
                   />
                 </div>
+
+                <TopBarItemsRow config={config} updateConfig={updateConfig} />
+                <TopBarClockRows config={config} updateConfig={updateConfig} />
+
+                <div className="cc-divider" />
+                <TopBarRingRows config={config} updateConfig={updateConfig} />
+                <div className="cc-divider" />
+                <TopBarZoneRows config={config} updateConfig={updateConfig} />
 
                 <div className="cc-divider" />
                 <RotaryDial
@@ -1347,6 +1377,8 @@ export const ControlCenterSurface: React.FC = () => {
                     }
                   />
                 </div>
+
+                <PerformanceCard config={config} updateConfig={updateConfig} />
 
                 <div className="cc-row">
                   <div>

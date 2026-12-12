@@ -53,9 +53,11 @@ at a real sign-in.
 ## First run (Campton, 2026-12-10: "ensure our fresh user setup is the fullscreen thing and updated to match our new features and onboarding flow")
 
 - **The setup comes first, full screen.** A fresh Lens (`onboardingCompleted` false) builds the
-  setup window before every other start-up window and opens it at once, covering the whole display
-  (taskbar included), instead of after the take-over and the other windows. The loading bar goes as
-  it comes up (`app/first_setup.rs`).
+  setup window before every other start-up window and opens it at once, filling the display's work
+  area, instead of after the take-over and the other windows. The loading bar goes as it comes up
+  (`app/first_setup.rs`). It stops at the Windows taskbar (0.7.3): sized to the whole display, it
+  went under the taskbar, which is always on top and still Windows' own until Finish, and Back and
+  Next were hidden behind it (0.7.2 real-PC check; `commands/surfaces.rs` `setup_rect`).
 - **The take-over waits for Finish.** The reveal holds until setup is finished or skipped (or its
   window closes), so the Dock, Top Bar, wallpaper, desktop row and window styling arrive once,
   already in the colours and layout just picked. Never trapped: no setup window within 45 s and

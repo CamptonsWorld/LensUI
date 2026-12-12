@@ -108,6 +108,31 @@ export function meterBars(level: number, tMs: number, opts: { playing: boolean; 
   });
 }
 
+/** How many thin bars run along the bottom of the live cover (Now playing's right column). */
+export const VIZ_BARS = 28;
+
+/**
+ * The live cover's bar row for one level at time `tMs`: `n` heights (0..1, used as scaleY). One
+ * number can't tell bass from treble, so each bar gets its own weight (a gentle hill, tallest a
+ * little left of centre, like a spectrum's low end) and two slow waves of its own, so neighbours
+ * never move in lockstep. Paused: flat at the rest height. Reduced motion: a still hill.
+ */
+export function vizBars(level: number, tMs: number, opts: { playing: boolean; reduced: boolean }, n = VIZ_BARS): number[] {
+  const count = Math.max(1, Math.floor(Number.isFinite(n) ? n : VIZ_BARS));
+  const hill = (i: number) => {
+    const x = count === 1 ? 0.5 : i / (count - 1);
+    return 0.45 + 0.55 * Math.exp(-((x - 0.38) ** 2) / 0.09);
+  };
+  if (!opts.playing) return Array.from({ length: count }, () => REST_BAR * 0.6);
+  if (opts.reduced) return Array.from({ length: count }, (_, i) => Math.max(REST_BAR, 0.6 * hill(i)));
+  const l = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
+  const t = Number.isFinite(tMs) ? tMs : 0;
+  return Array.from({ length: count }, (_, i) => {
+    const wave = 0.55 + 0.25 * Math.sin(t / (210 + ((i * 53) % 170)) + i * 2.1) + 0.2 * Math.sin(t / (90 + ((i * 29) % 60)) + i * 0.7);
+    return Math.min(1, Math.max(REST_BAR * 0.6, REST_BAR * 0.6 + (1 - REST_BAR * 0.6) * l * hill(i) * wave));
+  });
+}
+
 /** The glow layer's opacity and vertical scale for a level (transform/opacity only). */
 export function glowFrame(level: number, opts: { playing: boolean; reduced: boolean }): { opacity: number; scale: number } {
   if (opts.reduced) return { opacity: opts.playing ? 0.85 : 0.6, scale: 1 };

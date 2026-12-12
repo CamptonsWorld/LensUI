@@ -174,7 +174,7 @@ pub fn issue_link_labelled(label: &str, title: &str, text: &str) -> (String, boo
 
 /// Where Send posts the report: a small relay (tools/report-relay) that files it as an issue in a
 /// private repository only Campton can read. It needs no account and keeps no copy.
-pub const RELAY_URL: &str = "https://report.lensdesktop.com/v1/report";
+pub const RELAY_URL: &str = "https://lens-report-relay.lensdesktop.workers.dev/v1/report";
 /// The relay refuses anything bigger; the session log is the biggest part and stays well under.
 pub const MAX_SEND: usize = 60_000;
 

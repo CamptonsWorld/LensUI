@@ -14,6 +14,7 @@ import {
 import { applyFeaturedLook, featuredPacks, isFeatured } from "../themes/featured";
 import { chooseTheme } from "../themes/choiceUndo";
 import { activeLayout, applyLayout, layoutById } from "../themes/layouts";
+import { undoEdit } from "../hooks/configPatch";
 import { matchLookPointer } from "../themes/featuredPointer";
 import { readSchedule } from "../themes/schedule";
 import { SHAPE_STYLES, normalizeShapeStyle } from "../themes/shapes/shapes";
@@ -266,7 +267,7 @@ const HeroPreview: React.FC<{ config: LensConfig; accent: string; pack?: ThemePa
  */
 const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType<typeof packById>>; updateConfig: (next: LensConfig) => void }> = ({ config, pack, updateConfig }) => {
   const [status, setStatus] = useState<string | null>(null);
-  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const [undo, setUndo] = useState<((now: LensConfig) => void) | null>(null);
   const wallId = pack.look?.wallpaper;
   const wall = wallId ? presetById(wallId) : undefined;
   // A layout moves the Dock too, so when the look has one it is offered instead of the Dock style.
@@ -278,26 +279,30 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
   const edge = pack.look?.dock?.edge;
   const finishIsSet = (!finish || config.dock.finish === finish) && (!edge || config.dock.edge === edge);
   const finishName = finish ? DOCK_FINISHES.find((f) => f.id === finish)?.label ?? finish : DOCK_EDGES.find((e) => e.id === edge)?.label ?? edge;
-  if (!wall && dockIsSet && finishIsSet && layoutIsSet) return null;
+  // The note and its Undo stay after the last offer is taken (the row used to vanish with them).
+  if (!wall && dockIsSet && finishIsSet && layoutIsSet && !status) return null;
   const useLayout = () => {
     if (!layout) return;
     const prev = config;
-    updateConfig(applyLayout(config, layout.id));
+    const next = applyLayout(config, layout.id);
+    updateConfig(next);
     setStatus(`Layout set to ${layout.label}.`);
-    setUndo(() => () => updateConfig(prev));
+    setUndo(() => (now: LensConfig) => updateConfig(undoEdit(now, prev, next)));
   };
   const useFinish = () => {
     const prev = config;
-    updateConfig({ ...config, dock: { ...config.dock, ...(finish ? { finish } : {}), ...(edge ? { edge } : {}) } });
+    const next = { ...config, dock: { ...config.dock, ...(finish ? { finish } : {}), ...(edge ? { edge } : {}) } };
+    updateConfig(next);
     setStatus(`Dock material set to ${finishName}.`);
-    setUndo(() => () => updateConfig(prev));
+    setUndo(() => (now: LensConfig) => updateConfig(undoEdit(now, prev, next)));
   };
   const useDock = () => {
     if (!dock) return;
     const prev = config;
-    updateConfig({ ...config, dock: { ...config.dock, style: dock } });
+    const next = { ...config, dock: { ...config.dock, style: dock } };
+    updateConfig(next);
     setStatus(`Dock set to ${dockStyleLabel(dock)}.`);
-    setUndo(() => () => updateConfig(prev));
+    setUndo(() => (now: LensConfig) => updateConfig(undoEdit(now, prev, next)));
   };
   const useWallpaper = async () => {
     if (!wall) return;
@@ -347,7 +352,7 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
         <span className="tux-help" role="status">
           {status}
           {undo && (
-            <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={() => { undo(); setUndo(null); setStatus(null); }}>
+            <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={() => { undo(config); setUndo(null); setStatus(null); }}>
               <RotateCcw size={12} /> Undo
             </button>
           )}

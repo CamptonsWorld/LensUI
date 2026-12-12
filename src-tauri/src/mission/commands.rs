@@ -6,7 +6,7 @@ use super::plan::{self, WriteAction, REPO};
 use super::{audit, cred, docs, ghpath, github, local, prstatus};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|_| "Mission Control task failed.".to_string())?

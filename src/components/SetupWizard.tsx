@@ -58,6 +58,7 @@ import {
   compareVersions,
   extrasFor,
   looksFor,
+  markSeen,
   SETUP_COLOURWAYS,
   isLightLook,
   DEFAULT_LIGHT_LOOK,
@@ -410,7 +411,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
   /** Leaves setup without changing anything but the "seen" markers. */
   const skipAll = () => {
-    onUpdateConfig({ ...config, onboardingCompleted: true, setupSeenVersion: version || config.setupSeenVersion || "" });
+    onUpdateConfig(markSeen(config, version || config.setupSeenVersion || ""));
     onFinish();
     afterClose();
   };
@@ -708,7 +709,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 <span className="wiz-beta">Beta</span>
               </div>
               {heading("Welcome to Lens", true)}
-              <p className="wiz-lead">Let's make Windows yours. Pick what you like and skip the rest. Nothing changes until you press Finish.</p>
+              <p className="wiz-lead">The everything open-source desktop. Pick the parts you want and skip the rest. Nothing changes until you press Finish.</p>
             </div>
             <button data-weight="medium" type="button" className="tour-nav tour-next tour-hello-go" data-wiz-next onClick={next}>
               Get started <ArrowRight size={16} aria-hidden />

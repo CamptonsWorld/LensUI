@@ -19,8 +19,11 @@ interface Props {
 type Stats = RunnerStats & { scene?: string; fpsCap?: number };
 
 const PAUSE_TEXT: Record<string, string> = {
-  covered: "Paused: a window fills the screen.",
+  covered: "Paused: windows fill the screen.",
   battery: "Paused: on battery.",
+  "battery-saver": "Paused: battery saver is on.",
+  locked: "Paused: the screen is locked.",
+  idle: "Resting: no one has used the PC for a while.",
 };
 
 /** Live thumbnail that only animates while it is on screen. */

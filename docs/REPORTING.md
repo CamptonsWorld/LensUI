@@ -33,7 +33,7 @@ text that leaves the PC.
 
 - **Send** (`bug_report_send`): no account, no sign-in. Lens rebuilds the report from the same
   request (so it is the preview, word for word) and posts it with the reply address and Lens
-  version to `https://report.lensdesktop.com/v1/report` (`report::RELAY_URL`). The relay
+  version to `https://lens-report-relay.lensdesktop.workers.dev/v1/report` (`report::RELAY_URL`). The relay
   (`tools/report-relay`, a Cloudflare Worker) files it as an issue in the private repo
   `CamptonsWorld/LensUI-reports` with the labels `from-lens` and `needs-triage`, and answers with a
   reference like `LR-12`. Claude sorts it there like any other report. The relay keeps no copy, logs

@@ -279,7 +279,7 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
           <Row label="Bar placement">
             <Segmented label="Bar placement" value={s.placement as "below" | "above" | "pointer"} options={[{ id: "below", label: "Below" }, { id: "above", label: "Above" }, { id: "pointer", label: "At the pointer" }]} onChange={(v) => set({ placement: v })} />
           </Row>
-          <Row label="Hide on its own" desc="Pointing at the bar keeps it open.">
+          <Row label="Hide on its own" desc="After you move the pointer on. A still pointer, or one on or by the bar, keeps it open.">
             <Toggle label="Hide on its own" checked={s.autoHideMs > 0} onChange={(v) => set({ autoHideMs: v ? 4000 : 0 })} />
           </Row>
           {s.autoHideMs > 0 ? (

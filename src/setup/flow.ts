@@ -234,9 +234,12 @@ export function looksFor(scheme: ColourScheme): typeof FEATURED_LOOKS {
   return FEATURED_LOOKS.filter((l) => isLightLook(l.id) === (scheme === "light"));
 }
 
-/** Marks this version's setup as seen. Nothing else changes. */
+/** Marks this version's setup as seen. A first setup also settles Settings on Simple when the
+ *  person hasn't picked a mode: once setup is done an unset mode reads as Advanced (it means
+ *  "set up before Simple existed"), so a new user's Settings opened on everything. */
 export function markSeen(config: LensConfig, version: string): LensConfig {
-  return { ...config, onboardingCompleted: true, setupSeenVersion: version };
+  const settingsMode = config.settingsMode || (config.onboardingCompleted ? config.settingsMode : "simple");
+  return { ...config, onboardingCompleted: true, setupSeenVersion: version, settingsMode };
 }
 
 /**

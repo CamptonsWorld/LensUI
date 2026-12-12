@@ -181,11 +181,17 @@ pub const CHANGES: &[Change] = &[
     },
     Change {
         id: "start-menu-way-out",
-        label: "Give Windows back and Safe Mode in the Start menu",
+        label: "Give Windows back, Safe Mode and Uninstall Lens completely in the Start menu",
         scope: Scope::Persistent,
-        // Added at start if missing (release builds); `--give-windows-back` and `--safe-mode`.
-        writes: &["%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Give Windows back.lnk", "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Lens in Safe Mode.lnk"],
-        sources: &["guardian/handback.rs"],
+        // Added at start if missing (release builds); `--give-windows-back`, `--safe-mode` and
+        // `--uninstall-completely` (that one also beside lens-ui.exe).
+        writes: &[
+            "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Give Windows back.lnk",
+            "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Lens in Safe Mode.lnk",
+            "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Lens\\Uninstall Lens completely.lnk",
+            "%LOCALAPPDATA%\\Lens UI\\Uninstall Lens completely.lnk",
+        ],
+        sources: &["guardian/handback.rs", "full_uninstall.rs"],
         undo: undo_start_menu_way_out,
     },
     Change {

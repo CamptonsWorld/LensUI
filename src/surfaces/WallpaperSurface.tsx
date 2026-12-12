@@ -5,7 +5,7 @@ import type { Runner } from "../playground/runner";
 import { useLensState } from "../hooks/useLensState";
 import { accentFromElement } from "../themes/accentFromImage";
 import type { WallpaperState } from "./wallpaperTypes";
-import { FIT_TO_OBJECT_FIT } from "./wallpaperTypes";
+import { FIT_TO_OBJECT_FIT, pauseFor } from "./wallpaperTypes";
 import { spanBox } from "./spanBox";
 import "./WallpaperSurface.css";
 import { PlaygroundView } from "../playground/PlaygroundView";
@@ -134,8 +134,10 @@ export const WallpaperSurface: React.FC = () => {
     const un1 = listen("lens://wallpaper-changed", () => refresh());
     // The main screen follows the main pause; another screen's wallpaper pauses for what covers
     // its own screen (lens://wallpaper-pause-screen, sent to this window only).
+    // Idle mode's own window is what shows while the PC sits idle, so it plays through the
+    // backdrop's idle rest (app/perf_tier.rs) and only stops for the others.
     const un2 = isMain
-      ? listen<string | null>("lens://wallpaper-pause", (e) => setPaused(e.payload ?? null))
+      ? listen<string | null>("lens://wallpaper-pause", (e) => setPaused(pauseFor(e.payload ?? null, IDLE_MODE)))
       : listen<string | null>("lens://wallpaper-pause-screen", (e) => setPaused(e.payload ?? null), {
           target: { kind: "Window", label },
         });

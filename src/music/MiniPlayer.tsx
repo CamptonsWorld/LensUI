@@ -22,6 +22,9 @@ import { isLiked, toggleLike, useLikes } from "./localLikes";
 import { saveMiniPrefs, useMiniPrefs } from "./miniPrefs";
 import { oops, quiet } from "../ui/oops";
 import { reducedMotion } from "../ui/motion/tokens";
+import { usePerfTier } from "../ui/perfTier";
+import { musicMotion } from "./motion";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./music.css";
 import "./miniDock.css";
 
@@ -57,6 +60,16 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   stepRef.current = prefs.step;
   const rootRef = useRef<HTMLDivElement>(null);
   const vizRef = useRef<HTMLSpanElement>(null);
+  // How much it moves: by Performance tier, and whether this is the main display's Dock or Top Bar
+  // (src/music/motion.ts). Every display's Dock runs its own copy of the player.
+  const [windowLabel] = useState(() => {
+    try {
+      return getCurrentWindow().label ?? ""; // a test stub may have no label
+    } catch {
+      return ""; // not in a Lens window (gallery, tests): the main one
+    }
+  });
+  const motion = musicMotion(usePerfTier(), windowLabel);
 
   // One notch up or down, from the wheel or the − / + keys. Reads the level once, then keeps it.
   const nudge = (dir: 1 | -1) => {
@@ -112,7 +125,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   }, []);
   useEffect(() => {
     const bars = vizRef.current;
-    if (!bars || !prefs.visualizer || !playing || fixed || still) return;
+    if (!bars || !prefs.visualizer || !playing || fixed || still || !motion.visualizer) return;
     let timer = 0;
     let inflight = false;
     let tick = 0;
@@ -143,7 +156,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
       document.removeEventListener("visibilitychange", start);
       paint(0);
     };
-  }, [prefs.visualizer, playing, fixed, still]);
+  }, [prefs.visualizer, playing, fixed, still, motion.visualizer]);
 
   // `position` is already live; freeze it so miniState doesn't extrapolate twice.
   const s = miniState(now ? { ...now, positionMs: position, updatedMs: 0 } : null, Date.now());
@@ -186,7 +199,8 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
       {/* One slot, four faces: the title (rest), the control strip (pointed at), the settings, the volume. */}
       <span className="lm-mini-slot">
         <span className="lm-mini-rest">
-          <span className={`lm-mini-label ${s.marquee ? "lm-marquee" : ""}`}>
+          {/* A new song remounts the title (key), so a title that scrolls once scrolls again. */}
+          <span key={s.label} className={`lm-mini-label ${s.marquee ? `lm-marquee${motion.marqueeLoops ? "" : " is-once"}` : ""}`}>
             <span>{s.label}</span>
             {s.marquee && <span aria-hidden>{s.label}</span>}
           </span>

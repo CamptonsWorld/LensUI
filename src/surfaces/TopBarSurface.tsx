@@ -49,6 +49,7 @@ import { oops } from "../ui/oops";
 import { dockEdgeClasses } from "../dock/finishes";
 import { barColourVars, finishClassesWith, topBarColourOf, topBarFinishOf } from "../dock/barColour";
 import "../dock/finishes.css";
+import { clockText, controlSize, haloVars, itemShown } from "../topbar/items";
 
 export const TopBarSurface: React.FC = () => {
   const { config, winTheme } = useLensState();
@@ -115,6 +116,7 @@ export const TopBarSurface: React.FC = () => {
   }, [searchOpen]);
 
   // With Lens Music on, its mini player replaces the older media controls (docs/MUSIC.md §3).
+  const showTopSearch = config?.topBar?.showSearch !== false;
   const showTopMedia = (config?.topBar?.showMediaControls ?? true) && musicMini === "hidden";
 
   // The media thread pushes each change (lens://media-now); a slow ask is only the safety net.
@@ -177,39 +179,58 @@ export const TopBarSurface: React.FC = () => {
   const dateStr = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   const barHeight = config.topBar?.height ?? 34;
   const isFloating = config.topBar?.floating ?? false;
+  const tb = config.topBar;
+  const shows = (id: Parameters<typeof itemShown>[1]) => itemShown(tb, id);
+  const clockShown = !systemInDock && shows("clock");
+  const clockCentred = clockShown && tb?.clockPosition === "center";
+  const clock = clockShown ? (
+    <button
+      type="button"
+      data-opens="quicksettings"
+      className={`topbar-clock ${clockCentred ? "is-centred" : ""}`}
+      onClick={() => invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" }).catch(oops("open the calendar"))}
+      aria-label={`${dateStr} · ${timeStr}, open calendar and clock`}
+    >
+      {clockText(now, tb)}
+    </button>
+  ) : null;
 
   return (
     <div className={`topbar-wrapper ${!visible ? "is-hidden" : ""} ${isFloating ? "is-floating" : ""}`}>
-      <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${finishClassesWith(topBarFinishOf(config), topBarColourOf(config))} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight, ...barColourVars(topBarColourOf(config)) }}>
+      <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${finishClassesWith(topBarFinishOf(config), topBarColourOf(config))} ${dockEdgeClasses(tb?.edge || config.dock?.edge)}`} style={{ height: barHeight, ["--tb-ctl" as string]: `${controlSize(barHeight)}px`, ...haloVars(tb), ...barColourVars(topBarColourOf(config)) }}>
       <div className="topbar-left">
         {/* The Lens orb: click for Lens Browser (or Home), right-click for the Lens menu (docs/plans/lens-menu.md). */}
         <LensOrbButton />
+        {shows("launcher") && (
         <button
           type="button"
           className="topbar-icon-btn"
-          style={{ height: 22, padding: "0 6px" }}
+          style={{ height: "var(--tb-ctl, 22px)", padding: "0 6px" }}
           onClick={() => invoke("toggle_surface", { label: "launcher" }).catch(logFail("Top Bar", "open the Launcher"))}
           aria-label="Open Launcher"
         >
           <LayoutGrid size={14} strokeWidth={2.5} />
         </button>
+        )}
+        {shows("overview") && (
         <button
           type="button"
           className="topbar-icon-btn"
-          style={{ height: 22, padding: "0 6px" }}
+          style={{ height: "var(--tb-ctl, 22px)", padding: "0 6px" }}
           onClick={() => invoke("toggle_surface", { label: "overview" }).catch(logFail("Top Bar", "show all windows"))}
           aria-label="Show all windows"
         >
           <Layers size={14} strokeWidth={2.5} />
         </button>
-        {config && readWorkspaces(config).enabled ? (
+        )}
+        {!shows("desktops") ? null : config && readWorkspaces(config).enabled ? (
           <WorkspaceStrip />
         ) : (
           <div className="session-strip">
     <button
       type="button"
       className="topbar-icon-btn"
-      style={{ height: 22, padding: "0 5px" }}
+      style={{ height: "var(--tb-ctl, 22px)", padding: "0 5px" }}
       onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "left" }).catch(logFail("Top Bar", "switch desktop"))}
       aria-label="Previous desktop"
     >
@@ -219,7 +240,7 @@ export const TopBarSurface: React.FC = () => {
     <button
       type="button"
       className="topbar-icon-btn"
-      style={{ height: 22, padding: "0 8px", fontSize: 11.5, fontWeight: 500 }}
+      style={{ height: "var(--tb-ctl, 22px)", padding: "0 8px", fontSize: 11.5, fontWeight: 500 }}
       onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "overview" }).catch(logFail("Top Bar", "show the desktops"))}
       aria-label="Desktops overview"
     >
@@ -230,7 +251,7 @@ export const TopBarSurface: React.FC = () => {
     <button
       type="button"
       className="topbar-icon-btn"
-      style={{ height: 22, padding: "0 5px" }}
+      style={{ height: "var(--tb-ctl, 22px)", padding: "0 5px" }}
       onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "right" }).catch(logFail("Top Bar", "switch desktop"))}
       aria-label="Next desktop"
     >
@@ -240,7 +261,7 @@ export const TopBarSurface: React.FC = () => {
     <button
       type="button"
       className="topbar-icon-btn"
-      style={{ height: 22, padding: "0 5px" }}
+      style={{ height: "var(--tb-ctl, 22px)", padding: "0 5px" }}
       onClick={() => invoke("switch_virtual_desktop_cmd", { direction: "new" }).catch(logFail("Top Bar", "add a desktop"))}
       aria-label="New desktop"
     >
@@ -252,7 +273,8 @@ export const TopBarSurface: React.FC = () => {
       </div>
 
       <div className="topbar-center">
-        {showTopMedia && media && !searchOpen && (
+        {clockCentred && clock}
+        {showTopMedia && media && !searchOpen && !clockCentred && (
           <div className="topbar-media-pill">
             {media.thumbnailDataUrl ? (
               <img src={media.thumbnailDataUrl} alt="" className="topbar-media-art" />
@@ -333,6 +355,8 @@ export const TopBarSurface: React.FC = () => {
         <LowSpacePill />
         {/* "Restart to update" (only while a Lens update is available or ready; docs/RELEASING.md). */}
         <UpdatePill />
+        {/* The search pill; Settings › Dock & Bar › Top Bar › Search can leave it off (Alt+Space still searches). */}
+        {showTopSearch && (
         <div
           className={`topbar-search-well ${searchOpen ? "is-open" : ""}`}
           data-opens="palette"
@@ -396,6 +420,7 @@ export const TopBarSurface: React.FC = () => {
             </button>
           )}
         </div>
+        )}
 
         {config?.tester?.enabled && (
           <TesterBadge onClick={() => invoke("toggle_surface", { label: "testerhub" }).catch(oops("open Tester Hub"))} />
@@ -418,6 +443,7 @@ export const TopBarSurface: React.FC = () => {
               </button>
             )}
 
+            {shows("notifications") && (
             <button
               type="button"
               data-opens="quicksettings"
@@ -429,12 +455,16 @@ export const TopBarSurface: React.FC = () => {
             >
               <Bell size={16} strokeWidth={2.6} />
             </button>
+            )}
 
-            <KeyboardTopBarModule />
+            {shows("keyboard") && <KeyboardTopBarModule />}
+            {shows("battery") && (
             <BatteryTopBarModule
               onClick={() => invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" }).catch(logFail("Top Bar", "open Quick settings"))}
             />
+            )}
 
+            {shows("network") && (
             <button
               type="button"
               data-opens="quicksettings"
@@ -446,7 +476,9 @@ export const TopBarSurface: React.FC = () => {
             >
               <Wifi size={16} strokeWidth={2.6} />
             </button>
+            )}
 
+            {shows("volume") && (
             <button
               type="button"
               data-opens="quicksettings"
@@ -459,6 +491,7 @@ export const TopBarSurface: React.FC = () => {
             >
               <Volume2 size={16} strokeWidth={2.6} />
             </button>
+            )}
 
             <button
               type="button"
@@ -474,17 +507,7 @@ export const TopBarSurface: React.FC = () => {
             </button>
           </div>
 
-          <button
-            type="button"
-              data-opens="quicksettings"
-            className="topbar-clock"
-            onClick={() =>
-              invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" }).catch(oops("open the calendar"))
-            }
-            aria-label={`${dateStr} · ${timeStr}, open calendar and clock`}
-          >
-            {dateStr} · {timeStr}
-          </button>
+          {!clockCentred && clock}
           </>
         )}
       </div>

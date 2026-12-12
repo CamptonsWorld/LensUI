@@ -160,7 +160,7 @@
 }
 
 .topbar.is-search-expanded .topbar-utility-group,
-.topbar.is-search-expanded .topbar-clock {
+.topbar.is-search-expanded .topbar-clock:not(.is-centred) {
   max-width: 0;
   opacity: 0;
   padding: 0;
@@ -440,6 +440,29 @@
   }
 }
 
+/* Small screens with Lens Music in the bar (1280 px and below, e.g. 1920 at 150 %): the player's
+   title slot gives way first, so the player never runs over the desktops strip or squeezes Search
+   shut. Caught by tools/robust/fidelity.mjs (topbar-music-1024). */
+@media (max-width: 1280px) {
+  .topbar-right .lm-mini-topbar .lm-mini-slot { width: 128px; }
+}
+@media (max-width: 1100px) {
+  .topbar-right .lm-mini-topbar .lm-mini-slot { width: 84px; }
+  .topbar-right .lm-mini-topbar .lm-mini-source { display: none; }
+}
+
+/* The clock in the middle of the bar (topBar.clockPosition = "center"), where the media pill sits;
+   with the clock there, what is playing stays in Lens Music's player or the Dock. */
+.topbar-center .topbar-clock.is-centred {
+  font-weight: 600;
+}
+
+/* Keys grow with the bar (src/topbar/items.ts controlSize): 22 px on the 34 px default. */
+.topbar .topbar-util-icon {
+  width: calc(var(--tb-ctl, 22px) + 4px);
+  height: calc(var(--tb-ctl, 22px) + 4px);
+}
+
 /* Click-through halo (src/topbar/clickThrough.ts): while the pointer is over an empty part of
    the bar, clicks go to the app behind it, and the bar turns see-through in a soft circle around
    the pointer to say so. The circle follows the pointer through animatable custom properties;
@@ -449,17 +472,19 @@
 @property --tb-hy { syntax: "<length>"; inherits: true; initial-value: 16px; }
 @property --tb-halo { syntax: "<number>"; inherits: true; initial-value: 0; }
 .topbar[data-halo="on"] {
-  --tb-halo: 0.72;
+  /* Size, strength and edge are the person's (topBar.haloSize / haloStrength / haloEdge, set as
+     --tb-halo-r / -core / -edge-r / -k / -edge by src/topbar/items.ts haloVars). */
+  --tb-halo: var(--tb-halo-k, 0.72);
   transition: border-radius var(--lens-dur-base) var(--lens-ease-out), box-shadow var(--lens-dur-base) var(--lens-ease-out),
     --tb-hx var(--lens-dur-instant) linear, --tb-hy var(--lens-dur-instant) linear, --tb-halo var(--lens-dur-fast) var(--lens-ease-out);
-  -webkit-mask-image: radial-gradient(circle 46px at var(--tb-hx) var(--tb-hy), rgb(0 0 0 / calc(1 - var(--tb-halo))) 0, rgb(0 0 0 / calc(1 - var(--tb-halo))) 18px, #000 46px);
-  mask-image: radial-gradient(circle 46px at var(--tb-hx) var(--tb-hy), rgb(0 0 0 / calc(1 - var(--tb-halo))) 0, rgb(0 0 0 / calc(1 - var(--tb-halo))) 18px, #000 46px);
+  -webkit-mask-image: radial-gradient(circle var(--tb-halo-r, 46px) at var(--tb-hx) var(--tb-hy), rgb(0 0 0 / calc(1 - var(--tb-halo))) 0, rgb(0 0 0 / calc(1 - var(--tb-halo))) var(--tb-halo-core, 18px), #000 var(--tb-halo-r, 46px));
+  mask-image: radial-gradient(circle var(--tb-halo-r, 46px) at var(--tb-hx) var(--tb-hy), rgb(0 0 0 / calc(1 - var(--tb-halo))) 0, rgb(0 0 0 / calc(1 - var(--tb-halo))) var(--tb-halo-core, 18px), #000 var(--tb-halo-r, 46px));
 }
 /* A soft light ring at the edge of the see-through circle, so the halo reads on any wallpaper
    (a hole alone vanished over a dark desktop). Drawn as one more background layer of the bar. */
 .topbar[data-halo="on"] {
   background-image:
-    radial-gradient(circle 34px at var(--tb-hx) var(--tb-hy), transparent 0 15px, rgb(var(--lens-ink) / calc(0.42 * var(--tb-halo))) 20px, rgb(var(--lens-ink) / calc(0.12 * var(--tb-halo))) 26px, transparent 34px),
+    radial-gradient(circle var(--tb-halo-edge-r, 34px) at var(--tb-hx) var(--tb-hy), transparent 0 calc(var(--tb-halo-edge-r, 34px) * 0.44), rgb(var(--lens-ink) / calc(0.42 * var(--tb-halo) * var(--tb-halo-edge, 1))) calc(var(--tb-halo-edge-r, 34px) * 0.59), rgb(var(--lens-ink) / calc(0.12 * var(--tb-halo) * var(--tb-halo-edge, 1))) calc(var(--tb-halo-edge-r, 34px) * 0.76), transparent var(--tb-halo-edge-r, 34px)),
     linear-gradient(
       180deg,
       color-mix(in srgb, var(--lens-pack-elevated, #141418) var(--lens-glass-opacity-pct), transparent) 0%,
@@ -469,3 +494,4 @@
 @media (prefers-reduced-motion: reduce) {
   .topbar[data-halo="on"] { transition: none; }
 }
+

@@ -237,6 +237,7 @@ pub(crate) fn selection_bar_fit(app: AppHandle, seq: u64, width: f64, height: f6
             hover_ms: 0,
             auto_hide_ms: cfg.auto_hide_ms,
             away_px: (cfg.hide_distance_px as f64 * scale).round() as i32,
+            wandered: false,
             hotkeys: hotkey_keys(&cfg),
         });
         BarPlaced { shown: true, above: p.above }

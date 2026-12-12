@@ -18,7 +18,7 @@ In Backdrop Lab (Settings › Appearance › Creator), press Inspire until you l
 
 **Where:** Settings › Appearance › Pause when a window fills the screen
 
-Pause when a window fills the screen stops a moving wallpaper while an app covers it, and Pause on battery saves power when you're unplugged. It always rests while Windows battery saver is on.
+Pause when a window fills the screen stops a moving wallpaper while apps cover it (one big window, or a few side by side), and Pause on battery saves power when you're unplugged. It always rests while Windows battery saver is on or the screen is locked, and after a while without input: 2 minutes on Light, 10 on Balanced, never on Full (Settings › Windows & Keys › Performance). Light also runs it at 15 frames a second at most.
 
 ---
 

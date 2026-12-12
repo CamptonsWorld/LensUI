@@ -344,12 +344,22 @@ const SCENARIOS = [
           await d(`move ${mid().join(" ")}`);
         } else {
           await invoke(bar, "open_surface", { label: "launcher" }).catch(() => {});
+          // On the Light tier (app/perf_tier.rs: Auto picks it on the 4-thread runner) the
+          // Launcher is built on its first open and shows once its page is ready, which took
+          // longer than a fixed 500 ms on the runner (0.7.3 CI). Wait for it to show, then give
+          // it the same 500 ms as before so the click below is past LAUNCHER_SETTLE_MS.
+          const t0 = Date.now();
+          let lw = await d("win Lens Launcher");
+          while (!(lw.found && lw.visible) && Date.now() - t0 < 5000) {
+            await sleep(100);
+            lw = await d("win Lens Launcher");
+          }
           await sleep(500);
           // Click outside the Launcher for real: it is a centred 780x640 window, so the fixed
           // point used above lands on its app grid (it opened an app on the runner and the
           // Launcher closed only when that launch came back in time, B-131).
-          const lw = await d("win Lens Launcher");
-          if (!lw.found || !lw.visible) throw new Error(`other-flyout: the Launcher did not open: ${JSON.stringify(lw)}`);
+          lw = await d("win Lens Launcher");
+          if (!lw.found || !lw.visible) throw new Error(`other-flyout: the Launcher did not open within 5 s: ${JSON.stringify(lw)}`);
           const pt = pointOutside(lw, { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h });
           if (!pt) throw new Error(`other-flyout: no room outside the Launcher to click: ${JSON.stringify(lw)}`);
           await d(`click ${pt.x} ${pt.y}`);

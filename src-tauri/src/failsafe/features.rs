@@ -46,6 +46,7 @@ pub const SWITCHES: &[Switch] = &[
     Switch { id: "ai", label: "Lens AI", paths: &["ai.enabled"] },
     Switch { id: "command", label: "Lens Command", paths: &["command.enabled"] },
     Switch { id: "selectionBar", label: "Magic selection bar", paths: &["selectionBar.enabled"] },
+    Switch { id: "sharedPages", label: "Lens pages share one engine", paths: &["func.sharePages"] },
 ];
 
 static SAFE_MODE: AtomicBool = AtomicBool::new(false);
@@ -206,7 +207,8 @@ mod tests {
     fn doc() -> Value {
         json!({
             "func": { "hideNativeTaskbar": true, "injectedHook": true, "winKeyLauncher": true, "altTabOverview": false,
-                      "dockNumberHotkeys": true, "tilingHotkeys": true, "trayHost": true, "clipboardHistory": true },
+                      "dockNumberHotkeys": true, "tilingHotkeys": true, "trayHost": true, "clipboardHistory": true,
+                      "sharePages": true },
             "windowControls": { "enabled": true, "frameBorderEnabled": true, "order": "yellow-green-red" },
             "tiling": { "enabled": true }, "workspaces": { "enabled": true }, "mcp": { "enabled": true },
             "hotCorners": { "enabled": true }, "altDrag": { "enabled": true }, "appSummon": { "enabled": true },

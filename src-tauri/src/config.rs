@@ -275,6 +275,15 @@ pub struct FuncConfig {
     /// opened (saves WebView2 memory). OFF by default; takes effect after restarting Lens.
     #[serde(default)]
     pub lazy_windows: bool,
+    /// Lens's own pages share renderer processes (`--process-per-site`, app/page_share.rs):
+    /// one renderer for every Lens page instead of one each (about 600 MB less on a PC with
+    /// many Lens windows). ON by default; applies after restarting Lens; Safe Mode turns it off.
+    #[serde(default = "default_true")]
+    pub share_pages: bool,
+    /// How much Lens may use on this PC: "auto" (picked from the PC's memory and processor
+    /// threads), "light", "balanced" or "full" (app/perf_tier.rs). Applies after restarting Lens.
+    #[serde(default = "default_perf_tier")]
+    pub perf_tier: String,
     /// Tap the Win key to open the Lens Launcher. OFF by default.
     #[serde(default)]
     pub win_key_launcher: bool,
@@ -346,6 +355,10 @@ pub struct WindowControlsConfig {
     /// buttons (docs/WINDOW_STYLING.md). On by default.
     #[serde(default = "default_true")]
     pub custom_title_bars: bool,
+}
+
+fn default_perf_tier() -> String {
+    "auto".into()
 }
 
 fn default_true() -> bool {
@@ -434,6 +447,10 @@ pub struct TopBarConfig {
     /// Top Bar, and Quick Settings › "System tray" › Show, which peeks the tray without it.
     #[serde(default)]
     pub show_tray_key: bool,
+    /// The search pill at the right of the Top Bar. ON by default; off leaves the bar without it
+    /// (2026-12-12). Way back: this switch in Settings › Dock & Bar › Top Bar; search itself is
+    /// still Alt+Space and the Dock's search key. A missing field reads as on (struct default).
+    pub show_search: bool,
     /// Retired with the old Dashboard window (2026-12-06): Home lives in Lens Browser's new tab.
     /// Kept, and ignored, so older config files still load.
     pub home_full_screen: bool,
@@ -449,6 +466,29 @@ pub struct TopBarConfig {
     /// so the top and bottom can differ. A theme or colourway never changes it.
     #[serde(default)]
     pub finish: String,
+    /// The see-through ring around the pointer (0.7.3): its radius in CSS px (24..=96).
+    pub halo_size: u32,
+    /// How see-through the middle of the ring is, 30..=100 (percent).
+    pub halo_strength: u32,
+    /// The soft light edge drawn round the ring, so it reads over a dark wallpaper.
+    pub halo_edge: bool,
+    /// How close to the top of the screen (CSS px, 1..=24) the pointer must come to bring a hidden
+    /// bar back. Was a fixed 4 px.
+    pub reveal_zone: u32,
+    /// How far below a shown bar (CSS px, 0..=60) the pointer may wander before the hide delay
+    /// starts. Was a fixed 10 px.
+    pub stay_zone: u32,
+    /// The parts of the bar the person took off (ids in src/topbar/items.ts). Empty = all shown.
+    /// Way back: the same chips in Settings › Dock & Bar › Top Bar (DESIGN.md P12).
+    pub hidden_items: Vec<String>,
+    /// "datetime" (Sat, Dec 12 · 3:13 PM) or "time".
+    pub clock_format: String,
+    /// "auto" (Windows' choice), "12" or "24".
+    pub clock_hours: String,
+    /// "right" (beside Quick settings) or "center" (the middle of the bar).
+    pub clock_position: String,
+    /// The bar's rim: "" wears the Dock's rim (default), or any Dock rim id.
+    pub edge: String,
 }
 
 impl Default for TopBarConfig {
@@ -463,11 +503,22 @@ impl Default for TopBarConfig {
             show_media_controls: true,
             pointer_halo: true,
             show_tray_key: false,
+            show_search: true,
             home_full_screen: false,
             orb_opens_home: false,
             bar_color: String::new(),
             bar_opacity: 100,
             finish: String::new(),
+            halo_size: 46,
+            halo_strength: 72,
+            halo_edge: true,
+            reveal_zone: 4,
+            stay_zone: 10,
+            hidden_items: Vec::new(),
+            clock_format: "datetime".into(),
+            clock_hours: "auto".into(),
+            clock_position: "right".into(),
+            edge: String::new(),
         }
     }
 }
@@ -677,6 +728,8 @@ impl Default for LensConfig {
                 clipboard_history: false,
                 target_monitor: "cursor".into(),
                 lazy_windows: false,
+                share_pages: true,
+                perf_tier: default_perf_tier(),
                 win_key_launcher: false,
                 alt_tab_overview: false,
                 per_monitor_bars: false,
