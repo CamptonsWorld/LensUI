@@ -125,6 +125,34 @@ let guide;
 async function openGuide(q) { guide ??= await import(new URL("./guide.js", import.meta.url).href); guide.open(q); }
 document.getElementById("guide-orb")?.addEventListener("click", () => (guide?.isOpen?.() ? guide.close() : openGuide()));
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-ask]"); if (a) { e.preventDefault(); openGuide(a.dataset.ask); } });
+// The orb steps aside while a button scrolls under it (the dock demo's Next buttons at ~960 px),
+// and comes back once the button has moved on. Checked once a frame at most, only on scroll/resize.
+{
+  const orb = document.getElementById("guide-orb");
+  const PRESS = "button, a.btn, [role=button], [role=tab], input, select";
+  let queued = false;
+  const check = () => {
+    queued = false;
+    if (!orb || guide?.isOpen?.()) return orb?.classList.remove("tucked");
+    // Where the orb sits when it isn't tucked: offset* ignore the tuck's translate, so it doesn't flicker.
+    const o = { left: orb.offsetLeft, top: orb.offsetTop, right: orb.offsetLeft + orb.offsetWidth, bottom: orb.offsetTop + orb.offsetHeight, width: orb.offsetWidth, height: orb.offsetHeight };
+    const pad = 6, hit = (b) => b.width && b.height && o.left - pad < b.right && b.left < o.right + pad && o.top - pad < b.bottom && b.top < o.bottom + pad;
+    let under = false;
+    for (const x of [o.left, o.left + o.width / 2, o.right]) for (const y of [o.top, o.top + o.height / 2, o.bottom]) {
+      for (const el of document.elementsFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1))) {
+        if (orb.contains(el)) continue;
+        const b = el.closest(PRESS);
+        if (b && !orb.contains(b) && hit(b.getBoundingClientRect())) { under = true; break; }
+      }
+      if (under) break;
+    }
+    orb.classList.toggle("tucked", under);
+  };
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(check); } };
+  addEventListener("scroll", soon, { passive: true });
+  addEventListener("resize", soon);
+  soon();
+}
 addEventListener("keydown", (e) => {
   if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement?.tagName ?? "") && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openGuide(); }
 });

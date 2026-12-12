@@ -600,7 +600,7 @@ bun run tauri dev</code></pre>
   <div class="inner">
     <div class="head"><h2 id="in-h">Installing on Windows</h2><p>The first time you run the installer, Windows may show a blue “Windows protected your PC” screen. Two clicks and it carries on.</p></div>
     ${smartscreenSteps(release?.file)}
-    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. We're signing Lens through Microsoft's Azure Artifact Signing, so this screen should show up less as more people install it.</p>
+    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. The installer isn't code-signed yet. Updates are signed, and Lens checks each one before it installs it.</p>
     <div class="in-check">
       <h3>Check your download <span class="fine">(optional)</span></h3>
       ${release?.sha ? `<p>The SHA-256 of <code>${esc(release.file)}</code> (${esc(release.tag)}):</p>
@@ -612,7 +612,7 @@ bun run tauri dev</code></pre>
 </section>
 <section id="releases" class="sec tight" aria-labelledby="rel-h">
   <div class="inner split">
-    <div><h2 id="rel-h">Releases</h2><p class="muted">Signed builds will appear on GitHub, with an updater that checks Lens's signing key.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
+    <div><h2 id="rel-h">Releases</h2><p class="muted">Every version is on GitHub. The installer isn't code-signed yet; updates are signed, and Lens checks each one before it installs it.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
     <div><p class="label">Recent changes</p><ul class="search-results">${log.slice(0, 8).map(([h, d, s]) => `<li><a href="${REPO}/commit/${h}">${esc(s.replace(/\s*\(#?\d+\)$/, ""))}<span>${esc(d)} · ${h}</span></a></li>`).join("")}</ul></div>
   </div>
 </section>
