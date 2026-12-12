@@ -89,6 +89,11 @@ pub(crate) fn wait(app: &AppHandle) {
         std::thread::sleep(Duration::from_millis(150));
     }
     HOLD.store(false, Ordering::SeqCst);
+    // The setup sat above the Windows taskbar (commands::surfaces::fit_setup_to_screen); opened
+    // again later from Settings it is an ordinary window.
+    if let Some(w) = app.get_webview_window(LABEL) {
+        let _ = w.set_always_on_top(false);
+    }
 }
 
 #[cfg(test)]

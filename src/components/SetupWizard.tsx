@@ -57,6 +57,7 @@ import {
   describeChoices,
   compareVersions,
   extrasFor,
+  startingExtras,
   looksFor,
   markSeen,
   SETUP_COLOURWAYS,
@@ -213,6 +214,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   // to undo in Settings). Widgets start off: the person turns them on here if they want them.
   const [choices, setChoices] = useState<SetupChoices>(() => ({
     ...NO_CHOICES,
+    // Hide the Windows taskbar is Lens's default: a first setup shows it ticked (flow.ts ON_BY_DEFAULT).
+    extras: startingExtras(reason, baseRef.current),
     pinStore: firstEver && !storeAlreadyPinned ? true : undefined,
     // The desktop row starts off (ORION, Dec 10): the preview shows what it would tidy if you turn it on.
   }));

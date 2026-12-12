@@ -10,6 +10,7 @@ import {
   EXTRAS,
   STORE_PIN,
   extrasFor,
+  startingExtras,
   looksFor,
   markSeen,
   NO_CHOICES,
@@ -158,6 +159,19 @@ describe("pages", () => {
     expect(light.length + dark.length).toBe(FEATURED_LOOKS.length);
     expect(light).toContain("alabaster-daylight");
     expect(dark).toContain("obsidian");
+  });
+
+  test("a first setup shows Hide the Windows taskbar ticked, so the default is a choice", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false };
+    expect(extrasFor("first", "", fresh).map((e) => e.id)).toContain("hideNativeTaskbar");
+    expect(startingExtras("first", fresh)).toEqual({ hideNativeTaskbar: true });
+    // Unticked there, Finish keeps the taskbar.
+    expect(applyChoices(fresh, { ...NO_CHOICES, extras: { hideNativeTaskbar: false } }, "0.7.3").func.hideNativeTaskbar).toBe(false);
+    // Set up before, or on after an update: not offered again, nothing starts ticked.
+    const done = { ...sampleConfig(), onboardingCompleted: true };
+    expect(extrasFor("first", "", done).map((e) => e.id)).not.toContain("hideNativeTaskbar");
+    expect(startingExtras("first", done)).toEqual({});
+    expect(startingExtras("update", fresh)).toEqual({});
   });
 
   test("an update offers only extras added since the last setup, and never ones already on", () => {

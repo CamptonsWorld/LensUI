@@ -103,7 +103,10 @@ time: choose **More info**, then **Run anyway**.
   untick it there or turn it off in Settings › Lens Magic › Selection bar.
 - **Layout Undo works again.** Undo after picking a desktop layout puts the one before back.
 - **New users' Settings open in Simple**, as setup promises, not in Advanced.
-- **First-run setup no longer goes under the Windows taskbar**; it fits the space above it.
+- **First-run setup fills the whole screen, taskbar included.** It sits above the Windows taskbar
+  until you finish, so its Back and Next stay in view and nothing of Windows shows round it.
+- **Hide the Windows taskbar is a choice in first-run setup.** It shows on the Choose page, ticked;
+  untick it to keep the taskbar. Change it later in Settings › Dock & Bar.
 - **The Windows-style Dock's music player no longer covers the apps** beside it.
 - **Lens Browser's tab count matches the list** in the side panel.
 - **Uninstalling asks Lens to quit first.** The uninstaller used to end Lens by force; now Lens
