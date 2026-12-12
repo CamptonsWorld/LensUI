@@ -92,6 +92,11 @@ time: choose **More info**, then **Run anyway**.
 - **Lens Browser's tab count matches the list** in the side panel.
 - **Uninstalling asks Lens to quit first.** The uninstaller used to end Lens by force; now Lens
   quits by itself and is only ended if it doesn't.
+- **Installing a second Lens leaves the running one alone.** Installing to another folder while
+  Lens runs no longer brings the Windows taskbar back under it, and uninstalling that copy no
+  longer ends the running Lens or undoes its changes.
+- **Starting a second Lens says so.** Opening a Lens from another folder while one runs used to
+  do nothing visible; it now asks to close the running Lens and start the new one.
 - **"Delete the application data" leaves nothing behind.** It now also removes Lens's helper
   folder in Local AppData, its temporary files, the tools it downloaded and its registry key.
 - **Removing the .msi install gives Windows back.** It used to leave the taskbar, Start with
