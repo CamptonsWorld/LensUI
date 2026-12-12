@@ -9,7 +9,13 @@ const W = globalThis as any;
 // The app's default window-button order (Yellow · Green · Red); the harness mock predates it.
 {
   const c = W.__lensConfig?.();
-  if (c?.windowControls) { c.windowControls.order = "yellow-green-red"; W.__lensSetConfig(c); }
+  if (c) {
+    if (c.windowControls) c.windowControls.order = "yellow-green-red";
+    // The demo desk passes magic=0 in its frame addresses; the mock reads any magic value as the
+    // tester setup, which put a "TEST BUILD" badge on the website's Top Bar. The site is not a test build.
+    if (c.tester) c.tester.enabled = false;
+    W.__lensSetConfig(c);
+  }
 }
 const TO_PAGE = new Set(["open_surface", "toggle_surface", "close_surface", "hide_surface", "open_quicksettings_tab_cmd", "show_command_cmd", "launch_app_cmd", "focus_window_cmd", "window_action_cmd", "browser_open", "apps_open_cmd", "open_core_app_cmd", "coreapp_open"]);
 export const calls: string[] = [];
