@@ -8,7 +8,7 @@
     <a href="https://github.com/CamptonsWorld/LensUI/actions/workflows/build.yml"><img src="https://github.com/CamptonsWorld/LensUI/actions/workflows/build.yml/badge.svg" alt="build status" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-09090b?style=flat-square" alt="MIT license" /></a>
   </p>
-  <p><a href="https://camptonsworld.github.io/LensUI/">Website</a> · <a href="https://camptonsworld.github.io/LensUI/#stage">Try it in your browser</a> · <a href="./docs/guide-for-users/README.md">User guide</a> · <a href="./docs/MASTERPLAN.md">Plan</a></p>
+  <p><a href="https://lensdesktop.com/">Website</a> · <a href="https://lensdesktop.com/#stage">Try it in your browser</a> · <a href="./docs/guide-for-users/README.md">User guide</a> · <a href="./docs/MASTERPLAN.md">Plan</a></p>
 </div>
 
 <p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
@@ -23,7 +23,7 @@ Lens is the everything desktop for Windows 10 and 11: macOS's docks, Linux's the
 
 <p align="center"><img src="./docs/media/showcase/settings-dock.webp" alt="Settings, Dock and Bar: four quick looks, then every Dock style as a raised key" width="49%"> <img src="./docs/media/showcase/browser-layout-sidebar.webp" alt="Lens Browser in the Sidebar layout: address, keys and tabs in the pane, the page in a frame" width="49%"></p>
 
-Built with [Tauri 2](https://tauri.app) (Rust and Win32) and React. Try the dock and themes on the [website](https://camptonsworld.github.io/LensUI/).
+Built with [Tauri 2](https://tauri.app) (Rust and Win32) and React. Try the dock and themes on the [website](https://lensdesktop.com/).
 
 ## Feature tour
 
@@ -212,12 +212,12 @@ The first build compiles about 530 packages and takes 10 to 30 minutes. The last
 
 For development, `bun install` then `bun run tauri dev`, or double-click `Launch-Lens-UI.bat`.
 
-After the first launch, open Settings and press **Run self-test**. If anything looks wrong, send it from Settings › Help & Feedback, or use the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html), which also shows what's being fixed. Testers: Settings › Help & Feedback has today's checklist and a one-click report.
+After the first launch, open Settings and press **Run self-test**. If anything looks wrong, send it from Settings › Help & Feedback, or use the [feedback page](https://lensdesktop.com/feedback.html), which also shows what's being fixed. Testers: Settings › Help & Feedback has today's checklist and a one-click report.
 
 ## Documentation
 
 - [User guide](./docs/guide-for-users/README.md): short how-tos for every area, generated from Lens's own settings.
-- [Website](https://camptonsworld.github.io/LensUI/): the real dock with super search, a guided tour, live themes, Ask Lens and the open-source apps.
+- [Website](https://lensdesktop.com/): the real dock with super search, a guided tour, live themes, Ask Lens and the open-source apps.
 - Reference: [Dock styles](./docs/DOCK_STYLES.md) · [Window styling](./docs/WINDOW_STYLING.md) · [Productivity](./docs/PRODUCTIVITY.md) · [Backdrop Lab](./docs/BACKDROP_LAB.md) · [Pointers](./docs/CURSORS.md) · [AI](./docs/AI.md) · [Command](./docs/COMMAND.md) · [Shelf](./docs/SHELF.md) · [Browser bridge](./docs/BROWSER_BRIDGE.md) · [Transcription](./docs/TRANSCRIPTION.md) · [MCP](./docs/MCP.md) · [Plugins](./docs/PLUGINS.md)
 - Project: [Master plan](./docs/MASTERPLAN.md) · [Roadmap](./docs/ROADMAP.md) · [Design system](./DESIGN.md) · [Releasing](./docs/RELEASING.md) · [Tester Hub](./docs/TESTER_HUB.md) · [Media](./docs/media/README.md)
 

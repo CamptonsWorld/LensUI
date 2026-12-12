@@ -4,8 +4,8 @@ contact_links:
     url: https://github.com/CamptonsWorld/LensUI/blob/main/SECURITY.md
     about: Please don't open a public issue for security problems. SECURITY.md says how to reach us.
   - name: Lens docs and the guide
-    url: https://camptonsworld.github.io/LensUI/docs/
+    url: https://lensdesktop.com/docs/
     about: Answers to common questions, step by step.
   - name: See what's being fixed
-    url: https://camptonsworld.github.io/LensUI/feedback.html#board
+    url: https://lensdesktop.com/feedback.html#board
     about: The bugs being fixed now, the next fix round and the most-wanted ideas, updated every day.

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for telling us how Lens feels to use. Every note is read, and it shapes what gets fixed next. You can also send this from **Settings › Help & Feedback** in Lens, or from the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html).
+        Thanks for telling us how Lens feels to use. Every note is read, and it shapes what gets fixed next. You can also send this from **Settings › Help & Feedback** in Lens, or from the [feedback page](https://lensdesktop.com/feedback.html).
   - type: dropdown
     id: area
     attributes:

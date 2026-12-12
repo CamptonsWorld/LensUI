@@ -4,7 +4,7 @@
 import { esc } from "./markdown.mjs";
 
 export const REPO = "https://github.com/CamptonsWorld/LensUI";
-export const SITE_URL = "https://camptonsworld.github.io/LensUI/";
+export const SITE_URL = "https://lensdesktop.com/";
 /** The Forum and Chat pages (content/community.mjs) are off the site for now (ORION, 2026-12-10).
  *  LENS_SITE_COMMUNITY=1 builds them and puts them back in the header. */
 export const SITE_COMMUNITY = process.env.LENS_SITE_COMMUNITY === "1";

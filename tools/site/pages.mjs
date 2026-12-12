@@ -187,7 +187,7 @@ export function home(o) {
   // A stage reserves its room before its frames load (no layout shift).
   return homeHtml(o).replace(/data-w="(\d+)" data-h="(\d+)"/g, (m, w, h) => `${m} style="aspect-ratio:${w}/${h}"`);
 }
-function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = null, dockStyles = [], dockFinishes = { families: [], finishes: [], edges: [] } }) {
+function homeHtml({ version = "", visionHref, apps = {}, catalog = [], packs = [], stars = null, dockStyles = [], dockFinishes = { families: [], finishes: [], edges: [] } }) {
   void packs;
   const PAUSE = `<button type="button" class="sb-btn x-pause" data-xpause aria-pressed="false"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><span class="sr">Pause</span></button>`;
   // The caption strip under each exhibit: a solid matte bar, the step's label and one clear sentence.
@@ -203,7 +203,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
       <a class="btn ghost hero-gh" href="${REPO}">${GH}<span>View on GitHub</span>${stars != null ? `<span class="stars" aria-label="${stars} stars">★ ${fmtStars(stars)}</span>` : ""}</a>
     </div>
     <p class="dl-more" aria-label="Other ways to install"><a href="${REPO}/releases">Installer .exe &amp; .msi</a><a href="download.html#platforms">Build from source</a></p>
-    <p class="dl-fine">Windows 10 &amp; 11 · free and open source · <a href="download.html#platforms">winget, .zip, macOS and Linux are coming</a></p>
+    <p class="dl-fine">${version ? `<b class="beta-chip">Beta ${esc(version)}</b> · ` : ""}Windows 10 &amp; 11 · free and open source · <a href="download.html#platforms">winget, .zip, macOS and Linux are coming</a></p>
   </div>
   ${HERO_DESK ? `<div class="stage-wrap">
     <div class="stage" id="stage">
@@ -563,12 +563,55 @@ export const smartscreenSteps = (file = "Lens.UI_x64-setup.exe") => `<ol class="
     <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p class="ss-meta">App: ${esc(file)}<br>Publisher: Campton Wilkins</p><div class="ss-btns"><span class="ss-b ss-hit">Run anyway</span><span class="ss-b">Don't run</span></div></div></li>
 </ol>`;
 
-export function download({ log, stars = null, release = null }) {
+/** What a tester should know before installing. Each entry drops off the page by itself once the
+ *  release on offer reaches `until` (the version that fixes it); no `until` = stays until removed here. */
+export const KNOWN_ISSUES = [
+  { until: "0.7.3", t: "Send in Help & Feedback doesn't go through", d: `Use the <a href="feedback.html">feedback page</a> on this site instead. Fixed in 0.7.3.` },
+  { until: "0.7.3", t: "The selection bar fades too fast", d: "The Copy and Ask Lens bar over selected text goes away after about two seconds. Fixed in 0.7.3." },
+  { t: "Lens Browser is not a full browser yet", d: "No private window, no extensions and no second window. Keep your usual browser next to it." },
+  { t: "Updating closes Lens", d: "The installer closes Lens to update it, so save your work first." },
+];
+const verNum = (v) => String(v ?? "").replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+const verLt = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0); return false; };
+export const knownIssues = (version) => KNOWN_ISSUES.filter((k) => !k.until || !version || verLt(version, k.until));
+const fmtMB = (bytes) => (bytes ? `${Math.round(bytes / 1048576)} MB` : "");
+
+export function download({ log, stars = null, release = null, version = "" }) {
+  const ver = (release?.tag ?? version ?? "").replace(/^v/, "");
+  const issues = knownIssues(ver);
+  const exeHref = `href="${release?.fileUrl ?? `${REPO}/releases/latest`}"${release?.fileUrl ? " download" : ""}`;
   return `
 <section class="hero dl-hero" aria-labelledby="dl-h">
   <div class="inner">
     <h1 id="dl-h">Get the <span class="lens-rainbow">everything</span> desktop.</h1>
-    <p class="lede">Lens is a shell for Windows 10 and 11. It's in beta. Starting with 0.3.0, download the installer from GitHub Releases, or build it from source in a few minutes.</p>
+    <p class="lede">Lens is a desktop for Windows 10 and 11. It's free, open source and in beta. One installer, and nothing else to set up first.</p>
+    <div class="actions dl-get" id="get">
+      <a class="btn primary hero-dl dl-main" data-dl ${exeHref}>${OS_ICON.windows}<span class="lbl">Download for Windows</span></a>
+    </div>
+    <p class="dl-fine">${ver ? `<b class="beta-chip">Beta ${esc(ver)}</b> · ` : ""}${release ? `<code>${esc(release.file)}</code>${release.size ? ` · ${fmtMB(release.size)}` : ""} · ` : ""}Windows 10 (1809 or newer) or 11, 64-bit</p>
+    <ol class="dl-steps" aria-label="How to install">
+      <li><b>Download</b><span>Press the button. The installer saves to your Downloads folder.</span></li>
+      <li><b>Open it</b><span>Double-click the file. If Windows shows a blue screen first, choose More info, then Run anyway. <a href="#install">See the two clicks</a>.</span></li>
+      <li><b>Follow setup</b><span>Lens installs for your account only, with no administrator prompt, then walks you through setup. You can skip any step.</span></li>
+    </ol>
+  </div>
+</section>
+<section id="need" class="sec tight" aria-labelledby="need-h">
+  <div class="inner dl-two">
+    <div class="dl-card">
+      <h2 id="need-h">What your PC needs</h2>
+      <ul class="dl-list">
+        <li><b>Windows 10 (1809 or newer) or Windows 11</b>, 64-bit. A fresh install of either works.</li>
+        <li><b>Nothing else to install.</b> Rust, Bun and Git are only for people who build Lens from its source code.</li>
+        <li><b>WebView2</b>, the Microsoft part Lens draws with, is built into Windows 11 and is on almost every Windows 10 PC. If yours doesn't have it, the installer fetches it from Microsoft, so stay online while it runs.</li>
+        <li><b>A way back.</b> Lens runs on top of Windows. Remove all Lens changes is one button, and you can uninstall Lens like any app.</li>
+      </ul>
+    </div>
+    <div class="dl-card" id="known">
+      <h2>Known issues${ver ? ` in ${esc(ver)}` : ""}</h2>
+      <ul class="dl-list">${issues.map((k) => `<li><b>${esc(k.t)}.</b> ${k.d}</li>`).join("")}</ul>
+      <p class="fine">Lens is in beta. Found something else? <a href="feedback.html">Tell us</a>.</p>
+    </div>
   </div>
 </section>
 <section id="platforms" class="sec tight" aria-labelledby="pl-h">
@@ -577,13 +620,16 @@ export function download({ log, stars = null, release = null }) {
     <div class="platforms">
       <article class="plat on">
         <div class="plat-h">${OS_ICON.windows}<h3>Windows 10 &amp; 11</h3><span class="tag ok">Beta</span></div>
-        <p>Windows 10 (1809 or newer) or 11. <a class="btn small" href="${release?.url ?? `${REPO}/releases`}">${release ? `Get ${esc(release.tag)} on GitHub` : "Installer on GitHub Releases"}</a> Windows may ask once before it runs: <a href="#install">see how to install</a>. Updates are signed.</p>
-        <p>To build from source you need <a href="https://www.rust-lang.org/tools/install">Rust</a> and <a href="https://bun.sh">Bun</a>.</p>
+        <p>Windows 10 (1809 or newer) or 11. <a class="btn small" ${exeHref}>${release ? `Download ${esc(release.tag)}` : "Download the installer"}</a> Windows may ask once before it runs: <a href="#install">see how to install</a>. Updates are signed.</p>
+        <p class="fine">Other files, such as the .msi, are on <a href="${release?.url ?? `${REPO}/releases`}">GitHub Releases</a>. A winget package comes later.</p>
+        <details class="dl-src"><summary>Build it from source (for developers)</summary>
+        <p>Only for changing Lens yourself. You need <a href="https://www.rust-lang.org/tools/install">Rust</a> and <a href="https://bun.sh">Bun</a>.</p>
         <pre><code>git clone ${REPO.toLowerCase()}
 cd lensui
 bun install
 bun run tauri dev</code></pre>
-        <p class="fine">Or double-click <code>Build-Lens-UI.bat</code> for a standalone build. If anything looks wrong, run <code>Restore-Windows-Taskbar.bat</code>. A winget package comes later.</p>
+        <p class="fine">Or double-click <code>Build-Lens-UI.bat</code> for a standalone build. If anything looks wrong, run <code>Restore-Windows-Taskbar.bat</code>.</p>
+        </details>
       </article>
       <article class="plat">
         <div class="plat-h">${OS_ICON.mac}<h3>macOS</h3><span class="tag">On the roadmap</span></div>
@@ -609,13 +655,14 @@ bun run tauri dev</code></pre>
     <div class="head"><h2 id="in-h">Installing on Windows</h2><p>The first time you run the installer, Windows may show a blue “Windows protected your PC” screen. Two clicks and it carries on.</p></div>
     ${smartscreenSteps(release?.file)}
     <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. The installer is code-signed through Microsoft's Artifact Signing, so the screen names its publisher, and it should show up less as more people install Lens. Updates are signed too, and Lens checks each one before it installs it.</p>
-    <div class="in-check">
-      <h3>Check your download <span class="fine">(optional)</span></h3>
+    <details class="in-check">
+      <summary><h3>Check your download <span class="fine">(optional)</span></h3></summary>
+      <p>You don't need this to install Lens. Windows checks the installer's signature by itself when you open it.</p>
       ${release?.sha ? `<p>The SHA-256 of <code>${esc(release.file)}</code> (${esc(release.tag)}):</p>
       <div class="in-hash"><code id="in-sha">${release.sha}</code><button type="button" class="btn small" data-copy="#in-sha">Copy</button></div>
       <p>In PowerShell, in the folder you saved it to, run <code>Get-FileHash .\\${esc(release.file)}</code>. The Hash it prints should match, ignoring upper and lower case.${release.sums ? ` Every file's checksum is in <a href="${release.sums}">SHA256SUMS.txt</a>.` : ""}</p>`
       : `<p>Each release lists a SHA-256 checksum for every file in <code>SHA256SUMS.txt</code>, next to the installer on <a href="${REPO}/releases">GitHub Releases</a>. In PowerShell, run <code>Get-FileHash</code> on the installer and compare the two, ignoring upper and lower case.</p>`}
-    </div>
+    </details>
   </div>
 </section>
 <section id="releases" class="sec tight" aria-labelledby="rel-h">
