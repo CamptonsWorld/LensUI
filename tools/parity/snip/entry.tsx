@@ -157,6 +157,25 @@ const Gallery: React.FC = () => {
     setD(drawn);
     // ?img=…: the website's Magic snip demo hands over exactly what was under the selection, so the
     // studio opens on that grab (not on the sample desktop).
+    // ?desk=…: a picture of a real Lens desktop (1280 × 800) stands in for the sample one, so the scenes
+    // show Lens Snip over Lens itself. win = the window on it (x,y,w,h), sel = the part snipped.
+    const desk = p.get("desk");
+    if (desk) {
+      const nums = (k: string, d: number[]) => { const v = (p.get(k) || "").split(",").map(Number); return v.length === 4 && v.every(Number.isFinite) ? v : d; };
+      const [wx, wy, ww, wh] = nums("win", [60, 60, 860, 600]);
+      const [sx, sy, sw, sh] = nums("sel", [wx + 240, wy + 120, 420, 250]);
+      const img = new Image();
+      img.onload = () => {
+        cropDataUrl(img.src, { x: 0, y: 0, w: VW, h: VH }).then((frame) => {
+          setD({ ...drawn, frame, win1: { x: wx, y: wy, w: ww, h: wh }, win2: { x: wx, y: wy, w: ww, h: wh } });
+          cropDataUrl(frame, { x: sx, y: sy, w: sw, h: sh }).then((png) =>
+            setSnip({ id: "snip-desk", w: sw, h: sh, png, screenRect: { x: sx, y: sy, w: sw, h: sh }, sourceApp: "Lens Browser", sourceTitle: p.get("title") || "Lens Browser" })
+          );
+        });
+      };
+      img.src = desk;
+      return;
+    }
     const grab = p.get("img");
     if (grab) {
       const img = new Image();
@@ -224,6 +243,20 @@ const Gallery: React.FC = () => {
   const desktop = (children?: React.ReactNode) => (
     <div style={{ position: "fixed", inset: 0, background: `url(${d.frame}) 0 0 / ${VW}px ${VH}px` }}>{children}</div>
   );
+
+  if (p.get("desk")) {
+    // Over a real Lens desktop: the snip is whatever was selected there, so nothing about the sample
+    // page (its words, what to hide) applies. A box, an arrow and a step mark show the marking tools.
+    const r = snip.screenRect!;
+    const none: Analysis = { ocr: { language: "en-US", text: "", lines: [] }, suggestions: [], error: null };
+    let h: History = empty();
+    h = reduce(h, { type: "add", shape: { id: "d1", kind: "box", rect: { x: r.w * 0.03, y: r.h * 0.51, w: r.w * 0.6, h: r.h * 0.17 }, color: "#ef4444", width: 4 } });
+    h = reduce(h, { type: "add", shape: { id: "d2", kind: "arrow", x1: r.w * 0.88, y1: r.h * 0.22, x2: r.w * 0.65, y2: r.h * 0.52, color: "#ef4444", width: 4 } });
+    h = reduce(h, { type: "add", shape: { id: "d3", kind: "step", x: r.w * 0.03, y: r.h * 0.51, n: 0, color: "#3b82f6" } });
+    const marked = scene !== "studio-plain";
+    if (scene === "select") return <Select session={{ ...session, sourceApp: "Lens Browser", windows: [{ hwnd: 1, rect: d.win1, title: "Lens Browser", app: "Lens", exe: "C:\\x\\lens.exe" }] }} initialMode="region" delay={0} onDelay={() => {}} cursor={false} onCursor={() => {}} onDone={() => {}} onCancel={() => {}} demo={{ rect: r, pointer: { x: Math.round(r.x + r.w * 0.3), y: Math.round(r.y + r.h * 0.47) } }} />;
+    return desktop(<div className="snip-root"><Studio {...base} analysis={none} settings={{ ...DEFAULT_SNIP_SETTINGS, ...(scene === "studio-frame" ? { beautify: "vivid" as const } : {}) }} demo={{ history: marked ? h : empty(), focus: scene === "studio-frame" ? 1 : 0, ...(scene === "studio-frame" ? { toast: "Copied to the clipboard" } : {}) }} /></div>);
+  }
 
   switch (scene) {
     case "select":

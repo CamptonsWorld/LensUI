@@ -47,9 +47,9 @@ function body(app, w) {
   if (app === "Lens Browser") {
     return `<div class="mw-tabs"><span class="mw-url" data-type="url">lens.desktop</span></div>
       <div class="mw-scroll"><article class="mw-page">
-        <div class="mw-hero"><b>Lens</b><span>the everything desktop</span></div>
+        <div class="mw-hero"><b>Lens</b><span>the everything open-source desktop</span></div>
         <p class="mw-h">Your desktop, your way.</p>
-        <p>Themes, a Magic Dock, Lens Browser and a phone remote, all in one calm desktop.</p>
+        <p>Themes, a Magic Dock, Lens Browser and a phone remote, in one free app.</p>
         <i class="ln" style="width:92%"></i><i class="ln" style="width:84%"></i><i class="ln" style="width:88%"></i>
         <div class="mw-cards"><span></span><span></span><span></span></div>
         <i class="ln" style="width:90%"></i><i class="ln" style="width:76%"></i><i class="ln" style="width:86%"></i><i class="ln" style="width:60%"></i>

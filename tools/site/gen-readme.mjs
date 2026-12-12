@@ -34,7 +34,7 @@ const readme = `<!-- The feature tour below is generated from tools/site/content
 <div align="center">
   <picture><source srcset="./docs/brand/lens-logo-anim.webp" media="(prefers-reduced-motion: no-preference)"><img src="./docs/brand/lens-logo.svg" alt="Lens logo: a silver lens holding a rainbow nebula" width="112" /></picture>
   <h1>Lens</h1>
-  <p><strong>The everything desktop.</strong> An open-source desktop where look, apps and AI finally work as one.</p>
+  <p><strong>The everything open-source desktop.</strong> A Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11.</p>
   <p>
     <a href="${REPO}/actions/workflows/build.yml"><img src="${REPO}/actions/workflows/build.yml/badge.svg" alt="build status" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-09090b?style=flat-square" alt="MIT license" /></a>
@@ -50,7 +50,7 @@ const readme = `<!-- The feature tour below is generated from tools/site/content
 
 ## What Lens is
 
-Lens is the everything desktop for Windows 10 and 11: macOS's docks, Linux's theming, a launcher like Raycast and AI that helps wherever you are, rebuilt as one open-source app. That means a dock with real magnification, theme packs that restyle every surface (including other apps' window frames), a launcher that understands plain requests, and **Lens Magic**: helpful AI woven through the whole desktop, with the model you choose (Claude, OpenAI, Gemini, a local model and more), local by default, and free of telemetry. It sits on top of Windows Explorer instead of patching it: features stay off until you turn them on, and every change undoes.
+Lens is the everything open-source desktop for Windows 10 and 11. It swaps the taskbar for a Dock, adds a Top Bar, a launcher that takes plain requests, Lens Browser, Lens Music and theme packs that restyle every surface (including other apps' window frames). **Lens Magic** puts the AI you pick (Claude, OpenAI, Gemini, a local model and more) in the Dock, the launcher and the browser. It runs on this PC by default and sends no telemetry. It sits on top of Windows Explorer instead of patching it: features stay off until you turn them on, and every change undoes.
 
 <p align="center"><img src="./docs/media/showcase/settings-dock.webp" alt="Settings, Dock and Bar: four quick looks, then every Dock style as a raised key" width="49%"> <img src="./docs/media/showcase/browser-layout-sidebar.webp" alt="Lens Browser in the Sidebar layout: address, keys and tabs in the pane, the page in a frame" width="49%"></p>
 

@@ -89,6 +89,9 @@ export function writeIcons(root, out) {
   }
   for (const [id, svg] of Object.entries(ORIGINAL)) { writeFileSync(join(out, `${id}.svg`), svg); ids.push(id); }
   // Lens's own apps, from the app's own icon module; Lens Browser is the one that wears the Lens logo.
-  for (const id of [...LENS_APP_IDS, "browser"]) { writeFileSync(join(out, `lens-${id}.svg`), lensAppIconSvg(id)); ids.push(`lens-${id}`); }
+  // Mock-up (ORION 2026-12-12: "thicker icons like the settings button"): the same glyphs drawn larger
+  // and heavier on the tile, so at Dock size they carry the weight of the Dock's own Settings button.
+  const bold = (svg) => svg.replace("translate(12.5 12.5) scale(1.625)", "translate(8 8) scale(2)").replace(/stroke-width='2\.5'/, "stroke-width='2.9'");
+  for (const id of [...LENS_APP_IDS, "browser"]) { writeFileSync(join(out, `lens-${id}.svg`), id === "browser" ? lensAppIconSvg(id) : bold(lensAppIconSvg(id))); ids.push(`lens-${id}`); }
   return ids;
 }

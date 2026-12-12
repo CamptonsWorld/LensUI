@@ -265,7 +265,7 @@ describe("B-142: Lens Music's artwork tint feeds the tokens, never bypasses them
 
   test("Now Playing and Immersive write the scoped tokens on their roots", () => {
     const np = read("src/music/NowPlaying.tsx");
-    expect(np).toContain("const accentVars = useScopedAccent(tintLook(tint, heroBgs, \"dark\"), tintInk(tint));");
+    expect(np).toContain("const accentVars = useScopedAccent(tintLook(tint, heroBgs, light ? \"light\" : \"dark\"), tintInk(tint));");
     expect(np).toContain("accentVars={immAccentVars}");
     expect(read("src/music/Immersive.tsx")).toContain("...(p.accentVars ?? {}),");
   });

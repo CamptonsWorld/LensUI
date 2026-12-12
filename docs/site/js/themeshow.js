@@ -4,7 +4,9 @@
 // Backdrop Lab wallpaper on the lab's desk.
 import { reducedMotion } from "./site.js";
 import { getPacks } from "./desk.js";
-import { SCENES, SCENE_BASE_CSS, sceneHTML } from "./themescenes.js";
+import { SCENES as ALL_SCENES, SCENE_BASE_CSS, sceneHTML } from "./themescenes.js";
+// Frost Glass is the front card: the look that shows the most of what a theme changes.
+const SCENES = [...ALL_SCENES.filter((s) => s.id === "frost-glass"), ...ALL_SCENES.filter((s) => s.id !== "frost-glass")];
 import { makeLive, LIVE_CSS } from "./themelive.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

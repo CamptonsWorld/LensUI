@@ -22,7 +22,7 @@ export const getPacks = () => (packsP ??= fetch(new URL("data/packs.json", SITE)
 export const APPS = {
   browser: { name: "Lens Browser", icon: "lens-browser", src: "browser.html?site=1&scene=home", w: 860, h: 600, marker: ".lb-root" },
   notes: { name: "Notes", icon: "lens-notes", src: "coreapps.html?app=notes", w: 600, h: 560, marker: ".ca-app-notes" },
-  music: { name: "Lens Music", icon: "lens-music", src: "music.html?scene=np-expanded", w: 820, h: 520, marker: ".lm-np" },
+  music: { name: "Lens Music", icon: "lens-music", src: "music.html?scene=np-expanded&art=0&bg=theme", w: 820, h: 520, marker: ".lm-np" },
   monitor: { name: "Monitor", icon: "lens-monitor", src: "coreapps.html?app=monitor", w: 720, h: 500, marker: ".ca-app-monitor" },
   timer: { name: "Timer", icon: "lens-timer", src: "coreapps.html?app=timer", w: 420, h: 500, marker: ".ca-app-timer" },
   cleaner: { name: "Lens Cleaner", icon: "lens-cleaner", src: "cleaner.html?scene=cleanup", w: 860, h: 560, marker: ".cl-app" },
@@ -47,6 +47,8 @@ const OVER = {
 export const OVERS = OVER;
 export const appUrl = (src, preset) => new URL(`live/app/${src}${src.includes("?") ? "&" : "?"}preset=${encodeURIComponent(preset || "obsidian")}`, SITE).href;
 const TOP_H = 34;        // the real top bar's height (config.topBar.height)
+/** The smallest scale a desk is drawn at on a desktop-width page (below it, text in the windows gets too small). */
+const MIN_K = 0.62;
 const DOCK_H = 132;      // the dock frame's resting height: the dock, its lift and tooltips
 const WORK_BOTTOM = 112; // windows tile above the dock (the tallest resting dock, plus a gap)
 
@@ -55,7 +57,7 @@ let uid = 0;
  * createDesk(host, { label, layout })
  * host: an element the desk fills (it sets its height from the 16:10 design size).
  */
-export function createDesk(host, { label = "Lens desktop", layout = [["browser", 0.06, 0.06], ["notes", 0.56, 0.12]], fitViewport = false, accentLayer = false, ratio = 0.625, mobileRatio = 1.2, hint: showHint = true, running = [], minDesktop = 768, designW = 1600, topBar = true, mobileW = 900, dockQuery = "" } = {}) {
+export function createDesk(host, { label = "Lens desktop", layout = [["browser", 0.06, 0.06], ["notes", 0.56, 0.12]], fitViewport = false, accentLayer = false, ratio = 0.625, mobileRatio = 1.2, hint: showHint = true, running = [], minDesktop = 768, natural = false, designW = 1600, topBar = true, mobileW = 900, dockQuery = "", wall: baseWall = null } = {}) {
   const n = ++uid;
   // topBar: false is a desk with only the dock (the Dock widget): no top bar frame, and the work area starts at 0.
   const TOP = topBar ? TOP_H : 0;
@@ -81,6 +83,9 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
   const frame = cv.querySelector(".lx-dock");
   const topbar = cv.querySelector(".lx-topbar");
   if (!topBar) topbar.remove();
+  // The search key is left off the demo's Top Bar for now: pressing it opens Lens's search over the bar,
+  // which has nowhere to go in a 34 px frame and left the bar broken (ORION, 2026-12-12).
+  else topbar.addEventListener("load", () => { try { const d = topbar.contentDocument; if (d?.head && !d.getElementById("lx-no-search")) d.head.append(Object.assign(d.createElement("style"), { id: "lx-no-search", textContent: ".topbar-search-well{display:none!important}" })); } catch { /* not ours to style */ } });
   const dimEl = cv.querySelector(".lx-dim");
   const listeners = {};
   const emit = (ev, d) => (listeners[ev] ?? []).forEach((f) => f(d));
@@ -115,12 +120,15 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
       // Real Lens windows are desktop-sized, so the desk keeps a desktop's width (1600 design px at
       // least) and scales down to fit the page, the way a screenshot of a monitor would. `ratio` is
       // its height over width (16:10 by default; the dock widget is a short strip of desktop).
-      W = Math.max(cw, designW); k = cw / W; H = Math.round(W * ratio);
+      // In a narrow column the desk draws fewer design px rather than shrinking below MIN_K, so a
+      // window's text stays readable; arrange() then fits the opening windows to the room there is.
+      W = Math.max(cw, Math.min(designW, Math.round(cw / MIN_K))); k = cw / W; H = Math.round(W * ratio);
       /* tabs above + step bar below stay on screen */ if (fitViewport) H = Math.round(Math.max(560 / k, Math.min(H, (innerHeight - 280) / k)));
     }
     cv.style.width = `${W}px`; cv.style.height = `${H}px`;
     cv.style.transform = k === 1 ? "" : `scale(${k})`;
     host.style.height = full ? "" : `${Math.round(H * k)}px`;
+    arrange();
     for (const w of wins.values()) { clampWin(w); paint(w); }
     sizeFrame();
     placeFly();
@@ -138,6 +146,43 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     w.el.style.transform = `translate3d(${w.x}px, ${w.y}px, 0)${extra}`;
     if (w._pw !== w.w) { w.el.style.width = `${w.w}px`; w._pw = w.w; }
     if (w._ph !== w.h) { w.el.style.height = `${w.h}px`; w._ph = w.h; }
+  }
+  // The windows a desk opens with never overlap or hang off the desk when there is room to avoid it,
+  // at any desk size: side by side at their own sizes, narrowed to share the width, stacked on a tall
+  // (phone) desk, and only then cascaded. A window you move or resize is yours and is left alone.
+  function arrange() {
+    const ws = [...wins.values()].filter((w) => w.auto && !w.min && !w.max && (!w._ar || (w._ar[0] === w.x && w._ar[1] === w.y && w._ar[2] === w.w && w._ar[3] === w.h)));
+    if (!ws.length) return;
+    const wk = work(), G = 24, n = ws.length, MIN_W = 440, MIN_H = 300;
+    const availW = W - G * (n + 1), availH = wk.h - G * 2;
+    const nat = ws.map((w) => APPS[w.app].w), sum = nat.reduce((a, b) => a + b, 0);
+    const set = (w, x, y, ww, hh) => { w.x = Math.round(x); w.y = Math.round(y); w.w = Math.round(ww); w.h = Math.round(hh); w._ar = [w.x, w.y, w.w, w.h]; };
+    if (natural && sum > availW && H <= W && n > 1) {
+      // A desk that asks for real sizes: each window keeps the size it has in Lens and they step from the
+      // top left to the bottom right, overlapping the way windows do on a real desktop, most of each in view.
+      ws.forEach((w, i) => {
+        const ww = Math.min(APPS[w.app].w, W - G * 2 - 80 * (n - 1)), hh = Math.max(MIN_H, Math.min(APPS[w.app].h, availH - 60 * (n - 1)));
+        const t = i / (n - 1);
+        set(w, G + t * (W - G * 2 - ww), wk.y + G + t * (wk.h - G * 2 - hh), ww, hh);
+      });
+    } else if (sum <= availW || availW / n >= MIN_W) {
+      // Side by side: own sizes with the spare room shared between them, or narrowed in proportion.
+      const f = Math.min(1, availW / sum), widths = nat.map((v) => Math.max(MIN_W, v * f));
+      const used = widths.reduce((a, b) => a + b, 0), gap = Math.max(G, (W - used) / (n + 1));
+      let x = gap;
+      ws.forEach((w, i) => {
+        const hh = Math.max(MIN_H, Math.min(APPS[w.app].h, availH));
+        const y = Math.max(wk.y + G, Math.min(wk.y + w.auto[1] * wk.h, wk.y + wk.h - hh - G));
+        set(w, x, y, widths[i], hh); x += widths[i] + gap;
+      });
+    } else if ((wk.h - G * (n + 1)) / n >= MIN_H) {
+      // Tall desk: one above the other, each as wide as the desk allows.
+      const hEach = (wk.h - G * (n + 1)) / n;
+      let y = wk.y + G;
+      ws.forEach((w) => { const ww = Math.min(APPS[w.app].w, W - G * 2), hh = Math.min(APPS[w.app].h, hEach); set(w, (W - ww) / 2, y, ww, hh); y += hEach + G; });
+    } else {
+      ws.forEach((w, i) => { const ww = Math.min(APPS[w.app].w, W - G * 2 - 48 * (n - 1)), hh = Math.max(MIN_H, Math.min(APPS[w.app].h, availH - 36 * (n - 1))); set(w, G + i * 48, wk.y + G + i * 36, ww, hh); });
+    }
   }
   function clampWin(w) {
     w.w = Math.min(w.w, W); w.h = Math.min(w.h, H - TOP);
@@ -702,7 +747,7 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
   }
   function setPack(p, { acc = null, preview = false, dockStyle, wallpaper } = {}) {
     if (!p) return;
-    if (!preview) setLookWall(wallpaper ?? null);
+    if (!preview) setLookWall(wallpaper ?? baseWall);
     pack = p; accent = acc;
     if (!preview) committed = { p, acc, wallpaper };
     const light = p.scheme === "light", s = root.style;
@@ -735,6 +780,12 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     setTimeout(() => el.remove(), 1500);
   }
 
+
+  // Liquid on the demo desk: the app lays a blurred still of the wallpaper under a light tint. The desk's
+  // wallpaper is live and sits behind these frames, so the tint alone is drawn here and the wallpaper shows
+  // through it (without this the tint falls back to nearly solid and Liquid looks like a dark plate).
+  const LIQUID_CSS = ":root .df-liquid{--lg-scrim-bar:color-mix(in srgb,var(--lens-pack-base,#14141a) 34%,transparent);--lg-scrim:color-mix(in srgb,var(--lens-pack-base,#14141a) 62%,transparent)}:root .topbar.df-on.df-liquid:not(.df-bare){background-color:transparent}";
+  for (const f of [frame, topBar ? topbar : null]) f?.addEventListener("load", () => { try { const d = f.contentDocument; if (d?.head && !d.getElementById("lx-liquid")) d.head.append(Object.assign(d.createElement("style"), { id: "lx-liquid", textContent: LIQUID_CSS })); } catch { /* not ours to style */ } });
 
   // ---- visibility: frames load when the desk is near the screen; the backdrop pauses off-screen ---------
   new IntersectionObserver(([e]) => {
@@ -791,7 +842,7 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     nextWallpaper() { if (!play) return; const id = WALLS[++wi % WALLS.length]; play.setScene(id); if (id === "ambient") play.setOption("motion", "lively"); if (pack) play.setPalette(pg.packPalette({ base: baseOf(pack), accent: accent ?? pack.accent, scheme: pack.scheme })); },
     tileAll() { const ws = [...wins.values()].filter((w) => !w.min); const slots = ws.length === 1 ? ["max"] : ws.length === 2 ? ["left", "right"] : ["tl", "tr", "bl", "br"]; ws.slice(0, slots.length).forEach((w, i) => snap(w.id, slots[i])); },
     showDesktop() { for (const w of wins.values()) minimize(w.id); },
-    reset() { for (const w of [...wins.values()]) { wins.delete(w.id); w.el.remove(); } blurAll(); for (const k2 of Object.keys(overs)) closeOver(k2); layout.forEach(([id, x, y]) => open(id, [x, y])); blurAll(); },
+    reset() { for (const w of [...wins.values()]) { wins.delete(w.id); w.el.remove(); } blurAll(); for (const k2 of Object.keys(overs)) closeOver(k2); openLayout(); blurAll(); },
     setQuiet() {},
     /** A new height for the desk (height over width; on phones, mobile height over width), e.g. room for a side dock. */
     setRatio(r, m) { ratio = r; if (m) mobileRatio = m; fit(); setTimeout(placeFly, 60); },
@@ -799,7 +850,8 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     dockIconAt, fit, slotAt, showSnap, emit,
   };
   fit();
-  layout.forEach(([id, x, y]) => open(id, [x, y]));
+  function openLayout() { layout.forEach(([id, x, y]) => { const w = open(id, [x, y]); if (w && w.app === id) w.auto = [x, y]; }); arrange(); for (const w of wins.values()) { clampWin(w); paint(w); } }
+  openLayout();
   blurAll();
   return api;
 }

@@ -232,6 +232,11 @@ export class BackdropRenderer {
     return s.layer ? this.programReady(this.preload(s.layer.look.mode)) && ok : ok;
   }
 
+  /** True once a state's looks have at least started compiling (so asking again costs nothing). */
+  startedFor(s: BackdropState): boolean {
+    return this.looks.has(s.mode) && (!s.layer || this.looks.has(s.layer.look.mode));
+  }
+
   /** True where looks compile in the background (KHR_parallel_shader_compile). */
   get compilesInBackground(): boolean {
     return !!this.parallel;

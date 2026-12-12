@@ -116,8 +116,12 @@ export function crossfade(box, html, dir = 1) {
   if (host) {
     // A short strip of desktop with only the dock on it (no top bar), close enough that the dock reads.
     // The dock holds the six sample apps, so it fits up the side of the strip on the Left and Right edges.
-    const RATIO = { across: [0.25, 0.56], side: [0.44, 0.95] };
-    const dock = createDesk(host, { label: "Lens dock, live", layout: [], ratio: RATIO.across[0], mobileRatio: RATIO.across[1], mobileW: 540, designW: 1120, accentLayer: true, hint: false, running: ["browser", "music", "notes"], topBar: false, dockQuery: "mini=1" });
+    // A phone draws a wider desk (840) scaled down, so a full bar with its tray and clock has room, as on a PC.
+    const RATIO = { across: [0.3, 0.42], side: [0.62, 0.82] };
+    const dock = createDesk(host, { label: "Lens dock, live", layout: [], ratio: RATIO.across[0], mobileRatio: RATIO.across[1], mobileW: 840, designW: 1120, accentLayer: true, hint: false, running: ["browser", "music", "notes"], topBar: true, dockQuery: "mini=1&music=1" });
+    // A moving wallpaper from the Lens playground, in the theme's own colours on its dark base.
+    dock.setWallpaper(new URLSearchParams(location.search).get("dockwall") || "aurora");
+    topBarMouse(dock, host);
     // The desk shows the theme's own ambient backdrop, exactly as the app draws it: no extra horizon line,
     // dot grid or glow painted on top (those scaled into banding and stray lines).
     const w = $("#dockw"), info = $("#dock-info"), hint = $("#dw-style-hint"), finHint = $("#dw-fin-hint");
@@ -150,6 +154,30 @@ export function crossfade(box, html, dir = 1) {
 
     // 2 · Finish: families are tabs over one tidy grid of six; a dot marks the family the dock is wearing.
     const sendFinish = () => sendDock({ finish: pick.finish, edge: pick.rim });
+    // Dock colour and Top Bar colour, set directly over the material, as in Build your Dock
+    // (config dock.plateColor and topBar.barColor; "" follows the material, or the Dock).
+    // A material is a fresh start: picking one puts both colours back to following it, so Bare is bare
+    // and glass is glass whatever colour was tried before.
+    const colourRows = [];
+    const coloured = () => colourRows.some((r) => r.on());
+    for (const box of w.querySelectorAll(".bc")) {
+      const bar = box.dataset.bar === "bar", any = box.querySelector(".bc-any"), input = any.querySelector("input");
+      colourRows.push({ on: () => box.querySelector(".bc-follow").getAttribute("aria-checked") !== "true", clear: () => {
+        const f = box.querySelector(".bc-follow");
+        box.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", String(b === f)));
+        any.classList.remove("is-on");
+        dock.config(bar ? { topBar: { barColor: "", barOpacity: 100 } } : { dock: { plateColor: "", plateOpacity: 100 } });
+      } });
+      const set = (hex, el, name) => {
+        box.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", String(b === el)));
+        any.classList.toggle("is-on", el === any); if (el === any) any.style.setProperty("--c", hex);
+        dock.config(bar ? { topBar: { barColor: hex, barOpacity: 100 } } : { dock: { plateColor: hex, plateOpacity: 100 } });
+        const what = bar ? "Top Bar" : "Dock";
+        say(hex ? `<b>${esc(name)} ${what}</b>. The colour sits over the material, which keeps its edge and shadow. Pick a material to go back to its own look.` : `<b>${what} colour: ${bar ? "same as the Dock" : "from the material"}</b>.`, 1);
+      };
+      box.addEventListener("click", (e) => { const b = e.target.closest("button[role=radio]"); if (b) set(b.dataset.hex, b, b.dataset.name); });
+      input.addEventListener("input", () => set(input.value, any, "Your colour"));
+    }
     const tabs = [...document.querySelectorAll("#dw-fin-tabs [role=tab]")];
     const markFam = () => tabs.forEach((t) => t.classList.toggle("has-pick", !!$(`#dw-fam-${t.dataset.fam} [aria-checked="true"]`)));
     const showFam = (t, focus) => {
@@ -171,10 +199,11 @@ export function crossfade(box, html, dir = 1) {
     const setFinish = (b, focus) => {
       finTiles().forEach((x) => { const on = x === b; x.setAttribute("aria-checked", String(on)); x.tabIndex = on ? 0 : -1; });
       if (focus) b.focus();
+      for (const r of colourRows) if (r.on()) r.clear();
       pick.finish = b.dataset.finish; finHint.textContent = b.dataset.line; markFam(); sendFinish();
       say(`<b>${esc(b.dataset.label)}</b> material. ${esc(b.dataset.line)}`, 1);
     };
-    fins.addEventListener("click", (e) => { const b = e.target.closest("[role=radio]"); if (b && b.getAttribute("aria-checked") !== "true") setFinish(b); });
+    fins.addEventListener("click", (e) => { const b = e.target.closest("[role=radio]"); if (b && (b.getAttribute("aria-checked") !== "true" || coloured())) setFinish(b); });
     fins.addEventListener("keydown", (e) => {
       const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
       e.preventDefault(); const a = finTiles().filter((x) => !x.closest("[hidden]")), i = a.indexOf(document.activeElement); setFinish(a[(i + d + a.length) % a.length], true);
@@ -257,7 +286,7 @@ export function crossfade(box, html, dir = 1) {
       const first = (sel, v) => cards(sel).findIndex((b) => (b.dataset.v ?? b.dataset.rim) === v);
       cards("#dw-styles")[0]?.click(); cards("#dw-edges")[0]?.click(); accs.go(0);
       for (const [k, sel, v] of [["rim", "#dw-rims", "none"], ["size", "#dw-size", "m"], ["space", "#dw-space", "normal"], ["mag", "#dw-mag", "off"], ["launch", "#dw-launch", "lift"], ["mark", "#dw-run", "line"]]) segs[k].go(first(sel, v));
-      const matte = fins.querySelector('[data-finish="matte"]'); if (matte && pick.finish !== "matte") setFinish(matte);
+      const matte = fins.querySelector('[data-finish="matte"]'); if (matte && (pick.finish !== "matte" || coloured())) setFinish(matte);
       showFam(tabs.find((t) => t.contains(matte) || $(`#dw-fam-${t.dataset.fam}`)?.contains(matte)) ?? tabs[0]);
       go(0, { focus: true });
     });
@@ -345,5 +374,124 @@ document.querySelectorAll("[data-open-app]").forEach((b) => b.addEventListener("
     dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
     open.addEventListener("click", () => { const app = open.dataset.app; close(); if (app) openApp(app); });
     document.querySelectorAll("[data-pop]").forEach((b) => b.addEventListener("click", () => show(b)));
+  }
+}
+
+
+// ---- the Dock exhibit's small mouse: it goes up to the Top Bar and shows the see-through ring ----
+// In Lens the empty parts of the Top Bar let clicks through to the app behind, and the bar turns
+// see-through in a ring under the pointer (src/topbar/clickThrough.ts). Lens Core sends the ring's
+// place from the real cursor; here the page sends it, from this drawn mouse or from your own.
+function topBarMouse(desk, host) {
+  const HIT = 'button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [data-tb-hit], [data-opens], .topbar-media-pill';
+  const halo = (x, y, on) => { try { desk.topbar.contentWindow?.__lensEmit?.("lens://topbar-halo", { x: Math.round(x), y: Math.round(y), on }); } catch { /* frame not ready */ } };
+  const m = document.createElement("div");
+  m.className = "dk-mouse"; m.setAttribute("aria-hidden", "true");
+  m.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 3l14 8.2-6.3 1.4 3.6 6.9-2.6 1.3-3.5-6.9L5 18.6z" fill="#fff" stroke="#09090b" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="dk-mouse-tip">See-through under the pointer. Clicks reach the app behind.</span>`;
+  desk.canvas.append(m);
+  let raf = 0, t0 = 0, seen = false, held = false, own = false;
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  // One loop: rest by the Dock, rise to the bar, glide along it, come back down.
+  const LOOP = 9000, pts = () => { const W = desk.W, H = desk.H, y = desk.TOP / 2 + 1; return [[W * 0.56, H * 0.62, 0], [W * 0.56, H * 0.62, 0.14], [W * 0.31, y, 0.34], [W * 0.455, y, 0.7], [W * 0.455, y, 0.78], [W * 0.56, H * 0.62, 1]]; };
+  const at = (t) => { const p = pts(); for (let i = 1; i < p.length; i++) if (t <= p[i][2]) { const a = p[i - 1], b = p[i], u = ease((t - a[2]) / Math.max(1e-6, b[2] - a[2])); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; } return p[p.length - 1]; };
+  const place = (x, y) => { m.style.transform = `translate3d(${x}px, ${y}px, 0)`; const onBar = y < desk.TOP; m.classList.toggle("on-bar", onBar); halo(x, y, onBar && empty(x, y)); };
+  // The ring only shows over an empty part of the bar, as in Lens: never over a button.
+  const empty = (x, y) => { try { return !desk.topbar.contentDocument?.elementFromPoint(x, y)?.closest?.(HIT); } catch { return true; } };
+  const tick = (now) => { if (!t0) t0 = now; const [x, y] = at(((now - t0) % LOOP) / LOOP); place(x, y); raf = requestAnimationFrame(tick); };
+  const run = () => { const go = seen && !held && !own && !document.hidden; m.classList.toggle("is-off", !go && !matchMedia("(prefers-reduced-motion: reduce)").matches); if (go && !raf) { t0 = 0; raf = requestAnimationFrame(tick); } else if (!go && raf) { cancelAnimationFrame(raf); raf = 0; if (!own) halo(0, 0, false); } };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // No movement: the mouse rests on the bar with the ring showing, once the bar has loaded.
+    const still = () => { const W = desk.W; place(W * 0.42, desk.TOP / 2 + 1); };
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) { still(); setTimeout(still, 1500); setTimeout(still, 4000); } }, { threshold: 0.3 }).observe(host);
+    return;
+  }
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.3 }).observe(host);
+  document.addEventListener("visibilitychange", run);
+  // Your own pointer takes over: the drawn mouse steps aside, and the ring follows you on the bar.
+  host.addEventListener("pointerenter", () => { held = true; run(); });
+  host.addEventListener("pointerleave", () => { held = false; own = false; halo(0, 0, false); run(); });
+  const wire = () => {
+    const doc = desk.topbar.contentDocument; if (!doc?.head || doc.__dkHalo) return; doc.__dkHalo = true;
+    // The bar is drawn scaled inside the page. Give it a layer of its own while the ring shows, and move
+    // the ring without a glide, so the browser redraws the whole bar each step, not a patch of it.
+    const st = doc.createElement("style"); st.textContent = '.topbar[data-halo="on"]{transition:none!important;will-change:transform;transform:translateZ(0);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%}'; doc.head.append(st);
+    doc.addEventListener("pointermove", (e) => { own = true; halo(e.clientX, e.clientY, !e.target.closest?.(HIT)); });
+    doc.addEventListener("pointerleave", () => { halo(0, 0, false); });
+    doc.documentElement.addEventListener("mouseleave", () => { halo(0, 0, false); });
+  };
+  desk.topbar.addEventListener("load", wire); wire();
+}
+
+
+// ---- Open source: the credits feed and the reel ---------------------------------------------------
+// The feed walks every project in the build (data/credits.json, the same file the Credits page and
+// Settings › About › Open source read): the featured ones first, with what Lens uses them for.
+{
+  const box = document.querySelector("[data-oc-feed]");
+  if (box) {
+    const list = box.querySelector(".oc-list"), count = box.querySelector("[data-oc-count]"), pauseBtn = box.querySelector("[data-oc-pause]");
+    const escH = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    let items = null, i = 6, timer = 0, seen = false, paused = false, hover = false, data = null;
+    const load = async () => (data ??= await fetch(new URL("../data/credits.json", import.meta.url)).then((r) => r.json()));
+    const row = (f) => { const li = document.createElement("li"); li.className = "oc-row"; li.innerHTML = `<a href="${escH(f.href)}" rel="noopener"><span class="oc-row-t"><b>${escH(f.name)}</b><span class="oc-row-by">${escH(f.by)}</span>${f.licence ? `<span class="cr-chip">${escH(f.licence)}</span>` : ""}</span><span class="oc-row-l">${escH(f.line)}</span></a>`; return li; };
+    const step = () => {
+      if (!items) return;
+      const f = items[i % items.length]; i++;
+      const li = row(f); list.prepend(li);
+      li.animate([{ opacity: 0, transform: "translateY(-14px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      while (list.children.length > 6) list.lastElementChild.remove();
+      count.textContent = `${((i - 1) % items.length) + 1} of ${items.length}`;
+    };
+    const run = async () => {
+      const go = seen && !paused && !hover && !document.hidden && !reducedMotion();
+      if (go && !timer) {
+        if (!items) { const d = await load(); const seenNames = new Set(d.featured.map((f) => f.name.toLowerCase())); items = [...d.featured.map((f) => ({ name: f.name, by: f.by, licence: f.licence, line: f.line, href: f.repo ? `https://github.com/${f.repo}` : f.url })), ...d.projects.filter((p) => !seenNames.has(p.name.toLowerCase())).map((p) => ({ name: p.name, by: p.by, licence: p.licence, line: p.desc || p.packages.join(", "), href: p.repo }))]; }
+        timer = setInterval(step, 2400);
+      } else if (!go && timer) { clearInterval(timer); timer = 0; }
+    };
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.2 }).observe(box);
+    document.addEventListener("visibilitychange", run);
+    box.addEventListener("pointerenter", () => { hover = true; run(); });
+    box.addEventListener("pointerleave", () => { hover = false; run(); });
+    box.addEventListener("focusin", () => { hover = true; run(); });
+    box.addEventListener("focusout", () => { hover = false; run(); });
+    pauseBtn?.addEventListener("click", () => { paused = !paused; pauseBtn.setAttribute("aria-pressed", String(paused)); pauseBtn.textContent = paused ? "Play" : "Pause"; run(); });
+    if (reducedMotion() && pauseBtn) pauseBtn.hidden = true;
+    const roll = document.querySelector("[data-oc-roll]");
+    if (roll) { roll.hidden = false; let mod = null; roll.addEventListener("click", async () => { const [m, d] = await Promise.all([mod ?? import("../live/credits-reel.js"), load()]); mod = m; m.playCredits(d); }); }
+  }
+}
+
+
+// ---- "And the extras": a list of small features and one stage that plays the picked one ----------
+{
+  const box = document.getElementById("extras");
+  if (box) {
+    const tabs = [...box.querySelectorAll(".xt-tab")], stage = box.querySelector(".xt-stage"), pic = box.querySelector(".xt-pic"), name = box.querySelector(".xt-name"), pts = box.querySelector(".xt-pts");
+    let seen = false, cur = 0;
+    const playIt = () => { const v = pic.querySelector("video"); if (!v) return; if (seen && !reducedMotion() && !document.hidden) v.play().catch(() => {}); else v.pause(); };
+    const pick = (i, focus = false) => {
+      cur = (i + tabs.length) % tabs.length;
+      const t = tabs[cur];
+      tabs.forEach((x, k) => { x.setAttribute("aria-selected", String(k === cur)); x.tabIndex = k === cur ? 0 : -1; });
+      if (focus) t.focus();
+      stage.setAttribute("aria-labelledby", t.id);
+      const v = document.createElement("video");
+      Object.assign(v, { muted: true, playsInline: true, loop: true, preload: "none", poster: t.dataset.poster });
+      v.setAttribute("aria-label", t.dataset.name);
+      v.innerHTML = `<source src="media/${t.dataset.clipId}.mp4" type="video/mp4">`;
+      pic.replaceChildren(v);
+      if (!reducedMotion()) pic.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+      name.textContent = t.dataset.name;
+      pts.replaceChildren(...JSON.parse(t.dataset.points).map((p) => Object.assign(document.createElement("li"), { textContent: p })));
+      playIt();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => pick(i));
+      t.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); pick(cur + 1, true); } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); pick(cur - 1, true); } });
+    });
+    pic.addEventListener("click", () => { const v = pic.querySelector("video"); if (v) v.paused ? v.play().catch(() => {}) : v.pause(); });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; playIt(); }, { threshold: 0.35 }).observe(box);
+    document.addEventListener("visibilitychange", playIt);
   }
 }

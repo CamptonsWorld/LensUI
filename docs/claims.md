@@ -22,6 +22,7 @@ The **Claim** column holds a fragment of the sentence, exactly as written; the l
 | `The usage log never stores your text` | README, site | **test** `src-tauri/src/ai/tests.rs` (`usage_lines_hold_metadata_only`). |
 | `By default Lens loads nothing into other apps` | README, site | **test** `claims.test.ts`: `injected_hook` defaults to false in `src-tauri/src/config.rs`; Windhawk is a separate install you choose. |
 | `No telemetry and no account` | README | **test** `networkInventory.test.ts`: no analytics or account host is in the code. |
+| `sends no telemetry` | README | **test** `networkInventory.test.ts`: no analytics or account host is in the code. |
 | `no account, no telemetry, no analytics` | PRIVACY | Same as above. |
 | `receive nothing from your copy of Lens` | PRIVACY | Same as above: no host in the inventory belongs to the makers except GitHub for updates and downloads. |
 | `nothing is sent to its makers` | PRIVACY | Same as above. |

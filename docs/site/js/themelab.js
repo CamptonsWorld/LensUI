@@ -21,7 +21,7 @@ export const swatch = (p) => `<span class="tsw" style="--b:${base(p)};--a:${p.ac
 export async function init(section) {
   const packs = await getPacks();
   const host = section.querySelector("#lab-desk");
-  const desk = createDesk(host, { label: "Theme lab desktop", layout: [["browser", 0.03, 0.05], ["music", 0.45, 0.38]], accentLayer: true });
+  const desk = createDesk(host, { label: "Theme lab desktop", layout: [["browser", 0.03, 0.05], ["music", 0.45, 0.38]], accentLayer: true, minDesktop: 620, mobileRatio: 1.45, natural: true });
   // The music window starts active, so its focus border and the dock's focused mark show the accent.
   { const w = desk.byApp("music"); if (w) desk.focus(w.id); }
   const picker = section.querySelector(".lab-picks");

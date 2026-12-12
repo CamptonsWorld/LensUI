@@ -95,6 +95,7 @@ import { hideSurface, logFail, quiet, retryOnce, setDockMenuOpen } from "../fail
 // engine with it), plug-in icons, and the music player and card.
 const AiApplyBridge = lazy(() => import("../components/AiApplyBridge").then((m) => ({ default: m.AiApplyBridge })));
 const PluginSlot = lazy(() => import("../components/PluginSlot").then((m) => ({ default: m.PluginSlot })));
+import { useMiniFit } from "../dock/miniFit";
 const MiniPlayer = lazy(() => import("../music/MiniPlayer").then((m) => ({ default: m.MiniPlayer })));
 const loadMusicCard = () => import("../music/DockMusicCard");
 const DockMusicCard = lazy(() => loadMusicCard().then((m) => ({ default: m.DockMusicCard })));
@@ -225,6 +226,7 @@ export const DockSurface: React.FC = () => {
   } | null>(null);
   const suppressClickRef = useRef<boolean>(false);
   const pillRef = useRef<HTMLElement>(null);
+  const { fit: miniFit, args: miniFitArgs } = useMiniFit(pillRef);
   const mag = useMagnification(pillRef);
   // Search opens like a shelf (DESIGN.md §5.0.2, src/dock/shelf.ts): the Dock row never changes,
   // the panel with the search field rises straight out of the Dock's edge, centred on it.
@@ -834,14 +836,19 @@ export const DockSurface: React.FC = () => {
   const alignment = resolveDockAlignment(dockStyle, dockExtras.alignment);
   // The music mini player. Every style shows it at its own size (never stretched across a bar);
   // on a left or right Dock it stands as a narrow column and opens the full player beside it.
+  // The player steps down (other side of a centred bar, short pill, one key) rather than cover the
+  // apps or run off the screen: src/dock/miniFit.ts.
+  const miniCanSwap = isBar && miniSide !== "start" && alignment !== "left" && !isVertical;
+  miniFitArgs.current = { on: musicMini === "dock", vertical: isVertical, canSwap: miniCanSwap,
+    sig: `${edge}|${dockStyle}|${alignment}|${miniSide}|${pinnedApps.length}|${runningWindows.length}|${dockExtras.iconSize ?? ""}|${resolveSystemArea(config.dock, config.topBar)}` };
   const miniEl = musicMini === "dock" ? (
     <Suspense fallback={null}>
-      <MiniPlayer variant="dock" vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
+      <MiniPlayer variant="dock" fit={miniFit >= 3 ? "key" : miniFit === 2 ? "short" : undefined} vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
     </Suspense>
   ) : null;
   // "Left end" on a centred, horizontal bar: the empty side opposite the tray, where Windows puts
   // its widgets. Everywhere else the player keeps to its end of the apps or the tray.
-  const miniInSpacer = !!miniEl && isBar && miniSide === "start" && alignment !== "left" && !(edge === "left" || edge === "right");
+  const miniInSpacer = !!miniEl && isBar && (miniSide === "start" || (miniCanSwap && miniFit >= 1)) && alignment !== "left" && !(edge === "left" || edge === "right");
   const systemInDock = resolveSystemArea(config.dock, config.topBar) === "dock";
   const showLauncherButton = dockShowsLauncher(dockStyle);
   // Magic button (wave M4): with the Taskbar style, the start button opens Lens Magic Start.

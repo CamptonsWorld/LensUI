@@ -76,7 +76,7 @@ const handlers: Record<string, (a: any) => any> = {
   music_config_get: () => ({
     enabled: true, priority: ["spotify", "applemusic"], deny: ["teams"], allowOnly: [], miniPlayer: "dock", themeFollows: true, themeIntensity: 0.6,
     restoreDelayS: 20, lyrics: true, lyricsLrclib: true, lyricsFolder: null, lyricsOffsetMs: 0, windowStyle: "expanded", dither: true,
-    sceneReactive: false, history: true, lastfm: false, artTint: scene !== "np-theme-accent", immersiveIdleS: 3, immersiveGlow: scene.includes("glow"), immersiveLyrics: true,
+    sceneReactive: false, history: true, lastfm: false, artTint: scene !== "np-theme-accent" && p.get("art") !== "0", immersiveIdleS: 3, immersiveGlow: scene.includes("glow"), immersiveLyrics: true,
     lyricsTranslate: scene.includes("both"), lyricsTranslateTo: "French", lyricsView: scene.includes("both") ? "both" : "original", discord: false, discordAppId: "", discordPrivate: false,
     discordShowProgress: true, setupDone: !scene.includes("setup"), remoteIdleMin: 10, soundGlow: true, levelMeter: true, desktopLyrics: false,
     catalog: !scene.includes("nocat"),
