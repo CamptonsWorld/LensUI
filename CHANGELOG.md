@@ -8,6 +8,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Changed
+- **Lens has one headline: the everything open-source desktop.** The installer's welcome panel,
+  setup's welcome, About Lens, the credits reel, the winget listing and the app's metadata say it
+  the same way, and About Lens and the app's homepage link to lensdesktop.com.
 - **Lens uses less memory: its pages share one engine.** Lens's own windows (Dock, Top Bar,
   Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
   Settings › Windows & Keys › "Lens pages share one engine"; Safe Mode turns it off too.
