@@ -87,7 +87,7 @@ foreach ($item in Get-ChildItem $work) {
     G @("mkdir", "C:\lens-check\$($item.Name)", "--parents") | Out-Null
     G @("copyto", "--recursive", "--target-directory", "C:\lens-check\$($item.Name)", $item.FullName) | Out-Null
   } else {
-    G @("copyto", "--target-directory", "C:\lens-check", $item.FullName) | Out-Null
+    G @("copyto", $item.FullName, "C:\lens-check\$($item.Name)") | Out-Null   # a file needs its full guest path
   }
 }
 $sched = "C:\Windows\System32\schtasks.exe"
