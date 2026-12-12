@@ -1,4 +1,4 @@
-/* Lens UI website: the everything desktop. Dark by default, one rainbow (the logo's nebula) used
+/* Lens UI website: the everything open-source desktop. Dark by default, one rainbow (the logo's nebula) used
    sparingly: the hero word, the logo glow, the header's hairline once scrolled, focus rings. The live
    Lens desk (js/desk.js) is the centrepiece; everything else stays quiet around it. */
 
@@ -171,6 +171,8 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---- the rainbow: the logo's nebula, as one utility ------------------------------------------ */
 @property --rb-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+/* Keeps "open-source desktop." on one line in the headline instead of breaking at the hyphen. */
+.nowrap { white-space: nowrap; }
 /* Always the full nebula spectrum, whatever the accent: warm pink and orange, gold, green, cyan, violet. */
 .lens-rainbow {
   --rb: #ff5f8f, #ff9a4d, #ffd25e, #5fe3a6, #4cc9f0, #7d86ff, #c77dff, #ff5f8f;

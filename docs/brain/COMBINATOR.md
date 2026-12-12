@@ -24,7 +24,7 @@ Open source already holds a great tool for nearly everything people do on a desk
 3. **The 20 % of each tool people use 80 % of the time is rebuilt light inside Lens.** It uses Lens's own UI, settings writer, approvals and undo, and the full project stays one click away.
 4. **The agent can use all of it.** Every combined capability is registered as an intent, a control and an MCP tool. Lens (the AI), voice, Magic, Magic Mouse and Command can drive it visibly and reversibly.
 
-One-line positioning, for the site and the pitch: **"The open-source desktop where the best of open source finally works as one."** (It extends the current hero line; adopting it is **open**.)
+One-line positioning, for the site and the pitch: **"The everything open-source desktop."** (Decided 2026-12-12 by Campton; it is the headline everywhere, [VOICE_AND_STYLE.md §1](../VOICE_AND_STYLE.md#the-headline). The earlier draft, "…where the best of open source finally works as one", was dropped as vague.)
 
 ### Why it can win
 
@@ -229,7 +229,6 @@ Dates are targets, not promises. The weekly and monthly reviews move them openly
 
 ## Open decisions
 
-- Adopt "The open-source desktop where the best of open source finally works as one." as the site hero.
 - Use "Lens Desktop" as a descriptor (product name stays "Lens").
 - Tribe Code: one-line description, and whether or how it integrates with Lens (e.g. as a Bridge or Link in Lens Apps).
 - Move the repo to a Campton GitHub organisation.

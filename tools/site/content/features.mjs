@@ -117,7 +117,7 @@ export const FEATURES = [
   {
     id: "command",
     title: "Lens Command, Shelf & right-click",
-    lede: "One place for context: a standing clipboard, a pocket command bar and the same right-click menu everywhere.",
+    lede: "Clipboard history that stays put, a command bar at your pointer and the same right-click menu everywhere.",
     status: "built",
     clips: ["command-mini", "right-click", "shelf-packs"],
     bullets: [
@@ -162,7 +162,7 @@ export const FEATURES = [
   {
     id: "browser",
     title: "Lens Browser",
-    lede: "A light, calm browser you can shape into any layout, with Lens on every page.",
+    lede: "Six layouts, split view, spaces and tabs that sleep, with Lens on every page.",
     status: "built",
     clips: ["browser-tour", "browser-looks", "browser-agent", "youtube-transcript"],
     readmeClips: 2,
@@ -180,7 +180,7 @@ export const FEATURES = [
   {
     id: "snip",
     title: "Lens Snip",
-    lede: "Capture, then do the useful part before anything is saved.",
+    lede: "Grab part of the screen, blur what's private, then copy it, copy its text or pin it.",
     status: "built",
     clips: ["snip"],
     bullets: [

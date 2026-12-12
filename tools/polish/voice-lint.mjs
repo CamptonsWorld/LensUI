@@ -28,6 +28,11 @@ export const BANNED = [
   [/\b(leverage|empower|elevate your|harness the)\b/i, "marketing filler", "plain verb"],
   [/\b(next-level|game-?chang\w*|revolutionary)\b/i, "hype", "say what changed"],
   [/\bOops\b/, "cute error voice", "say what happened and what to do"],
+  [/\bworks? as one\b|\bwoven (through|into)\b/i, "vague: names no part and no result", "name the parts and what they do"],
+  [/\bwherever you are\b|\ball in one place\b/i, "vague", "say which places"],
+  [/\bto the next level\b|\blike never before\b|\breimagin\w*|\bthe way it should be\b|\bbeautifully simple\b/i, "hype that fits any product", "say what changed"],
+  [/\byour (digital life|computing experience)\b/i, "vague", "'your PC', 'your desktop'"],
+  [/\bcalm, themeable desktop\b/i, "the old tagline", "'the everything open-source desktop' (VOICE_AND_STYLE.md §1)"],
 ];
 
 const SCAN = [
