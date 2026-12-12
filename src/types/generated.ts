@@ -6115,9 +6115,9 @@ export interface TopBarConfig {
    */
   showTrayKey: boolean;
   /**
-   * The search pill at the right of the Top Bar. ON by default; off leaves the bar without it
-   * (2026-12-12). Way back: this switch in Settings › Dock & Bar › Top Bar; search itself is
-   * still Alt+Space and the Dock's search key. A missing field reads as on (struct default).
+   * The search pill at the right of the Top Bar. OFF by default (2026-12-12): the bar
+   * stays clean. Way back: this switch in Settings › Dock & Bar › Top Bar; search itself is
+   * always Alt+Space and the Dock's search key. A missing field reads as off (struct default).
    */
   showSearch: boolean;
   /**

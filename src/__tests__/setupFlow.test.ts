@@ -353,3 +353,23 @@ describe("Make your desktop", () => {
     expect(lines.some((l) => l.startsWith("Dock finish: "))).toBe(true);
   });
 });
+
+describe("Lens Browser's demo is ready when its page comes (0.7.3 clean-PC check: blank for 5 s)", () => {
+  const wiz = readFileSync(join(import.meta.dir, "..", "components", "SetupWizard.tsx"), "utf8");
+  const css = readFileSync(join(import.meta.dir, "..", "setup", "setup.css"), "utf8");
+  test("it starts loading on the page before it, out of sight, and the same frame then shows", () => {
+    expect(wiz).toContain("{(page === \"browser\" || browserWarm) && (");
+    expect(wiz).toContain('page === "browser" ? "" : "wiz-slide-warming"');
+    expect(css).toMatch(/\.wiz-slide\.wiz-slide-warming \{[^}]*visibility: hidden;[^}]*pointer-events: none;/);
+    // While it loads, the heading id and focus stay with the page on screen.
+    expect(wiz).toContain('heading("Set up your browser", false, page !== "browser")');
+  });
+  test("the page before Lens Browser's is where it warms up", () => {
+    const first = pagesFor("first", { notes: 0, extras: 0, features: 0 });
+    const at = first.indexOf("browser");
+    expect(at).toBeGreaterThan(0);
+    const before = first[at - 1];
+    expect(wiz).toContain("return at > 0 ? pages[at - 1] : undefined;");
+    expect(before).toBe("wallpaper");
+  });
+});

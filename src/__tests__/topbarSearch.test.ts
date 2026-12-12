@@ -36,14 +36,14 @@ describe("Top Bar search state machine", () => {
 describe("Top Bar search pill can be turned off", () => {
   const fs = require("node:fs") as typeof import("node:fs");
   const read = (p: string) => fs.readFileSync(require("node:path").join(import.meta.dir, "..", p), "utf8");
-  test("the pill renders only while topBar.showSearch isn't false (missing = on)", () => {
+  test("the pill renders only once topBar.showSearch is turned on (missing = off)", () => {
     const bar = read("surfaces/TopBarSurface.tsx");
-    expect(bar).toContain("const showTopSearch = config?.topBar?.showSearch !== false;");
+    expect(bar).toContain("const showTopSearch = config?.topBar?.showSearch === true;");
     expect(bar).toMatch(/\{showTopSearch && \(\s*<div\s+className=\{`topbar-search-well/);
   });
   test("Settings › Dock & Bar › Top Bar has the switch", () => {
     const cc = read("surfaces/ControlCenterSurface.tsx");
     expect(cc).toContain('aria-label="Search on the Top Bar"');
-    expect(cc).toContain("showSearch: config.topBar?.showSearch === false");
+    expect(cc).toContain("showSearch: config.topBar?.showSearch !== true");
   });
 });

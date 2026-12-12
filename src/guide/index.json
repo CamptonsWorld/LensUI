@@ -6459,7 +6459,7 @@
    "id": "setting.dock.inline.search",
    "kind": "setting",
    "title": "Search",
-   "text": "The search pill at the right of the bar. With it off, Alt+Space and the Dock's search key still search.",
+   "text": "The search pill at the right of the bar. Off at first; Alt+Space and the Dock's search key always search.",
    "path": [
     "Settings",
     "Dock & Bar",

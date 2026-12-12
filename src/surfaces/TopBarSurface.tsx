@@ -116,7 +116,7 @@ export const TopBarSurface: React.FC = () => {
   }, [searchOpen]);
 
   // With Lens Music on, its mini player replaces the older media controls (docs/MUSIC.md §3).
-  const showTopSearch = config?.topBar?.showSearch !== false;
+  const showTopSearch = config?.topBar?.showSearch === true;
   const showTopMedia = (config?.topBar?.showMediaControls ?? true) && musicMini === "hidden";
 
   // The media thread pushes each change (lens://media-now); a slow ask is only the safety net.

@@ -32,9 +32,8 @@ time: choose **More info**, then **Run anyway**.
   without its light edge; how close to the top edge the pointer must come to bring the bar back
   (1 to 24 px), and how far below it you can go before it starts to hide; and a rim of its own.
   Its keys grow with a taller bar.
-- **The Top Bar's search pill is optional.** Turn it off in Settings › Dock & Bar › Top Bar ›
-  Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key
-  still search either way.
+- **The Top Bar's search pill is off at first, for a cleaner bar.** Turn it on in Settings › Dock &
+  Bar › Top Bar › Search. Alt+Space and the Dock's search key always search.
 - **Lens Music: a live cover and a new Home.** Now playing in the right column is a big cover that
   drifts slowly, with bars and a glow that move with your speakers' volume level (one number; no
   sound is recorded). It holds still when paused, with reduced motion or on Light; turn it off in
@@ -62,6 +61,16 @@ time: choose **More info**, then **Run anyway**.
   Light holds the bars still; Full moves everything on every screen, as before.
 
 ### Fixed
+- **Tidy desktop no longer turns the desktop black.** On Windows 11 24H2 the wallpaper is drawn
+  through the same part of Windows that holds the desktop icons, and Lens hid all of it. Lens now
+  hides only the icons, as Windows' own "Show desktop icons" does. Tuck away had the same bug.
+- **Lens Apps has window buttons, and Esc closes it.** After setup it opened over the Top Bar and
+  the Dock with no way to close it. It now opens in the middle of the screen, clear of both, and so
+  do Lens Cleaner and Lens Studio when they don't fit where they were.
+- **Lens Browser opens in the middle of the screen**, as big as the space between the Top Bar and
+  the Dock allows, instead of small in the top-left corner under the Top Bar.
+- **Setup's Lens Browser page is ready when you get to it.** On a slower PC it stood blank for
+  about 5 seconds; it now starts loading on the page before.
 - **Lens Music follows your theme's accent.** It read every theme's accent as white, so its
   switches, chips and highlights never took the theme's colour; a theme or accent change now
   shows at once, without reopening Lens Music.

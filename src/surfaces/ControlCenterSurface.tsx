@@ -879,18 +879,18 @@ export const ControlCenterSurface: React.FC = () => {
                 <div className="cc-row">
                   <div>
                     <div className="cc-label">Search</div>
-                    <div className="cc-desc">The search pill at the right of the bar. With it off, Alt+Space and the Dock's search key still search.</div>
+                    <div className="cc-desc">The search pill at the right of the bar. Off at first; Alt+Space and the Dock's search key always search.</div>
                   </div>
                   <button data-weight="light"
                     type="button"
                     role="switch"
-                    aria-checked={config.topBar?.showSearch !== false}
+                    aria-checked={config.topBar?.showSearch === true}
                     aria-label="Search on the Top Bar"
-                    className={`cc-toggle ${config.topBar?.showSearch !== false ? "on" : ""}`}
+                    className={`cc-toggle ${config.topBar?.showSearch === true ? "on" : ""}`}
                     onClick={() =>
                       updateConfig({
                         ...config,
-                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), showSearch: config.topBar?.showSearch === false },
+                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), showSearch: config.topBar?.showSearch !== true },
                       })
                     }
                   />

@@ -113,6 +113,8 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
         "widgets" => place_widgets_on_invoker(app),
         _ => crate::app::invoker::carry_to_invoker(app, label),
     }
+    // Lens's app windows (Lens Apps, Cleaner, Studio, Arcade) open clear of the Top Bar and Dock.
+    crate::app::open_place::keep_clear(app, label);
     if let Some(win) = app.get_webview_window(label) {
         #[cfg(windows)]
         disable_dwm_transitions(&win);

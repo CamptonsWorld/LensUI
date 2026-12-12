@@ -256,12 +256,13 @@ fn automatic_backups_one_a_day_and_one_per_new_version_newest_seven_kept() {
 }
 
 #[test]
-fn top_bar_search_stays_on_for_older_settings_files() {
-    // 0.7.3 added `topBar.showSearch`. A file from before it has no such field: the pill stays.
+fn top_bar_search_is_off_unless_turned_on() {
+    // 0.7.3 added `topBar.showSearch`, off by default (2026-12-12). A file from before it
+    // has no such field: the pill is off there too, and one turned on stays on.
     let old: crate::config::TopBarConfig = serde_json::from_str(r##"{"enabled":true,"showTrayKey":false}"##).unwrap();
-    assert!(old.show_search);
-    assert!(crate::config::TopBarConfig::default().show_search);
-    let off: crate::config::TopBarConfig = serde_json::from_str(r##"{"showSearch":false}"##).unwrap();
-    assert!(!off.show_search);
-    assert_eq!(serde_json::to_value(&off).unwrap()["showSearch"], Value::Bool(false));
+    assert!(!old.show_search);
+    assert!(!crate::config::TopBarConfig::default().show_search);
+    let on: crate::config::TopBarConfig = serde_json::from_str(r##"{"showSearch":true}"##).unwrap();
+    assert!(on.show_search);
+    assert_eq!(serde_json::to_value(&on).unwrap()["showSearch"], Value::Bool(true));
 }

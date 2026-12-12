@@ -4181,9 +4181,9 @@
     {
       "capability": "change_look",
       "category": "Top bar",
-      "default": true,
-      "description": "The search pill at the right of the top bar. On by default; with it off, search is still Alt+Space and the Dock's search key.",
-      "example": "{\"args\":{\"changes\":{\"topBar.showSearch\":false}},\"tool\":\"lens_set\"}",
+      "default": false,
+      "description": "The search pill at the right of the top bar. Off by default; search is always Alt+Space and the Dock's search key.",
+      "example": "{\"args\":{\"changes\":{\"topBar.showSearch\":true}},\"tool\":\"lens_set\"}",
       "label": "Search on the top bar",
       "path": "topBar.showSearch",
       "reversible": true,

@@ -305,8 +305,14 @@ pub fn set_desktop_icons_hidden(hide: bool) {
         }
 
         if !target_defview.0.is_null() {
+            // Only the icon list (SysListView32) goes, as Windows' own "Show desktop icons" does.
+            // On Windows 11 24H2 the wallpaper is drawn through SHELLDLL_DefView, so hiding the
+            // whole view turned the desktop black (0.7.3 clean-PC check, Tidy desktop and Tuck
+            // away). Showing puts back the view too, for one an older Lens hid.
             let cmd = if hide { SW_HIDE } else { SW_SHOW };
-            let _ = ShowWindow(target_defview, cmd);
+            if !hide {
+                let _ = ShowWindow(target_defview, SW_SHOW);
+            }
             let listview_cls: Vec<u16> = "SysListView32\0".encode_utf16().collect();
             if let Ok(lv) = FindWindowExW(
                 target_defview,
@@ -480,6 +486,20 @@ pub fn taskbar_change_needed(hide: bool, is_auto: bool, visible: bool, by_lens: 
 /// True while Lens has the native taskbar hidden (read-only; used by the self-test).
 pub fn taskbar_hidden_by_lens() -> bool {
     TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst)
+}
+
+#[cfg(test)]
+mod desktop_icons_tests {
+    #[test]
+    fn only_the_icon_list_is_hidden_never_the_view_that_draws_the_wallpaper() {
+        // 0.7.3 clean-PC check: on Windows 11 24H2 hiding SHELLDLL_DefView blanked the wallpaper.
+        let me = include_str!("win_taskbar.rs");
+        let f = &me[me.find("pub fn set_desktop_icons_hidden(hide: bool)").unwrap()..];
+        let f = &f[..f.find("\n}\n").unwrap()];
+        assert!(!f.contains("ShowWindow(target_defview, cmd)"), "the view is never hidden");
+        assert!(f.contains("if !hide {\n                let _ = ShowWindow(target_defview, SW_SHOW);"));
+        assert!(f.contains("ShowWindow(lv, cmd)"));
+    }
 }
 
 #[cfg(test)]

@@ -38,7 +38,7 @@ export const TopBarPreview: React.FC<{ topBar: TB | undefined; ring?: boolean }>
         </span>
         <span className="tbc-mid">{centred && clock}</span>
         <span className="tbc-right">
-          {topBar?.showSearch !== false && <i className="tbc-search" />}
+          {topBar?.showSearch === true && <i className="tbc-search" />}
           {(["notifications", "keyboard", "battery", "network", "volume"] as const).filter(shows).map((id) => (
             <i key={id} className="tbc-dot" />
           ))}

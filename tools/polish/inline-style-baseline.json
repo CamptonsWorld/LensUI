@@ -3,7 +3,6 @@
   "src/approval/ApprovalCard.tsx": 1,
   "src/approval/PermissionsCard.tsx": 1,
   "src/apps/ActionPill.tsx": 2,
-  "src/apps/AppsSurface.tsx": 1,
   "src/apps/visuals.tsx": 2,
   "src/bridge/BridgeInbox.tsx": 2,
   "src/browser/AgentPanel.tsx": 3,

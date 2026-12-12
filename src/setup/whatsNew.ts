@@ -32,7 +32,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         "items": [
           "Lens has one headline: the everything open-source desktop",
           "More ways to set up the Top Bar (Settings › Dock & Bar › Top Bar, and a Top Bar card in Simple): take any part off…",
-          "The Top Bar's search pill is optional",
+          "The Top Bar's search pill is off at first, for a cleaner bar",
           "Lens Music: a live cover and a new Home",
           "Lens uses less memory: its pages share one engine",
           "Performance: Auto, Light, Balanced or Full (Settings › Windows & Keys)",
@@ -44,7 +44,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         "details": [
           "The installer's welcome panel, setup's welcome, About Lens, the credits reel, the winget listing and the app's metadata say it the same way, and About Lens and the app's homepage link to…",
           "Quick settings stays, and \"Show all\" brings everything back); the clock as date and time or time only, in 12 or 24 hours, at the right or in the middle; the see-through ring around the pointer in…",
-          "Turn it off in Settings › Dock & Bar › Top Bar › Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key still search either way.",
+          "Turn it on in Settings › Dock & Bar › Top Bar › Search. Alt+Space and the Dock's search key always search.",
           "Now playing in the right column is a big cover that drifts slowly, with bars and a glow that move with your speakers' volume level (one number; no sound is recorded). It holds still when paused…",
           "Lens's own windows (Dock, Top Bar, Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in Settings › Windows & Keys › \"Lens pages share one engine\"; Safe Mode…",
           "Auto picks Light on PCs with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (a virtual machine, or Windows' basic display adapter). Light opens rarely used windows the…",
@@ -57,6 +57,10 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         "title": "Fixed",
         "items": [
+          "Tidy desktop no longer turns the desktop black",
+          "Lens Apps has window buttons, and Esc closes it",
+          "Lens Browser opens in the middle of the screen, as big as the space between the Top Bar and the Dock allows, instead…",
+          "Setup's Lens Browser page is ready when you get to it",
           "Lens Music follows your theme's accent",
           "The Dock's music player no longer covers your apps",
           "Lens Music looks right on light themes",
@@ -82,6 +86,10 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "Removing the .msi install gives Windows back"
         ],
         "details": [
+          "On Windows 11 24H2 the wallpaper is drawn through the same part of Windows that holds the desktop icons, and Lens hid all of it. Lens now hides only the icons, as Windows' own \"Show desktop icons\"…",
+          "After setup it opened over the Top Bar and the Dock with no way to close it. It now opens in the middle of the screen, clear of both, and so do Lens Cleaner and Lens Studio when they don't fit…",
+          "",
+          "On a slower PC it stood blank for about 5 seconds; it now starts loading on the page before.",
           "It read every theme's accent as white, so its switches, chips and highlights never took the theme's colour; a theme or accent change now shows at once, without reopening Lens Music.",
           "On a narrow Dock (a small screen, big icons or many apps) the player sat on top of the app icons. The Dock now measures itself and makes room: the player moves to the bar's empty side, then…",
           "Its lines, chips and highlights were white, so they vanished on a light theme, and the cover's colours soaked the header until dark text was hard to read. They now follow the theme, and the cover…",

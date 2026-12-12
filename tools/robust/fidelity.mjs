@@ -74,6 +74,8 @@ for (const height of [28, 34, 44]) {
 TOPBAR_STATES.push({ id: "topbar-custom-centre-clock", surface: "topbar", query: "music=1&musicMini=topbar", width: 1366, topMusic: true, config: "c.topBar.clockPosition = 'center'; c.topBar.clockFormat = 'time'; c.topBar.clockHours = '24';" });
 TOPBAR_STATES.push({ id: "topbar-custom-few-parts", surface: "topbar", query: "", width: 1024, config: "c.topBar.hiddenItems = ['launcher', 'overview', 'desktops', 'keyboard', 'battery']; c.topBar.edge = 'razor';" });
 TOPBAR_STATES.push({ id: "topbar-custom-tall-1024", surface: "topbar", query: "music=1&musicMini=topbar", width: 1024, height: 44, topMusic: true, config: "c.topBar.height = 44;" });
+// The bar as it comes: no search pill (topBar.showSearch is off by default).
+TOPBAR_STATES.push({ id: "topbar-no-search-1366", surface: "topbar", query: "", width: 1366, noSearch: true, config: "c.topBar.showSearch = false;" });
 TOPBAR_STATES.push({ id: "topbar-dock-taskbar", surface: "topbar", query: "dockStyle=taskbar", width: 1366, systemInDock: true });
 TOPBAR_STATES.push({ id: "topbar-music-dock-taskbar", surface: "topbar", query: "dockStyle=taskbar&music=1&musicMini=topbar", width: 1024, systemInDock: true, topMusic: true });
 
@@ -276,7 +278,7 @@ for (const st of STATES) {
     expect.push([".dock-pill button[aria-label='Settings'], .dock-split-pill button[aria-label='Settings']", "the Dock's Settings gear"]);
     if (st.music) expect.push(["[class*='lm-mini']", "the music player in the Dock"]);
   } else {
-    expect.push([".topbar-search-well", "the Top Bar's search"]);
+    if (!st.noSearch) expect.push([".topbar-search-well", "the Top Bar's search"]);
     if (!st.systemInDock) expect.push([".topbar-clock", "the Top Bar's clock"]);
     if (st.topMusic) expect.push(["[class*='lm-mini']", "the music player in the Top Bar"]);
   }
