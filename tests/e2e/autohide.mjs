@@ -332,6 +332,16 @@ const SCENARIOS = [
         await expectWithin(`${how}: reveal`, () => barState(s), true, 1500);
         await d(`move ${mid()[0]} 10`);
         await invoke(bar, "open_quicksettings_tab_cmd", { tab: "quick", section: "quick" });
+        // On the Light tier (Auto on the 4-thread runner) Quick Settings is built on its first
+        // open and shows once its page is ready; a click before that closed nothing, then Quick
+        // Settings came up and kept the bar out (0.7.3 CI). Wait for it to show, then as before.
+        const q0 = Date.now();
+        let qw = await d(`win ${QUICK}`);
+        while (!(qw.found && qw.visible) && Date.now() - q0 < 5000) {
+          await sleep(100);
+          qw = await d(`win ${QUICK}`);
+        }
+        if (!qw.found || !qw.visible) throw new Error(`${how}: Quick Settings did not open within 5 s: ${JSON.stringify(qw)}`);
         await sleep(700);
         if (how === "click-outside") {
           await d(`click ${Math.round(SCREEN.w * 0.25)} ${Math.round(SCREEN.h * 0.7)}`);
