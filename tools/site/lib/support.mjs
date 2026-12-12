@@ -1,5 +1,5 @@
 // Support Lens: the links, icons and the popout bubble, shared by the page shell and the pages.
-export const SUPPORT = { sponsors: "https://github.com/sponsors/CamptonsWorld", kofi: "" };
+export const SUPPORT = { sponsors: "https://github.com/sponsors/CamptonsWorld", kofi: "https://ko-fi.com/campton" };
 export const HEART_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="#fb7185" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 5 6.6 5c2 0 3.6 1.1 5.4 3 1.8-1.9 3.4-3 5.4-3 3.4 0 5.6 3.3 4.1 6.8C19.5 16.4 12 21 12 21z"/></svg>`;
 export const SP_ICON = {
   project: HEART_SVG,
