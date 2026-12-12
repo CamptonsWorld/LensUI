@@ -30,6 +30,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         "title": "Changed",
         "items": [
+          "Lens has one headline: the everything open-source desktop",
           "More ways to set up the Top Bar (Settings › Dock & Bar › Top Bar, and a Top Bar card in Simple): take any part off…",
           "The Top Bar's search pill is optional",
           "Lens uses less memory: its pages share one engine",
@@ -40,6 +41,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "The music player moves where it counts"
         ],
         "details": [
+          "The installer's welcome panel, setup's welcome, About Lens, the credits reel, the winget listing and the app's metadata say it the same way, and About Lens and the app's homepage link to…",
           "Quick settings stays, and \"Show all\" brings everything back); the clock as date and time or time only, in 12 or 24 hours, at the right or in the middle; the see-through ring around the pointer in…",
           "Turn it off in Settings › Dock & Bar › Top Bar › Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key still search either way.",
           "Lens's own windows (Dock, Top Bar, Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in Settings › Windows & Keys › \"Lens pages share one engine\"; Safe Mode…",

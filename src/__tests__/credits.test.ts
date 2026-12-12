@@ -93,7 +93,7 @@ describe("helpers", () => {
 
   test("the reel opens on Lens, names every project and ends on thank you", () => {
     const blocks = reelBlocks(credits);
-    expect(blocks[0]).toEqual({ kind: "title", text: "Lens", sub: "the everything desktop" });
+    expect(blocks[0]).toEqual({ kind: "title", text: "Lens", sub: "the everything open-source desktop" });
     expect(blocks.at(-1)).toEqual({ kind: "title", text: "Thank you." });
     const names = blocks.flatMap((b) => (b.kind === "names" ? b.names : b.kind === "pairs" ? b.rows.map((r) => r[0]) : []));
     for (const p of credits.projects.filter((p) => !p.tool)) {

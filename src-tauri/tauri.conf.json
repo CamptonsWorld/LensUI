@@ -775,8 +775,8 @@
     ],
     "publisher": "Lens contributors",
     "copyright": "MIT \u00a9 2026 Lens contributors",
-    "shortDescription": "Calm, themeable desktop shell for Windows 10 and 11",
-    "homepage": "https://camptonsworld.github.io/LensUI/",
+    "shortDescription": "The everything open-source desktop for Windows 10 and 11",
+    "homepage": "https://lensdesktop.com/",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",

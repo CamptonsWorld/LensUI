@@ -21,6 +21,9 @@ time: choose **More info**, then **Run anyway**.
   Lens Browser data and logs. It asks first and can keep a backup of your settings in Documents.
 
 ### Changed
+- **Lens has one headline: the everything open-source desktop.** The installer's welcome panel,
+  setup's welcome, About Lens, the credits reel, the winget listing and the app's metadata say it
+  the same way, and About Lens and the app's homepage link to lensdesktop.com.
 - **More ways to set up the Top Bar** (Settings › Dock & Bar › Top Bar, and a Top Bar card in
   Simple): take any part off the bar (Launcher, All windows, Desktops, Notifications, Keyboard,
   Battery, Wi-Fi, Volume, Clock; Quick settings stays, and "Show all" brings everything back); the

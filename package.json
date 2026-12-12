@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.7.3",
   "type": "module",
-  "description": "Lens — a calm, themeable desktop shell for Windows 10 and 11",
+  "description": "Lens, the everything open-source desktop for Windows 10 and 11",
   "scripts": {
     "dev": "node tools/setup-live/build.mjs && vite",
     "prebuild": "node tools/changelog/gen.mjs && node tools/gestures/fetch-model.mjs && node tools/credits/gen.mjs --if-stale",
