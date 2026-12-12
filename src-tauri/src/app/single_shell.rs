@@ -56,6 +56,23 @@ pub(crate) fn early_exit_code() -> Option<i32> {
     match verdict(other, started_by_windows(), bypassed()) {
         Verdict::Start => None,
         Verdict::Exit { wake } => {
+            // A launch the person made of a *different* Lens (a second install, a test copy, a
+            // build) while another runs: handing over would open the running Lens's Browser and
+            // this copy would seem to do nothing (CAMPTOP 2026-12-12: "Run Lens UI" after a test
+            // install did not open the first-run setup). Say which Lens runs and offer to switch.
+            if wake {
+                if let Some(other) = other_copy(&running_lens_paths()) {
+                    if ask_to_switch(&other) {
+                        let o = crate::guardian::handback::request_quit(crate::guardian::handback::QUIT_WAIT);
+                        eprintln!("[Lens UI] Switching from the Lens at {}: {o:?}", other.display());
+                        if claim() {
+                            return None;
+                        }
+                        eprintln!("[Lens UI] The other Lens did not close in time; this copy exits.");
+                    }
+                    return Some(0);
+                }
+            }
             eprintln!("[Lens UI] Lens is already running in this session; this copy exits (wake: {wake}).");
             if wake {
                 // Bring Lens Browser forward in the running Lens, like its Start menu shortcut.
@@ -65,6 +82,56 @@ pub(crate) fn early_exit_code() -> Option<i32> {
             Some(0)
         }
     }
+}
+
+/// Pure: the running Lens lives in another folder than this copy. `running` holds the exe paths
+/// of the other lens-ui.exe processes, this copy's own path first.
+pub(crate) fn other_copy(running: &(Option<std::path::PathBuf>, Vec<std::path::PathBuf>)) -> Option<std::path::PathBuf> {
+    let (own, others) = running;
+    let own = own.as_ref()?;
+    let same = |p: &std::path::PathBuf| p.to_string_lossy().eq_ignore_ascii_case(&own.to_string_lossy());
+    if others.is_empty() || others.iter().any(same) {
+        // The same Lens (a second click on its shortcut): hand over as before.
+        return None;
+    }
+    others.first().cloned()
+}
+
+/// This copy's exe, and every other lens-ui.exe running for anyone this process can see.
+fn running_lens_paths() -> (Option<std::path::PathBuf>, Vec<std::path::PathBuf>) {
+    let own = std::env::current_exe().ok();
+    let me = sysinfo::Pid::from_u32(std::process::id());
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let others = sys
+        .processes()
+        .iter()
+        .filter(|(pid, p)| **pid != me && p.name().to_string_lossy().eq_ignore_ascii_case("lens-ui.exe"))
+        .filter_map(|(_, p)| p.exe().map(|e| e.to_path_buf()))
+        .collect();
+    (own, others)
+}
+
+/// Asks whether to close the other Lens and start this one. Yes = switch.
+#[cfg(windows)]
+fn ask_to_switch(other: &std::path::Path) -> bool {
+    use windows::core::HSTRING;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        MessageBoxW, IDYES, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO,
+    };
+    let text = format!(
+        "Another Lens is already running, from\n{}\n\nOnly one Lens runs at a time. Close that Lens and start this one?\n\nIt puts Windows back as it closes; your settings stay.",
+        other.display()
+    );
+    let r = unsafe {
+        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from("Lens"), MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND)
+    };
+    r == IDYES
+}
+
+#[cfg(not(windows))]
+fn ask_to_switch(_other: &std::path::Path) -> bool {
+    false
 }
 
 /// Takes the mutex for this process's life. False when another shell keeps it past the wait.
@@ -132,6 +199,20 @@ mod tests {
     #[test]
     fn test_rigs_may_run_two() {
         assert_eq!(verdict(true, true, true), Verdict::Start);
+    }
+
+    #[test]
+    fn a_lens_from_another_folder_is_named_and_the_same_lens_is_not() {
+        use std::path::PathBuf;
+        let me = PathBuf::from(r"C:\Users\a\AppData\Local\Lens UI\Test\lens-ui.exe");
+        let live = PathBuf::from(r"C:\dev\LensUI\target\release\lens-ui.exe");
+        assert_eq!(other_copy(&(Some(me.clone()), vec![live.clone()])), Some(live.clone()));
+        // A second click on the same Lens's shortcut: hand over quietly, as before.
+        let same = PathBuf::from(r"c:\users\a\appdata\local\lens ui\test\LENS-UI.EXE");
+        assert_eq!(other_copy(&(Some(me.clone()), vec![same])), None);
+        // Nothing found (the running Lens's path could not be read): as before.
+        assert_eq!(other_copy(&(Some(me), vec![])), None);
+        assert_eq!(other_copy(&(None, vec![live])), None);
     }
 
     #[test]

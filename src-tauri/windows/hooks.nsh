@@ -5,7 +5,8 @@
 ; Lens's own clean-up, so these hooks give Windows back (AGENTS.md: every OS change stays
 ; reversible and is restored when Lens goes away).
 ;
-;   Install / upgrade: if Lens was running, show the taskbar and desktop icons again. Settings are
+;   Install / upgrade: if the Lens in this folder was running, show the taskbar and desktop icons
+;                      again (a Lens running from another folder is left alone). Settings are
 ;                      untouched, so Lens applies them again when it starts.
 ;   Update (in-app):   the same; nothing else changes.
 ;   Uninstall:         run `lens-ui.exe --remove-changes`, the same change registry as
@@ -33,11 +34,31 @@
 ;                      point at this Lens). DESIGN.md §3.8.
 
 Var LensWasRunning
+Var OtherLensRunning
 
+; Only the Lens in this folder counts ($INSTDIR\lens-ui.exe, through Restart Manager, as Tauri's
+; own check does). Matching by name also found a Lens running from somewhere else (Lens Live, a
+; build, another install): installing a test copy then showed the taskbar and desktop icons under
+; that running Lens, and uninstalling one ended it (CAMPTOP 2026-12-12).
 !macro LENS_FIND_RUNNING
   StrCpy $LensWasRunning 1
-  nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"
-  Pop $LensWasRunning ; 0 = running
+  StrCpy $OtherLensRunning 1
+  !insertmacro RestartManager_StartSession $R0
+  ${If} $R0 != ""
+    !insertmacro RestartManager_RegisterFile $R0 "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${If} $0 = 0
+      System::Call 'RSTRTMGR::RmGetList(p R0, *i .r1, *i .r2, p 0, *i .r3) i .r0'
+      ${If} $0 = ${ERROR_MORE_DATA}
+        StrCpy $LensWasRunning 0 ; 0 = running
+      ${EndIf}
+    ${EndIf}
+    !insertmacro RestartManager_EndSession $R0
+  ${EndIf}
+  ; A lens-ui.exe running that is not this folder's: another Lens owns the desktop right now.
+  ${If} $LensWasRunning <> 0
+    nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"
+    Pop $OtherLensRunning ; 0 = running
+  ${EndIf}
 !macroend
 
 !include "WinVer.nsh"
@@ -112,16 +133,17 @@ Var LensWasRunning
       DetailPrint "Asking Lens to quit..."
       ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --quit'
     ${EndIf}
-    ; Only what is still running is ended, by name: lens-ui.exe, never its process tree.
-    nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"
-    Pop $0
-    ${If} $0 = 0
-      nsis_tauri_utils::KillProcessCurrentUser "${MAINBINARYNAME}.exe"
-      Pop $0
-      Sleep 800
-    ${EndIf}
+    ; If it is still running, Tauri's own check after this hook ends it: only this folder's
+    ; lens-ui.exe, never a Lens running from elsewhere and never its process tree.
   ${EndIf}
-  ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+  ${If} $OtherLensRunning = 0
+  ${AndIf} $UpdateMode <> 1
+    ; Another Lens (another folder) is running and owns the taskbar and the rest right now:
+    ; undoing "Lens changes" here would pull them out from under it. It puts them back itself
+    ; when it quits. The settings are shared, so they stay too.
+    DetailPrint "Another Lens is running, so the changes Lens made to Windows stay with it."
+    !insertmacro LENS_REMOVE_BROWSER_SHORTCUTS
+  ${ElseIf} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
     ${If} $UpdateMode = 1
       ${If} $LensWasRunning = 0
         ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --show-taskbar'
@@ -143,6 +165,7 @@ Var LensWasRunning
   ${If} $UpdateMode <> 1
     Delete "$INSTDIR\${LENS_UNINSTALL_LNK}"
     ${If} $DeleteAppDataCheckboxState = 1
+    ${AndIf} $OtherLensRunning <> 0
       ; What Lens keeps outside %APPDATA%\LensUI (which `--delete-data` handled): guardian
       ; journals, the Claude chat folder, downloaded tools, a dev update tree.
       SetShellVarContext current
