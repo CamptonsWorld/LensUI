@@ -204,11 +204,11 @@ mod tests {
     #[test]
     fn a_lens_from_another_folder_is_named_and_the_same_lens_is_not() {
         use std::path::PathBuf;
-        let me = PathBuf::from(r"C:\Users\a\AppData\Local\Lens UI\Test\lens-ui.exe");
+        let me = PathBuf::from(r"C:\Users\you\AppData\Local\Lens UI\Test\lens-ui.exe");
         let live = PathBuf::from(r"C:\dev\LensUI\target\release\lens-ui.exe");
         assert_eq!(other_copy(&(Some(me.clone()), vec![live.clone()])), Some(live.clone()));
         // A second click on the same Lens's shortcut: hand over quietly, as before.
-        let same = PathBuf::from(r"c:\users\a\appdata\local\lens ui\test\LENS-UI.EXE");
+        let same = PathBuf::from(r"c:\users\you\appdata\local\lens ui\test\LENS-UI.EXE");
         assert_eq!(other_copy(&(Some(me.clone()), vec![same])), None);
         // Nothing found (the running Lens's path could not be read): as before.
         assert_eq!(other_copy(&(Some(me), vec![])), None);

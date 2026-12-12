@@ -341,6 +341,11 @@ pub fn run_quit() -> i32 {
 pub fn run_give_back() -> i32 {
     0
 }
+/// Off Windows there is no other Lens to ask (single_shell calls this for a second copy).
+#[cfg(not(windows))]
+pub fn request_quit(_wait: Duration) -> QuitOutcome {
+    QuitOutcome::NoneRunning
+}
 
 #[cfg(test)]
 mod tests {
