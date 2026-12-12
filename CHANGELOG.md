@@ -65,6 +65,13 @@ time: choose **More info**, then **Run anyway**.
 - **Lens Music follows your theme's accent.** It read every theme's accent as white, so its
   switches, chips and highlights never took the theme's colour; a theme or accent change now
   shows at once, without reopening Lens Music.
+- **The Dock's music player no longer covers your apps.** On a narrow Dock (a small screen, big
+  icons or many apps) the player sat on top of the app icons. The Dock now measures itself and makes
+  room: the player moves to the bar's empty side, then shortens to the cover, play and next, then
+  folds into one key.
+- **Lens Music looks right on light themes.** Its lines, chips and highlights were white, so they
+  vanished on a light theme, and the cover's colours soaked the header until dark text was hard to
+  read. They now follow the theme, and the cover only tints the header.
 - **Settings no longer flashes and closes itself the first time you open it.** Settings is built
   the first time you use it; a second press while it was being built showed it half-ready, then
   the first press closed it again, and the Dock's gear went out and on again. Presses while it

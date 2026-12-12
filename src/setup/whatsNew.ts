@@ -58,6 +58,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         "title": "Fixed",
         "items": [
           "Lens Music follows your theme's accent",
+          "The Dock's music player no longer covers your apps",
+          "Lens Music looks right on light themes",
           "Settings no longer flashes and closes itself the first time you open it",
           "The Dock, Top Bar and Settings no longer vanish and come back during short freezes",
           "A Dock no longer slides away under the pointer right after it appears (another screen's Dock lost track of where it…",
@@ -80,6 +82,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         ],
         "details": [
           "It read every theme's accent as white, so its switches, chips and highlights never took the theme's colour; a theme or accent change now shows at once, without reopening Lens Music.",
+          "On a narrow Dock (a small screen, big icons or many apps) the player sat on top of the app icons. The Dock now measures itself and makes room: the player moves to the bar's empty side, then…",
+          "Its lines, chips and highlights were white, so they vanished on a light theme, and the cover's colours soaked the header until dark text was hard to read. They now follow the theme, and the cover…",
           "Settings is built the first time you use it; a second press while it was being built showed it half-ready, then the first press closed it again, and the Dock's gear went out and on again. Presses…",
           "Lens stepped its windows aside after 3 seconds without an answer from its main thread; most freezes on a real PC were 2.5 to 5.6 seconds while Lens was starting, so the Dock flashed every time. It…",
           "",
