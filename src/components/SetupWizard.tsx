@@ -58,6 +58,7 @@ import {
   compareVersions,
   extrasFor,
   looksFor,
+  markSeen,
   SETUP_COLOURWAYS,
   isLightLook,
   DEFAULT_LIGHT_LOOK,
@@ -410,7 +411,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
   /** Leaves setup without changing anything but the "seen" markers. */
   const skipAll = () => {
-    onUpdateConfig({ ...config, onboardingCompleted: true, setupSeenVersion: version || config.setupSeenVersion || "" });
+    onUpdateConfig(markSeen(config, version || config.setupSeenVersion || ""));
     onFinish();
     afterClose();
   };

@@ -125,3 +125,14 @@ export function rebaseEdit<T>(incoming: T, newest: T | null, shownCopies: readon
   const base = pickBase(incoming, shownCopies) ?? newest;
   return applyPatch(newest, diffConfig(base, incoming));
 }
+
+/**
+ * Undo as an edit of the settings on screen now (`current`): every field the change set (`before`
+ * to `after`) goes back to its `before` value, and nothing else moves. Handing `before` itself to
+ * `updateConfig` did nothing: it is a copy the window already showed, so the edit read as "no
+ * change from that copy" (the layout note's Undo, 0.7.2 real-PC check).
+ */
+export function undoEdit<T>(current: T, before: T, after: T): T {
+  const patch = diffConfig(after, before);
+  return patch ? applyPatch(current, patch) : current;
+}

@@ -553,11 +553,14 @@ impl crate::bridge::ports::ShelfPort for LensShelf {
 pub(crate) const FIRST_RUN_DONE: &str = "lens://setup/first-run-done";
 
 fn open_in_browser(app: &AppHandle, url: String) {
+    // One line per hand-off, so a shortcut click that opened nothing shows up in lens.log (the
+    // 0.7.2 real-PC check had no trace of it either way).
+    eprintln!("[Lens UI] Lens Browser asked to open ({})", if url.is_empty() { "shortcut" } else { "link" });
     let app = app.clone();
     std::thread::spawn(move || {
         let r = tauri::async_runtime::block_on(crate::commands::browser::browser_open(app, Some(url), Some("Windows".into())));
         if let Err(e) = r {
-            eprintln!("[Lens UI] couldn't open a link in Lens Browser: {e}");
+            eprintln!("[Lens UI] couldn't open Lens Browser: {e}");
         }
     });
 }
