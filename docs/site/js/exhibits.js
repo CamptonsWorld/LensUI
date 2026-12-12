@@ -798,16 +798,88 @@ function backdrop(ex) {
   const GUARD = "lens.site.labStart";
   const store = { get: () => { try { return localStorage.getItem(GUARD); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem(GUARD, v) : localStorage.removeItem(GUARD); } catch { /* no storage */ } } };
   if (store.get()) ex.classList.add("is-guarded");
+  // Weak machines. The live Lab needs a real graphics card; on a browser that draws in software, a small
+  // or old device, or one where the Lab already failed, pressing Start opens pictures of the looks
+  // instead, with no live graphics at all. "Try the live Lab anyway" is always there for a person who
+  // knows better. The answer is worked out on the press, not on page load.
+  const WEAK = "lens.site.labWeak";
+  const weak = { get: () => { try { return localStorage.getItem(WEAK); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem(WEAK, v) : localStorage.removeItem(WEAK); } catch { /* no storage */ } } };
+  const machine = () => {
+    if (store.get()) return "stopped";
+    if (weak.get()) return "lost";
+    let card = "";
+    try {
+      if (!window.WebGL2RenderingContext) return "none";
+      const g = document.createElement("canvas").getContext("webgl");
+      if (!g) return "none";
+      const x = g.getExtension("WEBGL_debug_renderer_info");
+      card = String(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER));
+      g.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch { return "none"; }
+    if (/swiftshader|llvmpipe|softpipe|software|basic render|virgl|svga3d|mesa offscreen/i.test(card)) return "software";
+    if (/HD Graphics (?:[2-5]\d{3})\b|\bGMA\b|Mali-[4T]|Adreno \(TM\) [2-5]\d\d|PowerVR/i.test(card)) return "small";
+    if (/Electron\//.test(navigator.userAgent)) return "small"; // a page shown inside another app: its graphics are not the browser's
+    if ((navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4 || navigator.connection?.saveData) return "small";
+    if (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820) return "small";
+    return "";
+  };
+  const WHY = {
+    stopped: "Last time the live Lab stopped this page on this device, so here are its looks as pictures.",
+    lost: "This device lost its graphics while the live Lab was running, so here are its looks as pictures.",
+    none: "This browser has no graphics card to draw with, so here are the Lab's looks as pictures.",
+    software: "This browser draws without a graphics card, which is too slow for the live Lab. Here are its looks as pictures.",
+    small: "The live Lab needs a stronger graphics card than this device seems to have. Here are its looks as pictures.",
+  };
+  const gal = ex.querySelector(".bl-gal");
+  let galBuilt = false, alive = 0;
+  const pics = async (why) => {
+    clearTimeout(alive);
+    rest();
+    ex.classList.add("is-pics"); gal.hidden = false;
+    gal.querySelector(".bl-gal-why").textContent = `${WHY[why] ?? WHY.small} Pick one to see it behind this page.`;
+    if (galBuilt) return;
+    galBuilt = true;
+    const box = gal.querySelector(".bl-looks");
+    let looks = [];
+    try { looks = await (await fetch(new URL("media/backdrop/looks.json", SITE))).json(); } catch { /* the note alone */ }
+    for (const l of looks) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "bl-look"; b.dataset.look = l.id;
+      const i = Object.assign(document.createElement("img"), { alt: "", loading: "lazy", decoding: "async", width: 640, height: 400, src: new URL(`media/backdrop/${l.id}.webp`, SITE).href });
+      const n = document.createElement("span"); n.textContent = l.name;
+      b.append(i, n); box.append(b);
+    }
+  };
   const begin = (src) => {
     if (f) return;
     const diag = src === "diag";
     if (!diag) store.set(String(Date.now()));
+    ex.classList.remove("is-pics"); gal.hidden = true;
     f = mount(holder, diag ? "backdrop.html?diag=1" : holder.dataset.xf); ex.classList.add("is-on"); heavy(true);
+    // The Lab says it is up a few seconds after it loads. If it never does, its graphics did not start:
+    // it is put away and the pictures take its place.
+    clearTimeout(alive);
+    if (!diag) { const fr = f; fr.addEventListener("load", () => { alive = setTimeout(() => { if (f === fr) { weak.set("1"); pics("lost"); } }, 14000); }, { once: true }); }
   };
-  addEventListener("message", (e) => { if (e.origin === location.origin && f && e.source === f.contentWindow && e.data?.lens === "backdrop-alive") { store.set(null); ex.classList.remove("is-guarded"); } });
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !f || e.source !== f.contentWindow) return;
+    if (e.data?.lens === "backdrop-alive") { clearTimeout(alive); store.set(null); ex.classList.remove("is-guarded"); }
+    // Graphics lost (or never there) inside the Lab: remember it, so the next Start goes straight to pictures.
+    if (e.data?.lens === "backdrop-lost") { store.set(null); ex.classList.remove("is-guarded"); weak.set("1"); pics("lost"); }
+  });
+  gal?.querySelector(".bl-live").addEventListener("click", () => { weak.set(null); begin(); });
+  gal?.addEventListener("click", (e) => {
+    const b = e.target.closest(".bl-look"); if (!b) return;
+    gal.querySelectorAll(".bl-look").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    play?.dispose(); play = null;
+    if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; wall.append(img); }
+    img.src = b.querySelector("img").src;
+    sec?.classList.add("is-live"); clearB.hidden = false;
+    say(`<b>${b.textContent}.</b> In Lens this look moves, and you can change its colours, shape and speed.`);
+  });
   ex.querySelector(".bl-check")?.addEventListener("click", (e) => { e.stopPropagation(); rest(); begin("diag"); });
-  const rest = () => { if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
-  startB?.addEventListener("click", () => begin());
+  const rest = () => { clearTimeout(alive); if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
+  startB?.addEventListener("click", () => { const why = machine(); if (why) void pics(why); else begin(); });
   if (!startB) begin();
   let pg = null, play = null, opts = null, img = null, seen = false;
   const say = (html) => { cap.innerHTML = html; };

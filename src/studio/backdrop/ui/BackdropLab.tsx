@@ -117,9 +117,10 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode }> = ({ wi
   const [trialLeft, setTrialLeft] = useState(0);
   const svc = useMemo(() => {
     if (typeof document === "undefined") return null;
-    const t = new ThumbnailService(160, 96);
-    // Inside another page (the website's Lab): tiles stay still unless pointed at, so the Lab costs
-    // one moving picture, not thirty.
+    // Inside another page (the website's Lab) the tiles are not drawn by the graphics card at all: each
+    // shows its look's own colours. The Lab then holds one graphics context (the big picture) and
+    // compiles one look, the one on show, instead of some thirty. Lens itself keeps live tiles.
+    const t = new ThumbnailService(160, 96, { gl: !isEmbedded() });
     if (isEmbedded()) t.idleRefresh = false;
     return t;
   }, []);

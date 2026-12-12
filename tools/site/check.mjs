@@ -849,6 +849,10 @@ async function waitDesk(page, sel = "#lab-desk") {
     // The Lab starts when asked (a poster and one button until then), so a page nobody presses stays light.
     expect(!(await page.$("#f-backdrop .xf iframe")) && !!(await page.$("#f-backdrop .bl-start")), "Backdrop Lab waits behind its Start button");
     await page.click("#f-backdrop .bl-start").catch(() => {});
+    // This check draws in software, so Start opens the Lab's looks as pictures and no live graphics.
+    const pics = await page.waitForFunction(() => !document.querySelector("#f-backdrop .bl-gal")?.hidden && document.querySelectorAll("#f-backdrop .bl-look img").length >= 30 && !document.querySelector("#f-backdrop .xf iframe"), null, { timeout: 8000 }).then(() => true, () => false);
+    expect(pics, "on software graphics, Start shows the Lab's looks as pictures and starts no live graphics");
+    await page.click("#f-backdrop .bl-live").catch(() => {});
     const labUp = await page.waitForFunction(() => !!document.querySelector("#f-backdrop .xf iframe")?.contentDocument?.querySelector(".bd-studio .bd-chip, .bd-studio button"), null, { timeout: 15000 }).then(() => true, () => false);
     expect(labUp, "Backdrop Lab is the real Lab, live on the page");
     if (labUp) {

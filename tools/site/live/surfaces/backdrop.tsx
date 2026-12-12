@@ -11,6 +11,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BackdropLab } from "../../../../src/studio/backdrop/ui/BackdropLab";
 import { runDiag } from "./backdrop-diag";
+import { BackdropRenderer, MODES, defaultState } from "../../../../src/studio/backdrop/engine";
 
 const W = globalThis as any;
 const up = (m: unknown) => { try { window.parent?.postMessage(m, location.origin); } catch { /* no host */ } };
@@ -52,9 +53,23 @@ addEventListener("message", (e) => {
   wallpaper = wallpaper ? { ...wallpaper, enabled: false } : null;
 });
 
+// backdrop.html?stills=1 draws nothing by itself: tools/site/shoot-backdrop-looks.mjs asks it for a still
+// of each look (the pictures the page shows where the live Lab stays off).
+const STILLS = new URLSearchParams(location.search).get("stills") === "1";
+if (STILLS) {
+  W.__lensLooks = MODES.map((m) => ({ id: m.id, name: m.name, family: m.family, blurb: m.blurb }));
+  W.__lensStill = (id: string, w = 640, h = 400) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const r = new BackdropRenderer(c, { preserve: true });
+    r.replace(defaultState(id as never)); for (let i = 0; i < 3; i++) r.render(4 + i * 0.05);
+    const url = c.toDataURL("image/png"); r.dispose();
+    return url;
+  };
+}
 // backdrop.html?diag=1 is the graphics check instead of the Lab (see backdrop-diag.ts).
-const DIAG = new URLSearchParams(location.search).get("diag") === "1";
-if (DIAG) { runDiag(document.getElementById("root")!); up({ lens: "win", a: "ready" }); }
+const DIAG = STILLS || new URLSearchParams(location.search).get("diag") === "1";
+if (STILLS) up({ lens: "win", a: "ready" });
+else if (DIAG) { runDiag(document.getElementById("root")!); up({ lens: "win", a: "ready" }); }
 // The page keeps a note that a start is under way; this says the Lab came up and is still alive.
 else setTimeout(() => up({ lens: "backdrop-alive" }), 5000);
 // Backdrop Lab as the Studio window draws it, without the window's own buttons: on the page it isn't a window.

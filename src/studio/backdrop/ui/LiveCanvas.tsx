@@ -111,11 +111,17 @@ export const LiveCanvas: React.FC<Props> = ({
   // Renderers live as long as the canvas.
   useEffect(() => {
     try {
-      rA.current = new BackdropRenderer(cA.current!, { preserve: true });
+      // Inside another page (the website's Lab): the careful settings, and if graphics are lost the
+      // preview stops for good and tells the page, which puts pictures in its place.
+      let embedded = false;
+      try { embedded = window.parent !== window; } catch { embedded = true; }
+      const lost = () => { setFailed(true); onFailed?.(); try { window.parent.postMessage({ lens: "backdrop-lost" }, location.origin); } catch { /* no page around it */ } };
+      rA.current = new BackdropRenderer(cA.current!, embedded ? { preserve: true, gentle: true, onLost: lost } : { preserve: true });
       rA.current.replace(stateRef.current);
     } catch {
       setFailed(true);
       onFailed?.();
+      try { if (window.parent !== window) window.parent.postMessage({ lens: "backdrop-lost" }, location.origin); } catch { /* no page around it */ }
     }
     return () => {
       retire(rA.current);
@@ -135,7 +141,9 @@ export const LiveCanvas: React.FC<Props> = ({
       return;
     }
     try {
-      if (!rB.current) rB.current = new BackdropRenderer(cB.current, { preserve: true });
+      let embedded = false;
+      try { embedded = window.parent !== window; } catch { embedded = true; }
+      if (!rB.current) rB.current = new BackdropRenderer(cB.current, { preserve: true, gentle: embedded });
       rB.current.replace(compare);
     } catch {
       rB.current = null;
@@ -178,7 +186,8 @@ export const LiveCanvas: React.FC<Props> = ({
     // stretched: about half the pixels to shade, which is what a laptop's built-in graphics pays for.
     let embedded = false;
     try { embedded = window.parent !== window; } catch { embedded = true; }
-    const dpr = embedded ? 0.75 : Math.min(dprCap, window.devicePixelRatio || 1);
+    // And never more than 960 pixels across there, however large the page draws it.
+    const dpr = embedded ? Math.min(0.75, 960 / size.w) : Math.min(dprCap, window.devicePixelRatio || 1);
     for (const c of [cA.current, cB.current]) {
       if (!c) continue;
       c.width = Math.round(size.w * dpr);

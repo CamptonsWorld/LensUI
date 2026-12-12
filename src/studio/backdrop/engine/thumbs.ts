@@ -29,7 +29,9 @@ export class ThumbnailService {
   private waiting: BackdropState | null = null;
   private compiledAt = 0;
 
-  constructor(private w = 160, private h = 96) {
+  /** `gl: false` makes no graphics context at all: tiles then show their look's own colours as a gradient. */
+  constructor(private w = 160, private h = 96, opts: { gl?: boolean } = {}) {
+    if (opts.gl === false) return;
     try {
       this.gl = document.createElement("canvas");
       this.gl.width = w;
