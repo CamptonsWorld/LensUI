@@ -1,0 +1,38 @@
+/* LiveFrame: a real Lens window drawn at its real size (--lf-w × --lf-h) and scaled into its box. */
+.live-frame { position: relative; overflow: hidden; }
+.live-frame.is-fit-width { height: var(--lf-box-h, auto); }
+.live-frame > iframe {
+  position: absolute;
+  left: var(--lf-x, 0);
+  top: var(--lf-y, 0);
+  width: var(--lf-w);
+  height: var(--lf-h);
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+  transform: scale(var(--lf-scale, 0));
+  transform-origin: 0 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--lens-dur-base) var(--lens-ease-out);
+}
+.live-frame.is-interactive > iframe { pointer-events: auto; }
+.live-frame.is-shown > iframe { opacity: 1; }
+
+/* Until the demo has painted, a quiet stand-in where it goes (no blank flash, no layout shift):
+   a soft surface with a slow sheen that stops under reduced motion. */
+.live-frame:not(.is-shown)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(100deg, transparent 30%, rgb(var(--lens-ink) / 0.05) 50%, transparent 70%) 0 0 / 250% 100%,
+    rgb(var(--lens-ink) / 0.035);
+  animation: lf-sheen 1.6s var(--lens-ease-out, ease-out) infinite;
+  pointer-events: none;
+}
+@keyframes lf-sheen { from { background-position: 100% 0, 0 0; } to { background-position: -150% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .live-frame:not(.is-shown)::before { animation: none; }
+}

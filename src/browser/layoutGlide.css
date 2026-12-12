@@ -1,0 +1,30 @@
+/* A layout change glides (layoutGlide.ts): the tab rail, the tab strip and the page are named, so
+   the browser's View Transition moves each from where it was to where it goes (left rail to right,
+   the page growing into the room the rail left). A rail that goes away slides out to its side. */
+.lb-side { view-transition-name: lb-rail; }
+.lb-strip { view-transition-name: lb-strip; }
+.lb-page { view-transition-name: lb-page; }
+
+::view-transition-group(lb-rail),
+::view-transition-group(lb-strip),
+::view-transition-group(lb-page),
+::view-transition-group(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Both pictures of a moving part keep their own shape (no stretched text). */
+::view-transition-old(lb-rail),
+::view-transition-new(lb-rail),
+::view-transition-old(lb-strip),
+::view-transition-new(lb-strip),
+::view-transition-old(lb-page),
+::view-transition-new(lb-page) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+/* The rail leaving (tabs to the top) slides out; arriving, it slides in. */
+::view-transition-old(lb-rail):only-child { animation: lb-rail-out 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+::view-transition-new(lb-rail):only-child { animation: lb-rail-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+@keyframes lb-rail-out { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes lb-rail-in { from { opacity: 0; transform: translateX(-24px); } }

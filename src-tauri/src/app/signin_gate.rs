@@ -57,6 +57,10 @@ pub(crate) fn wait_if_signin(running_as_shell: bool) -> Option<i32> {
     if running_as_shell || !crate::app::autostart_guard::has_autostart_arg(std::env::args()) {
         return None;
     }
+    // The installer started this Lens after an update the person chose: the desktop is up.
+    if crate::app::autostart_guard::take_update_restart() {
+        return None;
+    }
     let started = now_ms();
     let mut ready_since = None;
     loop {

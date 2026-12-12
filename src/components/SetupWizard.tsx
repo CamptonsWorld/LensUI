@@ -2,32 +2,25 @@
 // Opens on the first launch and once after every new version. Nothing changes until Finish: every
 // choice here is a draft, previews draw from it, and Finish writes only what was picked
 // (src/setup/flow.ts). Skip leaves everything as it is.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStartupBlock } from "../hooks/useStartupBlock";
+import { applyThemeToDocument } from "../hooks/useLensState";
+import { browserState, DEFAULT_SIDEBAR, importDetect, importRun, settingsPatch, type ImportSource } from "../browser/api";
+import { applyDraft, initialDraft, SEARCH_ENGINES } from "../browser/setupFlow";
+import { diffSettings } from "../browser/settingsSave";
+import { GOOGLE_SIGN_IN } from "../browser/googleApps";
 import {
   ArrowRight,
   Check,
   ChevronLeft,
-  Code2,
   Compass,
   FileText,
-  Film,
   HelpCircle,
-  KeyRound,
-  Gamepad2,
-  Image as ImageIcon,
-  LayoutGrid,
   Monitor,
-  MousePointer2,
-  Music2,
-  Palette,
-  PanelBottom,
   Search,
   Settings2,
-  Shield,
   ShieldCheck,
   Sparkles,
-  Terminal,
   WandSparkles,
   X,
 } from "lucide-react";
@@ -36,14 +29,13 @@ import { packById } from "../themes/packs";
 import { FEATURED_LOOKS, lookPack } from "../themes/featured";
 import { accentFromUrl } from "../themes/accentFromImage";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { PackCard } from "./ThemeGallery";
-import { DockScenePreview, dockStyleLabel, dockStyleOf } from "../dock/styles";
+import { dockStyleLabel } from "../dock/styles";
 import { glideIn, swapDirection, swapIn } from "../ui/motion";
 import { CORE_APPS, iconUrl, pinEntry } from "../coreapps/registry";
 import { desktopIconOn, firstRunSetupClosed, openLensApps, setDesktopIcon } from "../apps/desktopIcon";
 import { lensAppIconUrl } from "../icons/lensApps";
 import { toast } from "../ui/toastBus";
-import { oops } from "../ui/oops";
+import { oops, quiet } from "../ui/oops";
 import { snipSetSettings, snipStatus } from "../snip/api";
 import { logFail } from "../failsafe/calls";
 import { music } from "../music/api";
@@ -66,9 +58,14 @@ import {
   compareVersions,
   extrasFor,
   looksFor,
+  SETUP_COLOURWAYS,
+  isLightLook,
+  DEFAULT_LIGHT_LOOK,
+  DEFAULT_DARK_LOOK,
   NO_CHOICES,
   pagesFor,
   STORE_PIN,
+  withWallpaperLab,
   withWallpaperScene,
   type SetupPage,
   suggestFromDesktop,
@@ -78,9 +75,15 @@ import {
   type SetupChoices,
   type SetupReason,
 } from "../setup/flow";
-import { Cosmos, RainbowOrb, TryAI, TryBrowser, TryMagicMouse, TryMusic, TryTopBar } from "../setup/Tour";
+import { Cosmos, RainbowOrb, WallpaperStage } from "../setup/Tour";
+import { BarColourPicker } from "../setup/BarColourPicker";
+import { useSetupTier } from "../setup/perfTier";
+import { TabPlaceCards, type SidebarSide, type TabRowPlace } from "../setup/TabPlaceCards";
+import { useWelcomeTilt } from "../setup/useWelcomeTilt";
+import { LiveFrame } from "../setup/LiveFrame";
+import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
-import { DesktopStudio } from "../setup/DesktopStudio";
+import { DesktopStudio, STUDIO_STEPS, type StudioStep } from "../setup/DesktopStudio";
 import type { WallpaperState } from "../surfaces/wallpaperTypes";
 // The setup window loads on its own (main.tsx lazy surface), so it brings the shared .wiz / .cc-*
 // / .tux-* styles itself instead of relying on Control Center having loaded them.
@@ -108,12 +111,9 @@ const PAGE_LABEL: Record<Page, string> = {
   welcome: "Welcome",
   basics: "How Lens works",
   whatsnew: "What's new",
-  colour: "Colours",
-  desktop: "Your desktop",
-  topbar: "Top Bar",
-  store: "Lens Apps",
+  desktop: "Dock and colours",
+  wallpaper: "Backdrop Lab",
   browser: "Browser",
-  magic: "Magic Mouse",
   music: "Music",
   ai: "AI",
   apps: "Your apps",
@@ -126,18 +126,16 @@ const SCHEMES: { id: ColourScheme; label: string }[] = [
   { id: "light", label: "Light" },
   { id: "auto", label: "Day & night" },
 ];
+/** Where Lens Browser's tabs go, as setup's browser page asks it: the sidebar is always there, on
+ *  the left or the right, and the tab row sits above or below the address bar (src/browser/tabModes.ts
+ *  geometry; Settings › Appearance › Tab row). Every combination is allowed. */
+function browserLook(side: SidebarSide, row: TabRowPlace): Record<string, unknown> {
+  return { tabsLayout: "vertical", tabRow: true, tabRowAbove: row === "above", sidebar: { ...DEFAULT_SIDEBAR, side } };
+}
+/** The browser demo loads once (with ?follow=1 it takes each choice live, src/browser/layoutGlide.ts). */
+const browserDemoSrc = "browser.html?scene=newtab&follow=1";
+
 const SWATCHES = ["#3b82f6", "#8b5cf6", "#ec4899", "#f97316", "#22c55e", "#14b8a6"];
-/** The kinds of free tools in Lens Apps, for the Lens Apps slide's floating tiles. */
-const STORE_KINDS = [
-  { Icon: ImageIcon, label: "Photos" },
-  { Icon: Music2, label: "Music" },
-  { Icon: Code2, label: "Code" },
-  { Icon: Film, label: "Video" },
-  { Icon: Shield, label: "Privacy" },
-  { Icon: Terminal, label: "Terminal" },
-  { Icon: FileText, label: "Notes" },
-  { Icon: Gamepad2, label: "Games" },
-];
 
 /** A switch row: label, a line on what it does, and the switch. */
 /** Starts the desktop tour once setup has closed and the desktop is back in view. */
@@ -149,7 +147,9 @@ function startDesktopTourSoon(): void {
         return lesson ? tour.startTour(lesson) : undefined;
       })
       .catch(logFail("Setup", "start the desktop tour"));
-  }, 900);
+    // On a first run Lens takes over the desktop only after Finish (app/first_setup.rs): give the
+    // Dock and Top Bar a moment to come on screen before the tour points at them.
+  }, 1500);
 }
 
 const SwitchRow: React.FC<{ label: string; desc: React.ReactNode; on: boolean; disabled?: boolean; onChange: (on: boolean) => void; icon?: React.ReactNode }> = ({
@@ -208,21 +208,22 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const storeAlreadyPinned = pinnedPaths.has(STORE_PIN.path);
   const widgetsAlreadyOn = baseRef.current.magicWaves?.desktopWidgets === true;
   const rowAlreadyOn = baseRef.current.func?.desktopRow === true;
-  // First setup: Lens Apps goes on the Dock and widgets go on the desktop unless the person turns
-  // them off here; both live inside Lens and are one switch to undo in Settings.
+  // First setup: only Lens Apps goes on the Dock by default (it lives inside Lens and is one switch
+  // to undo in Settings). Widgets start off: the person turns them on here if they want them.
   const [choices, setChoices] = useState<SetupChoices>(() => ({
     ...NO_CHOICES,
     pinStore: firstEver && !storeAlreadyPinned ? true : undefined,
-    widgets: firstEver && !widgetsAlreadyOn ? true : undefined,
-    // The desktop row is suggested on a first setup too: no file moves, and one switch turns it off.
-    desktopRow: firstEver && !rowAlreadyOn ? true : undefined,
+    // The desktop row starts off (ORION, Dec 10): the preview shows what it would tidy if you turn it on.
   }));
-  const [scheme, setScheme] = useState<ColourScheme>("dark");
+  const [scheme, setScheme] = useState<ColourScheme>(() => (isLightLook(config.theme.preset) ? "light" : "dark"));
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // First run starts from the person's own desktop colours (see suggestFromDesktop): a draft only,
   // every option stays on offer, Finish writes it, Skip leaves nothing behind.
   const [fromDesktop, setFromDesktop] = useState(false);
+  // The accent setup suggested from the desktop. It is only a starting point: picking a look gives
+  // that look's own accent, as Settings does, unless the person picked an accent themselves.
+  const suggestedAccent = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (reason !== "first") return;
     let alive = true;
@@ -241,7 +242,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       );
       setScheme(sug.scheme);
       // Only fill what the person hasn't picked yet.
-      setChoices((c) => ({ ...c, look: c.look ?? (sug.look === baseRef.current.theme.preset ? undefined : sug.look), accent: c.accent ?? sug.accent, scheme: c.scheme ?? sug.scheme }));
+      setChoices((c) => {
+        if (!c.accent) suggestedAccent.current = sug.accent;
+        return { ...c, look: c.look ?? (sug.look === baseRef.current.theme.preset ? undefined : sug.look), accent: c.accent ?? sug.accent, scheme: c.scheme ?? sug.scheme };
+      });
       setFromDesktop(true);
     })();
     return () => {
@@ -287,11 +291,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const tick = (id: FeatureId, on: boolean) => setChoices((c) => ({ ...c, features: { ...c.features, [id]: on } }));
   const offers = (id: FeatureId) => offered.some((f) => f.id === id);
 
-  // The full tour by default; "Quick setup" on Welcome keeps only the pages that make choices.
-  const [tour, setTour] = useState(true);
   const pages: Page[] = useMemo(
-    () => pagesFor(isUpdate ? "update" : "first", { tour, notes: notes.length, extras: extras.length, features: offered.length }),
-    [isUpdate, tour, notes.length, extras.length, offered.length],
+    () => pagesFor(isUpdate ? "update" : "first", { notes: notes.length, extras: extras.length, features: offered.length }),
+    [isUpdate, notes.length, extras.length, offered.length],
   );
   const [index, setIndex] = useState(0);
   const page = pages[Math.min(index, pages.length - 1)];
@@ -311,7 +313,6 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
   const base = baseRef.current;
   const preview = useMemo(() => applyChoices(base, choices, version), [base, choices, version]);
-  const previewDock = dockStyleOf(preview);
   const previewPack = packById(preview.theme.preset);
   const previewAccent = preview.theme.accentMode === "custom" ? preview.theme.customAccent : preview.theme.accentMode === "windows" ? winTheme.accentHex : (previewPack?.accent ?? winTheme.accentHex);
   // The setup wears the accent being picked (from the desktop at first), so it looks like the
@@ -320,6 +321,68 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   useEffect(() => {
     wizRef.current?.style.setProperty("--lens-accent", previewAccent);
   }, [previewAccent]);
+  // The whole setup wears the look being picked, so every demo in it (the desktop preview, the
+  // browser, music) changes colour the moment a look or accent is clicked. Only this window's
+  // page: leaving setup puts back the saved look (Skip) or the one Finish just saved.
+  const savedTheme = useRef({ config, winTheme });
+  savedTheme.current = { config, winTheme };
+  useLayoutEffect(() => {
+    applyThemeToDocument(preview, winTheme);
+  }, [preview, winTheme]);
+  useLayoutEffect(() => () => applyThemeToDocument(savedTheme.current.config, savedTheme.current.winTheme), []);
+
+  // Lens Browser's first choices (src/browser/setupFlow.ts): where tabs go, the search engine,
+  // what to bring from another browser and a Google sign-in. A draft too; Finish writes it, and
+  // Lens Browser then skips the same questions in its own setup.
+  // Picked from the browser's own settings when setup opens; Finish writes them only once changed.
+  const [sideAt, setSideAt] = useState<SidebarSide>("left");
+  const [rowAt, setRowAt] = useState<TabRowPlace>("below");
+  const [tabsTouched, setTabsTouched] = useState(false);
+  const [searchUrl, setSearchUrl] = useState<string | null>(null);
+  const [currentSearch, setCurrentSearch] = useState("");
+  const [sources, setSources] = useState<ImportSource[]>([]);
+  const [bringFrom, setBringFrom] = useState<string | null>(null);
+  const [googleSignIn, setGoogleSignIn] = useState(false);
+  useEffect(() => {
+    if (isUpdate) return;
+    importDetect()
+      .then(setSources)
+      .catch(quiet); // nothing to bring over: the row just doesn't show
+    browserState()
+      .then((v) => {
+        const a = v.state.settings.appearance;
+        setSideAt(a?.sidebar?.side === "right" ? "right" : "left");
+        setRowAt(a?.tabsLayout !== "horizontal" && a?.tabRow !== false && a?.tabRowAbove ? "above" : "below");
+        setCurrentSearch(v.state.settings.searchUrl);
+      })
+      .catch(quiet);
+    // Read once when setup opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const source = sources.find((x) => x.browser === bringFrom) ?? null;
+  const writeBrowserChoices = () =>
+    browserState()
+      .then((v) => {
+        const s0 = v.state.settings;
+        const d0 = initialDraft(s0);
+        const draft = { ...initialDraft(s0), searchUrl: searchUrl ?? s0.searchUrl };
+        const next = applyDraft(s0, draft);
+        // The picked card's look, exactly as the demo showed it (nothing picked: tabs stay as they are).
+        if (tabsTouched && next.appearance) {
+          const look = browserLook(sideAt, rowAt);
+          next.appearance = { ...next.appearance, ...look, sidebar: { ...next.appearance.sidebar!, side: sideAt } } as typeof next.appearance;
+        }
+        const delta = diffSettings(s0, next);
+        return delta ? settingsPatch(delta as Record<string, unknown>) : undefined;
+      })
+      .then(() => {
+        const p = source?.profiles[0];
+        if (source && p) return importRun(source.browser, p.id, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => toast.success(`Brought your bookmarks, history and tabs over from ${source.label}.`));
+      })
+      .then(() => {
+        if (googleSignIn) return invoke("browser_open", { url: GOOGLE_SIGN_IN, source: "setup" });
+      })
+      .catch((e) => (logFail("Setup", "save the Lens Browser choices")(e), toast.error("Couldn't save your browser choices. Try again in Lens Browser › Settings.")));
 
   // Lens Apps opens when the very first setup closes (the free tools are the first thing people
   // see), unless they turn that off. The desktop icon is opt-in.
@@ -355,11 +418,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   /** Writes the choices (only those) and closes. */
   const finish = () => {
     onUpdateConfig({ ...applyChoices(config, choices, version || config.setupSeenVersion || "") });
+    if (pages.includes("browser")) void writeBrowserChoices();
     // The live wallpaper goes to Lens's wallpaper settings (the Windows wallpaper is never changed).
-    if (choices.wallpaper) {
+    if (choices.wallpaper || choices.wallpaperLab) {
       const scene = choices.wallpaper;
+      const lab = choices.wallpaperLab;
       invoke<WallpaperState>("get_wallpaper_state_cmd")
-        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: withWallpaperScene(st.settings, scene) }))
+        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: lab ? withWallpaperLab(st.settings, lab) : withWallpaperScene(st.settings, scene!) }))
         .catch((e) => toast.error(`Couldn't turn on the live wallpaper. ${String(e)}`));
     }
     if (choices.extras.snipTool) {
@@ -385,11 +450,32 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     else if (desktopTour) startDesktopTourSoon();
   };
 
-  const next = () => (index < last ? setIndex(index + 1) : finish());
-  const back = () => index > 0 && setIndex(index - 1);
+  // Build your Dock walks its own steps (Dock, Material, Colours, ...) before the next page, so Next
+  // always goes one step on and Back one step back.
+  const [studioStep, setStudioStep] = useState<StudioStep>("dock");
+  const studioAt = STUDIO_STEPS.findIndex((s) => s.id === studioStep);
+  const studioNext = page === "desktop" ? STUDIO_STEPS[studioAt + 1] : undefined;
+  // Backdrop Lab inside the wallpaper page: leaving it any way keeps what you made.
+  const lab = useSetupLab(choices, setChoices);
+  const next = () => {
+    if (page === "wallpaper" && lab.open) lab.closeLab("keep");
+    if (studioNext) setStudioStep(studioNext.id);
+    else if (index < last) setIndex(index + 1);
+    else finish();
+  };
+  const back = () => {
+    if (page === "wallpaper" && lab.open) return lab.closeLab("keep");
+    if (page === "desktop" && studioAt > 0) setStudioStep(STUDIO_STEPS[studioAt - 1].id);
+    else if (index > 0) {
+      // Back into Build your Dock lands on its last step, where Next left it.
+      if (pages[index - 1] === "desktop") setStudioStep(STUDIO_STEPS[STUDIO_STEPS.length - 1].id);
+      setIndex(index - 1);
+    }
+  };
 
   /** "Skip this step" forgets what was picked on this slide and moves on. */
   const skipStep = () => {
+    if (page === "wallpaper" && lab.open) lab.closeLab("discard");
     setChoices((c) => {
       if (page === "desktop")
         return {
@@ -398,21 +484,28 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           dockStyle: undefined,
           dockEdge: undefined,
           dockFinish: undefined,
+          dockColor: undefined,
+          dockOpacity: undefined,
+          barColor: undefined,
+          barOpacity: undefined,
           dockRim: undefined,
           monitor: undefined,
           topBar: undefined,
-          wallpaper: undefined,
           widgets: undefined,
+          look: undefined,
+          accent: undefined,
+          scheme: undefined,
         };
-      if (page === "colour") return { ...c, look: undefined, accent: undefined, scheme: undefined };
+      if (page === "wallpaper") return { ...c, wallpaper: undefined, wallpaperLab: undefined };
       if (page === "features") return { ...c, extras: {}, features: {} };
-      if (page === "apps") return { ...c, pins: undefined };
-      if (page === "store") return { ...c, pinStore: undefined };
+      if (page === "apps") return { ...c, pins: undefined, pinStore: undefined };
       return c;
     });
-    if (page === "store") {
-      setDesktopIconChoice(false);
-      setOpenApps(false);
+    if (page === "apps") setDesktopIconChoice(false);
+    if (page === "browser") {
+      setSearchUrl(null);
+      setBringFrom(null);
+      setGoogleSignIn(false);
     }
     next();
   };
@@ -434,9 +527,27 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   };
 
   const setExtra = (id: ExtraId, on: boolean) => setChoices((c) => ({ ...c, extras: { ...c.extras, [id]: on } }));
+  // Light or dark changes the look at once (everything in setup follows), not only the list.
   const pickScheme = (s: ColourScheme) => {
     setScheme(s);
-    setChoices((c) => ({ ...c, scheme: c.look ? s : c.scheme }));
+    // Worked out here, not in the updater: strict mode runs updaters twice, and the ref changes below.
+    const cur = choices.look ?? base.theme.preset;
+    const fits = s === "auto" || isLightLook(cur) === (s === "light");
+    const look = fits ? cur : s === "light" ? DEFAULT_LIGHT_LOOK : DEFAULT_DARK_LOOK;
+    const dropAccent = !fits && (choices.accent === undefined || choices.accent === suggestedAccent.current);
+    if (!fits) suggestedAccent.current = undefined;
+    setChoices((c) => ({ ...c, look, scheme: s, accent: dropAccent ? undefined : c.accent }));
+  };
+  // A picked colourway brings its own accent; only an accent the person chose stays. The suggestion
+  // is read here, not in the updater: React may run an updater twice. The Dock's and Top Bar's own
+  // colours and material are never touched by it.
+  const pickColourway = (id: string) => {
+    const suggested = suggestedAccent.current;
+    suggestedAccent.current = undefined;
+    setChoices((c) => {
+      const keep = c.accent !== undefined && c.accent !== suggested;
+      return { ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme, accent: keep ? c.accent : undefined };
+    });
   };
   const summary = [
     ...describeChoices(
@@ -445,8 +556,16 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       (id) => dockStyleLabel(id),
     ),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
+    ...(tabsTouched ? [`Lens Browser: sidebar on the ${sideAt}, tabs ${rowAt} the address bar`] : []),
+    ...(searchUrl && searchUrl !== currentSearch ? [`Search with: ${SEARCH_ENGINES.find((e) => e.url === searchUrl)?.name ?? searchUrl}`] : []),
+    ...(source && bringFrom ? [`Bring over from ${source.label}: bookmarks, history and open tabs`] : []),
+    ...(googleSignIn ? ["Sign in to Google when Lens Browser opens"] : []),
   ];
-  const nextLabel = page === "welcome" ? (tour ? "Start the tour" : "Let's go") : index === last ? "Finish" : "Next";
+  // How hard setup works this machine: same look and motion, lighter where it can't keep up.
+  useSetupTier(wizRef, `${page}:${studioStep}`);
+  const helloRef = useRef<HTMLDivElement>(null);
+  useWelcomeTilt(helloRef, page === "welcome");
+  const nextLabel = page === "welcome" ? "Get started" : studioNext ? `Next: ${studioNext.label}` : index === last ? "Finish" : "Next";
   const heading = (text: string, big = false) => (
     <h1 id="wiz-heading" ref={headingRef} tabIndex={-1} className={big ? "wiz-h1" : "wiz-h2"}>
       {text}
@@ -458,6 +577,112 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const laterCount = laterSteps(choices.features ?? {}).length;
   const widgetsOn = choices.widgets ?? widgetsAlreadyOn;
   const rowOn = choices.desktopRow ?? rowAlreadyOn;
+
+  const ownBars = !!(preview.dock.plateColor || preview.topBar.barColor || preview.topBar.finish);
+  const colourLabel = packById(preview.theme.preset)?.label ?? preview.theme.preset;
+  const coloursValue = colourLabel;
+  const colours = (
+    <>
+      {fromDesktop && <p className="wiz-sub wiz-from-desktop">Picked to match your desktop. Choose anything else.</p>}
+        <div className="wiz-seg" role="radiogroup" aria-label="Light or dark">
+          {SCHEMES.map((s) => (
+            <button
+              data-weight="medium"
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={scheme === s.id}
+              className={`wiz-seg-btn ${scheme === s.id ? "on" : ""}`}
+              onClick={() => pickScheme(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        {scheme === "auto" && <p className="wiz-sub">Light from 7:00, dark from 19:00. Change the times in Settings › Appearance › Schedule.</p>}
+        <p className="wiz-sub wiz-colour-note">
+          Your Dock and Top Bar keep the colours you set here. A colourway only changes the rest of Lens.
+          {ownBars && (
+            <>
+              {" "}
+              <button data-weight="light" type="button" className="wiz-link" onClick={() => setChoices((c) => ({ ...c, dockColor: "", dockOpacity: 100, barColor: "", barOpacity: 100, barFinish: "" }))}>
+                Reset to the look's colours
+              </button>
+            </>
+          )}
+        </p>
+        {/* Your Dock and Top Bar, set directly. A colourway below never changes these. */}
+        <BarColourPicker
+          label="Dock"
+          followLabel="From the material"
+          color={preview.dock.plateColor ?? ""}
+          opacity={preview.dock.plateOpacity ?? 100}
+          onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { dockColor: color }), ...(opacity !== undefined && { dockOpacity: opacity }) }))}
+        />
+        <BarColourPicker
+          label="Top Bar"
+          followLabel="Same as the Dock"
+          color={preview.topBar.barColor ?? ""}
+          opacity={preview.topBar.barOpacity ?? 100}
+          onChange={({ color, opacity }) => setChoices((c) => ({ ...c, ...(color !== undefined && { barColor: color }), ...(opacity !== undefined && { barOpacity: opacity }) }))}
+          material={{ value: preview.topBar.finish ?? "", onChange: (finish) => setChoices((c) => ({ ...c, barFinish: finish })) }}
+        />
+        <div className="wiz-seg" role="radiogroup" aria-label="Accent colour">
+          <span className="wiz-seg-label">Accent</span>
+          <button
+            data-weight="medium"
+            type="button"
+            role="radio"
+            aria-checked={!choices.accent}
+            className={`wiz-seg-btn ${!choices.accent ? "on" : ""}`}
+            onClick={() => setChoices((c) => ({ ...c, accent: undefined }))}
+          >
+            Theme's own
+          </button>
+          <button
+            data-weight="medium"
+            type="button"
+            role="radio"
+            aria-checked={choices.accent === "windows"}
+            className={`wiz-seg-btn ${choices.accent === "windows" ? "on" : ""}`}
+            onClick={() => setChoices((c) => ({ ...c, accent: "windows" }))}
+          >
+            Windows
+          </button>
+          {SWATCHES.map((hex, i) => (
+            <button
+              data-weight="light"
+              key={hex}
+              type="button"
+              role="radio"
+              aria-checked={choices.accent === hex}
+              aria-label={`Accent ${hex}`}
+              className={`wiz-swatch wiz-swatch-${i} ${choices.accent === hex ? "on" : ""}`}
+              onClick={() => setChoices((c) => ({ ...c, accent: hex }))}
+            />
+          ))}
+        </div>
+        <div className="wiz-colourways" role="radiogroup" aria-label="Colourways">
+          <span className="wiz-seg-label">Or start from a colourway</span>
+          {looksFor(scheme)
+            .filter((l) => SETUP_COLOURWAYS.includes(l.id) || l.id === preview.theme.preset)
+            .map((l) => (
+              <button
+                data-weight="medium"
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={preview.theme.preset === l.id}
+                className={`wiz-colourway ${preview.theme.preset === l.id ? "on" : ""}`}
+                onClick={() => pickColourway(l.id)}
+              >
+                <span className="wiz-colourway-dot" ref={(el) => el?.style.setProperty("--cw", lookPack(l).base ?? "#09090b")} />
+                {lookPack(l).label}
+              </button>
+            ))}
+        </div>
+    </>
+  );
 
   return (
     <div className="wiz wiz-full" role="dialog" aria-modal="true" aria-labelledby="wiz-heading" onKeyDown={onKeyDown} data-setup-page={page} ref={wizRef}>
@@ -471,53 +696,23 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
       <div className="wiz-stage" ref={stageRef}>
         {page === "welcome" && (
-          <div className="wiz-slide wiz-hello tour-hello">
-            <RainbowOrb />
-            <div className="tour-installed">
-              <Check size={13} strokeWidth={3} aria-hidden /> Lens {version ? `${version} ` : ""}is installed
+          // One welcome: the Lens orb, the hello and one button in. The orb and the words lean toward
+          // the pointer a little (useWelcomeTilt), the orb more than the words.
+          <div className="wiz-slide wiz-hello tour-hello" ref={helloRef}>
+            <div className="tour-hello-orb">
+              <RainbowOrb />
             </div>
-            {heading("Welcome to Lens", true)}
-            <p className="wiz-lead">
-              Let's make Windows yours. See how Lens works, pick your colours, build your desktop on a live preview, try what Lens can do, then choose the rest. Skip anything. Nothing changes until
-              you press Finish.
-            </p>
-            <div className="tour-path" role="radiogroup" aria-label="How much to see">
-              <button data-weight="medium" type="button" role="radio" aria-checked={tour} className={`tour-path-btn ${tour ? "is-on" : ""}`} onClick={() => setTour(true)}>
-                <span className="tour-path-title">
-                  <Sparkles size={15} aria-hidden /> The full tour
-                </span>
-                <span className="tour-path-desc">Set up, try the Top Bar, Browser, Magic Mouse, Music and AI, then choose the rest. About 4 minutes.</span>
-              </button>
-              <button data-weight="medium" type="button" role="radio" aria-checked={!tour} className={`tour-path-btn ${!tour ? "is-on" : ""}`} onClick={() => setTour(false)}>
-                <span className="tour-path-title">
-                  <ArrowRight size={15} aria-hidden /> Quick setup
-                </span>
-                <span className="tour-path-desc">Only the choices: colours, your desktop, apps and features. About 90 seconds.</span>
-              </button>
+            <div className="tour-hello-head">
+              <div className="tour-installed">
+                <Check size={13} strokeWidth={3} aria-hidden /> Lens {version ? `${version} ` : ""}is installed
+                <span className="wiz-beta">Beta</span>
+              </div>
+              {heading("Welcome to Lens", true)}
+              <p className="wiz-lead">Let's make Windows yours. Pick what you like and skip the rest. Nothing changes until you press Finish.</p>
             </div>
-            <ul className="wiz-chips" aria-label="What's next">
-              {[
-                { Icon: PanelBottom, t: "Dock" },
-                { Icon: Palette, t: "Themes" },
-                { Icon: ImageIcon, t: "Live wallpapers" },
-                { Icon: Monitor, t: "Top Bar & Search" },
-                { Icon: LayoutGrid, t: "Lens Apps" },
-                { Icon: Sparkles, t: "Widgets" },
-                { Icon: Compass, t: "Lens Browser" },
-                { Icon: MousePointer2, t: "Magic Mouse" },
-                { Icon: Music2, t: "Lens Music" },
-                { Icon: WandSparkles, t: "AI, if you want it" },
-                { Icon: KeyRound, t: "Gestures, voice and more" },
-              ]
-                .filter((_, i) => tour || [0, 1, 2, 4, 5, 10].includes(i))
-                .map(({ Icon, t }, i) => (
-                  <li key={t} className="wiz-chip" data-i={i}>
-                    <Icon size={16} aria-hidden />
-                    {t}
-                  </li>
-                ))}
-            </ul>
-            <p className="wiz-fine">Esc skips setup. Alt+← and Alt+→ change slide. Everything here is in Settings later.</p>
+            <button data-weight="medium" type="button" className="tour-nav tour-next tour-hello-go" data-wiz-next onClick={next}>
+              Get started <ArrowRight size={16} aria-hidden />
+            </button>
           </div>
         )}
 
@@ -558,93 +753,16 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
         {page === "whatsnew" && <WhatsNewPage version={version} seenVersion={reason === "forced" ? "" : seenVersion} notes={notes} heading={(t) => heading(t)} />}
 
-        {page === "colour" && (
-          <div className="wiz-slide wiz-slide-wide">
-            <div>
-              {eyebrow(stepOf)}
-              {heading("Pick your colours")}
-              <p className="wiz-sub">A look sets colours, font and glass. Your Dock stays as you picked it.</p>
-              {fromDesktop && <p className="wiz-sub wiz-from-desktop">Picked to match your desktop. Choose anything else below.</p>}
-            </div>
-            <div className="wiz-seg" role="radiogroup" aria-label="Light or dark">
-              {SCHEMES.map((s) => (
-                <button
-                  data-weight="medium"
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={scheme === s.id}
-                  className={`wiz-seg-btn ${scheme === s.id ? "on" : ""}`}
-                  onClick={() => pickScheme(s.id)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-            {scheme === "auto" && <p className="wiz-sub">Light from 7:00, dark from 19:00. Change the times in Settings › Appearance › Schedule.</p>}
-            <div className="wiz-pack-grid" role="radiogroup" aria-label="Featured looks">
-              {looksFor(scheme).map((l) => (
-                <PackCard
-                  key={l.id}
-                  pack={lookPack(l)}
-                  meta={false}
-                  size="small"
-                  describe
-                  active={preview.theme.preset === l.id}
-                  accent={previewAccent}
-                  onApply={(id) => setChoices((c) => ({ ...c, look: id === base.theme.preset && scheme !== "auto" ? undefined : id, scheme }))}
-                />
-              ))}
-            </div>
-            <div className="wiz-seg" role="radiogroup" aria-label="Accent colour">
-              <span className="wiz-seg-label">Accent</span>
-              <button
-                data-weight="medium"
-                type="button"
-                role="radio"
-                aria-checked={!choices.accent}
-                className={`wiz-seg-btn ${!choices.accent ? "on" : ""}`}
-                onClick={() => setChoices((c) => ({ ...c, accent: undefined }))}
-              >
-                Theme's own
-              </button>
-              <button
-                data-weight="medium"
-                type="button"
-                role="radio"
-                aria-checked={choices.accent === "windows"}
-                className={`wiz-seg-btn ${choices.accent === "windows" ? "on" : ""}`}
-                onClick={() => setChoices((c) => ({ ...c, accent: "windows" }))}
-              >
-                Windows
-              </button>
-              {SWATCHES.map((hex, i) => (
-                <button
-                  data-weight="light"
-                  key={hex}
-                  type="button"
-                  role="radio"
-                  aria-checked={choices.accent === hex}
-                  aria-label={`Accent ${hex}`}
-                  className={`wiz-swatch wiz-swatch-${i} ${choices.accent === hex ? "on" : ""}`}
-                  onClick={() => setChoices((c) => ({ ...c, accent: hex }))}
-                />
-              ))}
-            </div>
-            <div className="wiz-preview" aria-hidden>
-              <DockScenePreview styleId={previewDock} accent={previewAccent} height={84} />
-            </div>
-          </div>
-        )}
-
         {page === "desktop" && (
           <div className="wiz-slide wiz-slide-wide wiz-studio">
             <div>
-              {eyebrow(`${stepOf} · Make your desktop`)}
-              {heading("Make your desktop")}
-              <p className="wiz-sub">Build your Dock and desktop one piece at a time and watch it change. Skip anything you like; it all stays in Settings.</p>
+              {eyebrow(`${stepOf} · Dock and colours · ${studioAt + 1} of ${STUDIO_STEPS.length}: ${STUDIO_STEPS[studioAt]?.label ?? ""}`)}
+              {heading("Build your Dock")}
+              <p className="wiz-sub">Pick a Dock, what it's made of and your colours, then the rest of your desktop. Everything changes as you click; nothing is saved until Finish.</p>
             </div>
             <DesktopStudio
+              step={studioStep}
+              onStep={setStudioStep}
               preview={preview}
               base={base}
               choices={choices}
@@ -653,23 +771,41 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               onWidgets={(on) => setChoices((c) => ({ ...c, widgets: on === widgetsAlreadyOn ? undefined : on }))}
               rowOn={rowOn}
               onRow={(on) => setChoices((c) => ({ ...c, desktopRow: on === rowAlreadyOn ? undefined : on }))}
+              colours={colours}
+              coloursValue={coloursValue}
+              onNext={next}
+              nextLabel={studioNext ? `Next: ${studioNext.label}` : `Next: ${PAGE_LABEL[pages[index + 1]] ?? "Next"}`}
             />
           </div>
         )}
 
-        {page === "topbar" && (
-          <div className="wiz-slide wiz-split tour-split">
+        {page === "wallpaper" && (
+          <div className={`wiz-slide wiz-split tour-split wiz-wall ${lab.open ? "is-lab" : ""}`}>
             <div className="wiz-split-text">
-              {eyebrow(`${stepOf} · Top Bar`)}
-              {heading("Everything at the top")}
-              <p className="wiz-lead">Search, Quick Settings, power, the calendar and your desktop's files, one click away. Click anything on the bar to try it.</p>
-              <ul className="wiz-points wiz-points-big">
-                <li>Search finds apps, settings and files, and does sums.</li>
-                <li>Sleep, Restart and Shut down are in Search and Quick Settings.</li>
-                <li>The Desktop tab keeps your desktop's files a click away.</li>
-              </ul>
+              {eyebrow(`${stepOf} · Backdrop Lab`)}
+              {heading(lab.open ? "Make it yours" : "A wallpaper that moves")}
+              {lab.open ? (
+                <SetupLabFlow lab={lab} made={!!choices.wallpaperLab} />
+              ) : (
+                <>
+                  <p className="wiz-lead">Backdrop Lab looks play slowly behind your icons. Point at one to see it run; click to pick it.</p>
+                  <ul className="wiz-points">
+                    <li>It pauses for games, full-screen apps and on battery.</li>
+                    <li>Your Windows wallpaper is never changed: turn Backdrop Lab off and yours is back.</li>
+                    <li>More looks, and every setting, in Settings › Appearance › Wallpaper.</li>
+                  </ul>
+                  <p className="wiz-sub">Keep my wallpaper is fine too, or Skip this step.</p>
+                  <button type="button" data-weight="medium" className="tour-nav wiz-lab-open" onClick={lab.openLab} data-setup-backdrop-lab>
+                    <WandSparkles size={15} aria-hidden /> {choices.wallpaperLab ? "Keep shaping it in Backdrop Lab" : "Shape this look in Backdrop Lab"}
+                  </button>
+                  {choices.wallpaperLab && <p className="wiz-sub wiz-lab-made"><Check size={13} strokeWidth={3} aria-hidden /> Your own Backdrop Lab look plays when you press Finish.</p>}
+                </>
+              )}
             </div>
-            <TryTopBar />
+            <div className="wiz-wall-host">
+              <WallpaperStage value={choices.wallpaperLab ? undefined : choices.wallpaper} custom={!!choices.wallpaperLab} customLook={choices.wallpaperLab} onPick={(id) => setChoices((c) => ({ ...c, wallpaper: id, wallpaperLab: undefined }))} />
+              <SetupLabPanel lab={lab} config={preview} />
+            </div>
           </div>
         )}
 
@@ -677,36 +813,80 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           <div className="wiz-slide wiz-split tour-split">
             <div className="wiz-split-text">
               {eyebrow(`${stepOf} · Lens Browser`)}
-              {heading("A browser in your colours")}
-              <p className="wiz-lead">Spaces and vertical tabs, a reader view, video transcripts, trackers blocked, and an agent that helps when AI is on. Click the tabs.</p>
-              <button data-weight="medium" type="button" className="cc-btn tour-open" onClick={() => invoke("browser_open", { url: null, source: "setup" }).catch(oops("open Lens Browser"))}>
-                <img src={lensAppIconUrl("browser")} alt="" aria-hidden /> Open Lens Browser now
-              </button>
-            </div>
-            <TryBrowser />
-          </div>
-        )}
-
-        {page === "magic" && (
-          <div className="wiz-slide wiz-split tour-split">
-            <div className="wiz-split-text">
-              {eyebrow(`${stepOf} · Magic Mouse`)}
-              {heading("Your mouse, with a little magic")}
-              <p className="wiz-lead">Hold the left button for a moment and Lens is ready: let go for the Magic menu, or drag to grab anything on screen. A normal click is always just a click.</p>
-              <p className="wiz-sub">It steps aside in games and full-screen apps. Settings › Help &amp; Feedback › Magic.</p>
-              {offers("magicMouse") && (
-                <div className="cc-card wiz-switches">
-                  <SwitchRow
-                    icon={<Tag tag="optional" />}
-                    label="Turn on Magic Mouse"
-                    desc="On when you finish. One switch in Settings turns it off."
-                    on={ticked("magicMouse")}
-                    onChange={(v) => tick("magicMouse", v)}
+              {heading("Set up your browser")}
+              <p className="wiz-lead">Lens's own browser, in your colours. Pick where tabs go; the browser on the right changes as you pick.</p>
+              <div className="cc-card wiz-switches wiz-browser-picks">
+                <div className="wiz-switch wiz-pick-row">
+                  <div className="tux-row-text">
+                    <div className="cc-label">Where tabs go</div>
+                  </div>
+                  <TabPlaceCards
+                    side={sideAt}
+                    row={rowAt}
+                    onSide={(v) => {
+                      setSideAt(v);
+                      setTabsTouched(true);
+                    }}
+                    onRow={(v) => {
+                      setRowAt(v);
+                      setTabsTouched(true);
+                    }}
                   />
+                  <div className="cc-desc">Tabs without a sidebar, and more: Lens Browser › Settings › Appearance.</div>
                 </div>
-              )}
+                <div className="wiz-switch wiz-pick-row">
+                  <div className="tux-row-text">
+                    <div className="cc-label">Search with</div>
+                  </div>
+                  <div className="wiz-seg wiz-seg-wrap" role="radiogroup" aria-label="Search engine">
+                    {SEARCH_ENGINES.map((e) => {
+                      const on = (searchUrl ?? currentSearch) === e.url;
+                      return (
+                        <button key={e.id} data-weight="medium" type="button" role="radio" aria-checked={on} className={`wiz-seg-btn ${on ? "on" : ""}`} onClick={() => setSearchUrl(e.url === currentSearch ? null : e.url)}>
+                          {e.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {sources.length > 0 && (
+                  <div className="wiz-switch wiz-pick-row">
+                    <div className="tux-row-text">
+                      <div className="cc-label">Bring over</div>
+                      <div className="cc-desc">Bookmarks, history and open tabs; Lens Browser › Settings › Import takes them back out. Passwords come over from Settings › Passwords.</div>
+                    </div>
+                    <div className="wiz-seg wiz-seg-wrap" role="radiogroup" aria-label="Bring over from">
+                      <button data-weight="medium" type="button" role="radio" aria-checked={!bringFrom} className={`wiz-seg-btn ${!bringFrom ? "on" : ""}`} onClick={() => setBringFrom(null)}>
+                        Nothing
+                      </button>
+                      {sources.map((x) => (
+                        <button key={x.browser} data-weight="medium" type="button" role="radio" aria-checked={bringFrom === x.browser} className={`wiz-seg-btn ${bringFrom === x.browser ? "on" : ""}`} onClick={() => setBringFrom(x.browser)}>
+                          {x.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <SwitchRow
+                  label="Sign in to Google when I finish"
+                  desc="Lens Browser opens at Google's sign-in, so Gmail, YouTube and Sign in with Google work everywhere in it."
+                  on={googleSignIn}
+                  onChange={setGoogleSignIn}
+                />
+              </div>
             </div>
-            <TryMagicMouse />
+            {/* The real Lens Browser (the pretend backend's sample tabs). It loads once; each choice
+                here is sent into it, and a new tab place glides in (src/browser/layoutGlide.ts). */}
+            <LiveFrame
+              className="wiz-live"
+              src={browserDemoSrc}
+              live={{ lens: "browser", appearance: tabsTouched ? browserLook(sideAt, rowAt) : undefined, searchUrl: searchUrl ?? (currentSearch || undefined) }}
+              title="Lens Browser"
+              config={preview}
+              width={1280}
+              height={800}
+              interactive
+            />
           </div>
         )}
 
@@ -729,7 +909,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 </div>
               )}
             </div>
-            <TryMusic />
+            <LiveFrame className="wiz-live" src="music.html" title="Lens Music" config={preview} width={1280} height={800} interactive />
           </div>
         )}
 
@@ -754,65 +934,34 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 </div>
               )}
             </div>
-            <TryAI />
-          </div>
-        )}
-
-        {page === "store" && (
-          <div className="wiz-slide wiz-split">
-            <div className="wiz-split-text">
-              {eyebrow(`${stepOf} · Free apps`)}
-              {heading("Lens Apps: free tools, one click each")}
-              <p className="wiz-lead">Photo editors, music players, coding tools and more, all free and open source, with screenshots and a one-click Get. Nothing installs without your click.</p>
-              <div className="wiz-where-title">Where you'll find it</div>
-              <div className="cc-card wiz-switches">
-                <SwitchRow
-                  icon={<PanelBottom size={18} />}
-                  label="On your Dock"
-                  desc={storeAlreadyPinned ? "It's already on your Dock." : "A Lens Apps button next to your apps."}
-                  on={storeOnDock}
-                  disabled={storeAlreadyPinned}
-                  onChange={(on) => setChoices((c) => ({ ...c, pinStore: on || undefined }))}
-                />
-                <SwitchRow
-                  icon={<Monitor size={18} />}
-                  label="On your desktop"
-                  desc={iconAlreadyOn ? "It's already on your desktop." : "A Lens Apps icon. Remove all Lens changes takes it away too."}
-                  on={desktopIcon || iconAlreadyOn}
-                  disabled={iconAlreadyOn}
-                  onChange={setDesktopIconChoice}
-                />
-                <SwitchRow icon={<Sparkles size={18} />} label="Open it when I finish" desc="Lens Apps opens right after setup so you can look around." on={openApps} onChange={setOpenApps} />
-                <div className="wiz-switch">
-                  <span className="wiz-switch-icon" aria-hidden>
-                    <Settings2 size={18} />
-                  </span>
-                  <div className="tux-row-text">
-                    <div className="cc-label">Always in Settings</div>
-                    <div className="cc-desc">Settings › Lens Apps, or type /apps in Command.</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="wiz-split-art wiz-store-art" aria-hidden>
-              <img className="wiz-store-hero" src={lensAppIconUrl("apps")} alt="" />
-              {STORE_KINDS.map(({ Icon, label }, i) => (
-                <span key={label} className={`wiz-float wiz-float-${i}`}>
-                  <Icon size={22} />
-                  <span>{label}</span>
-                </span>
-              ))}
-              <span className="wiz-get-pill">Get</span>
-            </div>
+            <LiveFrame className="wiz-live wiz-live-command" src="command.html?scene=thread" title="Lens Command" config={preview} width={1000} height={700} interactive />
           </div>
         )}
 
         {page === "apps" && (
           <div className="wiz-slide wiz-slide-wide">
             <div>
-              {eyebrow(stepOf)}
+              {eyebrow(`${stepOf} · Lens Apps`)}
               {heading("Lens's own apps")}
               <p className="wiz-sub">They're already here, free. Tick the ones you want on your Dock.</p>
+            </div>
+            <div className="cc-card wiz-switches wiz-store-row">
+              <SwitchRow
+                icon={<img className="wiz-store-icon" src={lensAppIconUrl("apps")} alt="" />}
+                label="Lens Apps on your Dock"
+                desc={storeAlreadyPinned ? "It's already on your Dock. Free tools (photo editors, music players, coding tools), one click each; nothing installs without your click." : "Free tools (photo editors, music players, coding tools), one click each. Nothing installs without your click."}
+                on={storeOnDock}
+                disabled={storeAlreadyPinned}
+                onChange={(on) => setChoices((c) => ({ ...c, pinStore: on || undefined }))}
+              />
+              <SwitchRow
+                icon={<Monitor size={18} />}
+                label="Lens Apps on your desktop"
+                desc={iconAlreadyOn ? "It's already on your desktop." : "An icon. Remove all Lens changes takes it away too."}
+                on={desktopIcon || iconAlreadyOn}
+                disabled={iconAlreadyOn}
+                onChange={setDesktopIconChoice}
+              />
             </div>
             <div className="wiz-apps-grid" role="group" aria-label="Pin Lens apps to the Dock">
               {CORE_APPS.map((a, i) => {
@@ -964,6 +1113,15 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               </div>
             )}
             <div className="cc-card wiz-summary">
+              {firstEver && (
+                <SwitchRow
+                  icon={<Sparkles size={18} />}
+                  label="Open Lens Apps when I finish"
+                  desc="Free tools to look around in, right after setup. Settings › Lens Apps any time."
+                  on={openApps}
+                  onChange={setOpenApps}
+                />
+              )}
               <SwitchRow
                 icon={<Compass size={18} />}
                 label="A 1-minute tour of your desktop"
@@ -1035,7 +1193,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           <ol className="tour-tabs" aria-label={`Setup steps, ${stepOf}`}>
             {pages.map((p, i) => (
               <li key={p} className="tour-tab-item">
+                {/* Each bar fills like a progress bar: done ones are full, the current one fills to how
+                    far you are on it (Build your Dock a step at a time, in eighths), later ones are empty. */}
                 <button
+                  data-fill={i < index ? 8 : i > index ? 0 : p === "desktop" ? Math.round(((studioAt + 1) / STUDIO_STEPS.length) * 8) : 8}
                   data-weight="light"
                   type="button"
                   className={`tour-tab ${i === index ? "is-now" : i < index ? "is-done" : ""}`}
@@ -1053,11 +1214,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           </ol>
           {page !== "welcome" && page !== "whatsnew" && page !== "basics" && index < last && (
             <button data-weight="light" type="button" className="tour-skip-step" onClick={skipStep}>
-              Skip this step
+              {page === "desktop" ? "Skip Build your Dock" : "Skip this step"}
             </button>
           )}
         </div>
-        <button data-weight="medium" type="button" className="tour-nav tour-next" data-wiz-next onClick={next}>
+        <button data-weight="medium" type="button" className={`tour-nav tour-next ${page === "desktop" ? "is-in-page" : ""} ${page === "welcome" ? "is-hidden-here" : ""}`} data-wiz-next={page !== "welcome" || undefined} onClick={next} aria-hidden={page === "welcome" || undefined} tabIndex={page === "welcome" ? -1 : undefined}>
           {nextLabel} {index < last && <ArrowRight size={16} aria-hidden />}
         </button>
       </footer>

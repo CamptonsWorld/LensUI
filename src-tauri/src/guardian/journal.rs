@@ -10,7 +10,9 @@
 
 use serde::{Deserialize, Serialize};
 
-pub const JOURNAL_VERSION: u32 = 1;
+/// 2: written by a Lens that keeps the auto-hide marker (`autohide.rs`), so its
+/// `taskbar_autohide` can be trusted.
+pub const JOURNAL_VERSION: u32 = 2;
 
 /// How the Lens that wrote the journal last said it was doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -82,6 +84,34 @@ impl Journal {
     }
 }
 
+impl Journal {
+    /// Lens has changed something outside itself that a restore would have to put back.
+    pub fn changed_anything(&self) -> bool {
+        self.taskbar_hidden
+            || self.desktop_icons_hidden
+            || !self.layered.is_empty()
+            || !self.styled.is_empty()
+            || !self.pinned.is_empty()
+            || !self.minimized.is_empty()
+            || self.wallpaper_attached
+    }
+
+    /// Keeps only windows that still exist (`exists(hwnd)`), so the lists never grow with
+    /// windows that closed long ago (CAMPTOP: 236 listed, 14 still there).
+    pub fn keep_windows(&mut self, exists: &dyn Fn(isize) -> bool) {
+        for list in [&mut self.layered, &mut self.styled, &mut self.pinned, &mut self.minimized] {
+            list.retain(|h| exists(*h));
+        }
+    }
+}
+
+/// Pure: whether the RunOnce sign-in entry should exist. Release builds only (a development
+/// build would open a console at sign-in), and while this Lens has changed anything outside
+/// itself or left Lens's auto-hide on (`lens_autohide`). A handover keeps it.
+pub fn needs_signin_entry(j: &Journal, lens_autohide: bool, release: bool) -> bool {
+    release && j.state != LensState::Clean && (j.changed_anything() || lens_autohide)
+}
+
 /// Sorted, de-duplicated, capped: a stable list, so an unchanged set never rewrites the file.
 pub fn tidy(mut v: Vec<isize>) -> Vec<isize> {
     v.retain(|h| *h != 0);
@@ -92,7 +122,7 @@ pub fn tidy(mut v: Vec<isize>) -> Vec<isize> {
 }
 
 /// The most windows of one kind a journal lists.
-pub const MAX_WINDOWS: usize = 4096;
+pub const MAX_WINDOWS: usize = 512;
 
 pub fn file_name(pid: u32) -> String {
     format!("lens-{pid}.json")
@@ -128,8 +158,7 @@ pub fn on_exit(journal: Option<&Journal>, handover_alive: bool, other_lens_hides
     let Some(j) = journal else {
         // No journal at all (it could not be written): the taskbar is the one thing worth
         // checking, and showing a taskbar nobody hid changes nothing.
-        let mut plan = Plan::default();
-        plan.show_taskbar = !other_lens_hides_taskbar;
+        let plan = Plan { show_taskbar: !other_lens_hides_taskbar, ensure_taskbar: !other_lens_hides_taskbar, ..Plan::default() };
         return OnExit::Restore(plan);
     };
     match j.state {
@@ -145,6 +174,11 @@ pub fn on_exit(journal: Option<&Journal>, handover_alive: bool, other_lens_hides
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Plan {
     pub show_taskbar: bool,
+    /// Lens ended and no running Lens owns the taskbar: make sure it is on screen, even when the
+    /// journal says it was not hidden (a Lens that died while Explorer restarted, or one whose
+    /// own restore ran with no taskbar there). Shown only; auto-hide is left as it is unless the
+    /// marker says it is Lens's.
+    pub ensure_taskbar: bool,
     /// With `show_taskbar`: leave Windows' auto-hide on, because the person had it on.
     pub keep_autohide: bool,
     pub show_desktop_icons: bool,
@@ -158,8 +192,9 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Nothing that Lens changed (making sure the taskbar is on screen does not count).
     pub fn is_empty(&self) -> bool {
-        *self == Plan::default()
+        Plan { ensure_taskbar: false, ..self.clone() } == Plan::default()
     }
 
     /// One line for the guardian log.
@@ -201,7 +236,8 @@ pub fn plan(j: &Journal, other_lens_hides_taskbar: bool) -> Plan {
     let taskbar = j.taskbar_hidden && !other_lens_hides_taskbar;
     Plan {
         show_taskbar: taskbar,
-        keep_autohide: taskbar && j.taskbar_autohide,
+        ensure_taskbar: !other_lens_hides_taskbar,
+        keep_autohide: taskbar && super::autohide::keep_on_restore(j.taskbar_autohide, j.version, j.taskbar_hidden, false),
         show_desktop_icons: j.desktop_icons_hidden && !other_lens_hides_taskbar,
         unlayer: j.layered.clone(),
         unstyle: j.styled.clone(),
@@ -217,7 +253,7 @@ pub fn plan(j: &Journal, other_lens_hides_taskbar: bool) -> Plan {
 pub fn hang_plan(j: &Journal) -> Plan {
     Plan {
         show_taskbar: j.taskbar_hidden,
-        keep_autohide: j.taskbar_hidden && j.taskbar_autohide,
+        keep_autohide: j.taskbar_hidden && super::autohide::keep_on_restore(j.taskbar_autohide, j.version, j.taskbar_hidden, false),
         show_desktop_icons: j.desktop_icons_hidden,
         ..Plan::default()
     }
@@ -285,6 +321,17 @@ impl HangTracker {
     }
 }
 
+/// How long Lens waits before it starts its guardian again after the `failures`-th end in a
+/// row: 2 s, 5 s, 15 s, then every 60 s, for as long as Lens runs. It never gives up.
+pub fn keeper_backoff(failures: u32) -> std::time::Duration {
+    std::time::Duration::from_secs(match failures {
+        0 => 2,
+        1 => 5,
+        2 => 15,
+        _ => 60,
+    })
+}
+
 // ------------------------------------------------------------------------- the guardian's exe
 
 /// The guardian runs from its own copy of the Lens exe, so it never holds the installed
@@ -338,6 +385,27 @@ mod tests {
         assert!(!j.same_changes(&Journal { taskbar_autohide: false, ..j.clone() }));
         // An older journal (no field) reads as "not the person's".
         assert!(!parse(r#"{"pid":7,"taskbarHidden":true}"#).unwrap().taskbar_autohide);
+    }
+
+    #[test]
+    fn an_older_journal_that_hid_the_taskbar_never_keeps_auto_hide() {
+        // CAMPTOP, 2026-12-10: a Lens killed with its auto-hide on; the next one (version 1)
+        // recorded that auto-hide as the person's, and every restore kept it.
+        let j = parse(r#"{"version":1,"pid":7,"taskbarHidden":true,"taskbarAutohide":true}"#).unwrap();
+        assert!(!plan(&j, false).keep_autohide && !hang_plan(&j).keep_autohide);
+        let mut now = lens(8);
+        now.taskbar_hidden = true;
+        now.taskbar_autohide = true;
+        assert!(plan(&now, false).keep_autohide, "a current journal is trusted");
+    }
+
+    #[test]
+    fn a_lens_that_ended_always_leaves_a_taskbar_on_screen() {
+        // Its own restore ran while Explorer was gone, so the journal no longer says "hidden".
+        let p = plan(&lens(1), false);
+        assert!(p.ensure_taskbar && !p.show_taskbar && !p.keep_autohide);
+        assert!(p.is_empty(), "making sure is not a change Lens made");
+        assert!(!plan(&lens(1), true).ensure_taskbar, "another running Lens owns the taskbar");
     }
 
     #[test]
@@ -474,9 +542,54 @@ mod tests {
     }
 
     #[test]
+    fn the_keeper_never_gives_up() {
+        let secs: Vec<u64> = (0..8).map(|n| keeper_backoff(n).as_secs()).collect();
+        assert_eq!(secs, vec![2, 5, 15, 60, 60, 60, 60, 60]);
+        assert_eq!(keeper_backoff(u32::MAX).as_secs(), 60);
+    }
+
+    #[test]
+    fn the_sign_in_entry_exists_while_anything_is_changed() {
+        let mut j = lens(1);
+        assert!(!needs_signin_entry(&j, false, true), "nothing changed");
+        assert!(needs_signin_entry(&j, true, true), "Lens's auto-hide is still on");
+        for change in 0..7 {
+            let mut k = lens(1);
+            match change {
+                0 => k.taskbar_hidden = true,
+                1 => k.desktop_icons_hidden = true,
+                2 => k.layered = vec![1],
+                3 => k.styled = vec![1],
+                4 => k.pinned = vec![1],
+                5 => k.minimized = vec![1],
+                _ => k.wallpaper_attached = true,
+            }
+            assert!(needs_signin_entry(&k, false, true), "change {change}");
+            assert!(!needs_signin_entry(&k, false, false), "never in a development build");
+        }
+        j.taskbar_hidden = true;
+        j.state = LensState::Clean;
+        assert!(!needs_signin_entry(&j, true, true), "a clean quit removes it");
+        j.state = LensState::Handover;
+        assert!(needs_signin_entry(&j, false, true), "a handover keeps it");
+    }
+
+    #[test]
+    fn only_windows_that_still_exist_are_kept() {
+        let mut j = lens(1);
+        j.styled = (1..=236).collect();
+        j.layered = vec![3, 500];
+        j.pinned = vec![7];
+        j.minimized = vec![9];
+        j.keep_windows(&|h| h % 17 == 0 || h == 500);
+        assert_eq!(j.styled.len(), 13);
+        assert_eq!((j.layered.clone(), j.pinned.clone(), j.minimized.clone()), (vec![500], vec![], vec![]));
+    }
+
+    #[test]
     fn tidy_is_stable() {
         assert_eq!(tidy(vec![3, 0, 1, 3, 2]), vec![1, 2, 3]);
-        assert_eq!(tidy((0..10_000).collect()).len(), MAX_WINDOWS);
+        assert_eq!(tidy((1..10_000).collect()).len(), MAX_WINDOWS);
     }
 
     #[test]

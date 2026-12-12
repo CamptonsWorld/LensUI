@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
 import { ApprovalCard } from "../../../src/approval/ApprovalCard";
 import { PendingPill } from "../../../src/approval/PendingPill";
 import { PlanCard } from "../../../src/approval/PlanCard";
@@ -90,6 +91,20 @@ const previews: Record<string, { pv: ApprovalPreview; origin?: ApprovalRequest["
       taskList: tasks(["close_apps"]),
     },
     source: "Claude Code",
+  },
+  tabs: {
+    pv: {
+      question: "List your browser tabs and Spaces?",
+      reason: "Claude Desktop wants to list your browser tabs and Spaces.",
+      verb: "Allow",
+      kind: "none",
+      details: [],
+      reversible: true,
+      risk: "low",
+      capabilities: ["read_settings", "launch_apps"],
+      taskList: tasks(["launch_apps"]),
+    },
+    source: "Claude Desktop",
   },
   settings: {
     pv: {

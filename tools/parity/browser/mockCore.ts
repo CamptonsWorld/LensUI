@@ -3,7 +3,16 @@ import { invoke as baseInvoke } from "../mock/core";
 // The Lens Store opens inside the browser: its commands answer with the apps harness's sample data.
 import { invoke as appsInvoke } from "../apps/mockCore";
 import { emitLocal } from "../mock/event";
+import { demoCommands } from "./demoCore";
 export { convertFileSrc, isTauri } from "../mock/core";
+
+/** Runs one of the website demo's tab commands on the scene's view and keeps the result. */
+function step(cmd: string, a: any) {
+  const g = globalThis as any;
+  if (!g.__lensBrowserView) return g.__lensBrowserView;
+  g.__lensBrowserView = demoCommands[cmd](g.__lensBrowserView, a);
+  return g.__lensBrowserView;
+}
 
 const extra: Record<string, (a: any) => any> = {
   browser_state: () => (globalThis as any).__lensBrowserView,
@@ -31,13 +40,11 @@ const extra: Record<string, (a: any) => any> = {
     (globalThis as any).__lensBrowserView = next;
     return next;
   },
-  // Switching tabs: the tab becomes the open one, so the pane's tiles and rows can show it.
-  browser_tab_activate: (a) => {
-    const v = (globalThis as any).__lensBrowserView;
-    const next = { ...v, state: { ...v.state, activeTab: a.id, tabs: v.state.tabs.map((x: any) => (x.id === a.id ? { ...x, life: "live" } : x)) } };
-    (globalThis as any).__lensBrowserView = next;
-    return next;
-  },
+  // Switching, closing and pinning tabs: the website demo's model (demoCore.ts, which follows the
+  // core's model.rs), so a close lands on the same tab it does in Lens.
+  browser_tab_activate: (a) => step("browser_tab_activate", a),
+  browser_tab_close: (a) => step("browser_tab_close", a),
+  browser_tab_pin: (a) => step("browser_tab_pin", a),
   browser_zoom: (a) => a.zoom,
   browser_archived: () => [],
   browser_import_items: () => (globalThis as any).__lensImportItems ?? { bookmarks: [], tabs: [], truncated: false, defaults: {} },

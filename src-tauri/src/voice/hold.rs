@@ -41,6 +41,11 @@ impl Hold {
         self.active
     }
 
+    /// The key is physically down (true through Windows' auto-repeat, until it comes up).
+    pub fn is_down(&self) -> bool {
+        self.down_at.is_some()
+    }
+
     pub fn key_down(&mut self, now: u64) -> Vec<HoldOut> {
         if self.down_at.is_some() {
             return vec![]; // auto-repeat
@@ -130,6 +135,21 @@ mod tests {
         assert_eq!(h.tick(400), vec![]);
         assert_eq!(h.key_up(1500), vec![Send]);
         assert!(!h.is_active());
+    }
+
+    #[test]
+    fn auto_repeat_is_one_press() {
+        // The keyboard hook starts one timer per press; auto-repeat (about 30 key-downs a second
+        // while the key is held) must not count as new presses.
+        let mut h = Hold::default();
+        assert!(!h.is_down());
+        h.key_down(0);
+        assert!(h.is_down());
+        h.key_down(40);
+        h.key_down(80);
+        assert!(h.is_down());
+        h.key_up(900);
+        assert!(!h.is_down());
     }
 
     #[test]

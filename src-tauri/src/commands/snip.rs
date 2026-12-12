@@ -1677,6 +1677,7 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
         .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| format!("Couldn't start ffmpeg: {e}"))?;
+        crate::failsafe::job::adopt(&child); // a recording never outlives Lens
         *slot = Some(Recording {
             child,
             path: path.clone(),

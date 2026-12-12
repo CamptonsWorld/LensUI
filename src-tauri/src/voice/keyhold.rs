@@ -69,13 +69,18 @@ pub fn on_key(vk: u32, down: bool) {
         let Ok(mut h) = hold().lock() else { return };
         if vk == target {
             if down {
+                // One timer per press. Windows repeats the key-down about 30 times a second while
+                // the key is held, and each repeat used to start a thread of its own from here.
+                let fresh = !h.is_down();
                 let o = h.key_down(t);
-                let delay = h.start_delay_ms;
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(delay + 10));
-                    let outs = hold().lock().map(|mut h| h.tick(now_ms())).unwrap_or_default();
-                    send(outs);
-                });
+                if fresh {
+                    let delay = h.start_delay_ms;
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(delay + 10));
+                        let outs = hold().lock().map(|mut h| h.tick(now_ms())).unwrap_or_default();
+                        send(outs);
+                    });
+                }
                 o
             } else {
                 h.key_up(t)

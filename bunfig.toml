@@ -1,0 +1,3 @@
+# bun test: see tools/test/tauri-mock-preload.ts for why every test file gets this first.
+[test]
+preload = ["./tools/test/tauri-mock-preload.ts"]

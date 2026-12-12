@@ -80,8 +80,8 @@ export const EXTRAS: Extra[] = [
   {
     id: "runOnStartup",
     label: "Start Lens with Windows",
-    desc: "Opens Lens when you sign in.",
-    windows: "Adds one entry to your startup apps; turning it off removes it.",
+    desc: "Opens Lens when you sign in. A small card asks first; Not now leaves Windows as it is.",
+    windows: "Adds one entry to your startup apps. Turning it off removes it, and Lens checks at every start that it is gone.",
     since: "0.3.0",
     where: "Settings › Windows & Keys › Windows integration",
   },
@@ -181,6 +181,34 @@ export interface SetupChoices {
   /** Live wallpaper scene id (WALLPAPER_CHOICES); undefined = keep. Written to the wallpaper
    *  settings by the setup window at Finish, not to the config (see withWallpaperScene). */
   wallpaper?: string;
+  /** A look made in the real Backdrop Lab inside setup ("Customise"): its Backdrop Lab scene
+   *  options (preset "custom" + code). Wins over `wallpaper`; written at Finish (withWallpaperLab). */
+  wallpaperLab?: Record<string, unknown>;
+  /** Window buttons (windowControls.order / enabled, Experimental): undefined = keep. */
+  windowButtons?: WindowButtonsId;
+  /** The Dock's own colour ("#rrggbb", "" = follow its material) and how solid, 40..100. */
+  dockColor?: string;
+  dockOpacity?: number;
+  /** The Top Bar's own colour ("" = wear the Dock's) and how solid, 40..100. */
+  barColor?: string;
+  barOpacity?: number;
+  /** The Top Bar's own material ("" = wear the Dock's). */
+  barFinish?: string;
+}
+
+/** The window button orders Settings › Appearance › Windows offers, plus Windows' own buttons. */
+export type WindowButtonsId = "ygr" | "gyr" | "ryg" | "native";
+export const WINDOW_BUTTONS: readonly { id: WindowButtonsId; label: string; order?: string }[] = [
+  { id: "ygr", label: "Minimise, maximise, close", order: "yellow-green-red" },
+  { id: "gyr", label: "Maximise, minimise, close", order: "green-yellow-red" },
+  { id: "ryg", label: "Close first (Mac style)", order: "red-yellow-green" },
+  { id: "native", label: "Windows' own buttons" },
+];
+/** Which of WINDOW_BUTTONS a config has now. */
+export function windowButtonsOf(config: LensConfig): WindowButtonsId {
+  const wc = config.windowControls;
+  if (!wc?.enabled) return "native";
+  return wc.order === "red-yellow-green" ? "ryg" : wc.order === "green-yellow-red" ? "gyr" : "ygr";
 }
 
 /** Every Magic flag off: the base when a config has no magicWaves yet (mirrors MAGIC_DEFAULTS). */
@@ -197,6 +225,10 @@ export const DEFAULT_DARK_LOOK = "obsidian";
 export const isLightLook = (id: string): boolean => packById(id)?.scheme === "light";
 
 /** Featured looks for a scheme ("auto" shows all of them). */
+/** The looks setup offers: Lens's own dark and light, plus a few popular colourways. Every other
+ *  look is in Settings › Appearance (ORION, Dec 10: "we have too many presets"). */
+export const SETUP_COLOURWAYS: readonly string[] = ["obsidian", "midnight", "catppuccin-mocha", "gruvbox-warm", "alabaster-daylight", "paper-minimal"];
+
 export function looksFor(scheme: ColourScheme): typeof FEATURED_LOOKS {
   if (scheme === "auto") return FEATURED_LOOKS;
   return FEATURED_LOOKS.filter((l) => isLightLook(l.id) === (scheme === "light"));
@@ -244,6 +276,10 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
         ? { ...next, theme: { ...next.theme, accentMode: "windows" } }
         : { ...next, theme: { ...next.theme, accentMode: "custom", customAccent: choices.accent } };
   }
+  if (choices.windowButtons) {
+    const pick = WINDOW_BUTTONS.find((b) => b.id === choices.windowButtons);
+    next = { ...next, windowControls: pick?.order ? { ...next.windowControls, enabled: true, order: pick.order } : { ...next.windowControls, enabled: false } };
+  }
   if (choices.dockStyle) {
     const info = DOCK_STYLES.find((d) => d.id === choices.dockStyle);
     next = withDock({ ...next, dock: { ...next.dock, iconSize: info?.recommendedIconSize ?? next.dock.iconSize } }, { style: choices.dockStyle });
@@ -252,10 +288,15 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   if (choices.dockFinish) next = withDockFinish(next, choices.dockFinish);
   if (choices.dockRim) next = withDockEdge(next, choices.dockRim);
   if (choices.monitor) next = { ...next, func: { ...next.func, targetMonitor: choices.monitor } };
+  if (choices.dockColor !== undefined || choices.dockOpacity !== undefined)
+    next = { ...next, dock: { ...next.dock, ...(choices.dockColor !== undefined && { plateColor: choices.dockColor }), ...(choices.dockOpacity !== undefined && { plateOpacity: choices.dockOpacity }) } };
   if (choices.topBar) {
     const tb = Object.fromEntries(Object.entries(choices.topBar).filter(([, v]) => v !== undefined));
     if (Object.keys(tb).length) next = { ...next, topBar: { ...next.topBar, ...tb } };
   }
+  if (choices.barColor !== undefined || choices.barOpacity !== undefined)
+    next = { ...next, topBar: { ...next.topBar, ...(choices.barColor !== undefined && { barColor: choices.barColor }), ...(choices.barOpacity !== undefined && { barOpacity: choices.barOpacity }) } };
+  if (choices.barFinish !== undefined) next = { ...next, topBar: { ...next.topBar, finish: choices.barFinish } };
   const x = choices.extras;
   if (x.runOnStartup !== undefined) next = { ...next, func: { ...next.func, runOnStartup: x.runOnStartup } };
   if (x.hideNativeTaskbar !== undefined) next = { ...next, func: { ...next.func, hideNativeTaskbar: x.hideNativeTaskbar } };
@@ -279,9 +320,13 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.layout) out.push(`Layout: ${layoutById(choices.layout)?.label ?? choices.layout}`);
   if (choices.accent) out.push(`Accent: ${choices.accent === "windows" ? "follows Windows" : choices.accent}`);
   if (choices.dockStyle) out.push(`Dock: ${dockLabel(choices.dockStyle)}`);
+  if (choices.windowButtons) out.push(`Window buttons: ${WINDOW_BUTTONS.find((b) => b.id === choices.windowButtons)?.label ?? choices.windowButtons}`);
   if (choices.dockEdge) out.push(`Dock position: ${choices.dockEdge}`);
   if (choices.dockFinish) out.push(`Dock finish: ${dockFinishLabel(choices.dockFinish)}`);
-  if (choices.dockRim) out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
+  if (choices.dockRim && choices.dockRim !== "none") out.push(`Dock edge: ${dockEdgeLabelOf(choices.dockRim)}`);
+  if (choices.dockColor !== undefined) out.push(`Dock colour: ${choices.dockColor || "from its material"}${choices.dockColor && (choices.dockOpacity ?? 100) < 100 ? `, ${choices.dockOpacity}% solid` : ""}`);
+  if (choices.barFinish !== undefined) out.push(`Top Bar material: ${choices.barFinish ? dockFinishLabel(choices.barFinish) : "same as the Dock"}`);
+  if (choices.barColor !== undefined) out.push(`Top Bar colour: ${choices.barColor || "same as the Dock"}${choices.barColor && (choices.barOpacity ?? 100) < 100 ? `, ${choices.barOpacity}% solid` : ""}`);
   if (choices.monitor) out.push(`Dock and Top Bar: ${choices.monitor === "cursor" ? "every display" : "main display only"}`);
   if (choices.topBar?.enabled !== undefined) out.push(`Top Bar: ${choices.topBar.enabled ? "on" : "off"}`);
   if (choices.topBar?.floating !== undefined) out.push(`Top Bar style: ${choices.topBar.floating ? "floating" : "full width"}`);
@@ -292,7 +337,8 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
     if (v !== undefined) out.push(`${e.label}: ${v ? "on" : "off"}`);
     if (e.id === "snipTool" && v && choices.snipKey) out.push(`Snip with one key: ${choices.snipKey}`);
   }
-  if (choices.wallpaper) out.push(`Live wallpaper: ${WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper}`);
+  if (choices.wallpaperLab) out.push("Live wallpaper: your own Backdrop Lab look");
+  else if (choices.wallpaper) out.push(`Live wallpaper: ${WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper}`);
   if (choices.pinStore) out.push("Lens Apps on the Dock: on");
   if (choices.widgets !== undefined) out.push(`Desktop widgets: ${choices.widgets ? "on" : "off"}`);
   if (choices.desktopRow !== undefined) out.push(`Desktop row: ${choices.desktopRow ? "on" : "off"}`);
@@ -391,40 +437,24 @@ export type SetupPage =
   | "welcome"
   | "basics"
   | "whatsnew"
-  | "colour"
   | "desktop"
-  | "topbar"
-  | "store"
+  | "wallpaper"
   | "browser"
-  | "magic"
   | "music"
   | "apps"
   | "ai"
   | "features"
   | "done";
 
-/** Pages that only show and let you try (they change nothing); Quick setup leaves them out. */
-export const TOUR_PAGES: readonly SetupPage[] = ["topbar", "browser", "magic", "music", "ai"];
-
-export const FULL_FIRST_RUN: readonly SetupPage[] = [
-  "welcome",
-  "basics",
-  "colour",
-  "desktop",
-  "topbar",
-  "store",
-  "browser",
-  "magic",
-  "music",
-  "apps",
-  "ai",
-  "features",
-  "done",
-];
+// 2026-12-10, Campton: simpler. Dock and colours are one page (like the site's dock demo); the Top
+// Bar slide went into that page's Top Bar step; Lens Apps went into "Lens's own apps"; Magic Mouse
+// is one honest switch on Choose; the browser page sets your first browser choices. Backdrop Lab
+// (the live wallpaper) is a page of its own after the Dock, skippable like every page.
+export const FULL_FIRST_RUN: readonly SetupPage[] = ["welcome", "basics", "desktop", "wallpaper", "browser", "music", "apps", "ai", "features", "done"];
 
 /** The pages to show, in order. */
-export function pagesFor(reason: SetupReason, opts: { tour: boolean; notes: number; extras: number; features?: number }): SetupPage[] {
-  if (reason === "first") return FULL_FIRST_RUN.filter((p) => opts.tour || !TOUR_PAGES.includes(p));
+export function pagesFor(reason: SetupReason, opts: { notes: number; extras: number; features?: number }): SetupPage[] {
+  if (reason === "first") return [...FULL_FIRST_RUN];
   const p: SetupPage[] = [];
   if (opts.notes) p.push("whatsnew");
   // Extras and features share one page: Choose what Lens does.
@@ -470,6 +500,12 @@ export interface SceneSettingsLike {
 }
 
 /** The wallpaper settings showing Backdrop Lab with `preset` (pure; the rest stay as they are). */
+/** Plays a look made in Backdrop Lab (its scene options), the same way setWallpaper does there. */
+export function withWallpaperLab<T extends SceneSettingsLike>(s: T, lab: Record<string, unknown>): T {
+  const all = (s.sceneOptions && typeof s.sceneOptions === "object" ? s.sceneOptions : {}) as Record<string, Record<string, unknown>>;
+  return { ...s, enabled: true, scene: BACKDROP_SCENE, calm: false, interactive: false, sceneOptions: { ...all, [BACKDROP_SCENE]: { ...(all[BACKDROP_SCENE] ?? {}), ...lab, followTheme: false } } };
+}
+
 export function withWallpaperScene<T extends SceneSettingsLike>(s: T, preset: string): T {
   const all = (s.sceneOptions && typeof s.sceneOptions === "object" ? s.sceneOptions : {}) as Record<string, Record<string, unknown>>;
   const backdrop = { ...(all[BACKDROP_SCENE] ?? {}), preset, followTheme: false };

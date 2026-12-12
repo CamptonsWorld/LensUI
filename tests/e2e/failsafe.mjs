@@ -32,6 +32,7 @@
 // Env: LENS_EXE, E2E_CDP_PORT, FAILSAFE_ONLY=<id,id>, FAILSAFE_RUN=1 (needed outside CI).
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
+import { killTestLens } from "./kill-lens.mjs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 
@@ -67,7 +68,7 @@ const lensProcessCount = () => Number(ps("(Get-Process lens-ui -ErrorAction Sile
 
 function killLens() {
   try {
-    execFileSync("taskkill", ["/IM", "lens-ui.exe", "/T", "/F"], { stdio: "ignore" });
+    killTestLens();
   } catch {}
 }
 
@@ -306,6 +307,12 @@ const SCENARIOS = [
     id: "signin-gate",
     title: "a sign-in start (--autostart) waits for the desktop, then starts normally",
     async run(problems) {
+      // A sign-in start runs only with Start with Windows on (app/autostart_guard.rs); put it back after.
+      const saved = existsSync(CONFIG) ? readFileSync(CONFIG, "utf8") : null;
+      const cfg = saved ? JSON.parse(saved) : {};
+      cfg.func = { ...(cfg.func || {}), runOnStartup: true };
+      mkdirSync(DATA, { recursive: true });
+      writeFileSync(CONFIG, JSON.stringify(cfg, null, 2));
       const t0 = Date.now();
       const s = await startLens({ LENS_SAFE_MODE_CHOICE: "normal", LENS_E2E_ALLOW_AUTOSTART: "1" }, 150000, ["--autostart"]);
       try {
@@ -317,6 +324,12 @@ const SCENARIOS = [
         console.log(`  signin-gate: desktop ready after ${waited} ms, dock up after ${Date.now() - t0} ms`);
       } finally {
         await quitLens(s);
+        if (saved !== null) writeFileSync(CONFIG, saved);
+        else {
+          const now = readJson(CONFIG);
+          now.func = { ...(now.func || {}), runOnStartup: false };
+          writeFileSync(CONFIG, JSON.stringify(now, null, 2));
+        }
       }
     },
   },

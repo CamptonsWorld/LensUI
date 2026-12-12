@@ -23,6 +23,7 @@ import { FEATURES, TRUST } from "./content/features.mjs";
 import { feedbackPage } from "./content/feedback.mjs";
 import { forumPage, chatPage } from "./content/community.mjs";
 import { buildPage } from "./content/build.mjs";
+import { creditsPage } from "./content/credits.mjs";
 import { people as contributorsFrom } from "../contrib/contributors.mjs";
 import { createRequire } from "node:module";
 const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
@@ -283,6 +284,16 @@ if (SITE_COMMUNITY) {
 let contributorLog = "";
 try { contributorLog = execFileSync("git", ["-C", root, "log", "--use-mailmap", "--format=%H%x00%aN%x00%aE%x00%as%x00%s%x00%B%x1e"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }); } catch { console.warn("[site] no git history; the Build page lists no contributors"); }
 write("build.html", page({ title: "Build Lens", desc: "Change Lens with your own AI, send it in, and get credit in the next release.", path: "build.html", body: buildPage({ contributors: contributorsFrom(contributorLog) }) }));
+
+// Credits: every open source project in the build (src/credits/credits.json, tools/credits/gen.mjs),
+// the same data as Settings › About › Open source. The reel is the app's own src/credits/reel.ts.
+{
+  const credits = JSON.parse(read("src/credits/credits.json"));
+  write("data/credits.json", JSON.stringify(credits));
+  const { build: esb } = await import("esbuild");
+  await esb({ entryPoints: [join(root, "src/credits/reel.ts")], bundle: true, format: "esm", minify: true, target: "es2020", outfile: join(site, "live/credits-reel.js"), logLevel: "warning" });
+  write("credits.html", page({ title: "Credits", desc: `Lens is built on ${credits.counts.packages} open source packages from ${credits.counts.projects} projects. Every one, with its people and licence.`, path: "credits.html", body: creditsPage({ credits }), scripts: ["js/credits.js"] }));
+}
 
 write("404.html", page({ title: "Not found", desc: "Page not found.", path: "404.html", body: `<div class="inner" style="padding:96px 24px"><h1>Not here.</h1><p class="lede">That page doesn't exist. Try the <a href="./">home page</a>, the <a href="docs/">docs</a>, or press <kbd>/</kbd> to ask the Guide.</p></div>` }));
 writeFileSync(join(site, ".nojekyll"), "");

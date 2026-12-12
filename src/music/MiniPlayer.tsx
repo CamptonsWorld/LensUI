@@ -23,6 +23,7 @@ import { saveMiniPrefs, useMiniPrefs } from "./miniPrefs";
 import { oops, quiet } from "../ui/oops";
 import { reducedMotion } from "../ui/motion/tokens";
 import "./music.css";
+import "./miniDock.css";
 
 interface Props {
   /** "dock" draws a compact pill; "topbar" a slimmer single line. */
@@ -32,12 +33,15 @@ interface Props {
   /** Gallery: draw the pointed-at state, or the settings face. */
   hover?: boolean;
   face?: "settings" | "folded";
+  /** On a left or right Dock: a narrow column (cover, play, next) that opens the whole pill beside
+   *  it when pointed at or focused, so a side Dock keeps every control without being widened. */
+  vertical?: boolean;
 }
 
 /** How often the visualizer asks for the sound level, at most. */
 const LEVEL_MS = 120;
 
-export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face }) => {
+export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face, vertical = false }) => {
   const live = useNowPlaying(2);
   const now = fixed?.now ?? live.now;
   const position = fixed?.position ?? live.position;
@@ -166,11 +170,14 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
     invoke("open_surface", { label: "settings" }).then(() => emit("lens://settings-tab", "music")).catch(oops("open Settings"));
   };
   const lvl = volume ?? 0;
-  return (
-    <div ref={rootRef}
+  const side = variant === "dock" && vertical;
+  // The song's progress and the volume level, read by the CSS (progress line, meter).
+  const vars = { "--lm-pct": `${s.progress * 100}%`, "--lm-vol-k": String(lvl / 100) } as React.CSSProperties;
+  const pill = (
+    <div ref={side ? undefined : rootRef}
       className={`lm-mini lm-mini-${variant}${hover ? " is-hover" : ""}${volShown ? " is-vol" : ""}${settings ? " is-settings" : ""}${prefs.side === "start" ? " is-start" : ""}`}
       role="group" aria-label={`Now playing: ${s.label}. Scroll to change the volume.`}
-      style={{ ["--lm-pct" as string]: `${s.progress * 100}%`, ["--lm-vol-k" as string]: String(lvl / 100) }}
+      style={vars}
       onMouseLeave={() => face !== "settings" && setSettings(false)}>
       <button type="button" data-weight="medium" className="lm-mini-open" onClick={onOpen} aria-label="Open Lens Music">
         <img className="lm-mini-art" src={art} alt="" />
@@ -232,6 +239,25 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
           aria-label={`Seek, ${formatTime(position)} of ${formatTime(now.durationMs)}`}
           onChange={(e) => music.control("seek", Number(e.target.value))} />
       </div>
+    </div>
+  );
+  if (!side) return pill;
+  // Side Dock: the column holds the three keys used most; the whole pill opens beside it.
+  return (
+    <div ref={rootRef} className={`lm-mini-col${hover || face === "settings" ? " is-open" : ""}${prefs.side === "start" ? " is-start" : ""}`}
+      role="group" aria-label={`Now playing: ${s.label}. Point at it for every control.`}
+      style={vars}>
+      <button type="button" data-weight="medium" className="lm-mini-open" onClick={onOpen} aria-label="Open Lens Music">
+        <img className="lm-mini-art" src={art} alt="" />
+      </button>
+      <span className="lm-mini-col-progress" aria-hidden />
+      <button type="button" data-weight="heavy" className="lm-mini-key lm-mini-play" aria-label={s.icon === "pause" ? "Pause" : "Play"} disabled={!s.canToggle} onClick={() => music.control("play_pause")}>
+        {s.icon === "pause" ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+      </button>
+      <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Next song" disabled={!now.controls.next} onClick={() => music.control("next")}>
+        <SkipForward size={13} fill="currentColor" />
+      </button>
+      <div className="lm-mini-flyout">{pill}</div>
     </div>
   );
 };

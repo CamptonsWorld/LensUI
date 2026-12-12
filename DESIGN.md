@@ -501,7 +501,8 @@ reaching anyone again.
 
 - [ ] **CI is green on the PR with the `ready` label**, including **End-to-end on Windows** (the
   heavy checks only run once the label is on; §9.6). Its first step is the
-  start-up smoke (`tests/e2e/startup.mjs`): Lens starts three times and once with every CPU core
+  start-up smoke (`tests/e2e/startup.mjs`): Lens starts once to get the new exe past Windows (judged
+  on Lens's own part of that start), then three times and once with every CPU core
   busy; each time the Dock and Top Bar must report ready within the budget, with no load guard
   retry, no "stopped answering", no give-up and no panic in the log. A red smoke blocks the merge.
   Do not merge over it, re-run it into green or loosen its budget in the same PR.
@@ -614,7 +615,11 @@ Keep them when you add or change a workflow.
 2. **Nothing runs twice for the same change.** No workflow runs the test suites on pushes to main:
    the PR already ran them. Main is covered nightly.
 3. **A new push cancels the old run.** Every workflow has `concurrency` with
-   `cancel-in-progress: true`. A label other than `ready` never cancels a run.
+   `cancel-in-progress: true`. A label other than `ready` never cancels a run. Three workflows
+   queue instead, because stopping them halfway leaves something half done: `release` (a tag with
+   half its installers), `brain` (a pushed branch without its PR text) and `feedback-claude` (an
+   issue half labelled). Every job has `timeout-minutes`. `src/__tests__/ciRules.test.ts` checks
+   all of this.
 4. **Docs don't build the app.** `docs/**`, `**/*.md`, `tools/site/**`, `tools/media/**` and `*.bat`
    skip the app workflows. The site builds (Pages) on site changes and weekly.
 5. **Nightly, only when main moved.** robustness runs at 02:17 Phoenix on main and skips if main

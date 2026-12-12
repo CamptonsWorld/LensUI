@@ -163,3 +163,11 @@ export function googleRecents(entries: HistoryEntry[], p: GoogleAppsPrefs, max =
 
 /** What Lens asks its own history for, to find recent Google files. */
 export const RECENT_QUERIES = ["docs.google.com/", "drive.google.com/file/"];
+
+/**
+ * Google's own sign-in page, opened in a tab of the Space you're in (2026-12-10). Google asks for
+ * the account and password itself; Lens never sees them. Already signed in: Google shows your
+ * account page instead, so the same button also answers "which account is this Space on?".
+ * Tested on ORION's PC 12-10: Google sign-in works in Lens Browser (WebView2 reports itself as Edge).
+ */
+export const GOOGLE_SIGN_IN = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmyaccount.google.com%2F";

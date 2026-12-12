@@ -188,3 +188,24 @@ describe("pinned site tiles stay when their page is open", () => {
     expect(src).toContain('${live && !active ? " is-live" : ""}');
   });
 });
+
+// 2026-12-10, Campton: "the pinned tabs in browser, when opened, dont show in the left pane tabs",
+// then: only once opened from its pin, with an X to close it. Loaded in the background isn't enough.
+describe("opened pinned tabs list in the pane", () => {
+  const { openPinned } = require("../browser/model") as typeof import("../browser/model");
+  const tab = (id: string, life: "live" | "sleeping") => ({ id, life, pinned: true }) as unknown as import("../browser/api").Tab;
+  const pins = [tab("a", "sleeping"), tab("b", "live"), tab("c", "live")];
+  test("only the one on screen, or opened from its pin and still awake", () => {
+    expect(openPinned(pins, null).map((t) => t.id)).toEqual([]);
+    expect(openPinned(pins, "a").map((t) => t.id)).toEqual(["a"]);
+    expect(openPinned(pins, null, new Set(["c"])).map((t) => t.id)).toEqual(["c"]);
+  });
+  test("closed (asleep again) it leaves the list", () => {
+    expect(openPinned(pins, null, new Set(["a"])).map((t) => t.id)).toEqual([]);
+  });
+  test("the pane draws them above the other tabs with the X always showing", () => {
+    const fs = require("node:fs"), path = require("node:path");
+    expect(fs.readFileSync(path.join(__dirname, "../browser/Sidebar.tsx"), "utf8")).toContain("props.pinsInRow && pinnedOpen.length");
+    expect(fs.readFileSync(path.join(__dirname, "../browser/Browser.css"), "utf8")).toContain(".lb-section-pinned .lb-tab-x { opacity: 1; }");
+  });
+});

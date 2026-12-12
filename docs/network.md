@@ -66,13 +66,17 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `aistudio.google.com` | Get a Google Gemini API key | When you click |
 | `app.element.io` | Messages hub web app | When you open it |
 | `app.slack.com` | Messages hub web app | When you open it |
+| `ardia.dev` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `bsky.app` | Bluesky post links | When you open a post |
+| `bun.sh` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `calendar.google.com` | Lens Browser + list: Google Calendar tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `campton.live` | Settings › Help & Feedback › About Lens: the founder's website | Only when you click the campton.live button |
 | `camptonsworld.github.io` | Lens website | When you click |
 | `chat.google.com` | Messages hub web app | When you open it |
+| `cider.sh` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `claude.ai` | Open Claude | When you click |
 | `code.claude.com` | Connect Claude: Claude Code docs and Anthropic's policy on Claude plans | When you click |
+| `codeberg.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `console.anthropic.com` | Get a Claude API key | When you click |
 | `console.groq.com` | Get a Groq API key | When you click |
 | `console.mistral.ai` | Get a Mistral API key | When you click |
@@ -81,13 +85,17 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `discord.com` | Messages hub web app | When you open it |
 | `docs.google.com` | Lens Browser + list: Google Docs, Sheets, Slides and Forms tiles and recent files | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `drive.google.com` | Lens Browser + list: Google Drive tile and recent Drive files | Only with Google apps on (Settings › Profile, off by default) and when you click |
+| `fontsource.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `gemini.google.com` | Lens Browser + menu: Ask with Gemini (opens Gemini in a tab, signed in as you) | When you click |
+| `gitlab.com` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
+| `goo.gle` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `hn.algolia.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `images.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `kagi.com` | Search engine choice and !bang shortcuts in Lens Browser | When you search with it chosen, or type its bang and press Enter |
 | `keep.google.com` | Lens Browser + list: Google Keep tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `listen.tidal.com` | Lens Music playlists: Open searches TIDAL for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
+| `lucide.dev` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `meet.google.com` | Lens Browser + list: Google Meet tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `messages.google.com` | Messages hub web app | When you open it |
@@ -97,16 +105,25 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `news.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `news.ycombinator.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `ollama.com` | Get Ollama for a model on this PC (Lens Browser › AI) | When you click |
+| `open-meteo.com` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `open.spotify.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `opencollective.com` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
 | `photos.google.com` | Lens Browser + list: Google Photos tile | Only with Google apps on (Settings › Profile, off by default) and when you click |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
+| `react.dev` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
+| `serde.rs` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
+| `simpleicons.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `soundcloud.com` | Lens Music playlists: Open searches SoundCloud for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `sourceforge.net` | Equalizer APO download page | When you click |
 | `stackoverflow.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `tauri.app` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `teams.microsoft.com` | Messages hub web app | When you open it |
+| `threejs.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
+| `tokio.rs` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `translate.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `vite.dev` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `web.telegram.org` | Messages hub web app | When you open it |
 | `web.whatsapp.com` | Messages hub web app | When you open it |
 | `wiki.archlinux.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
@@ -125,14 +142,18 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.linkedin.com` | Messages hub web app | When you open it |
 | `www.merriam-webster.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.messenger.com` | Messages hub web app | When you open it |
+| `www.nayuki.io` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `www.npmjs.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.openstreetmap.org` | Show a place on a map (Lens Browser, and Open map on a place answer in the search box) | When you click a map link or Open map |
 | `www.perplexity.ai` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.pinterest.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.rust-lang.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `www.thesaurus.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.threads.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
 | `www.tiktok.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.typescriptlang.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `www.urbandictionary.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.wikimedia.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `www.wolframalpha.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `x.com` | X post links and Open X | When you click |
 

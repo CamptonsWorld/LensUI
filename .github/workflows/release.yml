@@ -26,6 +26,8 @@ permissions:
   id-token: write # build provenance attestation
   attestations: write
 
+# Never cancelled: a release stopped halfway would leave a tag with half its installers
+# (the exception DESIGN.md §9.6 rule 3 allows).
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -119,6 +121,9 @@ jobs:
         env:
           LENS_EXE: src-tauri/target/release/lens-ui.exe
           LENS_SAFE_MODE_CHOICE: normal
+          # The runner has never run Lens: first check that its setup comes first, then every
+          # start as a returning person's PC (tests/e2e/startup.mjs).
+          STARTUP_FRESH: "1"
         run: node tests/e2e/startup.mjs
 
       - name: Mission Control stays out (bundle)

@@ -481,6 +481,7 @@ fn powershell(script: &str, stdin: Option<&str>, env: &[(&str, &str)]) -> Result
         cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    crate::failsafe::job::adopt(&child);
     if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
         let _ = pipe.write_all(text.as_bytes());
     }

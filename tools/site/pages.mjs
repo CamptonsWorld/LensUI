@@ -114,7 +114,7 @@ const WHY_MOBILE = [
   [S('<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M9 10.5l2 2 4-4"/>'), "Your desktop, sideways", "Turn your phone and your whole screen fills it, live. Tap to click, drag windows, pinch to zoom, type into anything."],
   [S('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'), "Message Lens", "Ask what's open, find a file or tidy your windows. Lens does it on your PC and tells you how it went."],
   [S('<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>'), "Answer your agents", "When Lens, Claude or TribeCode needs your OK, your phone gets it too. Allow it, turn it down, or stop a run."],
-  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "A remote too", "Trackpad, keys, music and slides, plus a game controller for the Lens Arcade, all under Remote."],
+  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "A remote too", "Trackpad, keys, music and slides, all under Remote."],
   [S('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'), "Sealed and local", "Home Wi-Fi only. Every message is encrypted with a key that never crosses the network."],
   [S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'), "Scan, and you're in", "No app and no account. Point your camera at the QR code and Lens opens in your phone's browser."],
 ];
@@ -164,7 +164,6 @@ const POP = {
   "backdrop-lab": ["Animated gradient wallpapers", "Set it live or save it into a theme", "Light on power, pauses for games"],
   snip: ["Capture a window, an area or the screen", "Blur what's private, mark it up", "Copy, save or send it on"],
   shelf: ["A clipboard for everything you collect", "Drop files, links, text and images on it", "Drag them back out where you need them"],
-  arcade: ["Star Catcher, Paddle Duel and Lens Says on the PC screen", "Phones join from Lens Mobile's Play tab; your hand works with camera gestures", "The arrow keys always work, and one player gets a fair computer opponent"],
   voice: ["Hold a key and speak", "“Lens, tile my windows”, “open Music”, “dark mode”", "Speech stays on your PC unless you pick a cloud model"],
 };
 const SUITE = ["artcraft", "wordcraft", "deckcraft", "gridcraft"];
@@ -300,7 +299,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby="f-magic-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.magic}</span>Magic Mouse</p><h2 id="f-magic-h">Hold for Magic. Drag to grab.</h2><p>An optional pointer that works like your normal one, plus two moves: hold to open Magic where you point, or hold and drag to grab any area into Snip. It's off by default, and Lens asks before it turns on.</p></div>
-    <div class="mx xmain" id="mx" data-exhibit="magic">
+    <div class="mx xmain" id="mx" data-exhibit="magic" data-offscreen-still>
       <div class="xstage" data-w="1180" data-h="640">
         <div class="xf mx-target" data-xf="browser.html?site=1&scene=frame" data-marker=".lb-root" role="img" aria-label="Lens Browser, the real app, with a page open"></div>
         <div class="mx-dim" aria-hidden="true" hidden></div>
@@ -450,7 +449,6 @@ ${AGENT_SECTION ? `<section id="byo" class="sec xsec" aria-labelledby="byo-h">
       ${extra("snip", "Snip", "Capture, blur what's private, mark it up, send it.", { clip: "snip" })}
       ${extra("shelf", "The Shelf", "A clipboard for everything you collect.", { clip: "shelf-packs" })}
       ${extra("voice", "Voice", "Hold a key and say “Lens, tile my windows”.", { clip: "voice" })}
-      ${extra("arcade", "Lens Arcade", "Party games for phones, hands or the keyboard.", { img: "shot-lens-arcade.webp", alt: "The Lens Arcade with Star Catcher, Paddle Duel and Lens Says" })}
     </div>
   </div>
 </section>
@@ -610,7 +608,7 @@ bun run tauri dev</code></pre>
   <div class="inner">
     <div class="head"><h2 id="in-h">Installing on Windows</h2><p>The first time you run the installer, Windows may show a blue “Windows protected your PC” screen. Two clicks and it carries on.</p></div>
     ${smartscreenSteps(release?.file)}
-    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. We're signing Lens through Microsoft's Azure Artifact Signing, so this screen should show up less as more people install it.</p>
+    <p class="fine in-why">Why it appears: SmartScreen goes by how many people have installed an app before, and Lens is new. The installer isn't code-signed yet. Updates are signed, and Lens checks each one before it installs it.</p>
     <div class="in-check">
       <h3>Check your download <span class="fine">(optional)</span></h3>
       ${release?.sha ? `<p>The SHA-256 of <code>${esc(release.file)}</code> (${esc(release.tag)}):</p>
@@ -622,7 +620,7 @@ bun run tauri dev</code></pre>
 </section>
 <section id="releases" class="sec tight" aria-labelledby="rel-h">
   <div class="inner split">
-    <div><h2 id="rel-h">Releases</h2><p class="muted">Signed builds will appear on GitHub, with an updater that checks Lens's signing key.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
+    <div><h2 id="rel-h">Releases</h2><p class="muted">Every version is on GitHub. The installer isn't code-signed yet; updates are signed, and Lens checks each one before it installs it.</p><p><a class="btn small" href="${REPO}/releases">GitHub Releases</a>${stars != null ? ` <span class="fine">★ ${fmtStars(stars)} on GitHub</span>` : ""}</p></div>
     <div><p class="label">Recent changes</p><ul class="search-results">${log.slice(0, 8).map(([h, d, s]) => `<li><a href="${REPO}/commit/${h}">${esc(s.replace(/\s*\(#?\d+\)$/, ""))}<span>${esc(d)} · ${h}</span></a></li>`).join("")}</ul></div>
   </div>
 </section>

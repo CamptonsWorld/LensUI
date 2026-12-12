@@ -57,7 +57,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer, LoadCursorW,
     PostQuitMessage, RegisterClassExW, SetCursor, SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
     HCURSOR, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_CROSS, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    SW_HIDE, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    SW_HIDE, SW_SHOW, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
     WM_HOTKEY, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST, WS_POPUP,
 };
@@ -243,11 +243,12 @@ pub fn run(frame: &Img, origin: (i32, i32), monitors: &[Monitor], windows: Vec<T
         );
         let shown = Instant::now();
         for (h, r) in &all {
-            // One call per display: shown at exactly its rect, above every other top-most window
-            // (the Dock and bars too), without taking the keyboard. Only the home display's window
-            // takes it, once, below. Activating every window in turn (twice each, as `ShowWindow`
-            // then `SetWindowPos` did) only kept this thread busy before it could answer.
-            let _ = SetWindowPos(*h, HWND_TOPMOST, r.x, r.y, r.w, r.h, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+            // Shown and activated as before the 2026-12-08 sweep: a show with SWP_NOACTIVATE left the
+            // overlay without the keyboard when Lens wasn't in front, and E2E "Twenty snips in a row"
+            // then saw an Esc go unanswered (twice in three runs). The activation is what lets the
+            // home window's SetForegroundWindow below take the keyboard.
+            let _ = ShowWindow(*h, SW_SHOW);
+            let _ = SetWindowPos(*h, HWND_TOPMOST, r.x, r.y, r.w, r.h, SWP_SHOWWINDOW);
         }
         let _ = SetForegroundWindow(home_hwnd);
         let _ = SetFocus(home_hwnd);

@@ -19,6 +19,7 @@ import { VoiceCard } from "../../components/VoiceCard";
 import { voiceStatus, VOICE_EVENTS } from "../../voice/contract";
 import "./mobilePage.css";
 import { oops, quiet } from "../../ui/oops";
+import { ARCADE_ON } from "../../features";
 
 const PICK = ACTIONS.map((a) => ({ id: a.id, label: a.label }));
 
@@ -100,7 +101,7 @@ export const HandsFreePage: React.FC<PageProps> = ({ section, config, updateConf
             disabled={!g.enabled}
             options={[
               { id: "media", label: "While media plays" },
-              { id: "games", label: "Only in games" },
+              ARCADE_ON ? { id: "games", label: "Only in games" } : { id: "games", label: "Only in Practice" },
               { id: "always", label: "Always" },
             ]}
             onChange={(v) => setGestures({ when: v })}

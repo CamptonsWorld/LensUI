@@ -100,18 +100,7 @@ export function LayoutSection({ value, onChange, part }: { value: Appearance; on
           <Range label="Corners" value={l.frameRadius} min={FRAME_RADIUS.min} max={FRAME_RADIUS.max} onChange={(frameRadius) => set({ frameRadius })} />
         </>
       ) : null}
-      {vertical && value.tabRow !== false ? (
-        <div className="lb-make-row">
-          <span className="lb-label">Pinned tabs</span>
-          <Seg label="Pinned tabs" value={l.pins} onChange={(pins) => set({ pins })} options={[["row", "Icons in the tab row"], ["pane", "In the pane"]]} />
-        </div>
-      ) : null}
-      {!vertical || (value.tabRow !== false && l.pins === "row") ? (
-        <div className="lb-make-row">
-          <span className="lb-label">Pinned side</span>
-          <Seg label="Pinned side" value={l.pinSide} onChange={(pinSide) => set({ pinSide })} options={[["start", "Start of the row"], ["end", "End of the row"]]} />
-        </div>
-      ) : null}
+      <PinsAndBookmarks value={value} onChange={onChange} />
       {vertical ? (
         <div className="lb-make-row">
           <span className="lb-label">Top of the pane</span>
@@ -139,14 +128,67 @@ export function LayoutSection({ value, onChange, part }: { value: Appearance; on
           <Switch label="Back" on={l.showBack} onChange={(showBack) => set({ showBack })} />
           <Switch label="Forward" on={l.showForward} onChange={(showForward) => set({ showForward })} />
           <Switch label="Reload" on={l.showReload} onChange={(showReload) => set({ showReload })} />
-          <Switch label="Bookmark star" on={l.showBookmark} onChange={(showBookmark) => set({ showBookmark })} />
           <Switch label="Reader view button" on={l.showReader} onChange={(showReader) => set({ showReader })} />
-          <Switch label="App tiles in the pane" on={l.showTiles} onChange={(showTiles) => set({ showTiles })} />
           <Switch label="Buttons at the foot of the pane" on={l.showFoot} onChange={(showFoot) => set({ showFoot })} />
         </div>
       ) : null}
       </>
       )}
+    </div>
+  );
+}
+
+/** Which choices "Pinned tabs" offers for this layout: the tab row only exists with tabs on top or the
+ *  thin row under the address; the pane only with side tabs. Hidden is always there. */
+export function pinChoices(a: Appearance): [LayoutPrefs["pins"], string][] {
+  const vertical = a.tabsLayout !== "horizontal";
+  const row = !vertical || a.tabRow !== false;
+  return [
+    ...(row ? [["row", vertical ? "Icons in the tab row" : "In the tab row"] as [LayoutPrefs["pins"], string]] : []),
+    ...(vertical ? [["pane", "In the pane"] as [LayoutPrefs["pins"], string]] : []),
+    ["hidden", "Hidden until open"],
+  ];
+}
+
+/** The choice that's in effect: "row" with no tab row on show means the pane, and the other way round. */
+export function pinsShown(a: Appearance): LayoutPrefs["pins"] {
+  const l = layoutOf(a);
+  const vertical = a.tabsLayout !== "horizontal";
+  if (l.pins === "hidden") return "hidden";
+  if (!vertical) return "row";
+  return a.tabRow !== false && l.pins === "row" ? "row" : "pane";
+}
+
+/**
+ * Where pinned tabs and bookmarks show, or that they don't (2026-12-11, ORION: "make sure people have
+ * where pinned tabs are / bookmarks etc or off"). In Make it yours › Layout and Settings › Tabs.
+ */
+export function PinsAndBookmarks({ value, onChange }: { value: Appearance; onChange(a: Appearance): void }) {
+  const l = layoutOf(value);
+  const set = (patch: Partial<LayoutPrefs>) => onChange(setLayout(value, patch));
+  const vertical = value.tabsLayout !== "horizontal";
+  const shown = pinsShown(value);
+  return (
+    <div className="lb-pins-marks" role="group" aria-label="Pinned tabs and bookmarks">
+      <div className="lb-make-row">
+        <span className="lb-label">Pinned tabs</span>
+        <Seg label="Pinned tabs" value={shown} onChange={(pins) => set({ pins })} options={pinChoices(value)} />
+      </div>
+      {shown === "hidden" ? <p className="lb-hint">Pinned tabs stay pinned. One shows while it's open, and Search tabs (Ctrl Shift A) finds them all.</p> : null}
+      {shown === "row" ? (
+        <div className="lb-make-row">
+          <span className="lb-label">Pinned side</span>
+          <Seg label="Pinned side" value={l.pinSide} onChange={(pinSide) => set({ pinSide })} options={[["start", "Start of the row"], ["end", "End of the row"]]} />
+        </div>
+      ) : null}
+      <div className="lb-make-row">
+        <span className="lb-label">Bookmarks bar</span>
+        <Seg label="Bookmarks bar" value={l.bookmarksBar} onChange={(bookmarksBar) => set({ bookmarksBar })} options={[["off", "Off"], ["newtab", "On new tabs"], ["always", "Always"]]} />
+      </div>
+      <div className="lb-make-toggles">
+        {vertical ? <Switch label="Bookmark tiles in the pane" hint="your sites, above your tabs" on={l.showTiles} onChange={(showTiles) => set({ showTiles })} /> : null}
+        <Switch label="Bookmark star in the address bar" on={l.showBookmark} onChange={(showBookmark) => set({ showBookmark })} />
+      </div>
     </div>
   );
 }

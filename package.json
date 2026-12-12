@@ -1,13 +1,13 @@
 {
   "name": "lens-ui",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
   "description": "Lens — a calm, themeable desktop shell for Windows 10 and 11",
   "scripts": {
-    "dev": "vite",
-    "prebuild": "node tools/changelog/gen.mjs && node tools/gestures/fetch-model.mjs",
-    "build": "tsc && vite build",
+    "dev": "node tools/setup-live/build.mjs && vite",
+    "prebuild": "node tools/changelog/gen.mjs && node tools/gestures/fetch-model.mjs && node tools/credits/gen.mjs --if-stale",
+    "build": "node tools/setup-live/build.mjs && tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "parity": "node tools/parity/build.mjs && node tools/parity/shoot.mjs",
@@ -20,8 +20,12 @@
     "ext:check": "node extensions/browser/build.mjs --check",
     "parity:tester": "node tools/parity/tester/build.mjs && node tools/parity/tester/shoot.mjs",
     "parity:setup": "node tools/parity/build.mjs && node tools/parity/setup/shoot.mjs",
+    "lab:startup": "node node_modules/vite/bin/vite.js --config tools/startup-lab/vite.config.mjs",
+    "lab:startup:check": "node tools/startup-lab/check.mjs",
     "gen:whatsnew": "node tools/setup/whats-new.mjs",
-    "contrib:check": "node tools/contrib/check.mjs"
+    "contrib:check": "node tools/contrib/check.mjs",
+    "credits": "node tools/credits/gen.mjs",
+    "credits:check": "node tools/credits/gen.mjs --check"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",

@@ -215,10 +215,15 @@ pub fn leftover_allowed(path: &str) -> bool {
         return false;
     }
     let parts: Vec<&str> = p.split('\\').collect();
+    // A full path on a drive ("c:\…"): a relative one would be read against wherever Lens runs.
+    if parts[0].len() != 2 || !parts[0].ends_with(':') || !parts[0].as_bytes()[0].is_ascii_alphabetic() {
+        return false;
+    }
     let under = |prefix: &[&str], extra: usize| parts.len() >= 1 + prefix.len() + extra && parts[1..=prefix.len()].iter().zip(prefix).all(|(a, b)| a == b);
     // C:\Program Files\X, C:\Program Files (x86)\X, C:\ProgramData\X
     if under(&["program files"], 1) || under(&["program files (x86)"], 1) {
-        return true;
+        // Folders Windows and other apps share, whatever an uninstall entry claims.
+        return !(matches!(parts[2], "common files" | "windowsapps" | "modifiablewindowsapps" | "internet explorer" | "microsoft" | "reference assemblies" | "dotnet") || parts[2].starts_with("windows"));
     }
     if under(&["programdata"], 1) {
         return !matches!(parts[2], "microsoft" | "package cache" | "packages");
@@ -228,6 +233,14 @@ pub fn leftover_allowed(path: &str) -> bool {
         return !matches!(parts[5], "microsoft" | "temp" | "packages" | "programs" | "lensui") || (parts[5] == "programs" && parts.len() >= 7);
     }
     false
+}
+
+/// The folder to hand to the Recycle Bin for a leftover: the install location as a plain path
+/// (the registry often wraps it in quotes or ends it with a slash), or None when
+/// [`leftover_allowed`] refuses it.
+pub fn leftover_dir(install_location: &str) -> Option<String> {
+    let p = install_location.trim().trim_matches('"').trim_end_matches(['\\', '/']).replace('/', "\\");
+    leftover_allowed(&p).then_some(p)
 }
 
 // ── UserAssist: when the user last started a program from the shell ─────────────────────────────
@@ -370,9 +383,15 @@ mod tests {
             "C:\\ProgramData\\Microsoft", "C:\\Users\\a\\AppData\\Local", "C:\\Users\\a\\AppData\\Local\\Microsoft",
             "C:\\Users\\a\\AppData\\Local\\Temp", "C:\\Users\\a\\AppData\\Roaming\\LensUI", "C:\\Users\\a\\AppData\\Local\\Programs",
             "C:\\Program Files\\..\\Windows", "\\\\server\\share\\x", "",
+            // Shared folders an uninstall entry might name, and paths that aren't on a drive.
+            "C:\\Program Files\\Common Files", "C:\\Program Files\\WindowsApps", "C:\\Program Files (x86)\\Windows NT", "C:\\Program Files\\Windows Defender",
+            "C:\\Program Files (x86)\\Microsoft", "x\\Program Files\\Krita", "Program Files\\Krita\\bin",
         ] {
             assert!(!leftover_allowed(p), "should refuse {p}");
         }
+        assert_eq!(leftover_dir("\"C:\\Program Files\\Krita (x64)\\\""), Some("C:\\Program Files\\Krita (x64)".to_string()), "quotes and the last slash go");
+        assert_eq!(leftover_dir(" C:/ProgramData/Krita/ "), Some("C:\\ProgramData\\Krita".to_string()));
+        assert_eq!(leftover_dir("\"C:\\Program Files\\Common Files\""), None);
     }
 
     #[test]

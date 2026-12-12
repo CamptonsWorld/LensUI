@@ -15,6 +15,7 @@ pub mod call;
 pub mod config_check;
 pub mod features;
 pub mod guard;
+pub mod job;
 
 use serde::Serialize;
 use std::sync::{Mutex, OnceLock};

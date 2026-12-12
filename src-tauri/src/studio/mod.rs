@@ -91,20 +91,28 @@ pub fn write_export_in(dir: &Path, name: &str, ext: &str, bytes: &[u8]) -> Resul
 }
 
 #[tauri::command]
-pub(crate) fn studio_save_export(name: String, ext: String, data: String) -> Result<String, String> {
-    let bytes = decode_payload(&data)?;
-    let path = write_export_in(&export_dir(), &name, &ext, &bytes)?;
-    Ok(path.display().to_string())
+pub(crate) async fn studio_save_export(name: String, ext: String, data: String) -> Result<String, String> {
+    // A video export can be hundreds of MB: decoding and writing it must not hold the main thread
+    // (every Lens window waits on a sync command).
+    crate::blocking::run_blocking_res(move || {
+        let bytes = decode_payload(&data)?;
+        let path = write_export_in(&export_dir(), &name, &ext, &bytes)?;
+        Ok(path.display().to_string())
+    })
+    .await
 }
 
 /// Saves a PNG into Lens's wallpapers folder and returns the file name to put in the
 /// wallpaper settings.
 #[tauri::command]
-pub(crate) fn studio_save_still_wallpaper(name: String, data: String) -> Result<String, String> {
-    let bytes = decode_payload(&data)?;
-    let dir = crate::win_wallpaper::wallpapers_dir();
-    let path = write_export_in(&dir, &format!("Backdrop - {}", safe_stem(&name)), "png", &bytes)?;
-    Ok(path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+pub(crate) async fn studio_save_still_wallpaper(name: String, data: String) -> Result<String, String> {
+    crate::blocking::run_blocking_res(move || {
+        let bytes = decode_payload(&data)?;
+        let dir = crate::win_wallpaper::wallpapers_dir();
+        let path = write_export_in(&dir, &format!("Backdrop - {}", safe_stem(&name)), "png", &bytes)?;
+        Ok(path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -157,6 +165,16 @@ mod tests {
         assert_ne!(a, b);
         assert!(write_export_in(&dir, "Look", "exe", b"MZ").is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn saving_an_export_never_runs_on_the_main_thread() {
+        // A sync command runs on the main thread; these two decode and write up to 512 MB.
+        let src = include_str!("mod.rs");
+        for name in ["studio_save_export", "studio_save_still_wallpaper"] {
+            assert!(src.contains(&format!("pub(crate) async fn {name}(")), "{name} must be async");
+            assert!(!src.contains(&format!("pub(crate) fn {name}(")), "{name} must not be sync");
+        }
     }
 
     #[test]

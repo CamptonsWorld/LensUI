@@ -308,6 +308,9 @@ fn quit(app: &AppHandle) {
     let started = std::time::Instant::now();
     // Fade first: one event, every page fades on the soft exit curve, then Lens hides.
     let _ = app.emit(LEAVING_EVENT, ());
+    // Sound goes first (docs/SAFETY_PROTOCOL.md, quit order): the pages fade and close their
+    // audio on the leaving event, and the microphone closes now, inside the fade.
+    crate::voice::shutdown();
     std::thread::sleep(FADE);
     timed_step("hiding Lens", || hide_lens_windows(app));
     eprintln!("[Lens] Quit: Lens hidden after {}ms.", started.elapsed().as_millis());
@@ -592,6 +595,33 @@ mod quit_tests {
             slow_step_line("window styling", Duration::from_millis(2010)).as_deref(),
             Some("[Lens] Putting things back on exit: window styling took 2010ms.")
         );
+    }
+
+    #[test]
+    fn quit_keeps_the_safety_protocol_order() {
+        // docs/SAFETY_PROTOCOL.md, "Quit order": sound, then Lens's surfaces leave the screen,
+        // then hooks, services and window styling, then the Windows changes (taskbar, wallpaper,
+        // Explorer), and the journal is marked clean last.
+        let me = include_str!("power.rs").replace("\r\n", "\n");
+        let quit = &me[me.find("\nfn quit(app: &AppHandle)").unwrap()..];
+        let quit = &quit[..quit.find("\n}\n").unwrap()];
+        let at = |s: &str| quit.find(s).unwrap_or_else(|| panic!("{s} is in quit"));
+        assert!(at("app.emit(LEAVING_EVENT") < at("crate::voice::shutdown()"));
+        assert!(at("crate::voice::shutdown()") < at("std::thread::sleep(FADE)"));
+        assert!(at("std::thread::sleep(FADE)") < at("hide_lens_windows(app)"));
+        assert!(at("hide_lens_windows(app)") < at("restore_before_exit(app)"));
+        assert!(at("restore_before_exit(app)") < at("tear_down_hidden_pages(app)"));
+        let restore = &me[me.find("pub(crate) fn restore_before_exit").unwrap()..];
+        let restore = &restore[..restore.find("\n}\n").unwrap()];
+        let at = |s: &str| restore.find(s).unwrap_or_else(|| panic!("{s} is in restore_before_exit"));
+        assert!(at("Together::start(steps)") < at("together.wait_until(started + TOGETHER_LIMIT)"));
+        assert!(at("together.wait_until(started + TOGETHER_LIMIT)") < at("restore_taskbar_for_exit"));
+        assert!(at("restore_taskbar_for_exit") < at("detach_wallpaper_window"));
+        assert!(at("detach_wallpaper_window") < at("on_quit_restore_desktop"));
+        assert!(at("on_quit_restore_desktop") < at("crate::guardian::mark_clean()"));
+        // The microphone stays shut while Lens quits, and until it has taken over the desktop.
+        assert!(!crate::voice::mic_allowed(false, false) && !crate::voice::mic_allowed(true, true));
+        assert!(crate::voice::mic_allowed(true, false));
     }
 
     #[test]

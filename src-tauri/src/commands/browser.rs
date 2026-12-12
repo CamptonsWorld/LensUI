@@ -873,8 +873,35 @@ pub async fn browser_passwords_preview(path: String) -> Result<crate::browser::p
     .await
 }
 
+/// "Open Chrome's passwords" (bring.rs): the browser opens on the page where it saves its
+/// passwords as a file. `false`: that browser's program wasn't found; the written steps still help.
+#[tauri::command]
+pub async fn browser_passwords_open_export(browser: String) -> Result<bool, String> {
+    blocking(move || crate::browser::bring::open_export(&browser)).await
+}
+
+/// While setup or Settings waits for the passwords file: the newest one saved to Downloads,
+/// Documents or the Desktop since `since_ms`. Only the path; the file's first line is all that is read.
+#[tauri::command]
+pub async fn browser_passwords_watch(app: AppHandle, since_ms: u64) -> Option<String> {
+    use tauri::Manager;
+    let mut dirs = vec![crate::browser::media_dl::downloads_dir(&app)];
+    dirs.extend([app.path().download_dir().ok(), app.path().document_dir().ok(), app.path().desktop_dir().ok()].into_iter().flatten());
+    dirs.dedup();
+    let since = std::time::UNIX_EPOCH + std::time::Duration::from_millis(since_ms);
+    blocking(move || Ok::<_, String>(crate::browser::bring::newest_passwords_file(&dirs, since).map(|p| p.display().to_string()))).await.ok().flatten()
+}
+
+/// Deletes the passwords file once Lens has the sign-ins (anyone who opens it can read them).
+/// Only a file previewed or imported in this run.
+#[tauri::command]
+pub async fn browser_passwords_remove_file(path: String) -> Result<(), String> {
+    blocking(move || crate::browser::bring::remove_file(std::path::Path::new(&path))).await
+}
+
 fn read_passwords_file(path: &str) -> Result<crate::ai::secrets::Secret, String> {
     let path = std::path::PathBuf::from(path);
+    crate::browser::bring::remember(&path);
     let size = std::fs::metadata(&path).map_err(|_| "Lens couldn't open that file.".to_string())?.len();
     if size > crate::browser::passwords::MAX_CSV_BYTES {
         return Err("That file is too big to be a passwords file.".into());

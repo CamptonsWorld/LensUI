@@ -1,0 +1,27 @@
+# Rebuild lensdesktop.com when a release is published.
+#  The site reads the newest release (version, installer, SHA-256) when it is built
+#  (tools/site/build.mjs), and release.yml only makes a draft that a person publishes later. Without
+#  this, the download page kept offering the previous version until the next push to main.
+#  It starts the normal Pages workflow on main, so the build, checks and deploy are the same ones.
+name: site-on-release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: site-on-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rebuild-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the Pages workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main

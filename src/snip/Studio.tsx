@@ -3,7 +3,7 @@
 // save, pin, keep in the Lens clipboard, paste to Claude, ask, or hand to an app.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight, Check, ChevronDown, Copy, Crop, Droplets, Eraser, Grid3x3, GripVertical, Highlighter, Languages, ListOrdered, MoreHorizontal, MousePointer2,
+  ArrowUpRight, Check, ChevronDown, Copy, Crop, Droplets, Eraser, Grid3x3, Highlighter, Languages, ListOrdered, MoreHorizontal, MousePointer2,
   PenLine, Redo2, ShieldCheck, Sparkles, Square, SunDim, TextCursor, Type, Undo2, X,
 } from "lucide-react";
 import type { Analysis, RecentTarget, SnipInfo, SnipSettings, WindowInfo } from "./api";
@@ -33,8 +33,8 @@ const COLOR_NAMES = ["red", "orange", "green", "blue", "purple", "white", "black
 const colorName = (c: string) => COLOR_NAMES[COLORS.indexOf(c)] ?? c;
 
 // Eight tools in the bar; the rest wait under More (their letter keys always work).
-const TOOLS: { id: Tool; icon: React.ReactNode; label: string; key: string; main?: boolean }[] = [
-  { id: "select", icon: <MousePointer2 size={18} />, label: "Select", key: "V", main: true },
+const TOOLS: { id: Tool; icon: React.ReactNode; label: string; key: string; main?: boolean; tip?: string }[] = [
+  { id: "select", icon: <MousePointer2 size={18} />, label: "Select", key: "V", main: true, tip: "Select, or drag the image into any app" },
   { id: "arrow", icon: <ArrowUpRight size={18} />, label: "Arrow", key: "A", main: true },
   { id: "box", icon: <Square size={18} />, label: "Box", key: "R", main: true },
   { id: "text", icon: <Type size={18} />, label: "Text", key: "T", main: true },
@@ -486,7 +486,19 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
   };
   const red = redactionCount(doc);
 
+  // Drag the image out into any app: with the Select tool (or the frame on), press on the image,
+  // not on a mark, and drag. No handle drawn over the snip (ORION 2026-12-10, "remove the bubbles").
+  const canDragOut = !editable || tool === "select";
   const dragStart = (e: React.DragEvent) => {
+    if (editable && svgRef.current) {
+      const r = svgRef.current.getBoundingClientRect();
+      const p = { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+      // Pressing a mark selects it; dragging it must not throw the whole image out.
+      if (doc.shapes.some((sh) => hitTest(sh, p))) {
+        e.preventDefault();
+        return;
+      }
+    }
     const url = png();
     e.dataTransfer.effectAllowed = "copy";
     e.dataTransfer.setData("DownloadURL", `image/png:${safeName(info.sourceTitle)}.png:${url}`);
@@ -499,7 +511,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
       <div className={`snip-studio${fill ? " fill" : ""}${compact ? " compact" : ""}`} style={{ left, top, width: studioW, height: studioH }} role="dialog" aria-label={`Lens Snip studio, ${info.w} × ${info.h}`} data-snip-size={`${info.w} × ${info.h}`}>
         <div className="snip-toolbar" role="toolbar" aria-label="Annotate">
           {TOOLS.filter((t) => t.main).map((t) => (
-            <Tip key={t.id} text={`${t.label} (${t.key})`} below>
+            <Tip key={t.id} text={`${t.tip ?? t.label} (${t.key})`} below>
               <button type="button" className={`snip-btn icon ${tool === t.id ? "on" : ""}`} data-weight="medium" aria-label={t.label} aria-pressed={tool === t.id} aria-keyshortcuts={t.key} disabled={!editable} onClick={() => pickTool(t.id)}>
                 {t.icon}
               </button>
@@ -584,7 +596,13 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
         {/* Text in the screenshot that reads as instructions to an AI (set aside before any model sees it). */}
         <SafetyFlagBanners sources={["snip"]} />
         <div className="snip-stage" ref={stageRef} onPointerDown={() => menu && setMenu(null)}>
-          <div className="snip-canvas-wrap" style={{ width: editable ? stageCss.w : undefined }}>
+          <div
+            className={`snip-canvas-wrap${canDragOut ? " can-drag-out" : ""}`}
+            style={{ width: editable ? stageCss.w : undefined }}
+            draggable={canDragOut}
+            onDragStart={canDragOut ? dragStart : undefined}
+            aria-description={canDragOut ? "Drag the image into any app to drop it" : undefined}
+          >
             <img src={preview} alt="Snip preview" draggable={false} style={editable ? { width: stageCss.w, height: stageCss.h } : { maxWidth: stageCss.w, maxHeight: stageCss.h, objectFit: "contain" }} />
             {editable ? (
               <svg
@@ -600,7 +618,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                   const hit = wordAt(shown, { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H });
                   if (hit) setSel(lineSel(shown, hit.line));
                 }}
-                style={{ cursor: tool === "select" ? "default" : tool === "livetext" ? "text" : "crosshair" }}
+                style={{ cursor: tool === "select" ? "grab" : tool === "livetext" ? "text" : "crosshair" }}
               >
                 {tool === "livetext" ? <LiveTextLayer lines={shown} sel={textSel} hidden={hidden} flash={copiedFlash} stroke={Math.max(1, W / 900)} /> : null}
                 {suggestions.map((s, i) =>
@@ -629,11 +647,6 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                 style={{ position: "absolute", left: (textAt.x / W) * stageCss.w, top: (textAt.y / H) * stageCss.h, width: 220 }}
               />
             ) : null}
-            <Tip text="Drag into any app to drop the image" className="drag-out">
-              <button data-weight="medium" type="button" className="snip-btn icon" draggable onDragStart={dragStart} aria-label="Drag the image out">
-                <GripVertical size={15} />
-              </button>
-            </Tip>
           </div>
         </div>
 

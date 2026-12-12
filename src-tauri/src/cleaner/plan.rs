@@ -2,7 +2,8 @@
 //!
 //! A plan is built in Rust from category ids and picked paths, kept on the Rust side, and run by
 //! id: the UI never hands a path list to the delete step. Every entry is checked against the
-//! guard again at run time (and re-read without following links) right before it is touched.
+//! guard again at run time, as written and where it really is (`Guard::resolved`), and re-read
+//! without following links right before it is touched.
 
 use super::bin::Bin;
 use super::detectors::{files_for, Ctx, Spec};
@@ -93,6 +94,7 @@ pub fn token_for(paths: &[String]) -> String {
 /// Plan for selected categories plus REVIEW picks. `bin_size` is the Recycle Bin size.
 pub fn plan(specs: &[Spec], ctx: &Ctx, guard: &Guard, categories: &[String], picks: &[Pick], bin_size: u64, cancel: &AtomicBool) -> Plan {
     let mut p = Plan::default();
+    let checked = guard.resolved();
     for id in categories {
         let Some(spec) = specs.iter().find(|s| s.id == id.as_str()) else { continue };
         match spec.method {
@@ -126,7 +128,7 @@ pub fn plan(specs: &[Spec], ctx: &Ctx, guard: &Guard, categories: &[String], pic
         }
         let roots = roots_for(&pick.category, specs, ctx);
         let path = PathBuf::from(&pick.path);
-        if guard.check_in_roots(&path, &roots).is_err() {
+        if checked.check_in_roots(&path, &roots).is_err() {
             continue;
         }
         if let Ok(meta) = std::fs::symlink_metadata(&path) {
@@ -144,9 +146,10 @@ pub fn plan(specs: &[Spec], ctx: &Ctx, guard: &Guard, categories: &[String], pic
 pub fn plan_user(guard: &Guard, paths: &[String], permanent: bool, cancel: &AtomicBool) -> (Plan, Vec<(String, String)>) {
     let mut p = Plan::default();
     let mut refused = Vec::new();
+    let checked = guard.resolved();
     for s in paths {
         let path = PathBuf::from(s);
-        if let Err(d) = guard.check_user(&path) {
+        if let Err(d) = checked.check_user(&path) {
             refused.push((s.clone(), d.reason()));
             continue;
         }
@@ -224,9 +227,11 @@ pub fn execute(plan: &Plan, guard: &Guard, roots: &dyn Fn(&str) -> Vec<PathBuf>,
     };
     let mut recycle: Vec<(PathBuf, u64)> = Vec::new();
     let mut pruned: Vec<PathBuf> = Vec::new();
+    let checked = guard.resolved();
+    let mut roots_seen: std::collections::HashMap<&str, Vec<PathBuf>> = Default::default();
     for e in &plan.entries {
         let path = PathBuf::from(&e.path);
-        let check = if e.category == "user" { guard.check_user(&path) } else { guard.check_in_roots(&path, &roots(&e.category)) };
+        let check = if e.category == "user" { checked.check_user(&path) } else { checked.check_in_roots(&path, roots_seen.entry(e.category.as_str()).or_insert_with(|| roots(&e.category))) };
         if let Err(d) = check {
             out.skipped.push((e.path.clone(), d.reason()));
             continue;
@@ -257,9 +262,9 @@ pub fn execute(plan: &Plan, guard: &Guard, roots: &dyn Fn(&str) -> Vec<PathBuf>,
                         out.deleted.push(e.path.clone());
                         out.freed += e.size;
                         if e.category != "user" {
-                            for root in roots(&e.category) {
-                                if super::guard::within(&super::guard::norm(&path), &super::guard::norm(&root)) && !pruned.contains(&root) {
-                                    pruned.push(root);
+                            for root in roots_seen.get(e.category.as_str()).into_iter().flatten() {
+                                if super::guard::within(&super::guard::norm(&path), &super::guard::norm(root)) && !pruned.contains(root) {
+                                    pruned.push(root.clone());
                                 }
                             }
                         }

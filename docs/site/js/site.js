@@ -16,35 +16,6 @@ export const reducedMotion = () => root.dataset.motion === "reduce" || (root.dat
 // faster on hover, eased like the hero words below, so it never jumps (js/cloudfeel.js).
 installCloudFeel(reducedMotion);
 
-// ---- colour maths for "Match a Lens pack" -----------------------------------------------------
-const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const toHex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-/** Moves `c` towards white (dark schemes) or black (light) until it reads at `min`:1 on every background. */
-function readable(c, bgs, light, min = 4.5) {
-  const end = light ? [0, 0, 0] : [255, 255, 255];
-  for (let t = 0; t <= 1.0001; t += 0.05) { const x = mix(c, end, t); if (bgs.every((b) => ratio(x, b) >= min)) return toHex(x); }
-  return toHex(end);
-}
-export function packVars(p) {
-  const light = p.scheme === "light";
-  const bg = hex(p.base ?? "#09090b");
-  const card = hex(p.elevated ?? "#141417");
-  const sunk = mix(bg, [0, 0, 0], light ? 0.03 : 0.25);
-  const bgs = [bg, card, sunk];
-  return {
-    "--pack-bg": toHex(bg),
-    "--pack-card": toHex(card),
-    "--pack-sunk": toHex(sunk),
-    "--pack-hue": p.accent,
-    "--pack-link": readable(hex(p.accent), bgs, light),
-    "--fg-2": readable(hex(light ? "#45454d" : "#b6b6bf"), bgs, light, 6),
-    "--fg-3": readable(hex(light ? "#5f5f68" : "#8e8e98"), bgs, light, 4.6),
-  };
-}
-
 // ---- apply preferences -----------------------------------------------------------------------
 const PACK_KEYS = ["--pack-bg", "--pack-card", "--pack-sunk", "--pack-hue", "--pack-link", "--fg-2", "--fg-3"];
 function apply() {
@@ -52,9 +23,12 @@ function apply() {
   const mode = prefs.mode || "dark"; // dark until the visitor picks light (Campton, 2026-12-07); a saved "auto" still follows the system
   PACK_KEYS.forEach((k) => root.style.removeProperty(k));
   let scheme = mode === "auto" ? sys : mode;
-  if (prefs.accent === "pack" && prefs.pack) {
-    scheme = prefs.pack.scheme;
-    for (const [k, v] of Object.entries(prefs.pack.vars)) root.style.setProperty(k, v);
+  // A pack a visitor saved before the appearance popover was removed still applies. Saved data can
+  // be old or hand-edited, so only the keys this page knows are read, and only as text.
+  if (prefs.accent === "pack" && prefs.pack && typeof prefs.pack === "object") {
+    if (prefs.pack.scheme === "light" || prefs.pack.scheme === "dark") scheme = prefs.pack.scheme;
+    const vars = prefs.pack.vars && typeof prefs.pack.vars === "object" ? prefs.pack.vars : {};
+    for (const k of PACK_KEYS) if (typeof vars[k] === "string") root.style.setProperty(k, vars[k]);
   }
   root.dataset.scheme = scheme;
   root.dataset.accent = prefs.accent || "rainbow";
@@ -151,6 +125,34 @@ let guide;
 async function openGuide(q) { guide ??= await import(new URL("./guide.js", import.meta.url).href); guide.open(q); }
 document.getElementById("guide-orb")?.addEventListener("click", () => (guide?.isOpen?.() ? guide.close() : openGuide()));
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-ask]"); if (a) { e.preventDefault(); openGuide(a.dataset.ask); } });
+// The orb steps aside while a button scrolls under it (the dock demo's Next buttons at ~960 px),
+// and comes back once the button has moved on. Checked once a frame at most, only on scroll/resize.
+{
+  const orb = document.getElementById("guide-orb");
+  const PRESS = "button, a.btn, [role=button], [role=tab], input, select";
+  let queued = false;
+  const check = () => {
+    queued = false;
+    if (!orb || guide?.isOpen?.()) return orb?.classList.remove("tucked");
+    // Where the orb sits when it isn't tucked: offset* ignore the tuck's translate, so it doesn't flicker.
+    const o = { left: orb.offsetLeft, top: orb.offsetTop, right: orb.offsetLeft + orb.offsetWidth, bottom: orb.offsetTop + orb.offsetHeight, width: orb.offsetWidth, height: orb.offsetHeight };
+    const pad = 6, hit = (b) => b.width && b.height && o.left - pad < b.right && b.left < o.right + pad && o.top - pad < b.bottom && b.top < o.bottom + pad;
+    let under = false;
+    for (const x of [o.left, o.left + o.width / 2, o.right]) for (const y of [o.top, o.top + o.height / 2, o.bottom]) {
+      for (const el of document.elementsFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1))) {
+        if (orb.contains(el)) continue;
+        const b = el.closest(PRESS);
+        if (b && !orb.contains(b) && hit(b.getBoundingClientRect())) { under = true; break; }
+      }
+      if (under) break;
+    }
+    orb.classList.toggle("tucked", under);
+  };
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(check); } };
+  addEventListener("scroll", soon, { passive: true });
+  addEventListener("resize", soon);
+  soon();
+}
 addEventListener("keydown", (e) => {
   if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement?.tagName ?? "") && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openGuide(); }
 });

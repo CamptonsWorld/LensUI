@@ -20,6 +20,7 @@ import { layoutOf } from "./layout";
 import { TAB_STYLES, type TabStyle } from "./tabModes";
 import { backdropCss } from "./themes";
 import { oops, quiet } from "./oops";
+import { canOpenExport, EXPORT_PRESS, useBringPasswords, waitingLine } from "./bringPasswords";
 
 export interface SetupSeed {
   step?: SetupStep;
@@ -205,24 +206,31 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
   // A picked passwords file: its counts (read by the backend, nothing kept until Done).
   const [pw, setPw] = useState<PasswordsImported | null>(seed?.passwords ?? null);
   const [pwError, setPwError] = useState("");
+  const takePasswordsFile = (path: string) => {
+    const name = path.split(/[\\/]/).pop() || path;
+    return passwordsPreview(path).then((c) => {
+      setPw(c);
+      // The file holds every password in plain text: Lens deletes it after Done unless told not to.
+      set({ passwordsFile: { path, name, remove: true } });
+    });
+  };
   const pickPasswords = () => {
     if (!live) return;
     setPwError("");
     void passwordsPick()
-      .then((path) => {
-        if (!path) return;
-        const name = path.split(/[\\/]/).pop() || path;
-        return passwordsPreview(path).then((c) => {
-          setPw(c);
-          set({ passwordsFile: { path, name } });
-        });
-      })
+      .then((path) => (path ? takePasswordsFile(path) : undefined))
       .catch((e) => {
         setPw(null);
         set({ passwordsFile: null });
         setPwError(String(e));
       });
   };
+  // "Open Chrome's passwords": Lens opens the browser on its export page and picks the file up.
+  const bring = useBringPasswords(live, (path) => {
+    setPwError("");
+    void takePasswordsFile(path).catch((e) => setPwError(String(e)));
+  });
+  const bringFrom = (sources ?? []).find((x) => x.browser === draft.importFrom?.browser && canOpenExport(x.browser)) ?? (sources ?? []).find((x) => canOpenExport(x.browser));
   const skip = () => onFinish(skipSettings(settings), null);
 
   // The picked theme colours everything at once; the frame goes back to the saved look on close.
@@ -379,11 +387,19 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
                     : "Save them as a file in your browser or password manager, then add the file here."}
                 </span>
               </div>
-              <button className="lb-btn" data-weight="medium" onClick={pickPasswords}>{draft.passwordsFile ? "Change file" : "Add passwords file"}</button>
+              {bringFrom && !draft.passwordsFile ? (
+                <button className="lb-btn" data-weight="medium" onClick={() => bring.start(bringFrom.browser, bringFrom.label)}>{`Open ${bringFrom.label} passwords`}</button>
+              ) : null}
+              <button className={`lb-btn${bringFrom && !draft.passwordsFile ? " lb-btn-ghost" : ""}`} data-weight="medium" onClick={pickPasswords}>{draft.passwordsFile ? "Change file" : bringFrom ? "Pick the file" : "Add passwords file"}</button>
               {draft.passwordsFile ? (
                 <button className="lb-btn lb-btn-ghost" data-weight="light" onClick={() => { set({ passwordsFile: null }); setPw(null); }}>Leave out</button>
               ) : null}
             </div>
+            {bring.state.kind !== "idle" && !draft.passwordsFile ? (
+              <p className="lb-setup-sub" role="status" aria-live="polite">
+                {waitingLine(bring.state, bring.state.kind === "waiting" ? EXPORT_PRESS[bring.state.browser] ?? "" : "")}
+              </p>
+            ) : null}
             {pwError ? <p className="lb-setup-sub is-warn" role="status">{pwError}</p> : null}
             <label className="lb-setup-switch is-google" data-reveal>
               <span className="lb-setup-switch-icon" aria-hidden><LayoutGrid size={20} /></span>
@@ -399,7 +415,10 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
                 <ul>{PASSWORD_EXPORTS.map((x) => <li key={x.app}><b>{x.app}:</b> {x.where}</li>)}</ul>
               </details>
             ) : (
-              <p className="lb-setup-sub" data-reveal>Delete the file once you're done: anyone who opens it can read your passwords.</p>
+              <label className="lb-setup-sub lb-setup-check" data-reveal>
+                <input type="checkbox" checked={draft.passwordsFile.remove !== false} onChange={(e) => set({ passwordsFile: draft.passwordsFile ? { ...draft.passwordsFile, remove: e.currentTarget.checked } : null })} />
+                <span>Delete {draft.passwordsFile.name} after Done. Anyone who opens it can read your passwords.</span>
+              </label>
             )}
           </div>
         ) : null}

@@ -87,8 +87,6 @@ const LIVE = {
   riso: { win: [".st"], winNames: ["Now printing", "Notes"], bar: ".sth", dock: ".rdock i", opens: { music: 0 }, tpl: 1, pane: ".st > div:last-child", lines: true, title: ".sth" },
   noir: { win: [".panel"], winNames: ["System", "Now playing"], bar: ".lbl:first-child", dock: ".tb > span:not(.r)", dockMap: [null, null, null, 1, null], dockOn: "on" },
 };
-export const hasLive = (id) => !!LIVE[id];
-
 export const LIVE_CSS = `
 .tl-hit { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0; transform: scale(var(--k, 1)); pointer-events: none; z-index: 3; }
 .tl-f { position: absolute; pointer-events: auto; }

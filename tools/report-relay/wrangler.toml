@@ -2,11 +2,16 @@
 name = "lens-report-relay"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
-workers_dev = false
-routes = [{ pattern = "report.lensdesktop.com", custom_domain = true }]
+# On https://lens-report-relay.<your-subdomain>.workers.dev until lensdesktop.com's DNS is on
+# Cloudflare. Then add the route below and the app's RELAY_URL can stay report.lensdesktop.com.
+workers_dev = true
+preview_urls = false
+# routes = [{ pattern = "report.lensdesktop.com", custom_domain = true }]
 
 [vars]
 INBOX_REPO = "CamptonsWorld/LensUI-reports"
+# Web pages allowed to send (the website's Feedback page). Lens itself sends with no Origin.
+SITE_ORIGINS = "https://lensdesktop.com,https://www.lensdesktop.com"
 
 # 5 reports a minute from one address. GITHUB_TOKEN is a secret: `wrangler secret put GITHUB_TOKEN`.
 [[ratelimits]]

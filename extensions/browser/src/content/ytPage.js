@@ -63,9 +63,74 @@ export function ytPageTranscript(preferLang) {
   } catch (e) {
     return Promise.resolve({ ok: false, reason: "bad-url", meta });
   }
-  return fetch(url, { credentials: "same-origin" })
-    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then((body) => ({
+  // Since 2025 YouTube answers a track's address with an empty page unless it carries the
+  // player's proof-of-origin token (`pot`; such addresses say `exp=xpe`). The token belongs to the
+  // video, and the player fetches it whenever captions show, so: reuse one the player already
+  // used, or turn captions on for a moment (hidden) and put them back as they were.
+  const POT_KEYS = ["pot", "potc", "c", "cver"];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const player = document.getElementById("movie_player");
+  const seenPot = () => {
+    const names = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.indexOf("/api/timedtext") >= 0 && n.indexOf("pot=") >= 0);
+    for (let i = names.length - 1; i >= 0; i--) {
+      try {
+        const u = new URL(names[i]);
+        if (u.searchParams.get("v") === meta.videoId && u.searchParams.get("pot")) return u;
+      } catch {
+        /* skip */
+      }
+    }
+    return null;
+  };
+  const withPot = (raw, from) => {
+    const u = new URL(raw);
+    if (from) for (const k of POT_KEYS) if (from.searchParams.get(k)) u.searchParams.set(k, from.searchParams.get(k));
+    return u.toString();
+  };
+  const grab = async () => {
+    let found = seenPot();
+    if (found || !player || typeof player.toggleSubtitles !== "function") return found;
+    if (player.classList.contains("ad-showing")) return "ad";
+    const isOn = () => {
+      try {
+        const t = player.getOption("captions", "track");
+        return !!(t && t.languageCode);
+      } catch {
+        return false;
+      }
+    };
+    const on = isOn();
+    const keep = ["yt-player-caption-persistence", "yt-player-sticky-caption"].map((k) => [k, localStorage.getItem(k)]);
+    const hide = document.createElement("style");
+    hide.textContent = ".ytp-caption-window-container{visibility:hidden!important}";
+    (document.head || document.documentElement).appendChild(hide);
+    try {
+      player.toggleSubtitles();
+      if (on) {
+        await sleep(150);
+        player.toggleSubtitles();
+      }
+      for (let t = 0; t < 4000 && !found; t += 100) {
+        await sleep(100);
+        found = seenPot();
+      }
+    } finally {
+      if (isOn() !== on) player.toggleSubtitles();
+      for (const [k, v] of keep) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+      setTimeout(() => hide.remove(), 400);
+    }
+    return found;
+  };
+  const read = (u) => fetch(u, { credentials: "same-origin" }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))));
+  return (async () => {
+    let body = /[?&]exp=xpe(&|$)/.test(track.baseUrl) ? "" : await read(url);
+    if (!body.trim()) {
+      const pot = await grab();
+      if (pot === "ad") return { ok: false, reason: "ad-playing", message: "Try again once the ad ends.", meta };
+      if (pot) body = await read(withPot(url, pot));
+    }
+    if (!body.trim()) return { ok: false, reason: "fetch-failed", message: "YouTube didn't hand over the captions. Try again in a moment.", meta };
+    return {
       ok: true,
       meta,
       language: track.name || track.languageCode,
@@ -73,6 +138,6 @@ export function ytPageTranscript(preferLang) {
       auto: track.kind === "asr",
       tracks: tracks.map((t) => ({ languageCode: t.languageCode, name: t.name, kind: t.kind })),
       body: body.length > 4_000_000 ? body.slice(0, 4_000_000) : body,
-    }))
-    .catch((e) => ({ ok: false, reason: "fetch-failed", message: String(e && e.message || e), meta }));
+    };
+  })().catch((e) => ({ ok: false, reason: "fetch-failed", message: String((e && e.message) || e), meta }));
 }

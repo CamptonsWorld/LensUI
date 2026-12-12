@@ -8,25 +8,28 @@ import {
   Check, Lock, Plus, Search, Trash2, X,
 } from "lucide-react";
 import {
-  blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, passwordsClear, passwordsImport, passwordsPick, passwordsSummary, pickFolder, pref, sentRequests, settingsReset,
-  PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
+  blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, navigate, passwordsClear, passwordsImport, passwordsPick, passwordsRemoveFile, passwordsSummary, importDetect, pickFolder, pref, sentRequests, settingsReset,
+  DEFAULT_APPEARANCE, PERMISSION_KINDS, type Appearance, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type ImportSource, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
 } from "../api";
 import { Toggle } from "../AiPanel";
 import { oops, quiet } from "../oops";
 import { SitePermissionsList } from "../SitePermissions";
 import { cleanValue, ruleLine, RULE_KINDS } from "../linkRules";
 import { PASSWORD_EXPORTS, SENDS } from "../setupFlow";
+import { canOpenExport, EXPORT_PRESS, useBringPasswords, waitingLine } from "../bringPasswords";
 import { openSettingsAt } from "../../update/useLensUpdate";
 import { hslHex } from "../CustomisePanel";
 import { SettingsNav } from "./SettingsNav";
 import { frameSettings } from "../settingsSave";
+import { layoutOf, setLayout, type LayoutPrefs } from "../layout";
+import { pinChoices, pinsShown } from "../LayoutPanel";
 import {
   ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, EXTRAS, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
   cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
   LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
 import { languageName, learnCsv } from "../learn";
-import { GOOGLE_ACCOUNTS, GOOGLE_APPS, googlePrefs, toggleApp, turnOn, type GoogleAppsPrefs } from "../googleApps";
+import { GOOGLE_ACCOUNTS, GOOGLE_APPS, GOOGLE_SIGN_IN, googlePrefs, toggleApp, turnOn, type GoogleAppsPrefs } from "../googleApps";
 import "./settings.css";
 
 export interface SettingsPageProps {
@@ -313,6 +316,13 @@ export function GoogleAppsGroup({ s, save, more }: { s: BrowserSettings; save(pa
   return (
     <Group title="Google apps">
       <Row
+        label="Google account"
+        sub="Sign in once and every Google app, and every site's Sign in with Google, knows you in this Space. Google asks for your password on its own page; Lens never sees it."
+        words="google sign in log in account gmail youtube login"
+      >
+        <Btn onClick={() => void navigate(GOOGLE_SIGN_IN, true).catch(quiet)}>Sign in to Google</Btn>
+      </Row>
+      <Row
         label="Google apps in the + list"
         sub={g.on
           ? "On: Docs, Sheets, Slides and the others you pick sit in the list under +, and each opens in a tab with the Google account you're signed in to here."
@@ -367,20 +377,40 @@ export function PasswordsImport({ live, seed }: { live: boolean; seed?: { saved?
   useEffect(() => {
     if (live) void passwordsSummary().then(setSaved).catch(quiet);
   }, [live]);
+  // The file just imported: Lens offers to delete it (it holds every password in plain text).
+  const [file, setFile] = useState<{ path: string; name: string; gone: boolean } | null>(null);
+  const [sources, setSources] = useState<ImportSource[]>([]);
+  useEffect(() => {
+    if (live) void importDetect().then((all) => setSources(all.filter((x) => canOpenExport(x.browser)))).catch(quiet);
+  }, [live]);
+  const take = (path: string) => {
+    setBusy(true);
+    setFile(null);
+    return passwordsImport(path)
+      .then((r) => {
+        setDone(r);
+        setFile({ path, name: path.split(/[\\/]/).pop() || path, gone: false });
+        return passwordsSummary().then(setSaved);
+      })
+      .finally(() => setBusy(false));
+  };
   const add = () => {
     if (!live) return;
     setError("");
     void passwordsPick()
-      .then((path) => {
-        if (!path) return;
-        setBusy(true);
-        return passwordsImport(path).then((r) => {
-          setDone(r);
-          return passwordsSummary().then(setSaved);
-        });
-      })
-      .catch((e) => setError(String(e)))
-      .finally(() => setBusy(false));
+      .then((path) => (path ? take(path) : undefined))
+      .catch((e) => setError(String(e)));
+  };
+  // "Open Chrome's passwords": the browser opens on its export page; Lens takes the file when it lands.
+  const bring = useBringPasswords(live, (path) => {
+    setError("");
+    void take(path).catch((e) => setError(String(e)));
+  });
+  const removeFile = () => {
+    if (!file) return;
+    void passwordsRemoveFile(file.path)
+      .then(() => setFile({ ...file, gone: true }))
+      .catch((e) => setError(String(e)));
   };
   return (
     <section className="lbs-pane" aria-labelledby="lbs-h-pw-import">
@@ -391,14 +421,30 @@ export function PasswordsImport({ live, seed }: { live: boolean; seed?: { saved?
             {PASSWORD_EXPORTS.map((x) => <li key={x.app}><b>{x.app}:</b> {x.where}</li>)}
           </ul>
           <div className="lbs-inline">
-            <Btn primary disabled={busy} onClick={add}>{busy ? "Saving…" : "Add passwords file"}</Btn>
+            {sources.map((x) => (
+              <Btn key={x.browser} primary disabled={busy} onClick={() => bring.start(x.browser, x.label)}>{`Open ${x.label} passwords`}</Btn>
+            ))}
+            <Btn primary={!sources.length} disabled={busy} onClick={add}>{busy ? "Saving…" : sources.length ? "Pick the file" : "Add passwords file"}</Btn>
             {saved?.total ? <span className="lbs-row-sub">{plural(saved.total, "password")} saved for {plural(saved.sites, "site")}</span> : null}
           </div>
           {done ? (
             <p className="lbs-note" role="status">
               <b>{done.added ? `${plural(done.added, "password")} added` : "Nothing new"}</b>
               {done.updated ? `, ${done.updated.toLocaleString()} updated` : ""} from {done.source}
-              {done.skipped ? `. ${plural(done.skipped, "row")} without a web address left out` : ""}. Delete the file now, since anyone who opens it can read your passwords.
+              {done.skipped ? `. ${plural(done.skipped, "row")} without a web address left out` : ""}.
+              {file && !file.gone ? ` Anyone who opens ${file.name} can read your passwords.` : ""}
+              {!file ? " Delete the file now, since anyone who opens it can read your passwords." : ""}
+              {file?.gone ? ` ${file.name} deleted.` : ""}
+            </p>
+          ) : null}
+          {file && !file.gone ? (
+            <div className="lbs-inline">
+              <Btn primary onClick={removeFile}>{`Delete ${file.name}`}</Btn>
+            </div>
+          ) : null}
+          {bring.state.kind !== "idle" ? (
+            <p className="lbs-note" role="status" aria-live="polite">
+              {waitingLine(bring.state, bring.state.kind === "waiting" ? EXPORT_PRESS[bring.state.browser] ?? "" : "")}
             </p>
           ) : null}
           {error ? <p className="lbs-note is-warn" role="status">{error}</p> : null}
@@ -767,8 +813,44 @@ function TabsPane(p: SettingsPageProps) {
   const clean = cleanValue(when, value);
   const kind = RULE_KINDS.find((k) => k.id === when)!;
   const rules = s.linkRules ?? [];
+  const look: Appearance = { ...DEFAULT_APPEARANCE, ...(p.view.state.settings.appearance ?? {}) };
+  const lay = layoutOf(look);
+  const setLay = (patch: Partial<LayoutPrefs>) => p.save({ appearance: setLayout(look, patch) });
+  const pins = pinsShown(look);
+  const vertical = look.tabsLayout !== "horizontal";
   return (
     <Pane id="tabs">
+      {/* 2026-12-11, ORION: closing a tab opened a pinned one, and "make sure people have where
+          pinned tabs are / bookmarks etc or off". The same layout choices live in Make it yours › Layout. */}
+      <Group title="Closing tabs">
+        <Row label="After you close a tab" sub="A tab you just opened always goes back to the page you opened it from. Pinned tabs never open by themselves." words="close next previous last used order">
+          <Pick label="After you close a tab" value={s.afterClose ?? "beside"} options={[["beside", "Go to the tab beside it"], ["recent", "Go to the tab you used last"]]} onChange={(v) => p.save({ afterClose: v })} />
+        </Row>
+        <Row label="Closing a pinned tab" sub="It stays pinned either way, and sleeps until you open it again." words="pinned close reset own page">
+          <Pick label="Closing a pinned tab" value={s.pinCloseResets === false ? "keep" : "reset"} options={[["reset", "Goes back to its own page"], ["keep", "Keeps the page it was on"]]} onChange={(v) => p.save({ pinCloseResets: v === "reset" })} />
+        </Row>
+      </Group>
+      <Group title="Pinned tabs and bookmarks">
+        <Row label="Pinned tabs" sub={pins === "hidden" ? "Hidden until one is open. Search tabs (Ctrl Shift A) finds them all." : "Where your pinned tabs sit."} words="pinned pins row pane hidden off">
+          <Pick label="Pinned tabs" value={pins} options={pinChoices(look)} onChange={(v) => setLay({ pins: v })} />
+        </Row>
+        {pins === "row" ? (
+          <Row label="Pinned side" sub="Which end of the tab row they sit at." words="pinned start end left right">
+            <Pick label="Pinned side" value={lay.pinSide} options={[["start", "Start of the row"], ["end", "End of the row"]]} onChange={(v) => setLay({ pinSide: v })} />
+          </Row>
+        ) : null}
+        <Row label="Bookmarks bar" sub="A row of your bookmarks under the address bar." words="bookmarks bar favorites toolbar">
+          <Pick label="Bookmarks bar" value={lay.bookmarksBar} options={[["off", "Off"], ["newtab", "On new tabs"], ["always", "Always"]]} onChange={(v) => setLay({ bookmarksBar: v })} />
+        </Row>
+        {vertical ? (
+          <Row label="Bookmark tiles in the pane" sub="Your sites as tiles above your tabs." words="bookmarks tiles pinned sites">
+            <Toggle label="Bookmark tiles in the pane" on={lay.showTiles} onChange={(on) => setLay({ showTiles: on })} />
+          </Row>
+        ) : null}
+        <Row label="Bookmark star in the address bar" words="bookmark star add favorite">
+          <Toggle label="Bookmark star in the address bar" on={lay.showBookmark} onChange={(on) => setLay({ showBookmark: on })} />
+        </Row>
+      </Group>
       <Group title="Memory">
         <Row label="Tabs sleep after" sub="A sleeping tab keeps its place and frees its memory. Tabs playing sound stay awake." words="sleeping memory saver">
           <Pick label="Tabs sleep after" value={s.sleepAfterMin} other={minutesLabel} options={SLEEP_AFTER.map((m) => [m, minutesLabel(m)] as [number, string])} onChange={(v) => p.save({ sleepAfterMin: v })} />

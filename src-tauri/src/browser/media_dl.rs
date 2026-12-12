@@ -210,11 +210,12 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
     })?;
 
     let mut cmd = crate::media::quiet_command(&ytdlp);
-    cmd.args(ytdlp_args(&url, &dir, ffmpeg.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(crate::media::ytdlp_js_args(&ytdlp)).args(ytdlp_args(&url, &dir, ffmpeg.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| {
         eprintln!("[Lens UI] browser: yt-dlp didn't start: {e}");
         "Couldn't start yt-dlp. Check it's set up in Settings › Transcription.".to_string()
     })?;
+    crate::failsafe::job::adopt(&child); // a download ends with Lens
     let id = super::host::download_add(app, &url, None);
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();

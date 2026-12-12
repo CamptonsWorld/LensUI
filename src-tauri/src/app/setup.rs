@@ -221,9 +221,17 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
                     thread::sleep(Duration::from_millis(20));
                 }
             }
+            // Lens's app windows (Now Playing, Studio...) cover a Dock like any app's window.
+            let own_app = if crate::app::watcher::is_own_app_label(label) {
+                win.fast_hwnd().map(crate::app::fastwin::windows_hwnd::as_isize).unwrap_or(0)
+            } else {
+                0
+            };
+            crate::app::watcher::set_own_app_window(own_app, true);
             let l = label.to_string();
             win.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Destroyed) {
+                    crate::app::watcher::set_own_app_window(own_app, false);
                     crate::tester::log("info", "surface", &format!("the {l} window was destroyed"));
                 }
             });
@@ -490,6 +498,25 @@ pub(crate) fn run_setup(
     // The centred loading bar was opened first thing in `.setup` (lib.rs): the only thing on
     // screen until Lens takes over the desktop.
     crate::app::mainwatch::start(&handle);
+    crate::app::hang_cloak::start(&handle);
+    // `lens-ui.exe --quit` runs this Lens's own Quit; the Start menu keeps a way out.
+    crate::guardian::handback::listen(&handle);
+    let _ = std::thread::Builder::new().name("lens-start-menu".into()).spawn(crate::guardian::handback::ensure_start_menu_links);
+    // Before the reveal can happen: a fresh Lens holds it for the first-run setup.
+    crate::app::first_setup::begin(
+        initial_config.onboarding_completed,
+        running_as_shell,
+        crate::app::integration::automated(&handle),
+    );
+    // Today's automatic settings backup (one a day and one per new version, newest seven kept), off
+    // the main thread so it never slows the start (docs/FAILSAFE.md §12).
+    let _ = std::thread::Builder::new().name("lens-auto-backup".into()).spawn(|| {
+        match crate::win_backup::run_auto_backup(&crate::config::config_dir(), env!("CARGO_PKG_VERSION")) {
+            Ok(Some(p)) => eprintln!("[Lens] Settings backed up: backups\\auto\\{}", p.file_name().and_then(|n| n.to_str()).unwrap_or("")),
+            Ok(None) => {}
+            Err(e) => eprintln!("[Lens] Automatic settings backup skipped: {e}"),
+        }
+    });
     crate::app::loadguard::start(&handle);
     // Hold to size: the caption engine opens the size flyout through this handle.
     crate::commands::size_flyout::init(&handle);
@@ -503,32 +530,13 @@ pub(crate) fn run_setup(
     // and while it was being built on the main thread, setup never got past it, so the load
     // guard, the caption engine, the tray and the hotkeys never started (B-31). A build that takes
     // longer than LAZY_BUILD_LIMIT is reported and the next window is built anyway.
-    let lazy: Vec<&'static str> = LAZY_LABELS
-        .iter()
-        .copied()
-        .filter(|&label| {
-            if label == "setup" {
-                // Never in the middle of an update switch: the person was using Lens a second ago.
-                let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
-                return !swapping && crate::commands::setup_flow::setup_due(&initial_config);
-            }
-            // Rarely used windows are always built on first use: each one is a WebView2 page
-            // (a renderer process and 50-150 MB) that sat hidden all day otherwise.
-            if VOICE_WINDOWS.contains(&label) {
-                return crate::voice::config::VoiceConfig::load().enabled;
-            }
-            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
-        })
-        .collect();
-    let lazy_handle = handle.clone();
-    thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
     spawn_window_reaper(handle.clone());
     crate::app::suspend::start(handle.clone());
 
-    // Apply initial taskbar preference (OFF by default). The native desktop icons stay where they
-    // are: Lens only shows its Desktop tab, and the icons are tucked away only when the person
-    // asks (the tab's right-click or the drawer's Condense). Showing them here also repairs a
-    // run that ended with them hidden and no chance to restore them.
+    // Apply the initial taskbar preference (hidden by default, see FuncConfig). The native desktop
+    // icons stay where they are: Lens only shows its Desktop tab, and the icons are tucked away
+    // only when the person asks (the tab's right-click or the drawer's Condense). Showing them here
+    // also repairs a run that ended with them hidden and no chance to restore them.
     // The taskbar goes only when Lens takes over the desktop in one step, Dock and Top Bar shown
     // at the same moment (app::loadguard reveal); until then Windows looks as it did.
     if !initial_config.func.hide_native_taskbar {
@@ -555,6 +563,110 @@ pub(crate) fn run_setup(
             }
         });
     }
+    // Auto-register startup in release builds when enabled
+    #[cfg(not(debug_assertions))]
+    if initial_config.func.run_on_startup {
+        let _ = set_run_on_startup(true);
+    }
+
+    // Dock, top bar and desktop tab stay hidden until their pages report ready (B-21); the load
+    // guard watching them was started at the top of setup.
+    position_dock_and_bars(&handle, &initial_config);
+
+    // Shell mode: start the user's startup apps, then mark the boot good after ~20 s.
+    if running_as_shell {
+        thread::spawn(|| {
+            thread::sleep(Duration::from_secs(3));
+            let n = win_shell::run_startup_apps();
+            eprintln!("[Lens Shell] Started {} startup item(s).", n);
+        });
+    }
+    thread::spawn(|| {
+        thread::sleep(Duration::from_secs(win_shell::BOOT_OK_AFTER_SECS));
+        win_shell::mark_shell_boot_ok();
+    });
+    // Crash-loop guard: this start counts as good once the UI has been up for a while.
+    crate::app::safe_start::mark_started_when_up();
+
+    // A sign-in start asking "Start Lens?" (app::start_ask) starts nothing else until the person
+    // says Start: no hooks, hotkeys, tray icon, wallpaper, services or extra windows, only the
+    // hidden Dock, Top Bar and desktop tab pages loading behind the card. Not now quits with
+    // nothing to undo. Every other start goes on at once (docs/plans/clean-startup.md).
+    if crate::app::start_ask::asked() {
+        let h = handle.clone();
+        thread::spawn(move || {
+            if !crate::app::start_ask::wait() {
+                eprintln!("[Lens UI] \"Start Lens?\" -> not now: nothing else was started.");
+                return;
+            }
+            let main = h.clone();
+            let _ = h.run_on_main_thread(move || {
+                if let Err(e) = start_live(&main, initial_config, running_as_shell, bg_dock_pill_width, bg_dock_menu_open, bg_topbar_visible, bg_topbar_search_open) {
+                    eprintln!("[Lens UI] Starting Lens after \"Start Lens?\" failed: {e}");
+                }
+            });
+        });
+        return Ok(());
+    }
+    start_live(&handle, initial_config, running_as_shell, bg_dock_pill_width, bg_dock_menu_open, bg_topbar_visible, bg_topbar_search_open)
+}
+
+/// Everything that touches Windows or the person's screen beyond the hidden start-up pages:
+/// start-up windows, the window tracker, hooks, hotkeys, the tray icon, services, the wallpaper.
+/// Runs on the main thread, at once on a normal start or after Start on the "Start Lens?" card.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn start_live(
+    app: &AppHandle,
+    initial_config: LensConfig,
+    running_as_shell: bool,
+    bg_dock_pill_width: Arc<Mutex<f64>>,
+    bg_dock_menu_open: Arc<Mutex<bool>>,
+    bg_topbar_visible: Arc<AtomicBool>,
+    bg_topbar_search_open: Arc<AtomicBool>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.clone();
+    // Started before setup ran in older builds (lib.rs); none of it is needed for the hidden pages.
+    bridge::autostart(crate::commands::bridge::emitter(&handle));
+    voice::init(&handle);
+    crate::commands::coreapps::init_timers(&handle);
+    // Search lists apps before files, so have the installed apps ready before the first search.
+    sys_telemetry::prewarm_installed_apps();
+
+    let lazy: Vec<&'static str> = LAZY_LABELS
+        .iter()
+        .copied()
+        .filter(|&label| {
+            if label == "setup" {
+                // Never in the middle of an update switch: the person was using Lens a second ago.
+                let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
+                return !swapping && crate::commands::setup_flow::setup_due(&initial_config);
+            }
+            // Rarely used windows are always built on first use: each one is a WebView2 page
+            // (a renderer process and 50-150 MB) that sat hidden all day otherwise.
+            if VOICE_WINDOWS.contains(&label) {
+                return crate::voice::config::VoiceConfig::load().enabled;
+            }
+            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
+        })
+        .collect();
+    // A fresh Lens: the setup is built first and opens at once, full screen, before the take-over
+    // (app::first_setup), not after the other start-up windows.
+    let lazy: Vec<&'static str> = if crate::app::first_setup::holding() {
+        let h = handle.clone();
+        lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert("setup".to_string());
+        thread::spawn(move || {
+            let built = build_window_from_config(&h, "setup").is_some();
+            lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove("setup");
+            if built {
+                show_setup_on_launch(&h);
+            }
+        });
+        lazy.into_iter().filter(|&l| l != "setup").collect()
+    } else {
+        lazy
+    };
+    let lazy_handle = handle.clone();
+    thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
 
     // Event-driven window tracking: pushes the window list to the pages listening the moment it
     // changes, and styles new windows from outside their process. Icons go by key (`iconKey`);
@@ -597,32 +709,9 @@ pub(crate) fn run_setup(
         false,
     );
 
-    // Auto-register startup in release builds when enabled
-    #[cfg(not(debug_assertions))]
-    if initial_config.func.run_on_startup {
-        let _ = set_run_on_startup(true);
-    }
-
-    // Dock, top bar and desktop tab stay hidden until their pages report ready (B-21); the load
-    // guard watching them was started at the top of setup.
-    position_dock_and_bars(&handle, &initial_config);
     // Desktop icons clear of the bars: its own thread, which waits for the Dock and Top Bar.
     crate::icon_room::start(&handle);
 
-    // Shell mode: start the user's startup apps, then mark the boot good after ~20 s.
-    if running_as_shell {
-        thread::spawn(|| {
-            thread::sleep(Duration::from_secs(3));
-            let n = win_shell::run_startup_apps();
-            eprintln!("[Lens Shell] Started {} startup item(s).", n);
-        });
-    }
-    thread::spawn(|| {
-        thread::sleep(Duration::from_secs(win_shell::BOOT_OK_AFTER_SECS));
-        win_shell::mark_shell_boot_ok();
-    });
-    // Crash-loop guard: this start counts as good once the UI has been up for a while.
-    crate::app::safe_start::mark_started_when_up();
     // An old WebView2 runtime gets one notice (Lens still starts).
     crate::app::webview_check::check(&handle);
     // Lens Cleaner: snapshot / low-space alert / weekly SAFE clean, each off until turned on.
@@ -630,7 +719,8 @@ pub(crate) fn run_setup(
     // ThumbDesk: the badge on its Dock icon (idle unless it's installed and pinned).
     crate::commands::thumbdesk::start_badge(handle.clone());
     // Desktop widgets (off by default): the host window just above the desktop.
-    crate::commands::desktop_widgets::start(handle.clone());
+    // Its desktop row tucks Windows' icons away: at the reveal, with everything else.
+    crate::app::loadguard::on_reveal(&handle, |h| crate::commands::desktop_widgets::start(h.clone()));
     // Lens Pets (off by default): the pet windows, built after the Dock and Top Bar are ready.
     crate::pets::start(&handle);
     // Lens Mobile and camera gestures (both off by default): serve / watch only if left on.
@@ -677,7 +767,9 @@ pub(crate) fn run_setup(
     if handle.get_webview_window("wallpaper").is_none() && win_wallpaper::should_attach(&win_wallpaper::current_state()) {
         let _ = build_window_from_config(&handle, "wallpaper");
     }
-    sync_wallpaper(&handle);
+    // Attached when Lens takes over the desktop, in the same moment as the Dock and Top Bar, never
+    // seconds before them (the page loads hidden until then).
+    crate::app::loadguard::on_reveal(&handle, sync_wallpaper);
     let wp = handle.clone();
     win_wallpaper::start_pause_monitor(move |reason| {
         let _ = wp.emit("lens://wallpaper-pause", reason);
@@ -733,19 +825,19 @@ pub(crate) fn run_setup(
     // but the loading bar and then the desktop. It is built hidden and opens from the Dock.
     eprintln!("[Lens UI] Setup complete!");
 
-    crate::app::tray::build_tray(app)?;
+    crate::app::tray::build_tray(&handle)?;
 
     // Global Hotkeys: the Command Palette and Widget Drawer keys from config.func (Alt+Space, Ctrl+Alt+W by default)
     let palette_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
     let widgets_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyW);
     let h_pal = handle.clone();
-    let _ = app.global_shortcut().on_shortcut(palette_shortcut, move |_app, _s, ev| {
+    let _ = handle.global_shortcut().on_shortcut(palette_shortcut, move |_app, _s, ev| {
         if ev.state == ShortcutState::Pressed {
             toggle_surface(h_pal.clone(), "palette".into());
         }
     });
     let h_wid = handle.clone();
-    let _ = app.global_shortcut().on_shortcut(widgets_shortcut, move |_app, _s, ev| {
+    let _ = handle.global_shortcut().on_shortcut(widgets_shortcut, move |_app, _s, ev| {
         if ev.state == ShortcutState::Pressed {
             toggle_surface(h_wid.clone(), "widgets".into());
         }
@@ -766,7 +858,7 @@ pub(crate) fn run_setup(
         ];
         for (i, code) in digits.into_iter().enumerate() {
             let h = handle.clone();
-            let _ = app.global_shortcut().on_shortcut(
+            let _ = handle.global_shortcut().on_shortcut(
                 Shortcut::new(Some(Modifiers::ALT), code),
                 move |_app, _s, ev| {
                     if ev.state == ShortcutState::Pressed {
@@ -781,13 +873,13 @@ pub(crate) fn run_setup(
     let launcher_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyA);
     let overview_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Backquote);
     let h_lau = handle.clone();
-    let _ = app.global_shortcut().on_shortcut(launcher_shortcut, move |_app, _s, ev| {
+    let _ = handle.global_shortcut().on_shortcut(launcher_shortcut, move |_app, _s, ev| {
         if ev.state == ShortcutState::Pressed {
             toggle_surface(h_lau.clone(), "launcher".into());
         }
     });
     let h_ovw = handle.clone();
-    let _ = app.global_shortcut().on_shortcut(overview_shortcut, move |_app, _s, ev| {
+    let _ = handle.global_shortcut().on_shortcut(overview_shortcut, move |_app, _s, ev| {
         if ev.state == ShortcutState::Pressed {
             toggle_surface(h_ovw.clone(), "overview".into());
         }
@@ -799,7 +891,7 @@ pub(crate) fn run_setup(
             Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT),
             Code::KeyE,
         );
-        let _ = app.global_shortcut().on_shortcut(explorer_shortcut, move |_app, _s, ev| {
+        let _ = handle.global_shortcut().on_shortcut(explorer_shortcut, move |_app, _s, ev| {
             if ev.state == ShortcutState::Pressed {
                 let _ = win_shell::start_explorer_as_shell(true, false);
             }
@@ -833,7 +925,7 @@ pub(crate) fn run_setup(
         ];
         for (mods, code, action, arg) in bindings {
             let h = handle.clone();
-            let _ = app.global_shortcut().on_shortcut(
+            let _ = handle.global_shortcut().on_shortcut(
                 Shortcut::new(Some(mods), code),
                 move |_app, _s, ev| {
                     if ev.state == ShortcutState::Pressed {
@@ -862,7 +954,7 @@ pub(crate) fn run_setup(
         ];
         for (mods, code, action, arg) in extra {
             let h = handle.clone();
-            let _ = app.global_shortcut().on_shortcut(
+            let _ = handle.global_shortcut().on_shortcut(
                 Shortcut::new(Some(mods), code),
                 move |_app, _s, ev| {
                     if ev.state == ShortcutState::Pressed {
@@ -875,7 +967,7 @@ pub(crate) fn run_setup(
 
     // Wave 4–6 features: shell keys, pointer effects, Playground idle mode, crash reports and
     // updates, the browser bridge adapters, clipboard history v2 and Lens Command hotkeys.
-    crate::app::integration::setup(app, &initial_config);
+    crate::app::integration::setup(&handle, &initial_config);
 
     // Apps asking for attention (FlashWindowEx): the Dock shows them like the taskbar would.
     crate::attention::start(handle.clone());
@@ -891,12 +983,58 @@ pub(crate) fn run_setup(
         bg_topbar_visible,
         bg_topbar_search_open,
     );
+    // Started from the Lens Apps desktop icon while Lens wasn't running: open Lens Apps once
+    // the windows are up.
+    if crate::desktop_shortcut::take_open_apps_at_start() {
+        let h = handle.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(2500));
+            let h2 = h.clone();
+            let _ = h.run_on_main_thread(move || {
+                let st = h2.state::<crate::app::AppState>();
+                crate::commands::surfaces::open_surface(h2.clone(), st, "apps".into());
+            });
+        });
+    }
+    #[cfg(feature = "admin")]
+    crate::mission::setup(&handle);
+    let _ = running_as_shell;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Start Lens?" holds everything back (clean-startup.md): before the ask is checked, setup only
+    /// guards and places the hidden pages. Nothing that hooks, registers keys, adds the tray icon,
+    /// starts a service or changes the desktop.
+    #[test]
+    fn nothing_hooks_or_shows_before_start_lens_is_answered() {
+        let me = include_str!("setup.rs");
+        let me = &me[..me.find("#[cfg(test)]").unwrap()];
+        let run = &me[me.find("pub(crate) fn run_setup(").unwrap()..me.find("pub(crate) fn start_live(").unwrap()];
+        let before_ask = &run[..run.find("start_ask::asked()").unwrap()];
+        for held in [
+            "global_shortcut", "build_tray", "start_window_event_tracker", "sync_wallpaper", "build_lazy_windows",
+            "desktop_widgets::start", "integration::setup", "voice::init", "bridge::autostart", "icon_room::start",
+            "start_file_index", "sync_mcp_server", "start_clipboard", "start_tray_host", "pets::start", "start_if_enabled",
+            "apply_hot_corners_config", "apply_alt_drag_config", "spawn_watcher",
+        ] {
+            assert!(!before_ask.contains(held), "{held} must wait for Start on the \"Start Lens?\" card");
+        }
+        // The window styling is still kept for the reveal, never applied before it.
+        assert!(before_ask.contains("loadguard::on_reveal"));
+        // The wallpaper and the desktop row change the desktop in the same moment as the Dock.
+        let live = &me[me.find("pub(crate) fn start_live(").unwrap()..];
+        assert!(live.contains("on_reveal(&handle, sync_wallpaper)"));
+        assert!(live.contains("on_reveal(&handle, |h| crate::commands::desktop_widgets::start(h.clone()))"));
+        let lib = include_str!("../lib.rs");
+        let setup_closure = &lib[lib.find(".setup(move |app| {").unwrap()..lib.find(".invoke_handler(").unwrap()];
+        for held in ["voice::init", "bridge::autostart", "init_timers", "prewarm_installed_apps", "mission::setup"] {
+            assert!(!setup_closure.contains(&format!("{held}(")), "{held} moved to start_live");
+        }
+    }
 
     #[test]
     fn hidden_windows_are_closed_on_their_own_clock() {
