@@ -8,4 +8,4 @@ Download `Lens.UI_<version>_x64-setup.exe` below and run it. The installer is co
 
 **Check your download (optional):** `SHA256SUMS.txt` below lists each file's SHA-256. In PowerShell, run `Get-FileHash .\Lens.UI_<version>_x64-setup.exe` and compare the Hash, ignoring upper and lower case. GitHub also shows a SHA-256 next to each file.
 
-More help: [Installing on Windows](https://camptonsworld.github.io/LensUI/download.html#install)
+More help: [Installing on Windows](https://lensdesktop.com/download.html#install)

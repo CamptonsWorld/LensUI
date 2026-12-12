@@ -61,9 +61,11 @@ try {
       const txt = await fetch(sums.browser_download_url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.text() : ""));
       sha = txt.split("\n").map((l) => l.trim().split(/\s+/)).find(([, n]) => n === exe.name)?.[0] ?? null;
     }
-    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null, pre: !!rel.prerelease };
+    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, size: exe.size ?? null, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null, pre: !!rel.prerelease };
   }
 } catch { /* offline */ }
+// The version the site names next to Download: the release on offer, or package.json when offline.
+const siteVersion = (release?.tag ?? JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version ?? "").replace(/^v/, "");
 
 // ---- data ----------------------------------------------------------------------------------
 const packs = await writePacks(join(site, "data/packs.json"));
@@ -222,8 +224,8 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   if (!html.includes('src="demo.js"')) throw new Error("mobile demo: could not inject demo.js into the phone page");
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
-write("index.html", page({ title: "", desc: "Lens, the everything desktop. An open-source desktop where look, apps and AI finally work as one, for Windows 10 and 11. Try it live.", path: "index.html", body: home({ visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
-write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release }), scripts: ["js/download.js"] }));
+write("index.html", page({ title: "", desc: "Lens, the everything desktop. An open-source desktop where look, apps and AI finally work as one, for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
+write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release, version: siteVersion }), scripts: ["js/download.js"] }));
 
 // Testers: today's checklist from the daily notes.
 let latestSrc = "research/daily";
