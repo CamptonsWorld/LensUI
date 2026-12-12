@@ -91,11 +91,6 @@ pub(crate) fn args() -> Option<String> {
     ARGS.get().cloned().flatten()
 }
 
-/// True when Lens's pages share renderers this run.
-pub(crate) fn sharing() -> bool {
-    args().is_some_and(|a| a.split_whitespace().any(|x| x == SHARE_ARG))
-}
-
 /// Gives a window built in code the same browser arguments as every other Lens window.
 pub(crate) trait LensArgs: Sized {
     fn lens_args(self) -> Self;

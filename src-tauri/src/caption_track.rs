@@ -598,7 +598,8 @@ pub const HOOK_RANGES: [(u32, u32); 6] = [
     (0x8017, 0x8018), // EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED
 ];
 
-/// Whether one of [`HOOK_RANGES`] takes `event`.
+/// Whether one of [`HOOK_RANGES`] takes `event` (tests only; the hook itself is set per range).
+#[cfg(test)]
 pub fn hooked(event: u32) -> bool {
     HOOK_RANGES.iter().any(|&(lo, hi)| (lo..=hi).contains(&event))
 }

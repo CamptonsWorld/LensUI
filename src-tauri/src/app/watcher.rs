@@ -1871,7 +1871,8 @@ pub(crate) struct ParkInput {
     pub clicked: bool,
 }
 
-/// Pure: may the watcher park after this pass?
+/// Pure: may the watcher park after this pass? (Tests only; the loop reads `park_blocker`.)
+#[cfg(test)]
 pub(crate) fn may_park(i: ParkInput) -> bool {
     park_blocker(i).is_none()
 }

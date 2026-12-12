@@ -3,7 +3,6 @@
 //! settings writer keeps), feature flags with their defaults, and the change registry (the
 //! "Remove all" dry run: what it would undo, without running anything).
 
-use crate::app::AppState;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
@@ -74,7 +73,7 @@ pub fn crash(name: &str) -> Result<String, String> {
 
 /// Sets `path` (dot separated, camelCase as in config.json) in a copy of the current settings.
 /// Fails if the result is no longer valid settings.
-pub fn with_setting(app: &AppHandle, path: &str, value_json: &str) -> Result<crate::config::LensConfig, String> {
+pub fn with_setting(_app: &AppHandle, path: &str, value_json: &str) -> Result<crate::config::LensConfig, String> {
     let value: Value = serde_json::from_str(value_json).map_err(|_| "The new value isn't valid JSON.".to_string())?;
     let cfg = crate::config::snapshot();
     let mut doc = serde_json::to_value(&*cfg).map_err(|e| e.to_string())?;

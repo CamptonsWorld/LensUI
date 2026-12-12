@@ -375,7 +375,7 @@ pub struct WallpaperFile {
 }
 
 /// Why the wallpaper should be paused right now, if at all (without battery saver). Pure; tests only,
-/// the monitor uses `pause_reason_with_saver`.
+/// the monitor uses `pause_reason_at_rest`.
 #[cfg(test)]
 pub fn pause_reason(
     s: &WallpaperSettings,
@@ -386,7 +386,9 @@ pub fn pause_reason(
 }
 
 /// Like `pause_reason`, plus Windows battery saver: animated wallpapers and ambient backdrops
-/// always rest while battery saver is on (see docs/AMBIENT.md). Pure.
+/// always rest while battery saver is on (see docs/AMBIENT.md). Pure; tests only, the monitor uses
+/// `pause_reason_at_rest`.
+#[cfg(test)]
 pub fn pause_reason_with_saver(
     s: &WallpaperSettings,
     covered: bool,
