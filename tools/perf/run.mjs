@@ -205,6 +205,9 @@ const SCENARIOS = {
   },
   "command-mini-expand": {
     surface: "command",
+    // Lens Magic on, as before 0.7.3: with it off Command starts in Do and paints its Do row at load,
+    // which the hidden, preloaded window never shows anyone (the FCP gate would time an unseen paint).
+    query: "magic=local",
     run: async (p) => {
       for (let i = 0; i < 3; i++) {
         await p.evaluate(() => window.__lensEmit("lens://command/open", { layout: "mini" }));
