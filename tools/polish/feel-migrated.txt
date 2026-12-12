@@ -212,3 +212,4 @@ src/music/LibraryViews.tsx
 src/music/ResizeEdges.tsx
 src/music/PlaylistViews.tsx
 src/music/SearchBox.tsx
+src/music/LiveCover.tsx

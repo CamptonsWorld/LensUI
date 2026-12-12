@@ -120,7 +120,7 @@ ORION asked for "modes like immersive… in our own style", with another app's f
 
 ORION asked for another app's sidebar feature set, "the ones you think make most sense for our program". Lens Music follows other players and has no catalogue, so the library is built only from what played on this PC (`library.ts`, tests `musicLibrary.test.ts`):
 
-- **Home**: Listen again (albums), Your artists, Most played.
+- **Home**: Listen again (albums), Your artists, Most played. Since 12-12: a greeting, quick tiles, Picked for you and Rediscover first, and the right column's live cover ([lens-music-live.md](lens-music-live.md)).
 - **Songs, Albums, Artists**: every song once with its play count; albums and artists grouped from those songs, with the covers Lens kept. A song with two artists counts for both.
 - **Artist and album pages**: open from any artist name or the album chip in the hero, from Songs, Albums, Artists or Pins. The artist's picture is their photo (catalogue on) or newest cover; their top songs and the albums you've played. Back returns to where you were.
 - **Pins**: pin an artist or album to the rail (localStorage `lens.music.pins.v1`).

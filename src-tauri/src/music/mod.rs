@@ -123,6 +123,9 @@ pub struct MusicConfig {
     /// The left pane and the right column show when the window opens (S and Q still toggle them).
     pub look_rail: bool,
     pub look_queue: bool,
+    /// The right column's Now playing card: the cover drifting with bars and a glow that move with
+    /// the speaker level (one number; no sound is recorded). On by default.
+    pub live_visual: bool,
 }
 
 impl Default for MusicConfig {
@@ -171,6 +174,7 @@ impl Default for MusicConfig {
             look_rows: "comfortable".into(),
             look_rail: true,
             look_queue: true,
+            live_visual: true,
         }
     }
 }
@@ -445,6 +449,8 @@ mod tests {
         assert!(d.sound_glow && d.level_meter && parsed.sound_glow && parsed.level_meter);
         let off: MusicConfig = serde_json::from_str(r#"{"soundGlow":false,"levelMeter":false}"#).unwrap();
         assert!(!off.sound_glow && !off.level_meter);
+        // The live cover is on unless turned off, also for older files.
+        assert!(d.live_visual && parsed.live_visual);
     }
 
     #[test]

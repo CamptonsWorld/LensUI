@@ -3450,6 +3450,11 @@ export interface MusicConfig {
   /** The left pane and the right column show when the window opens (S and Q still toggle them). */
   lookRail: boolean;
   lookQueue: boolean;
+  /**
+   * The right column's Now playing card: the cover drifting with bars and a glow that move with
+   * the speaker level (one number; no sound is recorded). On by default.
+   */
+  liveVisual: boolean;
 }
 
 /** Rust: `smooth::NativeEvent` */

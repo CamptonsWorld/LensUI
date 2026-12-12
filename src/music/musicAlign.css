@@ -1,6 +1,8 @@
 /* Lens Music: one top line and one bottom line (2026-12-09, ORION: "fix alignments in music", with
    the window buttons sitting lower than Shuffle and Repeat). It settles every column on the same lines:
-   - the top line, 40 px down: the search field, the stage's keys, Shuffle and Repeat, the window buttons;
+   - the top line, 22 px down: the search field, Shuffle and Repeat, the window buttons (12-12, ORION:
+     "raise the buttons to this level", pointing near the top edge; it was 40 px). The search field's
+     top meets the stage's top (6 px), and the stage keeps its own 66 px keys row so the cover stays put;
    - the bottom line: the Lens Music badge, the player bar's keys and the sleep timer pill.
    Even 16 px margins from the window's edges.
    Every rule starts with `:root` (12-09, ORION: "the scrobbler is still squashed"). The built app
@@ -8,7 +10,7 @@
    won by coming later lost in the real window. `:root` makes each rule win on weight instead of
    order. The same goes for playlists.css and looks.css; musicSheetOrder.test.ts keeps it that way. */
 :root .lm-np.lm-mode-expanded {
-  --lm-top-line: 40px;
+  --lm-top-line: 22px;
   /* The bottom line is the player bar's keys row: the badge (44 px) and the sleep pill (32 px)
      sit centred on it. */
   --lm-rail-foot: 39px;
@@ -21,14 +23,16 @@
 /* Rail: the 32 px search field centred on the line. */
 :root .lm-np.lm-mode-expanded .lm-rail { padding: calc(var(--lm-top-line) - 16px) 10px var(--lm-rail-foot) 16px; }
 
-/* Stage: its top sits 6 px down; the keys row is centred on the line. */
+/* Stage: its top sits 6 px down; its keys row stays 66 px tall (the old 40 px line), so the cover
+   doesn't move when the top line does. */
 :root .lm-np.lm-mode-expanded .lm-main { margin-top: 6px; }
-:root .lm-np.lm-mode-expanded .lm-stage-tools { flex: 0 0 auto; box-sizing: border-box; height: calc((var(--lm-top-line) - 7px) * 2); padding: 0 18px; align-items: center; }
+:root .lm-np.lm-mode-expanded .lm-stage-tools { flex: 0 0 auto; box-sizing: border-box; height: 66px; padding: 0 18px; align-items: center; }
 :root .lm-np.lm-mode-expanded .lm-hero { padding-top: 20px; }
 
-/* Now playing column: Shuffle and Repeat centred on the line, 16 px in from the stage. */
+/* Now playing column: Shuffle and Repeat centred on the line, 16 px in from the stage. The row
+   never shrinks (a long Recent list squeezed it to 32 px, 2 px off the line). */
 :root .lm-np.lm-mode-expanded .lm-queue { padding: calc(var(--lm-top-line) - 18px) 16px var(--lm-queue-foot) 16px; }
-:root .lm-np.lm-mode-expanded .lm-q-pills { display: flex; align-items: center; height: 36px; margin: 0 0 16px; padding: 0; }
+:root .lm-np.lm-mode-expanded .lm-q-pills { display: flex; flex: none; align-items: center; height: 36px; margin: 0 0 16px; padding: 0; }
 :root .lm-np.lm-mode-expanded .lm-q-foot { padding-top: 0; }
 :root .lm-np.lm-mode-expanded .lm-q-head, :root .lm-np.lm-mode-expanded .lm-q-row, :root .lm-np.lm-mode-expanded .lm-q-list .lm-q-row { padding-left: 4px; }
 
@@ -276,3 +280,59 @@
 :root .lm-np .lm-q-line.is-now { color: var(--lm-ink); }
 :root .lm-np .lm-q-line:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { :root .lm-np .lm-q-lyrics { animation: none; } }
+
+/* Live cover (12-12, ORION: "visualizer / live playing effect"; docs/plans/lens-music-live.md §2):
+   the right column's Now playing as a big cover that drifts slowly (transform only, paused when the
+   song is), a glow in the accent and a row of thin bars that LiveCover.tsx moves with the speaker
+   level. Layers: cover, glow, scrim, bars, then the title on top. */
+:root .lm-np .lm-live { position: relative; display: block; flex: none; width: 100%; aspect-ratio: 5 / 4; margin: 0 0 4px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; isolation: isolate; background: var(--lm-row); color: #fff; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 10px 28px rgb(0 0 0 / 0.32), inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+:root .lm-np .lm-live:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+:root .lm-np .lm-live-frame { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+:root .lm-np .lm-live-art { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; max-width: none; object-fit: cover; border-radius: 0; transition: filter var(--lens-dur-fast) var(--lens-ease-out); animation: lm-live-drift 28s ease-in-out infinite alternate; animation-play-state: paused; }
+:root .lm-np .lm-live[data-playing] .lm-live-art { animation-play-state: running; }
+:root .lm-np .lm-live:hover .lm-live-art { filter: brightness(1.08); }
+@keyframes lm-live-drift {
+  0% { transform: scale(1) translate3d(-2%, -1.5%, 0); }
+  50% { transform: scale(1.06) translate3d(2%, 1%, 0); }
+  100% { transform: scale(1.02) translate3d(-1%, 2%, 0); }
+}
+:root .lm-np .lm-live-aura { position: absolute; left: -15%; right: -15%; bottom: -40%; height: 85%; z-index: 1; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--lens-accent-ui) 75%, transparent), transparent); mix-blend-mode: screen; opacity: 0.35; transform-origin: 50% 100%; pointer-events: none; }
+:root .lm-np .lm-live-scrim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.7) 100%); pointer-events: none; }
+:root .lm-np .lm-live-bars { position: absolute; left: 14px; right: 14px; bottom: 10px; z-index: 3; height: 20px; display: flex; align-items: flex-end; gap: 3px; color: color-mix(in srgb, var(--lens-accent-ui) 45%, #fff); opacity: 0.85; pointer-events: none; }
+:root .lm-np .lm-live-bars i { flex: 1 1 0; height: 100%; border-radius: 1.5px; background: currentColor; transform-origin: 50% 100%; transform: scaleY(0.11); }
+:root .lm-np .lm-live-text { position: absolute; left: 14px; right: 14px; bottom: 38px; z-index: 4; display: grid; gap: 2px; text-shadow: 0 1px 10px rgb(0 0 0 / 0.55); }
+:root .lm-np .lm-live-name { font-family: var(--lm-display); font-size: 17px; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root .lm-np .lm-live-sub { font-size: 12.5px; font-weight: 600; color: rgb(255 255 255 / 0.84); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Short windows: a wider card, so Recent keeps room. */
+@media (max-height: 760px) { :root .lm-np .lm-live { aspect-ratio: 16 / 10; } }
+@media (prefers-reduced-motion: reduce) { :root .lm-np .lm-live-art { animation: none; transform: scale(1.03); } }
+:root[data-motion="reduce"] .lm-np .lm-live-art { animation: none; transform: scale(1.03); }
+
+/* Home (12-12; docs/plans/lens-music-live.md §3): quick tiles, Picked for you, then rows. */
+:root .lm-np .lm-home .lm-lib-title { font-size: clamp(26px, 2.6vw, 36px); }
+:root .lm-np .lm-home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 4px 0 8px; }
+:root .lm-np .lm-home-tile-li { display: block; min-width: 0; }
+:root .lm-np .lm-home-tile { display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 14px 0 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--lm-row); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-home-tile:hover:not(:disabled) { background: var(--lm-row-hover); }
+:root .lm-np .lm-home-tile:focus-visible, :root .lm-np .lm-home-pick:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+:root .lm-np .lm-home-tile:disabled { cursor: default; }
+:root .lm-np .lm-home-tile-art { flex: none; width: 56px; height: 56px; border-radius: 0; object-fit: cover; box-shadow: 2px 0 10px rgb(0 0 0 / 0.25); }
+:root .lm-np span.lm-home-tile-art { display: grid; place-items: center; }
+:root .lm-np .lm-home-tile-art.is-round { border-radius: 50%; width: 44px; height: 44px; margin-left: 6px; }
+:root .lm-np .lm-home-tile-art.lm-pl-mosaic { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; overflow: hidden; }
+:root .lm-np .lm-home-tile-art.lm-pl-mosaic img { width: 100%; height: 100%; object-fit: cover; }
+:root .lm-np .lm-home-liked { background: linear-gradient(135deg, color-mix(in srgb, var(--lens-accent-ui) 85%, #000), color-mix(in srgb, var(--lens-accent-ui) 45%, #fff)); color: var(--lm-on-accent, #fff); }
+:root .lm-np .lm-home-tile-name { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+:root .lm-np .lm-home-tile.is-now .lm-home-tile-name { color: var(--lens-accent-ui); }
+:root .lm-np .lm-home-pick { display: flex; align-items: center; gap: 22px; width: 100%; padding: 14px; border: 0; border-radius: 14px; background: var(--lm-row); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-home-pick:hover { background: var(--lm-row-hover); }
+:root .lm-np .lm-home-pick-art { flex: none; width: 132px; height: 132px; border-radius: 8px; object-fit: cover; box-shadow: 0 10px 24px rgb(0 0 0 / 0.35); }
+:root .lm-np span.lm-home-pick-art { display: grid; place-items: center; }
+:root .lm-np .lm-home-pick-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+:root .lm-np .lm-home-pick-kind { font-size: 12px; font-weight: 600; color: var(--lm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root .lm-np .lm-home-pick-name { font-family: var(--lm-display); font-size: clamp(20px, 2vw, 26px); font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root .lm-np .lm-home-pick-sub { font-size: 13px; font-weight: 500; color: var(--lm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root .lm-np .lm-home-pick .lm-bars { align-self: center; margin-right: 8px; }
+/* "Playing next" stayed on one line only on wide columns; it wrapped at 1280 px. */
+:root .lm-np .lm-q-tab { white-space: nowrap; padding: 0 10px; }
+:root .lm-np .lm-q-head .lm-q-count { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
