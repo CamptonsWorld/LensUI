@@ -131,6 +131,14 @@ actually changed Windows (a check that proves nothing must not pass). It then qu
 compares once more. `node tools/changes/check.mjs` (build.yml, and `bun test src`) fails when a
 source file calls a registry, settings or hook API without being named in the registry.
 
+### Clean-PC checks (installers)
+
+`tools/installer/smoke.ps1` installs, launches, upgrades and uninstalls Lens the way a new user
+would, and checks the first-run setup comes on screen. It runs in three places: `installer.yml`
+(installers built from the pull request), `release-check.yml` (the signed installers a release
+attaches, after every release build) and a VirtualBox VM on your PC reset to a clean snapshot
+each run. How to set up and run the VM: `tools/vm/README.md`.
+
 ### End-to-end (Windows)
 
 `tests/e2e/run.mjs` starts the built app and attaches Playwright to its WebView2 windows over the
