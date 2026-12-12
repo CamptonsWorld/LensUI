@@ -7,11 +7,8 @@
 //   node tools/robust/build.mjs && node tools/robust/hint-close.mjs
 import { serve, launch, openSurface } from "./lib.mjs";
 
-// Command's intro hint lives in Ask. With Lens Magic off (the mock's default) Command starts in Do
-// (0.7.3), so the open names Ask, as Lens Magic's own buttons do.
-
 const HINTS = [
-  { surface: "command", id: "command-intro", size: [1000, 640], open: { layout: "full", mode: "ask" } },
+  { surface: "command", id: "command-intro", size: [1000, 640], open: { layout: "full" } },
 ];
 
 const server = await serve();
