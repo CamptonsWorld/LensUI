@@ -1553,6 +1553,10 @@ button.mini, a.mini { cursor: pointer; }
 .fb-kinds { justify-self: start; }
 .fb-form textarea { width: 100%; resize: vertical; min-height: 140px; font: 1rem/1.5 var(--sans); color: var(--fg); background: var(--sunk); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; }
 .fb-form textarea:focus-visible { outline: 2px solid var(--hue); outline-offset: 1px; }
+.fb-contact { display: grid; gap: 4px; }
+.fb-contact input { font: 1rem/1.5 var(--sans); color: var(--fg); background: var(--sunk); border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 14px; }
+.fb-contact input:focus-visible { outline: 2px solid var(--hue); outline-offset: 1px; }
+.fb-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .fb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .fb-sent summary { cursor: pointer; color: var(--fg-3); font-size: 0.86rem; }
 .fb-preview { margin: 10px 0; max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 0.8rem/1.5 var(--mono); color: var(--fg-2); background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }

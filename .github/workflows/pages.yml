@@ -66,6 +66,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The Lens server's address. Empty until the forum opens: the Forum page then shows its preview.
           LENS_FORUM_SERVER: ${{ vars.LENS_FORUM_SERVER }}
+          # The report relay's address (tools/report-relay). Set it and the Feedback page sends with no account.
+          LENS_REPORT_RELAY: ${{ vars.LENS_REPORT_RELAY }}
         run: node tools/site/build.mjs
       # A time limit and one retry (tools/test/install-test-tools.sh): a stuck download once took
       # 27 minutes in the robustness workflow.
