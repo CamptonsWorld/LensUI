@@ -12,7 +12,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
   Settings › Windows & Keys › "Lens pages share one engine"; Safe Mode turns it off too.
 - **Performance: Auto, Light, Balanced or Full** (Settings › Windows & Keys). Auto picks Light on
-  PCs with 8 GB of memory or less, or 4 processor threads or fewer. Light opens rarely used windows
+  PCs with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (a virtual
+  machine, or Windows' basic display adapter). Light opens rarely used windows
   the first time you use them, closes hidden ones after 10 minutes, and runs a moving wallpaper at
   15 frames a second at most.
 - **Moving wallpapers rest when nobody can see them:** when windows cover the screen together (not

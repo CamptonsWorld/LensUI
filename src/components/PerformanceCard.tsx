@@ -26,7 +26,7 @@ export const TIER_LINE: Record<string, string> = {
 /** The line under the tier picker: what's in use now and what Auto picks on this PC. */
 export function tierSummary(setting: string, info: PerfTierInfo | null): string {
   if (!info) return "";
-  const pc = `${info.ramGb} GB of memory, ${info.threads} processor threads`;
+  const pc = `${info.ramGb} GB of memory, ${info.threads} processor threads${info.softwareGpu ? ", no graphics driver" : ""}`;
   const inUse = TIER_NAME[info.tier] ?? info.tier;
   const chosen = (setting || "auto").toLowerCase();
   const restart = chosen !== "auto" && chosen !== info.tier ? " Restart Lens to use your choice." : "";

@@ -3,8 +3,10 @@
 //! WebView2 processes at rest: Light 450 MB, Balanced 700 MB, Full 1.2 GB.
 //!
 //! `func.perfTier` is "auto" (the default), "light", "balanced" or "full". Auto picks Light on a
-//! PC with 8 GB of memory or less, or 4 processor threads or fewer, and Balanced on every other
-//! PC. Full is never picked for the person: it is "everything on", their choice.
+//! PC with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (Windows'
+//! basic display adapter, a Hyper-V or Remote Desktop display: every frame is then drawn by the
+//! processor), and Balanced on every other PC. Full is never picked for the person: it is
+//! "everything on", their choice.
 //!
 //! What each tier changes (nothing is switched off that the person turned on):
 //!
@@ -36,11 +38,23 @@ pub(crate) struct Pc {
     pub ram_gb: f64,
     /// Logical processors.
     pub threads: u32,
+    /// The display runs on a basic or virtual adapter with no graphics driver (see
+    /// [`software_display`]): WebView2 draws on the processor.
+    #[serde(default)]
+    pub software_gpu: bool,
+}
+
+/// Pure: whether a display adapter's name (`EnumDisplayDevicesW`'s DeviceString) is one with no
+/// real graphics driver, where WebView2 falls back to drawing on the processor: Windows' basic
+/// display adapter (no driver installed), Hyper-V's and Remote Desktop's virtual displays.
+pub(crate) fn software_display(adapter: &str) -> bool {
+    let a = adapter.to_ascii_lowercase();
+    ["basic display", "basic render", "hyper-v video", "remote display adapter", "remote desktop"].iter().any(|k| a.contains(k))
 }
 
 /// Pure: the tier Auto picks for `pc`. "8 GB" PCs report about 7.8 GB, so the line is at 8.5.
 pub(crate) fn pick(pc: Pc) -> Tier {
-    if pc.ram_gb <= 8.5 || pc.threads <= 4 {
+    if pc.ram_gb <= 8.5 || pc.threads <= 4 || pc.software_gpu {
         Tier::Light
     } else {
         Tier::Balanced
@@ -108,7 +122,35 @@ pub(crate) fn this_pc() -> Pc {
     let mut sys = sysinfo::System::new();
     sys.refresh_memory();
     let ram_gb = sys.total_memory() as f64 / 1_073_741_824.0;
-    Pc { ram_gb, threads }
+    let software_gpu = primary_adapter().is_some_and(|a| software_display(&a));
+    Pc { ram_gb, threads, software_gpu }
+}
+
+/// The primary display's adapter name ("NVIDIA GeForce RTX 3060", "Microsoft Basic Display
+/// Adapter"), from `EnumDisplayDevicesW`.
+#[cfg(windows)]
+fn primary_adapter() -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW, DISPLAY_DEVICE_PRIMARY_DEVICE};
+    let mut first = None;
+    for i in 0..16u32 {
+        let mut dd = DISPLAY_DEVICEW { cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+        // SAFETY: a plain query into a zeroed struct whose size field is set.
+        if !unsafe { EnumDisplayDevicesW(PCWSTR::null(), i, &mut dd, 0) }.as_bool() {
+            break;
+        }
+        let len = dd.DeviceString.iter().position(|&c| c == 0).unwrap_or(dd.DeviceString.len());
+        let name = String::from_utf16_lossy(&dd.DeviceString[..len]);
+        if dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE != 0 {
+            return Some(name);
+        }
+        first.get_or_insert(name);
+    }
+    first
+}
+#[cfg(not(windows))]
+fn primary_adapter() -> Option<String> {
+    None
 }
 
 /// Decides this run's tier from the setting. Call once, before the first window.
@@ -117,11 +159,12 @@ pub(crate) fn init(setting: &str) -> Tier {
     let tier = resolve(setting, pc);
     let _ = CURRENT.set((tier, pc));
     eprintln!(
-        "[Lens UI] Performance: {} ({} setting; {:.1} GB, {} threads).",
+        "[Lens UI] Performance: {} ({} setting; {:.1} GB, {} threads{}).",
         tier.name(),
         if setting.trim().is_empty() { "auto" } else { setting.trim() },
         pc.ram_gb,
-        pc.threads
+        pc.threads,
+        if pc.software_gpu { ", no graphics driver" } else { "" }
     );
     tier
 }
@@ -142,6 +185,8 @@ pub struct PerfTierInfo {
     pub auto_pick: String,
     pub ram_gb: f64,
     pub threads: u32,
+    /// The display has no graphics driver (basic, Hyper-V or Remote Desktop adapter).
+    pub software_gpu: bool,
 }
 
 /// Settings › Windows & Keys › Performance: the tier in use and why.
@@ -154,6 +199,7 @@ pub fn perf_tier_cmd() -> PerfTierInfo {
         auto_pick: pick(pc).name().into(),
         ram_gb: (pc.ram_gb * 10.0).round() / 10.0,
         threads: pc.threads,
+        software_gpu: pc.software_gpu,
     }
 }
 
@@ -161,10 +207,12 @@ pub fn perf_tier_cmd() -> PerfTierInfo {
 mod tests {
     use super::*;
 
-    const EIGHT_GB_LAPTOP: Pc = Pc { ram_gb: 7.8, threads: 8 };
-    const FOUR_THREADS: Pc = Pc { ram_gb: 15.9, threads: 4 };
-    const CAMPTOP: Pc = Pc { ram_gb: 15.9, threads: 16 };
-    const BIG_DESKTOP: Pc = Pc { ram_gb: 63.9, threads: 24 };
+    const EIGHT_GB_LAPTOP: Pc = Pc { ram_gb: 7.8, threads: 8, software_gpu: false };
+    const FOUR_THREADS: Pc = Pc { ram_gb: 15.9, threads: 4, software_gpu: false };
+    const CAMPTOP: Pc = Pc { ram_gb: 15.9, threads: 16, software_gpu: false };
+    const BIG_DESKTOP: Pc = Pc { ram_gb: 63.9, threads: 24, software_gpu: false };
+    /// A roomy virtual machine with no graphics driver (Hyper-V, Windows Sandbox without a GPU).
+    const BIG_VM: Pc = Pc { ram_gb: 31.9, threads: 12, software_gpu: true };
 
     #[test]
     fn auto_picks_light_on_small_pcs_and_balanced_elsewhere() {
@@ -172,6 +220,17 @@ mod tests {
         assert_eq!(pick(FOUR_THREADS), Tier::Light);
         assert_eq!(pick(CAMPTOP), Tier::Balanced);
         assert_eq!(pick(BIG_DESKTOP), Tier::Balanced, "Full is the person's choice, never picked");
+        assert_eq!(pick(BIG_VM), Tier::Light, "no graphics driver: every frame is drawn by the processor");
+    }
+
+    #[test]
+    fn basic_and_virtual_display_adapters_count_as_no_graphics_driver() {
+        for a in ["Microsoft Basic Display Adapter", "Microsoft Basic Render Driver", "Microsoft Hyper-V Video", "Microsoft Remote Display Adapter"] {
+            assert!(software_display(a), "{a}");
+        }
+        for a in ["NVIDIA GeForce RTX 3060 Laptop GPU", "AMD Radeon(TM) Graphics", "Intel(R) UHD Graphics 620", "Parsec Virtual Display Adapter", ""] {
+            assert!(!software_display(a), "{a}");
+        }
     }
 
     #[test]

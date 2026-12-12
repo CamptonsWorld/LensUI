@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PERF_TIERS, TIER_LINE, tierSummary } from "../components/PerformanceCard";
 
-const info = { setting: "auto", tier: "balanced", autoPick: "balanced", ramGb: 15.9, threads: 16 };
+const info = { setting: "auto", tier: "balanced", autoPick: "balanced", ramGb: 15.9, threads: 16, softwareGpu: false };
 
 describe("Settings › Performance", () => {
   test("offers Auto and the three tiers, Auto first", () => {
@@ -20,6 +20,11 @@ describe("Settings › Performance", () => {
     expect(tierSummary("light", info)).toContain("In use now: Balanced.");
     expect(tierSummary("light", info)).toContain("Restart Lens to use your choice.");
     expect(tierSummary("balanced", info)).not.toContain("Restart");
+  });
+
+  test("a PC with no graphics driver says so (Auto picks Light there)", () => {
+    const vm = { ...info, tier: "light", autoPick: "light", softwareGpu: true };
+    expect(tierSummary("auto", vm)).toBe("Auto picks Light for this PC (15.9 GB of memory, 16 processor threads, no graphics driver).");
   });
 
   test("nothing is said before the PC facts arrive", () => {

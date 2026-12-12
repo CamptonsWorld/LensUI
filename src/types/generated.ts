@@ -3916,6 +3916,8 @@ export interface PerfTierInfo {
   autoPick: string;
   ramGb: number;
   threads: number;
+  /** The display has no graphics driver (basic, Hyper-V or Remote Desktop adapter). */
+  softwareGpu: boolean;
 }
 
 /**

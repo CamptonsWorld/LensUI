@@ -446,7 +446,10 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
    Cost: one renderer runs every page's script and a renderer crash takes every Lens page (the
    renderer watchdog reloads each one). Hidden pages are suspended already, so they add no script.
 2. **Light, Balanced, Full** (`app/perf_tier.rs`, `func.perfTier`, default "auto"). Auto picks
-   Light on 8 GB or less or 4 threads or fewer, otherwise Balanced; Full is only by choice. Light
+   Light on 8 GB or less, 4 threads or fewer, or no graphics driver (the primary display's adapter,
+   from `EnumDisplayDevicesW`, is Windows' basic display adapter or a Hyper-V or Remote Desktop
+   display, so WebView2 draws every frame on the processor; `software_display`), otherwise
+   Balanced; Full is only by choice. Settings shows "no graphics driver" beside the PC facts. Light
    builds rarely used windows on first use (same as `func.lazy_windows`), closes the six kept
    pages (Settings, palette, widgets, Quick Settings, launcher, Overview) after 10 minutes hidden,
    caps the backdrop at 15 fps and rests it after 2 minutes without input. Balanced rests it after
@@ -486,6 +489,14 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
 ### Still to do
 
 - The telemetry widget, and whatever the 0.7.3 measure shows next (the held line says where).
+- Checked Dec 12 and left alone: hidden Lens pages. The always-built pages with an endless orb
+  (Lens Magic, the Lens menu, Magic Start, Magic Search) would cost up to ~5% of a core each if
+  they kept drawing while hidden (the big orb morphs its blobs on the main thread), but on CAMPTOP
+  8 to 11 renderers sit at 0% in every 0.7.2 run, which fits hidden pages being throttled by
+  WebView2 already. The busy renderers are the three Docks (music player, fixed above), then
+  three at 2-5% that fit the Top Bar, the backdrop and the desktop widgets (the analog clock's
+  second hand sweeps at 60 fps). measure.ps1 can't tie a renderer to a window: a page reporting its
+  own renderer id would settle it, and is the first step of the next cut.
 - On-demand pages in a second host (a second site, so the always-on pages stay small).
 - Smaller see-through windows (Dock strip), after 0.7.3.
 - Measure before and after on CAMPTOP with `measure.ps1`: memory, renderers, GPU process, wake-ups,
