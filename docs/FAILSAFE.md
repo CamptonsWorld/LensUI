@@ -463,3 +463,35 @@ newest seven automatic backups. It is the same document as Settings › Help & F
 so Restore reads it as is. Nothing is written on the very first run, before a `config.json` exists.
 A failure is logged and never stops Lens.
 
+
+## 13. Uninstall Lens completely
+
+One way to take Lens off a PC and leave nothing behind: `lens-ui.exe --uninstall-completely`
+(`full_uninstall.rs`). It is in the Start menu (Lens › **Uninstall Lens completely**), beside
+lens-ui.exe in the install folder, and in Settings › Back up & restore. In order:
+
+1. Asks once (Cancel is the default button), then whether to keep a settings backup in Documents.
+   `--yes` skips both questions for scripts; add `--keep-backup` to keep one.
+2. Asks the running Lens to quit and gives Windows back, exactly as **Give Windows back** (§11):
+   only lens-ui.exe processes, never their tree, so apps started from the Dock stay open. If a Lens
+   is still running after that, nothing is removed and it says so.
+3. Saves the backup, if asked for. If that fails, it stops there and Lens stays installed.
+4. Walks the change registry (`crate::changes`), then deletes `%APPDATA%\LensUI` (kept when an
+   undo failed: its backups live there), `%LOCALAPPDATA%\LensUI`, the WebView2 data in
+   `%LOCALAPPDATA%\com.lens.ui` and `%APPDATA%\com.lens.ui`, Lens's files in `%TEMP%`, the tools it
+   downloaded beside lens-ui.exe and `HKCU\Software\LensUI`.
+5. Writes `%TEMP%\LensUI-uninstall.log`, says what couldn't be finished (if anything), then starts
+   `uninstall.exe /P /DELETEAPPDATA` and ends, so the program can be deleted. Installed from the
+   .msi there is no uninstall.exe: Windows' Installed apps page opens instead.
+
+What stays: apps installed through Lens Apps, files the person saved (snips, downloads,
+.lensbackup files) and the log.
+
+The installers do their part too, so removing Lens from Installed apps is safe on its own:
+
+| | NSIS (.exe) | MSI |
+|---|---|---|
+| Running Lens | `--quit` first, then ends lens-ui.exe by name only if it is still running | `--quit` before Windows checks for files in use |
+| Windows changes | `--remove-changes` (every row of the change registry) | `--remove-changes` (deferred, as the person) |
+| Lens's data | With "Delete the application data": `%APPDATA%\LensUI`, `%LOCALAPPDATA%\LensUI`, WebView2 data, `%TEMP%` files, tools, `HKCU\Software\LensUI` | Kept (no such box); use Uninstall Lens completely |
+| Hooks | `windows/hooks.nsh` | `windows/wix-uninstall.wxs` |

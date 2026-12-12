@@ -87,3 +87,16 @@ pub(crate) fn remove_all_lens_changes_cmd(
 pub(crate) fn changes_manifest_cmd() -> Vec<crate::changes::ChangeInfo> {
     crate::changes::manifest()
 }
+
+/// Settings › Back up & restore › Uninstall Lens completely: starts `lens-ui.exe
+/// --uninstall-completely` on its own (docs/FAILSAFE.md §13). That program asks first, then asks
+/// this Lens to quit, so nothing here closes or deletes anything.
+#[tauri::command]
+pub(crate) fn uninstall_lens_completely_cmd() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    std::process::Command::new(exe)
+        .arg(crate::full_uninstall::FLAG)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Couldn't start Uninstall Lens completely: {e}"))
+}

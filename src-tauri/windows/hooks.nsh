@@ -14,6 +14,18 @@
 ;                      (unless an undo step failed: its backups live there).
 ;                      Log: %TEMP%\LensUI-uninstall.log
 ;
+;                      Lens is asked to quit first (`--quit`, its own clean Quit); it is ended
+;                      by force only if it is still running after that. Apps started from the
+;                      Dock are the person's and stay open. With "Delete the application data"
+;                      ticked, the rest of what Lens keeps goes too: %LOCALAPPDATA%\LensUI,
+;                      its files in %TEMP%, the tools it downloaded beside lens-ui.exe and
+;                      HKCU\Software\LensUI (docs/FAILSAFE.md §13).
+;
+;   Uninstall Lens completely: a shortcut beside lens-ui.exe (and in the Start menu's Lens
+;                      folder, which Lens adds itself) that runs `--uninstall-completely`:
+;                      asks, keeps a settings backup if wanted, gives Windows back, deletes
+;                      everything and then runs this uninstaller with /P /DELETEAPPDATA.
+;
 ;   Lens Browser:      a "Lens Browser" shortcut in the Start menu (every install and update, so
 ;                      existing installs get it too) and on the desktop (fresh installs only, so a
 ;                      shortcut the person deleted doesn't come back with every update). Both run
@@ -54,10 +66,14 @@ Var LensWasRunning
   !endif
 !macroend
 
+!define LENS_UNINSTALL_LNK "Uninstall Lens completely.lnk"
+
 !macro NSIS_HOOK_POSTINSTALL
   ${If} $LensWasRunning = 0
     ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --show-taskbar'
   ${EndIf}
+  ; A way to take Lens off completely, where someone looks for it: beside lens-ui.exe.
+  CreateShortcut "$INSTDIR\${LENS_UNINSTALL_LNK}" "$INSTDIR\${MAINBINARYNAME}.exe" "--uninstall-completely" "$INSTDIR\${MAINBINARYNAME}.exe" 0 SW_SHOWNORMAL "" "Close Lens, give Windows back and remove Lens and everything it saved"
   ; Lens Browser, one click away after install (DESIGN.md §3.8).
   !insertmacro LENS_BROWSER_START_MENU_LNK $R1
   !if "${STARTMENUFOLDER}" != ""
@@ -90,9 +106,20 @@ Var LensWasRunning
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro LENS_FIND_RUNNING
   ${If} $LensWasRunning = 0
-    nsis_tauri_utils::KillProcessCurrentUser "${MAINBINARYNAME}.exe"
+    ; Lens's own Quit first: it fades out, puts Windows back and ends its helpers. This exe is
+    ; the one this uninstaller came with, so it knows `--quit` (waits up to 12 s).
+    ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+      DetailPrint "Asking Lens to quit..."
+      ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --quit'
+    ${EndIf}
+    ; Only what is still running is ended, by name: lens-ui.exe, never its process tree.
+    nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"
     Pop $0
-    Sleep 800
+    ${If} $0 = 0
+      nsis_tauri_utils::KillProcessCurrentUser "${MAINBINARYNAME}.exe"
+      Pop $0
+      Sleep 800
+    ${EndIf}
   ${EndIf}
   ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
     ${If} $UpdateMode = 1
@@ -108,5 +135,26 @@ Var LensWasRunning
       DetailPrint "Removing the changes Lens made to Windows..."
       ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --remove-changes'
     ${EndIf}
+  ${EndIf}
+!macroend
+
+; After the program files are gone (a real uninstall, never an update).
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    Delete "$INSTDIR\${LENS_UNINSTALL_LNK}"
+    ${If} $DeleteAppDataCheckboxState = 1
+      ; What Lens keeps outside %APPDATA%\LensUI (which `--delete-data` handled): guardian
+      ; journals, the Claude chat folder, downloaded tools, a dev update tree.
+      SetShellVarContext current
+      RMDir /r "$LOCALAPPDATA\LensUI"
+      RMDir /r "$INSTDIR\tools"
+      RMDir /r "$TEMP\LensUI-apps"
+      RMDir /r "$TEMP\LensUI-battery"
+      Delete "$TEMP\lens-relaunch.ps1"
+      Delete "$TEMP\lens-update-build.ps1"
+      Delete "$TEMP\lens-update-build.out"
+      DeleteRegKey HKCU "Software\LensUI"
+    ${EndIf}
+    RMDir "$INSTDIR"
   ${EndIf}
 !macroend

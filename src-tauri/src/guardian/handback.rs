@@ -204,6 +204,15 @@ pub fn run_quit() -> i32 {
 /// `lens-ui.exe --give-windows-back`.
 #[cfg(windows)]
 pub fn run_give_back() -> i32 {
+    give_back(true);
+    0
+}
+
+/// Gives Windows back (see `run_give_back`). False when a Lens is still running and has the
+/// taskbar, so nothing was put back. `tell` shows the closing message; "Uninstall Lens
+/// completely" goes on without it.
+#[cfg(windows)]
+pub fn give_back(tell: bool) -> bool {
     use super::{autohide, journal, win as gw};
     let own = std::process::id();
     let asked = request_quit(QUIT_WAIT);
@@ -250,13 +259,15 @@ pub fn run_give_back() -> i32 {
         if still { "left to a running Lens" } else { "shown" },
         if explorer { "started again" } else { "left as it was" }
     ));
-    let text = if still {
-        "Lens is still running and has the taskbar, so it was left alone. Close Lens from Task Manager, then try Give Windows back again."
-    } else {
-        "Windows is back the way you had it: the taskbar, your desktop icons and your wallpaper. Start Lens again any time."
-    };
-    win::tell(text);
-    0
+    if tell {
+        let text = if still {
+            "Lens is still running and has the taskbar, so it was left alone. Close Lens from Task Manager, then try Give Windows back again."
+        } else {
+            "Windows is back the way you had it: the taskbar, your desktop icons and your wallpaper. Start Lens again any time."
+        };
+        win::tell(text);
+    }
+    !still
 }
 
 #[cfg(windows)]
@@ -268,11 +279,12 @@ fn explorer_running() -> bool {
         .unwrap_or(true)
 }
 
-/// Pure: the two Start menu shortcuts: file name, arguments, description.
-pub fn start_menu_links() -> [(&'static str, &'static str, &'static str); 2] {
+/// Pure: the Start menu shortcuts: file name, arguments, description.
+pub fn start_menu_links() -> [(&'static str, &'static str, &'static str); 3] {
     [
         (GIVE_BACK_LINK, GIVE_BACK_FLAG, "Close Lens and put the Windows taskbar, icons and wallpaper back"),
         (SAFE_MODE_LINK, "--safe-mode", "Start Lens with its hooks and extras off"),
+        (crate::full_uninstall::LINK_NAME, crate::full_uninstall::FLAG, crate::full_uninstall::LINK_DESCRIPTION),
     ]
 }
 
@@ -298,6 +310,14 @@ pub fn ensure_start_menu_links() {
             eprintln!("[Lens] Could not add \"{name}\" to the Start menu: {e}");
         }
     }
+    // The same way out beside lens-ui.exe, for someone who goes looking in the install folder.
+    if let Some(path) = crate::full_uninstall::install_folder_link() {
+        if !path.exists() {
+            if let Err(e) = crate::desktop_shortcut::write_link(&path, crate::full_uninstall::FLAG, crate::full_uninstall::LINK_DESCRIPTION) {
+                eprintln!("[Lens] Could not add \"{}\" to the install folder: {e}", crate::full_uninstall::LINK_NAME);
+            }
+        }
+    }
 }
 
 /// "Remove all Lens changes" and the uninstaller: the two shortcuts and their folder go.
@@ -307,7 +327,10 @@ pub fn remove_start_menu_links() -> Result<String, String> {
         let _ = std::fs::remove_file(dir.join(name));
     }
     let _ = std::fs::remove_dir(&dir); // only when empty
-    Ok("Give Windows back and Lens in Safe Mode are no longer in the Start menu.".into())
+    if let Some(path) = crate::full_uninstall::install_folder_link() {
+        let _ = std::fs::remove_file(path);
+    }
+    Ok("Give Windows back, Lens in Safe Mode and Uninstall Lens completely are no longer in the Start menu or the install folder.".into())
 }
 
 #[cfg(not(windows))]
@@ -338,6 +361,7 @@ mod tests {
         let links = start_menu_links();
         assert_eq!(links[0].1, GIVE_BACK_FLAG);
         assert_eq!(links[1].1, "--safe-mode");
+        assert_eq!(links[2].1, crate::full_uninstall::FLAG);
         assert!(links.iter().all(|(n, _, _)| n.ends_with(".lnk")));
         // The flags are handled before anything of Lens starts, and the listener starts with Lens.
         let me = include_str!("mod.rs");

@@ -166,3 +166,7 @@ Ask first, force last:
    `tests/e2e/kill-lens.mjs`, which spares the installed Lens.
 
 A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade.
+
+The uninstallers follow the same order: `--quit` first, then end lens-ui.exe by name only if it is
+still running. **Uninstall Lens completely** (`--uninstall-completely`, docs/FAILSAFE.md §13) asks,
+then quits Lens and gives Windows back before it deletes anything.

@@ -7,6 +7,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Uninstall Lens completely.** One click in the Start menu (Lens folder), beside lens-ui.exe in
+  the install folder, or in Settings › Back up & restore. Lens closes, Windows gets its taskbar,
+  desktop icons and wallpaper back, and Lens is removed with everything it saved, including
+  Lens Browser data and logs. It asks first and can keep a backup of your settings in Documents.
+
 ### Changed
 - **Lens uses less memory: its pages share one engine.** Lens's own windows (Dock, Top Bar,
   Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
@@ -45,6 +51,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **First-run setup no longer goes under the Windows taskbar**; it fits the space above it.
 - **The Windows-style Dock's music player no longer covers the apps** beside it.
 - **Lens Browser's tab count matches the list** in the side panel.
+- **Uninstalling asks Lens to quit first.** The uninstaller used to end Lens by force; now Lens
+  quits by itself and is only ended if it doesn't.
+- **"Delete the application data" leaves nothing behind.** It now also removes Lens's helper
+  folder in Local AppData, its temporary files, the tools it downloaded and its registry key.
+- **Removing the .msi install gives Windows back.** It used to leave the taskbar, Start with
+  Windows and the right-click entries as Lens had them.
 
 ## [0.7.2] - 2026-12-11
 

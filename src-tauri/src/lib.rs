@@ -47,6 +47,7 @@ mod win_mcp;
 mod win_search;
 mod win_system_modules;
 mod win_uninstall;
+mod full_uninstall;
 mod win_wallpaper;
 mod wallpapers;
 mod win_workspaces;
@@ -193,6 +194,10 @@ pub fn run() {
     // `lens-ui.exe --cli browse read`: the command line for agents (agent_cli.rs). Never the shell.
     if agent_cli::is_cli_invocation() {
         std::process::exit(agent_cli::run());
+    }
+    // Start menu / install folder "Uninstall Lens completely" (`--uninstall-completely`).
+    if let Some(code) = full_uninstall::early_exit_code() {
+        std::process::exit(code);
     }
     // The installer (`--show-taskbar`, `--remove-changes`): give Windows back, then exit.
     if let Some(code) = win_uninstall::early_exit_code() {
@@ -886,6 +891,7 @@ pub fn run() {
             commands::backup::import_backup_cmd,
             commands::backup::latest_auto_backup_cmd,
             commands::backup::remove_all_lens_changes_cmd,
+            commands::backup::uninstall_lens_completely_cmd,
             commands::apps::apps_desktop_icon_get,
             commands::apps::apps_desktop_icon_set,
             commands::backup::changes_manifest_cmd,
