@@ -115,6 +115,7 @@ export const TopBarSurface: React.FC = () => {
   }, [searchOpen]);
 
   // With Lens Music on, its mini player replaces the older media controls (docs/MUSIC.md §3).
+  const showTopSearch = config?.topBar?.showSearch !== false;
   const showTopMedia = (config?.topBar?.showMediaControls ?? true) && musicMini === "hidden";
 
   // The media thread pushes each change (lens://media-now); a slow ask is only the safety net.
@@ -333,6 +334,8 @@ export const TopBarSurface: React.FC = () => {
         <LowSpacePill />
         {/* "Restart to update" (only while a Lens update is available or ready; docs/RELEASING.md). */}
         <UpdatePill />
+        {/* The search pill; Settings › Dock & Bar › Top Bar › Search can leave it off (Alt+Space still searches). */}
+        {showTopSearch && (
         <div
           className={`topbar-search-well ${searchOpen ? "is-open" : ""}`}
           data-opens="palette"
@@ -396,6 +399,7 @@ export const TopBarSurface: React.FC = () => {
             </button>
           )}
         </div>
+        )}
 
         {config?.tester?.enabled && (
           <TesterBadge onClick={() => invoke("toggle_surface", { label: "testerhub" }).catch(oops("open Tester Hub"))} />

@@ -193,6 +193,9 @@ export interface TopBarConfig {
   pointerHalo?: boolean;
   /** The ^ key that peeks the Windows tray for a few seconds. Missing = off. */
   showTrayKey?: boolean;
+  /** The search pill at the right of the bar. Missing = on. Alt+Space and the Dock's search key
+   *  still open search when it's off. */
+  showSearch?: boolean;
   /** Retired with the old Dashboard window (Home lives in Lens Browser's new tab); ignored. */
   homeFullScreen?: boolean;
   /** Retired: the orb always opens Lens Browser; ignored. */

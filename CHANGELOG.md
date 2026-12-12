@@ -14,6 +14,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Lens Browser data and logs. It asks first and can keep a backup of your settings in Documents.
 
 ### Changed
+- **The Top Bar's search pill is optional.** Turn it off in Settings › Dock & Bar › Top Bar ›
+  Search for a cleaner bar. It's on unless you turn it off, and Alt+Space and the Dock's search key
+  still search either way.
 - **Lens uses less memory: its pages share one engine.** Lens's own windows (Dock, Top Bar,
   Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
   Settings › Windows & Keys › "Lens pages share one engine"; Safe Mode turns it off too.

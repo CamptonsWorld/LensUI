@@ -6110,6 +6110,12 @@ export interface TopBarConfig {
    */
   showTrayKey: boolean;
   /**
+   * The search pill at the right of the Top Bar. ON by default; off leaves the bar without it
+   * (2026-12-12). Way back: this switch in Settings › Dock & Bar › Top Bar; search itself is
+   * still Alt+Space and the Dock's search key. A missing field reads as on (struct default).
+   */
+  showSearch: boolean;
+  /**
    * Retired with the old Dashboard window (2026-12-06): Home lives in Lens Browser's new tab.
    * Kept, and ignored, so older config files still load.
    */

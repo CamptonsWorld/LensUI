@@ -89,7 +89,7 @@
     "Testing": 1,
     "Theme": 16,
     "Theme schedule": 1,
-    "Top bar": 14,
+    "Top bar": 15,
     "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 285,
+  "count": 286,
   "entries": [
     {
       "capability": "change_settings",
@@ -4031,6 +4031,21 @@
       "example": "{\"args\":{\"changes\":{\"topBar.showMediaControls\":false}},\"tool\":\"lens_set\"}",
       "label": "Show media controls",
       "path": "topBar.showMediaControls",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": true,
+      "description": "The search pill at the right of the top bar. On by default; with it off, search is still Alt+Space and the Dock's search key.",
+      "example": "{\"args\":{\"changes\":{\"topBar.showSearch\":false}},\"tool\":\"lens_set\"}",
+      "label": "Search on the top bar",
+      "path": "topBar.showSearch",
       "reversible": true,
       "risk": "low",
       "schema": {

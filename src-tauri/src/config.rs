@@ -447,6 +447,10 @@ pub struct TopBarConfig {
     /// Top Bar, and Quick Settings › "System tray" › Show, which peeks the tray without it.
     #[serde(default)]
     pub show_tray_key: bool,
+    /// The search pill at the right of the Top Bar. ON by default; off leaves the bar without it
+    /// (2026-12-12). Way back: this switch in Settings › Dock & Bar › Top Bar; search itself is
+    /// still Alt+Space and the Dock's search key. A missing field reads as on (struct default).
+    pub show_search: bool,
     /// Retired with the old Dashboard window (2026-12-06): Home lives in Lens Browser's new tab.
     /// Kept, and ignored, so older config files still load.
     pub home_full_screen: bool,
@@ -476,6 +480,7 @@ impl Default for TopBarConfig {
             show_media_controls: true,
             pointer_halo: true,
             show_tray_key: false,
+            show_search: true,
             home_full_screen: false,
             orb_opens_home: false,
             bar_color: String::new(),
