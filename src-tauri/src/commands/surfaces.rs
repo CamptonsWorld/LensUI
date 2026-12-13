@@ -113,6 +113,8 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
         "widgets" => place_widgets_on_invoker(app),
         _ => crate::app::invoker::carry_to_invoker(app, label),
     }
+    // Lens's app windows (Lens Apps, Cleaner, Studio, Arcade) open clear of the Top Bar and Dock.
+    crate::app::open_place::keep_clear(app, label);
     if let Some(win) = app.get_webview_window(label) {
         #[cfg(windows)]
         disable_dwm_transitions(&win);
@@ -426,10 +428,71 @@ pub(crate) fn sync_topbar_search_cmd(app: AppHandle, state: State<AppState>, que
             crate::app::place::place_window(&win, x, y, pal_w, pal_h);
         }
         glide_show_surface(&app, "palette", false);
+        // The query is typed in the bar, so the bar takes the keyboard (0.7.3 clean-PC check: a
+        // click opened Search, but typing went nowhere).
+        if let Some(tb) = app.get_webview_window("topbar") {
+            let _ = tb.set_focus();
+            crate::app::renderer::focus_page(&tb);
+        }
         let _ = app.emit("lens://topbar-search-open", true);
         let _ = app.emit("lens://palette-anchor", "top-right");
     }
     let _ = app.emit("lens://palette-query", &query);
+}
+
+/// Where Alt+Space (and the tray's and a hot corner's Search) sends you. Search is typed in the
+/// Top Bar's pill or in the Dock's own search: with the pill off (the default since 0.7.3) the key
+/// opens the Dock's search (0.7.3 clean-PC check: it showed the results panel with no field to
+/// type in). Pressed again while search is open, it closes it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SearchKey {
+    Close,
+    TopBar,
+    Dock,
+    Launcher,
+}
+
+pub(crate) fn search_key_goes(palette_open: bool, bar_has_search: bool, dock: bool) -> SearchKey {
+    if palette_open {
+        SearchKey::Close
+    } else if bar_has_search {
+        SearchKey::TopBar
+    } else if dock {
+        SearchKey::Dock
+    } else {
+        SearchKey::Launcher
+    }
+}
+
+pub(crate) fn search_key(app: AppHandle) {
+    let cfg = crate::config::snapshot();
+    let palette_open = app
+        .get_webview_window("palette")
+        .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
+        .unwrap_or(false);
+    let dock = app.get_webview_window("dock");
+    match search_key_goes(palette_open, cfg.top_bar.enabled && cfg.top_bar.show_search, dock.is_some()) {
+        SearchKey::Close => hide_surface(app.clone(), app.state::<AppState>(), "palette".into()),
+        SearchKey::TopBar => sync_topbar_search_cmd(app.clone(), app.state::<AppState>(), String::new(), true),
+        SearchKey::Dock => {
+            let Some(dock) = dock else { return };
+            // The Dock takes the keyboard first, and is held shown before its page opens search,
+            // so the watcher neither hides it nor closes the search as a menu nobody points at.
+            crate::app::place::set_click_through(&dock, false);
+            let _ = dock.set_focus();
+            crate::app::watcher::search_opened_by_key(true);
+            *app.state::<AppState>().dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = true;
+            crate::app::watcher::nudge();
+            let _ = app.emit_to("dock", "lens://dock-search-key", ());
+        }
+        SearchKey::Launcher => toggle_surface(app, "launcher".into()),
+    }
+}
+
+/// Search from a button in a page (Lens Magic's quick actions): the same as Alt+Space.
+#[tauri::command]
+pub(crate) fn open_search_cmd(app: AppHandle) {
+    search_key(app);
 }
 
 #[tauri::command]
@@ -996,14 +1059,15 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
         .or_else(|| win.current_monitor().ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(mon) = mon else { return };
-    // The first-run setup is the whole screen (app::first_setup): nothing of Lens is on screen yet
-    // and the taskbar is Windows' own, so it covers that too. Otherwise the work area.
-    let (pos, size) = if label == "setup" && crate::app::first_setup::holding() {
-        (*mon.position(), *mon.size())
-    } else {
-        let work = mon.work_area();
-        (work.position, work.size)
-    };
+    // The first-run setup (app::first_setup) is the whole screen, taskbar included: it sits above
+    // the Windows taskbar while it is up, so nothing of Windows shows round it and nothing on
+    // Windows changes. Sized to the whole screen without that, the always-on-top taskbar hid the
+    // bottom of every page (Next, Back; 0.7.2 real-PC check). Every other setup: the work area,
+    // so Lens's own Dock stays usable beside it.
+    let cover = label == "setup" && crate::app::first_setup::holding();
+    let work = mon.work_area();
+    let (pos, size) = setup_rect(*mon.position(), *mon.size(), work.position, work.size, cover);
+    let _ = win.set_always_on_top(cover);
     let _ = win.set_size(PhysicalSize::new(size.width, size.height));
     // The page, not the window, fills the work area. A resizable Lens window keeps Windows'
     // invisible 8 px resize border round its page (app/frame_guard.rs), so the window itself goes
@@ -1011,6 +1075,23 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
     // wallpaper showed down the left (Campton, 2026-12-09).
     let (dx, dy) = page_offset(&win);
     let _ = win.set_position(PhysicalPosition::new(pos.x - dx, pos.y - dy));
+}
+
+/// Pure: where setup goes on a display. `cover` (the first-run setup, kept above the taskbar):
+/// the whole display. Otherwise its work area, so nothing that stays on top of other windows
+/// (Lens's Dock) covers its pages; the whole display only when Windows reports no work area.
+pub(crate) fn setup_rect(
+    mon_pos: PhysicalPosition<i32>,
+    mon_size: PhysicalSize<u32>,
+    work_pos: PhysicalPosition<i32>,
+    work_size: PhysicalSize<u32>,
+    cover: bool,
+) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+    if cover || work_size.width == 0 || work_size.height == 0 {
+        (mon_pos, mon_size)
+    } else {
+        (work_pos, work_size)
+    }
 }
 
 /// How far the page's top-left sits inside the window's (the left and top border), in physical px.
@@ -1064,6 +1145,28 @@ pub(crate) fn peek_native_taskbar_cmd(seconds: u64) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod search_key_tests {
+    use super::*;
+
+    #[test]
+    fn alt_space_opens_a_search_you_can_type_in() {
+        // The pill is off by default: the Dock's search, which has its own field.
+        assert_eq!(search_key_goes(false, false, true), SearchKey::Dock);
+        assert_eq!(search_key_goes(false, true, true), SearchKey::TopBar);
+        assert_eq!(search_key_goes(true, false, true), SearchKey::Close, "a second press closes it");
+        assert_eq!(search_key_goes(false, false, false), SearchKey::Launcher, "no Dock: the launcher's field");
+        // Every way in uses it, never the bare results panel.
+        let setup = include_str!("../app/setup.rs").replace("\r\n", "\n");
+        let key = &setup[setup.find("on_shortcut(palette_shortcut").unwrap()..];
+        assert!(key[..key.find("});").unwrap()].contains("search_key(h_pal.clone())"));
+        let tray = include_str!("../app/tray.rs");
+        assert!(tray.contains("\"open_palette\" => crate::commands::surfaces::search_key(app.clone())"));
+        let shell = include_str!("shell.rs");
+        assert!(shell.contains("\"palette\" => crate::commands::surfaces::search_key(app.clone())"));
+    }
 }
 
 #[cfg(test)]
@@ -1135,5 +1238,25 @@ mod setup_fit_tests {
         assert_eq!(border_offset((10, 10), (10, 10)), (0, 0), "no border");
         assert_eq!(border_offset((10, 10), (5, 5)), (0, 0), "never negative");
         assert_eq!(border_offset((0, 0), (500, 500)), (32, 32), "an odd reading stays small");
+    }
+
+    #[test]
+    fn setup_fits_the_work_area_and_the_first_run_covers_the_screen() {
+        use super::setup_rect;
+        use tauri::{PhysicalPosition as P, PhysicalSize as S};
+        let (pos, size) = setup_rect(P::new(0, 0), S::new(2560, 1600), P::new(0, 0), S::new(2560, 1516), false);
+        assert_eq!((pos, size), (P::new(0, 0), S::new(2560, 1516)));
+        let (pos, size) = setup_rect(P::new(-1920, 0), S::new(1920, 1080), P::new(-1920, 0), S::new(1920, 1040), false);
+        assert_eq!((pos, size), (P::new(-1920, 0), S::new(1920, 1040)), "another display");
+        let (_, size) = setup_rect(P::new(0, 0), S::new(1920, 1080), P::new(0, 0), S::new(0, 0), false);
+        assert_eq!(size, S::new(1920, 1080), "no work area reported: the whole display");
+        // The first run: the whole screen, taskbar included (clean-PC check, 0.7.3).
+        let (pos, size) = setup_rect(P::new(0, 0), S::new(1280, 720), P::new(0, 0), S::new(1280, 672), true);
+        assert_eq!((pos, size), (P::new(0, 0), S::new(1280, 720)));
+        // The rule itself: covering the screen goes with staying above the taskbar, or the
+        // always-on-top taskbar hides Next and Back again (0.7.2 real-PC check).
+        let src = include_str!("surfaces.rs");
+        let fit = &src[src.find("fn fit_setup_to_screen").unwrap()..src.find("pub(crate) fn setup_rect").unwrap()];
+        assert!(fit.contains("set_always_on_top(cover)"), "a covering setup stays above the taskbar");
     }
 }

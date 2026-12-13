@@ -46,7 +46,7 @@ const DEFAULT: MusicConfig = {
   spotifyOfferDone: false,
   spotifyOverlay: false,
   catalog: false,
-  lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true,
+  lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true, liveVisual: true,
 };
 
 const Toggle: React.FC<{ on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }> = ({ on, label, onChange, disabled }) => (

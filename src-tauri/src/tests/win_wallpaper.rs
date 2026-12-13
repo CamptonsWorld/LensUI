@@ -156,3 +156,53 @@ fn other_screens_labels_give_their_screen_origin() {
     assert_eq!(screen_origin_of_label("wallpaper"), None);
     assert_eq!(screen_origin_of_label("wallpaper-x_1"), None);
 }
+
+#[test]
+fn the_backdrop_rests_when_locked_or_idle_and_only_when_on() {
+    let mut p = WallpaperSettings::default();
+    assert_eq!(pause_reason_at_rest(&p, false, false, false, true, true), None, "off: nothing to rest");
+    p.enabled = true;
+    p.pause_when_covered = true;
+    assert_eq!(pause_reason_at_rest(&p, false, false, false, true, false), Some("locked"));
+    assert_eq!(pause_reason_at_rest(&p, false, false, false, false, true), Some("idle"));
+    // Locked wins over everything; covered over idle; idle over battery.
+    assert_eq!(pause_reason_at_rest(&p, true, true, true, true, true), Some("locked"));
+    assert_eq!(pause_reason_at_rest(&p, true, false, false, false, true), Some("covered"));
+    p.pause_on_battery = true;
+    assert_eq!(pause_reason_at_rest(&p, false, true, false, false, true), Some("idle"));
+    // Locked still rests it with "Pause when covered" off.
+    p.pause_when_covered = false;
+    assert_eq!(pause_reason_at_rest(&p, true, false, false, true, false), Some("locked"));
+    assert_eq!(pause_reason_at_rest(&p, true, false, false, false, false), None);
+    // Nothing at rest: same as before.
+    assert_eq!(pause_reason_at_rest(&p, false, false, false, false, false), pause_reason_with_saver(&p, false, false, false));
+}
+
+#[test]
+fn coverage_counts_windows_side_by_side_once() {
+    let screen = Rect { left: 0, top: 0, right: 1920, bottom: 1080 };
+    assert_eq!(coverage(screen, &[]), 0.0);
+    assert_eq!(coverage(screen, &[screen]), 1.0);
+    let left = Rect { left: 0, top: 0, right: 960, bottom: 1080 };
+    let right = Rect { left: 960, top: 0, right: 1920, bottom: 1080 };
+    assert!((coverage(screen, &[left]) - 0.5).abs() < 0.01);
+    assert_eq!(coverage(screen, &[left, right]), 1.0, "two halves cover the screen");
+    assert!((coverage(screen, &[left, left]) - 0.5).abs() < 0.01, "overlap counts once");
+    // A window a little short of the edges still counts as covering (95% rule).
+    let nearly = Rect { left: 20, top: 0, right: 1900, bottom: 1060 };
+    assert!(coverage(screen, &[nearly]) >= COVERED_SHARE);
+    // A window on another screen covers none of this one.
+    let other = Rect { left: 1920, top: 0, right: 3840, bottom: 1080 };
+    assert_eq!(coverage(screen, &[other]), 0.0);
+    // Screens left of or above the main one have negative coordinates.
+    let west = Rect { left: -2560, top: -517, right: 0, bottom: 923 };
+    assert_eq!(coverage(west, &[west]), 1.0);
+    assert_eq!(coverage(Rect { left: 0, top: 0, right: 0, bottom: 0 }, &[screen]), 0.0);
+}
+
+#[test]
+fn the_tier_caps_the_frame_rate_and_never_raises_it() {
+    assert_eq!(capped_fps(60, None), 60);
+    assert_eq!(capped_fps(60, Some(15)), 15);
+    assert_eq!(capped_fps(10, Some(15)), 10);
+}

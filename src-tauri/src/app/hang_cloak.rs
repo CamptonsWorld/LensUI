@@ -5,23 +5,33 @@
 //! Top Bar, the caption buttons and the desktop widgets on screen, frozen, over other apps. The
 //! guardian brings the taskbar back after 6 s but cannot move another process's windows: a show
 //! or hide is a message to the frozen thread. This thread is not the main thread. It reads the
-//! main-thread watch (`mainwatch`, a ping every half second) and, after [`CLOAK_AFTER`] without
+//! main-thread watch (`mainwatch`, a ping every half second) and, after [`CLOAK_AFTER`] (12 s in
+//! the first 90 s, while start-up pages are built) without
 //! an answer, cloaks every visible Lens top-level window (`DwmSetWindowAttribute(DWMWA_CLOAK)`,
 //! a call to the compositor, not to the window, and allowed for this process's own windows).
 //! When the main thread answers again the same windows are uncloaked. Nothing is sent to the
 //! frozen thread.
 //!
-//! `LENS_TEST_FREEZE_UI_SECS=<n>` (tests only, read in any build but set by nobody else): 30 s
+//! `LENS_TEST_FREEZE_UI_SECS=<n>` (tests only, read in any build but set by nobody else): 100 s
 //! after start the main thread is held for n seconds, once.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-/// How long the main thread may go without answering before Lens's windows are cloaked.
-pub(crate) const CLOAK_AFTER: Duration = Duration::from_secs(3);
+/// How long the main thread may go without answering before Lens's windows are cloaked. Was 3 s:
+/// on CAMPTOP (2026-12-12 logs, 23 starts) most freezes were 2.5 to 5.6 s, nearly all while the
+/// start-up pages were being built, and each one made the Dock, Top Bar and Settings vanish and
+/// come back a second later, which reads as the Dock flashing and breaking. A short freeze now
+/// leaves them where they are; a real hang still gets them out of the way.
+pub(crate) const CLOAK_AFTER: Duration = Duration::from_secs(6);
+/// The same, while Lens is starting (WebView2 builds its pages on the main thread then).
+pub(crate) const CLOAK_AFTER_STARTING: Duration = Duration::from_secs(12);
+/// How long "starting" lasts for the rule above.
+pub(crate) const STARTING_FOR: Duration = Duration::from_secs(90);
 const CHECK_EVERY: Duration = Duration::from_millis(250);
 pub(crate) const TEST_FREEZE_ENV: &str = "LENS_TEST_FREEZE_UI_SECS";
-const TEST_FREEZE_AFTER: Duration = Duration::from_secs(30);
+// After the start-up window (STARTING_FOR), so the test sees the everyday rule.
+const TEST_FREEZE_AFTER: Duration = Duration::from_secs(100);
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 static CLOAKED: AtomicBool = AtomicBool::new(false);
@@ -34,10 +44,12 @@ pub(crate) enum Step {
     Uncloak,
 }
 
-/// Pure: `stalled`: how long the main thread has not answered (None: it answers).
-pub(crate) fn step(stalled: Option<Duration>, cloaked: bool, quitting: bool) -> Step {
+/// Pure: `stalled`: how long the main thread has not answered (None: it answers); `up`: how long
+/// Lens has been running.
+pub(crate) fn step(stalled: Option<Duration>, cloaked: bool, quitting: bool, up: Duration) -> Step {
+    let after = if up < STARTING_FOR { CLOAK_AFTER_STARTING } else { CLOAK_AFTER };
     match (stalled, cloaked) {
-        (Some(d), false) if d >= CLOAK_AFTER && !quitting => Step::Cloak,
+        (Some(d), false) if d >= after && !quitting => Step::Cloak,
         (None, true) => Step::Uncloak,
         _ => Step::Nothing,
     }
@@ -125,11 +137,12 @@ pub(crate) fn start(app: &tauri::AppHandle) {
     #[cfg(windows)]
     {
         let _ = std::thread::Builder::new().name("lens-hang-cloak".into()).spawn(|| {
+            let born = std::time::Instant::now();
             let mut cloaked_windows: Vec<isize> = Vec::new();
             loop {
                 std::thread::sleep(CHECK_EVERY);
                 let quitting = crate::commands::power::quitting();
-                match step(crate::app::mainwatch::stalled_for(), cloaked(), quitting) {
+                match step(crate::app::mainwatch::stalled_for(), cloaked(), quitting, born.elapsed()) {
                     Step::Cloak => {
                         cloaked_windows = win::own_visible_windows().into_iter().filter(|h| win::set_cloak(*h, true)).collect();
                         CLOAKED.store(true, Ordering::SeqCst);
@@ -167,13 +180,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn windows_step_aside_after_three_seconds_and_come_back() {
-        assert_eq!(step(None, false, false), Step::Nothing);
-        assert_eq!(step(Some(Duration::from_millis(2999)), false, false), Step::Nothing);
-        assert_eq!(step(Some(CLOAK_AFTER), false, false), Step::Cloak);
-        assert_eq!(step(Some(Duration::from_secs(9)), true, false), Step::Nothing, "once per freeze");
-        assert_eq!(step(None, true, false), Step::Uncloak);
-        assert_eq!(step(Some(Duration::from_secs(9)), false, true), Step::Nothing, "Quit hides them itself");
+    fn windows_step_aside_after_a_real_hang_and_come_back() {
+        let up = Duration::from_secs(600);
+        assert_eq!(step(None, false, false, up), Step::Nothing);
+        assert_eq!(step(Some(Duration::from_millis(5999)), false, false, up), Step::Nothing);
+        assert_eq!(step(Some(CLOAK_AFTER), false, false, up), Step::Cloak);
+        assert_eq!(step(Some(Duration::from_secs(9)), true, false, up), Step::Nothing, "once per freeze");
+        assert_eq!(step(None, true, false, up), Step::Uncloak);
+        assert_eq!(step(Some(Duration::from_secs(9)), false, true, up), Step::Nothing, "Quit hides them itself");
+    }
+
+    #[test]
+    fn the_short_freezes_seen_on_camptop_leave_the_dock_alone() {
+        // CAMPTOP, 2026-12-12: freezes of 2.5 to 5.6 s, mostly while start-up pages were built.
+        for ms in [2500, 3400, 4800, 5600] {
+            assert_eq!(step(Some(Duration::from_millis(ms)), false, false, Duration::from_secs(600)), Step::Nothing, "{ms} ms");
+            assert_eq!(step(Some(Duration::from_millis(ms)), false, false, Duration::from_secs(10)), Step::Nothing, "{ms} ms while starting");
+        }
+        assert_eq!(step(Some(Duration::from_secs(8)), false, false, Duration::from_secs(10)), Step::Nothing, "still starting");
+        assert_eq!(step(Some(CLOAK_AFTER_STARTING), false, false, Duration::from_secs(10)), Step::Cloak, "a real hang at start");
     }
 
     #[test]

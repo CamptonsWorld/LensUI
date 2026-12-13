@@ -3,6 +3,7 @@
 //! `presencebar` banner for outside drivers, capture exclusion, environment checks (fullscreen,
 //! lock screen / secure desktop, reduced motion), the orb hit-test poller and the pause hotkey.
 
+use crate::app::page_share::LensArgs;
 use crate::app::fastwin::FastWin as _;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
@@ -124,6 +125,7 @@ fn ensure(app: &AppHandle, label: &str, surface: &str, click_through: bool) -> O
         return Some(w);
     }
     let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?surface={surface}").into()))
+        .lens_args()
         .title("Lens at work")
         .decorations(false)
         .transparent(true)

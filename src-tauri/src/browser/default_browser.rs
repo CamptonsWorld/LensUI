@@ -156,6 +156,10 @@ pub fn early_open_url(args: &[String]) -> Option<i32> {
 /// once it is up (None).
 pub fn early_open_browser() -> Option<i32> {
     let req = serde_json::json!({ "v": 1, "action": "browser_open" });
+    // This process was started by a click (Start menu, desktop), so Windows lets it bring a
+    // window to the front; the running Lens, in the background, may not. Hand that right over,
+    // or Lens Browser can open behind the window in front.
+    allow_lens_to_front();
     match crate::bridge::ipc::send(crate::bridge::protocol::Origin::Cli, &req) {
         Ok(r) if r.get("ok").and_then(serde_json::Value::as_bool) == Some(true) => Some(0),
         Ok(r) => {
@@ -177,6 +181,23 @@ pub fn early_open_browser() -> Option<i32> {
         }
     }
 }
+
+/// Lets the running Lens (the bridge's process) bring its window to the front for this click.
+#[cfg(windows)]
+fn allow_lens_to_front() {
+    #[link(name = "user32")]
+    extern "system" {
+        fn AllowSetForegroundWindow(process_id: u32) -> i32;
+    }
+    if let Some(pid) = crate::bridge::ipc::endpoint_pid() {
+        // SAFETY: a plain Win32 call with a process id; a stale id only makes it fail.
+        unsafe {
+            AllowSetForegroundWindow(pid);
+        }
+    }
+}
+#[cfg(not(windows))]
+fn allow_lens_to_front() {}
 
 /// The link this process was started for, once (see `early_open_url`); "" when it was started
 /// just to open Lens Browser (`early_open_browser`).

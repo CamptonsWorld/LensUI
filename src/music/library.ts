@@ -127,3 +127,45 @@ export function togglePin(pins: Pin[], p: Pin): Pin[] {
   }
   return next;
 }
+
+// ---- Home (12-12, ORION: "improved home menu too whatever you suggest"; docs/plans/lens-music-live.md §3).
+
+/** A quick tile at the top of Home. */
+export type HomeTile =
+  | { kind: "liked"; key: string }
+  | { kind: "playlist"; key: string; id: string }
+  | { kind: "album"; key: string; album: string; artist: string }
+  | { kind: "artist"; key: string; name: string };
+
+/** Up to `max` quick tiles: Liked songs, then pins, then playlists with songs (three at most),
+ *  then the most recent albums. Nothing shows twice. */
+export function homeTiles(o: { liked: number; pins: Pin[]; playlists: { id: string; songs: unknown[] }[]; albums: LibAlbum[] }, max = 8): HomeTile[] {
+  const out: HomeTile[] = [];
+  const seen = new Set<string>();
+  const add = (t: HomeTile) => { if (out.length < max && !seen.has(t.key)) { seen.add(t.key); out.push(t); } };
+  if (o.liked > 0) add({ kind: "liked", key: "liked" });
+  for (const p of o.pins) add(p.kind === "artist" ? { kind: "artist", key: pinId(p), name: p.name } : { kind: "album", key: pinId(p), album: p.album, artist: p.artist });
+  for (const p of o.playlists.filter((x) => x.songs.length > 0).slice(0, 3)) add({ kind: "playlist", key: `pl:${p.id}`, id: p.id });
+  for (const a of o.albums) add({ kind: "album", key: `album:${a.key}`, album: a.album, artist: a.artist });
+  return out;
+}
+
+const HOUR = 3_600_000;
+
+/** Picked for you: the most played album you haven't played in the last hour (ties: the longer
+ *  ago); if every album played in the last hour, the most played one. Null with no albums. */
+export function pickedForYou(albums: LibAlbum[], nowMs = Date.now()): LibAlbum | null {
+  const rested = albums.filter((a) => a.lastMs > 0 && nowMs - a.lastMs >= HOUR).sort((a, b) => b.plays - a.plays || a.lastMs - b.lastMs);
+  return rested[0] ?? mostPlayed(albums, 1)[0] ?? null;
+}
+
+/** Rediscover: albums not played for three days, most played first. */
+export function rediscover(albums: LibAlbum[], nowMs = Date.now(), n = 8): LibAlbum[] {
+  return albums.filter((a) => a.lastMs > 0 && nowMs - a.lastMs >= 72 * HOUR).sort((a, b) => b.plays - a.plays || b.lastMs - a.lastMs).slice(0, n);
+}
+
+/** "Good morning" (5 to noon), "Good afternoon" (noon to 6 pm), "Good evening" otherwise. */
+export function greeting(d = new Date()): string {
+  const h = d.getHours();
+  return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening";
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { hidingDockClosesSettings, isMainDock, settingsHostedBy } from "../dock/settingsOwner";
+import { hidingDockClosesSettings, isMainDock, reconcileSettingsOpen, SETTINGS_OPENING_GRACE_MS, settingsHostedBy } from "../dock/settingsOwner";
 
 describe("which Dock Settings belongs to", () => {
   test("Settings opened from the main Dock belongs to the main Dock only", () => {
@@ -80,5 +80,20 @@ describe("jobs only the main Dock does", () => {
     expect(surface).toContain("useVoiceDock(dockVisible, mainDock)");
     const voice = readFileSync(new URL("../dock/voice/VoiceDock.tsx", import.meta.url), "utf8");
     expect(voice).toMatch(/if \(!owner\) return;\s*voiceSetDockUi\(visible\)/);
+  });
+});
+
+describe("the gear while Settings is still on its way (first open)", () => {
+  test("a pending press keeps the gear lit through the slow check", () => {
+    // Settings is built on first use: for a few seconds its window isn't there yet.
+    expect(reconcileSettingsOpen(false, true, 0)).toBeNull();
+    expect(reconcileSettingsOpen(false, true, 3000)).toBeNull();
+    expect(reconcileSettingsOpen(false, true, SETTINGS_OPENING_GRACE_MS - 1)).toBeNull();
+  });
+  test("a missed close is still repaired", () => {
+    expect(reconcileSettingsOpen(false, true, Infinity)).toBe(false);
+    expect(reconcileSettingsOpen(false, true, SETTINGS_OPENING_GRACE_MS)).toBe(false);
+    expect(reconcileSettingsOpen(true, false, Infinity)).toBe(true);
+    expect(reconcileSettingsOpen(true, true, 0)).toBeNull();
   });
 });

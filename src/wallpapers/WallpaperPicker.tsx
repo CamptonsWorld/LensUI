@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { closeStudio } from "../studio/closing";
 import { Clock, EyeOff, FolderOpen, Heart, Images, Layers, Palette, Play, Search, Shuffle, Sparkles, Tag, Trash2, X } from "lucide-react";
 import { ToastHost, toast } from "../ui";
 import { usePresence } from "../ui/motion";
@@ -345,6 +346,7 @@ export const WallpaperPicker: React.FC<{ windowControls?: React.ReactNode; onOpe
     if (e.key === "Escape") {
       if (panel) setPanel(null);
       else if (query) setQuery("");
+      else if (getCurrentWindow().label === "studio") closeStudio().catch(oops("close Lens Studio"));
       else getCurrentWindow().hide().catch(() => {});
       rootRef.current?.focus();
       e.preventDefault();

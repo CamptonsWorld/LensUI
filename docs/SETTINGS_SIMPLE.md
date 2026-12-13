@@ -21,7 +21,7 @@ B wins on friendliness: one obvious place to look, nothing covers the page, deep
 - **Card pages** (Appearance, Dock & Bar, Windows & Keys, AI & Command) open on visual cards. The whole original page sits below under **More options**, which reveals with a fade and slide (transform and opacity only). Nothing above it moves.
 - **Pages left as they are:** Music, Display, Sound (the mixer with its white fill bars), Network and Power are already essentials-only, so they show unchanged in Simple.
 - **Search** always searches everything. In Simple mode, results that are folded away or live under More options carry an **Advanced** tag. Opening one opens More options at that section.
-- **Default:** new users (setup not finished) start Simple; existing users keep Advanced so nothing disappears. A one-time chip ("New here? Simple shows the essentials." / "Too much? Try Simple") offers the other mode until one is picked.
+- **Default:** new users start Simple; existing users keep Advanced so nothing disappears. A first setup's Finish or Skip writes `"simple"` when no mode was picked (`markSeen`, src/setup/flow.ts): left empty, the mode read as Advanced the moment setup was done, so a new user's Settings opened on everything (0.7.2 real-PC check). A one-time chip ("New here? Simple shows the essentials." / "Too much? Try Simple") offers the other mode until one is picked.
 - **Stored** as `settingsMode` in config (`""` until chosen, then `"simple"` or `"advanced"`). It's in the control catalogue, so "Lens, show advanced settings" works.
 - **Reduced motion:** no slides, no pulses.
 

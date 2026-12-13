@@ -29,7 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, KillTimer, SendMessageTimeoutW, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
     SMTO_ABORTIFHUNG, SW_HIDE, WM_NCHITTEST, UpdateLayeredWindow, WindowFromPoint, CS_HREDRAW,
     CS_VREDRAW, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
-    EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
+    EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GA_ROOT, GWL_EXSTYLE,
     GW_HWNDPREV, GW_OWNER, HWND_MESSAGE, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MSG,
     OBJID_WINDOW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_NOACTIVATE,
@@ -216,7 +216,6 @@ const FADE_MS: u64 = 150;
 const FADE_STABLE_MS: u64 = 150;
 const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
-const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
 static SYNC_PENDING: AtomicBool = AtomicBool::new(false);
 /// Hovering the green (maximise) dot this long opens Windows' snap layouts (Win+Z), the way the
 /// native maximise button does on Windows 11.
@@ -2746,36 +2745,16 @@ pub fn start_caption_engine() {
 
         MANAGER_HWND.store(mgr_hwnd.0 as isize, Ordering::SeqCst);
 
-        let hook_sys = SetWinEventHook(
-            EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_MINIMIZEEND,
-            None,
-            Some(win_event_cb),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-        );
-        let hook_obj = SetWinEventHook(
-            EVENT_OBJECT_DESTROY,
-            EVENT_OBJECT_LOCATIONCHANGE,
-            None,
-            Some(win_event_cb),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-        );
-
-        // Windows moved to another virtual desktop (or cloaked by their app) hide at once.
-        let hook_cloak = SetWinEventHook(
-            EVENT_OBJECT_CLOAKED,
-            EVENT_OBJECT_UNCLOAKED,
-            None,
-            Some(win_event_cb),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-        );
-        let _ = EVENT_OBJECT_SHOW;
+        // Only the events the engine acts on (caption_track::HOOK_RANGES): the wide ranges this
+        // used took every menu, click, scroll, focus and state change in every app as a wake-up.
+        // Cloaked windows (moved to another virtual desktop, or by their app) hide at once.
+        let mut hooks: Vec<HWINEVENTHOOK> = Vec::new();
+        for (lo, hi) in track::HOOK_RANGES {
+            let hook = SetWinEventHook(lo, hi, None, Some(win_event_cb), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            if !hook.is_invalid() {
+                hooks.push(hook);
+            }
+        }
         // These hooks stay here rather than on the shared window-state thread (window_store.rs):
         // the overlays follow their windows frame by frame, and this thread has its own watchdog
         // (PR 97). Moving them is a separate step, measured on a PC first.
@@ -2801,14 +2780,8 @@ pub fn start_caption_engine() {
         }
         ENGINE_BEAT.store(0, Ordering::Relaxed);
 
-        if !hook_sys.is_invalid() {
-            let _ = UnhookWinEvent(hook_sys);
-        }
-        if !hook_obj.is_invalid() {
-            let _ = UnhookWinEvent(hook_obj);
-        }
-        if !hook_cloak.is_invalid() {
-            let _ = UnhookWinEvent(hook_cloak);
+        for hook in hooks {
+            let _ = UnhookWinEvent(hook);
         }
         clear_all_slots();
     });

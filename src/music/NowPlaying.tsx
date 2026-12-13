@@ -26,6 +26,7 @@ import { placeholderArt, samplePalette } from "./art";
 import { LensMusicMark } from "./LensMusicMark";
 import { LensLogo } from "../browser/LensLogo";
 import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
+import { LiveCover } from "./LiveCover";
 import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView, type ListCtx } from "./LibraryViews";
 import { albumKey, emptyAlbum, emptyArtist, findAlbum, findArtist, libNorm as norm, libraryAlbums, libraryArtists, librarySongs, loadPins, pinId, togglePin, type LibSong, type Pin } from "./library";
 import { SearchBox } from "./SearchBox";
@@ -130,7 +131,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const [liked, setLiked] = useState(false);
   const likes = useLikes();
   const songs = useMemo(() => librarySongs(history), [history]);
-  const nav: LibNav = { artist: (name) => (setPlId(null), setPage({ kind: "artist", name })), album: (album, artist) => (setPlId(null), setPage({ kind: "album", album, artist })) };
+  const nav: LibNav = { artist: (name) => (setPlId(null), setPage({ kind: "artist", name })), album: (album, artist) => (setPlId(null), setPage({ kind: "album", album, artist })), liked: () => setStageView("liked") };
   const openPlaylist = (id: string) => (setPage(null), setPlId(id));
   const onPin = (p: Pin) => setPins((cur) => togglePin(cur, p));
   // Back and forward through what the stage showed, like a browser: Alt+Left and Alt+Right, the
@@ -523,7 +524,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
             artistPage ? <ArtistPage key={`ar:${artistPage.name}`} artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} ctx={listCtx} {...catalogProps} />
               : albumPage ? <AlbumPage key={`al:${albumPage.album}`} album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} ctx={listCtx} {...catalogProps} />
               : <section className="lm-lib"><div className="lm-q-empty lm-lib-empty">Lens hasn't seen {page.kind === "artist" ? page.name : page.album} play on this PC yet.</div></section>
-          ) : <LibraryPage key={`lib:${view}`} view={view as LibraryView} songs={songs} likes={likes} nav={nav} ctx={listCtx} />
+          ) : <LibraryPage key={`lib:${view}`} view={view as LibraryView} songs={songs} likes={likes} nav={nav} ctx={listCtx} pins={pins} />
         ) : (<>
         <header className="lm-hero">
           <img className="lm-art" src={art} alt={`Artwork for ${now.title}`} />
@@ -595,7 +596,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
       {showQueue && mode !== "compact" && (
         <QueuePanel now={now} art={art} position={position} queue={queue} history={history} connected={caps.queue} likes={view === "history" ? likes : null}
           sleepOpen={sleepOpen} setSleepOpen={setSleepOpen}
-          lyrics={view === "lyrics" && !showLibrary ? null : lyrics} offset={totalOffset} canSeek={now.controls.seek} />
+          lyrics={view === "lyrics" && !showLibrary ? null : lyrics} offset={totalOffset} canSeek={now.controls.seek}
+          live={cfg?.liveVisual !== false} onSong={() => { setPage(null); setPlId(null); if (libView) setStageView("history"); }} />
       )}
       {titleBar}
     </div>
@@ -996,7 +998,9 @@ const QueuePanel: React.FC<{
   likes: LikedSong[] | null;
   /** The song's lyrics for the column's Lyrics tab (null while the stage itself shows them). */
   lyrics: LyricsResult | null; offset: number; canSeek: boolean;
-}> = ({ now, art, position, queue, history, connected, sleepOpen, setSleepOpen, likes, lyrics, offset, canSeek }) => {
+  /** Settings › Music › Live cover: Now playing as a big, moving cover (LiveCover.tsx). */
+  live?: boolean; onSong?: () => void;
+}> = ({ now, art, position, queue, history, connected, sleepOpen, setSleepOpen, likes, lyrics, offset, canSeek, live, onSong }) => {
   // The column's second tab: the lyrics beside whatever page the stage shows (ORION's reference, 12-09).
   const [tab, setTabRaw] = useState<"list" | "lyrics">(() => (localStorage.getItem(SIDE_TAB) === "lyrics" ? "lyrics" : "list"));
   const setTab = (t: "list" | "lyrics") => { setTabRaw(t); try { localStorage.setItem(SIDE_TAB, t); } catch { /* private mode: the tab just isn't kept */ } };
@@ -1025,6 +1029,9 @@ const QueuePanel: React.FC<{
         </span>
       </div>
       <div className="lm-q-head"><span className="lm-q-title">Now playing</span></div>
+      {live ? (
+        <LiveCover art={art} title={now.title} artist={now.artist} album={now.album} playing={now.status === "playing"} onOpen={onSong} />
+      ) : (
       <div className="lm-q-row is-now">
         <img className="lm-q-art" src={art} alt="" />
         <span className="lm-q-text">
@@ -1033,6 +1040,7 @@ const QueuePanel: React.FC<{
         </span>
         {now.status === "playing" && <Bars />}
       </div>
+      )}
 
       <div className="lm-q-head is-next">
         {hasLyrics ? (

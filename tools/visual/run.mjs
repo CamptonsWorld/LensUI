@@ -102,8 +102,9 @@ const STATES = [
   // purple bubble with a white sparkle.
   { id: "organise-magic", surface: "desktopfolder", steps: [".df-tab", ".dfo-organise", '.dfo-mode .lens-seg-btn:has-text("Advanced")', '.dfo-method[data-magic="true"]'], sizes: [[780, 600]] },
   { id: "overview", surface: "overview", sizes: [[1120, 700], [1366, 768]] },
-  { id: "command-mini", surface: "command", open: { layout: "mini" }, sizes: [[376, 456], [440, 520]] },
-  { id: "command-full", surface: "command", open: { layout: "full" }, sizes: [[1000, 640], [760, 560]] },
+  // Ask, as named: with Lens Magic off (the mock's default) Command would start in Do.
+  { id: "command-mini", surface: "command", open: { layout: "mini", mode: "ask" }, sizes: [[376, 456], [440, 520]] },
+  { id: "command-full", surface: "command", open: { layout: "full", mode: "ask" }, sizes: [[1000, 640], [760, 560]] },
   // Lens Browser: tab position and the five horizontal styles (src/browser/tabModes.ts), and the setup.
   ...["vertical", "curved", "joined", "compact", "dynamic", "merged"].map((m) => ({
     id: `browser-tabs-${m}`,

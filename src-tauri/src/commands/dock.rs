@@ -94,6 +94,9 @@ pub(crate) fn set_dock_search_expanded_cmd(app: AppHandle, state: State<AppState
         dismiss_other_surfaces(&app, "dock");
     }
     *state.dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = expanded;
+    if !expanded {
+        crate::app::watcher::search_opened_by_key(false);
+    }
     if let Some(dock) = app.get_webview_window("dock") {
         if expanded {
             crate::app::place::set_click_through(&dock, false);
@@ -112,7 +115,7 @@ pub(crate) fn set_dock_menu_open(state: State<AppState>, webview_window: tauri::
 
 #[tauri::command]
 pub(crate) async fn get_running_windows() -> Vec<RunningWindow> {
-    tauri::async_runtime::spawn_blocking(list_running_windows)
+    tauri::async_runtime::spawn_blocking(crate::win_windows::list_page_windows)
         .await
         .unwrap_or_default()
 }

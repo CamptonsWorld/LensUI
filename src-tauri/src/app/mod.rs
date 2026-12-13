@@ -17,6 +17,8 @@ pub(crate) mod signin_gate;
 pub(crate) mod single_shell;
 pub(crate) mod surface_state;
 pub(crate) mod suspend;
+pub(crate) mod page_share;
+pub(crate) mod perf_tier;
 pub(crate) mod topbar_hit;
 pub(crate) mod outside_click;
 pub(crate) mod desktop_folder;
@@ -29,6 +31,7 @@ pub(crate) mod fastwin;
 pub(crate) mod boot;
 pub(crate) mod start_ask;
 pub(crate) mod first_setup;
+pub(crate) mod open_place;
 
 use crate::*;
 

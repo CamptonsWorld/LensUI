@@ -629,7 +629,11 @@ export function Sidebar(props: Props) {
   const pinnedOpen = openPinned(m.pinned, s.activeTab, pinOpened).filter(match);
   // The icon rail keeps every pinned tab as a tile, unless they're hidden: then only open ones.
   const railPins = props.pinsHidden ? openPinned(m.pinned, s.activeTab, pinOpened) : m.pinned;
-  const tabCount = m.pinned.length + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
+  // The count is what the list holds: with pinned tabs up in the tab row, only the open ones list
+  // here, so a pinned page that is asleep up there no longer counts (0.7.2 real-PC check: the list
+  // showed 1 tab under "Tabs 2").
+  const listedPins = props.pinsInRow ? openPinned(m.pinned, s.activeTab, pinOpened).length : m.pinned.length;
+  const tabCount = listedPins + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
   // ---- Icons only: a narrow stack of tiles ----
   if (stack) {

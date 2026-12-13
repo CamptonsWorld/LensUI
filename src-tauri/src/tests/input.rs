@@ -193,3 +193,43 @@ fn a_maximised_window_is_not_fullscreen() {
     let zoomed = f.rfind("IsZoomed(fg).as_bool() {\n                return false;").expect("a maximised window returns false");
     assert!(zoomed < f.find("covers_monitor(").unwrap(), "the maximised check comes before the covers-the-monitor check");
 }
+
+#[test]
+fn a_controller_does_not_hold_off_the_keyboard_and_mouse_idle() {
+    // Hooks not both in, or never heard anything: Windows' number is all there is.
+    assert_eq!(person_idle_ms(4_000, None), 4_000);
+    // A controller keeps Windows' idle near 0; the hooks last heard the person 11 minutes ago.
+    assert_eq!(person_idle_ms(8, Some(660_000)), 660_000);
+    // Never shorter than Windows' own number.
+    assert_eq!(person_idle_ms(5_000, Some(1_000)), 5_000);
+}
+
+#[test]
+fn the_keyboard_hook_is_refreshed_once_per_quiet_spell() {
+    let mut k = KeySilence::default();
+    // A dropped hook (or a controller): three quiet looks, then one refresh.
+    assert!(!k.look(true, false));
+    assert!(!k.look(true, false));
+    assert!(k.look(true, false));
+    // A controller keeps it quiet forever: no refresh every 6 s after that.
+    for _ in 0..300 {
+        assert!(!k.look(true, false));
+    }
+    // The hooks hear the person again: the next quiet spell may refresh once more.
+    assert!(!k.look(false, true));
+    assert_eq!(k, KeySilence::default());
+    assert!(!k.look(true, false));
+    assert!(!k.look(true, false));
+    assert!(k.look(true, false));
+}
+
+#[test]
+fn a_look_without_quiet_input_starts_the_count_again() {
+    let mut k = KeySilence::default();
+    assert!(!k.look(true, false));
+    assert!(!k.look(true, false));
+    assert!(!k.look(false, false));
+    assert!(!k.look(true, false));
+    assert!(!k.look(true, false));
+    assert!(k.look(true, false), "three in a row again");
+}

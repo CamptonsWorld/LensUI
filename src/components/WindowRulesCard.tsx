@@ -422,7 +422,7 @@ const PerAppRulesCard: React.FC = () => {
   const loadRunning = useCallback(() => {
     invoke<RunningWindow[]>("get_running_windows")
       .then((wins) => {
-        const names = Array.from(new Set(wins.map((w) => processKey(w.processName)).filter(Boolean)));
+        const names = Array.from(new Set(wins.filter((w) => !w.lens).map((w) => processKey(w.processName)).filter(Boolean)));
         setRunning(names.sort());
       })
       .catch(() => {});

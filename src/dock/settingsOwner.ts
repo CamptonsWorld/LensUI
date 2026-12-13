@@ -36,3 +36,19 @@ export function settingsHostedBy(label: string, host: string, settingsOpen: bool
 export function hidingDockClosesSettings(label: string, host: string, wasVisible: boolean, nowVisible: boolean, settingsOpen: boolean, docked = true): boolean {
   return settingsHostedBy(label, host, settingsOpen) && docked && wasVisible && !nowVisible;
 }
+
+/** How long the gear stays lit after a press asked Settings to open, while its window is still on its way. */
+export const SETTINGS_OPENING_GRACE_MS = 8000;
+
+/**
+ * What the slow visibility check may do to the gear (`setSettingsOpen(vis)`), or null to leave it.
+ * Settings is built the first time it is used: the press lights the gear at once, but for a few
+ * seconds the window doesn't exist yet. The 3 s check used to see "not visible", put the gear out,
+ * then Settings arrived and lit it again: the gear flashed on every first open (ORION, 2026-12-12).
+ * `askedAgoMs`: since the press that asked for Settings (Infinity: none pending).
+ */
+export function reconcileSettingsOpen(shownNow: boolean, pageThinksOpen: boolean, askedAgoMs: number): boolean | null {
+  if (shownNow === pageThinksOpen) return null;
+  if (!shownNow && pageThinksOpen && askedAgoMs < SETTINGS_OPENING_GRACE_MS) return null;
+  return shownNow;
+}

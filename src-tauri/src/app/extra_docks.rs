@@ -275,6 +275,8 @@ pub(crate) struct DockState {
     steady: Steady,
     /// The last decision written to the log (one line per change, see `Decision`).
     logged: Option<Decision>,
+    /// The last pill this Dock's page reported that fit its window, and when (`pill_or_recent`).
+    last_pill: Option<((i32, i32, i32, i32), Instant)>,
 }
 
 impl Default for DockState {
@@ -289,6 +291,7 @@ impl Default for DockState {
             pointer_seen: None,
             restated_at: Instant::now(),
             steady: Steady::default(),
+            last_pill: None,
             logged: None,
         }
     }
@@ -315,6 +318,46 @@ pub(crate) fn usable_pill(pill: (i32, i32, i32, i32), win_css: (f64, f64)) -> Op
         && (x + w) as f64 <= win_css.0 + slack
         && (y + h) as f64 <= win_css.1 + slack;
     fits.then_some(pill)
+}
+
+/// How long a Dock keeps using its last good pill while its page's report is missing or does not
+/// fit (a reveal slide, a window resize for a flyout).
+pub(crate) const PILL_HOLD_MS: u128 = 1500;
+
+/// Pure: the pill to steer by this pass. CAMPTOP's log (2026-12-12) showed the report drop out for
+/// one pass right after each reveal ("pill reported=false"); with no pill, the pointer on the Dock
+/// counted as away, the hide delay ran, and the Dock slid away under the pointer. The last good
+/// pill stands in for up to `PILL_HOLD_MS`.
+pub(crate) fn pill_or_recent(
+    fresh: Option<(i32, i32, i32, i32)>,
+    last: &mut Option<((i32, i32, i32, i32), Instant)>,
+    now: Instant,
+) -> Option<(i32, i32, i32, i32)> {
+    match fresh {
+        Some(p) => {
+            *last = Some((p, now));
+            Some(p)
+        }
+        None => last.filter(|(_, at)| now.duration_since(*at).as_millis() <= PILL_HOLD_MS).map(|(p, _)| p),
+    }
+}
+
+#[cfg(test)]
+mod pill_hold_tests {
+    use super::*;
+
+    #[test]
+    fn a_dropped_report_keeps_the_last_pill_for_a_moment_only() {
+        let t0 = Instant::now();
+        let mut last = None;
+        let p = (100, 700, 600, 60);
+        assert_eq!(pill_or_recent(None, &mut last, t0), None, "nothing reported yet");
+        assert_eq!(pill_or_recent(Some(p), &mut last, t0), Some(p));
+        assert_eq!(pill_or_recent(None, &mut last, t0 + Duration::from_millis(400)), Some(p), "the one-pass dropout after a reveal");
+        assert_eq!(pill_or_recent(None, &mut last, t0 + Duration::from_millis(1600)), None, "gone for real");
+        let q = (120, 700, 560, 60);
+        assert_eq!(pill_or_recent(Some(q), &mut last, t0 + Duration::from_millis(1700)), Some(q), "a new report wins at once");
+    }
 }
 
 /// The pill another display's Dock reported, when it fits the window that Dock is in now
@@ -605,8 +648,9 @@ pub(crate) fn tick(
         let win_css = win.fast_inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
         // The pill the page reported, if it fits the window as it is now: hover, "keep" and
         // clicks follow only this.
-        let pill = usable_pill(rep.pill, win_css);
-        let reported = pill.is_some();
+        let fresh = usable_pill(rep.pill, win_css);
+        let reported = fresh.is_some();
+        let pill = pill_or_recent(fresh, &mut st.last_pill, now);
         let zones = pill.map(|p| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), p, scale, monr));
         // Overlap is tested against that pill, or the estimate until there is one.
         let overlap_zone = match zones.as_ref() {

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import type { LensConfig } from "../types/lens";
 import { DESKTOP_LAYOUTS, activeLayout, applyLayout, layoutById, type DesktopLayout } from "../themes/layouts";
+import { undoEdit } from "../hooks/configPatch";
 
 /**
  * Desktop layout (docs/DESKTOP_LAYOUTS.md): where the Dock, the Top Bar, the clock and the window
@@ -10,11 +11,12 @@ import { DESKTOP_LAYOUTS, activeLayout, applyLayout, layoutById, type DesktopLay
  */
 export const LayoutPicker: React.FC<{ config: LensConfig; accent: string; updateConfig: (next: LensConfig) => void }> = ({ config, accent, updateConfig }) => {
   const active = activeLayout(config);
-  const [undo, setUndo] = useState<{ prev: LensConfig; label: string } | null>(null);
+  const [undo, setUndo] = useState<{ prev: LensConfig; next: LensConfig; label: string } | null>(null);
   const pick = (l: DesktopLayout) => {
     if (active === l.id) return;
-    setUndo({ prev: config, label: l.label });
-    updateConfig(applyLayout(config, l.id));
+    const next = applyLayout(config, l.id);
+    setUndo({ prev: config, next, label: l.label });
+    updateConfig(next);
   };
   return (
     <div className="cc-card" data-dock-section="layouts">
@@ -49,7 +51,7 @@ export const LayoutPicker: React.FC<{ config: LensConfig; accent: string; update
             type="button"
             className="cc-btn-ghost tux-small-btn"
             onClick={() => {
-              updateConfig(undo.prev);
+              updateConfig(undoEdit(config, undo.prev, undo.next));
               setUndo(null);
             }}
           >

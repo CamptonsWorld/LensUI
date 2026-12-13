@@ -42,6 +42,7 @@ pub fn sync(app: &AppHandle) {
 
 #[cfg(windows)]
 mod win {
+    use crate::app::page_share::LensArgs;
     use super::{place, should_show, wanted, LABEL};
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,6 +64,7 @@ mod win {
             return Some(w);
         }
         let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?surface=lyricsline".into()))
+            .lens_args()
             .title("Lens lyrics")
             .decorations(false)
             .transparent(true)

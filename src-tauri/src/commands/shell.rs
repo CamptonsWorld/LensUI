@@ -36,7 +36,7 @@ pub(crate) fn run_corner_action(app: &AppHandle, action: &str) {
     match action {
         "overview" => toggle_surface(app.clone(), "overview".into()),
         "launcher" => toggle_surface(app.clone(), "launcher".into()),
-        "palette" => toggle_surface(app.clone(), "palette".into()),
+        "palette" => crate::commands::surfaces::search_key(app.clone()),
         "widgets" => toggle_surface(app.clone(), "widgets".into()),
         "quick-settings" | "notifications" => {
             let tab = if action == "quick-settings" { "quick" } else { "notifications" };

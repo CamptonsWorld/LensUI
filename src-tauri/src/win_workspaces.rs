@@ -372,6 +372,27 @@ pub fn read_virtual_desktops() -> Option<VdInfo> {
     None
 }
 
+/// Windows writes its list of desktops only once a second desktop has been made: a fresh PC has
+/// none, which is one desktop, not a failure to read (0.7.3 clean-PC check).
+#[cfg(windows)]
+fn windows_has_one_desktop() -> bool {
+    reg::read_hkcu(VD_KEY, "VirtualDesktopIDs").is_none()
+}
+
+#[cfg(not(windows))]
+fn windows_has_one_desktop() -> bool {
+    true
+}
+
+/// Pure: the Desktop page's note while Lens keeps its own window groups in "auto" mode.
+pub(crate) fn groups_note(one_desktop: bool) -> &'static str {
+    if one_desktop {
+        "Windows has one desktop, so Lens keeps its own window groups. Add a Windows desktop (Windows key + Ctrl + D) to switch between those instead."
+    } else {
+        "Windows virtual desktops could not be read, so Lens is using its own window groups."
+    }
+}
+
 fn backend(cfg: &WorkspacesConfig) -> &'static str {
     match cfg.mode.as_str() {
         "groups" => "groups",
@@ -424,8 +445,7 @@ pub fn get_workspace_status() -> WorkspaceStatus {
     let note = if mode == "virtual-desktops" && has_rules {
         "Using Windows virtual desktops. Windows does not let other programs move an app between desktops, so \"opens on\" app rules apply only in Lens groups mode.".to_string()
     } else if mode == "groups" && cfg.mode != "groups" {
-        "Windows virtual desktops could not be read, so Lens is using its own window groups."
-            .to_string()
+        groups_note(windows_has_one_desktop()).to_string()
     } else {
         String::new()
     };

@@ -47,6 +47,7 @@ mod win_mcp;
 mod win_search;
 mod win_system_modules;
 mod win_uninstall;
+mod full_uninstall;
 mod win_wallpaper;
 mod wallpapers;
 mod win_workspaces;
@@ -160,8 +161,8 @@ use win_windhawk::{
     get_windhawk_status, launch_windhawk_installer, sync_lens_windhawk_mod, WindhawkStatus,
 };
 use win_windows::{
-    extract_icon_for_path, focus_window, launch_path, launch_path_advanced, list_running_windows,
-    window_action, RunningWindow,
+    extract_icon_for_path, focus_window, launch_path, launch_path_advanced, window_action,
+    RunningWindow,
 };
 
 // Commands and app helpers call each other by bare name (as they did when they all lived in
@@ -193,6 +194,10 @@ pub fn run() {
     // `lens-ui.exe --cli browse read`: the command line for agents (agent_cli.rs). Never the shell.
     if agent_cli::is_cli_invocation() {
         std::process::exit(agent_cli::run());
+    }
+    // Start menu / install folder "Uninstall Lens completely" (`--uninstall-completely`).
+    if let Some(code) = full_uninstall::early_exit_code() {
+        std::process::exit(code);
     }
     // The installer (`--show-taskbar`, `--remove-changes`): give Windows back, then exit.
     if let Some(code) = win_uninstall::early_exit_code() {
@@ -286,6 +291,20 @@ pub fn run() {
     }
 
     let initial_config = config::load_config_for_run();
+    // Lens's pages share renderer processes unless turned off (app/page_share.rs). Decided here,
+    // before the first window: every Lens webview must be built with the same arguments.
+    let mut context = tauri::generate_context!();
+    app::page_share::apply(
+        &mut context,
+        app::page_share::wanted(
+            initial_config.func.share_pages,
+            app::page_share::held_off(),
+            std::env::var(app::page_share::SEPARATE_ENV).ok().as_deref(),
+        ),
+    );
+    // Light, Balanced or Full for this run (app/perf_tier.rs): which pages are built at start
+    // and how hard the backdrop works.
+    app::perf_tier::init(&initial_config.func.perf_tier);
     // Shell Mode is retired (win_shell::SHELL_MODE_RETIRED). An override left behind by an older
     // Lens is removed at every start, Tester mode or not, before it can take over the next sign-in.
     if !running_as_shell && win_shell::get_shell_mode_status().enabled {
@@ -311,6 +330,7 @@ pub fn run() {
         .on_window_event(|w, e| {
             if matches!(e, tauri::WindowEvent::Destroyed) {
                 crate::app::fastwin::forget(w.label());
+                crate::app::setup::page_closed(w.label());
             }
         })
         // One renderer watchdog for every webview, including windows created later (B-31).
@@ -367,6 +387,7 @@ pub fn run() {
         })
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![
+            app::perf_tier::perf_tier_cmd,
             commands::studio::studio_report_draft,
             commands::studio::studio_take_pending,
             commands::control::control_catalogue,
@@ -467,6 +488,7 @@ pub fn run() {
             commands::magic_search::magic_search_replace,
             commands::clip::context_foreground,
             commands::clip::context_remember,
+            commands::clip::foreground_is_lens,
             commands::clip::command_layout,
             commands::guide::guide_progress_get,
             commands::guide::guide_progress_set,
@@ -756,6 +778,7 @@ pub fn run() {
             commands::surfaces::get_topbar_visible_cmd,
             commands::surfaces::sync_topbar_search_cmd,
             commands::surfaces::submit_topbar_search_cmd,
+            commands::surfaces::open_search_cmd,
             commands::dock::sync_dock_search_cmd,
             commands::dock::dock_search_nav_cmd,
             commands::surfaces::toggle_palette_anchored,
@@ -871,6 +894,7 @@ pub fn run() {
             commands::backup::import_backup_cmd,
             commands::backup::latest_auto_backup_cmd,
             commands::backup::remove_all_lens_changes_cmd,
+            commands::backup::uninstall_lens_completely_cmd,
             commands::apps::apps_desktop_icon_get,
             commands::apps::apps_desktop_icon_set,
             commands::backup::changes_manifest_cmd,
@@ -1344,7 +1368,7 @@ pub fn run() {
             lens_handler(invoke)
         }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Lens")
         .run(|_app_handle, event| {
             if let tauri::RunEvent::Exit = event {

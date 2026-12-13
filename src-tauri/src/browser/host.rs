@@ -6,6 +6,7 @@
 //! main thread (creating, moving, evaluating, closing), because page-load and download callbacks
 //! run on the main thread and take the same lock.
 
+use crate::app::page_share::LensArgs;
 use std::collections::HashMap;
 use std::sync::{mpsc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
@@ -361,13 +362,14 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
     // Tauri's own file-drop handler swallows HTML drag and drop on Windows (WebView2), so tabs could
     // not be dragged into folders, reordered or split. The frame uses the web's drag events instead.
-    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize().disable_drag_drop_handler();
     // The frame UI shares Lens's WebView2 environment (default data folder), so it must use the
     // same browser arguments as Lens's own windows: WebView2 refuses a second environment on one
-    // folder with different arguments (0x8007139F). Test builds add a DevTools port there.
-    if let Some(args) = app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone()) {
-        ui = ui.additional_browser_args(&args);
-    }
+    // folder with different arguments (0x8007139F). Test builds add a DevTools port there, and
+    // Lens's pages share renderers (app/page_share.rs).
+    let ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into()))
+        .auto_resize()
+        .disable_drag_drop_handler()
+        .lens_args();
     if let Err(e) = window.add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height)) {
         eprintln!("[Lens UI] browser: the window's page didn't start: {e}");
         let _ = window.destroy();
@@ -383,6 +385,7 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // Hidden into the orb it is not visible, so it stops covering until it comes back.
     let frame_hwnd = frame_hwnd(&window);
     crate::app::watcher::set_own_app_window(frame_hwnd, true);
+    place_fresh_frame(app, &window);
     let _ = window.show();
     let _ = window.set_focus();
     let app2 = app.clone();
@@ -396,6 +399,22 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // Tell the Dock (Lens Browser's pin) the window is open, also when it opened by itself.
     emit_state(app);
     Ok(window)
+}
+
+/// A new Lens Browser window opens on the display it was opened from, filling the space the Top
+/// Bar and Dock leave (up to 1600 x 1000), centred (app/open_place.rs). Windows' own default spot
+/// was the top-left corner, under the Top Bar (0.7.3 clean-PC check). Placed after the frame is
+/// set, so the size is the size on screen.
+fn place_fresh_frame(app: &AppHandle, window: &Window) {
+    let pref = crate::app::watcher::lens_monitor_pref(app);
+    let Some(mon) = crate::app::invoker::invoking_monitor(app, &pref) else { return };
+    let (area, scale) = crate::app::open_place::free_area_on(&mon);
+    let max = ((1600.0 * scale).round() as i32, (1000.0 * scale).round() as i32);
+    let (x, y, w, h) = crate::app::open_place::browser_rect(area, (24.0 * scale).round() as i32, max);
+    // Onto the display first (Windows rescales a window crossing to other scaling), then sized.
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    let _ = window.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
 #[cfg(windows)]

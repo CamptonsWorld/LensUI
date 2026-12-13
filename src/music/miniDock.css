@@ -58,6 +58,11 @@
 @media (prefers-reduced-motion: reduce) { .lm-mini-flyout { transition: none; } }
 :root[data-motion="reduce"] .lm-mini-flyout { transition: none; }
 
+/* Split style on a narrow screen (src/dock/splitRoom.ts): the main pill already moved left as far as
+   it can and still meets the system pill, so the player's title gives up width. */
+.dock-stage.is-split-tight .lm-mini-dock .lm-mini-slot { width: 96px; }
+.dock-stage.is-split-tight .lm-mini-dock .lm-mini-source { display: none; }
+
 /* Tight Dock (src/dock/miniFit.ts): the short pill keeps the cover, play and next. The title and
    the extra keys are in Lens Music, one click on the cover away. */
 .lm-mini-dock.is-short .lm-mini-slot,

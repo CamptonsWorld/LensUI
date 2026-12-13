@@ -332,6 +332,16 @@ const SCENARIOS = [
         await expectWithin(`${how}: reveal`, () => barState(s), true, 1500);
         await d(`move ${mid()[0]} 10`);
         await invoke(bar, "open_quicksettings_tab_cmd", { tab: "quick", section: "quick" });
+        // On the Light tier (Auto on the 4-thread runner) Quick Settings is built on its first
+        // open and shows once its page is ready; a click before that closed nothing, then Quick
+        // Settings came up and kept the bar out (0.7.3 CI). Wait for it to show, then as before.
+        const q0 = Date.now();
+        let qw = await d(`win ${QUICK}`);
+        while (!(qw.found && qw.visible) && Date.now() - q0 < 5000) {
+          await sleep(100);
+          qw = await d(`win ${QUICK}`);
+        }
+        if (!qw.found || !qw.visible) throw new Error(`${how}: Quick Settings did not open within 5 s: ${JSON.stringify(qw)}`);
         await sleep(700);
         if (how === "click-outside") {
           await d(`click ${Math.round(SCREEN.w * 0.25)} ${Math.round(SCREEN.h * 0.7)}`);
@@ -344,12 +354,22 @@ const SCENARIOS = [
           await d(`move ${mid().join(" ")}`);
         } else {
           await invoke(bar, "open_surface", { label: "launcher" }).catch(() => {});
+          // On the Light tier (app/perf_tier.rs: Auto picks it on the 4-thread runner) the
+          // Launcher is built on its first open and shows once its page is ready, which took
+          // longer than a fixed 500 ms on the runner (0.7.3 CI). Wait for it to show, then give
+          // it the same 500 ms as before so the click below is past LAUNCHER_SETTLE_MS.
+          const t0 = Date.now();
+          let lw = await d("win Lens Launcher");
+          while (!(lw.found && lw.visible) && Date.now() - t0 < 5000) {
+            await sleep(100);
+            lw = await d("win Lens Launcher");
+          }
           await sleep(500);
           // Click outside the Launcher for real: it is a centred 780x640 window, so the fixed
           // point used above lands on its app grid (it opened an app on the runner and the
           // Launcher closed only when that launch came back in time, B-131).
-          const lw = await d("win Lens Launcher");
-          if (!lw.found || !lw.visible) throw new Error(`other-flyout: the Launcher did not open: ${JSON.stringify(lw)}`);
+          lw = await d("win Lens Launcher");
+          if (!lw.found || !lw.visible) throw new Error(`other-flyout: the Launcher did not open within 5 s: ${JSON.stringify(lw)}`);
           const pt = pointOutside(lw, { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h });
           if (!pt) throw new Error(`other-flyout: no room outside the Launcher to click: ${JSON.stringify(lw)}`);
           await d(`click ${pt.x} ${pt.y}`);

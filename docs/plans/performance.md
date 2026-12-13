@@ -411,6 +411,110 @@ each one woke the engine's thread; top-level ones fell through to a full sync. C
 - Next try: keep the wide ranges but return early on the high-volume events that need no sync,
   then check the e2e and the `[Lens Perf] wake-ups` lines in lens.log before and after.
 
+## 0.7.3: the performance release
+
+Targets, sources and the full gap table: the "Lens performance: targets, gap and fix plan" doc
+(2026-12-11). Measured as private working set in Task Manager, lens-ui.exe plus its WebView2
+processes, Lens Browser closed.
+
+| Tier | Memory | CPU at rest | Start |
+| --- | --- | --- | --- |
+| Light | 450 MB or less | 0.5% or less | 5 s or less |
+| Balanced (default) | 700 MB or less | 1% or less | 5 s or less |
+| Full | 1.2 GB or less | 3% animating, 0.5% covered | 5 s or less |
+
+Watcher and other wake-ups: about one a second at rest. These replace the "<900 MB" budget of
+2026-12-10.
+
+**Where 0.7.1 stood on CAMPTOP (2026-12-11, 3 screens, backdrop scene at 30 fps, widgets, Dock
+previews):** 747 MB private, 1,833 MB committed, 25 processes, 17 renderers (942 MB; 6 hidden
+pages 330 MB), GPU process 671 MB and 42% of Lens's CPU, 0.31 cores average. Caption engine 25
+wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
+`Desktop\LensUI-handoff\perf-targets\`.
+
+### Built for 0.7.3
+
+1. **Lens pages share one engine** (`app/page_share.rs`). Every Lens window runs with
+   `--process-per-site`, so pages from `tauri.localhost` share one renderer instead of one each.
+   All Lens webviews share one WebView2 environment and WebView2 refuses a webview whose arguments
+   differ (0x8007139F), so the arguments are decided once in `lib.rs` before the first window:
+   written into every config window, and taken by every window built in code through
+   `.lens_args()`. A source-scan test fails when a new `WebviewWindowBuilder` forgets it. Lens
+   Browser tabs and pop-ups keep their own profile environments. Off with Settings › Windows & Keys
+   "Lens pages share one engine" (`func.sharePages`), in Safe Mode (switch `sharedPages`, checked
+   directly too, since a config saved before 0.7.3 has no key to force), or `LENS_SEPARATE_PAGES=1`.
+   Cost: one renderer runs every page's script and a renderer crash takes every Lens page (the
+   renderer watchdog reloads each one). Hidden pages are suspended already, so they add no script.
+2. **Light, Balanced, Full** (`app/perf_tier.rs`, `func.perfTier`, default "auto"). Auto picks
+   Light on 8 GB or less, 4 threads or fewer, or no graphics driver (the primary display's adapter,
+   from `EnumDisplayDevicesW`, is Windows' basic display adapter or a Hyper-V or Remote Desktop
+   display, so WebView2 draws every frame on the processor; `software_display`), otherwise
+   Balanced; Full is only by choice. Settings shows "no graphics driver" beside the PC facts. Light
+   builds rarely used windows on first use (same as `func.lazy_windows`), closes the six kept
+   pages (Settings, palette, widgets, Quick Settings, launcher, Overview) after 10 minutes hidden,
+   caps the backdrop at 15 fps and rests it after 2 minutes without input. Balanced rests it after
+   10 minutes. Full never rests it for idle. Settings › Windows & Keys shows the row and what Auto picked
+   (`perf_tier_cmd`). Applies at the next start.
+3. **The backdrop rests when nobody can see it** (`win_wallpaper.rs`). Covered now means windows
+   hide at least 95% of the screen between them (`coverage`, Lively's rule; two side-by-side
+   windows count), not only one maximised window. Also rests while the screen is locked (input
+   desktop is not "Default") and after the tier's idle time. Reasons in order: locked, covered,
+   idle, battery saver, battery.
+4. **A quieter watcher** (`app/watcher.rs`). The band near a screen edge that keeps the watcher at
+   full pace is now an eighth of the shorter side (120 px or more) instead of a quarter (240 px or
+   more), so a pointer resting in the middle of a window lets it park. `[Lens Perf] wake-ups`
+   lines now end with what held it awake (`watcher held: busy 12, edge 700`), so the next cut can
+   go where the passes are.
+5. **A quieter window buttons engine** (`win_caption_engine.rs`, `caption_track::HOOK_RANGES`). Its
+   WinEvent hooks spanned EVENT_SYSTEM_FOREGROUND..MINIMIZEEND and EVENT_OBJECT_DESTROY..
+   LOCATIONCHANGE, so every menu, mouse capture (each click in a browser), scroll, Alt+Tab, dialog,
+   focus, selection and state change in every app woke it, and the ones on a top-level window ran
+   a full sync. Lens Live on CAMPTOP, Dec 11 (174 samples over 3 hours): 36.9 wake-ups a second
+   typical, 135 at the 90th percentile, 1,530 at peaks. It now hooks exactly the events it acts on,
+   the same narrow set the window state (`window_store.rs`) uses. Cursor moves still arrive as
+   EVENT_OBJECT_LOCATIONCHANGE (no hook filter for them); they return at the first check.
+6. **The music player moves where it counts** (`src/music/motion.ts`). Each display's Dock ran its
+   own moving mini player: the visualizer asks for the sound level about 8 times a second and
+   glides between readings, and a long title scrolled forever, so a three-screen PC drew it three
+   times over all day (0.7.2 measure: about 8% of a core per Dock while Spotify played, and most
+   of the 15-20% GPU). Full: as before. Balanced: the visualizer moves on the main display's Dock or
+   Top Bar only, other displays' bars hold still (still showing "playing"), and a long title
+   scrolls through once per song. Light: no moving visualizer anywhere. Harness (headless, 20 s,
+   music playing): another display's Dock went from about 4.3% to 1.2% of a core, the main Dock
+   from 4.3% to 3.9%.
+7. **Buddy budget** (when Lens Buddy lands): 150 MB or less and 2% of a core or less while shown,
+   nothing while hidden. The debug build cost +399 MB and +0.46 cores on 2026-12-11; measure the
+   release build with `measure.ps1` before it ships on by default.
+
+### Still to do
+
+- The telemetry widget, and whatever the 0.7.3 measure shows next (the held line says where).
+- Measured Dec 12 on CAMPTOP (5 min per run, 0.7.2 dev Lens vs the 0.7.3 build): private memory
+  876 MB -> 448 MB on Balanced, 355 MB on Light; 18 renderers -> 1; CPU 54% -> 30% / 20% of a
+  core. Two things on that PC were not Lens: a DualShock 4 on USB reported ~250 times a second,
+  which kept `GetLastInputInfo` at 0 ms (so the idle rests never started), and Task Manager's
+  process list sent ~150 NAMECHANGE events a second on child objects, which is the window store's
+  "160 wake-ups a second" (`on_event` already drops them after the counter, so only the wake-up
+  costs). Fixed for 0.7.3: the backdrop's idle rest uses `input::keyboard_mouse_idle_ms` (the
+  longer of Windows' idle and the time since Lens's own hooks last heard a key or the mouse, when
+  both hooks are in), and the input watchdog refreshes a "silent" keyboard hook once per quiet
+  spell (`KeySilence`) instead of every 6 s while a controller is plugged in. Idle mode and Pets
+  still use Windows' idle (a windowed controller game must not bring up idle mode). The watcher
+  still holds its 65 ms pace with the pointer resting in the top-edge band (CAMPTOP's pointer sat
+  at y = 18 all night): about 15 wake-ups a second, left as it is.
+- Checked Dec 12 and left alone: hidden Lens pages. The always-built pages with an endless orb
+  (Lens Magic, the Lens menu, Magic Start, Magic Search) would cost up to ~5% of a core each if
+  they kept drawing while hidden (the big orb morphs its blobs on the main thread), but on CAMPTOP
+  8 to 11 renderers sit at 0% in every 0.7.2 run, which fits hidden pages being throttled by
+  WebView2 already. The busy renderers are the three Docks (music player, fixed above), then
+  three at 2-5% that fit the Top Bar, the backdrop and the desktop widgets (the analog clock's
+  second hand sweeps at 60 fps). measure.ps1 can't tie a renderer to a window: a page reporting its
+  own renderer id would settle it, and is the first step of the next cut.
+- On-demand pages in a second host (a second site, so the always-on pages stay small).
+- Smaller see-through windows (Dock strip), after 0.7.3.
+- Measure before and after on CAMPTOP with `measure.ps1`: memory, renderers, GPU process, wake-ups,
+  Dock ready time, and that the Dock and Top Bar still reveal from every edge on every screen.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see

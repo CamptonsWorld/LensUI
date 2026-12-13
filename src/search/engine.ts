@@ -29,6 +29,8 @@ export interface SearchItem {
   subtitle?: string;
   /** Extra words that should match but aren't shown. */
   keywords?: string;
+  /** A short name that counts as much as the title ("Snip" for Lens Snip, "Music" for Lens Music). */
+  alias?: string;
   /** File/app path, used for icons and "show in folder". */
   path?: string;
   ext?: string;
@@ -77,6 +79,7 @@ export const STRONG_MATCH = 600;
 function matchScore(query: string, item: SearchItem): number {
   return scoreFields(query, [
     [item.title, 1],
+    [item.alias, 1],
     [item.keywords, 0.86],
     [item.subtitle, 0.5],
   ]);

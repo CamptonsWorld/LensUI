@@ -37,7 +37,7 @@ export const NetworkPage: React.FC<PageProps> = ({ section }) => {
         <HeroTile
           icon={<Wifi size={15} aria-hidden />}
           label="Wi-Fi"
-          value={w?.radioOn === false ? "Off" : w?.connectedSsid ? "Connected" : w ? "On" : "—"}
+          value={w && !w.available ? "No adapter" : w?.radioOn === false ? "Off" : w?.connectedSsid ? "Connected" : w ? "On" : "—"}
           sub={w?.connectedSsid ?? (w && !w.available ? w.reason : "Not connected")}
           active={!!w?.radioOn}
         >

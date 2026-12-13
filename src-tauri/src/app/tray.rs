@@ -82,7 +82,7 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = app.emit("lens://settings-open", true);
                 }
             }
-            "open_palette" => toggle_surface(app.clone(), "palette".into()),
+            "open_palette" => crate::commands::surfaces::search_key(app.clone()),
             "open_tester_hub" => toggle_surface(app.clone(), "testerhub".into()),
             "open_widgets" => toggle_surface(app.clone(), "widgets".into()),
             // Wallpaper Switcher: the next one from the library, through the Lens wallpaper host.

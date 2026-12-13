@@ -71,7 +71,7 @@ export type ReelBlock =
 
 /** The rolling credits, top to bottom: Lens, its maker, the featured tiers, every project, every person, and you. */
 export function reelBlocks(c: Credits, maker = "Campton"): ReelBlock[] {
-  const out: ReelBlock[] = [{ kind: "title", text: "Lens", sub: "the everything desktop" }, { kind: "pairs", rows: [["Made by", maker]] }];
+  const out: ReelBlock[] = [{ kind: "title", text: "Lens", sub: "the everything open-source desktop" }, { kind: "pairs", rows: [["Made by", maker]] }];
   for (const t of c.tiers) {
     const rows = c.featured.filter((f) => f.tier === t.id).map((f) => [f.name, f.by] as [string, string]);
     if (!rows.length) continue;

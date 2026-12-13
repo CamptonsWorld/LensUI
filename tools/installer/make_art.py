@@ -54,10 +54,10 @@ def sidebar_art(w=164, h=314):
     im.paste(m, ((w - 76) // 2, 70), m)
     d = ImageDraw.Draw(im)
     centered(d, "Lens", 160, w, font(28, True), PAPER)
-    centered(d, "A calm, themeable", 198, w, font(12), MUTED)
-    centered(d, "desktop for Windows", 214, w, font(12), MUTED)
+    centered(d, "The everything", 198, w, font(12), MUTED)
+    centered(d, "open-source desktop", 214, w, font(12), MUTED)
     d.line([(w - 1, 0), (w - 1, h)], fill=LINE)
-    centered(d, "Open source  \u00b7  MIT", h - 30, w, font(10), (113, 113, 122))
+    centered(d, "Free  \u00b7  MIT licence", h - 30, w, font(10), (113, 113, 122))
     return im
 
 

@@ -32,7 +32,7 @@ off mid-click, no helper program left running, and no Lens window left on screen
 * **Health check.** The liveness check reloads a page that stops answering; `app/mainwatch.rs`
   pings the main thread every 500 ms.
 * **Recovery.** A WebView2 renderer that dies is reloaded; Lens keeps running. A frozen main thread:
-  after 3 s every Lens window is cloaked (`app/hang_cloak.rs`) so it cannot cover the person's
+  after 6 s (12 s while starting) every Lens window is cloaked (`app/hang_cloak.rs`) so it cannot cover the person's
   work, and uncloaked when the thread answers again. `LENS_TEST_FREEZE_UI_SECS=N` freezes the
   main thread once, 30 s after start, to test it.
 * **Guardian.** Nothing to do: Lens windows end with the Lens process.
@@ -152,7 +152,7 @@ that has stopped working; they are already invisible while the slower steps run.
 | WebView2 renderer crash | That page reloads | Unchanged | Unchanged | That page's sound stops | Unchanged | Nothing: Lens is still running |
 | WebView2 browser process ends | Every page is gone; Lens switches to a fresh Lens (or quits) | Handed to the fresh Lens, or put back by Quit | Released | Gone with the pages | Stopped | `handover` or `clean` |
 | Killed (Task Manager, `taskkill /F`, End process tree) | End with the process | Not put back by Lens | Windows removes them | Windows closes streams | Helpers end (job) | Puts back everything; logs "ended from outside" |
-| Frozen | Cloaked after 3 s | Taskbar and icons back after 6 s | Windows drops a stuck hook | Streams stay until it ends | Running | Asks at 20 s; on Yes writes a dump, ends Lens, puts back everything |
+| Frozen | Cloaked after 6 s (12 s while starting) | Taskbar and icons back after 6 s | Windows drops a stuck hook | Streams stay until it ends | Running | Asks at 20 s; on Yes writes a dump, ends Lens, puts back everything |
 | Sign-out, shut down, restart | Ended by Windows | Put back by the session-end restore | Released | Stopped | Stopped | Sees `clean` |
 | Power loss | Gone | Not put back | Gone | Gone | Gone | Gone too: the sign-in entry puts everything back at the next sign-in |
 
@@ -166,3 +166,7 @@ Ask first, force last:
    `tests/e2e/kill-lens.mjs`, which spares the installed Lens.
 
 A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade.
+
+The uninstallers follow the same order: `--quit` first, then end lens-ui.exe by name only if it is
+still running. **Uninstall Lens completely** (`--uninstall-completely`, docs/FAILSAFE.md §13) asks,
+then quits Lens and gives Windows back before it deletes anything.
