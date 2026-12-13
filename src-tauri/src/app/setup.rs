@@ -136,6 +136,16 @@ fn reaped() -> &'static Mutex<std::collections::HashSet<String>> {
     SET.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
 }
 
+/// A rarely used window closed by its own page (Lens Studio's close button) is treated as the
+/// reaper treats one it closes: its page is no longer up, and the next build waits for the page.
+pub(crate) fn page_closed(label: &str) {
+    if !REAPABLE.contains(&label) || crate::commands::power::quitting() {
+        return;
+    }
+    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    reaped().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+}
+
 static MAIN_THREAD: std::sync::OnceLock<thread::ThreadId> = std::sync::OnceLock::new();
 
 /// True on the main (event loop) thread, once `run_setup` has noted it.
@@ -1134,6 +1144,18 @@ mod tests {
         ] {
             assert_eq!(reap_wait(label, false), None, "{label} must not be closed by the reaper");
         }
+    }
+    #[test]
+    fn a_studio_closed_by_its_page_is_rebuilt_like_a_reaped_one() {
+        surface_ready_set().lock().unwrap().insert("studio".into());
+        page_closed("studio");
+        assert!(!surface_ready_set().lock().unwrap().contains("studio"));
+        assert!(reaped().lock().unwrap().remove("studio"));
+        // Any other window: nothing changes.
+        surface_ready_set().lock().unwrap().insert("page-closed-test".into());
+        page_closed("page-closed-test");
+        assert!(surface_ready_set().lock().unwrap().remove("page-closed-test"));
+        assert!(!reaped().lock().unwrap().contains("page-closed-test"));
     }
     #[test]
     fn light_also_closes_the_kept_pages_and_nothing_else() {

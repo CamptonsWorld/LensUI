@@ -54,6 +54,7 @@ import {
 } from "../engine";
 import { History, coachSeen, loadCurrent, loadHistory, loadMine, pushHistory, removeMine, saveCurrent, saveMine, setCoachSeen, takePendingPrompt } from "../store";
 import { makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
+import { onStudioClose } from "../../closing";
 import type { WallpaperSettings } from "../../../surfaces/wallpaperTypes";
 import { ControlsPanel, type SetFn } from "./ControlsPanel";
 import { LooksPanel } from "./LooksPanel";
@@ -115,6 +116,8 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode }> = ({ wi
   const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
   const trial = useRef<ReturnType<typeof tryOnDesktop> | null>(null);
   const [trialLeft, setTrialLeft] = useState(0);
+  // Closing Lens Studio mid-try puts the old wallpaper back, as the 10 s timer would have.
+  useEffect(() => onStudioClose(() => trial.current?.cancel()), []);
   const svc = useMemo(() => {
     if (typeof document === "undefined") return null;
     const t = new ThumbnailService(160, 96);

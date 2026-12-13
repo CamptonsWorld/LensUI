@@ -85,6 +85,9 @@ time: choose **More info**, then **Run anyway**.
 - **Lens Command works with Lens Magic off.** Typing went to the Ask box, which needs Lens Magic;
   it now starts in Do, so sums, "open spotify", "timer 5 minutes" and / commands work. A click
   away or one Esc closes it. A sum like 12*7 answers at once instead of staying on "Thinking…".
+- **Closing Lens Studio stops it.** Backdrop Lab kept drawing after its window closed, up to 80% of
+  a PC with no graphics driver, until Lens restarted. Closing it now closes the window, and it
+  opens again in about a second. Closing during "Try 10 s" puts your wallpaper back.
 - **Search finds Lens's own apps and Settings pages.** "music" and "snip" found nothing of Lens's;
   Lens Music, Lens Snip, Lens Browser and the Settings pages now show up.
 - **New windows open below the Top Bar.** On a fresh PC, Notepad and other apps opened with their
