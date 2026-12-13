@@ -21,6 +21,13 @@ export interface RendererOptions {
   /** Called when the GPU context is lost / restored (driver reset, sleep, RDP). */
   onLost?: () => void;
   onRestored?: () => void;
+  /**
+   * For a page that is not Lens (the website's Lab), on machines nobody has seen: take whichever
+   * graphics card the browser is already using (asking for the power-saving one makes a two-card laptop
+   * switch cards, which has taken whole pages down), draw into plain 8-bit targets, and once graphics
+   * are lost stay stopped instead of building everything again.
+   */
+  gentle?: boolean;
 }
 
 export interface Span {
@@ -102,6 +109,7 @@ export class BackdropRenderer {
     this.opts.onLost?.();
   };
   private readonly onRestoredEvt = () => {
+    if (this.opts.gentle) return; // stays stopped: see RendererOptions.gentle
     this.lost = false;
     this.initGL();
     this.opts.onRestored?.();
@@ -117,7 +125,7 @@ export class BackdropRenderer {
       stencil: false,
       premultipliedAlpha: false,
       preserveDrawingBuffer: !!opts.preserve,
-      powerPreference: "low-power",
+      ...(opts.gentle ? {} : { powerPreference: "low-power" as const }),
     }) as WebGL2RenderingContext | null;
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
@@ -133,7 +141,7 @@ export class BackdropRenderer {
     this.tA = this.tB = this.tS = null;
     this.lutKeyA = this.lutKeyB = "";
     this.parallel = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
-    this.floatTargets = !!gl.getExtension("EXT_color_buffer_float");
+    this.floatTargets = !this.opts.gentle && !!gl.getExtension("EXT_color_buffer_float");
     this.vao = gl.createVertexArray()!;
     // Compiled in the background where it can be (render() waits for it; replace() blocks on it).
     this.finish = this.link(FULLSCREEN_VS, FINISH_FS, !this.parallel);

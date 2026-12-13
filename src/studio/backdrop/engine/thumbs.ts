@@ -29,7 +29,19 @@ export class ThumbnailService {
   private waiting: BackdropState | null = null;
   private compiledAt = 0;
 
-  constructor(private w = 160, private h = 96) {
+  /** Without a graphics context: a picture for a tile's look, or null for its colours as a gradient. */
+  private still: ((state: BackdropState) => string | null) | null = null;
+  private pictures = new Map<string, HTMLImageElement>();
+
+  /**
+   * `gl: false` makes no graphics context at all: tiles then show `still`'s picture for their look
+   * where it has one (the website's Lab), or else their look's own colours as a gradient.
+   */
+  constructor(private w = 160, private h = 96, opts: { gl?: boolean; still?: (state: BackdropState) => string | null } = {}) {
+    if (opts.gl === false) {
+      this.still = opts.still ?? null;
+      return;
+    }
     try {
       this.gl = document.createElement("canvas");
       this.gl.width = w;
@@ -59,6 +71,7 @@ export class ThumbnailService {
     const tile: Tile = { canvas, state, visible: !this.io, hot: false, drawnAt: 0, phase: Math.random() * 10 };
     this.tiles.set(canvas, tile);
     this.io?.observe(canvas);
+    this.picture(tile);
   }
 
   update(canvas: HTMLCanvasElement, state: BackdropState): void {
@@ -66,7 +79,35 @@ export class ThumbnailService {
     if (t) {
       t.state = state;
       t.drawnAt = 0;
+      this.picture(t);
     }
+  }
+
+  /** No graphics context: put the look's picture in the tile (cover-fit), or leave it clear for the gradient. */
+  private picture(t: Tile): void {
+    if (this.renderer || !this.still) return;
+    const url = this.still(t.state);
+    const ctx = t.canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, t.canvas.width, t.canvas.height);
+    if (!url) return;
+    let img = this.pictures.get(url);
+    if (!img) {
+      img = new Image();
+      img.decoding = "async";
+      img.src = url;
+      this.pictures.set(url, img);
+    }
+    const draw = () => {
+      // The tile may have moved on to another look, or gone, while the picture loaded.
+      if (this.tiles.get(t.canvas) !== t || this.still?.(t.state) !== url || !img!.naturalWidth) return;
+      const { width: W, height: H } = t.canvas;
+      const k = Math.max(W / img!.naturalWidth, H / img!.naturalHeight);
+      const w = img!.naturalWidth * k, h = img!.naturalHeight * k;
+      ctx.drawImage(img!, (W - w) / 2, (H - h) / 2, w, h);
+    };
+    if (img.complete) draw();
+    else img.addEventListener("load", draw, { once: true });
   }
 
   remove(canvas: HTMLCanvasElement): void {

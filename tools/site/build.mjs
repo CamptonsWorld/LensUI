@@ -96,6 +96,8 @@ try { execFileSync("node", [join(here, "fetch-app-media.mjs")], { stdio: "inheri
 // The theme looks' wallpapers (tools/site/shoot-look-walls.mjs), for "Try on the demo desk".
 if (existsSync(join(root, "docs/media/showcase"))) { mkdirSync(join(site, "media/showcase"), { recursive: true }); for (const f of readdirSync(join(root, "docs/media/showcase"))) if (f.endsWith(".webp")) copyFileSync(join(root, "docs/media/showcase", f), join(site, "media/showcase", f)); }
 if (existsSync(join(root, "docs/media/looks"))) { mkdirSync(join(site, "media/looks"), { recursive: true }); for (const f of readdirSync(join(root, "docs/media/looks"))) if (f.endsWith(".webp")) copyFileSync(join(root, "docs/media/looks", f), join(site, "media/looks", f)); }
+// Stills of the Backdrop Lab's looks (tools/site/shoot-backdrop-looks.mjs), shown where the live Lab stays off.
+if (existsSync(join(root, "docs/media/backdrop"))) { mkdirSync(join(site, "media/backdrop"), { recursive: true }); for (const f of readdirSync(join(root, "docs/media/backdrop"))) if (/\.(webp|json)$/.test(f)) copyFileSync(join(root, "docs/media/backdrop", f), join(site, "media/backdrop", f)); }
 if (existsSync(join(root, "docs/media/apps"))) { mkdirSync(join(site, "media/apps"), { recursive: true }); for (const f of readdirSync(join(root, "docs/media/apps"))) if (f.endsWith(".webp")) copyFileSync(join(root, "docs/media/apps", f), join(site, "media/apps", f)); }
 // App icons for the demo desktops (Lens's own, Simple Icons brand tiles, generic stand-ins).
 writeIcons(root, join(site, "media/icons"));

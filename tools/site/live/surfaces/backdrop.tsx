@@ -11,6 +11,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BackdropLab } from "../../../../src/studio/backdrop/ui/BackdropLab";
 import { runDiag } from "./backdrop-diag";
+import { BackdropRenderer, MODES, defaultState } from "../../../../src/studio/backdrop/engine";
 
 const W = globalThis as any;
 const up = (m: unknown) => { try { window.parent?.postMessage(m, location.origin); } catch { /* no host */ } };
@@ -52,14 +53,37 @@ addEventListener("message", (e) => {
   wallpaper = wallpaper ? { ...wallpaper, enabled: false } : null;
 });
 
+// backdrop.html?stills=1 draws nothing by itself: tools/site/shoot-backdrop-looks.mjs asks it for a still
+// of each look (the pictures the page shows where the live Lab stays off).
+const STILLS = new URLSearchParams(location.search).get("stills") === "1";
+if (STILLS) {
+  W.__lensLooks = MODES.map((m) => ({ id: m.id, name: m.name, family: m.family, blurb: m.blurb }));
+  W.__lensStill = (id: string, w = 640, h = 400) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const r = new BackdropRenderer(c, { preserve: true });
+    r.replace(defaultState(id as never)); for (let i = 0; i < 3; i++) r.render(4 + i * 0.05);
+    const url = c.toDataURL("image/png"); r.dispose();
+    return url;
+  };
+}
+// The Lab's look tiles aren't drawn live here (one graphics context only), so a tile showing a look as
+// it comes (the Looks list) gets that look's still from docs/media/backdrop. Those stills are drawn
+// with the default colours; the Looks list compares shapes, so that is what they show. Presets and your
+// own looks keep their colours as a gradient.
+const plain = (s: any) => { const { stops: _s, space: _p, name: _n, ...rest } = s ?? {}; return JSON.stringify(rest); };
+const LOOK_KEYS = new Map(MODES.map((m) => [m.id as string, plain(defaultState(m.id))]));
+const stillOf = (s: any): string | null =>
+  LOOK_KEYS.get(s?.mode) === plain(s) ? new URL(`../../media/backdrop/${s.mode}.webp`, location.href).href : null;
+
 // backdrop.html?diag=1 is the graphics check instead of the Lab (see backdrop-diag.ts).
-const DIAG = new URLSearchParams(location.search).get("diag") === "1";
-if (DIAG) { runDiag(document.getElementById("root")!); up({ lens: "win", a: "ready" }); }
+const DIAG = STILLS || new URLSearchParams(location.search).get("diag") === "1";
+if (STILLS) up({ lens: "win", a: "ready" });
+else if (DIAG) { runDiag(document.getElementById("root")!); up({ lens: "win", a: "ready" }); }
 // The page keeps a note that a start is under way; this says the Lab came up and is still alive.
 else setTimeout(() => up({ lens: "backdrop-alive" }), 5000);
 // Backdrop Lab as the Studio window draws it, without the window's own buttons: on the page it isn't a window.
 if (!DIAG) ReactDOM.createRoot(document.getElementById("root")!).render(
   <div className="lens-glass bd-studio" data-studio-view="backdrop">
-    <BackdropLab windowControls={null} />
+    <BackdropLab windowControls={null} stillOf={stillOf} />
   </div>,
 );

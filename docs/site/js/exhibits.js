@@ -17,7 +17,9 @@ function stage(el) {
   inner.style.width = `${W}px`; inner.style.height = `${H}px`;
   inner.append(...el.childNodes);
   el.append(inner);
-  const fit = () => { const k = el.clientWidth / W; inner.style.transform = `scale(${k})`; el.style.height = `${Math.round(H * k)}px`; el._k = k; };
+  // A stage that is hidden (display: none) measures 0 wide: it keeps its last size instead of going to
+  // 0 px tall, or it would open at 0 and grow a frame later, a jump for everything below it.
+  const fit = () => { if (!el.clientWidth) return; const k = el.clientWidth / W; inner.style.transform = `scale(${k})`; el.style.height = `${Math.round(H * k)}px`; el._k = k; };
   new ResizeObserver(fit).observe(el);
   fit();
   return { W, H, inner };
@@ -798,24 +800,116 @@ function backdrop(ex) {
   const GUARD = "lens.site.labStart";
   const store = { get: () => { try { return localStorage.getItem(GUARD); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem(GUARD, v) : localStorage.removeItem(GUARD); } catch { /* no storage */ } } };
   if (store.get()) ex.classList.add("is-guarded");
-  const begin = (src) => {
-    if (f) return;
-    const diag = src === "diag";
-    if (!diag) store.set(String(Date.now()));
-    f = mount(holder, diag ? "backdrop.html?diag=1" : holder.dataset.xf); ex.classList.add("is-on"); heavy(true);
+  // Weak machines. The live Lab needs a real graphics card; on a browser that draws in software, a small
+  // or old device, or one where the Lab already failed, pressing Start opens pictures of the looks
+  // instead, with no live graphics at all. "Try the live Lab anyway" is always there for a person who
+  // knows better. The answer is worked out on the press, not on page load.
+  const WEAK = "lens.site.labWeak";
+  const weak = { get: () => { try { return localStorage.getItem(WEAK); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem(WEAK, v) : localStorage.removeItem(WEAK); } catch { /* no storage */ } } };
+  const machine = () => {
+    if (store.get()) return "stopped";
+    if (weak.get()) return "lost";
+    let card = "";
+    try {
+      if (!window.WebGL2RenderingContext) return "none";
+      const g = document.createElement("canvas").getContext("webgl");
+      if (!g) return "none";
+      const x = g.getExtension("WEBGL_debug_renderer_info");
+      card = String(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER));
+      g.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch { return "none"; }
+    if (/swiftshader|llvmpipe|softpipe|software|basic render|virgl|svga3d|mesa offscreen/i.test(card)) return "software";
+    if (/HD Graphics (?:[2-5]\d{3})\b|\bGMA\b|Mali-[4T]|Adreno \(TM\) [2-5]\d\d|PowerVR/i.test(card)) return "small";
+    if (/Electron\//.test(navigator.userAgent)) return "small"; // a page shown inside another app: its graphics are not the browser's
+    if ((navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4 || navigator.connection?.saveData) return "small";
+    if (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820) return "small";
+    return "";
   };
-  addEventListener("message", (e) => { if (e.origin === location.origin && f && e.source === f.contentWindow && e.data?.lens === "backdrop-alive") { store.set(null); ex.classList.remove("is-guarded"); } });
-  ex.querySelector(".bl-check")?.addEventListener("click", (e) => { e.stopPropagation(); rest(); begin("diag"); });
-  const rest = () => { if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
-  startB?.addEventListener("click", () => begin());
-  if (!startB) begin();
+  const WHY = {
+    stopped: "Last time the live Lab stopped this page on this device, so here are its looks as pictures.",
+    lost: "This device lost its graphics while the live Lab was running, so here are its looks as pictures.",
+    none: "This browser has no graphics card to draw with, so here are the Lab's looks as pictures.",
+    software: "This browser draws without a graphics card, which is too slow for the live Lab. Here are its looks as pictures.",
+    small: "The live Lab needs a stronger graphics card than this device seems to have. Here are its looks as pictures.",
+  };
   let pg = null, play = null, opts = null, img = null, seen = false;
   const say = (html) => { cap.innerHTML = html; };
+  const firstSay = cap.innerHTML;
+  const SAY = {
+    picked: (name) => `<b>${name}.</b> In Lens this look moves, and you can change its colours, shape and speed.`,
+    still: "<b>Still wallpaper.</b> That's the picture Lens would put on your desktop. Set it live again to bring the motion back.",
+    labOff: "Wallpaper off. In Lens, your old wallpaper comes back the same way.",
+    live: "<b>It's your wallpaper now.</b> In Lens it plays behind your windows, the way it plays behind this page, and it pauses for games and on battery.",
+    off: "Wallpaper off. Pick another look, or set this one live again.",
+  };
+  // The caption changes as the Lab is used, often from a press inside the Lab's own frame, which is no
+  // input on this page. A caption one line taller would push the whole page below it down, so the bar
+  // keeps room for the tallest caption it can show, measured with this page's fonts and width (and with
+  // "Take the wallpaper away" showing, the narrowest the caption gets).
+  const roomy = () => {
+    const keep = cap.innerHTML, was = clearB.hidden;
+    const longest = [...ex.querySelectorAll(".bl-look span")].map((x) => x.textContent).sort((a, b) => b.length - a.length)[0] ?? "Ribbed glass";
+    cap.style.minHeight = ""; clearB.hidden = false;
+    let h = 0;
+    for (const t of [firstSay, SAY.picked(longest), SAY.still, SAY.labOff, SAY.live, SAY.off]) { cap.innerHTML = t; h = Math.max(h, cap.offsetHeight); }
+    cap.innerHTML = keep; clearB.hidden = was;
+    cap.style.minHeight = `${h}px`;
+  };
+  roomy();
+  let roomyW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== roomyW) { roomyW = innerWidth; roomy(); } });
+  document.fonts?.ready.then(roomy);
   const still = () => reducedMotion() || !seen || document.hidden;
   const off = () => {
     play?.dispose(); play = null; img?.remove(); img = null; opts = null;
     sec?.classList.remove("is-live"); clearB.hidden = true;
   };
+  const gal = ex.querySelector(".bl-gal");
+  let alive = 0;
+  // The grid is in the page already (written at build time), so it opens at its full size.
+  const pics = (why) => {
+    clearTimeout(alive);
+    rest();
+    ex.classList.add("is-pics"); gal.hidden = false;
+    gal.querySelector(".bl-gal-why").textContent = `${WHY[why] ?? WHY.small} Pick one to see it behind this page.`;
+  };
+  const begin = (src) => {
+    if (f) return;
+    const diag = src === "diag";
+    if (!diag) store.set(String(Date.now()));
+    ex.classList.remove("is-pics"); gal.hidden = true;
+    // A picture picked from the grid was behind the page: it goes, with its words, so the caption and
+    // the wallpaper never describe a look the live Lab isn't on.
+    if (gal.querySelector('.bl-look[aria-pressed="true"]')) {
+      off(); say(firstSay);
+      gal.querySelectorAll(".bl-look").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    }
+    f = mount(holder, diag ? "backdrop.html?diag=1" : holder.dataset.xf); ex.classList.add("is-on"); heavy(true);
+    // The Lab says it is up a few seconds after it loads. If it never does, its graphics did not start:
+    // it is put away and the pictures take its place.
+    clearTimeout(alive);
+    if (!diag) { const fr = f; fr.addEventListener("load", () => { alive = setTimeout(() => { if (f === fr) { weak.set("1"); pics("lost"); } }, 14000); }, { once: true }); }
+  };
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !f || e.source !== f.contentWindow) return;
+    if (e.data?.lens === "backdrop-alive") { clearTimeout(alive); store.set(null); ex.classList.remove("is-guarded"); }
+    // Graphics lost (or never there) inside the Lab: remember it, so the next Start goes straight to pictures.
+    if (e.data?.lens === "backdrop-lost") { store.set(null); ex.classList.remove("is-guarded"); weak.set("1"); pics("lost"); }
+  });
+  gal?.querySelector(".bl-live").addEventListener("click", () => { weak.set(null); begin(); });
+  gal?.addEventListener("click", (e) => {
+    const b = e.target.closest(".bl-look"); if (!b) return;
+    gal.querySelectorAll(".bl-look").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    play?.dispose(); play = null;
+    if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; wall.append(img); }
+    img.src = b.querySelector("img").src;
+    sec?.classList.add("is-live"); clearB.hidden = false;
+    say(SAY.picked(b.textContent));
+  });
+  ex.querySelector(".bl-check")?.addEventListener("click", (e) => { e.stopPropagation(); rest(); begin("diag"); });
+  const rest = () => { clearTimeout(alive); if (!f) return; f.remove(); f = null; holder._src = null; holder.classList.remove("is-ready"); ex.classList.remove("is-on"); heavy(false); };
+  startB?.addEventListener("click", () => { const why = machine(); if (why) pics(why); else begin(); });
+  if (!startB) begin();
   async function live(o) {
     img?.remove(); img = null;
     opts = { ...o };
@@ -832,11 +926,11 @@ function backdrop(ex) {
       if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; wall.append(img); }
       img.src = m.png;
       sec?.classList.add("is-live"); clearB.hidden = false;
-      say("<b>Still wallpaper.</b> That's the picture Lens would put on your desktop. Set it live again to bring the motion back.");
+      say(SAY.still);
     } else if (m.lens === "backdrop-wallpaper" && m.settings) {
       const st = m.settings;
-      if (!st.enabled) { off(); say("Wallpaper off. In Lens, your old wallpaper comes back the same way."); }
-      else if (st.scene === "backdrop") { void live(st.sceneOptions?.backdrop ?? {}); say("<b>It's your wallpaper now.</b> In Lens it plays behind your windows, the way it plays behind this page, and it pauses for games and on battery."); }
+      if (!st.enabled) { off(); say(SAY.labOff); }
+      else if (st.scene === "backdrop") { void live(st.sceneOptions?.backdrop ?? {}); say(SAY.live); }
     }
   });
   new IntersectionObserver(([e]) => {
@@ -848,7 +942,7 @@ function backdrop(ex) {
   clearB.addEventListener("click", () => {
     off();
     try { f?.contentWindow?.postMessage({ lens: "backdrop-clear" }, location.origin); } catch { /* gone */ }
-    say("Wallpaper off. Pick another look, or set this one live again.");
+    say(SAY.off);
   });
   // The Lab keeps the look you're on (lens.backdrop.current); the desk plays the same code.
   deskB.addEventListener("click", async () => {
