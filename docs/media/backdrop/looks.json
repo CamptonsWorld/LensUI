@@ -1,0 +1,177 @@
+[
+ {
+  "id": "mesh",
+  "name": "Mesh",
+  "family": "Soft"
+ },
+ {
+  "id": "bands",
+  "name": "Bands",
+  "family": "Soft"
+ },
+ {
+  "id": "curtains",
+  "name": "Curtains",
+  "family": "Nature"
+ },
+ {
+  "id": "plasma",
+  "name": "Plasma",
+  "family": "Soft"
+ },
+ {
+  "id": "rays",
+  "name": "Rays",
+  "family": "Light"
+ },
+ {
+  "id": "caustics",
+  "name": "Caustics",
+  "family": "Nature"
+ },
+ {
+  "id": "marble",
+  "name": "Marble",
+  "family": "Pattern"
+ },
+ {
+  "id": "cells",
+  "name": "Cells",
+  "family": "Pattern"
+ },
+ {
+  "id": "glass",
+  "name": "Ribbed glass",
+  "family": "Glass"
+ },
+ {
+  "id": "bokeh",
+  "name": "Bokeh",
+  "family": "Light"
+ },
+ {
+  "id": "eclipse",
+  "name": "Eclipse",
+  "family": "Light"
+ },
+ {
+  "id": "horizon",
+  "name": "Horizon glow",
+  "family": "Light"
+ },
+ {
+  "id": "prism",
+  "name": "Prism band",
+  "family": "Light"
+ },
+ {
+  "id": "smoke",
+  "name": "Smoke",
+  "family": "Soft"
+ },
+ {
+  "id": "edgeglow",
+  "name": "Edge glow",
+  "family": "Light"
+ },
+ {
+  "id": "kaleido",
+  "name": "Kaleido",
+  "family": "Pattern"
+ },
+ {
+  "id": "beam",
+  "name": "Light beam",
+  "family": "Light"
+ },
+ {
+  "id": "halftone",
+  "name": "Halftone",
+  "family": "Pattern"
+ },
+ {
+  "id": "window",
+  "name": "Window light",
+  "family": "Nature"
+ },
+ {
+  "id": "sea",
+  "name": "Sea horizon",
+  "family": "Nature"
+ },
+ {
+  "id": "shards",
+  "name": "Crystal",
+  "family": "Glass"
+ },
+ {
+  "id": "pixelscape",
+  "name": "Pixel landscape",
+  "family": "Nature"
+ },
+ {
+  "id": "tunnel",
+  "name": "Light tunnel",
+  "family": "Light"
+ },
+ {
+  "id": "streaks",
+  "name": "Motion streaks",
+  "family": "Glass"
+ },
+ {
+  "id": "tiles",
+  "name": "Bevelled tiles",
+  "family": "Pattern"
+ },
+ {
+  "id": "planet",
+  "name": "Planet arc",
+  "family": "Nature"
+ },
+ {
+  "id": "nebula",
+  "name": "Lens nebula",
+  "family": "Nature"
+ },
+ {
+  "id": "hills",
+  "name": "Layered hills",
+  "family": "Nature"
+ },
+ {
+  "id": "printwave",
+  "name": "Print wave",
+  "family": "Nature"
+ },
+ {
+  "id": "sungrid",
+  "name": "Sunset grid",
+  "family": "Light"
+ },
+ {
+  "id": "skyline",
+  "name": "Night skyline",
+  "family": "Light"
+ },
+ {
+  "id": "ribbon",
+  "name": "Silk ribbon",
+  "family": "Soft"
+ },
+ {
+  "id": "crt",
+  "name": "Phosphor screen",
+  "family": "Pattern"
+ },
+ {
+  "id": "photoglass",
+  "name": "Glass over photo",
+  "family": "Photo"
+ },
+ {
+  "id": "photomap",
+  "name": "Gradient-map photo",
+  "family": "Photo"
+ }
+]
