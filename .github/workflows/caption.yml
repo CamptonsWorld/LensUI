@@ -82,7 +82,7 @@ jobs:
 
       - name: Upload report, screenshots and engine trace
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: caption-e2e
           path: tests/e2e/out/caption*
