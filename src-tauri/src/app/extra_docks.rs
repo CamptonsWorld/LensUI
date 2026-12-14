@@ -714,7 +714,10 @@ pub(crate) fn tick(
         let covered = st.steady.covered();
         let held = guard.blocks_hide || st.steady.attention_out();
         let pointer_here = cursor.map(|(x, y)| x >= monr.0 && x < monr.2 && y >= monr.1 && y < monr.3).unwrap_or(false);
-        let vis = dock_step(st.visible, should_hide, over_pill || in_keep, at_edge, &mut st.edge_since, &mut st.leave_since, now, REVEAL_MS, leave_ms(pointer_here));
+        // On a game's screen the Dock stays hidden and its edge is dead (app/game_guard.rs).
+        let (should_hide, over_or_keep, at_edge) =
+            crate::app::game_guard::dock_under_game(monr, crate::app::game_guard::game_screen(), should_hide, over_pill || in_keep, at_edge);
+        let vis = dock_step(st.visible, should_hide, over_or_keep, at_edge, &mut st.edge_since, &mut st.leave_since, now, REVEAL_MS, leave_ms(pointer_here));
         let restate = st.restated_at.elapsed() >= Duration::from_millis(2000);
         if vis != st.visible || restate {
             st.restated_at = now;

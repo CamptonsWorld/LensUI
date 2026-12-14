@@ -16,6 +16,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   has drawn. Wallpapers on other screens also rest straight away when a window already covers
   them, the PC is locked or idle, and the main wallpaper pauses for its own screen rather than the
   primary one. Changing a wallpaper setting no longer redraws every screen.
+- **A game in full screen keeps its screen to itself.** The Dock and Top Bar on the screen a game
+  fills stay hidden and don't come out at the edge, so a stray click on them can't knock the game
+  out of full screen (Rocket League minimised and came back on another screen). The Docks and bars
+  on your other screens work as usual.
 
 ## [0.7.4] - 2026-12-14
 
