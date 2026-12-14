@@ -122,3 +122,45 @@ fn config_defaults_and_sanitising() {
     assert_eq!(c.exclude, vec!["photoshop.exe".to_string()]);
     assert_eq!(sanitize_alt_drag(AltDragConfig { modifier: "win".into(), ..d }).modifier, "alt");
 }
+
+#[test]
+fn a_window_rescaled_on_another_screen_stays_under_the_pointer() {
+    // Grabbed a quarter across, half down; on a 175 % screen the app grew to 1.75x.
+    let start = WinRect { x: 0, y: 0, w: 800, h: 600 };
+    let (s, g) = regrab(start, (200, 300), (-500, 300), 1400, 1050).unwrap();
+    assert_eq!(g, (-500, 300));
+    assert_eq!((s.w, s.h), (1400, 1050));
+    // Still a quarter across and half down under the pointer.
+    assert_eq!(s.x, -500 - 350);
+    assert_eq!(s.y, 300 - 525);
+    // The move carries on from there.
+    assert_eq!(moved(s, g, (-400, 310)), WinRect { x: -750, y: -215, w: 1400, h: 1050 });
+    // Same size (or a pixel of rounding): nothing to do.
+    assert_eq!(regrab(start, (200, 300), (900, 300), 800, 600), None);
+    assert_eq!(regrab(start, (200, 300), (900, 300), 801, 599), None);
+    assert_eq!(regrab(start, (200, 300), (900, 300), 0, 0), None);
+}
+
+#[test]
+fn holding_still_mid_drag_keeps_the_drag() {
+    assert!(!drag_is_stale(30_000, true), "button still down");
+    assert!(drag_is_stale(8_001, false), "button-up was lost");
+    assert!(!drag_is_stale(2_000, false));
+}
+
+#[test]
+fn nothing_waits_on_the_app_inside_the_mouse_hook() {
+    // A blocking restore held the hook past the input service's stall limit, so Alt+drag was
+    // switched off for a minute and the click reached the app anyway.
+    let src = include_str!("../win_altdrag.rs").replace("\r\n", "\n");
+    let rt = &src[src.find("mod rt {").unwrap()..];
+    assert!(!rt.contains("ShowWindow(h"), "use ShowWindowAsync");
+    assert!(rt.contains("IsHungAppWindow(h)"), "a hung window is left alone");
+    let begin = &rt[rt.find("unsafe fn begin").unwrap()..];
+    let begin = &begin[..begin.find("\n    }\n").unwrap()];
+    for line in begin.lines().filter(|l| l.contains("SetWindowPos(")) {
+        assert!(line.contains("SWP_ASYNCWINDOWPOS"), "{line}");
+    }
+    // Alt is masked when the drag starts, not only if Alt is still held at the end.
+    assert!(begin.contains("tap_mask_key()"));
+}

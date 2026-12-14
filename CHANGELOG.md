@@ -14,6 +14,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
   be ready and only the last one counts. A link to a page of Settings (Lens Music, search, updates)
   that arrived while Settings was loading now opens that page instead of Quick settings. Same with
   "Create rarely used windows on demand" on or off, and on Light, Balanced and Full.
+- **Full-screen games stay put.** A game in exclusive full screen that changes your screen's
+  resolution (Rocket League at 1920x1080 on a 2560x1600 screen) no longer makes Lens rebuild its
+  Docks and re-place its bars while the game runs. A Dock shown then took the front, so the game
+  minimised and came back on another screen. Lens now waits until the game leaves the front and
+  the screens hold still, never shows its bars over a game, and never moves a game's first window.
+- **Alt+drag is smoother.** Dragging a window onto a screen with other scaling keeps it under the
+  pointer. Restoring a maximised window by dragging no longer stalls, which could switch Alt+drag
+  off for a minute and let the click through. Letting go of Alt before the mouse button no longer
+  opens the app's menu, and holding still mid-drag no longer drops the window after 8 seconds.
 
 ## [0.7.3] - 2026-12-12
 

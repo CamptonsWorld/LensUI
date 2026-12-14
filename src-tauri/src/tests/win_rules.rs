@@ -213,7 +213,7 @@ fn no_engine_keeps_a_private_anti_cheat_list() {
 /// through the shared list. A new engine goes in this table with the call it makes.
 #[test]
 fn every_engine_that_touches_other_apps_uses_the_shared_list() {
-    let engines: [(&str, &[&str]); 9] = [
+    let engines: [(&str, &[&str]); 11] = [
         // Window buttons drawn over other apps: the engine asks caption_rules, which asks win_rules.
         ("win_caption_engine.rs", &["caption_rules::skip_reason("]),
         ("caption_rules.rs", &["win_rules::is_protected_process("]),
@@ -225,6 +225,9 @@ fn every_engine_that_touches_other_apps_uses_the_shared_list() {
         ("win_tiler.rs", &["win_rules::is_protected_process("]),
         // Alt+drag move and resize.
         ("win_altdrag.rs", &["win_rules::is_protected_process("]),
+        // New windows moved clear of the Top Bar, and Lens holding still under a game.
+        ("app/open_place.rs", &["win_rules::is_protected_process("]),
+        ("app/game_guard.rs", &["win_rules::is_anti_cheat_process("]),
         // Keyboard hook and the shared input service's pause.
         ("win_keyhook.rs", &["win_rules::is_anti_cheat_process("]),
         ("input.rs", &["win_keyhook::is_excluded_process("]),

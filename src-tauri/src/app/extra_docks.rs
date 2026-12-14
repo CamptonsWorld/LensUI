@@ -740,7 +740,12 @@ pub(crate) fn tick(
                 if vis { "shown" } else { "hidden" }
             );
         }
-        if vis && crate::app::loadguard::revealed() && (!win.fast_is_visible().unwrap_or(true) || win.fast_is_minimized().unwrap_or(false)) {
+        // Never over a game (app/game_guard.rs): a plain show takes the front.
+        if vis
+            && crate::app::loadguard::revealed()
+            && (!win.fast_is_visible().unwrap_or(true) || win.fast_is_minimized().unwrap_or(false))
+            && !crate::app::game_guard::game_in_front()
+        {
             let _ = win.unminimize();
             crate::app::place::show_window(&win);
         }

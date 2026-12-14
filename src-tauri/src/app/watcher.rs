@@ -557,6 +557,12 @@ pub(crate) fn spawn_watcher(
         let mut extra_dock_states: std::collections::BTreeMap<String, crate::app::extra_docks::DockState> = std::collections::BTreeMap::new();
         let mut displays_key = String::new();
         let mut displays_checked_at: Option<Instant> = None;
+        // A display change waits for any game in front and for the screens to settle
+        // (app/game_guard.rs): the key last seen and when it last changed.
+        let mut displays_pending: Option<(String, Instant)> = None;
+        let mut place_pending_since: Option<Instant> = None;
+        let mut place_game_checked_at: Option<Instant> = None;
+        let mut game_hold_logged = false;
         // "Top Bar on every monitor": each extra bar hides and reveals on its own monitor.
         let mut extra_bars: std::collections::HashMap<String, ExtraBarState> = std::collections::HashMap::new();
         let mut extra_bars_restated_at = Instant::now();
@@ -750,11 +756,27 @@ pub(crate) fn spawn_watcher(
                     // Dock and Top Bar could sit on a monitor that no longer exists (and never
                     // show). Re-place them whenever the monitor they belong on changes in any way.
                     let place_key = (mpos.x, mpos.y, msize.width, msize.height, work.position.x, work.position.y, work.size.width, work.size.height, (scale * 100.0).round() as i32);
+                    // A game in front changing the resolution waits (app/game_guard.rs): the bars are
+                    // re-placed once the game has left the front and the screens hold still.
                     if last_place_key != Some(place_key) {
-                        if last_place_key.is_some() {
-                            position_dock_and_bars(&watcher_handle, &cfg);
+                        if last_place_key.is_none() {
+                            last_place_key = Some(place_key);
+                        } else {
+                            let since = *place_pending_since.get_or_insert_with(Instant::now);
+                            // Asked at most twice a second, and only once the screens have settled.
+                            let ask = since.elapsed() >= crate::app::game_guard::SETTLE
+                                && place_game_checked_at.map(|t| t.elapsed() >= Duration::from_millis(500)).unwrap_or(true);
+                            if ask {
+                                place_game_checked_at = Some(Instant::now());
+                            }
+                            if ask && crate::app::game_guard::follow_display_change(true, since.elapsed(), crate::app::game_guard::game_in_front()) {
+                                position_dock_and_bars(&watcher_handle, &cfg);
+                                last_place_key = Some(place_key);
+                                place_pending_since = None;
+                            }
                         }
-                        last_place_key = Some(place_key);
+                    } else {
+                        place_pending_since = None;
                     }
                     let mon_left = mpos.x;
                     let mon_top = mpos.y;
@@ -1218,14 +1240,30 @@ pub(crate) fn spawn_watcher(
                         displays_seen = displays_now;
                         displays_checked_at = Some(Instant::now());
                         let key = format!("{}|{}", crate::app::extra_docks::displays_key(&watcher_handle), cfg.func.target_monitor.trim());
-                        if key != displays_key {
-                            if !displays_key.is_empty() {
+                        if key == displays_key {
+                            displays_pending = None;
+                        } else if displays_key.is_empty() {
+                            displays_key = key;
+                        } else {
+                            // The screens changed: wait until they hold still and no game is in
+                            // front. A game that switched the resolution and back leaves nothing to do.
+                            if displays_pending.as_ref().map(|(k, _)| *k != key).unwrap_or(true) {
+                                displays_pending = Some((key.clone(), Instant::now()));
+                            }
+                            let quiet = displays_pending.as_ref().map(|(_, t)| t.elapsed()).unwrap_or_default();
+                            let game = crate::app::game_guard::game_in_front();
+                            if crate::app::game_guard::follow_display_change(true, quiet, game) {
                                 crate::app::extra_docks::sync(&watcher_handle, &cfg);
                                 // Every screen's wallpaper follows the screens too (one window each).
                                 // Off this loop: finding the desktop layer can wait on Explorer.
                                 crate::commands::wallpaper::sync_wallpaper_soon(&watcher_handle);
+                                displays_key = key;
+                                displays_pending = None;
+                                game_hold_logged = false;
+                            } else if game && !game_hold_logged {
+                                game_hold_logged = true;
+                                eprintln!("[Lens UI] The screens changed while a game is in front; the Docks wait until it leaves.");
                             }
-                            displays_key = key;
                         }
                     }
                     crate::app::extra_docks::tick(&watcher_handle, &cfg, cursor, clicked, &mut pass_rects, &mut extra_dock_states);
@@ -1581,9 +1619,12 @@ pub(crate) fn spawn_watcher(
                             // load-guard retry, sleep/resume) can't stay out of sync with the watcher.
                             let _ = watcher_handle.emit_to("dock", "lens://dock-visible", dock_visible);
                         }
+                        // Never over a game: a plain show takes the front, and a game in exclusive
+                        // full screen minimises when it loses it (app/game_guard.rs).
                         if dock_visible
                             && (!dock_win.fast_is_visible().unwrap_or(true)
                                 || dock_win.fast_is_minimized().unwrap_or(false))
+                            && !crate::app::game_guard::game_in_front()
                         {
                             let _ = dock_win.unminimize();
                             crate::app::place::show_window(&dock_win);

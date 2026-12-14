@@ -32,6 +32,7 @@ pub(crate) mod boot;
 pub(crate) mod start_ask;
 pub(crate) mod first_setup;
 pub(crate) mod open_place;
+pub(crate) mod game_guard;
 
 use crate::*;
 
