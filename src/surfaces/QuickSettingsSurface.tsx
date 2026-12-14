@@ -93,6 +93,33 @@ const FOLDER_THEMES = [
   { id: "emerald", label: "Emerald" },
 ];
 
+const QS_DEFAULTS: QuickState = {
+  volume: 50,
+  muted: false,
+  brightness: 80,
+  nightLightEnabled: false,
+  nightLightWarmth: 40,
+};
+const QS_CACHE_KEY = "lens.qs.lastQuick";
+
+/** The values the flyout last showed (volume, brightness, Night light), or null. */
+function loadQuickCache(): QuickState | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(QS_CACHE_KEY) ?? "null") as Partial<QuickState> | null;
+    if (!v || typeof v.volume !== "number" || typeof v.brightness !== "number") return null;
+    return { ...QS_DEFAULTS, ...v };
+  } catch {
+    return null;
+  }
+}
+function saveQuickCache(v: QuickState) {
+  try {
+    localStorage.setItem(QS_CACHE_KEY, JSON.stringify(v));
+  } catch {
+    /* storage full or off: the flyout still works, it just opens on the defaults */
+  }
+}
+
 export const QuickSettingsSurface: React.FC = () => {
   const startupBlock = useStartupBlock();
   const { config, winTheme, updateConfig } = useLensState();
@@ -103,13 +130,26 @@ export const QuickSettingsSurface: React.FC = () => {
   const [activeTab, setActiveTab] = useState<QsTab>("quick");
   const [anchorMode, setAnchorMode] = useState<"top-right" | "bottom-right">("top-right");
   const [slideDir, setSlideDir] = useState<number>(1);
-  const [qs, setQs] = useState<QuickState>({
-    volume: 50,
-    muted: false,
-    brightness: 80,
-    nightLightEnabled: false,
-    nightLightWarmth: 40,
-  });
+  // A tab picked while the flyout is hidden (the press that opens it) is simply there when it
+  // appears; only a switch you make with the flyout open slides (docs/plans/smooth-first-open.md).
+  const [quietSwitch, setQuietSwitch] = useState(true);
+  const shownRef = useRef(false);
+  useEffect(() => {
+    const un = listen<{ label: string; state: string }>("lens://surface-glide", (e) => {
+      if (e.payload?.label !== "quicksettings") return;
+      if (e.payload.state === "open") shownRef.current = true;
+      else if (e.payload.state === "closing") shownRef.current = false;
+    });
+    return () => void un.then((fn) => fn());
+  }, []);
+  // Last values seen, so the sliders open where they were, not at 50 and 80 until Windows answers.
+  const [qs, setQsState] = useState<QuickState>(() => loadQuickCache() ?? QS_DEFAULTS);
+  const setQs: React.Dispatch<React.SetStateAction<QuickState>> = (next) =>
+    setQsState((prev) => {
+      const v = typeof next === "function" ? next(prev) : next;
+      saveQuickCache(v);
+      return v;
+    });
   const [sessions, setSessions] = useState<AudioAppSession[]>([]);
   const [telemetry, setTelemetry] = useState<TelemetryInfo | null>(null);
   const [folderStatus, setFolderStatus] = useState<string | null>(null);
@@ -125,7 +165,8 @@ export const QuickSettingsSurface: React.FC = () => {
   const activeTabRef = useRef<QsTab>("quick");
   activeTabRef.current = activeTab;
 
-  const switchTab = (next: QsTab) => {
+  const switchTab = (next: QsTab, quiet = false) => {
+    setQuietSwitch(quiet);
     const prevIdx = FLICK_TABS.indexOf(activeTabRef.current as "quick" | "theme" | "all");
     const nextIdx = FLICK_TABS.indexOf(next as "quick" | "theme" | "all");
     if (next === activeTabRef.current) return;
@@ -137,6 +178,7 @@ export const QuickSettingsSurface: React.FC = () => {
     const cur = FLICK_TABS.indexOf(activeTabRef.current as "quick" | "theme" | "all");
     const base = cur === -1 ? 0 : cur;
     const next = (base + delta + FLICK_TABS.length) % FLICK_TABS.length;
+    setQuietSwitch(false);
     setSlideDir(delta > 0 ? 1 : -1);
     setActiveTab(FLICK_TABS[next]);
   };
@@ -162,7 +204,7 @@ export const QuickSettingsSurface: React.FC = () => {
       }
       const t = e.payload?.tab as QsTab | undefined;
       if (t && ["quick", "theme", "all", "network", "audio", "calendar", "notifications"].includes(t)) {
-        switchTab(t);
+        switchTab(t, !shownRef.current);
         // Opened again on the same tab: start from its top too.
         if (bodyRef.current) bodyRef.current.scrollTop = 0;
       }
@@ -292,7 +334,7 @@ export const QuickSettingsSurface: React.FC = () => {
 
   return (
     <div className={`qs-shell ${anchorMode === "bottom-right" ? `is-bottom-right ${dockFinishClasses(config?.dock?.finish)} ${dockEdgeClasses(config?.dock?.edge)}` : ""}`}>
-      <div ref={panelRef} className={`qs-panel lens-flyout-host ${anchorMode === "bottom-right" ? "lens-glide-dock" : "lens-glide-top"} ${glidePhase}`}>
+      <div ref={panelRef} className={`qs-panel lens-flyout-host ${anchorMode === "bottom-right" ? "lens-glide-dock" : "lens-glide-top"} ${glidePhase}${quietSwitch ? " qs-quiet" : ""}`}>
         <FlyoutClose onClose={() => void hideSurface("quicksettings")} />
         {/* Usable Flick Switcher only in Quick / Theme / All — zero title bar or header strip in dedicated popouts! */}
         {!isDedicatedArea && (

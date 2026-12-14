@@ -349,10 +349,14 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
         let _ = w.set_focus();
         return Ok(w);
     }
+    // The colour the page last painted (or the browser's Light/Dark), for everything drawn before
+    // the page's first frame: WebView2 and the window are white until then (browser/boot_paint.rs).
+    let paint = first_paint();
     let window = tauri::window::WindowBuilder::new(app, FRAME_LABEL)
         .title("Lens Browser")
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
+        .background_color(super::boot_paint::color(&paint))
         // Hidden until its UI is inside and the frame is set: shown at once, Windows draws an
         // empty framed window (Lens icon, nothing in it) that stayed for good when the UI failed.
         .visible(false)
@@ -366,7 +370,9 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // same browser arguments as Lens's own windows: WebView2 refuses a second environment on one
     // folder with different arguments (0x8007139F). Test builds add a DevTools port there, and
     // Lens's pages share renderers (app/page_share.rs).
-    let ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into()))
+    let url = format!("index.html?surface=browser{}", super::boot_paint::query(&paint));
+    let ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App(url.into()))
+        .background_color(super::boot_paint::color(&paint))
         .auto_resize()
         .disable_drag_drop_handler()
         .lens_args();
@@ -399,6 +405,17 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // Tell the Dock (Lens Browser's pin) the window is open, also when it opened by itself.
     emit_state(app);
     Ok(window)
+}
+
+/// What the window is painted with until its page draws: what the page last reported, else the
+/// browser's own Light or Dark ("auto" follows Windows apps' light or dark).
+fn first_paint() -> super::boot_paint::Paint {
+    if let Some(p) = super::boot_paint::remembered() {
+        return p;
+    }
+    let scheme = rt().state.settings.appearance.scheme.clone();
+    let apps_light = scheme == "auto" && crate::commands::theme::get_windows_theme().apps_use_light_theme;
+    super::boot_paint::fallback(&scheme, apps_light)
 }
 
 /// A new Lens Browser window opens on the display it was opened from, filling the space the Top

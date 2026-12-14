@@ -869,6 +869,13 @@ fn open_quicksettings(
             crate::app::place::place_window(&qs, x, y, qs_w, qs_h);
         }
 
+        // The tab goes to the page before the window is shown: events reach a page in order, so
+        // it has switched (and asked for fresh values) by the time the open glide starts. Sent
+        // after the show, the last tab used was on screen first and then slid to this one.
+        let _ = app.emit(
+            "lens://qs-tab",
+            serde_json::json!({ "tab": tab, "section": section, "anchor": anchor_mode }),
+        );
         if hover {
             qs_hover_watch(&app);
         } else {
@@ -876,10 +883,7 @@ fn open_quicksettings(
         }
         glide_show_surface(&app, "quicksettings", !hover);
     }
-    let _ = app.emit(
-        "lens://qs-tab",
-        serde_json::json!({ "tab": tab, "section": section, "anchor": anchor_mode }),
-    );
+    // Not built yet: the build replays this whole open (ensure_window), tab and all.
 }
 
 pub(crate) fn surface_ready_set() -> &'static Mutex<std::collections::HashSet<String>> {

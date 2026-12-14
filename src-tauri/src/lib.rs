@@ -502,6 +502,7 @@ pub fn run() {
             commands::browser::browser_split,
             commands::browser::browser_link_rule_add,
             commands::browser::browser_link_rule_remove,
+            commands::browser::browser_paint,
             commands::browser::browser_shield,
             commands::browser::browser_shield_allow,
             commands::browser::browser_blocking_status,

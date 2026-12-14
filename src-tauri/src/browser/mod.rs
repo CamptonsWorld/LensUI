@@ -19,6 +19,7 @@
 pub mod agent_control;
 pub mod auto_pip;
 pub mod blocklist;
+pub mod boot_paint;
 pub mod bring;
 pub mod default_browser;
 pub mod filter;
