@@ -665,6 +665,7 @@ mod ffi {
         pub fn IsWindow(hwnd: HWND) -> i32;
         pub fn IsWindowVisible(hwnd: HWND) -> i32;
         pub fn IsIconic(hwnd: HWND) -> i32;
+        pub fn GetParent(hwnd: HWND) -> HWND;
         pub fn GetForegroundWindow() -> HWND;
         pub fn GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
         pub fn GetClassNameW(hwnd: HWND, buf: *mut u16, len: i32) -> i32;
@@ -698,6 +699,8 @@ mod ffi {
     pub const WS_CAPTION: u32 = 0x00C0_0000;
     pub const WS_THICKFRAME: u32 = 0x0004_0000;
     pub const WS_SYSMENU: u32 = 0x0008_0000;
+    pub const WS_MINIMIZEBOX: u32 = 0x0002_0000;
+    pub const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
     pub const WS_POPUP: u32 = 0x8000_0000;
     pub const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
     pub const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
@@ -728,7 +731,90 @@ fn to_rect(r: ffi::RECT) -> Rect {
     }
 }
 
-/// The window the wallpaper must be parented to, and how it was found.
+/// What the desktop layer looks like right now, as far as picking the wallpaper's host goes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HostSeen {
+    /// The desktop icons (SHELLDLL_DefView) are a child of Progman: the Windows 11 24H2+ layout.
+    pub icons_in_progman: bool,
+    /// The WorkerW that is a child of Progman (24H2+), below the icons.
+    pub progman_workerw: Option<isize>,
+    /// Classic layout: the top-level WorkerW right after the window holding the icons, and
+    /// whether it is visible.
+    pub classic_workerw: Option<(isize, bool)>,
+}
+
+/// Pure: the window to parent the wallpaper to, and how it was found.
+///
+/// On 24H2+ the icons live in Progman and Explorer also keeps a pile of empty, hidden top-level
+/// WorkerW windows (13 on CAMPTOP, 2026-12-14). The classic search ("the WorkerW after the
+/// window with the icons") can land on one of those when one sits behind Progman, and a wallpaper
+/// parented into a hidden window is not drawn at all: the Windows wallpaper shows on every screen
+/// until the next sync. So the 24H2 layout is checked first, and a classic WorkerW must be visible.
+pub fn pick_host(seen: &HostSeen) -> Option<(isize, &'static str)> {
+    if seen.icons_in_progman {
+        if let Some(w) = seen.progman_workerw {
+            return Some((w, "progman-workerw"));
+        }
+    }
+    if let Some((w, true)) = seen.classic_workerw {
+        return Some((w, "workerw"));
+    }
+    seen.progman_workerw.map(|w| (w, "progman-workerw"))
+}
+
+/// Looks at the desktop layer without asking Explorer for anything (cheap: no messages), so the
+/// once-a-second check can call it.
+#[cfg(windows)]
+fn current_host() -> Option<(isize, &'static str)> {
+    unsafe {
+        let progman = ffi::FindWindowW(wide("Progman").as_ptr(), std::ptr::null());
+        if progman == 0 {
+            return None;
+        }
+        let defview = wide("SHELLDLL_DefView");
+        let workerw = wide("WorkerW");
+        let icons_in_progman = ffi::FindWindowExW(progman, 0, defview.as_ptr(), std::ptr::null()) != 0;
+        let child = ffi::FindWindowExW(progman, 0, workerw.as_ptr(), std::ptr::null());
+        let progman_workerw = (child != 0).then_some(child);
+
+        // Classic layout (Windows 10 / 11 before 24H2): the top-level window that owns
+        // SHELLDLL_DefView is followed by a sibling WorkerW that draws the wallpaper.
+        let mut classic_workerw = None;
+        if !icons_in_progman {
+            struct Ctx {
+                defview: Vec<u16>,
+                workerw: Vec<u16>,
+                found: isize,
+            }
+            unsafe extern "system" fn cb(hwnd: isize, lparam: isize) -> i32 {
+                // A panic must not cross into Windows (docs/FAILSAFE.md §3).
+                crate::failsafe::guard::ffi_guard("wallpaper.cb", 1, || cb_guarded(hwnd, lparam))
+            }
+
+            unsafe fn cb_guarded(hwnd: isize, lparam: isize) -> i32 {
+                let ctx = &mut *(lparam as *mut Ctx);
+                let dv = ffi::FindWindowExW(hwnd, 0, ctx.defview.as_ptr(), std::ptr::null());
+                if dv != 0 {
+                    let w = ffi::FindWindowExW(0, hwnd, ctx.workerw.as_ptr(), std::ptr::null());
+                    if w != 0 {
+                        ctx.found = w;
+                        return 0;
+                    }
+                }
+                1
+            }
+            let mut ctx = Ctx { defview, workerw, found: 0 };
+            ffi::EnumWindows(cb, &mut ctx as *mut Ctx as isize);
+            if ctx.found != 0 {
+                classic_workerw = Some((ctx.found, ffi::IsWindowVisible(ctx.found) != 0));
+            }
+        }
+        pick_host(&HostSeen { icons_in_progman, progman_workerw, classic_workerw })
+    }
+}
+
+/// The window the wallpaper must be parented to, and how it was found. Asks Explorer to make the
+/// WorkerW first (two messages, up to a second each), so it is for attaching, not for checks.
 #[cfg(windows)]
 fn find_wallpaper_host() -> Option<(isize, &'static str)> {
     unsafe {
@@ -740,53 +826,40 @@ fn find_wallpaper_host() -> Option<(isize, &'static str)> {
         let mut res = 0usize;
         ffi::SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, ffi::SMTO_NORMAL, 1000, &mut res);
         ffi::SendMessageTimeoutW(progman, 0x052C, 0, 0, ffi::SMTO_NORMAL, 1000, &mut res);
-
-        // Classic layout (Windows 10 / 11 before 24H2): the top-level window that owns
-        // SHELLDLL_DefView is followed by a sibling WorkerW that draws the wallpaper.
-        struct Ctx {
-            defview: Vec<u16>,
-            workerw: Vec<u16>,
-            found: isize,
-        }
-        unsafe extern "system" fn cb(hwnd: isize, lparam: isize) -> i32 {
-            // A panic must not cross into Windows (docs/FAILSAFE.md §3).
-            crate::failsafe::guard::ffi_guard("wallpaper.cb", 1, || cb_guarded(hwnd, lparam))
-        }
-
-        unsafe fn cb_guarded(hwnd: isize, lparam: isize) -> i32 {
-            let ctx = &mut *(lparam as *mut Ctx);
-            let dv = ffi::FindWindowExW(hwnd, 0, ctx.defview.as_ptr(), std::ptr::null());
-            if dv != 0 {
-                let w = ffi::FindWindowExW(0, hwnd, ctx.workerw.as_ptr(), std::ptr::null());
-                if w != 0 {
-                    ctx.found = w;
-                    return 0;
-                }
-            }
-            1
-        }
-        let mut ctx = Ctx {
-            defview: wide("SHELLDLL_DefView"),
-            workerw: wide("WorkerW"),
-            found: 0,
-        };
-        ffi::EnumWindows(cb, &mut ctx as *mut Ctx as isize);
-        if ctx.found != 0 {
-            return Some((ctx.found, "workerw"));
-        }
-
-        // Windows 11 24H2+: the icons (SHELLDLL_DefView) and a WorkerW are children of
-        // Progman; the WorkerW sits below the icons, so a child of it renders behind them.
-        let child_w = ffi::FindWindowExW(progman, 0, wide("WorkerW").as_ptr(), std::ptr::null());
-        if child_w != 0 {
-            return Some((child_w, "progman-workerw"));
-        }
-        None
     }
+    current_host()
 }
 
 static ATTACHED_HWND: AtomicIsize = AtomicIsize::new(0);
 static ATTACHED: AtomicBool = AtomicBool::new(false);
+
+/// Every attached wallpaper window and the screen (physical px) it was placed on, so the
+/// once-a-second check can tell when Explorer moved it, swapped its host or hid the host.
+static PLACED: std::sync::Mutex<Vec<(isize, Rect)>> = std::sync::Mutex::new(Vec::new());
+
+fn remember_placed(hwnd: isize, monitor: Rect) {
+    let mut list = PLACED.lock().unwrap_or_else(|e| e.into_inner());
+    list.retain(|(h, _)| *h != hwnd);
+    list.push((hwnd, monitor));
+}
+
+fn forget_placed(hwnd: isize) {
+    PLACED.lock().unwrap_or_else(|e| e.into_inner()).retain(|(h, _)| *h != hwnd);
+}
+
+/// The top-left corner of the screen the main wallpaper is on (None: not attached).
+pub fn main_origin() -> Option<(i32, i32)> {
+    let main = ATTACHED_HWND.load(Ordering::SeqCst);
+    if main == 0 || !ATTACHED.load(Ordering::SeqCst) {
+        return None;
+    }
+    PLACED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(h, _)| *h == main)
+        .map(|(_, r)| (r.left, r.top))
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -801,8 +874,12 @@ pub struct AttachResult {
 pub fn attach_wallpaper_window(hwnd: isize, monitor: Rect) -> AttachResult {
     let r = attach_raw(hwnd, monitor);
     if r.attached {
-        ATTACHED_HWND.store(hwnd, Ordering::SeqCst);
+        let before = ATTACHED_HWND.swap(hwnd, Ordering::SeqCst);
+        if before != 0 && before != hwnd {
+            forget_placed(before);
+        }
         ATTACHED.store(true, Ordering::SeqCst);
+        remember_placed(hwnd, monitor);
     }
     r
 }
@@ -818,6 +895,8 @@ pub fn attach_extra_window(hwnd: isize, monitor: Rect) -> AttachResult {
         if !list.contains(&hwnd) {
             list.push(hwnd);
         }
+        drop(list);
+        remember_placed(hwnd, monitor);
     }
     r
 }
@@ -831,6 +910,7 @@ pub fn detach_extra_window(hwnd: isize) {
         list.retain(|h| *h != hwnd);
         list.len() != n
     };
+    forget_placed(hwnd);
     if had {
         unparent(hwnd);
         repaint_windows_wallpaper();
@@ -847,25 +927,54 @@ fn attach_raw(hwnd: isize, monitor: Rect) -> AttachResult {
                 detail: "Wallpaper window not found.".into(),
             };
         }
-        let Some((host, method)) = find_wallpaper_host() else {
-            return AttachResult {
-                attached: false,
-                method: "none".into(),
-                detail: "Could not find the desktop wallpaper layer (is Explorer running?).".into(),
-            };
+    }
+    // Already in place in a drawn host: nothing to do. Every sync used to ask Explorer for its
+    // WorkerW again (two messages per screen) and move each window onto itself with a frame
+    // change, which repainted every screen's wallpaper on any settings change.
+    if let Some((host, method)) = current_host() {
+        let in_place = unsafe {
+            let mut wr = ffi::RECT::default();
+            ffi::GetWindowRect(hwnd, &mut wr);
+            ffi::IsWindowVisible(hwnd) != 0
+                && misplaced(ffi::GetParent(hwnd), host, ffi::IsWindowVisible(host) != 0, to_rect(wr), monitor).is_none()
         };
+        if in_place {
+            return AttachResult { attached: true, method: method.into(), detail: format!("host={host:#x}, already in place") };
+        }
+    }
+    let Some((host, method)) = find_wallpaper_host() else {
+        return AttachResult {
+            attached: false,
+            method: "none".into(),
+            detail: "Could not find the desktop wallpaper layer (is Explorer running?).".into(),
+        };
+    };
+    place_in(hwnd, monitor, host, method)
+}
+
+/// Parents `hwnd` into `host` and lays it over `monitor` (screen coordinates).
+#[cfg(windows)]
+fn place_in(hwnd: isize, monitor: Rect, host: isize, method: &str) -> AttachResult {
+    unsafe {
         // Child-window style so it moves with the host and never takes focus.
         // Styles are 32-bit values; work on the low DWORD so the sign of WS_POPUP can't leak.
         let style = ffi::GetWindowLongPtrW(hwnd, ffi::GWL_STYLE) as u32;
         // A child window keeping a caption style gets Windows' old classic frame drawn around it
-        // (seen as an empty framed window with the Lens icon on a side screen): drop the frame bits.
-        let frame = ffi::WS_CAPTION | ffi::WS_THICKFRAME | ffi::WS_SYSMENU;
+        // (seen as an empty framed window with the Lens icon on a side screen): drop the frame
+        // bits, and the minimise/maximise boxes the other screens' windows were built with.
+        let frame = ffi::WS_CAPTION | ffi::WS_THICKFRAME | ffi::WS_SYSMENU | ffi::WS_MINIMIZEBOX | ffi::WS_MAXIMIZEBOX;
         let child_style = (style & !ffi::WS_POPUP & !frame) | ffi::WS_CHILD;
-        ffi::SetWindowLongPtrW(hwnd, ffi::GWL_STYLE, child_style as isize);
+        if child_style != style {
+            ffi::SetWindowLongPtrW(hwnd, ffi::GWL_STYLE, child_style as isize);
+        }
         let ex = ffi::GetWindowLongPtrW(hwnd, ffi::GWL_EXSTYLE) as u32;
         let ex_style = ex | ffi::WS_EX_NOACTIVATE | ffi::WS_EX_TOOLWINDOW;
-        ffi::SetWindowLongPtrW(hwnd, ffi::GWL_EXSTYLE, ex_style as isize);
-        ffi::SetParent(hwnd, host);
+        if ex_style != ex {
+            ffi::SetWindowLongPtrW(hwnd, ffi::GWL_EXSTYLE, ex_style as isize);
+        }
+        if ffi::GetParent(hwnd) != host {
+            ffi::SetParent(hwnd, host);
+        }
 
         let mut pr = ffi::RECT::default();
         ffi::GetWindowRect(host, &mut pr);
@@ -943,6 +1052,12 @@ pub fn detach_wallpaper_window() {
     if !main && extras.is_empty() {
         return;
     }
+    // try_lock: this runs from the panic hook too, and must never wait on a lock.
+    match PLACED.try_lock() {
+        Ok(mut l) => l.clear(),
+        Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner().clear(),
+        Err(std::sync::TryLockError::WouldBlock) => {}
+    }
     if main {
         unparent(ATTACHED_HWND.swap(0, Ordering::SeqCst));
     }
@@ -971,6 +1086,7 @@ pub fn forget_lost_windows() -> bool {
             lost = true;
         }
     }
+    PLACED.lock().unwrap_or_else(|e| e.into_inner()).retain(|(h, _)| unsafe { ffi::IsWindow(*h) } != 0);
     let mut list = EXTRA_HWNDS.lock().unwrap_or_else(|e| e.into_inner());
     let before = list.len();
     list.retain(|h| unsafe { ffi::IsWindow(*h) } != 0);
@@ -1018,6 +1134,100 @@ impl Reattach {
         self.wait = REATTACH_EVERY_S - 1;
         true
     }
+}
+
+/// Why an attached wallpaper window is not where it was put, if it isn't. Pure.
+///
+/// Explorer re-lays its desktop layer out when the screens change (a game switching to 800x600,
+/// a laptop panel waking at another size): the host WorkerW changed eight times in one CAMPTOP
+/// run (2026-12-14). Each wallpaper is placed relative to its host's corner, so a host that moved
+/// after the attach shifts every screen's wallpaper, and a new or hidden host leaves it unseen.
+pub fn misplaced(parent: isize, host: isize, host_visible: bool, actual: Rect, want: Rect) -> Option<&'static str> {
+    if parent != host {
+        Some("its desktop layer was replaced")
+    } else if !host_visible {
+        Some("its desktop layer was hidden")
+    } else if actual != want {
+        Some("it was moved off its screen")
+    } else {
+        None
+    }
+}
+
+/// Pure: how often one window may be put back in place. At once the first time, then waiting
+/// 2, 4, 8 … up to [`MEND_MAX_WAIT_S`] seconds between tries while it keeps slipping, so a fight
+/// with Explorer can never turn into a loop. A window found in place starts over.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Mend {
+    streak: u32,
+    wait: u32,
+}
+
+pub const MEND_MAX_WAIT_S: u32 = 60;
+
+impl Mend {
+    /// Fed once a second. `off`: the window is not where it was put. True: put it back now.
+    pub fn tick(&mut self, off: bool) -> bool {
+        if !off {
+            *self = Mend::default();
+            return false;
+        }
+        if self.wait > 0 {
+            self.wait -= 1;
+            return false;
+        }
+        self.streak = self.streak.saturating_add(1);
+        self.wait = (1u32 << self.streak.min(6)).min(MEND_MAX_WAIT_S);
+        true
+    }
+}
+
+/// Checks every attached wallpaper window against where it was put and puts back the ones that
+/// slipped (same host found again, no messages to Explorer). Returns one line per window put back,
+/// for the log, and whether a full sync should follow (the host is hidden: only asking Explorer
+/// again finds a drawn one). `mends` keeps each window's [`Mend`] between calls. Cheap: a few
+/// Win32 reads.
+#[cfg(windows)]
+pub fn keep_in_place(mends: &mut std::collections::HashMap<isize, Mend>) -> (Vec<String>, bool) {
+    let placed: Vec<(isize, Rect)> = PLACED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    mends.retain(|h, _| placed.iter().any(|(p, _)| p == h));
+    if placed.is_empty() {
+        return (Vec::new(), false);
+    }
+    let Some((host, method)) = current_host() else { return (Vec::new(), false) };
+    let host_visible = unsafe { ffi::IsWindowVisible(host) } != 0;
+    let mut out = Vec::new();
+    let mut resync = false;
+    for (hwnd, want) in placed {
+        if unsafe { ffi::IsWindow(hwnd) } == 0 {
+            continue; // forget_lost_windows deals with it
+        }
+        let parent = unsafe { ffi::GetParent(hwnd) };
+        let mut wr = ffi::RECT::default();
+        unsafe { ffi::GetWindowRect(hwnd, &mut wr) };
+        let why = misplaced(parent, host, host_visible, to_rect(wr), want);
+        let mend = mends.entry(hwnd).or_default();
+        if !mend.tick(why.is_some()) {
+            continue;
+        }
+        // A hidden host is no place to put it back into: a full sync asks Explorer again.
+        if !host_visible {
+            out.push(format!("{hwnd:#x}: {}; syncing again", why.unwrap_or("")));
+            resync = true;
+            continue;
+        }
+        // The sync thread may have placed it on a new screen meanwhile: put it where it is wanted now.
+        let want = PLACED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|(h, _)| *h == hwnd)
+            .map(|(_, r)| *r);
+        let Some(want) = want else { continue };
+        let r = place_in(hwnd, want, host, method);
+        out.push(format!("{hwnd:#x}: {}; put back ({})", why.unwrap_or(""), r.detail));
+    }
+    (out, resync)
 }
 
 /// Copies the user's current Windows wallpaper into the wallpapers cache with the right
@@ -1174,6 +1384,25 @@ pub(crate) fn battery_saver_on() -> bool {
 
 static MONITOR_STARTED: AtomicBool = AtomicBool::new(false);
 
+/// The pause last sent to each wallpaper window ("wallpaper" for the main screen), so a window
+/// built after the monitor sent it (another screen's, or the main one turned on again) can ask.
+/// Without this a new window drew on under a maximised app, or while locked or idle, until the
+/// reason changed.
+static LAST_PAUSE: std::sync::Mutex<Vec<(String, Option<&'static str>)>> = std::sync::Mutex::new(Vec::new());
+
+fn note_pause(label: &str, reason: Option<&'static str>) {
+    let mut list = LAST_PAUSE.lock().unwrap_or_else(|e| e.into_inner());
+    match list.iter_mut().find(|(l, _)| l == label) {
+        Some(e) => e.1 = reason,
+        None => list.push((label.to_string(), reason)),
+    }
+}
+
+/// Why the wallpaper window `label` should be paused right now (None: play, or not known yet).
+pub fn pause_now(label: &str) -> Option<&'static str> {
+    LAST_PAUSE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(l, _)| l == label).and_then(|(_, r)| *r)
+}
+
 /// Polls once a second and calls `on_change(reason)` when the main screen's pause state changes
 /// (`None` = play), and `on_screen(label, reason)` when another screen's does. Each screen pauses
 /// when a window covers *that* screen: the other screens' wallpapers used to keep drawing under a
@@ -1197,6 +1426,8 @@ where
         let mut first = true;
         let mut settings: Option<(Option<std::time::SystemTime>, WallpaperSettings)> = None;
         let mut reattach = Reattach::default();
+        #[cfg(windows)]
+        let mut mends: std::collections::HashMap<isize, Mend> = Default::default();
         loop {
             std::thread::sleep(std::time::Duration::from_millis(1000));
             let stamp = fs::metadata(settings_path()).and_then(|m| m.modified()).ok();
@@ -1214,6 +1445,18 @@ where
                 }
             }
             let active = s.enabled && is_attached();
+            // Every screen's wallpaper still where it was put (Explorer re-lays its desktop layer
+            // out on screen changes, sometimes after Lens already attached).
+            #[cfg(windows)]
+            if active && !crate::win_taskbar::exiting() {
+                let (fixed, resync) = keep_in_place(&mut mends);
+                for line in &fixed {
+                    crate::tester::log("warn", "wallpaper", &format!("wallpaper window {line}"));
+                }
+                if resync {
+                    on_lost();
+                }
+            }
             #[cfg(windows)]
             let (fg, windows, battery, saver) = if active {
                 (
@@ -1252,18 +1495,23 @@ where
                 && crate::app::perf_tier::current()
                     .backdrop_rests_after_idle()
                     .is_some_and(|after| crate::input::keyboard_mouse_idle_ms() >= after.as_millis() as u64);
-            let now = pause_reason_at_rest(s, covered_at(None), battery, saver, locked, idle);
+            // The main wallpaper's own screen (it follows func.targetMonitor, not always the
+            // primary one); None before it is attached: the primary.
+            let now = pause_reason_at_rest(s, covered_at(main_origin()), battery, saver, locked, idle);
             if first || now != last {
                 last = now;
+                note_pause("wallpaper", now);
                 on_change(now);
             }
             let labels = screens();
             last_screens.retain(|k, _| labels.contains(k));
+            LAST_PAUSE.lock().unwrap_or_else(|e| e.into_inner()).retain(|(l, _)| l == "wallpaper" || labels.contains(l));
             for label in labels {
                 let Some(origin) = screen_origin_of_label(&label) else { continue };
                 let r = pause_reason_at_rest(s, covered_at(Some(origin)), battery, saver, locked, idle);
                 if first || last_screens.get(&label) != Some(&r) {
                     last_screens.insert(label.clone(), r);
+                    note_pause(&label, r);
                     on_screen(&label, r);
                 }
             }

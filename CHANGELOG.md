@@ -7,6 +7,16 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+- **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
+  could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
+  after a game changed resolution or a screen woke at another size. Lens now checks each screen's
+  wallpaper once a second and puts it back if Windows moved it, never parents it into one of the
+  hidden desktop layers Windows 11 keeps around, and shows a new screen's wallpaper only once it
+  has drawn. Wallpapers on other screens also rest straight away when a window already covers
+  them, the PC is locked or idle, and the main wallpaper pauses for its own screen rather than the
+  primary one. Changing a wallpaper setting no longer redraws every screen.
+
 ## [0.7.4] - 2026-12-14
 
 A quick fix-up of 0.7.3.
