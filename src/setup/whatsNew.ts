@@ -15,6 +15,36 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    "version": "0.7.4",
+    "date": "2026-12-14",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Lens Snip can record"
+        ],
+        "details": [
+          "Record an area, a window or the whole screen for talk-over walkthroughs, with your voice on by default and a ripple where you click. Lens gets ffmpeg for you in one tap. When you stop, you can open…"
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Settings opens the first time you ask, on the page you asked for",
+          "Full-screen games stay put",
+          "Alt+drag is smoother",
+          "Lens Browser and Quick settings open cleanly"
+        ],
+        "details": [
+          "Pressing the gear (or the tray's Lens Control Center) while Settings was still loading could open and close it again, leave it on screen but see-through, or need about three presses. Every press…",
+          "A game in exclusive full screen that changes your screen's resolution (Rocket League at 1920x1080 on a 2560x1600 screen) no longer makes Lens rebuild its Docks and re-place its bars while the game…",
+          "Dragging a window onto a screen with other scaling keeps it under the pointer. Restoring a maximised window by dragging no longer stalls, which could switch Alt+drag off for a minute and let the…",
+          "Lens Browser no longer flashes white when it opens: it starts in the colour it last showed, with a placeholder until the page is ready. Quick settings opens straight on the tab you asked for…"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.3",
     "date": "2026-12-12",
     "sections": [

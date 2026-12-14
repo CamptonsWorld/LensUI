@@ -7,6 +7,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-14
+
+A quick fix-up of 0.7.3.
+
+### Added
+- **Lens Snip can record.** Record an area, a window or the whole screen for talk-over
+  walkthroughs, with your voice on by default and a ripple where you click. Lens gets ffmpeg for
+  you in one tap. When you stop, you can open the video, show it in its folder or trim it.
+
 ### Fixed
 - **Settings opens the first time you ask, on the page you asked for.** Pressing the gear (or the
   tray's Lens Control Center) while Settings was still loading could open and close it again, leave
@@ -23,6 +32,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   pointer. Restoring a maximised window by dragging no longer stalls, which could switch Alt+drag
   off for a minute and let the click through. Letting go of Alt before the mouse button no longer
   opens the app's menu, and holding still mid-drag no longer drops the window after 8 seconds.
+- **Lens Browser and Quick settings open cleanly.** Lens Browser no longer flashes white when it
+  opens: it starts in the colour it last showed, with a placeholder until the page is ready. Quick
+  settings opens straight on the tab you asked for, instead of showing the last one first.
 
 ## [0.7.3] - 2026-12-12
 
