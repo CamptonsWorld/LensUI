@@ -32,8 +32,8 @@ the person's own choices (parts, clock, ring). Quick settings can't be taken off
 back to everything else (P12). The bar's keys grow with its height (`controlSize`).
 
 **Robustness** (from CAMPTOP's lens.log, 2026-12-12, read-only):
-- Settings first open: a press while Settings is still being built on first use joins the first
-  press (`setup::first_use_step`); the Dock's gear stays lit through the 3 s visibility check while
+- Settings first open: a press while Settings is still being built is queued, latest press wins
+  (`setup::first_use_step`, docs/plans/settings-first-open.md); the Dock's gear stays lit through the 3 s visibility check while
   Settings is on its way (`settingsOwner::reconcileSettingsOpen`).
 - Freeze cloak waits 6 s (12 s in the first 90 s) instead of 3 s (`hang_cloak`): the real freezes
   were 2.5–5.6 s at start-up and made every Lens window vanish and return.

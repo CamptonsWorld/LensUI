@@ -7,14 +7,12 @@ import { lensAppIconUrl } from "../icons/lensApps";
 import { quiet } from "../failsafe/calls";
 import type { SearchItem } from "./engine";
 
-/** Opens Lens Settings on one page (the same event Settings' own links use). */
+/**
+ * Opens Lens Settings on one page (the same event Settings' own links use). A Settings window
+ * still being built shows that page once it listens (`watch_settings_asks`, commands/surfaces.rs).
+ */
 export function openLensSettings(tab: string): Promise<void> {
-  return invoke("open_surface", { label: "settings" })
-    .then(() => emit("lens://settings-tab", tab))
-    .then(() => {
-      // A Settings window built just now may not be listening yet: say it once more.
-      window.setTimeout(() => void emit("lens://settings-tab", tab).catch(quiet), 700);
-    });
+  return invoke("open_surface", { label: "settings" }).then(() => emit("lens://settings-tab", tab));
 }
 
 interface LensApp {

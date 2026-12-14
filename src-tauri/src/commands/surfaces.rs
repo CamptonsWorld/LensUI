@@ -890,9 +890,66 @@ pub(crate) fn surface_ready_set() -> &'static Mutex<std::collections::HashSet<St
 
 /// Called by each surface page once it has mounted and registered its event listeners.
 #[tauri::command]
-pub(crate) fn surface_ready_cmd(label: String) {
+pub(crate) fn surface_ready_cmd(app: AppHandle, label: String) {
     crate::app::loadguard::beat(&label);
-    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).insert(label);
+    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
+    if label == "settings" {
+        redeliver_settings_ask(&app);
+    }
+}
+
+/// The Settings page last asked for (`lens://settings-tab`, sent by any page or by Lens itself),
+/// when, and whether a listening Settings page was there to hear it.
+struct SettingsAsk {
+    target: String,
+    at: std::time::Instant,
+    heard: bool,
+}
+
+static SETTINGS_ASK: Mutex<Option<SettingsAsk>> = Mutex::new(None);
+
+/// An ask older than this is not replayed: the person has moved on.
+const SETTINGS_ASK_FRESH: Duration = Duration::from_secs(30);
+
+/// Notes every `lens://settings-tab`. Most ways into a page of Settings open the window and then
+/// send this event at once; while the window was still being built (on first use, at start-up, or
+/// again after Light closed it) no page was listening yet, and Settings opened on Quick settings
+/// instead of the page asked for (ORION, 2026-12-14: "shows the wrong window"). Such an ask is
+/// sent again the moment the Settings page says it is listening ([`surface_ready_cmd`]).
+pub(crate) fn watch_settings_asks(app: &AppHandle) {
+    use tauri::Listener as _;
+    app.listen_any("lens://settings-tab", |e| {
+        let Ok(target) = serde_json::from_str::<String>(e.payload()) else { return };
+        if target.is_empty() {
+            return;
+        }
+        let heard = surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains("settings");
+        *SETTINGS_ASK.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(SettingsAsk { target, at: std::time::Instant::now(), heard });
+    });
+}
+
+/// Pure (tested): an ask is sent again when no listening page heard it and it is still fresh.
+pub(crate) fn settings_ask_replays(heard: bool, age: Duration) -> bool {
+    !heard && age < SETTINGS_ASK_FRESH
+}
+
+/// Sends the last unheard Settings ask again, now that a Settings page listens.
+fn redeliver_settings_ask(app: &AppHandle) {
+    let target = {
+        let mut ask = SETTINGS_ASK.lock().unwrap_or_else(|e| e.into_inner());
+        match ask.as_mut() {
+            Some(a) if settings_ask_replays(a.heard, a.at.elapsed()) => {
+                a.heard = true;
+                Some(a.target.clone())
+            }
+            _ => None,
+        }
+    };
+    if let Some(target) = target {
+        eprintln!("[Lens UI] Settings is listening now: showing {target}, asked for while it was being built");
+        let _ = app.emit("lens://settings-tab", target);
+    }
 }
 
 /// Heartbeat from the always-on pages (Dock, Top Bar, desktop tab), every few seconds. A visible
@@ -1166,6 +1223,38 @@ mod search_key_tests {
         assert!(tray.contains("\"open_palette\" => crate::commands::surfaces::search_key(app.clone())"));
         let shell = include_str!("shell.rs");
         assert!(shell.contains("\"palette\" => crate::commands::surfaces::search_key(app.clone())"));
+    }
+}
+
+#[cfg(test)]
+mod settings_first_open_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_asked_for_while_settings_builds_is_shown_once_it_listens() {
+        assert!(settings_ask_replays(false, Duration::from_millis(0)));
+        assert!(settings_ask_replays(false, Duration::from_secs(8)), "a slow first build still gets its page");
+        assert!(!settings_ask_replays(true, Duration::from_millis(0)), "heard: never twice");
+        assert!(!settings_ask_replays(false, SETTINGS_ASK_FRESH), "stale: the person has moved on");
+        // Replayed from the ready signal, and the asks are watched from the start.
+        let me = include_str!("surfaces.rs").replace("\r\n", "\n");
+        let ready = &me[me.find("pub(crate) fn surface_ready_cmd(").unwrap()..];
+        assert!(ready[..ready.find("\n}\n").unwrap()].contains("redeliver_settings_ask(&app)"));
+        let setup = include_str!("../app/setup.rs").replace("\r\n", "\n");
+        let live = &setup[setup.find("pub(crate) fn start_live(").unwrap()..];
+        assert!(live.contains("watch_settings_asks(&handle)"));
+    }
+
+    #[test]
+    fn the_tray_opens_settings_like_every_other_way_in() {
+        // A plain show skipped the page's open pose: on screen but see-through, so the next press
+        // of the gear "closed" it and the one after opened it.
+        let tray = include_str!("../app/tray.rs").replace("\r\n", "\n");
+        let menu = &tray[tray.find("\"open_settings\" => {").unwrap()..tray.find("\"open_palette\" =>").unwrap()];
+        assert!(menu.contains("open_surface(app.clone(), st, \"settings\".into())"));
+        let at = &tray[tray.find("pub(crate) fn open_settings_at(").unwrap()..];
+        assert!(at.contains("open_surface(app.clone(), st, \"settings\".into())"));
+        assert!(!tray.contains("win.show()"), "Settings is shown through glide_show_surface only");
     }
 }
 

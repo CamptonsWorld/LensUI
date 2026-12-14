@@ -68,19 +68,7 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open_settings" => {
                 let st = app.state::<AppState>();
-                let cfg = crate::config::snapshot();
-                let dock_w = *st.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
-                crate::commands::surfaces::open_settings_on_invoker(app, &cfg, dock_w);
-                if let Some(win) = ensure_window(app, "settings", |a| {
-                    let st = a.state::<AppState>();
-                    open_surface(a.clone(), st, "settings".into())
-                }) {
-                    crate::app::suspend::wake(app, "settings");
-                    let _ = win.unminimize();
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                    let _ = app.emit("lens://settings-open", true);
-                }
+                crate::commands::surfaces::open_surface(app.clone(), st, "settings".into());
             }
             "open_palette" => crate::commands::surfaces::search_key(app.clone()),
             "open_tester_hub" => toggle_surface(app.clone(), "testerhub".into()),
@@ -108,31 +96,27 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Opens Settings at `target` ("page#section") and optionally emits one more event once it is up.
+/// Opens Settings at `target` ("page#section") and optionally sends one more event once it is up.
+///
+/// Through `open_surface`, like every other way in: the window is shown with its open pose
+/// ("pre", "open"). A plain show here left a page that last closed in its see-through exit pose
+/// on screen but invisible, so the next press of the gear "closed" it and the one after opened it.
+/// The page asked for reaches a Settings page that is still being built once it listens
+/// (`surfaces::watch_settings_asks`); `then` waits for that page too.
 pub(crate) fn open_settings_at(app: &AppHandle, target: &str, then: Option<&str>) {
     let st = app.state::<AppState>();
-    let cfg = crate::config::snapshot();
-    let dock_w = *st.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
-    crate::commands::surfaces::open_settings_on_invoker(app, &cfg, dock_w);
-    if let Some(win) = ensure_window(app, "settings", |a| {
-        let st = a.state::<AppState>();
-        open_surface(a.clone(), st, "settings".into())
-    }) {
-        crate::app::suspend::wake(app, "settings");
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-        let _ = app.emit("lens://settings-open", true);
-        // A Settings page that is still loading misses the first event; say it again once it is up.
-        let (app2, target, then) = (app.clone(), target.to_string(), then.map(str::to_string));
+    crate::commands::surfaces::open_surface(app.clone(), st, "settings".into());
+    let _ = app.emit("lens://settings-tab", target.to_string());
+    if let Some(ev) = then.map(str::to_string) {
+        let app2 = app.clone();
         std::thread::spawn(move || {
-            for wait_ms in [0u64, 700] {
-                std::thread::sleep(std::time::Duration::from_millis(wait_ms));
-                let _ = app2.emit("lens://settings-tab", target.clone());
-                if let Some(ev) = &then {
-                    let _ = app2.emit(ev, ());
-                }
+            let started = std::time::Instant::now();
+            while started.elapsed() < std::time::Duration::from_secs(15)
+                && !crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains("settings")
+            {
+                std::thread::sleep(std::time::Duration::from_millis(50));
             }
+            let _ = app2.emit(&ev, ());
         });
     }
 }

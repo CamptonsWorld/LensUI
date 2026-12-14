@@ -7,6 +7,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+- **Settings opens the first time you ask, on the page you asked for.** Pressing the gear (or the
+  tray's Lens Control Center) while Settings was still loading could open and close it again, leave
+  it on screen but see-through, or need about three presses. Every press now waits for Settings to
+  be ready and only the last one counts. A link to a page of Settings (Lens Music, search, updates)
+  that arrived while Settings was loading now opens that page instead of Quick settings. Same with
+  "Create rarely used windows on demand" on or off, and on Light, Balanced and Full.
+
 ## [0.7.3] - 2026-12-12
 
 Faster and lighter: on a test PC with three screens, Lens's memory at rest went from about 880 MB to
