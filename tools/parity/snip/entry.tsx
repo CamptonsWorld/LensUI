@@ -309,10 +309,10 @@ const Gallery: React.FC = () => {
             <RecBorder />
           </div>
           <div style={{ position: "absolute", left: r.x + r.w / 2 - 110, top: r.y - 52, width: 220, height: 40, transform: "translateZ(0)" }}>
-            <RecBar demo={{ recording: true, elapsedMs: 83_000, path: "C:\\Users\\u\\Videos\\Lens\\Lens Recording.mp4", message: "Recording", mic: null, needsFfmpeg: false }} />
+            <RecBar demo={{ recording: true, elapsedMs: 83_000, path: "C:\\Users\\you\\Videos\\Lens\\Lens Recording.mp4", message: "Recording", mic: null, needsFfmpeg: false }} />
           </div>
           <div style={{ position: "absolute", left: r.x + r.w / 2 - 180, top: r.y + r.h + 24, width: 360, height: 40, transform: "translateZ(0)" }}>
-            <RecBar demo={{ recording: false, elapsedMs: 83_000, path: "C:\\Users\\u\\Videos\\Lens\\Lens Recording 2026-11-22 at 13.20.11.mp4", message: "Saved", mic: null, needsFfmpeg: false }} />
+            <RecBar demo={{ recording: false, elapsedMs: 83_000, path: "C:\\Users\\you\\Videos\\Lens\\Lens Recording 2026-11-22 at 13.20.11.mp4", message: "Saved", mic: null, needsFfmpeg: false }} />
           </div>
         </>
       );
