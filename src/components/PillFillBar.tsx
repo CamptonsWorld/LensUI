@@ -11,6 +11,8 @@ interface PillFillBarProps {
   icon: React.ReactNode;
   disabled?: boolean;
   onIconClick?: () => void;
+  /** What pressing the icon does, read out in place of "Toggle <label>". */
+  iconLabel?: string;
   onChange: (val: number) => void;
 }
 
@@ -25,6 +27,7 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
   icon,
   disabled = false,
   onIconClick,
+  iconLabel,
   onChange,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -195,7 +198,8 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
               borderRadius: 6,
               pointerEvents: "auto",
             }}
-            aria-label={`Toggle ${label}`}
+            aria-label={iconLabel ?? `Toggle ${label}`}
+            title={iconLabel}
           >
             {icon}
           </button>

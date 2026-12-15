@@ -1,4 +1,5 @@
 // The settings pane of each Lens Studio part, in Simple and in Advanced (DESIGN §4.3, P8).
+import { BUDDY_ON } from "../../features";
 import React, { useMemo, useState } from "react";
 import { FolderOpen, ImagePlus, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
@@ -16,6 +17,9 @@ import { vars } from "./vars";
 import { ACCENT_SWATCHES, SIMPLE, SIMPLE_DOCK_FINISHES, SIMPLE_DOCK_STYLES, type SimpleControl } from "./parts";
 import { deleteDesk, type DeskInfo } from "./desks";
 import type { Mode } from "./StudioEditor";
+
+/** The Buddy part's pane, fetched only in a build with the Buddy in it (src/features.ts). */
+const BuddyPane = BUDDY_ON ? React.lazy(() => import("./BuddyPane")) : null;
 
 export interface PaneProps {
   part: PartId;
@@ -43,9 +47,14 @@ export function PartPane(props: PaneProps) {
       {part === "looks" ? <LooksPane {...props} /> : null}
       {part === "share" ? <SharePane {...props} /> : null}
       {part === "chat" ? <ChatPane {...props} /> : null}
+      {part === "buddy" && BuddyPane ? (
+        <React.Suspense fallback={null}>
+          <BuddyPane />
+        </React.Suspense>
+      ) : null}
       {part === "desktop" ? <DesktopTools onOpenTool={props.onOpenTool} /> : null}
-      {part !== "share" && part !== "chat" ? mode === "simple" ? <SimpleList {...props} /> : <AdvancedList {...props} /> : null}
-      {mode === "simple" && part !== "share" ? (
+      {part !== "share" && part !== "chat" && part !== "buddy" ? mode === "simple" ? <SimpleList {...props} /> : <AdvancedList {...props} /> : null}
+      {mode === "simple" && part !== "share" && part !== "buddy" ? (
         <button type="button" className="lse-more" onClick={props.onShowAdvanced}>
           Every setting for {part === "looks" ? "looks" : "this part"} is in Advanced
         </button>

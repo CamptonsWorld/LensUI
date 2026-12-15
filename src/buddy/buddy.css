@@ -1,0 +1,61 @@
+/* Lens Buddy: the live view (src/buddy/BuddyView.tsx). The canvas fills whatever box it is given and
+   is see-through around the Buddy, so the surface behind it decides the backdrop. Tokens only. */
+.buddy-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  /* The pointer stays an arrow over the Buddy: it is looked at far more than it is clicked. */
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+.buddy-view-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.buddy-view-trouble {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lens-fg-secondary);
+}
+.buddy-view-trouble b {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--lens-fg);
+}
+.buddy-view-trouble span {
+  max-width: 44ch;
+}
+/* Resolves the accent the way a control sees it (src/buddy/useLensLook.ts). Never shown. */
+.buddy-accent-probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  color: var(--lens-accent-ui);
+}
+/* In the studio the figure can be turned by dragging: the pointer says so. */
+.buddy-view.is-turnable {
+  cursor: grab;
+}
+.buddy-view.is-turnable.is-grabbing {
+  cursor: grabbing;
+}

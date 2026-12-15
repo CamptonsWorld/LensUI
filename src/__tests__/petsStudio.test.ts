@@ -285,9 +285,9 @@ describe("Pets stay hidden until they ship", () => {
   test("the Guide and Lens Magic's answers leave Pets out", () => {
     expect(GUIDE_INDEX.tabs.some((t) => t.id === "pets")).toBe(false);
     expect(GUIDE_INDEX.entries.some((e) => e.target?.tab === "pets" || e.source === "docs/PETS.md" || e.source === "docs/pet.md")).toBe(false);
-    // The same filter, with the flag on, gives everything back.
+    // The same filter, with the flags on (Pets, and Lens Buddy beside it), gives everything back.
     const raw = JSON.parse(readFileSync(new URL("../guide/index.json", import.meta.url), "utf8"));
-    expect(withoutHidden(raw, true, true)).toBe(raw);
+    expect(withoutHidden(raw, true, true, true)).toBe(raw);
     expect(withoutHidden(raw, false).entries.length).toBe(GUIDE_INDEX.entries.length);
     expect(raw.entries.some((e: { target?: { tab?: string } }) => e.target?.tab === "pets")).toBe(true);
   });

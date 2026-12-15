@@ -142,6 +142,13 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
         ),
       }
     : {}),
+  // Lens Buddy's studio (docs/plans/lens-buddy.md): only in a build or dev server started with
+  // LENS_BUDDY=1. Otherwise `__LENS_BUDDY__` is false, and this entry and its chunk are left out.
+  ...(typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__
+    ? {
+        buddy: lazy(() => import("./surfaces/BuddySurface").then((m) => ({ default: m.BuddySurface }))),
+      }
+    : {}),
 };
 
 const params = new URLSearchParams(window.location.search);

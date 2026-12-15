@@ -1,0 +1,205 @@
+// Lens Buddy on the parity harness: a sheet of Buddies side by side, with Lens Core mocked. It is
+// how the bodies, looks, hair, things to wear and moves are checked by eye without opening each one
+// in the studio (tools/parity/buddy/shoot.mjs screenshots every sheet in a dark and a light theme).
+//
+//   ?sheet=<name>&preset=<pack>[&accent=RRGGBB][&shot=full|bust|close]
+//   sheets: bodies looks looks2 colours hair head face body hand moves moods
+//           hats (every hat on one head: &who=ray|iris&hair=<style>[&wear=<look>][&turn=-1..1])
+//
+// Time is held on each Buddy, so a screenshot is the same every run.
+import React, { useMemo } from "react";
+import ReactDOM from "react-dom/client";
+import "../../../src/styles/tokens.css";
+import "../../../src/styles/global.css";
+import { BuddyEngine } from "../../../src/buddy/engine";
+import { BuddyView } from "../../../src/buddy/BuddyView";
+import { LOOKS, PALETTE_COPY } from "../../../src/buddy/looks";
+import type { MoveId } from "../../../src/buddy/moves";
+import { styleFor, withLook } from "../../../src/buddy/style";
+import { BUDDY_HAIR, BUDDY_PALETTES, type BuddyHair, type BuddyShot, type BuddyStyle, type MagicState, type TalkPhase } from "../../../src/buddy/types";
+import { WEAR, inHand, wearFor } from "../../../src/buddy/wear";
+import { useLensState } from "../../../src/hooks/useLensState";
+import "./harness.css";
+
+const q = new URLSearchParams(location.search);
+const sheet = q.get("sheet") || "bodies";
+const SHOT = (q.get("shot") as BuddyShot | null) ?? null;
+
+interface Cell {
+  label: string;
+  style: BuddyStyle;
+  shot?: BuddyShot;
+  move?: [MoveId, number];
+  magic?: MagicState;
+  talk?: TalkPhase;
+  look?: { x: number; y: number };
+}
+
+const ray = (over: Partial<BuddyStyle> = {}): BuddyStyle => ({ ...styleFor("ray"), ...over });
+const iris = (over: Partial<BuddyStyle> = {}): BuddyStyle => ({ ...styleFor("iris"), ...over });
+const wearing = (style: BuddyStyle, ...ids: string[]): BuddyStyle => {
+  const wear = { ...style.wear };
+  for (const id of ids) {
+    const item = WEAR.find((w) => w.id === id);
+    if (item) wear[item.slot] = id;
+  }
+  return { ...style, wear };
+};
+const looked = (style: BuddyStyle, id: string): BuddyStyle => withLook(style, LOOKS.find((l) => l.id === id)!);
+
+/** Every hat on one head, over one hairstyle: what shows whether a hat fits over the hair and inside the picture. */
+function hats(): Cell[] {
+  const hair = BUDDY_HAIR.find((h) => h === q.get("hair")) ?? ("none" as BuddyHair);
+  const plain = q.get("who") === "iris" ? iris({ hair }) : ray({ hair });
+  const look = LOOKS.find((l) => l.id === q.get("wear"));
+  const base = look ? withLook(plain, look) : plain;
+  const turn = Number(q.get("turn") ?? 0) || 0;
+  return wearFor("head").map((w) => ({
+    label: w.label,
+    style: wearing(base, w.id),
+    shot: "bust" as BuddyShot,
+    look: turn ? { x: turn, y: 0.1 } : undefined,
+  }));
+}
+
+const SHEETS: Record<string, Cell[]> = {
+  bodies: [
+    { label: "Broad", style: ray() },
+    { label: "Slender", style: iris() },
+    { label: "Broad, Obsidian", style: looked(ray(), "obsidian") },
+    { label: "Slender, Obsidian", style: looked(iris(), "obsidian") },
+    { label: "Broad, bust", style: ray(), shot: "bust" },
+    { label: "Slender, bust", style: iris(), shot: "bust" },
+    { label: "Broad, close", style: ray(), shot: "close" },
+    { label: "Slender, close", style: iris(), shot: "close" },
+  ],
+  looks: LOOKS.slice(0, 8).map((l, i) => ({ label: l.label, style: looked(i % 2 ? iris() : ray(), l.id) })),
+  looks2: LOOKS.slice(8, 16).map((l, i) => ({ label: l.label, style: looked(i % 2 ? iris() : ray(), l.id) })),
+  colours: BUDDY_PALETTES.slice(0, 8).map((p, i) => ({ label: PALETTE_COPY[p].label, style: { ...(i % 2 ? iris() : ray()), palette: p, material: i < 4 ? "glass" : "clay" } as BuddyStyle })),
+  hair: [
+    { label: "Crop", style: ray({ hair: "crop" }), shot: "bust" },
+    { label: "Bob", style: iris({ hair: "bob" }), shot: "bust" },
+    { label: "Waves", style: iris({ hair: "waves" }), shot: "bust" },
+    { label: "Ponytail", style: iris({ hair: "pony" }), shot: "bust" },
+    { label: "Bun", style: iris({ hair: "bun" }), shot: "bust" },
+    { label: "Long", style: iris({ hair: "long" }), shot: "bust" },
+    { label: "Waves, turned", style: iris({ hair: "waves" }), shot: "bust", look: { x: 0.9, y: 0.2 } },
+    { label: "Long, turned", style: iris({ hair: "long" }), shot: "bust", look: { x: 0.9, y: 0.2 } },
+    { label: "Waves, clay", style: looked(iris({ hair: "waves" }), "petal"), shot: "bust" },
+    { label: "Crop, matte", style: looked(ray({ hair: "crop" }), "obsidian"), shot: "bust" },
+  ],
+  head: [
+    { label: "Cap", style: wearing(ray(), "cap"), shot: "bust" },
+    { label: "Beanie", style: wearing(iris(), "beanie"), shot: "bust" },
+    { label: "Top hat", style: wearing(ray(), "tophat"), shot: "bust" },
+    { label: "Crown", style: wearing(iris(), "crown"), shot: "bust" },
+    { label: "Party hat", style: wearing(ray(), "party"), shot: "bust" },
+    { label: "Halo", style: wearing(iris({ hair: "long" }), "halo"), shot: "bust" },
+    { label: "Headphones", style: wearing(ray(), "headphones"), shot: "bust" },
+    { label: "Bow", style: wearing(iris(), "bow"), shot: "bust" },
+  ],
+  face: [
+    { label: "Antenna", style: wearing(ray(), "antenna"), shot: "bust" },
+    { label: "Flower", style: wearing(iris({ hair: "long" }), "flower"), shot: "bust" },
+    { label: "Glasses", style: wearing(ray(), "glasses"), shot: "bust" },
+    { label: "Shades", style: wearing(iris(), "shades"), shot: "bust" },
+    { label: "Monocle", style: wearing(ray(), "monocle", "tophat"), shot: "bust" },
+    { label: "Glasses, turned", style: wearing(ray(), "glasses"), shot: "close", look: { x: 0.9, y: 0.1 } },
+    { label: "Headphones, turned", style: wearing(ray(), "headphones"), shot: "bust", look: { x: -0.9, y: 0.1 } },
+    { label: "Cap, turned", style: wearing(looked(ray(), "obsidian"), "cap"), shot: "bust", look: { x: 0.8, y: -0.2 } },
+  ],
+  body: [
+    { label: "Scarf", style: wearing(ray(), "scarf") },
+    { label: "Bow tie", style: wearing(ray(), "bowtie", "tophat") },
+    { label: "Tie", style: wearing(looked(ray(), "obsidian"), "tie") },
+    { label: "Pendant", style: wearing(iris(), "pendant") },
+    { label: "Cape", style: wearing(ray(), "cape", "crown") },
+    { label: "Backpack", style: wearing(iris({ hair: "pony" }), "backpack", "cap") },
+    { label: "Wings", style: wearing(iris({ hair: "long" }), "wings", "halo") },
+    { label: "Scarf, clay", style: wearing(looked(iris(), "petal"), "scarf", "beanie") },
+  ],
+  hand: [
+    { label: "Magnifier", style: wearing(ray(), "magnifier") },
+    { label: "Mug", style: wearing(iris(), "mug") },
+    { label: "Balloon", style: wearing(ray(), "balloon", "party") },
+    { label: "Wand", style: wearing(iris(), "wand") },
+    { label: "Lantern", style: wearing(ray(), "lantern") },
+    { label: "Book", style: wearing(iris(), "book", "glasses") },
+    { label: "Mug, matte", style: wearing(looked(ray(), "obsidian"), "mug") },
+    { label: "Wand, hologram", style: wearing(looked(iris(), "hologram"), "wand") },
+  ],
+  moves: [
+    { label: "Wave hello", style: ray(), move: ["hello", 1.2] },
+    { label: "Point", style: iris(), move: ["point", 1.0] },
+    { label: "Shrug", style: ray(), move: ["shrug", 0.8] },
+    { label: "Cheer", style: iris(), move: ["cheer", 0.9] },
+    { label: "Dance", style: ray(), move: ["dance", 1.55] },
+    { label: "Bow", style: iris(), move: ["bow", 1.2] },
+    { label: "Jump", style: ray(), move: ["jump", 0.7] },
+    { label: "Stretch", style: iris(), move: ["stretch", 1.5] },
+  ],
+  moods: [
+    { label: "Think", style: ray(), move: ["think", 1.4] },
+    { label: "Listen", style: iris(), move: ["listen", 1.4] },
+    { label: "Lens is thinking", style: ray(), magic: "thinking" },
+    { label: "Lens is working", style: iris(), magic: "acting" },
+    { label: "Needs your OK", style: ray(), magic: "waiting" },
+    { label: "Asleep", style: iris(), move: ["sleep", 2.4] },
+    { label: "Listening to you", style: ray(), talk: "listening" },
+    { label: "Speaking", style: iris(), talk: "speaking" },
+  ],
+  hats: hats(),
+};
+
+/** A Buddy stepped to a moment worth a picture. */
+function posed(cell: Cell): BuddyEngine {
+  const engine = new BuddyEngine({ seed: 7 });
+  engine.level = "lively";
+  engine.hold = inHand(cell.style, cell.magic ?? "idle")?.hold ?? null;
+  engine.settle();
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) engine.step(1 / 60);
+  };
+  run(0.6);
+  if (cell.look) engine.attend(cell.look, "pad");
+  if (cell.move) {
+    engine.perform(cell.move[0]);
+    run(cell.move[1]);
+  } else if (cell.magic) {
+    engine.setMagic(cell.magic);
+    run(1.6);
+  } else if (cell.talk) {
+    engine.setTalk(cell.talk);
+    run(1.2);
+    if (cell.talk === "speaking") engine.word();
+    run(0.05);
+  } else {
+    run(1.4);
+  }
+  return engine;
+}
+
+function One({ cell }: { cell: Cell }) {
+  const engine = useMemo(() => posed(cell), [cell]);
+  return (
+    <figure className="bg-cell">
+      <BuddyView engine={engine} style={cell.style} shot={SHOT ?? cell.shot ?? "full"} label={cell.label} follow={false} paused />
+      <figcaption>{cell.label}</figcaption>
+    </figure>
+  );
+}
+
+function App() {
+  useLensState();
+  const cells = SHEETS[sheet] ?? SHEETS.bodies;
+  return (
+    <div className="bg-sheet" data-cols={Math.ceil(cells.length / 2)}>
+      {cells.map((c) => (
+        <One key={c.label} cell={c} />
+      ))}
+    </div>
+  );
+}
+
+document.documentElement.classList.add("lens-buddy-page");
+ReactDOM.createRoot(document.getElementById("root")!).render(<App />);

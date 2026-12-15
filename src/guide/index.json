@@ -1790,7 +1790,7 @@
    "id": "card.system.performancecard",
    "kind": "card",
    "title": "Performance",
-   "text": "Applies after restarting Lens. Performance · Lens pages share one engine. Performance",
+   "text": "Applies after restarting Lens. Performance · Create rarely used windows on demand · Lens pages share one engine. Performance",
    "path": [
     "Settings",
     "Windows & Keys",
@@ -1802,6 +1802,26 @@
     "tab": "system",
     "card": "PerformanceCard",
     "label": "Performance"
+   },
+   "source": "src/components/PerformanceCard.tsx"
+  },
+  {
+   "id": "setting.system.performancecard.create-rarely-used-windows-on-demand",
+   "kind": "setting",
+   "title": "Create rarely used windows on demand",
+   "text": "Saves memory: Control Center, Launcher, Overview and other panels load the first time you open them. Light does this already. Applies after restarting Lens.",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Windows integration & shortcuts",
+    "Performance",
+    "Create rarely used windows on demand"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "card": "PerformanceCard",
+    "label": "Create rarely used windows on demand"
    },
    "source": "src/components/PerformanceCard.tsx"
   },
@@ -6674,24 +6694,6 @@
     "surface": "settings",
     "tab": "system",
     "label": "Legacy in-app window styling (experimental)"
-   },
-   "source": "src/surfaces/ControlCenterSurface.tsx"
-  },
-  {
-   "id": "setting.system.inline.create-rarely-used-windows-on-demand",
-   "kind": "setting",
-   "title": "Create rarely used windows on demand",
-   "text": "Saves memory: Control Center, Launcher, Overview and other panels load the first time you open them. Applies after restarting Lens.",
-   "path": [
-    "Settings",
-    "Windows & Keys",
-    "Windows integration & shortcuts",
-    "Create rarely used windows on demand"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "system",
-    "label": "Create rarely used windows on demand"
    },
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
@@ -17300,7 +17302,7 @@
    "id": "doc.settings-simple.2",
    "kind": "doc",
    "title": "Settings: Simple and Advanced: How it works",
-   "text": "- The pill: one Simple / Advanced pill sits at the top of the sidebar. It's a radiogroup; the arrow keys switch it, and the thumb slides with a transform. - Simple sidebar: Quick, Appearance, Dock & Bar, Windows & Keys, AI & Command, Music, Display, Sound, Network and Power. The other pages fold under ··· More (N pages) . A folded page you open from search or a link still shows. - Card pages (Appearance, Dock & Bar, Windows & Keys, AI & Command) open on visual cards. The whole original page sits below under More options , which reveals with a fade and slide (transform and opacity only). Nothing above it moves. - Pages left as they are: Music, Display, Sound (the mixer with its white fill bars), Network and Power are already essentials-only, so they show unchanged in Simple. - Search always searches everything. In Simple mode, results that are folded away or live under More options carry ",
+   "text": "- The pill: one Simple / Advanced pill sits at the top of the sidebar. It's a radiogroup; the arrow keys switch it, and the thumb slides with a transform. - Simple sidebar: Quick, Appearance, Dock & Bar, Windows & Keys, AI & Command, Music, Display, Sound, Network, Power, Accessibility and Privacy. The other pages fold under ··· More (N pages) . A folded page you open from search or a link still shows. - Card pages (Appearance, Dock & Bar, Windows & Keys, AI & Command) open on visual cards. The whole original page sits below under More options , which reveals with a fade and slide (transform and opacity only). Nothing above it moves. - Pages left as they are: Music, Display, Sound (the mixer with its white fill bars), Network and Power are already essentials-only, so they show unchanged in Simple. - Search always searches everything. In Simple mode, results that are folded away or live u",
    "path": [
     "Docs",
     "Settings: Simple and Advanced",
@@ -19123,6 +19125,23 @@
   {
    "id": "doc.third-party-notices.10",
    "kind": "doc",
+   "title": "Third-party notices: broski — design followed, no code used (Lens Buddy)",
+   "text": "- Project: <https://github.com/joeblau/broski , by joeblau. A persona for iPhone, iPad and Mac in Swift, SwiftUI and Metal: a 3D head on a 2D body, with eyes that blink, wink and smile. - Licence: to be confirmed. Lens Buddy was asked for as a rewrite of MIT code, but the repository had no licence file, header or licence field when Lens Buddy was written (9 December 2026, commit 3639914 ). Lens Buddy stays behind its build flag until this is settled ( docs/plans/lens-buddy.md , Decisions). - Used for: Lens Buddy ( src/buddy/ ) follows broski's design: a head drawn in 3D over a body drawn as a soft shape, eyes drawn on the face, an engine built from springs, idle life, attention and short clips, a list of moves with one key each, and a tuning panel with a pad and inputs. - Lens's version is its own implementation in TypeScript and WebGL 2. No Swift or Metal source, no mesh and no other fi",
+   "path": [
+    "Docs",
+    "Third-party notices",
+    "broski — design followed, no code used (Lens Buddy)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/THIRD_PARTY_NOTICES.md",
+    "heading": "broski — design followed, no code used (Lens Buddy)"
+   },
+   "source": "docs/THIRD_PARTY_NOTICES.md"
+  },
+  {
+   "id": "doc.third-party-notices.11",
+   "kind": "doc",
    "title": "Third-party notices: MediaPipe Tasks Vision — bundled (camera gestures)",
    "text": "- Source: <https://github.com/google-ai-edge/mediapipe ( @mediapipe/tasks-vision 1.2.3 and the Hand Landmarker model hand landmarker.task ). Copyright Google LLC. - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0 ). - Use: the JavaScript and WebAssembly runtime and the model are copied into the app at build time by tools/gestures/fetch-model.mjs (model pinned by SHA-256) and run only on your PC, only while camera gestures are on. Unmodified.",
    "path": [
@@ -19138,7 +19157,7 @@
    "source": "docs/THIRD_PARTY_NOTICES.md"
   },
   {
-   "id": "doc.third-party-notices.11",
+   "id": "doc.third-party-notices.12",
    "kind": "doc",
    "title": "Third-party notices: EasyList and EasyPrivacy — filter lists, downloaded at runtime",
    "text": "- Source: <https://easylist.to/ (EasyList, EasyPrivacy). Authors: The EasyList authors. - Licence: dual-licensed, GNU GPL v3 or Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0). - Used for: \"Lens blocks ads and trackers\" in Lens Browser. Lens downloads the two lists at runtime from easylist.to (weekly, through src-tauri/src/browser/net.rs ), keeps them in %APPDATA%\\LensUI\\browser\\filters\\ , and reads them as data. Lens does not ship, bundle or modify the lists ; they stay the EasyList authors' work under their licence. - The matcher that reads them ( src-tauri/src/browser/blocklist/rules.rs ) is Lens's own MIT code, written from the public filter syntax documentation. No code from uBlock Origin, Adblock Plus, Brave's adblock crate or any other blocker was used.",
@@ -19155,7 +19174,7 @@
    "source": "docs/THIRD_PARTY_NOTICES.md"
   },
   {
-   "id": "doc.third-party-notices.12",
+   "id": "doc.third-party-notices.13",
    "kind": "doc",
    "title": "Third-party notices: Ardia — ideas only (learned from, nothing used)",
    "text": "- Project: Ardia (ardia.dev), a Chromium browser for macOS. Licence: GPL-3.0. - Lens Browser's split view, Arc/Zen import of colours and splits, link rules, the agent command line for the person's own Claude Code / Codex, published benchmarks with their method, and a plain list of what the browser sends were learned from Ardia's public description . No code, assets, text or designs were copied; Lens's versions are its own and MIT-licensed.",
@@ -19172,7 +19191,7 @@
    "source": "docs/THIRD_PARTY_NOTICES.md"
   },
   {
-   "id": "doc.third-party-notices.13",
+   "id": "doc.third-party-notices.14",
    "kind": "doc",
    "title": "Third-party notices: TribeCode's website designer — vendored (Site studio)",
    "text": "- Project: https://github.com/CamptonsWorld/TribeCode - Licence: MIT, Copyright (c) 2026 CamptonsWorld and TribeCode contributors (same owner as Lens). - Used for: Lens Browser's Site studio ( docs/plans/site-studio.md ). TribeCode's designer, its model, templates, fonts and moving backgrounds are copied unchanged into public/site-studio/ by tools/site-studio/vendor.mjs ; each copied script and style sheet starts with a header naming its source, and LICENSE-TribeCode.txt and NOTICE-TribeCode.txt sit beside them. Lens's own files there are index.html , lens-shim.js , lens-boot.js and lens-studio.css . TribeCode's NOTICE credits, which travel with it: - OpenPage (https://github.com/buildingopen/openpage), MIT, by buildingopen: the designer follows OpenPage's model (one JSON site config, blocks with variants, theme presets, inline editing, export). Reimplemented in plain JavaScript; no Open",

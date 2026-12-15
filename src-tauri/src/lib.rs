@@ -91,6 +91,7 @@ mod clip;
 mod magic;
 mod presence;
 mod pets;
+mod buddy;
 mod identity;
 mod coreapps;
 mod commands;
@@ -388,6 +389,7 @@ pub fn run() {
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![
             app::perf_tier::perf_tier_cmd,
+            buddy::buddy_share,
             commands::studio::studio_report_draft,
             commands::studio::studio_take_pending,
             commands::control::control_catalogue,

@@ -60,7 +60,11 @@
       "iconsheet": "test-only icon sheet for the visual suite",
       "orbsheet": "test-only orb sheet for the visual suite",
       "missioncontrol": "dev builds only (docs/MISSION_CONTROL.md)",
+      "buddy": "hidden until ready: only compiled with LENS_BUDDY=1, opened from the Lens Buddy page in Settings, which is hidden the same way (docs/plans/lens-buddy.md)",
       "dashboard": "retired 2026-12-06: Home lives on Lens Browser's new tab and this window is never built (src-tauri/src/commands/dashboard.rs)"
+    },
+    "tabs": {
+      "buddy": "hidden until ready: the Lens Buddy page is only in Settings when Lens is built with LENS_BUDDY=1 (docs/plans/lens-buddy.md)"
     }
   }
 }

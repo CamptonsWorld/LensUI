@@ -1,0 +1,259 @@
+// Lens Buddy: what is remembered. One small note holds every choice about the Buddy: what it is
+// called and how it looks, how lively it is, and how it talks. The
+// studio window and the Lens Buddy page in Settings both read and write this note, so they can
+// never disagree, and a change in one shows in the other at once (windows of Lens share storage,
+// the way Lens Chat's do).
+//
+// Three things are never kept: the chat itself, the microphone (it starts off every time, and only
+// the person turns it on, CAMPTON_PHILOSOPHY §7.4), and anything about the person.
+import { BODY_COPY, BUDDY_NAME, styleFor, readStyle } from "./style";
+import type { BuddyBrain } from "./talk/brains";
+import { BUDDY_BRAINS } from "./talk/brains";
+import {
+  BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_WHO,
+  type BuddyLevel, type BuddyShot, type BuddyStyle,
+} from "./types";
+
+/** The studio's panels, one job each. Look first: its colours are the first thing a person changes. */
+export type StudioTab = "look" | "body" | "face" | "outfit" | "moves" | "voice";
+export const STUDIO_TABS: readonly StudioTab[] = ["look", "body", "face", "outfit", "moves", "voice"];
+/** Where the studio's older panels went, so a person comes back to the same place. */
+const OLD_TABS: Record<string, StudioTab> = { colour: "look", shape: "body", wear: "outfit", talk: "voice", share: "look", more: "look" };
+
+/** A Buddy the person made and kept: a name and how it looks. Nothing about how it talks, or who made it. */
+export interface SavedBuddy {
+  id: string;
+  name: string;
+  style: BuddyStyle;
+}
+/** No more than this many are kept. */
+export const SAVED_MAX = 12;
+
+export interface BuddySettings {
+  /** What the person calls their Buddy. "Buddy" until they say otherwise. */
+  name: string;
+  /** How it looks. */
+  style: BuddyStyle;
+  level: BuddyLevel;
+  shot: BuddyShot;
+  /** Looks at the pointer while it is over the stage. */
+  follow: boolean;
+  /** The panel the studio last had open. */
+  tab: StudioTab;
+  /** Which AI answers when the person talks to it. */
+  brain: BuddyBrain;
+  /** Says its answers aloud as well as showing them. */
+  speak: boolean;
+  /** The voice it speaks in, where there is a choice. "" is the default voice. */
+  voice: string;
+  /** Buddies the person made and kept, newest first. */
+  saved: SavedBuddy[];
+}
+
+/** A name is short enough for a header and a speech bubble. */
+export const NAME_MAX = 20;
+
+export function defaultSettings(): BuddySettings {
+  return {
+    name: BUDDY_NAME,
+    style: styleFor("ray"),
+    level: "passive",
+    shot: "full",
+    follow: true,
+    tab: "look",
+    brain: "lens",
+    speak: true,
+    voice: "",
+    saved: [],
+  };
+}
+
+/** Where the note is kept, and where wave 1 kept its smaller one. */
+export const SETTINGS_KEY = "lens.buddy.v2";
+export const OLD_SETTINGS_KEY = "lens.buddy.v1";
+
+/**
+ * Which set of starting looks a note was written against. A note says how each Buddy looks in full,
+ * so it cannot say whether a look was chosen or was only how that Buddy started out. When a
+ * starting look changes, this number goes up, and an older note that still holds the old starting
+ * look is taken to mean "as she comes" and gets the new one. Anything else in it is left alone.
+ *
+ *   1  There were two Buddies, Ray and Iris; Iris started with a bob.
+ *   2  Iris started with Waves.
+ *   3  One Buddy, named by the person. A note of two Buddies keeps the one that was out, with its
+ *      look and its name; the other, where it had been changed from how it came, is kept among the
+ *      kept Buddies, so nothing is lost.
+ */
+export const SETTINGS_EDITION = 3;
+
+const oneOf = <T extends string>(all: readonly T[], v: unknown, otherwise: T): T =>
+  typeof v === "string" && (all as readonly string[]).includes(v) ? (v as T) : otherwise;
+
+function parse(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    // Damaged text is the same as none: the defaults stand in.
+    return null;
+  }
+}
+
+/** A name as the person typed it, tidied: one line, no longer than a header can hold. Empty gives the default back. */
+export function tidyName(value: unknown): string {
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim() : "";
+  return text || BUDDY_NAME;
+}
+
+/** The names the two Buddies came with, before there was one Buddy the person names. */
+const FIRST_NAMES: Record<string, string> = { ray: "Ray", iris: "Iris" };
+
+/** A name from a note of two Buddies: the name it came with is the default now, anything else is the person's. */
+function oldName(value: unknown, who: string): string {
+  const name = tidyName(value);
+  return name === FIRST_NAMES[who] ? BUDDY_NAME : name;
+}
+
+/** Whether a look is still exactly how that body came. */
+function asItCame(style: BuddyStyle): boolean {
+  return JSON.stringify(style) === JSON.stringify(styleFor(style.who));
+}
+
+/**
+ * Stored text back to settings. Anything missing, old or damaged falls back to the default for that
+ * one choice. `old` is wave 1's note: when there is no newer one, its look, liveliness and shot carry
+ * over.
+ */
+export function readSettings(raw: string | null | undefined, old?: string | null): BuddySettings {
+  const d = defaultSettings();
+  const got = parse(raw);
+  if (!got) {
+    const was = parse(old);
+    if (!was) return d;
+    return {
+      ...d,
+      style: readStyle({ who: "ray", look: was.look }, "ray"),
+      level: oneOf(BUDDY_LEVELS, was.level, d.level),
+      // Wave 1 called the furthest shot "wide". It showed the head and shoulders, which is "bust" now.
+      shot: was.shot === "wide" ? "bust" : oneOf(BUDDY_SHOTS, was.shot, d.shot),
+      follow: typeof was.follow === "boolean" ? was.follow : d.follow,
+    };
+  }
+  const edition = typeof got.edition === "number" ? got.edition : 1;
+  let name: string, style: BuddyStyle;
+  let saved = readSaved(got.saved);
+  if (edition < 3 || (got.styles && typeof got.styles === "object" && !got.style)) {
+    // A note of two Buddies: the one that was out stays, the other is kept if it was changed.
+    const styles = (got.styles && typeof got.styles === "object" ? got.styles : {}) as Record<string, unknown>;
+    const names = (got.names && typeof got.names === "object" ? got.names : {}) as Record<string, unknown>;
+    const old = (who: "ray" | "iris"): BuddyStyle => {
+      const s = { ...readStyle({ ...(styles[who] as object | undefined), who }, who), who };
+      // A note from before Waves: the bob Iris started with becomes the hair she started with after.
+      if (who === "iris" && edition < 2 && s.hair === "bob") s.hair = styleFor("iris").hair;
+      return s;
+    };
+    const out = oneOf(BUDDY_WHO, got.who, "ray");
+    const other = out === "ray" ? "iris" : "ray";
+    name = oldName(names[out], out);
+    style = old(out);
+    const left = old(other), leftName = oldName(names[other], other);
+    if ((!asItCame(left) || leftName !== BUDDY_NAME) && saved.length < SAVED_MAX) {
+      const id = `was${other}`;
+      if (!saved.some((b) => b.id === id)) saved = [...saved, { id, name: leftName === BUDDY_NAME ? `${BODY_COPY[other].name} ${BUDDY_NAME}` : leftName, style: left }];
+    }
+  } else {
+    name = tidyName(got.name);
+    style = readStyle(got.style);
+  }
+  return {
+    name,
+    style,
+    level: oneOf(BUDDY_LEVELS, got.level, d.level),
+    shot: oneOf(BUDDY_SHOTS, got.shot, d.shot),
+    follow: typeof got.follow === "boolean" ? got.follow : d.follow,
+    tab: oneOf(STUDIO_TABS, typeof got.tab === "string" ? (OLD_TABS[got.tab] ?? got.tab) : got.tab, d.tab),
+    brain: oneOf(BUDDY_BRAINS, got.brain, d.brain),
+    speak: typeof got.speak === "boolean" ? got.speak : d.speak,
+    voice: typeof got.voice === "string" ? got.voice.slice(0, 80) : d.voice,
+    saved,
+  };
+}
+
+function readSaved(value: unknown): SavedBuddy[] {
+  if (!Array.isArray(value)) return [];
+  const out: SavedBuddy[] = [];
+  for (const one of value.slice(0, SAVED_MAX)) {
+    if (!one || typeof one !== "object") continue;
+    const v = one as Record<string, unknown>;
+    const style = readStyle(v.style);
+    const id = typeof v.id === "string" && /^[a-z0-9]{1,24}$/.test(v.id) ? v.id : "";
+    if (!id || out.some((b) => b.id === id)) continue;
+    out.push({ id, name: tidyName(v.name), style });
+  }
+  return out;
+}
+
+/** Settings with the Buddy that is out kept under its name. A Buddy already kept under that name is replaced. */
+export function withSaved(s: BuddySettings, id: string): BuddySettings {
+  const name = nameNow(s);
+  const now = styleNow(s);
+  const style: BuddyStyle = { ...now, wear: { ...now.wear }, wearColour: { ...now.wearColour }, shape: { ...now.shape } };
+  const rest = s.saved.filter((b) => b.name.toLowerCase() !== name.toLowerCase() && b.id !== id);
+  return { ...s, saved: [{ id, name, style }, ...rest].slice(0, SAVED_MAX) };
+}
+
+/** Settings without one kept Buddy. */
+export function withoutSaved(s: BuddySettings, id: string): BuddySettings {
+  return { ...s, saved: s.saved.filter((b) => b.id !== id) };
+}
+
+/** Settings with a kept or shared Buddy brought out, in place of the one that was out. */
+export function withBuddy(s: BuddySettings, name: string, style: BuddyStyle): BuddySettings {
+  return { ...s, name: tidyName(name), style: { ...style, wear: { ...style.wear }, wearColour: { ...style.wearColour }, shape: { ...style.shape } } };
+}
+
+export const writeSettings = (s: BuddySettings): string => JSON.stringify({ ...s, edition: SETTINGS_EDITION });
+
+/** How the Buddy looks. */
+export const styleNow = (s: BuddySettings): BuddyStyle => s.style;
+/** What the Buddy is called. */
+export const nameNow = (s: BuddySettings): string => s.name;
+
+/** Settings with the Buddy restyled. */
+export function withStyle(s: BuddySettings, style: BuddyStyle): BuddySettings {
+  return { ...s, style };
+}
+
+// ── The note itself ────────────────────────────────────────────────────────────────────────────
+
+/** Reads the note. Storage can be switched off for a window; the defaults stand in then. */
+export function loadSettings(): BuddySettings {
+  try {
+    return readSettings(window.localStorage.getItem(SETTINGS_KEY), window.localStorage.getItem(OLD_SETTINGS_KEY));
+  } catch {
+    return defaultSettings();
+  }
+}
+
+/** Heard in the window that saved the note. Other windows hear the browser's own "storage" event. */
+export const SAVED_EVENT = "lens-buddy-saved";
+
+/** Writes the note. With storage off or full the choices last for this visit, and that is all that is lost. */
+export function saveSettings(s: BuddySettings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, writeSettings(s));
+    window.dispatchEvent(new Event(SAVED_EVENT));
+  } catch {
+    return;
+  }
+}
+
+/** Calls back when another window of Lens changes the note. Returns how to stop. */
+export function watchSettings(onChange: (s: BuddySettings) => void): () => void {
+  const heard = (e: StorageEvent) => {
+    if (e.key === SETTINGS_KEY) onChange(readSettings(e.newValue));
+  };
+  window.addEventListener("storage", heard);
+  return () => window.removeEventListener("storage", heard);
+}

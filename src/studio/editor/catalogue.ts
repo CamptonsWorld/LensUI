@@ -5,7 +5,7 @@
 // look setting shows up in all three at once (studioCatalogue.test.ts fails if one has no part).
 import catalogueJson from "../../control/catalogue.json";
 
-export type PartId = "looks" | "desktop" | "dock" | "windows" | "chat" | "icons" | "colour" | "motion" | "share";
+export type PartId = "looks" | "desktop" | "dock" | "windows" | "chat" | "icons" | "colour" | "motion" | "buddy" | "share";
 
 export interface Schema {
   type?: "string" | "integer" | "number" | "boolean" | "object" | "array";

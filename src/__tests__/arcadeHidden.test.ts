@@ -52,7 +52,7 @@ describe("Lens Arcade stays hidden without LENS_ARCADE=1", () => {
     const all = JSON.stringify(raw);
     for (const [from] of ARCADE_PHRASES) expect(all).toContain(JSON.stringify(from).slice(1, -1));
     // With the flag on, everything comes back.
-    expect(withoutHidden(raw, true, true)).toBe(raw);
+    expect(withoutHidden(raw, true, true, true)).toBe(raw);
   });
 
   test("the PC and the phone close their doors too", () => {

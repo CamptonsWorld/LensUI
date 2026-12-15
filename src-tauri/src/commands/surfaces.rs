@@ -1077,6 +1077,8 @@ pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String
     if !crate::pets::available() && matches!(label.as_str(), "petmaker" | "petchat" | "petlab") {
         return;
     }
+    // Lens Buddy's studio stays shut the same way while the Buddy is hidden: ensure_window
+    // refuses to build it (buddy::shut), so this returns below without opening anything.
     {
         let retry_label = label.clone();
         let existing = ensure_window(&app, &label, move |a| {

@@ -1,0 +1,44 @@
+/* The studio on the website: what Lens's global styles give it inside Lens (src/styles/global.css),
+   kept to the studio's own box so the site around it is untouched. The studio fills `.bd-app`, whose
+   size and frame are the site's (docs/site/css/site.css). */
+.bd-app {
+  color: var(--lens-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-align: left;
+}
+:where(.bst, .bst *),
+:where(.bst *)::before,
+:where(.bst *)::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.bst :is(button, [role="button"], a, summary)):focus:not(:focus-visible) {
+  outline: none;
+}
+:where(.bst :is(button, input, textarea, select)) {
+  font-family: inherit;
+  color: inherit;
+}
+:where(.bst button) {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+:where(.bst :is(h2, h3)) {
+  letter-spacing: normal;
+}
+.bst {
+  border-radius: inherit;
+}
+/* The site gives its own text boxes a height; the studio's boxes keep theirs. */
+.bst input[type="text"],
+.bst input[type="search"],
+.bst select {
+  min-height: 0;
+}

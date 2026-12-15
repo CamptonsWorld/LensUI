@@ -38,7 +38,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
 pub(crate) fn apply_win11_obsidian_backdrop(_window: &tauri::WebviewWindow, _acrylic: bool) {}
 
 /// Surfaces that may be marked `"create": false` in tauri.conf.json and built on first use.
-pub(crate) const LAZY_LABELS: [&str; 20] = [
+pub(crate) const LAZY_LABELS: [&str; 21] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
@@ -56,6 +56,9 @@ pub(crate) const LAZY_LABELS: [&str; 20] = [
     "petmaker",
     "petchat",
     "petlab",
+    // Lens Buddy's studio (docs/plans/lens-buddy.md): built the first time it is opened, and
+    // never while the Buddy is hidden (crate::buddy::shut, checked in ensure_window).
+    "buddy",
     // Feature setups (camera gestures, voice): full screen, built the first time one opens.
     "featuresetup",
     // Built at start-up only when their feature is on (performance pass, docs/plans/performance.md):
@@ -68,10 +71,10 @@ pub(crate) const LAZY_LABELS: [&str; 20] = [
 ];
 
 /// Lazy windows never built at start-up, only when first opened: Lens Command and Cleaner, the
-/// tester hub, Lens Studio and the three pet windows (most people never open the Pet maker or
-/// the Pet lab, and a pet's chat opens on its first talk).
-const FIRST_USE_ONLY: [&str; 11] =
-    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "approval", "nowplaying", "apps", "featuresetup"];
+/// tester hub, Lens Studio, the three pet windows (most people never open the Pet maker or
+/// the Pet lab, and a pet's chat opens on its first talk) and Lens Buddy's studio.
+const FIRST_USE_ONLY: [&str; 12] =
+    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "buddy", "approval", "nowplaying", "apps", "featuresetup"];
 
 /// The voice HUD and conversation panel: needed only while voice is on.
 const VOICE_WINDOWS: [&str; 2] = ["voicehud", "conversation"];
@@ -102,8 +105,8 @@ const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
 /// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
 /// shows them without building them), and windows that a loop of their own keeps (desktop
 /// widgets, the lyrics line, the gestures camera).
-const REAPABLE: [&str; 14] = [
-    "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab",
+const REAPABLE: [&str; 15] = [
+    "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab", "buddy",
     "approval", "nowplaying", "apps", "tour", "arcade",
     // Only while the Edge Shelf is off (turning it on builds it again).
     "edgeshelf",
@@ -401,6 +404,11 @@ pub(crate) fn ensure_window<F>(app: &AppHandle, label: &str, retry: F) -> Option
 where
     F: FnOnce(AppHandle) + Send + 'static,
 {
+    // Lens Buddy's studio is never built while the Buddy is hidden (docs/plans/lens-buddy.md,
+    // "Release gate"). Checked here, so every way of opening a window by its label is covered.
+    if crate::buddy::shut(label) {
+        return None;
+    }
     let mut queued = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
     let exists = app.get_webview_window(label);
     let state = FirstUseState {
@@ -1261,6 +1269,7 @@ mod tests {
     fn hidden_windows_are_closed_on_their_own_clock() {
         assert_eq!(reap_wait("cleaner", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("approval", false), Some(REAP_AFTER));
+        assert_eq!(reap_wait("buddy", false), Some(REAP_AFTER));
         // The Edge Shelf only while it is off.
         assert_eq!(reap_wait("edgeshelf", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("edgeshelf", true), None);

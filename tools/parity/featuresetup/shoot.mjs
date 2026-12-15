@@ -45,7 +45,7 @@ const srv = createServer(async (q, r) => {
 });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${srv.address().port}`;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 let failed = false;
 for (const preset of PRESETS) {
   for (const [flow, expected] of Object.entries(FLOWS)) {

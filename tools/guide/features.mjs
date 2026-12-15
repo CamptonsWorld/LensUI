@@ -8,12 +8,14 @@
 // The check fails when a surface (src/main.tsx), a Settings page, a Guide anchor (data-guide-id), a
 // core app or a lens_* tool isn't claimed by a feature, when a feature's doc is missing or isn't in
 // LENS_FOR_AGENTS.md, and when a lesson points at a Settings page or anchor that no longer exists.
+// A Settings page that is built but hidden behind a build flag goes in `internal.tabs` with its
+// reason instead: it then stays out of the Guide and the feature map until it ships.
 // The bun test (src/__tests__/features.test.ts) runs the same check on every PR push.
 // Plan: docs/plans/guide-and-tutorial.md.
 import { readFileSync, readdirSync, existsSync, writeFileSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { extractTabs, extractLessons, pageIds } from "./extract.mjs";
+import { extractTabs, extractLessons, internalTabs, pageIds } from "./extract.mjs";
 
 const read = (root, rel) => readFileSync(join(root, rel), "utf8");
 export const MAP_PATH = "src-tauri/src/ai/feature_map.md";
@@ -90,7 +92,14 @@ export function checkFeatures(root) {
   for (const s of claimed.surfaces) if (!surfaceNames(root).includes(s)) problems.push(`guide/features.json claims surface "${s}", which src/main.tsx doesn't have.`);
 
   const tabs = extractTabs(root).map((t) => t.id);
-  for (const t of tabs) if (!claimed.tabs.has(t)) problems.push(`Settings page "${t}" isn't in guide/features.json.`);
+  for (const t of tabs) if (!claimed.tabs.has(t)) problems.push(`Settings page "${t}" isn't in guide/features.json. Add it to a feature, or to internal.tabs with a reason while it is hidden.`);
+  // A hidden page (internal.tabs) must be a real page with a reason, and no feature may send people to it.
+  const allPages = pageIds(root);
+  for (const [t, why] of Object.entries(internalTabs(root))) {
+    if (!allPages.includes(t)) problems.push(`guide/features.json lists the hidden Settings page "${t}", which src/settings/registry.ts doesn't have.`);
+    if (!why) problems.push(`guide/features.json: the hidden Settings page "${t}" needs a reason.`);
+    if (claimed.tabs.has(t)) problems.push(`Settings page "${t}" is both hidden (internal.tabs) and claimed by a feature in guide/features.json. Pick one.`);
+  }
 
   const anchors = anchorIds(root);
   for (const a of anchors) if (!claimed.anchors.has(a)) problems.push(`Guide anchor "${a}" isn't in guide/features.json.`);

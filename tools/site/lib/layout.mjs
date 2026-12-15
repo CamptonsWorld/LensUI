@@ -9,7 +9,10 @@ export const SITE_URL = "https://lensdesktop.com/";
 /** The Forum and Chat pages (content/community.mjs) are off the site for now (ORION, 2026-12-10).
  *  LENS_SITE_COMMUNITY=1 builds them and puts them back in the header. */
 export const SITE_COMMUNITY = process.env.LENS_SITE_COMMUNITY === "1";
-const NAV = [["", "Home"], ["features.html", "Features"], ...(SITE_COMMUNITY ? [["forum.html", "Forum"], ["chat.html", "Chat"]] : []), ["docs/", "Docs"], ["download.html", "Download"], ["test.html", "Testers"], ["feedback.html", "Feedback"]];
+/** The Lens Buddy page (content/buddy.mjs) stays off the site while Buddy is hidden in Lens.
+ *  LENS_SITE_BUDDY=1 builds it and puts it in the header. */
+export const SITE_BUDDY = process.env.LENS_SITE_BUDDY === "1";
+const NAV = [["", "Home"], ["features.html", "Features"], ...(SITE_COMMUNITY ? [["forum.html", "Forum"], ["chat.html", "Chat"]] : []), ...(SITE_BUDDY ? [["buddy.html", "Buddy"]] : []), ["docs/", "Docs"], ["download.html", "Download"], ["test.html", "Testers"], ["feedback.html", "Feedback"]];
 let STARS = null;
 /** GitHub stars, read at build time (null when offline: the header shows the icon alone). */
 export const setStars = (n) => { STARS = Number.isFinite(n) ? n : null; };

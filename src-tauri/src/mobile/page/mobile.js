@@ -186,6 +186,7 @@
         setConn("ok", "Connected");
         setLocks();
         if (m.apps) renderApps(m.apps);
+        setBuddy(m.buddy);
         if (!prefs.toured) showTour();
         onTab();
         break;
@@ -260,6 +261,7 @@
   function onTab() {
     if (document.body.dataset.tab === "desk") { askFrame(); if (ready) send({ t: "list" }); }
     if (document.body.dataset.tab === "chat") scrollChat();
+    if (buddyView) buddyView.setPaused(document.body.dataset.tab !== "chat");
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button");
@@ -785,17 +787,26 @@
   function saveChat() { save(CHAT, chat.slice(-40).map(function (m) { return { me: m.me, text: m.text, err: m.err, steps: m.steps }; })); }
   function scrollChat() { var b = $("msgs"); setTimeout(function () { b.scrollTop = b.scrollHeight; }, 0); }
   function drawChat() {
+    buddySync();
     var b = $("msgs");
     b.textContent = "";
-    if (!chat.length) {
+    if (!chat.length && buddyView) {
+      // With a Buddy, the hello is the first thing it says.
+      var greet = el("div", "msg said");
+      greet.appendChild(el("p", "", "Hi, I'm " + buddyName + ". Ask me about your PC, or ask me to do something on it."));
+      b.appendChild(greet);
+    } else if (!chat.length) {
       var hi = el("div", "hello");
       hi.appendChild(el("i", "orb"));
       hi.appendChild(el("b", "", "Lens"));
       hi.appendChild(el("p", "", "Ask about your PC, or ask Lens to do something on it."));
       b.appendChild(hi);
     }
-    chat.forEach(function (m) {
-      var row = el("div", "msg" + (m.me ? " me" : "") + (m.err ? " err" : "") + (m.busy ? " busy" : ""));
+    var lastSaid = -1;
+    if (buddyView) chat.forEach(function (m, i) { if (!m.me) lastSaid = i; });
+    if (lastSaid >= 0 && lastSaid !== chat.length - 1) lastSaid = -1;
+    chat.forEach(function (m, i) {
+      var row = el("div", "msg" + (m.me ? " me" : "") + (m.err ? " err" : "") + (m.busy ? " busy" : "") + (i === lastSaid ? " said" : "") + (m.steps && m.steps.length ? " steps" : ""));
       row.appendChild(el("p", "", m.text || (m.busy ? "" : "...")));
       (m.steps || []).forEach(function (st) {
         var s = el("button", "step" + (st.ok === true ? " ok" : st.ok === false ? " no" : st.waits ? " waits" : ""));
@@ -823,6 +834,8 @@
     chat.push(reply);
     asks[a] = reply;
     send({ t: "ask", a: a, s: text.slice(0, 1000), ctx: context() });
+    // It heard you: a small tilt as your line goes up.
+    if (buddyView) buddyView.perform("tilt");
     drawChat();
     buzz(6);
   }
@@ -849,7 +862,164 @@
     }
     drawChat();
   }
+  // ------------------------------------------------------------------ buddy
+  // Your Lens Buddy in the chat, head and shoulders across the bottom half, with what it says above
+  // it: the same figure, drawn by the same code, as in Lens on the PC (lensbuddy.js, fetched from
+  // the PC only when it has a Buddy to show). Drag it to turn it; tap its head and it answers.
+  // The PC sends its look as one line of text; the Buddy's own reader checks it before it is drawn,
+  // and only a look is ever taken from it. It moves only while the Chat tab is showing.
+  var BUDDY_STORE = "lens.mobile.buddy";
+  var TUCK_STORE = "lens.mobile.buddy.tucked";
+  var buddyShot = "bust";
+  // Head and shoulders, a little closer and lower than the usual bust, so its chest runs on off the
+  // bottom of the chat and is cut by it, under the box to talk.
+  var BUST = { zoom: 1.12, aim: -0.16 };
+  var buddyView = null, buddyName = "Buddy", buddyWas = "", buddyAsked = false, buddyCode = "";
+  function hideBuddy() {
+    $("buddystage").hidden = true;
+    document.body.classList.remove("hasbuddy");
+    $("chatin").placeholder = "Message Lens";
+    if (buddyView) { buddyView.destroy(); buddyView = null; }
+    drawChat();
+  }
+  function setBuddy(code) {
+    // A PC whose Lens has no Buddy says nothing about one.
+    if (typeof code !== "string") { hideBuddy(); return; }
+    if (code) { try { localStorage.setItem(BUDDY_STORE, code); } catch (e) { /* storage off: it lasts for this visit */ } }
+    else { try { code = localStorage.getItem(BUDDY_STORE) || ""; } catch (e) { code = ""; } }
+    buddyCode = code;
+    if (window.LensBuddy) { showBuddy(code); return; }
+    if (buddyAsked) return;
+    buddyAsked = true;
+    var s = document.createElement("script");
+    s.src = "/lensbuddy.js";
+    // The newest look the PC sent, if another came while the script was on its way.
+    s.onload = function () { showBuddy(buddyCode); };
+    s.onerror = function () { buddyAsked = false; };
+    document.head.appendChild(s);
+  }
+  function showBuddy(code) {
+    var B = window.LensBuddy;
+    if (!B) return;
+    var got = code ? B.readBuddyCode(code) : null;
+    var style = got ? got.style : B.styleFor("ray");
+    buddyName = got ? got.name : "Buddy";
+    if (buddyView) buddyView.setStyle(style);
+    else {
+      // The stage is shown first, so the Buddy is drawn at the size it will have.
+      $("buddystage").hidden = false;
+      document.body.classList.add("hasbuddy");
+      // A phone draws it at 30 frames a second and no more than 1.5 pixels a point, to keep it smooth
+      // and cool. A double tap moves between head and shoulders and the whole Buddy.
+      buddyView = B.mount($("buddybust"), { style: style, shot: "bust", frame: BUST, light: false, level: "lively", follow: true, turnable: true, maxFps: 30, maxDpr: 1.5, shots: ["bust", "full"] });
+      if (document.body.classList.contains("tucked")) buddyView.setShot("close");
+    }
+    // A phone that cannot draw it keeps the chat as it was.
+    if (!buddyView.ok) { buddyView = null; hideBuddy(); return; }
+    $("buddyname").textContent = buddyName;
+    $("chatin").placeholder = "Message " + buddyName;
+    $("buddystage").hidden = false;
+    document.body.classList.add("hasbuddy");
+    buddyView.setPaused(document.body.dataset.tab !== "chat");
+    buddyWas = "";
+    drawChat();
+  }
+  function buddyState() {
+    var last = chat.length ? chat[chat.length - 1] : null;
+    if (!last || last.me || !last.busy) return "idle";
+    var steps = last.steps || [];
+    if (steps.some(function (st) { return st.waits && st.ok == null; })) return "asking";
+    if (steps.some(function (st) { return st.ok == null; })) return "working";
+    return last.text ? "speaking" : "thinking";
+  }
+  var BUDDY_SAY = { idle: "Your Lens Buddy", thinking: "Thinking", working: "Working on it", asking: "Needs your OK. Tap to answer", speaking: "Answering" };
+  // Called whenever the chat is drawn: the Buddy shows what Lens is doing with the last thing you asked.
+  function buddySync() {
+    if (!buddyView) return;
+    var st = buddyState();
+    if (st === buddyWas) return;
+    var was = buddyWas;
+    var done = st === "idle" && was && was !== "idle";
+    buddyWas = st;
+    buddyView.setTalk(st === "thinking" ? "thinking" : st === "speaking" ? "speaking" : "idle");
+    buddyView.setMagic(st === "working" ? "acting" : st === "asking" ? "waiting" : "idle");
+    if (done) buddyView.perform("nod");
+    else if (st === "speaking" && was === "thinking") buddyView.perform("smile");
+    $("buddysay").textContent = BUDDY_SAY[st];
+    $("buddystage").dataset.mood = st;
+    $("buddytag").tabIndex = st === "asking" ? 0 : -1;
+  }
+
   var chatin = $("chatin");
+  // While you type to your Buddy, the stage steps back and the tabs go, so the talk and the keyboard
+  // fit. A phone whose keyboard covers the page rather than shrinking it gets the page fitted above it.
+  var vv = window.visualViewport;
+  function fitKeyboard() {
+    var typing = document.body.classList.contains("typing");
+    document.body.style.height = typing && vv && vv.height < window.innerHeight - 80 ? Math.round(vv.height) + "px" : "";
+    if (typing) { window.scrollTo(0, 0); scrollChat(); }
+  }
+  chatin.addEventListener("focus", function () { if (buddyView) { document.body.classList.add("typing"); fitKeyboard(); } });
+  // Leaving the box lets the stage come back a moment later, so a tap that took the focus from it
+  // lands where it was aimed before anything moves.
+  chatin.addEventListener("blur", function () {
+    setTimeout(function () {
+      if (document.activeElement === chatin) return;
+      document.body.classList.remove("typing");
+      fitKeyboard();
+    }, 220);
+  });
+  // Send keeps the keyboard up, so the next line can follow at once.
+  $("chatsend").addEventListener("pointerdown", function (e) { if (document.activeElement === chatin) e.preventDefault(); });
+  if (vv) vv.addEventListener("resize", fitKeyboard);
+  $("buddytag").addEventListener("click", function () { if ($("buddystage").dataset.mood === "asking") setTab("agents"); });
+
+  // Swipe down on the Buddy and it tucks into a small head beside the box to talk, so the chat has the whole
+  // screen; tap the head and it comes back. It stays tucked until then, across visits. Two fingers
+  // pinching move between head and shoulders and the whole Buddy, as a double tap does.
+  function setTucked(on) {
+    document.body.classList.toggle("tucked", on);
+    try { if (on) localStorage.setItem(TUCK_STORE, "1"); else localStorage.removeItem(TUCK_STORE); } catch (e) {}
+    if (buddyView) buddyView.setShot(on ? "close" : buddyShot);
+    scrollChat();
+  }
+  try { if (localStorage.getItem(TUCK_STORE) === "1") document.body.classList.add("tucked"); } catch (e) {}
+  var fingers = {}, swipe = null, pinch = 0;
+  var stage = $("buddybust");
+  stage.addEventListener("pointerdown", function (e) {
+    fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(fingers);
+    swipe = ids.length === 1 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+    if (ids.length === 2) {
+      var a = fingers[ids[0]], b = fingers[ids[1]];
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  stage.addEventListener("pointermove", function (e) {
+    if (!fingers[e.pointerId]) return;
+    fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(fingers);
+    if (ids.length !== 2 || !pinch || !buddyView) return;
+    var a = fingers[ids[0]], b = fingers[ids[1]];
+    var ratio = Math.hypot(a.x - b.x, a.y - b.y) / pinch;
+    if (ratio > 1.25 || ratio < 0.8) {
+      buddyShot = ratio > 1 ? "bust" : "full";
+      buddyView.setShot(buddyShot);
+      pinch = 0;
+    }
+  });
+  function lift(e) {
+    delete fingers[e.pointerId];
+    if (!Object.keys(fingers).length) pinch = 0;
+    var s = swipe;
+    swipe = null;
+    if (document.body.classList.contains("tucked")) { if (e.type === "pointerup") setTucked(false); return; }
+    if (!s || e.type !== "pointerup") return;
+    var dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (dy > 70 && dy > Math.abs(dx) * 1.5 && Date.now() - s.t < 700) setTucked(true);
+  }
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
   chatin.addEventListener("input", function () { chatin.style.height = "auto"; chatin.style.height = Math.min(120, chatin.scrollHeight) + "px"; });
   chatin.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("compose").requestSubmit ? $("compose").requestSubmit() : $("chatsend").click(); } });
   $("compose").addEventListener("submit", function (e) {

@@ -2035,3 +2035,42 @@ html.is-heavy .lens-cloud, html.is-heavy .lens-cloud * { animation-play-state: p
 .bl-look:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .bl-gal-foot { margin: 0; display: flex; justify-content: flex-end; }
 .bl-gal-foot .bw-all { margin: 0; }
+/* ---------- Lens Buddy page (buddy.html) ---------- */
+/* The studio itself fills .bd-app (css/buddystudio.css, loaded with it). Until it arrives, its frame
+   is drawn here as it will be (the header, the stage with the Buddy in it, the steps), so nothing
+   moves when the studio takes its place. The sizes are the studio's own (src/buddy/studio/studio.css). */
+.bd-app { position: relative; min-height: 560px; height: min(780px, calc(100svh - 96px)); border-radius: 18px; background: #0f0f12; box-shadow: 0 0 0 1px var(--line-2); overflow: hidden; }
+.bd-wait { position: absolute; inset: 0; display: grid; grid-template-rows: 64px minmax(0, 1fr); }
+.bd-wait i, .bd-wait b { display: block; border-radius: 999px; background: rgb(255 255 255 / 0.06); }
+.bd-skel-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px 16px; }
+.bd-skel-orb { width: 20px; height: 20px; }
+.bd-skel-title { display: grid; gap: 6px; }
+.bd-skel-title b { width: 90px; height: 14px; }
+.bd-skel-title i { width: 130px; height: 9px; background: rgb(255 255 255 / 0.04); }
+.bd-skel-gap { flex: 1; }
+.bd-skel-key { width: 92px; height: 28px; }
+.bd-skel-body { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; min-height: 0; padding: 2px 14px 14px; }
+.bd-skel-main { display: grid; grid-template-rows: minmax(0, 1fr) 32px 30px 40px; gap: 10px; min-height: 0; }
+.bd-skel-stage { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-height: 0; border-radius: 18px; border: 1px solid rgb(255 255 255 / 0.08); background: rgb(0 0 0 / 0.28); box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.44); overflow: hidden; }
+.bd-skel-row { width: 60%; }
+.bd-skel-talk { border-radius: 999px; }
+.bd-skel-side { display: grid; grid-template-rows: 60px minmax(0, 1fr) 37px; gap: 12px; min-height: 0; }
+.bd-skel-steps { border-radius: 14px !important; }
+.bd-skel-panel { border-radius: 14px !important; background: rgb(255 255 255 / 0.025) !important; }
+.bd-figure { position: relative; width: min(100%, 560px); height: 100%; }
+.lens-buddy-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bd-wait-line { margin: 0 0 12px; font: 560 0.8rem/1.3 var(--sans); color: #a1a1aa; }
+.bd-none { position: absolute; inset: auto 0 18px; padding: 0 16px; text-align: center; }
+@media (max-width: 900px) {
+  .bd-app { height: calc(100svh - 72px); min-height: 520px; }
+  .bd-skel-body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; padding-top: 0; }
+  .bd-skel-main { grid-template-rows: min(46vh, 440px) 32px 30px 40px; }
+  .bd-skel-side { display: none; }
+}
+@media (max-width: 560px) {
+  .bd-skel-head { gap: 8px; padding-inline: 12px 10px; }
+  .bd-skel-key { width: 30px; }
+}
+/* While the studio is on screen, the guide's orb steps aside: it would sit over the studio's own keys. */
+html.bd-studio-seen .guide-orb { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+

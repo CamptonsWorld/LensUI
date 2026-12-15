@@ -25,7 +25,7 @@ await build({
     "@tauri-apps/api/event": join(here, "mock/event.ts"),
     "@tauri-apps/api/window": join(here, "mock/window.ts"),
   },
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { "process.env.NODE_ENV": '"production"', __LENS_BUDDY__: JSON.stringify(process.env.LENS_BUDDY === "1") },
   logLevel: "warning",
 });
 

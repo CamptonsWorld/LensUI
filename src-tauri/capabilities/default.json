@@ -55,7 +55,8 @@
     "petmaker",
     "petchat",
     "petlab",
-    "missioncontrol"
+    "missioncontrol",
+    "buddy"
   ],
   "permissions": [
     "core:default",

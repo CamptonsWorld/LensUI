@@ -1,0 +1,69 @@
+// Lens Buddy: what a talk needs from wherever it runs. Three things: a brain to ask, a voice to
+// answer in, and a microphone that writes down what it hears. Inside Lens they are Lens Magic and
+// Lens Voice (lensPorts.ts). In the browser preview they are stand-ins (tools/parity/buddy). The
+// talk itself (machine.ts, useTalk.ts) is the same in both, so what is tested is what ships.
+import type { BuddyBrain } from "./brains";
+import type { PlanPort } from "./plan";
+
+export interface SpeakOptions {
+  /** The voice to use, where there is a choice. "" is the default. */
+  voice: string;
+  /** Called as each word starts, counting from 0. */
+  onWord: (index: number) => void;
+  /** Aborting stops the voice at once. */
+  signal: AbortSignal;
+}
+
+export interface ListenHandlers {
+  /** A live guess at what has been said so far. It replaces the last guess. */
+  partial: (text: string) => void;
+  /** The person closed the microphone here, and this is what was said: it is sent. */
+  final: (text: string) => void;
+  /** Something else closed the microphone. What had been heard is handed back, and nothing is sent. */
+  kept: (text: string) => void;
+  /** The microphone could not be used. One plain line says why. Anything heard before it failed is handed back, and nothing is sent. */
+  trouble: (line: string, heard?: string) => void;
+}
+
+export interface AskRequest {
+  /** Everything the brain needs: who the Buddy is, the talk so far and what was just said. */
+  prompt: string;
+  /** Only what the person just said. */
+  say: string;
+  /** What the Buddy is called. */
+  name: string;
+  brain: BuddyBrain;
+}
+
+export interface TalkPorts {
+  /** The brains that can answer here, in the order to show them. */
+  brains: readonly BuddyBrain[];
+  /** One plain line about a brain in this place, shown under its name in place of the usual one. */
+  brainLine?: (brain: BuddyBrain) => string | null;
+  /**
+   * The Claude plan brain's setup: whether the person's own Claude Code is here and signed in, and
+   * the way to its sign-in (plan.ts). Left out or null where Claude Code can't be run at all.
+   */
+  plan?: PlanPort | null;
+  /**
+   * Asks a brain. `onText` gets the whole answer so far; the promise resolves with the whole answer,
+   * or rejects with an Error whose message is one plain line the person can read.
+   */
+  ask: (req: AskRequest, onText: (soFar: string) => void, signal: AbortSignal) => Promise<string>;
+  /** Says a line aloud. Resolves when it has been said or stopped. null where nothing can speak. */
+  speak: ((text: string, opts: SpeakOptions) => Promise<void>) | null;
+  /** The voices there are to choose from. Empty where the voice is chosen elsewhere. */
+  voices: readonly { id: string; label: string }[];
+  /** Where the voice is chosen, when it is not here. */
+  voiceLine?: string;
+  /**
+   * Looks for more voices on this PC (Voicebox, when the person has it running). Called when the
+   * Talk panel opens. Left out where there is nowhere to look.
+   */
+  findVoices?: () => Promise<readonly { id: string; label: string }[]>;
+  /**
+   * Opens the microphone. Must be called straight from the person's click or key press. `stop` closes
+   * it and lets the last words arrive; `drop` closes it and throws them away. null where nothing can listen.
+   */
+  listen: ((on: ListenHandlers) => { stop: () => void; drop: () => void }) | null;
+}

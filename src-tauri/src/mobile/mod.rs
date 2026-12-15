@@ -433,6 +433,8 @@ pub const PAGE_HTML: &str = include_str!("page/index.html");
 pub const PAGE_CSS: &str = include_str!("page/mobile.css");
 pub const PAGE_JS: &str = include_str!("page/mobile.js");
 pub const SEAL_JS: &str = include_str!("page/seal.js");
+/// The Buddy's drawing code for the phone page, built from src/buddy by tools/buddy/build.mjs.
+pub const BUDDY_JS: &str = include_str!("page/lensbuddy.js");
 pub const ICON_SVG: &str = include_str!("page/icon.svg");
 pub const MANIFEST: &str = include_str!("page/manifest.json");
 
@@ -444,6 +446,7 @@ pub fn static_file(path: &str) -> Option<(&'static str, &'static str)> {
         "/mobile.css" => ("text/css; charset=utf-8", PAGE_CSS),
         "/mobile.js" => ("text/javascript; charset=utf-8", PAGE_JS),
         "/seal.js" => ("text/javascript; charset=utf-8", SEAL_JS),
+        "/lensbuddy.js" => ("text/javascript; charset=utf-8", BUDDY_JS),
         "/icon.svg" => ("image/svg+xml", ICON_SVG),
         "/manifest.json" => ("application/manifest+json", MANIFEST),
         _ => return None,
@@ -721,14 +724,18 @@ fn admit(serial: u64, device: &str, name: &str, pairing: bool, tx: mpsc::Sender<
     let apps = apps_json();
     let rekey = out.1.map(|k| format!(r#","rekey":"{}""#, k)).unwrap_or_default();
     // `arcade`: whether the phone shows Remote › Play (the Arcade can be hidden in a build).
+    // Lens Buddy, in a build that has it: the look its page last shared, so the phone shows the
+    // same Buddy. The line is base64url text (buddy::clean_code), so it goes in as it is.
+    let buddy = crate::buddy::for_phone().map(|code| format!(r#","buddy":"{}""#, code)).unwrap_or_default();
     Ok(format!(
-        r#"{{"t":"welcome","pc":{},"level":"{}","player":{},"arcade":{},"apps":{}{}}}"#,
+        r#"{{"t":"welcome","pc":{},"level":"{}","player":{},"arcade":{},"apps":{}{}{}}}"#,
         serde_json::to_string(&pc_name()).unwrap_or_default(),
         out.0.as_str(),
         serial,
         crate::commands::mobile::arcade_available(),
         apps,
-        rekey
+        rekey,
+        buddy
     ))
 }
 
@@ -1358,6 +1365,7 @@ mod tests {
     fn static_files_and_headers() {
         assert!(static_file("/").unwrap().1.contains("Lens Mobile"));
         assert!(static_file("/seal.js").is_some());
+        assert!(static_file("/lensbuddy.js").is_some());
         assert!(static_file("/../config.json").is_none());
         let r = String::from_utf8(http_response(200, "text/html", b"x", "192.168.1.20:43121")).unwrap();
         assert!(r.contains("connect-src ws://192.168.1.20:43121"));
@@ -1367,7 +1375,7 @@ mod tests {
 
     #[test]
     fn the_page_is_ascii_and_loads_nothing_from_the_internet() {
-        for (name, body) in [("index.html", PAGE_HTML), ("mobile.css", PAGE_CSS), ("mobile.js", PAGE_JS), ("seal.js", SEAL_JS)] {
+        for (name, body) in [("index.html", PAGE_HTML), ("mobile.css", PAGE_CSS), ("mobile.js", PAGE_JS), ("seal.js", SEAL_JS), ("lensbuddy.js", BUDDY_JS)] {
             assert!(body.is_ascii(), "{name} must be ASCII");
             assert!(!body.contains("https://"), "{name} must not load anything from the internet");
             assert!(!body.contains("style=\""), "{name}: inline styles are blocked by the page's CSP");

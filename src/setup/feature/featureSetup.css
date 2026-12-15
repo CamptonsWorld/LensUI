@@ -531,3 +531,13 @@
     transform: none;
   }
 }
+
+/* The person's Lens Buddy, in the corner of the camera view: it copies you and never takes a click. */
+.fsu-buddy.buddy-view {
+  position: absolute;
+  left: 6px;
+  bottom: 0;
+  width: 36%;
+  height: 72%;
+  pointer-events: none;
+}
