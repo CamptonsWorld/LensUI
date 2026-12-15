@@ -101,6 +101,11 @@ const shots = [
   { name: "12-desk", tab: "desk", toured: true },
   { name: "13-chat", tab: "chat", toured: true },
   { name: "14-agents", tab: "agents", toured: true },
+  // The gear's Light look, on the busiest tabs.
+  { name: "15-light-media", tab: "media", toured: true, look: "light" },
+  { name: "16-light-apps", tab: "apps", toured: true, look: "light" },
+  { name: "17-light-keys", tab: "keys", toured: true, look: "light" },
+  { name: "18-light-settings", tab: "pad", toured: true, look: "light", sheet: true },
 ];
 for (const s of shots) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -113,7 +118,7 @@ for (const s of shots) {
     route.fulfill({ status: 200, contentType: types[path.extname(p)] || "application/octet-stream", body: fs.readFileSync(p) });
   });
   await page.addInitScript(fakePc, { level: s.level });
-  await page.addInitScript((toured) => localStorage.setItem("lens.mobile.prefs", JSON.stringify({ toured })), !!s.toured);
+  await page.addInitScript((p) => localStorage.setItem("lens.mobile.prefs", JSON.stringify(p)), s.look ? { toured: !!s.toured, look: s.look } : { toured: !!s.toured });
   await page.goto("http://192.168.1.20:43121/" + (s.unpaired ? "" : `#p=${ID}.${KEY}`));
   await page.waitForTimeout(250);
   if (!s.unpaired) await page.evaluate((t) => window.__lensMobile.setTab(t), s.tab);
