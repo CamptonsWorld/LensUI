@@ -458,7 +458,7 @@ body.unpaired main, body.unpaired .tabs, body.unpaired #opensheet { display: non
 .smode { width: 190px; }
 .sbody { overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; padding: 2px 0 6px; min-height: 0; }
 .sbody > .label, .sadv > .label { margin: 8px 4px -2px; }
-.sadv { display: grid; gap: 10px; animation: reveal .24s cubic-bezier(.2,.8,.2,1); }
+.sadv { display: grid; gap: 10px; animation: reveal var(--dur-pop) var(--ease-open); }
 @keyframes reveal { from { opacity: 0; transform: translateY(-6px); } }
 .scard { border-radius: 18px; background: var(--card); box-shadow: var(--raise); padding: 12px 14px; display: grid; gap: 10px; }
 .scard > b { font-size: 14px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
@@ -553,16 +553,16 @@ body[data-text="large"] .lyrlines p { font-size: 21px; }
 
 /* Lens Music on the Media tab: the keys under the volume, and what they open. */
 .mrow { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; padding: 2px 0; }
-.mkey { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 4px; padding: 8px 8px; border-radius: 14px; background: rgb(var(--tint) / .06); color: var(--fg2); font-size: 11px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.mkey { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 4px; padding: 8px 8px; border-radius: 14px; background: rgb(var(--tint) / .06); color: var(--fg2); font-size: 11px; }
 .mkey svg { width: 18px; height: 18px; }
 .mkey[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .msources { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
 .msources button { flex: none; padding: 7px 12px; border-radius: 12px; background: rgb(var(--tint) / .06); color: var(--fg2); font-size: 12.5px; }
 .msources button.on { background: rgb(var(--tint) / .16); color: var(--fg); }
-.mpanel { flex: none; border-radius: 18px; background: rgb(var(--tint) / .05); padding: 10px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.mpanel { flex: none; border-radius: 18px; background: rgb(var(--tint) / .05); padding: 10px; }
 .pick.five { grid-template-columns: repeat(5, 1fr); }
 .mpanel.lyr { padding: 14px 16px; max-height: 44vh; overflow-y: auto; }
-.lyrlines p { margin: 0 0 12px; font-size: 17px; line-height: 1.35; color: var(--fg3); transition: color .25s; }
+.lyrlines p { margin: 0 0 12px; font-size: 17px; line-height: 1.35; color: var(--fg3); transition: color var(--dur-pop) var(--ease-out); }
 .lyrlines p.on { color: var(--fg); }
 .lyrlines.plain p { color: var(--fg2); }
 .mpanel .recent { background: none; box-shadow: none; }

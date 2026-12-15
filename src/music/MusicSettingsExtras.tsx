@@ -8,6 +8,7 @@ import { emit } from "@tauri-apps/api/event";
 import { openExternal } from "../ai/open";
 import { music, type DiscordStatus, type EqStatus, type MusicConfig } from "./api";
 import { encodeQr, qrSvg } from "./qr";
+import { pollWhileVisible } from "./model";
 import { defaultLanguage } from "./translate";
 import { setupSteps, type SetupStep } from "./setup";
 import { LOOK_CHOICES, lookValue, type LookKey } from "./looks";
