@@ -68,6 +68,26 @@ fn place_window(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32) {
     }
 }
 
+/// The windows a layout arranges: the ones on screen, or, when every window is minimised, the
+/// minimised ones (place_window restores each). Before, a layout with only minimised windows
+/// said there was nothing to tile (0.7.3 clean-PC tour). Order is kept, so the newest come first.
+pub(crate) fn pick_for_tiling<T>(all: Vec<T>, minimised: impl Fn(&T) -> bool) -> Vec<T> {
+    let (hidden, shown): (Vec<T>, Vec<T>) = all.into_iter().partition(|w| minimised(w));
+    if shown.is_empty() { hidden } else { shown }
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use super::pick_for_tiling;
+
+    #[test]
+    fn shown_windows_win_and_minimised_ones_fill_in_when_nothing_is_shown() {
+        assert_eq!(pick_for_tiling(vec![(1, true), (2, false), (3, false)], |w| w.1), vec![(2, false), (3, false)]);
+        assert_eq!(pick_for_tiling(vec![(1, true), (2, true)], |w| w.1), vec![(1, true), (2, true)]);
+        assert!(pick_for_tiling(Vec::<(i32, bool)>::new(), |w| w.1).is_empty());
+    }
+}
+
 #[cfg(windows)]
 pub fn tile_windows(
     layout: &str,
@@ -80,7 +100,7 @@ pub fn tile_windows(
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_MINIMIZE};
 
     let all = list_running_windows();
-    let mut active: Vec<_> = all.into_iter().filter(|w| !w.is_minimized).collect();
+    let mut active = pick_for_tiling(all, |w| w.is_minimized);
     if active.is_empty() {
         return Err("No open desktop windows available to tile.".into());
     }
