@@ -108,6 +108,11 @@ const shots = [
   { name: "14-agents", tab: "agents", toured: true },
   // Lens Buddy at the top of the chat, in a build that has it: Iris, dressed, as the PC shared her.
   { name: "15-chat-buddy", tab: "chat", toured: true, buddy: BUDDY, ask: "Tidy my windows." },
+  // The gear's Light look, on the busiest tabs.
+  { name: "16-light-media", tab: "media", toured: true, look: "light" },
+  { name: "17-light-apps", tab: "apps", toured: true, look: "light" },
+  { name: "18-light-keys", tab: "keys", toured: true, look: "light" },
+  { name: "19-light-settings", tab: "pad", toured: true, look: "light", sheet: true },
 ];
 for (const s of shots) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -120,7 +125,7 @@ for (const s of shots) {
     route.fulfill({ status: 200, contentType: types[path.extname(p)] || "application/octet-stream", body: fs.readFileSync(p) });
   });
   await page.addInitScript(fakePc, { level: s.level, buddy: s.buddy });
-  await page.addInitScript((toured) => localStorage.setItem("lens.mobile.prefs", JSON.stringify({ toured })), !!s.toured);
+  await page.addInitScript((p) => localStorage.setItem("lens.mobile.prefs", JSON.stringify(p)), s.look ? { toured: !!s.toured, look: s.look } : { toured: !!s.toured });
   await page.goto("http://192.168.1.20:43121/" + (s.unpaired ? "" : `#p=${ID}.${KEY}`));
   await page.waitForTimeout(250);
   if (!s.unpaired) await page.evaluate((t) => window.__lensMobile.setTab(t), s.tab);
