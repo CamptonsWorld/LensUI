@@ -239,6 +239,29 @@ pub fn resized(
     r
 }
 
+/// The window changed size during a move (it crossed onto a screen with other scaling and the app
+/// rescaled itself): keep the pointer at the same fraction across and down the new size, and
+/// carry on the move from here. Returns the new start and grab point, or None when the size held.
+pub fn regrab(start: WinRect, grab: (i32, i32), cur: (i32, i32), now_w: i32, now_h: i32) -> Option<(WinRect, (i32, i32))> {
+    if now_w <= 0 || now_h <= 0 || ((now_w - start.w).abs() <= 1 && (now_h - start.h).abs() <= 1) {
+        return None;
+    }
+    let frac = |pos: i32, origin: i32, len: i32| -> f64 {
+        if len > 0 { ((pos - origin) as f64 / len as f64).clamp(0.0, 1.0) } else { 0.5 }
+    };
+    let fx = frac(grab.0, start.x, start.w);
+    let fy = frac(grab.1, start.y, start.h);
+    let x = cur.0 - (fx * now_w as f64).round() as i32;
+    let y = cur.1 - (fy * now_h as f64).round() as i32;
+    Some((WinRect { x, y, w: now_w, h: now_h }, cur))
+}
+
+/// A drag that has heard nothing for a while is only over when no mouse button is still down:
+/// holding still mid-drag must not drop the window.
+pub fn drag_is_stale(quiet_ms: u128, a_button_is_down: bool) -> bool {
+    quiet_ms > 8_000 && !a_button_is_down
+}
+
 /// Where a maximised window goes when a drag restores it: same width ratio under the pointer.
 pub fn restored_under_pointer(max: WinRect, normal_w: i32, grab: (i32, i32)) -> (i32, i32) {
     let ratio = if max.w > 0 { (grab.0 - max.x) as f64 / max.w as f64 } else { 0.5 };
@@ -312,14 +335,15 @@ mod rt {
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-        VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU, VK_RBUTTON, VK_RWIN, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetAncestor, GetClassNameW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
-        IsWindowVisible, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, WindowFromPoint,
-        GA_ROOT, GWL_EXSTYLE, GWL_STYLE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE,
-        SWP_NOZORDER, SW_RESTORE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN,
-        WM_RBUTTONUP, WS_CHILD, WS_EX_NOACTIVATE, WS_THICKFRAME,
+        GetAncestor, GetClassNameW, GetWindowLongW, GetWindowPlacement, GetWindowRect,
+        GetWindowThreadProcessId, IsHungAppWindow, IsWindowVisible, IsZoomed, SetForegroundWindow,
+        SetWindowPos, ShowWindowAsync, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GWL_STYLE,
+        SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, WINDOWPLACEMENT,
+        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP, WS_CHILD,
+        WS_EX_NOACTIVATE, WS_THICKFRAME,
     };
 
     /// Unassigned virtual key Lens taps after a drag so releasing Alt does not open the app's menu.
@@ -337,6 +361,9 @@ mod rt {
         grab: (i32, i32),
         edges: (i32, i32),
         last_event: Instant,
+        /// The window has the size the drag started with (false while a maximised window it
+        /// restored is still restoring); only a settled window is regrabbed on a size change.
+        settled: bool,
     }
 
     #[derive(Default)]
@@ -500,7 +527,10 @@ mod rt {
                 ok
             }
         };
-        if !ok || crate::win_hotcorners::user_is_busy() {
+        // A window that has stopped answering can't be moved in time: the calls below would wait
+        // on it inside the mouse hook, the input service would call Alt+drag stalled and switch
+        // it off for a minute, and the click would reach the app anyway.
+        if !ok || IsHungAppWindow(h).as_bool() || crate::win_hotcorners::user_is_busy() {
             return false;
         }
         let Some(mut start) = rect_of(h) else { return false };
@@ -512,11 +542,22 @@ mod rt {
             if resize || !cfg.restore_maximized {
                 return false;
             }
-            let _ = ShowWindow(h, SW_RESTORE);
-            let Some(normal) = rect_of(h) else { return false };
-            let (x, y) = restored_under_pointer(start, normal.w, (pt.x, pt.y));
-            start = WinRect { x, y, ..normal };
-            let _ = SetWindowPos(h, HWND::default(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            // The restored size comes from the window's placement, so nothing here waits for the
+            // app: ShowWindow and a plain SetWindowPos would block the mouse hook for the whole
+            // restore animation (the input service then benched Alt+drag for a minute).
+            let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+            if GetWindowPlacement(h, &mut wp).is_err() {
+                return false;
+            }
+            let n = wp.rcNormalPosition;
+            let (nw, nh) = (n.right - n.left, n.bottom - n.top);
+            if nw <= 0 || nh <= 0 {
+                return false;
+            }
+            let (x, y) = restored_under_pointer(start, nw, (pt.x, pt.y));
+            start = WinRect { x, y, w: nw, h: nh };
+            let _ = ShowWindowAsync(h, SW_RESTORE);
+            let _ = SetWindowPos(h, HWND::default(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
         if resize && GetWindowLongW(h, GWL_STYLE) as u32 & WS_THICKFRAME.0 == 0 {
             // Fixed-size dialogs cannot be resized; let the click through.
@@ -524,6 +565,11 @@ mod rt {
         }
         if cfg.raise {
             let _ = SetForegroundWindow(h);
+        }
+        // Releasing Alt opens the app's menu unless another key went by while it was held. Tapped
+        // now, at the start, so it holds however the person lets go: Alt first or the button first.
+        if key_down(VK_MENU) {
+            tap_mask_key();
         }
         let grab = (pt.x, pt.y);
         st.drag = Some(Drag {
@@ -534,6 +580,7 @@ mod rt {
             grab,
             edges: if resize { resize_edges(start, grab) } else { (0, 0) },
             last_event: now,
+            settled: !zoomed,
         });
         true
     }
@@ -546,6 +593,18 @@ mod rt {
             let r = resized(d.start, d.edges, d.grab, cur, MIN_W, MIN_H);
             let _ = SetWindowPos(h, HWND::default(), r.x, r.y, r.w, r.h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         } else {
+            // Crossing onto a screen with other scaling: the app resizes itself, so keep the
+            // pointer at the same spot of the window instead of letting it slide off.
+            if let Some(now) = rect_of(h) {
+                match regrab(d.start, d.grab, cur, now.w, now.h) {
+                    None => d.settled = true,
+                    Some((start, grab)) if d.settled => {
+                        d.start = start;
+                        d.grab = grab;
+                    }
+                    Some(_) => {}
+                }
+            }
             let r = moved(d.start, d.grab, cur);
             let _ = SetWindowPos(
                 h,
@@ -574,9 +633,14 @@ mod rt {
         let Ok(mut st) = state().try_lock() else {
             return false;
         };
-        // A drag with no events for 8 s lost its button-up (the app froze, the session locked):
-        // end it instead of resuming a move the person stopped long ago.
-        if st.drag.is_some_and(|d| d.last_event.elapsed() > Duration::from_secs(8)) {
+        // A drag with no events for 8 s and no button down lost its button-up (the app froze, the
+        // session locked): end it instead of resuming a move the person stopped long ago. Holding
+        // still with the button down keeps the drag.
+        // The quiet check comes first, so the buttons are only read for a drag gone quiet.
+        if st.drag.is_some_and(|d| {
+            let quiet = d.last_event.elapsed().as_millis();
+            drag_is_stale(quiet, quiet > 8_000 && (key_down(VK_LBUTTON) || key_down(VK_RBUTTON)))
+        }) {
             st.drag = None;
         }
         let active = st.drag.map(|d| d.button);
@@ -605,9 +669,6 @@ mod rt {
             }
             Decision::End => {
                 st.drag = None;
-                if key_down(VK_MENU) {
-                    tap_mask_key();
-                }
                 true
             }
         }

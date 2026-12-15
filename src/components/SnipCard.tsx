@@ -1,8 +1,8 @@
 // Control Center card: Lens Snip — capture, pre-save studio, pins, recording, history.
 import React, { useEffect, useState } from "react";
-import { Camera, ShieldCheck } from "lucide-react";
+import { Camera, Download, ShieldCheck, Video } from "lucide-react";
 import type { SnipSettings, SnipStatus } from "../snip/api";
-import { DEFAULT_SNIP_SETTINGS, snipHistoryClear, snipPinsRelease, snipRecentClear, snipRecordMics, snipSetSettings, snipStart, snipStatus } from "../snip/api";
+import { DEFAULT_SNIP_SETTINGS, snipHistoryClear, snipPinsRelease, snipRecentClear, snipRecordGetFfmpeg, snipRecordMics, snipSetSettings, snipStart, snipStatus } from "../snip/api";
 import { HistoryView } from "../snip/HistoryView";
 import { snipComboNote } from "../keys/shortcuts";
 import "../snip/snip.css";
@@ -60,6 +60,9 @@ const Row: React.FC<{ label: string; desc?: string; children: React.ReactNode }>
   </div>
 );
 
+/** The Microphone list's "No sound" entry (no device has this name). */
+const MIC_OFF = "__no-sound__";
+
 const Toggle: React.FC<{ on: boolean; label: string; onChange: (v: boolean) => void }> = ({ on, label, onChange }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} className={`cc-toggle ${on ? "on" : ""}`} onClick={() => onChange(!on)} />
 );
@@ -69,6 +72,7 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
   const [mics, setMics] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [gettingFfmpeg, setGettingFfmpeg] = useState(false);
   const s: SnipSettings = st?.settings ?? DEFAULT_SNIP_SETTINGS;
 
   useEffect(() => {
@@ -96,6 +100,9 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
           <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0" }}>
             <button type="button" className="snip-btn primary" onClick={() => void snipStart().catch((e) => setMsg(String(e)))}>
               <Camera size={14} /> Snip now
+            </button>
+            <button type="button" className="snip-btn" onClick={() => void snipStart("record").catch((e) => setMsg(String(e)))}>
+              <Video size={14} /> Record
             </button>
             <span className="cc-desc">
               or press {s.oneKey ? <><span className="snip-kbd">{s.oneKey}</span> or </> : null}<span className="snip-kbd">{s.hotkey}</span>
@@ -163,7 +170,41 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
           </Row>
 
           <div className="cc-label" style={{ marginTop: 16 }}>Recording</div>
-          {st && !st.canRecord ? <div className="cc-desc">Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens.</div> : null}
+          {st && !st.canRecord ? (
+            <Row label="ffmpeg" desc="Recording uses ffmpeg, a free video tool. Lens gets a verified copy (about 100 MB), or finds the one you install.">
+              <button
+                type="button"
+                className="snip-btn"
+                disabled={gettingFfmpeg || !!demo}
+                onClick={() => {
+                  setGettingFfmpeg(true);
+                  snipRecordGetFfmpeg()
+                    .then(() => snipStatus().then(setSt))
+                    .catch((e) => setMsg(String(e)))
+                    .finally(() => setGettingFfmpeg(false));
+                }}
+              >
+                <Download size={14} /> {gettingFfmpeg ? "Getting ffmpeg…" : "Get ffmpeg"}
+              </button>
+            </Row>
+          ) : null}
+          <Row label="Microphone" desc="Your voice is recorded with the screen. Pick a microphone, or turn sound off.">
+            <select
+              className="snip-input"
+              style={{ width: 220 }}
+              value={s.recordAudio ? s.recordMic : MIC_OFF}
+              aria-label="Microphone"
+              onFocus={() => !mics.length && !demo && snipRecordMics().then(setMics).catch(oops("list the microphones"))}
+              onChange={(e) => save(e.target.value === MIC_OFF ? { recordAudio: false } : { recordAudio: true, recordMic: e.target.value })}
+            >
+              <option value={MIC_OFF}>No sound</option>
+              <option value="">Windows default microphone</option>
+              {[...new Set([s.recordMic, ...mics].filter(Boolean))].map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </Row>
+          <Row label="Show clicks" desc="A ring where you click, so it's clear what you point at.">
+            <Toggle on={s.recordClickHighlight} label="Show clicks" onChange={(v) => save({ recordClickHighlight: v })} />
+          </Row>
           <Row label="Format">
             <Chips value={s.recordFormat} options={[["mp4", "MP4 video"], ["gif", "GIF"]]} label="Recording format" onPick={(v) => save({ recordFormat: v })} />
           </Row>
@@ -172,12 +213,6 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
           </Row>
           <Row label="Frames per second">
             <Chips value={s.recordFps} options={[[15, "15"], [30, "30"], [60, "60"]]} label="Frames per second" onPick={(v) => save({ recordFps: Number(v) })} />
-          </Row>
-          <Row label="Microphone" desc="Off unless you pick one.">
-            <select className="snip-input" style={{ width: 220 }} value={s.recordMic} aria-label="Microphone" onFocus={() => !mics.length && !demo && snipRecordMics().then(setMics).catch(oops("list the microphones"))} onChange={(e) => save({ recordMic: e.target.value })}>
-              <option value="">No microphone</option>
-              {[...new Set([s.recordMic, ...mics].filter(Boolean))].map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
           </Row>
 
           <div className="cc-label" style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 6 }}>

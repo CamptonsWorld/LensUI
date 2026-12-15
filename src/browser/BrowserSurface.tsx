@@ -70,6 +70,8 @@ import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
 import { ChatPage, useBrain } from "./ChatPage";
 import { chatEngine, type PlanStatus } from "./brain";
 import { mentionsPage } from "./ask/converse";
+import { BrowserBoot } from "./BrowserBoot";
+import { cssColorToHex, toneOfHex } from "./boot";
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
@@ -99,7 +101,7 @@ import { loadedNotes, NO_DRAFT, savedNotes, typedNotes, unsavedNotes } from "./p
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { toastBus } from "../ui/toastBus";
 import { openSettingsAt } from "../update/useLensUpdate";
-import { magicCapture } from "./api";
+import { magicCapture, reportPaint } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
 import { isSiteAction, runSiteAction } from "./siteActions";
 import { isLearnEvent, runLearnEvent, type LearnDeps } from "./learn";
@@ -989,6 +991,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   useEffect(() => {
     if (rootRef.current) applyDither(rootRef.current, { dither: appearance.dither, grain: appearance.grain });
   }, [appearance.dither, appearance.grain, appearance.scheme, view === null]);
+
+  // Tell Lens the colour this page ended up painting, so the next window opens in it rather than
+  // WebView2's white (browser/boot_paint.rs). Read after the frame has drawn with its colours.
+  const paintKey = `${JSON.stringify(s?.settings.appearance ?? null)}|${JSON.stringify(setupLook ?? null)}|${JSON.stringify(config?.theme ?? null)}`;
+  useEffect(() => {
+    if (!view) return;
+    const t = window.setTimeout(() => {
+      const el = rootRef.current;
+      if (!el) return;
+      const page = cssColorToHex(getComputedStyle(el).backgroundColor);
+      if (!page) return;
+      const own = el.dataset.lbScheme;
+      const tone = own === "light" || own === "dark" ? own : toneOfHex(page);
+      // Background: the next change of colour reports again.
+      reportPaint(page, tone).catch(quiet);
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [paintKey, view === null]);
 
   // Report where the page goes; the backend moves the tab webview there.
   useLayoutEffect(() => {
@@ -1942,7 +1962,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   };
 
-  if (!view || !s) return <div className="lb-root lb-loading" />;
+  // Still reading tabs: the same placeholder the window opened with, so nothing jumps.
+  if (!view || !s) return <BrowserBoot />;
   const closeLauncher = () => setLauncher(null);
   const lensLaunch = LENS_LAUNCH_APPS.map((id) => coreApp(id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ id: a.id, short: a.short, blurb: a.blurb, icon: coreIconUrl(a) }));
   const gPrefs = googlePrefs(s.settings.googleApps);

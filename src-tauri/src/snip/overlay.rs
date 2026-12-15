@@ -59,7 +59,7 @@ impl Mode {
             Mode::Screen => "Click a screen, or press Enter for all screens  \u{00b7}  Esc to cancel",
             Mode::Freeform => "Draw around what you want  \u{00b7}  Esc to cancel",
             Mode::Scroll => "Click a window and Lens scrolls it for you  \u{00b7}  Esc to cancel",
-            Mode::Record => "Drag the area to record  \u{00b7}  Esc to cancel",
+            Mode::Record => "Drag an area, click a window, or Enter for the screen  \u{00b7}  Esc to cancel",
         }
     }
 
@@ -265,13 +265,20 @@ impl Overlay {
     pub fn highlight(&self) -> Option<Rect> {
         let (x, y) = self.pointer;
         match self.mode {
-            Mode::Rect | Mode::Record => {
+            Mode::Rect => {
                 let (ax, ay) = self.press?;
                 if !self.dragging {
                     return None;
                 }
                 Some(normalize(ax, ay, x, y).intersect(&self.bounds)).filter(|r| !r.is_empty())
             }
+            // Record takes a dragged area, or the window under the pointer on a plain click, so the
+            // window it would take is shown until a drag starts.
+            Mode::Record => match self.press {
+                Some((ax, ay)) if self.dragging => Some(normalize(ax, ay, x, y).intersect(&self.bounds)).filter(|r| !r.is_empty()),
+                _ if self.over_toolbar(x, y) => None,
+                _ => self.window_at(x, y).map(|t| t.rect),
+            },
             Mode::Freeform => None,
             Mode::Window | Mode::Scroll => {
                 if self.over_toolbar(x, y) {
@@ -373,12 +380,20 @@ impl Overlay {
         self.dragging = false;
         let lasso = std::mem::take(&mut self.lasso);
         let pick = match self.mode {
-            Mode::Rect | Mode::Record => {
+            Mode::Rect => {
                 let r = normalize(ax, ay, x, y).intersect(&self.bounds);
                 if dragged && r.w >= MIN_SIZE && r.h >= MIN_SIZE {
-                    Some(if self.mode == Mode::Rect { Pick::Region(r) } else { Pick::Record(r) })
+                    Some(Pick::Region(r))
                 } else {
                     None
+                }
+            }
+            Mode::Record => {
+                let r = normalize(ax, ay, x, y).intersect(&self.bounds);
+                if dragged {
+                    Some(r).filter(|r| r.w >= MIN_SIZE && r.h >= MIN_SIZE).map(Pick::Record)
+                } else {
+                    self.window_at(x, y).map(|t| Pick::Record(t.rect))
                 }
             }
             Mode::Window | Mode::Scroll => self.window_at(x, y).map(|t| {
@@ -431,6 +446,11 @@ impl Overlay {
             Key::Escape => Step::Cancel,
             Key::Enter => match self.mode {
                 Mode::Screen => Step::Done(Pick::AllScreens(self.bounds)),
+                // The whole screen under the pointer.
+                Mode::Record => match monitor_at(&self.monitors, self.pointer.0, self.pointer.1) {
+                    Some(m) => Step::Done(Pick::Record(m.rect)),
+                    None => Step::Nothing,
+                },
                 _ => Step::Nothing,
             },
             Key::Tab { back } => {
@@ -781,6 +801,16 @@ mod tests {
         o.press(0, 0);
         o.moved(100, 50);
         assert_eq!(o.release(100, 50), Step::Done(Pick::Record(Rect::new(0, 0, 101, 51))));
+        // A plain click records the window under it; Enter records the screen under the pointer.
+        let mut o = overlay(Mode::Record);
+        o.moved(150, 150);
+        assert_eq!(o.highlight(), Some(Rect::new(100, 100, 400, 300)), "shows the window a click would take");
+        o.press(150, 150);
+        assert_eq!(o.release(150, 150), Step::Done(Pick::Record(Rect::new(100, 100, 400, 300))));
+        let mut o = overlay(Mode::Record);
+        o.moved(150, 150);
+        let screen = monitor_at(&o.monitors, 150, 150).unwrap().rect;
+        assert_eq!(o.key(Key::Enter), Step::Done(Pick::Record(screen)));
         let mut o = overlay(Mode::Scroll);
         o.press(150, 150);
         assert_eq!(o.release(150, 150), Step::Done(Pick::Scroll { hwnd: 1, rect: Rect::new(100, 100, 400, 300) }));

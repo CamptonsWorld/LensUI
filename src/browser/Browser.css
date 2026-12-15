@@ -17,7 +17,6 @@
   overflow: hidden;
 }
 .lb-root.no-side { grid-template-columns: 1fr; }
-.lb-loading { background: var(--lens-bg-base); }
 
 .lb-mono { font-family: var(--lb-mono); font-size: 11px; letter-spacing: 0.02em; }
 .lb-dim { color: var(--lens-fg-muted); }

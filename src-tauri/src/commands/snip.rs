@@ -1602,10 +1602,20 @@ struct Recording {
     started_ms: u64,
     format: String,
     fps: u32,
+    mic: Option<String>,
+    /// Click ripples were turned on just for this recording (put back on stop).
+    ripples: bool,
 }
 
 fn recording() -> &'static Mutex<Option<Recording>> {
     static R: std::sync::OnceLock<Mutex<Option<Recording>>> = std::sync::OnceLock::new();
+    R.get_or_init(|| Mutex::new(None))
+}
+
+/// The area the person last picked to record, so "Record again" after getting ffmpeg doesn't make
+/// them pick it twice.
+fn last_record_rect() -> &'static Mutex<Option<Rect>> {
+    static R: std::sync::OnceLock<Mutex<Option<Rect>>> = std::sync::OnceLock::new();
     R.get_or_init(|| Mutex::new(None))
 }
 
@@ -1629,10 +1639,60 @@ pub struct RecordState {
     pub elapsed_ms: u64,
     pub path: Option<String>,
     pub message: String,
+    /// The microphone being recorded, if any.
+    pub mic: Option<String>,
+    /// ffmpeg isn't on this PC yet: the bar offers the verified download.
+    pub needs_ffmpeg: bool,
+}
+
+impl RecordState {
+    fn idle() -> RecordState {
+        RecordState { recording: false, elapsed_ms: 0, path: None, message: String::new(), mic: None, needs_ffmpeg: false }
+    }
+}
+
+fn mics_with(ff: &str) -> Vec<String> {
+    let out = hidden(std::process::Command::new(ff).args(["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"])).output();
+    out.map(|o| record::parse_dshow_audio(&String::from_utf8_lossy(&o.stderr))).unwrap_or_default()
+}
+
+/// Where ffmpeg writes what it says while recording (read back when it stops early).
+fn record_log() -> std::path::PathBuf {
+    std::env::temp_dir().join("lens-snip-record.log")
+}
+
+/// Starts ffmpeg; `Err` carries ffmpeg's own last line when it stops within the first moment
+/// (a microphone in use, an area off the screen).
+fn spawn_ffmpeg(ff: &str, opts: &record::RecordOptions, path: &std::path::Path) -> Result<std::process::Child, String> {
+    let log = std::fs::File::create(record_log()).map_err(|e| e.to_string())?;
+    let mut cmd = std::process::Command::new(ff);
+    cmd.args(record::record_args(opts, &path.display().to_string()));
+    // gdigrab reads the screen in the coordinates of the process that runs it. Lens's rects are
+    // physical pixels, so ffmpeg must not be DPI-virtualised on a scaled display.
+    cmd.env("__COMPAT_LAYER", "HighDpiAware");
+    let mut child = hidden(&mut cmd)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::from(log))
+        .spawn()
+        .map_err(|e| format!("Couldn't start ffmpeg: {e}"))?;
+    // A bad device or area ends ffmpeg at once; give it a moment to say so.
+    let until = Instant::now() + Duration::from_millis(900);
+    while Instant::now() < until {
+        if let Ok(Some(_)) = child.try_wait() {
+            let said = std::fs::read_to_string(record_log()).unwrap_or_default();
+            let _ = std::fs::remove_file(path);
+            return Err(record::last_error_line(&said).unwrap_or_else(|| "ffmpeg stopped right away.".into()));
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    Ok(child)
 }
 
 /// Starts recording `rect` (physical px). Shows a border and a small control bar around the
-/// region; both are excluded from capture, so they never appear in the video.
+/// region; both are excluded from capture, so they never appear in the video. The pointer is
+/// always in the video, your microphone is recorded unless sound is off in settings, and clicks
+/// show as ripples (the "Highlight clicks" setting).
 /// Off the main thread (finding ffmpeg, the folder and starting it wait on the disk); the frame's
 /// windows are still made and shown on the main thread, as before.
 #[tauri::command(async)]
@@ -1642,7 +1702,20 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
         if slot.is_some() {
             return Err("Already recording.".into());
         }
-        let ff = ffmpeg().ok_or("Recording needs ffmpeg. Set it up under Settings › Transcription, or install it and restart Lens.")?;
+        *last_record_rect().lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
+        let Some(ff) = ffmpeg() else {
+            // No ffmpeg yet: the bar offers the verified download instead of a dead end.
+            drop(slot);
+            snip_close(app.clone());
+            let st = RecordState { needs_ffmpeg: true, message: "Recording needs ffmpeg".into(), ..RecordState::idle() };
+            let bar_app = app.clone();
+            let bar = rect;
+            if app.run_on_main_thread(move || open_record_bar_only(&bar_app, &bar)).is_err() {
+                open_record_bar_only(&app, &rect);
+            }
+            let _ = app.emit(EVT_RECORD, &st);
+            return Ok(st);
+        };
         let s = service::load_settings();
         let dir = if s.save_dir.trim().is_empty() {
             default_dir(r"Videos\Lens")
@@ -1664,29 +1737,40 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
         let path = dir.join(template::unique_name(&stem, "mp4", |n| {
             dir.join(n).exists()
         }));
-        let opts = record::RecordOptions {
+        let mics = if s.record_audio { mics_with(&ff) } else { Vec::new() };
+        let mut opts = record::RecordOptions {
             rect,
             fps: s.record_fps,
             quality: s.record_quality.clone(),
-            mic: s.record_mic.clone(),
+            mic: record::pick_mic(s.record_audio, &s.record_mic, &mics).unwrap_or_default(),
             draw_cursor: true,
         };
-        let child = hidden(
-            std::process::Command::new(&ff)
-                .args(record::record_args(&opts, &path.display().to_string())),
-        )
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|e| format!("Couldn't start ffmpeg: {e}"))?;
+        let mut note = String::new();
+        let child = match spawn_ffmpeg(&ff, &opts, &path) {
+            Ok(c) => c,
+            // A microphone that won't open must not cost the recording: go on without sound.
+            Err(e) if !opts.mic.is_empty() => {
+                eprintln!("[Lens Snip] record with mic {:?}: {e}", opts.mic);
+                note = format!("No sound: {} wouldn't open", opts.mic);
+                opts.mic.clear();
+                spawn_ffmpeg(&ff, &opts, &path).map_err(|e| format!("Couldn't record: {e}"))?
+            }
+            Err(e) => return Err(format!("Couldn't record: {e}")),
+        };
         crate::failsafe::job::adopt(&child); // a recording never outlives Lens
+        let mic = Some(opts.mic.clone()).filter(|m| !m.is_empty());
+        if s.record_audio && mic.is_none() && note.is_empty() {
+            note = "No microphone found".into();
+        }
+        let ripples = s.record_click_highlight && click_ripples(&app, true);
         *slot = Some(Recording {
             child,
             path: path.clone(),
             started_ms: service::now_ms(),
             format: s.record_format.clone(),
             fps: s.record_fps,
+            mic: mic.clone(),
+            ripples,
         });
         drop(slot);
         snip_close(app.clone());
@@ -1698,64 +1782,92 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
             recording: true,
             elapsed_ms: 0,
             path: Some(path.display().to_string()),
-            message: "Recording".into(),
+            message: if note.is_empty() { "Recording".into() } else { note },
+            mic,
+            needs_ffmpeg: false,
         };
         let _ = app.emit(EVT_RECORD, &st);
         Ok(st)
     })
 }
 
+/// Turns click ripples on for a recording (when the person's own pointer effects don't already
+/// have them) or back to their saved effects. Returns whether ripples were added.
+fn click_ripples(app: &AppHandle, on: bool) -> bool {
+    let root = crate::win_cursors::cursors_dir();
+    if on && crate::win_cursor_fx::load_settings(&root).ripples {
+        return false; // already on: nothing to add or undo
+    }
+    let now = crate::win_cursor_fx::recording_ripples(&root, on);
+    if on {
+        crate::app::integration::ensure_cursor_fx_window(app);
+    }
+    let _ = app.emit_to("cursorfx", "cursorfx://settings", &now);
+    on
+}
+
+/// Where the control bar goes, `w` x 40 at 96 dpi: centred above the area, or just inside its top
+/// edge when there is no room above it on that screen (a whole-screen or maximised-window
+/// recording). The bar is left out of the video either way.
+fn bar_rect(rect: &Rect, w: i32) -> Rect {
+    let mons = monitors();
+    let m = geom::monitor_at(&mons, rect.x + rect.w / 2, rect.y + rect.h / 2);
+    let scale = m.map(|m| m.scale).unwrap_or(1.0);
+    let top = m.map(|m| m.rect.y).unwrap_or(i32::MIN);
+    let (w, h) = (crate::snip::overlay::px(w, scale), crate::snip::overlay::px(40, scale));
+    let above = rect.y - 4 - h - crate::snip::overlay::px(8, scale);
+    let y = if above >= top { above } else { rect.y + crate::snip::overlay::px(12, scale) };
+    Rect::new(rect.x + rect.w / 2 - w / 2, y, w, h)
+}
+
 fn open_record_frame(app: &AppHandle, rect: &Rect) {
     let border = rect.inflate(4);
-    for (label, view, r, click_through) in [
-        ("snip-rec", "rec", border, true),
-        (
-            "snip-recbar",
-            "recbar",
-            Rect::new(
-                rect.x + rect.w / 2 - 110,
-                (rect.y - 52).max(border.y - 52),
-                220,
-                40,
-            ),
-            false,
-        ),
-    ] {
-        let win = match app.get_webview_window(label) {
-            Some(w) => w,
-            None => match WebviewWindowBuilder::new(
-                app,
-                label,
-                WebviewUrl::App(format!("index.html?surface=snip&view={view}").into()),
-            )
-            .lens_args()
-            .title("Lens Recording")
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .shadow(false)
-            .focused(false)
-            .visible(false)
-            .build()
-            {
-                Ok(w) => w,
-                Err(e) => {
-                    eprintln!("[Lens Snip] {label}: {e}");
-                    continue;
-                }
-            },
-        };
-        let _ = win.set_position(PhysicalPosition::new(r.x, r.y));
-        let _ = win.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32));
-        let _ = win.set_ignore_cursor_events(click_through);
-        #[cfg(windows)]
-        if let Ok(h) = win.fast_hwnd() {
-            exclude_from_capture(h.0 as isize as i64);
-        }
-        let _ = win.show();
+    let bar = bar_rect(rect, 340);
+    for (label, view, r, click_through) in [("snip-rec", "rec", border, true), ("snip-recbar", "recbar", bar, false)] {
+        show_record_window(app, label, view, r, click_through);
     }
+}
+
+/// Only the bar (no border): for "Recording needs ffmpeg".
+fn open_record_bar_only(app: &AppHandle, rect: &Rect) {
+    show_record_window(app, "snip-recbar", "recbar", bar_rect(rect, 470), false);
+}
+
+fn show_record_window(app: &AppHandle, label: &str, view: &str, r: Rect, click_through: bool) {
+    let win = match app.get_webview_window(label) {
+        Some(w) => w,
+        None => match WebviewWindowBuilder::new(
+            app,
+            label,
+            WebviewUrl::App(format!("index.html?surface=snip&view={view}").into()),
+        )
+        .lens_args()
+        .title("Lens Recording")
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("[Lens Snip] {label}: {e}");
+                return;
+            }
+        },
+    };
+    let _ = win.set_position(PhysicalPosition::new(r.x, r.y));
+    let _ = win.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32));
+    let _ = win.set_ignore_cursor_events(click_through);
+    #[cfg(windows)]
+    if let Ok(h) = win.fast_hwnd() {
+        exclude_from_capture(h.0 as isize as i64);
+    }
+    let _ = win.show();
 }
 
 /// `WDA_EXCLUDEFROMCAPTURE` on Lens's own recording frame (Windows 10 2004+).
@@ -1772,7 +1884,16 @@ fn exclude_from_capture(hwnd: i64) {
     }
 }
 
-fn stop_recording() -> Option<(std::path::PathBuf, u64, String, u32)> {
+struct Stopped {
+    path: std::path::PathBuf,
+    ms: u64,
+    format: String,
+    fps: u32,
+    mic: Option<String>,
+    ripples: bool,
+}
+
+fn stop_recording() -> Option<Stopped> {
     let rec = recording()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -1783,7 +1904,14 @@ fn stop_recording() -> Option<(std::path::PathBuf, u64, String, u32)> {
         started_ms,
         format,
         fps,
+        mic,
+        ripples,
     } = rec;
+    // ffmpeg drops the microphone audio it still has buffered when told to quit, which cut the
+    // last second of the voice (CAMPTOP, Dec 14): keep recording a moment longer first.
+    if mic.is_some() {
+        std::thread::sleep(Duration::from_millis(1200));
+    }
     if let Some(stdin) = child.stdin.as_mut() {
         use std::io::Write;
         let _ = stdin.write_all(b"q");
@@ -1803,25 +1931,25 @@ fn stop_recording() -> Option<(std::path::PathBuf, u64, String, u32)> {
             }
         }
     }
-    Some((
-        path,
-        service::now_ms().saturating_sub(started_ms),
-        format,
-        fps,
-    ))
+    Some(Stopped { path, ms: service::now_ms().saturating_sub(started_ms), format, fps, mic, ripples })
 }
 
 #[tauri::command(async)]
 pub(crate) fn snip_record_stop(app: AppHandle) -> Result<RecordState, String> {
     crate::blocking::block_here(|| {
-        for l in ["snip-rec", "snip-recbar"] {
-            if let Some(w) = app.get_webview_window(l) {
-                let _ = w.hide();
-            }
+        if let Some(w) = app.get_webview_window("snip-rec") {
+            let _ = w.hide();
         }
-        let (mut path, ms, format, fps) = stop_recording().ok_or("Not recording.")?;
+        let Stopped { mut path, ms, format, fps, mic, ripples } = stop_recording().ok_or("Not recording.")?;
+        if ripples {
+            click_ripples(&app, false);
+        }
         if !path.exists() {
-            return Err("ffmpeg didn't write a recording.".into());
+            let said = std::fs::read_to_string(record_log()).unwrap_or_default();
+            return Err(match record::last_error_line(&said) {
+                Some(l) => format!("ffmpeg didn't write a recording: {l}"),
+                None => "ffmpeg didn't write a recording.".into(),
+            });
         }
         if format == "gif" {
             if let Some(ff) = ffmpeg() {
@@ -1844,6 +1972,8 @@ pub(crate) fn snip_record_stop(app: AppHandle) -> Result<RecordState, String> {
             elapsed_ms: ms,
             path: Some(path.display().to_string()),
             message: "Saved".into(),
+            mic,
+            needs_ffmpeg: false,
         };
         let _ = app.emit(EVT_RECORD, &st);
         Ok(st)
@@ -1859,13 +1989,64 @@ pub(crate) fn snip_record_state() -> RecordState {
             elapsed_ms: service::now_ms().saturating_sub(r.started_ms),
             path: Some(r.path.display().to_string()),
             message: "Recording".into(),
+            mic: r.mic.clone(),
+            needs_ffmpeg: false,
         },
-        None => RecordState {
-            recording: false,
-            elapsed_ms: 0,
-            path: None,
-            message: String::new(),
-        },
+        None => RecordState { needs_ffmpeg: ffmpeg().is_none() && last_record_rect().lock().map(|r| r.is_some()).unwrap_or(false), ..RecordState::idle() },
+    }
+}
+
+/// Gets the verified ffmpeg build (about 100 MB, checksum pinned in `media::setup`). Runs only when
+/// the person presses "Get ffmpeg" on the recording bar or the Snip card.
+#[tauri::command]
+pub(crate) async fn snip_record_get_ffmpeg() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(|| -> Result<bool, String> {
+        crate::media::setup::run_download(&[crate::media::setup::FFMPEG_ID.to_string()], true)?;
+        Ok(ffmpeg().is_some())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Records the area picked last time again (after getting ffmpeg), or opens the picker on Record.
+#[tauri::command(async)]
+pub(crate) fn snip_record_again(app: AppHandle) -> Result<RecordState, String> {
+    if let Some(w) = app.get_webview_window("snip-recbar") {
+        let _ = w.hide();
+    }
+    let last = *last_record_rect().lock().unwrap_or_else(|e| e.into_inner());
+    match last {
+        Some(r) => snip_record_start(app, r),
+        None => {
+            snip_start(app, Some("record".into()), None)?;
+            Ok(RecordState::idle())
+        }
+    }
+}
+
+/// Opens a finished recording in the default player, or shows it in File Explorer.
+#[tauri::command]
+pub(crate) fn snip_record_open(path: String, reveal: bool) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    let ok_ext = matches!(p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(), Some("mp4" | "gif"));
+    if !ok_ext || !p.is_file() {
+        return Err("That recording isn't there any more.".into());
+    }
+    #[cfg(windows)]
+    {
+        let mut cmd = std::process::Command::new("explorer.exe");
+        if reveal {
+            cmd.arg(format!("/select,{}", p.display()));
+        } else {
+            cmd.arg(&p);
+        }
+        cmd.spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = reveal;
+        Err("Only on Windows.".into())
     }
 }
 
@@ -1913,21 +2094,7 @@ pub(crate) fn snip_record_trim(path: String, start: f64, end: f64) -> Result<Str
 /// Microphones ffmpeg can record from (for the settings card).
 #[tauri::command(async)]
 pub(crate) fn snip_record_mics() -> Vec<String> {
-    crate::blocking::block_here(|| {
-        let Some(ff) = ffmpeg() else { return vec![] };
-        let out = hidden(std::process::Command::new(ff).args([
-            "-hide_banner",
-            "-list_devices",
-            "true",
-            "-f",
-            "dshow",
-            "-i",
-            "dummy",
-        ]))
-        .output();
-        out.map(|o| record::parse_dshow_audio(&String::from_utf8_lossy(&o.stderr)))
-            .unwrap_or_default()
-    })
+    crate::blocking::block_here(|| ffmpeg().map(|ff| mics_with(&ff)).unwrap_or_default())
 }
 
 // ============================================================================ scrolling capture

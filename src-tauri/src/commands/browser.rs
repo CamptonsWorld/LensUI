@@ -161,6 +161,16 @@ pub async fn browser_link_rule_remove(app: AppHandle, id: String) -> Result<Brow
     .await
 }
 
+/// The browser UI reports the colour its page ended up painting (and light or dark), so the next
+/// window starts in it instead of WebView2's white (browser/boot_paint.rs). Anything that isn't
+/// "#rrggbb" is ignored.
+#[tauri::command]
+pub fn browser_paint(page: String, tone: String) {
+    if let Some(p) = crate::browser::boot_paint::clean(&page, &tone) {
+        crate::browser::boot_paint::remember(p);
+    }
+}
+
 /// The address Lens may hand to an outside AI app (Claude Code, through the chat's hand-off) for
 /// a tab: nothing for banking pages, private Spaces or locked Spaces, under the same memory
 /// settings as Lens Control's browser tools (`MemoryPolicy::may_share`). The title is never

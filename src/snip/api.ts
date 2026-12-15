@@ -38,6 +38,7 @@ export const DEFAULT_SNIP_SETTINGS: SnipSettings = {
   recordFormat: "mp4",
   recordQuality: "balanced",
   recordMic: "",
+  recordAudio: true,
   recordClickHighlight: true,
   historyEnabled: true,
   historyDays: 30,
@@ -80,6 +81,9 @@ export const snipRecordStop = () => invoke<RecordState>("snip_record_stop");
 export const snipRecordState = () => invoke<RecordState>("snip_record_state");
 export const snipRecordTrim = (path: string, start: number, end: number) => invoke<string>("snip_record_trim", { path, start, end });
 export const snipRecordMics = () => invoke<string[]>("snip_record_mics");
+export const snipRecordGetFfmpeg = () => invoke<boolean>("snip_record_get_ffmpeg");
+export const snipRecordAgain = () => invoke<RecordState>("snip_record_again");
+export const snipRecordOpen = (path: string, reveal: boolean) => invoke<null>("snip_record_open", { path, reveal });
 export const snipScrollCapture = (hwnd: number) => invoke<SnipInfo>("snip_scroll_capture", { hwnd });
 
 export function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {

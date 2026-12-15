@@ -165,9 +165,26 @@ fn shown_top_bars() -> Vec<Rect> {
     out
 }
 
+/// The window belongs to a game, an anti-cheat process or a shell host (`win_rules`), or its
+/// process can't be read (left alone too).
+#[cfg(windows)]
+unsafe fn protected_window(h: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(h, Some(&mut pid));
+    let Ok(ph) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return true };
+    let mut buf = [0u16; 520];
+    let mut len = buf.len() as u32;
+    let ok = QueryFullProcessImageNameW(ph, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+    let _ = CloseHandle(ph);
+    !ok || crate::win_rules::is_protected_process(&String::from_utf16_lossy(&buf[..len as usize]))
+}
+
 /// Moves another app's window, just shown for the first time, clear of the Top Bar when its
 /// title bar would be under it. Normal captioned windows only: never maximised, minimised,
-/// full-screen, topmost or tool windows. Off while the Top Bar is off or always hidden.
+/// full-screen, topmost or tool windows, and never a game's. Off while the Top Bar is off or always hidden.
 #[cfg(windows)]
 pub(crate) fn keep_new_window_clear(hwnd: isize) {
     use windows::Win32::Foundation::{HWND, RECT};
@@ -193,6 +210,11 @@ pub(crate) fn keep_new_window_clear(hwnd: isize) {
             return;
         }
         if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0) != 0 {
+            return;
+        }
+        // Games and anti-cheat processes are never moved (AGENTS.md §3.4): a game's first window
+        // is often a small one it is about to make full screen.
+        if protected_window(h) {
             return;
         }
         let mut r = RECT::default();
