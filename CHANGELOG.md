@@ -7,6 +7,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Skin kits.** Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives
+  the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue
+  gives it a blue bar and a green start pill. Sky Glass gives it smoked glass, a round orb and a
+  show-desktop strip. Gel Candy turns the Dock into a glass shelf with a pinstripe Top Bar. Quiet
+  Hills brings a black Top Bar and a flat dark Dock. The Launcher opens as each era's Start menu.
+  A kit only draws: your settings and layout stay yours, and high contrast turns it off.
+
 ### Fixed
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
   could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
@@ -20,6 +28,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
   fills stay hidden and don't come out at the edge, so a stray click on them can't knock the game
   out of full screen (Rocket League minimised and came back on another screen). The Docks and bars
   on your other screens work as usual.
+
+- **Accessibility and Privacy are in the Simple sidebar.** New users start in Simple, and these two
+  pages no longer fold away under More.
+- **One switch fewer in Windows & Keys.** "Create rarely used windows on demand" sits with
+  Performance now, and only shows for Balanced and Full, since Light already does it.
+- **A layout tiles minimised windows.** With every window minimised, 50/50 and the other layouts
+  bring them back and arrange them instead of saying there is nothing to tile.
+- **The address bar stays open on a new tab.** Pressing + on the Lens Browser start page left the
+  address bar closed a moment after it opened.
 
 ## [0.7.4] - 2026-12-14
 
