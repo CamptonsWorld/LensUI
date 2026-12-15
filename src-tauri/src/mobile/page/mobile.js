@@ -27,7 +27,7 @@
   var level = "full";
   var retry = 0;
   // This phone's own settings (the gear). Kept on the phone; the PC never sees them.
-  var DEFAULTS = { speed: 5, scroll: 5, natural: false, tapclick: true, haptics: true, toured: false, mode: "simple", look: "pc", accent: "", start: "desk", quality: "auto", text: "normal", calm: false, tabnames: true };
+  var DEFAULTS = { speed: 5, scroll: 5, natural: false, tapclick: true, haptics: true, toured: false, mode: "simple", look: "pc", accent: "", start: "desk", quality: "auto", text: "normal", calm: false, tabnames: true, clauto: true };
   var prefs = Object.assign({}, DEFAULTS);
 
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -197,6 +197,7 @@
         setLocks();
         if (m.apps) renderApps(m.apps);
         if (!prefs.toured) showTour();
+        send({ t: "claude", a: "watch", on: document.body.dataset.tab === "claude" && level === "full" });
         onTab();
         break;
       case "now": renderNow(m); break;
@@ -218,6 +219,8 @@
       case "reply": onReply(m); break;
       case "ai": onAi(m); break;
       case "agents": renderAgents(m); break;
+      case "claude": onClaude(m); break;
+      case "claudeview": onClaudeView(m); break;
       case "bye":
         ready = false;
         setConn("", m.text || "Disconnected");
@@ -245,7 +248,7 @@
   }
 
   function setLocks() {
-    ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked"].forEach(function (id) { $(id).hidden = level === "full"; });
+    ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked", "cllocked"].forEach(function (id) { $(id).hidden = level === "full"; });
     // Closing windows acts as you at the PC, so only Everything phones get the X.
     document.body.classList.toggle("remoteonly", level !== "full");
     drawPc();
@@ -259,6 +262,12 @@
   var lastRemote = "pad";
   function setTab(t) {
     if (t === "remote") t = lastRemote;
+    var was = document.body.dataset.tab;
+    if (was === "claude" && t !== "claude" && ready) send({ t: "claude", a: "watch", on: false });
+    if (t === "claude" && was !== "claude") {
+      claude.back = was || "desk";
+      if (ready) send({ t: "claude", a: "watch", on: level === "full" });
+    }
     if (REMOTE[t]) lastRemote = t;
     document.body.dataset.tab = t;
     document.body.classList.toggle("remote", !!REMOTE[t]);
@@ -275,6 +284,7 @@
   function onTab() {
     if (document.body.dataset.tab === "desk") { askFrame(); if (ready) send({ t: "list" }); }
     if (document.body.dataset.tab === "chat") scrollChat();
+    if (document.body.dataset.tab === "claude") drawClaude();
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button");
@@ -284,6 +294,230 @@
     var b = e.target.closest("button");
     if (b) { setTab(b.dataset.tab); buzz(4); }
   });
+
+  // ------------------------------------------------------------------ Claude mode
+  // When Claude (Claude for Windows) is in front on the PC, the phone can turn into Claude: chats
+  // and projects, the open chat with Claude's replies as they come, Stop, and the answers Claude
+  // waits for. Lens reads only what the Claude app shows on screen (claude.rs) and presses the
+  // app's own buttons; nothing here is made up or stored.
+
+  var claude = { open: false, front: false, v: null, sub: "list", dismissed: false, back: "desk", asks: 0, seenMsgs: 0 };
+  function onClaude(m) {
+    var wasFront = claude.front;
+    claude.open = !!m.open;
+    claude.front = !!m.front;
+    if (!claude.front) claude.dismissed = false;
+    drawClaudeCard();
+    var t = document.body.dataset.tab;
+    if (claude.front && !wasFront && prefs.clauto && !claude.dismissed && level === "full" && t !== "claude" && t !== "keys" && t !== "pad" && t !== "play") {
+      setTab("claude");
+      buzz(10);
+    }
+    if (t === "claude") drawClaude();
+  }
+  function drawClaudeCard() {
+    $("clcard").hidden = !(claude.front && !claude.dismissed);
+    $("clappstate").textContent = claude.front ? "In front on your PC" : claude.open ? "Open on your PC" : "Open Claude on your PC";
+  }
+  function onClaudeView(v) {
+    var before = claude.v;
+    claude.v = v;
+    var asks = askCount(v);
+    if (asks > claude.asks && document.body.dataset.tab === "claude") { buzz(20); if (claude.sub !== "needs") toast("Claude is waiting for you"); }
+    claude.asks = asks;
+    if (document.body.dataset.tab !== "claude") return;
+    // Opening a chat from the list moves to it once the app shows it.
+    if (claude.goChat && before && v.title !== before.title) { claude.goChat = false; setClaudeSub("chat"); }
+    drawClaude();
+  }
+  // One per question: Allow and Deny on the same prompt are one thing to answer.
+  function askCount(v) {
+    var qs = {};
+    (v.asks || []).forEach(function (a) { qs[a.q] = 1; });
+    return Object.keys(qs).length;
+  }
+  function setClaudeSub(s) {
+    claude.sub = s;
+    var bs = $("clseg").querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].dataset.cl === s);
+    drawClaude();
+    if (s === "chat") setTimeout(function () { var b = $("clmsgs"); b.scrollTop = b.scrollHeight; }, 0);
+  }
+  function claudeRow(name, sub, onTap) {
+    var w = el("div", "win");
+    var b = el("button", "winmain");
+    var d = el("div");
+    d.appendChild(el("b", "", name));
+    if (sub) d.appendChild(el("small", "", sub));
+    b.appendChild(d);
+    b.addEventListener("click", onTap);
+    w.appendChild(b);
+    return w;
+  }
+  function drawClaude() {
+    var v = claude.v || {};
+    $("clclosed").hidden = claude.open || level !== "full";
+    $("clstate").textContent = !claude.open ? "Not open on your PC" : claude.front ? (v.mode ? v.mode + " \u00b7 in front on your PC" : "In front on your PC") : (v.mode ? v.mode + " \u00b7 open on your PC" : "Open on your PC");
+    $("clstate").classList.toggle("live", claude.front);
+    var asks = v.asks || [];
+    $("clcount").hidden = !asks.length;
+    $("clcount").textContent = askCount(v);
+    ["list", "chat", "needs"].forEach(function (s) { $("cl-" + s).hidden = claude.sub !== s; });
+
+    // Chats: the Claude/Code switch, New chat, projects, recents.
+    var modes = $("clmodes");
+    modes.textContent = "";
+    modes.hidden = !(v.modes || []).length;
+    (v.modes || []).forEach(function (m) {
+      var b = el("button", m.on ? "on" : "", m.name);
+      b.setAttribute("aria-pressed", m.on ? "true" : "false");
+      b.addEventListener("click", function () { act({ t: "claude", a: "go", id: m.id }); buzz(6); });
+      modes.appendChild(b);
+    });
+    $("clnew").hidden = !v.newId;
+    var pj = $("clprojects");
+    pj.textContent = "";
+    $("clprojlabel").hidden = !(v.projects || []).length;
+    (v.projects || []).forEach(function (p) {
+      var b = el("button", "clchip" + (/running|working/i.test(p.state) ? " run" : /unread|waiting|needs/i.test(p.state) ? " new" : ""));
+      b.appendChild(el("i"));
+      b.appendChild(el("span", "", p.name));
+      if (p.state) b.appendChild(el("small", "", p.state));
+      b.addEventListener("click", function () { act({ t: "claude", a: "go", id: p.id }); claude.goChat = true; buzz(6); });
+      pj.appendChild(b);
+    });
+    var cl = $("clchats");
+    cl.textContent = "";
+    var chats = (v.chats || []).slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+    if (!chats.length) cl.appendChild(el("p", "empty", claude.open ? "Your chats show here when Claude's side bar is open on your PC." : "Nothing yet."));
+    chats.forEach(function (c) {
+      cl.appendChild(claudeRow(c.name, c.name === v.title ? "Open now" : c.pinned ? "Pinned" : "", function () {
+        act({ t: "claude", a: "go", id: c.id });
+        claude.goChat = true;
+        buzz(6);
+      }));
+    });
+    $("clusage").textContent = [v.model ? "Model: " + v.model : "", v.usage ? "Use: " + v.usage : "", v.note || ""].filter(Boolean).join(" \u00b7 ");
+
+    // The open chat.
+    $("cltitle").textContent = v.title || "Claude";
+    var tabs = $("cltabs");
+    tabs.textContent = "";
+    var thread = (v.thread || []).length > 0;
+    if (thread) {
+      ["Chat", "Thread"].forEach(function (n) {
+        var on = (claude.pane || "Chat") === n;
+        var b = el("button", on ? "on" : "", n);
+        b.addEventListener("click", function () { claude.pane = n; drawClaude(); });
+        tabs.appendChild(b);
+      });
+    } else claude.pane = "Chat";
+    var list = claude.pane === "Thread" ? v.thread || [] : v.msgs || [];
+    var box = $("clmsgs");
+    var nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.textContent = "";
+    if (!list.length) {
+      var hi = el("div", "hello");
+      hi.appendChild(el("i", "clmark big"));
+      hi.lastChild.innerHTML = '<svg><use href="#i-claude"/></svg>';
+      hi.appendChild(el("p", "", claude.open ? "Open a chat in Chats, or start one here." : "Claude isn't open on your PC."));
+      box.appendChild(hi);
+    }
+    list.forEach(function (m) {
+      var row = el("div", "msg" + (m.me ? " me" : " cl"));
+      row.appendChild(el("p", "", m.text));
+      box.appendChild(row);
+    });
+    if (nearEnd || list.length !== claude.seenMsgs) box.scrollTop = box.scrollHeight;
+    claude.seenMsgs = list.length;
+    var busy = !!v.stop;
+    $("clbusy").hidden = !busy;
+    $("clstop").hidden = !busy;
+    $("clsend").hidden = busy && !$("clin").value.trim();
+    $("clin").placeholder = claude.pane === "Thread" ? "Reply in this thread" : "Message Claude on your PC";
+    $("clquick").hidden = !list.some(function (m) { return !m.me; });
+
+    // What Claude waits for: its own buttons, grouped by the question they answer.
+    var ab = $("clasks");
+    ab.textContent = "";
+    if (!asks.length) ab.appendChild(el("p", "empty", "Claude isn't waiting for you."));
+    var groups = [];
+    asks.forEach(function (a) {
+      var g = groups.filter(function (x) { return x.q === a.q; })[0];
+      if (!g) { g = { q: a.q, list: [] }; groups.push(g); }
+      g.list.push(a);
+    });
+    groups.forEach(function (g) {
+      var c = el("div", "card clask");
+      var who = el("div", "who");
+      who.appendChild(el("b", "", "Claude is waiting"));
+      who.appendChild(el("small", "", v.title || ""));
+      c.appendChild(who);
+      if (g.q) c.appendChild(el("p", "", g.q));
+      var row = el("div", "clanswers");
+      g.list.forEach(function (a) {
+        var b = el("button", /^(deny|don't|do not|decline|reject)/i.test(a.label) ? "ghost" : "primary", a.label);
+        b.addEventListener("click", function () {
+          c.classList.add("gone");
+          act({ t: "claude", a: "press", id: a.id });
+          buzz(12);
+        });
+        row.appendChild(b);
+      });
+      c.appendChild(row);
+      ab.appendChild(c);
+    });
+  }
+  $("clseg").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b) { setClaudeSub(b.dataset.cl); buzz(4); }
+  });
+  $("clback").addEventListener("click", function () { claude.dismissed = true; setTab(claude.back && claude.back !== "claude" ? claude.back : "desk"); buzz(4); });
+  $("clshow").addEventListener("click", function () { if (act({ t: "claude", a: "open" })) { toast("Showing Claude on your PC"); buzz(8); } });
+  $("clopen").addEventListener("click", function () { if (act({ t: "claude", a: "open" })) { toast("Opening Claude"); buzz(8); } });
+  $("clnew").addEventListener("click", function () { act({ t: "claude", a: "new" }); buzz(8); setClaudeSub("chat"); });
+  $("clgo").addEventListener("click", function () { setTab("claude"); buzz(8); });
+  $("clnotnow").addEventListener("click", function () { claude.dismissed = true; drawClaudeCard(); buzz(4); });
+  $("clapp").addEventListener("click", function () {
+    if (level === "full") setTab("claude");
+    else if (act({ t: "claude", a: "open" })) toast("Opening Claude");
+    buzz(8);
+  });
+  $("clstop").addEventListener("click", function () { act({ t: "claude", a: "stop" }); buzz(12); });
+  $("clcopy").addEventListener("click", function () {
+    var list = (claude.pane === "Thread" ? (claude.v || {}).thread : (claude.v || {}).msgs) || [];
+    var last = list.filter(function (m) { return !m.me; }).pop();
+    if (!last) return;
+    var done = function () { toast("Copied"); buzz(6); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(last.text).then(done, function () { toast("This browser didn't allow copying"); });
+    else toast("This browser didn't allow copying");
+  });
+  $("clread").addEventListener("click", function () {
+    var list = (claude.pane === "Thread" ? (claude.v || {}).thread : (claude.v || {}).msgs) || [];
+    var last = list.filter(function (m) { return !m.me; }).pop();
+    if (!last || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(last.text));
+    buzz(6);
+  });
+  (function () {
+    var box = $("clin");
+    box.addEventListener("input", function () {
+      box.style.height = "auto";
+      box.style.height = Math.min(box.scrollHeight, 120) + "px";
+      if (claude.v && claude.v.stop) $("clsend").hidden = !box.value.trim();
+    });
+    $("clcompose").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var s = box.value.trim();
+      if (!s) return;
+      if (act({ t: "claude", a: "send", s: s.slice(0, 3000), reply: claude.pane === "Thread" })) {
+        box.value = "";
+        box.style.height = "auto";
+        buzz(8);
+      }
+    });
+  })();
 
   // ------------------------------------------------------------------ trackpad
 
@@ -1169,6 +1403,7 @@
     $("haptics").checked = prefs.haptics;
     $("calm").checked = prefs.calm;
     $("tabnames").checked = prefs.tabnames;
+    $("clauto").checked = prefs.clauto;
     var open = prefs.mode === "advanced" || moreOpen;
     $("sadv").hidden = !open;
     $("smore").hidden = prefs.mode === "advanced";
@@ -1250,7 +1485,7 @@
   $("smore").addEventListener("click", function () { moreOpen = !moreOpen; drawSettings(); if (moreOpen) $("sadv").scrollIntoView({ block: "start", behavior: prefs.calm ? "auto" : "smooth" }); });
   $("speed").addEventListener("input", function () { prefs.speed = +this.value; fill(this); save(PREFS, prefs); });
   $("scrollspeed").addEventListener("input", function () { prefs.scroll = +this.value; fill(this); save(PREFS, prefs); });
-  [["natural", "natural"], ["tapclick", "tapclick"], ["haptics", "haptics"], ["calm", "calm"], ["tabnames", "tabnames"]].forEach(function (x) {
+  [["natural", "natural"], ["tapclick", "tapclick"], ["haptics", "haptics"], ["calm", "calm"], ["tabnames", "tabnames"], ["clauto", "clauto"]].forEach(function (x) {
     $(x[0]).addEventListener("change", function () { setPref(x[1], this.checked); });
   });
   $("homescreen").addEventListener("click", function () { $("hsnote").hidden = !$("hsnote").hidden; });

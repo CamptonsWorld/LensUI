@@ -99,7 +99,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .tab > * { flex-shrink: 0; }
 body[data-tab="pad"] #tab-pad, body[data-tab="keys"] #tab-keys, body[data-tab="media"] #tab-media,
 body[data-tab="apps"] #tab-apps, body[data-tab="play"] #tab-play, body[data-tab="desk"] #tab-desk,
-body[data-tab="chat"] #tab-chat, body[data-tab="agents"] #tab-agents { display: flex; animation: tabin var(--dur-pop) var(--ease-open); }
+body[data-tab="chat"] #tab-chat, body[data-tab="agents"] #tab-agents, body[data-tab="claude"] #tab-claude { display: flex; animation: tabin var(--dur-pop) var(--ease-open); }
 @keyframes tabin { from { opacity: 0; transform: translateY(6px); } }
 .label { font-size: 11px; letter-spacing: .04em; color: var(--fg2); margin: 6px 4px -4px; font-weight: 600; }
 .hint { color: var(--fg2); font-size: 13px; line-height: 1.45; margin: 0 2px; }
@@ -513,3 +513,68 @@ body[data-text="large"] .lyrlines p { font-size: 21px; }
 .lyrlines.plain p { color: var(--fg2); }
 .mpanel .recent { background: none; box-shadow: none; }
 body.musicopen .music .art { max-width: 132px; }
+
+/* Claude mode (claude.rs): the Claude app on the PC as an app of its own. Same matte keys and
+   cards as the rest of the page; Claude's clay only on its mark and on what is running. */
+body[data-tab="claude"] .top, body[data-tab="claude"] .tabs, body[data-tab="claude"] .rseg { display: none; }
+body[data-tab="claude"] #tab-claude { padding-top: calc(var(--safe-t) + 8px); padding-bottom: calc(var(--safe-b) + 10px); }
+.clmark { width: 30px; height: 30px; border-radius: 9px; background: #d97757; color: #1a0f0a; display: grid; place-items: center; flex: none; }
+.clmark svg { width: 18px; height: 18px; stroke-width: 2.4; }
+.clmark.big { width: 52px; height: 52px; border-radius: 15px; }
+.clmark.big svg { width: 30px; height: 30px; }
+.clhead { display: flex; align-items: center; gap: 10px; }
+.cltitle { flex: 1; min-width: 0; display: grid; }
+.cltitle b { font-size: 17px; }
+.cltitle small { font-size: 12px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cltitle small.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+.clseg { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--well); box-shadow: var(--well-in); border-radius: 14px; padding: 3px; }
+.clseg button { height: 34px; border-radius: 11px; color: var(--fg2); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.clseg button.on { background: var(--key); color: var(--fg); box-shadow: var(--raise); }
+.clcount { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #d97757; color: #1a0f0a; font-size: 11px; line-height: 18px; }
+.clview { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+#cl-chat { flex: 1 1 0; min-height: 0; }
+.clmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.clmodes button { height: 40px; border-radius: 12px; background: var(--key); box-shadow: var(--raise); font-weight: 600; font-size: 14px; color: var(--fg2); }
+.clmodes button.on { box-shadow: var(--sunk); color: var(--fg); }
+.clnew { height: 46px; border-radius: 14px; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.clnew svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.clchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.clchip { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--key); box-shadow: var(--raise); font-size: 14px; font-weight: 600; max-width: 100%; }
+.clchip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clchip small { color: var(--fg3); font-weight: 500; font-size: 12px; white-space: nowrap; }
+.clchip i { width: 7px; height: 7px; border-radius: 50%; background: var(--fg3); flex: none; }
+.clchip.run i { background: #d97757; }
+.clchip.new i { background: var(--warn); }
+.clchip:active, .clmodes button:active { transform: scale(.97); }
+.clchathead { display: flex; align-items: center; gap: 8px; }
+.clchathead b { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cltabs { display: flex; gap: 4px; }
+.cltabs button { height: 30px; padding: 0 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--fg2); }
+.cltabs button.on { background: var(--key); box-shadow: var(--raise); color: var(--fg); }
+.msg.cl { max-width: 94%; }
+.msg.cl p { background: none; padding: 2px 2px; border-radius: 0; color: var(--fg); }
+.clbusy { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fg2); }
+.clbusy i { width: 8px; height: 8px; border-radius: 50%; background: #d97757; animation: pulse 1s ease-in-out infinite; }
+.clquick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.clquick button { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--key); box-shadow: var(--raise); font-size: 13px; font-weight: 600; }
+.clquick svg { width: 15px; height: 15px; }
+.send.clstop { background: var(--fg); }
+.clask .clanswers { display: flex; flex-wrap: wrap; gap: 8px; }
+.clask .clanswers button { flex: 1 1 40%; min-height: 42px; padding: 0 12px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.clclosed, #cllocked { z-index: 2; }
+.clclosed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 32px; text-align: center; background: var(--bg); }
+.clclosed p { margin: 0; color: var(--fg2); }
+.clclosed button { height: 44px; padding: 0 22px; border-radius: 14px; font-weight: 600; }
+.clcard { border-radius: 18px; background: var(--card); box-shadow: 0 0 0 1px rgba(217, 119, 87, .55); padding: 14px; display: grid; gap: 12px; }
+.clcardtop { display: flex; gap: 12px; align-items: flex-start; }
+.clcardtop div { display: grid; gap: 3px; }
+.clcardtop b { font-size: 15px; }
+.clcardtop small { font-size: 13px; color: var(--fg2); line-height: 1.4; }
+.clcard .two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.clcard .two button { height: 42px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.clapp { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--flat); text-align: left; }
+.clapp span { flex: 1; display: grid; min-width: 0; }
+.clapp b { font-size: 15px; }
+.clapp small { font-size: 12px; color: var(--fg3); }
+.clapp .chev { width: 18px; height: 18px; color: var(--fg3); }
+.clapp:active { box-shadow: var(--sunk); }

@@ -219,6 +219,25 @@
     emit("out", m);
     this.handle(m);
   };
+  // Claude mode: a pretend Claude app (the real one is read with UI Automation, claude.rs).
+  var cid = function (n) { return ("00000000000" + n.toString(16)).slice(-12); };
+  var cl = {
+    open: true, front: false, mode: "Claude", title: "Plan a picnic for Saturday", stop: false,
+    chats: ["Plan a picnic for Saturday", "Sourdough starter, day 3", "Trip budget", "Fix my bike's gears"],
+    msgs: {
+      "Plan a picnic for Saturday": [{ me: true, text: "Plan a picnic for six on Saturday." }, { me: false, text: "Here's a simple plan:\nSandwiches, fruit and lemonade.\nA blanket, a frisbee and a speaker.\nThe park by the river opens at 9." }],
+    },
+    asks: [{ id: cid(901), label: "Allow once", q: "Claude wants to read Saturday plans.txt" }, { id: cid(902), label: "Deny", q: "Claude wants to read Saturday plans.txt" }],
+  };
+  var clView = function () {
+    return {
+      t: "claudeview", title: cl.title, mode: cl.mode, newId: cid(1), stop: cl.stop ? cid(2) : null, canType: true, canReply: false, model: "Sonnet", usage: "", note: "", tabs: [], thread: [], nav: [],
+      modes: ["Claude", "Code"].map(function (n, k) { return { id: cid(10 + k), name: n, on: cl.mode === n }; }),
+      projects: [{ id: cid(20), name: "Home", state: "" }, { id: cid(21), name: "Garden", state: "Unread messages" }],
+      chats: cl.chats.map(function (c, k) { return { id: cid(100 + k), name: c, pinned: false }; }),
+      msgs: cl.msgs[cl.title] || [], asks: cl.asks,
+    };
+  };
   FakeWS.prototype.handle = function (m) {
     if (m.t === "hello") {
       live = this;
@@ -228,6 +247,23 @@
       this.push({ t: "windows", list: windows });
       this.push(lookMsg(true));
       this.push(musicMsg());
+    } else if (m.t === "claude") {
+      var me2 = this;
+      if (m.a === "watch") { this.push({ t: "claude", open: cl.open, front: cl.front }); if (m.on) this.push(clView()); return; }
+      if (m.a === "open") { cl.open = true; cl.front = true; this.push({ t: "claude", open: true, front: true }); }
+      else if (m.a === "go") {
+        var k = parseInt(m.id, 16);
+        if (k >= 100) cl.title = cl.chats[k - 100] || cl.title;
+        else if (k === 10 || k === 11) cl.mode = k === 10 ? "Claude" : "Code";
+      } else if (m.a === "new") { cl.title = "New chat"; cl.chats.unshift("New chat"); }
+      else if (m.a === "stop") cl.stop = false;
+      else if (m.a === "press") cl.asks = cl.asks.filter(function (a) { return a.q !== (cl.asks.filter(function (x) { return x.id === m.id; })[0] || {}).q; });
+      else if (m.a === "send") {
+        (cl.msgs[cl.title] = cl.msgs[cl.title] || []).push({ me: true, text: m.s });
+        cl.stop = true;
+        setTimeout(function () { cl.msgs[cl.title].push({ me: false, text: "On it. This is the website's pretend PC, so the reply is made up here; with Lens on your PC it is Claude's own." }); cl.stop = false; me2.push(clView()); }, 1200);
+      }
+      this.push(clView());
     } else if (m.t === "look") {
       var before = { pack: look.pack, accent: look.accent }, id = "u" + Date.now();
       if (m.k === "undo") {

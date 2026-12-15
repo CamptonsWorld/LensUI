@@ -67,6 +67,9 @@
     <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-claude" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M3 12h18"/><path d="m5.6 5.6 12.8 12.8"/><path d="M18.4 5.6 5.6 18.4"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   </defs>
 </svg>
@@ -99,6 +102,11 @@
 <main id="app">
   <!-- Desk: the PC's screen, live. Sideways, it fills the phone. -->
   <section class="tab" id="tab-desk">
+    <!-- Shows while Claude is in front on the PC (claude.rs); Open turns the phone into Claude mode. -->
+    <div class="clcard" id="clcard" hidden>
+      <div class="clcardtop"><i class="clmark"><svg><use href="#i-claude"/></svg></i><div><b>Claude is in front on your PC</b><small>See your chats and Claude's replies here, and answer, stop or send from this phone.</small></div></div>
+      <div class="two"><button class="ghost" id="clnotnow">Not now</button><button class="primary" id="clgo">Open Claude mode</button></div>
+    </div>
     <div class="screenwrap" id="screenwrap">
       <div class="shotbox" id="shotbox"><img id="shot" alt="Your PC's screen"><i class="tapmark" id="tapmark"></i></div>
       <p class="shotwait" id="shotwait">Opening your desktop</p>
@@ -235,6 +243,7 @@
 
   <!-- Apps -->
   <section class="tab" id="tab-apps">
+    <button class="clapp" id="clapp"><i class="clmark"><svg><use href="#i-claude"/></svg></i><span><b>Claude</b><small id="clappstate">Open Claude on your PC</small></span><svg class="chev"><use href="#i-right"/></svg></button>
     <h2 class="label">Your Dock</h2>
     <div class="appgrid" id="appgrid"></div>
     <h2 class="label">Open windows</h2>
@@ -266,6 +275,45 @@
       </div>
       <p class="hint">Turn your phone sideways for a bigger controller.</p>
     </div>
+  </section>
+  <!-- Claude mode: the Claude app on your PC as an app of its own (claude.rs reads what it shows). -->
+  <section class="tab" id="tab-claude">
+    <div class="clhead">
+      <button class="icon" id="clback" aria-label="Back to Lens Mobile"><svg><use href="#i-back"/></svg></button>
+      <i class="clmark"><svg><use href="#i-claude"/></svg></i>
+      <div class="cltitle"><b>Claude</b><small id="clstate">On your PC</small></div>
+      <button class="icon" id="clshow" aria-label="Show Claude on your PC"><svg><use href="#i-desk"/></svg></button>
+    </div>
+    <nav class="clseg" id="clseg">
+      <button data-cl="list" class="on">Chats</button>
+      <button data-cl="chat">Chat</button>
+      <button data-cl="needs">Needs you<b class="clcount" id="clcount" hidden></b></button>
+    </nav>
+    <div class="clview" id="cl-list">
+      <div class="clmodes" id="clmodes"></div>
+      <button class="primary clnew" id="clnew"><svg><use href="#i-plus"/></svg>New chat</button>
+      <h2 class="label" id="clprojlabel" hidden>Projects</h2>
+      <div class="clchips" id="clprojects"></div>
+      <h2 class="label" id="clchatlabel">Recents</h2>
+      <div class="winlist" id="clchats"><p class="empty">Your chats show here once Claude's side bar is open.</p></div>
+      <p class="fine" id="clusage"></p>
+    </div>
+    <div class="clview" id="cl-chat">
+      <div class="clchathead"><b id="cltitle">Claude</b><div class="cltabs" id="cltabs"></div></div>
+      <div class="msgs clmsgs" id="clmsgs"></div>
+      <p class="clbusy" id="clbusy" hidden><i></i>Claude is working</p>
+      <div class="clquick" id="clquick">
+        <button id="clcopy"><svg><use href="#i-copy"/></svg>Copy last reply</button>
+        <button id="clread"><svg><use href="#i-vol"/></svg>Read it to me</button>
+      </div>
+      <form class="compose" id="clcompose"><textarea id="clin" rows="1" placeholder="Message Claude on your PC" aria-label="Message Claude on your PC" autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea><button class="send" id="clsend" aria-label="Send to Claude"><svg><use href="#i-send"/></svg></button><button class="send clstop" id="clstop" aria-label="Stop Claude" hidden><svg><use href="#i-stop"/></svg></button></form>
+    </div>
+    <div class="clview" id="cl-needs">
+      <div class="cards" id="clasks"><p class="empty">Claude isn't waiting for you.</p></div>
+      <p class="fine">These are the Claude app's own buttons: Lens presses the one you pick, once. Requests Claude sends through Lens itself are in Agents.</p>
+    </div>
+    <div class="clclosed" id="clclosed" hidden><i class="clmark big"><svg><use href="#i-claude"/></svg></i><p>Claude isn't open on your PC.</p><button class="primary" id="clopen">Open Claude</button></div>
+    <div class="locked" id="cllocked" hidden><svg><use href="#i-lock"/></svg><p>Claude mode shows your chats and acts in Claude for you, so it needs <b>Everything</b> in Settings &rsaquo; Lens Mobile.</p></div>
   </section>
 </main>
 
@@ -341,6 +389,10 @@
           <b>Picture</b>
           <div class="pick three" id="pquality" role="radiogroup" aria-label="Desk picture"><button data-q="fast" role="radio">Faster</button><button data-q="auto" role="radio">Balanced</button><button data-q="sharp" role="radio">Sharper</button></div>
           <p class="fine">Sharper sends bigger pictures, which a slow Wi-Fi shows less often.</p>
+        </div>
+        <h3 class="label">Claude</h3>
+        <div class="scard row">
+          <label class="srow">Turn into Claude when it's in front on your PC<input id="clauto" type="checkbox" class="sw" checked></label>
         </div>
         <h3 class="label">Reading</h3>
         <div class="scard">
