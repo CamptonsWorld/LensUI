@@ -14,6 +14,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   show-desktop strip. Gel Candy turns the Dock into a glass shelf with a pinstripe Top Bar. Quiet
   Hills brings a black Top Bar and a flat dark Dock. The Launcher opens as each era's Start menu.
   A kit only draws: your settings and layout stay yours, and high contrast turns it off.
+- **Lens Mobile does more from your phone.** A full gear with Simple and Advanced settings, a Light
+  look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which
+  player), and your PC's look changed from the phone with Undo. Pairing has its own short setup with
+  the QR code, and the old Lens Remote is now part of Lens Mobile.
+- **Claude mode on Lens Mobile.** When the Claude app is in front on your PC, the phone shows it as
+  an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
 
 ### Fixed
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
@@ -28,7 +34,6 @@ up and migrates `%APPDATA%\LensUI` where it can.
   fills stay hidden and don't come out at the edge, so a stray click on them can't knock the game
   out of full screen (Rocket League minimised and came back on another screen). The Docks and bars
   on your other screens work as usual.
-
 - **Accessibility and Privacy are in the Simple sidebar.** New users start in Simple, and these two
   pages no longer fold away under More.
 - **One switch fewer in Windows & Keys.** "Create rarely used windows on demand" sits with
