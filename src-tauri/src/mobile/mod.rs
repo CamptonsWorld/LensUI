@@ -31,6 +31,7 @@
 //! * Lens never adds a firewall rule. Windows may ask once whether Lens may use the network:
 //!   allow Private networks only.
 
+pub mod claude;
 pub mod devices;
 pub mod input;
 pub mod proto;
@@ -906,6 +907,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
                 });
             }
         }
+        Cmd::Claude(ask) => claude_cmd(serial, ask, tx),
         Cmd::Music(ask) => {
             use proto::MusicAsk;
             match ask {
@@ -1456,6 +1458,166 @@ fn push_extras_changed(txs: &[mpsc::Sender<String>]) {
 #[cfg(test)]
 fn push_extras_changed(_txs: &[mpsc::Sender<String>]) {}
 
+// ------------------------------------------------------------------------------- Claude mode
+
+/// Phones showing Claude mode (they get what the Claude app shows, about every 1.5 s).
+static CLAUDE_WATCH: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+/// What was last sent: whether Claude is open/in front, and the last Claude view.
+static LAST_CLAUDE: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+
+#[cfg(all(windows, not(test)))]
+fn claude_presence() -> String {
+    let (open, front) = claude::win::presence();
+    claude::presence_json(open, front)
+}
+
+#[cfg(not(all(windows, not(test))))]
+fn claude_presence() -> String {
+    claude::presence_json(false, false)
+}
+
+/// One look at the Claude app, as the phone's view. None when it's closed or doesn't answer.
+#[cfg(all(windows, not(test)))]
+fn claude_view() -> Option<String> {
+    claude::win::look().map(|n| claude::view(&n).to_string())
+}
+
+#[cfg(not(all(windows, not(test))))]
+fn claude_view() -> Option<String> {
+    None
+}
+
+fn claude_conns() -> Vec<(u64, mpsc::Sender<String>)> {
+    hub(|h| h.conns.iter().map(|c| (c.serial, c.tx.clone())).collect()).unwrap_or_default()
+}
+
+/// Every phone hears whether Claude is open and in front (so it can offer Claude mode); phones
+/// in Claude mode at the Everything level also get what it shows, when that changed.
+fn push_claude() {
+    let conns = claude_conns();
+    let pres = claude_presence();
+    {
+        let mut last = LAST_CLAUDE.lock().unwrap_or_else(|e| e.into_inner());
+        if last.0 != pres {
+            conns.iter().for_each(|(_, t)| drop(t.send(pres.clone())));
+            last.0 = pres;
+        }
+    }
+    let watchers: Vec<mpsc::Sender<String>> = {
+        let mut w = CLAUDE_WATCH.lock().unwrap_or_else(|e| e.into_inner());
+        w.retain(|s| conns.iter().any(|(c, _)| c == s));
+        conns.iter().filter(|(c, _)| w.contains(c)).map(|(_, t)| t.clone()).collect()
+    };
+    if watchers.is_empty() || level() != Level::Full {
+        return;
+    }
+    if let Some(v) = claude_view() {
+        let mut last = LAST_CLAUDE.lock().unwrap_or_else(|e| e.into_inner());
+        if last.1 != v {
+            watchers.iter().for_each(|t| drop(t.send(v.clone())));
+            last.1 = v;
+        }
+    }
+}
+
+/// Sends this phone a fresh look a moment after it pressed something (the app needs a beat to
+/// change), so the phone doesn't wait for the next round.
+#[cfg_attr(test, allow(dead_code))]
+fn claude_refresh(tx: &mpsc::Sender<String>, after_ms: u64) {
+    let tx = tx.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(after_ms));
+        if let Some(v) = claude_view() {
+            let _ = tx.send(v.clone());
+            LAST_CLAUDE.lock().unwrap_or_else(|e| e.into_inner()).1 = v;
+        }
+    });
+}
+
+#[cfg(not(test))]
+fn claude_note(tx: &mpsc::Sender<String>, text: &str) {
+    let _ = tx.send(serde_json::json!({ "t": "note", "text": text }).to_string());
+}
+
+#[cfg(all(windows, not(test)))]
+fn claude_cmd(serial: u64, ask: &proto::ClaudeAsk, tx: &mpsc::Sender<String>) {
+    use proto::ClaudeAsk;
+    let gone = "That isn't on Claude's screen any more.";
+    match ask {
+        ClaudeAsk::Watch(on) => {
+            {
+                let mut w = CLAUDE_WATCH.lock().unwrap_or_else(|e| e.into_inner());
+                w.retain(|s| *s != serial);
+                if *on {
+                    w.push(serial);
+                }
+            }
+            let _ = tx.send(claude_presence());
+            if *on && level() == Level::Full {
+                claude_refresh(tx, 0);
+            }
+        }
+        ClaudeAsk::Open => match claude::win::window() {
+            Some(h) => {
+                if !claude::win::presence().1 {
+                    crate::win_windows::focus_window(h.0 as isize);
+                }
+            }
+            // Claude's own link opens the app (Claude for Windows registers claude://).
+            None => {
+                if crate::win_windows::launch_path("claude://").is_err() {
+                    claude_note(tx, "Claude isn't installed on this PC.");
+                }
+            }
+        },
+        ClaudeAsk::Go(id) | ClaudeAsk::Press(id) => {
+            if !claude::win::press(id.clone()) {
+                claude_note(tx, gone);
+            }
+            claude_refresh(tx, 450);
+        }
+        ClaudeAsk::New | ClaudeAsk::Stop => {
+            let key = if matches!(ask, ClaudeAsk::New) { "newId" } else { "stop" };
+            let id = claude::win::look().and_then(|n| claude::view(&n)[key].as_str().map(str::to_string));
+            match id {
+                Some(id) if claude::win::press(id) => {}
+                _ => claude_note(tx, if key == "stop" { "Claude isn't working on anything." } else { gone }),
+            }
+            claude_refresh(tx, 450);
+        }
+        ClaudeAsk::Send { s, reply } => {
+            if !claude::win::focus_box(*reply) {
+                claude_note(tx, "Claude's message box isn't on screen. Open a chat first.");
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(150));
+            // Line breaks go in as Shift+Enter, the way Claude takes a new line without sending.
+            for (i, line) in s.split('\n').enumerate() {
+                if i > 0 {
+                    input::key(proto::Key::Named(proto::VK_RETURN), proto::Mods { shift: true, ..Default::default() });
+                }
+                if !line.is_empty() && !input::text(line) {
+                    claude_note(tx, "Windows blocked the typing.");
+                    return;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(200));
+            match claude::win::send_button() {
+                Some(id) if claude::win::press(id) => {}
+                _ => {
+                    input::key(proto::Key::Named(proto::VK_RETURN), proto::Mods::default());
+                }
+            }
+            claude_refresh(tx, 600);
+        }
+    }
+}
+
+#[cfg(all(not(windows), not(test)))]
+fn claude_cmd(_serial: u64, _ask: &proto::ClaudeAsk, tx: &mpsc::Sender<String>) {
+    claude_note(tx, "Claude mode works with Claude for Windows.");
+}
+
 // ------------------------------------------------------------------------------- now playing
 
 static LAST_NOW: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
@@ -1507,6 +1669,7 @@ fn pusher(gen: u64) {
         if level() == Level::Full {
             push_agents(&txs);
         }
+        push_claude();
         push_extras_changed(&txs);
         let (j, track, art) = now_json();
         let mut last = LAST_NOW.lock().unwrap_or_else(|e| e.into_inner());

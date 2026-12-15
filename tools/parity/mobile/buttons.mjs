@@ -30,7 +30,7 @@ fs.writeFileSync(path.join(dir, "index.html"), html);
 const url = pathToFileURL(path.join(dir, "index.html")).href;
 
 // Buttons that only change the page itself (no message to the PC is expected).
-const LOCAL = /^(desktypebtn|deskchrome|chatsend|opensheet|closesheet|showtour|tournext|tourskip|homescreen|msleep)$|data-mod=|data-seg=/;
+const LOCAL = /^(desktypebtn|deskchrome|chatsend|clsend|clcopy|clread|opensheet|closesheet|showtour|tournext|tourskip|homescreen|msleep)$|data-mod=|data-seg=|data-cl=/;
 // Not tapped: Forget unpairs the phone, and a game opens the controller (tested by shoot.mjs).
 const SKIP = /^forget$|data-game=/;
 
@@ -59,7 +59,7 @@ const fresh = async (tab) => {
 };
 
 let failed = 0;
-const tabs = ["desk", "chat", "agents", "apps", "pad", "keys", "media", "play"];
+const tabs = ["desk", "chat", "agents", "apps", "claude", "pad", "keys", "media", "play"];
 for (const tab of tabs) {
   await fresh(tab);
   await page.screenshot({ path: path.join(out, `${tab}.png`) });
@@ -145,6 +145,47 @@ await page.tap("#msleep");
 await page.tap('#msleeppick [data-min="30"]');
 await page.waitForTimeout(300);
 await step((await page.locator("#msleeplabel").textContent()).includes("min"), "the sleep timer shows on its key");
+
+// Claude mode: the pretend Claude app (mobile-demo.js) is open but not in front.
+const cstep = async (ok, what) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} claude ${what}`); };
+await fresh("desk");
+await cstep(await page.locator("#clcard").isHidden(), "no Claude card while Claude isn't in front");
+await page.evaluate(() => window.__lensDemoPC.handle({ t: "claude", a: "open" }));
+await page.waitForTimeout(500);
+await cstep((await page.evaluate(() => document.body.dataset.tab)) === "claude", "Claude coming to the front turns the phone into Claude mode");
+await cstep(await page.locator(".tabs").isHidden(), "and Lens Mobile's own tabs step aside");
+await cstep((await page.locator("#clchats .win").count()) === 4, "the chats are listed");
+await page.screenshot({ path: path.join(out, "claude-list.png") });
+await page.tap("#clback");
+await page.waitForTimeout(300);
+await cstep((await page.evaluate(() => document.body.dataset.tab)) === "desk" && (await page.locator("#clcard").isHidden()), "Back goes home, and Not now holds until Claude leaves the front");
+await page.evaluate(() => window.__lensMobile.setTab("apps"));
+await page.waitForTimeout(200);
+await page.tap("#clapp");
+await page.waitForTimeout(400);
+await cstep((await page.evaluate(() => document.body.dataset.tab)) === "claude", "the Claude key on Apps opens Claude mode");
+await page.evaluate(() => { window.__sent = []; });
+await page.locator("#clchats .winmain").nth(1).tap();
+await page.waitForTimeout(400);
+await cstep(await page.evaluate(() => window.__sent.some((m) => m.t === "claude" && m.a === "go")), "tapping a chat opens it in Claude");
+await page.tap('#clseg [data-cl="chat"]');
+await page.fill("#clin", "Add a dessert");
+await page.tap("#clsend");
+await page.waitForTimeout(300);
+await cstep(await page.evaluate(() => window.__sent.some((m) => m.t === "claude" && m.a === "send" && m.s === "Add a dessert")), "Send types the message into Claude");
+await cstep(await page.locator("#clstop").isVisible(), "Stop shows while Claude works");
+await page.screenshot({ path: path.join(out, "claude-chat-busy.png") });
+await page.waitForTimeout(1400);
+await cstep(await page.locator("#clstop").isHidden(), "and goes when Claude is done");
+await page.screenshot({ path: path.join(out, "claude-chat.png") });
+await page.tap('#clseg [data-cl="needs"]');
+await page.waitForTimeout(200);
+await cstep((await page.locator("#clasks .clask").count()) === 1, "Needs you shows what Claude waits for");
+await page.screenshot({ path: path.join(out, "claude-needs.png") });
+await page.locator("#clasks .clask button.primary").tap();
+await page.waitForTimeout(400);
+await cstep(await page.evaluate(() => window.__sent.some((m) => m.t === "claude" && m.a === "press")), "Allow presses Claude's own button");
+await cstep((await page.locator("#clasks .clask").count()) === 0, "and the card goes");
 
 // Desk sideways.
 await page.setViewportSize({ width: 852, height: 393 });

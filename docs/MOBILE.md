@@ -24,7 +24,17 @@ By hand, in Settings › Lens Mobile:
 | **Apps** | Open your pinned apps (Lens Browser, Lens Apps and the Lens apps too), and switch to open windows or close one with its X. Lens's own windows are listed with the rest. Lens buttons: Overview, Show desktop, Snip, Lens Command, Lock. Hold the mic button to talk to Lens voice (when voice is on). |
 | **Remote** | **Trackpad**: one finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things; three-finger swipes change desktop or open the Overview. **Keys**: types into whatever is focused, plus Esc, Tab, arrows and shortcuts. **Media**: Lens Music on your phone (see below) and slides. **Play**: a game controller for the Lens Arcade. |
 
-Desk, Chat and Agents need the Everything level, because they act as you at the PC.
+Desk, Chat, Agents and Claude mode need the Everything level, because they act as you at the PC.
+
+### Claude mode
+
+When Claude (Claude for Windows) comes to the front on the PC, the phone turns into Claude: a screen of its own, without Lens Mobile's tabs, until you press Back. A card on Desk offers it too, and **Claude** at the top of Apps opens it any time (or opens Claude on the PC, at the Remote level). The gear's **Turn into Claude when it's in front** switches the automatic part off.
+
+- **Chats**: the Claude/Code switch, **New chat**, your projects with what the app says about them (Running, Unread messages) and your recent chats. Tapping one opens it on the PC.
+- **Chat**: the chat that's open, Claude's replies as they come, and a box that types your message into Claude's own box and sends it. **Stop** shows while Claude works. When the app's side panel has a thread open, **Thread** shows it and replies go there. **Copy last reply** and **Read it to me** stay on the phone.
+- **Needs you**: what Claude waits for on screen (Allow and Deny on a permission prompt, the choices on a question card), grouped by question. Lens presses the button you pick, once.
+
+Lens reads only what the Claude app shows, through Windows UI Automation (the same tree a screen reader uses); it doesn't sign in to Claude or read its files. Anything the app isn't showing (a chat in a closed side bar, another project's history) isn't on the phone. Requests Claude sends through Lens's own connector stay in **Agents**.
 
 A short tour runs the first time; the gear can run it again.
 
@@ -93,6 +103,7 @@ The page itself is plain HTTP because a home PC has no certificate a phone would
 | Paired phones | `src-tauri/src/mobile/devices.rs` (DPAPI) | `cargo test mobile::devices` |
 | Phone page | `src-tauri/src/mobile/page/` (embedded in the app) | `tools/parity/mobile/e2e.mjs` (real server + Chromium) |
 | Phone gear and themes | `page/mobile.js` (`drawSettings`, `applyLook`), PC side `mod.rs` (`look_apply` through `control::tools`, theme list `mobile/packs.json` from `src/themes/packs.ts`) | `tools/parity/mobile/buttons.mjs`, `src/__tests__/mobilePage.test.ts` |
+| Claude mode | `src-tauri/src/mobile/claude.rs` (reads the Claude app's tree, presses its controls), `proto.rs` (`ClaudeAsk`), `mod.rs` (`push_claude`, `claude_cmd`), `page/mobile.js` (Claude mode) | `cargo test mobile::claude`, `mobile::proto`, `buttons.mjs` |
 | Lens Music on the phone | `mod.rs` (`music_json`, `lyrics_json`, `played_json`), `proto.rs` (`MusicAsk`) | `cargo test mobile::`, `buttons.mjs` |
 | Setup | `src/setup/feature/MobileFlow.tsx`, `flows.ts` | `src/__tests__/featureSetup.test.ts`, `tools/parity/featuresetup/shoot.mjs` |
 | Settings, Top Bar pill | `src/settings/pages/MobilePage.tsx`, `src/mobile/MobilePill.tsx` | parity screenshots |

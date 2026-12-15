@@ -92,6 +92,28 @@ pub enum Cmd {
     Look { k: &'static str, v: String },
     /// Lens Music from the phone's Media tab.
     Music(MusicAsk),
+    /// Claude mode: the Claude app on this PC, from the phone (claude.rs).
+    Claude(ClaudeAsk),
+}
+
+/// What Claude mode may ask. Ids are the ones Lens gave in its last look at the Claude app
+/// (claude.rs `id_for`); Lens looks again and presses only an element that still has that id.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClaudeAsk {
+    /// Whether Claude is open and in front, and, with `true`, keep sending what it shows.
+    Watch(bool),
+    /// Opens Claude, or brings it to the front.
+    Open,
+    /// Opens a chat or project, or picks Claude or Code (a sidebar link, the switch, a tab).
+    Go(String),
+    /// A new chat.
+    New,
+    /// Claude's own Stop.
+    Stop,
+    /// One of the answers Claude is waiting for (Allow, Deny, a question card's choice).
+    Press(String),
+    /// Types a message into Claude's box and sends it. `reply`: the side panel's reply box.
+    Send { s: String, reply: bool },
 }
 
 /// What the phone's Media tab may ask of Lens Music, beyond the transport keys in `Cmd::Media`.
@@ -124,6 +146,8 @@ impl Cmd {
             Cmd::Window { .. } => true,
             // The PC's look is the person's own setting, not a remote's.
             Cmd::Look { .. } => true,
+            // Reading and pressing Claude is acting as the person; opening it is a remote's job.
+            Cmd::Claude(a) => !matches!(a, ClaudeAsk::Watch(false) | ClaudeAsk::Open),
             Cmd::Key { key, mods } => !(is_slide_key(*key) && *mods == Mods::default()),
             _ => false,
         }
@@ -339,6 +363,22 @@ pub fn parse(msg: &[u8]) -> Option<Cmd> {
             "open" => MusicAsk::Open,
             _ => return None,
         }),
+        "claude" => Cmd::Claude(match v.get("a")?.as_str()? {
+            "watch" => ClaudeAsk::Watch(v.get("on")?.as_bool()?),
+            "open" => ClaudeAsk::Open,
+            "go" => ClaudeAsk::Go(claude_id(v.get("id")?)?),
+            "new" => ClaudeAsk::New,
+            "stop" => ClaudeAsk::Stop,
+            "press" => ClaudeAsk::Press(claude_id(v.get("id")?)?),
+            "send" => {
+                let s = clean(v.get("s")?.as_str()?, 3000);
+                if s.trim().is_empty() {
+                    return None;
+                }
+                ClaudeAsk::Send { s, reply: v.get("reply").and_then(|r| r.as_bool()).unwrap_or(false) }
+            }
+            _ => return None,
+        }),
         "win" => Cmd::Window {
             id: short_id(v.get("id")?)?,
             action: match v.get("a")?.as_str()? {
@@ -369,6 +409,12 @@ fn token_id(v: &Value) -> Option<String> {
         return None;
     }
     Some(s.to_string())
+}
+
+/// An element id from claude.rs: twelve hex digits.
+fn claude_id(v: &Value) -> Option<String> {
+    let s = v.as_str()?;
+    (s.len() == 12 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_string())
 }
 
 fn short_id(v: &Value) -> Option<String> {
@@ -424,6 +470,27 @@ mod tests {
         // All of it acts as the person at the PC, so Remote-only phones can't.
         for c in [Cmd::Frame { w: 960 }, Cmd::Point { x: 0.0, y: 0.0 }, Cmd::Agents, Cmd::Stop(None)] {
             assert!(c.needs_full());
+        }
+    }
+
+    #[test]
+    fn claude_mode() {
+        let c = |a: ClaudeAsk| Some(Cmd::Claude(a));
+        assert_eq!(p(r#"{"t":"claude","a":"watch","on":true}"#), c(ClaudeAsk::Watch(true)));
+        assert_eq!(p(r#"{"t":"claude","a":"go","id":"0a1b2c3d4e5f"}"#), c(ClaudeAsk::Go("0a1b2c3d4e5f".into())));
+        assert_eq!(p(r#"{"t":"claude","a":"press","id":"0a1b2c3d4e5f"}"#), c(ClaudeAsk::Press("0a1b2c3d4e5f".into())));
+        assert_eq!(p(r#"{"t":"claude","a":"send","s":"Run the tests\nthen push","reply":true}"#), c(ClaudeAsk::Send { s: "Run the tests\nthen push".into(), reply: true }));
+        assert_eq!(p(r#"{"t":"claude","a":"stop"}"#), c(ClaudeAsk::Stop));
+        // Ids are Lens's own twelve hex digits; nothing else gets pressed.
+        assert_eq!(p(r#"{"t":"claude","a":"press","id":"Allow"}"#), None);
+        assert_eq!(p(r#"{"t":"claude","a":"go","id":"0a1b2c3d4e5f0"}"#), None);
+        assert_eq!(p(r#"{"t":"claude","a":"send","s":"  "}"#), None);
+        assert_eq!(p(r#"{"t":"claude","a":"delete"}"#), None);
+        // Seeing and pressing Claude needs Everything; asking whether it's open, or opening it, doesn't.
+        assert!(!p(r#"{"t":"claude","a":"open"}"#).unwrap().needs_full());
+        assert!(!p(r#"{"t":"claude","a":"watch","on":false}"#).unwrap().needs_full());
+        for a in [r#"{"t":"claude","a":"watch","on":true}"#, r#"{"t":"claude","a":"stop"}"#, r#"{"t":"claude","a":"new"}"#, r#"{"t":"claude","a":"send","s":"hi"}"#] {
+            assert!(p(a).unwrap().needs_full(), "{a}");
         }
     }
 
