@@ -347,11 +347,19 @@ pub fn view(root: &Node) -> Value {
             _ => ctx.area,
         };
         // A question card: a group named with the question, holding its choices.
-        let question = if n.kind == Kind::Group && name.ends_with('?') && !sidebar { Some(name) } else { ctx.question };
+        // A card offers at least two choices; a single button under a heading is a link or a chip.
+        let question = if n.kind == Kind::Group && name.ends_with('?') && !sidebar && choices(n) >= 2 { Some(name) } else { ctx.question };
         let next = Ctx { sidebar, mode, area, question };
         for k in &n.kids {
             walk(k, &next, acc, section, projects, id_of, last_text);
         }
+    }
+
+    fn choices(n: &Node) -> usize {
+        n.kids
+            .iter()
+            .map(|k| usize::from(k.kind == Kind::Button && !k.name.trim().is_empty() && !k.name.starts_with("Show message actions")) + if k.kind == Kind::Button { 0 } else { choices(k) })
+            .sum()
     }
 
     fn has_button(n: &Node, prefix: &str) -> bool {
@@ -740,7 +748,7 @@ mod tests {
                     ],
                 ),
                 g("What should we work on?", vec![b("Get Lens Mobile on my phone and test it")]),
-                g("Chat messages", vec![g("Message 1", vec![t("You said: hi")]), g("Message 2", vec![g("", vec![t("Claude responded: Hello there.")])])]),
+                g("Chat messages", vec![g("Message 1", vec![t("You said: hi")]), g("Message 235", vec![g("Which thread?", vec![b("Get Lens Mobile on my phone and test it")])]), g("Message 2", vec![g("", vec![t("Claude responded: Hello there.")])])]),
             ],
         );
         let v = view(&n);
