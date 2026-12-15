@@ -172,6 +172,27 @@ fn clip(s: &str, max: usize) -> String {
     t
 }
 
+/// What the app adds after a comma to say how a project or chat is doing ("Lens Desktop, Running").
+const STATES: [&str; 8] = ["Running", "Unread messages", "Unread", "Needs input", "Needs your input", "Waiting", "Waiting for you", "Done"];
+
+/// "Lens Desktop, Running" -> ("Lens Desktop", "Running"); a title with a comma of its own stays whole.
+fn split_state(name: &str) -> (&str, &str) {
+    match name.rsplit_once(", ") {
+        Some((base, st)) if STATES.iter().any(|s| s.eq_ignore_ascii_case(st)) => (base, st),
+        _ => (name, ""),
+    }
+}
+
+/// The label Chromium reads out before a message ("Claude responded: ...", "You said: ...").
+fn strip_label(s: &str) -> (&str, Option<bool>) {
+    for (p, me) in [("You said: ", true), ("You said:", true), ("Claude responded: ", false), ("Claude responded:", false)] {
+        if let Some(r) = s.strip_prefix(p) {
+            return (r.trim_start(), Some(me));
+        }
+    }
+    (s, None)
+}
+
 /// "Lens Desktop, Unread messages" with project "Lens Desktop" -> "Unread messages".
 fn project_state<'a>(name: &'a str, projects: &[String]) -> Option<(String, &'a str)> {
     projects.iter().filter(|p| !p.is_empty()).find_map(|p| {
@@ -260,10 +281,14 @@ pub fn view(root: &Node) -> Value {
             }
             Kind::Link if ctx.sidebar && !name.is_empty() => {
                 if let Some((p, state)) = project_state(name, projects) {
-                    acc.projects.push(json!({ "id": id_of(n), "name": p, "state": state }));
+                    // The same project can be listed twice (pinned and in the list): once on the phone.
+                    if !acc.projects.iter().any(|x| x["name"] == p.as_str()) {
+                        acc.projects.push(json!({ "id": id_of(n), "name": p, "state": state }));
+                    }
                 } else if *section != Section::Top {
-                    if acc.chats.len() < MAX_CHATS {
-                        acc.chats.push(json!({ "id": id_of(n), "name": name, "pinned": *section == Section::Pinned }));
+                    let (base, state) = split_state(name);
+                    if acc.chats.len() < MAX_CHATS && !acc.chats.iter().any(|x| x["name"] == base) {
+                        acc.chats.push(json!({ "id": id_of(n), "name": base, "state": state, "pinned": *section == Section::Pinned }));
                     }
                 } else {
                     if name == "New" || name == "New chat" || name == "New session" {
@@ -275,7 +300,7 @@ pub fn view(root: &Node) -> Value {
             Kind::Button if !ctx.sidebar && is_stop(name) => {
                 acc.stop.get_or_insert_with(|| id_of(n));
             }
-            Kind::Button if !ctx.sidebar && (ctx.question.is_some() || is_answer(name)) && !name.is_empty() => {
+            Kind::Button if !ctx.sidebar && ((ctx.question.is_some() && ctx.area.is_some()) || is_answer(name)) && !name.is_empty() => {
                 let q = ctx.question.map(|q| q.to_string()).unwrap_or_else(|| clip(last_text, 200));
                 acc.asks.push(json!({ "id": id_of(n), "label": name, "q": q }));
             }
@@ -297,7 +322,15 @@ pub fn view(root: &Node) -> Value {
                         out.push(l);
                     }
                 }
-                let me = has_button(n, "Show message actions for You said") || out.first().is_some_and(|f| f.starts_with("You said"));
+                let mut me = has_button(n, "Show message actions for You said");
+                if let Some(first) = out.first_mut() {
+                    let (rest, who) = strip_label(first);
+                    if let Some(w) = who {
+                        me = w;
+                        *first = rest.to_string();
+                    }
+                }
+                out.retain(|l| !l.is_empty());
                 let text = clip(&out.join("\n"), MAX_MSG_CHARS);
                 if !text.is_empty() {
                     *last_text = text.clone();
@@ -686,6 +719,40 @@ mod tests {
         assert_ne!(all[1].1, all[2].1);
         assert_eq!(find(&twice, &all[2].1), Some(2));
         assert_eq!(find(&n, "000000000000"), None);
+    }
+
+    #[test]
+    fn what_camptop_showed() {
+        // Dec 15 live check: states on recents, a project listed twice, the read-out label on
+        // messages, and a suggestion chip under a question-like heading outside the chat.
+        let n = g(
+            "",
+            vec![
+                g(
+                    "Sidebar",
+                    vec![
+                        link("TribeCode"),
+                        b("Toggle sessions for TribeCode"),
+                        link("TribeCode"),
+                        b("Recents"),
+                        link("Lens Desktop, Running"),
+                        link("Plans, notes, ideas"),
+                    ],
+                ),
+                g("What should we work on?", vec![b("Get Lens Mobile on my phone and test it")]),
+                g("Chat messages", vec![g("Message 1", vec![t("You said: hi")]), g("Message 2", vec![g("", vec![t("Claude responded: Hello there.")])])]),
+            ],
+        );
+        let v = view(&n);
+        assert_eq!(v["projects"].as_array().unwrap().len(), 1);
+        assert_eq!(v["chats"][0]["name"], "Lens Desktop");
+        assert_eq!(v["chats"][0]["state"], "Running");
+        assert_eq!(v["chats"][1]["name"], "Plans, notes, ideas");
+        assert_eq!(v["msgs"][0]["me"], true);
+        assert_eq!(v["msgs"][0]["text"], "hi");
+        assert_eq!(v["msgs"][1]["me"], false);
+        assert_eq!(v["msgs"][1]["text"], "Hello there.");
+        assert_eq!(v["asks"].as_array().unwrap().len(), 0);
     }
 
     #[test]

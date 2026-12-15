@@ -393,7 +393,7 @@
     var chats = (v.chats || []).slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
     if (!chats.length) cl.appendChild(el("p", "empty", claude.open ? "Your chats show here when Claude's side bar is open on your PC." : "Nothing yet."));
     chats.forEach(function (c) {
-      cl.appendChild(claudeRow(c.name, c.name === v.title ? "Open now" : c.pinned ? "Pinned" : "", function () {
+      cl.appendChild(claudeRow(c.name, c.name === v.title ? "Open now" : c.state || (c.pinned ? "Pinned" : ""), function () {
         act({ t: "claude", a: "go", id: c.id });
         claude.goChat = true;
         buzz(6);
