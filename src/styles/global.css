@@ -2,6 +2,7 @@
  * carry a copy. Every rule sits behind a data-look-* attribute on <html>. */
 @import "../themes/looks/pixelFont.css";
 @import "../themes/looks/looks.css";
+@import "../themes/kits/kits.css";
 
 *,
 *::before,

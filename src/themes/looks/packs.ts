@@ -150,6 +150,7 @@ export const LOOK_PACKS: ThemePack[] = [
     blur: 16,
     aliases: ["quiet hills", "calm", "rounded"],
     look: {
+      kit: "quiet-hills",
       font: "inter-sans",
       chrome: "solid",
       chromeFrom: "#EBEBED",
@@ -186,6 +187,7 @@ export const LOOK_PACKS: ThemePack[] = [
     blur: 24,
     aliases: ["sky glass", "glossy glass", "aero"],
     look: {
+      kit: "sky-glass",
       font: "inter-sans",
       chrome: "glass",
       chromeFrom: "#B9D5EF",
@@ -227,6 +229,7 @@ export const LOOK_PACKS: ThemePack[] = [
     blur: 0,
     aliases: ["meadow blue", "chunky", "friendly"],
     look: {
+      kit: "meadow-blue",
       font: "tahoma",
       chrome: "gel",
       chromeFrom: "#2B6BD6",
@@ -299,6 +302,7 @@ export const LOOK_PACKS: ThemePack[] = [
     blur: 12,
     aliases: ["gel candy", "glossy gel", "aqua", "pinstripe"],
     look: {
+      kit: "gel-candy",
       font: "lucida",
       texture: "pinstripe",
       textureAmount: 0.9,
@@ -417,6 +421,7 @@ export const LOOK_PACKS: ThemePack[] = [
     blur: 0,
     aliases: ["bevel 95", "90s", "bevels", "retro grey"],
     look: {
+      kit: "bevel-95",
       square: true,
       font: "classic-ui",
       text: "#000000",
