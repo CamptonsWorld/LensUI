@@ -98,10 +98,37 @@
   background: transparent;
 }
 
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-btn {
+  height: 24px;
+  background: transparent;
+}
+
 /* A 30 px bar shows the time alone, as the tray of the time did; the date stays in the clock's flyout. */
 :root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-date,
 :root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-date {
   display: none;
+}
+
+/* The mini player fits the 30 px bars too: one 24 px pill with 20 px art and keys, so nothing hangs
+   below the bar's edge. */
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock {
+  height: 24px;
+  padding: 1px 4px 1px 2px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock :is(.lm-mini-art, .lm-mini-key, .lm-mini-key.lm-mini-play) {
+  width: 20px;
+  height: 20px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock .lm-mini-slot {
+  height: 22px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-folded-dock {
+  width: 24px;
+  height: 24px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-icons-row {
+  height: 100%;
+  align-items: center;
 }
 
 /* The Launcher as a one-column Start menu with a side banner. */

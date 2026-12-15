@@ -51,6 +51,14 @@ for (const style of STYLES) {
   }
 }
 
+// Skin kits (docs/plans/skin-kits.md) redraw the bar's parts: each kit on the Dock style it draws
+// on, with music, on a big and a small screen.
+for (const [kit, style] of [["bevel-95", "taskbar"], ["meadow-blue", "taskbar"], ["sky-glass", "taskbar"], ["gel-candy", "floating"], ["quiet-hills", "floating"]]) {
+  for (const [w, h] of [[1920, 760], [1366, 640]]) {
+    DOCK_STATES.push({ id: `dock-kit-${kit}-music-${w}`, surface: "dock", preset: `look-${kit}`, query: `dockStyle=${style}&music=1`, width: w, height: h, music: true });
+  }
+}
+
 /**
  * Top Bar: screen widths from a 4K-scaled desktop down to a small laptop at 150 %, each bar height
  * the setting offers, the full-width strip and the floating pill, the music player in the bar, and
@@ -76,6 +84,9 @@ TOPBAR_STATES.push({ id: "topbar-custom-few-parts", surface: "topbar", query: ""
 TOPBAR_STATES.push({ id: "topbar-custom-tall-1024", surface: "topbar", query: "music=1&musicMini=topbar", width: 1024, height: 44, topMusic: true, config: "c.topBar.height = 44;" });
 // The bar as it comes: no search pill (topBar.showSearch is off by default).
 TOPBAR_STATES.push({ id: "topbar-no-search-1366", surface: "topbar", query: "", width: 1366, noSearch: true, config: "c.topBar.showSearch = false;" });
+for (const kit of ["gel-candy", "quiet-hills"]) {
+  TOPBAR_STATES.push({ id: `topbar-kit-${kit}-1024`, surface: "topbar", preset: `look-${kit}`, query: "music=1&musicMini=topbar", width: 1024, topMusic: true });
+}
 TOPBAR_STATES.push({ id: "topbar-dock-taskbar", surface: "topbar", query: "dockStyle=taskbar", width: 1366, systemInDock: true });
 TOPBAR_STATES.push({ id: "topbar-music-dock-taskbar", surface: "topbar", query: "dockStyle=taskbar&music=1&musicMini=topbar", width: 1024, systemInDock: true, topMusic: true });
 
