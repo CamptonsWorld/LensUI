@@ -1573,7 +1573,7 @@ fn claude_cmd(serial: u64, ask: &proto::ClaudeAsk, tx: &mpsc::Sender<String>) {
             let key = if matches!(ask, ClaudeAsk::New) { "newId" } else { "stop" };
             let id = claude::win::look().and_then(|n| claude::view(&n)[key].as_str().map(str::to_string));
             match id {
-                Some(id) if claude::win::press(id) => {}
+                Some(id) if claude::win::press(id.clone()) => {}
                 _ => claude_note(tx, if key == "stop" { "Claude isn't working on anything." } else { gone }),
             }
             claude_refresh(tx, 450);
@@ -1596,7 +1596,7 @@ fn claude_cmd(serial: u64, ask: &proto::ClaudeAsk, tx: &mpsc::Sender<String>) {
             }
             std::thread::sleep(Duration::from_millis(200));
             match claude::win::send_button() {
-                Some(id) if claude::win::press(id) => {}
+                Some(id) if claude::win::press(id.clone()) => {}
                 _ => {
                     input::key(proto::Key::Named(proto::VK_RETURN), proto::Mods::default());
                 }

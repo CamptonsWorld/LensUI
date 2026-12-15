@@ -64,6 +64,8 @@ pub struct Node {
 }
 
 impl Node {
+    /// Builds a tree by hand; the tests use it.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn new(kind: Kind, name: &str, kids: Vec<Node>) -> Node {
         Node { kind, name: name.to_string(), on: false, kids }
     }
