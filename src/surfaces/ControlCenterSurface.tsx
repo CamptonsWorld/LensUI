@@ -1361,23 +1361,6 @@ export const ControlCenterSurface: React.FC = () => {
                   />
                 </div>
 
-                <div className="cc-row">
-                  <div>
-                    <div className="cc-label">Create rarely used windows on demand</div>
-                    <div className="cc-desc">Saves memory: Control Center, Launcher, Overview and other panels load the first time you open them. Applies after restarting Lens.</div>
-                  </div>
-                  <button data-weight="light"
-                    type="button"
-                    role="switch" aria-checked={!!(config.func.lazyWindows)} aria-label="Create rarely used windows on demand" className={`cc-toggle ${config.func.lazyWindows ? "on" : ""}`}
-                    onClick={() =>
-                      updateConfig({
-                        ...config,
-                        func: { ...config.func, lazyWindows: !config.func.lazyWindows },
-                      })
-                    }
-                  />
-                </div>
-
                 <PerformanceCard config={config} updateConfig={updateConfig} />
 
                 <div className="cc-row">

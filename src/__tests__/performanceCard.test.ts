@@ -31,3 +31,14 @@ describe("Settings › Performance", () => {
     expect(tierSummary("auto", null)).toBe("");
   });
 });
+
+import { showsOnDemand } from "../components/PerformanceCard";
+describe("on-demand windows switch", () => {
+  test("hidden when Light is chosen or Auto picks Light, shown otherwise", () => {
+    const info = (autoPick: string) => ({ tier: autoPick, autoPick } as never);
+    expect(showsOnDemand("light", null)).toBe(false);
+    expect(showsOnDemand("auto", info("light"))).toBe(false);
+    expect(showsOnDemand("auto", info("balanced"))).toBe(true);
+    expect(showsOnDemand("full", null)).toBe(true);
+  });
+});
