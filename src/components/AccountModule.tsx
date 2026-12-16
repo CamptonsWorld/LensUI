@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Lock, LogOut, Users } from "lucide-react";
 import { openSetting, useArmed, usePolled, type AccountInfo } from "./SystemModuleShared";
+import { confirmStep, isRepeatClick } from "../ui/powerArm";
 
 /** Signed-in account with Lock, Switch user and Sign out. Ending the session needs a second click. */
 export const AccountModule: React.FC = () => {
@@ -9,12 +10,16 @@ export const AccountModule: React.FC = () => {
   const [armed, setArmed] = useArmed();
   const [error, setError] = useState<string | null>(null);
 
-  const run = (action: "lock" | "switch" | "signout") => {
+  const armedAt = useRef(0);
+  const run = (action: "lock" | "switch" | "signout", e?: { detail?: number }) => {
     setError(null);
     if (action !== "lock" && armed !== action) {
       setArmed(action);
+      armedAt.current = performance.now();
       return;
     }
+    // A double-click, or a second click before the question can be read, never confirms.
+    if (action !== "lock" && (isRepeatClick(e) || confirmStep(action, armed, armedAt.current, performance.now()) === "wait")) return;
     setArmed(null);
     invoke("hide_surface", { label: "quicksettings" }).catch(() => {});
     const call =
@@ -53,7 +58,7 @@ export const AccountModule: React.FC = () => {
         <button
           type="button"
           className={`sysmod-action ${armed === "switch" ? "is-armed" : ""}`}
-          onClick={() => run("switch")}
+          onClick={(e) => run("switch", e)}
         >
           <Users size={13} strokeWidth={2.4} />
           <span>{armed === "switch" ? "Confirm" : "Switch"}</span>
@@ -61,7 +66,7 @@ export const AccountModule: React.FC = () => {
         <button
           type="button"
           className={`sysmod-action ${armed === "signout" ? "is-armed" : ""}`}
-          onClick={() => run("signout")}
+          onClick={(e) => run("signout", e)}
         >
           <LogOut size={13} strokeWidth={2.4} />
           <span>{armed === "signout" ? "Confirm" : "Sign out"}</span>

@@ -96,6 +96,57 @@ pub(crate) fn wait(app: &AppHandle) {
     }
 }
 
+// ---- Other apps' windows wait for setup too (docs/SAFETY_STANDARDS.md S4) ----
+//
+// The reveal above can go ahead without a finished setup (closed, or never on screen). Window
+// styling still waits: until setup is finished or skipped, other apps' windows keep Windows' own
+// frames, colours and buttons (no window styling, no caption engine, no injected hook), and no
+// global shortcut takes keys away from other apps (app::hotkeys).
+
+static STYLING_HELD: AtomicBool = AtomicBool::new(false);
+
+/// Whether this config still waits for setup before Lens changes anything in Windows.
+pub(crate) fn setup_pending(cfg: &crate::config::LensConfig) -> bool {
+    !cfg.onboarding_completed
+}
+
+/// Starts window styling now, or holds it until setup is finished or skipped.
+pub(crate) fn start_styling_or_hold(cfg: &crate::config::LensConfig) {
+    if setup_pending(&crate::config::snapshot()) {
+        STYLING_HELD.store(true, Ordering::SeqCst);
+        crate::tester::log("info", "first-run", "other apps' windows are left alone until setup is done");
+        return;
+    }
+    start_styling(cfg);
+}
+
+/// True while window styling waits for setup.
+pub(crate) fn styling_held() -> bool {
+    STYLING_HELD.load(Ordering::SeqCst)
+}
+
+/// Called on every settings save: setup just finished (or was skipped), so start what was held.
+pub(crate) fn on_config_saved(prev: &crate::config::LensConfig, new: &crate::config::LensConfig) {
+    if setup_pending(prev) && !setup_pending(new) && STYLING_HELD.swap(false, Ordering::SeqCst) {
+        crate::tester::log("info", "first-run", "setup done: window styling starts");
+        start_styling(new);
+    }
+}
+
+fn start_styling(cfg: &crate::config::LensConfig) {
+    // Lens DWM Hook Engine (retroactive + active Win32 borders/titlebars/roundness/opacity)
+    crate::commands::theme::apply_theme_to_system(cfg, false);
+    if cfg.func.injected_hook {
+        crate::win_dwm_engine::start_dwm_hook_engine();
+    }
+    // Native Win32 pixel-matched Green·Yellow·Red Caption Engine (Chrome, Electron, Explorer…)
+    #[cfg(windows)]
+    {
+        crate::win_caption_engine::set_caption_engine_config(&cfg.window_controls, cfg.theme.border_radius);
+        crate::win_caption_engine::start_caption_engine();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +167,18 @@ mod tests {
         assert_eq!(decide(true, true, true, s), Step::Release, "Finish or Skip");
         assert_eq!(decide(false, true, false, s), Step::Release, "setup closed");
         assert_eq!(decide(false, false, false, NEVER_SHOWN_LIMIT), Step::Release, "never trapped");
+    }
+
+    #[test]
+    fn styling_waits_for_a_finished_setup() {
+        let mut cfg = crate::config::LensConfig::default();
+        assert!(setup_pending(&cfg), "fresh config");
+        cfg.onboarding_completed = true;
+        assert!(!setup_pending(&cfg));
+    }
+
+    #[test]
+    fn the_taskbar_stays_by_default() {
+        assert!(!crate::config::LensConfig::default().func.hide_native_taskbar, "hiding the taskbar is a choice in setup");
     }
 }

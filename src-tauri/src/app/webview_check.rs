@@ -26,6 +26,35 @@ pub(crate) fn notice(version: &str) -> String {
     )
 }
 
+/// Before anything starts: with no WebView2 runtime at all (a raw exe on a debloated or LTSC
+/// Windows), no Lens window can open. Say so in a plain Windows message with the fix and exit
+/// cleanly, instead of dying silently (docs/SAFETY_STANDARDS.md S1). The installer bootstraps the
+/// runtime, so this is for copies run without it.
+pub(crate) fn missing_runtime_exit() -> Option<i32> {
+    if tauri::webview_version().is_ok() {
+        return None;
+    }
+    eprintln!("[Lens] Microsoft Edge WebView2 isn't on this PC, so Lens can't open its windows.");
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        extern "system" {
+            fn MessageBoxW(hwnd: isize, text: *const u16, caption: *const u16, flags: u32) -> i32;
+        }
+        // MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND
+        const FLAGS: u32 = 0x0000_0040 | 0x0001_0000;
+        let text = format!(
+            "Lens needs Microsoft Edge WebView2, which isn't on this PC, so it can't open its windows. Nothing was changed.\n\nInstall Lens with its installer (it adds WebView2 for you), or get WebView2 from Microsoft:\n{DOWNLOAD_URL}"
+        );
+        let text: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        let title: Vec<u16> = "Lens".encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            MessageBoxW(0, text.as_ptr(), title.as_ptr(), FLAGS);
+        }
+    }
+    Some(0)
+}
+
 /// Start-up: queues one notice when the installed runtime is too old.
 pub(crate) fn check(app: &tauri::AppHandle) {
     use tauri::Emitter;

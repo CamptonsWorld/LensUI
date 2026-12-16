@@ -274,8 +274,9 @@ fn get_rect(_hwnd: i64) -> Option<[i32; 4]> {
 #[cfg(windows)]
 fn set_rect(hwnd: i64, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
-    unsafe { SetWindowPos(HWND(hwnd as isize as *mut _), HWND::default(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) }
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER};
+    // Queued to the app that owns the window, so a frozen app cannot hold Lens up.
+    unsafe { SetWindowPos(HWND(hwnd as isize as *mut _), HWND::default(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) }
         .map_err(|_| "Windows didn't let Lens move that window.".to_string())
 }
 
