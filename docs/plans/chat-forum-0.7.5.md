@@ -63,3 +63,17 @@ If this thread stops, start from here:
 - Branch `claude/project-thread-uj1ir7`. Run `bun install`, then `bun run community:play`.
 - Screens of each iteration: project files `chat-forum-075/`.
 - Next step: key entry in the character sheet, then the forum's house rules, privacy wording and moderator screen. Rust for wave 1 has not been compiled here (no GTK in the cloud); Windows CI or CAMPTOP is the check.
+
+## Go-live wording (draft, for Campton's OK)
+
+House rules: already written (`RULES` in `tools/site/live/forum/parts.tsx`, seven rules, 18+). The app's forum shows the same list. They need Campton's yes, and a lawyer's read before the public can post. Invited testers can post sooner.
+
+Privacy policy and README: these three sentences stop being true once the forum is live, and `claims.test.ts` holds them. Proposed replacements, made in the same PR that turns on `LENS_COMMUNITY=1`:
+
+| Today | Proposed |
+|---|---|
+| PRIVACY: "It has no account, no telemetry, no analytics and no ads, and the people who make it receive nothing from your copy of Lens." | "It has no telemetry, no analytics and no ads. The only thing its makers receive is what you choose to post in Lens Forum, under your Lens ID, which is a key on your PC with no email or password." |
+| README: "No telemetry and no account" | "No telemetry, and no email or password: your Lens ID is a key on your PC" |
+| claims.md rows `receive nothing from your copy of Lens`, `nothing is sent to its makers`, `No telemetry and no account` | Reworded to match, each pointing at `lensServer.test.ts` (reads carry no identity; posting sends only the ID card, the name and the post). |
+
+PRIVACY also gets a "Lens Forum" section: what the server keeps (posts, ID, name, picture, reactions, reports), how long, what Leave does (posts stay as "Former member"), and who can see reports (moderators only).
