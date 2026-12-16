@@ -22,6 +22,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
   an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
 
 ### Fixed
+- **Your pointer stays smooth when the PC is short of memory.** Lens's mouse watcher now answers
+  first under load, and if Windows still finds it too slow three times in ten minutes, Lens leaves
+  the mouse to Windows for five minutes instead of slowing every move again. Alt+drag lets go of a
+  window when no button is held any more, so a window no longer follows the pointer after a missed
+  release.
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
   could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
   after a game changed resolution or a screen woke at another size. Lens now checks each screen's
