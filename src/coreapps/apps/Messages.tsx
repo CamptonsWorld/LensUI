@@ -1,7 +1,7 @@
 // Lens Chat (was Lens Messages): your people, your messengers, your AI agents and your pet in
 // one list. Messengers stay their own official apps (Lens reads only the unread count; Matrix
 // replies wait for your OK). Plan: docs/plans/lens-chat.md.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { Conversation, LensConfig } from "../../types/generated";
 import { AppShell } from "../shell/AppShell";
@@ -9,7 +9,9 @@ import { coreApp } from "../registry";
 import { LensChat } from "../../chat/LensChat";
 import { BridgePane } from "../../chat/BridgePane";
 import { fromInbox, type Chat } from "../../chat/model";
-import { loadChats, saveChats } from "../../chat/store";
+import { chooseChats, loadChats, saveChats } from "../../chat/store";
+import { readDiskChats, writeDiskChats } from "../../chat/disk";
+import { lensChatKeys } from "../../chat/keysLive";
 import { looksFrom, type ChatLooks } from "../../chat/themes/chatThemes";
 import { messagesApi, EVT_UNREAD } from "../../messages/api";
 import { useBeeperSync } from "../../messages/useBeeper";
@@ -41,10 +43,32 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
     };
   }, []);
   const chats = useMemo(() => [...own, ...rows.map(fromInbox)], [own, rows]);
+  // The chats on disk are the ones that last; the window's own copy only draws the list at once.
+  // A change made before the file answers wins over the file.
+  const touched = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void readDiskChats().then((disk) => {
+      if (!live || touched.current || disk === undefined) return;
+      const pick = chooseChats(disk, own);
+      if (pick.migrate) writeDiskChats(pick.chats, true);
+      else {
+        setOwn(pick.chats);
+        saveChats(pick.chats);
+      }
+    });
+    return () => {
+      live = false;
+    };
+    // Once, on open: `own` here is the list drawn from the window's copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const onChats = useCallback((next: Chat[]) => {
     const mine = next.filter((c) => c.contact.kind !== "bridge");
+    touched.current = true;
     setOwn(mine);
     saveChats(mine);
+    writeDiskChats(mine);
   }, []);
   // Looks changed somewhere else (Lens Studio, another Lens Chat window): take them in without a reopen.
   useEffect(() => {
@@ -69,6 +93,7 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
           chats={chats}
           onChats={onChats}
           looks={looks}
+          keys={lensChatKeys}
           onLooks={(next) => {
             setLooks(next);
             try {

@@ -1,0 +1,21 @@
+/* The playground's own page (tools/community/play.mjs): plain and matte, out of the way of the
+   windows it shows. */
+:root { color-scheme: dark; --bg: #141417; --panel: #1c1c20; --line: #2c2c33; --text: #e8e8ec; --dim: #9a9aa6; --on: #fafafa; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.bar { display: flex; gap: 14px; align-items: baseline; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.bar b { font-size: 14px; }
+.note, .fine { color: var(--dim); }
+main { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100% - 46px); }
+.controls { border-right: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 18px; overflow: auto; }
+h2 { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
+.seg, .pick { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; color: var(--text); background: #232329; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+button:hover { background: #2a2a31; }
+button.on { background: var(--on); color: #111; border-color: var(--on); }
+a { color: var(--text); }
+.stage { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding: 24px; overflow: auto; }
+figure { margin: 0; }
+figure[hidden] { display: none; }
+figcaption { color: var(--dim); margin-bottom: 8px; }
+iframe { display: block; border: 1px solid var(--line); border-radius: 12px; background: #1b1b1f; }
