@@ -157,6 +157,9 @@ for (const mode of FULL ? ["advanced", "simple"] : ["advanced"]) {
       if (!name) continue;
       const id = `row:${pageId}:${name}`;
       if (!byId.has(id)) byId.set(id, { id, kind: "settings-row", label: name, source: "found in the UI", page: pageId, tier: "headless", status: "untested" });
+      // A group inside a closed disclosure (Lens Music's Tweaks in Simple) is opened first, as a
+      // person would, instead of timing out on a choice nobody can see.
+      await grp.evaluate((el) => { const d = el.closest("details"); if (d && !d.open) d.open = true; }).catch(() => {});
       const radios = grp.locator('[role="radio"]:not([disabled])');
       const k = await radios.count().catch(() => 0);
       if (k < 2) continue;

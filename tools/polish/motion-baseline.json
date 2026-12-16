@@ -31,7 +31,7 @@
     "backdrop-filter": 3
   },
   "src/snip/Record.tsx": {
-    "native-resize": 1
+    "native-resize": 2
   },
   "src/snip/snip.css": {
     "backdrop-filter": 4
