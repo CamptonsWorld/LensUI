@@ -7,6 +7,7 @@ mod config_store;
 mod keep;
 mod report;
 mod size_flyout;
+mod backdrop_guard;
 mod backdrop_migration;
 mod voice;
 #[cfg(windows)]

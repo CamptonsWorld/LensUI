@@ -992,7 +992,10 @@ pub(crate) fn start_live(
 
     // Wallpaper (default off) + its pause monitor. Its window is built only while a Lens wallpaper
     // is on: here, in setup, as Tauri used to build it, so a start with it on looks the same.
-    if handle.get_webview_window("wallpaper").is_none() && win_wallpaper::should_attach(&win_wallpaper::current_state()) {
+    if handle.get_webview_window("wallpaper").is_none()
+        && win_wallpaper::should_attach(&win_wallpaper::current_state())
+        && !crate::backdrop_guard::held()
+    {
         let _ = build_window_from_config(&handle, "wallpaper");
     }
     // Attached when Lens takes over the desktop, in the same moment as the Dock and Top Bar, never

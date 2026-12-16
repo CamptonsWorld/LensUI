@@ -1440,7 +1440,13 @@ where
                 if lost {
                     crate::tester::log("warn", "wallpaper", "the wallpaper window is gone (Explorer restarted?); putting it back");
                 }
-                if reattach.tick(lost, is_attached(), s.enabled) {
+                // Backdrop held off (its page failed, or the PC is short of memory):
+                // backdrop_guard.rs. A change closes or builds it again through the same sync.
+                let held = crate::backdrop_guard::held();
+                if reattach.tick(lost, is_attached(), s.enabled && !held) {
+                    on_lost();
+                }
+                if crate::backdrop_guard::tick(s.enabled) {
                     on_lost();
                 }
             }

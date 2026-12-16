@@ -496,3 +496,23 @@ The installers do their part too, so removing Lens from Installed apps is safe o
 | Windows changes | `--remove-changes` (every row of the change registry) | `--remove-changes` (deferred, as the person) |
 | Lens's data | With "Delete the application data": `%APPDATA%\LensUI`, `%LOCALAPPDATA%\LensUI`, WebView2 data, `%TEMP%` files, tools, `HKCU\Software\LensUI` | Kept (no such box); use Uninstall Lens completely |
 | Hooks | `windows/hooks.nsh` | `windows/wix-uninstall.wxs` |
+
+## 14. Backdrop and crashes
+
+Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL
+scene on every screen, all day, in the renderer the Dock and Top Bar share (§1, app/page_share.rs).
+Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
+(`src-tauri/src/backdrop_guard.rs`):
+
+| What happened | What Lens does now |
+|---|---|
+| A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. | A Backdrop page is never reloaded in place. Backdrop is *held*: taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again (one notice; the setting is not changed). |
+| 2026-12-15 12:06: the PC ran out of commit (`memory allocation of 4429408 bytes failed`) and Lens aborted (0xC0000409) with Backdrop on three screens. | Every 5 s the wallpaper monitor reads the commit Windows has left. Under 1.5 GB Backdrop is held (its windows closed, so their renderer and GPU memory go back) with one notice. It comes back after 3 GB have been free for a minute. |
+
+After a crash the guardian puts Windows back as before (§11), then starts the same Lens exe again
+(`src-tauri/src/guardian/relaunch.rs`). Not for a normal end, Task Manager, taskkill, or a frozen
+Lens the person chose to close (exit codes 0 and 1); not for a development build (an exe under a
+`target` folder: `cargo run` and Lens Live own it); not while another Lens runs; and at most twice
+in 10 minutes (`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`), so a Lens that crashes at once stays
+closed. The started Lens has `LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
+
