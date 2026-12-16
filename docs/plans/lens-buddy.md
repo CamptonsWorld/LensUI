@@ -475,6 +475,34 @@ Then, the same day: "his joints are wonky, he should be more smooth and elastic 
 - **No seam down the side.** Turned, a dark line ran down the body beside each arm: rays grazing the arm's edge ran out of steps before reaching the chest, and the arm's edge faded to the stage where a gap lay behind it. Both now count as the body's own surface (`roundFragment`).
 - **Clothes all the way round.** The back's sheet stands off the body by what is worn there (a cape flares out on its way down, a backpack and wings stand out), and a backpack and what is at the neck use a sheet about their own width, so side on each is a panel or a band, not a line. Checked: every one of the 26 things at 0°, 45°, 90°, 135° and 180°. Left as they are: a bow or a flower on the far side of the head is hidden by it, and a book held in front is hidden by the body from behind, as they would be.
 
+### Lens's body across the desktop (the thirteenth ask)
+
+Campton, 2026-12-16: expand what the Buddy does across the desktop, as the default 3D figure of Lens itself, in a mock-up; suggest what is missing, features and moves, to make it whole. (Tweets and posting for the launch went to the X marketing thread.)
+
+**The mock-up** is `tools/parity/buddy/desk.tsx` (script `desk/script.ts`, test `src/__tests__/buddyDesk.test.ts`): a drawn Lens desktop (Top Bar, Dock, wallpaper) with the Buddy standing at the Dock, playing eleven scenes on a 70 s loop, each tagged with the suggested features above it shows: the hello at the end of setup (24), Desk Buddy on the Dock (17, 18), headphones and a dance while Lens Music plays (19, 34), a glance at a finished download (20), Ask Lens dressing it, with the magnifier while Lens thinks and the wand while it works (22), turning to an approval card and waiting (20), the face of Lens Voice in a close-up beside the words (4, 15), a mug through Focus (19, 25), stepping aside for a full-screen game (21), a lantern in Night Mode (19), and a nap when the person steps away. Every move, state and thing worn is the Buddy's own today; only the desktop round it is drawn. Scene keys top left jump to a scene; `hold=1` starts paused for stills. Served at `/studio/desk.html` by `bun run buddy:play` and as `desk.html` in the preview build.
+
+**Missing, to make it whole** (numbered on from the list above):
+
+43. **The Buddy is the orb.** One choice turns the Top Bar's Lens orb into the Buddy's head, and the orb's states (thinking, working, waiting) become its face.
+44. **One state, every Buddy.** Lens's state reaches every Buddy on screen at once: the desk one, the Voice face, the Chat header, the phone.
+45. **Speech bubbles on the desktop.** A short bubble over the desk Buddy for a finished job or a reminder, gone after a few seconds, never for ads or tips.
+46. **It points at what Lens means.** When Lens says "this setting", the Buddy turns and points at it, as the Guide's spotlight opens.
+47. **Lip-sync.** The mouth opens on the voice's loudness while Lens Voice speaks (today it moves a word at a time).
+48. **It reacts to the PC.** A wince at a crash, a fan at high CPU, a yawn on a late night, sweat in a heat wave; each a glance, off with Calm.
+49. **Drag it anywhere.** The desk Buddy can stand on any window's top edge and rides it when the window moves.
+50. **A Buddy per desktop.** Different outfits on each virtual desktop, or one Buddy that walks to the screen you're using.
+51. **Its own sound, quietly.** A soft chirp for hello and done, off by default, through Lens Sounds.
+
+**Moves it doesn't have yet:**
+
+- Walk along the Dock, and climb up onto it from the screen's edge.
+- Sit on the Dock's rim with its legs hanging, and lie down to sleep there.
+- Type on a little keyboard while Lens works; flip a page while the Guide is open.
+- Thumbs up, an "oops" for an error, a yawn and stretch on waking, a shiver in Night Mode.
+- Bob on the beat (the music link in 34), clap, and a short victory spin.
+- Peek in from the screen's edge when it comes back after a game.
+- Look over its shoulder at a notification without turning its feet.
+
 ## Waves
 
 **Release gate.** Lens Buddy is not ready, so it is not shown (CLAUDE.md rule 5). `LENS_BUDDY=1` at build or dev-server time sets `__LENS_BUDDY__` (`src/features.ts`, `BUDDY_ON`) and is read by Rust too (`buddy::available`). Without it: `src/main.tsx` leaves the `buddy` surface out and `src/settings/pages/index.ts` leaves its page out, so neither chunk is in the bundle; the Lens Buddy page is not in Settings, its search or the Guide; the feature map Lens Magic reads does not mention it (`guide/features.json` lists the window and the page under `internal`, with the reason); and Lens Core refuses to build the window whatever asks for it (`buddy::shut`, checked in `ensure_window`). Tests hold each of those. Checked by building both ways: a plain `vite build` has no chunk of the Buddy's and none of its drawing code or styles (what is left is the page's row in the Settings registry and the broski credit in the Guide's index, both filtered out when Lens runs, as Pets' are), and a build with the flag adds three chunks: the Buddy and its drawing (129 KB of script), the studio window (36 KB) and the Settings page (8 KB), with 15 KB of styles. To try it on a PC: set `LENS_BUDDY=1` before building or before `Launch-Lens-UI.bat`, as for Pets (`docs/plans/pets.md` §7.3), rebuild, then open Settings › Lens Buddy and press Open the studio. To ship: the list under [Before it ships](#where-the-buddy-lives-in-lens), then default the flag to on in `src/features.ts` and `src-tauri/src/buddy.rs`.

@@ -3,7 +3,8 @@
 //   node tools/parity/buddy/build.mjs             the harness the screenshots use (out/harness.html)
 //   node tools/parity/buddy/build.mjs --preview   a live page to open in any browser (out/preview/index.html)
 // Both also build the show (out/show.html, out/preview/show.html): just the Buddy, full screen, for
-// recording (show.tsx).
+// recording (show.tsx), and the desktop mock-up (out/desk.html: the Buddy as Lens's body on a Lens
+// desktop, desk.tsx).
 import { build } from "esbuild";
 import { readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +19,7 @@ mkdirSync(out, { recursive: true });
 
 await build({
   // The studio, and (for screenshots only) the sheets of Buddies side by side.
-  entryPoints: preview ? [join(here, "entry.tsx"), join(here, "show.tsx")] : [join(here, "entry.tsx"), join(here, "gallery.tsx"), join(here, "show.tsx")],
+  entryPoints: preview ? [join(here, "entry.tsx"), join(here, "show.tsx"), join(here, "desk.tsx")] : [join(here, "entry.tsx"), join(here, "gallery.tsx"), join(here, "show.tsx"), join(here, "desk.tsx")],
   bundle: true,
   outdir: out,
   format: "esm",
@@ -47,6 +48,10 @@ writeFileSync(
 writeFileSync(
   join(out, "show.html"),
   `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lens Buddy show</title><link rel="icon" href="data:,"><link rel="stylesheet" href="show.css"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div><script type="module" src="show.js"></script></body></html>`,
+);
+writeFileSync(
+  join(out, "desk.html"),
+  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lens Buddy on the desktop</title><link rel="icon" href="data:,"><link rel="stylesheet" href="desk.css"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div><script type="module" src="desk.js"></script></body></html>`,
 );
 if (!preview) {
   writeFileSync(
