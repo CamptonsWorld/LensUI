@@ -132,7 +132,7 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
       <div className="snip-root snip-recbar" role="toolbar" aria-label="Recording">
         <span className="snip-recdot" aria-hidden />
         <span aria-live="off" className="snip-rectime">{recClock(demo ? st.elapsedMs : now - startedAt)}</span>
-        <span className={`snip-recmic${st.mic ? "" : " off"}`} title={st.mic || note || "No sound"}>
+        <span className={`snip-recmic${st.mic ? "" : " off"}`} data-tip={st.mic || note || "No sound"}>
           {st.mic ? <Mic size={13} /> : <MicOff size={13} />}
           <span className="snip-rec-text">{st.mic ? "Mic on" : note || "No sound"}</span>
         </span>
@@ -181,16 +181,16 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
         </>
       ) : (
         <>
-          <span className="snip-rec-text" title={st.path ?? undefined}>{msg || `Saved · ${recClock(st.elapsedMs)} · ${fileName(st.path)}`}</span>
+          <span className="snip-rec-text" data-tip={st.path ?? undefined}>{msg || `Saved · ${recClock(st.elapsedMs)} · ${fileName(st.path)}`}</span>
           <span className="grow" />
           <button type="button" className="snip-btn" data-weight="medium" aria-label="Play the recording" onClick={() => void open(false)}>
             <Play size={13} /> Open
           </button>
-          <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Show in folder" title="Show in folder" onClick={() => void open(true)}>
+          <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Show in folder" data-tip="Show in folder" onClick={() => void open(true)}>
             <FolderOpen size={13} />
           </button>
           {isMp4 ? (
-            <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Trim" title="Trim" onClick={() => setTrim({ start: "0", end: (st.elapsedMs / 1000).toFixed(1) })}>
+            <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Trim" data-tip="Trim" onClick={() => setTrim({ start: "0", end: (st.elapsedMs / 1000).toFixed(1) })}>
               <Scissors size={13} />
             </button>
           ) : null}
