@@ -199,7 +199,7 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
               pointerEvents: "auto",
             }}
             aria-label={iconLabel ?? `Toggle ${label}`}
-            title={iconLabel}
+            data-tip={iconLabel}
           >
             {icon}
           </button>

@@ -1085,6 +1085,7 @@ pub fn run() {
             commands::snip::snip_record_start,
             commands::snip::snip_record_stop,
             commands::snip::snip_record_state,
+            commands::snip::snip_recbar_resize_cmd,
             commands::snip::snip_record_trim,
             commands::snip::snip_record_mics,
             commands::snip::snip_record_get_ffmpeg,

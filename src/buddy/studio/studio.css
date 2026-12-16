@@ -1003,14 +1003,14 @@ html.lens-buddy-page body {
   box-shadow: none;
 }
 /* Where the Buddy stands: the part of the window the panel leaves, so it is always in the middle of
-   what can be seen. It slides when the panel folds. */
+   what can be seen. It moves at once when the panel folds (a sliding layout box
+   redraws every frame, tools/polish/motion-lint.mjs). */
 .bst-stage-view {
   position: absolute;
   top: 0;
   left: 0;
   bottom: 0;
   right: calc(var(--bst-side-w) + 12px);
-  transition: right var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
 }
 .bst.is-bare .bst-stage-view {
   right: 0;
@@ -1103,7 +1103,6 @@ html.lens-buddy-page body {
   z-index: 3;
   width: min(520px, calc(100% - var(--bst-side-w) - 200px));
   transform: translateX(-50%);
-  transition: left var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease), width var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
 }
 /* The panel: docked on the right, a rail of icons and the panel beside it. */
 .bst > .bst-side {
@@ -1120,7 +1119,6 @@ html.lens-buddy-page body {
   box-shadow: 0 0 0 1px var(--lens-border), 0 10px 30px rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1)));
   backdrop-filter: blur(14px);
   overflow: hidden;
-  transition: width var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
 }
 .bst-rail-col {
   display: flex;
@@ -1188,7 +1186,7 @@ html.lens-buddy-page body {
   opacity: 1;
 }
 .bst > :is(.bst-head, .bst-view, .bst-talk, .bst-side) {
-  transition: opacity var(--lens-dur-base, 180ms) var(--lens-ease-standard, ease), width var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
+  transition: opacity var(--lens-dur-base, 180ms) var(--lens-ease-standard, ease);
 }
 /* Picking things is a little springy: a key lifts under the pointer and gives when pressed. */
 .bst-side .bst-choice {
@@ -1230,7 +1228,6 @@ html.lens-buddy-page body {
   .bst-stage-view {
     right: 0;
     bottom: calc(var(--bst-sheet-h) + 52px);
-    transition: bottom var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
   }
   .bst.is-bare .bst-stage-view {
     bottom: 0;
@@ -1250,7 +1247,6 @@ html.lens-buddy-page body {
     height: var(--bst-sheet-h);
     flex-direction: column;
     border-radius: 18px 18px 0 0;
-    transition: height var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
   }
   .bst-rail-col {
     flex-direction: row;
@@ -1274,7 +1270,6 @@ html.lens-buddy-page body {
     width: calc(100% - 24px);
     bottom: calc(var(--bst-sheet-h) + 8px);
     transform: none;
-    transition: bottom var(--lens-dur-slow, 240ms) var(--lens-ease-open, ease);
   }
   /* On a phone the view keys stand on the right, out of the bubble's way, and the zoom keys stand in for the shots. */
   .bst-view {

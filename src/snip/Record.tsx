@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { Download, FolderOpen, Mic, MicOff, Play, Scissors, Square, Video } from "lucide-react";
 import * as tauriWindow from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import type { RecordState } from "./api";
 import { EVT, on, snipRecordAgain, snipRecordGetFfmpeg, snipRecordOpen, snipRecordState, snipRecordStop, snipRecordTrim } from "./api";
 import { failLine, logFail, quiet } from "../failsafe/calls";
@@ -13,15 +14,8 @@ import { barWidth, recClock, trimRange } from "./recordModel";
 
 export const RecBorder: React.FC = () => <div className="snip-root snip-rec-border" aria-hidden />;
 
-/** Resizes the bar to `width` (96-dpi px) x 40, keeping it centred where it is. */
-async function fitBar(width: number) {
-  const win = tauriWindow.getCurrentWindow();
-  const [pos, size, scale] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor()]);
-  const next = Math.round(width * scale);
-  if (Math.abs(next - size.width) < 2) return;
-  await win.setSize(new tauriWindow.LogicalSize(width, 40));
-  await win.setPosition(new tauriWindow.PhysicalPosition(Math.round(pos.x + (size.width - next) / 2), pos.y));
-}
+/** Resizes the bar to `width` (96-dpi px) x 40, kept centred where it is: one native step in Rust. */
+const fitBar = (width: number) => invoke<null>("snip_recbar_resize_cmd", { width });
 
 const hide = () => void tauriWindow.getCurrentWindow().hide().catch(logFail("Snip", "close the recording bar"));
 
@@ -132,7 +126,7 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
       <div className="snip-root snip-recbar" role="toolbar" aria-label="Recording">
         <span className="snip-recdot" aria-hidden />
         <span aria-live="off" className="snip-rectime">{recClock(demo ? st.elapsedMs : now - startedAt)}</span>
-        <span className={`snip-recmic${st.mic ? "" : " off"}`} title={st.mic || note || "No sound"}>
+        <span className={`snip-recmic${st.mic ? "" : " off"}`} data-tip={st.mic || note || "No sound"}>
           {st.mic ? <Mic size={13} /> : <MicOff size={13} />}
           <span className="snip-rec-text">{st.mic ? "Mic on" : note || "No sound"}</span>
         </span>
@@ -181,16 +175,16 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
         </>
       ) : (
         <>
-          <span className="snip-rec-text" title={st.path ?? undefined}>{msg || `Saved · ${recClock(st.elapsedMs)} · ${fileName(st.path)}`}</span>
+          <span className="snip-rec-text" data-tip={st.path ?? undefined}>{msg || `Saved · ${recClock(st.elapsedMs)} · ${fileName(st.path)}`}</span>
           <span className="grow" />
           <button type="button" className="snip-btn" data-weight="medium" aria-label="Play the recording" onClick={() => void open(false)}>
             <Play size={13} /> Open
           </button>
-          <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Show in folder" title="Show in folder" onClick={() => void open(true)}>
+          <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Show in folder" data-tip="Show in folder" onClick={() => void open(true)}>
             <FolderOpen size={13} />
           </button>
           {isMp4 ? (
-            <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Trim" title="Trim" onClick={() => setTrim({ start: "0", end: (st.elapsedMs / 1000).toFixed(1) })}>
+            <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Trim" data-tip="Trim" onClick={() => setTrim({ start: "0", end: (st.elapsedMs / 1000).toFixed(1) })}>
               <Scissors size={13} />
             </button>
           ) : null}

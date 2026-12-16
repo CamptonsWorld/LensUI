@@ -26,7 +26,6 @@ export const NameField: React.FC<{
       spellCheck={false}
       autoComplete="off"
       aria-label={label}
-      title="Name it whatever you like"
       onChange={(e) => setTyped(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
