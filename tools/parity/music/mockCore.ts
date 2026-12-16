@@ -82,7 +82,7 @@ const handlers: Record<string, (a: any) => any> = {
     catalog: !scene.includes("nocat"),
     // Appearance (?bg=, ?size=, ?font=, ?cover=, ?rows=) for the looks shots.
     lookBackground: p.get("bg") ?? "art", lookSize: p.get("size") ?? "normal", lookFont: p.get("font") ?? "lens", lookCover: p.get("cover") ?? "rounded",
-    lookRows: p.get("rows") ?? "comfortable", lookRail: p.get("rail") !== "0", lookQueue: p.get("queue") !== "0",
+    lookRows: p.get("rows") ?? "comfortable", lookRail: p.get("rail") !== "0", lookQueue: p.get("queue") !== "0", liveVisual: p.get("live") !== "0",
   }),
   // "Fill in artist and album pages": placeholder answers shaped like MusicBrainz / Wikipedia ones.
   music_catalog_artist: (a) => (scene.includes("nocat") ? { ...CAT_ARTIST, found: false, off: true } : { ...CAT_ARTIST, name: a?.name ?? "" }),

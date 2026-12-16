@@ -10,6 +10,7 @@ import {
   EXTRAS,
   STORE_PIN,
   extrasFor,
+  startingExtras,
   looksFor,
   markSeen,
   NO_CHOICES,
@@ -67,8 +68,18 @@ describe("Skip and Finish", () => {
   test("skipping (no choices) changes only the seen markers", () => {
     const base = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
     const out = applyChoices(base, NO_CHOICES, "0.3.0");
-    expect(changedPaths(base, out).sort()).toEqual(["onboardingCompleted", "setupSeenVersion"]);
+    expect(changedPaths(base, out).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion"]);
     expect(markSeen(base, "0.3.0")).toEqual(out);
+  });
+
+  test("a first setup leaves Settings on Simple unless the person picked a mode", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "", settingsMode: "" as const };
+    expect(markSeen(fresh, "0.7.3").settingsMode).toBe("simple");
+    expect(applyChoices(fresh, NO_CHOICES, "0.7.3").settingsMode).toBe("simple");
+    expect(markSeen({ ...fresh, settingsMode: "advanced" }, "0.7.3").settingsMode).toBe("advanced");
+    // Someone set up before Simple existed keeps what they knew ("What's new" on an update).
+    const old = { ...fresh, onboardingCompleted: true, setupSeenVersion: "0.6.0" };
+    expect(markSeen(old, "0.7.3").settingsMode).toBe("");
   });
 
   test("the setup's defaults are the floating Dock: skipping never changes the Dock", () => {
@@ -81,7 +92,7 @@ describe("Skip and Finish", () => {
     const out = applyChoices(base, { extras: { runOnStartup: true }, dockEdge: "left" }, "0.3.0");
     expect(out.func.runOnStartup).toBe(true);
     expect(out.dock.position).toBe("left");
-    for (const p of changedPaths(base, out)) expect(["dock.position", "func.runOnStartup", "onboardingCompleted", "setupSeenVersion"]).toContain(p);
+    for (const p of changedPaths(base, out)) expect(["dock.position", "func.runOnStartup", "onboardingCompleted", "settingsMode", "setupSeenVersion"]).toContain(p);
   });
 
   test("a look never changes the Dock unless a Dock was picked", () => {
@@ -116,7 +127,7 @@ describe("Apps page", () => {
     const before = base.dock.pinnedApps ?? [];
     const out = applyChoices(base, { extras: {}, pins: [timer, notes, timer] }, "1");
     expect(out.dock.pinnedApps).toEqual([...before, timer, notes]);
-    expect(changedPaths(base, out).filter((p) => !["onboardingCompleted", "setupSeenVersion"].includes(p))).toEqual(["dock.pinnedApps"]);
+    expect(changedPaths(base, out).filter((p) => !["onboardingCompleted", "settingsMode", "setupSeenVersion"].includes(p))).toEqual(["dock.pinnedApps"]);
   });
 
   test("an app that is already pinned is not pinned twice", () => {
@@ -148,6 +159,19 @@ describe("pages", () => {
     expect(light.length + dark.length).toBe(FEATURED_LOOKS.length);
     expect(light).toContain("alabaster-daylight");
     expect(dark).toContain("obsidian");
+  });
+
+  test("a first setup shows Hide the Windows taskbar ticked, so the default is a choice", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false };
+    expect(extrasFor("first", "", fresh).map((e) => e.id)).toContain("hideNativeTaskbar");
+    expect(startingExtras("first", fresh)).toEqual({ hideNativeTaskbar: true });
+    // Unticked there, Finish keeps the taskbar.
+    expect(applyChoices(fresh, { ...NO_CHOICES, extras: { hideNativeTaskbar: false } }, "0.7.3").func.hideNativeTaskbar).toBe(false);
+    // Set up before, or on after an update: not offered again, nothing starts ticked.
+    const done = { ...sampleConfig(), onboardingCompleted: true };
+    expect(extrasFor("first", "", done).map((e) => e.id)).not.toContain("hideNativeTaskbar");
+    expect(startingExtras("first", done)).toEqual({});
+    expect(startingExtras("update", fresh)).toEqual({});
   });
 
   test("an update offers only extras added since the last setup, and never ones already on", () => {
@@ -229,7 +253,7 @@ describe("the first-run tour", () => {
     });
     // The wallpaper is not part of the Lens config: applyChoices leaves the config alone for it.
     const base = sampleConfig();
-    expect(changedPaths(base, applyChoices(base, { extras: {}, wallpaper: "nature-polar-curtain" }, "0.3.0")).sort()).toEqual(["onboardingCompleted", "setupSeenVersion"]);
+    expect(changedPaths(base, applyChoices(base, { extras: {}, wallpaper: "nature-polar-curtain" }, "0.3.0")).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion"]);
     expect(describeChoices({ extras: {}, wallpaper: "nature-polar-curtain" }, (x) => x, (x) => x)).toContain("Live wallpaper: Polar Curtain");
   });
 
@@ -327,5 +351,25 @@ describe("Make your desktop", () => {
     expect(lines).toContain("Dock and Top Bar: every display");
     expect(lines).toContain("Top Bar: off");
     expect(lines.some((l) => l.startsWith("Dock finish: "))).toBe(true);
+  });
+});
+
+describe("Lens Browser's demo is ready when its page comes (0.7.3 clean-PC check: blank for 5 s)", () => {
+  const wiz = readFileSync(join(import.meta.dir, "..", "components", "SetupWizard.tsx"), "utf8");
+  const css = readFileSync(join(import.meta.dir, "..", "setup", "setup.css"), "utf8");
+  test("it starts loading on the page before it, out of sight, and the same frame then shows", () => {
+    expect(wiz).toContain("{(page === \"browser\" || browserWarm) && (");
+    expect(wiz).toContain('page === "browser" ? "" : "wiz-slide-warming"');
+    expect(css).toMatch(/\.wiz-slide\.wiz-slide-warming \{[^}]*visibility: hidden;[^}]*pointer-events: none;/);
+    // While it loads, the heading id and focus stay with the page on screen.
+    expect(wiz).toContain('heading("Set up your browser", false, page !== "browser")');
+  });
+  test("the page before Lens Browser's is where it warms up", () => {
+    const first = pagesFor("first", { notes: 0, extras: 0, features: 0 });
+    const at = first.indexOf("browser");
+    expect(at).toBeGreaterThan(0);
+    const before = first[at - 1];
+    expect(wiz).toContain("return at > 0 ? pages[at - 1] : undefined;");
+    expect(before).toBe("wallpaper");
   });
 });

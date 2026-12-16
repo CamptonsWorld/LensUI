@@ -37,9 +37,11 @@ export function openUpdatesInSettings(): Promise<void> {
   return openSettingsAt("about#updates");
 }
 
-/** Opens Settings at `page#section`. Said twice so a Settings page that is still loading gets it. */
+/**
+ * Opens Settings at `page#section`. Said once: a Settings page that is still being built is shown
+ * the page asked for as soon as it listens (`watch_settings_asks` in commands/surfaces.rs).
+ */
 export async function openSettingsAt(target: string): Promise<void> {
   await invoke("open_surface", { label: "settings" }).catch(() => {});
   await emit("lens://settings-tab", target).catch(() => {});
-  window.setTimeout(() => void emit("lens://settings-tab", target).catch(() => {}), 700);
 }

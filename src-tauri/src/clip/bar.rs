@@ -330,6 +330,9 @@ pub struct Live {
     pub auto_hide_ms: u32,
     /// Physical pixels the pointer may wander from the bar.
     pub away_px: i32,
+    /// The pointer has moved on since the bar showed (outside [`keeps_alive`]'s band). Until
+    /// then the person is still reading it, so auto-hide waits: a still pointer never times out.
+    pub wandered: bool,
     /// The bar's own direct hotkeys, as (modifier bits, virtual key). See [`mods`].
     pub hotkeys: Vec<(u8, u32)>,
 }
@@ -413,9 +416,16 @@ pub fn hide_for(live: &Live, input: Input) -> Option<Hide> {
         Input::Foreground(h) => (h != 0 && h != live.owner).then_some(Hide::FocusChanged),
         Input::Tick(now) => {
             let since = live.shown_ms.max(live.hover_ms);
-            (live.auto_hide_ms > 0 && now >= since + live.auto_hide_ms as u64).then_some(Hide::Timeout)
+            (live.auto_hide_ms > 0 && live.wandered && now >= since + live.auto_hide_ms as u64).then_some(Hide::Timeout)
         }
     }
+}
+
+/// Does the pointer moving here count as "still using the bar" for the auto-hide timer? On the
+/// bar, or close to it (a quarter of the hide distance, at least 24 px): someone reading the bar
+/// with the pointer resting by the selection's end shouldn't see it vanish under them.
+pub fn keeps_alive(live: &Live, p: (i32, i32)) -> bool {
+    live.rect.contains(p) || live.rect.distance(p) <= (live.away_px / 4).max(24)
 }
 
 /// Clamped settings values.
@@ -632,6 +642,7 @@ mod tests {
             hover_ms: 0,
             auto_hide_ms: 4_000,
             away_px: 120,
+            wandered: true,
             hotkeys: vec![(mods(true, true, false, false), 0x54)],
         }
     }
@@ -665,7 +676,17 @@ mod tests {
         assert_eq!(hide_for(&l, Input::Tick(4_999)), None);
         assert_eq!(hide_for(&l, Input::Tick(5_000)), Some(Hide::Timeout));
         assert_eq!(hide_for(&Live { hover_ms: 4_500, ..l.clone() }, Input::Tick(5_000)), None, "hovering keeps it");
+        assert_eq!(hide_for(&Live { wandered: false, ..l.clone() }, Input::Tick(60_000)), None, "a still pointer: still reading it");
         assert_eq!(hide_for(&Live { auto_hide_ms: 0, ..l }, Input::Tick(u64::MAX)), None, "auto-hide off");
+    }
+
+    #[test]
+    fn a_pointer_resting_by_the_bar_keeps_it() {
+        let l = live();
+        assert!(keeps_alive(&l, (150, 120)), "on the bar");
+        assert!(keeps_alive(&l, (150, 125 + 25)), "just under it (by the selection's end)");
+        assert!(!keeps_alive(&l, (150, 200)), "60 px off is not using it");
+        assert!(keeps_alive(&Live { away_px: 40, ..l.clone() }, (150, 160)), "at least 24 px");
     }
 
     #[test]

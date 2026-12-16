@@ -56,7 +56,10 @@ describe("the page on screen always has a tab you can see (2026-12-05)", () => {
   test("the find filter, collapsed folders and the count never hide the open page", () => {
     expect(side).toContain("!q || t.id === s.activeTab ||");
     expect(side).toContain("tabs.filter((t) => t.id === s.activeTab)");
-    expect(side).toContain("m.pinned.length + m.loose.length");
+    // The count is what the list holds: pinned tabs up in the tab row count only while they are
+    // listed here (open, or the page on screen), so it never reads "Tabs 2" over one row.
+    expect(side).toContain("listedPins + m.loose.length");
+    expect(side).toContain("props.pinsInRow ? openPinned(m.pinned, s.activeTab, pinOpened).length : m.pinned.length");
   });
   test("the new tab page is its own tab in the row, and closing it keeps the tab underneath", () => {
     expect(strip).toContain('className="lb-stab is-active is-fresh"');

@@ -33,7 +33,7 @@ export const WindowAppsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
 
   const refresh = useCallback(() => {
     invoke<RunningWindow[]>("get_running_windows")
-      .then((w) => Array.isArray(w) && setRunning(w))
+      .then((w) => Array.isArray(w) && setRunning(w.filter((x) => !x.lens)))
       .catch(() => undefined);
     invoke<WindowRule[]>("get_window_rules_cmd")
       .then((r) => Array.isArray(r) && setRules(r))

@@ -54,6 +54,7 @@ import {
 } from "../engine";
 import { History, coachSeen, loadCurrent, loadHistory, loadMine, pushHistory, removeMine, saveCurrent, saveMine, setCoachSeen, takePendingPrompt } from "../store";
 import { makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
+import { onStudioClose } from "../../closing";
 import type { WallpaperSettings } from "../../../surfaces/wallpaperTypes";
 import { ControlsPanel, type SetFn } from "./ControlsPanel";
 import { LooksPanel } from "./LooksPanel";
@@ -84,7 +85,11 @@ function initialState(): BackdropState {
   return fromLink ?? loadCurrent() ?? presetById(HERO_PRESET_ID)!.state;
 }
 
-export const BackdropLab: React.FC<{ windowControls?: React.ReactNode }> = ({ windowControls }) => {
+/**
+ * `stillOf`: where the tiles are not drawn live (inside another page), a picture for a look, so the
+ * tiles still show each look's shape. The website passes its stills of the default looks.
+ */
+export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?: (state: BackdropState) => string | null }> = ({ windowControls, stillOf }) => {
   const { config, updateConfig } = useLensState();
   const [s, setS] = useState<BackdropState>(initialState);
   const committed = useRef(s);
@@ -115,11 +120,15 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode }> = ({ wi
   const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
   const trial = useRef<ReturnType<typeof tryOnDesktop> | null>(null);
   const [trialLeft, setTrialLeft] = useState(0);
+  // Closing Lens Studio mid-try puts the old wallpaper back, as the 10 s timer would have.
+  useEffect(() => onStudioClose(() => trial.current?.cancel()), []);
   const svc = useMemo(() => {
     if (typeof document === "undefined") return null;
-    const t = new ThumbnailService(160, 96);
-    // Inside another page (the website's Lab): tiles stay still unless pointed at, so the Lab costs
-    // one moving picture, not thirty.
+    // Inside another page (the website's Lab) the tiles are not drawn by the graphics card at all: each
+    // shows a picture of its look where the page has one, or else its look's own colours. The Lab then
+    // holds one graphics context (the big picture) and compiles one look, the one on show, instead of
+    // some thirty. Lens itself keeps live tiles.
+    const t = new ThumbnailService(160, 96, { gl: !isEmbedded(), still: stillOf });
     if (isEmbedded()) t.idleRefresh = false;
     return t;
   }, []);

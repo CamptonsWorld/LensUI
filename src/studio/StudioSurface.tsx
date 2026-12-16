@@ -11,6 +11,7 @@ import { WallpaperPicker } from "../wallpapers/WallpaperPicker";
 import { StudioEditor } from "./editor/StudioEditor";
 import { STUDIO_VIEW_EVENT, takePendingStudioView, type StudioView } from "../wallpapers/open";
 import { oops } from "../ui/oops";
+import { closeStudio } from "./closing";
 
 const WindowButtons: React.FC = () => {
   const w = () => getCurrentWindow();
@@ -22,7 +23,7 @@ const WindowButtons: React.FC = () => {
       <button type="button" className="bd-icon-btn" aria-label="Maximise" onClick={() => w().toggleMaximize().catch(oops("maximise the window"))}>
         <Square size={11} aria-hidden />
       </button>
-      <button type="button" className="bd-icon-btn close" aria-label="Close Lens Studio" onClick={() => w().hide().catch(oops("close Lens Studio"))}>
+      <button type="button" className="bd-icon-btn close" aria-label="Close Lens Studio" onClick={() => closeStudio().catch(oops("close Lens Studio"))}>
         <X size={14} aria-hidden />
       </button>
     </div>

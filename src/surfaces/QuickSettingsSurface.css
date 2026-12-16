@@ -438,3 +438,9 @@
 .qs-popout-btn:hover {
   opacity: 0.9;
 }
+
+/* A tab chosen while the flyout was hidden is just there when it opens (QuickSettingsSurface.tsx
+   quietSwitch): the open glide is the only motion, no pane sliding in on top of it. */
+.qs-panel.qs-quiet .qs-pane {
+  animation: none;
+}

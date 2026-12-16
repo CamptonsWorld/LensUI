@@ -26,7 +26,7 @@ Windows back, and the uninstaller can delete that folder.
   your Windows account.
 - **Crash reports and Report a problem:** written on your PC. Lens sends a report only when you
   press Send in Report a problem, and shows you exactly what goes first (with user names, e-mail
-  addresses and keys removed). Send needs no account: it goes through `report.lensdesktop.com` to a
+  addresses and keys removed). Send needs no account: it goes through `lens-report-relay.lensdesktop.workers.dev` to a
   private issue only Campton can read, with the reply address you typed, if any.
   The relay keeps no copy. You can open a GitHub issue, copy the report or save it instead.
 - **Connections from AI apps** (Claude Desktop, Claude Code and other MCP clients) talk to Lens on

@@ -57,7 +57,9 @@ import {
   describeChoices,
   compareVersions,
   extrasFor,
+  startingExtras,
   looksFor,
+  markSeen,
   SETUP_COLOURWAYS,
   isLightLook,
   DEFAULT_LIGHT_LOOK,
@@ -134,6 +136,26 @@ function browserLook(side: SidebarSide, row: TabRowPlace): Record<string, unknow
 }
 /** The browser demo loads once (with ?follow=1 it takes each choice live, src/browser/layoutGlide.ts). */
 const browserDemoSrc = "browser.html?scene=newtab&follow=1";
+
+/** True while the page before Lens Browser's has been up for a moment: the browser demo starts
+ *  loading then (out of sight), so it isn't blank when its page comes. */
+export function browserWarmPage(pages: readonly string[]): string | undefined {
+  const at = pages.indexOf("browser");
+  return at > 0 ? pages[at - 1] : undefined;
+}
+function useBrowserWarm(pages: readonly string[], page: string): boolean {
+  const before = browserWarmPage(pages);
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (page !== before) {
+      setWarm(false);
+      return;
+    }
+    const t = window.setTimeout(() => setWarm(true), 1200);
+    return () => window.clearTimeout(t);
+  }, [page, before]);
+  return warm && page === before;
+}
 
 const SWATCHES = ["#3b82f6", "#8b5cf6", "#ec4899", "#f97316", "#22c55e", "#14b8a6"];
 
@@ -212,6 +234,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   // to undo in Settings). Widgets start off: the person turns them on here if they want them.
   const [choices, setChoices] = useState<SetupChoices>(() => ({
     ...NO_CHOICES,
+    // Hide the Windows taskbar is Lens's default: a first setup shows it ticked (flow.ts ON_BY_DEFAULT).
+    extras: startingExtras(reason, baseRef.current),
     pinStore: firstEver && !storeAlreadyPinned ? true : undefined,
     // The desktop row starts off (ORION, Dec 10): the preview shows what it would tidy if you turn it on.
   }));
@@ -298,6 +322,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const [index, setIndex] = useState(0);
   const page = pages[Math.min(index, pages.length - 1)];
   const last = pages.length - 1;
+  // Lens Browser's demo takes seconds to start on a slow PC (about 5 s on the clean test PC, where
+  // it stood blank). It starts out of sight a moment into the page before it, so it is up when
+  // you get there; the same frame then shows (src/setup/setup.css .wiz-slide-warming).
+  const browserWarm = useBrowserWarm(pages, page);
 
   // Slides swap in the direction of travel (DESIGN.md §5.3): forward from the right, back from the
   // left; the first one just arrives. Interrupting (fast Alt+→) restarts from the new content.
@@ -410,7 +438,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
 
   /** Leaves setup without changing anything but the "seen" markers. */
   const skipAll = () => {
-    onUpdateConfig({ ...config, onboardingCompleted: true, setupSeenVersion: version || config.setupSeenVersion || "" });
+    onUpdateConfig(markSeen(config, version || config.setupSeenVersion || ""));
     onFinish();
     afterClose();
   };
@@ -566,8 +594,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const helloRef = useRef<HTMLDivElement>(null);
   useWelcomeTilt(helloRef, page === "welcome");
   const nextLabel = page === "welcome" ? "Get started" : studioNext ? `Next: ${studioNext.label}` : index === last ? "Finish" : "Next";
-  const heading = (text: string, big = false) => (
-    <h1 id="wiz-heading" ref={headingRef} tabIndex={-1} className={big ? "wiz-h1" : "wiz-h2"}>
+  // `away`: a page loading out of sight (useBrowserWarm) keeps the page's heading id and focus.
+  const heading = (text: string, big = false, away = false) => (
+    <h1 id={away ? undefined : "wiz-heading"} ref={away ? undefined : headingRef} tabIndex={-1} className={big ? "wiz-h1" : "wiz-h2"}>
       {text}
     </h1>
   );
@@ -708,7 +737,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 <span className="wiz-beta">Beta</span>
               </div>
               {heading("Welcome to Lens", true)}
-              <p className="wiz-lead">Let's make Windows yours. Pick what you like and skip the rest. Nothing changes until you press Finish.</p>
+              <p className="wiz-lead">The everything open-source desktop. Pick the parts you want and skip the rest. Nothing changes until you press Finish.</p>
             </div>
             <button data-weight="medium" type="button" className="tour-nav tour-next tour-hello-go" data-wiz-next onClick={next}>
               Get started <ArrowRight size={16} aria-hidden />
@@ -809,11 +838,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
           </div>
         )}
 
-        {page === "browser" && (
-          <div className="wiz-slide wiz-split tour-split">
+        {(page === "browser" || browserWarm) && (
+          <div className={`wiz-slide wiz-split tour-split ${page === "browser" ? "" : "wiz-slide-warming"}`} aria-hidden={page !== "browser" || undefined}>
             <div className="wiz-split-text">
               {eyebrow(`${stepOf} · Lens Browser`)}
-              {heading("Set up your browser")}
+              {heading("Set up your browser", false, page !== "browser")}
               <p className="wiz-lead">Lens's own browser, in your colours. Pick where tabs go; the browser on the right changes as you pick.</p>
               <div className="cc-card wiz-switches wiz-browser-picks">
                 <div className="wiz-switch wiz-pick-row">

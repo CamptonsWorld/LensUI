@@ -116,7 +116,7 @@ fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
             .try_state::<AppState>()
             .map(|_| crate::config::snapshot().edge_shelf_enabled())
             .unwrap_or(true);
-    reap_wait(label, shelf_on)
+    reap_wait(label, shelf_on).or_else(|| kept_page_wait(label, crate::app::perf_tier::current().closes_kept_pages_after()))
 }
 
 /// [`reap_after`] without the app: pure (tested).
@@ -124,10 +124,26 @@ pub(crate) fn reap_wait(label: &str, edge_shelf_on: bool) -> Option<Duration> {
     (REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on)).then_some(REAP_AFTER)
 }
 
+/// The pages kept built and suspended (Settings, Search, the widgets, Quick settings, the
+/// launcher, Overview) are closed too after `after` hidden, on the Light tier. Pure (tested).
+pub(crate) fn kept_page_wait(label: &str, after: Option<Duration>) -> Option<Duration> {
+    after.filter(|_| crate::app::suspend::SUSPENDABLE.contains(&label))
+}
+
 /// Windows closed by the reaper and not built since: their next build waits for the page.
 fn reaped() -> &'static Mutex<std::collections::HashSet<String>> {
     static SET: std::sync::OnceLock<Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
     SET.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+/// A rarely used window closed by its own page (Lens Studio's close button) is treated as the
+/// reaper treats one it closes: its page is no longer up, and the next build waits for the page.
+pub(crate) fn page_closed(label: &str) {
+    if !REAPABLE.contains(&label) || crate::commands::power::quitting() {
+        return;
+    }
+    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    reaped().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
 }
 
 static MAIN_THREAD: std::sync::OnceLock<thread::ThreadId> = std::sync::OnceLock::new();
@@ -151,12 +167,15 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
             if crate::commands::power::quitting() {
                 return; // Quit closes every window itself
             }
-            for &label in REAPABLE.iter() {
+            for &label in REAPABLE.iter().chain(crate::app::suspend::SUSPENDABLE.iter()) {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);
                     continue;
                 };
-                let building = lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
+                // Two statements: each lock is let go before the next (queued_presses comes first
+                // wherever both are held).
+                let waited_for = queued_presses().lock().unwrap_or_else(|e| e.into_inner()).contains_key(label);
+                let building = waited_for || lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
                 let Some(after) = reap_after(&app, label) else {
                     hidden_since.remove(label);
                     continue;
@@ -328,65 +347,251 @@ pub(crate) fn place_by_rule(cfg: &LensConfig, label: &str, win: &tauri::WebviewW
     }
 }
 
-/// Returns the window if it exists. If it is a lazy surface that has not been built yet, starts
-/// building it on a background thread and returns None; `retry` is then called (off the main
-/// thread) once the page has mounted, so the caller's action simply runs again against a real window.
+/// A press on a window that cannot take it yet: the command itself, run again once it can.
+type Press = Box<dyn FnOnce(AppHandle) + Send + 'static>;
+
+/// The latest press waiting for each window that is not ready for it yet (being built, still
+/// closing). One per window: a later press replaces an earlier one, so pressing the gear three
+/// times while Settings builds opens it once, on the page the last press asked for, instead of
+/// opening, closing and opening it again (ORION, 2026-12-14: "takes about 3 times to open").
+///
+/// Also the lock that keeps presses and the end of a build in order: it is taken before
+/// `lazy_building` and `setup_building`, wherever a build is claimed or let go.
+fn queued_presses() -> &'static Mutex<std::collections::HashMap<String, Press>> {
+    static MAP: std::sync::OnceLock<Mutex<std::collections::HashMap<String, Press>>> = std::sync::OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// How long a press waits for a freshly built page to say it is listening before it runs anyway.
+const PAGE_READY_LIMIT: Duration = Duration::from_millis(4000);
+/// How long a press waits for a build started by someone else (start-up, the first-run setup).
+const OTHER_BUILD_LIMIT: Duration = Duration::from_secs(30);
+/// How long a press waits for a window the reaper is closing to be gone.
+const CLOSE_LIMIT: Duration = Duration::from_secs(3);
+
+fn page_ready(label: &str) -> bool {
+    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains(label)
+}
+
+/// Waits (at most `limit`) for `label`'s page to report that its listeners are registered.
+fn wait_for_page(label: &str, limit: Duration) -> bool {
+    let started = std::time::Instant::now();
+    while started.elapsed() < limit {
+        if page_ready(label) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    page_ready(label)
+}
+
+/// Runs the press waiting for `label`, if there still is one.
+fn run_queued_press(app: &AppHandle, label: &str) {
+    let press = queued_presses().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    if let Some(press) = press {
+        press(app.clone());
+    }
+}
+
+/// Returns the window if it can take a press now. Otherwise returns None and runs `retry` (the
+/// press, off the main thread) once it can: a lazy window not built yet is built first, a window
+/// being built (on first use or at start-up) is waited for until its page listens, and a window
+/// the reaper is closing is waited out and built again. Only the latest press per window is kept.
 pub(crate) fn ensure_window<F>(app: &AppHandle, label: &str, retry: F) -> Option<tauri::WebviewWindow>
 where
     F: FnOnce(AppHandle) + Send + 'static,
 {
-    if let Some(win) = app.get_webview_window(label) {
-        return Some(win);
-    }
-    if !LAZY_LABELS.contains(&label) {
-        return None;
-    }
-    if !lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string()) {
-        // Already being built. A first-use build runs this caller's action itself when it is done;
-        // a start-up build has no caller to run, so wait for that window here and run it then.
-        if setup_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label) {
-            let app2 = app.clone();
-            let label2 = label.to_string();
+    let mut queued = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
+    let exists = app.get_webview_window(label);
+    let state = FirstUseState {
+        exists: exists.is_some(),
+        lazy: LAZY_LABELS.contains(&label),
+        building: lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label),
+        startup: setup_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label),
+        closing: exists.is_some() && reaped().lock().unwrap_or_else(|e| e.into_inner()).contains(label),
+        queued: queued.contains_key(label),
+    };
+    let step = first_use_step(state);
+    match step {
+        FirstUse::Use => return exists,
+        FirstUse::NotLazy => return None,
+        // A press while an earlier one waits (or while a first-use build runs, which runs the
+        // waiting press when its page is ready): this one replaces it. Handing out the half-built
+        // window let a second press show a blank window that the first press's retry then closed
+        // again: Settings flashed and shut itself (ORION, 2026-12-12).
+        FirstUse::Queue => {
+            queued.insert(label.to_string(), Box::new(retry));
+            crate::tester::log("info", "surface", &format!("{label}: a press while it is not ready yet replaces the waiting one"));
+            return None;
+        }
+        FirstUse::WaitForBuild | FirstUse::WaitForClose => {
+            queued.insert(label.to_string(), Box::new(retry));
+            drop(queued);
+            let (app2, label2) = (app.clone(), label.to_string());
             thread::spawn(move || {
                 let started = std::time::Instant::now();
-                while started.elapsed() < Duration::from_millis(15_000) {
-                    if app2.get_webview_window(&label2).is_some()
-                        && !setup_building().lock().unwrap_or_else(|e| e.into_inner()).contains(&label2)
-                    {
-                        retry(app2);
-                        return;
+                if step == FirstUse::WaitForClose {
+                    // Closed by the reaper a moment ago: let it go, then the press builds it again.
+                    while started.elapsed() < CLOSE_LIMIT && app2.get_webview_window(&label2).is_some() {
+                        thread::sleep(Duration::from_millis(25));
                     }
-                    thread::sleep(Duration::from_millis(50));
+                    if app2.get_webview_window(&label2).is_some() {
+                        // Still there: it was never closed, so it is a working window again.
+                        reaped().lock().unwrap_or_else(|e| e.into_inner()).remove(&label2);
+                    }
+                } else {
+                    // Built by start-up (or the first-run setup), which runs no press of its own.
+                    while started.elapsed() < OTHER_BUILD_LIMIT
+                        && (lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(&label2)
+                            || setup_building().lock().unwrap_or_else(|e| e.into_inner()).contains(&label2))
+                    {
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                    // Registered is not listening: the page's events ("open", the page to show)
+                    // only land once it is (seen as a Settings window that opened on the wrong
+                    // page, or stayed see-through until it was pressed again).
+                    if app2.get_webview_window(&label2).is_some() && !wait_for_page(&label2, PAGE_READY_LIMIT) {
+                        crate::tester::log("warn", "surface", &format!("the {label2} page did not report ready within 4 s after its start-up build"));
+                    }
                 }
+                run_queued_press(&app2, &label2);
             });
+            return None;
         }
-        return None;
+        FirstUse::Build => {}
     }
+    lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+    queued.insert(label.to_string(), Box::new(retry));
+    drop(queued);
     let app2 = app.clone();
     let label2 = label.to_string();
     thread::spawn(move || {
         surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(&label2);
         let built = build_window_from_config(&app2, &label2);
-        if let Some(win) = built {
-            first_open_setup(&app2, &label2, &win);
-            // Wait (max 4 s) for the page to report that its listeners are registered.
+        if let Some(win) = &built {
+            first_open_setup(&app2, &label2, win);
             let started = std::time::Instant::now();
-            while started.elapsed() < Duration::from_millis(4000) {
-                if surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains(&label2) {
-                    break;
-                }
-                thread::sleep(Duration::from_millis(25));
-            }
-            if !surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains(&label2) {
+            let ready = wait_for_page(&label2, PAGE_READY_LIMIT);
+            eprintln!("[Lens UI] {label2}: built on first use, page ready after {} ms", started.elapsed().as_millis());
+            if !ready {
                 crate::tester::log("warn", "surface", &format!("the {label2} page did not report ready within 4 s (registered: {})", app2.get_webview_window(&label2).is_some()));
             }
+        }
+        // Let go of the build and take the waiting press in one step, so a press can't land in
+        // between and be either lost or run twice.
+        let press = {
+            let mut queued = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
             lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(&label2);
-            retry(app2);
-        } else {
-            lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(&label2);
+            queued.remove(&label2)
+        };
+        match (built, press) {
+            (Some(_), Some(press)) => press(app2),
+            (None, Some(_)) => {
+                crate::tester::log("warn", "surface", &format!("the {label2} window could not be built; the press was dropped"));
+            }
+            _ => {}
         }
     });
     None
+}
+
+/// What `ensure_window` knows about a window when a press arrives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct FirstUseState {
+    /// Registered with Tauri (its page may still be loading).
+    pub exists: bool,
+    /// One of [`LAZY_LABELS`]: built on first use.
+    pub lazy: bool,
+    /// A build is running (first use, start-up or the first-run setup).
+    pub building: bool,
+    /// That build is the start-up one.
+    pub startup: bool,
+    /// The reaper closed it and it is not gone yet.
+    pub closing: bool,
+    /// A press is already waiting for it.
+    pub queued: bool,
+}
+
+/// What `ensure_window` does with a press.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FirstUse {
+    /// Built, settled and listening: run the action on it.
+    Use,
+    /// Not a lazy surface and not there: nothing to do.
+    NotLazy,
+    /// Someone already runs a waiting press when the window is ready: this press replaces it.
+    Queue,
+    /// Being built by start-up or the first-run setup: wait for the page, then run this press.
+    WaitForBuild,
+    /// Being closed by the reaper: wait until it is gone, then run this press (it builds it again).
+    WaitForClose,
+    /// Not built: build it, then run this press once its page listens.
+    Build,
+}
+
+/// Pure (tested): the step for a press, from what is known about its window.
+pub(crate) fn first_use_step(s: FirstUseState) -> FirstUse {
+    if s.queued {
+        return FirstUse::Queue;
+    }
+    if s.building {
+        // A first-use build always has its own press waiting (`queued`), so a build with none is
+        // start-up's or the first-run setup's.
+        return FirstUse::WaitForBuild;
+    }
+    match (s.exists, s.closing, s.lazy) {
+        (true, true, _) => FirstUse::WaitForClose,
+        (true, false, _) => FirstUse::Use,
+        (false, _, false) => FirstUse::NotLazy,
+        (false, _, true) => FirstUse::Build,
+    }
+}
+
+#[cfg(test)]
+mod first_use_tests {
+    use super::{first_use_step, FirstUse, FirstUseState};
+
+    fn st(f: impl FnOnce(&mut FirstUseState)) -> FirstUseState {
+        let mut s = FirstUseState { lazy: true, ..Default::default() };
+        f(&mut s);
+        s
+    }
+
+    #[test]
+    fn a_second_press_during_a_first_use_build_replaces_the_first() {
+        // The gear pressed twice while Settings builds on first use: the second press must not get
+        // the half-built window, and the two must not both run (open, then close again).
+        assert_eq!(first_use_step(st(|s| { s.exists = true; s.building = true; s.queued = true })), FirstUse::Queue);
+        assert_eq!(first_use_step(st(|s| { s.building = true; s.queued = true })), FirstUse::Queue);
+    }
+
+    #[test]
+    fn presses_during_a_start_up_build_wait_and_only_the_last_runs() {
+        // Lazy windows off (Balanced, Full): Settings is built at start-up, which runs no press.
+        let first = st(|s| { s.exists = true; s.building = true; s.startup = true });
+        assert_eq!(first_use_step(first), FirstUse::WaitForBuild);
+        // The next press finds the first one waiting: it replaces it, no second waiter.
+        assert_eq!(first_use_step(FirstUseState { queued: true, ..first }), FirstUse::Queue);
+        // Built, but the waiting press has not run yet (its page is still loading): still queued.
+        assert_eq!(first_use_step(st(|s| { s.exists = true; s.queued = true })), FirstUse::Queue);
+        // The first-run setup's own build (no press of its own) is waited for the same way.
+        assert_eq!(first_use_step(st(|s| { s.building = true })), FirstUse::WaitForBuild);
+    }
+
+    #[test]
+    fn a_window_the_reaper_is_closing_is_built_again_not_used() {
+        // Light closes Settings after it sits hidden; a press as it goes must not land on it.
+        assert_eq!(first_use_step(st(|s| { s.exists = true; s.closing = true })), FirstUse::WaitForClose);
+        assert_eq!(first_use_step(st(|s| { s.exists = true; s.closing = true; s.queued = true })), FirstUse::Queue);
+    }
+
+    #[test]
+    fn settled_and_missing_windows() {
+        assert_eq!(first_use_step(st(|s| s.exists = true)), FirstUse::Use);
+        assert_eq!(first_use_step(FirstUseState { exists: true, ..Default::default() }), FirstUse::Use);
+        assert_eq!(first_use_step(st(|_| {})), FirstUse::Build);
+        assert_eq!(first_use_step(FirstUseState::default()), FirstUse::NotLazy);
+    }
 }
 
 /// How long the start-up windows wait for the Dock and Top Bar before being built anyway.
@@ -435,18 +640,28 @@ fn build_lazy_windows(handle: &AppHandle, labels: &[&'static str]) {
         // Claim the label first: a first-use build (`ensure_window`) started from another thread at
         // the same moment would otherwise build a second window under the same label, leaving an
         // orphaned page Tauri no longer knows about (seen in CI as two Settings pages).
-        if handle.get_webview_window(label).is_some()
-            || !lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string())
+        // Both marks go on together, under the press lock: a press that saw "building" without
+        // "start-up" in between was taken for a first-use build's and dropped.
         {
-            continue;
+            let _presses = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
+            if handle.get_webview_window(label).is_some()
+                || !lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string())
+            {
+                continue;
+            }
+            setup_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
         }
-        setup_building().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
         let (tx, rx) = std::sync::mpsc::channel();
         let h = handle.clone();
         thread::spawn(move || {
             let _ = build_window_from_config(&h, label);
-            setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
-            lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+            // Both marks come off together; a press waiting for this build runs once the page
+            // listens (ensure_window, FirstUse::WaitForBuild).
+            {
+                let _presses = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
+                lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+                setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+            }
             let _ = tx.send(());
         });
         let built = rx.recv_timeout(LAZY_BUILD_LIMIT).is_ok();
@@ -625,6 +840,8 @@ pub(crate) fn start_live(
     bg_topbar_search_open: Arc<AtomicBool>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.clone();
+    // A page of Settings asked for while Settings is still being built is shown once it listens.
+    crate::commands::surfaces::watch_settings_asks(&handle);
     // Started before setup ran in older builds (lib.rs); none of it is needed for the hidden pages.
     bridge::autostart(crate::commands::bridge::emitter(&handle));
     voice::init(&handle);
@@ -646,7 +863,10 @@ pub(crate) fn start_live(
             if VOICE_WINDOWS.contains(&label) {
                 return crate::voice::config::VoiceConfig::load().enabled;
             }
-            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
+            // Light (app/perf_tier.rs) builds these on first use too, as "on demand" does.
+            !FIRST_USE_ONLY.contains(&label)
+                && !initial_config.func.lazy_windows
+                && crate::app::perf_tier::current().builds_pages_up_front()
         })
         .collect();
     // A fresh Lens: the setup is built first and opens at once, full screen, before the take-over
@@ -833,7 +1053,7 @@ pub(crate) fn start_live(
     let h_pal = handle.clone();
     let _ = handle.global_shortcut().on_shortcut(palette_shortcut, move |_app, _s, ev| {
         if ev.state == ShortcutState::Pressed {
-            toggle_surface(h_pal.clone(), "palette".into());
+            crate::commands::surfaces::search_key(h_pal.clone());
         }
     });
     let h_wid = handle.clone();
@@ -1012,7 +1232,8 @@ mod tests {
     #[test]
     fn nothing_hooks_or_shows_before_start_lens_is_answered() {
         let me = include_str!("setup.rs");
-        let me = &me[..me.find("#[cfg(test)]").unwrap()];
+        // The main tests module (first_use_tests sits higher up and must not cut the source short).
+        let me = &me[..me.find("mod tests {").unwrap()];
         let run = &me[me.find("pub(crate) fn run_setup(").unwrap()..me.find("pub(crate) fn start_live(").unwrap()];
         let before_ask = &run[..run.find("start_ask::asked()").unwrap()];
         for held in [
@@ -1052,6 +1273,29 @@ mod tests {
             "lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip",
         ] {
             assert_eq!(reap_wait(label, false), None, "{label} must not be closed by the reaper");
+        }
+    }
+    #[test]
+    fn a_studio_closed_by_its_page_is_rebuilt_like_a_reaped_one() {
+        surface_ready_set().lock().unwrap().insert("studio".into());
+        page_closed("studio");
+        assert!(!surface_ready_set().lock().unwrap().contains("studio"));
+        assert!(reaped().lock().unwrap().remove("studio"));
+        // Any other window: nothing changes.
+        surface_ready_set().lock().unwrap().insert("page-closed-test".into());
+        page_closed("page-closed-test");
+        assert!(surface_ready_set().lock().unwrap().remove("page-closed-test"));
+        assert!(!reaped().lock().unwrap().contains("page-closed-test"));
+    }
+    #[test]
+    fn light_also_closes_the_kept_pages_and_nothing_else() {
+        let ten = Some(Duration::from_secs(600));
+        for label in ["settings", "palette", "widgets", "quicksettings", "launcher", "overview"] {
+            assert_eq!(kept_page_wait(label, ten), ten, "{label} closes on Light");
+            assert_eq!(kept_page_wait(label, None), None, "{label} stays on Balanced and Full");
+        }
+        for label in ["dock", "topbar", "notifications", "desktopfolder", "wallpaper", "lensmenu", "magicstart", "snip"] {
+            assert_eq!(kept_page_wait(label, ten), None, "{label} is never closed for the tier");
         }
     }
 }

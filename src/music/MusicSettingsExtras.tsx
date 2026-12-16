@@ -360,5 +360,8 @@ export const MusicAppearanceTweaks: React.FC<{ cfg: MusicConfig; save: (p: Parti
     <Row label="Opens with the right column" desc="Now playing and Recent or Playing next. Q shows or hides it any time.">
       <Toggle on={p.cfg.lookQueue} label="Opens with the right column" disabled={p.off} onChange={(v) => p.save({ lookQueue: v })} />
     </Row>
+    <Row label="Live cover" desc="Now playing in the right column becomes a big cover that drifts slowly, with bars and a glow that move with your speakers' volume level (a single number; no sound is recorded). Still when motion is reduced. Off, it's one row.">
+      <Toggle on={p.cfg.liveVisual !== false} label="Live cover" disabled={p.off} onChange={(v) => p.save({ liveVisual: v })} />
+    </Row>
   </>
 );

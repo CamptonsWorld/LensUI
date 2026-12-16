@@ -6,6 +6,7 @@
 //! main thread (creating, moving, evaluating, closing), because page-load and download callbacks
 //! run on the main thread and take the same lock.
 
+use crate::app::page_share::LensArgs;
 use std::collections::HashMap;
 use std::sync::{mpsc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
@@ -348,10 +349,14 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
         let _ = w.set_focus();
         return Ok(w);
     }
+    // The colour the page last painted (or the browser's Light/Dark), for everything drawn before
+    // the page's first frame: WebView2 and the window are white until then (browser/boot_paint.rs).
+    let paint = first_paint();
     let window = tauri::window::WindowBuilder::new(app, FRAME_LABEL)
         .title("Lens Browser")
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
+        .background_color(super::boot_paint::color(&paint))
         // Hidden until its UI is inside and the frame is set: shown at once, Windows draws an
         // empty framed window (Lens icon, nothing in it) that stayed for good when the UI failed.
         .visible(false)
@@ -361,13 +366,16 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
     // Tauri's own file-drop handler swallows HTML drag and drop on Windows (WebView2), so tabs could
     // not be dragged into folders, reordered or split. The frame uses the web's drag events instead.
-    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize().disable_drag_drop_handler();
     // The frame UI shares Lens's WebView2 environment (default data folder), so it must use the
     // same browser arguments as Lens's own windows: WebView2 refuses a second environment on one
-    // folder with different arguments (0x8007139F). Test builds add a DevTools port there.
-    if let Some(args) = app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone()) {
-        ui = ui.additional_browser_args(&args);
-    }
+    // folder with different arguments (0x8007139F). Test builds add a DevTools port there, and
+    // Lens's pages share renderers (app/page_share.rs).
+    let url = format!("index.html?surface=browser{}", super::boot_paint::query(&paint));
+    let ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App(url.into()))
+        .background_color(super::boot_paint::color(&paint))
+        .auto_resize()
+        .disable_drag_drop_handler()
+        .lens_args();
     if let Err(e) = window.add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height)) {
         eprintln!("[Lens UI] browser: the window's page didn't start: {e}");
         let _ = window.destroy();
@@ -383,6 +391,7 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // Hidden into the orb it is not visible, so it stops covering until it comes back.
     let frame_hwnd = frame_hwnd(&window);
     crate::app::watcher::set_own_app_window(frame_hwnd, true);
+    place_fresh_frame(app, &window);
     let _ = window.show();
     let _ = window.set_focus();
     let app2 = app.clone();
@@ -396,6 +405,33 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // Tell the Dock (Lens Browser's pin) the window is open, also when it opened by itself.
     emit_state(app);
     Ok(window)
+}
+
+/// What the window is painted with until its page draws: what the page last reported, else the
+/// browser's own Light or Dark ("auto" follows Windows apps' light or dark).
+fn first_paint() -> super::boot_paint::Paint {
+    if let Some(p) = super::boot_paint::remembered() {
+        return p;
+    }
+    let scheme = rt().state.settings.appearance.scheme.clone();
+    let apps_light = scheme == "auto" && crate::commands::theme::get_windows_theme().apps_use_light_theme;
+    super::boot_paint::fallback(&scheme, apps_light)
+}
+
+/// A new Lens Browser window opens on the display it was opened from, filling the space the Top
+/// Bar and Dock leave (up to 1600 x 1000), centred (app/open_place.rs). Windows' own default spot
+/// was the top-left corner, under the Top Bar (0.7.3 clean-PC check). Placed after the frame is
+/// set, so the size is the size on screen.
+fn place_fresh_frame(app: &AppHandle, window: &Window) {
+    let pref = crate::app::watcher::lens_monitor_pref(app);
+    let Some(mon) = crate::app::invoker::invoking_monitor(app, &pref) else { return };
+    let (area, scale) = crate::app::open_place::free_area_on(&mon);
+    let max = ((1600.0 * scale).round() as i32, (1000.0 * scale).round() as i32);
+    let (x, y, w, h) = crate::app::open_place::browser_rect(area, (24.0 * scale).round() as i32, max);
+    // Onto the display first (Windows rescales a window crossing to other scaling), then sized.
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    let _ = window.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
 #[cfg(windows)]

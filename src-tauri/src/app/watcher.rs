@@ -373,6 +373,11 @@ pub(crate) fn pass_overlaps(cache: &mut Option<Vec<OverlapRect>>, zone: OverlapR
 /// window (the Dock, the bar, flyouts, Settings) stays out of the overlap test.
 static OWN_APP_WINDOWS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
+/// Lens's own app windows now (Lens Browser and the `OWN_APP_LABELS` windows that are built).
+pub(crate) fn own_app_windows() -> Vec<isize> {
+    OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Registers (`true`) or forgets (`false`) one of Lens's own app windows for the overlap test.
 pub(crate) fn set_own_app_window(hwnd: isize, is_app: bool) {
     let mut list = OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
@@ -552,11 +557,20 @@ pub(crate) fn spawn_watcher(
         let mut extra_dock_states: std::collections::BTreeMap<String, crate::app::extra_docks::DockState> = std::collections::BTreeMap::new();
         let mut displays_key = String::new();
         let mut displays_checked_at: Option<Instant> = None;
+        // A display change waits for any game in front and for the screens to settle
+        // (app/game_guard.rs): the key last seen and when it last changed.
+        let mut displays_pending: Option<(String, Instant)> = None;
+        let mut place_pending_since: Option<Instant> = None;
+        let mut place_game_checked_at: Option<Instant> = None;
+        let mut game_hold_logged = false;
         // "Top Bar on every monitor": each extra bar hides and reveals on its own monitor.
         let mut extra_bars: std::collections::HashMap<String, ExtraBarState> = std::collections::HashMap::new();
         let mut extra_bars_restated_at = Instant::now();
         let mut settings_unfocused_since: Option<Instant> = None;
         let mut search_idle_since: Option<Instant> = None;
+        // The Top Bar search line is logged when what it reports changes, not on every pass
+        // (0.7.3 clean-PC check: 87 lines in under a minute with the search open).
+        let mut search_logged: Option<(bool, bool, bool, bool)> = None;
         // Whether the Top Bar currently lets clicks through (None until first decided).
         let mut topbar_halo_sent: Option<(i32, i32, bool)> = None;
         // Re-apply the Top Bar's state on the next pass even if it did not change (after a stall).
@@ -742,11 +756,27 @@ pub(crate) fn spawn_watcher(
                     // Dock and Top Bar could sit on a monitor that no longer exists (and never
                     // show). Re-place them whenever the monitor they belong on changes in any way.
                     let place_key = (mpos.x, mpos.y, msize.width, msize.height, work.position.x, work.position.y, work.size.width, work.size.height, (scale * 100.0).round() as i32);
+                    // A game in front changing the resolution waits (app/game_guard.rs): the bars are
+                    // re-placed once the game has left the front and the screens hold still.
                     if last_place_key != Some(place_key) {
-                        if last_place_key.is_some() {
-                            position_dock_and_bars(&watcher_handle, &cfg);
+                        if last_place_key.is_none() {
+                            last_place_key = Some(place_key);
+                        } else {
+                            let since = *place_pending_since.get_or_insert_with(Instant::now);
+                            // Asked at most twice a second, and only once the screens have settled.
+                            let ask = since.elapsed() >= crate::app::game_guard::SETTLE
+                                && place_game_checked_at.map(|t| t.elapsed() >= Duration::from_millis(500)).unwrap_or(true);
+                            if ask {
+                                place_game_checked_at = Some(Instant::now());
+                            }
+                            if ask && crate::app::game_guard::follow_display_change(true, since.elapsed(), crate::app::game_guard::game_in_front()) {
+                                position_dock_and_bars(&watcher_handle, &cfg);
+                                last_place_key = Some(place_key);
+                                place_pending_since = None;
+                            }
                         }
-                        last_place_key = Some(place_key);
+                    } else {
+                        place_pending_since = None;
                     }
                     let mon_left = mpos.x;
                     let mon_top = mpos.y;
@@ -874,11 +904,12 @@ pub(crate) fn spawn_watcher(
                             let cursor_in_mon_x = cursor
                                 .map(|(cx, _)| cx >= mon_left && cx <= mon_right)
                                 .unwrap_or(false);
+                            let (reveal_px, stay_px) = topbar_zones(&cfg.top_bar, scale);
                             let cursor_at_top_edge = cursor_in_mon_x
-                                && cursor.map(|(_, cy)| cy <= mon_top + 4).unwrap_or(false);
+                                && cursor.map(|(_, cy)| cy <= mon_top + reveal_px).unwrap_or(false);
                             let cursor_inside_bar = cursor_in_mon_x
                                 && cursor
-                                    .map(|(_, cy)| cy >= mon_top && cy <= mon_top + bar_h + 10)
+                                    .map(|(_, cy)| cy >= mon_top && cy <= mon_top + bar_h + stay_px)
                                     .unwrap_or(false);
 
                             // Keep Top Bar pinned open ONLY while Quick Settings or Search Palette is actually visible
@@ -933,7 +964,9 @@ pub(crate) fn spawn_watcher(
                                     &mut search_idle_since,
                                     Instant::now(),
                                 );
-                            if tick_crossed(prev_tick, tick, 8, 0) || close {
+                            let seen = (pal_focused, bar_focused, pointer_in, close);
+                            if search_logged != Some(seen) {
+                                search_logged = Some(seen);
                                 eprintln!(
                                     "[Lens UI] [watcher] search open: palette fg={} bar fg={} pointer in={} clicked={} close={} phase={:?}",
                                     pal_focused, bar_focused, pointer_in, clicked, close,
@@ -948,6 +981,7 @@ pub(crate) fn spawn_watcher(
                                 }
                             } else {
                                 search_idle_since = None;
+                                search_logged = None;
                             }
                             // Quick Settings only holds the bar up while it is used: focused, or the
                             // pointer on it or on the bar (plus a short grace). A panel left open behind
@@ -1177,8 +1211,9 @@ pub(crate) fn spawn_watcher(
                             let (Ok(p), Ok(sz)) = (win.fast_outer_position(), win.fast_outer_size()) else { continue };
                             let (l, t, r) = (p.x, p.y, p.x + sz.width as i32);
                             let in_x = cursor.map(|(cx, _)| cx >= l && cx < r).unwrap_or(false);
-                            let at_edge = in_x && cursor.map(|(_, cy)| cy <= t + 4 && cy >= t - 4).unwrap_or(false);
-                            let inside = in_x && cursor.map(|(_, cy)| cy >= t && cy <= t + bar_h + 10).unwrap_or(false);
+                            let (reveal_px, stay_px) = topbar_zones(&cfg.top_bar, scale);
+                            let at_edge = in_x && cursor.map(|(_, cy)| cy <= t + reveal_px && cy >= t - 4).unwrap_or(false);
+                            let inside = in_x && cursor.map(|(_, cy)| cy >= t && cy <= t + bar_h + stay_px).unwrap_or(false);
                             let covered = cfg.top_bar.auto_hide != "never"
                                 && cfg.top_bar.auto_hide != "always"
                                 && pass_overlaps(&mut pass_rects, (l, t, r, t + bar_h));
@@ -1205,14 +1240,30 @@ pub(crate) fn spawn_watcher(
                         displays_seen = displays_now;
                         displays_checked_at = Some(Instant::now());
                         let key = format!("{}|{}", crate::app::extra_docks::displays_key(&watcher_handle), cfg.func.target_monitor.trim());
-                        if key != displays_key {
-                            if !displays_key.is_empty() {
+                        if key == displays_key {
+                            displays_pending = None;
+                        } else if displays_key.is_empty() {
+                            displays_key = key;
+                        } else {
+                            // The screens changed: wait until they hold still and no game is in
+                            // front. A game that switched the resolution and back leaves nothing to do.
+                            if displays_pending.as_ref().map(|(k, _)| *k != key).unwrap_or(true) {
+                                displays_pending = Some((key.clone(), Instant::now()));
+                            }
+                            let quiet = displays_pending.as_ref().map(|(_, t)| t.elapsed()).unwrap_or_default();
+                            let game = crate::app::game_guard::game_in_front();
+                            if crate::app::game_guard::follow_display_change(true, quiet, game) {
                                 crate::app::extra_docks::sync(&watcher_handle, &cfg);
                                 // Every screen's wallpaper follows the screens too (one window each).
                                 // Off this loop: finding the desktop layer can wait on Explorer.
                                 crate::commands::wallpaper::sync_wallpaper_soon(&watcher_handle);
+                                displays_key = key;
+                                displays_pending = None;
+                                game_hold_logged = false;
+                            } else if game && !game_hold_logged {
+                                game_hold_logged = true;
+                                eprintln!("[Lens UI] The screens changed while a game is in front; the Docks wait until it leaves.");
                             }
-                            displays_key = key;
                         }
                     }
                     crate::app::extra_docks::tick(&watcher_handle, &cfg, cursor, clicked, &mut pass_rects, &mut extra_dock_states);
@@ -1355,9 +1406,10 @@ pub(crate) fn spawn_watcher(
                             dock_pointer_seen = Some(Instant::now());
                         }
                         let dock_focused = dock_focused
-                            && dock_pointer_seen
+                            && (dock_pointer_seen
                                 .map(|t| t.elapsed().as_millis() < DOCK_FOCUS_GRACE_MS)
-                                .unwrap_or(false);
+                                .unwrap_or(false)
+                                || search_by_key());
                         let palette_in_use = palette_vis_now && {
                             let focused = watcher_handle
                                 .get_webview_window("palette")
@@ -1439,6 +1491,7 @@ pub(crate) fn spawn_watcher(
                         menu_log_last = None;
                     }
                         if guard.clear_stale_menu {
+                            search_opened_by_key(false);
                             *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = false;
                             menu_open = false;
                             let _ = watcher_handle.emit_to("dock", "lens://dock-dismiss-menus", ());
@@ -1490,11 +1543,16 @@ pub(crate) fn spawn_watcher(
                                 );
                             if click_out {
                                 crate::tester::log("info", "surface", "Settings closed: a click outside it and the Dock");
+                                eprintln!("[Lens UI] Settings closed: a click outside it and the Dock (shown {:?} ms)", crate::commands::surfaces::shown_for_ms("settings"));
                                 settings_away_since = None;
                                 crate::commands::surfaces::glide_hide_surface(&watcher_handle, "settings");
                             } else if !active_within(in_use, &mut settings_away_since, Instant::now(), popout_delays(&cfg.func.popout_close_delay).1)
                                 && popout_may_auto_close(&watcher_handle, "settings")
                             {
+                                eprintln!(
+                                    "[Lens UI] Settings closed: pointer away from it and the Dock, and no keyboard focus in it (shown {:?} ms)",
+                                    crate::commands::surfaces::shown_for_ms("settings")
+                                );
                                 settings_away_since = None;
                                 crate::commands::surfaces::glide_hide_surface(&watcher_handle, "settings");
                             }
@@ -1561,9 +1619,12 @@ pub(crate) fn spawn_watcher(
                             // load-guard retry, sleep/resume) can't stay out of sync with the watcher.
                             let _ = watcher_handle.emit_to("dock", "lens://dock-visible", dock_visible);
                         }
+                        // Never over a game: a plain show takes the front, and a game in exclusive
+                        // full screen minimises when it loses it (app/game_guard.rs).
                         if dock_visible
                             && (!dock_win.fast_is_visible().unwrap_or(true)
                                 || dock_win.fast_is_minimized().unwrap_or(false))
+                            && !crate::app::game_guard::game_in_front()
                         {
                             let _ = dock_win.unminimize();
                             crate::app::place::show_window(&dock_win);
@@ -1736,13 +1797,17 @@ pub(crate) fn spawn_watcher(
                 && extra_bars.values().all(|b| b.edge_since.is_none() && b.leave_since.is_none())
                 && crate::app::extra_docks::all_quiet(&extra_dock_states)
                 && !topbar_force_apply;
-            let park = may_park(ParkInput {
+            let blocker = park_blocker(ParkInput {
                 pass_quiet,
                 timers_clear,
                 pointer_still_ms: pointer_still_since.elapsed().as_millis(),
                 pointer_near_edge: pointer_now.map(|c| pointer_near_edge(c, &displays)).unwrap_or(true),
                 clicked: clicked || mouse_button_held_this_pass(),
             });
+            if let Some(why) = blocker {
+                crate::perf_counters::held(why);
+            }
+            let park = blocker.is_none();
             // A change since this pass began (even one that lands while the one-shot hook goes in)
             // ends the park at once.
             if park && crate::window_store::arm_wake_on_move() && get_cursor_pos() == pointer_now {
@@ -1773,6 +1838,18 @@ pub(crate) const PARK_MAX_MS: u64 = 250;
 pub(crate) const POINTER_STILL_MS: u128 = 250;
 
 static WATCHER_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
+
+/// The Dock's search was opened from the keyboard (Alt+Space with no search pill on the Top Bar).
+/// While the Dock has the keyboard its search is in use, though the pointer is nowhere near it.
+static SEARCH_BY_KEY: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn search_opened_by_key(on: bool) {
+    SEARCH_BY_KEY.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn search_by_key() -> bool {
+    SEARCH_BY_KEY.load(std::sync::atomic::Ordering::Relaxed)
+}
 static CHANGE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Something the watcher decides on may have changed: a parked watcher runs a pass now.
@@ -1832,13 +1909,17 @@ pub(crate) fn passes_in(elapsed_ms: u64) -> u64 {
 }
 
 /// Pure: is the pointer close to an edge of the display it is on (where the bars, Docks and
-/// their reveal strips are), or on no known display? The band is a quarter of the display's
-/// shorter side, at least 240 px: far wider than any pill, bar or reveal strip.
+/// their reveal strips are), or on no known display? The band is an eighth of the display's
+/// shorter side, at least 120 px: still wider than any pill, bar or reveal strip. It was a quarter
+/// (at least 240 px) until 0.7.3, which kept the watcher on its 65 ms pace with the pointer
+/// resting almost anywhere but the middle of a screen (15 passes a second at rest on CAMPTOP,
+/// 2026-12-11). A pointer that moves wakes a parked watcher anyway (the one-shot move hook); the
+/// band only covers a pointer held still against an edge, where no move event comes.
 pub(crate) fn pointer_near_edge(c: (i32, i32), displays: &[(i32, i32, i32, i32)]) -> bool {
     let Some(&(l, t, r, b)) = displays.iter().find(|&&(l, t, r, b)| c.0 >= l && c.0 < r && c.1 >= t && c.1 < b) else {
         return true;
     };
-    let band = ((r - l).min(b - t) / 4).max(240);
+    let band = ((r - l).min(b - t) / 8).max(120);
     c.0 - l < band || r - c.0 <= band || c.1 - t < band || b - c.1 <= band
 }
 
@@ -1856,9 +1937,30 @@ pub(crate) struct ParkInput {
     pub clicked: bool,
 }
 
-/// Pure: may the watcher park after this pass?
+/// Pure: may the watcher park after this pass? (Tests only; the loop reads `park_blocker`.)
+#[cfg(test)]
 pub(crate) fn may_park(i: ParkInput) -> bool {
-    i.pass_quiet && i.timers_clear && !i.clicked && !i.pointer_near_edge && i.pointer_still_ms >= POINTER_STILL_MS
+    park_blocker(i).is_none()
+}
+
+/// Pure: the first thing that keeps the watcher from parking after this pass (None: it may park).
+/// Counted per pass and written to lens.log with the wake-up line (perf_counters.rs), so a slow
+/// watcher on someone's PC says why.
+pub(crate) fn park_blocker(i: ParkInput) -> Option<crate::perf_counters::Held> {
+    use crate::perf_counters::Held;
+    if i.clicked {
+        Some(Held::Clicked)
+    } else if !i.pass_quiet {
+        Some(Held::Busy)
+    } else if !i.timers_clear {
+        Some(Held::Timers)
+    } else if i.pointer_near_edge {
+        Some(Held::Edge)
+    } else if i.pointer_still_ms < POINTER_STILL_MS {
+        Some(Held::Moving)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -1902,9 +2004,15 @@ mod pacing_tests {
         assert!(!pointer_near_edge((3520, 540), &d));
         // Off every known display: never park.
         assert!(pointer_near_edge((-500, 300), &d));
-        // The band is at least 240 px on a small display.
-        assert!(pointer_near_edge((640, 230), &[(0, 0, 1280, 720)]));
+        // The band is at least 120 px on a small display.
+        assert!(pointer_near_edge((640, 110), &[(0, 0, 1280, 720)]));
+        assert!(!pointer_near_edge((640, 130), &[(0, 0, 1280, 720)]));
         assert!(!pointer_near_edge((640, 360), &[(0, 0, 1280, 720)]));
+        // An eighth of the shorter side on a big one: 180 px at 1440.
+        assert!(pointer_near_edge((1280, 1440 - 170), &d));
+        assert!(!pointer_near_edge((1280, 1440 - 190), &d));
+        // Resting a third of the way up a 1080 screen no longer holds the pace (it did at 240+).
+        assert!(!pointer_near_edge((3520, 1080 - 250), &d));
     }
 
     #[test]
@@ -2009,6 +2117,34 @@ mod stall_tests {
 
 /// Auto-closing a pop-out is never done while the pointer button is held (a drag that left the
 /// panel) or when the person turned it off.
+/// The Top Bar's reveal and stay zones in physical px on a display at `scale`: how close to the top
+/// edge the pointer must come to bring a hidden bar back (`topBar.revealZone`, 1..=24 CSS px, was a
+/// fixed 4) and how far below a shown bar it may wander before the hide delay starts
+/// (`topBar.stayZone`, 0..=60, was a fixed 10). Every display's bar uses the same rule (P4).
+pub(crate) fn topbar_zones(tb: &crate::config::TopBarConfig, scale: f64) -> (i32, i32) {
+    let reveal = tb.reveal_zone.clamp(1, 24) as f64;
+    let stay = tb.stay_zone.min(60) as f64;
+    (((reveal * scale).round() as i32).max(1), (stay * scale).round() as i32)
+}
+
+#[cfg(test)]
+mod topbar_zone_tests {
+    #[test]
+    fn zones_default_to_the_old_fixed_values_and_scale_per_display() {
+        let tb = crate::config::TopBarConfig::default();
+        assert_eq!(super::topbar_zones(&tb, 1.0), (4, 10), "same as before 0.7.3");
+        assert_eq!(super::topbar_zones(&tb, 1.75), (7, 18), "the 175 % display");
+        let mut wide = tb.clone();
+        wide.reveal_zone = 200;
+        wide.stay_zone = 500;
+        assert_eq!(super::topbar_zones(&wide, 1.0), (24, 60), "clamped");
+        wide.reveal_zone = 0;
+        assert_eq!(super::topbar_zones(&wide, 1.0).0, 1, "never a zone nobody can reach");
+        let old: crate::config::TopBarConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!((old.reveal_zone, old.stay_zone, old.halo_size, old.halo_strength), (4, 10, 46, 72), "older settings files");
+    }
+}
+
 fn popout_may_auto_close(_app: &AppHandle, _label: &str) -> bool {
     let on = crate::config::snapshot().func.auto_close_popouts;
     // The button state this watcher pass sampled. Calling GetAsyncKeyState again here cleared
@@ -2248,7 +2384,7 @@ pub(crate) fn dock_guard_at(
     let menu_in_use = i.dock_focused || i.cursor_over_pill || i.cursor_over_dock_window;
     let mut clear_stale_menu = false;
     let menu_blocks = if i.menu_open
-        && (i.click_outside || (i.foreground_other_app && i.foreground_changed && !i.cursor_over_pill))
+        && (i.click_outside || (i.foreground_other_app && i.foreground_changed && !i.cursor_over_pill && !i.cursor_over_dock_window))
     {
         // Clicking anywhere outside the Dock, or another app taking the foreground after the menu
         // opened (like the Start menu, wherever the pointer is; only a press on the pill itself,
@@ -2304,9 +2440,15 @@ mod hide_robustness_tests {
         let away = DockGuardInput { menu_open: true, dock_focused: true, foreground_other_app: true, foreground_changed: true, ..Default::default() };
         let g = dock_guard_at(away, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu && !g.blocks_hide);
-        // Another app took the front while the pointer rests over the open panel: still closes.
+        // Another app took the front while the pointer rests on the open panel: the panel stays
+        // while the pointer is on it (CAMPTOP lens.log, 2026-12-12: 15 menus closed under the
+        // pointer, "over panel=true ... clear=true", after a right-click handed the front to a
+        // different window than the one in front at open), and closes the moment it leaves.
         let over_panel = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: true, cursor_over_dock_window: true, ..Default::default() };
         let g = dock_guard_at(over_panel, &mut since, &mut s_since, Instant::now());
+        assert!(!g.clear_stale_menu && g.blocks_hide);
+        let left = DockGuardInput { cursor_over_dock_window: false, ..over_panel };
+        let g = dock_guard_at(left, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu);
         // Pointer on the pill (the click that opens a menu, before it takes focus): keep it open.
         let on_dock = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: true, cursor_over_pill: true, ..Default::default() };
@@ -2356,10 +2498,12 @@ mod hide_robustness_tests {
         let on_card = DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: true, ..Default::default() };
         let g = dock_guard_at(on_card, &mut since, &mut s_since, Instant::now());
         assert!(!g.clear_stale_menu && g.blocks_hide);
-        // The Start menu takes the front while the card is open: now it closes.
+        // The Start menu takes the front while the card is open: it closes once the pointer is off it.
         let changed = foreground_changed_since_open(true, &mut at_open, 0x9999, false);
         assert!(changed);
         let g = dock_guard_at(DockGuardInput { foreground_changed: changed, ..on_card }, &mut since, &mut s_since, Instant::now());
+        assert!(!g.clear_stale_menu, "never under the pointer");
+        let g = dock_guard_at(DockGuardInput { foreground_changed: changed, cursor_over_dock_window: false, ..on_card }, &mut since, &mut s_since, Instant::now());
         assert!(g.clear_stale_menu);
         // Menu closed: forgotten, so the next one starts fresh.
         assert!(!foreground_changed_since_open(false, &mut at_open, 0x9999, false));
@@ -2389,9 +2533,9 @@ mod hide_robustness_tests {
             assert!(!g.clear_stale_menu && g.blocks_hide, "at {t} ms: pill={over_pill} menu={over_menu}");
             t += 65;
         }
-        // Another app really taking the front still closes it.
+        // Another app really taking the front still closes it, once the pointer is off the menu.
         let changed = foreground_changed_since_open(true, &mut at_open, 0x9999, false);
-        let g = dock_guard_at(DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: true, ..Default::default() }, &mut since, &mut s_since, ms(t));
+        let g = dock_guard_at(DockGuardInput { menu_open: true, foreground_other_app: true, foreground_changed: changed, cursor_over_dock_window: false, ..Default::default() }, &mut since, &mut s_since, ms(t));
         assert!(changed && g.clear_stale_menu);
     }
 

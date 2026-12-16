@@ -30,7 +30,9 @@ const base = {
       { id: "downloads", name: "Downloads", path: "C:\\Users\\u\\Downloads", theme: "accent", viewMode: "grid" },
       { id: "desktop", name: "Desktop", path: "C:\\Users\\u\\Desktop", theme: "obsidian", viewMode: "grid" },
     ] },
-  topBar: { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false, showMediaControls: true },
+  // The search pill is off by default (topBar.showSearch); the screenshots show it on, so every
+  // golden keeps checking its fit. tools/robust/fidelity.mjs checks a bar without it too.
+  topBar: { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false, showMediaControls: true, showSearch: true },
   func: { hideNativeTaskbar: true, runOnStartup: true, paletteHotkey: "Alt+Space", widgetsHotkey: "Alt+W", gamingPause: true, middleClickNewInstance: true, injectedHook: false, trayHost: false, tilingHotkeys: false, clipboardHistory: false, targetMonitor: "primary" },
   windowControls: { enabled: true, style: "traffic-classic", order: "green-yellow-red", position: "top-right", frameBorderEnabled: true, frameStyle: "obsidian-hairline", excludedProcesses: [] },
   iconStyle: { theme: "obsidian-squircle", shape: "squircle" },
@@ -471,6 +473,7 @@ const handlers: Record<string, (a: any) => any> = {
 // ?dashdata=1 a little clearly-invented local data for its lanes (Messages, Feeds, Shelf and
 // today's calendar), so the parity scenes show filled lanes. Without it the lanes stay empty.
 handlers.dashboard_available = () => !!(config as any).magicWaves?.dashboard;
+handlers.foreground_is_lens = () => false;
 handlers.open_dashboard = () => null;
 handlers.toggle_dashboard = () => true;
 handlers.dashboard_hide = () => null;
@@ -621,10 +624,10 @@ if (params.get("music") === "1") {
     .map((text, i) => ({ startMs: 48_000 + i * 6_500, text }));
   Object.assign(handlers, {
     music_config_get: () => ({
-      enabled: true, priority: ["spotify"], deny: [], allowOnly: [], miniPlayer: "dock", themeFollows: false, themeIntensity: 0.6, restoreDelayS: 20, lyrics: true, lyricsLrclib: true,
+      enabled: true, priority: ["spotify"], deny: [], allowOnly: [], miniPlayer: params.get("musicMini") || "dock", themeFollows: false, themeIntensity: 0.6, restoreDelayS: 20, lyrics: true, lyricsLrclib: true,
       lyricsFolder: null, lyricsOffsetMs: 0, desktopLyrics: false, windowStyle: "expanded", dither: true, sceneReactive: false, history: true, lastfm: false, soundGlow: true, levelMeter: true,
       artTint: true, immersiveIdleS: 3, immersiveGlow: false, immersiveLyrics: true, lyricsTranslate: false, lyricsTranslateTo: "", lyricsView: "original", discord: false, discordAppId: "",
-      discordPrivate: false, discordShowProgress: true, setupDone: true, catalog: false, lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true,
+      discordPrivate: false, discordShowProgress: true, setupDone: true, catalog: false, lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true, liveVisual: true,
     }),
     music_now: () => now,
     music_lyrics: () => ({ found: true, synced: true, instrumental: false, lines, source: "lrclib", sourceUrl: null, note: null }),

@@ -112,7 +112,7 @@ import { MiniPlayer } from "../music/MiniPlayer";
 ```
 The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces:
 
-- **At rest**: artwork, the scrolling title, small visualizer bars that move with the sound (`music_glow_level`, polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom.
+- **At rest**: artwork, the title (a long one scrolls round on Full, through once per song on Balanced and Light), small visualizer bars that move with the sound (`music_glow_level`, polled about every 120 ms only while playing, visible and motion allowed; by Performance tier, `src/music/motion.ts`: on every display on Full, on the main display's Dock or Top Bar only on Balanced, held still on Light), the app it plays in, play/pause and next, with the progress along the bottom.
 - **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide.
 - **Hidden**: Hide folds the pill to one small note key in the same spot (`miniPrefs.folded`). It stays folded across songs, restarts and every Lens window until you click the note, pick Show the music player in the Dock's right-click menu, or press Show it (or pick a place) in Settings › Music. Before 0.7 Hide lasted only until the next song and left nothing to click in the meantime.
 - **Settings** (the gear): Move to the Top Bar or to the Dock (`music.setConfig({ miniPlayer })`), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music).

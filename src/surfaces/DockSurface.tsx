@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState, useLayoutEffect } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import "../dock/islands/islands.css";
 import { screenPoint } from "../ui/screenPoint";
 import "../dock/finishes.css";
@@ -54,7 +54,8 @@ import { menuIconSize, pickMenuIconSize } from "../dock/advanced";
 import { DockAppItem } from "../dock/DockAppItem";
 import { DockFindChip } from "../dock/DockFindChip";
 import { DockNotice } from "../dock/DockNotice";
-import { hidingDockClosesSettings, isMainDock, MAIN_DOCK_LABEL, settingsHostedBy } from "../dock/settingsOwner";
+import { splitShift } from "../dock/splitRoom";
+import { hidingDockClosesSettings, isMainDock, MAIN_DOCK_LABEL, reconcileSettingsOpen, settingsHostedBy } from "../dock/settingsOwner";
 import { DockContextMenu } from "../dock/DockContextMenu";
 import { DockHoverCard, type DockCardMode } from "../dock/DockHoverCard";
 import { AIM_WINDOW_MS, HOVER_CLOSE_MS, activationTarget, aimingAtCard, hoverOpenDelay, type PointerSample } from "../dock/hoverIntent";
@@ -128,8 +129,10 @@ export const DockSurface: React.FC = () => {
   const [askCtx, setAskCtx] = useState<AiContext | undefined>(undefined);
   // Day/night theme schedule runs from the main Dock only, so exactly one window applies it.
   useThemeSchedule(config, updateConfig, mainDock);
-  const runningWindows = useRunningWindows(900);
-  // Lens Browser is a Lens window, so it never shows in runningWindows: its pin asks the browser.
+  // Lens's own app windows (Lens Browser, Lens Apps...) are in the list pages show, but not the
+  // Dock's: Lens Browser's pin asks the browser itself, and the rest have no Dock icon of their own.
+  const allWindows = useRunningWindows(900);
+  const runningWindows = useMemo(() => (allWindows.some((w) => w.lens) ? allWindows.filter((w) => !w.lens) : allWindows), [allWindows]);
   const browserOpen = useBrowserOpen();
   // Apps asking for attention (taskbar flash): urgent colour, one bounce, highlight until activated.
   const attention = useAttention(runningWindows);
@@ -182,6 +185,8 @@ export const DockSurface: React.FC = () => {
   settingsOpenRef.current = settingsHere;
   const settingsOpenRawRef = useRef(false);
   settingsOpenRawRef.current = settingsOpen;
+  // When a press here last asked Settings to open; cleared once Lens says it opened or closed.
+  const settingsAskedAtRef = useRef<number | null>(null);
   const settingsHostRef = useRef(MAIN_DOCK_LABEL);
   settingsHostRef.current = settingsHost;
   const [launchingId, setLaunchingId] = useState<string | null>(null);
@@ -229,6 +234,8 @@ export const DockSurface: React.FC = () => {
   // the panel with the search field rises straight out of the Dock's edge, centred on it.
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchOpenedAtRef = useRef<number>(0);
+  /** When Alt+Space last opened or closed this Dock's search (lens://dock-search-key). */
+  const searchKeyAtRef = useRef<number>(-Infinity);
   const dockSearchOpenRef = useRef<boolean>(false);
   // The ref is the one owner of "search is open" (set by open/close themselves), so a press in the
   // same frame as a previous one sees the latest intent; React state follows it.
@@ -593,7 +600,8 @@ export const DockSurface: React.FC = () => {
       if (!e.payload) {
         setHoverCard(null);
         closeMenu();
-        closeInDockLauncher();
+        // Alt+Space on a hidden Dock: a "still hidden" sent just before the key isn't a close.
+        if (performance.now() - searchKeyAtRef.current > 1000) closeInDockLauncher();
         // Settings belongs to the Dock it was opened from: another Dock's hide (or the watcher's
         // ~2 s re-send of "still hidden") must never close it (src/dock/settingsOwner.ts).
         if (hidingDockClosesSettings(me.label, settingsHostRef.current, shownBefore, e.payload, settingsOpenRef.current, settingsDockedRef.current)) {
@@ -609,6 +617,7 @@ export const DockSurface: React.FC = () => {
       }
     });
     const unlistenSettings = listen<boolean>("lens://settings-open", (e) => {
+      settingsAskedAtRef.current = null;
       setSettingsOpen(e.payload);
       if (e.payload) {
         closeInDockLauncher();
@@ -674,7 +683,10 @@ export const DockSurface: React.FC = () => {
       if (document.hidden) return;
       invoke<boolean>("is_surface_visible_cmd", { label: "settings" })
         .then((vis) => {
-          if (typeof vis === "boolean" && vis !== settingsOpenRawRef.current) setSettingsOpen(vis);
+          if (typeof vis !== "boolean") return;
+          const asked = settingsAskedAtRef.current;
+          const next = reconcileSettingsOpen(vis, settingsOpenRawRef.current, asked === null ? Infinity : performance.now() - asked);
+          if (next !== null) setSettingsOpen(next);
         })
         .catch(quiet);
     }, 3000);
@@ -723,6 +735,21 @@ export const DockSurface: React.FC = () => {
     };
   }, [hoverCard, ctxMenu, dockSearchOpen, dockSearchClosing]);
 
+  // Alt+Space with no search pill on the Top Bar opens this Dock's search, and closes it again
+  // (commands/surfaces.rs search_key). The latest open and close, not the first render's.
+  const searchKeyRef = useRef<() => void>(() => {});
+  searchKeyRef.current = () => {
+    searchKeyAtRef.current = performance.now();
+    if (dockSearchOpenRef.current) closeInDockLauncher();
+    else openInDockLauncher();
+  };
+  useEffect(() => {
+    const unlisten = getCurrentWindow().listen("lens://dock-search-key", () => searchKeyRef.current());
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
   // Alt+1..9 (registered by the backend when enabled) activates the Nth dock app.
   useEffect(() => {
     const unlisten = getCurrentWindow().listen<number>("lens://dock-activate-index", (e) =>
@@ -757,10 +784,12 @@ export const DockSurface: React.FC = () => {
   }, [config?.dock.pinnedApps]);
 
   // Same ranking as the Launcher and Command Palette (src/search). Must run before the early return.
+  // Search lists every open window, Lens Browser included (0.7.3 clean-PC check: its Running
+  // tab said 0 with Lens Browser open); only the Dock's own icons leave Lens's windows out.
   const dockSearch = useUnifiedSearch(dockSearchOpen ? dockSearchQuery : "", {
     surface: "dock",
     onDone: () => closeInDockLauncher(),
-    windows: runningWindows,
+    windows: allWindows,
     config,
     updateConfig,
     limit: 40,
@@ -768,6 +797,46 @@ export const DockSurface: React.FC = () => {
 
   // Pin / unpin / reorder / open / close glide instead of jumping (src/dock/reflow.ts).
   const reflow = useDockReflow();
+  // Split: the main pill steps left to clear the system pill (src/dock/splitRoom.ts).
+  const [splitTight, setSplitTight] = useState(false);
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    const sys = splitPillRef.current;
+    if (!pill) return;
+    const pos = (config?.dock as { position?: string } | undefined)?.position;
+    if (!sys || pos === "left" || pos === "right") {
+      pill.style.removeProperty("left");
+      setSplitTight(false);
+      return;
+    }
+    let frame = 0;
+    const fit = () => {
+      frame = 0;
+      // Measured from where the pill sits without the shift, so the move never feeds itself.
+      const was = pill.style.left;
+      pill.style.removeProperty("left");
+      const m = pill.getBoundingClientRect();
+      const r = sys.getBoundingClientRect();
+      const { shift, tight } = splitShift({ left: m.left, right: m.right }, { left: r.left, right: r.right });
+      const next = shift ? `${-shift}px` : "";
+      if (next) pill.style.left = next;
+      else if (was) pill.style.removeProperty("left");
+      setSplitTight((cur) => (cur === tight ? cur : tight));
+    };
+    const ask = () => {
+      if (!frame) frame = requestAnimationFrame(fit);
+    };
+    const ro = new ResizeObserver(ask);
+    ro.observe(pill);
+    ro.observe(sys);
+    window.addEventListener("resize", ask);
+    fit();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      ro.disconnect();
+      window.removeEventListener("resize", ask);
+    };
+  }, [config?.dock?.style, (config?.dock as { position?: string } | undefined)?.position, config?.dock?.iconSize, !!config]);
   if (!config) return null;
 
   const pinnedApps = dragPinOrder
@@ -1045,7 +1114,7 @@ export const DockSurface: React.FC = () => {
 
   // What the search panel lists (src/dock/searchItems.ts); typed queries rank like the Launcher.
   const searchSources = {
-    windows: runningWindows,
+    windows: allWindows,
     home: homeData,
     installedApps,
     focus: (hwnd: number) => {
@@ -1069,7 +1138,7 @@ export const DockSurface: React.FC = () => {
   return (
     <div
       data-guide-id="dock"
-      className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${finishClassesWith(config.dock?.finish, dockColourOf(config))} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
+      className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} ${splitTight ? "is-split-tight" : ""} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${finishClassesWith(config.dock?.finish, dockColourOf(config))} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
       style={{
         ...barColourVars(dockColourOf(config)),
         ["--dock-effective-icon-size" as string]: `${
@@ -1526,6 +1595,7 @@ export const DockSurface: React.FC = () => {
                 invoke("toggle_settings_docked").catch(dockFail("open Settings"));
               } else {
                 setSettingsOpen(true);
+                settingsAskedAtRef.current = performance.now();
                 setSettingsHost(myLabel);
                 setActiveSettingsTab("monitor");
                 void dockDo("open_dock_popout_tab_cmd", { tab: "monitor" }, "open System and tasks");
@@ -1554,6 +1624,7 @@ export const DockSurface: React.FC = () => {
                 invoke("toggle_settings_docked").catch(dockFail("open Settings"));
               } else {
                 setSettingsOpen(true);
+                settingsAskedAtRef.current = performance.now();
                 setSettingsHost(myLabel);
                 // The gear always opens on Quick settings, never on the page used last.
                 setActiveSettingsTab("quick");

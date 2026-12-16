@@ -695,6 +695,8 @@ export const favicons = () => invoke<Record<string, string>>("browser_favicons")
 export const faviconsClear = () => invoke<void>("browser_favicons_clear");
 export interface SentRequest { purpose: "filter_list" | "favicon" | "search_suggest"; host: string; atMs: number; ok: boolean }
 export const sentRequests = () => invoke<SentRequest[]>("browser_sent");
+/** The colour the frame painted, so the next window opens in it (browser/boot_paint.rs). */
+export const reportPaint = (page: string, tone: "light" | "dark") => invoke<void>("browser_paint", { page, tone });
 export const linkRuleAdd = (when: LinkRule["when"], value: string, space: string) => invoke<BrowserView>("browser_link_rule_add", { when, value, space });
 export const linkRuleRemove = (id: string) => invoke<BrowserView>("browser_link_rule_remove", { id });
 

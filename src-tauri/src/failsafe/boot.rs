@@ -78,8 +78,23 @@ pub fn read(dir: &Path) -> Record {
 fn write(dir: &Path, record: &Record) {
     let _ = std::fs::create_dir_all(dir);
     if let Ok(json) = serde_json::to_string(record) {
-        let _ = std::fs::write(dir.join(FILE), json);
+        let _ = write_whole(&dir.join(FILE), json.as_bytes());
     }
+}
+
+/// Written beside the record, flushed to the disk, then swapped in: a power cut mid-write leaves
+/// the last whole record, never an empty file (the 0.7.3 clean-PC check found a 0-byte one).
+fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension("json.tmp");
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(bytes)?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e
+    })
 }
 
 pub fn now_ms() -> u64 {
@@ -258,6 +273,19 @@ mod tests {
         mark_ok(&dir);
         request_safe_next(&dir, true);
         assert!(matches!(begin(&dir, t + 4_000, true), BootMode::Safe { .. }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_record_is_swapped_in_whole_and_an_empty_one_reads_as_new() {
+        let dir = std::env::temp_dir().join(format!("lens-boot-whole-{}-{}", std::process::id(), now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // What a power cut left on the clean-PC VM: an empty file. It reads as a clean history.
+        std::fs::write(dir.join(FILE), b"").unwrap();
+        assert_eq!(read(&dir).starts.len(), 0);
+        assert_eq!(begin(&dir, 5_000, true), BootMode::Normal);
+        assert_eq!(read(&dir).starts.len(), 1);
+        assert!(!dir.join("boot-guard.json.tmp").exists(), "nothing left beside it");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

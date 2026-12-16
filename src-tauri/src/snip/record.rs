@@ -35,7 +35,9 @@ fn crf(quality: &str) -> &'static str {
 pub fn record_args(o: &RecordOptions, out: &str) -> Vec<String> {
     let r = even(&o.rect);
     let mut a: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into(), "-y".into()];
-    a.extend(["-f", "gdigrab", "-framerate"].iter().map(|s| s.to_string()));
+    // A deeper input queue keeps the screen and the microphone from dropping frames while the
+    // encoder catches up (ffmpeg warns "thread message queue blocking" without it).
+    a.extend(["-thread_queue_size", "1024", "-f", "gdigrab", "-framerate"].iter().map(|s| s.to_string()));
     a.push(o.fps.clamp(5, 60).to_string());
     a.extend(["-offset_x".into(), r.x.to_string(), "-offset_y".into(), r.y.to_string()]);
     a.extend(["-video_size".into(), format!("{}x{}", r.w, r.h)]);
@@ -43,12 +45,18 @@ pub fn record_args(o: &RecordOptions, out: &str) -> Vec<String> {
     a.extend(["-i".into(), "desktop".into()]);
     let has_mic = !o.mic.trim().is_empty();
     if has_mic {
-        a.extend(["-f".into(), "dshow".into(), "-i".into(), format!("audio={}", o.mic.trim())]);
+        // A small device buffer gets the voice going sooner (the default 500 ms buffer lost about
+        // a second at the start of a take).
+        a.extend(["-thread_queue_size", "1024", "-rtbufsize", "256M", "-audio_buffer_size", "50", "-f", "dshow", "-i"].iter().map(|s| s.to_string()));
+        a.push(format!("audio={}", o.mic.trim()));
     }
+    // "veryfast" measured best on a 1080p screen with a mic (CAMPTOP, Dec 14: ~25 fps, against
+    // 17-20 fps with "ultrafast").
     a.extend(["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-crf"].iter().map(|s| s.to_string()));
     a.push(crf(&o.quality).into());
     if has_mic {
-        a.extend(["-c:a", "aac", "-b:a", "128k"].iter().map(|s| s.to_string()));
+        // aresample stretches the audio to the video clock, so the voice stays in sync on long takes.
+        a.extend(["-af", "aresample=async=1000:first_pts=0", "-c:a", "aac", "-b:a", "128k"].iter().map(|s| s.to_string()));
     }
     a.extend(["-movflags".into(), "+faststart".into(), out.into()]);
     a
@@ -94,6 +102,42 @@ pub fn gif_args(input: &str, fps: u32, max_width: u32, out: &str) -> Vec<String>
         "0".into(),
         out.into(),
     ]
+}
+
+/// The microphone a recording uses: none when sound is off, the one chosen in settings when it is
+/// still plugged in, otherwise the first one Windows lists (its default is usually first).
+pub fn pick_mic(audio: bool, chosen: &str, available: &[String]) -> Option<String> {
+    if !audio {
+        return None;
+    }
+    let chosen = chosen.trim();
+    if !chosen.is_empty() && available.iter().any(|m| m == chosen) {
+        return Some(chosen.to_string());
+    }
+    available.first().cloned()
+}
+
+/// The line ffmpeg wrote that says what went wrong, for a short message: the last one, unless that
+/// is only ffmpeg's general "Error opening input…" summary, when the line naming the cause wins.
+pub fn last_error_line(stderr: &str) -> Option<String> {
+    // "[dshow @ 000001] Could not run graph" -> "Could not run graph"
+    let strip = |l: &str| -> String {
+        let l = l.trim();
+        match (l.starts_with('['), l.find("] ")) {
+            (true, Some(i)) => l[i + 2..].trim().to_string(),
+            _ => l.to_string(),
+        }
+    };
+    let lines: Vec<String> = stderr.lines().map(strip).filter(|l| !l.is_empty()).collect();
+    let general = |l: &&String| l.starts_with("Error opening input") || l.starts_with("Error opening output");
+    // dshow names a missing device twice ("…of type audio", then "…of type video"): the first
+    // "Could not" line is the one about what was asked for.
+    let pick = lines
+        .iter()
+        .find(|l| l.starts_with("Could not"))
+        .or_else(|| lines.iter().rev().find(|l| !general(l)))
+        .or_else(|| lines.last())?;
+    Some(pick.chars().take(160).collect())
 }
 
 /// Parses `ffmpeg -list_devices true -f dshow -i dummy` output into audio device names.
@@ -148,6 +192,36 @@ mod tests {
         assert!(a.contains(&"aac".to_string()));
         assert!(a.contains(&"60".to_string()));
         assert!(a.contains(&"18".to_string()));
+    }
+
+    #[test]
+    fn mic_inputs_get_a_deep_queue_and_resample() {
+        let o = RecordOptions { rect: Rect::new(0, 0, 100, 100), fps: 30, quality: "balanced".into(), mic: "Mic".into(), draw_cursor: true };
+        let s = record_args(&o, "x.mp4").join(" ");
+        assert!(s.contains("-thread_queue_size 1024 -f gdigrab"));
+        assert!(s.contains("-thread_queue_size 1024 -rtbufsize 256M -audio_buffer_size 50 -f dshow -i audio=Mic"));
+        assert!(s.contains("-af aresample=async=1000:first_pts=0 -c:a aac"));
+        assert!(s.contains("-draw_mouse 1"));
+        assert!(s.contains("-preset veryfast"));
+    }
+
+    #[test]
+    fn picks_a_mic() {
+        let list = vec!["Headset (Jabra)".to_string(), "Microphone (USB)".to_string()];
+        assert_eq!(pick_mic(false, "Microphone (USB)", &list), None, "sound off");
+        assert_eq!(pick_mic(true, "Microphone (USB)", &list).as_deref(), Some("Microphone (USB)"));
+        assert_eq!(pick_mic(true, "", &list).as_deref(), Some("Headset (Jabra)"), "default = first listed");
+        assert_eq!(pick_mic(true, "Unplugged", &list).as_deref(), Some("Headset (Jabra)"), "a missing mic falls back");
+        assert_eq!(pick_mic(true, "", &[]), None);
+    }
+
+    #[test]
+    fn error_lines_are_short() {
+        let e = "Input #0, gdigrab\n[dshow @ 0000020] Could not run graph (sometimes caused by a device already in use)\n\n";
+        assert_eq!(last_error_line(e).as_deref(), Some("Could not run graph (sometimes caused by a device already in use)"));
+        assert_eq!(last_error_line("  \n"), None);
+        let bad_mic = "[dshow @ 01] Could not find audio only device with name [No Such Mic] among source devices of type audio.\n[dshow @ 01] Could not find audio only device with name [No Such Mic] among source devices of type video.\n[in#1 @ 02] Error opening input: I/O error\nError opening input file audio=No Such Mic.\nError opening input files: I/O error\n";
+        assert_eq!(last_error_line(bad_mic).as_deref(), Some("Could not find audio only device with name [No Such Mic] among source devices of type audio."));
     }
 
     #[test]

@@ -7,7 +7,8 @@ import React from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowDownUp, Copy, Disc3, Ellipsis, Heart, Music2, Pin as PinIcon, PinOff, Play, Plus, Search, Sparkles, SquareArrowOutUpRight, Tag, UserRound, X } from "lucide-react";
 import { formatTime, initials, splitArtists } from "./model";
-import { libraryAlbums, libraryArtists, mainArtist, mostPlayed, pinId, type LibAlbum, type LibArtist, type LibSong, type Pin } from "./library";
+import { greeting, homeTiles, libraryAlbums, libraryArtists, mainArtist, mostPlayed, pickedForYou, pinId, rediscover, type HomeTile, type LibAlbum, type LibArtist, type LibSong, type Pin } from "./library";
+import { PlCover } from "./PlaylistViews";
 import { openPlace, openTarget, type PlStore } from "./playlists";
 import { music } from "./api";
 import { oops } from "../ui/oops";
@@ -20,6 +21,8 @@ export type LibraryView = "home" | "songs" | "albums" | "artists";
 export interface LibNav {
   artist: (name: string) => void;
   album: (album: string, artist: string) => void;
+  /** Home's Liked songs tile. */
+  liked?: () => void;
 }
 
 /** What library pages need for playlists and the playing mark: the store, opening a playlist, the
@@ -175,18 +178,94 @@ const ArtistCards: React.FC<{ artists: LibArtist[]; nav: LibNav; row?: boolean }
 
 const Empty: React.FC = () => <div className="lm-q-empty lm-lib-empty">Songs you play on this PC show up here: any player, as long as Lens Music is on.</div>;
 
+/** One quick tile at the top of Home: a small cover and a name, the playing bars when it plays. */
+const QuickTile: React.FC<{ t: HomeTile; albums: LibAlbum[]; artists: LibArtist[]; likes: LikedSong[]; nav: LibNav; ctx?: ListCtx }> = ({ t, albums, artists, likes, nav, ctx }) => {
+  const playing = ctx?.playing ?? null;
+  let name = "", art: React.ReactNode = null, live = false, go: (() => void) | undefined;
+  if (t.kind === "liked") {
+    name = "Liked songs";
+    art = <span className="lm-home-tile-art lm-home-liked" aria-hidden><Heart size={18} fill="currentColor" /></span>;
+    live = !!playing && isLiked(likes, playing.title, playing.artist);
+    go = nav.liked;
+  } else if (t.kind === "playlist") {
+    const pl = ctx?.store.playlists.find((x) => x.id === t.id);
+    if (!pl) return null;
+    name = pl.name;
+    art = <PlCover p={pl} className="lm-home-tile-art" />;
+    live = pl.songs.some((x) => isPlaying(ctx, x.title, x.artist));
+    go = () => ctx?.onPlaylist(pl.id);
+  } else if (t.kind === "album") {
+    const a = albums.find((x) => same(x.album, t.album) && same(mainArtist(x.artist), mainArtist(t.artist)));
+    name = t.album;
+    art = <Art src={a?.art ?? null} className="lm-home-tile-art" />;
+    live = !!a && a.songs.some((x) => isPlaying(ctx, x.title, x.artist));
+    go = () => nav.album(t.album, t.artist);
+  } else {
+    const a = artists.find((x) => same(x.name, t.name));
+    name = t.name;
+    art = <Art src={a?.art ?? null} className="lm-home-tile-art" round />;
+    live = !!playing && splitArtists(playing.artist).some((x) => same(x, t.name));
+    go = () => nav.artist(t.name);
+  }
+  return (
+    <button type="button" data-weight="light" className={`lm-home-tile${live ? " is-now" : ""}`} onClick={go} disabled={!go}>
+      {art}
+      <span className="lm-home-tile-name">{name}</span>
+      {live && <Bars />}
+    </button>
+  );
+};
+
+/** Home (12-12, ORION: "improved home menu too whatever you suggest"): quick tiles, one album
+ *  picked for you, then rows. Only from this PC's listening. docs/plans/lens-music-live.md §3. */
+const HomeBody: React.FC<{ songs: LibSong[]; albums: LibAlbum[]; artists: LibArtist[]; likes: LikedSong[]; pins: Pin[]; nav: LibNav; ctx?: ListCtx }> = ({ songs, albums, artists, likes, pins, nav, ctx }) => {
+  const tiles = homeTiles({ liked: nav.liked ? likes.length : 0, pins, playlists: ctx?.store.playlists ?? [], albums });
+  const pick = pickedForYou(albums);
+  const again = albums.filter((a) => a !== pick).slice(0, 8);
+  const back = rediscover(albums).filter((a) => a !== pick);
+  const pickLive = !!pick && pick.songs.some((x) => isPlaying(ctx, x.title, x.artist));
+  return (
+    <>
+      {tiles.length > 0 && (
+        <div className="lm-home-tiles" role="list" aria-label="Quick picks">
+          {tiles.map((t) => <span key={t.key} role="listitem" className="lm-home-tile-li"><QuickTile t={t} albums={albums} artists={artists} likes={likes} nav={nav} ctx={ctx} /></span>)}
+        </div>
+      )}
+      {pick && (
+        <>
+          <h3 className="lm-lib-section">Picked for you</h3>
+          <button type="button" data-weight="light" className={`lm-home-pick${pickLive ? " is-now" : ""}`} onClick={() => nav.album(pick.album, pick.artist)}>
+            <Art src={pick.art} className="lm-home-pick-art" />
+            <span className="lm-home-pick-text">
+              <span className="lm-home-pick-kind">Album · {pick.artist}</span>
+              <span className="lm-home-pick-name">{pick.album}</span>
+              <span className="lm-home-pick-sub">{songsLabel(pick.songs.length)} you've played here{pick.songs[0] ? `, like "${pick.songs[0].title}"` : ""}</span>
+            </span>
+            {pickLive && <Bars />}
+          </button>
+        </>
+      )}
+      {again.length > 0 && <><h3 className="lm-lib-section">Listen again</h3><AlbumCards albums={again} nav={nav} row /></>}
+      {back.length > 0 && <><h3 className="lm-lib-section">Rediscover</h3><AlbumCards albums={back} nav={nav} row /></>}
+      {artists.length > 0 && <><h3 className="lm-lib-section">Your artists</h3><ArtistCards artists={mostPlayed(artists, 8)} nav={nav} row /></>}
+      <h3 className="lm-lib-section">Most played</h3>
+      <SongRows songs={mostPlayed(songs, 8)} nav={nav} likes={likes} meta="plays" ctx={ctx} />
+    </>
+  );
+};
+
 /** Home, Songs, Albums or Artists. */
-export const LibraryPage: React.FC<{ view: LibraryView; songs: LibSong[]; likes: LikedSong[]; nav: LibNav; ctx?: ListCtx }> = ({ view, songs, likes, nav, ctx }) => {
+export const LibraryPage: React.FC<{ view: LibraryView; songs: LibSong[]; likes: LikedSong[]; nav: LibNav; ctx?: ListCtx; pins?: Pin[] }> = ({ view, songs, likes, nav, ctx, pins = [] }) => {
   const [az, setAz] = React.useState(false);
   const [find, setFind] = React.useState("");
   const albums = libraryAlbums(songs);
   const artists = libraryArtists(songs);
   const sortKey = (s: { title?: string; album?: string; name?: string }) => (s.title ?? s.album ?? s.name ?? "");
   const sorted = <T extends { title?: string; album?: string; name?: string }>(l: T[]) => (az ? [...l].sort((x, y) => sortKey(x).localeCompare(sortKey(y))) : l);
-  const title = { home: "Home", songs: "Songs", albums: "Albums", artists: "Artists" }[view];
+  const title = { home: greeting(), songs: "Songs", albums: "Albums", artists: "Artists" }[view];
   const count = view === "songs" ? songsLabel(songs.length) : view === "albums" ? `${albums.length} ${albums.length === 1 ? "album" : "albums"}` : view === "artists" ? `${artists.length} ${artists.length === 1 ? "artist" : "artists"}` : "From the last 100 songs played on this PC";
   return (
-    <section className="lm-lib" aria-label={title}>
+    <section className={`lm-lib${view === "home" ? " lm-home" : ""}`} aria-label={view === "home" ? "Home" : title}>
       <header className="lm-lib-head">
         <h2 className="lm-lib-title">{title}</h2>
         <span className="lm-lib-count">{count}</span>
@@ -197,12 +276,7 @@ export const LibraryPage: React.FC<{ view: LibraryView; songs: LibSong[]; likes:
       </header>
       <div className="lm-lib-body">
         {songs.length === 0 ? <Empty /> : view === "home" ? (
-          <>
-            {albums.length > 0 && <><h3 className="lm-lib-section">Listen again</h3><AlbumCards albums={albums.slice(0, 8)} nav={nav} row /></>}
-            {artists.length > 0 && <><h3 className="lm-lib-section">Your artists</h3><ArtistCards artists={mostPlayed(artists, 8)} nav={nav} row /></>}
-            <h3 className="lm-lib-section">Most played</h3>
-            <SongRows songs={mostPlayed(songs, 8)} nav={nav} likes={likes} meta="plays" ctx={ctx} />
-          </>
+          <HomeBody songs={songs} albums={albums} artists={artists} likes={likes} pins={pins} nav={nav} ctx={ctx} />
         ) : view === "songs" ? (
           <>
             <ListTools find={find} onFind={setFind} what="your songs" sortLabel={az ? "Sort by most recent" : "Sort A to Z"} onSort={() => setAz(!az)} />

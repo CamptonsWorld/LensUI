@@ -263,6 +263,28 @@ export const BackupRestoreCard: React.FC = () => {
           </div>
         </div>
       )}
+      <div className="cc-row">
+        <div>
+          <div className="cc-label">Uninstall Lens completely</div>
+          <div className="cc-desc">
+            Closes Lens, gives Windows back and removes Lens with everything it saved. It asks first, and can keep a
+            backup of your settings in Documents. Also in the Start menu and beside lens-ui.exe.
+          </div>
+        </div>
+        <button
+          data-weight="medium"
+          type="button"
+          className="cc-btn-ghost"
+          disabled={busy}
+          onClick={() =>
+            invoke("uninstall_lens_completely_cmd").catch((e) =>
+              setStatus(`Couldn't start Uninstall Lens completely: ${String(e)}`)
+            )
+          }
+        >
+          Uninstall…
+        </button>
+      </div>
     </div>
   );
 };

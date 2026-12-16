@@ -121,7 +121,7 @@ pub fn resolve_tools(s: &TranscribeSettings) -> ToolStatus {
         .or_else(|| find_on_path(&["whisper-cli", "whisper-cpp", "whisper"]))
         .or_else(|| downloaded_whisper_bin());
     let model = existing(&s.model_path).or_else(|| first_model_in(&lens_dir().join("tools").join("whisper")));
-    let ffmpeg = existing(&s.ffmpeg_path).or_else(|| find_on_path(&["ffmpeg"]));
+    let ffmpeg = existing(&s.ffmpeg_path).or_else(|| find_on_path(&["ffmpeg"])).or_else(downloaded_ffmpeg);
     let ytdlp = existing(&s.ytdlp_path).or_else(|| find_on_path(&["yt-dlp"]));
     let mut notes = Vec::new();
     if whisper.is_none() {
@@ -167,6 +167,11 @@ fn downloaded_whisper_bin() -> Option<PathBuf> {
     find_file_named(&lens_dir().join("tools").join("whisper"), &["whisper-cli.exe", "main.exe"], 3)
 }
 
+/// The ffmpeg Lens downloaded for Snip recordings (the `ffmpeg` pinned download).
+fn downloaded_ffmpeg() -> Option<PathBuf> {
+    find_file_named(&lens_dir().join("tools").join("whisper").join(FFMPEG_ID), &["ffmpeg.exe"], 3)
+}
+
 fn find_file_named(dir: &Path, names: &[&str], depth: u32) -> Option<PathBuf> {
     let entries: Vec<PathBuf> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).collect();
     for name in names {
@@ -205,7 +210,10 @@ pub struct PinnedDownload {
 
 /// Maintainers: fill each sha256 from the release page / Hugging Face "SHA256" field, and bump
 /// the version together. See docs/TRANSCRIPTION.md "Pinning a new release".
-pub const PINNED: [PinnedDownload; 3] = [
+/// The pinned ffmpeg build (Snip recording, video transcription).
+pub const FFMPEG_ID: &str = "ffmpeg";
+
+pub const PINNED: [PinnedDownload; 4] = [
     PinnedDownload {
         id: "whisper-cpp",
         label: "whisper.cpp 1.7.6 for Windows (x64, CPU)",
@@ -236,7 +244,20 @@ pub const PINNED: [PinnedDownload; 3] = [
         is_zip: false,
         license: "MIT",
     },
+    PinnedDownload {
+        id: FFMPEG_ID,
+        label: "ffmpeg 8.0 for Windows (x64, essentials build by Gyan Doshi)",
+        url: "https://github.com/GyanD/codexffmpeg/releases/download/8.0/ffmpeg-8.0-essentials_build.zip",
+        approx_mb: FFMPEG_MB,
+        sha256: FFMPEG_SHA256,
+        file_name: "ffmpeg-8.0-essentials_build.zip",
+        is_zip: true,
+        license: "GPL-3.0",
+    },
 ];
+
+const FFMPEG_MB: u32 = 101;
+const FFMPEG_SHA256: &str = "647e467caf82b9fa200a562769b5ff4d736aaf725804ed2c64ea9752106fa569";
 
 pub fn is_pinned(d: &PinnedDownload) -> bool {
     d.sha256.len() == 64 && d.sha256.bytes().all(|b| b.is_ascii_hexdigit())
@@ -349,6 +370,10 @@ pub fn run_download(ids: &[String], confirmed: bool) -> Result<Vec<String>, Stri
             if !ok {
                 return Err(format!("Unpacking {} failed.", d.label));
             }
+            // The unpacked copy is what Lens uses; the zip only takes up room.
+            if d.approx_mb > 50 {
+                let _ = std::fs::remove_file(&final_path);
+            }
         }
         done.push(d.id.to_string());
     }
@@ -362,7 +387,7 @@ mod tests {
     #[test]
     fn placeholders_fail_closed() {
         let plan = download_plan(&[]);
-        assert_eq!(plan.items.len(), 3);
+        assert_eq!(plan.items.len(), 4);
         assert!(plan.verified, "every shipped download is pinned (0.6.0)");
         assert!(PINNED.iter().all(is_pinned));
         let placeholder = PinnedDownload { sha256: UNPINNED, ..PINNED[0].clone() };
@@ -375,7 +400,11 @@ mod tests {
     #[test]
     fn every_pinned_url_is_https_from_known_hosts() {
         for d in PINNED.iter() {
-            assert!(d.url.starts_with("https://github.com/ggml-org/") || d.url.starts_with("https://huggingface.co/ggerganov/"));
+            assert!(
+                d.url.starts_with("https://github.com/ggml-org/")
+                    || d.url.starts_with("https://huggingface.co/ggerganov/")
+                    || d.url.starts_with("https://github.com/GyanD/codexffmpeg/releases/download/")
+            );
             assert!(!d.file_name.contains(['/', '\\']));
         }
     }

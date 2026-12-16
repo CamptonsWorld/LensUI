@@ -84,7 +84,8 @@ async function runQuick(id: QuickId): Promise<void> {
       await snipStart();
       return;
     case "search":
-      await invoke("open_surface", { label: "palette" });
+      // Where Alt+Space goes: a search with a field to type in (the bare panel has none).
+      await invoke("open_search_cmd");
       return;
     case "command":
       await invoke("show_command_cmd", { payload: { layout: "full" } });

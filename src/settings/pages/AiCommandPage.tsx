@@ -47,7 +47,7 @@ export const AiCommandPage: React.FC<PageProps> = ({ section, config, updateConf
         <ConnectClaudeCard config={config} updateConfig={updateConfig} />
       </Section>
       <Section id="engine" title="AI engine" summary="Claude, OpenAI, Gemini, local models and more · privacy · keys" forceOpen={section === "engine"}>
-        <AiCard onTryIt={() => invoke("toggle_surface", { label: "palette" }).catch(oops("open Command"))} />
+        <AiCard onTryIt={() => invoke("show_command_cmd", { payload: { layout: "full" } }).catch(oops("open Command"))} />
       </Section>
     </SectionGroup>
     <SectionGroup id="everyday" title="Everyday">

@@ -106,8 +106,12 @@ pub struct SnipSettings {
     /// small | balanced | best
     #[serde(default = "d_quality")]
     pub record_quality: String,
-    /// Microphone during recordings (off by default). Empty = no mic.
+    /// The microphone to record from. Empty = the first one Windows lists (normally its default).
     pub record_mic: String,
+    /// Record your voice with the screen. On by default: a recording is mostly someone talking
+    /// over what they show.
+    #[serde(default = "d_true")]
+    pub record_audio: bool,
     #[serde(default = "d_true")]
     pub record_click_highlight: bool,
     #[serde(default = "d_true")]
@@ -146,6 +150,7 @@ impl Default for SnipSettings {
             record_format: d_format(),
             record_quality: d_quality(),
             record_mic: String::new(),
+            record_audio: true,
             record_click_highlight: true,
             history_enabled: true,
             history_days: 30,

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { screensBox, screenShows, spanHint } from "../wallpapers/ScreensPicker";
 import { spanBox } from "../surfaces/spanBox";
 import type { WallpaperFile, WallpaperScreen, WallpaperSettings } from "../surfaces/wallpaperTypes";
+import { pauseFor } from "../surfaces/wallpaperTypes";
 
 // Campton's kind of desk: one screen up-left at negative coordinates, the main one, and a 4K
 // screen at 175 % to the right (physical px, as Rust reports them).
@@ -62,5 +63,15 @@ describe("wallpaper on every screen", () => {
     expect(src).toContain('label === "wallpaper"');
     expect(src).toMatch(/if \(!isMain\) return;/);
     expect(src).toMatch(/if \(IDLE_MODE \|\| !isMain\) return;/);
+  });
+});
+
+describe("pause reasons", () => {
+  test("idle mode's window plays through the idle rest and stops for the rest", () => {
+    expect(pauseFor("idle", true)).toBeNull();
+    expect(pauseFor("idle", false)).toBe("idle");
+    expect(pauseFor("locked", true)).toBe("locked");
+    expect(pauseFor("covered", true)).toBe("covered");
+    expect(pauseFor(null, false)).toBeNull();
   });
 });

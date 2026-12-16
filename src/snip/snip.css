@@ -717,3 +717,9 @@
 /* No faded greys in the editor: secondary text stays readable (BEAUTY_STANDARDS). */
 .snip-studio { --lens-fg-secondary: color-mix(in srgb, var(--lens-fg) 84%, transparent); }
 .snip-palette .snip-color:not(.on) { border-color: var(--lens-border-strong, var(--lens-border)); }
+
+/* recording bar: microphone state and text that never pushes the buttons off */
+.snip-recmic { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--lens-fg-dim, inherit); font-weight: 500; }
+.snip-recmic.off { opacity: 0.75; }
+.snip-rec-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snip-recbar .snip-btn[disabled] { opacity: 0.55; cursor: default; }

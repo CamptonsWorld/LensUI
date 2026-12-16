@@ -60,7 +60,7 @@ export const FEATURES: readonly SetupFeature[] = [
     id: "command",
     guide: "command",
     label: "Lens Command",
-    desc: "Ctrl+Alt+Space opens one box for apps, files, sums, timers and slash commands like /notes.",
+    desc: "Ctrl+Alt+Space opens one box that does what you type: sums like 12*7, \"open spotify\", \"timer 5 minutes\", \"dark mode\", or / for commands like /notes. With Lens Magic on, it answers questions too.",
     tag: "recommended",
     where: "Settings › Lens Magic › Lens Command",
     since: "0.7.0",
@@ -80,7 +80,7 @@ export const FEATURES: readonly SetupFeature[] = [
     guide: "selectionbar",
     label: "Selection bar",
     desc: "Select text anywhere and a small bar offers Copy, Search, Ask Lens and your actions.",
-    tag: "optional",
+    tag: "recommended",
     where: "Settings › Lens Magic › Selection bar",
     since: "0.7.0",
   },
@@ -172,7 +172,9 @@ export const FEATURES: readonly SetupFeature[] = [
 export const GROUPS: readonly { tag: ChoiceTag; title: string; line: string }[] = [
   { tag: "recommended", title: "Recommended", line: "Ticked for you. Each stays inside Lens and is one switch to undo." },
   { tag: "optional", title: "Optional", line: "Off until you tick it." },
-  { tag: "windows", title: "Changes Windows", line: "Off until you tick it. Each says what it changes and how it comes back." },
+  // Not "off until you tick it": Hide the Windows taskbar is a Lens default and arrives ticked
+  // (setup/flow.ts ON_BY_DEFAULT; 0.7.3 clean-PC check).
+  { tag: "windows", title: "Changes Windows", line: "Each says what it changes and how it comes back. Untick any you don't want." },
   { tag: "own-setup", title: "Set up after this", line: "Each has a short setup of its own. Tick it and it opens when you finish, one at a time." },
 ];
 
@@ -337,7 +339,7 @@ export const LENS_MAP: readonly MapPlace[] = [
   { id: "orb", label: "The Lens orb", where: "Far left of the Top Bar", line: "Click for the Dashboard. Right-click for the Lens menu." },
   { id: "settings", label: "Settings", where: "The gear on the Dock or the Top Bar", line: "Everything Lens does, in one place, with search at the top." },
   { id: "guide", label: "The Guide", where: "The ? at the top of Settings", line: "Ask how to do anything. It shows you where, step by step." },
-  { id: "search", label: "Search and Palette", where: "The Top Bar, or Alt+Space", line: "Find apps, settings and files, do sums, run any Lens action." },
+  { id: "search", label: "Search and Palette", where: "Alt+Space, or the Dock's search key", line: "Find apps, settings and files, do sums, run any Lens action." },
   { id: "help", label: "Help & Feedback", where: "Settings › Help & Feedback, or /report", line: "Report a bug or share an idea in a sentence." },
   { id: "setup", label: "This setup", where: "Settings › Help & Feedback › Setup, or type setup", line: "Run it again any time. Each feature's own setup is on its page too." },
 ];

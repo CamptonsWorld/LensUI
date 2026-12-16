@@ -2,7 +2,7 @@
 // undo another window's change by saving its older copy of the settings.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { applyPatch, diffConfig, mergePatch } from "../hooks/configPatch";
+import { applyPatch, diffConfig, freshTop, mergePatch, rebaseEdit, undoEdit } from "../hooks/configPatch";
 
 const base = {
   dock: { autoHide: "never", iconSize: 48, pinnedApps: [{ id: "a" }, { id: "b" }] },
@@ -64,5 +64,31 @@ describe("the settings hook", () => {
     // The old listener returned early while a save was pending, then overwrote that change.
     expect(src).not.toMatch(/config-updated[\s\S]{0,200}if \(saveLatest\) return/);
     expect(src).toContain("withLocalChanges(");
+  });
+});
+
+describe("Undo", () => {
+  test("handing back the copy from before a change does nothing; undoEdit puts it back", () => {
+    // The window shows `before`, then the change (a layout pick) is saved and shown as `shown`.
+    const before = freshTop(base);
+    const after = { ...before, dock: { ...before.dock, autoHide: "smart" }, topBar: { enabled: false } };
+    const shown = freshTop(rebaseEdit(after, before, [before]));
+    const copies = [before, shown];
+    // The old Undo: `before` is a copy already shown, so it reads as "no change from it".
+    expect(rebaseEdit(before, shown, copies)).toEqual(shown);
+    // undoEdit: only what the change set goes back, as an edit of what is on screen now.
+    const undone = rebaseEdit(undoEdit(shown, before, after), shown, copies);
+    expect(undone.dock.autoHide).toBe("never");
+    expect(undone.topBar.enabled).toBe(true);
+    expect(undone).toEqual(before);
+  });
+
+  test("a change made after the layout survives its Undo", () => {
+    const before = freshTop(base);
+    const after = { ...before, topBar: { enabled: false } };
+    const later = { ...after, theme: { ...after.theme, preset: "midnight" } };
+    const undone = undoEdit(later, before, after);
+    expect(undone.topBar.enabled).toBe(true);
+    expect(undone.theme.preset).toBe("midnight");
   });
 });

@@ -22,6 +22,7 @@ import { installAutocorrect } from "./autocorrect/live";
 import { installAppMenu } from "./menu/appMenu";
 import { installCloudFeel } from "./presence/cloudFeel";
 import { toastBus } from "./ui/toastBus";
+import { BrowserBoot } from "./browser/BrowserBoot";
 
 // Each surface is its own window, so each window only downloads, parses and runs its own code.
 // (The Dock no longer carries the Control Center, and so on.)
@@ -150,6 +151,11 @@ const params = new URLSearchParams(window.location.search);
 installGlobalHandlers();
 const surfaceName = params.get("surface") || "dock";
 const Surface = surfaces[surfaceName] ?? surfaces.dock;
+// What a window shows while its own code loads. Most show nothing (they are hidden until ready, or
+// see-through); Lens Browser's window is on screen at once, so it shows its frame's shape in its
+// own colour and a loading bar instead of an empty white window (docs/plans/smooth-first-open.md).
+const BOOT_PLACEHOLDERS: Record<string, React.ReactNode> = { browser: <BrowserBoot /> };
+const bootPlaceholder = BOOT_PLACEHOLDERS[surfaceName] ?? null;
 // The feel (DESIGN.md §5): weighted presses for every control that declares a weight, and pop-outs
 // that grow from the control that opened them. A window that still draws its own presses (:active
 // rules) would list itself here and keep "own" press mode, so the two never stack (DESIGN.md §5.5,
@@ -207,7 +213,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     {/* One boundary for every surface: a crash shows "This part of Lens hit a problem · Reload"
         (nothing at all for overlays), is reported, reloads once, and stops after three in a row. */}
     <SurfaceBoundary surface={surfaceName}>
-      <Suspense fallback={null}>
+      <Suspense fallback={bootPlaceholder}>
         <Surface />
         <CrashProbe />
         {/* Inside the same Suspense, after the surface: see ReadySignal. */}

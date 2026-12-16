@@ -64,8 +64,12 @@ fn process_path(pid: u32) -> Option<String> {
     }
 }
 
-/// A window covering its whole monitor (and not the desktop/shell) — games, video, slideshows.
+/// A full-screen app (a game, video, a slideshow) on its monitor: it covers the whole monitor and
+/// is neither maximised nor titled (`selection_rules::covers_monitor_as_fullscreen`); never the
+/// desktop or shell. The other full-screen checks (input.rs, win_altdrag.rs) skip maximised
+/// windows the same way.
 pub fn is_fullscreen(hwnd: HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, IsZoomed, GWL_STYLE, WS_CAPTION};
     unsafe {
         if hwnd.0.is_null() || hwnd == GetDesktopWindow() || hwnd == GetShellWindow() {
             return false;
@@ -80,7 +84,9 @@ pub fn is_fullscreen(hwnd: HWND) -> bool {
             return false;
         }
         let m = info.rcMonitor;
-        r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        let captioned = style & WS_CAPTION.0 == WS_CAPTION.0;
+        super::selection_rules::covers_monitor_as_fullscreen((r.left, r.top, r.right, r.bottom), (m.left, m.top, m.right, m.bottom), IsZoomed(hwnd).as_bool(), captioned)
     }
 }
 
@@ -679,8 +685,12 @@ fn decide(input: bar::Input) -> Option<bar::Hide> {
     let mut guard = LIVE.get_or_init(Default::default).try_lock().ok()?;
     let live = guard.as_mut()?;
     if let bar::Input::Move { x, y } = input {
-        if live.rect.contains((x, y)) {
+        if bar::keeps_alive(live, (x, y)) {
             live.hover_ms = now_ms();
+        } else if !live.wandered {
+            // Moving on starts the auto-hide count from now, not from when the bar showed.
+            live.hover_ms = now_ms();
+            live.wandered = true;
         }
     }
     let hide = bar::hide_for(live, input)?;

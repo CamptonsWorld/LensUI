@@ -51,6 +51,16 @@ const t1 = await page.evaluate(() => globalThis.__lensBrowserView.state.tabs.fin
 check(t1.pinned && t1.life === "sleeping", "its × puts it back: still pinned, asleep");
 check(!["t1", "t2"].includes(await active()), "and moves on to a tab that isn't pinned");
 
+// 2b. The default row under the address: an open pinned tab's × sits at its right edge, like any tab's.
+await open("scene=frame&pinned=1");
+await page.click('.lb-strip [data-tab-id="t1"]');
+await page.waitForTimeout(300);
+const edge = await page.evaluate(() => {
+  const gap = (id) => { const t = document.querySelector(`.lb-strip [data-tab-id="${id}"]`); const x = t?.querySelector(".lb-tab-x"); if (!t || !x) return null; const a = t.getBoundingClientRect(), b = x.getBoundingClientRect(); return a.right - b.right; };
+  return { pinned: gap("t1"), plain: gap("t9") };
+});
+check(edge.pinned !== null && edge.plain !== null && Math.abs(edge.pinned - edge.plain) < 1, `an open pinned tab's × is in the normal spot (${edge.pinned?.toFixed(1)} px from the edge, others ${edge.plain?.toFixed(1)})`);
+
 // 3. Side tabs with pinned tabs in the pane: the open pin's tile has a × too.
 await open(`scene=frame&pinned=1&${look({ tabsLayout: "vertical", tabRow: false })}`);
 await page.click('.lb-side .lb-pinrow [data-tab-id="t1"]');

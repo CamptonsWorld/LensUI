@@ -115,6 +115,7 @@ src/browser/AgentPanel.tsx
 src/browser/AiPanel.tsx
 src/browser/ApprovalCard.tsx
 src/browser/BookmarksBar.tsx
+src/browser/BrowserBoot.tsx
 src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
 src/browser/FindBar.tsx
@@ -212,3 +213,4 @@ src/music/LibraryViews.tsx
 src/music/ResizeEdges.tsx
 src/music/PlaylistViews.tsx
 src/music/SearchBox.tsx
+src/music/LiveCover.tsx

@@ -575,6 +575,18 @@ pub fn apply_settings(root: &Path, s: &FxSettings) -> Result<(), String> {
     Ok(())
 }
 
+/// Click ripples for the length of a Lens Snip recording, without saving anything: `true` adds
+/// ripples to the saved effects, `false` goes back to exactly what is saved. Returns the settings
+/// now in use (for the overlay page).
+pub fn recording_ripples(root: &Path, on: bool) -> FxSettings {
+    let mut s = load_settings(root);
+    if on {
+        s.ripples = true;
+    }
+    platform::settings_changed(s.clone());
+    s
+}
+
 /// The overlay window's HWND, so the worker can make it click-through and keep it on the
 /// pointer's monitor. Call once after the "cursorfx" window is created.
 pub fn set_overlay_hwnd(hwnd: isize) {

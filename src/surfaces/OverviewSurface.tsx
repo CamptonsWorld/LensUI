@@ -25,10 +25,16 @@ import { escapeIsForWindow } from "./surfaceRules";
  */
 
 function appLabel(w: RunningWindow): string {
+  if (w.lens) return w.title.trim() || "Lens";
   const base = w.processName.replace(/\.exe$/i, "");
   return base.length > 0 ? base.charAt(0).toUpperCase() + base.slice(1) : "App";
 }
 
+
+/** Lens's own bars and panels: never listed. Lens's app windows (Lens Browser, Lens Music...)
+ *  carry `lens` and are listed like any app, each under its own name. */
+const lensSurface = (w: RunningWindow): boolean => !w.lens && /^lens-ui(\.exe)?$/i.test(w.processName);
+const groupKey = (w: RunningWindow): string => (w.lens ? `lens:${w.title}` : w.processName.toLowerCase());
 
 interface Group {
   key: string;
@@ -100,14 +106,15 @@ export const OverviewSurface: React.FC = () => {
     const map = new Map<string, Group>();
     for (const w of running) {
       const proc = w.processName.toLowerCase();
-      if (proc === "lens-ui.exe" || proc === "lens-ui") continue;
+      if (lensSurface(w)) continue;
       if (closeRequested.has(w.hwnd)) continue;
       if (wsActive && wsFilter !== null && wsOf(w.hwnd) !== wsFilter) continue;
       if (q && !w.title.toLowerCase().includes(q) && !proc.includes(q)) continue;
-      let g = map.get(proc);
+      const key = groupKey(w);
+      let g = map.get(key);
       if (!g) {
-        g = { key: proc, label: appLabel(w), icon: w.iconDataUrl ?? null, windows: [] };
-        map.set(proc, g);
+        g = { key, label: appLabel(w), icon: w.iconDataUrl ?? null, windows: [] };
+        map.set(key, g);
       }
       if (!g.icon && w.iconDataUrl) g.icon = w.iconDataUrl;
       g.windows.push(w);
@@ -128,10 +135,7 @@ export const OverviewSurface: React.FC = () => {
 
   /** Alt+Tab order: the window list as Windows reports it (front-most first), unfiltered. */
   const cycleOrder = useMemo(() => {
-    return running.filter((w) => {
-      const proc = w.processName.toLowerCase();
-      return proc !== "lens-ui.exe" && proc !== "lens-ui" && !closeRequested.has(w.hwnd);
-    });
+    return running.filter((w) => !lensSurface(w) && !closeRequested.has(w.hwnd));
   }, [running, closeRequested]);
   const cycleOrderRef = useRef<RunningWindow[]>(cycleOrder);
   cycleOrderRef.current = cycleOrder;

@@ -14,6 +14,7 @@ import { CurrentThemeHero } from "../../themeux/ThemeTab";
 import { DockBarColours } from "../../dock/DockBarColours";
 import { DockFinishPicker } from "../../dock/DockFinishPicker";
 import { DockStylePicker } from "../../dock/DockStylePicker";
+import { TopBarSimpleCard } from "../../topbar/TopBarCustomize";
 import { DEFAULT_AI_CONFIG } from "../../ai/contract";
 import { openConnectAi } from "../../lensmagic/ConnectAiHost";
 import { Segmented, Toggle } from "../../ui";
@@ -145,6 +146,9 @@ const Dock: React.FC<SimpleProps> = ({ config, accent, updateConfig }) => {
       </Card>
       <Card title="Material" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
+      </Card>
+      <Card title="Top Bar" desc="The bar along the top: a full-width strip, a floating pill, or off." wide>
+        <TopBarSimpleCard config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Colours" desc="The Dock and the Top Bar in a colour of their own, over any material." wide>
         <DockBarColours config={config} updateConfig={updateConfig} />
@@ -350,7 +354,7 @@ const Ai: React.FC<SimpleProps> = ({ config, updateConfig, onMore }) => {
         </button>
       </Card>
       <Card title="Voice" desc="Hold to talk, or say “Lens…”.">
-        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => void openSettingsAt("handsfree#voice"))}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("show_command_cmd", { payload: { layout: "full" } }).catch(() => void openSettingsAt("handsfree#voice"))}>
           Try the assistant ›
         </button>
         <button data-weight="light" type="button" className="ss-link" onClick={() => void openSettingsAt("handsfree#voice")}>

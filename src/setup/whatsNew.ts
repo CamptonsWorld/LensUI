@@ -15,6 +15,161 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    "version": "0.7.4",
+    "date": "2026-12-14",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Lens Snip can record"
+        ],
+        "details": [
+          "Record an area, a window or the whole screen for talk-over walkthroughs, with your voice on by default and a ripple where you click. Lens gets ffmpeg for you in one tap. When you stop, you can open…"
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Settings opens the first time you ask, on the page you asked for",
+          "Full-screen games stay put",
+          "Alt+drag is smoother",
+          "Lens Browser and Quick settings open cleanly"
+        ],
+        "details": [
+          "Pressing the gear (or the tray's Lens Control Center) while Settings was still loading could open and close it again, leave it on screen but see-through, or need about three presses. Every press…",
+          "A game in exclusive full screen that changes your screen's resolution (Rocket League at 1920x1080 on a 2560x1600 screen) no longer makes Lens rebuild its Docks and re-place its bars while the game…",
+          "Dragging a window onto a screen with other scaling keeps it under the pointer. Restoring a maximised window by dragging no longer stalls, which could switch Alt+drag off for a minute and let the…",
+          "Lens Browser no longer flashes white when it opens: it starts in the colour it last showed, with a placeholder until the page is ready. Quick settings opens straight on the tab you asked for…"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.7.3",
+    "date": "2026-12-12",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Uninstall Lens completely"
+        ],
+        "details": [
+          "One click in the Start menu (Lens folder), beside lens-ui.exe in the install folder, or in Settings › Back up & restore. Lens closes, Windows gets its taskbar, desktop icons and wallpaper back, and…"
+        ]
+      },
+      {
+        "title": "Changed",
+        "items": [
+          "Lens has one headline: the everything open-source desktop",
+          "More ways to set up the Top Bar (Settings › Dock & Bar › Top Bar, and a Top Bar card in Simple): take any part off…",
+          "The Top Bar's search pill is off at first, for a cleaner bar",
+          "Lens Music: a live cover and a new Home",
+          "Lens uses less memory: its pages share one engine",
+          "Performance: Auto, Light, Balanced or Full (Settings › Windows & Keys)",
+          "Moving wallpapers rest when nobody can see them: when windows cover the screen together (not only one maximised…",
+          "The Dock and Top Bar watcher wakes less while the pointer rests away from the screen edges",
+          "Lens's window buttons listen only for what they use",
+          "The music player moves where it counts"
+        ],
+        "details": [
+          "The installer's welcome panel, setup's welcome, About Lens, the credits reel, the winget listing and the app's metadata say it the same way, and About Lens and the app's homepage link to…",
+          "Quick settings stays, and \"Show all\" brings everything back); the clock as date and time or time only, in 12 or 24 hours, at the right or in the middle; the see-through ring around the pointer in…",
+          "Turn it on in Settings › Dock & Bar › Top Bar › Search. Alt+Space and the Dock's search key always search.",
+          "Now playing in the right column is a big cover that drifts slowly, with bars and a glow that move with your speakers' volume level (one number; no sound is recorded). It holds still when paused…",
+          "Lens's own windows (Dock, Top Bar, Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in Settings › Windows & Keys › \"Lens pages share one engine\"; Safe Mode…",
+          "Auto picks Light on PCs with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (a virtual machine, or Windows' basic display adapter). Light opens rarely used windows the…",
+          "A game controller left plugged in no longer keeps it moving. Idle mode's own scene keeps playing.",
+          "",
+          "They used to wake for every menu, click, scroll and focus change in every app; now only for windows opening, closing, moving and changing focus.",
+          "On Balanced its bars move on the main screen's Dock only (other screens' bars hold still), and a long song title scrolls through once, then rests. Light holds the bars still; Full moves everything…"
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Tidy desktop no longer turns the desktop black",
+          "Lens Apps has window buttons, and Esc closes it",
+          "Lens Browser opens in the middle of the screen, as big as the space between the Top Bar and the Dock allows, instead…",
+          "Setup's Lens Browser page is ready when you get to it",
+          "Lens Browser shows in your window lists",
+          "A PC with no Wi-Fi shows a network key",
+          "One Windows desktop isn't reported as an error",
+          "Alt+Space opens a search you can type in",
+          "Lens Command works with Lens Magic off",
+          "Closing Lens Studio stops it",
+          "Search finds Lens's own apps and Settings pages",
+          "New windows open below the Top Bar",
+          "Tuck away leaves no picture of your icons behind",
+          "A power cut can't empty Lens's start record",
+          "Setup says what it will change",
+          "Lens Music follows your theme's accent",
+          "The Dock's music player no longer covers your apps",
+          "Lens Music looks right on light themes",
+          "Settings no longer flashes and closes itself the first time you open it",
+          "The Dock, Top Bar and Settings no longer vanish and come back during short freezes",
+          "A Dock no longer slides away under the pointer right after it appears (another screen's Dock lost track of where it…",
+          "The Lens Music player no longer runs under the system pill in the Split Dock on smaller screens or with big icons…",
+          "New check: nothing in the Dock or Top Bar is clipped, squashed, cut off or overlapping, in every Dock style at every…",
+          "A game controller left plugged in no longer makes Lens re-install its keyboard hook every 6 seconds",
+          "Report a problem: Send works",
+          "Selection bar shows in maximised apps again",
+          "Selection bar is ticked in first-run setup (Recommended), so new installs have it on",
+          "Layout Undo works again",
+          "New users' Settings open in Simple, as setup promises, not in Advanced",
+          "First-run setup fills the whole screen, taskbar included",
+          "Hide the Windows taskbar is a choice in first-run setup",
+          "The Windows-style Dock's music player no longer covers the apps beside it",
+          "Lens Browser's tab count matches the list in the side panel",
+          "Uninstalling asks Lens to quit first",
+          "Installing a second Lens leaves the running one alone",
+          "Starting a second Lens says so",
+          "\"Delete the application data\" leaves nothing behind",
+          "Removing the .msi install gives Windows back"
+        ],
+        "details": [
+          "On Windows 11 24H2 the wallpaper is drawn through the same part of Windows that holds the desktop icons, and Lens hid all of it. Lens now hides only the icons, as Windows' own \"Show desktop icons\"…",
+          "After setup it opened over the Top Bar and the Dock with no way to close it. It now opens in the middle of the screen, clear of both, and so do Lens Cleaner and Lens Studio when they don't fit…",
+          "",
+          "On a slower PC it stood blank for about 5 seconds; it now starts loading on the page before.",
+          "The Top Bar's window view and Quick Settings showed no windows while it was open, and the Monitor's window list and the Dock's search left it out. They now list it, and Lens's other app windows…",
+          "On a wired desktop the Top Bar showed a Wi-Fi icon and Settings said Wi-Fi was \"On\"; it now says \"No adapter\".",
+          "A fresh PC has never made a second desktop, and the Desktop page said Windows' desktops \"could not be read\". It now says how to add one.",
+          "With the Top Bar's search off, it showed the results panel with no box to type in; it now opens the Dock's search, and a second press closes it. Lens Magic's Search button goes to the same place.",
+          "Typing went to the Ask box, which needs Lens Magic; it now starts in Do, so sums, \"open spotify\", \"timer 5 minutes\" and / commands work. A click away or one Esc closes it. A sum like 12*7 answers…",
+          "Backdrop Lab kept drawing after its window closed, up to 80% of a PC with no graphics driver, until Lens restarted. Closing it now closes the window, and it opens again in about a second. Closing…",
+          "\"music\" and \"snip\" found nothing of Lens's; Lens Music, Lens Snip, Lens Browser and the Settings pages now show up.",
+          "On a fresh PC, Notepad and other apps opened with their title bar under the bar, out of reach. Lens moves a new window just below it.",
+          "Hiding the desktop icons now repaints the desktop, so a still image of them no longer stays until something else redraws it.",
+          "The file Lens uses to notice failed starts is written whole or not at all.",
+          "\"Changes Windows\" no longer says everything there is off (Hide the Windows taskbar arrives ticked), and Search says where it is now: Alt+Space, or the Dock's search key.",
+          "It read every theme's accent as white, so its switches, chips and highlights never took the theme's colour; a theme or accent change now shows at once, without reopening Lens Music.",
+          "On a narrow Dock (a small screen, big icons or many apps) the player sat on top of the app icons. The Dock now measures itself and makes room: the player moves to the bar's empty side, then…",
+          "Its lines, chips and highlights were white, so they vanished on a light theme, and the cover's colours soaked the header until dark text was hard to read. They now follow the theme, and the cover…",
+          "Settings is built the first time you use it; a second press while it was being built showed it half-ready, then the first press closed it again, and the Dock's gear went out and on again. Presses…",
+          "Lens stepped its windows aside after 3 seconds without an answer from its main thread; most freezes on a real PC were 2.5 to 5.6 seconds while Lens was starting, so the Dock flashed every time. It…",
+          "",
+          "",
+          "It fails the build on the kind of crush the Dock's music player had in 0.7.1.",
+          "Some controllers report many times a second even lying still; Lens took that for a keyboard hook Windows had dropped. It now refreshes the hook once and waits for real typing.",
+          "Reports went to an address that never resolved, so Send failed with \"Couldn't reach the report service\"; they now go to the live relay.",
+          "Lens counted any maximised window (a browser, an editor) as a full-screen game and never offered the bar there; only true full-screen apps (games, video) are skipped now. It no longer fades on its…",
+          "untick it there or turn it off in Settings › Lens Magic › Selection bar.",
+          "Undo after picking a desktop layout puts the one before back.",
+          "",
+          "It sits above the Windows taskbar until you finish, so its Back and Next stay in view and nothing of Windows shows round it.",
+          "It shows on the Choose page, ticked; untick it to keep the taskbar. Change it later in Settings › Dock & Bar.",
+          "",
+          "",
+          "The uninstaller used to end Lens by force; now Lens quits by itself and is only ended if it doesn't.",
+          "Installing to another folder while Lens runs no longer brings the Windows taskbar back under it, and uninstalling that copy no longer ends the running Lens or undoes its changes.",
+          "Opening a Lens from another folder while one runs used to do nothing visible; it now asks to close the running Lens and start the new one.",
+          "It now also removes Lens's helper folder in Local AppData, its temporary files, the tools it downloaded and its registry key.",
+          "It used to leave the taskbar, Start with Windows and the right-click entries as Lens had them."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.2",
     "date": "2026-12-11",
     "sections": [

@@ -1325,11 +1325,14 @@
   display: contents;
 }
 
+/* Never narrower than what it holds (min-width: auto, not 0): squeezed, the player and tray spilled
+ * left over the centred apps, see-through, on a 1920 px Windows-style bar (0.7.2 real-PC check).
+ * At its full size the side column stops sharing evenly, so the apps move left to make room. */
 .dock-stage.is-bar .dock-bar-end.has-mini {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  min-width: auto;
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
@@ -1339,7 +1342,7 @@
 .dock-stage.is-bar .dock-bar-spacer.has-mini {
   display: flex;
   align-items: center;
-  min-width: 0;
+  min-width: auto;
   justify-self: start;
 }
 

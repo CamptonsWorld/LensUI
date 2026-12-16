@@ -10,6 +10,7 @@ import { loadUsage, onUsageLoaded, recordUsage } from "./usage";
 import type { CalcResult } from "./calc";
 import type * as Gen from "../types/generated";
 import { coreAppMatches, coreAppSearchItems } from "../coreapps/registry";
+import { lensFeatureItems } from "./lensFeatures";
 import { oops } from "../ui/oops";
 
 export type FileHit = Gen.FileHit;
@@ -131,6 +132,8 @@ function lensActions(cfg: LensConfig | null | undefined, update: UnifiedSearchOp
   ];
   // Lens core apps (Monitor, Timer, Calculator…), docs/CORE_APPS.md.
   out.push(...coreAppSearchItems());
+  // Lens's own apps (Lens Music, Lens Snip…) and Settings pages.
+  out.push(...lensFeatureItems());
   if (cfg && update) {
     for (const pack of allPacks()) {
       out.push({

@@ -140,6 +140,12 @@ jobs:
         if: always()
         run: node tools/robust/dock-layout.mjs
 
+      - name: UI fidelity, Dock and Top Bar (nothing clipped, squashed, cut or overlapping; every style × edge × size × music)
+        if: always()
+        # Geometry, not pixels (tools/robust/fidelity.mjs, docs/TESTING.md › Fidelity). A failing
+        # render is saved to tools/robust/out-fidelity/ and uploaded with the other screenshots.
+        run: node tools/robust/fidelity.mjs
+
       - name: Dock search and docked Settings never stay open
         if: always()
         run: node tools/robust/dock-dismiss.mjs
@@ -218,6 +224,7 @@ jobs:
             tools/soak/out/
             tools/a11y/out/
             tools/robust/out/theme-rig/
+            tools/robust/out-fidelity/
             tools/robust/out/dock-scenes/
             tools/visual/out/report.json
             tools/visual/out/diff/

@@ -7,6 +7,186 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-14
+
+A quick fix-up of 0.7.3.
+
+### Added
+- **Lens Snip can record.** Record an area, a window or the whole screen for talk-over
+  walkthroughs, with your voice on by default and a ripple where you click. Lens gets ffmpeg for
+  you in one tap. When you stop, you can open the video, show it in its folder or trim it.
+
+### Fixed
+- **Settings opens the first time you ask, on the page you asked for.** Pressing the gear (or the
+  tray's Lens Control Center) while Settings was still loading could open and close it again, leave
+  it on screen but see-through, or need about three presses. Every press now waits for Settings to
+  be ready and only the last one counts. A link to a page of Settings (Lens Music, search, updates)
+  that arrived while Settings was loading now opens that page instead of Quick settings. Same with
+  "Create rarely used windows on demand" on or off, and on Light, Balanced and Full.
+- **Full-screen games stay put.** A game in exclusive full screen that changes your screen's
+  resolution (Rocket League at 1920x1080 on a 2560x1600 screen) no longer makes Lens rebuild its
+  Docks and re-place its bars while the game runs. A Dock shown then took the front, so the game
+  minimised and came back on another screen. Lens now waits until the game leaves the front and
+  the screens hold still, never shows its bars over a game, and never moves a game's first window.
+- **Alt+drag is smoother.** Dragging a window onto a screen with other scaling keeps it under the
+  pointer. Restoring a maximised window by dragging no longer stalls, which could switch Alt+drag
+  off for a minute and let the click through. Letting go of Alt before the mouse button no longer
+  opens the app's menu, and holding still mid-drag no longer drops the window after 8 seconds.
+- **Lens Browser and Quick settings open cleanly.** Lens Browser no longer flashes white when it
+  opens: it starts in the colour it last showed, with a placeholder until the page is ready. Quick
+  settings opens straight on the tab you asked for, instead of showing the last one first.
+
+## [0.7.3] - 2026-12-12
+
+Faster and lighter: on a test PC with three screens, Lens's memory at rest went from about 880 MB to
+about 450 MB (Balanced) or 360 MB (Light). The installer is code-signed, so Windows' "Windows
+protected your PC" screen names the publisher; while Lens is new it may still show it the first
+time: choose **More info**, then **Run anyway**.
+
+### Added
+- **Uninstall Lens completely.** One click in the Start menu (Lens folder), beside lens-ui.exe in
+  the install folder, or in Settings › Back up & restore. Lens closes, Windows gets its taskbar,
+  desktop icons and wallpaper back, and Lens is removed with everything it saved, including
+  Lens Browser data and logs. It asks first and can keep a backup of your settings in Documents.
+
+### Changed
+- **Lens has one headline: the everything open-source desktop.** The installer's welcome panel,
+  setup's welcome, About Lens, the credits reel, the winget listing and the app's metadata say it
+  the same way, and About Lens and the app's homepage link to lensdesktop.com.
+- **More ways to set up the Top Bar** (Settings › Dock & Bar › Top Bar, and a Top Bar card in
+  Simple): take any part off the bar (Launcher, All windows, Desktops, Notifications, Keyboard,
+  Battery, Wi-Fi, Volume, Clock; Quick settings stays, and "Show all" brings everything back); the
+  clock as date and time or time only, in 12 or 24 hours, at the right or in the middle; the
+  see-through ring around the pointer in any size from 24 to 96 px, as clear as you like, with or
+  without its light edge; how close to the top edge the pointer must come to bring the bar back
+  (1 to 24 px), and how far below it you can go before it starts to hide; and a rim of its own.
+  Its keys grow with a taller bar.
+- **The Top Bar's search pill is off at first, for a cleaner bar.** Turn it on in Settings › Dock &
+  Bar › Top Bar › Search. Alt+Space and the Dock's search key always search.
+- **Lens Music: a live cover and a new Home.** Now playing in the right column is a big cover that
+  drifts slowly, with bars and a glow that move with your speakers' volume level (one number; no
+  sound is recorded). It holds still when paused, with reduced motion or on Light; turn it off in
+  Settings › Music › Live cover. Home greets you and opens with quick tiles (Liked songs, pins,
+  playlists, recent albums), one album picked for you and a Rediscover row. Shuffle, Repeat and the
+  window buttons sit higher, near the top edge.
+- **Lens uses less memory: its pages share one engine.** Lens's own windows (Dock, Top Bar,
+  Settings and the rest) now share one WebView2 renderer instead of one each. Turn it off in
+  Settings › Windows & Keys › "Lens pages share one engine"; Safe Mode turns it off too.
+- **Performance: Auto, Light, Balanced or Full** (Settings › Windows & Keys). Auto picks Light on
+  PCs with 8 GB of memory or less, 4 processor threads or fewer, or no graphics driver (a virtual
+  machine, or Windows' basic display adapter). Light opens rarely used windows
+  the first time you use them, closes hidden ones after 10 minutes, and runs a moving wallpaper at
+  15 frames a second at most.
+- **Moving wallpapers rest when nobody can see them:** when windows cover the screen together (not
+  only one maximised window), while the screen is locked, and after a while without keyboard or
+  mouse use (2 minutes on Light, 10 on Balanced, never on Full). A game controller left plugged in
+  no longer keeps it moving. Idle mode's own scene keeps playing.
+- **The Dock and Top Bar watcher wakes less** while the pointer rests away from the screen edges.
+- **Lens's window buttons listen only for what they use.** They used to wake for every menu, click,
+  scroll and focus change in every app; now only for windows opening, closing, moving and
+  changing focus.
+- **The music player moves where it counts.** On Balanced its bars move on the main screen's Dock
+  only (other screens' bars hold still), and a long song title scrolls through once, then rests.
+  Light holds the bars still; Full moves everything on every screen, as before.
+
+### Fixed
+- **Tidy desktop no longer turns the desktop black.** On Windows 11 24H2 the wallpaper is drawn
+  through the same part of Windows that holds the desktop icons, and Lens hid all of it. Lens now
+  hides only the icons, as Windows' own "Show desktop icons" does. Tuck away had the same bug.
+- **Lens Apps has window buttons, and Esc closes it.** After setup it opened over the Top Bar and
+  the Dock with no way to close it. It now opens in the middle of the screen, clear of both, and so
+  do Lens Cleaner and Lens Studio when they don't fit where they were.
+- **Lens Browser opens in the middle of the screen**, as big as the space between the Top Bar and
+  the Dock allows, instead of small in the top-left corner under the Top Bar.
+- **Setup's Lens Browser page is ready when you get to it.** On a slower PC it stood blank for
+  about 5 seconds; it now starts loading on the page before.
+- **Lens Browser shows in your window lists.** The Top Bar's window view and Quick Settings showed
+  no windows while it was open, and the Monitor's window list and the Dock's search left it out.
+  They now list it, and Lens's other app windows, like any app's window. The Dock still shows it
+  on its own pin.
+- **A PC with no Wi-Fi shows a network key.** On a wired desktop the Top Bar showed a Wi-Fi icon
+  and Settings said Wi-Fi was "On"; it now says "No adapter".
+- **One Windows desktop isn't reported as an error.** A fresh PC has never made a second desktop,
+  and the Desktop page said Windows' desktops "could not be read". It now says how to add one.
+- **Alt+Space opens a search you can type in.** With the Top Bar's search off, it showed the
+  results panel with no box to type in; it now opens the Dock's search, and a second press closes
+  it. Lens Magic's Search button goes to the same place.
+- **Lens Command works with Lens Magic off.** Typing went to the Ask box, which needs Lens Magic;
+  it now starts in Do, so sums, "open spotify", "timer 5 minutes" and / commands work. A click
+  away or one Esc closes it. A sum like 12*7 answers at once instead of staying on "Thinking…".
+- **Closing Lens Studio stops it.** Backdrop Lab kept drawing after its window closed, up to 80% of
+  a PC with no graphics driver, until Lens restarted. Closing it now closes the window, and it
+  opens again in about a second. Closing during "Try 10 s" puts your wallpaper back.
+- **Search finds Lens's own apps and Settings pages.** "music" and "snip" found nothing of Lens's;
+  Lens Music, Lens Snip, Lens Browser and the Settings pages now show up.
+- **New windows open below the Top Bar.** On a fresh PC, Notepad and other apps opened with their
+  title bar under the bar, out of reach. Lens moves a new window just below it.
+- **Tuck away leaves no picture of your icons behind.** Hiding the desktop icons now repaints the
+  desktop, so a still image of them no longer stays until something else redraws it.
+- **A power cut can't empty Lens's start record.** The file Lens uses to notice failed starts is
+  written whole or not at all.
+- **Setup says what it will change.** "Changes Windows" no longer says everything there is off
+  (Hide the Windows taskbar arrives ticked), and Search says where it is now: Alt+Space, or the
+  Dock's search key.
+- **Lens Music follows your theme's accent.** It read every theme's accent as white, so its
+  switches, chips and highlights never took the theme's colour; a theme or accent change now
+  shows at once, without reopening Lens Music.
+- **The Dock's music player no longer covers your apps.** On a narrow Dock (a small screen, big
+  icons or many apps) the player sat on top of the app icons. The Dock now measures itself and makes
+  room: the player moves to the bar's empty side, then shortens to the cover, play and next, then
+  folds into one key.
+- **Lens Music looks right on light themes.** Its lines, chips and highlights were white, so they
+  vanished on a light theme, and the cover's colours soaked the header until dark text was hard to
+  read. They now follow the theme, and the cover only tints the header.
+- **Settings no longer flashes and closes itself the first time you open it.** Settings is built
+  the first time you use it; a second press while it was being built showed it half-ready, then
+  the first press closed it again, and the Dock's gear went out and on again. Presses while it
+  builds now join the first one, and the gear stays lit until Settings arrives.
+- **The Dock, Top Bar and Settings no longer vanish and come back during short freezes.** Lens
+  stepped its windows aside after 3 seconds without an answer from its main thread; most freezes
+  on a real PC were 2.5 to 5.6 seconds while Lens was starting, so the Dock flashed every time. It
+  now waits 6 seconds (12 while starting).
+- **A Dock no longer slides away under the pointer right after it appears** (another screen's
+  Dock lost track of where it was for a moment after each reveal), and **a Dock menu no longer
+  closes while the pointer is on it** when Windows hands the front to a different window.
+- **The Lens Music player no longer runs under the system pill** in the Split Dock on smaller
+  screens or with big icons, and **no longer runs over the Desktops strip** in the Top Bar on
+  screens 1280 px wide or less.
+- **New check: nothing in the Dock or Top Bar is clipped, squashed, cut off or overlapping**, in
+  every Dock style at every edge, at common screen sizes, with music playing or not, light and
+  dark (171 renders, tools/robust/fidelity.mjs). It fails the build on the kind of crush the
+  Dock's music player had in 0.7.1.
+- **A game controller left plugged in no longer makes Lens re-install its keyboard hook every
+  6 seconds.** Some controllers report many times a second even lying still; Lens took that for a
+  keyboard hook Windows had dropped. It now refreshes the hook once and waits for real typing.
+- **Report a problem: Send works.** Reports went to an address that never resolved, so Send
+  failed with "Couldn't reach the report service"; they now go to the live relay.
+- **Selection bar shows in maximised apps again.** Lens counted any maximised window (a browser,
+  an editor) as a full-screen game and never offered the bar there; only true full-screen apps
+  (games, video) are skipped now. It no longer fades on its own while the pointer stays still or
+  rests by it; it fades after you move on (or right away if you move far off, click, type or scroll).
+- **Selection bar is ticked in first-run setup** (Recommended), so new installs have it on;
+  untick it there or turn it off in Settings › Lens Magic › Selection bar.
+- **Layout Undo works again.** Undo after picking a desktop layout puts the one before back.
+- **New users' Settings open in Simple**, as setup promises, not in Advanced.
+- **First-run setup fills the whole screen, taskbar included.** It sits above the Windows taskbar
+  until you finish, so its Back and Next stay in view and nothing of Windows shows round it.
+- **Hide the Windows taskbar is a choice in first-run setup.** It shows on the Choose page, ticked;
+  untick it to keep the taskbar. Change it later in Settings › Dock & Bar.
+- **The Windows-style Dock's music player no longer covers the apps** beside it.
+- **Lens Browser's tab count matches the list** in the side panel.
+- **Uninstalling asks Lens to quit first.** The uninstaller used to end Lens by force; now Lens
+  quits by itself and is only ended if it doesn't.
+- **Installing a second Lens leaves the running one alone.** Installing to another folder while
+  Lens runs no longer brings the Windows taskbar back under it, and uninstalling that copy no
+  longer ends the running Lens or undoes its changes.
+- **Starting a second Lens says so.** Opening a Lens from another folder while one runs used to
+  do nothing visible; it now asks to close the running Lens and start the new one.
+- **"Delete the application data" leaves nothing behind.** It now also removes Lens's helper
+  folder in Local AppData, its temporary files, the tools it downloaded and its registry key.
+- **Removing the .msi install gives Windows back.** It used to leave the taskbar, Start with
+  Windows and the right-click entries as Lens had them.
+
 ## [0.7.2] - 2026-12-11
 
 The first beta for people outside the team. Windows may show **"Windows protected your PC"**
@@ -1535,7 +1715,10 @@ Lens build on Windows yet:
 
 - Initial import of Lens UI.
 
-[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.1...v0.7.0
 [0.5.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.5.0
