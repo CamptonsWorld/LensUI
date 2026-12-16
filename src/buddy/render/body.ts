@@ -47,16 +47,16 @@ export interface Build {
  */
 export const BUILDS: Record<BuddyWho, Build> = {
   ray: {
-    neck: 0.073, slope: [0.201, 0.302, 0.128], shoulder: [0.25, 0.242],
-    chest: [0.338, 0.204, 0.174], waist: [0.622, 0.193, 0.293], hips: [0.805, 0.219, 0.118],
-    upperArm: 0.345, foreArm: 0.274, armThick: [0.063, 0.06, 0.039], hand: 0.205,
-    hip: [0.119, 0.896], thigh: 0.391, shin: 0.447, legThick: [0.111, 0.074, 0.078, 0.049], stance: 0.159, foot: 0.203,
+    neck: 0.073, slope: [0.201, 0.284, 0.128], shoulder: [0.237, 0.242],
+    chest: [0.338, 0.186, 0.174], waist: [0.622, 0.174, 0.293], hips: [0.805, 0.204, 0.118],
+    upperArm: 0.345, foreArm: 0.274, armThick: [0.054, 0.052, 0.035], hand: 0.205,
+    hip: [0.112, 0.896], thigh: 0.391, shin: 0.447, legThick: [0.097, 0.065, 0.068, 0.045], stance: 0.159, foot: 0.203,
   },
   iris: {
-    neck: 0.064, slope: [0.2, 0.274, 0.12], shoulder: [0.226, 0.242],
-    chest: [0.335, 0.184, 0.172], waist: [0.6, 0.158, 0.27], hips: [0.805, 0.204, 0.118],
-    upperArm: 0.338, foreArm: 0.268, armThick: [0.052, 0.049, 0.033], hand: 0.186,
-    hip: [0.112, 0.896], thigh: 0.391, shin: 0.447, legThick: [0.102, 0.064, 0.067, 0.042], stance: 0.138, foot: 0.182,
+    neck: 0.064, slope: [0.2, 0.258, 0.12], shoulder: [0.215, 0.242],
+    chest: [0.335, 0.167, 0.172], waist: [0.6, 0.142, 0.27], hips: [0.805, 0.19, 0.118],
+    upperArm: 0.338, foreArm: 0.268, armThick: [0.045, 0.042, 0.03], hand: 0.186,
+    hip: [0.105, 0.896], thigh: 0.391, shin: 0.447, legThick: [0.089, 0.056, 0.058, 0.039], stance: 0.138, foot: 0.182,
   },
 };
 

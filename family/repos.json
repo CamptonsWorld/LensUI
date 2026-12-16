@@ -32,18 +32,23 @@
     },
     {
       "name": "LensBuddy",
-      "about": "Lens Buddy: the character format, starter Buddies, wardrobe and renderer, synced from LensUI on every release.",
-      "$comment": "Folder list from the Lens Buddy thread (Dec 10); it confirms the final list, including the standalone app folder, before Buddy lands.",
+      "about": "Lens Buddy: a little figure that keeps you company on your desktop. Name it, dress it, talk to it. Synced from LensUI on every release. Try it in the browser.",
+      "$comment": "Folder list confirmed by the Lens Buddy thread on 2026-12-16 (docs/plans/lens-buddy.md, the twelfth ask).",
       "paths": [
         "src/buddy/",
         "tools/buddy/",
         "tools/parity/buddy/",
-        "docs/plans/buddy.md"
+        "apps/buddy/",
+        "docs/plans/lens-buddy.md"
       ],
       "pathGlobs": [
         "src/__tests__/buddy*.test.ts"
       ],
-      "hold": "Waits for the Lens Buddy thread to confirm the final folder list (Buddy isn't in LensUI yet)."
+      "pages": {
+        "build": "node tools/parity/buddy/build.mjs --preview",
+        "dir": "tools/parity/buddy/out/preview"
+      },
+      "hold": "Until Lens Buddy ships in a published Lens release (LENS_BUDDY on by default). Lift it in the release that turns Buddy on."
     },
     {
       "name": "LensExtension",

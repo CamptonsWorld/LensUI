@@ -16,6 +16,7 @@
 // server, and its build lays the same paths out as files (apps/buddy/build-web.mjs).
 //   /lensbuddy.js  the Buddy's figure, rebuilt from src/buddy whenever it changes (tools/buddy/entry.ts)
 //   /studio/       the Lens Buddy studio on mocked Lens Core (tools/parity/buddy/entry.tsx, the preview)
+//   /studio/show.html  just the Buddy, full screen, playing the show for recording (show.tsx)
 //
 // The phone page keeps Lens's own Content-Security-Policy, so a style or script the real page would
 // refuse is refused here too. The one change: it may also connect back to this server, for reloads
@@ -93,7 +94,7 @@ const figure = await context({
 });
 const parity = join(root, "tools", "parity");
 const studio = await context({
-  entryPoints: [join(parity, "buddy", "entry.tsx")],
+  entryPoints: [join(parity, "buddy", "entry.tsx"), join(parity, "buddy", "show.tsx")],
   bundle: true,
   format: "esm",
   jsx: "automatic",
@@ -124,6 +125,12 @@ await Promise.all(firsts);
 writeFileSync(
   join(out, "studio", "index.html"),
   `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lens Buddy studio (playground)</title><link rel="icon" href="data:,"><link rel="stylesheet" href="entry.css"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div><script type="module" src="entry.js"></script><script src="/__play/reload.js" data-what="studio"></script></body></html>`,
+);
+
+// The show: just the Buddy, full screen, for recording (tools/parity/buddy/show.tsx).
+writeFileSync(
+  join(out, "studio", "show.html"),
+  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lens Buddy show (playground)</title><link rel="icon" href="data:,"><link rel="stylesheet" href="show.css"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div><script type="module" src="show.js"></script><script src="/__play/reload.js" data-what="studio"></script></body></html>`,
 );
 
 // The phone page and the playground's own files are read fresh, so an edit shows on the next reload.

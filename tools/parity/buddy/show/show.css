@@ -1,0 +1,131 @@
+/* Lens Buddy: the show page (tools/parity/buddy/show.tsx). Just the Buddy, full screen, for
+   recording. Harness only: Lens itself never shows it. Flat matte, like Lens: 1px borders, no glows
+   or shadows on the words. */
+.bshow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--lens-bg-base, #050507);
+  font-family: var(--font-sans);
+  color: var(--lens-fg, #f2f2f5);
+}
+.bshow.is-black {
+  background: #000;
+}
+.bshow.is-green {
+  background: #00b140;
+}
+.bshow.is-clear {
+  background: transparent;
+}
+.bshow-stage {
+  position: absolute;
+  inset: 0;
+}
+.bshow-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6vh;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(22px, 4.2vmin, 54px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  animation: bshow-in var(--lens-dur-open) var(--lens-ease-out) both;
+  pointer-events: none;
+}
+.bshow-talk {
+  position: absolute;
+  top: 50%;
+  right: 5vw;
+  transform: translateY(-50%);
+  width: min(460px, 34vw);
+  display: grid;
+  gap: 10px;
+  pointer-events: none;
+}
+.bshow-bubble {
+  justify-self: start;
+  max-width: 88%;
+  padding: 12px 16px;
+  border: 1px solid var(--lens-border, rgba(255, 255, 255, 0.14));
+  border-radius: 18px;
+  background: var(--lens-surface-solid, #111114);
+  animation: bshow-in var(--lens-dur-open) var(--lens-ease-out) both;
+}
+.bshow-bubble.is-you {
+  justify-self: end;
+  background: color-mix(in srgb, var(--lens-fg) 8%, var(--lens-surface-solid));
+}
+.bshow-bubble b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: clamp(11px, 1.6vmin, 15px);
+  color: var(--lens-fg-secondary, #a8a8b3);
+}
+.bshow-bubble p {
+  margin: 0;
+  font-size: clamp(16px, 2.7vmin, 28px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.bshow-bubble .is-unsaid {
+  opacity: 0.32;
+}
+.bshow-dots {
+  display: flex;
+  gap: 6px;
+  height: 1.3em;
+  align-items: center;
+}
+.bshow-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+  animation: bshow-dot 1.1s ease-in-out infinite;
+}
+.bshow-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.bshow-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.bshow-hud {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--lens-fg-secondary, #a8a8b3);
+}
+@keyframes bshow-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes bshow-dot {
+  50% {
+    opacity: 1;
+  }
+}
+/* Upright (a phone-shaped recording): the talk sits above the Buddy, across the frame. */
+@media (max-aspect-ratio: 1/1) {
+  .bshow-talk {
+    top: 5vh;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 88vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bshow-caption,
+  .bshow-bubble,
+  .bshow-dots i {
+    animation: none;
+  }
+}

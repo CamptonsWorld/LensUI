@@ -390,12 +390,12 @@ vec3 figureArmsAt(vec2 q) {
   float neck = sdRound(vec2(q.x - nx, s.y - 0.03), vec2(wide, 0.13), 0.05);
   // The slope from the neck out to the shoulders.
   vec2 t = (s - vec2(0.0, uFrame.x)) / uFrame.yz;
-  float d = melt(neck, (length(t) - 1.0) * uFrame.z, 0.07);
+  float d = melt(neck, (length(t) - 1.0) * uFrame.z, 0.09);
   // The chest is a rounded slab, the waist an oval, and the hips a bar with round ends. Its flat
   // underside is the top of the notch the legs part at.
-  d = melt(d, sdRound(q - uTorso[0].xy, uTorso[0].zw, uTorso[0].z * 0.55), 0.06);
-  d = melt(d, ell(q, uTorso[1].xy, uTorso[1].zw), 0.1);
-  d = melt(d, sdRound(q - uTorso[2].xy, uTorso[2].zw, min(uTorso[2].z, uTorso[2].w)), 0.08);
+  d = melt(d, sdRound(q - uTorso[0].xy, uTorso[0].zw, uTorso[0].z * 0.62), 0.09);
+  d = melt(d, ell(q, uTorso[1].xy, uTorso[1].zw), 0.14);
+  d = melt(d, sdRound(q - uTorso[2].xy, uTorso[2].zw, min(uTorso[2].z, uTorso[2].w)), 0.11);
   // An arm joins the shoulder with hardly a web, so it leaves a clean gap beside the body. The legs
   // stay apart from each other, and in the middle they join the hips with hardly a crease, so the
   // notch between them keeps its corners.
@@ -899,7 +899,7 @@ vec2 roundAt(vec3 p, float lit) {
     vec3 top = vec3(uSpin.z + uSpin.x * seen, uBody.y, uSpin.y * seen);
     float neck = limb(p, top, vec3(uBody.z, uBody.w + 0.12, 0.0), uEnds.x, uEnds.x + 0.02);
     d = melt(neck, egg(p - vec3(uBody.z, uBody.w + uFrame.x, 0.0), vec3(uFrame.y, uFrame.z, uDepth.w)), 0.07);
-    d = melt(d, trunk(p), 0.09);
+    d = melt(d, trunk(p), 0.12);
   }
   float arms = 1e5, legs = 1e5, fores = 1e5;
   // The two sides in a loop, so each limb is compiled once (see uOne).
@@ -917,10 +917,10 @@ vec2 roundAt(vec3 p, float lit) {
         // For the light (lit = 1) the two are one mass further down: an arm against the chest is
         // not shaded as a ring round the shoulder seen from the side, as on the flat figure.
         float cap = 1.0 - smoothstep(0.05, mix(0.18, 0.3, lit), length(p - sh));
-        d = melt(d, upper, mix(0.03, mix(0.075, 0.13, lit), cap));
+        d = melt(d, upper, mix(0.045, mix(0.09, 0.15, lit), cap));
         fores = min(fores, a);
         // The elbow is one smooth turn, not two tubes meeting.
-        a = melt(a, upper, uArm.y * 0.6);
+        a = melt(a, upper, uArm.y * 0.9);
       }
       arms = min(arms, a);
     }
@@ -930,8 +930,8 @@ vec2 roundAt(vec3 p, float lit) {
       // The thigh, then the shin with its calf, eased into each other at the knee.
       // The knee is one smooth turn: the two melt over a wide reach, and each is a little narrower
       // at the knee by what the melt adds there, so there is no ring and no bulge.
-      float kr = uLeg.y * 0.85;
-      float leg = melt(taper(p, hip, knee, uLeg.x, kr), swell(p, knee, ankle, kr, uLeg.z, uLeg.w, 0.4), uLeg.y * 0.6);
+      float kr = uLeg.y * 0.8;
+      float leg = melt(taper(p, hip, knee, uLeg.x, kr), swell(p, knee, ankle, kr, uLeg.z, uLeg.w, 0.4), uLeg.y * 0.9);
       // The foot points forward and turns out, as the flat figure's does to the side.
       float len = uEnds.y;
       vec3 out_ = normalize(vec3(side * 0.7, 0.0, 0.72)) * len;
@@ -946,7 +946,7 @@ vec2 roundAt(vec3 p, float lit) {
   if (hands) return vec2(arms, arms);
   // Forearms melt into the body a little more than on the flat figure: seen from the side, an arm
   // lies along the chest, and a hard crease there read as a seam.
-  d = melt(d, fores, 0.035);
+  d = melt(d, fores, 0.055);
   d = melt(d, legs, 0.07);
   return vec2(d, arms);
 }
@@ -959,8 +959,17 @@ vec4 sheetAt(vec3 ro, vec3 rd, float z, int which, float fade, out float t) {
   t = 1e5;
   float s = -1.0;
   if (which < 2) {
-    // The tube: as wide as a cape's hem, and as deep as z, about the upright through the shoulders.
-    vec2 r = vec2(0.6, abs(z));
+    // The tube, about the upright through the shoulders. On the back it is as wide as a cape's hem
+    // and stands off the body by what is worn there: a cape flares out on its way down, a backpack
+    // and wings stand out behind, so seen from the side each is a panel, not a line. At the neck it
+    // is about as wide as the neck: a scarf, a tie or a pendant then wraps round it, and from the
+    // side it still shows as a band (on a tube as wide as the hem it was a sliver at the front). With a
+    // backpack its straps are on the neck's sheet, so that one is a little wider.
+    float drop = clamp((ro.y - uTorso[0].y) / max(uTorso[2].y + 0.55 - uTorso[0].y, 0.1), 0.0, 1.0);
+    float out_ = uWear.y == 1 ? 0.01 + 0.19 * drop * drop
+      : uWear.y == 2 ? 0.12 : uWear.y == 3 ? 0.15 : 0.0;
+    // A backpack is narrower than the tube a cape needs: on the wide one, seen side on, it was a line.
+    vec2 r = which == 0 ? vec2(uWear.y == 2 ? 0.2 : 0.6, abs(z) + out_) : vec2(uWear.y == 2 ? 0.2 : 0.15, abs(z) + 0.03);
     vec2 o = vec2(ro.x - uBody.z, ro.z) / r, d = vec2(rd.x, rd.z) / r;
     float a = dot(d, d), b = 2.0 * dot(o, d), c = dot(o, o) - 1.0;
     float k = b * b - 4.0 * a * c;
@@ -1003,7 +1012,7 @@ void main() {
   ro.x += uSpin.z;
   vec3 rd = toBody(vec3(0.0, 0.0, -1.0));
   float t = 0.0, near = 1e5, nearT = 0.0;
-  bool hit = false;
+  bool hit = false, out_ = false;
   for (int k = 0; k < 72 * uOne; k++) {
     float d = roundAt(ro + rd * t, 0.0).x;
     if (d < near) {
@@ -1015,8 +1024,15 @@ void main() {
       break;
     }
     t += max(d, 0.4 * px);
-    if (t > 2.0 * FROM) break;
+    if (t > 2.0 * FROM) {
+      out_ = true;
+      break;
+    }
   }
+  // A ray that grazes an arm's edge in front of the chest creeps along it in small steps and can run
+  // out of them before it reaches the chest. Left as a miss, it showed as a dark line down the side
+  // of the body when turned; it is the body's own surface, so it counts as a hit.
+  if (!hit && !out_ && near < 3.0 * px) hit = true;
 
   vec4 body = vec4(0.0);
   float bodyT = 1e5;
@@ -1028,14 +1044,16 @@ void main() {
     // compiler, so it is written out twice in all (here and the march), not five times.
     vec3 g = vec3(0.0);
     vec2 two = vec2(0.0);
-    float behind = 0.0;
-    for (int k = 0; k < 6 * uOne; k++) {
+    float behind = 1e5;
+    for (int k = 0; k < 7 * uOne; k++) {
       vec3 e = vec3(k == 0 || k == 3 ? 1.0 : -1.0, k == 0 || k == 2 ? -1.0 : 1.0, k == 0 || k == 1 ? -1.0 : 1.0);
-      vec3 at_ = k < 4 ? p + e * 0.006 : k == 4 ? p : p + rd * 0.09;
+      // Behind is looked for twice, near and further: an arm's edge with a gap behind it and the
+      // chest past the gap is an edge inside the figure too, not its outline.
+      vec3 at_ = k < 4 ? p + e * 0.006 : k == 4 ? p : p + rd * (k == 5 ? 0.09 : 0.24);
       vec2 f = roundAt(at_, k < 4 ? 1.0 : 0.0);
       if (k < 4) g += e * f.x;
       else if (k == 4) two = f;
-      else behind = f.x;
+      else behind = min(behind, f.x);
     }
     vec3 v = toView(normalize(g + vec3(0.0, 0.0, 0.000001)));
     // paint() takes +y up, as the viewer sees it.
@@ -1046,7 +1064,7 @@ void main() {
     // this is an edge inside the figure, not its outline: it stays solid, and only a little darker,
     // instead of fading to show the stage through as a ring.
     float inside = hit ? 1.0 - smoothstep(-0.01, 0.01, behind) : 0.0;
-    facing = max(facing, 0.75 * inside);
+    facing = max(facing, 0.92 * inside);
     // The top of the neck is behind the jaw: it fades there, unless an arm is the nearest part.
     float tucked = max(smoothstep(uBody.y + 0.02, uBody.y + 0.1, p.y), 1.0 - smoothstep(0.0, 0.03, two.y - two.x));
     if (hands) tucked = 1.0;
