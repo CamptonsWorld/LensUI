@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn the_guardian_starts_lens_again_after_putting_things_back() {
-        let me = include_str!("mod.rs");
+        let me = include_str!("mod.rs").replace("\r\n", "\n");
         let body = &me[me.find("fn run_guardian(pid: u32, created: u64) -> i32 {").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
         let exe = body.find("relaunch::exe_of(pid)").expect("the exe is read while Lens runs");
