@@ -37,7 +37,7 @@ export function page({ title, desc, body, path, scripts = [] }) {
   const base = depth ? "../".repeat(depth) : "./";
   const here = path.replace(/index\.html$/, "");
   const nav = NAV.map(([href, label]) => {
-    const cur = href.startsWith("#") ? false : href === "" ? here === "" : here.startsWith(href);
+    const cur = href.startsWith("#") ? false : href === "" ? here === "" : here.startsWith(href) || (href === "buddy.html" && here.startsWith("buddy-"));
     return `<a href="${base}${href}"${cur ? ' aria-current="page"' : ""}>${label}</a>`;
   }).join("");
   return `<!DOCTYPE html>

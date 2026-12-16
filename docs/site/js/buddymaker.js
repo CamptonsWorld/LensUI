@@ -1,5 +1,5 @@
-// The home page's Lens Buddy maker (pages.mjs BUDDY_BETA): a live Buddy, drawn by js/lensbuddy.js,
-// and five steps beside it (body, look, hair, what it wears, its name). Every pick shows on the Buddy
+// The Buddy page's Buddy maker (tools/site/content/buddy.mjs BUDDY_MAKER): a live Buddy, drawn by js/lensbuddy.js,
+// and five steps beside it (its shape on sliders, look, hair, what it wears, its name). Every pick shows on the Buddy
 // at once, with a small move to go with it. It waves when it first comes into view and stops drawing
 // while it is off screen. Nothing is sent anywhere, and nothing is kept once the page closes.
 (function () {
@@ -62,10 +62,7 @@
     if (!B) return;
     check(btn);
     var v;
-    if ((v = btn.getAttribute("data-who"))) {
-      var fresh = B.styleFor(v);
-      show(Object.assign(fresh, { material: style.material, palette: style.palette, eyes: style.eyes, hair: style.hair, wear: Object.assign({}, style.wear) }), "stretch");
-    } else if ((v = btn.getAttribute("data-look"))) {
+    if ((v = btn.getAttribute("data-look"))) {
       var look = shown[v];
       $("#bdc-look-line").textContent = look.line;
       show(B.withLook(style, look), "smile");
@@ -91,6 +88,33 @@
     e.preventDefault();
     to.focus();
     pick(to);
+  });
+
+  // Its shape: nine sliders, the studio's nudges, each from -1 to 1. It stretches once you let go.
+  var sliders = $$("[data-shape]");
+  var reset = $("#bdc-shape-reset");
+  function valueText(input) {
+    var v = Number(input.value);
+    var ends = input.parentNode.querySelectorAll(".bdc-sl-ends span");
+    return v === 0 ? "As drawn" : (v < 0 ? ends[0] : ends[1]).textContent + ", " + Math.round(Math.abs(v) * 100) + "%";
+  }
+  function readShape() {
+    var shape = Object.assign({}, style.shape);
+    sliders.forEach(function (i) { shape[i.getAttribute("data-shape")] = Number(i.value); });
+    return shape;
+  }
+  function shapeChanged(move) {
+    sliders.forEach(function (i) { i.setAttribute("aria-valuetext", valueText(i)); });
+    reset.disabled = sliders.every(function (i) { return Number(i.value) === 0; });
+    if (B) show(Object.assign({}, style, { shape: readShape() }), move);
+  }
+  sliders.forEach(function (i) {
+    i.addEventListener("input", function () { shapeChanged(null); });
+    i.addEventListener("change", function () { if (view && !still) view.perform("stretch"); });
+  });
+  reset.addEventListener("click", function () {
+    sliders.forEach(function (i) { i.value = "0"; });
+    shapeChanged("stretch");
   });
 
   $$("[data-move]").forEach(function (b) {
@@ -121,7 +145,7 @@
     var worn = Object.keys(style.wear).filter(function (k) { return style.wear[k] !== "none"; }).map(function (k) {
       return label("wear", style.wear[k]);
     });
-    var rows = [["Body", root.querySelector('[data-who="' + style.who + '"] b').textContent], ["Look", (shown && Object.keys(shown).filter(function (id) { return shown[id].material === style.material && shown[id].palette === style.palette; }).map(function (id) { return shown[id].label; })[0]) || "Your own"], ["Hair", label("hair", style.hair)], ["Wearing", worn.length ? worn.join(", ") : "Nothing yet"]];
+    var rows = [["Shape", sliders.every(function (i) { return Number(i.value) === 0; }) ? "As drawn" : "Your own"], ["Look", (shown && Object.keys(shown).filter(function (id) { return shown[id].material === style.material && shown[id].palette === style.palette; }).map(function (id) { return shown[id].label; })[0]) || "Your own"], ["Hair", label("hair", style.hair)], ["Wearing", worn.length ? worn.join(", ") : "Nothing yet"]];
     var list = $("#bdc-sum");
     list.textContent = "";
     rows.forEach(function (r) {
@@ -167,6 +191,9 @@
   $("#bdc-again").addEventListener("click", function () {
     $$("[role=radiogroup]").forEach(function (g) { check(g.querySelector("[role=radio]")); });
     $$('[data-wear="none"]').forEach(check);
+    sliders.forEach(function (i) { i.value = "0"; });
+    sliders.forEach(function (i) { i.setAttribute("aria-valuetext", "As drawn"); });
+    reset.disabled = true;
     input.value = "";
     name = "";
     tag.textContent = "Buddy";

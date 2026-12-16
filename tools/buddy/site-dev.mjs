@@ -1,4 +1,4 @@
-// The Lens website's Buddy page (buddy.html) on its own, on this PC, rebuilt and reloaded as you
+// The Lens website's Buddy studio page (buddy-studio.html) on its own, on this PC, rebuilt and reloaded as you
 // edit: for fixing the site's Buddy demo without building or publishing the site.
 //
 //   bun run buddy:site                 http://127.0.0.1:5182/ (or the next free port)
@@ -96,8 +96,8 @@ await studioCtx.watch();
 async function pageHtml() {
   const stamp = Date.now();
   const { page } = await import(`${pathToFileURL(join(root, "tools/site/lib/layout.mjs")).href}?t=${stamp}`);
-  const { buddyPage } = await import(`${pathToFileURL(join(root, "tools/site/content/buddy.mjs")).href}?t=${stamp}`);
-  const html = page({ title: "Lens Buddy", desc: "Lens Buddy, on this PC for fixing.", path: "buddy.html", body: buddyPage(), scripts: ["js/lensbuddy.js", "js/buddy.js"] });
+  const { buddyStudioPage } = await import(`${pathToFileURL(join(root, "tools/site/content/buddy.mjs")).href}?t=${stamp}`);
+  const html = page({ title: "Lens Buddy", desc: "Lens Buddy, on this PC for fixing.", path: "buddy.html", body: buddyStudioPage(), scripts: ["js/lensbuddy.js", "js/buddy.js"] });
   const glue = `<script>new EventSource("/__reload").onmessage=function(){location.reload()}</script>`;
   const note = `<div class="bd-dev" role="note">Hotfix page on this PC: edits to the site's Buddy page and to src/buddy show here at once. Not published.</div>`;
   return html

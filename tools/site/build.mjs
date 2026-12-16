@@ -24,7 +24,7 @@ import { feedbackPage } from "./content/feedback.mjs";
 import { forumPage, chatPage } from "./content/community.mjs";
 import { buildPage } from "./content/build.mjs";
 import { creditsPage } from "./content/credits.mjs";
-import { buddyPage } from "./content/buddy.mjs";
+import { buddyPage, buddyStudioPage } from "./content/buddy.mjs";
 import { people as contributorsFrom } from "../contrib/contributors.mjs";
 import { createRequire } from "node:module";
 const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
@@ -227,7 +227,7 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   if (!html.includes('src="demo.js"')) throw new Error("mobile demo: could not inject demo.js into the phone page");
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
-write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits: JSON.parse(read("src/credits/credits.json") ?? "null"), visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js", ...(SITE_BUDDY ? ["js/lensbuddy.js", "js/homebuddy.js"] : [])] }));
+write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits: JSON.parse(read("src/credits/credits.json") ?? "null"), visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
 write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release, version: siteVersion }), scripts: ["js/download.js"] }));
 
 // Testers: today's checklist from the daily notes.
@@ -271,7 +271,8 @@ if (SITE_BUDDY) {
   // The Lens Buddy page runs the Lens Buddy studio itself, built from src for the site each time, so its
   // files (js/buddystudio.js, css/buddystudio.css) are never older than the studio.
   execFileSync("node", [join(root, "tools/buddy/site/build.mjs")], { stdio: "inherit" });
-  write("buddy.html", page({ title: "Lens Buddy", desc: "Lens Buddy: a figure for Lens that looks at you, moves, and answers when you talk to it. Make one your own, name it and talk to it, in your browser.", path: "buddy.html", body: buddyPage(), scripts: ["js/lensbuddy.js", "js/buddy.js"] }));
+  write("buddy.html", page({ title: "Lens Buddy", desc: "Lens Buddy: a figure for Lens that looks at you, moves, and answers when you talk to it. Make yours in your browser: its shape, its look, its hair, what it wears and its name.", path: "buddy.html", body: buddyPage(), scripts: ["js/lensbuddy.js", "js/buddymaker.js"] }));
+  write("buddy-studio.html", page({ title: "Lens Buddy studio", desc: "The Lens Buddy studio, the same one as in Lens, in your browser: shape, look, eyes, what it wears, and talking to it.", path: "buddy-studio.html", body: buddyStudioPage(), scripts: ["js/lensbuddy.js", "js/buddy.js"] }));
 }
 
 // Build: change Lens with your own AI (docs/BUILD_WITH_AI.md). Contributors from the history.

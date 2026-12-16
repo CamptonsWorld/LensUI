@@ -2102,7 +2102,19 @@ html.bd-studio-seen .guide-orb { opacity: 0; pointer-events: none; transition: o
 .bdc-p h3 { margin: 0; font-size: 1.06rem; }
 .bdc-p h3:focus { outline: none; }
 .bdc-line { margin: 0; font-size: 0.9rem; color: var(--fg-3); }
-.bdc-bodies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bdc-ph { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bdc-reset { padding: 6px 12px; border: 0; border-radius: 999px; background: rgb(var(--ink) / .05); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg-2); font: 600 0.8rem/1.2 var(--sans); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), opacity var(--lens-dur-fast) var(--lens-ease-out); }
+.bdc-reset:hover:not(:disabled) { color: var(--fg); background: rgb(var(--ink) / .09); }
+.bdc-reset:disabled { opacity: .4; cursor: default; }
+.bdc-reset:focus { outline: none; }
+.bdc-reset:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
+.bdc-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+.bdc-slider { display: grid; gap: 2px; min-width: 0; }
+.bdc-sl-top b { font-size: 0.86rem; }
+.bdc-slider input { width: 100%; margin: 4px 0 0; accent-color: var(--fg); cursor: pointer; }
+.bdc-slider input:focus { outline: none; }
+.bdc-slider input:focus-visible { outline: 2px solid var(--hue); outline-offset: 3px; border-radius: 4px; }
+.bdc-sl-ends { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--fg-3); }
 .bdc-card, .bdc-look, .bdc-opt { border: 0; background: rgb(var(--ink) / .035); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg-2); font: 600 0.86rem/1.2 var(--sans); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out), transform 70ms var(--lens-ease-out); }
 .bdc-card:hover, .bdc-look:hover, .bdc-opt:hover { color: var(--fg); background: rgb(var(--ink) / .07); }
 .bdc-card:active, .bdc-look:active, .bdc-opt:active { transform: translateY(1px) scale(.97); }
@@ -2150,6 +2162,7 @@ html.bd-studio-seen .guide-orb { opacity: 0; pointer-events: none; transition: o
   .bdc-panels { min-height: 0; }
 }
 @media (max-width: 520px) {
+  .bdc-sliders { grid-template-columns: minmax(0, 1fr); }
   .bdc-looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bdc-st { padding-right: 9px; font-size: 0.8rem; }
   .bdc-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
