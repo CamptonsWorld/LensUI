@@ -212,33 +212,104 @@ pub fn install_log_capture() {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    if fs::metadata(&path)
-        .map(|m| m.len() > LOG_ROTATE_BYTES)
-        .unwrap_or(false)
-    {
-        let _ = fs::rename(&path, path.with_extension("log.1"));
-    }
-    let Ok(file) = fs::OpenOptions::new().create(true).append(true).open(&path) else {
-        return;
-    };
+    rotate_if_big(&path, LOG_ROTATE_BYTES);
     #[cfg(windows)]
     {
-        use std::os::windows::io::IntoRawHandle;
+        // stderr is a pipe, and this thread copies it into lens.log. It used to be lens.log itself,
+        // and Rust's `eprintln!` panics when a write to stderr fails: on a full disk (CAMPTOP,
+        // 2026-12-16, 27 MB free) every log line in Lens became a crash, the panic hook's own lines
+        // included. A pipe write never fails for want of disk; lines that can't be written are
+        // dropped and counted, and the log picks up again once there is room.
+        use std::os::windows::io::FromRawHandle;
         #[link(name = "kernel32")]
         extern "system" {
             #[link_name = "SetStdHandle"]
             fn lens_set_std_handle(which: u32, handle: *mut std::ffi::c_void) -> i32;
+            #[link_name = "CreatePipe"]
+            fn lens_create_pipe(read: *mut isize, write: *mut isize, attrs: *const std::ffi::c_void, size: u32) -> i32;
         }
         const STD_ERROR_HANDLE: u32 = -12i32 as u32;
-        let handle = file.into_raw_handle();
+        let (mut read, mut write) = (0isize, 0isize);
+        // SAFETY: two handles written by CreatePipe; the read end is owned by the File below.
+        if unsafe { lens_create_pipe(&mut read, &mut write, std::ptr::null(), LOG_PIPE_BYTES) } == 0 {
+            return;
+        }
+        // SAFETY: `read` is a fresh pipe handle nobody else owns.
+        let reader = unsafe { fs::File::from_raw_handle(read as *mut std::ffi::c_void) };
+        let started = std::thread::Builder::new().name("lens-log".into()).spawn(move || drain_log(reader, path));
+        if started.is_err() {
+            return; // stderr stays where it was; the write end leaks, once
+        }
+        // SAFETY: hands the pipe's write end to the process as stderr for the rest of its life.
         unsafe {
-            lens_set_std_handle(STD_ERROR_HANDLE, handle as *mut std::ffi::c_void);
+            lens_set_std_handle(STD_ERROR_HANDLE, write as *mut std::ffi::c_void);
         }
         eprintln!("---- Lens {} started ----", env!("CARGO_PKG_VERSION"));
     }
     #[cfg(not(windows))]
-    {
-        let _ = file;
+    let _ = path;
+}
+
+/// The pipe between Lens's stderr and lens.log: room for a burst while the disk is slow.
+#[cfg_attr(not(windows), allow(dead_code))]
+const LOG_PIPE_BYTES: u32 = 1024 * 1024;
+/// lens.log is set aside (as lens.log.1) when it passes this while Lens runs.
+#[cfg_attr(not(windows), allow(dead_code))]
+const LOG_ROTATE_RUNNING_BYTES: u64 = 4 * LOG_ROTATE_BYTES;
+
+fn rotate_if_big(path: &Path, limit: u64) {
+    if fs::metadata(path).map(|m| m.len() > limit).unwrap_or(false) {
+        let _ = fs::rename(path, path.with_extension("log.1"));
+    }
+}
+
+/// Pure: the line written once the log works again after `dropped` bytes were lost.
+pub(crate) fn dropped_note(dropped: u64) -> Option<String> {
+    (dropped > 0).then(|| format!("[Lens] {dropped} bytes of log were dropped while lens.log could not be written (disk full?).\n"))
+}
+
+/// Copies everything written to stderr into lens.log. Never panics and never stops reading, so
+/// a writer can never be held up by the disk: a write that fails drops that chunk.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn drain_log(mut reader: fs::File, path: PathBuf) {
+    use std::io::Read;
+    let open = |p: &Path| fs::OpenOptions::new().create(true).append(true).open(p).ok();
+    let mut file = open(&path);
+    let mut written: u64 = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let mut dropped: u64 = 0;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = match reader.read(&mut buf) {
+            Ok(0) | Err(_) => return, // every write end is closed: Lens is ending
+            Ok(n) => n,
+        };
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if written > LOG_ROTATE_RUNNING_BYTES {
+                file = None;
+                rotate_if_big(&path, LOG_ROTATE_RUNNING_BYTES);
+                written = 0;
+            }
+            if file.is_none() {
+                file = open(&path);
+            }
+            let ok = match file.as_mut() {
+                Some(f) => {
+                    let note_ok = match dropped_note(dropped) {
+                        Some(t) => f.write_all(t.as_bytes()).is_ok(),
+                        None => true,
+                    };
+                    note_ok && f.write_all(&buf[..n]).is_ok()
+                }
+                None => false,
+            };
+            if ok {
+                written += n as u64;
+                dropped = 0;
+            } else {
+                dropped += n as u64;
+                file = None; // opened again with the next chunk
+            }
+        }));
     }
 }
 
@@ -418,6 +489,20 @@ pub fn read_crash_report(name: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_full_disk_never_reaches_eprintln() {
+        assert_eq!(super::dropped_note(0), None);
+        assert!(super::dropped_note(812).unwrap().contains("812 bytes"));
+        let src = include_str!("win_crash.rs").replace("\r\n", "\n");
+        let body = &src[src.find("pub fn install_log_capture()").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        assert!(body.contains("lens_create_pipe("), "stderr is a pipe, not the log file");
+        assert!(!body.contains("into_raw_handle"), "the log file is never stderr itself");
+        let drain = &src[src.find("fn drain_log(").unwrap()..];
+        let drain = &drain[..drain.find("\n}\n").unwrap()];
+        assert!(drain.contains("catch_unwind") && !drain.contains("eprintln!"), "the copier can't fail or feed itself");
+    }
+
     use super::*;
 
     #[test]

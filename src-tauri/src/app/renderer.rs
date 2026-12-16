@@ -59,6 +59,12 @@ pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
     }
     crate::tester::log("error", "renderer", &format!("{label} renderer exited (kind {kind})"));
     eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).");
+    // Backdrop is never reloaded in place: the page that just failed would fail again, in the
+    // renderer the Dock and Top Bar share. It is held and built again later (backdrop_guard.rs).
+    if crate::backdrop_guard::is_backdrop_label(label) && !browser_gone(kind) {
+        crate::backdrop_guard::page_failed(label, kind);
+        return false;
+    }
     if browser_gone(kind) {
         // Reloading cannot help: start a fresh Lens (or, failing that, give Windows back).
         #[cfg(not(test))]
@@ -240,7 +246,7 @@ mod tests {
         let src = include_str!("loadguard.rs").replace("\r\n", "\n");
         let body = &src[src.find("pub(crate) fn browser_gone()").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
-        assert!(body.find("restart_into_build").unwrap() < body.find("quit_in_background").unwrap());
+        assert!(body.contains("fresh_start::restart(&app"), "quit, and the guardian starts a fresh Lens");
     }
 
     #[test]

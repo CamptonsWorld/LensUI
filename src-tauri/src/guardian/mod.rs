@@ -39,6 +39,7 @@ pub mod autohide;
 pub mod exits;
 pub mod handback;
 pub mod journal;
+pub mod relaunch;
 pub mod session;
 #[cfg(windows)]
 pub mod win;
@@ -720,6 +721,8 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
         return 2;
     }
     log(&format!("watching Lens {pid}"));
+    // Read while Lens runs: after a crash it is started again from here (relaunch.rs).
+    let lens_exe = relaunch::exe_of(pid);
     // A Lens that ended while no guardian watched it (this one is new: the last one was killed
     // or Lens is starting) is put back now, not at the next start.
     let swept = sweep(pid);
@@ -777,6 +780,7 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
     }
     let _ = std::fs::remove_file(hang_marker_path(pid));
     after_lens_ended(pid, exit_code);
+    relaunch::after_exit(pid, exit_code, lens_exe.as_deref());
     0
 }
 

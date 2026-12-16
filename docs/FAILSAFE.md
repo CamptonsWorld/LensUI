@@ -496,3 +496,42 @@ The installers do their part too, so removing Lens from Installed apps is safe o
 | Windows changes | `--remove-changes` (every row of the change registry) | `--remove-changes` (deferred, as the person) |
 | Lens's data | With "Delete the application data": `%APPDATA%\LensUI`, `%LOCALAPPDATA%\LensUI`, WebView2 data, `%TEMP%` files, tools, `HKCU\Software\LensUI` | Kept (no such box); use Uninstall Lens completely |
 | Hooks | `windows/hooks.nsh` | `windows/wix-uninstall.wxs` |
+
+## 14. Backdrop and crashes
+
+Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL
+scene on every screen, all day, in the renderer the Dock and Top Bar share (§1, app/page_share.rs).
+Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
+(`src-tauri/src/backdrop_guard.rs`):
+
+| What happened | What Lens does now |
+|---|---|
+| A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. | A Backdrop page is never reloaded in place. Backdrop is *held*: taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again (one notice; the setting is not changed). |
+| 2026-12-15 12:06: the PC ran out of commit (`memory allocation of 4429408 bytes failed`) and Lens aborted (0xC0000409) with Backdrop on three screens. | Every 5 s the wallpaper monitor reads the commit Windows has left. Under 1.5 GB Backdrop is held (its windows closed, so their renderer and GPU memory go back) with one notice. It comes back after 3 GB have been free for a minute. |
+
+After a crash the guardian puts Windows back as before (§11), then starts the same Lens exe again
+(`src-tauri/src/guardian/relaunch.rs`). Not for a normal end, Task Manager, taskkill, or a frozen
+Lens the person chose to close (exit codes 0 and 1); not for a development build (an exe under a
+`target` folder: `cargo run` and Lens Live own it); not while another Lens runs; and at most twice
+in 10 minutes (`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`), so a Lens that crashes at once stays
+closed. The started Lens has `LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
+
+**When the desktop compositor or WebView2 restarts** (`src-tauri/src/app/fresh_start.rs`).
+2026-12-16 the PC ran out of memory and dwm.exe crashed twice (`0xC00001AD`). Windows started a new
+compositor, but Lens's see-through windows (the Dock across the bottom of each screen, the Top Bar,
+the desktop layer) stopped drawing and taking clicks, and only ending Lens in Task Manager got the
+screen back. Lens now reads this session's dwm.exe process id every 2 s; when it changes, it waits
+3 s and starts fresh. WebView2's browser process ending (every Lens page gone) takes the same path.
+Instead of the update swap, which starts a second Lens beside the first one and failed to come up
+in a PC out of memory that morning, Lens asks the guardian to start it again (`restart-<pid>` in the
+guardian folder) and quits the normal way. A Quit that hasn't finished after 15 s ends the process.
+The guardian puts back what is left and then starts the new Lens: one Lens at a time, under the
+same two-in-ten-minutes limit.
+
+**When the disk is full** (`src-tauri/src/win_crash.rs`). Lens's stderr used to be lens.log
+itself, and Rust's `eprintln!` panics when a write to stderr fails, so on a full disk (CAMPTOP,
+2026-12-16, 27 MB free) any log line could crash Lens. stderr is now a 1 MB pipe that a `lens-log`
+thread copies into lens.log. A chunk that can't be written is dropped and counted, and a note with
+the count goes in once writing works again. lens.log is also set aside as lens.log.1 when it passes
+4 MB while Lens runs, not only at start. A full disk also stops Windows growing the page file,
+which is how the PC ran out of memory and dwm.exe crashed that day.

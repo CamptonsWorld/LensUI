@@ -22,6 +22,20 @@ up and migrates `%APPDATA%\LensUI` where it can.
   an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
 
 ### Fixed
+- **Backdrop can't take your desktop down.** When a Backdrop page fails, your Windows wallpaper
+  shows straight away and Backdrop comes back by itself a little later, instead of reloading into
+  the same crash and taking the Dock and Top Bar with it. If it keeps failing, it rests until the
+  next start and says so. When your PC runs low on memory, Backdrop rests and gives its memory back
+  until there is room again.
+- **Lens starts again after a crash.** Once Windows is put back, Lens opens again by itself. If it
+  crashes twice in ten minutes, it stays closed so it can't loop.
+- **No more dead strip across the bottom of your screens.** When Windows' desktop compositor
+  crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
+  taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
+  by itself within a few seconds. The same happens when Lens's web engine stops.
+- **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
+  lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
+  there is space.
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
   could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
   after a game changed resolution or a screen woke at another size. Lens now checks each screen's

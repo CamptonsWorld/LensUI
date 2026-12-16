@@ -34,6 +34,7 @@ pub enum Kind {
 }
 
 impl Kind {
+    #[cfg_attr(test, allow(dead_code))]
     pub fn from_uia(id: i32) -> Kind {
         match id {
             50000 => Kind::Button,
@@ -400,7 +401,9 @@ pub fn presence_json(open: bool, front: bool) -> String {
 
 // ------------------------------------------------------------------------------- Windows
 
+// Called only from code that test builds leave out (mobile/mod.rs, `not(test)`).
 #[cfg(windows)]
+#[cfg_attr(test, allow(dead_code))]
 pub mod win {
     use super::{find, Kind, Node};
     use std::sync::mpsc;

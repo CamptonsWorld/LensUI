@@ -12570,6 +12570,23 @@
    "source": "docs/FAILSAFE.md"
   },
   {
+   "id": "doc.failsafe.16",
+   "kind": "doc",
+   "title": "Failsafe engineering: 14. Backdrop and crashes",
+   "text": "Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL scene on every screen, all day, in the renderer the Dock and Top Bar share (§1, app/page share.rs). Two ways it took the visual desktop down on CAMPTOP, and what Lens does now ( src-tauri/src/backdrop guard.rs ): What happened What Lens does now --- --- A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. A Backdrop page is never reloaded in place. Backdrop is held : taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again (one notice; the setting is not changed). 2026-12-15 ",
+   "path": [
+    "Docs",
+    "Failsafe engineering",
+    "14. Backdrop and crashes"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FAILSAFE.md",
+    "heading": "14. Backdrop and crashes"
+   },
+   "source": "docs/FAILSAFE.md"
+  },
+  {
    "id": "doc.feeds.0",
    "kind": "doc",
    "title": "Lens Feeds",
