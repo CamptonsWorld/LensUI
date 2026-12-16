@@ -24,6 +24,7 @@
     "lab:startup:check": "node tools/startup-lab/check.mjs",
     "parity:buddy": "node tools/parity/buddy/build.mjs && node tools/parity/buddy/shoot.mjs",
     "buddy:play": "node tools/buddy/play.mjs",
+    "community:play": "bun tools/community/play.mjs",
     "buddy:site": "node tools/buddy/site-dev.mjs",
     "buddy:app": "cd apps/buddy && tauri dev",
     "buddy:app:web": "node apps/buddy/build-web.mjs",
