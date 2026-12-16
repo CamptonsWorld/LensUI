@@ -2083,6 +2083,7 @@ html.bd-studio-seen .guide-orb { opacity: 0; pointer-events: none; transition: o
 .bdx-title h1 { margin: 2px 0 4px; font-size: clamp(2rem, 3vw, 2.6rem); line-height: 1.05; }
 .bdx-eyebrow { margin: 0; font-size: 0.76rem; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-3); }
 .bdx-lede { margin: 0; font-size: 0.92rem; line-height: 1.45; color: var(--fg-3); }
+.bdx-desk-link { display: inline-block; margin-top: 8px; font-size: 0.86rem; font-weight: 600; pointer-events: auto; }
 .bdx .bdb-none { position: absolute; top: 45%; left: 0; right: calc(var(--bdx-panel) + 20px); text-align: center; }
 .bdx-foot { position: absolute; left: 0; right: calc(var(--bdx-panel) + 20px); bottom: 16px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 .bdx-foot > * { pointer-events: auto; }
@@ -2181,3 +2182,22 @@ html.bd-studio-seen .guide-orb { opacity: 0; pointer-events: none; transition: o
   .bdc-panels { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { .bdc-look, .bdc-opt, .bdc-st, .bdx-ib, .bdc-sw { transition: none; } }
+
+/* Lens Buddy on a live Lens desktop (buddy-desk.html, js/buddydesk.js): the real desk, full screen, the Buddy on top. */
+.bdk { position: fixed; inset: 0; z-index: 90; background: #000; }
+.bdk-desk { position: absolute; inset: 0; }
+.bdk-buddy { position: fixed; z-index: 95; transform-origin: 50% 50%; will-change: transform; }
+.bdk-fig { position: absolute; inset: 0; }
+.bdk-none { position: fixed; right: 18px; bottom: 18px; z-index: 96; }
+.bdk-bubble { position: fixed; left: var(--bx, auto); bottom: var(--by, 120px); z-index: 96; max-width: 320px; margin: 0; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #16161b; border: 1px solid rgb(255 255 255 / .12); color: #f2f2f5; font-size: 0.92rem; line-height: 1.4; }
+.bdk-top { position: fixed; top: 42px; left: 12px; z-index: 96; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; background: rgb(12 12 16 / .78); border: 1px solid rgb(255 255 255 / .08); }
+.bdk-back, .bdk-play, .bdk-sc { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: rgb(242 242 245 / .7); font: 600 11px/1 var(--sans); cursor: pointer; }
+.bdk-back:hover, .bdk-play:hover, .bdk-sc:hover { color: #f2f2f5; background: rgb(255 255 255 / .1); }
+.bdk-sc[aria-current="step"] { background: #f2f2f5; color: #09090b; }
+.bdk-back svg, .bdk-play svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bdk-play[aria-pressed="true"] { color: #f2f2f5; background: rgb(255 255 255 / .12); }
+.bdk-scenes { display: flex; gap: 2px; }
+.bdk-back:focus-visible, .bdk-play:focus-visible, .bdk-sc:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
+.bdk-cap { position: fixed; top: 84px; left: 14px; z-index: 96; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; max-width: min(440px, 60vw); margin: 0; padding: 8px 12px; border-radius: 12px; background: rgb(12 12 16 / .78); border: 1px solid rgb(255 255 255 / .08); color: #f2f2f5; font-size: 0.86rem; line-height: 1.35; }
+.bdk-cap span { color: rgb(242 242 245 / .72); flex-basis: 100%; }
+html:has(.bdk) .guide-orb { display: none; }

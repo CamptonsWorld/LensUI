@@ -62,6 +62,7 @@ const BUDDY_MAKER = `<section id="f-buddy" class="bdx" aria-label="Make your Bud
     <p class="bdx-eyebrow"><b class="beta-chip">Beta preview</b> Coming to Lens 0.7.5</p>
     <h1>Lens Buddy.</h1>
     <p class="bdx-lede">A little figure that keeps you company on your desktop. Make yours: every pick shows on it at once.</p>
+    <a class="bdx-desk-link" href="buddy-desk.html">See it on a live Lens desktop</a>
   </div>
   <p class="meta bdb-none" id="bdb-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
   <div class="bdx-foot">
@@ -152,4 +153,21 @@ export function buddyStudioPage() {
 <p class="meta cm-cap">The Lens Buddy studio, the same one as in Lens, running in your browser. Answers here are sample lines, and nothing you make or type is sent anywhere: it's kept in this browser only.</p>
 </div></section>
 `;
+}
+
+// Lens Buddy on a live Lens desktop (js/buddydesk.js): the real Dock, Top Bar and windows, full screen,
+// with the Buddy in a corner. Not in the site's menus: reached from the Buddy page.
+export function buddyDeskPage() {
+  return `<section class="bdk" aria-label="Lens Buddy on a live Lens desktop">
+  <div class="bdk-desk" id="bdk-desk"></div>
+  <div class="bdk-buddy" id="bdk-buddy"><div class="bdk-fig" id="bdk-fig" role="img" aria-label="Lens Buddy. It looks at your pointer."></div></div>
+  <p class="bdk-bubble" id="bdk-bubble" aria-live="polite" hidden></p>
+  <p class="meta bdk-none" id="bdk-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
+  <div class="bdk-top">
+    <a class="bdk-back" href="buddy.html" title="Back to the Buddy page (Esc)" aria-label="Back to the Buddy page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <nav class="bdk-scenes" id="bdk-scenes" aria-label="Scenes"></nav>
+    <button type="button" class="bdk-play" id="bdk-play" title="Stop after this scene" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+  </div>
+  <p class="bdk-cap" id="bdk-cap"><b class="beta-chip">Mock-up</b> <b id="bdk-cap-k"></b><span></span></p>
+</section>`;
 }
