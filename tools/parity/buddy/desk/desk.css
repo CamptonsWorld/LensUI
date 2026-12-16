@@ -127,7 +127,7 @@
 .bdesk-voice {
   position: absolute;
   left: 50%;
-  bottom: 360px;
+  bottom: calc(68px + 24px + clamp(150px, 24vh, 280px) + 40px);
   transform: translateX(-50%);
   width: min(620px, 86vw);
   display: grid;
@@ -174,12 +174,16 @@
   align-items: flex-end;
   z-index: 4;
 }
+/* The Buddy stands on the Dock's rim, over its first app. In a full shot the figure fills 64.5% of its
+   box's height with its feet 17.7% up from the bottom, and the box is 0.633 as wide as it is tall
+   (measured from the renderer). --fig is the figure's height; it grows with the screen. */
+.bdesk-dockrow { --fig: clamp(150px, 24vh, 280px); --bh: calc(var(--fig) / 0.645); --dock-h: 68px; }
 .bdesk-buddy {
-  position: relative;
-  width: 190px;
-  height: 300px;
-  margin-right: -96px;
-  margin-bottom: 30px;
+  position: absolute;
+  left: calc(36px - var(--bh) * 0.633 / 2);
+  bottom: calc(var(--dock-h) - var(--bh) * 0.177);
+  width: calc(var(--bh) * 0.633);
+  height: var(--bh);
   z-index: 1;
 }
 .bdesk-dock {
