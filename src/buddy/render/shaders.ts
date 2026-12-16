@@ -344,11 +344,15 @@ float legAt(vec2 q, int i) {
   int k = 6 + i * 3;
   float t;
   // The thigh thins towards the knee, slowly at first.
-  float d = along(q, uJ[k], uJ[k + 1], t) - mix(uLeg.x, uLeg.y, t * (0.6 + 0.4 * t));
-  // The shin keeps its width below the knee, swells a little at the calf, then thins to the ankle.
+  // The knee is one smooth turn, as on the round body: thigh and shin melt over a wide reach, each a
+  // little narrower there by what the melt adds, so no knot shows. The thigh thins towards the
+  // knee, slowly at first.
+  float kr = uLeg.y * 0.9;
+  float d = along(q, uJ[k], uJ[k + 1], t) - mix(uLeg.x, kr, t * (0.6 + 0.4 * t));
+  // The shin swells a little at the calf, then thins to the ankle.
   float shin = along(q, uJ[k + 1], uJ[k + 2], t);
-  float calf = (uLeg.z - uLeg.y) * smoothstep(0.1, 0.4, t) * (1.0 - smoothstep(0.4, 0.8, t));
-  d = min(d, shin - mix(uLeg.y, uLeg.w, smoothstep(0.35, 1.0, t)) - calf);
+  float calf = (uLeg.z - kr) * smoothstep(0.08, 0.4, t) * (1.0 - smoothstep(0.4, 0.85, t));
+  d = melt(d, shin - mix(kr, uLeg.w, smoothstep(0.35, 1.0, t)) - calf, uLeg.y * 0.9);
   // The foot, in foot lengths from the ankle: x out to the side, y down (render/body.ts FOOT). The
   // heel carries on from the shin; the front of the foot turns out, lies flat, and melts into both.
   float len = uEnds.y;
@@ -407,6 +411,8 @@ vec3 figureArmsAt(vec2 q) {
     f[i] = foreAt(q, i);
     legs = min(legs, legAt(q, i));
   }
+  // The elbow is one smooth turn, not two tubes meeting (the round body's melt, seen from the front).
+  for (int i = 0; i < 2 * uOne; i++) f[i] = melt(f[i], u[i], uArm.y * 0.8);
   float u0 = u[0], u1 = u[1], f0 = f[0], f1 = f[1];
   // A forearm that has come in front crosses the slit between the arm and the chest, and what was
   // left of the slit above it showed as a speck. So a narrow slit closes as the hand comes forward;
@@ -834,7 +840,9 @@ float trunk(vec3 p) {
   float a = smoothstep(c.y, w.y, y), b = smoothstep(w.y, h.y, y);
   vec3 row = mix(mix(vec3(c.x, c.z, uDepth.x), vec3(w.x, w.z, uDepth.y), a), vec3(h.x, h.z, uDepth.z), b);
   vec2 r = row.yz;
-  float side = (length(vec2(p.x - row.x, p.z) / r) - 1.0) * min(r.x, r.y);
+  // From the side the chest comes forward a little and the seat goes back, around a flat stomach.
+  float zc = 0.026 * exp(-pow((y - c.y) / 0.13, 2.0)) - 0.03 * exp(-pow((y - h.y - 0.05) / 0.11, 2.0));
+  float side = (length(vec2(p.x - row.x, p.z - zc) / r) - 1.0) * min(r.x, r.y);
   float ends = max(top - p.y, p.y - bottom);
   // A smooth maximum, so the ends are rounded, not cut.
   float k = 0.14;
@@ -932,9 +940,10 @@ vec2 roundAt(vec3 p, float lit) {
       // at the knee by what the melt adds there, so there is no ring and no bulge.
       float kr = uLeg.y * 0.8;
       float leg = melt(taper(p, hip, knee, uLeg.x, kr), swell(p, knee, ankle, kr, uLeg.z, uLeg.w, 0.4), uLeg.y * 0.9);
-      // The foot points forward and turns out, as the flat figure's does to the side.
+      // The foot points forward, turned out only a little, and is a touch longer than the flat
+      // figure's side-on foot, so from the side it reads as a whole foot, heel to toes.
       float len = uEnds.y;
-      vec3 out_ = normalize(vec3(side * 0.7, 0.0, 0.72)) * len;
+      vec3 out_ = normalize(vec3(side * 0.3, 0.0, 0.95)) * len * 1.2;
       vec3 down = vec3(0.0, len, 0.0);
       float heel = limb(p, ankle, ankle + out_ * ${n(FOOT.heel[0])} + down * ${n(FOOT.heel[1])}, uLeg.w, ${n(FOOT.heel[2])} * len);
       vec3 ball = ankle + out_ * ${n(FOOT.ball[0])} + down * ${n(FOOT.sole - FOOT.ball[1])};
