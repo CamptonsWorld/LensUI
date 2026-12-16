@@ -84,9 +84,13 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   else engine.enter();
 
   const fit = (): void => {
+    // The host's own layout size, not its box on screen: a host caught mid-way through a scale
+    // animation would otherwise size the canvas for the shrunken box, and the figure would be drawn
+    // small and stretched back up, soft and jagged, until the next resize.
     const rect = host.getBoundingClientRect();
+    const cw = host.offsetWidth || rect.width, ch = host.offsetHeight || rect.height;
     const dpr = Math.min(window.devicePixelRatio || 1, opts.maxDpr ?? 2);
-    const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
+    const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr));
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
   };

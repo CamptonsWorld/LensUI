@@ -49,13 +49,13 @@ export const BUILDS: Record<BuddyWho, Build> = {
   ray: {
     neck: 0.073, slope: [0.201, 0.3, 0.128], shoulder: [0.247, 0.242],
     chest: [0.338, 0.204, 0.174], waist: [0.622, 0.19, 0.293], hips: [0.805, 0.218, 0.118],
-    upperArm: 0.345, foreArm: 0.274, armThick: [0.064, 0.06, 0.04], hand: 0.205,
+    upperArm: 0.345, foreArm: 0.274, armThick: [0.064, 0.06, 0.04], hand: 0.225,
     hip: [0.112, 0.896], thigh: 0.391, shin: 0.447, legThick: [0.12, 0.076, 0.08, 0.048], stance: 0.159, foot: 0.203,
   },
   iris: {
     neck: 0.064, slope: [0.2, 0.272, 0.12], shoulder: [0.223, 0.242],
     chest: [0.335, 0.185, 0.172], waist: [0.6, 0.158, 0.27], hips: [0.805, 0.204, 0.118],
-    upperArm: 0.338, foreArm: 0.268, armThick: [0.054, 0.051, 0.035], hand: 0.186,
+    upperArm: 0.338, foreArm: 0.268, armThick: [0.054, 0.051, 0.035], hand: 0.204,
     hip: [0.105, 0.896], thigh: 0.391, shin: 0.447, legThick: [0.11, 0.068, 0.072, 0.044], stance: 0.138, foot: 0.182,
   },
 };
@@ -109,7 +109,7 @@ export const FORESHORTEN_LEG = 0.18;
 export const FORESHORTEN_UPPER = 0.55;
 export const FORESHORTEN_FORE = 0.12;
 /** A resting arm: a little out from the side, the forearm a little in. */
-export const REST_ARM = 0.174;
+export const REST_ARM = 0.145;
 export const REST_FORE = -0.049;
 /** The highest a jump goes: the pool of light under the feet is at its tightest there. */
 export const HOP_HIGH = 0.28;

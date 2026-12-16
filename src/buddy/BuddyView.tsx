@@ -98,9 +98,12 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     setTrouble(false);
 
     const fit = () => {
+      // Layout size, not the box on screen, so a host mid-way through a scale animation doesn't
+      // leave the canvas sized for the shrunken box (src/buddy/embed.ts does the same).
       const rect = host.getBoundingClientRect();
+      const cw = host.offsetWidth || rect.width, ch = host.offsetHeight || rect.height;
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
+      const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr));
       if (el.width !== w) el.width = w;
       if (el.height !== h) el.height = h;
     };
