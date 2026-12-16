@@ -12,7 +12,7 @@
 // no colour in it at all.
 //
 // A look changes colour and material only. It never moves or reshapes anything (IDENTITY §3.1).
-import type { BuddyEyes, BuddyMaterial, BuddyPalette } from "./types";
+import { BUDDY_MATERIALS, type BuddyEyes, type BuddyMaterial, type BuddyPalette } from "./types";
 
 /** Red, green, blue, each 0…1. */
 export type RGB = readonly [number, number, number];
@@ -425,6 +425,16 @@ export const LOOKS: readonly LookPreset[] = [
   { id: "blueprint", label: "Blueprint", line: "Drawn in one blue line.", material: "line", palette: "tide" },
   { id: "neon", label: "Neon", line: "Drawn in one pink line.", material: "line", palette: "dusk", eyes: "wide" },
 ];
+
+/**
+ * Materials held back from every picker, Surprise me and the show until they are fixed (Campton,
+ * 2026-12-16: the clay figure reads chunky). A Buddy that already wears one keeps it; nobody new is
+ * offered it. Empty this list to put them back.
+ */
+export const HELD_MATERIALS: readonly BuddyMaterial[] = ["clay"];
+/** The materials and ready-made looks a person is offered. */
+export const SHOWN_MATERIALS: readonly BuddyMaterial[] = BUDDY_MATERIALS.filter((m) => !HELD_MATERIALS.includes(m));
+export const SHOWN_LOOKS: readonly LookPreset[] = LOOKS.filter((l) => !HELD_MATERIALS.includes(l.material));
 
 export const lookById = (id: string): LookPreset | null => LOOKS.find((l) => l.id === id) ?? null;
 

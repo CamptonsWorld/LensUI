@@ -5,9 +5,9 @@
 import React, { useId } from "react";
 import { Palette } from "lucide-react";
 import { Button, Toggle } from "../../ui";
-import { LOOKS, MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
+import { MATERIAL_COPY, PALETTE_COPY, SHOWN_LOOKS as LOOKS, SHOWN_MATERIALS, lookFor } from "../looks";
 import { withLook } from "../style";
-import { BUDDY_EYES, BUDDY_HAIR, BUDDY_MATERIALS, BUDDY_PALETTES, type BuddyEyes, type BuddyStyle } from "../types";
+import { BUDDY_EYES, BUDDY_HAIR, BUDDY_PALETTES, type BuddyEyes, type BuddyStyle } from "../types";
 import { useLensLook } from "../useLensLook";
 import { Choices } from "./Choices";
 import { EYES_COPY, HAIR_COPY, lookLine } from "./model";
@@ -65,7 +65,7 @@ export const ColourTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<Buddy
           className="bst-opts is-three"
           labelledBy={`${id}-made`}
           value={style.material}
-          options={BUDDY_MATERIALS.map((m) => ({ id: m, name: `${MATERIAL_COPY[m].label}. ${MATERIAL_COPY[m].line}` }))}
+          options={SHOWN_MATERIALS.map((m) => ({ id: m, name: `${MATERIAL_COPY[m].label}. ${MATERIAL_COPY[m].line}` }))}
           onChange={(material) => onStyle({ material })}
           render={(o) => <span className="bst-opt-name">{MATERIAL_COPY[o.id].label}</span>}
         />

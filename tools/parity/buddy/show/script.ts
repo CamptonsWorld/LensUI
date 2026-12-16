@@ -48,7 +48,7 @@ export const SHOW: readonly ShowCue[] = [
   { at: 5.4, caption: "Pick a look." },
   { at: 6.0, look: "aurora", move: "smile" },
   { at: 7.5, look: "gilded" },
-  { at: 9.0, look: "petal", move: "tilt" },
+  { at: 9.0, look: "neon", move: "tilt" },
   { at: 10.5, look: "hologram" },
   { at: 12.0, look: "nebula", move: "smile" },
   { at: 13.6, caption: "Dress it up." },

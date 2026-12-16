@@ -15,7 +15,7 @@ import { oops } from "../../ui/oops";
 import type { PageProps } from "./common";
 import { BuddyView } from "../../buddy/BuddyView";
 import { BuddyEngine } from "../../buddy/engine";
-import { LOOKS, lookFor } from "../../buddy/looks";
+import { SHOWN_LOOKS as LOOKS, lookFor } from "../../buddy/looks";
 import { NAME_MAX, nameNow, styleNow, tidyName } from "../../buddy/store";
 import { Choices } from "../../buddy/studio/Choices";
 import { PlanSteps } from "../../buddy/studio/PlanSteps";

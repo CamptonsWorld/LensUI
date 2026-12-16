@@ -2,7 +2,9 @@
 // videos and clips. Every cue must be something the studio can do, in order, inside the show, and
 // the talk must be one of Lens's own sample lines, never a written answer passed off as a live AI's.
 import { describe, expect, test } from "bun:test";
-import { lookById } from "../buddy/looks";
+import { HELD_MATERIALS, SHOWN_LOOKS, SHOWN_MATERIALS, lookById } from "../buddy/looks";
+import { rollStyle } from "../buddy/share";
+import { seeded } from "../buddy/spring";
 import { MOVES } from "../buddy/moves";
 import { stockReply } from "../buddy/talk/samples";
 import { styleFor } from "../buddy/style";
@@ -79,5 +81,18 @@ describe("the show", () => {
     for (const cue of SHOW) style = dressed(style, cue, looks, slotOf);
     expect(style.wear.head).toBe("crown");
     expect(style.wear.back).toBe("cape");
+  });
+});
+
+describe("held looks", () => {
+  test("clay is held back from the pickers, Surprise me and the show until it is fixed", () => {
+    expect(HELD_MATERIALS).toContain("clay");
+    expect(SHOWN_MATERIALS).not.toContain("clay");
+    expect(SHOWN_LOOKS.some((l) => HELD_MATERIALS.includes(l.material))).toBe(false);
+    expect(SHOWN_LOOKS.map((l) => l.id)).toContain("nebula");
+    expect(SHOWN_LOOKS.map((l) => l.id)).toContain("hologram");
+    const rand = seeded(11);
+    for (let i = 0; i < 300; i++) expect(HELD_MATERIALS).not.toContain(rollStyle(rand).material);
+    for (const cue of SHOW) if (cue.look) expect(HELD_MATERIALS).not.toContain(lookById(cue.look)!.material);
   });
 });

@@ -3,7 +3,7 @@
 // Nothing about the person, the talk, the voice or which AI answers ever goes in, and whatever comes
 // back in is read as a look only: every field is checked against what Lens can draw, and anything
 // else in the file is dropped. A shared Buddy can change how yours looks. It cannot tell it what to do.
-import { LOOKS } from "./looks";
+import { SHOWN_LOOKS } from "./looks";
 import { SHAPE_PRESETS } from "./render/shape";
 import { readStyle, styleFor, withLook } from "./style";
 import { tidyName } from "./store";
@@ -87,7 +87,7 @@ export function buddyFileName(name: string): string {
 export function rollStyle(rand: () => number = Math.random): BuddyStyle {
   const pick = <T>(all: readonly T[]): T => all[Math.min(all.length - 1, Math.floor(rand() * all.length))];
   const who = pick(BUDDY_WHO);
-  const style = withLook(styleFor(who), pick(LOOKS));
+  const style = withLook(styleFor(who), pick(SHOWN_LOOKS));
   style.eyes = pick(BUDDY_EYES);
   style.hair = pick(BUDDY_HAIR);
   style.lashes = rand() < 0.4;
