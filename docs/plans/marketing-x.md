@@ -24,11 +24,12 @@ The stranger test from VOICE_AND_STYLE §4.2 applies to every post: cover the wo
 
 ## 2. The account
 
-- **Handle.** Decision for you: `@lensdesktop` matches the domain and is the one to try first. Your own account can stay the founder voice and quote the brand account.
-- **Name:** Lens. **Bio:** "The everything open-source desktop for Windows 10 and 11. Dock, Top Bar, launcher, browser, themes, and the AI you pick. Free, MIT, no telemetry." (161 characters, the headline word for word as §1 of the voice guide asks.)
-- **Link:** lensdesktop.com. **Banner:** the README hero still (`docs/media/showcase/`), Obsidian, no slogan on top.
+Lens posts from Campton's own account, Campton's World, which already has Premium (decided 2026-12-16). That makes it the founder's voice: read "we" in the posts as "I" where it fits.
+
+- **Bio:** keep it yours, and add the headline word for word: "Making Lens, the everything open-source desktop for Windows 10 and 11." Link: lensdesktop.com.
 - **Pinned post:** today the Dock styles clip (post 1). From 0.7.5 day, the full-screen Buddy film (post 21).
-- **Premium.** It costs money, and without it a new account's reach is close to nothing; it also allows longer videos and long posts. My recommendation is Premium on the brand account for the launch month, then judge it on the numbers.
+- **Premium** is on: long posts, long videos, ranked replies and analytics.
+- A separate `@lensdesktop` can come later if Lens outgrows one person's feed.
 
 ## 3. Rules for every post
 
@@ -287,8 +288,8 @@ MP4, H.264, yuv420p, AAC if there's sound, under 2 minutes 20 seconds without Pr
 
 ## 9. Decisions for Campton
 
-1. **Handle**: `@lensdesktop` brand account (recommended), or your own account only.
-2. **Premium** on the brand account for the launch month (recommended), or free.
+1. **Account**: decided, Campton's World.
+2. **Premium**: already on.
 3. **Saying how it's built**: name Claude in build-in-public posts (post 41), or keep it to "one person".
 4. **When the Buddy posts start**: hold until 0.7.5 is out (recommended), or tease from today with "coming in 0.7.5".
 5. **Who posts**: you post from your phone using this list, or a scheduler. Nothing goes out without your yes either way.
