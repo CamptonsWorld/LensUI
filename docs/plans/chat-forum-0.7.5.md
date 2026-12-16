@@ -1,6 +1,6 @@
 # Lens Chat and Lens Forum for 0.7.5: plan and hand-off
 
-Status: **wave 0 (playground) built, wave 1 (chats on disk) in review** · Branch `claude/project-thread-uj1ir7` into `release/0.7.5` · Due with 0.7.5, Tuesday 2026-12-22
+Status: **wave 0 (playground) built, waves 1-2 (chats on disk, key entry) in review** · Branch `claude/project-thread-uj1ir7` into `release/0.7.5` · Due with 0.7.5, Tuesday 2026-12-22
 
 ## The ask
 
@@ -45,11 +45,12 @@ Campton picked on 2026-12-16: **Chat ships, and the Forum goes live too** (Campt
 
 ## Waves
 
-1. Chat on disk (built: `lens_chat_load`/`lens_chat_save` in `src-tauri/src/commands/lens_chat.rs`, `src/chat/disk.ts`, `chooseChats` in `src/chat/store.ts`, tests `chatStore.test.ts` and Rust `lens_chat_*`; the window's copy still draws the list at once and moves to disk the first time). Then key entry in the sheet.
-2. Polls drawn in chats; look pass with before/after shots from the playground.
-3. Forum: moderator screen and Lens ID screens on the playground.
-4. Forum full-page site: finish from PARKED.md, behind the site switch.
-5. Voice check, `bun run lint:voice`, LENS_FOR_AGENTS.md, CHANGELOG, guide index.
+1. Chat on disk (built: `lens_chat_load`/`lens_chat_save` in `src-tauri/src/commands/lens_chat.rs`, `src/chat/disk.ts`, `chooseChats` in `src/chat/store.ts`, tests `chatStore.test.ts` and Rust `lens_chat_*`; the window's copy still draws the list at once and moves to disk the first time). 
+2. Key entry in the character sheet (built: `src/chat/keys.ts` pure checks, `keysLive.ts` on Lens Core's `ai_set_secret`, the row in `AboutSheet.tsx`; playground scene `key`; shots in project files `chat-forum-075/key-entry-*`).
+3. Polls drawn in chats; look pass with before/after shots from the playground.
+4. Forum: moderator screen and Lens ID screens on the playground.
+5. Forum full-page site: finish from PARKED.md, behind the site switch.
+6. Voice check, `bun run lint:voice`, LENS_FOR_AGENTS.md, CHANGELOG, guide index.
 
 ## Decisions
 
@@ -62,7 +63,7 @@ If this thread stops, start from here:
 
 - Branch `claude/project-thread-uj1ir7`. Run `bun install`, then `bun run community:play`.
 - Screens of each iteration: project files `chat-forum-075/`.
-- Next step: key entry in the character sheet, then the forum's house rules, privacy wording and moderator screen. Rust for wave 1 has not been compiled here (no GTK in the cloud); Windows CI or CAMPTOP is the check.
+- Next step: polls drawn in chats, then the forum's house rules, privacy wording and moderator screen. Rust for wave 1 has not been compiled here (no GTK in the cloud); Windows CI or CAMPTOP is the check.
 
 ## Go-live wording (draft, for Campton's OK)
 

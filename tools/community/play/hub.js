@@ -1,7 +1,7 @@
 // The playground's controls (tools/community/play.mjs). What you pick is kept in the address, so a
 // reload, or a link you send, opens the same windows.
 (function () {
-  var CHAT = { split: [780, 580], convo: [400, 770], audio: [400, 770], group: [420, 780], emoji: [780, 620], stickers: [780, 620], rec: [420, 760], magic: [420, 760], info: [780, 580], menu: [780, 580], thread: [420, 640], reply: [420, 760], list: [380, 640], about: [780, 640], look: [860, 820] };
+  var CHAT = { split: [780, 580], convo: [400, 770], audio: [400, 770], group: [420, 780], emoji: [780, 620], stickers: [780, 620], rec: [420, 760], magic: [420, 760], info: [780, 580], menu: [780, 580], thread: [420, 640], reply: [420, 760], list: [380, 640], about: [780, 640], key: [780, 760], look: [860, 820] };
   var FORUM = { home: 760, topic: 1100, poll: 760, compose: 760, "signed-out": 760, "id-new": 760, "id-edit": 760 };
   var q = new URLSearchParams(location.search);
   var s = { preset: q.get("preset") || "obsidian", chat: q.get("chat") || "split", forum: q.get("forum") || "home", show: q.get("show") || "both" };

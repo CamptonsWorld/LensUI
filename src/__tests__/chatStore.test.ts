@@ -23,3 +23,19 @@ describe("Lens Chat on disk", () => {
     expect(chooseChats([{ nope: true }], local)).toEqual({ chats: local, migrate: true });
   });
 });
+
+import { keyProblem, takesKey } from "../chat/keys";
+
+describe("Lens Chat keys in the character sheet", () => {
+  test("only Claude and Gemini take a pasted key", () => {
+    expect(["chatgpt", "claude", "gemini", "local", "lens", undefined].map((a) => takesKey(a as never))).toEqual([false, true, true, false, false, false]);
+  });
+  test("an obvious mistake is caught before saving", () => {
+    expect(keyProblem("claude", "  ")).toBe("Paste the key first.");
+    expect(keyProblem("claude", "sk-proj-abc")).toBe("A Claude key starts with sk-ant-.");
+    expect(keyProblem("claude", "sk-ant-api03 xyz")).toBe("That has a space in it. Copy the key again.");
+    expect(keyProblem("claude", " sk-ant-api03-abcdef ")).toBeNull();
+    expect(keyProblem("gemini", "short")).toBe("That's too short for a Gemini key.");
+    expect(keyProblem("gemini", "AIzaSyA1234567890abcdefghijklmnopqrs")).toBeNull();
+  });
+});

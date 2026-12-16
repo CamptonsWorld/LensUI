@@ -11,6 +11,7 @@ import { BridgePane } from "../../chat/BridgePane";
 import { fromInbox, type Chat } from "../../chat/model";
 import { chooseChats, loadChats, saveChats } from "../../chat/store";
 import { readDiskChats, writeDiskChats } from "../../chat/disk";
+import { lensChatKeys } from "../../chat/keysLive";
 import { looksFrom, type ChatLooks } from "../../chat/themes/chatThemes";
 import { messagesApi, EVT_UNREAD } from "../../messages/api";
 import { useBeeperSync } from "../../messages/useBeeper";
@@ -92,6 +93,7 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
           chats={chats}
           onChats={onChats}
           looks={looks}
+          keys={lensChatKeys}
           onLooks={(next) => {
             setLooks(next);
             try {

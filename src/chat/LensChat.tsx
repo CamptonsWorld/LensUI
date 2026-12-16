@@ -10,6 +10,7 @@ import { Bubble, ReceiptIcon } from "./Bubble";
 import { EmojiPicker, MagicMenu, MessageInfo, ReactBar, Recorder, type MagicAction } from "./Extras";
 import { askAgent, MAGIC_ASKS, newAgent, readSelfChange } from "./agents";
 import { AboutSheet } from "./AboutSheet";
+import type { ChatKeys } from "./keys";
 import {
   badge,
   contactOf,
@@ -48,9 +49,11 @@ export interface LensChatProps {
   /** Chat looks (themes/chatThemes.ts). Left out, chats wear the window's theme and there is no Look button. */
   looks?: ChatLooks;
   onLooks?: (next: ChatLooks) => void;
+  /** Keys for the characters' AIs, entered in the character sheet (keys.ts). Left out, the sheet has no key row. */
+  keys?: ChatKeys;
 }
 
-export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp, initial, ask = askAgent, layout, onNewChat, renderBridge, looks, onLooks }) => {
+export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp, initial, ask = askAgent, layout, onNewChat, renderBridge, looks, onLooks, keys }) => {
   const now = nowProp ?? Date.now();
   const [openId, setOpenId] = useState<string | null>(initial?.open ?? null);
   const [q, setQ] = useState("");
@@ -120,6 +123,7 @@ export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp
             onChange={(fn) => update(open.id, fn)}
             looks={looks}
             onLooks={onLooks}
+            keys={keys}
           />
         ) : (
           <section className="lc-convo lc-convo-empty">
@@ -184,7 +188,8 @@ const Conversation: React.FC<{
   onChange: (fn: (c: Chat) => Chat) => void;
   looks?: ChatLooks;
   onLooks?: (next: ChatLooks) => void;
-}> = ({ chat, now, single, initial, ask, onBack, onChange, looks, onLooks }) => {
+  keys?: ChatKeys;
+}> = ({ chat, now, single, initial, ask, onBack, onChange, looks, onLooks, keys }) => {
   const [pop, setPop] = useState<ChatPop>(initial?.pop ?? null);
   const [target, setTarget] = useState<string | null>(initial?.target ?? null);
   const [draft, setDraft] = useState(initial?.draft ?? "");
@@ -426,7 +431,7 @@ const Conversation: React.FC<{
         </div>
       ) : null}
       {pop === "info" && tm ? <MessageInfo m={tm} onClose={close} /> : null}
-      {pop === "about" ? <AboutSheet chat={chat} onClose={close} onChange={(contact) => onChange((x) => ({ ...x, contact }))} /> : null}
+      {pop === "about" ? <AboutSheet chat={chat} keys={keys} onClose={close} onChange={(contact) => onChange((x) => ({ ...x, contact }))} /> : null}
     </section>
     {/* Outside the section, so the page keeps the window's own theme while the chat wears the look. */}
     {pop === "look" && looks && onLooks ? <ChatLookPanel looks={looks} onLooks={onLooks} chatId={chat.id} chatName={c.name} onClose={close} initial={initial?.lookMore ? { more: true } : undefined} /> : null}
