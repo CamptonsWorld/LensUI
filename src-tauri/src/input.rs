@@ -271,6 +271,45 @@ impl KeySilence {
     }
 }
 
+/// How many times Windows may drop the mouse hook inside [`MOUSE_DROP_WINDOW_MS`] before Lens
+/// stops putting it back for [`MOUSE_REST_MS`].
+pub const MOUSE_DROPS_BEFORE_REST: usize = 3;
+pub const MOUSE_DROP_WINDOW_MS: u64 = 10 * 60_000;
+pub const MOUSE_REST_MS: u64 = 5 * 60_000;
+
+/// Windows drops a low-level mouse hook that did not answer in time (LowLevelHooksTimeout), and
+/// every pointer move on the PC waited for it until then. Up to 0.7.4 Lens put the hook straight
+/// back every time, so on a PC short of memory (DWM crashing, the page file full) the pointer
+/// froze again and again: "the mouse can't move in some windows" (CAMPTOP, 2026-12-16, 18 drops
+/// in two days). After [`MOUSE_DROPS_BEFORE_REST`] drops in [`MOUSE_DROP_WINDOW_MS`] the mouse
+/// hook rests for [`MOUSE_REST_MS`]: Alt+drag, the magic menu and the other mouse features
+/// pause, and the pointer belongs to Windows alone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MouseDrops {
+    /// `now_ms()` of each recent drop, oldest first.
+    pub recent: Vec<u64>,
+    /// The hook stays out until this `now_ms()`; 0 when it is not resting.
+    pub rest_until: u64,
+}
+
+impl MouseDrops {
+    /// Windows dropped the hook at `now`. True: start resting now (don't put it back).
+    pub fn dropped(&mut self, now: u64) -> bool {
+        self.recent.retain(|&t| now.saturating_sub(t) < MOUSE_DROP_WINDOW_MS);
+        self.recent.push(now);
+        if self.recent.len() >= MOUSE_DROPS_BEFORE_REST {
+            self.recent.clear();
+            self.rest_until = now + MOUSE_REST_MS;
+            return true;
+        }
+        false
+    }
+
+    pub fn resting(&self, now: u64) -> bool {
+        now < self.rest_until
+    }
+}
+
 /// A handler has been inside the hook procedure for this long: Windows has already given up on
 /// the event (LowLevelHooksTimeout), so the thread is abandoned and replaced.
 pub const STALL_MS: u64 = 400;
@@ -311,8 +350,8 @@ mod rt {
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::{
-        GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-        PROCESS_QUERY_LIMITED_INFORMATION,
+        GetCurrentThread, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, SetThreadPriority,
+        PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, THREAD_PRIORITY_TIME_CRITICAL,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::Shell::{
@@ -409,6 +448,9 @@ mod rt {
     static IN_PROC_FEATURE: AtomicUsize = AtomicUsize::new(0);
     static REINSTALLS: AtomicU32 = AtomicU32::new(0);
     static STALLS: AtomicU32 = AtomicU32::new(0);
+    /// `now_ms()` until which the mouse hook rests after Windows dropped it again and again
+    /// ([`MouseDrops`]); 0 when it is not resting.
+    static MOUSE_REST_UNTIL: AtomicU64 = AtomicU64::new(0);
     static PROBLEM: OnceLock<Mutex<String>> = OnceLock::new();
     static EPOCH: OnceLock<Instant> = OnceLock::new();
 
@@ -580,6 +622,9 @@ mod rt {
     }
 
     fn mouse_hook_wanted(paused: bool) -> bool {
+        if now_ms() < MOUSE_REST_UNTIL.load(Ordering::SeqCst) {
+            return false;
+        }
         let claims = MOUSE_TABLE.map(|(f, _, when)| (MOUSE_CLAIMED[f as usize].load(Ordering::SeqCst), when));
         hook_wanted(&claims, paused)
     }
@@ -630,6 +675,11 @@ mod rt {
             if GENERATION.load(Ordering::SeqCst) != generation {
                 return;
             }
+            // Every key press and pointer move on the PC waits for this thread's hook procedures.
+            // It sleeps in GetMessageW, so a top priority costs nothing at rest, and under load
+            // (a build, a game, a PC short of memory) it still answers before Windows gives up
+            // on the hook and the pointer stutters.
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
             THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
             sync_hooks();
             let mut msg = MSG::default();
@@ -803,6 +853,7 @@ mod rt {
             let mut last_mouse = 0u64;
             let mut mouse_silent = 0u32;
             let mut key_silence = KeySilence::default();
+            let mut mouse_drops = MouseDrops::default();
             WATCH_WAKE.register();
             loop {
                 while !any_claim()
@@ -863,7 +914,10 @@ mod rt {
                 last_input = input;
                 let keys = KEY_EVENTS.load(Ordering::Relaxed);
                 let mice = MOUSE_EVENTS.load(Ordering::Relaxed);
-                mouse_silent = if mouse_on && moved && mice == last_mouse { mouse_silent + 1 } else { 0 };
+                // `input_seen` too: a game or a browser's pointer lock moves the pointer with
+                // SetCursorPos, which no hook hears and which is not input; only a real mouse
+                // move the hook missed means Windows dropped it.
+                mouse_silent = if mouse_on && moved && input_seen && mice == last_mouse { mouse_silent + 1 } else { 0 };
                 let hooks_heard = keys != last_key || mice != last_mouse;
                 let refresh_keys = key_silence.look(key_on && input_seen && !moved && !hooks_heard, hooks_heard);
                 last_key = keys;
@@ -871,9 +925,18 @@ mod rt {
                 if mouse_silent >= 2 {
                     mouse_silent = 0;
                     key_silence.silent = 0;
-                    REINSTALLS.fetch_add(1, Ordering::Relaxed);
-                    set_problem("Windows dropped the mouse hook; Lens installed it again.");
-                    post(WM_INPUT_REINSTALL);
+                    let now = now_ms();
+                    if mouse_drops.dropped(now) {
+                        MOUSE_REST_UNTIL.store(mouse_drops.rest_until, Ordering::SeqCst);
+                        set_problem(
+                            "Windows dropped the mouse hook three times in ten minutes because it answered too slowly, so Lens left the mouse to Windows for five minutes. Alt+drag and the magic menu wait until then.",
+                        );
+                        post(WM_INPUT_SYNC);
+                    } else {
+                        REINSTALLS.fetch_add(1, Ordering::Relaxed);
+                        set_problem("Windows dropped the mouse hook; Lens installed it again.");
+                        post(WM_INPUT_REINSTALL);
+                    }
                 } else if refresh_keys {
                     // Could also be wheel or button input with no keyboard use, or a game
                     // controller (KeySilence): refreshing the hook is harmless, so do it quietly.

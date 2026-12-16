@@ -662,6 +662,14 @@ mod rt {
             Decision::BeginMove => unsafe { begin(&mut st, pt, Button::Left, false) },
             Decision::BeginResize => unsafe { begin(&mut st, pt, Button::Right, true) },
             Decision::Track => {
+                // No button is down any more, so the button-up went by unheard (Windows dropped
+                // the mouse hook mid-drag, or a secure desktop took it). Without this the window
+                // kept following a pointer with no button held until the next click, which the
+                // drag then ate. Either button, so swapped buttons need no special case.
+                if !key_down(VK_LBUTTON) && !key_down(VK_RBUTTON) {
+                    st.drag = None;
+                    return false;
+                }
                 if let Some(d) = st.drag.as_mut() {
                     unsafe { track(d, pt) };
                 }
