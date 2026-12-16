@@ -133,7 +133,7 @@ Media: 4-image post from `docs/media/core-*.webp` · Reply: release
 **19.** Something new for your desk. [Release day].
 Media: `buddy-enter-wave.mp4` (6 s) · Reply: none
 
-**20.** Sixteen looks to start from: glass, clay, chrome, hologram, one glowing line. Which one is yours?
+**20.** Looks to start from: the Lens cloud in glass, chrome, gold, a hologram, one glowing line. Which one is yours?
 Media: `buddy-looks.mp4` · Reply: none on R-2; add the Buddy page link on release day
 
 **21. (pin)** This is Lens Buddy. Give it a body, a look and a name. Dress it up, spin it round, talk to it. It shows what Lens is doing while you work. New in Lens 0.7.5, free.
