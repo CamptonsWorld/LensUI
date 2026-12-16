@@ -117,13 +117,13 @@
     shapeChanged("stretch");
   });
 
-  $$("[data-move]").forEach(function (b) {
+  document.querySelectorAll("#f-buddy [data-move]").forEach(function (b) {
     b.addEventListener("click", function () { if (view) view.perform(b.getAttribute("data-move")); });
   });
 
   // Its name, on the tag under it.
   var input = $("#bdc-input");
-  var tag = $("#bdc-name");
+  var tag = document.getElementById("bdc-name");
   input.addEventListener("input", function () {
     name = input.value.trim();
     tag.textContent = name || "Buddy";
@@ -170,7 +170,9 @@
     });
     back.hidden = at === 0;
     next.hidden = at === 5;
-    next.textContent = at === 4 ? "Finish" : "Next";
+    next.classList.toggle("is-finish", at === 4);
+    next.setAttribute("aria-label", at === 4 ? "Finish" : "Next");
+    next.title = at === 4 ? "Finish" : "Next";
     if (at === 5) {
       summary();
       if (view && !still) view.perform("hello");
