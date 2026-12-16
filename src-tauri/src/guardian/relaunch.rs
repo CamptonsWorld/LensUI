@@ -38,7 +38,8 @@ pub fn is_crash(code: u32) -> bool {
 
 /// Pure: a development build (`...\target\release\lens-ui.exe`, `...\target\debug\...`).
 pub fn is_dev_build(exe: &Path) -> bool {
-    exe.components().any(|c| c.as_os_str().eq_ignore_ascii_case("target"))
+    // Split on both separators, so the rule reads the same whatever OS the tests run on.
+    exe.to_string_lossy().split(['\\', '/']).any(|part| part.eq_ignore_ascii_case("target"))
 }
 
 /// Pure: the automatic starts (unix seconds) still inside the window at `now`.

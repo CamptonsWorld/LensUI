@@ -121,6 +121,7 @@ impl Agents {
     }
 
     /// Forget everyone (Pets were switched off for AI apps).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn clear(&mut self) -> bool {
         let had = !self.list.is_empty();
         self.list.clear();
