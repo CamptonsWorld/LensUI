@@ -217,30 +217,82 @@ export const OS_ICON = {
 };
 export const fmtStars = (n) => (n == null ? "" : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
 
-// Lens Buddy's beta preview on the home page, under the hero: a live Buddy (js/lensbuddy.js, the same
-// figure Lens draws) that waves when it comes into view and plays a move or a look on each key
-// (js/homebuddy.js). Built only with LENS_SITE_BUDDY=1, like the Buddy page it leads to.
+// Lens Buddy's beta preview on the home page, under the hero: a small Buddy maker. A live Buddy
+// (js/lensbuddy.js, the same figure Lens draws) on the left, five steps on the right (body, look,
+// hair, what it wears, its name), each pick shown on the figure at once (js/homebuddy.js). It ends
+// on the full studio (buddy.html). Built only with LENS_SITE_BUDDY=1, like the Buddy page.
+// The looks here are the ones Lens shows (SHOWN_LOOKS in src/buddy/looks.ts: clay is held back).
 const BUDDY_MOVES = [["hello", "Wave"], ["dance", "Dance"], ["cheer", "Cheer"], ["bow", "Bow"]];
-const BUDDY_LOOKS = [["nebula", "Nebula"], ["aurora", "Aurora"], ["hologram", "Hologram"], ["neon", "Neon"]];
+const BUDDY_STEPS = [["Body", "Pick a body"], ["Look", "Pick a look"], ["Hair", "Pick its hair"], ["Wear", "Dress it up"], ["Name", "Give it a name"]];
+const BUDDY_BODIES = [["ray", "Broad", "Square shoulders, a steady stance."], ["iris", "Slender", "Narrower shoulders, finer arms and legs."]];
+const BUDDY_LOOKS = [
+  ["nebula", "Nebula"],
+  ["aurora", "Aurora"],
+  ["hologram", "Hologram"],
+  ["neon", "Neon"],
+  ["tide", "Tide"],
+  ["ember", "Ember"],
+  ["dusk", "Dusk"],
+  ["smoke", "Smoke"],
+  ["chrome", "Chrome"],
+  ["gilded", "Gilded"],
+  ["obsidian", "Obsidian"],
+  ["blueprint", "Blueprint"],
+];
+const BUDDY_HAIR = [["none", "None"], ["crop", "Crop"], ["bob", "Bob"], ["waves", "Waves"], ["pony", "Ponytail"], ["bun", "Bun"], ["long", "Long"]];
+const BUDDY_SLOTS = [["head", "Head"], ["face", "Face"], ["neck", "Neck"], ["back", "Back"], ["hand", "Hand"]];
+const BUDDY_WEAR = {
+  head: [["cap", "Cap"], ["beanie", "Beanie"], ["tophat", "Top hat"], ["crown", "Crown"], ["party", "Party hat"], ["halo", "Halo"], ["headphones", "Headphones"], ["bow", "Bow"], ["antenna", "Antenna"], ["flower", "Flower"]],
+  face: [["glasses", "Glasses"], ["shades", "Shades"], ["monocle", "Monocle"]],
+  neck: [["scarf", "Scarf"], ["bowtie", "Bow tie"], ["tie", "Tie"], ["pendant", "Pendant"]],
+  back: [["cape", "Cape"], ["backpack", "Backpack"], ["wings", "Wings"]],
+  hand: [["magnifier", "Magnifier"], ["mug", "Mug"], ["balloon", "Balloon"], ["wand", "Wand"], ["lantern", "Lantern"], ["book", "Book"]],
+};
+const bdcPick = (group, list, on, extra = "") => list.map(([id, label], i) => `<button type="button" role="radio" class="bdc-opt" data-${group}="${id}" aria-checked="${id === on}" tabindex="${id === on || (!on && i === 0) ? 0 : -1}"${extra}>${label}</button>`).join("");
 const BUDDY_BETA = `<section id="f-buddy" class="sec xsec bdb-sec" aria-labelledby="f-buddy-h">
-  <div class="inner bdb">
-    <div class="bdb-copy">
-      <p class="kicker"><b class="beta-chip">Beta preview</b></p>
-      <h2 id="f-buddy-h">Meet Lens Buddy.</h2>
-      <p class="bdb-lede">A little figure that keeps you company on your desktop. It looks at you, shows what Lens is doing, and answers when you talk to it.</p>
-      <ul class="bdb-list">
-        <li><b>Make it yours.</b> Sixteen looks, six hairstyles and twenty-six things to wear. Name it whatever you like.</li>
-        <li><b>Talk to it.</b> Type or speak, and it answers with the AI you already use in Lens.</li>
-        <li><b>It knows what Lens is up to.</b> It thinks while Lens thinks and smiles when the job is done.</li>
-      </ul>
-      <div class="actions"><a class="btn primary" href="buddy.html">Make yours in the browser</a></div>
-      <p class="dl-fine">Coming to Lens 0.7.5 as a beta preview.</p>
-    </div>
-    <div class="bdb-stage">
-      <div class="bdb-figure" id="bdb-figure" role="img" aria-label="A Lens Buddy. It looks at your pointer, and plays a move when you press a key under it."></div>
-      <p class="meta bdb-none" id="bdb-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
-      <div class="bdb-keys" role="group" aria-label="Try a move">${BUDDY_MOVES.map(([id, l]) => `<button type="button" class="sb-btn" data-move="${id}">${l}</button>`).join("")}</div>
-      <div class="bdb-keys" role="group" aria-label="Try a look">${BUDDY_LOOKS.map(([id, l], i) => `<button type="button" class="sb-btn" data-look="${id}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
+  <div class="inner">
+    <div class="head center"><p class="kicker"><b class="beta-chip">Beta preview</b></p><h2 id="f-buddy-h">Make your Buddy.</h2><p>A little figure that keeps you company on your desktop. It looks at you, shows what Lens is doing, and answers when you talk to it. Make one here: every pick shows on it at once.</p></div>
+    <div class="bdc" id="bdc">
+      <div class="bdc-stage">
+        <div class="bdb-figure" id="bdb-figure" role="img" aria-label="Your Buddy. It looks at your pointer; drag it to turn it round."></div>
+        <p class="bdc-tag"><b id="bdc-name">Buddy</b><span class="bdc-turn" aria-hidden="true">Drag to turn it round</span></p>
+        <p class="meta bdb-none" id="bdb-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
+        <div class="bdb-keys" role="group" aria-label="Try a move">${BUDDY_MOVES.map(([id, l]) => `<button type="button" class="sb-btn" data-move="${id}">${l}</button>`).join("")}</div>
+      </div>
+      <div class="bdc-flow">
+        <div class="bdc-steps" role="tablist" aria-label="Buddy steps">${BUDDY_STEPS.map(([n], i) => `<button type="button" role="tab" class="bdc-st" id="bdc-t-${i}" aria-controls="bdc-p-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="bdc-sn" aria-hidden="true">${i + 1}</span>${n}</button>`).join("")}</div>
+        <div class="bdc-panels">
+          <div class="bdc-p" role="tabpanel" id="bdc-p-0" aria-labelledby="bdc-t-0">
+            <h3>${BUDDY_STEPS[0][1]}</h3>
+            <div class="bdc-bodies" role="radiogroup" aria-label="Body">${BUDDY_BODIES.map(([id, n, line], i) => `<button type="button" role="radio" class="bdc-card" data-who="${id}" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><b>${n}</b><span>${line}</span></button>`).join("")}</div>
+          </div>
+          <div class="bdc-p" role="tabpanel" id="bdc-p-1" aria-labelledby="bdc-t-1" hidden>
+            <h3>${BUDDY_STEPS[1][1]}</h3>
+            <div class="bdc-looks" role="radiogroup" aria-label="Look">${BUDDY_LOOKS.map(([id, n], i) => `<button type="button" role="radio" class="bdc-look" data-look="${id}" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><i class="bdc-sw bdc-sw-${id}" aria-hidden="true"></i>${n}</button>`).join("")}</div>
+            <p class="bdc-line" id="bdc-look-line">The Lens cloud, in the shape of a body.</p>
+          </div>
+          <div class="bdc-p" role="tabpanel" id="bdc-p-2" aria-labelledby="bdc-t-2" hidden>
+            <h3>${BUDDY_STEPS[2][1]}</h3>
+            <div class="bdc-opts" role="radiogroup" aria-label="Hair">${bdcPick("hair", BUDDY_HAIR, "none")}</div>
+          </div>
+          <div class="bdc-p" role="tabpanel" id="bdc-p-3" aria-labelledby="bdc-t-3" hidden>
+            <h3>${BUDDY_STEPS[3][1]}</h3>
+            ${BUDDY_SLOTS.map(([slot, label]) => `<div class="bdc-row"><p class="bdc-rl" id="bdc-w-${slot}">${label}</p><div class="bdc-opts" role="radiogroup" aria-labelledby="bdc-w-${slot}">${bdcPick("wear", [["none", "Nothing"], ...BUDDY_WEAR[slot]], "none", ` data-slot="${slot}"`)}</div></div>`).join("")}
+          </div>
+          <div class="bdc-p" role="tabpanel" id="bdc-p-4" aria-labelledby="bdc-t-4" hidden>
+            <h3>${BUDDY_STEPS[4][1]}</h3>
+            <label class="bdc-namebox"><span class="bdc-rl">Name</span><input id="bdc-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Buddy"></label>
+            <p class="bdc-line">Call it what you like. It's kept on this page only.</p>
+          </div>
+          <div class="bdc-p bdc-done" id="bdc-p-5" role="region" aria-labelledby="bdc-done-h" hidden>
+            <h3 id="bdc-done-h">Say hi to <span id="bdc-done-name">Buddy</span>.</h3>
+            <ul class="bdc-sum" id="bdc-sum"></ul>
+            <div class="bdc-go"><a class="btn primary" href="buddy.html">Open the full studio</a><button type="button" class="btn" id="bdc-again">Start again</button></div>
+            <p class="dl-fine">The full studio adds shape, eyes, colours for what it wears, and talking to it. Lens Buddy is coming to Lens 0.7.5 as a beta preview.</p>
+          </div>
+        </div>
+        <div class="bdc-foot"><button type="button" class="btn bdc-back" hidden>Back</button><span class="bdc-gap"></span><button type="button" class="btn primary bdc-next">Next</button></div>
+      </div>
     </div>
   </div>
 </section>
