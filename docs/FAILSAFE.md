@@ -516,3 +516,14 @@ Lens the person chose to close (exit codes 0 and 1); not for a development build
 in 10 minutes (`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`), so a Lens that crashes at once stays
 closed. The started Lens has `LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
 
+**When the desktop compositor or WebView2 restarts** (`src-tauri/src/app/fresh_start.rs`).
+2026-12-16 the PC ran out of memory and dwm.exe crashed twice (`0xC00001AD`). Windows started a new
+compositor, but Lens's see-through windows (the Dock across the bottom of each screen, the Top Bar,
+the desktop layer) stopped drawing and taking clicks, and only ending Lens in Task Manager got the
+screen back. Lens now reads this session's dwm.exe process id every 2 s; when it changes, it waits
+3 s and starts fresh. WebView2's browser process ending (every Lens page gone) takes the same path.
+Instead of the update swap, which starts a second Lens beside the first one and failed to come up
+in a PC out of memory that morning, Lens asks the guardian to start it again (`restart-<pid>` in the
+guardian folder) and quits the normal way. A Quit that hasn't finished after 15 s ends the process.
+The guardian puts back what is left and then starts the new Lens: one Lens at a time, under the
+same two-in-ten-minutes limit.

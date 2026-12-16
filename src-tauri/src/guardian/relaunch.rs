@@ -6,7 +6,9 @@
 //! by hand four minutes later. Now, once everything is put back, the guardian starts the same
 //! Lens exe again, unless:
 //!
-//! * Lens did not crash (it quit, was updated, or was ended from Task Manager or by the person),
+//! * Lens did not crash (it quit, was updated, or was ended from Task Manager or by the person)
+//!   and did not ask for it ([`request`]: app/fresh_start.rs, when its windows can't be trusted
+//!   after the desktop compositor or WebView2 restarted),
 //! * it is a development build (an exe under a `target` folder: `cargo run` / Lens Live own it),
 //! * another Lens is already running, or
 //! * it already did this [`MAX_RELAUNCHES`] times in [`RELAUNCH_WINDOW`]: then it is left
@@ -55,9 +57,9 @@ pub enum Decision {
     TooMany,
 }
 
-/// Pure: whether to start Lens again.
-pub fn decide(code: Option<u32>, exe: Option<&Path>, exe_exists: bool, other_running: bool, recent_starts: usize) -> Decision {
-    if !code.is_some_and(is_crash) {
+/// Pure: whether to start Lens again. `requested`: Lens asked for it before it went ([`request`]).
+pub fn decide(code: Option<u32>, requested: bool, exe: Option<&Path>, exe_exists: bool, other_running: bool, recent_starts: usize) -> Decision {
+    if !requested && !code.is_some_and(is_crash) {
         return Decision::NotACrash;
     }
     let Some(exe) = exe.filter(|_| exe_exists) else { return Decision::NoExe };
@@ -70,6 +72,23 @@ pub fn decide(code: Option<u32>, exe: Option<&Path>, exe_exists: bool, other_run
     } else {
         Decision::Start
     }
+}
+
+fn request_path(pid: u32) -> PathBuf {
+    super::guardian_dir().join(format!("restart-{pid}"))
+}
+
+/// Lens `pid` is about to quit (or end) so a fresh Lens can start: the guardian starts it once
+/// this one is gone, crash or not.
+pub fn request(pid: u32) {
+    let dir = super::guardian_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(request_path(pid), b"");
+}
+
+/// Whether Lens `pid` asked for a fresh start; the ask is used up.
+fn take_request(pid: u32) -> bool {
+    std::fs::remove_file(request_path(pid)).is_ok()
 }
 
 fn starts_path() -> PathBuf {
@@ -126,7 +145,8 @@ pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>) {
     let other_running = all.iter().any(|j| j.pid != pid && super::win::alive(j.pid, j.created));
     let now = now_secs();
     let kept = recent(&read_starts(), now);
-    let decision = decide(code, exe, exe.is_some_and(Path::exists), other_running, kept.len());
+    let requested = take_request(pid);
+    let decision = decide(code, requested, exe, exe.is_some_and(Path::exists), other_running, kept.len());
     match decision {
         Decision::Start => {}
         Decision::NotACrash => return,
@@ -168,8 +188,8 @@ pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>) {
             .spawn()
     };
     match run(CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB).or_else(|_| run(CREATE_NEW_PROCESS_GROUP)) {
-        Ok(child) => super::log(&format!("Lens {pid} crashed; started it again (Lens {})", child.id())),
-        Err(e) => super::log(&format!("Lens {pid} crashed; could not start it again ({e})")),
+        Ok(child) => super::log(&format!("Lens {pid} {}; started it again (Lens {})", if requested { "asked for a fresh start" } else { "crashed" }, child.id())),
+        Err(e) => super::log(&format!("Lens {pid} ended; could not start it again ({e})")),
     }
 }
 
@@ -195,13 +215,25 @@ mod tests {
         let installed = Path::new(r"D:\Apps\Lens UI\lens-ui.exe");
         let dev = Path::new(r"C:\code\LensUI\src-tauri\target\release\lens-ui.exe");
         let crash = Some(0xC000_0409);
-        assert_eq!(decide(crash, Some(installed), true, false, 0), Decision::Start);
-        assert_eq!(decide(Some(0), Some(installed), true, false, 0), Decision::NotACrash);
-        assert_eq!(decide(None, Some(installed), true, false, 0), Decision::NotACrash, "no exit code: unknown, leave it");
-        assert_eq!(decide(crash, Some(dev), true, false, 0), Decision::DevBuild);
-        assert_eq!(decide(crash, Some(installed), false, false, 0), Decision::NoExe);
-        assert_eq!(decide(crash, None, true, false, 0), Decision::NoExe);
-        assert_eq!(decide(crash, Some(installed), true, true, 0), Decision::OtherLensRunning);
+        assert_eq!(decide(crash, false, Some(installed), true, false, 0), Decision::Start);
+        assert_eq!(decide(Some(0), false, Some(installed), true, false, 0), Decision::NotACrash);
+        assert_eq!(decide(None, false, Some(installed), true, false, 0), Decision::NotACrash, "no exit code: unknown, leave it");
+        assert_eq!(decide(crash, false, Some(dev), true, false, 0), Decision::DevBuild);
+        assert_eq!(decide(crash, false, Some(installed), false, false, 0), Decision::NoExe);
+        assert_eq!(decide(crash, false, None, true, false, 0), Decision::NoExe);
+        assert_eq!(decide(crash, false, Some(installed), true, true, 0), Decision::OtherLensRunning);
+    }
+
+    #[test]
+    fn a_lens_that_asked_for_a_fresh_start_gets_one_however_it_ended() {
+        let installed = Path::new(r"D:\Apps\Lens UI\lens-ui.exe");
+        for code in [Some(0u32), Some(1), Some(3), None] {
+            assert_eq!(decide(code, true, Some(installed), true, false, 0), Decision::Start, "{code:?}");
+        }
+        assert_eq!(decide(Some(0), true, Some(installed), true, false, MAX_RELAUNCHES), Decision::TooMany, "the same limit");
+        request(4242);
+        assert!(take_request(4242));
+        assert!(!take_request(4242), "used once");
     }
 
     #[test]
@@ -211,8 +243,8 @@ mod tests {
         let starts = [now - 900, now - 300, now - 60];
         let kept = recent(&starts, now);
         assert_eq!(kept.len(), 2, "the one 15 min ago no longer counts");
-        assert_eq!(decide(Some(0xC000_0409), Some(installed), true, false, kept.len()), Decision::TooMany);
-        assert_eq!(decide(Some(0xC000_0409), Some(installed), true, false, 1), Decision::Start);
+        assert_eq!(decide(Some(0xC000_0409), false, Some(installed), true, false, kept.len()), Decision::TooMany);
+        assert_eq!(decide(Some(0xC000_0409), false, Some(installed), true, false, 1), Decision::Start);
     }
 
     #[test]

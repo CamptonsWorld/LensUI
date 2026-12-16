@@ -246,7 +246,7 @@ mod tests {
         let src = include_str!("loadguard.rs").replace("\r\n", "\n");
         let body = &src[src.find("pub(crate) fn browser_gone()").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
-        assert!(body.find("restart_into_build").unwrap() < body.find("quit_in_background").unwrap());
+        assert!(body.contains("fresh_start::restart(&app"), "quit, and the guardian starts a fresh Lens");
     }
 
     #[test]
