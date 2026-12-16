@@ -330,7 +330,7 @@ float lowerAt(vec2 q, int i, bool hand) {
   if (hand) return h;
   int k = i * 3;
   float t;
-  float d = along(q, uJ[k + 1], uJ[k + 2], t) - mix(uArm.y, uArm.z, smoothstep(0.2, 1.0, t));
+  float d = along(q, uJ[k + 1], uJ[k + 2], t) - mix(uArm.y * 0.85, uArm.z, smoothstep(0.15, 1.0, t));
   return melt(d, h, 0.012);
 }
 float foreAt(vec2 q, int i) {
@@ -338,17 +338,22 @@ float foreAt(vec2 q, int i) {
 }
 float upperAt(vec2 q, int i) {
   int k = i * 3;
-  return seg(q, uJ[k], uJ[k + 1], uArm.x, uArm.y);
+  // A little narrower at the elbow by what the melt with the forearm adds there (figureArmsAt).
+  return seg(q, uJ[k], uJ[k + 1], uArm.x, uArm.y * 0.85);
 }
 float legAt(vec2 q, int i) {
   int k = 6 + i * 3;
   float t;
   // The thigh thins towards the knee, slowly at first.
-  float d = along(q, uJ[k], uJ[k + 1], t) - mix(uLeg.x, uLeg.y, t * (0.6 + 0.4 * t));
-  // The shin keeps its width below the knee, swells a little at the calf, then thins to the ankle.
+  // The knee is one smooth turn, as on the round body: thigh and shin melt over a wide reach, each a
+  // little narrower at the knee by what the melt adds there, so there is no knot and no ring.
+  // Both come into the knee level, with no slope, so it never shows as a ring.
+  float kr = uLeg.y * 0.9;
+  float d = along(q, uJ[k], uJ[k + 1], t) - mix(uLeg.x, kr, smoothstep(0.0, 1.0, t));
+  // The shin swells a little at the calf, then thins to the ankle.
   float shin = along(q, uJ[k + 1], uJ[k + 2], t);
-  float calf = (uLeg.z - uLeg.y) * smoothstep(0.1, 0.4, t) * (1.0 - smoothstep(0.4, 0.8, t));
-  d = min(d, shin - mix(uLeg.y, uLeg.w, smoothstep(0.35, 1.0, t)) - calf);
+  float calf = (uLeg.z - kr) * smoothstep(0.1, 0.42, t) * (1.0 - smoothstep(0.42, 0.88, t));
+  d = melt(d, shin - mix(kr, uLeg.w, smoothstep(0.35, 1.0, t)) - calf, uLeg.y * 0.9);
   // The foot, in foot lengths from the ankle: x out to the side, y down (render/body.ts FOOT). The
   // heel carries on from the shin; the front of the foot turns out, lies flat, and melts into both.
   float len = uEnds.y;
@@ -378,6 +383,24 @@ float hangs(int i) {
   return smoothstep(0.55, 0.85, u.y / max(length(u), 0.000001));
 }
 
+// The trunk from the front as one outline: at every height as wide as the chest, the waist and the
+// hips are where each is, easing from one to the next, with rounded ends (the round body's trunk(),
+// seen face on). Built from a slab, an oval and a bar it read as a box with a belt; this tapers to
+// the waist and out to the hips in one contour.
+float trunkFlat(vec2 q) {
+  vec4 c = uTorso[0], w = uTorso[1], h = uTorso[2];
+  float top = c.y - c.w, bottom = h.y + h.w;
+  float y = clamp(q.y, top, bottom);
+  float a = smoothstep(c.y, w.y, y), b = smoothstep(w.y, h.y, y);
+  vec2 row = mix(mix(c.xz, w.xz, a), h.xz, b);
+  float side = abs(q.x - row.x) - row.y;
+  float ends = max(top - q.y, q.y - bottom);
+  // A smooth maximum, so the ends are rounded, not cut.
+  float k = 0.12;
+  float m = max(k - abs(side - ends), 0.0) / k;
+  return max(side, ends) + m * m * k * 0.25;
+}
+
 // The figure: neck, shoulders, torso, arms and legs, melted into one. x is negative inside its
 // outline. y is the same measure as the light sees it (see joinAt), never nearer the edge than x.
 vec3 figureArmsAt(vec2 q) {
@@ -393,9 +416,7 @@ vec3 figureArmsAt(vec2 q) {
   float d = melt(neck, (length(t) - 1.0) * uFrame.z, 0.09);
   // The chest is a rounded slab, the waist an oval, and the hips a bar with round ends. Its flat
   // underside is the top of the notch the legs part at.
-  d = melt(d, sdRound(q - uTorso[0].xy, uTorso[0].zw, uTorso[0].z * 0.62), 0.09);
-  d = melt(d, ell(q, uTorso[1].xy, uTorso[1].zw), 0.14);
-  d = melt(d, sdRound(q - uTorso[2].xy, uTorso[2].zw, min(uTorso[2].z, uTorso[2].w)), 0.11);
+  d = melt(d, trunkFlat(q), 0.09);
   // An arm joins the shoulder with hardly a web, so it leaves a clean gap beside the body. The legs
   // stay apart from each other, and in the middle they join the hips with hardly a crease, so the
   // notch between them keeps its corners.
@@ -407,6 +428,8 @@ vec3 figureArmsAt(vec2 q) {
     f[i] = foreAt(q, i);
     legs = min(legs, legAt(q, i));
   }
+  // The elbow is one smooth turn, not two tubes meeting (the round body's melt, seen from the front).
+  for (int i = 0; i < 2 * uOne; i++) f[i] = melt(f[i], u[i], uArm.y * 0.8);
   float u0 = u[0], u1 = u[1], f0 = f[0], f1 = f[1];
   // A forearm that has come in front crosses the slit between the arm and the chest, and what was
   // left of the slit above it showed as a speck. So a narrow slit closes as the hand comes forward;
@@ -930,7 +953,7 @@ vec2 roundAt(vec3 p, float lit) {
       // The thigh, then the shin with its calf, eased into each other at the knee.
       // The knee is one smooth turn: the two melt over a wide reach, and each is a little narrower
       // at the knee by what the melt adds there, so there is no ring and no bulge.
-      float kr = uLeg.y * 0.8;
+      float kr = uLeg.y * 0.9;
       float leg = melt(taper(p, hip, knee, uLeg.x, kr), swell(p, knee, ankle, kr, uLeg.z, uLeg.w, 0.4), uLeg.y * 0.9);
       // The foot points forward and turns out, as the flat figure's does to the side.
       float len = uEnds.y;
