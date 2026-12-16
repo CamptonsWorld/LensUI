@@ -163,7 +163,7 @@ export function buddyDeskPage() {
   <div class="bdk-stage" aria-hidden="false">
     <canvas class="bdk-trail" id="bdk-trail" aria-hidden="true"></canvas>
     <div class="bdk-buddy" id="bdk-buddy"><div class="bdk-fig" id="bdk-fig" role="img" aria-label="Lens Buddy. It looks at your pointer."></div></div>
-    <div class="bdk-orb" id="bdk-orb" aria-hidden="true" hidden><div class="bdk-orb-in"><span class="bdk-orb-glass"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="bdk-eyes"><i></i><i></i></span></div></div>
+    <div class="bdk-orb" id="bdk-orb" aria-hidden="true" hidden><div class="bdk-orb-in"><span class="bdk-orb-halo"></span><span class="bdk-orb-body"><span class="bdk-orb-glass"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><img class="bdk-orb-ov" src="./brand/lens-logo-overlay.svg" alt="" width="80" height="80"><span class="bdk-eyes"><i></i><i></i></span></span></div></div>
   </div>
   <p class="bdk-bubble" id="bdk-bubble" aria-live="polite" hidden></p>
   <p class="meta bdk-none" id="bdk-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>

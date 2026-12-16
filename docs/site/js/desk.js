@@ -57,7 +57,7 @@ let uid = 0;
  * createDesk(host, { label, layout })
  * host: an element the desk fills (it sets its height from the 16:10 design size).
  */
-export function createDesk(host, { label = "Lens desktop", layout = [["browser", 0.06, 0.06], ["notes", 0.56, 0.12]], fitViewport = false, accentLayer = false, ratio = 0.625, mobileRatio = 1.2, hint: showHint = true, running = [], minDesktop = 768, natural = false, designW = 1600, topBar = true, mobileW = 900, dockQuery = "", wall: baseWall = null } = {}) {
+export function createDesk(host, { label = "Lens desktop", layout = [["browser", 0.06, 0.06], ["notes", 0.56, 0.12]], fitViewport = false, accentLayer = false, ratio = 0.625, mobileRatio = 1.2, hint: showHint = true, running = [], minDesktop = 768, natural = false, designW = 1600, topBar = true, mobileW = 900, dockQuery = "", wall: baseWall = null, dockLift = 0 } = {}) {
   const n = ++uid;
   // topBar: false is a desk with only the dock (the Dock widget): no top bar frame, and the work area starts at 0.
   const TOP = topBar ? TOP_H : 0;
@@ -139,7 +139,7 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
   // ---- windows ------------------------------------------------------------------------------------
   const wins = new Map();
   let z = 10, hw = 100, focusedId = null;
-  const work = () => ({ x: 0, y: TOP, w: W, h: H - TOP - WORK_BOTTOM });
+  const work = () => ({ x: 0, y: TOP, w: W, h: H - TOP - WORK_BOTTOM - dockLift });
   // Only the transform changes while a window moves, so the move stays a compositor-only update: writing
   // width/height again (even unchanged) forces layout, a repaint and a whole-page re-layerize every frame.
   function paint(w, extra = "") {
@@ -501,7 +501,7 @@ export function createDesk(host, { label = "Lens desktop", layout = [["browser",
     const r = tall ? { l: 0, t: TOP, w: W, h: H - TOP }
       : edge === "top" ? { l: 0, t: TOP, w: W, h: DOCK_H }
       : side ? { l: edge === "left" ? 0 : W - DOCK_H, t: TOP, w: DOCK_H, h: H - TOP }
-      : { l: 0, t: H - DOCK_H, w: W, h: DOCK_H };
+      : { l: 0, t: H - DOCK_H - dockLift, w: W, h: DOCK_H };
     Object.assign(frame.style, { left: `${r.l}px`, top: `${r.t}px`, width: `${r.w}px`, height: `${r.h}px` });
   }
   const bg = [...running];

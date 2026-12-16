@@ -25,7 +25,7 @@ const W = () => innerWidth, H = () => innerHeight;
 /** Anything moving checks this: a new scene (or a jump to one) moves it on, and old tweens stop. */
 let epoch = 0;
 
-const desk = createDesk($("#bdk-desk"), { label: "A live Lens desktop with Lens Buddy", layout: [], hint: false, minDesktop: 0, running: [] });
+const desk = createDesk($("#bdk-desk"), { label: "A live Lens desktop with Lens Buddy", layout: [], hint: false, minDesktop: 0, running: [], dockLift: 10 });
 desk.setFull(true);
 
 // ---- the Buddy ---------------------------------------------------------------------------------
@@ -34,6 +34,9 @@ const fig = $("#bdk-fig");
 const orb = $("#bdk-orb");
 const orbIn = orb.querySelector(".bdk-orb-in");
 const eyes = orb.querySelector(".bdk-eyes");
+const orbBody = orb.querySelector(".bdk-orb-body");
+/** The nebula's own drift, sped up while the orb flies (as the Guide orb's does on hover). */
+const cloudRate = (r) => { for (const a of orb.querySelector(".lens-cloud").getAnimations({ subtree: true })) a.playbackRate = r; };
 const bubble = $("#bdk-bubble");
 const cap = $("#bdk-cap");
 const capK = $("#bdk-cap-k");
@@ -201,19 +204,36 @@ async function fly(x, y) {
   const ms = clamp(380 + dist * 0.55, 520, 1150);
   orb.classList.remove("is-float");
   look(dx / dist, dy / dist);
-  let lastX = from.x, lastY = from.y;
-  await tween(ms, (t) => {
+  // A crouch before it goes: it squashes down a little, like a ball about to bounce.
+  await orbBody.animate([{ transform: "none" }, { transform: "scale(1.1, .9)" }], { duration: 130, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished.catch(() => {});
+  orb.classList.add("is-flying");
+  let lastX = from.x, lastY = from.y, sq = 0;
+  const done = await tween(ms, (t) => {
     const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
     const u = 1 - e;
     const px = u * u * from.x + 2 * u * e * c.x + e * e * x;
     const py = u * u * from.y + 2 * u * e * c.y + e * e * y;
     placeOrb({ x: px, y: py });
     const sp = Math.hypot(px - lastX, py - lastY);
+    // It stretches along the way it is going, more the faster it goes, and eases between frames
+    // so the stretch never flickers; the nebula inside swirls faster mid-flight.
+    sq += (clamp(sp / 46, 0, 0.16) - sq) * 0.35;
+    const a = Math.atan2(py - lastY, px - lastX);
+    if (sp > 0.01) orbBody.style.transform = `rotate(${a}rad) scale(${1 + sq}, ${1 - sq * 0.75}) rotate(${-a}rad)`;
+    cloudRate(1 + 2 * Math.sin(Math.PI * t));
     const n = Math.min(6, 1 + Math.floor(sp / 6));
     for (let i = 0; i < n; i++) spark(lastX + ((px - lastX) * i) / n, lastY + ((py - lastY) * i) / n, 1, 26, 1.1);
     lastX = px; lastY = py;
   });
+  orb.classList.remove("is-flying");
+  cloudRate(1);
+  for (const an of orbBody.getAnimations()) an.cancel();
+  const was = orbBody.style.transform || "none";
+  orbBody.style.transform = "";
   look(null);
+  if (!done) return;
+  // It lands with a soft squash and a wobble back to round.
+  await orbBody.animate([{ transform: was }, { transform: "scale(1.12, .88)", offset: 0.3 }, { transform: "scale(.96, 1.04)", offset: 0.65 }, { transform: "none" }], { duration: 460, easing: "ease-out" }).finished.catch(() => {});
 }
 /** Goes to a figure place: folds, flies, unfolds. */
 const travel = async (to, as = "full") => { await fly(headOf(to).x, headOf(to).y); await unfold(to, as); };
@@ -445,7 +465,10 @@ function reset() {
   view?.setMagic("idle");
   view?.setTalk("idle");
   if (view) { style = startStyle(); view.setStyle(style); view.setLook(false); }
-  for (const a of [...box.getAnimations(), ...orbIn.getAnimations()]) a.cancel();
+  for (const a of [...box.getAnimations(), ...orbIn.getAnimations(), ...orbBody.getAnimations()]) a.cancel();
+  orbBody.style.transform = "";
+  orb.classList.remove("is-flying");
+  cloudRate(1);
   side = HOME_SIDE;
   form = "torso";
   box.style.opacity = "1";
