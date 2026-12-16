@@ -492,8 +492,11 @@ async function playFrom(i) {
     if (paused) { me.off = true; return; }
   }
 }
-nav.addEventListener("click", (e) => { const b = e.target.closest(".bdk-sc"); if (b) playFrom(+b.dataset.i); });
-playBtn.addEventListener("click", () => { paused = !paused; playBtn.setAttribute("aria-pressed", String(paused)); playBtn.title = paused ? "Play the scenes" : "Stop after this scene"; if (!paused && run.off) playFrom(0); });
+// A key pressed while the desk is still loading picks the scene it starts on, instead of playing
+// over empty frames and then being replaced by the first scene.
+let loaded = false, picked = -1;
+nav.addEventListener("click", (e) => { const b = e.target.closest(".bdk-sc"); if (!b) return; if (loaded) playFrom(+b.dataset.i); else picked = +b.dataset.i; });
+playBtn.addEventListener("click", () => { paused = !paused; playBtn.setAttribute("aria-pressed", String(paused)); playBtn.title = paused ? "Play the scenes" : "Stop after this scene"; if (!paused && run.off && loaded) playFrom(0); });
 playBtn.setAttribute("aria-pressed", String(paused));
 addEventListener("keydown", (e) => { if (e.key === "Escape") location.href = "buddy.html"; });
 
@@ -508,5 +511,6 @@ const start = clamp((Number(q.get("scene")) || 1) - 1, 0, SCENES.length - 1);
     await sleep(200);
   }
   await sleep(600);
-  playFrom(start);
+  loaded = true;
+  playFrom(picked >= 0 ? picked : start);
 })();
