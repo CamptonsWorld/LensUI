@@ -81,6 +81,6 @@ await browser.close();
 server.close();
 const mp4 = join(OUT, `${NAME}.mp4`);
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(frames, "f%05d.png"),
-  "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
+  "-vf", `scale=${W}:${H}:flags=lanczos`, "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
 if (!process.argv.includes("--keep")) await rm(frames, { recursive: true, force: true });
 console.log(`[buddy-film] wrote ${mp4}`);
