@@ -1,6 +1,6 @@
 # Lens Chat and Lens Forum for 0.7.5: plan and hand-off
 
-Status: **wave 0 (playground) built** · Branch `claude/project-thread-uj1ir7` into `release/0.7.5` · Due with 0.7.5, Tuesday 2026-12-22
+Status: **wave 0 (playground) built, wave 1 (chats on disk) in review** · Branch `claude/project-thread-uj1ir7` into `release/0.7.5` · Due with 0.7.5, Tuesday 2026-12-22
 
 ## The ask
 
@@ -35,17 +35,17 @@ The forum's release gate (lens-forum.md) still has every line open: a CAMPTOP Ru
 
 Files: `tools/community/play.mjs`, `tools/community/play/` (hub page, reload script). It reuses `tools/parity/chat/entry.tsx` and `tools/parity/forum/{entry.tsx,seed.mjs}`, so a new scene added for the screenshot rigs appears in the playground too.
 
-## Proposed 0.7.5 scope (waiting on Campton's pick)
+## 0.7.5 scope
 
-Recommended: **Chat ships, Forum becomes an invited-tester preview.**
+Campton picked on 2026-12-16: **Chat ships, and the Forum goes live too** (Campton sets up the DNS and Cloudflare steps this week; invited testers can post).
 
 1. **Lens Chat, visible in 0.7.5:** chats saved on disk (`%APPDATA%\LensUI\chat\`, with the window-storage copy moved over once), key entry inside the character sheet, polls drawn in chats, and a real-PC pass of the chat looks.
-2. **Lens Forum, still behind `COMMUNITY_ON`:** the parked full-page work finished on the playground, the moderator screen, and the Lens ID screens, so that the day the address is live, turning it on is a build setting. Going live needs Campton's DNS and go-live steps, which are not something a cloud thread can do.
+2. **Lens Forum, live for invited testers:** the parked full-page work finished on the playground, the moderator screen, the Lens ID screens, house rules and privacy wording (drafted here, worded finally by Campton), then the go-live steps in `tools/lens-server/README.md`. The DNS, Cloudflare account, `wrangler` steps and secret are Campton's; the app ships with `LENS_COMMUNITY=1` only once `/forum/boards` answers at the live address.
 3. **Chat between people:** stays hidden in 0.7.5. Sealing needs Rust on CAMPTOP and two real PCs; it's a 0.8 job.
 
-## Waves after the pick
+## Waves
 
-1. Chat on disk + key entry in the sheet (Rust command + migration, tests).
+1. Chat on disk (built: `lens_chat_load`/`lens_chat_save` in `src-tauri/src/commands/lens_chat.rs`, `src/chat/disk.ts`, `chooseChats` in `src/chat/store.ts`, tests `chatStore.test.ts` and Rust `lens_chat_*`; the window's copy still draws the list at once and moves to disk the first time). Then key entry in the sheet.
 2. Polls drawn in chats; look pass with before/after shots from the playground.
 3. Forum: moderator screen and Lens ID screens on the playground.
 4. Forum full-page site: finish from PARKED.md, behind the site switch.
@@ -53,6 +53,7 @@ Recommended: **Chat ships, Forum becomes an invited-tester preview.**
 
 ## Decisions
 
+- 2026-12-16: Campton chose "Also take the Forum live" for 0.7.5.
 - 2026-12-16: one branch for this thread, PR into `release/0.7.5`, so the release branch only takes finished waves.
 
 ## Hand-off
@@ -61,4 +62,4 @@ If this thread stops, start from here:
 
 - Branch `claude/project-thread-uj1ir7`. Run `bun install`, then `bun run community:play`.
 - Screens of each iteration: project files `chat-forum-075/`.
-- Next step: the first wave in "Waves after the pick", once Campton picks a scope.
+- Next step: key entry in the character sheet, then the forum's house rules, privacy wording and moderator screen. Rust for wave 1 has not been compiled here (no GTK in the cloud); Windows CI or CAMPTOP is the check.

@@ -1292,6 +1292,8 @@ pub fn run() {
             commands::apps::apps_installed_icon,
             commands::apps::apps_reveal,
             commands::surfaces::surface_exit_done_cmd,
+            commands::lens_chat::lens_chat_load,
+            commands::lens_chat::lens_chat_save,
             commands::smooth::smooth_start_cmd,
             commands::smooth::smooth_active_cmd,
             commands::smooth::smooth_submit_cmd,
