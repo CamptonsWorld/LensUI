@@ -3,10 +3,15 @@
 // Kept apart from store.ts so the pure helpers there can be tested without Tauri.
 import { invoke } from "@tauri-apps/api/core";
 import type { Chat } from "./model";
-import { quiet } from "../ui/oops";
+import { oops } from "../ui/oops";
 
 export function readDiskChats(): Promise<unknown> {
-  return invoke<unknown>("lens_chat_load").catch(() => null);
+  // On a failure the answer is `undefined`: the list stays as the window's copy drew it, nothing is
+  // written over a file that may be fine, and the person is told.
+  return invoke<unknown>("lens_chat_load").catch((e: unknown) => {
+    oops("load your saved chats")(e);
+    return undefined;
+  });
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -16,7 +21,7 @@ function flush() {
   timer = undefined;
   const chats = pending;
   pending = null;
-  if (chats) void invoke("lens_chat_save", { chats }).catch(quiet);
+  if (chats) void invoke("lens_chat_save", { chats }).catch(oops("save your chats"));
 }
 
 /** Saves to disk a moment after the last change, so typing doesn't write the file on every key. */

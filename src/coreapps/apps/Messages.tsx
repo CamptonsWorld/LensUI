@@ -48,7 +48,7 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
   useEffect(() => {
     let live = true;
     void readDiskChats().then((disk) => {
-      if (!live || touched.current) return;
+      if (!live || touched.current || disk === undefined) return;
       const pick = chooseChats(disk, own);
       if (pick.migrate) writeDiskChats(pick.chats, true);
       else {
