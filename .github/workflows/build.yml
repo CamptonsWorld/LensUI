@@ -124,7 +124,9 @@ jobs:
 
   contract:
     name: IPC types + frontend tests
-    if: github.event.action != 'labeled'
+    # Also on the `ready` label: that run cancels the push's run (same concurrency group), so
+    # skipping here left a PR with no finished frontend tests (PR 185 merged with 5 failing).
+    if: github.event.action != 'labeled' || github.event.label.name == 'ready'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
