@@ -9,11 +9,15 @@
 #   4. uninstall with Lens running: everything installed is gone, the uninstaller ran
 #      `--remove-changes` without a failed step, and tools/e2e/probe.ps1 finds Windows as it was
 #   5. (optional) the MSI: install, launch, uninstall
+# A fresh user sees the full-screen "Lens setup" first (app::first_setup); step 2 checks that it
+# comes on screen and takes its screenshot. -RequireSigned also checks the Authenticode signature
+# of the installers and of the installed lens-ui.exe (release candidates, tools/vm/).
 # Exit code 1 if any check failed. Screenshots and logs land in -Out.
 param(
   [Parameter(Mandatory)][string]$Setup,
   [string]$Msi,
-  [string]$Out = "installer-out"
+  [string]$Out = "installer-out",
+  [switch]$RequireSigned
 )
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
@@ -34,6 +38,9 @@ function LnkArgs([string]$path) {
   try { (New-Object -ComObject WScript.Shell).CreateShortcut($path).Arguments } catch { "" }
 }
 $Probe = Join-Path $PSScriptRoot "..\e2e\probe.ps1"
+# The probe runs on the same PowerShell as this script: pwsh on CI, Windows PowerShell 5.1 in a
+# fresh Windows (tools/vm/), which has no pwsh.
+$PsExe = (Get-Process -Id $PID).Path
 $env:LENS_SAFE_MODE_CHOICE = "normal"
 
 $results = New-Object System.Collections.Generic.List[object]
@@ -64,10 +71,42 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public static class SmokeTray {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
 }
 "@
+# Any visible top-level window with this title. FindWindow alone returns the first match only,
+# which can be a hidden window of the same name while the shown one is right behind it.
+function WindowShown([string]$title) {
+  $script:found = $false
+  $cb = [SmokeTray+EnumProc]{
+    param($h, $l)
+    if ([SmokeTray]::IsWindowVisible($h)) {
+      $t = New-Object System.Text.StringBuilder 256
+      [void][SmokeTray]::GetWindowText($h, $t, 256)
+      if ($t.ToString() -eq $title) { $script:found = $true; return $false }
+    }
+    return $true
+  }
+  [void][SmokeTray]::EnumWindows($cb, [IntPtr]::Zero)
+  return $script:found
+}
+function Signed([string]$label, [string]$path) {
+  $s = Get-AuthenticodeSignature -FilePath $path
+  $who = if ($s.SignerCertificate) { $s.SignerCertificate.Subject } else { "" }
+  Check "$label is code-signed" ($s.Status -eq 'Valid') "$($s.Status) $who"
+}
+# Where Lens keeps things outside the install folder. Settings staying after a plain uninstall
+# is expected (Remove all / "Uninstall Lens completely" is the full removal), so these are
+# reported in the summary, not failed.
+$UserDataDirs = @(
+  $DataDir,
+  (Join-Path $env:LOCALAPPDATA "LensUI"),
+  (Join-Path $env:LOCALAPPDATA "com.lens.ui")
+)
 function TaskbarVisible {
   $h = [SmokeTray]::FindWindow("Shell_TrayWnd", $null)
   return ($h -eq [IntPtr]::Zero) -or [SmokeTray]::IsWindowVisible($h)  # no Explorer taskbar: nothing to hide
@@ -82,8 +121,15 @@ function Start-Lens {
 }
 
 # ------------------------------------------------------------------------------------------------
+if ($RequireSigned) {
+  Write-Host "== Signatures"
+  Signed "setup.exe" $Setup
+  if ($Msi) { Signed "MSI" (Resolve-Path $Msi).Path }
+}
+
 Write-Host "== Windows state before install"
-pwsh -NoProfile -File $Probe snapshot (Join-Path $Out "before.json")
+Check "fresh user: no earlier Lens settings" (-not (Test-Path $DataDir)) $DataDir
+& $PsExe -NoProfile -ExecutionPolicy Bypass -File $Probe snapshot (Join-Path $Out "before.json")
 Remove-Item $UninstLog -Force -ErrorAction SilentlyContinue
 
 Write-Host "== 1. Silent install"
@@ -96,10 +142,18 @@ Check "Lens Browser desktop shortcut" ((Test-Path $BrowserDesk) -and ((LnkArgs $
 Check "Apps & features entry" (Test-Path $UninstKey)
 $ver = (Get-ItemProperty $UninstKey -ErrorAction SilentlyContinue).DisplayVersion
 Check "entry has a version" ([bool]$ver) "$ver"
+if ($RequireSigned) { Signed "installed lens-ui.exe" (Join-Path $InstallDir $Exe) }
 
 Write-Host "== 2. First launch"
 Check "Lens starts" (Start-Lens)
-Start-Sleep -Seconds 25
+# app::first_setup holds the take-over until setup is done, and starts anyway after 45 s if setup
+# never came on screen: so wait up to 60 s for it.
+$setupStart = Get-Date
+$setupShown = Wait-Until { WindowShown "Lens setup" } 60
+Check "first-run setup comes on screen" $setupShown ("window 'Lens setup' after {0:N0} s" -f ((Get-Date) - $setupStart).TotalSeconds)
+Start-Sleep -Seconds 3   # let its first page paint
+Shot "first-run-setup"
+Start-Sleep -Seconds 22
 Check "Lens still running after 25 s" (Running)
 Check "config written to %APPDATA%\LensUI" (Test-Path (Join-Path $DataDir "config.json"))
 Shot "first-launch"
@@ -134,7 +188,10 @@ if ($hasLog) {
 $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue)
 Check "no Start-with-Windows entry left" (-not ($run.LensUI -or $run.$Product))
 Shot "after-uninstall"
-pwsh -NoProfile -File $Probe compare (Join-Path $Out "before.json")
+$left = @($UserDataDirs | Where-Object { Test-Path $_ })
+$leftDetail = if ($left.Count) { "kept: " + ($left -join ', ') } else { "none" }
+Write-Host "Lens folders after uninstall: $leftDetail"
+& $PsExe -NoProfile -ExecutionPolicy Bypass -File $Probe compare (Join-Path $Out "before.json")
 Check "Windows state matches the snapshot (tools/e2e/probe.ps1)" ($LASTEXITCODE -eq 0)
 
 # ------------------------------------------------------------------------------------------------
@@ -174,6 +231,7 @@ $failed = @($results | Where-Object { -not $_.Ok })
 if ($env:GITHUB_STEP_SUMMARY) {
   $md = @("## Installer smoke test", "", "| Check | Result | Detail |", "|---|---|---|")
   $md += $results | ForEach-Object { "| $($_.Check) | $(if ($_.Ok) { 'pass' } else { '**FAIL**' }) | $($_.Detail -replace '\|','/') |" }
+  $md += "", "Lens folders after the NSIS uninstall (settings are kept unless Remove all is used): $leftDetail"
   $md -join "`n" | Add-Content $env:GITHUB_STEP_SUMMARY
 }
 Write-Host ""
