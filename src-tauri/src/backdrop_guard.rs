@@ -179,7 +179,7 @@ pub(crate) fn tick(backdrop_on: bool) -> bool {
         }
     }
     s.ticks = s.ticks.wrapping_add(1);
-    if s.ticks % MEMORY_EVERY_TICKS == 0 && (backdrop_on || s.hold == Some(Hold::LowMemory)) {
+    if s.ticks.is_multiple_of(MEMORY_EVERY_TICKS) && (backdrop_on || s.hold == Some(Hold::LowMemory)) {
         if let Some(free) = commit_free_mb() {
             let held_for_memory = s.hold == Some(Hold::LowMemory);
             if free >= BACK_ABOVE_MB {

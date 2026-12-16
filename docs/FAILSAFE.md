@@ -527,3 +527,11 @@ in a PC out of memory that morning, Lens asks the guardian to start it again (`r
 guardian folder) and quits the normal way. A Quit that hasn't finished after 15 s ends the process.
 The guardian puts back what is left and then starts the new Lens: one Lens at a time, under the
 same two-in-ten-minutes limit.
+
+**When the disk is full** (`src-tauri/src/win_crash.rs`). Lens's stderr used to be lens.log
+itself, and Rust's `eprintln!` panics when a write to stderr fails, so on a full disk (CAMPTOP,
+2026-12-16, 27 MB free) any log line could crash Lens. stderr is now a 1 MB pipe that a `lens-log`
+thread copies into lens.log. A chunk that can't be written is dropped and counted, and a note with
+the count goes in once writing works again. lens.log is also set aside as lens.log.1 when it passes
+4 MB while Lens runs, not only at start. A full disk also stops Windows growing the page file,
+which is how the PC ran out of memory and dwm.exe crashed that day.

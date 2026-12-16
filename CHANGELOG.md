@@ -33,6 +33,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
   taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
   by itself within a few seconds. The same happens when Lens's web engine stops.
+- **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
+  lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
+  there is space.
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
   could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
   after a game changed resolution or a screen woke at another size. Lens now checks each screen's
