@@ -29,11 +29,14 @@ const arg = (k, d) => {
 };
 const W = Number(arg("w", 1920)), H = Number(arg("h", 1080)), SCALE = Number(arg("scale", 1.5));
 const FPS = Number(arg("fps", 30)), FROM = Number(arg("from", 0));
-const SECONDS = Number(arg("seconds", 66 - FROM));
+const SECONDS = Number(arg("seconds", (process.argv.includes("desk.html") ? 70 : 66) - FROM));
 const NAME = arg("name", "buddy-show"), QUERY = arg("query", "");
+// --page desk.html records the desktop mock-up (tools/parity/buddy/desk.tsx) instead of the show.
+const PAGE = arg("page", "show.html");
+const DESK = PAGE.startsWith("desk");
 const OUT = resolve(arg("out", join(repo, "tools/media/out")));
 const root = join(repo, "tools/parity/buddy/out/preview");
-if (!existsSync(join(root, "show.html"))) throw new Error("Build first: node tools/parity/buddy/build.mjs --preview");
+if (!existsSync(join(root, PAGE))) throw new Error("Build first: node tools/parity/buddy/build.mjs --preview");
 const frames = join(OUT, `${NAME}-frames`);
 await rm(frames, { recursive: true, force: true });
 await mkdir(frames, { recursive: true });
@@ -58,9 +61,14 @@ page.on("pageerror", (e) => console.error("pageerror", e.message));
 await page.clock.install({ time: 0 });
 await page.clock.pauseAt(1000);
 // hud=1 gives the show's own clock as text; it is hidden from the picture and read here.
-await page.goto(`http://127.0.0.1:${server.address().port}/show.html?loop=0&hud=1&at=${FROM}${QUERY ? "&" + QUERY : ""}`);
-await page.addStyleTag({ content: ".bshow-hud{visibility:hidden!important}" });
-const showTime = () => page.evaluate(() => Number.parseFloat(document.querySelector(".bshow-hud")?.textContent ?? "NaN"));
+await page.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?loop=0&hud=1&at=${FROM}${QUERY ? "&" + QUERY : ""}`);
+// The tester's readouts stay out of the picture: the show's time, the desk's scene keys and plan numbers.
+await page.addStyleTag({ content: ".bshow-hud,.bdesk-scenes,.bdesk-feat{visibility:hidden!important}" });
+// The show says its time (hud=1); the desk marks its current scene once its clock has moved.
+const showTime = () =>
+  DESK
+    ? page.evaluate((from) => (document.querySelector(".bdesk-scene[aria-current]") ? from + 1 : from), FROM)
+    : page.evaluate(() => Number.parseFloat(document.querySelector(".bshow-hud")?.textContent ?? "NaN"));
 // The shaders compile in real time. Nudge the clock until the show's time moves: it only starts once
 // the Buddy can be drawn.
 const started = Date.now();

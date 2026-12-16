@@ -12,6 +12,8 @@ For Campton, 2026-12-16. Follows `lens-on-x.md` (the 0.7.5 Buddy arc, posts 1 to
 
 Each act gets the same shape as 0.7.5: 3 days of tease, a pinned film on release day, then one short clip a day for 10 days, then one Buddy post a week (Thursday) between acts.
 
+**Mock-up footage (2026-12-16).** The Buddy thread's desktop mock-up (`tools/parity/buddy/desk.tsx`, 70 s loop) shows posts 51 to 57, 61, 62, 64, 67 and 70. Recorded as `buddy-desk-mockup-16x9.mp4` (`node tools/media/buddy-film.mjs --page desk.html`) to plan the act 2 film, not to post. Not built yet: the Lens Chat body (68), outfits per theme (63), the phone face (69).
+
 ## The hero film for act 2
 
 A 45 s screen recording on CAMPTOP (real desktop, real GPU, 1080p60), no cuts faked:
