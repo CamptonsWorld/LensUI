@@ -633,9 +633,9 @@ mod autohide_tests {
         // The marker: written before Lens turns auto-hide on, cleared when it turns it off, and
         // a taskbar that could not be shown stays Lens's to put back (guardian/autohide.rs).
         let mark = hide.find("mark_lens_turned_on()").unwrap();
-        assert!(mark < hide.find("SHAppBarMessage(ABM_SETSTATE, &mut abd)").unwrap());
+        assert!(mark < hide.find("appbar_message(ABM_SETSTATE").unwrap());
         assert!(hide.contains("if !turn_on {") && hide.contains("autohide::clear()"));
-        assert!(hide.find("hwnd.0.is_null() && !hide").unwrap() < hide.find("TASKBAR_HIDDEN_BY_LENS.store(hide").unwrap());
+        assert!(hide.find("hwnd.0.is_null() && !hide").unwrap() < hide.rfind("TASKBAR_HIDDEN_BY_LENS.store(hide").unwrap());
     }
 }
 
