@@ -2074,3 +2074,17 @@ html.is-heavy .lens-cloud, html.is-heavy .lens-cloud * { animation-play-state: p
 /* While the studio is on screen, the guide's orb steps aside: it would sit over the studio's own keys. */
 html.bd-studio-seen .guide-orb { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 
+
+/* Lens Buddy's beta preview on the home page (pages.mjs BUDDY_BETA, js/homebuddy.js). */
+.bdb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; }
+.bdb-copy h2 { margin: 6px 0 12px; }
+.bdb-lede { font-size: 1.08rem; color: var(--fg-2); }
+.bdb-list { margin: 18px 0 22px; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--fg-2); }
+.bdb-list b { color: var(--fg); }
+.bdb-stage { position: relative; display: grid; gap: 10px; justify-items: center; padding: 18px 14px 16px; border-radius: 18px; background: #0f0f12; box-shadow: 0 0 0 1px var(--line-2); }
+:root[data-scheme="light"] .bdb-stage { background: #f2f2f5; }
+.bdb-figure { position: relative; width: 100%; height: clamp(360px, 52vh, 520px); }
+.bdb-keys .sb-btn { padding: 0 14px; }
+.bdb-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.bdb-keys .sb-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--fg); }
+@media (max-width: 860px) { .bdb { grid-template-columns: minmax(0, 1fr); } }

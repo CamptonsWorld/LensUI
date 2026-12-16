@@ -7,7 +7,7 @@ const cards = (list) => `<div class="grid cm-grid">${list.map(([h, p]) => `<div 
 
 export function buddyPage() {
   return `<section class="cm-top"><div class="inner">
-<p class="eyebrow">Coming to Lens</p>
+<p class="eyebrow"><b class="beta-chip">Beta preview</b> Coming to Lens 0.7.5</p>
 <h1>Lens Buddy.</h1>
 <p class="lede">A figure for Lens that looks at you, moves, and answers when you talk to it. Make it yours: its body, its hair, its look and what it wears, and call it what you like.</p>
 </div></section>
@@ -40,7 +40,7 @@ ${cards([
     ["On your phone", "Lens Mobile shows your Buddy's head and shoulders at the top of your chat with Lens."],
     ["Easy to share", "A Buddy is a small file or a line of text. It holds a name and a look, and nothing about you."],
   ])}
-<p>Lens Buddy is being built and is not in a release yet. <a href="${REPO}/blob/main/docs/plans/lens-buddy.md">Read the plan</a>.</p>
+<p>Lens Buddy is a beta preview: it arrives in Lens 0.7.5, and it may still change. <a href="${REPO}/blob/main/docs/plans/lens-buddy.md">Read the plan</a>.</p>
 <p><a class="btn primary" href="download.html">Download Lens</a></p>
 </div></section>`;
 }

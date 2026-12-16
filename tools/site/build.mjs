@@ -227,7 +227,7 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   if (!html.includes('src="demo.js"')) throw new Error("mobile demo: could not inject demo.js into the phone page");
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
-write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits: JSON.parse(read("src/credits/credits.json") ?? "null"), visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
+write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits: JSON.parse(read("src/credits/credits.json") ?? "null"), visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js", ...(SITE_BUDDY ? ["js/lensbuddy.js", "js/homebuddy.js"] : [])] }));
 write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release, version: siteVersion }), scripts: ["js/download.js"] }));
 
 // Testers: today's checklist from the daily notes.

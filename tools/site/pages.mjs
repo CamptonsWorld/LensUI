@@ -4,7 +4,7 @@ import { miniDemo } from "./lib/minidemos.mjs";
 import { esc } from "./lib/markdown.mjs";
 import { WORKS_ON } from "./content/features.mjs";
 import { THUMBDESK } from "./content/thumbdesk.mjs";
-import { REPO } from "./lib/layout.mjs";
+import { REPO, SITE_BUDDY } from "./lib/layout.mjs";
 import { SUPPORT, HEART_SVG, SP_ICON } from "./lib/support.mjs";
 export { SUPPORT };
 import { readFileSync } from "node:fs";
@@ -217,6 +217,35 @@ export const OS_ICON = {
 };
 export const fmtStars = (n) => (n == null ? "" : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
 
+// Lens Buddy's beta preview on the home page, under the hero: a live Buddy (js/lensbuddy.js, the same
+// figure Lens draws) that waves when it comes into view and plays a move or a look on each key
+// (js/homebuddy.js). Built only with LENS_SITE_BUDDY=1, like the Buddy page it leads to.
+const BUDDY_MOVES = [["hello", "Wave"], ["dance", "Dance"], ["cheer", "Cheer"], ["bow", "Bow"]];
+const BUDDY_LOOKS = [["nebula", "Nebula"], ["aurora", "Aurora"], ["hologram", "Hologram"], ["neon", "Neon"]];
+const BUDDY_BETA = `<section id="f-buddy" class="sec xsec bdb-sec" aria-labelledby="f-buddy-h">
+  <div class="inner bdb">
+    <div class="bdb-copy">
+      <p class="kicker"><b class="beta-chip">Beta preview</b></p>
+      <h2 id="f-buddy-h">Meet Lens Buddy.</h2>
+      <p class="bdb-lede">A little figure that keeps you company on your desktop. It looks at you, shows what Lens is doing, and answers when you talk to it.</p>
+      <ul class="bdb-list">
+        <li><b>Make it yours.</b> Sixteen looks, six hairstyles and twenty-six things to wear. Name it whatever you like.</li>
+        <li><b>Talk to it.</b> Type or speak, and it answers with the AI you already use in Lens.</li>
+        <li><b>It knows what Lens is up to.</b> It thinks while Lens thinks and smiles when the job is done.</li>
+      </ul>
+      <div class="actions"><a class="btn primary" href="buddy.html">Make yours in the browser</a></div>
+      <p class="dl-fine">Coming to Lens 0.7.5 as a beta preview.</p>
+    </div>
+    <div class="bdb-stage">
+      <div class="bdb-figure" id="bdb-figure" role="img" aria-label="A Lens Buddy. It looks at your pointer, and plays a move when you press a key under it."></div>
+      <p class="meta bdb-none" id="bdb-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
+      <div class="bdb-keys" role="group" aria-label="Try a move">${BUDDY_MOVES.map(([id, l]) => `<button type="button" class="sb-btn" data-move="${id}">${l}</button>`).join("")}</div>
+      <div class="bdb-keys" role="group" aria-label="Try a look">${BUDDY_LOOKS.map(([id, l], i) => `<button type="button" class="sb-btn" data-look="${id}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
+    </div>
+  </div>
+</section>
+`;
+
 export function home(o) {
   // A stage reserves its room before its frames load (no layout shift).
   return homeHtml(o).replace(/data-w="(\d+)" data-h="(\d+)"/g, (m, w, h) => `${m} style="aspect-ratio:${w}/${h}"`);
@@ -255,6 +284,7 @@ function homeHtml({ version = "", credits = null, visionHref, apps = {}, catalog
   </div>` : ""}
 </section>
 
+${SITE_BUDDY ? BUDDY_BETA : ""}
 <link rel="stylesheet" href="media/dock-finishes.css">
 <section id="f-dock" class="sec xsec feature dockw-sec" aria-labelledby="f-dock-h">
   <div class="inner">
