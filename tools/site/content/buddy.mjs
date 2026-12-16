@@ -156,11 +156,15 @@ export function buddyStudioPage() {
 }
 
 // Lens Buddy on a live Lens desktop (js/buddydesk.js): the real Dock, Top Bar and windows, full screen,
-// with the Buddy in a corner. Not in the site's menus: reached from the Buddy page.
+// with the Buddy in a corner, travelling as an orb. Not in the site's menus: reached from the Buddy page.
 export function buddyDeskPage() {
   return `<section class="bdk" aria-label="Lens Buddy on a live Lens desktop">
   <div class="bdk-desk" id="bdk-desk"></div>
-  <div class="bdk-buddy" id="bdk-buddy"><div class="bdk-fig" id="bdk-fig" role="img" aria-label="Lens Buddy. It looks at your pointer."></div></div>
+  <div class="bdk-stage" aria-hidden="false">
+    <canvas class="bdk-trail" id="bdk-trail" aria-hidden="true"></canvas>
+    <div class="bdk-buddy" id="bdk-buddy"><div class="bdk-fig" id="bdk-fig" role="img" aria-label="Lens Buddy. It looks at your pointer."></div></div>
+    <div class="bdk-orb" id="bdk-orb" aria-hidden="true" hidden><div class="bdk-orb-in"><span class="bdk-orb-glass"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="bdk-eyes"><i></i><i></i></span></div></div>
+  </div>
   <p class="bdk-bubble" id="bdk-bubble" aria-live="polite" hidden></p>
   <p class="meta bdk-none" id="bdk-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
   <div class="bdk-top">
