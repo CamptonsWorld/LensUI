@@ -48,7 +48,7 @@ describe("the round body", () => {
     expect(src).toContain("for (int k = 0; k < 72 * uOne; k++) {");
     // The slope's four samples, the point and just behind it share one loop: the figure is written out
     // twice in all, which keeps the compile short.
-    expect(src).toContain("for (int k = 0; k < 6 * uOne; k++) {");
+    expect(src).toContain("for (int k = 0; k < 7 * uOne; k++) {");
     expect(src.match(/roundAt\(/g)?.length).toBe(3);
     // Painted exactly as the flat figure and the head are.
     expect(src).toContain("vec4 c = paint(q, facing, nv, 0.0, 0.05 * facing * facing, through);");
@@ -100,7 +100,7 @@ describe("one smooth surface", () => {
   test("the trunk is one surface and every limb eases its thickness, so a shiny look shows no band or ring", () => {
     const round = roundFragment();
     expect(round).toContain("float trunk(vec3 p)");
-    expect(round).toContain("d = melt(d, trunk(p), 0.09);");
+    expect(round).toContain("d = melt(d, trunk(p), 0.12);");
     expect(round).not.toContain("slab(");
     // Thigh and shin, upper arm and forearm: eased, flat at the joints.
     expect(round).toContain("taper(p, hip, knee, uLeg.x, kr)");
