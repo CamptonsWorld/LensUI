@@ -278,7 +278,7 @@ mod tests {
         assert_eq!(decide(crash, false, false, Some(installed), false, false, 0), Decision::NoExe);
         assert_eq!(decide(crash, false, false, None, true, false, 0), Decision::NoExe);
         assert_eq!(decide(crash, false, false, Some(installed), true, true, 0), Decision::OtherLensRunning);
-        let shared = Path::new(r"C:\Users\me\.lens-target\release\lens-ui.exe");
+        let shared = Path::new(r"C:\Users\you\.lens-target\release\lens-ui.exe");
         assert_eq!(decide(crash, false, false, Some(shared), true, false, 0), Decision::DevBuild, "the shared build folder");
     }
 
