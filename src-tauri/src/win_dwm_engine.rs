@@ -84,6 +84,7 @@ pub fn release_tracked_now() {
         use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, IsWindow};
         let layered: Vec<isize> = layered_set().try_lock().map(|mut s| s.drain().collect()).unwrap_or_default();
         let styled: Vec<isize> = styled_set().try_lock().map(|mut s| s.drain().collect()).unwrap_or_default();
+        let mut kept_dark: std::collections::HashMap<isize, i32> = dark_before().try_lock().map(|mut m| m.drain().collect()).unwrap_or_default();
         unsafe {
             for raw in layered {
                 let hwnd = HWND(raw as *mut _);
@@ -98,6 +99,7 @@ pub fn release_tracked_now() {
                 if !IsWindow(hwnd).as_bool() {
                     continue;
                 }
+                give_back_dark(hwnd, kept_dark.remove(&raw));
                 for attr in [DWMWA_CAPTION_COLOR, DWMWA_BORDER_COLOR, DWMWA_TEXT_COLOR] {
                     let _ = DwmSetWindowAttribute(hwnd, attr, &def_color as *const u32 as *const _, 4);
                 }
@@ -358,6 +360,54 @@ fn caption_set() -> &'static Mutex<std::collections::HashMap<isize, u32>> {
     SET.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
+/// Each window's dark title bar setting from before Lens first set it, to give back when Lens
+/// lets the window go (stability pass, H4). The other attributes Lens sets have a "default"
+/// value to go back to; this one doesn't, so it used to stay as Lens's theme after Quit: dark
+/// title bars on a light PC, and light ones on apps that chose dark themselves.
+#[cfg(windows)]
+fn dark_before() -> &'static Mutex<std::collections::HashMap<isize, i32>> {
+    static SET: OnceLock<Mutex<std::collections::HashMap<isize, i32>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Pure: what to keep for a window the first time Lens sets its dark mode. `read`: what the
+/// window had (None when Windows wouldn't say); `system_dark`: Windows' own app theme.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn dark_to_keep(read: Option<i32>, system_dark: bool) -> i32 {
+    read.unwrap_or(i32::from(system_dark))
+}
+
+/// Notes the window's own dark mode before Lens writes its first value. Once per window.
+#[cfg(windows)]
+unsafe fn remember_dark(hwnd: windows::Win32::Foundation::HWND, attr: i32) {
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWINDOWATTRIBUTE};
+    use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+    let key = hwnd.0 as isize;
+    let Ok(mut kept) = dark_before().lock() else { return };
+    if kept.contains_key(&key) {
+        return;
+    }
+    if kept.len() > 2048 {
+        kept.retain(|k, _| IsWindow(windows::Win32::Foundation::HWND(*k as *mut _)).as_bool());
+    }
+    let mut value: i32 = 0;
+    let read = DwmGetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE(attr), &mut value as *mut i32 as *mut _, std::mem::size_of::<i32>() as u32)
+        .is_ok()
+        .then_some(value);
+    let system_dark = !crate::win_theme::read_windows_theme().apps_use_light_theme;
+    kept.insert(key, dark_to_keep(read, system_dark));
+}
+
+/// Gives a window back the dark mode it had before Lens, if Lens ever set it.
+#[cfg(windows)]
+unsafe fn give_back_dark(hwnd: windows::Win32::Foundation::HWND, kept: Option<i32>) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWINDOWATTRIBUTE};
+    let (Some(value), Some(attr)) = (kept, crate::win_theme::dark_mode_attribute_for_build(crate::win_theme::windows_build())) else {
+        return;
+    };
+    let _ = DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE(attr), &value as *const i32 as *const _, std::mem::size_of::<i32>() as u32);
+}
+
 /// Hands a window back to Windows: removes Lens' opacity layer and resets the titlebar / border /
 /// corner attributes. Used when an "exclude" rule starts matching (only windows Lens styled this
 /// run are reset, once) and when styling is switched off or Lens quits (`force`: every window).
@@ -383,7 +433,9 @@ unsafe fn release_hwnd(hwnd: windows::Win32::Foundation::HWND, force: bool) {
     if let Ok(mut m) = caption_set().lock() {
         m.remove(&key);
     }
+    let kept_dark = dark_before().lock().ok().and_then(|mut m| m.remove(&key));
     if was_styled || force {
+        give_back_dark(hwnd, kept_dark);
         let def_color: u32 = 0xFFFF_FFFF; // DWMWA_COLOR_DEFAULT
         let def_corner: u32 = 0; // DWMWCP_DEFAULT
         for attr in [DWMWA_CAPTION_COLOR, DWMWA_BORDER_COLOR, DWMWA_TEXT_COLOR] {
@@ -474,6 +526,7 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
                 .corner_pref
                 .unwrap_or_else(|| CURRENT_CORNER_PREF.load(Ordering::Relaxed));
             if let Some(attr) = dark_attr {
+                remember_dark(hwnd, attr);
                 let _ = DwmSetWindowAttribute(
                     hwnd,
                     DWMWINDOWATTRIBUTE(attr),
@@ -1026,5 +1079,16 @@ mod layer_tests {
         assert_eq!(code.matches("| WS_EX_LAYERED").count(), 1, "a layer goes on only in style_hwnd, after may_layer");
         assert!(code.contains("alpha < 252 && (ours || may_layer(ex))"));
         assert_eq!(code.matches("& !EX_LAYERED").count() + code.matches("& !WS_EX_LAYERED").count(), 1, "a layer comes off only in unlayer");
+    }
+}
+
+#[cfg(test)]
+mod dark_tests {
+    #[test]
+    fn a_window_gets_back_its_own_dark_mode_or_the_system_one() {
+        assert_eq!(super::dark_to_keep(Some(1), false), 1, "an app that chose dark keeps dark");
+        assert_eq!(super::dark_to_keep(Some(0), true), 0, "an app that chose light keeps light");
+        assert_eq!(super::dark_to_keep(None, true), 1, "unknown: Windows' own app theme");
+        assert_eq!(super::dark_to_keep(None, false), 0);
     }
 }

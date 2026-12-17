@@ -21,6 +21,19 @@
 //!
 //! [`watch_compositor`] notices a new dwm.exe within [`CHECK_EVERY`] and calls [`restart`] once
 //! the new compositor has had [`SETTLE`] to come up.
+//!
+//! Stability pass (docs/plans/stability-pass.md, wave 1):
+//! * dwm.exe runs as its own account (`DWM-1`), so a Lens that isn't elevated may not be allowed
+//!   to open it and read its session. The session now also comes from the session list
+//!   (`WTSEnumerateProcessesW`, which opens nothing), and a PC with one compositor needs no
+//!   session at all. If Lens still can't see dwm.exe, the log says so once.
+//! * Only a different compositor seen on two reads in a row counts as a restart. A failed read
+//!   (a snapshot refused when the PC is out of memory) used to count as "gone", and the next
+//!   good read of the SAME compositor restarted Lens.
+//! * A Quit already under way is never turned into a fresh start.
+//! * A development build (Lens Live) is never started again by the guardian. It still quits, so
+//!   the dead strip goes and Windows is put back, and it leaves a `dev-restart` note so
+//!   tools/live/Lens-Live.bat starts it again.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -44,24 +57,72 @@ pub(crate) enum Compositor {
     Restarted,
 }
 
-/// Pure: `seen` is the dwm.exe id seen last (0: none yet), `now` the one running now (0: none).
+/// Pure: `seen` is the dwm.exe id seen last (0: none yet), `now` the one read now (0: none, or
+/// the read failed).
 pub(crate) fn compositor_step(seen: u32, now: u32) -> Compositor {
     match (seen, now) {
         (_, 0) => Compositor::Down,
-        (0, _) => Compositor::Same, // the first look, or back from Down: handled by the caller
+        (0, _) => Compositor::Same, // the first look: the caller learns the id
         (a, b) if a == b => Compositor::Same,
         _ => Compositor::Restarted,
     }
 }
 
+/// What the watch does after one read. Pure, so the rules are tested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WatchStep {
+    /// Nothing changed (or nothing can be told yet).
+    Wait,
+    /// The first compositor seen: remember it.
+    Learn(u32),
+    /// A different compositor than the one remembered, seen once: look again before acting.
+    Suspect(u32),
+    /// The same different compositor seen twice in a row: it really restarted.
+    Restart,
+}
+
+/// Pure: one watch step. `seen`: the compositor remembered (0: none yet); `suspect`: a new one
+/// seen on the previous read (0: none); `now`: this read (0: none found or the read failed). A
+/// failed read never counts as a change, so the next good read of the same compositor is not a
+/// restart.
+pub(crate) fn watch_step(seen: u32, suspect: u32, now: u32) -> WatchStep {
+    match compositor_step(seen, now) {
+        Compositor::Down => WatchStep::Wait,
+        Compositor::Same if seen == 0 => WatchStep::Learn(now),
+        Compositor::Same => WatchStep::Wait,
+        Compositor::Restarted if suspect == now => WatchStep::Restart,
+        Compositor::Restarted => WatchStep::Suspect(now),
+    }
+}
+
+/// The note a development build leaves for tools/live/Lens-Live.bat: start Lens Live again.
+pub(crate) fn dev_restart_note() -> std::path::PathBuf {
+    crate::guardian::guardian_dir().join("dev-restart")
+}
+
 /// Starts a fresh Lens: the guardian starts it once this one is gone. `why` goes to the logs.
 /// Once per run; safe from any thread.
 pub(crate) fn restart(app: &tauri::AppHandle, why: &str) {
-    if RESTARTING.swap(true, Ordering::SeqCst) {
+    // A Quit, sign-out or update already under way finishes as it is: never a restart.
+    if crate::commands::power::quitting() || RESTARTING.swap(true, Ordering::SeqCst) {
         return;
     }
-    eprintln!("[Lens UI] {why}; starting a fresh Lens.");
-    crate::guardian::log(&format!("{why}; starting a fresh Lens"));
+    let dev = std::env::current_exe().is_ok_and(|exe| crate::guardian::relaunch::is_dev_build(&exe));
+    if dev {
+        // The guardian never starts a development build again (Lens Live runs it from the dev
+        // server, which ends with it). Quit anyway: dead windows over the desktop are worse
+        // than none, and Lens-Live.bat reads this note and starts Lens Live again.
+        let _ = std::fs::create_dir_all(crate::guardian::guardian_dir());
+        let _ = std::fs::write(dev_restart_note(), b"");
+        eprintln!("[Lens UI] {why}; this development build quits so Windows is put back. Lens-Live.bat starts it again; otherwise start it by hand.");
+        crate::guardian::log(&format!("{why}; a development build quits (Lens-Live.bat starts it again)"));
+    } else if !crate::guardian::watching() {
+        eprintln!("[Lens UI] {why}; no guardian is watching, so after this Quit Lens has to be started by hand.");
+        crate::guardian::log(&format!("{why}; no guardian watching, Lens quits and stays closed"));
+    } else {
+        eprintln!("[Lens UI] {why}; starting a fresh Lens.");
+        crate::guardian::log(&format!("{why}; starting a fresh Lens"));
+    }
     crate::guardian::relaunch::request(std::process::id());
     // A Quit that can't finish (its pages are dead, or the main thread is stuck) must not leave
     // Lens's windows on screen: end the process, and the guardian puts back what is left.
@@ -74,7 +135,21 @@ pub(crate) fn restart(app: &tauri::AppHandle, why: &str) {
     crate::commands::power::quit_in_background(app);
 }
 
-/// The id of this session's dwm.exe (0: none running).
+/// Pure: which of the compositors found is this session's. `session_of` may not know (Lens was
+/// not allowed to ask); one compositor on the PC is then this session's.
+pub(crate) fn pick_compositor(dwms: &[u32], mine: u32, session_of: impl Fn(u32) -> Option<u32>) -> u32 {
+    if let Some(&pid) = dwms.iter().find(|p| session_of(**p) == Some(mine)) {
+        return pid;
+    }
+    if let [only] = dwms {
+        if session_of(*only).is_none() {
+            return *only;
+        }
+    }
+    0
+}
+
+/// The id of this session's dwm.exe (0: none running, or it can't be told).
 #[cfg(windows)]
 fn compositor_pid() -> u32 {
     use windows::Win32::Foundation::CloseHandle;
@@ -84,28 +159,67 @@ fn compositor_pid() -> u32 {
         #[link_name = "ProcessIdToSessionId"]
         fn fs_ProcessIdToSessionId(pid: u32, session: *mut u32) -> i32;
     }
-    let session_of = |pid: u32| {
+    let opened = |pid: u32| {
         let mut s = u32::MAX;
         // SAFETY: writes one u32.
         (unsafe { fs_ProcessIdToSessionId(pid, &mut s) } != 0).then_some(s)
     };
-    let Some(mine) = session_of(std::process::id()) else { return 0 };
+    let Some(mine) = opened(std::process::id()) else { return 0 };
     // SAFETY: a process snapshot walked with a correctly sized entry, closed before returning.
-    unsafe {
+    let dwms: Vec<u32> = unsafe {
         let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return 0 };
         let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
-        let mut found = 0;
+        let mut found = Vec::new();
         let mut ok = Process32FirstW(snap, &mut e).is_ok();
         while ok {
             let len = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len());
-            if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case("dwm.exe") && session_of(e.th32ProcessID) == Some(mine) {
-                found = e.th32ProcessID;
-                break;
+            if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case("dwm.exe") {
+                found.push(e.th32ProcessID);
             }
             ok = Process32NextW(snap, &mut e).is_ok();
         }
         let _ = CloseHandle(snap);
         found
+    };
+    if dwms.is_empty() {
+        return 0;
+    }
+    // Asking dwm.exe itself needs a handle a Lens that isn't elevated may not get (it runs as
+    // its own DWM-n account). The session list answers without opening anything.
+    let listed = wts_sessions();
+    pick_compositor(&dwms, mine, |pid| opened(pid).or_else(|| listed.iter().find(|(p, _)| *p == pid).map(|(_, s)| *s)))
+}
+
+/// Every process's (id, session) from the session list, read without opening any of them.
+#[cfg(windows)]
+fn wts_sessions() -> Vec<(u32, u32)> {
+    use std::ffi::c_void;
+    #[repr(C)]
+    struct WtsProcessInfoW {
+        session_id: u32,
+        process_id: u32,
+        process_name: *mut u16,
+        user_sid: *mut c_void,
+    }
+    #[link(name = "wtsapi32")]
+    extern "system" {
+        #[link_name = "WTSEnumerateProcessesW"]
+        fn fs_WTSEnumerateProcessesW(server: isize, reserved: u32, version: u32, info: *mut *mut WtsProcessInfoW, count: *mut u32) -> i32;
+        #[link_name = "WTSFreeMemory"]
+        fn fs_WTSFreeMemory(memory: *mut c_void);
+    }
+    const WTS_CURRENT_SERVER_HANDLE: isize = 0;
+    let mut info: *mut WtsProcessInfoW = std::ptr::null_mut();
+    let mut count = 0u32;
+    // SAFETY: on success Windows hands back `count` entries at `info`, read once and freed with
+    // WTSFreeMemory before returning.
+    unsafe {
+        if fs_WTSEnumerateProcessesW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut info, &mut count) == 0 || info.is_null() {
+            return Vec::new();
+        }
+        let out = std::slice::from_raw_parts(info, count as usize).iter().map(|p| (p.process_id, p.session_id)).collect();
+        fs_WTSFreeMemory(info.cast());
+        out
     }
 }
 
@@ -120,28 +234,41 @@ pub(crate) fn watch_compositor(app: &tauri::AppHandle) {
         let app = app.clone();
         let _ = std::thread::Builder::new().name("lens-compositor-watch".into()).spawn(move || {
             let mut seen = compositor_pid();
-            let mut was_down = false;
+            if seen != 0 {
+                eprintln!("[Lens UI] Watching the desktop compositor (dwm.exe {seen}).");
+            }
+            let mut suspect = 0u32;
+            let mut misses = 0u32;
             loop {
                 std::thread::sleep(CHECK_EVERY);
                 if crate::commands::power::quitting() {
                     return;
                 }
                 let now = compositor_pid();
-                match compositor_step(seen, now) {
-                    Compositor::Same if !(was_down && now != 0) => {
-                        if seen == 0 {
-                            seen = now;
-                        }
+                if now == 0 {
+                    misses += 1;
+                    // About a minute without seeing it: say so once, so the log shows this watch
+                    // can't help on this PC.
+                    if misses == 30 {
+                        eprintln!("[Lens UI] Lens can't see the desktop compositor (dwm.exe); it won't notice if the compositor restarts.");
                     }
-                    Compositor::Down => {
-                        if !was_down {
-                            eprintln!("[Lens UI] The desktop compositor (dwm.exe) is gone; waiting for Windows to start it again.");
-                        }
-                        was_down = true;
+                    continue;
+                }
+                misses = 0;
+                match watch_step(seen, suspect, now) {
+                    WatchStep::Wait => suspect = 0,
+                    WatchStep::Learn(pid) => {
+                        seen = pid;
+                        suspect = 0;
+                        eprintln!("[Lens UI] Watching the desktop compositor (dwm.exe {seen}).");
                     }
-                    _ => {
+                    WatchStep::Suspect(pid) => suspect = pid,
+                    WatchStep::Restart => {
                         eprintln!("[Lens UI] The desktop compositor restarted (dwm.exe {seen} -> {now}); Lens's windows can't be trusted to draw.");
                         std::thread::sleep(SETTLE);
+                        if crate::commands::power::quitting() {
+                            return;
+                        }
                         restart(&app, "the desktop compositor (dwm.exe) restarted");
                         return;
                     }
@@ -156,6 +283,38 @@ pub(crate) fn watch_compositor(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_different_compositor_seen_twice_is_a_restart() {
+        assert_eq!(watch_step(0, 0, 240), WatchStep::Learn(240));
+        assert_eq!(watch_step(100, 0, 100), WatchStep::Wait);
+        assert_eq!(watch_step(100, 0, 0), WatchStep::Wait, "a failed read is not a change");
+        assert_eq!(watch_step(100, 0, 240), WatchStep::Suspect(240));
+        assert_eq!(watch_step(100, 240, 240), WatchStep::Restart);
+        assert_eq!(watch_step(100, 240, 100), WatchStep::Wait, "back to the one we knew: no restart");
+        // 2026-12 audit: one failed read, then the same compositor, used to restart Lens.
+        let mut seen = 100;
+        let mut suspect = 0;
+        for now in [100, 0, 100, 100] {
+            match watch_step(seen, suspect, now) {
+                WatchStep::Restart => panic!("restarted on a failed read"),
+                WatchStep::Suspect(p) => suspect = p,
+                WatchStep::Learn(p) => seen = p,
+                WatchStep::Wait => suspect = 0,
+            }
+        }
+    }
+
+    #[test]
+    fn the_session_s_compositor_is_found_even_when_dwm_exe_cant_be_opened() {
+        let unknown = |_: u32| None;
+        assert_eq!(pick_compositor(&[812], 1, unknown), 812, "one compositor on the PC is ours");
+        assert_eq!(pick_compositor(&[812, 990], 1, unknown), 0, "two and no sessions known: can't tell");
+        let known = |pid: u32| Some(if pid == 990 { 1 } else { 2 });
+        assert_eq!(pick_compositor(&[812, 990], 1, known), 990);
+        assert_eq!(pick_compositor(&[812], 1, |_| Some(2)), 0, "another session's compositor");
+        assert_eq!(pick_compositor(&[], 1, unknown), 0);
+    }
 
     #[test]
     fn a_new_compositor_is_noticed() {

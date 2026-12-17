@@ -8,12 +8,16 @@
 //!
 //! * Lens did not crash (it quit, was updated, or was ended from Task Manager or by the person)
 //!   and did not ask for it ([`request`]: app/fresh_start.rs, when its windows can't be trusted
-//!   after the desktop compositor or WebView2 restarted),
-//! * it is a development build (an exe under a `target` folder: `cargo run` / Lens Live own it),
+//!   after the desktop compositor or WebView2 restarted). A Lens whose journal says it already
+//!   quit cleanly (Quit, an update, sign-out) did not crash, whatever its exit code says, and
+//!   nothing is started while Windows is shutting down,
+//! * it is a development build (an exe under a `target` or `*-target` build folder: `cargo run`
+//!   / Lens Live own it),
 //! * another Lens is already running, or
 //! * it already did this [`MAX_RELAUNCHES`] times in [`RELAUNCH_WINDOW`]: then it is left
 //!   closed, so a Lens that crashes at once can't loop (Lens's own boot guard starts in Safe Mode
-//!   after failed starts too).
+//!   after failed starts too). If the count can't be read or saved, nothing is started: a limit
+//!   that can't be kept must not turn into no limit.
 
 use std::path::{Path, PathBuf};
 
@@ -36,10 +40,14 @@ pub fn is_crash(code: u32) -> bool {
     }
 }
 
-/// Pure: a development build (`...\target\release\lens-ui.exe`, `...\target\debug\...`).
+/// Pure: a development build (`...\target\release\lens-ui.exe`, `...\target\debug\...`, or a
+/// shared build folder such as `%USERPROFILE%\.lens-target`, docs/plans/lens-live.md §7).
 pub fn is_dev_build(exe: &Path) -> bool {
     // Split on both separators, so the rule reads the same whatever OS the tests run on.
-    exe.to_string_lossy().split(['\\', '/']).any(|part| part.eq_ignore_ascii_case("target"))
+    exe.to_string_lossy().split(['\\', '/']).any(|part| {
+        let part = part.to_ascii_lowercase();
+        part == "target" || part.ends_with("-target")
+    })
 }
 
 /// Pure: the automatic starts (unix seconds) still inside the window at `now`.
@@ -59,8 +67,10 @@ pub enum Decision {
 }
 
 /// Pure: whether to start Lens again. `requested`: Lens asked for it before it went ([`request`]).
-pub fn decide(code: Option<u32>, requested: bool, exe: Option<&Path>, exe_exists: bool, other_running: bool, recent_starts: usize) -> Decision {
-    if !requested && !code.is_some_and(is_crash) {
+/// `quit_clean`: its journal says it had already quit cleanly (or handed over to an update), so
+/// a crash code at the very end is not a crash worth a restart.
+pub fn decide(code: Option<u32>, requested: bool, quit_clean: bool, exe: Option<&Path>, exe_exists: bool, other_running: bool, recent_starts: usize) -> Decision {
+    if !requested && (quit_clean || !code.is_some_and(is_crash)) {
         return Decision::NotACrash;
     }
     let Some(exe) = exe.filter(|_| exe_exists) else { return Decision::NoExe };
@@ -100,8 +110,29 @@ fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn read_starts() -> Vec<u64> {
-    std::fs::read_to_string(starts_path()).unwrap_or_default().lines().filter_map(|l| l.trim().parse().ok()).collect()
+/// The automatic starts on record. `None`: the record is there but can't be read, so the limit
+/// can't be checked.
+fn read_starts() -> Option<Vec<u64>> {
+    match std::fs::read_to_string(starts_path()) {
+        Ok(text) => Some(text.lines().filter_map(|l| l.trim().parse().ok()).collect()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Vec::new()),
+        Err(_) => None,
+    }
+}
+
+/// Saves the record whole (a temporary file, flushed, then renamed over it), so a full disk or a
+/// power cut can't leave it empty and reset the limit.
+fn write_starts(starts: &[u64]) -> std::io::Result<()> {
+    use std::io::Write;
+    let path = starts_path();
+    let tmp = path.with_extension("txt.tmp");
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(starts.iter().map(|t| format!("{t}\n")).collect::<String>().as_bytes())?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, &path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
 }
 
 /// The full path of the exe `pid` runs, read while it still runs (the guardian is a copy of the
@@ -140,14 +171,22 @@ pub fn exe_of(_pid: u32) -> Option<PathBuf> {
 /// After the guardian put back what the Lens `pid` left: starts it again if it crashed
 /// ([`decide`]). `exe`: what [`exe_of`] read while it ran.
 #[cfg(windows)]
-pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>) {
+pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>, quit_clean: bool) {
     use std::os::windows::process::CommandExt;
+    let requested = take_request(pid);
+    if shutting_down() {
+        super::log(&format!("Lens {pid} ended while Windows is shutting down; not starting it again"));
+        return;
+    }
     let all = super::read_all();
     let other_running = all.iter().any(|j| j.pid != pid && super::win::alive(j.pid, j.created));
     let now = now_secs();
-    let kept = recent(&read_starts(), now);
-    let requested = take_request(pid);
-    let decision = decide(code, requested, exe, exe.is_some_and(Path::exists), other_running, kept.len());
+    let Some(starts) = read_starts() else {
+        super::log(&format!("Lens {pid} ended; not starting it again (its restart count can't be read)"));
+        return;
+    };
+    let kept = recent(&starts, now);
+    let decision = decide(code, requested, quit_clean, exe, exe.is_some_and(Path::exists), other_running, kept.len());
     match decision {
         Decision::Start => {}
         Decision::NotACrash => return,
@@ -175,7 +214,10 @@ pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>) {
     let Some(exe) = exe else { return };
     let mut starts = kept;
     starts.push(now);
-    let _ = std::fs::write(starts_path(), starts.iter().map(|t| format!("{t}\n")).collect::<String>());
+    if let Err(e) = write_starts(&starts) {
+        super::log(&format!("Lens {pid} ended; not starting it again (its restart count can't be saved: {e})"));
+        return;
+    }
     // Out of the guardian's job when it can be (the guardian ends when Lens ends; Lens must not).
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
@@ -194,8 +236,21 @@ pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>) {
     }
 }
 
+/// Windows is shutting down or restarting: a Lens started now would be ended half-way.
+#[cfg(windows)]
+fn shutting_down() -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        #[link_name = "GetSystemMetrics"]
+        fn rl_GetSystemMetrics(index: i32) -> i32;
+    }
+    const SM_SHUTTINGDOWN: i32 = 0x2000;
+    // SAFETY: reads one system metric.
+    unsafe { rl_GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+}
+
 #[cfg(not(windows))]
-pub fn after_exit(_pid: u32, _code: Option<u32>, _exe: Option<&Path>) {}
+pub fn after_exit(_pid: u32, _code: Option<u32>, _exe: Option<&Path>, _quit_clean: bool) {}
 
 #[cfg(test)]
 mod tests {
@@ -216,22 +271,42 @@ mod tests {
         let installed = Path::new(r"D:\Apps\Lens UI\lens-ui.exe");
         let dev = Path::new(r"C:\code\LensUI\src-tauri\target\release\lens-ui.exe");
         let crash = Some(0xC000_0409);
-        assert_eq!(decide(crash, false, Some(installed), true, false, 0), Decision::Start);
-        assert_eq!(decide(Some(0), false, Some(installed), true, false, 0), Decision::NotACrash);
-        assert_eq!(decide(None, false, Some(installed), true, false, 0), Decision::NotACrash, "no exit code: unknown, leave it");
-        assert_eq!(decide(crash, false, Some(dev), true, false, 0), Decision::DevBuild);
-        assert_eq!(decide(crash, false, Some(installed), false, false, 0), Decision::NoExe);
-        assert_eq!(decide(crash, false, None, true, false, 0), Decision::NoExe);
-        assert_eq!(decide(crash, false, Some(installed), true, true, 0), Decision::OtherLensRunning);
+        assert_eq!(decide(crash, false, false, Some(installed), true, false, 0), Decision::Start);
+        assert_eq!(decide(Some(0), false, false, Some(installed), true, false, 0), Decision::NotACrash);
+        assert_eq!(decide(None, false, false, Some(installed), true, false, 0), Decision::NotACrash, "no exit code: unknown, leave it");
+        assert_eq!(decide(crash, false, false, Some(dev), true, false, 0), Decision::DevBuild);
+        assert_eq!(decide(crash, false, false, Some(installed), false, false, 0), Decision::NoExe);
+        assert_eq!(decide(crash, false, false, None, true, false, 0), Decision::NoExe);
+        assert_eq!(decide(crash, false, false, Some(installed), true, true, 0), Decision::OtherLensRunning);
+        let shared = Path::new(r"C:\Users\me\.lens-target\release\lens-ui.exe");
+        assert_eq!(decide(crash, false, false, Some(shared), true, false, 0), Decision::DevBuild, "the shared build folder");
+    }
+
+    #[test]
+    fn a_lens_that_had_already_quit_cleanly_is_left_closed() {
+        let installed = Path::new(r"D:\Apps\Lens UI\lens-ui.exe");
+        // Quit, an update or sign-out marked the journal clean, then the process ended with a
+        // crash code on its way out: that is not a crash to start again for.
+        assert_eq!(decide(Some(0xC000_0409), false, true, Some(installed), true, false, 0), Decision::NotACrash);
+        // A fresh start Lens asked for still happens (it quits cleanly on purpose).
+        assert_eq!(decide(Some(0), true, true, Some(installed), true, false, 0), Decision::Start);
+    }
+
+    #[test]
+    fn the_restart_count_is_saved_whole() {
+        let _ = std::fs::create_dir_all(super::super::guardian_dir());
+        write_starts(&[5, 6]).unwrap();
+        assert_eq!(read_starts(), Some(vec![5, 6]));
+        assert!(!starts_path().with_extension("txt.tmp").exists(), "no temporary file left behind");
     }
 
     #[test]
     fn a_lens_that_asked_for_a_fresh_start_gets_one_however_it_ended() {
         let installed = Path::new(r"D:\Apps\Lens UI\lens-ui.exe");
         for code in [Some(0u32), Some(1), Some(3), None] {
-            assert_eq!(decide(code, true, Some(installed), true, false, 0), Decision::Start, "{code:?}");
+            assert_eq!(decide(code, true, false, Some(installed), true, false, 0), Decision::Start, "{code:?}");
         }
-        assert_eq!(decide(Some(0), true, Some(installed), true, false, MAX_RELAUNCHES), Decision::TooMany, "the same limit");
+        assert_eq!(decide(Some(0), true, false, Some(installed), true, false, MAX_RELAUNCHES), Decision::TooMany, "the same limit");
         request(4242);
         assert!(take_request(4242));
         assert!(!take_request(4242), "used once");
@@ -244,8 +319,8 @@ mod tests {
         let starts = [now - 900, now - 300, now - 60];
         let kept = recent(&starts, now);
         assert_eq!(kept.len(), 2, "the one 15 min ago no longer counts");
-        assert_eq!(decide(Some(0xC000_0409), false, Some(installed), true, false, kept.len()), Decision::TooMany);
-        assert_eq!(decide(Some(0xC000_0409), false, Some(installed), true, false, 1), Decision::Start);
+        assert_eq!(decide(Some(0xC000_0409), false, false, Some(installed), true, false, kept.len()), Decision::TooMany);
+        assert_eq!(decide(Some(0xC000_0409), false, false, Some(installed), true, false, 1), Decision::Start);
     }
 
     #[test]
@@ -254,7 +329,7 @@ mod tests {
         let body = &me[me.find("fn run_guardian(pid: u32, created: u64) -> i32 {").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
         let exe = body.find("relaunch::exe_of(pid)").expect("the exe is read while Lens runs");
-        let put_back = body.find("after_lens_ended(pid, exit_code);").unwrap();
+        let put_back = body.find("let quit_clean = after_lens_ended(pid, exit_code);").unwrap();
         let again = body.find("relaunch::after_exit(").expect("Lens is started again");
         assert!(exe < put_back && put_back < again, "read the exe, put things back, then start it");
     }

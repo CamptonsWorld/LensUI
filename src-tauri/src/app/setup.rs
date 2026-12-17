@@ -1113,8 +1113,10 @@ pub(crate) fn start_live(
             (ca, Code::KeyK, "snap", "bottom-right"),
             (ca, Code::Enter, "snap", "maximize"),
             (ca, Code::KeyC, "snap", "center"),
-            (ca, Code::Space, "cycle", "next"),
-            (cas, Code::Space, "cycle", "prev"),
+            // Not Ctrl+Alt+Space (Lens Command's key) and not Ctrl+Alt+Shift+Arrow (swap): the
+            // same keys as win_tiler::TILING_HOTKEYS, which Settings shows.
+            (ca, Code::PageDown, "cycle", "next"),
+            (ca, Code::PageUp, "cycle", "prev"),
             (ca, Code::KeyT, "tile", "focus-stack"),
             (ca, Code::KeyG, "tile", "grid"),
         ];

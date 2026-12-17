@@ -844,23 +844,24 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
         exit_code = watched.exit_code();
     }
     let _ = std::fs::remove_file(hang_marker_path(pid));
-    after_lens_ended(pid, exit_code);
-    relaunch::after_exit(pid, exit_code, lens_exe.as_deref());
+    let quit_clean = after_lens_ended(pid, exit_code);
+    relaunch::after_exit(pid, exit_code, lens_exe.as_deref(), quit_clean);
     0
 }
 
 /// The Lens `pid` has ended: put back what it left, unless it did that itself or handed over.
-/// `exit_code`: how its process ended, when the guardian could read it.
+/// `exit_code`: how its process ended, when the guardian could read it. True when its journal
+/// says it had already quit cleanly or handed over (relaunch.rs then leaves it closed).
 #[cfg(windows)]
-fn after_lens_ended(pid: u32, exit_code: Option<u32>) {
+fn after_lens_ended(pid: u32, exit_code: Option<u32>) -> bool {
     let all = read_all();
     let alive = |p: u32, c: u64| win::alive(p, c);
     let j = all.iter().find(|j| j.pid == pid);
     let handover_alive = j.and_then(|j| j.handover_to).is_some_and(|p| win::alive(p, 0));
     let other = journal::live_lens_hides_taskbar(&all, pid, &alive);
     let outcome = journal::on_exit(j, handover_alive, other);
+    let clean = outcome == journal::OnExit::Nothing;
     if let Some(code) = exit_code {
-        let clean = outcome == journal::OnExit::Nothing;
         exits::record(pid, code, clean);
     }
     match outcome {
@@ -880,6 +881,7 @@ fn after_lens_ended(pid: u32, exit_code: Option<u32>) {
         }
     }
     remove_journal(pid);
+    clean
 }
 
 /// `lens-ui.exe --restore-windows`, run once at sign-in by the RunOnce entry: Lens did not get

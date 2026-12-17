@@ -279,8 +279,19 @@ fn drain_log(mut reader: fs::File, path: PathBuf) {
     let mut dropped: u64 = 0;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
+        // Never stop reading. Once this end closes, every later log line fails and panics, and
+        // Lens aborts: the crash this pipe is here to prevent. A read that fails (a PC out of
+        // memory can refuse one) is tried again. 0 bytes means a zero-length write, or every write
+        // end closed because Lens is ending; either way waiting costs nothing.
         let n = match reader.read(&mut buf) {
-            Ok(0) | Err(_) => return, // every write end is closed: Lens is ending
+            Ok(0) => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                continue;
+            }
+            Err(_) => {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                continue;
+            }
             Ok(n) => n,
         };
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -501,6 +512,7 @@ mod tests {
         let drain = &src[src.find("fn drain_log(").unwrap()..];
         let drain = &drain[..drain.find("\n}\n").unwrap()];
         assert!(drain.contains("catch_unwind") && !drain.contains("eprintln!"), "the copier can't fail or feed itself");
+        assert!(!drain.contains("return"), "the copier never stops reading: a closed pipe makes every log line a crash");
     }
 
     use super::*;

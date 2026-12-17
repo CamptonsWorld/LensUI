@@ -796,6 +796,13 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
         }
         let Some(what) = gone else { continue };
         if revives >= MAX_REVIVES {
+            // The page is dead but was still marked ready: hide it and clear the mark before
+            // giving up, or come_back() showed the dead window again at once and the taskbar was
+            // hidden again behind it (stability pass, L1).
+            eprintln!("[Lens UI] The {label} page {what} again; it was reloaded {MAX_REVIVES} times, so it stays hidden while Lens keeps trying.");
+            set_failed(label, true);
+            hide(app, label);
+            surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
             give_up();
             come_back(app, label, original);
             revives = 0;

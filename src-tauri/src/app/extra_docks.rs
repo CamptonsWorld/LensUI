@@ -227,6 +227,49 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
     SYNCED.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// Pure: how long to wait before building a missing Dock again after `failures` tries
+/// (10 s, 20 s, 40 s, … at most 5 min).
+pub(crate) fn rebuild_wait(failures: u32) -> Duration {
+    Duration::from_secs((10u64 << failures.min(5)).min(300))
+}
+
+/// When the last try to build missing Docks was, and how many tries in a row found one missing.
+static REBUILD: Mutex<Option<(Instant, u32)>> = Mutex::new(None);
+
+/// Builds again any planned Dock that has no window (stability pass, D5). A build can fail when
+/// the PC is short of memory or WebView2 is in trouble; that display used to stay without a Dock
+/// (and, with the Windows taskbar hidden, without any taskbar) until the screens changed again.
+/// Called by the watcher every couple of seconds; cheap when nothing is missing.
+pub(crate) fn rebuild_missing(app: &AppHandle, cfg: &LensConfig) {
+    if !SYNCED.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let (list, _) = displays(app);
+    let ds: Vec<Display> = list.iter().map(|(d, _)| *d).collect();
+    let building = BUILDING.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let missing = plan(&ds, wanted(&cfg.func.target_monitor))
+        .into_iter()
+        .any(|(label, _)| app.get_webview_window(&label).is_none() && !building.contains(&label));
+    let mut state = REBUILD.lock().unwrap_or_else(|e| e.into_inner());
+    if !missing {
+        *state = None;
+        return;
+    }
+    let tries = match *state {
+        // The first time it is seen missing: wait one round, the build may only just have failed.
+        None => {
+            *state = Some((Instant::now(), 0));
+            return;
+        }
+        Some((at, tries)) if at.elapsed() < rebuild_wait(tries) => return,
+        Some((_, tries)) => tries,
+    };
+    *state = Some((Instant::now(), tries + 1));
+    drop(state);
+    eprintln!("[Lens UI] A display has no Dock (its build failed); building it again (try {}).", tries + 1);
+    sync(app, cfg);
+}
+
 /// Marks an extra Dock as being built until dropped (also if the build panics).
 struct Building(String);
 
@@ -780,6 +823,14 @@ mod tests {
 
     fn d(x: i32, y: i32, primary: bool) -> Display {
         Display { x, y, primary }
+    }
+
+    #[test]
+    fn a_dock_that_failed_to_build_is_tried_again_with_growing_waits() {
+        assert_eq!(rebuild_wait(0).as_secs(), 10);
+        assert_eq!(rebuild_wait(1).as_secs(), 20);
+        assert_eq!(rebuild_wait(3).as_secs(), 80);
+        assert_eq!(rebuild_wait(9).as_secs(), 300, "never more than 5 minutes");
     }
 
     #[test]

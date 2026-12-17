@@ -51,10 +51,23 @@ pub(crate) fn take_dead(label: &str) -> bool {
     dead().lock().unwrap_or_else(|e| e.into_inner()).remove(label)
 }
 
+/// A Lens Browser tab (`tab-<id>`, browser/host.rs). Tabs run in their own WebView2 profile, with
+/// their own browser process, and the browser handles their failures itself
+/// (`browser::host::engine_failed`: a notice in the tab).
+pub(crate) fn is_browser_tab(label: &str) -> bool {
+    label.starts_with("tab-")
+}
+
 /// A renderer behind `label` failed. Guarded pages are left to the load guard; the rest reload.
 /// Returns true when the caller should reload the webview itself.
 pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
     if classify(kind) == Failure::Ignore {
+        return false;
+    }
+    if is_browser_tab(label) {
+        // A web page crashing, or the tabs' own browser process ending, is not Lens's engine
+        // going: it must never restart all of Lens (the Dock and Top Bar with it), nor reload a
+        // site over and over (stability pass, L5).
         return false;
     }
     crate::tester::log("error", "renderer", &format!("{label} renderer exited (kind {kind})"));
@@ -268,6 +281,14 @@ pub(crate) fn focus_page<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_browser_tab_failing_never_restarts_lens_or_reloads_itself() {
+        assert!(is_browser_tab("tab-3f2a"));
+        assert!(!is_browser_tab("browser-ui") && !is_browser_tab("dock") && !is_browser_tab("topbar"));
+        assert!(!on_failure("tab-3f2a", 0), "the tabs' own browser process ending is the browser's to handle");
+        assert!(!on_failure("tab-3f2a", 1), "no automatic reload of a crashed site");
+    }
 
     #[test]
     fn a_dead_browser_process_starts_a_fresh_lens_instead_of_reloading() {
