@@ -63,6 +63,9 @@ fn forget(label: &str) {
         r.remove(label);
     });
     LOADED.lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    // Each page reports ready under its own label now; a closed Dock's label goes with it, so a
+    // later Dock on a screen at the same spot starts out not ready.
+    crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
 }
 
 /// Set once the first `sync` has planned the extra Docks (and started building any).

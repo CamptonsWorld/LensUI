@@ -30,8 +30,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEINPUT, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsWindow, IsZoomed, SetWindowPos, ShowWindow, WindowFromPoint, GA_ROOT,
+    GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+    InternalGetWindowText, IsWindow, IsZoomed, SetWindowPos, ShowWindow, WindowFromPoint, GA_ROOT,
     SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
     WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
 };
@@ -157,12 +157,23 @@ fn request_open(x: i32, y: i32) {
     }
 }
 
-/// May the gesture fire over this point? Not for excluded apps, Lens itself, elevated windows
-/// Lens can't act on, or while a fullscreen app / game / presentation is running.
-unsafe fn eligible_at(pt: POINT) -> bool {
-    if crate::win_hotcorners::user_is_busy() {
-        return false;
+/// Only the trigger button going down can start a gesture. Checked before anything else, so no
+/// other press reads the keyboard or looks at the window under the pointer: with Hold-right,
+/// which needs no modifier, every left, right and middle click used to run the whole check
+/// inside the mouse hook.
+fn trigger_press(mode: TriggerMode, ev: Ev) -> bool {
+    match mode {
+        TriggerMode::CtrlAltRight | TriggerMode::HoldRight => ev == Ev::Down(Btn::Right),
+        TriggerMode::CtrlMiddle => ev == Ev::Down(Btn::Middle),
+        TriggerMode::Hotkey => false,
     }
+}
+
+/// May the gesture fire over this point? Not for excluded apps, Lens itself, elevated windows
+/// Lens can't act on, or a fullscreen window. Runs inside the mouse hook, so it asks the shell
+/// nothing: a fullscreen app, game or presentation in front already pauses the input service,
+/// and while paused this handler isn't called at all.
+unsafe fn eligible_at(pt: POINT) -> bool {
     let h = GetAncestor(WindowFromPoint(pt), GA_ROOT);
     let key = h.0 as isize;
     let Ok(mut cache) = ELIGIBLE.get_or_init(Default::default).try_lock() else {
@@ -209,7 +220,7 @@ pub fn input_mouse(e: &MouseEvent) -> bool {
     }
     let injected = e.injected();
     let was_idle = m.is_idle();
-    let fresh_down = was_idle && matches!(ev, Ev::Down(_)) && !injected;
+    let fresh_down = was_idle && !injected && trigger_press(m.mode, ev);
     let mods = if fresh_down { mods_now() } else { Mods::default() };
     let pt = POINT { x: e.x, y: e.y };
     let gate_ok = !(fresh_down && combo_matches(m.mode, mods)) || unsafe { eligible_at(pt) };
@@ -229,7 +240,9 @@ pub fn input_mouse(e: &MouseEvent) -> bool {
     out.eats_event()
 }
 
-/// The pause signal turned on (a fullscreen app came to the front): forget any half-made gesture.
+/// The pause signal turned on (a fullscreen app came to the front), or the mouse hook had a gap
+/// (dropped, reinstalled, rested or replaced): forget any half-made gesture, so a hold whose
+/// button-up went by unheard doesn't open the window later.
 pub fn input_paused() {
     if let Ok(mut m) = machine().try_lock() {
         m.reset();
@@ -336,8 +349,11 @@ fn window_fact(h: HWND) -> WinFact {
     unsafe {
         let mut cls = [0u16; 128];
         let n = GetClassNameW(h, &mut cls).max(0) as usize;
+        // InternalGetWindowText never sends a message. GetWindowTextW does for Lens's own
+        // windows: WM_GETTEXT to the main thread, from the mouse hook (`eligible_at`) or a
+        // worker, so a busy Lens UI held every click on the PC until Windows gave up on the hook.
         let mut title = [0u16; 512];
-        let t = GetWindowTextW(h, &mut title).max(0) as usize;
+        let t = InternalGetWindowText(h, &mut title).max(0) as usize;
         let mut pid = 0u32;
         GetWindowThreadProcessId(h, Some(&mut pid));
         let own = pid == std::process::id();

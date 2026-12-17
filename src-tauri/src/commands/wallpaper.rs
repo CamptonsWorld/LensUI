@@ -65,8 +65,8 @@ pub(crate) fn plan_extras(base: &win_wallpaper::WallpaperState, screens: &[(Stri
 static BUILDING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Wallpaper windows (by label) whose page has drawn its first frame (`wallpaper_ready_cmd`).
-/// Kept apart from the surface-ready set, which every wallpaper page reports as "wallpaper"
-/// whatever screen it is on, so another screen's page could pass for the main one.
+/// Kept apart from the surface-ready set: each page reports its own window label there now, but
+/// this set means "drew a frame", which the ready set never promised.
 static DRAWN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 fn drawn(label: &str) -> bool {

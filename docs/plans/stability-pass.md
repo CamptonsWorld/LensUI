@@ -58,9 +58,30 @@ Everything that can hurt Windows or other apps, loop, or that breaks the fixes i
 | C3 | S2 | Keyboard tiling took Ctrl+Alt+Space from Lens Command, and the keys Settings listed weren't the ones registered | Next/previous layout are Ctrl+Alt+PageDown/PageUp in both places; a test keeps them in step |
 | H7 | S2 | PR 191's "no button down" check ended every Alt+drag on its first move (the swallowed button-down never reaches Windows' key state) | See the input hook items below |
 
-Input hooks and the frontend failsafe are in the same PR (status filled in as they land):
-H7, H14, H1, H3, H2, H6, L18 (input.rs, win_altdrag.rs, magic/win.rs, win_keyhook.rs) and F2, F1,
-C1, C9, F7 (src/failsafe, main.tsx, notifications, Lens Command).
+Pages (frontend):
+
+| ID | Sev | What could happen | Fix |
+|---|---|---|---|
+| F2 | S2 | The failsafe's 30 s "healthy" reset beat its 60 s row: a page that crashed 35 s after every load counted as a first crash each time and reloaded for ever | One ten-minute window is the only reset; only Try again clears the count (`policy.ts`, `SurfaceBoundary.tsx`, FAILSAFE §1) |
+| F1 | S2 | Every screen's Dock, Top Bar and wallpaper reported ready, beat and hid under the main label: a live second-screen Dock kept a dead main Dock "alive", and a crashed side wallpaper hid the main one | Each window speaks under its own label (`main.tsx`); failsafe notices only in the main Dock |
+| C1 | S2 | Do not disturb lived in two places (Lens Core and a page copy); opening the bell pushed the stale copy back into Lens Core | `useDnd`: Lens Core is the only switch; the bell, Calendar and the notification window read it and follow `lens://dnd-changed`; all senders carry the switch; a backup restore sends it too |
+| C9 | S3 | `/transcribe` sent `opts`, the command takes `options`: it always failed | Sends the full options |
+| F7 | S3 | The Dock's visualizer asked for the sound level 8 times a second while the Dock was auto-hidden | Paused while the Dock is hidden |
+
+Small Rust follow-ups with these: a closed extra Dock's label leaves the ready set
+(`extra_docks.rs`), and the wallpaper ready comment is current.
+
+Input hooks:
+
+| ID | Sev | What could happen | Fix |
+|---|---|---|---|
+| H7 | S2 | PR 191's "no button down" check ended every Alt+drag on its first move | Check removed; a missed button-up is handled by the gap reset (H14). A test keeps the check out |
+| H14 | S2 | Gestures were reset only when a full-screen app paused input, not when the hook itself had a gap: a drag or Magic hold whose button-up was missed lived on | Every drop, reinstall, rest and stall runs the same resets, keyboard included (`input.rs` `reset_gestures`) |
+| H1/H3 | S2 | Only the mouse hook could rest; a keyboard hook Windows kept dropping, or a hook thread that kept stalling, was put back for ever | Drops and stalls count per hook (`HookDrops`); 3 in 10 min rest that hook for 5 min. A keyboard drop counts only when Windows saw a typing key the hook missed and the refreshed hook then hears keys, so a game controller or an admin window never triggers a rest |
+| H2 | S2 | Magic's gesture check ran for every click inside the mouse hook, asked the shell whether the user was busy, and `GetWindowTextW` on Lens's own windows waited on Lens's UI thread | Only the trigger button is checked; no shell query in the hook; `InternalGetWindowText` (sends no message). Alt+drag's begin dropped its shell query too |
+| H6 | S2 | A missed Alt-up (Ctrl+Alt+Del screen, dropped hook) left Lens thinking Alt was held: a plain Tab opened the Overview | Each Tab-down checks Alt with Windows; a gap forgets modifiers and cancels an open cycle (`win_keyhook.rs`) |
+| L18 | S3 | A replaced hook thread kept time-critical priority while stuck | Lowered to normal when it's abandoned |
+| H15 | S3 | A protected key-down (Ctrl+Shift+Esc and the like) passed but its key-up could be swallowed; Esc cancelling Lens's Alt+Tab counted as protected Alt+Esc | Forced key-downs pass their key-up; Lens's own Alt doesn't make Esc protected, Ctrl+Shift+Esc still is |
 
 Already covered by PR 188: H5 (End task could end dwm.exe or Explorer), H10 (taskbar show/hide
 waited on Explorer), part of C2 (the widgets key follows its setting) and the renderer reload cap
@@ -86,6 +107,14 @@ behind L6.
 - **L9 / L10** a relaunch after an out-of-memory crash should wait for free memory, pass
   `--safe-mode` through, and tell the person it happened.
 - **C2** the launcher key: Settings offers a choice Lens doesn't register.
+- **Hold-to-talk gap reset** (`voice/keyhold.rs`): a key-up lost to a hook gap leaves it
+  listening; it needs an `input_gap` like the others.
+- **`drag_is_stale`** in `win_altdrag.rs` reads the drag's own button, which always reads up; in
+  practice 8 s without mouse events ends a drag. Harmless, but its comment is wrong.
+- **Mouse rest false positive?** If Windows hides mouse events over an elevated window from the
+  hook, three such spells in 10 minutes could start a mouse rest (PR 191). Check on the PC.
+- **F1 follow-up** the load guard watches only the main Dock and Top Bar; other screens' copies now
+  beat under their own labels and could be watched too (`loadguard.rs` takes `&'static str`).
 
 ## Wave 3 (S3 and S4)
 
@@ -100,10 +129,18 @@ F8-F14, L12-L13, L15, C4-C13. Details and fixes are in the audit reports.
 Nothing here was run on Windows: the Rust was cross-checked for Windows (`cargo clippy
 --target x86_64-pc-windows-gnu`, `-D warnings`) and unit-tested on Linux, and the `ready` label runs
 the full Windows check. Worth trying once it's built:
-- Alt+drag a Notepad window (H7).
+- Alt+drag a Notepad window, and Alt+right-drag to resize it (H7).
+- Lens Alt+Tab on: Alt+Tab, Tab, Esc cancels; Ctrl+Shift+Esc mid-cycle opens Task Manager;
+  Ctrl+Alt+Del, Cancel, then a plain Tab moves focus and opens nothing (H6, H15).
+- Magic on Hold-right: left and middle clicks behave normally (H2).
+- DualShock plugged in, 15 minutes of reading and some typing: no keyboard rest (H1).
+- Type in an admin terminal for 10 s, three times: no keyboard rest (H1).
 - With window styling on and a light Windows theme, quit Lens: title bars go back to light (H4).
 - `lens.log` says "Watching the desktop compositor (dwm.exe N)" a few seconds after start (D1).
 
 ## Status
 
-- 2026-12-17: audits done (96 findings), wave 1 in one PR stacked on 188/189/191.
+- 2026-12-17: audits done (96 findings), wave 1 in one PR stacked on 188/189/191: 17 Rust items,
+  5 page items, 7 input items. Windows clippy (cross-compiled, `-D warnings`) clean; all 2,267 Rust
+  unit tests and the touched frontend tests pass on Linux. Waiting for the full Windows check
+  (`ready`) and Campton's yes. Wave 2 next.

@@ -72,7 +72,11 @@ off mid-click, no helper program left running, and no Lens window left on screen
 * **Load.** During setup, from the saved settings; Safe Mode installs none. The global shortcuts
   (palette, widgets, Launcher, Overview) wait until setup is finished or skipped (`app/hotkeys.rs`).
 * **Unload.** Released in parallel with segment 5 and the styling revert, within the 2.5 s limit.
-* **Health check.** The breaker counts timeouts and panics per handler.
+* **Health check.** The breaker counts timeouts and panics per handler. The watchdog counts
+  Windows dropping a hook, and stalls, per hook: three in ten minutes and that hook rests for five,
+  leaving the device to Windows. Any gap resets half-made gestures, so a button-up or Alt-up that
+  went by unheard never leaves a drag or a cycle running. Keys a protected combo let through
+  (such as Ctrl+Alt+Del, Ctrl+Shift+Esc and Win+L) pass on their key-up too.
 * **Recovery.** Windows removes a process's hooks when it ends, so a dead Lens holds no input.
 * **Guardian.** Nothing to do.
 * **Kill switches.** `keyboard`, `altDrag`, `hotCorners`, `tiling`, `appSummon`, `clipboard`,

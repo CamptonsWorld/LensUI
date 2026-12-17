@@ -520,22 +520,34 @@ Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
 
 After a crash the guardian puts Windows back as before (§11), then starts the same Lens exe again
 (`src-tauri/src/guardian/relaunch.rs`). Not for a normal end, Task Manager, taskkill, or a frozen
-Lens the person chose to close (exit codes 0 and 1); not for a development build (an exe under a
-`target` folder: `cargo run` and Lens Live own it); not while another Lens runs; and at most twice
-in 10 minutes (`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`), so a Lens that crashes at once stays
-closed. The started Lens has `LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
+Lens the person chose to close (exit codes 0 and 1); not for a Lens that had already finished a
+clean Quit when it ended, whatever its exit code; not while Windows is shutting down or signing
+out; not for a development build (an exe under a `target` or `*-target` folder: `cargo run` and
+Lens Live own it); not while another Lens runs; and at most twice in 10 minutes
+(`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`, written whole through a temporary file), so a
+Lens that crashes at once stays closed. If that count can't be read or saved, the guardian does not
+start Lens: an unknown count is treated as a full one. The started Lens has
+`LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
 
 **When the desktop compositor or WebView2 restarts** (`src-tauri/src/app/fresh_start.rs`).
 2026-12-16 the PC ran out of memory and dwm.exe crashed twice (`0xC00001AD`). Windows started a new
 compositor, but Lens's see-through windows (the Dock across the bottom of each screen, the Top Bar,
 the desktop layer) stopped drawing and taking clicks, and only ending Lens in Task Manager got the
-screen back. Lens now reads this session's dwm.exe process id every 2 s; when it changes, it waits
-3 s and starts fresh. WebView2's browser process ending (every Lens page gone) takes the same path.
+screen back. Lens now reads this session's dwm.exe process id every 2 s (the toolhelp list, with
+the session from `ProcessIdToSessionId`, or from the Terminal Services list when Windows won't
+open dwm.exe; when only one dwm.exe runs, it is this session's). A read that fails is ignored, never
+taken for a restart. Only a different compositor seen on two reads in a row is a restart; then
+Lens waits 3 s, checks it isn't quitting, and starts fresh. lens.log says "Watching the desktop
+compositor (dwm.exe N)" at start, so a PC where the watch can't work is visible. WebView2's browser
+process ending (every Lens page gone) takes the same path. A Lens Browser tab's engine is its own
+process: a tab failing never restarts Lens or reloads Lens's pages.
 Instead of the update swap, which starts a second Lens beside the first one and failed to come up
 in a PC out of memory that morning, Lens asks the guardian to start it again (`restart-<pid>` in the
 guardian folder) and quits the normal way. A Quit that hasn't finished after 15 s ends the process.
 The guardian puts back what is left and then starts the new Lens: one Lens at a time, under the
-same two-in-ten-minutes limit.
+same two-in-ten-minutes limit. A development build has no guardian restart: it writes `dev-restart`
+in the guardian folder and quits, and `tools/live/Lens-Live.bat` starts it again (three times at
+most per run).
 
 **When the disk is full** (`src-tauri/src/win_crash.rs`). Lens's stderr used to be lens.log
 itself, and Rust's `eprintln!` panics when a write to stderr fails, so on a full disk (CAMPTOP,
