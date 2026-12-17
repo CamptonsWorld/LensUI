@@ -1128,7 +1128,7 @@ mod rt {
                         reset_gestures();
                         post(WM_INPUT_SYNC);
                     } else {
-                        set_problem("Windows dropped the keyboard hook; Lens installed it again.");
+                        set_problem("Windows switched off Lens's key watcher. Lens turned it back on.");
                     }
                 }
                 if mouse_silent >= 2 {
@@ -1139,7 +1139,7 @@ mod rt {
                         start_rest(false, mouse_drops.rest_until);
                     } else {
                         REINSTALLS.fetch_add(1, Ordering::Relaxed);
-                        set_problem("Windows dropped the mouse hook; Lens installed it again.");
+                        set_problem("Windows switched off Lens's mouse watcher. Lens turned it back on.");
                     }
                     // Both hooks come out and go back in, a resting one excepted: a keyboard
                     // hook Windows dropped at the same moment comes back now too.

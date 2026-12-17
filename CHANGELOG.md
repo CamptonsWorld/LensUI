@@ -36,13 +36,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
   lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
   there is space.
-- **Lens can't crash Explorer.** Clicks on the desktop used to read Explorer's icon list through
+- **Clicks on the desktop no longer crash Explorer.** They used to read Explorer's icon list through
   a buffer that Lens freed while Explorer might still be writing to it. Lens now keeps one small
   buffer for as long as Explorer runs.
-- **Lens starts fresh only when it should.** A desktop compositor restart is taken for one only
-  when a different compositor shows up twice in a row, never from a check that failed. Lens isn't
-  started again after a clean Quit, or while Windows is shutting down or signing out, and a Lens
-  Browser tab that crashes no longer restarts Lens.
+- **Lens restarts itself only when it should.** When Windows restarts its display engine
+  (dwm.exe), Lens starts fresh only after seeing it twice in a row, never because a check failed.
+  Lens isn't started again after a clean Quit, or while Windows is shutting down or signing out,
+  and a Lens Browser tab that crashes no longer restarts Lens.
 - **Your settings survive a busy disk.** When the settings file can't be read for a moment, Lens
   tries again, and if it still can't, it runs on the defaults without saving them over your
   settings. Settings backups and the equaliser's file are written whole, so a crash halfway can't
@@ -65,7 +65,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   the mouse to Windows for five minutes instead of slowing every move again. When the watcher
   misses events, a drag in progress ends, so a window no longer follows the pointer after a missed
   release. The keyboard gets the same care: a key watcher Windows keeps dropping rests too, and a
-  missed Alt release can't open Lens's Alt+Tab on a plain Tab. Keys that always reach Windows,
+  missed Alt release no longer opens Lens's Alt+Tab on a plain Tab. Keys that always reach Windows,
   like Ctrl+Shift+Esc, also pass when you let go of them.
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
   could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
