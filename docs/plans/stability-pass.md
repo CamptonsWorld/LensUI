@@ -89,6 +89,19 @@ behind L6.
 
 ## Wave 2 (next, S2 by likely impact)
 
+What CAMPTOP's own logs say (lens.log and lens.log.1, guardian.log, Dec 15-16, read 2026-12-17):
+- **Main thread held 40 times**, most at start-up while windows are built, about 20 while running.
+  The worst while running: `music_spotify_status` held it for **10.4 s** and `music_history` for
+  2.5 s. Both are plain (non-async) commands that read files and decrypt tokens on the main
+  thread: make them `#[tauri::command(async)]` first, it's two lines. A resolution change (a game
+  switching to 800x600) held it 6.5 s while the wallpaper re-attached to WorkerW (H12/D4).
+- **18 mouse hook drops**, in bursts of three right before the two bad moments: 12:35 MST, then
+  WebView2's browser process ended (every page, kind 0); 13:43 MST, main thread frozen, then Lens
+  ended from Task Manager. PR 191 plus wave 1's rests cover the drops; the freezes are this wave.
+- **The fresh start at 12:35 didn't come back**: the guardian logged an exit from outside and
+  started nothing; Campton started Lens by hand 10 minutes later. That build was a development
+  build, the case wave 1's `dev-restart` note and `Lens-Live.bat` loop fix (D3).
+
 - **H11** the panic hook and the session-end restore have no time limit: one blocked step and the
   guardian never takes over. Run the steps on a helper thread, abort after about 3 s.
 - **H12 / D4** Backdrop is parented into Explorer's WorkerW from Lens's main thread, which ties the

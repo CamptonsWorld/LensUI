@@ -246,7 +246,9 @@ pub(crate) fn music_immersive_close(app: AppHandle, keep_window: bool) {
     }
 }
 
-#[tauri::command]
+// Async: it reads files (and Spotify's tokens) from disk; on the main thread it held every
+// Lens window for up to 10 s on a busy PC (CAMPTOP, 2026-12-16).
+#[tauri::command(async)]
 pub(crate) fn music_history() -> Vec<music::history::Played> {
     if music::config().history {
         music::history::with_art(music::history::load())
@@ -446,7 +448,9 @@ pub(crate) struct SpotifyStatus {
     scopes: Vec<(String, String)>,
 }
 
-#[tauri::command]
+// Async: it reads files (and Spotify's tokens) from disk; on the main thread it held every
+// Lens window for up to 10 s on a busy PC (CAMPTOP, 2026-12-16).
+#[tauri::command(async)]
 pub(crate) fn music_spotify_status() -> SpotifyStatus {
     let t = spotify::load_tokens();
     SpotifyStatus {
