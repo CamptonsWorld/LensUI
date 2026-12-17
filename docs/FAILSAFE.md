@@ -33,8 +33,9 @@ When a surface throws while rendering:
    the top of the stack, with the user name and profile path removed.
 2. **First failure:** the window says "This part of Lens hit a problem. Reloading…" and reloads
    itself after 0.8 s.
-3. **Second failure in a row** (within a minute): a window offers a **Reload** button and waits
-   for it. An overlay, which has nothing to click, waits 4 s and reloads once more.
+3. **Second failure in a row** (within ten minutes of the last): a window offers a **Reload**
+   button and waits for it. An overlay, which has nothing to click, waits 4 s and reloads once
+   more.
 4. **Third failure in a row:** the surface is off until Lens restarts. A window says so and offers
    **Try again**; the person is told once by a Lens notification.
 
@@ -42,8 +43,14 @@ Overlay surfaces (wallpaper, pointer effects, focus dimming, the notification st
 overlay, the desktop tab and the like) never show a card, and a crashed overlay asks for its own
 window to be hidden, so it can never sit over the desktop as an invisible sheet that eats clicks.
 
-A surface that runs for 30 s without failing starts from a clean slate. The count lives in the
-window's `sessionStorage`, so it survives the window's own reloads and ends with Lens.
+A surface that runs for ten minutes without failing starts from a clean slate. There is no
+shorter reset: a crash that comes back half a minute after every load still reaches the third
+failure and stops, instead of reloading for ever. The count lives in the window's `sessionStorage`,
+so it survives the window's own reloads and ends with Lens.
+
+Each window speaks for itself. Another screen's Dock (`dock-<x>_<y>`), Top Bar (`topbar-N`) or
+wallpaper (`wallpaper-<x>_<y>`) runs the same page as the main one, but its ready signal, heartbeat
+and crash-hide carry its own window label, so it never stands in for the main screen's window.
 
 Coach marks and the "Lens at work" twin are mounted beside the surface in their own quiet
 boundaries: if one of them throws it disappears and is reported, and the surface carries on.

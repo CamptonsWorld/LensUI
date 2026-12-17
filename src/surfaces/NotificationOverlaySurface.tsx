@@ -9,6 +9,7 @@ import { useCalendarAlarms } from "../hooks/useCalendarAlarms";
 import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
 import { dndBlocks, keepWindowFor } from "./surfaceRules";
+import type { DndStatus } from "../types/generated";
 
 interface LensNotification {
   id: string;
@@ -93,13 +94,13 @@ export const NotificationOverlaySurface: React.FC = () => {
       appName?: string;
       category?: string;
       actions?: NotificationAction[];
-    }>("lens://notification", (e) => {
-      let dnd = false;
-      try {
-        dnd = localStorage.getItem("lens_dnd") === "1";
-      } catch {
-        // storage blocked: Do not disturb can't be read, so the notification shows
-      }
+    }>("lens://notification", async (e) => {
+      // Do not disturb is Lens Core's (src/hooks/useDnd.ts): ask it, never a copy in this page.
+      // Lens Core already holds back its own pop-ups; this applies the same rule to the ones sent
+      // straight here (the Spotify question).
+      const dnd = await invoke<DndStatus>("get_dnd_status_cmd")
+        .then((s) => !!s?.active)
+        .catch(() => false); // can't ask: the notification shows
       if (dndBlocks(dnd, e.payload.category)) {
         // A timer's toast may be up (it shows through Do not disturb): it keeps its window.
         if (!keepWindowFor(shownRef.current.length)) void hideSurface("notifications");

@@ -5,10 +5,14 @@
 //                          and reloads once more
 //   3rd failure in a row   the surface is off until Lens restarts, and the person is told once
 
-/** Failures closer together than this are "in a row". */
-export const ROW_WINDOW_MS = 60_000;
-/** A surface that has run this long without failing starts from a clean slate. */
-export const HEALTHY_AFTER_MS = 30_000;
+/**
+ * Failures closer together than this are "in a row"; a surface that runs this long without
+ * failing starts from a clean slate. One number for both, and only `nextRecord` applies it: a
+ * separate, shorter "healthy" reset (30 s, with a 60 s row) let a crash that comes 35 s after each
+ * load count as the first every time, so the surface reloaded for ever and never switched off.
+ * Ten minutes means a surface that keeps crashing at any pace under that is off by its third.
+ */
+export const ROW_WINDOW_MS = 10 * 60_000;
 export const MAX_IN_A_ROW = 3;
 export const FIRST_RELOAD_MS = 800;
 export const SECOND_RELOAD_MS = 4000;

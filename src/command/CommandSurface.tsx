@@ -606,7 +606,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
           const path = arg || chipsNow.find((c) => c.source === "file")?.value;
           if (!path) return flash("Add a file: /transcribe C:\\video.mp4 or drop it here.", false);
           try {
-            await invoke("transcribe_file", { path, opts: { srt: true } });
+            await invoke("transcribe_file", { path, options: { srt: true, translate: false, model: null, language: null } });
             dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: "Transcribing…", detail: path.split(/[\\/]/).pop(), ok: true, ts: Date.now() } });
           } catch (err) {
             dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: "Couldn't start transcription", detail: String(err), ok: false, ts: Date.now() } });

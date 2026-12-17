@@ -893,7 +893,7 @@ export const DockSurface: React.FC = () => {
     sig: `${edge}|${dockStyle}|${alignment}|${miniSide}|${pinnedApps.length}|${runningWindows.length}|${dockExtras.iconSize ?? ""}|${resolveSystemArea(config.dock, config.topBar)}` };
   const miniEl = musicMini === "dock" ? (
     <Suspense fallback={null}>
-      <MiniPlayer variant="dock" fit={miniFit >= 3 ? "key" : miniFit === 2 ? "short" : undefined} vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
+      <MiniPlayer variant="dock" offscreen={!dockVisible} fit={miniFit >= 3 ? "key" : miniFit === 2 ? "short" : undefined} vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
     </Suspense>
   ) : null;
   // "Left end" on a centred, horizontal bar: the empty side opposite the tray, where Windows puts

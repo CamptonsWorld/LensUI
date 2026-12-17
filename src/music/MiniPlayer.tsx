@@ -42,12 +42,15 @@ interface Props {
   /** Set by the Dock when room is tight (src/dock/miniFit.ts): "short" keeps the cover, play and
    *  next; "key" is one small key that opens Lens Music. Neither changes the saved settings. */
   fit?: "short" | "key";
+  /** The Dock it sits on is auto-hidden. Its window stays shown (the page still counts as
+   *  visible), so the visualizer is told here and stops asking for the sound level. */
+  offscreen?: boolean;
 }
 
 /** How often the visualizer asks for the sound level, at most. */
 const LEVEL_MS = 120;
 
-export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face, vertical = false, fit }) => {
+export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face, vertical = false, fit, offscreen = false }) => {
   const live = useNowPlaying(2);
   const now = fixed?.now ?? live.now;
   const position = fixed?.position ?? live.position;
@@ -128,7 +131,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   }, []);
   useEffect(() => {
     const bars = vizRef.current;
-    if (!bars || !prefs.visualizer || !playing || fixed || still || !motion.visualizer) return;
+    if (!bars || offscreen || !prefs.visualizer || !playing || fixed || still || !motion.visualizer) return;
     let timer = 0;
     let inflight = false;
     let tick = 0;
@@ -159,7 +162,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
       document.removeEventListener("visibilitychange", start);
       paint(0);
     };
-  }, [prefs.visualizer, playing, fixed, still, motion.visualizer]);
+  }, [prefs.visualizer, playing, fixed, still, motion.visualizer, offscreen]);
 
   // `position` is already live; freeze it so miniState doesn't extrapolate twice.
   const s = miniState(now ? { ...now, positionMs: position, updatedMs: 0 } : null, Date.now());

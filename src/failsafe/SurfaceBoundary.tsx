@@ -4,12 +4,17 @@
 import React from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { HEALTHY_AFTER_MS, isDisabled, isOverlay, nextRecord, problemText, stepFor, type Step } from "./policy";
+import { isDisabled, isOverlay, nextRecord, problemText, stepFor, type Step } from "./policy";
 import { noteNoticeShown, readRecord, reportCrash, writeRecord } from "./report";
 import "./failsafe.css";
 
 interface Props {
+  /** The page's surface name (`?surface=`): it picks the policy and the crash count. */
   surface: string;
+  /** This window's label, when it differs from the surface name: another screen's Dock
+   *  (`dock-<x>_<y>`), Top Bar (`topbar-N`) or wallpaper (`wallpaper-<x>_<y>`). Hide and ready go
+   *  to this window, never to the main screen's one. */
+  label?: string;
   children: React.ReactNode;
 }
 
@@ -20,7 +25,6 @@ interface State {
 
 export class SurfaceBoundary extends React.Component<Props, State> {
   private reloadTimer: number | undefined;
-  private healthyTimer: number | undefined;
 
   constructor(props: Props) {
     super(props);
@@ -34,24 +38,21 @@ export class SurfaceBoundary extends React.Component<Props, State> {
   }
 
   componentDidMount(): void {
+    // No "healthy" timer clears the count here: `nextRecord` starts again from one once the last
+    // failure is older than ROW_WINDOW_MS, so a crash that comes back a while after each load
+    // still adds up to the third and stops (docs/FAILSAFE.md §1).
     if (this.state.failed) {
       this.hideIfOverlay();
       this.showCard();
-      return;
     }
-    this.healthyTimer = window.setTimeout(() => {
-      if (!this.state.failed) writeRecord(this.props.surface, null);
-    }, HEALTHY_AFTER_MS);
   }
 
   componentWillUnmount(): void {
     window.clearTimeout(this.reloadTimer);
-    window.clearTimeout(this.healthyTimer);
   }
 
   componentDidCatch(error: unknown): void {
     const { surface } = this.props;
-    window.clearTimeout(this.healthyTimer);
     const record = nextRecord(readRecord(surface), Date.now());
     writeRecord(surface, record);
     const step = stepFor(record.count, isOverlay(surface));
@@ -71,13 +72,17 @@ export class SurfaceBoundary extends React.Component<Props, State> {
 
   /** A crashed overlay must not stay on screen as an invisible sheet over the desktop. */
   private hideIfOverlay(): void {
-    if (isOverlay(this.props.surface)) invoke("hide_surface", { label: this.props.surface }).catch(() => {});
+    if (isOverlay(this.props.surface)) invoke("hide_surface", { label: this.windowLabel() }).catch(() => {});
   }
 
   /** The Dock, Top Bar and desktop tab stay hidden until their page reports ready. A page that
    *  crashed before it got that far reports ready here, so its card can be seen and clicked. */
   private showCard(): void {
-    if (!isOverlay(this.props.surface)) invoke("surface_ready_cmd", { label: this.props.surface }).catch(() => {});
+    if (!isOverlay(this.props.surface)) invoke("surface_ready_cmd", { label: this.windowLabel() }).catch(() => {});
+  }
+
+  private windowLabel(): string {
+    return this.props.label || this.props.surface;
   }
 
   /** Settings › Help & Feedback › Report a problem, with the crash report attached by default. */
