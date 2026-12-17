@@ -713,7 +713,9 @@ impl Default for LensConfig {
             },
             top_bar: TopBarConfig::default(),
             func: FuncConfig {
-                hide_native_taskbar: true,
+                // Off until the person picks "Hide the Windows taskbar" in setup or Settings
+                // (docs/SAFETY_STANDARDS.md S4).
+                hide_native_taskbar: false,
                 run_on_startup: false,
                 ask_on_startup: true,
                 palette_hotkey: "Alt+Space".into(),
@@ -974,7 +976,30 @@ fn keep_unreadable_copy(path: &std::path::Path) {
 pub fn load_config() -> LensConfig {
     use crate::failsafe::{config_check, notify_once};
     let path = config_path();
-    if let Ok(content) = fs::read_to_string(&path) {
+    let read = read_config_text(&path);
+    if let Err(e) = &read {
+        match e.kind() {
+            std::io::ErrorKind::NotFound => {}
+            std::io::ErrorKind::InvalidData => {
+                // Not text at all: the same as a file that isn't JSON.
+                keep_unreadable_copy(&path);
+                eprintln!("[Lens Config] config.json could not be loaded ({}); kept a copy, using defaults.", e);
+                config_reset_notice();
+            }
+            _ => {
+                // The file is there but can't be read right now (another program holds it, the
+                // disk is failing, ...). Use defaults for this run but never save them over it:
+                // that used to wipe every setting on a passing read error. The first real save
+                // keeps a copy of the file first (save_config).
+                UNREAD_CONFIG.store(true, std::sync::atomic::Ordering::SeqCst);
+                eprintln!("[Lens Config] config.json could not be read ({}); using defaults for now and leaving the file as it is.", e);
+                let mut cfg = LensConfig::default();
+                let _ = merge_windows_taskbar_pins(&mut cfg);
+                return cfg;
+            }
+        }
+    }
+    if let Ok(content) = read {
         // Written by a newer Lens (a dev build, or before a rollback): use everything this build
         // understands and leave the file alone until the person changes something. It used to be
         // replaced with defaults here, which wiped every choice on the way back to stable.
@@ -1031,6 +1056,27 @@ pub fn load_config() -> LensConfig {
     let _ = merge_windows_taskbar_pins(&mut default_cfg);
     let _ = save_config(&default_cfg);
     default_cfg
+}
+
+/// Set when config.json was there but couldn't be read at start: the next save copies it aside
+/// first, so a passing read error never costs the person their settings.
+static UNREAD_CONFIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Reads config.json, trying again for about a second when the error may pass (antivirus or
+/// a backup tool holding the file at start-up). Missing and not-text errors come back at once.
+fn read_config_text(path: &Path) -> std::io::Result<String> {
+    let mut last = None;
+    for attempt in 0..5 {
+        match fs::read_to_string(path) {
+            Ok(text) => return Ok(text),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData) => return Err(e),
+            Err(e) => last = Some(e),
+        }
+        if attempt < 4 {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+    Err(last.unwrap_or_else(|| std::io::Error::other("config.json could not be read")))
 }
 
 /// `doc` as settings when a newer Lens wrote it (its `configVersion` is above this build's), else
@@ -1097,6 +1143,11 @@ pub fn load_config_for_run() -> LensConfig {
 pub fn save_config(cfg: &LensConfig) -> Result<(), String> {
     let dir = config_dir();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    if UNREAD_CONFIG.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        // config.json couldn't be read at start, so these are defaults plus today's changes:
+        // keep what was on disk before writing over it.
+        keep_unreadable_copy(&config_path());
+    }
     let mut doc = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
     let stored = fs::read_to_string(config_path())
         .ok()

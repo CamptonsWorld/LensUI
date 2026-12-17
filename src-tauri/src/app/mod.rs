@@ -25,6 +25,7 @@ pub(crate) mod desktop_folder;
 pub(crate) mod webview_check;
 pub(crate) mod extra_docks;
 pub(crate) mod invoker;
+pub(crate) mod fresh_start;
 pub(crate) mod hang_cloak;
 pub(crate) mod mainwatch;
 pub(crate) mod fastwin;
@@ -33,6 +34,7 @@ pub(crate) mod start_ask;
 pub(crate) mod first_setup;
 pub(crate) mod open_place;
 pub(crate) mod game_guard;
+pub(crate) mod hotkeys;
 
 use crate::*;
 

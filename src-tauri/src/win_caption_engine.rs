@@ -41,6 +41,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const WM_CAPTURECHANGED_MSG: u32 = 0x0215;
 const WM_APP_SYNC: u32 = WM_USER + 42;
 /// `SetWindowDisplayAffinity`: shown on the monitor, left out of screen reads (Windows 10 2004+).
 const WDA_EXCLUDEFROMCAPTURE: u32 = 0x11;
@@ -2616,6 +2617,14 @@ unsafe fn caption_wnd_proc_guarded(
                 if slot.is_some_and(|sl| on_green(&sl, x)) {
                     open_size_flyout(hwnd);
                 }
+            }
+            LRESULT(0)
+        }
+        // Windows took the capture away (another window captured, Alt+Tab, a secure desktop):
+        // forget the Hold-to-size press so no later click is read as its release.
+        WM_CAPTURECHANGED_MSG => {
+            if PRESSES.with(|p| p.borrow_mut().remove(&(hwnd.0 as isize))).is_some() {
+                let _ = KillTimer(hwnd, HOLD_TIMER_ID);
             }
             LRESULT(0)
         }

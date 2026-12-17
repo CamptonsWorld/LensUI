@@ -486,7 +486,6 @@ mod imp {
         pub const PROCESS_VM_WRITE: u32 = 0x0020;
         pub const MEM_COMMIT: u32 = 0x1000;
         pub const MEM_RESERVE: u32 = 0x2000;
-        pub const MEM_RELEASE: u32 = 0x8000;
         pub const PAGE_READWRITE: u32 = 0x04;
 
         #[link(name = "user32")]
@@ -520,7 +519,6 @@ mod imp {
                 ty: u32,
                 prot: u32,
             ) -> *mut c_void;
-            pub fn VirtualFreeEx(p: HANDLE, addr: *mut c_void, size: usize, ty: u32) -> i32;
             pub fn WriteProcessMemory(
                 p: HANDLE,
                 addr: *mut c_void,
@@ -595,6 +593,15 @@ mod imp {
         pid
     }
 
+    /// The buffer Lens keeps inside Explorer for [`icon_under`]: (Explorer's pid, its address).
+    ///
+    /// It is allocated once per Explorer process and never freed. `SendMessageTimeoutW` gives up
+    /// after 50 ms, but the message is still queued: a busy Explorer handles the LVM_HITTEST
+    /// later and writes its answer into the buffer. When each call freed its buffer straight
+    /// away, that late write landed in freed memory and could crash explorer.exe (the taskbar and
+    /// desktop with it) on a PC already short of memory. One page per Explorer is the cost.
+    static REMOTE_HIT: Mutex<Option<(u32, usize)>> = Mutex::new(None);
+
     /// Asks the desktop list view (in Explorer's process) whether an icon is under `pt`.
     /// Any failure counts as "icon" so we err on the side of leaving the desktop alone.
     fn icon_under(list: ffi::HWND, pt: ffi::POINT) -> bool {
@@ -613,13 +620,25 @@ mod imp {
                 return true;
             }
             let size = std::mem::size_of::<ffi::LVHITTESTINFO>();
-            let remote = ffi::VirtualAllocEx(
-                proc,
-                std::ptr::null_mut(),
-                size,
-                ffi::MEM_COMMIT | ffi::MEM_RESERVE,
-                ffi::PAGE_READWRITE,
-            );
+            let mut cached = REMOTE_HIT.lock().unwrap_or_else(|e| e.into_inner());
+            let remote = match *cached {
+                Some((owner, addr)) if owner == pid => addr as *mut c_void,
+                _ => {
+                    // A new Explorer (or the first look): the old buffer went with the old process.
+                    let addr = ffi::VirtualAllocEx(
+                        proc,
+                        std::ptr::null_mut(),
+                        size,
+                        ffi::MEM_COMMIT | ffi::MEM_RESERVE,
+                        ffi::PAGE_READWRITE,
+                    );
+                    if !addr.is_null() {
+                        *cached = Some((pid, addr as usize));
+                    }
+                    addr
+                }
+            };
+            drop(cached);
             let mut hit = true;
             if !remote.is_null() {
                 let mut info = ffi::LVHITTESTINFO {
@@ -658,7 +677,7 @@ mod imp {
                         hit = info.iItem >= 0;
                     }
                 }
-                ffi::VirtualFreeEx(proc, remote, 0, ffi::MEM_RELEASE);
+                // Never freed: see REMOTE_HIT.
             }
             ffi::CloseHandle(proc);
             hit

@@ -5,7 +5,7 @@ rem  Works with Lens not running (or not even starting). Safe to run twice.
 rem  The PowerShell part below the #PS_BEGIN line does the work.
 rem ============================================================================
 title Remove Lens changes
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Get-Content -Raw -LiteralPath '%~f0'; $i = $s.IndexOf('#PS_' + 'BEGIN'); & ([scriptblock]::Create($s.Substring($i)))"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:LENS_BAT = '%~f0'; $s = Get-Content -Raw -LiteralPath '%~f0'; $i = $s.IndexOf('#PS_' + 'BEGIN'); & ([scriptblock]::Create($s.Substring($i)))"
 echo.
 pause
 exit /b
@@ -23,10 +23,27 @@ if ($go -notmatch '^[Yy]') { Say "Nothing changed."; return }
 
 $data = Join-Path $env:APPDATA 'LensUI'
 
+# Best path: a Lens exe undoes every change in its own change registry (src-tauri/src/changes.rs),
+# the same as the installer's uninstaller. This script's steps below are the fallback for when no
+# Lens exe can be found, and cover fewer changes.
+$exe = @(
+  (Join-Path $env:LOCALAPPDATA 'Lens UI\lens-ui.exe'),
+  (Join-Path $env:LOCALAPPDATA 'Programs\Lens UI\lens-ui.exe'),
+  (Join-Path (Split-Path -Parent $env:LENS_BAT) 'src-tauri\target\release\lens-ui.exe')
+) + @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'LensUI\guardian') -Filter 'lens-guardian-*.exe' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | ForEach-Object FullName) |
+  Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+$fullUndo = $false
+
 Step "Stopping Lens"
 Get-Process -Name 'lens-ui' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 600
 Say "Done."
+
+if ($exe) {
+  Step "Undoing every change Lens recorded"
+  $p = Start-Process -FilePath $exe -ArgumentList '--remove-changes' -Wait -PassThru -WindowStyle Hidden
+  if ($p.ExitCode -eq 0) { $fullUndo = $true; Say "Done (using $exe)." } else { Say "That didn't finish (code $($p.ExitCode)); using the steps below instead." }
+}
 
 Step "Shell mode"
 $winlogon = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'
@@ -137,13 +154,17 @@ Say "Your Windows accent colour and the 'Show accent colour on title bars' setti
 Write-Host ""
 $r = Read-Host "Restart Windows Explorer now to refresh desktop icons, folder icons and window borders? (Y/N)"
 if ($r -match '^[Yy]') {
-  Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+  Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue  # safety-ok: only after the person answers Y above
   Start-Sleep -Seconds 1
   if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
   Say "Explorer restarted."
 }
 
-if (Test-Path -LiteralPath $data) {
+if (-not $fullUndo) {
+  Write-Host ""
+  Say "Lens's settings folder was kept: it holds the backups (cursors, folder icons) needed to put"
+  Say "the rest back. Run Uninstall-Lens-UI.bat again after installing Lens, or uninstall Lens from Windows Settings."
+} elseif (Test-Path -LiteralPath $data) {
   $d = Read-Host "Also delete Lens's settings, themes and training data in $data ? (Y/N)"
   if ($d -match '^[Yy]') { Remove-Item -LiteralPath $data -Recurse -Force; Say "Deleted." } else { Say "Kept." }
 }

@@ -122,3 +122,17 @@ fn layouts_tile_state_and_config_sanitising() {
     assert_eq!(canonical_layout("thirds"), "columns");
 
 }
+
+#[test]
+fn tiling_keys_are_the_ones_settings_shows_and_none_clash() {
+    use super::{AUTO_TILING_HOTKEYS, TILING_HOTKEYS};
+    let all: Vec<&str> = TILING_HOTKEYS.iter().chain(AUTO_TILING_HOTKEYS.iter()).map(|h| h.keys).collect();
+    for (i, k) in all.iter().enumerate() {
+        assert!(!all[..i].contains(k), "{k} is listed for two tiling actions");
+        assert_ne!(*k, "Ctrl+Alt+Space", "Lens Command's key");
+    }
+    // What setup.rs registers for the layout keys matches the table.
+    let setup = include_str!("../app/setup.rs");
+    assert!(setup.contains("(ca, Code::PageDown, \"cycle\", \"next\")") && setup.contains("(ca, Code::PageUp, \"cycle\", \"prev\")"));
+    assert!(!setup.contains("Code::Space, \"cycle\""), "Ctrl+Alt+Space belongs to Lens Command");
+}

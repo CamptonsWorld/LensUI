@@ -3,6 +3,7 @@ import { CoachMarkLayer } from "./guide/CoachMarkLayer";
 import { TourLayer } from "./guide/TourLayer";
 import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./styles/tokens.css";
 import "./styles/global.css";
 // Raised buttons and pill inputs (DESIGN.md §4.2), shared by every window.
@@ -158,6 +159,17 @@ const params = new URLSearchParams(window.location.search);
 installGlobalHandlers();
 const surfaceName = params.get("surface") || "dock";
 const Surface = surfaces[surfaceName] ?? surfaces.dock;
+// This window's own label. Usually the surface name, but another screen's copy of a page has its
+// own: "dock-<x>_<y>", "topbar-N", "wallpaper-<x>_<y>". The ready signal, the heartbeat and the
+// crash boundary speak for this window only, so the Dock on another screen can never keep a dead
+// main Dock "alive", and a crashed second-screen wallpaper hides itself, not the main one.
+const windowLabel = (() => {
+  try {
+    return getCurrentWindow().label || surfaceName;
+  } catch {
+    return surfaceName; // not in a Lens window (test harnesses)
+  }
+})();
 // What a window shows while its own code loads. Most show nothing (they are hidden until ready, or
 // see-through); Lens Browser's window is on screen at once, so it shows its frame's shape in its
 // own colour and a loading bar instead of an empty white window (docs/plans/smooth-first-open.md).
@@ -199,7 +211,7 @@ const withTwin = !["presence", "presencebar", "lyricsline", "gesturehud", "deskw
 function ReadySignal() {
   React.useEffect(() => {
     const t = window.setTimeout(() => {
-      invoke("surface_ready_cmd", { label: surfaceName }).catch(() => {});
+      invoke("surface_ready_cmd", { label: windowLabel }).catch(() => {});
     }, 50);
     return () => window.clearTimeout(t);
   }, []);
@@ -207,11 +219,12 @@ function ReadySignal() {
 }
 
 // The always-on windows tell the backend they are still running. If the WebView behind one of
-// them dies, the heartbeat stops and the backend reloads that window (docs/FAILSAFE.md §1).
+// them dies, the heartbeat stops and the backend reloads that window (docs/FAILSAFE.md §1). Each
+// beats under its own window label; another screen's Dock or Top Bar never beats for the main one.
 const HEARTBEAT_SURFACES = ["dock", "topbar", "desktopfolder"];
 if (HEARTBEAT_SURFACES.includes(surfaceName)) {
   window.setInterval(() => {
-    invoke("surface_alive_cmd", { label: surfaceName }).catch(() => {});
+    invoke("surface_alive_cmd", { label: windowLabel }).catch(() => {});
   }, 5000);
 }
 
@@ -219,7 +232,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {/* One boundary for every surface: a crash shows "This part of Lens hit a problem · Reload"
         (nothing at all for overlays), is reported, reloads once, and stops after three in a row. */}
-    <SurfaceBoundary surface={surfaceName}>
+    <SurfaceBoundary surface={surfaceName} label={windowLabel}>
       <Suspense fallback={bootPlaceholder}>
         <Surface />
         <CrashProbe />
@@ -243,6 +256,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </Suspense>
       </QuietBoundary>
     ) : null}
-    {surfaceName === "dock" ? <FailsafeNotices /> : null}
+    {/* The main Dock only (not another screen's copy), so each notice is shown by one window. */}
+    {windowLabel === "dock" ? <FailsafeNotices /> : null}
   </React.StrictMode>
 );

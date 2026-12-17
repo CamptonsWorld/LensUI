@@ -1250,6 +1250,8 @@ pub(crate) fn spawn_watcher(
                         let key = format!("{}|{}", crate::app::extra_docks::displays_key(&watcher_handle), cfg.func.target_monitor.trim());
                         if key == displays_key {
                             displays_pending = None;
+                            // Nothing changed, but a Dock whose build failed is built again.
+                            crate::app::extra_docks::rebuild_missing(&watcher_handle, &cfg);
                         } else if displays_key.is_empty() {
                             displays_key = key;
                         } else {
