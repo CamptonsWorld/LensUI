@@ -14,6 +14,7 @@ import { logFail, quiet } from "../failsafe/calls";
 import { openStoreInBrowser } from "../shell/openStore";
 import { failText } from "../ui/oops";
 import { ARM_MS, clickStep, LENS_MENU, LENS_MENU_ITEMS, nextIndex, POWER_OF, type LensMenuId, type LensMenuItem } from "./model";
+import { confirmStep, isRepeatClick } from "../ui/powerArm";
 import "./lensMenu.css";
 
 export const OPEN_EVENT = "lens://lensmenu/open";
@@ -68,6 +69,7 @@ export const LensMenu: React.FC<{ demoArmed?: LensMenuId }> = ({ demoArmed }) =>
   const [armed, setArmed] = useState<LensMenuId | null>(demoArmed ?? null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
+  const armedAt = useRef(0);
 
   const reset = useCallback(() => {
     setArmed(null);
@@ -93,14 +95,17 @@ export const LensMenu: React.FC<{ demoArmed?: LensMenuId }> = ({ demoArmed }) =>
     };
   }, [reset]);
 
-  const pick = (item: LensMenuItem) => {
+  const pick = (item: LensMenuItem, e?: { detail?: number }) => {
     setError(null);
     if (clickStep(item, armed) === "arm") {
       setArmed(item.id);
+      armedAt.current = performance.now();
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setArmed(null), ARM_MS);
       return;
     }
+    // A double-click, or a second click before "Click again to shut down" can be read, never confirms.
+    if (item.confirm && (isRepeatClick(e) || confirmStep(item.id, armed, armedAt.current, performance.now()) === "wait")) return;
     setArmed(null);
     runLensMenu(item.id)
       .then(() => void hide())
@@ -142,7 +147,7 @@ export const LensMenu: React.FC<{ demoArmed?: LensMenuId }> = ({ demoArmed }) =>
                   data-id={item.id}
                   data-weight="light"
                   className={`lnm-row${isArmed ? " is-armed" : ""}${item.id === "ask" ? " is-lens" : ""}`}
-                  onClick={() => pick(item)}
+                  onClick={(e) => pick(item, e)}
                 >
                   <span className="lnm-icon" aria-hidden="true">
                     {ICONS[item.id]}

@@ -419,7 +419,9 @@ hides the taskbar again as usual.
 **Next sign-in.** If the session ends or the PC loses power with Lens and its guardian gone,
 Explorer starts with the taskbar still in auto-hide. While a release build has changed anything outside itself (the taskbar, icons,
 other apps' windows, the wallpaper, or auto-hide by the marker) it keeps a per-user RunOnce entry, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce`
-`LensUIRestore` = `"lens-ui.exe" --restore-windows` (change registry row `crash-guardian`). Lens checks every 15 s that the entry is still
+`LensUIRestore` = `"<guardian copy of the exe>" --restore-windows` (change registry row `crash-guardian`). The copy is in
+`%LOCALAPPDATA%\LensUI\guardian`, so the entry still works when the folder Lens was started from is gone; without a copy it
+points at the exe Lens runs from. Lens checks every 15 s that the entry is still
 there and writes it again if not, and logs each time it sets or removes it. A clean Quit removes it; otherwise Windows runs it once at the next sign-in, and it puts back what
 any journal of a Lens that is gone lists and shows the taskbar unless a running Lens has it hidden.
 Every Lens start does the same sweep before it hides anything. Development builds skip the entry

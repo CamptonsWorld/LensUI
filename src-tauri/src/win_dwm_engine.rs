@@ -956,14 +956,20 @@ pub fn revert_dwm_theme() {
     CURRENT_ALPHA.store(255, Ordering::SeqCst);
     #[cfg(windows)]
     {
-        use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+        use windows::Win32::Foundation::{COLORREF, HWND};
+        use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, IsWindow, SetLayeredWindowAttributes, LWA_ALPHA};
         if let Ok(mut set) = layered_set().lock() {
             for raw in set.drain() {
                 let hwnd = HWND(raw as *mut _);
                 unsafe {
                     if IsWindow(hwnd).as_bool() {
-                        unlayer(hwnd);
+                        // A frozen app only gets the call that sends it nothing (solid again); the
+                        // style change waits on the app, so it is skipped and cannot hold up Quit.
+                        if IsHungAppWindow(hwnd).as_bool() {
+                            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+                        } else {
+                            unlayer(hwnd);
+                        }
                     }
                 }
             }
