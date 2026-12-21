@@ -2,7 +2,7 @@
 
 Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 
-## Declared windows (44)
+## Declared windows (45)
 
 | Label | Visible at start | Size |
 |---|---|---|
@@ -47,6 +47,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `dashboard` | no (on demand) | 1440×900 |
 | `snip` | no (on demand) | 1100×760 |
 | `magic` | no (on demand) | 360×440 |
+| `gesturehud` | no (on demand) | 460×132 |
 | `deskwidgets` | no (on demand) | 1280×720 |
 | `tour` | no (on demand) | 1280×720 |
 | `pet-main` | no (on demand) | 1280×720 |
@@ -87,7 +88,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `approval` | `./approval/ApprovalSurface` | declared |
 | `nowplaying` | `./music/NowPlayingSurface` | declared |
 | `lyricsline` | `./music/LyricsLineSurface` | built at runtime |
-| `gesturehud` | `./gestures/GestureHudSurface` | built at runtime |
+| `gesturehud` | `./gestures/GestureHudSurface` | declared |
 | `pet` | `./surfaces/PetSurface` | built at runtime |
 | `petmaker` | `./surfaces/PetMakerSurface` | declared |
 | `petchat` | `./surfaces/PetChatSurface` | declared |
