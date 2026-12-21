@@ -1,4 +1,4 @@
-# Windows state probe for the end-to-end tests (docs/TESTING.md › End-to-end).
+# Windows state probe for the end-to-end tests (docs/TESTING.md > End-to-end).
 #
 #   pwsh tools/e2e/probe.ps1 snapshot <file.json>   # before Lens starts
 #   pwsh tools/e2e/probe.ps1 compare  <file.json>   # after Lens quit: fails on anything not restored
@@ -126,7 +126,7 @@ foreach ($k in $Keys) {
     if ("$bv" -ne "$av") { [void]$problems.Add("$k\$n changed: '$bv' -> '$av'") }
   }
 }
-if ($before.run -ne $now.run) { Write-Host "[probe] note: HKCU Run changed (Start with Windows) — reported, not a failure" }
+if ($before.run -ne $now.run) { Write-Host "[probe] note: HKCU Run changed (Start with Windows) - reported, not a failure" }
 
 if ($problems.Count) {
   Write-Host "[probe] NOT restored after quit:"
