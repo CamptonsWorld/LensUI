@@ -12,6 +12,8 @@
 .mstart-search:focus-within { box-shadow: inset 0 0 0 2px var(--lens-accent); }
 .mstart-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--lens-fg); font: inherit; font-size: 14px; }
 .mstart-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+/* A section groups its options for screen readers only; it adds no box of its own. */
+.mstart-sec { display: contents; }
 .mstart-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: var(--lens-fg-secondary); }
 .mstart-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .mstart-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
