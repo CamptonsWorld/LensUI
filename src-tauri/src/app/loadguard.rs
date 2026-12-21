@@ -174,6 +174,9 @@ fn reveal_when_ready(app: AppHandle) {
 const EXTRA_DOCKS_WAIT: Duration = Duration::from_secs(4);
 
 fn reveal(app: &AppHandle, took: Duration) {
+    if crate::commands::power::quitting() {
+        return; // Quit during start-up: Lens is leaving, so it never takes the desktop
+    }
     let tasks: Vec<RevealTask> = {
         let mut tasks = reveal_tasks().lock().unwrap_or_else(|e| e.into_inner());
         if REVEALED.swap(true, Ordering::SeqCst) {

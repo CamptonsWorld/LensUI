@@ -165,12 +165,33 @@ fn note_explorer_answering(answering: bool) {
     }
 }
 
+/// Held for one whole taskbar change (`set_native_taskbar_hidden`).
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// How long an exit waits for a taskbar change that is still running.
+const CHANGE_LIMIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Waits for a taskbar change in flight, never longer than `limit` (the panic hook gets here too,
+/// and the thread that panicked may be the one holding the lock). True when none is running.
+fn wait_for_change(lock: &std::sync::Mutex<()>, limit: std::time::Duration) -> bool {
+    let started = std::time::Instant::now();
+    loop {
+        match lock.try_lock() {
+            Err(std::sync::TryLockError::WouldBlock) => {}
+            _ => return true,
+        }
+        if started.elapsed() >= limit {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 #[cfg(windows)]
 pub fn set_native_taskbar_hidden(hide: bool) {
     // One change at a time, and the exit check inside the lock: a hide that already passed the
     // check finishes before the exit's restore starts, so the restore always comes last (B-132).
     // Nothing below waits on Explorer without a limit, so the lock is never held for good.
-    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if hide && exiting() {
         return; // Lens is exiting and has given the taskbar back
@@ -428,6 +449,9 @@ pub fn is_desktop_icons_hidden() -> bool {
 }
 
 pub fn restore_taskbar_if_hidden() {
+    // A hide in flight marks the taskbar as Lens's only when it is done. Read before that, the
+    // mark says "not hidden" and Quit leaves the PC without a taskbar (nightly, 2026-12-21).
+    wait_for_change(&ONE_AT_A_TIME, CHANGE_LIMIT);
     if TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst) {
         set_native_taskbar_hidden(false);
     }
@@ -663,6 +687,25 @@ mod peek_tests {
 
 #[cfg(test)]
 mod exit_tests {
+    #[test]
+    fn an_exit_waits_for_a_hide_in_flight_but_not_for_good() {
+        use std::time::Duration;
+        let lock = std::sync::Arc::new(std::sync::Mutex::new(()));
+        assert!(super::wait_for_change(&lock, Duration::ZERO), "nothing running: no wait");
+        let held = lock.lock().unwrap();
+        assert!(!super::wait_for_change(&lock, Duration::from_millis(20)), "never waits for good");
+        let other = lock.clone();
+        let waiter = std::thread::spawn(move || super::wait_for_change(&other, Duration::from_secs(10)));
+        std::thread::sleep(Duration::from_millis(20));
+        drop(held);
+        assert!(waiter.join().unwrap(), "carries on once the change is done");
+        // The exit latches first, then waits, then reads the mark: no later hide can start.
+        let me = include_str!("win_taskbar.rs");
+        let restore = &me[me.find("pub fn restore_taskbar_if_hidden").unwrap()..];
+        let at = |s: &str| restore.find(s).unwrap();
+        assert!(at("wait_for_change(&ONE_AT_A_TIME") < at("TASKBAR_HIDDEN_BY_LENS.load"));
+    }
+
     #[test]
     fn every_exit_path_latches_the_restore() {
         // B-132: Quit restored the taskbar while the watcher (and the tray peek) could still hide it
