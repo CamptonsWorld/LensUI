@@ -69,6 +69,16 @@ const SOAKS = {
   "settings-toggles": {
     surface: "settings",
     iterations: n(500),
+    /** Every tab once before the first sample: a page's code loads on its first visit, and that is
+     *  not a leak (the run visits about 20 tabs after the warm-up). */
+    async prime(page) {
+      const tabs = settingsTabs(page);
+      const count = await tabs.count();
+      for (let t = 0; t < count; t++) {
+        await tabs.nth(t).click({ timeout: 1000 }).catch(() => {});
+        await page.waitForTimeout(150);
+      }
+    },
     async step(page, i) {
       if (i % 25 === 0) {
         const tabs = settingsTabs(page);
@@ -137,6 +147,7 @@ let failures = 0;
 if (!ONLY.length || ONLY.includes("soak")) {
   for (const [name, s] of Object.entries(SOAKS)) {
     const page = await openSurface(browser, server.base, { surface: s.surface, settle: 1200 });
+    if (s.prime) await s.prime(page);
     const warm = Math.max(3, Math.round(s.iterations * 0.1));
     for (let i = 0; i < warm; i++) await s.step(page, i);
     await page.waitForTimeout(300);

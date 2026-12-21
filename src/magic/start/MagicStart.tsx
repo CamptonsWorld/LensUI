@@ -90,27 +90,36 @@ export const MagicStartPanel: React.FC<MagicStartPanelProps> = (p) => {
 
       <div id="mstart-list" className="mstart-body" role="listbox" aria-label={searching ? "Results" : "Start"}>
         {searching ? (
-          p.results.length ? (
-            <div className="mstart-rows">{p.results.map((e) => row(e, "row"))}</div>
-          ) : (
-            <p className="mstart-empty" role="status">No app called “{p.query.trim()}”. Windows Start, below, searches files and settings too.</p>
-          )
+          <div className="mstart-sec" role="group" aria-label="Results">
+            {p.results.length ? (
+              <div className="mstart-rows">{p.results.map((e) => row(e, "row"))}</div>
+            ) : (
+              <p className="mstart-empty" role="status">No app called “{p.query.trim()}”. Windows Start, below, searches files and settings too.</p>
+            )}
+          </div>
         ) : (
           <>
-            <h2 className="mstart-h">Pinned</h2>
-            {p.pinned.length ? (
-              <div className="mstart-grid">{p.pinned.map((e) => row(e, "tile"))}</div>
-            ) : (
-              <p className="mstart-empty">Pin apps from the Dock or the Launcher and they show here.</p>
-            )}
-            <h2 className="mstart-h">Magic</h2>
-            <div className="mstart-actions">{p.actions.map((e) => row(e, "tile"))}</div>
-            <h2 className="mstart-h">Recent</h2>
-            {p.recent.length ? (
-              <div className="mstart-rows">{p.recent.map((e) => row(e, "row"))}</div>
-            ) : (
-              <p className="mstart-empty">Files you open and things you keep on the Shelf show here.</p>
-            )}
+            {/* Each section is a group of options, so the list holds only groups (aria-required-children). */}
+            <div className="mstart-sec" role="group" aria-labelledby="mstart-h-pinned">
+              <h2 className="mstart-h" id="mstart-h-pinned">Pinned</h2>
+              {p.pinned.length ? (
+                <div className="mstart-grid">{p.pinned.map((e) => row(e, "tile"))}</div>
+              ) : (
+                <p className="mstart-empty">Pin apps from the Dock or the Launcher and they show here.</p>
+              )}
+            </div>
+            <div className="mstart-sec" role="group" aria-labelledby="mstart-h-magic">
+              <h2 className="mstart-h" id="mstart-h-magic">Magic</h2>
+              <div className="mstart-actions">{p.actions.map((e) => row(e, "tile"))}</div>
+            </div>
+            <div className="mstart-sec" role="group" aria-labelledby="mstart-h-recent">
+              <h2 className="mstart-h" id="mstart-h-recent">Recent</h2>
+              {p.recent.length ? (
+                <div className="mstart-rows">{p.recent.map((e) => row(e, "row"))}</div>
+              ) : (
+                <p className="mstart-empty">Files you open and things you keep on the Shelf show here.</p>
+              )}
+            </div>
           </>
         )}
       </div>
