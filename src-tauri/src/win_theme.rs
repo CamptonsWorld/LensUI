@@ -267,7 +267,7 @@ fn accent_record_usable(bytes: Option<&[u8]>) -> bool {
 }
 
 /// What a change says when its undo record can't be saved: Windows is left as it was.
-pub const UNDO_NOT_SAVED: &str = "Couldn't save how to undo this, so Lens left Windows as it was.";
+pub const UNDO_NOT_SAVED: &str = "Nothing changed: Lens couldn't save the undo.";
 
 /// Records the accent values as they are now, unless a usable record already exists. Written whole
 /// (`write_atomic`); if it can't be saved, the change doesn't go ahead, so Lens never changes

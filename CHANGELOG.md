@@ -42,9 +42,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Hold-to-talk keeps working.** On a PC short of memory, one press could switch hold-to-talk off
   until Lens restarted, and a missed key release could leave it listening.
 - **Every Windows change keeps its way back.** Before Lens changes the accent colour, Print
-  Screen, taskbar auto-hide, a folder's look or a system setting, it saves how to undo it, whole.
+  Screen, taskbar auto-hide, a folder's look or a system setting, it saves the full undo first.
   If it can't, it leaves Windows as it was. Window rules, clipboard exclusions, plugin data,
-  templates and what you played are saved whole too.
+  templates and what you played are saved in full too.
 - **The Dock and Top Bar come up on a slow start.** If Lens couldn't read your settings straight
   away, they stayed blank until you restarted Lens. Now they keep trying.
 - **Clicks on the desktop no longer crash Explorer.** They used to read Explorer's icon list through
