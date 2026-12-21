@@ -677,15 +677,18 @@ pub(crate) fn portable_program(app_id: &str) -> Option<PathBuf> {
 
 /// Removes a portable app Lens keeps in its own data folder (the whole `apps\\portable\\<id>`
 /// folder). Apps installed by an installer are removed through Windows instead.
-#[tauri::command]
+// Off the main thread: deleting a whole app folder can take seconds.
+#[tauri::command(async)]
 pub(crate) fn apps_portable_remove(app_id: String) -> Result<(), String> {
-    let dir = apps::portable_dir(crate::config::config_dir(), &app_id).ok_or("invalid app id")?;
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).map_err(|e| format!("couldn't remove it (is it still open?): {e}"))?;
-    }
-    mark_installed(&app_id, false);
-    log("portable-remove", &app_id, "githubRelease", "ok", "");
-    Ok(())
+    crate::blocking::block_here(|| {
+        let dir = apps::portable_dir(crate::config::config_dir(), &app_id).ok_or("invalid app id")?;
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).map_err(|e| format!("couldn't remove it (is it still open?): {e}"))?;
+        }
+        mark_installed(&app_id, false);
+        log("portable-remove", &app_id, "githubRelease", "ok", "");
+        Ok(())
+    })
 }
 
 /// Deletes a prepared download the user decided not to run.

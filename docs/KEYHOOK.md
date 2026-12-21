@@ -46,6 +46,11 @@ keyboard ──► hook_proc (hook thread, never blocks)
   Releasing Alt emits `OverviewCommit` (after masking so the app's menu bar doesn't activate).
   Esc while cycling is swallowed and emits `OverviewCancel`. Matching key-ups of swallowed keys
   are swallowed too, so apps never see an orphan Tab-up.
+* **Alt is checked with Windows on every Tab.** The hook can miss an Alt-up (Ctrl+Alt+Del's secure
+  screen, a dropped hook), and then a plain Tab would open the Overview. Each real Tab-down asks
+  Windows' own key state: Alt counts only when Windows and the hook agree, and a cycle still open
+  with Alt already up is cancelled. Every gap in the hook (dropped, reinstalled, rested) forgets
+  the held modifiers and cancels an open cycle.
 * **Injected input is ignored** (LLKHF_INJECTED), so Lens' own SendInput and other tools' synthetic
   keys never trigger gestures.
 

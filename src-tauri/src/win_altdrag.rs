@@ -310,7 +310,8 @@ pub(crate) fn input_mouse(ev: &crate::input::MouseEvent) -> bool {
     rt::on_mouse(ev)
 }
 
-/// Called by the input service when a fullscreen app comes to the front.
+/// Called by the input service when a fullscreen app comes to the front, and whenever mouse
+/// events may have gone by unheard (its hook dropped, reinstalled, rested or replaced).
 #[cfg(windows)]
 pub(crate) fn input_paused() {
     rt::on_paused()
@@ -529,8 +530,10 @@ mod rt {
         };
         // A window that has stopped answering can't be moved in time: the calls below would wait
         // on it inside the mouse hook, the input service would call Alt+drag stalled and switch
-        // it off for a minute, and the click would reach the app anyway.
-        if !ok || IsHungAppWindow(h).as_bool() || crate::win_hotcorners::user_is_busy() {
+        // it off for a minute, and the click would reach the app anyway. No shell query here
+        // either: a fullscreen app, game or presentation in front pauses the input service, and
+        // this handler isn't called while it's paused.
+        if !ok || IsHungAppWindow(h).as_bool() {
             return false;
         }
         let Some(mut start) = rect_of(h) else { return false };
@@ -662,6 +665,12 @@ mod rt {
             Decision::BeginMove => unsafe { begin(&mut st, pt, Button::Left, false) },
             Decision::BeginResize => unsafe { begin(&mut st, pt, Button::Right, true) },
             Decision::Track => {
+                // No "is the button still down?" check here. The hook swallowed the button-down
+                // that began the drag, so Windows never marks that button down, and such a check
+                // (PR 191's first version) ended every drag on its first move. A button-up that
+                // went by unheard (Windows dropped the mouse hook) is handled by the input
+                // service: it drops the drag whenever its hook is dropped, reinstalled, rested
+                // or replaced after a stall (`input_paused`).
                 if let Some(d) = st.drag.as_mut() {
                     unsafe { track(d, pt) };
                 }
@@ -674,7 +683,8 @@ mod rt {
         }
     }
 
-    /// The pause signal turned on (a fullscreen app came to the front): drop any drag.
+    /// The pause signal turned on (a fullscreen app came to the front), or the mouse hook had a
+    /// gap: drop any drag.
     pub fn on_paused() {
         if let Ok(mut st) = state().try_lock() {
             st.drag = None;
@@ -715,3 +725,20 @@ mod rt {
 #[cfg(test)]
 #[path = "tests/win_altdrag.rs"]
 mod tests;
+
+/// Kept beside the code it guards (the rest of Alt+drag's tests are in `tests/win_altdrag.rs`).
+#[cfg(test)]
+mod track_tests {
+    #[test]
+    fn a_drag_never_asks_windows_whether_its_button_is_down() {
+        // The hook swallowed the button-down that began the drag, so Windows' key state shows
+        // that button up for the whole drag: a "no button down, end the drag" check on a move
+        // ended every Alt+drag on its first move.
+        let src = include_str!("win_altdrag.rs").replace("\r\n", "\n");
+        let rt = &src[src.find("mod rt {").unwrap()..];
+        let track = &rt[rt.find("Decision::Track =>").unwrap()..];
+        let track = &track[..track.find("Decision::End =>").unwrap()];
+        assert!(!track.contains("key_down("), "{track}");
+        assert!(!track.contains("st.drag = None"), "{track}");
+    }
+}

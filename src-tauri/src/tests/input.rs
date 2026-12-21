@@ -233,3 +233,26 @@ fn a_look_without_quiet_input_starts_the_count_again() {
     assert!(!k.look(true, false));
     assert!(k.look(true, false), "three in a row again");
 }
+
+#[test]
+fn mouse_hook_rests_after_three_drops_in_ten_minutes() {
+    let mut d = MouseDrops::default();
+    assert!(!d.dropped(1_000));
+    assert!(!d.dropped(60_000));
+    assert!(!d.resting(60_000));
+    assert!(d.dropped(120_000));
+    assert!(d.resting(120_000));
+    assert!(d.resting(120_000 + MOUSE_REST_MS - 1));
+    assert!(!d.resting(120_000 + MOUSE_REST_MS));
+    // The spell starts afresh after a rest.
+    assert!(!d.dropped(120_000 + MOUSE_REST_MS + 1));
+}
+
+#[test]
+fn mouse_drops_far_apart_never_rest() {
+    let mut d = MouseDrops::default();
+    for i in 0..20u64 {
+        assert!(!d.dropped(1 + i * (MOUSE_DROP_WINDOW_MS / 2 + 1)));
+    }
+    assert_eq!(d.rest_until, 0);
+}

@@ -13,7 +13,7 @@
 //! A page that throws while rendering is not a renderer failure: its own boundary
 //! (`src/failsafe/SurfaceBoundary.tsx`) shows its notice and reloads it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 
@@ -51,14 +51,33 @@ pub(crate) fn take_dead(label: &str) -> bool {
     dead().lock().unwrap_or_else(|e| e.into_inner()).remove(label)
 }
 
+/// A Lens Browser tab (`tab-<id>`, browser/host.rs). Tabs run in their own WebView2 profile, with
+/// their own browser process, and the browser handles their failures itself
+/// (`browser::host::engine_failed`: a notice in the tab).
+pub(crate) fn is_browser_tab(label: &str) -> bool {
+    label.starts_with("tab-")
+}
+
 /// A renderer behind `label` failed. Guarded pages are left to the load guard; the rest reload.
 /// Returns true when the caller should reload the webview itself.
 pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
     if classify(kind) == Failure::Ignore {
         return false;
     }
+    if is_browser_tab(label) {
+        // A web page crashing, or the tabs' own browser process ending, is not Lens's engine
+        // going: it must never restart all of Lens (the Dock and Top Bar with it), nor reload a
+        // site over and over (stability pass, L5).
+        return false;
+    }
     crate::tester::log("error", "renderer", &format!("{label} renderer exited (kind {kind})"));
     eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).");
+    // Backdrop is never reloaded in place: the page that just failed would fail again, in the
+    // renderer the Dock and Top Bar share. It is held and built again later (backdrop_guard.rs).
+    if crate::backdrop_guard::is_backdrop_label(label) && !browser_gone(kind) {
+        crate::backdrop_guard::page_failed(label, kind);
+        return false;
+    }
     if browser_gone(kind) {
         // Reloading cannot help: start a fresh Lens (or, failing that, give Windows back).
         #[cfg(not(test))]
@@ -72,9 +91,41 @@ pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
         #[cfg(not(test))]
         crate::app::loadguard::kick(label);
         false
-    } else {
+    } else if reload_allowed(label, std::time::Instant::now()) {
         true
+    } else {
+        // A page that keeps dying (low memory, a GPU fault) is not reloaded forever: that loop
+        // can take a weak PC down with it (docs/SAFETY_STANDARDS.md S2). It stays closed until
+        // it is opened again.
+        crate::tester::log("error", "renderer", &format!("{label} keeps crashing; not reloading it again for now"));
+        eprintln!("[Lens UI] The {label} page keeps crashing; Lens stops reloading it for now.");
+        false
     }
+}
+
+/// At most this many automatic reloads of one page ...
+const MAX_RELOADS: usize = 3;
+/// ... within this window.
+const RELOAD_WINDOW: std::time::Duration = std::time::Duration::from_secs(300);
+
+fn reload_history() -> &'static Mutex<HashMap<String, Vec<std::time::Instant>>> {
+    static H: OnceLock<Mutex<HashMap<String, Vec<std::time::Instant>>>> = OnceLock::new();
+    H.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Whether `label` may be reloaded once more now, and records the reload when it may.
+fn reload_allowed(label: &str, now: std::time::Instant) -> bool {
+    let mut all = reload_history().lock().unwrap_or_else(|e| e.into_inner());
+    budget_take(all.entry(label.to_string()).or_default(), now)
+}
+
+fn budget_take(history: &mut Vec<std::time::Instant>, now: std::time::Instant) -> bool {
+    history.retain(|t| now.duration_since(*t) < RELOAD_WINDOW);
+    if history.len() >= MAX_RELOADS {
+        return false;
+    }
+    history.push(now);
+    true
 }
 
 /// Starts watching the renderer behind `webview`. Called from the app-wide page-load hook, so
@@ -232,6 +283,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_browser_tab_failing_never_restarts_lens_or_reloads_itself() {
+        assert!(is_browser_tab("tab-3f2a"));
+        assert!(!is_browser_tab("browser-ui") && !is_browser_tab("dock") && !is_browser_tab("topbar"));
+        assert!(!on_failure("tab-3f2a", 0), "the tabs' own browser process ending is the browser's to handle");
+        assert!(!on_failure("tab-3f2a", 1), "no automatic reload of a crashed site");
+    }
+
+    #[test]
     fn a_dead_browser_process_starts_a_fresh_lens_instead_of_reloading() {
         assert!(browser_gone(0));
         assert!(!browser_gone(1) && !browser_gone(2) && !browser_gone(3));
@@ -240,7 +299,7 @@ mod tests {
         let src = include_str!("loadguard.rs").replace("\r\n", "\n");
         let body = &src[src.find("pub(crate) fn browser_gone()").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
-        assert!(body.find("restart_into_build").unwrap() < body.find("quit_in_background").unwrap());
+        assert!(body.contains("fresh_start::restart(&app"), "quit, and the guardian starts a fresh Lens");
     }
 
     #[test]
@@ -260,5 +319,16 @@ mod tests {
         assert!(on_failure("settings", 1));
         assert!(!take_dead("settings"));
         assert!(!on_failure("settings", 6));
+    }
+
+    #[test]
+    fn a_page_that_keeps_dying_stops_reloading() {
+        let t0 = std::time::Instant::now();
+        let mut h = Vec::new();
+        for _ in 0..MAX_RELOADS {
+            assert!(budget_take(&mut h, t0));
+        }
+        assert!(!budget_take(&mut h, t0 + std::time::Duration::from_secs(10)), "fourth crash in 5 minutes");
+        assert!(budget_take(&mut h, t0 + RELOAD_WINDOW + std::time::Duration::from_secs(1)), "budget comes back");
     }
 }

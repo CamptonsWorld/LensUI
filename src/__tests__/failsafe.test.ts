@@ -1,5 +1,7 @@
 // Failsafe policy for crashed surfaces (docs/FAILSAFE.md §1).
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   FIRST_RELOAD_MS,
   MAX_IN_A_ROW,
@@ -14,6 +16,8 @@ import {
   parseRecord,
   problemText,
   stepFor,
+  type FailureRecord,
+  type Step,
 } from "../failsafe/policy";
 import { noticeTitle } from "../failsafe/FailsafeNotices";
 
@@ -50,6 +54,46 @@ describe("surface crash policy", () => {
     expect(r.count).toBe(1);
   });
 
+  /** A surface that loads, runs `upMs`, crashes, and goes round again the way the boundary takes
+   *  it: the automatic reload's wait, or the person pressing Reload `pressAfterMs` later. */
+  const crashEvery = (upMs: number, overlay: boolean, pressAfterMs = 2_000): Step["kind"][] => {
+    let record: FailureRecord | null = null;
+    let loadedAt = 0;
+    const steps: Step["kind"][] = [];
+    for (let i = 0; i < 6; i++) {
+      const at = loadedAt + upMs;
+      record = nextRecord(record, at);
+      const step = stepFor(record.count, overlay);
+      steps.push(step.kind);
+      if (step.kind === "disabled") break;
+      loadedAt = at + (step.kind === "reload" ? step.afterMs : pressAfterMs);
+    }
+    return steps;
+  };
+
+  test("a crash 35 s after every load still switches the surface off on the third", () => {
+    // It reloaded for ever when a 30 s "healthy" reset cleared the count before the 60 s row ended.
+    expect(crashEvery(35_000, false)).toEqual(["reload", "offer", "disabled"]);
+    expect(crashEvery(35_000, true)).toEqual(["reload", "reload", "disabled"]);
+  });
+
+  test("a crash minutes after every load stops too", () => {
+    for (const up of [65_000, 5 * 60_000]) {
+      expect(crashEvery(up, false)).toEqual(["reload", "offer", "disabled"]);
+      expect(crashEvery(up, true)).toEqual(["reload", "reload", "disabled"]);
+    }
+    // At most one automatic reload every ten minutes, whatever the pace.
+    expect(ROW_WINDOW_MS).toBeGreaterThanOrEqual(10 * 60_000);
+  });
+
+  test("only Try again clears the count; no timer starts it over early", () => {
+    const boundary = readFileSync(join(import.meta.dir, "..", "failsafe", "SurfaceBoundary.tsx"), "utf8");
+    const clears = boundary.match(/writeRecord\([^)]*,\s*null\)/g) ?? [];
+    expect(clears.length).toBe(1);
+    const tryAgain = boundary.slice(boundary.indexOf("private reload = "));
+    expect(tryAgain.slice(0, tryAgain.indexOf("};"))).toContain("writeRecord(this.props.surface, null)");
+  });
+
   test("a clock that went backwards or a damaged record starts again from one", () => {
     expect(nextRecord({ count: 2, lastAt: 9_000 }, 1_000).count).toBe(1);
     expect(nextRecord({ count: Number.NaN, lastAt: 0 }, 10).count).toBe(1);
@@ -70,6 +114,42 @@ describe("surface crash policy", () => {
     expect(problemText({ kind: "reload", afterMs: 800 })).toContain("Reloading");
     expect(problemText({ kind: "offer" })).toBe("This part of Lens hit a problem.");
     expect(problemText({ kind: "disabled" })).toContain("off until Lens restarts");
+  });
+});
+
+describe("each window speaks for itself", () => {
+  // Another screen's Dock, Top Bar or wallpaper runs the same page as the main one, under its own
+  // window label. Its ready signal, heartbeat and crash-hide must name that window (audit F1).
+  test("a crashed second-screen wallpaper hides its own window, not the main one", async () => {
+    const calls: [string, unknown][] = [];
+    mock.module("@tauri-apps/api/core", () => ({
+      invoke: async (cmd: string, args?: unknown) => {
+        calls.push([cmd, args]);
+        return null;
+      },
+    }));
+    const { SurfaceBoundary } = await import("../failsafe/SurfaceBoundary");
+    const b = new SurfaceBoundary({ surface: "wallpaper", label: "wallpaper-1920_0", children: null });
+    b.setState = () => {}; // not mounted: the step the boundary picks is all this test needs
+    b.componentDidCatch(new Error("boom"));
+    expect(calls).toContainEqual(["hide_surface", { label: "wallpaper-1920_0" }]);
+    expect(calls.some(([c, a]) => c === "hide_surface" && (a as { label: string }).label === "wallpaper")).toBe(false);
+    // With no label (older callers), the surface name is the window.
+    calls.length = 0;
+    const main = new SurfaceBoundary({ surface: "cursorfx", children: null });
+    main.setState = () => {};
+    main.componentDidCatch(new Error("boom"));
+    expect(calls).toContainEqual(["hide_surface", { label: "cursorfx" }]);
+  });
+
+  test("ready and heartbeat use the window's label, not the surface name", () => {
+    const main = readFileSync(join(import.meta.dir, "..", "main.tsx"), "utf8");
+    expect(main).toContain('invoke("surface_ready_cmd", { label: windowLabel })');
+    expect(main).toContain('invoke("surface_alive_cmd", { label: windowLabel })');
+    expect(main).toContain("<SurfaceBoundary surface={surfaceName} label={windowLabel}>");
+    expect(main).not.toMatch(/surface_(ready|alive)_cmd", \{ label: surfaceName \}/);
+    // Failsafe notices come from the main Dock alone, not from every screen's copy.
+    expect(main).toContain('windowLabel === "dock" ? <FailsafeNotices />');
   });
 });
 

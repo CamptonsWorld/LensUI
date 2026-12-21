@@ -1,7 +1,8 @@
 // Fable pass, chunk C2 (Top Bar, Quick settings, flyouts, desktop tab, organiser): the bugs found stay fixed.
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { withManual } from "../hooks/useDnd";
 import { thumbsWanted } from "../quicksettings/live";
 import { dndBlocks, escapeIsForWindow, keepWindowFor, maySwitchView, statsWanted } from "../surfaces/surfaceRules";
 
@@ -83,6 +84,42 @@ describe("notification toasts under Do not disturb", () => {
     expect(dndBlocks(false, "message")).toBe(false);
     expect(keepWindowFor(1)).toBe(true);
     expect(keepWindowFor(0)).toBe(false);
+  });
+
+  // Continuity audit C1: the bell, the Calendar pane and the toast window kept their own copy
+  // ("lens_dnd" in localStorage) beside Lens Core's switch. Opening the bell pushed the stale copy
+  // back (Do not disturb switched off by itself) and toasts stayed hidden after it was turned off.
+  test("Lens Core is the only place Do not disturb lives", () => {
+    const files = (readdirSync(join(import.meta.dir, ".."), { recursive: true }) as string[]).filter(
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes("__tests__")
+    );
+    const copies = files.filter((f) => read(f).includes("lens_dnd") && !f.endsWith(join("hooks", "useDnd.ts")));
+    expect(copies).toEqual([]);
+    // The old copy is only ever removed, never read.
+    const hook = read("hooks", "useDnd.ts");
+    expect(hook).not.toMatch(/getItem\(OLD_KEY\)|setItem\(OLD_KEY/);
+    for (const f of [["components", "NotificationCenterPane.tsx"], ["components", "CalendarClockPane.tsx"]]) {
+      const src = read(...f);
+      expect({ f, usesHook: src.includes("useDnd()"), setsItself: src.includes('"set_dnd_cmd"') }).toEqual({ f, usesHook: true, setsItself: false });
+    }
+    // The toast window asks Lens Core when a notification arrives.
+    expect(read("surfaces", "NotificationOverlaySurface.tsx")).toContain('invoke<DndStatus>("get_dnd_status_cmd")');
+    // The hook follows the change event and only writes when the person flips the switch.
+    expect(hook).toContain('listen(DND_CHANGED, () => reload())');
+    expect(hook.match(/"set_dnd_cmd"/g)?.length).toBe(1);
+    expect(hook.slice(hook.indexOf("const set = useCallback"))).toContain('"set_dnd_cmd"');
+  });
+
+  test("a flipped switch shows at once the way Lens Core will report it", () => {
+    const off = { active: false, manual: false, scheduled: false, fullscreen: false, reason: "", untilMin: null };
+    expect(withManual(off, true)).toMatchObject({ manual: true, active: true, reason: "manual" });
+    expect(withManual(null, true)).toMatchObject({ manual: true, active: true });
+    expect(withManual({ ...off, manual: true, active: true, reason: "manual" }, false)).toMatchObject({ manual: false, active: false, reason: "" });
+    // Quiet hours keep Lens quiet when the switch goes off.
+    const quiet = { ...off, manual: true, active: true, scheduled: true, reason: "manual", untilMin: 420 };
+    expect(withManual(quiet, false)).toMatchObject({ manual: false, active: true, reason: "schedule", untilMin: 420 });
+    // A full-screen app only counts while the switch is off.
+    expect(withManual({ ...off, fullscreen: true, active: true, reason: "fullscreen" }, true)).toMatchObject({ fullscreen: false, reason: "manual" });
   });
 });
 

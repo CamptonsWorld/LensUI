@@ -65,8 +65,8 @@ pub(crate) fn plan_extras(base: &win_wallpaper::WallpaperState, screens: &[(Stri
 static BUILDING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Wallpaper windows (by label) whose page has drawn its first frame (`wallpaper_ready_cmd`).
-/// Kept apart from the surface-ready set, which every wallpaper page reports as "wallpaper"
-/// whatever screen it is on, so another screen's page could pass for the main one.
+/// Kept apart from the surface-ready set: each page reports its own window label there now, but
+/// this set means "drew a frame", which the ready set never promised.
 static DRAWN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 fn drawn(label: &str) -> bool {
@@ -110,7 +110,8 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
     let base = win_wallpaper::current_state();
     let all = screens(app);
     let plain: Vec<_> = all.iter().map(|(k, r, m, _)| (k.clone(), *r, *m)).collect();
-    let wanted = plan_extras(&base, &plain);
+    // Held off (backdrop_guard.rs): no other screen gets one either.
+    let wanted = if crate::backdrop_guard::held() { Vec::new() } else { plan_extras(&base, &plain) };
     for (label, win) in app.webview_windows() {
         if is_extra_wallpaper(&label) && !wanted.contains(&label) {
             #[cfg(windows)]
@@ -234,9 +235,13 @@ pub(crate) fn sync_wallpaper_soon(app: &AppHandle) {
 
 pub(crate) fn sync_wallpaper(app: &AppHandle) {
     let state = win_wallpaper::current_state();
+    // Held off (its page failed, or the PC is short of memory: backdrop_guard.rs): the Windows
+    // wallpaper shows, and the window is closed rather than hidden so its memory goes back.
+    let held = crate::backdrop_guard::held();
+    let wanted = win_wallpaper::should_attach(&state) && !held;
     let Some(win) = app.get_webview_window("wallpaper") else {
         // Not built while the Lens wallpaper is off: build it now that it is wanted.
-        if win_wallpaper::should_attach(&state) {
+        if wanted {
             build_main_wallpaper(app);
         }
         sync_extra_wallpapers(app);
@@ -244,9 +249,9 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         crate::app::integration::sync_desktop_input(app, &state, false);
         return;
     };
-    if win_wallpaper::should_attach(&state) && MAIN_BUILDING.load(std::sync::atomic::Ordering::SeqCst) {
+    if wanted && MAIN_BUILDING.load(std::sync::atomic::Ordering::SeqCst) {
         // Its build thread attaches it once its page has drawn.
-    } else if win_wallpaper::should_attach(&state) {
+    } else if wanted {
         let cfg = crate::config::snapshot();
         if let Ok(Some(mon)) = lens_monitor(app, &cfg.func.target_monitor) {
             let rect = rect_of(&mon);
@@ -263,7 +268,12 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         }
     } else {
         win_wallpaper::detach_wallpaper_window();
-        let _ = win.hide();
+        if held {
+            forget_drawn("wallpaper");
+            let _ = win.destroy();
+        } else {
+            let _ = win.hide();
+        }
     }
     sync_extra_wallpapers(app);
     let _ = app.emit("lens://wallpaper-changed", ());

@@ -51,10 +51,15 @@ fn classify_window(process_name: &str, title: &str) -> &'static str {
 fn place_window(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
+        IsHungAppWindow, SetWindowPos, ShowWindow, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
     };
     let hwnd = HWND(hwnd_raw as *mut _);
     unsafe {
+        // Restoring a window waits on the app that owns it: one that has stopped answering is
+        // skipped, and the move itself is queued to the app (docs/SAFETY_STANDARDS.md S3).
+        if IsHungAppWindow(hwnd).as_bool() {
+            return;
+        }
         let _ = ShowWindow(hwnd, SW_RESTORE);
         let _ = SetWindowPos(
             hwnd,
@@ -63,7 +68,7 @@ fn place_window(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32) {
             y,
             w.max(240),
             h.max(180),
-            SWP_NOZORDER | SWP_NOACTIVATE,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
         );
     }
 }
@@ -97,7 +102,7 @@ pub fn tile_windows(
     work_h: i32,
 ) -> Result<String, String> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_MINIMIZE};
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_MINIMIZE};
 
     let all = list_running_windows();
     let mut active = pick_for_tiling(all, |w| w.is_minimized);
@@ -178,7 +183,8 @@ pub fn tile_windows(
             if group_wins.len() >= 1 && !other_wins.is_empty() {
                 for ow in &other_wins {
                     unsafe {
-                        let _ = ShowWindow(HWND(ow.hwnd as *mut _), SW_MINIMIZE);
+                        // Queued to the app: a frozen one cannot hold Lens up.
+                        let _ = ShowWindowAsync(HWND(ow.hwnd as *mut _), SW_MINIMIZE);
                     }
                     minimized += 1;
                 }
@@ -396,9 +402,10 @@ pub const TILING_HOTKEYS: [TilingHotkey; 18] = [
     TilingHotkey { keys: "Ctrl+Alt+K", action: "snap", arg: "bottom-right", label: "Snap to bottom-right quarter" },
     TilingHotkey { keys: "Ctrl+Alt+Enter", action: "snap", arg: "maximize", label: "Fill the work area" },
     TilingHotkey { keys: "Ctrl+Alt+C", action: "snap", arg: "center", label: "Center window" },
-    // Not Ctrl+Alt+Space: that opens Lens Command, and both were registered when tiling keys were on.
-    TilingHotkey { keys: "Ctrl+Alt+Shift+Right", action: "cycle", arg: "next", label: "Next tiling layout" },
-    TilingHotkey { keys: "Ctrl+Alt+Shift+Left", action: "cycle", arg: "prev", label: "Previous tiling layout" },
+    // Not Ctrl+Alt+Space: that opens Lens Command, and both were registered when tiling keys were
+    // on. Not Ctrl+Alt+Shift+Left/Right either: those swap tiles (AUTO_TILING_HOTKEYS).
+    TilingHotkey { keys: "Ctrl+Alt+PageDown", action: "cycle", arg: "next", label: "Next tiling layout" },
+    TilingHotkey { keys: "Ctrl+Alt+PageUp", action: "cycle", arg: "prev", label: "Previous tiling layout" },
     TilingHotkey { keys: "Ctrl+Alt+T", action: "tile", arg: "focus-stack", label: "Tile: Master-Stack" },
     TilingHotkey { keys: "Ctrl+Alt+G", action: "tile", arg: "grid", label: "Tile: 2×2 Grid" },
 ];
@@ -1691,7 +1698,7 @@ fn retile_now() {
                         0,
                         0,
                         0,
-                        ffi::SWP_NOMOVE | ffi::SWP_NOSIZE | ffi::SWP_NOACTIVATE,
+                        ffi::SWP_NOMOVE | ffi::SWP_NOSIZE | ffi::SWP_NOACTIVATE | ffi::SWP_ASYNCWINDOWPOS,
                     );
                 }
             }

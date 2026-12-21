@@ -22,6 +22,51 @@ up and migrates `%APPDATA%\LensUI` where it can.
   an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
 
 ### Fixed
+- **Backdrop can't take your desktop down.** When a Backdrop page fails, your Windows wallpaper
+  shows straight away and Backdrop comes back by itself a little later, instead of reloading into
+  the same crash and taking the Dock and Top Bar with it. If it keeps failing, it rests until the
+  next start and says so. When your PC runs low on memory, Backdrop rests and gives its memory back
+  until there is room again.
+- **Lens starts again after a crash.** Once Windows is put back, Lens opens again by itself. If it
+  crashes twice in ten minutes, it stays closed so it can't loop.
+- **No more dead strip across the bottom of your screens.** When Windows' desktop compositor
+  crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
+  taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
+  by itself within a few seconds. The same happens when Lens's web engine stops.
+- **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
+  lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
+  there is space.
+- **Clicks on the desktop no longer crash Explorer.** They used to read Explorer's icon list through
+  a buffer that Lens freed while Explorer might still be writing to it. Lens now keeps one small
+  buffer for as long as Explorer runs.
+- **Lens restarts itself only when it should.** When Windows restarts its display engine
+  (dwm.exe), Lens starts fresh only after seeing it twice in a row, never because a check failed.
+  Lens isn't started again after a clean Quit, or while Windows is shutting down or signing out,
+  and a Lens Browser tab that crashes no longer restarts Lens.
+- **Your settings survive a busy disk.** When the settings file can't be read for a moment, Lens
+  tries again, and if it still can't, it runs on the defaults without saving them over your
+  settings. Settings backups and the equaliser's file are written whole, so a crash halfway can't
+  leave them cut short.
+- **Apps' title bars keep their light or dark look.** When Lens stops styling a window, it puts
+  back the title bar colour the window had before, instead of switching it to Lens's.
+- **A part of Lens that keeps crashing stops.** A page that crashed half a minute after every load
+  reloaded for ever; now the third crash in ten minutes switches it off until Lens restarts, and a
+  window Lens can't bring back is hidden instead of left over the desktop.
+- **A Dock on another screen comes back.** If a screen's Dock couldn't be built, Lens tries again,
+  waiting a little longer each time.
+- **One Do Not Disturb.** The bell, the Calendar pane, Settings and Lens now share one switch.
+  Opening the bell no longer turns Do Not Disturb back off after you set it elsewhere.
+- **Next and previous tiling layout are Ctrl+Alt+Page Down and Ctrl+Alt+Page Up.** The old keys
+  were the same ones that swap tiles.
+- **/transcribe in Lens Command works again**, and the Dock's music visualizer rests while the Dock
+  is hidden.
+- **Your pointer stays smooth when the PC is short of memory.** Lens's mouse watcher now answers
+  first under load, and if Windows still finds it too slow three times in ten minutes, Lens leaves
+  the mouse to Windows for five minutes instead of slowing every move again. When the watcher
+  misses events, a drag in progress ends, so a window no longer follows the pointer after a missed
+  release. The keyboard gets the same care: a key watcher Windows keeps dropping rests too, and a
+  missed Alt release no longer opens Lens's Alt+Tab on a plain Tab. Keys that always reach Windows,
+  like Ctrl+Shift+Esc, also pass when you let go of them.
 - **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
   could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
   after a game changed resolution or a screen woke at another size. Lens now checks each screen's

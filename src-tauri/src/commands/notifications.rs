@@ -120,7 +120,8 @@ pub(crate) fn set_dnd_schedule_cmd(
     let _ = app.emit("lens://config-updated", &*next);
     win_notifications::set_dnd_schedule(schedule);
     let status = win_notifications::dnd_status();
-    let _ = app.emit("lens://dnd-changed", status.active);
+    // Every sender of this event carries the switch itself; pages ask for the full status.
+    let _ = app.emit("lens://dnd-changed", status.manual);
     Ok(status)
 }
 

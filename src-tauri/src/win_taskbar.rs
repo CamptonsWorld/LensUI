@@ -103,10 +103,73 @@ fn peeking() -> bool {
     peek_holds(peek_clock_ms(), PEEK_UNTIL_MS.load(Ordering::SeqCst))
 }
 
+/// How long one question to Explorer's taskbar may take before Lens stops waiting for it.
+#[cfg(windows)]
+const APPBAR_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// `SHAppBarMessage` (ABM_GETSTATE / ABM_SETSTATE) to Explorer's taskbar `tray`, waiting at most
+/// [`APPBAR_WAIT`]. The call is a synchronous message into Explorer and has no async form, so it
+/// runs on its own thread: an Explorer that stops answering can never hold the caller (or the
+/// taskbar's one-at-a-time lock) for good (docs/SAFETY_STANDARDS.md S3). `None`: no answer in time.
+#[cfg(windows)]
+fn appbar_message(msg: u32, tray: isize, lparam: isize) -> Option<usize> {
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::Shell::{SHAppBarMessage, APPBARDATA};
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("lens-appbar".into())
+        .spawn(move || {
+            let mut abd = APPBARDATA {
+                cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+                hWnd: HWND(tray as *mut _),
+                lParam: LPARAM(lparam),
+                ..Default::default()
+            };
+            let r = unsafe { SHAppBarMessage(msg, &mut abd) };
+            let _ = tx.send(r);
+        })
+        .ok()?;
+    rx.recv_timeout(APPBAR_WAIT).ok()
+}
+
+/// Asks Explorer to show its taskbar windows without waiting for it: used when Explorer is not
+/// answering, so the taskbar is back as soon as it wakes up. Auto-hide is left for the next try.
+#[cfg(windows)]
+fn post_taskbar_show(tray: isize) {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, ShowWindowAsync, SW_SHOW};
+    let secondary_class: Vec<u16> = "Shell_SecondaryTrayWnd\0".encode_utf16().collect();
+    unsafe {
+        if tray != 0 {
+            let _ = ShowWindowAsync(HWND(tray as *mut _), SW_SHOW);
+        }
+        let mut prev = HWND::default();
+        while let Ok(hwnd) = FindWindowExW(HWND::default(), prev, PCWSTR(secondary_class.as_ptr()), PCWSTR::null()) {
+            if hwnd.0.is_null() {
+                break;
+            }
+            let _ = ShowWindowAsync(hwnd, SW_SHOW);
+            prev = hwnd;
+        }
+    }
+}
+
+/// Says once per episode that Explorer stopped answering (the watcher tries twice a second).
+#[cfg(windows)]
+fn note_explorer_answering(answering: bool) {
+    static SILENT: AtomicBool = AtomicBool::new(false);
+    if SILENT.swap(!answering, Ordering::SeqCst) == answering {
+        let line = if answering { "Explorer answers again" } else { "Explorer is not answering; the taskbar change waits" };
+        crate::tester::log("warn", "taskbar", line);
+    }
+}
+
 #[cfg(windows)]
 pub fn set_native_taskbar_hidden(hide: bool) {
     // One change at a time, and the exit check inside the lock: a hide that already passed the
     // check finishes before the exit's restore starts, so the restore always comes last (B-132).
+    // Nothing below waits on Explorer without a limit, so the lock is never held for good.
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if hide && exiting() {
@@ -115,9 +178,17 @@ pub fn set_native_taskbar_hidden(hide: bool) {
     if hide && peeking() {
         return; // "Show system tray for a few seconds" is on: its own timer hides it again
     }
+    if hide && !crate::guardian::watching() {
+        // No guardian is confirmed running, so nothing could bring the taskbar back if Lens were
+        // killed or crashed: keep it (docs/SAFETY_STANDARDS.md S4). The watcher hides it once
+        // the guardian is up.
+        crate::guardian::note_hide_refused();
+        return;
+    }
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA};
+    use windows::Win32::UI::Shell::{ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE};
+    use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 
     // Only touch the taskbar when it is not already as asked. Every ABM_SETSTATE makes Windows
     // recompute the work area and re-lay-out every maximised window, even when nothing changes:
@@ -126,21 +197,28 @@ pub fn set_native_taskbar_hidden(hide: bool) {
     {
         let real = crate::win_tray::real_shell_tray_hwnd();
         if real != 0 {
-            let mut q = APPBARDATA {
-                cbSize: std::mem::size_of::<APPBARDATA>() as u32,
-                hWnd: HWND(real as *mut _),
-                ..Default::default()
+            // Explorer is not answering (docs/SAFETY_STANDARDS.md S3): a hide waits for the
+            // watcher's next try; a show is posted without waiting, and TASKBAR_HIDDEN_BY_LENS
+            // stays set so the next call, the guardian or the sign-in restore finishes it.
+            let hung = unsafe { IsHungAppWindow(HWND(real as *mut _)) }.as_bool();
+            let state = if hung { None } else { appbar_message(ABM_GETSTATE, real, 0) };
+            note_explorer_answering(state.is_some());
+            let Some(state) = state else {
+                if !hide {
+                    post_taskbar_show(real);
+                }
+                return;
             };
-            let state = unsafe { SHAppBarMessage(ABM_GETSTATE, &mut q) } as u32;
+            let state = state as u32;
             let is_auto = state & (ABS_AUTOHIDE as u32) != 0;
             let by_lens = TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst);
             // Auto-hide that is the person's own is not Lens's to undo when showing.
             let lens_auto = if hide { by_lens } else { by_lens && !user_autohide() };
             if !taskbar_change_needed(hide, is_auto, native_taskbar_visible(), lens_auto) {
-                if hide {
-                    // Hidden already (an update switch hands it over hidden): ours to restore.
-                    TASKBAR_HIDDEN_BY_LENS.store(true, Ordering::SeqCst);
-                }
+                // Hidden already (an update switch hands it over hidden): ours to restore. Shown
+                // already and as the person had it: nothing of Lens's is left on it, so Quit can
+                // mark the journal clean (guardian::mark_clean).
+                TASKBAR_HIDDEN_BY_LENS.store(hide, Ordering::SeqCst);
                 return;
             }
             if hide && !by_lens {
@@ -152,8 +230,8 @@ pub fn set_native_taskbar_hidden(hide: bool) {
         }
     }
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowExW, FindWindowW, SetWindowPos, ShowWindow, HWND_BOTTOM, SWP_HIDEWINDOW,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW,
+        FindWindowExW, FindWindowW, SetWindowPos, ShowWindowAsync, HWND_BOTTOM, SWP_ASYNCWINDOWPOS,
+        SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW,
     };
 
     let primary_class: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
@@ -177,23 +255,25 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                     crate::guardian::autohide::mark_lens_turned_on();
                 }
                 // Toggle Windows Shell Auto-Hide state so the 48px work area is actually reclaimed on Win11
-                let mut abd = APPBARDATA {
-                    cbSize: std::mem::size_of::<APPBARDATA>() as u32,
-                    hWnd: hwnd,
-                    lParam: windows::Win32::Foundation::LPARAM(if autohide_to_set(hide, user_autohide()) {
-                        ABS_AUTOHIDE as isize
+                let auto = if turn_on { ABS_AUTOHIDE as isize } else { 0 };
+                if appbar_message(ABM_SETSTATE, hwnd.0 as isize, auto).is_none() {
+                    // Explorer stopped answering just now and may still apply this when it wakes.
+                    note_explorer_answering(false);
+                    if hide {
+                        // Counted as hidden, so every way back (exit, guardian, sign-in) undoes it.
+                        TASKBAR_HIDDEN_BY_LENS.store(true, Ordering::SeqCst);
+                        crate::guardian::poke();
                     } else {
-                        0
-                    }),
-                    ..Default::default()
-                };
-                SHAppBarMessage(ABM_SETSTATE, &mut abd);
+                        post_taskbar_show(hwnd.0 as isize);
+                    }
+                    return;
+                }
                 if !turn_on {
                     crate::guardian::autohide::clear();
                 }
 
                 if hide {
-                    let _ = ShowWindow(hwnd, SW_HIDE);
+                    let _ = ShowWindowAsync(hwnd, SW_HIDE);
                     let _ = SetWindowPos(
                         hwnd,
                         HWND_BOTTOM,
@@ -201,10 +281,10 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                         0,
                         0,
                         0,
-                        SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                        SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
                     );
                 } else {
-                    let _ = ShowWindow(hwnd, SW_SHOW);
+                    let _ = ShowWindowAsync(hwnd, SW_SHOW);
                     let _ = SetWindowPos(
                         hwnd,
                         HWND::default(),
@@ -212,7 +292,7 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                         0,
                         0,
                         0,
-                        SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                        SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
                     );
                 }
             }
@@ -227,7 +307,7 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                 PCWSTR::null(),
             ) {
                 Ok(hwnd) if !hwnd.0.is_null() => {
-                    let _ = ShowWindow(hwnd, if hide { SW_HIDE } else { SW_SHOW });
+                    let _ = ShowWindowAsync(hwnd, if hide { SW_HIDE } else { SW_SHOW });
                     prev = hwnd;
                 }
                 _ => break,
@@ -553,9 +633,9 @@ mod autohide_tests {
         // The marker: written before Lens turns auto-hide on, cleared when it turns it off, and
         // a taskbar that could not be shown stays Lens's to put back (guardian/autohide.rs).
         let mark = hide.find("mark_lens_turned_on()").unwrap();
-        assert!(mark < hide.find("SHAppBarMessage(ABM_SETSTATE, &mut abd)").unwrap());
+        assert!(mark < hide.find("appbar_message(ABM_SETSTATE").unwrap());
         assert!(hide.contains("if !turn_on {") && hide.contains("autohide::clear()"));
-        assert!(hide.find("hwnd.0.is_null() && !hide").unwrap() < hide.find("TASKBAR_HIDDEN_BY_LENS.store(hide").unwrap());
+        assert!(hide.find("hwnd.0.is_null() && !hide").unwrap() < hide.rfind("TASKBAR_HIDDEN_BY_LENS.store(hide").unwrap());
     }
 }
 

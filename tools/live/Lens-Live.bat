@@ -56,16 +56,27 @@ echo [Lens Live] Closing any running Lens...
 rem Ask Lens to quit the normal way first (it puts Windows back); force only what is left.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\quit-lens.ps1" >nul 2>&1
 taskkill /F /IM lens-ui.exe >nul 2>&1
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":1420" ^| findstr "LISTENING"') do (
-    taskkill /F /PID %%a >nul 2>&1
-)
+rem Only Lens's own dev server on port 1420, never whatever else holds it (docs/SAFETY_STANDARDS.md S3).
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\free-dev-port.ps1"
 
 rem Release-speed Rust (smooth enough to use all day), interface from the dev server. No Mission
 rem Control: the admin feature is for debug builds only (src-tauri/src/mission/mod.rs).
 set "LENS_LIVE_BRANCH=%BRANCH%"
+rem Lens leaves this note when it quits so Windows' display engine can come back cleanly
+rem (src-tauri/src/app/fresh_start.rs): Lens Live then starts again, at most 3 times a session.
+set "RESTART_NOTE=%LOCALAPPDATA%\LensUI\guardian\dev-restart"
+set "LIVE_RESTARTS=0"
+del /q "%RESTART_NOTE%" >nul 2>&1
+:run
 echo [Lens Live] Starting Lens Live on %BRANCH%. Leave this window open; closing it closes Lens Live.
 call bun run tauri dev --release
-goto :end
+if not exist "%RESTART_NOTE%" goto :end
+del /q "%RESTART_NOTE%" >nul 2>&1
+set /a LIVE_RESTARTS+=1
+if %LIVE_RESTARTS% GTR 3 goto :end
+echo [Lens Live] Windows' display engine restarted, so Lens closed to give your desktop back. Starting it again...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\free-dev-port.ps1"
+goto :run
 
 :nobranch
 echo [Lens Live] This folder isn't on a branch. Check out the release branch first, for example:

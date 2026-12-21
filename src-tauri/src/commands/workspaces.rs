@@ -11,10 +11,16 @@ pub(crate) fn switch_virtual_desktop_cmd(direction: String) {
     switch_virtual_desktop(&direction);
 }
 
-#[tauri::command]
+// Off the main thread: it lists every window (a process lookup each) and restores other apps'
+// windows, which waits on those apps.
+#[tauri::command(async)]
 pub(crate) fn tile_windows_cmd(app: AppHandle, layout: String) -> Result<String, String> {
+    crate::blocking::block_here(|| tile_windows_now(&app, &layout))
+}
+
+fn tile_windows_now(app: &AppHandle, layout: &str) -> Result<String, String> {
     let cfg = crate::config::snapshot();
-    if let Ok(Some(mon)) = lens_monitor(&app, &cfg.func.target_monitor) {
+    if let Ok(Some(mon)) = lens_monitor(app, &cfg.func.target_monitor) {
         let pos = mon.position();
         let size = mon.size();
         let work = mon.work_area();
@@ -37,7 +43,7 @@ pub(crate) fn tile_windows_cmd(app: AppHandle, layout: String) -> Result<String,
         };
         let work_y = pos.y + bar_h;
         let work_h = (bottom_edge - dock_h - work_y).max(320);
-        return tile_windows(&layout, pos.x, work_y, size.width as i32, work_h);
+        return tile_windows(layout, pos.x, work_y, size.width as i32, work_h);
     }
     Err("Primary monitor not found.".into())
 }

@@ -50,6 +50,8 @@ mod ffi {
     pub const SWP_NOMOVE: u32 = 0x0002;
     pub const SWP_NOZORDER: u32 = 0x0004;
     pub const SWP_NOACTIVATE: u32 = 0x0010;
+    /// The move is queued to the app that owns the window: a frozen app cannot hold Lens up.
+    pub const SWP_ASYNCWINDOWPOS: u32 = 0x4000;
     pub const SW_MAXIMIZE: i32 = 3;
     pub const SW_MINIMIZE: i32 = 6;
     pub const SW_RESTORE: i32 = 9;
@@ -123,7 +125,7 @@ pub fn window_action(hwnd: isize, action: &str) -> Result<(), String> {
             }
             "pin" | "unpin" => {
                 let after = if action == "pin" { ffi::HWND_TOPMOST } else { ffi::HWND_NOTOPMOST };
-                ffi::SetWindowPos(hwnd, after, 0, 0, 0, 0, ffi::SWP_NOMOVE | ffi::SWP_NOSIZE | ffi::SWP_NOACTIVATE) != 0
+                ffi::SetWindowPos(hwnd, after, 0, 0, 0, 0, ffi::SWP_NOMOVE | ffi::SWP_NOSIZE | ffi::SWP_NOACTIVATE | ffi::SWP_ASYNCWINDOWPOS) != 0
             }
             _ => return Err("Unknown window action.".into()),
         };
@@ -168,7 +170,7 @@ pub fn move_to_monitor(hwnd: isize, next: bool) -> Result<(), String> {
         }
         let win = Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         let to = geometry::move_to_monitor(win, &work, next).ok_or("There's only one monitor.")?;
-        ffi::SetWindowPos(hwnd, 0, to.left, to.top, to.w(), to.h(), ffi::SWP_NOZORDER | ffi::SWP_NOACTIVATE);
+        ffi::SetWindowPos(hwnd, 0, to.left, to.top, to.w(), to.h(), ffi::SWP_NOZORDER | ffi::SWP_NOACTIVATE | ffi::SWP_ASYNCWINDOWPOS);
         if was_max {
             ffi::ShowWindowAsync(hwnd, ffi::SW_MAXIMIZE);
         }
