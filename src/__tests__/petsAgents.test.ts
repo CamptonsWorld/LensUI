@@ -36,7 +36,7 @@ describe("the list", () => {
   });
 
   test("words that could be a path, a link, code or a secret never reach the line", () => {
-    for (const detail of ["see C:\\Users\\me\\x.txt", "open https://evil.example", "run `rm -rf`", "key sk-abcdefghijklmnop", "a\nb"]) {
+    for (const detail of ["see C:\\Users\\you\\x.txt", "open https://evil.example", "run `rm -rf`", "key sk-abcdefghijklmnop", "a\nb"]) {
       const step = agentPresence([a({ detail })], T0)!.step!;
       expect(step).toBe("Claude Code: editing");
     }

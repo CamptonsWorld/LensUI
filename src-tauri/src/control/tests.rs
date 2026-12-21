@@ -1138,7 +1138,7 @@ fn pet_chat_tools_parse_clean_and_cap() {
 
 #[test]
 fn pet_status_takes_a_known_state_and_a_few_safe_words() {
-    match tools::parse_any("lens_pet_status", &json!({ "state": " Editing ", "detail": "Fixing C:\\Users\\me\\secret.txt in the tests", "progress": 0.4 })) {
+    match tools::parse_any("lens_pet_status", &json!({ "state": " Editing ", "detail": "Fixing C:\\Users\\you\\secret.txt in the tests", "progress": 0.4 })) {
         Ok(Call::PetStatus { state, detail, progress }) => {
             assert_eq!(state, "editing");
             assert!(!detail.contains('\\') && !detail.contains("secret.txt"), "paths never reach the pet: {detail}");
