@@ -5,7 +5,7 @@ Kept current by the thread "Ship Lens 0.7.5 by Tuesday". Last updated: 2026-12-2
 ## What ships
 
 Everything on `release/0.7.5`, plus #187 from `main`: the first-run safety (#188), Backdrop and
-compositor crash fixes (#189), pointer (#191) and stability wave 1 (#192) work, five skin kits, the
+compositor crash fixes (#189), pointer (#191) and stability (#192, #194) work, five skin kits, the
 Lens Mobile update with Claude mode, and the fixes in the [changelog](../../CHANGELOG.md).
 
 Hidden or left out, by the "not ready means not shown" rule:
@@ -25,6 +25,7 @@ it and the guardian saw a clean quit. The restore now waits for a running change
 
 - [x] #187 merged into `main`; #188, #189, #191 and #192 merged into `release/0.7.5` (2026-12-21).
 - [x] `main` merged in, taskbar fix, version 0.7.5, changelog, README, LENS_FOR_AGENTS, Guide index.
+- [x] #194 (stability wave 2a) merged into the release branch, so one full check covers both.
 - [ ] Release PR into `main` passes the full Windows check (`ready` label).
 - [ ] Campton's yes, then merge the release PR.
 - [ ] `robustness` passes on `main`, then `main-channel` publishes `main-build`.

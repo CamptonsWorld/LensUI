@@ -194,9 +194,15 @@ fn apply_print_screen(on: bool) {
         if on {
             let (act, backup) = printscreen::plan_enable(current, stored);
             if let Some(b) = backup {
+                // Written whole, and no takeover without it: a missing record left Print Screen
+                // pointing at Lens after Lens was removed (stability audit R3).
                 let _ = std::fs::create_dir_all(service::snip_dir());
-                if let Ok(json) = serde_json::to_vec(&b) {
-                    let _ = std::fs::write(&path, json);
+                let saved = serde_json::to_vec(&b)
+                    .map_err(|e| e.to_string())
+                    .and_then(|json| crate::win_backup::write_atomic(&path, &json));
+                if let Err(e) = saved {
+                    eprintln!("[Lens Snip] Print Screen left as it was: its undo record couldn't be saved ({e}).");
+                    return;
                 }
             }
             if let printscreen::RegAction::SetDword(v) = act {
