@@ -36,6 +36,17 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
   lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
   there is space.
+- **Lens no longer freezes while it checks Spotify.** Checking your Spotify sign-in and loading
+  what you played ran where every Lens window waits its turn, and on a busy PC held them all for
+  up to 10 seconds.
+- **Hold-to-talk keeps working.** On a PC short of memory, one press could switch hold-to-talk off
+  until Lens restarted, and a missed key release could leave it listening.
+- **Every Windows change keeps its way back.** Before Lens changes the accent colour, Print
+  Screen, taskbar auto-hide, a folder's look or a system setting, it saves how to undo it, whole.
+  If it can't, it leaves Windows as it was. Window rules, clipboard exclusions, plugin data,
+  templates and what you played are saved whole too.
+- **The Dock and Top Bar come up on a slow start.** If Lens couldn't read your settings straight
+  away, they stayed blank until you restarted Lens. Now they keep trying.
 - **Clicks on the desktop no longer crash Explorer.** They used to read Explorer's icon list through
   a buffer that Lens freed while Explorer might still be writing to it. Lens now keeps one small
   buffer for as long as Explorer runs.

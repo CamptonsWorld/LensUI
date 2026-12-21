@@ -129,6 +129,20 @@ What CAMPTOP's own logs say (lens.log and lens.log.1, guardian.log, Dec 15-16, r
 - **F1 follow-up** the load guard watches only the main Dock and Top Bar; other screens' copies now
   beat under their own labels and could be watched too (`loadguard.rs` takes `&'static str`).
 
+### Wave 2a (before the 0.7.5 release: small and safe)
+
+| ID | What could happen | Fix |
+|---|---|---|
+| Log | `music_spotify_status` and `music_history` held the main thread up to 10.4 s | Async commands (`commands/music.rs`) |
+| H9 | Hold-to-talk started a thread inside the keyboard hook under its lock; a failed start poisoned the lock and the feature stayed dead; a lost key-up left it listening | One timer thread started with the feature (errors handled), poison-proof locks, `input_gap` in the watchdog's gap resets (`voice/keyhold.rs`, `voice/hold.rs`) |
+| R3 | Undo records for Windows changes were best-effort; the change went ahead without them, and a 0-byte accent record was kept for good | Accent, Print Screen, the auto-hide marker, the system settings backup and the desktop.ini backup are written whole; without a record the change is skipped (`UNDO_NOT_SAVED`) |
+| R7 | Window rules, clipboard policy, plugin state and storage, templates, play history, AGENTS.md and agents.json were written in place; desktop.ini stayed visible after a failed write | `win_backup::write_atomic`; desktop.ini is hidden again on every path |
+| F5 | Two failed `get_config` reads at start left the Dock and Top Bar blank for good | Retries with growing waits (0.5 s to 10 s) until a read or a pushed config arrives (`useLensState.ts`) |
+
+Wave 2b (after the release; each needs more care or a PC): H11, H8, H12/D4, R5/R8, F3/F6, F4, H4
+crash path, L9/L10, C2, the load guard for other screens, and making `open_dock_popout_tab_cmd`
+async.
+
 ## Wave 3 (S3 and S4)
 
 D6-D15 (icons after Explorer restarts, Backdrop reattach after 60 s, cloak retries, monitor sleep
@@ -153,6 +167,7 @@ the full Windows check. Worth trying once it's built:
 
 ## Status
 
+- 2026-12-21: wave 1 merged into release/0.7.5 (PR 192, with 188/189/191). Wave 2a in its own PR.
 - 2026-12-17: audits done (96 findings), wave 1 in one PR stacked on 188/189/191: 17 Rust items,
   5 page items, 7 input items. Windows clippy (cross-compiled, `-D warnings`) clean; all 2,267 Rust
   unit tests and the touched frontend tests pass on Linux. Waiting for the full Windows check

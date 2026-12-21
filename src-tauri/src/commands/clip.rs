@@ -279,7 +279,8 @@ fn write_policy_file(p: &SelectionPolicy) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&path, serde_json::to_vec_pretty(p).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    // Whole or not at all: a cut-short file read as "no exclusions" (stability audit R7).
+    crate::win_backup::write_atomic(&path, &serde_json::to_vec_pretty(p).map_err(|e| e.to_string())?)
 }
 
 /// The policy every read uses: the saved file (migrated if it is older) with the bar switch

@@ -238,7 +238,9 @@ fn save_backup(b: &Backup) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let text = serde_json::to_string_pretty(b).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    // Whole or not at all: this one file holds the originals of every change so far, and an
+    // in-place write cut short lost them all (stability audit R3).
+    crate::win_backup::write_atomic(&path, text.as_bytes())
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";

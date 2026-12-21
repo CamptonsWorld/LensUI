@@ -249,10 +249,11 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                 return;
             }
             if !hwnd.0.is_null() {
-                let turn_on = autohide_to_set(hide, user_autohide());
-                if turn_on && !user_autohide() {
-                    // Lens turns auto-hide on: say so before it happens (guardian/autohide.rs).
-                    crate::guardian::autohide::mark_lens_turned_on();
+                let mut turn_on = autohide_to_set(hide, user_autohide());
+                // Lens turns auto-hide on: say so before it happens (guardian/autohide.rs). If
+                // that can't be saved, auto-hide stays off: nothing could undo it otherwise.
+                if turn_on && !user_autohide() && !crate::guardian::autohide::mark_lens_turned_on() {
+                    turn_on = false;
                 }
                 // Toggle Windows Shell Auto-Hide state so the 48px work area is actually reclaimed on Win11
                 let auto = if turn_on { ABS_AUTOHIDE as isize } else { 0 };

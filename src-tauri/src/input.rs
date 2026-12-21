@@ -472,11 +472,12 @@ mod rt {
     /// leave a gesture half done (an Alt+drag window following a pointer with no button held,
     /// the Magic menu opening after the button is already up, Alt "held" for ever). The
     /// keyboard machine is told too; on a pause it keeps tracking keys itself.
-    const ON_GAP: [(Feature, fn()); 4] = [
+    const ON_GAP: [(Feature, fn()); 5] = [
         (Feature::AltDrag, crate::win_altdrag::input_paused),
         (Feature::Magic, crate::magic::win::input_paused),
         (Feature::MagicMouse, crate::magic_waves::mouse_win::input_paused),
         (Feature::Keyhook, crate::win_keyhook::input_gap),
+        (Feature::VoiceHold, crate::voice::keyhold::input_gap),
     ];
 
     const WM_INPUT_SYNC: u32 = WM_APP + 0x51;

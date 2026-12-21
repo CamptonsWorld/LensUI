@@ -284,6 +284,16 @@ export function resolveEdit(incoming: LensConfig, prev: LensConfig | null, shown
   return freshTop(next);
 }
 
+/**
+ * How long to wait before each try at reading the config at start (ms). Two quick tries in a row
+ * used to be all: a busy start (a slow disk, antivirus holding the file) left the Dock and Top Bar
+ * blank until Lens restarted (stability audit F5). Now it keeps trying, further apart.
+ */
+export function configRetryDelay(attempt: number): number {
+  const steps = [0, 500, 1000, 2000, 4000];
+  return attempt < steps.length ? steps[attempt] : 10_000;
+}
+
 export function useLensState() {
   const [config, setConfig] = useState<LensConfig | null>(null);
   const [winTheme, setWinTheme] = useState<WindowsThemeInfo>({
@@ -300,19 +310,26 @@ export function useLensState() {
 
   useEffect(() => {
     let mounted = true;
+    // The config Lens Core pushed while the first read was still failing: it ends the retries.
+    let pushed: LensConfig | null = null;
     // Config and Windows theme load independently: a failed theme read (IPC hiccup at startup,
     // registry error) used to blank the whole surface (docs/TESTING.md F1). Fall back to the default
-    // theme info already in state, and retry the config once.
+    // theme info already in state, and keep retrying the config (configRetryDelay).
     (async () => {
-      let cfg: LensConfig | null = null;
-      for (let attempt = 0; attempt < 2 && !cfg; attempt++) {
-        cfg = await invoke<LensConfig>("get_config").catch(() => null);
+      let read: LensConfig | null = null;
+      for (let attempt = 0; !read && !pushed; attempt++) {
+        const wait = configRetryDelay(attempt);
+        if (wait) await new Promise((r) => window.setTimeout(r, wait));
+        if (!mounted) return;
+        if (pushed) break;
+        read = await invoke<LensConfig>("get_config").catch(() => null);
       }
+      const cfg: LensConfig | null = read ?? pushed;
       if (!cfg) return;
       const theme = await invoke<WindowsThemeInfo>("get_windows_theme").catch(() => null);
       await loadCustomPacksFromDisk().catch(() => {});
       if (!mounted) return;
-      setConfig(freshTop(cfg));
+      if (read) setConfig(freshTop(read)); // a pushed one is already in (the listener below)
       if (theme) setWinTheme(theme);
       lastThemeKey = themeKey(cfg, theme ?? winTheme);
       applyThemeToDocument(cfg, theme ?? winTheme);
@@ -323,7 +340,9 @@ export function useLensState() {
       ensurePackLoaded(event.payload.theme.preset).finally(() => {
         // Never dropped: another window's change is taken in, with this window's own unsaved
         // change kept on top (dropping it, then saving the whole old copy, undid it).
-        if (mounted) setConfig(freshTop(withLocalChanges({ ...event.payload })));
+        if (!mounted) return;
+        pushed = pushed ?? event.payload;
+        setConfig(freshTop(withLocalChanges({ ...event.payload })));
       });
     });
     const unlistenTheme = listen<WindowsThemeInfo>("lens://windows-theme", (event) => {

@@ -110,6 +110,20 @@ impl Hold {
     }
 
     /// Esc (or sliding off the button) cancels an active utterance.
+    /// The keyboard hook had a gap (dropped, reinstalled, rested): the key-up may have gone by
+    /// unheard. Forget the press; a hold that was listening stops without sending (the person may
+    /// still be holding the key, so sending could cut them off). A latched session has no key to
+    /// lose and carries on.
+    pub fn forget_press(&mut self) -> Vec<HoldOut> {
+        let was_down = self.down_at.take().is_some();
+        self.chord = false;
+        if was_down && self.active && !self.latched {
+            self.active = false;
+            return vec![HoldOut::Cancel];
+        }
+        vec![]
+    }
+
     pub fn cancel(&mut self) -> Vec<HoldOut> {
         if self.active || self.latched {
             self.active = false;
@@ -124,6 +138,21 @@ impl Hold {
 mod tests {
     use super::*;
     use HoldOut::*;
+
+    #[test]
+    fn a_lost_key_up_never_leaves_hold_to_talk_listening() {
+        let mut h = Hold::default();
+        assert!(h.key_down(0).is_empty());
+        assert_eq!(h.tick(h.start_delay_ms + 10), vec![Start]);
+        assert_eq!(h.forget_press(), vec![Cancel]);
+        assert!(!h.is_down() && !h.is_active());
+        // The next press starts afresh instead of reading as auto-repeat.
+        assert!(h.key_down(1_000).is_empty());
+        assert!(h.is_down());
+        // Nothing was listening: nothing to cancel.
+        let mut idle = Hold::default();
+        assert!(idle.forget_press().is_empty());
+    }
 
     #[test]
     fn hold_to_talk() {

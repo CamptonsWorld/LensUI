@@ -145,7 +145,7 @@ pub(crate) fn get_agents_md_cmd() -> String {
 pub(crate) fn save_agents_md_cmd(content: String) -> Result<(), String> {
     let dir = config::config_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("AGENTS.md"), content).map_err(|e| e.to_string())
+    crate::win_backup::write_atomic(&dir.join("AGENTS.md"), content.as_bytes())
 }
 
 #[tauri::command]
@@ -165,7 +165,7 @@ pub(crate) fn get_agents_registry_cmd() -> String {
 pub(crate) fn save_agents_registry_cmd(json: String) -> Result<(), String> {
     let dir = config::config_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("agents.json"), json).map_err(|e| e.to_string())
+    crate::win_backup::write_atomic(&dir.join("agents.json"), json.as_bytes())
 }
 
 #[tauri::command]

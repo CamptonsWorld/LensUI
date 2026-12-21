@@ -485,7 +485,7 @@ pub fn set_window_rules(rules: Vec<WindowRule>) -> Result<Vec<WindowRule>, Strin
     let dir = crate::config::config_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let json = serde_json::to_string_pretty(&clean).map_err(|e| e.to_string())?;
-    std::fs::write(rules_path(), json).map_err(|e| e.to_string())?;
+    crate::win_backup::write_atomic(&rules_path(), json.as_bytes())?;
     if let Ok(mut guard) = store().write() {
         *guard = clean.clone();
     }
