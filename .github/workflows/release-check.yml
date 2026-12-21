@@ -1,0 +1,83 @@
+# Release check: the exact signed installers a release attaches, tried as a new user would on
+# clean Windows (tools/installer/smoke.ps1 -RequireSigned): signatures, silent install, the
+# first-run setup coming on screen, upgrade over a running Lens, uninstall, nothing left changed
+# in Windows. Unlike installer.yml it builds nothing: it downloads the files from the release, so
+# what it tests is byte for byte what people download.
+#
+# Runs after every successful release build (the draft release, before a human publishes it) and
+# by hand for any tag (Actions > release-check > Run workflow; empty tag = the latest release).
+# The same script runs in the local VirtualBox VM: tools/vm/README.md.
+name: release-check
+
+on:
+  workflow_run:
+    workflows: ["release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to check, e.g. v0.7.3 (empty = latest published release)"
+        required: false
+        default: ""
+
+# Draft releases are only visible to tokens that can write contents; nothing here writes.
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-check-${{ github.event.inputs.tag || github.event.workflow_run.head_branch || 'latest' }}
+  cancel-in-progress: true
+
+jobs:
+  clean-windows:
+    name: Clean Windows (${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-2022 = build 20348, the Windows 10 21H2 generation of the shell.
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # A tag push runs release.yml with head_branch = the tag name.
+      TAG: ${{ github.event.inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      # The newest checks from the default branch, run against the release's own files.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/installer
+            tools/e2e
+
+      - name: Download the release installers
+        shell: pwsh
+        run: |
+          $tag = $env:TAG
+          if (-not $tag) { $tag = gh release view --repo ${{ github.repository }} --json tagName -q .tagName }
+          Write-Host "Checking $tag"
+          New-Item -ItemType Directory -Force rc | Out-Null
+          gh release download $tag --repo ${{ github.repository }} --dir rc --pattern "*-setup.exe" --pattern "*.msi"
+          if ($LASTEXITCODE -ne 0) { throw "could not download the installers of $tag" }
+          Get-ChildItem rc | Format-Table Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
+          "TAG=$tag" | Add-Content $env:GITHUB_ENV
+
+      - name: Clean-PC check
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem rc/*-setup.exe | Select-Object -First 1
+          $msi = Get-ChildItem rc/*.msi | Select-Object -First 1
+          "## $env:TAG on ${{ matrix.os }}" | Add-Content $env:GITHUB_STEP_SUMMARY
+          $a = @{ Setup = $setup.FullName; Out = 'release-check-out'; RequireSigned = $true }
+          if ($msi) { $a.Msi = $msi.FullName }
+          & tools/installer/smoke.ps1 @a
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-check-${{ env.TAG }}-${{ matrix.os }}
+          path: release-check-out/
+          if-no-files-found: warn
