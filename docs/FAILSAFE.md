@@ -520,7 +520,8 @@ Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
 
 After a crash the guardian puts Windows back as before (§11), then starts the same Lens exe again
 (`src-tauri/src/guardian/relaunch.rs`). Not for a normal end, Task Manager, taskkill, or a frozen
-Lens the person chose to close (exit codes 0 and 1); not for a Lens that had already finished a
+Lens the person chose to close (exit codes 0 and 1); not for PowerShell's `Stop-Process`, which ends
+a program with -1 (0xFFFFFFFF); not for a Lens that had already finished a
 clean Quit when it ended, whatever its exit code; not while Windows is shutting down or signing
 out; not for a development build (an exe under a `target` or `*-target` folder: `cargo run` and
 Lens Live own it); not while another Lens runs; and at most twice in 10 minutes

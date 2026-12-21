@@ -33,6 +33,9 @@ pub fn is_crash(code: u32) -> bool {
         // Normal end, ended from outside (Task Manager, taskkill, the guardian after a freeze the
         // person agreed to close), Ctrl+C or its console closing, a start that failed outright.
         0 | 1 | 0xC000_013A | 0xC000_0142 => false,
+        // PowerShell's Stop-Process and .NET's Process.Kill end a process with -1. It has the bits
+        // of a Windows exception, so Lens used to come back while a script was removing it.
+        0xFFFF_FFFF => false,
         // Aborted itself, out of memory, or Windows closed it as not responding.
         0x4000_0015 | 0xC000_0017 | 0xC000_009A | 0xCFFF_FFFF => true,
         // Any other Windows exception (access violation, fail-fast, stack overflow, ...).
@@ -261,7 +264,7 @@ mod tests {
         for code in [0xC000_0409u32, 0xC000_0005, 0xC000_00FD, 0xC000_0374, 0x4000_0015, 0xC000_0017, 0xCFFF_FFFF] {
             assert!(is_crash(code), "{code:#x}");
         }
-        for code in [0u32, 1, 0xC000_013A, 0xC000_0142, 2, 259] {
+        for code in [0u32, 1, 0xC000_013A, 0xC000_0142, 0xFFFF_FFFF, 2, 259] {
             assert!(!is_crash(code), "{code:#x}");
         }
     }

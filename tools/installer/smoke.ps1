@@ -72,10 +72,24 @@ function TaskbarVisible {
   $h = [SmokeTray]::FindWindow("Shell_TrayWnd", $null)
   return ($h -eq [IntPtr]::Zero) -or [SmokeTray]::IsWindowVisible($h)  # no Explorer taskbar: nothing to hide
 }
-function Install-Silent([string]$label) {
-  $p = Start-Process -FilePath $Setup -ArgumentList "/S" -PassThru -Wait
-  Check "$label exits 0" ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
+# Runs a program and waits for that program only, never for good. `Start-Process -Wait` also waits
+# for everything it started, so one leftover process held this job until its 45 minutes were up.
+function Run-Bounded([string]$label, [string]$file, [string[]]$arguments, [int]$seconds = 300) {
+  Write-Host "   $label ($(Get-Date -Format HH:mm:ss))"
+  $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+  $null = $p.Handle # keeps the exit code readable
+  if ($p.WaitForExit($seconds * 1000)) {
+    Check "$label exits 0" ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
+    return
+  }
+  Check "$label exits 0" $false "still running after $seconds s"
+  Shot "stuck-$($label -replace '[^A-Za-z0-9]+', '-')"
+  # Every process that could be the one it waits for, with its parent and command line.
+  Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'lens|setup|msiexec|nsis|Au_|uninstall' } |
+    Format-Table ProcessId, ParentProcessId, Name, CommandLine -AutoSize | Out-String -Width 300 | Write-Host
+  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 }
+function Install-Silent([string]$label) { Run-Bounded $label $Setup @("/S") }
 function Start-Lens {
   Start-Process -FilePath (Join-Path $InstallDir $Exe) -WorkingDirectory $InstallDir | Out-Null
   return (Wait-Until { Running } 20)
@@ -141,8 +155,7 @@ Check "Windows state matches the snapshot (tools/e2e/probe.ps1)" ($LASTEXITCODE 
 if ($Msi) {
   Write-Host "== 5. MSI install, launch, uninstall"
   $Msi = (Resolve-Path $Msi).Path
-  $p = Start-Process msiexec.exe -ArgumentList "/i", "`"$Msi`"", "/qn", "/norestart", "/l*v", "`"$(Join-Path $Out 'msi-install.log')`"" -Wait -PassThru
-  Check "msiexec /i exits 0" ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
+  Run-Bounded "msiexec /i" "msiexec.exe" @("/i", "`"$Msi`"", "/qn", "/norestart", "/l*v", "`"$(Join-Path $Out 'msi-install.log')`"")
   # Tauri's MSI reuses a folder an earlier install recorded (here the NSIS one), else Program Files.
   $recorded = @("HKCU:\Software\Lens contributors\$Product", "HKLM:\Software\Lens contributors\$Product") |
     ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).InstallDir } | Where-Object { $_ }
@@ -156,10 +169,11 @@ if ($Msi) {
     Check "MSI build still running after 15 s" (Running)
     Shot "msi-launch"
     Get-Process -Name "lens-ui" -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Seconds 1
+    # Ended on purpose: the guardian puts Windows back but must not start Lens again.
+    Start-Sleep -Seconds 8
+    Check "Lens stays closed after Stop-Process" (-not (Running))
   }
-  $p = Start-Process msiexec.exe -ArgumentList "/x", "`"$Msi`"", "/qn", "/norestart", "/l*v", "`"$(Join-Path $Out 'msi-uninstall.log')`"" -Wait -PassThru
-  Check "msiexec /x exits 0" ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
+  Run-Bounded "msiexec /x" "msiexec.exe" @("/x", "`"$Msi`"", "/qn", "/norestart", "/l*v", "`"$(Join-Path $Out 'msi-uninstall.log')`"")
   if ($msiExe) { Check "MSI uninstall removes lens-ui.exe" (-not (Test-Path $msiExe)) }
 }
 

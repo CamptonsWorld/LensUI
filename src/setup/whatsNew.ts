@@ -69,7 +69,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "On a PC without developer tools, Launch-Lens-UI.bat installs the ready-made release instead of trying to build. It never runs as administrator, and it only closes a Lens started from its own folder.",
           "Lens won't end Explorer, Windows' own processes or Windows Security, and a double-click on a power option no longer confirms it.",
           "When a Backdrop page fails, your Windows wallpaper shows straight away and Backdrop comes back by itself a little later, instead of reloading into the same crash and taking the Dock and Top Bar…",
-          "Once Windows is put back, Lens opens again by itself. If it crashes twice in ten minutes, it stays closed so it can't loop.",
+          "Once Windows is put back, Lens opens again by itself, but never after you or a script ended it on purpose. If it crashes twice in ten minutes, it stays closed so it can't loop.",
           "When Windows' desktop compositor crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and taking clicks until you ended Lens in Task Manager. Lens now…",
           "When there is no room left to write Lens's log, those lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once there is space.",
           "Checking your Spotify sign-in and loading what you played ran where every Lens window waits its turn, and on a busy PC held them all for up to 10 seconds.",

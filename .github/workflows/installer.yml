@@ -71,7 +71,9 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: bun run tauri build --bundles nsis,msi
 
+      # Its own limit, under the job's, so a stuck test still uploads its log and screenshots.
       - name: Smoke test
+        timeout-minutes: 20
         shell: pwsh
         run: |
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1

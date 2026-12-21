@@ -21,6 +21,15 @@ it and the guardian saw a clean quit. The restore now waits for a running change
 (`win_taskbar.rs` `wait_for_change`), and a Lens that is quitting never takes over the desktop
 (`app/loadguard.rs` `reveal`).
 
+The installer test ran into its time limit on the release PR. Ending Lens with PowerShell's
+`Stop-Process` gives exit code -1, which `guardian/relaunch.rs` read as a crash, so Lens started again
+while the .msi (or `Uninstall-Lens-UI.bat`) was removing it. It no longer does, and `smoke.ps1` now
+stops at a stuck step and says which one it was. The hang's cause is inferred: that run left no log.
+
+Open, not from 0.7.5: in the VS Code test, clicking Lens's green restore button probably closed the
+window. Lens's buttons step aside for a moment while an app repaints its title bar, and VS Code's own Close is
+under that spot. The window-button engine is the same as in 0.7.4 there. Fix after the release.
+
 ## Where it stands
 
 - [x] #187 merged into `main`; #188, #189, #191 and #192 merged into `release/0.7.5` (2026-12-21).

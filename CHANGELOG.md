@@ -43,8 +43,9 @@ Lens Mobile adds Claude mode.
   the same crash and taking the Dock and Top Bar with it. If it keeps failing, it rests until the
   next start and says so. When your PC runs low on memory, Backdrop rests and gives its memory back
   until there is room again.
-- **Lens starts again after a crash.** Once Windows is put back, Lens opens again by itself. If it
-  crashes twice in ten minutes, it stays closed so it can't loop.
+- **Lens starts again after a crash.** Once Windows is put back, Lens opens again by itself, but
+  never after you or a script ended it on purpose. If it crashes twice in ten minutes, it stays
+  closed so it can't loop.
 - **No more dead strip across the bottom of your screens.** When Windows' desktop compositor
   crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
   taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
