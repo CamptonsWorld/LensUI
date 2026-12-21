@@ -181,6 +181,13 @@ fn reveal(app: &AppHandle, took: Duration) {
         }
         std::mem::take(&mut *tasks)
     };
+    // Quit came first: nothing comes on screen and nothing is taken over while Lens leaves. A
+    // take-over racing Quit used to show the Dock again and hide the taskbar after Quit had put it
+    // back (nightly guardian-quit, 2026-12-21: "Quit: Lens hidden" logged before "takes over").
+    if crate::commands::power::quitting() {
+        eprintln!("[Lens UI] Lens was quitting before it took over the desktop: nothing taken over.");
+        return;
+    }
     let ready: Vec<&str> = GUARDED.iter().copied().filter(|l| is_ready(l)).collect();
     eprintln!("[Lens UI] Lens takes over the desktop after {:.1}s ({} of {} pages ready).", took.as_secs_f64(), ready.len(), GUARDED.len());
     crate::tester::log("info", "startup", &format!("revealed after {} ms", took.as_millis()));
@@ -889,6 +896,16 @@ pub(crate) fn notify(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quit_before_the_take_over_takes_nothing_over() {
+        let me = include_str!("loadguard.rs");
+        let body = &me[me.find("fn reveal(app: &AppHandle").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        let at = |s: &str| body.find(s).unwrap_or_else(|| panic!("reveal lacks {s}"));
+        assert!(at("power::quitting()") < at("show_now(app)"));
+        assert!(at("power::quitting()") < at("set_native_taskbar_hidden(true)"));
+    }
 
     #[test]
     fn a_held_label_is_given_back_even_when_the_work_panics() {
