@@ -48,6 +48,7 @@ Theme packs and looks that restyle the Dock, Top Bar, panels and app window fram
 <p align="center"><img src="./docs/media/themes.gif" alt="Theme packs restyle every surface at once" width="860"></p>
 
 - Catppuccin, Tokyo Night, Nord, Dracula, Gruvbox, Solarized, Rosé Pine and more, using their real palettes.
+- Five looks redraw a whole desktop era: Bevel 95, Meadow Blue, Sky Glass, Gel Candy and Quiet Hills change the taskbar or Dock, the Start button, the Top Bar and the Launcher too.
 - Every pack passes a 4.5:1 contrast check for body text. Day and night schedules switch packs for you.
 - Export your look as a .lenstheme file and share it. Importing checks every value first.
 
@@ -106,6 +107,7 @@ Your whole PC on your phone: the desktop live, a chat with Lens, and your agents
 - Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.
 - Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.
 - A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.
+- With the Everything level, your phone turns into Claude when the Claude app is in front on your PC: read the chat, reply, stop it, and answer its questions.
 - Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.
 - Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.
 

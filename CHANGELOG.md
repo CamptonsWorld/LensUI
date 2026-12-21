@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-22
+
+Lens recovers from crashes, a full disk and low memory, five looks redraw a whole desktop era, and
+Lens Mobile adds Claude mode.
+
 ### Added
 - **Skin kits.** Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives
   the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue
@@ -20,8 +25,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
   the QR code, and the old Lens Remote is now part of Lens Mobile.
 - **Claude mode on Lens Mobile.** When the Claude app is in front on your PC, the phone shows it as
   an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
+  It needs the Everything level.
 
 ### Fixed
+- **Lens waits for you on a new PC.** Window styling and Lens's shortcuts start only once you finish
+  or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its
+  guardian, the part that brings it back if Lens crashes, is running.
+- **Quitting Lens always brings the taskbar back.** Quitting in the first seconds, while Lens was still
+  starting, could leave the Windows taskbar hidden.
+- **The source download is safer to open.** On a PC without developer tools, `Launch-Lens-UI.bat`
+  installs the ready-made release instead of trying to build. It never runs as administrator, and
+  it only closes a Lens started from its own folder.
+- **Force quit leaves Windows alone.** Lens won't end Explorer, Windows' own processes or
+  Windows Security, and a double-click on a power option no longer confirms it.
 - **Backdrop can't take your desktop down.** When a Backdrop page fails, your Windows wallpaper
   shows straight away and Backdrop comes back by itself a little later, instead of reloading into
   the same crash and taking the Dock and Top Bar with it. If it keeps failing, it rests until the

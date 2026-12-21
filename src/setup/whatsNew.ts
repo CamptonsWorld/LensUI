@@ -15,6 +15,80 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    "version": "0.7.5",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Skin kits",
+          "Lens Mobile does more from your phone",
+          "Claude mode on Lens Mobile"
+        ],
+        "details": [
+          "Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue gives it a blue bar…",
+          "A full gear with Simple and Advanced settings, a Light look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which player), and your PC's look changed from the…",
+          "When the Claude app is in front on your PC, the phone shows it as an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards. It needs the Everything level."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Lens waits for you on a new PC",
+          "Quitting Lens always brings the taskbar back",
+          "The source download is safer to open",
+          "Force quit leaves Windows alone",
+          "Backdrop can't take your desktop down",
+          "Lens starts again after a crash",
+          "No more dead strip across the bottom of your screens",
+          "A full disk no longer crashes Lens",
+          "Clicks on the desktop no longer crash Explorer",
+          "Lens restarts itself only when it should",
+          "Your settings survive a busy disk",
+          "Apps' title bars keep their light or dark look",
+          "A part of Lens that keeps crashing stops",
+          "A Dock on another screen comes back",
+          "One Do Not Disturb",
+          "Next and previous tiling layout are Ctrl+Alt+Page Down and Ctrl+Alt+Page Up",
+          "/transcribe in Lens Command works again, and the Dock's music visualizer rests while the Dock is hidden",
+          "Your pointer stays smooth when the PC is short of memory",
+          "Moving wallpapers stay put on every screen",
+          "A game in full screen keeps its screen to itself",
+          "Accessibility and Privacy are in the Simple sidebar",
+          "One switch fewer in Windows & Keys",
+          "A layout tiles minimised windows",
+          "The address bar stays open on a new tab"
+        ],
+        "details": [
+          "Window styling and Lens's shortcuts start only once you finish or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its guardian, the part that brings it back if…",
+          "Quitting in the first seconds, while Lens was still starting, could leave the Windows taskbar hidden.",
+          "On a PC without developer tools, Launch-Lens-UI.bat installs the ready-made release instead of trying to build. It never runs as administrator, and it only closes a Lens started from its own folder.",
+          "Lens won't end Explorer, Windows' own processes or Windows Security, and a double-click on a power option no longer confirms it.",
+          "When a Backdrop page fails, your Windows wallpaper shows straight away and Backdrop comes back by itself a little later, instead of reloading into the same crash and taking the Dock and Top Bar…",
+          "Once Windows is put back, Lens opens again by itself. If it crashes twice in ten minutes, it stays closed so it can't loop.",
+          "When Windows' desktop compositor crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and taking clicks until you ended Lens in Task Manager. Lens now…",
+          "When there is no room left to write Lens's log, those lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once there is space.",
+          "They used to read Explorer's icon list through a buffer that Lens freed while Explorer might still be writing to it. Lens now keeps one small buffer for as long as Explorer runs.",
+          "When Windows restarts its display engine (dwm.exe), Lens starts fresh only after seeing it twice in a row, never because a check failed. Lens isn't started again after a clean Quit, or while…",
+          "When the settings file can't be read for a moment, Lens tries again, and if it still can't, it runs on the defaults without saving them over your settings. Settings backups and the equaliser's file…",
+          "When Lens stops styling a window, it puts back the title bar colour the window had before, instead of switching it to Lens's.",
+          "A page that crashed half a minute after every load reloaded for ever; now the third crash in ten minutes switches it off until Lens restarts, and a window Lens can't bring back is hidden instead of…",
+          "If a screen's Dock couldn't be built, Lens tries again, waiting a little longer each time.",
+          "The bell, the Calendar pane, Settings and Lens now share one switch. Opening the bell no longer turns Do Not Disturb back off after you set it elsewhere.",
+          "The old keys were the same ones that swap tiles.",
+          "",
+          "Lens's mouse watcher now answers first under load, and if Windows still finds it too slow three times in ten minutes, Lens leaves the mouse to Windows for five minutes instead of slowing every move…",
+          "With more than one screen, the Lens wallpaper could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen after a game changed resolution or a screen woke at…",
+          "The Dock and Top Bar on the screen a game fills stay hidden and don't come out at the edge, so a stray click on them can't knock the game out of full screen (Rocket League minimised and came back…",
+          "New users start in Simple, and these two pages no longer fold away under More.",
+          "\"Create rarely used windows on demand\" sits with Performance now, and only shows for Balanced and Full, since Light already does it.",
+          "With every window minimised, 50/50 and the other layouts bring them back and arrange them instead of saying there is nothing to tile.",
+          "Pressing + on the Lens Browser start page left the address bar closed a moment after it opened."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.4",
     "date": "2026-12-14",
     "sections": [
