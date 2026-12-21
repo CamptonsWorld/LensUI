@@ -3501,7 +3501,7 @@
    "id": "card.ai.snipcard",
    "kind": "card",
    "title": "Before you save",
-   "text": "Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens. Before you save · Saving and sharing · Recording · Lens Snip · Shortcut · Use the Print Screen key · One-key snip · Start in. Snip",
+   "text": "Capture any part of the screen, then mark it up, hide private details, pin it, or send it on — before anything is saved. Before you save · Saving and sharing · Recording · Lens Snip · Shortcut · Use the Print Screen key · One-key snip · Start in. Snip",
    "path": [
     "Settings",
     "Lens Magic",
@@ -3542,7 +3542,7 @@
    "id": "setting.ai.snipcard.recording",
    "kind": "setting",
    "title": "Recording",
-   "text": "Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens.",
+   "text": "",
    "path": [
     "Settings",
     "Lens Magic",
@@ -3875,6 +3875,69 @@
    "source": "src/components/SnipCard.tsx"
   },
   {
+   "id": "setting.ai.snipcard.ffmpeg",
+   "kind": "setting",
+   "title": "ffmpeg",
+   "text": "Recording uses ffmpeg, a free video tool. Lens gets a verified copy (about 100 MB), or finds the one you install.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "ffmpeg"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "ffmpeg",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
+   "id": "setting.ai.snipcard.microphone",
+   "kind": "setting",
+   "title": "Microphone",
+   "text": "Your voice is recorded with the screen. Pick a microphone, or turn sound off.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "Microphone"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "Microphone",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
+   "id": "setting.ai.snipcard.show-clicks",
+   "kind": "setting",
+   "title": "Show clicks",
+   "text": "A ring where you click, so it's clear what you point at.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "Show clicks"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "Show clicks",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
    "id": "setting.ai.snipcard.format",
    "kind": "setting",
    "title": "Format",
@@ -3933,27 +3996,6 @@
     "tab": "ai",
     "card": "SnipCard",
     "label": "Frames per second",
-    "section": "snip"
-   },
-   "source": "src/components/SnipCard.tsx"
-  },
-  {
-   "id": "setting.ai.snipcard.microphone",
-   "kind": "setting",
-   "title": "Microphone",
-   "text": "Off unless you pick one.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Snip",
-    "Before you save",
-    "Microphone"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "SnipCard",
-    "label": "Microphone",
     "section": "snip"
    },
    "source": "src/components/SnipCard.tsx"
