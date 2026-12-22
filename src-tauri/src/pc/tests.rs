@@ -253,7 +253,7 @@ fn a_spot_in_the_picture_lands_on_the_window() {
 
 #[test]
 fn pages_follow_the_persons_rules() {
-    let g = |pages: bool| Guard { pages: pages.then(MemoryPolicy::default), stopped: Box::new(|| false) };
+    let g = |pages: bool| Guard { pages: pages.then(MemoryPolicy::default), go: Box::new(|| Ok(())) };
     assert!(g(true).page(Some("https://www.mybank.com/"), "My Bank", false).is_err());
     assert!(g(true).page(None, "My Bank - Chrome", false).is_err());
     assert!(g(true).page(Some("https://example.com/login"), "", false).is_ok());
@@ -275,17 +275,85 @@ fn kinds_leave_out_what_does_nothing() {
     assert_eq!(model::kind(50004, val, true), Some("text"));
 }
 
-/// Drives a real window on a real Windows desktop and prints how long Lens's own part took. It
-/// opens a window and takes the keyboard for a second, so it only runs when asked for:
-/// `cargo test --lib pc::tests::live -- --ignored --nocapture` (CI does, build.yml).
-#[cfg(windows)]
 #[test]
-#[ignore]
-fn live_a_real_window_is_read_and_used() {
+fn a_window_has_settled_when_it_changed_and_held_still() {
+    let ms = Duration::from_millis;
+    assert!(settled(true, true, ms(50)), "a change that holds is the answer at once");
+    assert!(!settled(true, false, ms(50)), "a slow app may not have shown it yet");
+    assert!(settled(true, false, QUIET), "nothing changed, and it had its time");
+    assert!(!settled(false, true, ms(500)), "still moving");
+}
+
+#[test]
+fn undo_says_what_stayed_and_why() {
+    let no = |s: &str| Err(s.to_string());
+    let words = undone_words(&[("Click", no("can't be undone.")), ("Tick box", Ok(())), ("Click", no("can't be undone.")), ("Text in a field", no("it was changed since, so Lens left it."))]);
+    assert_eq!(words, "1 of 4 undone. Click: can't be undone. Text in a field: it was changed since, so Lens left it.");
+    assert_eq!(undone_words(&[("Tick box", Ok(()))]), "1 of 1 undone.");
+    assert!(undo("pc-never-was").unwrap_err().contains("too old to undo"));
+}
+
+/// Drives real windows on a real Windows desktop and prints how long Lens's own part took. They
+/// open windows and take the keyboard for a moment, so they only run when asked for:
+/// `cargo test --lib pc::tests::live -- --ignored --nocapture --test-threads 1` (CI does, build.yml).
+#[cfg(windows)]
+mod live {
+    use super::*;
     use std::os::windows::process::CommandExt;
-    const FORM: &str = r#"
+    use std::process::{Child, Command};
+
+    struct App(Child);
+    impl Drop for App {
+        fn drop(&mut self) {
+            // The whole tree: a browser is many processes.
+            let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &self.0.id().to_string()]).creation_flags(0x0800_0000).output();
+            let _ = self.0.kill();
+        }
+    }
+
+    fn free() -> Guard {
+        Guard { pages: None, go: Box::new(|| Ok(())) }
+    }
+
+    fn look(window: &str, picture: bool) -> Result<Reply, String> {
+        run(PcCall::Look { window: Some(window.into()), find: None, picture, since: None }, free())
+    }
+
+    fn act(view_id: &str, s: Value, guard: Guard) -> Reply {
+        run(PcCall::Do { target: Target::View(view_id.into()), steps: steps(s), look: true }, guard).unwrap()
+    }
+
+    /// Looks until the window is there and says `has`.
+    fn wait_for(window: &str, has: &str) -> Reply {
+        let started = Instant::now();
+        loop {
+            match look(window, false) {
+                Ok(r) if r.text.contains(has) => return r,
+                r if started.elapsed() > Duration::from_secs(40) => panic!("{window} never showed \"{has}\": {:?}", r.map(|r| r.text)),
+                _ => std::thread::sleep(Duration::from_millis(250)),
+            }
+        }
+    }
+
+    /// Prints one line of times for a window, and where they go.
+    fn times(name: &str, window: &str) -> u64 {
+        let mut t: Vec<u64> = (0..9).map(|_| look(window, false).unwrap().ms).collect();
+        t.sort_unstable();
+        let v = view(look(window, false).unwrap().view.as_deref().unwrap()).unwrap();
+        let shot = look(window, true).unwrap();
+        println!("PC CONTROL TIMES {name}: {} controls and texts, a look {} ms (slowest {}), with a picture {} ms", v.elems.len(), t[4], t[8], shot.ms);
+        for (part, ms) in super::super::win::profile(&v.win) {
+            println!("    {part}: {ms:.1} ms");
+        }
+        t[4]
+    }
+
+    #[test]
+    #[ignore]
+    fn live_a_real_window_is_read_and_used() {
+        const FORM: &str = r#"
 Add-Type -AssemblyName System.Windows.Forms
-$f = New-Object Windows.Forms.Form; $f.Text = 'Lens PC control test'; $f.Width = 420; $f.Height = 360; $f.TopMost = $true
+$f = New-Object Windows.Forms.Form; $f.Text = 'Lens PC control test'; $f.Width = 420; $f.Height = 400; $f.TopMost = $true
 $y = 10
 function add($c, $name) { $c.Left = 10; $c.Top = $script:y; $c.Width = 300; $c.AccessibleName = $name; $script:y += 34; $f.Controls.Add($c) }
 $note = New-Object Windows.Forms.TextBox; add $note 'Note'
@@ -294,57 +362,132 @@ $bold = New-Object Windows.Forms.CheckBox; $bold.Text = 'Bold'; add $bold 'Bold'
 $out = New-Object Windows.Forms.Label; $out.Text = 'Ready'
 $save = New-Object Windows.Forms.Button; $save.Text = 'Save'; $save.Add_Click({ $out.Text = 'Saved ' + $note.Text + ' ' + $bold.Checked }); add $save 'Save'
 $send = New-Object Windows.Forms.Button; $send.Text = 'Send'; $send.Add_Click({ $out.Text = 'It went out' }); add $send 'Send'
+$slow = New-Object Windows.Forms.Button; $slow.Text = 'Slow'; $t = New-Object Windows.Forms.Timer; $t.Interval = 120
+$t.Add_Tick({ $t.Stop(); $out.Text = 'Slow is done' }); $slow.Add_Click({ $t.Start() }); add $slow 'Slow'
 $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
 [void]$f.ShowDialog()
 "#;
-    struct Child(std::process::Child);
-    impl Drop for Child {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-        }
+        const NAME: &str = "Lens PC control test";
+        let _app = App(Command::new("powershell").args(["-NoProfile", "-STA", "-Command", FORM]).creation_flags(0x0800_0000).spawn().expect("powershell"));
+        let first = wait_for(NAME, "Slow");
+        println!("{}", first.text);
+        assert!(!first.text.contains("hunter2"), "a password never comes back");
+        let id = first.view.clone().unwrap();
+
+        // Values and patterns: no pointer, no keyboard.
+        let r = act(&id, json!([{ "do": "type", "on": "Note", "text": "hello" }, { "do": "click", "on": "Bold" }, { "do": "click", "on": "Save" }, { "do": "wait", "for": "Saved" }]), free());
+        println!("PC CONTROL TIMES form: 4 steps and the answer {} ms\n{}", r.ms, r.text);
+        assert_eq!(r.done, Some(4), "{}", r.text);
+        assert!(r.text.contains("Saved hello True"), "{}", r.text);
+
+        // Two of the three that acted go back, and the button says it can't.
+        let u = r.undo.expect("something to take back");
+        assert_eq!(u.steps, [("Text in a field", true), ("Tick box", true), ("Click", false)]);
+        let said = undo(&u.id).unwrap();
+        assert!(said.starts_with("2 of 3 undone."), "{said}");
+        let now = look(NAME, false).unwrap().text;
+        assert!(!now.contains("\"Note\" = \"hello\"") && now.contains("\"Bold\" (off)"), "{now}");
+        assert!(undo(&u.id).is_err(), "once is once");
+
+        // What the person changed afterwards stays theirs.
+        let r = act(&id, json!([{ "do": "type", "on": "Note", "text": "mine", "replace": true }]), free());
+        let before = r.undo.unwrap().id;
+        act(&id, json!([{ "do": "type", "on": "Note", "text": "changed", "replace": true }]), free());
+        assert!(undo(&before).unwrap().starts_with("0 of 1 undone."));
+
+        // The keyboard, at the end of what is there.
+        let r = act(&id, json!([{ "do": "type", "on": "Note", "text": " again" }, { "do": "click", "on": "Save" }, { "do": "wait", "for": "again" }]), free());
+        println!("PC CONTROL TIMES form: typing with keys, 3 steps {} ms", r.ms);
+        assert!(r.text.contains("Saved changed again"), "{}", r.text);
+
+        // An app that takes a moment: the answer waits for it instead of saying nothing changed.
+        let r = act(&id, json!([{ "do": "click", "on": "Slow" }]), free());
+        println!("PC CONTROL TIMES form: a press that shows after 120 ms, {} ms", r.ms);
+        assert!(r.text.contains("Slow is done"), "{}", r.text);
+
+        // Never a password field, and nothing at all once the person pressed Stop.
+        let r = act(&id, json!([{ "do": "type", "on": "Password", "text": "x" }, { "do": "click", "on": "Send" }]), free());
+        assert!(r.done == Some(0) && r.undo.is_none() && !r.text.contains("It went out"), "{}", r.text);
+        let stop = Guard { pages: None, go: Box::new(|| Err(crate::presence::STOPPED_MESSAGE.into())) };
+        let r = act(&id, json!([{ "do": "click", "on": "Send" }]), stop);
+        assert!(r.done == Some(0) && r.text.contains(crate::presence::STOPPED_MESSAGE) && !r.text.contains("It went out"), "{}", r.text);
+
+        let jpg = look(NAME, true).unwrap().picture.expect("a picture");
+        assert!(jpg.starts_with(&[0xFF, 0xD8]) && jpg.len() < 125_000);
+        let ms = times("form", NAME);
+        assert!(ms < 1_000, "a look at a small window took {ms} ms");
     }
-    let _child = Child(std::process::Command::new("powershell").args(["-NoProfile", "-STA", "-Command", FORM]).creation_flags(0x0800_0000).spawn().expect("powershell"));
 
-    let guard = |stop: bool| Guard { pages: None, stopped: Box::new(move || stop) };
-    let look = |find: Option<&str>, picture: bool| run(PcCall::Look { window: Some("Lens PC control test".into()), find: find.map(str::to_string), picture, since: None }, guard(false));
-    let started = Instant::now();
-    let first = loop {
-        match look(None, false) {
-            Ok(r) if r.text.contains("Save") => break r,
-            r if started.elapsed() > Duration::from_secs(40) => panic!("the window never showed: {:?}", r.map(|r| r.text)),
-            _ => std::thread::sleep(Duration::from_millis(250)),
+    #[test]
+    #[ignore]
+    fn live_notepad_takes_text() {
+        let _app = App(Command::new("notepad.exe").spawn().expect("notepad"));
+        let first = wait_for("notepad", "ext editor");
+        println!("{}", first.text);
+        let v = view(first.view.as_deref().unwrap()).unwrap();
+        let field = v.elems.iter().find(|e| model::editable(e)).expect("somewhere to type").id;
+        let r = act(&v.id, json!([{ "do": "type", "on": field, "text": "Lens was here" }]), free());
+        println!("PC CONTROL TIMES notepad: typing {} ms\n{}", r.ms, r.text);
+        assert!(r.text.contains("Lens was here"), "{}", r.text);
+        times("notepad", "notepad");
+    }
+
+    #[test]
+    #[ignore]
+    fn live_file_explorer_is_read() {
+        let dir = std::env::temp_dir().join("lens-pc-files");
+        std::fs::create_dir_all(&dir).unwrap();
+        for n in 0..60 {
+            std::fs::write(dir.join(format!("Report {n:02}.txt")), "x").unwrap();
         }
-    };
-    println!("{}", first.text);
-    assert!(!first.text.contains("hunter2"), "a password never comes back");
-    let view_id = first.view.clone().unwrap();
-    let act = |s: Value, stop: bool| run(PcCall::Do { target: Target::View(view_id.clone()), steps: steps(s), look: true }, guard(stop)).unwrap();
+        // Explorer hands the window to the one that is running and ends, so it closes with the PC.
+        let _ = Command::new("explorer.exe").arg(&dir).status();
+        let first = wait_for("lens-pc-files", "Report 05");
+        println!("{}", first.text.chars().take(1_500).collect::<String>());
+        times("file explorer", "lens-pc-files");
+    }
 
-    // Values and patterns: no pointer, no keyboard.
-    let r = act(json!([{ "do": "type", "on": "Note", "text": "hello" }, { "do": "click", "on": "Bold" }, { "do": "click", "on": "Save" }, { "do": "wait", "for": "Saved" }]), false);
-    println!("4 steps in {} ms\n{}", r.ms, r.text);
-    assert_eq!(r.done, Some(4), "{}", r.text);
-    assert!(r.text.contains("Saved hello True"), "{}", r.text);
-    let four_steps = r.ms;
-
-    // The keyboard, at the end of what is there.
-    let r = act(json!([{ "do": "type", "on": "Note", "text": " again" }, { "do": "click", "on": "Save" }, { "do": "wait", "for": "again" }]), false);
-    println!("typing with keys in {} ms\n{}", r.ms, r.text);
-    assert!(r.text.contains("Saved hello again True"), "{}", r.text);
-
-    // Never a password field, and nothing at all once the person pressed Stop.
-    let r = act(json!([{ "do": "type", "on": "Password", "text": "x" }, { "do": "click", "on": "Send" }]), false);
-    assert!(r.done == Some(0) && !r.text.contains("It went out"), "{}", r.text);
-    let r = act(json!([{ "do": "click", "on": "Send" }]), true);
-    assert!(r.done == Some(0) && r.text.contains(crate::presence::STOPPED_MESSAGE) && !r.text.contains("It went out"), "{}", r.text);
-
-    let r = look(None, true).unwrap();
-    let jpg = r.picture.expect("a picture");
-    assert!(jpg.starts_with(&[0xFF, 0xD8]) && jpg.len() < 125_000);
-    println!("a look with a picture ({} bytes) in {} ms", jpg.len(), r.ms);
-
-    let mut times: Vec<u64> = (0..15).map(|_| look(None, false).unwrap().ms).collect();
-    times.sort_unstable();
-    println!("PC CONTROL TIMES: look median {} ms, slowest {} ms; 4 steps and the answer {} ms", times[7], times[14], four_steps);
-    assert!(times[7] < 1_000, "a look at a small window took {} ms", times[7]);
+    /// A page with a form and 150 links, served from this PC.
+    #[test]
+    #[ignore]
+    fn live_a_page_in_edge_is_read_and_filled() {
+        use std::io::{Read, Write};
+        let Some(edge) = ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"].into_iter().find(|p| std::path::Path::new(p).exists()) else {
+            println!("PC CONTROL TIMES edge: Edge isn't on this PC, so nothing was measured");
+            return;
+        };
+        let links: String = (0..150).map(|i| format!("<li><a href=\"#p{i}\">Story number {i}</a></li>")).collect();
+        let page = format!(
+            "<!doctype html><title>Lens page test</title><label>Your name <input id=n></label> <label>City <input id=c></label> <label><input type=checkbox id=k> Window seat</label> \
+             <button onclick=\"o.textContent='Hello '+n.value+' from '+c.value+' '+k.checked\">Greet</button><p id=o>Nothing yet</p><ul>{links}</ul>"
+        );
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for s in server.incoming() {
+                let Ok(mut s) = s else { continue };
+                let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
+                let _ = s.read(&mut [0u8; 4_096]);
+                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len());
+            }
+        });
+        let profile = std::env::temp_dir().join(format!("lens-pc-edge-{}", std::process::id()));
+        let _app = App(
+            Command::new(edge)
+                .args([format!("--user-data-dir={}", profile.display()), "--no-first-run".into(), "--no-default-browser-check".into(), "--new-window".into(), format!("http://localhost:{port}/")])
+                .spawn()
+                .expect("edge"),
+        );
+        let first = wait_for("Lens page test", "Greet");
+        println!("{}", first.text.chars().take(2_500).collect::<String>());
+        assert_eq!(first.url.as_deref().map(|u| u.contains(&format!("localhost:{port}"))), Some(true), "{:?}", first.url);
+        let r = act(
+            first.view.as_deref().unwrap(),
+            json!([{ "do": "type", "on": "Your name", "text": "Ada" }, { "do": "type", "on": "City", "text": "Phoenix" }, { "do": "click", "on": "Window seat" }, { "do": "click", "on": "Greet" }, { "do": "wait", "for": "Hello" }]),
+            free(),
+        );
+        println!("PC CONTROL TIMES edge: a form in 5 steps {} ms\n{}", r.ms, r.text.chars().take(1_200).collect::<String>());
+        assert!(r.text.contains("Hello Ada from Phoenix true"), "{}", r.text);
+        times("edge", "Lens page test");
+    }
 }

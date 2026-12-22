@@ -469,11 +469,15 @@ impl Desktop for LensDesktop {
         let kind = crate::presence::Actor::from_client(client).kind;
         let guard = crate::pc::Guard {
             pages: self.external().then(|| self.memory_policy()),
-            stopped: Box::new(move || {
+            go: Box::new(move || {
                 let now = crate::presence::now_ms();
                 let mut q = crate::presence::state().lock().unwrap_or_else(|e| e.into_inner());
                 q.touch(&kind, now);
-                q.is_stopped(&kind, now)
+                if q.is_stopped(&kind, now) {
+                    Err(crate::presence::STOPPED_MESSAGE.into())
+                } else {
+                    Ok(())
+                }
             }),
         };
         crate::pc::run(call.clone(), guard)

@@ -1,6 +1,6 @@
 # Fast PC control: study plan
 
-Status: **wave 1 built, hidden behind `LENS_PC_CONTROL=1`, not yet run on a real PC** (branch `claude/project-thread-94b1tz`) · Asked for by Campton, 2026-12-22
+Status: **wave 1 built, hidden behind `LENS_PC_CONTROL=1`, runs on GitHub's Windows machine, not yet tried on a person's PC** (PR 200, into `release/0.7.6`) · Asked for by Campton, 2026-12-22
 
 ## The ask
 
@@ -10,7 +10,9 @@ Lens could already change its own settings, move windows and act in Lens Browser
 
 ## What Skydive is, and the repo picked
 
-Skydive is OpenAI's desktop agent in ChatGPT, released 2026-12-14. It works from a live stream of the screen. Press coverage (interestingengineering.com) puts it at about 2 minutes on OSWorld 2.1 tasks where the earlier version took about 11.
+Skydive is OpenAI's desktop agent in ChatGPT, released 2026-12-14, and in the Windows app since 2026-12-18. It works from a live stream of the screen.
+
+What OpenAI published ([openai.com/index/meet-skydive](https://openai.com/index/meet-skydive/)) compares it only with its own earlier computer use: answers 17 to 26 times faster depending on the tier, and about 2 minutes per OSWorld 2.1 task where the earlier version took 11. It gives no time per step in milliseconds and no test PC. So Lens can't honestly claim to match or beat it from its own times. A fair comparison is the same OSWorld tasks with a model driving Lens, which nobody has run.
 
 | Repo | Licence | Stars, 2026-12-22 | Used for |
 |---|---|---|---|
@@ -29,9 +31,11 @@ An agent's time goes on round trips: picture, model, one click, picture again. T
 3. **Several steps in one call.** Up to 20 steps run in order, and Lens checks each one before it runs.
 4. **Act and look in one reply.** The answer to a batch holds what changed, so there is no second call to look.
 5. **Numbers that last.** A control keeps its number between looks, so a small change comes back as a few lines.
-6. **Wait for the app, not the clock.** Lens reads again until the view settles, instead of sleeping a fixed time.
+6. **Wait for the app, not the clock.** After a press, Lens reads again until something changed and held still, or until 220 ms went by with nothing happening. After filling fields it reads once, because nothing was pressed.
 
-**Budget for Lens's own part** (targets, not yet measured on a PC): a look under 150 ms in ordinary apps, a pressed button under 30 ms, settle at most 600 ms. Every reply says how long Lens took. The total also depends on the model and network driving it, which Lens doesn't control: Claude over MCP will not feel like a streaming model until wave 3.
+**Budget for Lens's own part**: a look under 150 ms in ordinary apps, a pressed button under 30 ms, settle at most 600 ms. Every reply says how long Lens took. The total also depends on the model and network driving it, which Lens doesn't control: Claude over MCP will not feel like a streaming model until wave 3.
+
+**Measured** on GitHub's Windows machine, a debug build and a small test form, 2026-12-22: a look 34 ms (slowest 35), a look with a picture 117 ms, four steps with the answer 277 ms, three steps typing with real keys 241 ms. The step "PC control on real windows" in the Windows build prints these on every run, now for Notepad, File Explorer and Edge too.
 
 ## The two tools
 
@@ -65,8 +69,8 @@ Built and in the code, but nobody sees it until it is ready, the way Pets works.
 
 The switch comes off when all of these are true (docs/plans/release-0.7.6.md, lane 2):
 
-1. **Pause agents** holds a running batch, not only the next call. The place for it is the engine's `stopped` check in `control/lens.rs` (`LensDesktop::pc`), which already runs before every step.
-2. **Undo** is honest about these steps. Lens can't take back what another app did, so a batch says "not undone" unless it recorded a real way back (a field's old text is the first candidate).
+1. **Pause agents** holds a running batch, not only the next call. `Guard.go` in `LensDesktop::pc` (`control/lens.rs`) runs before every step and returns the reason to stop. It answers for Stop today, and calls `presence::may_act` once that lands ([conduct-lens.md](https://github.com/CamptonsWorld/LensUI/blob/claude/project-thread-ysmvti/docs/plans/conduct-lens.md), wave 1). A paused batch ends there and says how far it got. It doesn't carry on by itself on Resume, because the window may have changed.
+2. **Undo** is honest about these steps. Built here: text Lens set in a field and a box Lens ticked can go back, only while they still hold what Lens put there. Clicks, keys, scrolls and sends can't, and Lens says so. The journal (conduct-lens.md, wave 2) keeps one entry per batch with a line per step and calls `pc::undo(id)`. The old text of a field stays in memory for an hour at most and never reaches the journal or the log.
 3. It passed the real PC list under Testing.
 
 On that day, add the two tools to `docs/CLAUDE_CONTROL.md` and `docs/MCP.md`, the commands to `docs/AGENT_CLI.md`, and an entry to `CHANGELOG.md`.
@@ -81,4 +85,5 @@ On that day, add the two tools to `docs/CLAUDE_CONTROL.md` and `docs/MCP.md`, th
 
 - `cargo test --lib pc::` (any OS): reading arguments, numbering, changes, matching names, risk words, keys, card text.
 - Clippy for Windows from Linux (`--target x86_64-pc-windows-gnu`), then the Windows run in CI with the `ready` label.
+- `cargo test --lib pc::tests::live -- --ignored --nocapture --test-threads 1` (Windows, a desktop with nobody using it): a test form, Notepad, File Explorer and Edge, with times and where a look's time goes.
 - On a PC, before it ships: Notepad, File Explorer, Edge, Settings and one Electron app; times from the replies; Esc, Stop and a moved mouse during a batch.

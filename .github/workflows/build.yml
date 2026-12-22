@@ -117,12 +117,12 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked --lib
 
-      # Lens using another app (docs/plans/fast-pc-control.md): a small real window, read, typed in
-      # and pressed on the runner's desktop. Prints Lens's own times. A minute at most.
-      - name: PC control on a real window
+      # Lens using other apps (docs/plans/fast-pc-control.md): a test form, Notepad, File Explorer
+      # and Edge, read and used on the runner's desktop. Prints Lens's own times. A minute or so.
+      - name: PC control on real windows
         working-directory: src-tauri
-        timeout-minutes: 3
-        run: cargo test --locked --lib pc::tests::live -- --ignored --nocapture
+        timeout-minutes: 5
+        run: cargo test --locked --lib pc::tests::live -- --ignored --nocapture --test-threads 1
 
       # The dev-only Mission Control module (`--features admin`): lint it and run its tests. Never
       # used for the installer below.

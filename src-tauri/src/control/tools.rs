@@ -1318,6 +1318,9 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
             if let Some(u) = &r.url {
                 s["source"] = json!(u);
             }
+            if let Some(u) = &r.undo {
+                s["canUndo"] = json!(format!("{} of {}", u.steps.iter().filter(|(_, can)| *can).count(), u.steps.len()));
+            }
             if let Some(p) = &r.picture {
                 use base64::Engine as _;
                 s[crate::win_mcp::PICTURE_KEY] = json!(base64::engine::general_purpose::STANDARD.encode(p));

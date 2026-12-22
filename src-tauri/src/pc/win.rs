@@ -36,8 +36,14 @@ const MAX_VALUES: usize = 40;
 const UIA_TIMEOUT_MS: u32 = 2_000;
 /// How long the caller waits for the worker: a full batch, its settling and a slow app.
 const REPLY_MAX: Duration = Duration::from_secs(40);
-/// Pauses between reads while a window settles after a step (about 0.6 s in all).
-const SETTLE_MS: [u64; 6] = [25, 40, 70, 110, 160, 200];
+/// Pauses between reads while a window settles after a step (about 0.6 s in all). Each read takes
+/// time of its own, so two that agree are further apart than the pause.
+const SETTLE_MS: [u64; 9] = [10, 20, 30, 45, 60, 80, 100, 120, 150];
+/// Batches that can be taken back, and for how long.
+const UNDOS_KEPT: usize = 20;
+const UNDO_TTL: Duration = Duration::from_secs(3_600);
+/// Longest old text kept for that.
+const UNDO_TEXT_MAX: usize = 100_000;
 /// A picture's bytes, at most: a reply line to an AI app holds 256 KB and base64 adds a third.
 const PICTURE_MAX_BYTES: usize = 120_000;
 /// How far the mouse may drift before Lens takes it as the person using it.
@@ -189,6 +195,58 @@ type Job = Box<dyn FnOnce(&Result<Engine, String>, &mut Live) + Send>;
 #[derive(Default)]
 struct Live {
     views: VecDeque<(String, LiveView)>,
+    /// What batches changed, newest last. A field's old text lives here and nowhere else.
+    undos: VecDeque<(String, Instant, Vec<Acted>)>,
+}
+
+/// A step that did something: what kind, and the way back when there is one.
+type Acted = (&'static str, Option<Back>);
+
+/// The way back for one step. `set` is what Lens left there: when it isn't there any more, the
+/// person or the app changed it since, and that wins.
+struct Back {
+    ui: IUIAutomationElement,
+    was: Was,
+}
+
+enum Was {
+    Text { had: String, set: String },
+    Tick { had: i32, set: i32 },
+}
+
+impl Back {
+    fn apply(&self) -> Result<(), String> {
+        const CHANGED: &str = "it was changed since, so Lens left it.";
+        let gone = |_| "it isn't there any more.".to_string();
+        unsafe {
+            match &self.was {
+                Was::Text { had, set } => {
+                    if self.ui.CurrentIsPassword().map_err(gone)?.as_bool() {
+                        return Err("Lens never uses password fields.".into());
+                    }
+                    let p = self.ui.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).map_err(gone)?;
+                    if p.CurrentValue().map_err(gone)?.to_string() != *set {
+                        return Err(CHANGED.into());
+                    }
+                    p.SetValue(&BSTR::from(had.as_str())).map_err(|_| "the app didn't take it back.".to_string())
+                }
+                Was::Tick { had, set } => {
+                    let p = self.ui.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).map_err(gone)?;
+                    if p.CurrentToggleState().map_err(gone)?.0 != *set {
+                        return Err(CHANGED.into());
+                    }
+                    // A box with three states takes two presses.
+                    for _ in 0..2 {
+                        p.Toggle().map_err(|_| "the app didn't take it back.".to_string())?;
+                        if p.CurrentToggleState().map_err(gone)?.0 == *had {
+                            return Ok(());
+                        }
+                    }
+                    Err("the app didn't take it back.".into())
+                }
+            }
+        }
+    }
 }
 
 #[derive(Default, Clone)]
@@ -204,6 +262,21 @@ impl Live {
         while self.views.len() > super::VIEWS_KEPT {
             self.views.pop_front();
         }
+    }
+    fn keep_undo(&mut self, id: &str, steps: Vec<Acted>) {
+        self.undos.retain(|(_, at, _)| at.elapsed() < UNDO_TTL);
+        self.undos.push_back((id.to_string(), Instant::now(), steps));
+        while self.undos.len() > UNDOS_KEPT {
+            self.undos.pop_front();
+        }
+    }
+    fn undo(&mut self, id: &str) -> Result<String, String> {
+        self.undos.retain(|(_, at, _)| at.elapsed() < UNDO_TTL);
+        let i = self.undos.iter().position(|(k, _, _)| k == id).ok_or("That is too old to undo.")?;
+        let (_, _, steps) = self.undos.remove(i).ok_or("That is too old to undo.")?;
+        let out: Vec<(&'static str, Result<(), String>)> =
+            steps.iter().rev().map(|(kind, back)| (*kind, back.as_ref().map_or_else(|| Err("can't be undone.".into()), Back::apply))).collect();
+        Ok(super::undone_words(&out))
     }
     fn get(&self, id: &str) -> Option<LiveView> {
         self.views.iter().find(|(k, _)| k == id).map(|(_, v)| v.clone())
@@ -237,15 +310,40 @@ fn worker() -> Result<mpsc::Sender<Job>, String> {
     Ok(tx)
 }
 
-pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
+/// One at a time: two agents must not press keys at once. The next waits a little, then says so.
+fn wait_turn() -> Result<(), String> {
     let started = Instant::now();
-    // One at a time: two agents must not press keys at once. The next waits a little, then says so.
     while BUSY.swap(true, Ordering::SeqCst) {
         if started.elapsed() > Duration::from_secs(5) {
             return Err("Lens is still busy with another request on this PC. Try again in a moment.".into());
         }
         std::thread::sleep(Duration::from_millis(15));
     }
+    Ok(())
+}
+
+/// Hands a job to the worker once it is this call's turn, and waits for the answer.
+fn ask<T: Send + 'static>(job: impl FnOnce(&Result<Engine, String>, &mut Live) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    let (tx, rx) = mpsc::channel();
+    let job: Job = Box::new(move |engine, live| {
+        let _ = tx.send(job(engine, live));
+    });
+    if let Err(e) = worker().and_then(|w| w.send(job).map_err(|_| "Lens can't use other apps right now. Restart Lens to try again.".to_string())) {
+        BUSY.store(false, Ordering::SeqCst);
+        return Err(e);
+    }
+    rx.recv_timeout(REPLY_MAX).map_err(|_| "That app isn't answering. Try again, or pick another window.".to_string())?
+}
+
+pub fn undo(id: &str) -> Result<String, String> {
+    let id = id.to_string();
+    wait_turn()?;
+    ask(move |_, live| live.undo(&id))
+}
+
+pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
+    let started = Instant::now();
+    wait_turn()?;
     let win = match target(&call) {
         Ok(w) => w,
         Err(e) => {
@@ -253,19 +351,10 @@ pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
             return Err(e);
         }
     };
-    let (tx, rx) = mpsc::channel();
-    let job: Job = Box::new(move |engine, live| {
-        let out = match engine {
-            Ok(e) => e.handle(live, &win, call, &guard),
-            Err(e) => Err(e.clone()),
-        };
-        let _ = tx.send(out);
-    });
-    if let Err(e) = worker().and_then(|w| w.send(job).map_err(|_| "Lens can't use other apps right now. Restart Lens to try again.".to_string())) {
-        BUSY.store(false, Ordering::SeqCst);
-        return Err(e);
-    }
-    let mut r = rx.recv_timeout(REPLY_MAX).map_err(|_| "That app isn't answering. Try again, or pick another window.".to_string())??;
+    let mut r = ask(move |engine, live| match engine {
+        Ok(e) => e.handle(live, &win, call, &guard),
+        Err(e) => Err(e.clone()),
+    })?;
     r.ms = started.elapsed().as_millis() as u64;
     Ok(r)
 }
@@ -374,6 +463,12 @@ struct Batch<'a> {
     picture_view: Arc<View>,
     /// Something was pressed since `view` was read.
     dirty: bool,
+    /// Only text was set since then: the controls themselves are still the ones in `view`.
+    typed: bool,
+    /// When the last press since `view` was read happened.
+    pressed: Option<Instant>,
+    /// The steps that did something, and the way back for each.
+    acted: Vec<Acted>,
     /// Lens brought the window forward already: if another is in front now, the person did that.
     fronted: bool,
     mouse: POINT,
@@ -444,10 +539,21 @@ fn escape(h: HWND) -> Result<(), String> {
 
 impl Batch<'_> {
     fn check_stop(&self) -> Result<(), String> {
-        if (self.guard.stopped)() {
-            Err(crate::presence::STOPPED_MESSAGE.into())
-        } else {
-            Ok(())
+        (self.guard.go)()
+    }
+
+    /// Notes a step that is about to act, before it does: one that fails halfway still counts.
+    fn pressing(&mut self, kind: &'static str) {
+        self.dirty = true;
+        self.typed = false;
+        self.pressed = Some(Instant::now());
+        self.acted.push((kind, None));
+    }
+
+    /// The step just noted can be taken back, and how.
+    fn can_go_back(&mut self, kind: &'static str, back: Back) {
+        if let Some(last) = self.acted.last_mut() {
+            *last = (kind, Some(back));
         }
     }
 
@@ -680,11 +786,16 @@ impl Engine {
         }
         let (v, unchanged) = self.keep(live, v, l, prev.as_ref());
         let text = if unchanged && find.is_none() { format!("{}\nNothing changed since {}.", model::head(&v), v.id) } else { model::outline(&v, find) };
-        Ok(Reply { text, picture: jpg, view: Some(v.id.clone()), url: v.url.clone(), done: None, ms: 0 })
+        Ok(Reply { text, picture: jpg, view: Some(v.id.clone()), url: v.url.clone(), ..Default::default() })
     }
 
-    /// Reads until two reads in a row agree, or the time is up.
-    fn settle(&self, win: &Win, prev: &View) -> Result<(View, LiveView), String> {
+    /// Reads until the window has settled ([`super::settled`]), or the time is up. `pressed` is
+    /// when something was last pressed since `prev` was read; with nothing pressed, one read is
+    /// enough.
+    fn settle(&self, win: &Win, prev: &View, pressed: Option<Instant>) -> Result<(View, LiveView), String> {
+        let Some(pressed) = pressed else {
+            return self.read(win, Some(prev));
+        };
         let mut last: Option<(View, LiveView)> = None;
         for ms in SETTLE_MS {
             std::thread::sleep(Duration::from_millis(ms));
@@ -692,9 +803,10 @@ impl Engine {
                 return Err("The window closed.".into());
             }
             let now = self.read(win, Some(prev))?;
-            let settled = last.as_ref().is_some_and(|(v, _)| model::same(v, &now.0));
+            let agree = last.as_ref().is_some_and(|(v, _)| model::same(v, &now.0));
+            let done = super::settled(agree, agree && !model::same(prev, &now.0), pressed.elapsed());
             last = Some(now);
-            if settled {
+            if done {
                 break;
             }
         }
@@ -718,7 +830,7 @@ impl Engine {
         // The same plan the card was worked out from: with a view when the call gave one.
         let planned = super::plan(steps, &win.exe, matches!(target, Target::View(_)).then_some(&*first));
         let mut b =
-            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), dirty: false, fronted: false, mouse: cursor() };
+            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
         let started = Instant::now();
         let mut done = 0;
         let mut stop = None;
@@ -742,8 +854,13 @@ impl Engine {
             Some(why) => format!("Did {done} of {} steps. Stopped at step {}: {why}", steps.len(), done + 1),
         };
         let mut reply = Reply { done: Some(done), ..Default::default() };
+        if !b.acted.is_empty() {
+            let id = format!("pc{}", NEXT_VIEW.fetch_add(1, Ordering::Relaxed));
+            reply.undo = Some(super::Undo { id: id.clone(), steps: b.acted.iter().map(|(kind, back)| (*kind, back.is_some())).collect() });
+            live.keep_undo(&id, std::mem::take(&mut b.acted));
+        }
         if look || stop.is_some() {
-            match self.settle(win, &b.view) {
+            match self.settle(win, &b.view, b.pressed) {
                 Ok((mut v, l)) => {
                     // A title can change with the page or the file.
                     v.win.title = title(hwnd(win.hwnd));
@@ -791,6 +908,8 @@ impl Engine {
         b.view = Arc::new(v);
         b.live = l;
         b.dirty = false;
+        b.typed = false;
+        b.pressed = None;
         Ok(())
     }
 
@@ -821,14 +940,13 @@ impl Engine {
                 let hit = unsafe { self.auto.ElementFromPointBuildCache(POINT { x, y }, &self.cache) }.ok().and_then(|e| elem(&e, 0));
                 let live = hit.as_ref().map(|e| risk::click(e, &b.win.exe, *press == Press::Double)).unwrap_or(Risk::Free);
                 exceeds(&live, planned)?;
-                b.pointer(x, y, *press)?;
-                b.dirty = true;
-                Ok(())
+                b.pressing("Click");
+                b.pointer(x, y, *press)
             }
             Step::Click { on, press } => {
                 let (e, ui) = self.find(b, on, false)?;
                 exceeds(&risk::click(&e, &b.win.exe, *press == Press::Double), planned)?;
-                b.dirty = true;
+                b.pressing("Click");
                 self.press(b, &e, &ui, *press)
             }
             Step::Type { on: None, text, replace } => {
@@ -838,7 +956,7 @@ impl Engine {
                     return Err("Nothing there takes text. Say where with on.".into());
                 }
                 exceeds(&risk::text(text, &b.win.exe, Some(&e.name)), planned)?;
-                b.dirty = true;
+                b.pressing("Typed text");
                 self.write(b, text, *replace, false)
             }
             Step::Type { on: Some(on), text, replace } => {
@@ -857,7 +975,6 @@ impl Engine {
                     return Err(format!("\"{}\" doesn't take text.", crate::win_mcp::clean_text(&e.name, 60)));
                 }
                 exceeds(&risk::text(text, &b.win.exe, Some(&e.name)), planned)?;
-                b.dirty = true;
                 self.fill(b, &e, &ui, text, *replace)
             }
             Step::Key(c) => {
@@ -873,7 +990,7 @@ impl Engine {
                     live = live.max_by_rank(risk::click(e, &b.win.exe, true));
                 }
                 exceeds(&live, planned)?;
-                b.dirty = true;
+                b.pressing("Key press");
                 if c.vk == keys::ESC {
                     escape(hwnd(b.win.hwnd))
                 } else {
@@ -932,6 +1049,15 @@ impl Engine {
     fn find(&self, b: &mut Batch, on: &On, to_type: bool) -> Result<(Elem, IUIAutomationElement), String> {
         let started = Instant::now();
         if b.dirty && matches!(on, On::Name(_)) {
+            // After setting text the controls are still the same ones, so a form is filled without
+            // reading the window again; `check` asks the control itself either way.
+            if b.typed {
+                if let On::Name(n) = on {
+                    if let Some(x) = model::find(&b.view.elems, n, to_type).cloned().ok().and_then(|e| self.check(b, e).ok()) {
+                        return Ok(x);
+                    }
+                }
+            }
             self.refresh(b)?;
         }
         loop {
@@ -992,7 +1118,16 @@ impl Engine {
                     Some(ui.SetFocus())
                 }
                 Press::Left if content && e.can.select => Some(ui.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId).and_then(|p| p.Select())),
-                Press::Left if e.can.toggle && e.kind != "menu item" => Some(ui.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).and_then(|p| p.Toggle())),
+                Press::Left if e.can.toggle && e.kind != "menu item" => Some(ui.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).and_then(|p| {
+                    let had = p.CurrentToggleState();
+                    p.Toggle()?;
+                    if let (Ok(had), Ok(set)) = (had, p.CurrentToggleState()) {
+                        if had != set {
+                            b.can_go_back("Tick box", Back { ui: ui.clone(), was: Was::Tick { had: had.0, set: set.0 } });
+                        }
+                    }
+                    Ok(())
+                })),
                 Press::Left if e.can.expand && matches!(e.kind, "menu item" | "list box") || press == Press::Left && e.can.expand && !e.can.invoke => {
                     let p = ui.GetCurrentPatternAs::<IUIAutomationExpandCollapsePattern>(UIA_ExpandCollapsePatternId);
                     Some(p.and_then(|p| if e.open == Some(true) { p.Collapse() } else { p.Expand() }))
@@ -1022,11 +1157,21 @@ impl Engine {
         let had = if e.can.value { value(ui).unwrap_or_default() } else { String::new() };
         // Setting the value in one go: no keys, no focus, whole at once.
         if e.can.value && (replace || had.is_empty()) && !text.contains('\n') {
+            let (dirty, typed) = (b.dirty, b.typed);
+            b.pressing("Typed text");
             let set = unsafe { ui.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|p| p.SetValue(&BSTR::from(text))) };
             if set.is_ok() && value(ui).as_deref() == Some(text) {
+                // Nothing but this field changed, as far as Lens can tell without reading it all.
+                b.typed = !dirty || typed;
+                // Text with its own fonts and colours would come back plain, so that stays.
+                if (e.kind == "field" || had.is_empty()) && had.len() <= UNDO_TEXT_MAX {
+                    b.can_go_back("Text in a field", Back { ui: ui.clone(), was: Was::Text { had, set: text.to_string() } });
+                }
                 return Ok(());
             }
+            b.acted.pop();
         }
+        b.pressing("Typed text");
         b.take_input()?;
         unsafe { ui.SetFocus() }.map_err(|e| text_of(&e))?;
         std::thread::sleep(Duration::from_millis(15));
@@ -1079,4 +1224,33 @@ fn shoot(win: &Win) -> Result<(Vec<u8>, [u32; 2], [i32; 4]), String> {
         }
     }
     Err("The picture came out too big to send. Look without one.".into())
+}
+
+/// Where one look's time goes, in milliseconds (the middle of five), for the live tests.
+#[cfg(test)]
+pub fn profile(w: &Win) -> Vec<(&'static str, f64)> {
+    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    let e = Engine::new().expect("accessibility");
+    let mid = |f: &dyn Fn()| {
+        let mut t: Vec<f64> = (0..5)
+            .map(|_| {
+                let s = Instant::now();
+                f();
+                s.elapsed().as_secs_f64() * 1_000.0
+            })
+            .collect();
+        t.sort_by(f64::total_cmp);
+        t[2]
+    };
+    let h = hwnd(w.hwnd);
+    let (_, all) = e.elems(w).expect("a read");
+    vec![
+        ("list windows", mid(&|| drop(crate::snip::win::windows_list()))),
+        ("rules", mid(&|| drop(allowed(w)))),
+        ("find menus", mid(&|| drop(surfaces(h)))),
+        ("find and copy controls", mid(&|| drop(unsafe { e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &e.showing, &e.cache)) }))),
+        ("the same, unpacked", mid(&|| drop(e.elems(w)))),
+        ("one field's text", mid(&|| drop(all.first().and_then(value)))),
+        ("whole read", mid(&|| drop(e.read(w, None)))),
+    ]
 }

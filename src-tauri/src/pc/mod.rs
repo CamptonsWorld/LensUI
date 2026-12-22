@@ -495,8 +495,9 @@ pub fn place(call: &PcCall) -> Option<[i32; 4]> {
 pub struct Guard {
     /// The person's rules for pages an outside app may see; None for Lens's own assistant.
     pub pages: Option<MemoryPolicy>,
-    /// True once the person pressed Stop.
-    pub stopped: Box<dyn Fn() -> bool + Send>,
+    /// Err, with what to say, once the person pressed Stop. Asked before every step, inside waits
+    /// and between typed chunks.
+    pub go: Box<dyn Fn() -> Result<(), String> + Send>,
 }
 
 impl Guard {
@@ -535,6 +536,55 @@ pub struct Reply {
     /// Steps done; None for a look.
     pub done: Option<usize>,
     pub ms: u64,
+    /// What each step that acted can be taken back with; None for a look or when nothing acted.
+    pub undo: Option<Undo>,
+}
+
+/// How a batch can be taken back. The old text itself stays with the engine, in memory only: this
+/// part may be written to a journal, so it never says what was typed or what a control is called.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Undo {
+    pub id: String,
+    /// One per step that acted: what kind of step, and whether it can go back.
+    pub steps: Vec<(&'static str, bool)>,
+}
+
+/// How long a window may stay as it was before "nothing changed" is the answer. An app can take a
+/// moment to show what a press did.
+const QUIET: Duration = Duration::from_millis(220);
+
+/// Whether a window has settled after a press: two reads agree, and it either shows a change or had
+/// long enough to.
+fn settled(agree: bool, changed: bool, waited: Duration) -> bool {
+    agree && (changed || waited >= QUIET)
+}
+
+/// "2 of 5 undone.", with why the rest stayed. `steps` is every step that acted, newest first.
+fn undone_words(steps: &[(&'static str, Result<(), String>)]) -> String {
+    let ok = steps.iter().filter(|(_, r)| r.is_ok()).count();
+    let mut out = format!("{ok} of {} undone.", steps.len());
+    let mut said: Vec<String> = Vec::new();
+    for (kind, r) in steps {
+        if let Err(why) = r {
+            let line = format!(" {kind}: {why}");
+            if !said.contains(&line) {
+                out.push_str(&line);
+                said.push(line);
+            }
+        }
+    }
+    out
+}
+
+/// Takes back what a batch changed, where that is possible: text Lens set in a field and tick
+/// boxes, and only while they still hold what Lens put there. For the undo in Lens Control
+/// (docs/plans/conduct-lens.md, wave 2), which keeps the id.
+#[allow(dead_code)] // called once that wave lands; the live test covers it until then
+pub fn undo(id: &str) -> Result<String, String> {
+    #[cfg(windows)]
+    return win::undo(id);
+    #[cfg(not(windows))]
+    Err(format!("{id} is too old to undo."))
 }
 
 #[cfg(windows)]
