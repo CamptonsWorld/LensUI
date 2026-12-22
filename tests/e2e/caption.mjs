@@ -126,6 +126,9 @@ try {
   s = await startLens();
   await page(s, "dock");
   await setConfig(s, (cfg) => {
+    // On a fresh profile (caption.yml runs this suite alone) Lens leaves other apps' windows alone
+    // until setup is done (app/first_setup.rs), window buttons included.
+    cfg.onboardingCompleted = true;
     cfg.windowControls = { ...cfg.windowControls, enabled: true, customTitleBars: true, position: "top-right", order: "yellow-green-red" };
   });
   await sleep(1500);
@@ -134,6 +137,9 @@ try {
   const anchorProc = spawn("notepad.exe", [], { detached: true, stdio: "ignore" });
   for (let i = 0; i < 40 && !anchor; i++) { anchor = (await h(`find ${anchorProc.pid}`)).hwnd || undefined; if (!anchor) await sleep(250); }
   if (anchor) await h(`place ${anchor} 120 470 620 220`);
+  // Without the engine every check below fails one by one for a quarter of an hour: say it once.
+  for (let i = 0; i < 60 && !traceLines().some((l) => l.includes("key=")); i++) await sleep(250);
+  if (!traceLines().some((l) => l.includes("key="))) throw new Error("the window-button engine never looked at a window (is setup finished?)");
 
   const overlayOf = async (win) => (await h("scan")).overlays.find((o) => o.target === win);
   const waitState = async (win, ok, ms) => {
