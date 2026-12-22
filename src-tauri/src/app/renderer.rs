@@ -30,6 +30,12 @@
 //!   * **Only the engine that hung.** The Dock, Top Bar and desktop tab run in one shared renderer
 //!     and every other page in another (app/page_share.rs, docs/plans/engine-split.md). The check,
 //!     the limit and the end are all per engine, so a stuck Backdrop never takes the Dock down.
+//!   * **A freeze clears in seconds.** WebView2 only reports a hung renderer once someone clicks
+//!     into it, so on CAMPTOP (2026-12-22) a frozen engine kept its windows on screen for 38 s,
+//!     until the load guard's 20 s check found it. Now the guard asks a page that went quiet at
+//!     once, and when the first ask goes unanswered every window of that engine steps aside
+//!     ([`suspect`]). A heartbeat from any page of the engine brings them back ([`engine_answers`]);
+//!     otherwise the renderer is ended as above.
 
 use crate::app::page_share::{engine_of, Engine};
 use std::collections::{HashMap, HashSet};
@@ -121,6 +127,11 @@ pub(crate) fn on_failure(label: &str, kind: i32, shared: bool) -> Response {
     }
     crate::tester::log("error", "renderer", &format!("{label} renderer exited (kind {kind})"));
     eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).{}", memory_note());
+    if !hung(kind) {
+        // Gone, not stuck: the page now waits to report ready after its reload. A heartbeat from
+        // another page of its engine must not bring its window back early ([`engine_answers`]).
+        hung_pages().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    }
     let hide = steps_aside(label);
     // Backdrop is never reloaded in place: the page that just failed would fail again, in the
     // renderer Lens's other pages share. It is held and built again later (backdrop_guard.rs).
@@ -255,6 +266,71 @@ pub(crate) fn page_back(label: &str) {
 pub(crate) fn forget(label: &str) {
     down().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     hung_pages().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    tops().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+}
+
+/// The top-level window of every watched page, by label, as WebView2 named it when the page was
+/// registered: what [`suspect`] takes off screen without asking the main thread anything.
+fn tops() -> &'static Mutex<HashMap<String, isize>> {
+    static MAP: OnceLock<Mutex<HashMap<String, isize>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Pure: of the watched pages, the windows to take off screen when `engine` stops answering. Only
+/// pages that step aside at all, and not one that is already down. `split`: the two engines run
+/// apart this run; when they don't, one renderer holds every page, and every page goes.
+pub(crate) fn to_suspect(engine: Engine, split: bool, tops: &HashMap<String, isize>, down: impl Fn(&str) -> bool) -> Vec<(String, isize)> {
+    let mut out: Vec<(String, isize)> = tops
+        .iter()
+        .filter(|(label, top)| **top != 0 && (!split || engine_of(label) == engine) && steps_aside(label) && !down(label))
+        .map(|(label, top)| (label.clone(), *top))
+        .collect();
+    out.sort();
+    out
+}
+
+/// A page of `engine` did not answer the load guard's first ask (`quiet` names it): every window
+/// of that engine steps out of the way while the guard asks once more, so a frozen engine stops
+/// covering the screen in seconds. They wait as hung: a heartbeat from the engine brings them
+/// back ([`engine_answers`]), and if it is ended they reload and come back when ready.
+pub(crate) fn suspect(engine: Engine, quiet: &str) {
+    if !shared() {
+        // Each page has a renderer of its own: one quiet page says nothing about the others.
+        return;
+    }
+    let tops = tops().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let pages = to_suspect(engine, crate::app::page_share::split(), &tops, is_down);
+    if pages.is_empty() {
+        return;
+    }
+    eprintln!(
+        "[Lens UI] The {quiet} page did not answer; {} window(s) of its engine step out of the way while Lens checks its renderer.{}",
+        pages.len(),
+        memory_note()
+    );
+    for (label, top) in pages {
+        hung_pages().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
+        step_aside(&label, top);
+    }
+}
+
+/// A page sent its own heartbeat (`surface_alive_cmd`): its engine's renderer is running, so every
+/// page of that engine that was waiting as hung comes back as it is.
+pub(crate) fn engine_answers(label: &str) {
+    let engine = engine_of(label);
+    let split = crate::app::page_share::split();
+    let any = hung_pages().lock().unwrap_or_else(|e| e.into_inner()).iter().any(|l| !split || engine_of(l) == engine);
+    if !any {
+        return;
+    }
+    // One engine this run: the renderer that answered holds every page.
+    let pages = if split { take_hung(engine) } else { hung_pages().lock().unwrap_or_else(|e| e.into_inner()).drain().collect() };
+    if !pages.is_empty() {
+        eprintln!("[Lens UI] The {label} page answers again; {} window(s) of its engine come back.", pages.len());
+    }
+    for page in &pages {
+        page_back(page);
+    }
 }
 
 /// After its reload budget ran out, the page is tried once more when the budget is back, so a
@@ -683,6 +759,9 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
             let mut token = 0i64;
             if core.add_ProcessFailed(&handler, &mut token).is_ok() {
                 WATCHED.with(|w| w.borrow_mut().insert(label.clone(), addr));
+                if top != 0 {
+                    tops().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone(), top);
+                }
                 watched_labels().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
                 eprintln!("[Lens UI] Watching the {label} page's renderer (attempt {attempt}, controller {addr:#x}).");
             } else {
@@ -819,6 +898,33 @@ mod tests {
         assert!(hung_pages().lock().unwrap().contains("dock-77_7"), "the other engine's pages keep waiting");
         page_back("dock-77_7");
         assert!(!std::ptr::eq(end_history(Engine::Desktop), end_history(Engine::Rest)));
+    }
+
+    #[test]
+    fn a_quiet_engine_steps_aside_and_comes_back_when_it_answers() {
+        let mut tops = HashMap::new();
+        for (label, top) in [("dock", 11), ("dock-1920_0", 12), ("topbar", 13), ("settings", 14), ("wallpaper", 15), ("desktopfolder", 0)] {
+            tops.insert(label.to_string(), top);
+        }
+        let desktop = to_suspect(Engine::Desktop, true, &tops, |l| l == "topbar");
+        assert_eq!(desktop, vec![("dock".to_string(), 11), ("dock-1920_0".to_string(), 12)], "not a window that is already down, nor one with no window");
+        let rest = to_suspect(Engine::Rest, true, &tops, |_| false);
+        assert_eq!(rest, vec![("settings".to_string(), 14)], "only that engine; Backdrop has its own guard");
+        let one = to_suspect(Engine::Desktop, false, &tops, |_| false);
+        assert_eq!(one.len(), 4, "one engine for every page: every window goes ({one:?})");
+        // A page whose renderer exited is reloading: a heartbeat from its engine must not show its
+        // window before the page reports ready.
+        hung_pages().lock().unwrap().insert("palette-exit-test".into());
+        let _ = on_failure("palette-exit-test", 1, true);
+        assert!(!hung_pages().lock().unwrap().contains("palette-exit-test"));
+        let src = include_str!("renderer.rs").replace("\r\n", "\n");
+        let answers = &src[src.find("pub(crate) fn engine_answers(").unwrap()..];
+        let answers = &answers[..answers.find("\n}\n").unwrap()];
+        assert!(answers.contains("take_hung(engine)") && answers.contains("page_back(page)"));
+        let suspect = &src[src.find("pub(crate) fn suspect(").unwrap()..];
+        assert!(suspect[..suspect.find("\n}\n").unwrap()].contains("if !shared()"), "pages with their own renderers say nothing about each other");
+        let register = &src[src.find("fn register<W: HostsWebview>(webview: &W").unwrap()..];
+        assert!(register.contains("tops().lock()"), "every watched page's window is known before it freezes");
     }
 
     #[test]

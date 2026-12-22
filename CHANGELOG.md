@@ -20,10 +20,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
   pages down, each dead window steps out of the way at once and comes back when its page does,
   including the Docks on your other screens, which used to sit there showing an error page.
-- **Lens recovers from a frozen engine by itself.** If one of Lens's engines freezes
-  instead of crashing, Lens ends it and loads its pages fresh, instead of reloading into it for
-  hours. If the Dock and Top Bar still don't come back, Lens restarts itself after a couple of
-  minutes, at most once in half an hour.
+- **Lens recovers from a frozen engine by itself.** If the engine behind the Dock and Top Bar
+  freezes instead of crashing, its windows get out of your way within seconds. Lens ends a frozen
+  engine and loads its pages fresh, instead of reloading into it for hours. If the Dock and Top Bar
+  still don't come back, Lens restarts itself after a couple of minutes, at most once in half an
+  hour.
 - **Lens waits for memory after a crash.** With under 1 GB left, it waits up to 3 minutes before
   opening again, instead of crashing again at once.
 

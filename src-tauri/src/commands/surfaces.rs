@@ -962,7 +962,7 @@ fn redeliver_settings_ask(app: &AppHandle) {
 /// window whose page stops sending it is reloaded (docs/FAILSAFE.md §1, `app::loadguard`).
 #[tauri::command]
 pub(crate) fn surface_alive_cmd(label: String) {
-    crate::app::loadguard::beat(&label);
+    crate::app::loadguard::heard(&label);
 }
 
 // Async: the Dock asks every few seconds, and the answer needs no main thread (FastWin).
