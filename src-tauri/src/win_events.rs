@@ -105,7 +105,10 @@ fn run_style_worker(rx: Receiver<isize>) {
             // A window that opened under the Top Bar moves just below it (0.7.3 clean-PC check).
             if take_fresh(key) {
                 crate::failsafe::guard::ffi_guard("events.keep_clear", (), || {
-                    crate::app::open_place::keep_new_window_clear(key)
+                    // A game opens on the screen it was opened from; anything else just clears the bar.
+                    if !crate::app::launch_screen::on_new_window(key) {
+                        crate::app::open_place::keep_new_window_clear(key)
+                    }
                 });
             }
         }
