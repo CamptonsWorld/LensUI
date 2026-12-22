@@ -10,6 +10,7 @@
 //! main Dock; they are filed here by window label (see `commands::dock`).
 
 use crate::app::fastwin::FastWin as _;
+use crate::app::page_share::LensEngine as _;
 use crate::*;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -208,7 +209,7 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
                 return;
             };
             wc.label = label.clone();
-            match tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()) {
+            match tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.lens_engine(&wc.label).build()) {
                 Ok(win) => {
                     // Built on the main monitor and moved to one with other scaling, Windows
                     // rescales it on the way: place it once more (B-62).
