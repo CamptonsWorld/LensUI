@@ -208,7 +208,7 @@ history, Shelf captures or AI memory.
 | Read your browser tabs, pages and transcripts | Ask first | Allowed |
 | Open pages and search in Lens Browser | Ask first | Ask first |
 | Delete or clear things (to the Bin) | Ask first, and always asks | Ask first, and always asks |
-| Pay with a saved method | **Blocked**; can be set to Ask first, never Allowed; always hold to confirm | Blocked |
+| Pay with a saved method | **Blocked**; can be set to Ask first, never Allowed; always needs its own button | Blocked |
 | Send messages in your name | Ask first, and always asks | Ask first, and always asks |
 | Delete permanently, use passwords or card numbers | Blocked (can't be changed) | Blocked |
 
@@ -246,7 +246,7 @@ screenshot. From top to bottom:
 6. **"This task can"** list: the capabilities this request uses come first, with Ask-first items marked.
 7. **Typed variants**, one shell:
    - `delete`: Includes / Keeping / Account / Recovery grid, plus "Review all N";
-   - `payment`: big monospace amount, masked method, red warning, always hold;
+   - `payment`: big monospace amount, masked method, red warning, always its own button;
    - `send`: "TO Name · App" and the exact message, plus "Don't send";
    - `element`: the site's form with the target outlined, "I'll click this · captured 3s ago", "Show tab ↗";
    - `look`: before/after;
@@ -255,11 +255,12 @@ screenshot. From top to bottom:
    Key chips: ⏎ on the primary, ⇧⏎ on deny.
 8. **Buttons:**
    - Deny;
-   - the primary verb, using hold-to-confirm for confirm-risk or irreversible items (`holdPref`: confirm/always/never);
-   - a keyboard chip, Enter or HOLD;
+   - the primary verb: one press. Paid, irreversible or confirm-risk items (except sends and deletes that can be undone) need the button itself (`needsButton`), so Enter elsewhere on the card does nothing. Presses in the card's first 0.4 s (`ARM_MS`) are ignored;
+   - a keyboard chip, Enter, while the card has the keyboard;
    - "Allow for this session".
 
-Esc denies. Reduced motion turns off the entrance animation and the pill pulse.
+The card slides into the bottom-right corner of the display you are on and never takes the keyboard by
+itself; the approval hotkey opens it with the keyboard ([plan](plans/notifications.md)). Esc denies. Reduced motion turns off the entrance animation and the pill pulse.
 
 Pending pill: `src/approval/PendingPill.tsx` ("Approve 1 action").
 
@@ -269,8 +270,8 @@ Pending pill: `src/approval/PendingPill.tsx` ("Approve 1 action").
 
 ```json
 { "label": "approval", "url": "index.html?surface=approval", "title": "Lens: Needs your OK",
-  "width": 520, "height": 720, "resizable": false, "decorations": false, "transparent": true,
-  "alwaysOnTop": true, "skipTaskbar": true, "visible": false, "center": true, "focus": true }
+  "width": 462, "height": 800, "resizable": false, "decorations": false, "transparent": true, "shadow": false,
+  "alwaysOnTop": true, "skipTaskbar": true, "visible": false, "focus": false }
 ```
 
 Add `"approval"` to the `windows` list in `src-tauri/capabilities/default.json`.
@@ -323,7 +324,7 @@ const pv = (await previewFor(proposal.tool, proposal.args, "internal")) ?? fallb
 
 ### 5. Voice HUD (feature/voice)
 
-Use `<ApprovalCard compact holdPref="never" …>` and map a spoken "yes / confirm" to `onApprove` and
+Use `<ApprovalCard compact …>` and map a spoken "yes / confirm" to `onApprove` and
 "no / cancel" to `onDeny`. Confirm-risk items still need a spoken confirmation; never auto-approve.
 
 ### 6. Browser element capture (browser agent)

@@ -152,7 +152,7 @@ const previews: Record<string, { pv: ApprovalPreview; origin?: ApprovalRequest["
     site: "booking.example",
   },
   compact: { pv: { ...look, details: look.details.slice(0, 2) }, compact: true, origin: "voice", source: "Voice" },
-  hold: { pv: { ...look, risk: "confirm", holdToConfirm: true, question: "Hide the Windows taskbar?", kind: "settings", look: undefined, details: [{ label: "Hide Windows taskbar", value: "off → on" }], reason: "Claude Desktop wants to hide the Windows taskbar while Lens runs.", capabilities: ["change_settings"], taskList: tasks(["change_settings"]) }, initial: { phase: "holding", progress: 0.62 } },
+  risky: { pv: { ...look, risk: "confirm", holdToConfirm: true, question: "Hide the Windows taskbar?", kind: "settings", look: undefined, details: [{ label: "Hide Windows taskbar", value: "off → on" }], reason: "Claude Desktop wants to hide the Windows taskbar while Lens runs.", capabilities: ["change_settings"], taskList: tasks(["change_settings"]) } },
   done: { pv: look, initial: { phase: "done", message: "Applied 3 changes. Undo id: undo-4.", collapsed: true } },
   blocked: { pv: { ...look, risk: "blocked", question: "Turn on AI access for every app?", reason: "An AI app tried to change its own permissions.", kind: "settings", look: undefined, details: [{ label: "MCP server", value: "Lens never lets an AI change this" }], capabilities: ["destructive"], taskList: tasks([], []) } },
 };
@@ -295,7 +295,7 @@ previews["dinner-voice"] = {
 
 const PANELS: [string, string, string][] = [
   ["delete", "Deletions go to the Bin", "Before anything is removed, Lens counts it, sets aside what matters and keeps a 30-day undo."],
-  ["payment", "Every payment waits", "Lens stops at the amount and the saved card, and pays only when you hold to confirm."],
+  ["payment", "Every payment waits", "Lens stops at the amount and the saved card, and pays only when you press Pay."],
   ["send", "Nothing sent in your name", "You see the exact words and who gets them before anything is sent."],
   ["click", "Shows you where it'll click", "The form, the button it will press and what it agrees to, captured seconds ago."],
 ];
@@ -374,7 +374,7 @@ if (scene === "plan" || scene === "plan-mixed") {
       {line("560px", "You can also press Win+Space and type a setting's name to change it from anywhere.")}
       {line("620px", "Opened in Claude with your question typed. Press Enter there to send it.")}
       {line("600px", "When Claude answers, its steps show up here and anything that changes your desktop waits for your OK.")}
-      <main className="ap-window" style={{ position: "absolute", left: 0, top: 0, width: 520, minHeight: 0 }}>{cardFor("settings", { tasksOpen: false })}</main>
+      <main className="ap-window" style={{ position: "absolute", right: 0, bottom: 0, width: 462, height: 480 }}>{cardFor("settings", { tasksOpen: false })}</main>
     </div>
   );
 } else if (scene === "pill") {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { hideSurface } from "../failsafe/calls";
+import { hideSurface, quiet } from "../failsafe/calls";
 import { magicOpenFor } from "../magic/contract";
 import { emit, listen } from "@tauri-apps/api/event";
 import { Bell, Calendar, Music, Timer, Monitor, Sparkles, RotateCw, X } from "lucide-react";
@@ -8,6 +8,7 @@ import { useLensState } from "../hooks/useLensState";
 import { useCalendarAlarms } from "../hooks/useCalendarAlarms";
 import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
+import { useNoticeArea } from "./noticeWindow";
 import { dndBlocks, keepWindowFor } from "./surfaceRules";
 import type { DndStatus } from "../types/generated";
 
@@ -38,25 +39,34 @@ function runAction(id: string) {
 export const TOAST_MS = 5500;
 export const QUESTION_MS = 20000;
 
-
-
 function CategoryIcon({ category }: { category: string }) {
   switch (category) {
     case "calendar":
-      return <Calendar size={16} strokeWidth={2.3} color="#FBBF24" />;
+      return <Calendar size={16} strokeWidth={2.3} />;
     case "timer":
-      return <Timer size={16} strokeWidth={2.3} color="#34D399" />;
+      return <Timer size={16} strokeWidth={2.3} />;
     case "windows":
-      return <Monitor size={16} strokeWidth={2.3} color="#60A5FA" />;
+      return <Monitor size={16} strokeWidth={2.3} />;
     case "theme":
-      return <Sparkles size={16} strokeWidth={2.3} color="#A78BFA" />;
+      return <Sparkles size={16} strokeWidth={2.3} />;
     case "update":
-      return <RotateCw size={16} strokeWidth={2.3} color="#34D399" />;
+      return <RotateCw size={16} strokeWidth={2.3} />;
     case "music":
-      return <Music size={16} strokeWidth={2.3} color="#1DB954" />;
+      return <Music size={16} strokeWidth={2.3} />;
     default:
-      return <Bell size={16} strokeWidth={2.3} color="#38BDF8" />;
+      return <Bell size={16} strokeWidth={2.3} />;
   }
+}
+
+/** Once the pointer leaves, a toast stays at least this long. */
+const AFTER_HOVER_MS = 1500;
+/** At most this many at once; an older one makes room. */
+const MOST = 4;
+
+interface Clock {
+  left: number;
+  since: number;
+  timer: number | null;
 }
 
 export const NotificationOverlaySurface: React.FC = () => {
@@ -64,29 +74,57 @@ export const NotificationOverlaySurface: React.FC = () => {
   useCalendarAlarms();
   useLensState();
   const [items, setItems] = useState<LensNotification[]>([]);
-  const hoveredRef = useRef<Set<string>>(new Set());
+  const root = useRef<HTMLDivElement>(null);
+  useNoticeArea("notifications", root, ".nt-slot");
   // What is on screen right now, for timers that fire later.
   const shownRef = useRef<LensNotification[]>([]);
+  // One clock per toast. The pointer on any of them stops them all, so none leaves (and moves the
+  // others) while you read or reach for a button.
+  const clocks = useRef(new Map<string, Clock>());
+  const held = useRef(false);
 
-  const dismiss = (id: string) => {
-    // A toast removed under the pointer (a click, its close button) never gets a mouseleave:
-    // forget the hover here, or its "still hovered?" check keeps ticking for good.
-    hoveredRef.current.delete(id);
-    setItems((prev) => {
-      const next = prev.filter((x) => x.id !== id);
-      shownRef.current = next;
-      if (next.length === 0) {
-        // The last toast glides out first (exit duration), then the window is hidden, unless a
-        // new toast arrived meanwhile (hiding then took the new one off screen with it).
-        window.setTimeout(() => {
-          if (shownRef.current.length === 0) void hideSurface("notifications");
-        }, duration("exit") + 80);
+  const show = (next: LensNotification[]) => {
+    for (const [id, c] of clocks.current) {
+      if (next.some((n) => n.id === id)) continue;
+      if (c.timer !== null) window.clearTimeout(c.timer);
+      clocks.current.delete(id);
+    }
+    shownRef.current = next;
+    setItems(next);
+    if (next.length) return;
+    held.current = false;
+    // The last toast glides out first, then the window is hidden, unless a new toast arrived
+    // meanwhile (hiding then took the new one off screen with it).
+    window.setTimeout(() => {
+      if (!keepWindowFor(shownRef.current.length)) void hideSurface("notifications");
+    }, duration("close") + 40);
+  };
+  const dismiss = (id: string) => show(shownRef.current.filter((x) => x.id !== id));
+
+  const run = (id: string, c: Clock) => {
+    c.since = Date.now();
+    c.timer = window.setTimeout(() => dismiss(id), c.left);
+  };
+  const hold = (on: boolean) => {
+    if (held.current === on) return;
+    held.current = on;
+    for (const [id, c] of clocks.current) {
+      if (on) {
+        if (c.timer !== null) window.clearTimeout(c.timer);
+        c.timer = null;
+        c.left = Math.max(AFTER_HOVER_MS, c.left - (Date.now() - c.since));
+      } else {
+        run(id, c);
       }
-      return next;
-    });
+    }
   };
 
   useEffect(() => {
+    // The window lets clicks through outside its toasts, so the page may not hear the pointer
+    // leave: Lens Core says so (app/notices.rs).
+    const pointer = listen<boolean>("lens://notice-pointer", (e) => {
+      if (e.payload === false) hold(false);
+    });
     const unlisten = listen<{
       id: string;
       title: string;
@@ -115,49 +153,34 @@ export const NotificationOverlaySurface: React.FC = () => {
         timeStr: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         actions: Array.isArray(e.payload.actions) ? e.payload.actions.slice(0, 2) : undefined,
       };
-
-      setItems((prev) => {
-        // A toast pushed out under the pointer gets no mouseleave: forget its hover, or its
-        // "still hovered?" check ticks for good.
-        for (const old of prev.slice(0, -3)) hoveredRef.current.delete(old.id);
-        const next = [...prev.slice(-3), n];
-        shownRef.current = next;
-        return next;
-      });
-
-      window.setTimeout(() => {
-        if (!hoveredRef.current.has(n.id)) {
-          dismiss(n.id);
-        } else {
-          const check = window.setInterval(() => {
-            if (!hoveredRef.current.has(n.id)) {
-              window.clearInterval(check);
-              dismiss(n.id);
-            }
-          }, 800);
-        }
-      }, n.actions?.length ? QUESTION_MS : TOAST_MS);
+      const old = clocks.current.get(n.id);
+      if (old?.timer != null) window.clearTimeout(old.timer);
+      const clock: Clock = { left: n.actions?.length ? QUESTION_MS : TOAST_MS, since: Date.now(), timer: null };
+      clocks.current.set(n.id, clock);
+      show([...shownRef.current.filter((x) => x.id !== n.id).slice(1 - MOST), n]);
+      if (!held.current) run(n.id, clock);
     });
 
     return () => {
-      unlisten.then((fn) => fn());
+      pointer.then((fn) => fn()).catch(quiet);
+      unlisten.then((fn) => fn()).catch(quiet);
     };
   }, []);
 
   return (
+    <div ref={root} className="nt-window" onMouseLeave={() => hold(false)}>
     <PresenceList
       className="nt-stack"
       itemClassName="nt-slot"
       items={items}
       getKey={(n) => n.id}
-      enter={{ x: 26, scale: 0.97, opacity: 0 }}
+      enter={{ x: 26, scale: 0.98, opacity: 0 }}
       exit={{ x: 18, scale: 0.98, opacity: 0 }}
     >
       {(n) => (
         <div
           className="nt-toast"
-          onMouseEnter={() => hoveredRef.current.add(n.id)}
-          onMouseLeave={() => hoveredRef.current.delete(n.id)}
+          onMouseEnter={() => hold(true)}
           onContextMenu={(e) => {
             // Right-click a notification: the magic window, with this notification as its target.
             e.preventDefault();
@@ -201,7 +224,7 @@ export const NotificationOverlaySurface: React.FC = () => {
                 dismiss(n.id);
               }}
             >
-              <X size={13} strokeWidth={2.4} />
+              <X size={14} strokeWidth={2.4} />
             </button>
           </div>
           <div className="nt-title">{n.title}</div>
@@ -213,7 +236,7 @@ export const NotificationOverlaySurface: React.FC = () => {
                   key={a.id}
                   type="button"
                   data-weight={i === 0 ? "heavy" : "medium"}
-                  className={`nt-action ${i === 0 ? "is-primary" : ""}`}
+                  className={`nt-action lens-raised${i === 0 ? " is-primary" : ""}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     runAction(a.id);
@@ -228,5 +251,6 @@ export const NotificationOverlaySurface: React.FC = () => {
         </div>
       )}
     </PresenceList>
+    </div>
   );
 };

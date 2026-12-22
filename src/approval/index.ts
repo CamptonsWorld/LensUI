@@ -1,4 +1,4 @@
-export { ApprovalCard, HoldButton } from "./ApprovalCard";
+export { ApprovalCard } from "./ApprovalCard";
 export { PendingPill } from "./PendingPill";
 export { ApprovalSurface } from "./ApprovalSurface";
 export { NoSourceBadge, NoAccessNote } from "./NoSourceBadge";

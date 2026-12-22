@@ -74,7 +74,9 @@ The full rule order, domain risk levels and red-team results are in [`docs/AGENT
 
 ## 5. What always stops on a "Needs your OK" card
 
-Send (with hold-to-confirm), submit, delete, download, launch an installer, change a setting the person didn't start, act on a signed-in site without a live grant, and any step from an unknown MCP client that writes.
+Send, pay (when the person set payments to Ask first), submit, delete, download, launch an installer, change a setting the person didn't start, act on a signed-in site without a live grant, and any step from an unknown MCP client that writes.
+
+Approving is one press. A card ignores presses in its first 0.4 seconds, and a payment or permanent step needs its own button: Enter elsewhere on the card does nothing. So do other risky steps, except sends and deletes that can be undone.
 
 Approval covers **one exact step**. Lens issues a one-time step token bound to a digest of the step id, action kind, target and arguments; it expires after 10 minutes and burns on use. A step that changed after approval is asked again. A yes/no flag from a UI is never accepted as approval.
 

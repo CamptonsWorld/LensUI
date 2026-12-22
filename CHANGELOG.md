@@ -15,6 +15,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A frozen page no longer takes the Dock with it.** The Dock, Top Bar and desktop tab now have an
   engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or
   crashes, your Dock keeps working. It uses more memory than one engine for everything.
+- **Approve with one press.** "Needs your OK" no longer asks you to hold a button, payments included.
+  A press in the card's first moment is ignored, so a card that appears under your pointer can't be
+  approved by accident.
+- **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
+  on and leaves your keyboard where it was.
 
 ### Fixed
 - **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
@@ -27,6 +32,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   hour.
 - **Lens waits for memory after a crash.** With under 1 GB left, it waits up to 3 minutes before
   opening again, instead of crashing again at once.
+- Notifications no longer show a faint box behind them, and the empty space around them lets your
+  clicks through.
+- Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps
+  them all on screen.
 
 ## [0.7.5] - 2026-12-22
 

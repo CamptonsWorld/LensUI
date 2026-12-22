@@ -1,6 +1,5 @@
 //! Notification Center commands.
 
-use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
@@ -19,24 +18,7 @@ pub(crate) fn push_notification_cmd(
     if !win_notifications::should_show_popup(&category) {
         return;
     }
-    if let Some(win) = app.get_webview_window("notifications") {
-        #[cfg(windows)]
-        {
-            if let Ok(raw) = win.fast_hwnd() {
-                use windows::Win32::Foundation::HWND;
-                use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
-                unsafe {
-                    let _ = ShowWindow(HWND(raw.0 as *mut _), SW_SHOWNOACTIVATE);
-                }
-            } else {
-                let _ = win.show();
-            }
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = win.show();
-        }
-    }
+    crate::app::notices::show_toasts(&app);
     let _ = app.emit(
         "lens://notification",
         serde_json::json!({

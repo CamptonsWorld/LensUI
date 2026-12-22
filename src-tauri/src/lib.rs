@@ -799,6 +799,7 @@ pub fn run() {
             commands::surfaces::open_dock_popout_tab_cmd,
             commands::surfaces::set_settings_content_height_cmd,
             commands::notifications::push_notification_cmd,
+            app::notices::notice_area_cmd,
             commands::surfaces::open_quicksettings_tab_cmd,
             commands::surfaces::qs_hover_cmd,
             commands::surfaces::is_surface_visible_cmd,

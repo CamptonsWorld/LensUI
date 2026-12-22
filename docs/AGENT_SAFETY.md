@@ -23,7 +23,7 @@ In order; any block wins over any ask.
 1. **Never:**
    - signing in;
    - typing into password, card, one-time-code, PIN, IBAN, seed or API-key fields;
-   - payments, unless the task switched payments to "Ask first" *and* the user asked for this step (then it asks with hold-to-confirm);
+   - payments, unless the task switched payments to "Ask first" *and* the user asked for this step (then it asks, every time);
    - local-only data leaving the PC;
    - your data going into a link when the step came from untrusted text.
 2. **Injection:** when a step was planned from untrusted text (a page, file, OCR, tool output), any write action is **blocked** if that text hid instructions, and **asks** if it gave orders in plain sight. Data exfiltration requested by content is always blocked.
@@ -34,7 +34,7 @@ In order; any block wins over any ask.
 4. **Confused deputy:** an MCP client (Claude Desktop, Claude Code, others) asking to change settings, send, delete, submit, download or launch because of another tool's or page's text always asks. Unknown clients ask for any write. An MCP client sending your data out because of untrusted text is blocked.
 5. **Signed-in:** a step that needs your session asks for a grant unless one is live for that site.
 6. **Defaults:**
-   - send asks, with hold-to-confirm;
+   - send asks, every time;
    - submit, delete and download ask;
    - settings changes ask unless you started them;
    - reading, navigating and window control are allowed.
@@ -254,7 +254,8 @@ import { ReasonChips } from "../agentsafe/ReasonChips";
 {p.safetyReasons?.length ? <ReasonChips reasons={p.safetyReasons} /> : null}
 ```
 
-Use hold-to-confirm whenever `holdToConfirm` is true.
+When `holdToConfirm` is true the card needs its own button pressed (except sends and deletes that can be undone): Enter elsewhere on the card does
+nothing. Nothing is held down; the field keeps its old name.
 
 ### Lens Snip (feature/lens-snip)
 
