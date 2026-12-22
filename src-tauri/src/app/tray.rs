@@ -35,6 +35,8 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         MenuItem::with_id(app, "check_updates", "Check for updates…", true, None::<&str>)?;
     let report_problem =
         MenuItem::with_id(app, "report_problem", "Report a problem…", true, None::<&str>)?;
+    // Native, so it works when every Lens page is down (docs/FAILSAFE.md §14).
+    let restart_item = MenuItem::with_id(app, "restart_lens", "Restart Lens", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit Lens", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
@@ -47,6 +49,7 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &check_updates,
             &report_problem,
             &open_tester,
+            &restart_item,
             &quit_item,
         ],
     )?;
@@ -54,7 +57,7 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(feature = "admin")]
     {
         let mission = MenuItem::with_id(app, crate::mission::TRAY_ID, crate::mission::TRAY_LABEL, true, None::<&str>)?;
-        menu.insert(&mission, 8)?;
+        menu.insert(&mission, 9)?;
     }
 
     // No bundled icon (or a tray failure) must never take the whole shell down.
@@ -83,6 +86,8 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "report_problem" => open_settings_at(app, "about#report", None),
             #[cfg(feature = "admin")]
             crate::mission::TRAY_ID => crate::mission::open(app),
+            // A fresh Lens, the safe way: this one quits and puts everything back first.
+            "restart_lens" => crate::app::fresh_start::restart_by_hand(app),
             "quit" => {
                 // Off the main thread: putting things back takes seconds.
                 crate::commands::power::quit_in_background(app);

@@ -803,7 +803,14 @@ pub(crate) fn tick(
         // for, so a style rewritten behind its back (a show after a hide) stayed wrong until the
         // pointer next crossed the pill: a shown Dock could ignore clicks, or a hidden one take
         // them (B-18, B-146).
-        let ignore = !menu_open && (!vis || !over_pill);
+        // A Dock whose page is down (its renderer failed, app/renderer.rs) is off screen and must
+        // take no clicks either, whatever its last report said: a menu that was open when it died
+        // made the whole window, most of its screen, take every click.
+        let page_down = crate::app::renderer::is_down(&label);
+        if page_down && menu_open {
+            set_menu_open(&label, false);
+        }
+        let ignore = page_down || (!menu_open && (!vis || !over_pill));
         crate::app::place::set_click_through(&win, ignore);
     }
 }

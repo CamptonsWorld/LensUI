@@ -338,6 +338,7 @@ pub fn run() {
             if matches!(e, tauri::WindowEvent::Destroyed) {
                 crate::app::fastwin::forget(w.label());
                 crate::app::setup::page_closed(w.label());
+                crate::app::renderer::forget(w.label());
             }
         })
         // One renderer watchdog for every webview, including windows created later (B-31).

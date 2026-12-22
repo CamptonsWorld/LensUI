@@ -216,8 +216,10 @@ pub(crate) fn tick(backdrop_on: bool) -> bool {
 
 /// Commit the PC has left (MB): what a new allocation can still get, the limit Lens hit when it
 /// aborted. None when Windows does not say.
+/// Commit (memory Windows can still hand out, RAM plus page file) left, in MB. `None` when it
+/// can't be read. Read by the renderer watchdog, the load guard and the guardian too.
 #[cfg(windows)]
-fn commit_free_mb() -> Option<u64> {
+pub(crate) fn commit_free_mb() -> Option<u64> {
     #[repr(C)]
     struct MemoryStatusEx {
         length: u32,
@@ -252,7 +254,7 @@ fn commit_free_mb() -> Option<u64> {
 }
 
 #[cfg(not(windows))]
-fn commit_free_mb() -> Option<u64> {
+pub(crate) fn commit_free_mb() -> Option<u64> {
     None
 }
 

@@ -129,6 +129,19 @@ mod win {
     }
 }
 
+/// Cloaks (true) or uncloaks one of Lens's own top-level windows through the compositor: no
+/// message goes to the window, so this is safe from any thread, in any handler. True when the
+/// compositor took it. Used here and by the renderer watchdog (app/renderer.rs).
+#[cfg(windows)]
+pub(crate) fn set_cloak(hwnd: isize, on: bool) -> bool {
+    win::set_cloak(hwnd, on)
+}
+
+#[cfg(not(windows))]
+pub(crate) fn set_cloak(_hwnd: isize, _on: bool) -> bool {
+    false
+}
+
 /// Starts the sentinel once (after the main-thread watch).
 pub(crate) fn start(app: &tauri::AppHandle) {
     if STARTED.swap(true, Ordering::SeqCst) {
@@ -153,7 +166,11 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                     }
                     Step::Uncloak => {
                         for h in cloaked_windows.drain(..) {
-                            win::set_cloak(h, false);
+                            // A window whose page is down stays out of the way until the page is
+                            // back (app/renderer.rs): the main thread answering doesn't bring it back.
+                            if !crate::app::renderer::is_down_window(h) {
+                                win::set_cloak(h, false);
+                            }
                         }
                         CLOAKED.store(false, Ordering::SeqCst);
                         eprintln!("[Lens UI] The main thread answers again; Lens's windows are back.");
