@@ -1,5 +1,5 @@
 // Settings › Lens Magic › "Lens at work": Full / Subtle / Off, the locked "always show when an
-// outside app is in control" rule, captions, and the "Pause Lens" hotkey.
+// outside app is in control" rule, captions, and the "Pause agents" hotkey.
 import { useEffect, useState } from "react";
 import { getConfig, setConfig, status } from "./api";
 import { hotkeyProblem } from "./model";
@@ -87,14 +87,14 @@ export function PresenceCard({ initial, hotkeyOk: initialOk }: PresenceCardProps
       </div>
       <div className="pr-row">
         <div className="pr-row-text">
-          <span className="pr-row-title">Pause Lens</span>
+          <span className="pr-row-title">Pause agents</span>
           <span className={`pr-note${problem || !hotkeyOk ? " is-bad" : ""}`}>
-            {problem ?? (hotkeyOk ? "Stops whatever Lens or Claude is doing. Esc or clicking the orb works too." : "Another app holds this shortcut — pick a different one.")}
+            {problem ?? (hotkeyOk ? "Press to pause agents, and again to resume. Esc stops what's running now." : "Another app holds this shortcut. Pick a different one.")}
           </span>
         </div>
         <input
           className={`pr-hotkey${problem ? " is-bad" : ""}`}
-          aria-label="Pause Lens shortcut"
+          aria-label="Pause agents shortcut"
           value={hotkey}
           spellCheck={false}
           onChange={(e) => setHotkey(e.target.value)}

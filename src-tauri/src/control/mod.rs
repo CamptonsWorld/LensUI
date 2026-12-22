@@ -21,6 +21,7 @@ pub mod grants;
 pub mod lens;
 pub mod safety;
 pub mod tools;
+pub mod undo;
 
 pub use crate::ai::tools::Risk;
 use serde::{Deserialize, Serialize};
@@ -144,3 +145,5 @@ impl Capability {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod undo_tests;

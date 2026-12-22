@@ -550,6 +550,10 @@ pub fn tool_for_action(action: &str) -> Option<(&'static str, &'static [&'static
 /// Runs a validated tool call. The app implements this with Lens's own command layer.
 pub trait ToolHost: Send + Sync {
     fn run(&self, tool: &str, args: &Value) -> Result<String, String>;
+    /// [`ToolHost::run`], with the id that takes the step back when there is one.
+    fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
+        self.run(tool, args).map(|m| (m, None))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -609,12 +613,19 @@ pub mod lens {
     ];
 
     impl ToolHost for LensToolHost {
+        fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
+            if crate::control::tools::is_control_tool(tool) {
+                return crate::control::lens::run_internal(&self.app, "internal", tool, args).map(|o| (o.text, o.undo_id));
+            }
+            crate::control::lens::run_undoable(&self.app, tool, args, || self.run(tool, args))
+        }
+
         fn run(&self, tool: &str, args: &Value) -> Result<String, String> {
             let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("").to_string();
             let n = |k: &str| args.get(k).and_then(Value::as_i64);
             let b = |k: &str| args.get(k).and_then(Value::as_bool);
             if crate::control::tools::is_control_tool(tool) {
-                return crate::control::lens::run_internal(&self.app, "internal", tool, args);
+                return crate::control::lens::run_internal(&self.app, "internal", tool, args).map(|o| o.text);
             }
             // "Lens at work": show the step (as this thread's actor) before doing it; refuse after Stop.
             crate::presence::before_tool(&self.app, tool, args, &super::describe(tool, args))?;

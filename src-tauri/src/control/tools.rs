@@ -237,6 +237,28 @@ pub trait Desktop: Stores {
     fn window_workspace(&self, hwnd: i64) -> Option<usize>;
     fn is_pinned(&self, hwnd: i64) -> bool;
     fn window_do(&self, hwnd: i64, action: &WinAction) -> Result<String, String>;
+    /// The process behind a window, to tell it from a later window with the same handle.
+    fn window_owner(&self, _hwnd: i64) -> Option<super::undo::Owner> {
+        None
+    }
+    /// The workspace on screen (0-based), when workspaces are on.
+    fn active_workspace(&self) -> Option<usize> {
+        None
+    }
+    fn show_workspace(&self, _index: usize) -> Result<(), String> {
+        Err("Workspaces need the Lens app.".into())
+    }
+    /// The automatic tiling layout, when automatic tiling is on.
+    fn tile_layout(&self) -> Option<String> {
+        None
+    }
+    fn set_tile_layout(&self, _layout: &str) -> Result<(), String> {
+        Err("Tiling needs the Lens app.".into())
+    }
+    /// Takes back a change another part of Lens keeps the undo for.
+    fn undo_foreign(&self, _what: &super::undo::Foreign) -> Result<String, String> {
+        Err("Lens can't undo that.".into())
+    }
     fn shelf(&self, action: &ShelfAction) -> Result<Value, String>;
     fn app(&self, launch: bool, name: &str) -> Result<String, String>;
     fn snapshots_dir(&self) -> PathBuf;
@@ -895,10 +917,7 @@ pub fn assess(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> Re
             Ok(plan_assessment(engine, d, &plan, client, format!("Restore the look \"{}\"?", snap.name), "Restore"))
         }
         Call::Undo(id) => {
-            let rec = engine.undo_target(id.as_deref()).ok_or("There's nothing to undo.")?;
-            if rec.undone {
-                return Err("That change was already undone.".into());
-            }
+            let rec = undo_target(engine, client, id.as_deref())?;
             Ok(Assessment {
                 site: None,
                 capabilities: rec.capabilities.clone(),
@@ -1066,22 +1085,16 @@ fn studio_settings(engine: &Engine, changes: &Map<String, Value>) -> Result<Vec<
     Ok(out)
 }
 
-/// The action that undoes `action` on `w`, if there is one.
-fn inverse(d: &dyn Desktop, w: &WinInfo, action: &WinAction) -> Option<WinAction> {
-    let rect = || d.window_rect(w.hwnd).map(|[x, y, ww, h]| WinAction::Move { x, y, w: ww, h });
-    match action {
-        WinAction::Minimize | WinAction::Maximize if !w.minimized && !w.maximized => Some(WinAction::Restore),
-        WinAction::Minimize if w.maximized => Some(WinAction::Maximize),
-        WinAction::Maximize if w.minimized => Some(WinAction::Minimize),
-        WinAction::Restore if w.maximized => Some(WinAction::Maximize),
-        WinAction::Restore if w.minimized => Some(WinAction::Minimize),
-        WinAction::Pin(p) if d.is_pinned(w.hwnd) != *p => Some(WinAction::Pin(!p)),
-        WinAction::Snap(_) | WinAction::Move { .. } | WinAction::Monitor(_) if !w.minimized && !w.maximized => rect(),
-        WinAction::Snap(_) | WinAction::Move { .. } | WinAction::Monitor(_) if w.maximized => Some(WinAction::Maximize),
-        WinAction::Workspace(_) => d.window_workspace(w.hwnd).map(|i| WinAction::Workspace((i + 1).to_string())),
-        WinAction::Focus => d.windows().into_iter().find(|x| x.focused && x.hwnd != w.hwnd).map(|_| WinAction::Focus),
-        _ => None,
+/// The step `lens_undo` means: the one with this id, or the newest. For an outside app, "the
+/// newest" is its own newest.
+fn undo_target(engine: &Engine, client: &str, id: Option<&str>) -> Result<engine::UndoRecord, String> {
+    let own = client != "you" && !matches!(super::grants::client_kind(client), "internal" | "voice");
+    let rec = if own && id.is_none() { engine.undo_target_of(client) } else { engine.undo_target(id) };
+    let rec = rec.ok_or("There's nothing to undo.")?;
+    if rec.undone {
+        return Err("That change was already undone.".into());
     }
+    Ok(rec)
 }
 
 /// The name the pet chat shows for an app: its known label, or the name it gave Lens.
@@ -1154,37 +1167,37 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
             ok(format!("Restored \"{}\" ({} changes). Undo id: {}.", snap.name, rec.changes.len(), rec.id), None, Some(rec.id))
         }
         Call::Undo(id) => {
-            let rec = engine.undo_target(id.as_deref()).ok_or("There's nothing to undo.")?;
+            let rec = undo_target(engine, client, id.as_deref())?;
             if let Some(w) = &rec.window {
-                if rec.undone {
-                    return Err("That change was already undone.".into());
-                }
                 let back = parse("lens_window_action", &w.action)?;
                 if let Call::Window { hwnd, action } = back {
                     d.window_do(hwnd, &action)?;
                 }
                 engine.mark_undone(&rec.id);
-            } else {
-                engine.undo_settings(d.as_stores(), &rec)?;
+                return ok(format!("Undid \"{}\".", rec.summary), None, None);
             }
-            ok(format!("Undid \"{}\".", rec.summary), None, None)
+            ok(super::undo::undo(engine, d, &rec)?, None, None)
         }
         Call::Window { hwnd, action } => {
             let w = d.windows().into_iter().find(|w| w.hwnd == *hwnd).ok_or("No open window with that id; call lens_windows again.")?;
-            let prev_focus = d.windows().into_iter().find(|x| x.focused).map(|x| x.hwnd);
-            let back = inverse(d, &w, action);
-            let msg = d.window_do(*hwnd, action)?;
-            let undo = back.map(|b| {
-                let target = if matches!(action, WinAction::Focus) { prev_focus.unwrap_or(*hwnd) } else { *hwnd };
-                engine.record_window(
-                    client,
-                    &format!("{} \"{}\"", action.verb(), crate::win_mcp::clean_text(&w.title, 60)),
-                    WindowUndo { hwnd: target, action: b.to_args(target) },
-                    vec![if matches!(action, WinAction::Close) { Capability::CloseApps } else { Capability::ArrangeWindows }],
-                    now,
-                )
-                .id
-            });
+            let what = format!("{} \"{}\"", action.verb(), crate::win_mcp::clean_text(&w.title, 60));
+            let (msg, undo) = match action {
+                WinAction::Close => (d.window_do(*hwnd, action)?, None),
+                // Undoing a switch goes back to the window that was in front.
+                WinAction::Focus => {
+                    let back = d.windows().into_iter().find(|x| x.focused && x.hwnd != *hwnd).map(|x| x.hwnd);
+                    let msg = d.window_do(*hwnd, action)?;
+                    (msg, back.map(|b| engine.record_window(client, &what, WindowUndo { hwnd: b, action: WinAction::Focus.to_args(b) }, vec![Capability::ArrangeWindows], now).id))
+                }
+                _ => {
+                    let watch = super::undo::watch("snap_window").expect("snap_window is watched");
+                    let (msg, _, desk) = super::undo::observe(engine, d, &watch, Some(*hwnd), || d.window_do(*hwnd, action))?;
+                    let rec = (!desk.is_empty()).then(|| {
+                        engine.record(engine::UndoRecord { desk: Some(desk), capabilities: vec![Capability::ArrangeWindows], ..Engine::entry_for(client, &what, now) })
+                    });
+                    (msg, rec.map(|r| r.id))
+                }
+            };
             let text = match &undo {
                 Some(id) => format!("{} Undo id: {}.", msg, id),
                 None => msg,

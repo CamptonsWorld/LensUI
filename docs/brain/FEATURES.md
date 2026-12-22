@@ -89,7 +89,7 @@ Bug ids (B-xx) are in [BUGS.md](BUGS.md). Per-feature design docs remain the sou
 | Lens Command (ask / do), offline intents | Shipped | Ctrl+Alt+Space; first-Enter fix #73 (B-12c open) |
 | AI core: providers, local first, tool runner, secrets vault | Shipped | `ai/` |
 | Bring your own agent: Claude Desktop / Claude Code over MCP, Desktop State API, grants | Shipped | `win_mcp.rs`, `control/` |
-| One approval card, Lens at work (presence), Esc stops anywhere | Shipped | `src/approval`, `presence/` |
+| One approval card, Lens at work (presence), Esc stops anywhere, Pause agents until you resume (0.7.6) | Shipped | `src/approval`, `presence/` |
 | Agent safety: links, hidden text, injection, data leaks; articles that only discuss injection aren't blocked | Shipped (#63, #74) | `agentsafe/` |
 | Shelf and context packs, clipboard history | Shipped | |
 | Magic right-click (desktop, files, text; from dock, Shelf, notifications) | Shipped (#72) | `magic/` |

@@ -302,6 +302,7 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
                     system_extra: extra,
                     living_notes,
                     approval_timeout: APPROVAL_TIMEOUT,
+                    paused: &crate::presence::pause::paused,
                 };
                 ai::run_request(&request_id, &req, &deps)
             }
@@ -345,6 +346,7 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
             system_extra: String::new(),
             living_notes: false,
             approval_timeout: APPROVAL_TIMEOUT,
+            paused: &crate::presence::pause::paused,
         };
         let (done, tools_run) = ai::run_intent(&request_id, &intent, &deps);
         if cfg.usage_log {
@@ -362,6 +364,10 @@ pub(crate) fn ai_cancel(id: String) -> bool {
 
 #[tauri::command]
 pub(crate) fn ai_confirm_tool(call_id: String, approve: bool, token: Option<String>) -> Result<(), String> {
+    // The card stays: it can be allowed once the person resumes agents. Declining always works.
+    if approve && crate::presence::pause::paused() && ai::runtime().approvals.is_agents(&call_id) {
+        return Err(crate::presence::pause::PAUSED_FOR_YOU.into());
+    }
     // An approval carries the one-time token from the proposal; the runner refuses the step if
     // it isn't that step's own (agentsafe::step_token). Declining needs none.
     ai::runtime().approvals.resolve(&call_id, approve, token.as_deref())
@@ -491,6 +497,7 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
             system_extra: String::new(),
             living_notes: false,
             approval_timeout: APPROVAL_TIMEOUT,
+            paused: &crate::presence::pause::paused,
         };
         let (done, tools_run) = ai::run_routine(&request_id, &routine.name, &routine.steps, &deps);
         if cfg.usage_log {

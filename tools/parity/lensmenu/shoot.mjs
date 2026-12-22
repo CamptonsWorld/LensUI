@@ -15,9 +15,11 @@ const { chromium } = await import(process.env.ROBUST_PLAYWRIGHT || "playwright")
 
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const SCENES = [
-  { id: "topbar", surface: "topbar", size: [1280, 44], expect: [".topbar-left > .lob-btn:first-child .lens-cloud"], absent: [".lmg-topbar-btn", ".mdb-topbar-btn"] },
-  { id: "menu", surface: "lensmenu", size: [248, 364], expect: ['.lnm [role="menuitem"]', '.lnm-row:has-text("Ask Lens") .lens-cloud', '.lnm-row:has-text("Shut down…")'] },
-  { id: "menu-armed", surface: "lensmenu", size: [248, 364], click: '.lnm-row:has-text("Restart…")', expect: ['.lnm-row.is-armed:has-text("Click again to restart")'] },
+  { id: "topbar", surface: "topbar", size: [1280, 44], expect: [".topbar-left > .lob-btn:first-child .lob-orb"], absent: [".lmg-topbar-btn", ".mdb-topbar-btn"] },
+  { id: "menu", surface: "lensmenu", size: [248, 395], expect: ['.lnm [role="menuitem"]', '.lnm-row:has-text("Ask Lens") .lens-cloud', '.lnm-row:has-text("Shut down…")'] },
+  { id: "topbar-paused", surface: "topbar", size: [1280, 44], query: "&paused=1", expect: [".lob-btn.is-paused .lob-pause"] },
+  { id: "menu-paused", surface: "lensmenu", size: [248, 395], query: "&paused=1", expect: ['.lnm-row:has-text("Resume agents")'] },
+  { id: "menu-armed", surface: "lensmenu", size: [248, 395], click: '.lnm-row:has-text("Restart…")', expect: ['.lnm-row.is-armed:has-text("Click again to restart")'] },
   // Lens Home, the full-screen Dashboard (docs/plans/lens-home.md). "glass" lays a desktop behind
   // it, blurred the way Windows' acrylic does, to show the frosted look; the others are solid.
   { id: "home", surface: "dashboard", size: [1440, 900], expect: [".lnh-ask", ".lnh-time", '.lnh-widget[data-kind="today"]', ".lnh-app img", '.lens-raised:has-text("Add apps")', ".mdb-close"], absent: [".mdb-lanes"] },
@@ -47,7 +49,7 @@ for (const preset of PRESETS) {
     const pg = await browser.newPage({ viewport: { width: sc.size[0], height: sc.size[1] }, deviceScaleFactor: scale });
     const errors = [];
     pg.on("pageerror", (e) => errors.push(e.message));
-    await pg.goto(`${base}/harness.html?surface=${sc.surface}&preset=${preset}`);
+    await pg.goto(`${base}/harness.html?surface=${sc.surface}&preset=${preset}${sc.query ?? ""}`);
     await pg.waitForTimeout(1200);
     if (sc.glass)
       await pg.evaluate((wall) => {

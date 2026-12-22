@@ -7,7 +7,7 @@
 //! the PC and is never stored. See docs/VOICE.md.
 //!
 //! Pure, unit-tested parts: `grammar`, `numbers`, `fuzzy`, `catalog`, `state`, `audio`,
-//! `safety`, `undo`, `geometry`. Windows glue: `capture`, `winops`, `whisper`.
+//! `safety`, `geometry`. Windows glue: `capture`, `winops`, `whisper`.
 
 pub mod audio;
 pub mod capture;
@@ -23,11 +23,9 @@ pub mod keyhold;
 pub mod numbers;
 pub mod safety;
 pub mod state;
-pub mod undo;
 pub mod whisper;
 pub mod winops;
 
-use crate::ai::intent::ArgV;
 use crate::ai::tools::{self, Risk, ToolHost};
 use config::VoiceConfig;
 use grammar::{Interpretation, VoiceCommand};
@@ -135,7 +133,9 @@ struct Inner {
     last_level_ms: u64,
     last_partial_ms: u64,
     pending: Option<Pending>,
-    undo: Vec<(Vec<undo::Step>, String)>,
+    /// What "undo" takes back, newest last: the undo ids of one command (`control::undo`) and its
+    /// label.
+    undo: Vec<(Vec<String>, String)>,
     /// Latest partial reading of the current utterance, and the one before it.
     partial: Option<early::Candidate>,
     prev_key: Option<String>,
@@ -1047,6 +1047,19 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                 ..Default::default()
             });
         }
+        VoiceCommand::PauseAgents => {
+            let Some(app) = app() else {
+                failed(heard, &cmd, "Lens isn't ready yet.".into());
+                return;
+            };
+            if let Err(e) = crate::presence::set_paused(&app, true) {
+                eprintln!("[Lens voice] saving Pause agents: {e}");
+            }
+            done(heard, &cmd, confidence, "Agents are paused. They can't use Lens until you resume.".into(), None);
+        }
+        VoiceCommand::ResumeAgents => {
+            refused(heard, &cmd, "Agents only resume with a press. Right-click the Lens orb and choose Resume agents.".into());
+        }
         VoiceCommand::Help => {
             apply_ui("help", json!({}));
             done(heard, &cmd, confidence, "Here's what you can say.".into(), None);
@@ -1291,113 +1304,57 @@ fn run_pending(p: Pending) {
     }
 }
 
-const ARG_KEYS: &[&str] = &["action", "name", "slot", "level", "delta", "muted", "enabled", "mode", "id", "color", "style", "target"];
-
-fn argv(args: &Value) -> Vec<(&'static str, ArgV)> {
-    ARG_KEYS
-        .iter()
-        .filter_map(|k| {
-            let v = args.get(*k)?;
-            Some((
-                *k,
-                match v {
-                    Value::String(s) => ArgV::S(s.clone()),
-                    Value::Bool(b) => ArgV::B(*b),
-                    Value::Number(n) => ArgV::N(n.as_f64().unwrap_or(0.0)),
-                    _ => return None,
-                },
-            ))
-        })
-        .collect()
+/// Runs `f` as the person's own voice: shown as Voice, and never held by Pause agents (a question
+/// that goes to an AI runs through `ai::run_request`, which is).
+fn as_voice<R>(f: impl FnOnce() -> R) -> R {
+    use crate::presence::{pause::Origin, tool, Actor};
+    tool::with_actor(Actor::of_kind("voice"), || tool::with_origin(Origin::Person, f))
 }
 
-fn snapshot(tool: &str, args: &Value) -> undo::Snapshot {
-    let mut s = undo::Snapshot::default();
-    match tool {
-        "set_volume" | "set_mute" | "set_brightness" | "set_night_light" => {
-            let q = crate::win_quick_settings::get_quick_settings_state();
-            s.volume = Some(q.volume);
-            s.muted = Some(q.muted);
-            s.brightness = Some(q.brightness);
-            s.night_light = Some(q.night_light_enabled);
-        }
-        "set_dnd" => s.dnd = Some(crate::win_notifications::is_dnd()),
-        "set_theme_pack" | "set_accent" => {
-            if app().is_some() {
-                let cfg = crate::config::snapshot().theme.clone();
-                s.theme_pack = Some(cfg.preset.clone()).filter(|p| !p.is_empty());
-                if cfg.accent_mode == "custom" && cfg.custom_accent.len() == 7 {
-                    s.accent = Some(cfg.custom_accent.to_lowercase());
-                }
-            }
-        }
-        "switch_workspace" => {
-            let w = crate::win_workspaces::get_workspace_status();
-            if w.enabled {
-                s.workspace = Some((w.active + 1).to_string());
-            }
-        }
-        "window_action" | "snap_window" => {
-            let name = args.get("name").and_then(Value::as_str).unwrap_or("focused");
-            if let Ok(h) = winops::resolve_window(name) {
-                let (min, max, top) = winops::window_state(h);
-                s.hwnd = Some(h);
-                s.minimized = Some(min);
-                s.maximized = Some(max);
-                s.topmost = Some(top);
-            }
-        }
-        _ => {}
-    }
-    s
-}
-
-/// Runs a validated registry tool (same host the AI and MCP use); returns its undo step.
-fn run_tool_raw(tool: &'static str, args: &Value) -> Result<(String, Option<undo::Step>), String> {
+/// Runs a validated registry tool (same host the AI and MCP use); returns what it did and its undo id.
+fn run_tool_raw(tool: &'static str, args: &Value) -> Result<(String, Option<String>), String> {
     let app = app().ok_or("Lens isn't ready yet.")?;
-    let snap = snapshot(tool, args);
     let host = tools::lens::LensToolHost { app };
-    let msg = crate::presence::tool::with_actor(crate::presence::Actor::of_kind("voice"), || host.run(tool, args))?;
-    Ok((msg, undo::inverse(tool, &argv(args), &snap)))
+    as_voice(|| host.run_undoable(tool, args))
 }
 
-fn push_undo(steps: Vec<undo::Step>, label: String) {
-    if steps.is_empty() {
+fn push_undo(ids: Vec<String>, label: String) {
+    if ids.is_empty() {
         return;
     }
     let mut v = voice();
-    v.undo.push((steps, label));
+    v.undo.push((ids, label));
     if v.undo.len() > 5 {
         v.undo.remove(0);
     }
 }
 
 fn run_tool(tool: &'static str, args: &Value) -> Result<(String, Option<String>), String> {
-    let (msg, step) = run_tool_raw(tool, args)?;
-    let label = step.as_ref().map(|s| s.label());
-    if let (Some(step), Some(l)) = (step, label.clone()) {
-        push_undo(vec![step], l);
+    let (msg, id) = run_tool_raw(tool, args)?;
+    let label = id.is_some().then(|| tools::describe(tool, args));
+    if let (Some(id), Some(l)) = (id, label.clone()) {
+        push_undo(vec![id], l);
     }
     Ok((msg, label))
 }
 
 /// Runs a chain in order; one undo puts all of it back. Stops at the first failure.
 fn run_chain(calls: &[(&'static str, Value)]) -> Result<(String, Option<String>), String> {
-    let (steps, outcome) = chain_steps(calls, run_tool_raw);
-    let label = if steps.is_empty() { None } else { Some(if steps.len() == 1 { steps[0].label() } else { format!("Undo all {} changes", steps.len()) }) };
+    let (ids, outcome) = chain_steps(calls, run_tool_raw);
+    let label = (!ids.is_empty()).then(|| if ids.len() == 1 { "Undo that change".to_string() } else { format!("Undo all {} changes", ids.len()) });
     // Kept when a later step failed too: what already changed can still be put back with "undo".
     if let Some(l) = label.clone() {
-        push_undo(steps, l);
+        push_undo(ids, l);
     }
     outcome.map(|msgs| (msgs.join(" "), label))
 }
 
-/// Runs each step with `run` until one fails. Returns the undo steps of everything that did run
+/// Runs each step with `run` until one fails. Returns the undo ids of everything that did run
 /// (also when a later step failed) and either every message or the first error.
 pub(crate) fn chain_steps(
     calls: &[(&'static str, Value)],
-    mut run: impl FnMut(&'static str, &Value) -> Result<(String, Option<undo::Step>), String>,
-) -> (Vec<undo::Step>, Result<Vec<String>, String>) {
+    mut run: impl FnMut(&'static str, &Value) -> Result<(String, Option<String>), String>,
+) -> (Vec<String>, Result<Vec<String>, String>) {
     let mut steps = Vec::new();
     let mut msgs = Vec::new();
     for (tool, args) in calls {
@@ -1412,35 +1369,17 @@ pub(crate) fn chain_steps(
     (steps, Ok(msgs))
 }
 
+/// Takes back the last command. A setting or window changed again since then stays as it is, and
+/// the answer says so.
 fn run_undo() -> Result<String, String> {
-    let (steps, label) = voice().undo.pop().ok_or("Nothing to undo.")?;
-    for step in steps.into_iter().rev() {
-        run_undo_step(step)?;
+    let app = app().ok_or("Lens isn't ready yet.")?;
+    let (ids, _) = voice().undo.pop().ok_or("Nothing to undo.")?;
+    let out = crate::control::lens::undo_steps(&app, &ids);
+    if out.undone.is_empty() {
+        Err(out.text)
+    } else {
+        Ok(out.text)
     }
-    Ok(format!("Undone: {}.", label.to_lowercase()))
-}
-
-fn run_undo_step(step: undo::Step) -> Result<(), String> {
-    match step {
-        undo::Step::Window(hwnd, action) => winops::window_action(hwnd, action)?,
-        undo::Step::Tool(tool, args) => {
-            let mut m = serde_json::Map::new();
-            for (k, v) in args {
-                m.insert(
-                    k.to_string(),
-                    match v {
-                        ArgV::S(s) => Value::String(s),
-                        ArgV::B(b) => Value::Bool(b),
-                        ArgV::N(n) => json!(n as i64),
-                    },
-                );
-            }
-            let args = tools::validate(tool, &Value::Object(m))?;
-            let app = app().ok_or("Lens isn't ready yet.")?;
-            crate::presence::tool::with_actor(crate::presence::Actor::of_kind("voice"), || tools::lens::LensToolHost { app }.run(tool, &args))?;
-        }
-    }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1845,13 +1784,13 @@ mod upkeep_tests {
             if tool == "set_dnd" {
                 return Err("Windows refused that.".to_string());
             }
-            Ok((format!("{tool} done."), Some(undo::Step::Tool(tool, Vec::new()))))
+            Ok((format!("{tool} done."), Some(format!("undo {tool}"))))
         });
         assert_eq!(outcome, Err("Windows refused that.".to_string()));
         assert_eq!(ran, vec!["set_volume", "set_dnd"], "stops at the first failure");
-        assert_eq!(steps, vec![undo::Step::Tool("set_volume", Vec::new())], "the volume change is still on the undo list");
+        assert_eq!(steps, vec!["undo set_volume".to_string()], "the volume change is still on the undo list");
         // All fine: every message, every undo step, in order.
-        let (steps, outcome) = chain_steps(&calls, |tool, _| Ok((format!("{tool} done."), Some(undo::Step::Tool(tool, Vec::new())))));
+        let (steps, outcome) = chain_steps(&calls, |tool, _| Ok((format!("{tool} done."), Some(format!("undo {tool}")))));
         assert_eq!(outcome.map(|m| m.len()), Ok(3));
         assert_eq!(steps.len(), 3);
     }

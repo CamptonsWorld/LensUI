@@ -160,6 +160,8 @@ const handlers: Record<string, (a: any) => any> = {
     };
   },
   list_crash_reports_cmd: () => [],
+  // ?paused=1: agents are paused (docs/PRESENCE.md).
+  agents_paused: () => params.get("paused") === "1",
   ai_status: () => ({
     providers: [
       { id: "script", kind: "script", label: "Offline helper", available: true, model: "", is_local: true, needs_key: false, has_key: false },

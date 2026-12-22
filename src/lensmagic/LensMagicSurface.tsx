@@ -24,6 +24,7 @@ import { loadProgress, updateProgress } from "../guide/progress";
 import { openGuide, showMe } from "../guide/coach";
 import type { GuideProgress } from "../guide/types";
 import { shortcutsFor } from "../keys/shortcuts";
+import { PAUSED_NOTE, PAUSED_TITLE, setAgentsPaused, useAgentsPaused } from "../presence/paused";
 import { logFail, quiet, retryOnce } from "../failsafe/calls";
 import {
   askText, commandsFor, commandText, contextLine, friendlyAppName, hasApp, NO_CONTEXT, QUICK_ACTIONS, startersFor,
@@ -39,6 +40,7 @@ import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
 import { fromSurface } from "./agent/harness";
+import { useRunUndo } from "./agent/useRunUndo";
 import { useWorkroomPet } from "./agent/workroomPet";
 import { PETS_ON } from "../features";
 import { KeepInMind } from "./agent/KeepInMind";
@@ -205,6 +207,7 @@ export const LensMagicSurface: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [sheet, query, asked]);
 
+  const paused = useAgentsPaused();
   const appName = friendlyAppName(ctx);
   const commands = useMemo(() => commandsFor(ctx), [ctx]);
   const windowActions = useMemo(() => windowActionsFor(ctx), [ctx]);
@@ -292,6 +295,14 @@ export const LensMagicSurface: React.FC = () => {
     void hide("spoke to Lens");
   };
 
+  const askUndo = useRunUndo(fromSurface(asked?.goal ?? "", askRun.state, { startedAt: asked?.startedAt ?? 0, endedAt: asked?.endedAt, paused }));
+  // A routine is the person's own press, so Pause doesn't hold it.
+  const routineUndo = useRunUndo(fromSurface(runningRoutine ?? "", routineRun.state, { startedAt: routineStartedAt }));
+
+  const resumeAgents = () => {
+    setAgentsPaused(false).catch((e) => setStatus(String(e)));
+  };
+
   return (
     <div className="lmg-window" key={openSeq}>
       <div className="lmg" role="dialog" aria-label="Lens Magic">
@@ -324,6 +335,18 @@ export const LensMagicSurface: React.FC = () => {
             <X size={15} strokeWidth={2.6} />
           </button>
         </header>
+
+        {paused && (
+          <div className="lmg-paused" role="status">
+            <span className="lmg-row-text">
+              <span className="lmg-row-label">{PAUSED_TITLE}</span>
+              <span className="lmg-row-hint">{PAUSED_NOTE}</span>
+            </span>
+            <Button size="sm" variant="primary" onClick={resumeAgents}>
+              Resume agents
+            </Button>
+          </div>
+        )}
 
         <div className="lmg-ask">
           <Sparkles size={15} strokeWidth={2.4} className="lmg-ask-icon" aria-hidden />
@@ -361,12 +384,16 @@ export const LensMagicSurface: React.FC = () => {
                 broadcast
                 skin={agentSkin}
                 pet={workroomPet}
-                run={fromSurface(asked.goal, askRun.state, { startedAt: asked.startedAt, endedAt: asked.endedAt })}
+                run={askUndo.run}
+                onUndo={askUndo.undo}
+                onUndoAll={askUndo.undoAll}
+                undoNote={askUndo.note}
                 teach={teachSteps}
                 onTeach={setTeachSteps}
                 onApprove={(id) => void askRun.decide(id, true)}
                 onDeny={(id) => void askRun.decide(id, false)}
                 onStop={() => void askRun.cancel()}
+                onResume={resumeAgents}
                 onSteer={(more) => askHere(`${asked.goal}\n\nAlso: ${more}`)}
                 privacy={askPrivacy}
                 extra={keepLine ? <KeepInMind key={keepLine} line={keepLine} /> : null}
@@ -483,7 +510,10 @@ export const LensMagicSurface: React.FC = () => {
                         broadcast
                         skin={agentSkin}
                         pet={workroomPet}
-                        run={fromSurface(runningRoutine, routineRun.state, { startedAt: routineStartedAt })}
+                        run={routineUndo.run}
+                        onUndo={routineUndo.undo}
+                        onUndoAll={routineUndo.undoAll}
+                        undoNote={routineUndo.note}
                         teach={teachSteps}
                         onTeach={setTeachSteps}
                         onApprove={(id) => void routineRun.decide(id, true)}

@@ -1,6 +1,6 @@
 //! The Lens menu (docs/plans/lens-menu.md): what a right-click on the Top Bar's Lens orb opens.
 //! A small card at the top-left corner, just under the orb, with About Lens, Settings, the Lens
-//! Store, Force quit and the power actions. The window (`lensmenu`) is built on first open from
+//! Store, Pause agents, Force quit and the power actions. The window (`lensmenu`) is built on first open from
 //! its tauri.conf.json entry and closes on a pick, Esc, a click elsewhere or a second right-click.
 use crate::app::fastwin::FastWin as _;
 use tauri::{AppHandle, Emitter, Manager};
@@ -10,7 +10,7 @@ pub(crate) const LABEL: &str = "lensmenu";
 pub(crate) const EVT_OPEN: &str = "lens://lensmenu/open";
 /// Card size in logical pixels.
 pub(crate) const CARD_W: f64 = 248.0;
-pub(crate) const CARD_H: f64 = 364.0;
+pub(crate) const CARD_H: f64 = 395.0;
 /// Gap under the bar and from the screen's left edge, in logical pixels.
 pub(crate) const MARGIN: f64 = 6.0;
 
@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn card_sits_under_the_bar_at_the_left_edge() {
         let (x, y, w, h) = card_rect((0, 0, 1920, 1080), 34, 1.0, None);
-        assert_eq!((x, y, w, h), (6, 40, 248, 364));
+        assert_eq!((x, y, w, h), (6, 40, 248, 395));
     }
 
     #[test]

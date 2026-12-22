@@ -7,7 +7,8 @@ import { allowForSession, approveRequest, denyMcp, trustSimilar, undoChange, use
 import type { ApprovalRequest } from "./model";
 import "./ApprovalCard.css";
 import { useLensState } from "../hooks/useLensState";
-import { hideSurface, quiet } from "../failsafe/calls";
+import { setAgentsPaused } from "../presence/paused";
+import { hideSurface, logFail, quiet } from "../failsafe/calls";
 import { PresenceList } from "../ui/motion";
 import { useSurfaceExitAck } from "../ui/motion/useSurfaceTransition";
 import { useNoticeArea } from "../surfaces/noticeWindow";
@@ -103,6 +104,8 @@ export const ApprovalSurface: React.FC = () => {
   const planCard = (reqs: ApprovalRequest[], source: string) => (
     <PlanCard
       source={source}
+      held={reqs.some((r) => r.held)}
+      onResume={() => void setAgentsPaused(false).catch(logFail("Needs your OK", "resume agents"))}
       steps={reqs.map((r, i) => stepFromRequest(r, i, answered[r.id]))}
       onDecide={async (id, approve) => {
         const req = reqs.find((r) => r.id === id);

@@ -20,6 +20,11 @@ Claude Desktop ──stdio──▶ lens-ui.exe --mcp-stdio ──loopback TCP +
 * The bridge sends each request once. If Lens takes longer than 90 seconds, or the connection closes after the
   request went out, the app gets JSON-RPC error `-32001` ("… was not sent again …", `data.resent: false`).
   It should check what happened (`get_action_status`, or read the state) before it tries again.
+* While the person has **paused agents** (the Lens menu, the banner, `Ctrl+Alt+Pause` or their phone), every tool
+  call, reads included, is answered at once with "Paused in Lens by the person. Don't retry until they say so."
+  Requests already waiting for an OK stay, and their 10 minutes stop counting. Only the person can resume.
+* A desktop tool that changed something Lens can put back ends its text with `Undo id: …`. Pass that id to
+  `lens_undo`, or call `lens_undo` with no id for this app's own last change (never another app's).
 * If Lens is not running or MCP is off, the bridge still answers (so the AI app doesn't hang): every tool
   returns "Lens isn't running, or its MCP server is switched off".
 * Why stdio + loopback instead of only HTTP: stdio is what every MCP client supports for local servers and

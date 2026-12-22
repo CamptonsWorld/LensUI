@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { LensMark } from "../presence/LensMark";
 import { logFail } from "../failsafe/calls";
 import { screenPoint } from "../ui/screenPoint";
+import { useAgentsPaused } from "../presence/paused";
 import "./lensOrbButton.css";
 
 /** The orb's left edge on screen (physical pixels), so the menu lines up with it on any display. */
@@ -34,13 +35,14 @@ export function orbClick(el: HTMLElement | null = null): Promise<unknown> {
 
 export const LensOrbButton: React.FC = () => {
   const ref = useRef<HTMLButtonElement>(null);
+  const paused = useAgentsPaused();
   return (
     <button
       ref={ref}
       type="button"
-      className="topbar-icon-btn lob-btn"
+      className={`topbar-icon-btn lob-btn ${paused ? "is-paused" : ""}`}
       data-guide-id="topbar.orb"
-      aria-label="Open Lens Browser. Right-click for the Lens menu"
+      aria-label={paused ? "Agents are paused. Right-click to resume them. Click to open Lens Browser" : "Open Lens Browser. Right-click for the Lens menu"}
       aria-haspopup="menu"
       onClick={() => void orbClick(ref.current)}
       onContextMenu={(e) => {
@@ -61,6 +63,7 @@ export const LensOrbButton: React.FC = () => {
     >
       {/* The hero art itself (DESIGN.md P11), never a cheaper redraw: Campton 2026-12-06. */}
       <LensMark size={18} className="lob-orb" />
+      {paused ? <span className="lob-pause" aria-hidden="true" /> : null}
     </button>
   );
 };

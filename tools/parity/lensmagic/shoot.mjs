@@ -20,6 +20,7 @@ const SCENES = [
   { id: "terminal", app: "terminal", expect: ['.lmg-cmd:has-text("Explain this error")'] },
   { id: "desktop", app: "none", expect: ['.lmg-ctx:has-text("Your desktop")', ".lmg-cmd"], absent: [".lmg-winbar"] },
   { id: "ask", app: "browser", type: "change my mouse pointer", expect: [".lmg-row-ask", '.lmg-h:has-text("From the Guide")'] },
+  { id: "paused", app: "browser", query: "&paused=1", expect: ['.lmg-paused:has-text("Agents are paused") button:has-text("Resume agents")'] },
   { id: "shortcuts", app: "browser", click: '.lmg-foot-btn:has-text("Shortcuts")', expect: [".lmg-keys kbd", '[role="switch"][aria-label="Show tips and first-time hints"]'] },
 ];
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -41,7 +42,7 @@ for (const preset of PRESETS) {
     const pg = await browser.newPage({ viewport: { width: 420, height: 620 }, deviceScaleFactor: scale });
     const errors = [];
     pg.on("pageerror", (e) => errors.push(e.message));
-    await pg.goto(`${base}/harness.html?surface=lensmagic&preset=${preset}&magicapp=${sc.app}`);
+    await pg.goto(`${base}/harness.html?surface=lensmagic&preset=${preset}&magicapp=${sc.app}${sc.query ?? ""}`);
     await pg.waitForTimeout(900);
     if (sc.type) await pg.locator(".lmg-ask input").fill(sc.type);
     if (sc.click) await pg.locator(sc.click).first().click({ timeout: 3000 }).catch((e) => errors.push(`click: ${e.message.slice(0, 80)}`));
@@ -59,7 +60,7 @@ for (const preset of PRESETS) {
   pg.on("pageerror", (e) => errors.push(e.message));
   await pg.goto(`${base}/harness.html?surface=topbar&preset=${preset}`);
   await pg.waitForTimeout(900);
-  if (!(await pg.locator(".lob-btn .lens-cloud").count())) errors.push("missing the Lens orb");
+  if (!(await pg.locator(".lob-btn .lob-orb").count())) errors.push("missing the Lens orb");
   await pg.screenshot({ path: join(shots, `${preset}-topbar.png`) });
   report.push({ preset, scene: "topbar", ok: !errors.length, errors });
   console.log(`${errors.length ? "FAIL" : "ok  "} ${preset} topbar${errors.length ? " " + errors.join(" | ") : ""}`);

@@ -86,6 +86,8 @@ export interface ApprovalRequest {
   /** The one-time token Lens Core issued with this card. Approving sends it back; Core refuses
    *  an approval without the token of this exact request. */
   token?: string;
+  /** Agents are paused: this waits, with Resume agents where Allow was. */
+  held?: boolean;
 }
 
 export type Phase = "pending" | "working" | "done" | "denied" | "failed";
@@ -137,6 +139,9 @@ export function needsButton(p: ApprovalPreview): boolean {
   if (p.kind === "delete") return !p.reversible;
   return p.risk === "confirm" || p.holdToConfirm === true || !p.reversible;
 }
+
+/** Pure: may Enter on the card answer it? Never while agents are paused: resuming comes first. */
+export const enterApproves = (r: Pick<ApprovalRequest, "held" | "preview">): boolean => !r.held && r.preview.risk !== "blocked" && !needsButton(r.preview);
 
 export function pendingLabel(n: number): string {
   if (n <= 0) return "";
@@ -196,6 +201,7 @@ export interface PendingActionLike {
   reference?: string;
   preview?: ApprovalPreview | null;
   token?: string;
+  held?: boolean;
 }
 
 const LOCAL_ORIGIN: Record<string, ApprovalRequest["origin"]> = { ai: "ai", bridge: "bridge", app: "app" };
@@ -217,6 +223,7 @@ export function fromPendingAction(a: PendingActionLike, preview?: ApprovalPrevie
     preview: pv ?? fallbackPreview(a.text, a.client || (local ? "Lens" : ""), local ? "low" : "confirm"),
     ...(a.reference ? { reference: a.reference } : {}),
     ...(a.token ? { token: a.token } : {}),
+    ...(a.held ? { held: true } : {}),
     ...(a.kind === "bridge" && args.useClipboard === true ? { wantsClipboard: true } : {}),
   };
 }

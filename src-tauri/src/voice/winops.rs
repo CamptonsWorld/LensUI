@@ -16,7 +16,6 @@ mod ffi {
         pub fn GetWindowThreadProcessId(h: isize, pid: *mut u32) -> u32;
         pub fn IsIconic(h: isize) -> i32;
         pub fn IsZoomed(h: isize) -> i32;
-        pub fn GetWindowLongW(h: isize, index: i32) -> i32;
         pub fn GetWindowRect(h: isize, r: *mut Rect) -> i32;
         pub fn SetWindowPos(h: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
         pub fn ShowWindowAsync(h: isize, cmd: i32) -> i32;
@@ -42,8 +41,6 @@ mod ffi {
 
     pub const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
     pub const KEY_READ: u32 = 0x20019;
-    pub const GWL_EXSTYLE: i32 = -20;
-    pub const WS_EX_TOPMOST: u32 = 0x0000_0008;
     pub const HWND_TOPMOST: isize = -1;
     pub const HWND_NOTOPMOST: isize = -2;
     pub const SWP_NOSIZE: u32 = 0x0001;
@@ -76,20 +73,6 @@ pub fn resolve_window(name: &str) -> Result<isize, String> {
         .flat_map(|w| [(w.process_name.trim_end_matches(".exe").to_string(), w.hwnd), (w.title.clone(), w.hwnd)])
         .collect();
     crate::ai::tools::lens::best_match(name, &cands).map(|(_, h)| *h).ok_or_else(|| format!("\"{}\" isn't open.", name))
-}
-
-/// (minimised, maximised, topmost)
-pub fn window_state(hwnd: isize) -> (bool, bool, bool) {
-    #[cfg(windows)]
-    unsafe {
-        let ex = ffi::GetWindowLongW(hwnd, ffi::GWL_EXSTYLE) as u32;
-        (ffi::IsIconic(hwnd) != 0, ffi::IsZoomed(hwnd) != 0, ex & ffi::WS_EX_TOPMOST != 0)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = hwnd;
-        (false, false, false)
-    }
 }
 
 fn is_own_window(hwnd: isize) -> bool {

@@ -26,8 +26,11 @@ export interface AgentStep {
   state: StepState;
   /** True when this step asks the person first (risk "confirm", or a hold-to-approve page action). */
   asks?: boolean;
-  /** Set when the step's change can be taken back from the panel. */
-  undoable?: boolean;
+  /** Takes this step back (`control_undo`). Lens Core sends it only for a step that changed
+   *  something it can put back. */
+  undoId?: string;
+  /** Undo was pressed: the step was put back, or a later change was kept (`detail` says which). */
+  undone?: "busy" | "undone" | "kept";
   /** How to do this yourself next time (Teach me as you go). */
   teach?: string;
 }
@@ -87,17 +90,6 @@ export function teachFor(tool: string): string | undefined {
   return TEACH[tool];
 }
 
-/** Tools whose change Lens Control can take back (docs/plans/agent-space.md › Undo). */
-const UNDOABLE = new Set([
-  "snap_window", "move_window", "arrange_windows", "set_theme_pack", "set_accent", "set_color_mode",
-  "set_dock_style", "set_wallpaper_scene", "next_wallpaper", "set_volume", "set_mute", "set_brightness",
-  "set_night_light", "set_dnd", "set_focus_mode", "set_calm_mode",
-]);
-
-export function canUndoTool(tool: string): boolean {
-  return UNDOABLE.has(tool);
-}
-
 // --- adapters ---------------------------------------------------------------------------------
 
 function deskStep(s: AiToolStep): AgentStep {
@@ -108,7 +100,7 @@ function deskStep(s: AiToolStep): AgentStep {
     detail: s.state === "failed" ? s.message || "That didn't work." : s.state === "ok" ? s.message || undefined : undefined,
     state,
     asks: s.risk === "confirm",
-    undoable: state === "ok" && canUndoTool(s.tool),
+    undoId: s.undoId,
     teach: teachFor(s.tool),
   };
 }
@@ -130,7 +122,7 @@ export function fromDesktop(goal: string, s: AiRunState, opts: { startedAt: numb
 }
 
 /** A surface request (src/ai/surfaceApi useAiRequest: routines, Magic Search), as a run. */
-export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: number; endedAt?: number }): AgentRun {
+export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: number; endedAt?: number; paused?: boolean }): AgentRun {
   const steps: AgentStep[] = s.tools.map((t) => {
     const asks = t.risk !== "low";
     const state: StepState = t.result ? (t.result.ok ? "ok" : "failed") : t.decision === "denied" ? "skipped" : asks && !t.decision ? "waiting" : "running";
@@ -140,7 +132,7 @@ export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: 
       detail: t.result && !t.result.ok ? t.result.message || "That didn't work." : state === "skipped" ? "You skipped this" : undefined,
       state,
       asks,
-      undoable: state === "ok" && canUndoTool(t.tool),
+      undoId: t.result?.undo_id,
       teach: teachFor(t.tool),
     };
   });
@@ -149,6 +141,8 @@ export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: 
     : s.phase === "cancelled" ? "stopped"
     : s.phase === "error" ? "error"
     : s.phase === "done" ? "done"
+    // Pause agents holds steps, not the first answer to a question.
+    : opts.paused && steps.length ? "paused"
     : steps.some((x) => x.state === "waiting") ? "waiting"
     : steps.some((x) => x.state === "running") ? "running"
     : s.text ? "running" : "thinking";
@@ -223,7 +217,22 @@ export function progress(r: AgentRun): { done: number; total: number } {
 }
 
 export function undoableSteps(r: AgentRun): AgentStep[] {
-  return r.steps.filter((s) => s.undoable && s.state === "ok");
+  return r.steps.filter((s) => s.undoId && !s.undone && s.state === "ok");
+}
+
+/** What came of each Undo press, by undo id. */
+export type UndoneSteps = Record<string, { state: "busy" | "undone" | "kept"; note?: string }>;
+
+/** The run with its undone steps marked. */
+export function withUndone(r: AgentRun, undone: UndoneSteps): AgentRun {
+  if (!r.steps.some((s) => s.undoId && undone[s.undoId])) return r;
+  return {
+    ...r,
+    steps: r.steps.map((s) => {
+      const u = s.undoId ? undone[s.undoId] : undefined;
+      return u ? { ...s, undone: u.state, detail: u.note ?? (u.state === "undone" ? "Undone" : s.detail) } : s;
+    }),
+  };
 }
 
 /** One plain line for the header: what Magic is doing, or how it ended. */
