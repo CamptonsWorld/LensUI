@@ -70,9 +70,12 @@ hour.
 - Unit tests in `app/page_share.rs` and `app/renderer.rs`.
 - `tests/e2e/failsafe.mjs`, `engine-split`, on the real app on Windows: freezes, then crashes, a page
   in the rest engine and checks the desktop pages keep answering and were never reloaded. It runs the
-  freeze with one engine first and expects the Dock to stop, so the check can't pass by accident.
+  freeze with one engine first and expects the Dock to stop, so the check can't pass by accident. Passed on GitHub's
+  Windows runner on 2026-12-22, with the other 14 failsafe scenarios and the two-display Dock checks.
 
 ## Still to do
 
 - Measure memory and start time on CAMPTOP with `measure.ps1`, against 0.7.5.
+- Hang a renderer on a real PC and check only that engine is ended (`end_when_hung`): the Windows
+  test freezes a page for 4 s, too short to reach it.
 - Check plug-ins in the Dock and Top Bar, and Backdrop on three displays, on a real PC.
