@@ -34,6 +34,7 @@ pub(crate) mod start_ask;
 pub(crate) mod first_setup;
 pub(crate) mod open_place;
 pub(crate) mod game_guard;
+pub(crate) mod launch_screen;
 pub(crate) mod hotkeys;
 
 use crate::*;

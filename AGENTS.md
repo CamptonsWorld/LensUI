@@ -54,6 +54,8 @@ Never log, export, display or transmit API keys, tokens, passwords or secrets st
 
 No hooks, injection or overlays in anti-cheat processes or fullscreen games; optional in-process styling skips every name on Lens's anti-cheat list.
 
+One exception, on the person's own click: after they open a game or a game launcher from Lens (for 3 minutes), open anything else from Lens (for 1 minute), or bring a minimised game back from a Dock, Lens may place a game's window on the clicked screen with an ordinary window move (`app/launch_screen.rs`). Never an anti-cheat program's window, never an app set to be left alone, and never while the game holds a screen in exclusive full screen.
+
 ### 3.5 Human in the loop
 
 Before running a shell command or changing a system setting the person didn't ask for, ask with one card that says exactly what will happen.

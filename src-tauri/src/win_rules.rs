@@ -232,6 +232,14 @@ pub fn is_anti_cheat_process(exe_path: &str) -> bool {
     ANTI_CHEAT_FRAGMENTS.iter().any(|s| lower.contains(s))
 }
 
+/// The anti-cheat programs themselves, not the games and launchers further down the list. By file
+/// name: a game's own folder often holds one.
+pub fn is_anti_cheat_system(exe_path: &str) -> bool {
+    let lower = exe_path.to_lowercase();
+    let name = lower.rsplit(['\\', '/']).next().unwrap_or("");
+    ANTI_CHEAT_FRAGMENTS.iter().take_while(|s| **s != "valorant").any(|s| name.contains(s))
+}
+
 pub fn is_protected_process(exe_path: &str) -> bool {
     let lower = exe_path.to_lowercase();
     PROTECTED_PROCESS_FRAGMENTS.iter().any(|list| list.iter().any(|s| lower.contains(s)))

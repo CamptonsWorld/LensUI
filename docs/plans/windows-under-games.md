@@ -42,8 +42,8 @@ Status: built on release/0.7.4, Windows checks pending. Owner: the 0.7.4 bug pas
 - Fix: `game_screen()` (cached 250 ms); `dock_under_game()` keeps the main Dock and every extra
   Dock on the game's screen hidden with a dead edge; `edge_live()` does the same for the Top Bar
   edges. Docks and bars on other screens behave as usual.
-- Lens never moves a game's window (AGENTS.md §3.4), so a game whose window lives on the panel
-  still opens there. Borderless in the game's video settings avoids the resolution switches.
+- At the time Lens never moved a game's window, so one that lived on the panel still opened there.
+  0.7.6 changes that: [games on the clicked screen](games-on-the-clicked-screen.md). Borderless in the game's video settings avoids the resolution switches.
 
 ## Alt+drag
 

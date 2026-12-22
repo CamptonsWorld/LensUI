@@ -169,8 +169,14 @@ pub(crate) async fn get_shell_icon(path: String, size: u32, thumb: bool) -> Opti
 // Off the main thread: bringing another app forward waits on that app, and a busy or hung one
 // held every Lens window for up to 3 s (lens.log on CAMPTOP, Dec 2026).
 #[tauri::command(async)]
-pub(crate) fn focus_window_cmd(hwnd: isize) {
+pub(crate) fn focus_window_cmd(webview_window: tauri::WebviewWindow, hwnd: isize) {
+    let label = webview_window.label();
+    let from_dock = label == "dock" || crate::app::extra_docks::is_extra(label);
     crate::blocking::block_here(|| {
+        // A minimised game comes back on the screen of the Dock that was clicked.
+        if from_dock {
+            crate::app::launch_screen::on_dock_focus(hwnd);
+        }
         focus_window(hwnd);
     })
 }
@@ -212,6 +218,8 @@ pub(crate) async fn launch_app_cmd(app: AppHandle, path: String) -> Result<(), S
             })
             .map_err(|e| e.to_string());
     }
+    // A game opens on the screen it was opened from.
+    crate::app::launch_screen::note_open(&path);
     tauri::async_runtime::spawn_blocking(move || launch_path(&path))
         .await
         .map_err(|e| e.to_string())?
@@ -219,6 +227,9 @@ pub(crate) async fn launch_app_cmd(app: AppHandle, path: String) -> Result<(), S
 
 #[tauri::command]
 pub(crate) async fn launch_app_advanced_cmd(path: String, mode: String) -> Result<(), String> {
+    if mode != "reveal" && mode != "force_quit" {
+        crate::app::launch_screen::note_open(&path);
+    }
     tauri::async_runtime::spawn_blocking(move || launch_path_advanced(&path, &mode))
         .await
         .map_err(|e| e.to_string())?
