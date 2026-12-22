@@ -366,6 +366,15 @@ mod live {
         let v = view(look(window, false).unwrap().view.as_deref().unwrap()).unwrap();
         let shot = look(window, true).unwrap();
         println!("PC CONTROL TIMES {name}: {} controls and texts, a look {} ms (slowest {}), with a picture {} ms", v.elems.len(), t[4], t[8], shot.ms);
+        // The quick way to read a window leaves nothing out. A clock may tick in between.
+        let same = (0..3).any(|_| {
+            let [tree, list] = super::super::win::both_ways(&v.win);
+            if tree != list {
+                println!("only in one: {:?}", tree.iter().filter(|x| !list.contains(x)).chain(list.iter().filter(|x| !tree.contains(x))).collect::<Vec<_>>());
+            }
+            tree == list
+        });
+        assert!(same, "{name}: the two ways to read a window disagree");
         for (part, ms) in super::super::win::profile(&v.win) {
             println!("    {part}: {ms:.1} ms");
         }

@@ -29,7 +29,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Controls taken from one read, at most.
-const MAX_ELEMS: i32 = 2_500;
+const MAX_ELEMS: usize = 2_500;
 /// A window read faster than this is read once more right before the last press.
 const QUICK_READ: Duration = Duration::from_millis(80);
 /// Fields whose text is read, at most (each is a question of its own to the app).
@@ -388,7 +388,9 @@ pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
 struct Engine {
     auto: IUIAutomation,
     cache: IUIAutomationCacheRequest,
-    showing: IUIAutomationCondition,
+    /// The same for a whole window at once, only what shows. A search for each control
+    /// (`FindAllBuildCache`) took half as long again in File Explorer.
+    tree: IUIAutomationCacheRequest,
 }
 
 const CACHED: [UIA_PROPERTY_ID; 17] = [
@@ -421,6 +423,23 @@ fn flag(e: &IUIAutomationElement, id: UIA_PROPERTY_ID) -> bool {
 
 fn number(e: &IUIAutomationElement, id: UIA_PROPERTY_ID) -> i32 {
     unsafe { e.GetCachedPropertyValue(id) }.ok().and_then(|v| i32::try_from(&v).ok()).unwrap_or(-1)
+}
+
+/// Every control of a window read as one tree, in reading order.
+fn flat(root: IUIAutomationElement) -> Vec<IUIAutomationElement> {
+    let mut out = Vec::new();
+    let mut next = vec![root];
+    while let Some(e) = next.pop() {
+        if out.len() >= MAX_ELEMS {
+            break;
+        }
+        if let Ok(list) = unsafe { e.GetCachedChildren() } {
+            let n = unsafe { list.Length() }.unwrap_or(0);
+            next.extend((0..n).rev().filter_map(|i| unsafe { list.GetElement(i) }.ok()));
+        }
+        out.push(e);
+    }
+    out
 }
 
 /// One control from a cached read; None for what the outline leaves out.
@@ -693,13 +712,17 @@ impl Engine {
                 let _ = two.SetTransactionTimeout(UIA_TIMEOUT_MS);
             }
             let cache = auto.CreateCacheRequest().map_err(|e| text_of(&e))?;
+            let tree = auto.CreateCacheRequest().map_err(|e| text_of(&e))?;
             for id in CACHED {
                 cache.AddProperty(id).map_err(|e| text_of(&e))?;
+                tree.AddProperty(id).map_err(|e| text_of(&e))?;
             }
             let on_screen = auto.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false)).map_err(|e| text_of(&e))?;
             let controls = auto.ControlViewCondition().map_err(|e| text_of(&e))?;
             let showing = auto.CreateAndCondition(&controls, &on_screen).map_err(|e| text_of(&e))?;
-            Ok(Engine { auto, cache, showing })
+            tree.SetTreeScope(TreeScope_Subtree).map_err(|e| text_of(&e))?;
+            tree.SetTreeFilter(&showing).map_err(|e| text_of(&e))?;
+            Ok(Engine { auto, cache, tree })
         }
     }
 
@@ -718,17 +741,14 @@ impl Engine {
         let mut last = None;
         let mut bars = Vec::new();
         for h in surfaces(hwnd(win.hwnd)) {
-            let found = unsafe { self.auto.ElementFromHandle(h).and_then(|root| root.FindAllBuildCache(TreeScope_Subtree, &self.showing, &self.cache)) };
-            let list = match found {
-                Ok(l) => l,
+            let root = match unsafe { self.auto.ElementFromHandleBuildCache(h, &self.tree) } {
+                Ok(e) => e,
                 Err(e) => {
                     last = Some(e);
                     continue;
                 }
             };
-            let n = unsafe { list.Length() }.unwrap_or(0).min(MAX_ELEMS);
-            for i in 0..n {
-                let Ok(e) = (unsafe { list.GetElement(i) }) else { continue };
+            for e in flat(root) {
                 if unsafe { e.CachedControlType() }.is_ok_and(|c| c == UIA_ScrollBarControlTypeId) {
                     let r = unsafe { e.CachedBoundingRectangle() }.unwrap_or_default();
                     bars.push([r.left, r.top, r.right - r.left, r.bottom - r.top]);
@@ -1303,39 +1323,33 @@ pub fn profile(w: &Win) -> Vec<(&'static str, f64)> {
     let h = hwnd(w.hwnd);
     let (elems, all) = e.elems(w).expect("a read");
     let field = elems.iter().find(|e| e.can.value && !e.password);
-    // The same search asking for less, to see what the time goes on.
-    let less = |ids: &[UIA_PROPERTY_ID], showing: bool, live: bool| unsafe {
-        let c = e.auto.CreateCacheRequest().unwrap();
-        ids.iter().for_each(|id| c.AddProperty(*id).unwrap());
-        if !live {
-            c.SetAutomationElementMode(AutomationElementMode_None).unwrap();
-        }
-        let which = if showing { e.showing.clone() } else { e.auto.ControlViewCondition().unwrap() };
-        mid(&|| drop(e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &which, &c))))
-    };
-    let flags = [UIA_IsInvokePatternAvailablePropertyId, UIA_IsTogglePatternAvailablePropertyId, UIA_IsSelectionItemPatternAvailablePropertyId, UIA_IsExpandCollapsePatternAvailablePropertyId, UIA_IsValuePatternAvailablePropertyId];
-    let no_flags: Vec<_> = CACHED.into_iter().filter(|id| !flags.contains(id)).collect();
-    let plain = [UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId];
-    let tree = unsafe {
-        let c = e.auto.CreateCacheRequest().unwrap();
-        CACHED.into_iter().for_each(|id| c.AddProperty(id).unwrap());
-        c.SetTreeScope(TreeScope_Subtree).unwrap();
-        c.SetTreeFilter(&e.showing).unwrap();
-        mid(&|| drop(e.auto.ElementFromHandleBuildCache(h, &c)))
-    };
+    let showing = unsafe { e.tree.TreeFilter().unwrap() };
+    let picture = crate::snip::win::capture_window(w.hwnd).expect("a picture").0;
     vec![
-        ("  without the pattern flags", less(&no_flags, true, true)),
-        ("  names, kinds and places only", less(&plain, true, true)),
-        ("  everything, off screen too", less(&CACHED, false, true)),
-        ("  names only, off screen too", less(&plain, false, true)),
-        ("  without live links", less(&CACHED, true, false)),
-        ("  as one tree", tree),
         ("list windows", mid(&|| drop(crate::snip::win::windows_list()))),
         ("rules", mid(&|| drop(allowed(w)))),
         ("find menus", mid(&|| drop(surfaces(h)))),
-        ("find and copy controls", mid(&|| drop(unsafe { e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &e.showing, &e.cache)) }))),
+        ("find and copy controls", mid(&|| drop(unsafe { e.auto.ElementFromHandleBuildCache(h, &e.tree) }))),
+        ("  the slower way, one by one", mid(&|| drop(unsafe { e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &showing, &e.cache)) }))),
         ("the same, unpacked", mid(&|| drop(e.elems(w)))),
         ("one field's text", mid(&|| drop(field.map(|e| value(&all[e.src]))))),
         ("whole read", mid(&|| drop(e.read(w, None)))),
+        ("take a picture", mid(&|| drop(crate::snip::win::capture_window(w.hwnd)))),
+        ("make it small", mid(&|| drop(crate::mobile::screen::shrink(&picture.px, picture.w, picture.h, PICTURE_MAX_W)))),
+        ("take one and make it a JPEG", mid(&|| drop(shoot(w)))),
     ]
+}
+
+/// The names in a window, read as one tree and searched for one by one. Both must agree.
+#[cfg(test)]
+pub fn both_ways(w: &Win) -> [Vec<String>; 2] {
+    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    let e = Engine::new().expect("accessibility");
+    let h = hwnd(w.hwnd);
+    let name = |x: &IUIAutomationElement| unsafe { format!("{} {}", x.CachedControlType().map(|c| c.0).unwrap_or(0), x.CachedName().unwrap_or_default()) };
+    unsafe {
+        let tree = flat(e.auto.ElementFromHandleBuildCache(h, &e.tree).expect("a tree"));
+        let list = e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &e.tree.TreeFilter()?, &e.cache)).expect("a list");
+        [tree.iter().map(name).collect(), (0..list.Length().unwrap_or(0)).filter_map(|i| list.GetElement(i).ok()).map(|x| name(&x)).collect()]
+    }
 }
