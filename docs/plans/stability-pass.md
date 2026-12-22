@@ -177,8 +177,8 @@ Next for this, not in the PR:
   some main-thread call pumps a paint). Find the call from a symbolized backtrace; until then the
   guardian's relaunch covers it.
 - **Two engines** (Dock, Top Bar and desktop tab in one renderer, everything else in another) is
-  being built in thread "Plan better ways to conduct Lens", stacked on this branch. Then
-  `renderer_pids` should end only the failing page's engine (`GetProcessExtendedInfos`).
+  built on top of this: [`engine-split.md`](engine-split.md). Only the failing page's engine is
+  ended.
 - With separate renderers (`func.sharePages` off) a hung page still only gets a reload.
 - A key that restarts Lens when the bottom of the screen is covered (the tray sits there): needs a
   free shortcut and Campton's pick.

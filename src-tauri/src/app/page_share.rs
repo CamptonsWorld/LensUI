@@ -14,13 +14,23 @@
 //! environments of their own (a profile folder each) and keep one renderer per site, as Chrome
 //! does.
 //!
-//! What sharing changes: one renderer runs the script of every Lens page, so a page that holds its
-//! script thread for long holds the others too, and a renderer crash takes every Lens page with it
-//! (the renderer watchdog, app/renderer.rs, reloads each one; the load guard brings the Dock, Top
-//! Bar and desktop tab back within a second). Hidden pages are already suspended (app/suspend.rs),
-//! so they run no script.
+//! What sharing changes: a page that holds its script thread holds the pages it shares with, and a
+//! renderer crash takes all of them. So Lens runs **two** shared renderers, not one
+//! (docs/plans/engine-split.md): the *desktop* engine for the Dock, Top Bar and desktop tab (every
+//! display's copy too), and the *rest* engine for Backdrop and every other page. A Backdrop that
+//! brings its renderer down leaves the Dock alone.
 //!
-//! Off with Settings › Windows & Keys "Lens pages share one engine" (`func.sharePages`), in Safe Mode
+//! How the two are kept apart: the desktop pages are served with
+//! `Document-Isolation-Policy: isolate-and-credentialless`. Chromium never puts such a page in a
+//! process with pages that lack it, and `--process-per-site` then keeps one renderer for each kind.
+//! The address stays the same, so both halves still share `localStorage`, permissions and IPC. A
+//! WebView2 too old to know the header (before 137) ignores it and runs one renderer, as before.
+//! Both renderers still belong to one WebView2 browser process: if that ends, both go.
+//!
+//! `LENS_ONE_ENGINE=1` puts every page back in one renderer for a run (tests/e2e/failsafe.mjs uses
+//! it to prove its freeze check can fail).
+//!
+//! Off with Settings › Windows & Keys "Lens pages share engines" (`func.sharePages`), in Safe Mode
 //! (failsafe switch "sharedPages"), or with `LENS_SEPARATE_PAGES=1`. A change applies at the next
 //! start: the environment is made once per run.
 
@@ -33,6 +43,100 @@ pub(crate) const WRY_DEFAULT: &str = "--disable-features=msWebOOUI,msPdfOOUI,msS
 pub(crate) const SHARE_ARG: &str = "--process-per-site";
 /// `LENS_SEPARATE_PAGES=1`: one renderer per page for this run, whatever the setting says.
 pub(crate) const SEPARATE_ENV: &str = "LENS_SEPARATE_PAGES";
+
+/// `LENS_ONE_ENGINE=1`: the desktop pages share the one renderer with everything else this run.
+pub(crate) const ONE_ENGINE_ENV: &str = "LENS_ONE_ENGINE";
+/// The response header that keeps the desktop pages out of the other pages' renderer.
+const ISOLATION_HEADER: &str = "document-isolation-policy";
+const ISOLATION_VALUE: &str = "isolate-and-credentialless";
+
+/// Which shared renderer a Lens page lives in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Engine {
+    /// The Dock, Top Bar and desktop tab: what the person needs to use the PC.
+    Desktop,
+    /// Backdrop and every other Lens page.
+    Rest,
+}
+
+/// Pure: the engine a window belongs to, by label.
+pub(crate) fn engine_of(label: &str) -> Engine {
+    let desktop = matches!(label, "dock" | "topbar" | "desktopfolder")
+        || label.starts_with(crate::app::extra_docks::PREFIX)
+        || label.starts_with("topbar-");
+    if desktop { Engine::Desktop } else { Engine::Rest }
+}
+
+/// Pure: the engine a page's address belongs to (`...?surface=dock`). `None` for anything that is
+/// not one of Lens's own surfaces: a plug-in's frame, the start-up bar, a blank page.
+pub(crate) fn engine_of_url(url: &str) -> Option<Engine> {
+    let u = tauri::Url::parse(url).ok()?;
+    if !matches!(u.host_str(), Some("tauri.localhost" | "localhost")) {
+        return None;
+    }
+    let surface = u.query_pairs().find(|(k, _)| k == "surface")?.1.into_owned();
+    Some(engine_of(&surface))
+}
+
+/// Pure: of a WebView2 environment's renderers (process id, the addresses of its pages), the ones
+/// to end when `engine` hangs. With one engine a renderer holds pages of both, and matches either.
+/// If no renderer can be told apart at all (a WebView2 that lists no pages), every one.
+pub(crate) fn renderers_of(engine: Engine, renderers: &[(u32, Vec<String>)]) -> Vec<u32> {
+    let holds = |urls: &[String], e: Option<Engine>| urls.iter().filter_map(|u| engine_of_url(u)).any(|x| e.is_none_or(|e| e == x));
+    if !renderers.iter().any(|(_, urls)| holds(urls, None)) {
+        return renderers.iter().map(|(pid, _)| *pid).collect();
+    }
+    renderers.iter().filter(|(_, urls)| holds(urls, Some(engine))).map(|(pid, _)| *pid).collect()
+}
+
+/// Whether the two engines are apart this run. Set once by [`apply`].
+static SPLIT: OnceLock<bool> = OnceLock::new();
+
+/// True when the desktop pages run in a renderer of their own this run.
+pub(crate) fn split() -> bool {
+    SPLIT.get().copied().unwrap_or(false)
+}
+
+/// Pure: apart only while pages share renderers at all (otherwise every page has its own).
+pub(crate) fn split_wanted(share: bool, one_engine_env: Option<&str>) -> bool {
+    share && one_engine_env.map(str::trim) != Some("1")
+}
+
+/// Adds the header to a page's answer. Only documents need it.
+fn isolate(headers: &mut tauri::http::HeaderMap) {
+    use tauri::http::{header::CONTENT_TYPE, HeaderName, HeaderValue};
+    let is_page = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/html"));
+    if is_page {
+        headers.insert(HeaderName::from_static(ISOLATION_HEADER), HeaderValue::from_static(ISOLATION_VALUE));
+    }
+}
+
+/// Puts a window built from the Tauri config in its engine. Every `from_config` build of a Dock,
+/// Top Bar or desktop tab must go through this, or that page lands with the rest.
+pub(crate) trait LensEngine: Sized {
+    fn lens_engine(self, label: &str) -> Self;
+}
+
+impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> LensEngine for tauri::WebviewWindowBuilder<'a, R, M> {
+    fn lens_engine(self, label: &str) -> Self {
+        if !split() || engine_of(label) != Engine::Desktop {
+            return self;
+        }
+        self.on_web_resource_request(|_, response| isolate(response.headers_mut()))
+    }
+}
+
+/// Builds the desktop windows [`apply`] took over from Tauri. Called first thing in setup, which
+/// is when Tauri would have built them itself.
+pub(crate) fn build_desktop_windows<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
+    if !split() {
+        return Ok(());
+    }
+    for w in app.config().app.windows.iter().filter(|w| engine_of(&w.label) == Engine::Desktop) {
+        tauri::WebviewWindowBuilder::from_config(app, w)?.lens_engine(&w.label).build()?;
+    }
+    Ok(())
+}
 
 /// The arguments every Lens window is built with this run (`None`: wry's defaults). Set once by
 /// [`apply`], before the first window.
@@ -73,16 +177,26 @@ pub(crate) fn args_for(existing: Option<&str>, share: bool) -> Option<String> {
 /// Writes this run's arguments into every window of the Tauri config, before the app is built.
 /// The first window that sets arguments decides the base (the E2E overlay sets the same on all).
 pub(crate) fn apply<R: tauri::Runtime>(ctx: &mut tauri::Context<R>, share: bool) {
+    let split = split_wanted(share, std::env::var(ONE_ENGINE_ENV).ok().as_deref());
     let windows = &mut ctx.config_mut().app.windows;
     let existing = windows.iter().find_map(|w| w.additional_browser_args.clone());
     let args = args_for(existing.as_deref(), share);
     for w in windows.iter_mut() {
         w.additional_browser_args = args.clone();
+        // Tauri builds these itself without a chance to add the header: Lens does it instead.
+        if split && engine_of(&w.label) == Engine::Desktop {
+            w.create = false;
+        }
     }
     let _ = ARGS.set(args);
+    let _ = SPLIT.set(split);
     eprintln!(
         "[Lens UI] Lens pages {}.",
-        if share { "share renderers (--process-per-site)" } else { "each have their own renderer" }
+        match (share, split) {
+            (true, true) => "share two renderers: the Dock, Top Bar and desktop tab, and the rest (--process-per-site)",
+            (true, false) => "share one renderer (--process-per-site)",
+            _ => "each have their own renderer",
+        }
     );
 }
 
@@ -155,6 +269,81 @@ mod tests {
         assert!(!wanted(false, false, None));
         // Safe Mode holds it off even when the saved config predates the setting.
         assert!(!wanted(true, true, None));
+    }
+
+    #[test]
+    fn the_desktop_engine_holds_only_what_the_desktop_needs() {
+        for l in ["dock", "dock-2", "topbar", "topbar-1", "desktopfolder"] {
+            assert_eq!(engine_of(l), Engine::Desktop, "{l}");
+        }
+        for l in ["wallpaper", "wallpaper-1", "settings", "notifications", "deskwidgets", "browser-ui", "boot", "cursorfx"] {
+            assert_eq!(engine_of(l), Engine::Rest, "{l}");
+        }
+        // The pages the load guard brings back are the ones kept apart.
+        for l in crate::app::loadguard::GUARDED {
+            assert_eq!(engine_of(l), Engine::Desktop, "{l}");
+        }
+    }
+
+    #[test]
+    fn a_hung_engine_is_told_apart_by_its_pages() {
+        let url = |s: &str| format!("http://tauri.localhost/index.html?surface={s}");
+        assert_eq!(engine_of_url(&url("dock")), Some(Engine::Desktop));
+        assert_eq!(engine_of_url(&url("wallpaper&idle=1")), Some(Engine::Rest));
+        assert_eq!(engine_of_url("http://tauri.localhost/boot.html"), None);
+        assert_eq!(engine_of_url("https://example.com/?surface=dock"), None);
+        assert_eq!(engine_of_url("about:blank"), None);
+
+        let two = vec![(10, vec![url("dock"), url("topbar")]), (20, vec![url("wallpaper"), url("settings")]), (30, vec!["http://asset.localhost/plugin".into()])];
+        assert_eq!(renderers_of(Engine::Desktop, &two), [10]);
+        assert_eq!(renderers_of(Engine::Rest, &two), [20]);
+        let one = vec![(10, vec![url("dock"), url("wallpaper")])];
+        assert_eq!(renderers_of(Engine::Desktop, &one), [10]);
+        assert_eq!(renderers_of(Engine::Rest, &one), [10]);
+        // The engine is not there: leave the other one alone.
+        assert_eq!(renderers_of(Engine::Rest, &two[..1]), Vec::<u32>::new());
+        // No addresses to go by.
+        assert_eq!(renderers_of(Engine::Rest, &[(10, vec![]), (20, vec![])]), [10, 20]);
+    }
+
+    #[test]
+    fn two_engines_only_while_pages_share() {
+        assert!(split_wanted(true, None));
+        assert!(split_wanted(true, Some("0")));
+        assert!(!split_wanted(true, Some("1")));
+        assert!(!split_wanted(false, None));
+    }
+
+    #[test]
+    fn only_documents_carry_the_isolation_header() {
+        use tauri::http::{header::CONTENT_TYPE, HeaderMap, HeaderValue};
+        let mut page = HeaderMap::new();
+        page.insert(CONTENT_TYPE, HeaderValue::from_static("text/html"));
+        isolate(&mut page);
+        assert_eq!(page.get(ISOLATION_HEADER).unwrap(), ISOLATION_VALUE);
+        let mut script = HeaderMap::new();
+        script.insert(CONTENT_TYPE, HeaderValue::from_static("text/javascript"));
+        isolate(&mut script);
+        assert!(script.get(ISOLATION_HEADER).is_none());
+    }
+
+    #[test]
+    fn every_config_build_of_a_desktop_page_picks_its_engine() {
+        // Without `.lens_engine(` a rebuilt or extra Dock would land in Backdrop's renderer.
+        for (name, src) in [
+            ("extra_docks.rs", include_str!("extra_docks.rs")),
+            ("integration.rs", include_str!("integration.rs")),
+            ("setup.rs", include_str!("setup.rs")),
+        ] {
+            for (i, _) in src.match_indices("WebviewWindowBuilder::from_config(") {
+                let chain = &src[i..];
+                let end = chain.find(".build()").unwrap_or(chain.len());
+                assert!(chain[..end].contains(".lens_engine("), "{name}: a from_config build without lens_engine()");
+            }
+        }
+        let lib = include_str!("../lib.rs");
+        let setup = &lib[lib.find(".setup(move |app| {").unwrap()..];
+        assert!(setup.find("build_desktop_windows(").unwrap() < setup.find("start_ask::begin(").unwrap());
     }
 
     #[test]

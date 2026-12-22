@@ -366,6 +366,9 @@ pub fn run() {
             topbar_search_open: topbar_search_open_state,
         })
         .setup(move |app| {
+            // The Dock, Top Bar and desktop tab, in a renderer of their own (app/page_share.rs).
+            // First, where Tauri builds the config's windows when it is left to do it.
+            crate::app::page_share::build_desktop_windows(app.handle())?;
             // The centred loading bar before anything else in setup, so it is up while the rest
             // of setup runs (app::boot; it shows only once painted, and never on a fast start).
             // A sign-in start asks "Start Lens?" first, in place of the bar (app::start_ask);

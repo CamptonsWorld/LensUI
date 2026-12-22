@@ -99,15 +99,15 @@ export const PerformanceCard: React.FC<{ config: LensConfig; updateConfig: (c: L
 
       <div className="cc-row">
         <div>
-          <div className="cc-label">Lens pages share one engine</div>
-          <div className="cc-desc">Uses much less memory: the Dock, Top Bar and every Lens panel run in one web engine instead of one each. Turn off if a Lens panel misbehaves. Applies after restarting Lens.</div>
+          <div className="cc-label">Lens pages share engines</div>
+          <div className="cc-desc">Saves memory: the Dock, Top Bar and desktop tab share one web engine, and the rest of Lens shares another. Turn off if a Lens panel misbehaves. Applies after restarting Lens.</div>
         </div>
         <button
           data-weight="light"
           type="button"
           role="switch"
           aria-checked={sharePages}
-          aria-label="Lens pages share one engine"
+          aria-label="Lens pages share engines"
           className={`cc-toggle ${sharePages ? "on" : ""}`}
           onClick={() => updateConfig({ ...config, func: { ...config.func, sharePages: !sharePages } })}
         />

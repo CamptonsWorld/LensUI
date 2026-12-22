@@ -6,8 +6,9 @@ suggest dev direction". Offered stability first, fast PC control first, or both,
 
 ## How both land side by side
 
-- Two lanes, one version. Each pull request belongs to one lane and merges alone, through the full
-  Windows check, so a failure points at one change.
+- Two lanes, one version, one branch: `release/0.7.6`. Each pull request belongs to one lane and
+  targets that branch. #196 and #197 went in together because one is built on the other; the full
+  Windows check then runs on the combined branch, and nothing reaches `main` without it.
 - Fast PC control stays behind a build flag until **Pause agents** and a real **Undo** work with it.
   An agent that moves quickly needs a stop that lasts and a way back. Until then its code can land
   without anyone seeing it (CLAUDE.md, rule 5).

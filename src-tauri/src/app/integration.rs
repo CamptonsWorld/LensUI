@@ -5,7 +5,7 @@
 //!
 //! Every feature here is OFF by default and fully reversible (AGENTS.md).
 
-use crate::app::page_share::LensArgs;
+use crate::app::page_share::{LensArgs, LensEngine as _};
 use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::collections::HashMap;
@@ -113,7 +113,7 @@ fn build_extra_topbars(handle: &AppHandle, cfg: &LensConfig) {
                 return;
             };
             wc.label = label;
-            if let Ok(win) = tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()) {
+            if let Ok(win) = tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.lens_engine(&wc.label).build()) {
                 // One placement, checked: a bar built on the main monitor and moved to one with
                 // other scaling is rescaled by Windows on the way and placed again (B-62).
                 let r = win_monitors::topbar_rect(&m, &layout);

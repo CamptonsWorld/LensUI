@@ -67,9 +67,11 @@ checks in a row, the page is reloaded with the same backoff as a page that never
 message explains. The thresholds are long on purpose: a browser slows a hidden page's timers to
 one a minute, and a check that itself ran late (the PC slept) judges nothing.
 
-**When the renderer every page shares dies or hangs** (`app/renderer.rs`, CAMPTOP 2026-12-18 and
-12-22). Lens's pages share one renderer (`app/page_share.rs`), so a memory spike takes every page
-at once. Only the Dock, Top Bar and desktop tab used to be hidden while they reloaded; the Docks on
+**When a shared renderer dies or hangs** (`app/renderer.rs`, CAMPTOP 2026-12-18 and
+12-22). Lens's pages share two renderers (`app/page_share.rs`): one for the Dock, Top Bar and
+desktop tab, one for Backdrop and everything else, so a heavy page can't take the Dock with it
+([`plans/engine-split.md`](plans/engine-split.md)). A memory spike can still take either, and with
+it every page inside. Only the Dock, Top Bar and desktop tab used to be hidden while they reloaded; the Docks on
 the other screens, windows as tall as most of their screen, kept WebView2's error page or a frozen
 frame. And a renderer that hangs instead of exiting can't be reloaded into: on 12-18 the three
 pages stayed dead for almost seven hours while the guard reloaded them into the same stuck process.
@@ -77,7 +79,7 @@ pages stayed dead for almost seven hours while the guard reloaded them into the 
 | What fails | What Lens does |
 |---|---|
 | Any page's renderer exits or hangs | Its window is cloaked at once (a call to the compositor, no message to the window) and takes no clicks. It comes back when its page says it is ready again. A Dock menu that was open when the page died is closed. |
-| The shared renderer hangs | Lens asks one of the always-on pages for an answer once the main thread is free. Unless it answers, Lens ends that renderer (only the renderers WebView2 lists for Lens's own pages, each checked to be `msedgewebview2.exe`; never the browser process, never Lens Browser's tabs), and every page loads in a fresh one. A minute apart at least, three times in 30 minutes at most. |
+| A shared renderer hangs | Lens asks a page of the same renderer for an answer once the main thread is free. Unless it answers, Lens ends that renderer and leaves the other one running (only renderers WebView2 lists for Lens's own pages, each checked to be `msedgewebview2.exe`; never the browser process, never Lens Browser's tabs), and its pages load in a fresh one. For each renderer: a minute apart at least, three times in 30 minutes at most. |
 | A page keeps crashing (3 times in 5 minutes) | It stays out of the way and is tried once more 5 minutes later. |
 | The Dock, Top Bar or desktop tab still don't come back after the guard gave up | After two more quiet tries (about two minutes) Lens starts a fresh Lens (§14), at most once in 30 minutes (`pages-restart` in the guardian folder), never while an update is being built, never with under 1 GB of memory left, and only when the guardian or Lens Live will start it again. |
 
@@ -244,6 +246,7 @@ Safety net until Lens restarts.
 | Lens killed twice before its UI is up | `tests/e2e/failsafe.mjs`, `boot` unit tests | Third start is offered Safe Mode; hooks off; stored settings untouched; the next start is normal |
 | Safe Mode question answered "quit" | same | Exits with code 0; not counted as a failure |
 | Every WebView2 renderer killed | `tests/e2e/failsafe.mjs`, `loadguard` unit tests | The Lens process survives; the Dock page is reloaded |
+| A page outside the Dock's renderer freezes, then crashes | `tests/e2e/failsafe.mjs` (`engine-split`), `app::page_share` unit tests | The Dock, Top Bar and desktop tab keep answering and are not reloaded; the other page comes back |
 | The HKCU Run key refuses writes | `tests/e2e/failsafe.mjs` | The command reports an error; Lens keeps running |
 | A first start with setup pending: the full-screen setup opens, settings are saved six times, then setup's hand-off opens the Lens Browser welcome | `tests/e2e/failsafe.mjs` (`first-run-windows`, with `LENS_E2E_FIRST_RUN_WINDOWS=1`) | Lens stays up and keeps answering through every save and after the welcome opens. The cause of the old failure here was a main-thread stack overflow on a settings save in the debug build (`0xC00000FD`); Windows builds now link an 8 MB main-thread stack (`src-tauri/build.rs`) |
 | A callback panics; an OS call hangs, crashes or keeps failing | `guard`, `call`, `breaker` unit tests | Caught and counted; typed error; the feature is paused after three faults; an honest error never pauses anything |
@@ -526,7 +529,8 @@ The installers do their part too, so removing Lens from Installed apps is safe o
 ## 14. Backdrop and crashes
 
 Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL
-scene on every screen, all day, in the renderer the Dock and Top Bar share (§1, app/page_share.rs).
+scene on every screen, all day. It shares a renderer with Settings and the other pages, but no longer
+with the Dock and Top Bar (§1, app/page_share.rs).
 Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
 (`src-tauri/src/backdrop_guard.rs`):
 

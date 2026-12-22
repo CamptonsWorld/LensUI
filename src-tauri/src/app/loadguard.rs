@@ -312,16 +312,19 @@ pub(crate) fn app() -> Option<AppHandle> {
     app_handle().get().cloned()
 }
 
-/// Whether the renderer Lens's pages share answers: one of the always-on pages that loaded is
-/// asked directly (the same probe as below), once the main thread is free, since every probe goes
-/// through it. `None` when there is no such page to ask.
+/// Whether the shared renderer behind `label` answers: a page that lives in the same engine
+/// (app/page_share.rs) is asked directly (the same probe as below), once the main thread is free,
+/// since every probe goes through it. For the Dock's engine that is any always-on page that
+/// loaded; for the other one it is the page itself. `None` when there is no such page to ask.
 #[cfg_attr(test, allow(dead_code))]
-pub(crate) fn shared_renderer_answers(app: &AppHandle) -> Option<bool> {
+pub(crate) fn shared_renderer_answers(app: &AppHandle, label: &str) -> Option<bool> {
     let waited = Instant::now();
     while main_thread_busy(app, Duration::from_secs(3)) && waited.elapsed() < Duration::from_secs(30) {
         thread::sleep(Duration::from_secs(1));
     }
-    let label = GUARDED.iter().copied().find(|l| is_ready(l) && app.get_webview_window(l).is_some())?;
+    let desktop = crate::app::page_share::engine_of(label) == crate::app::page_share::Engine::Desktop;
+    let label = if desktop { GUARDED.iter().copied().find(|l| is_ready(l) && app.get_webview_window(l).is_some())? } else { label };
+    app.get_webview_window(label)?;
     Some(answers_probe(app, label, Duration::from_secs(3)))
 }
 
@@ -802,7 +805,7 @@ fn heartbeats() -> &'static Mutex<std::collections::HashMap<String, Instant>> {
 
 /// The page behind `label` is running (called on ready and by its heartbeat).
 pub(crate) fn beat(label: &str) {
-    if !GUARDED.contains(&label) {
+    if !GUARDED.contains(&label) && !asked().lock().unwrap_or_else(|e| e.into_inner()).contains(label) {
         return;
     }
     heartbeats().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), Instant::now());
@@ -831,6 +834,12 @@ pub(crate) fn needs_probe(age: Option<Duration>, check: Duration, late: bool) ->
     !late && matches!(age, Some(a) if a > check.max(Duration::from_secs(6)))
 }
 
+/// Pages outside [`GUARDED`] that were asked for an answer: theirs count too.
+fn asked() -> &'static Mutex<HashSet<String>> {
+    static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
 /// True if `label` sent a heartbeat after `since`.
 fn beat_since(label: &str, since: Instant) -> bool {
     heartbeats().lock().unwrap_or_else(|e| e.into_inner()).get(label).is_some_and(|t| *t >= since)
@@ -839,6 +848,9 @@ fn beat_since(label: &str, since: Instant) -> bool {
 /// Asks the page behind `label` to send a heartbeat right now, twice if needed. False when the
 /// page answered neither probe: its renderer is gone or its main thread is stuck.
 fn answers_probe(app: &AppHandle, label: &str, wait: Duration) -> bool {
+    if !GUARDED.contains(&label) {
+        asked().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+    }
     for _ in 0..2 {
         let sent = Instant::now();
         let Some(win) = app.get_webview_window(label) else {
@@ -903,7 +915,7 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
             // would only go back into it (2026-12-18: seven hours of reloads). End it: WebView2
             // then reports the page's renderer as exited, and the next look reloads it into a
             // fresh one.
-            if gone.is_some() && crate::app::renderer::end_shared_renderer(app, &format!("stopped answering (the {label} page)")) {
+            if gone.is_some() && crate::app::renderer::end_shared_renderer(app, crate::app::page_share::Engine::Desktop, &format!("stopped answering (the {label} page)")) {
                 beat(label);
                 continue;
             }
