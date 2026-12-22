@@ -65,6 +65,7 @@
 .ap-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .ap-head-icon { color: var(--ap-attn); flex: none; }
 .ap-head-title { font-weight: 650; font-size: 12px; letter-spacing: 0.01em; color: var(--ap-attn); }
+.ap-head-note { font-size: 12px; color: var(--lens-fg-secondary); font-variant-numeric: tabular-nums; }
 .phase-done .ap-head-title, .phase-done .ap-head-icon { color: var(--ap-good); }
 .phase-denied .ap-head-title, .phase-failed .ap-head-title { color: var(--lens-fg-secondary); }
 /* Who is asking: a quiet label (not a button), the app's name in Lens's type. */
@@ -196,7 +197,6 @@
 .ap-btn:disabled { opacity: 0.4; cursor: default; }
 /* Without raised.css (an older surface), still a solid key. */
 .ap-secondary:not(.lens-raised) { border: 1px solid rgb(var(--lens-ink) / 0.14); background: rgb(var(--lens-ink) / 0.06); color: var(--lens-fg); }
-.ap-primary { touch-action: none; }
 .ap-primary:not(.lens-raised) { border: 1px solid transparent; background: var(--lens-accent-fill, var(--lens-fg)); color: var(--lens-on-accent-fill, var(--lens-on-fg)); }
 /* "Allow for this session": a real key, one step quieter than Deny (secondary ink, icon), so it
    reads as something you press without competing with the main action. */
@@ -206,7 +206,6 @@
 .is-compact .ap-btn { padding: 0 12px; }
 .is-compact .ap-session { padding: 0 10px 0 8px; }
 .is-compact .ap-kbd { display: none; }
-.ap-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--lens-on-accent-fill, var(--lens-on-fg)) 24%, transparent); transform-origin: left; transform: scaleX(0); pointer-events: none; }
 .ap-btn-label { position: relative; }
 /* The key hint: a small sunk chip in Lens's type, never a glyph box or a mono font. */
 .ap-kbd {
@@ -249,11 +248,16 @@
   .ap-icon-btn svg { transition: none; }
 }
 
-/* Standalone approval window */
-/* The standalone window fits itself to this (ApprovalSurface): no empty see-through area below the
-   card that hides and blocks what's under it. The bottom padding leaves room for the card's shadow. */
-.ap-window { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 16px 40px; box-sizing: border-box; }
-.ap-queue { font-size: 11px; font-weight: 600; color: var(--lens-fg-secondary); font-variant-numeric: tabular-nums; }
+/* Standalone approval window (src-tauri/src/app/notices.rs): a see-through window in the corner of
+   the screen, taller than its card so the card can grow without the window being resized. The card
+   sits at the bottom; --notice-pad is the room its shadow has, so nothing is cut at the window's
+   edge. Keyboard hints show only while the window has the keyboard. */
+.ap-window { --notice-pad: 18px; height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px var(--notice-pad) var(--notice-pad) 24px; box-sizing: border-box; overflow: hidden; }
+.ap-stack { display: grid; min-height: 0; }
+.ap-slot { grid-area: 1 / 1; align-self: end; display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
+:root .ap-window .ap-card { max-width: none; animation: none; min-height: 0; overflow-y: auto; box-shadow: var(--lens-shadow-notice); }
+.ap-window:not(.has-keys) .ap-kbd { display: none; }
+.ap-window:not(.has-keys) .ap-btn:has(.ap-kbd) { padding: 0 14px; }
 
 /* Dithered presentation backdrop (Control Center explainer, site, screenshots). */
 .ap-dither {

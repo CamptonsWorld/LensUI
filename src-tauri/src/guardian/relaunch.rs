@@ -18,12 +18,27 @@
 //!   closed, so a Lens that crashes at once can't loop (Lens's own boot guard starts in Safe Mode
 //!   after failed starts too). If the count can't be read or saved, nothing is started: a limit
 //!   that can't be kept must not turn into no limit.
+//!
+//! A Lens started into a PC with no memory left doesn't come up (2026-12-22 23:17 on CAMPTOP:
+//! `memory allocation of 45042732 bytes failed`, eight seconds in). So the guardian first waits,
+//! up to [`MEMORY_WAIT`], while Windows has under [`START_MIN_FREE_MB`] left to hand out.
 
 use std::path::{Path, PathBuf};
 
 /// The most automatic starts in [`RELAUNCH_WINDOW`].
 pub const MAX_RELAUNCHES: usize = 2;
 pub const RELAUNCH_WINDOW: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+/// Memory (MB of commit) a fresh Lens needs to come up; under it the guardian waits.
+pub const START_MIN_FREE_MB: u64 = 1024;
+/// The longest the guardian waits for memory before starting Lens anyway.
+pub const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(3 * 60);
+
+/// Pure: whether to wait before starting Lens, with `free_mb` of commit left (`None`: unknown, so
+/// no reason to wait).
+pub fn wait_for_memory(free_mb: Option<u64>) -> bool {
+    free_mb.is_some_and(|mb| mb < START_MIN_FREE_MB)
+}
+
 /// Set on the Lens the guardian starts, so its log says why it started.
 pub const RELAUNCHED_ENV: &str = "LENS_RELAUNCHED_AFTER_CRASH";
 
@@ -221,6 +236,14 @@ pub fn after_exit(pid: u32, code: Option<u32>, exe: Option<&Path>, quit_clean: b
         super::log(&format!("Lens {pid} ended; not starting it again (its restart count can't be saved: {e})"));
         return;
     }
+    // Not into a PC with no memory left: wait for some to come back (or start anyway after a while).
+    if let Some(mb) = crate::backdrop_guard::commit_free_mb().filter(|mb| wait_for_memory(Some(*mb))) {
+        super::log(&format!("Lens {pid}: Windows has {mb} MB of memory left; waiting for more before starting Lens again"));
+        let waited = std::time::Instant::now();
+        while waited.elapsed() < MEMORY_WAIT && wait_for_memory(crate::backdrop_guard::commit_free_mb()) {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+    }
     // Out of the guardian's job when it can be (the guardian ends when Lens ends; Lens must not).
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
@@ -313,6 +336,15 @@ mod tests {
         request(4242);
         assert!(take_request(4242));
         assert!(!take_request(4242), "used once");
+    }
+
+    #[test]
+    fn a_pc_out_of_memory_gets_a_moment_before_lens_starts_again() {
+        assert!(wait_for_memory(Some(300)));
+        assert!(wait_for_memory(Some(START_MIN_FREE_MB - 1)));
+        assert!(!wait_for_memory(Some(START_MIN_FREE_MB)));
+        assert!(!wait_for_memory(None), "memory that can't be read is no reason to wait");
+        assert!(MEMORY_WAIT <= std::time::Duration::from_secs(5 * 60), "never an endless wait");
     }
 
     #[test]

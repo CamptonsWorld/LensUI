@@ -1,6 +1,7 @@
 //! Startup: building windows (eagerly or on demand) and the body of `Builder::setup`.
 
 use crate::app::fastwin::FastWin as _;
+use crate::app::page_share::LensEngine as _;
 use crate::*;
 use std::sync::atomic::AtomicBool;
 
@@ -232,7 +233,7 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
     if rebuilding {
         surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     }
-    match tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| b.build()) {
+    match tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| b.lens_engine(label).build()) {
         Ok(win) => {
             crate::tester::log("info", "surface", &format!("built the {label} window"));
             if rebuilding && !on_main_thread() {

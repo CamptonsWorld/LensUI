@@ -101,6 +101,8 @@ struct Entry {
     digest: String,
     issued_ms: u64,
     expires_ms: u64,
+    /// While agents are paused: how long this token still had. Its time doesn't run ([`Tokens::hold`]).
+    held: Option<u64>,
 }
 
 /// Live tokens. One process-wide store ([`store`]); tests make their own.
@@ -131,7 +133,7 @@ impl Tokens {
                 None => break,
             };
         }
-        live.insert(token.clone(), Entry { digest, issued_ms: now_ms, expires_ms: now_ms.saturating_add(TTL_MS) });
+        live.insert(token.clone(), Entry { digest, issued_ms: now_ms, expires_ms: now_ms.saturating_add(TTL_MS), held: None });
         Ok(token)
     }
 
@@ -155,6 +157,26 @@ impl Tokens {
             return Err(Refusal::Mismatch);
         }
         Ok(())
+    }
+
+    /// Agents were paused: the cards on screen wait with them, so their time stops. A token
+    /// already out of time stays out of time.
+    pub fn hold(&self, now_ms: u64) {
+        for e in self.live.lock().unwrap_or_else(|e| e.into_inner()).values_mut() {
+            if e.held.is_none() && e.expires_ms > now_ms {
+                e.held = Some(e.expires_ms - now_ms);
+                e.expires_ms = u64::MAX;
+            }
+        }
+    }
+
+    /// Agents were resumed: held tokens get back the time they had left.
+    pub fn release(&self, now_ms: u64) {
+        for e in self.live.lock().unwrap_or_else(|e| e.into_inner()).values_mut() {
+            if let Some(left) = e.held.take() {
+                e.expires_ms = now_ms.saturating_add(left);
+            }
+        }
     }
 
     /// Drops a token that will never be used (the step was declined or cancelled).
@@ -260,6 +282,25 @@ mod tests {
         assert_eq!(t.redeem(Some(&tok), &step(), 11), Err(Refusal::Unknown));
         let tok = t.issue_with(&step(), 10, &r).unwrap();
         assert_eq!(t.redeem(Some(&tok), &step(), 10 + TTL_MS - 1), Ok(()));
+    }
+
+    #[test]
+    fn a_pause_stops_the_clock_and_never_adds_time() {
+        let t = Tokens::new();
+        let r = rnd();
+        let tok = t.issue_with(&step(), 0, &r).unwrap();
+        t.hold(TTL_MS - 5);
+        t.hold(TTL_MS + 50); // twice is once
+        t.release(TTL_MS * 9);
+        assert_eq!(t.redeem(Some(&tok), &step(), TTL_MS * 9 + 4), Ok(()));
+        let tok = t.issue_with(&step(), 0, &r).unwrap();
+        t.hold(TTL_MS - 5);
+        t.release(TTL_MS * 9);
+        assert_eq!(t.redeem(Some(&tok), &step(), TTL_MS * 9 + 5), Err(Refusal::Expired));
+        // Already out of time when the pause began: still out of time.
+        let tok = t.issue_with(&step(), 0, &r).unwrap();
+        t.hold(TTL_MS);
+        assert_eq!(t.redeem(Some(&tok), &step(), TTL_MS), Err(Refusal::Expired));
     }
 
     #[test]

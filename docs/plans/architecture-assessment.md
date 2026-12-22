@@ -221,6 +221,41 @@ Expected: 3-5 fewer renderers (300-600 MB), less see-through overdraw on the GPU
   motion and plug-in slots; flyouts stay web anyway.
 - Full rewrite: 80-150+ engineer-weeks.
 
+## Addendum, 2026-12-22: better ways to run and build Lens, ranked
+
+Campton asked for more useful ways to run Lens after memory spikes left a dead page over the lower
+part of a screen. The fix for that (hide dead pages, end a frozen engine, restart safely) belongs
+to [`stability-pass.md`](stability-pass.md). This ranks what to change underneath it. It comes from
+reading the code, the plans and the CAMPTOP log findings; nothing here was measured on a PC.
+
+| # | Change | Why | Already planned? |
+|---|---|---|---|
+| 1 | **Two engines instead of one.** Dock, Top Bar and desktop tab in one renderer; Backdrop and everything else in another. Being built: [`engine-split.md`](engine-split.md). | Since 0.7.3 every Lens page shares one renderer (`app/page_share.rs`), so any page that crashes or freezes takes the Dock with it. | Partly. `performance.md` lists a second host for on-demand pages, to save memory. New: split by what must stay up, Backdrop first. |
+| 2 | **Dock windows the size of the Dock.** | Each Dock is a see-through window far larger than the bar. When its page dies, that whole area is covered. | Yes, Wave C. Moved up: it now fixes a failure as well as saving memory. |
+| 3 | **Give memory back in steps.** Rest Backdrop, close hidden pages, sleep idle tabs, then return in reverse. | Only Backdrop gives way today (`backdrop_guard.rs`), and the Light, Balanced or Full tier is fixed at start. | Partly. Audit R9 and Browser 2 cover memory. New: one ordered list for all of Lens, and a response to a busy processor. |
+| 4 | **A Windows stress test on the real app.** Little memory, busy processor, a killed and a frozen renderer; also fail when idle memory or CPU passes the tier's target. | The Windows suites kill renderers and start Lens on a busy processor, but none runs it short of memory or checks its idle use. | Partly. Audit Shell 2 is the soak. New: low memory and the idle budgets. |
+| 5 | **Finish Wave B's leftovers.** | Fewer wake-ups at rest. Useful, but it won't prevent a crash. | Yes. |
+| 6 | **Kani on the safety limits.** It checks a small Rust function for every input within set bounds. | Fits `guardian/relaunch.rs`, `backdrop_guard::memory_step` and `presence/queue.rs`. It can't see memory running out, a frozen page or Windows calls, so it would not have caught these incidents. | New. |
+
+Order: 1 with 4's killed and frozen renderer cases, so the split is proven; then 3; then 2; 5 and 6
+when there is room.
+
+Notes for whoever builds it:
+
+- 1 costs the memory of one more renderer. Measure with `measure.ps1` before and after. Both
+  renderers still share one WebView2 browser process, so if that process ends, both go.
+- 3 keeps the check on commit left. Windows' own low-memory signal
+  (`CreateMemoryResourceNotification`) reports physical memory only, and Lens aborted on a failed
+  allocation. Firefox uses the signal and checks commit as well.
+- Not worth it: Rattle (no Windows support, not for production) and a native rewrite (see "Not
+  recommended").
+
+Sources: [WebView2 process events](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events),
+[WebView2 performance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/performance),
+[low-memory signal](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-creatememoryresourcenotification),
+[Firefox's watcher](https://searchfox.org/firefox-main/source/xpcom/base/AvailableMemoryWatcherWin.cpp),
+[Kani](https://github.com/model-checking/kani), [Rattle](https://github.com/anthropics/rattle).
+
 ## Open questions for Campton
 
 - Go with Wave A now? (Recommended: yes, it is low risk and measured on your PC.)

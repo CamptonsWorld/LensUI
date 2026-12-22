@@ -84,10 +84,15 @@ export function PresenceList<T>({ items, getKey, children, enter, exit, classNam
   const seen = useRef(new Set<string>(items.map(getKey)));
   const boxRef = useRef<HTMLDivElement>(null);
   const pendingFlip = useRef<ReturnType<typeof captureFlip> | null>(null);
+  const exits = useRef(new Map<string, GlideHandle>());
 
   // Reconcile: new items are added, missing ones are marked leaving (and removed after their exit).
   useLayoutEffect(() => {
     const want = new Map(items.map((i) => [getKey(i), i]));
+    // A new item makes room by pushing the others: remember where they are, so they glide there.
+    if (nodes.current.size && [...want.keys()].some((k) => !nodes.current.has(k))) {
+      pendingFlip.current = captureFlip(Array.from(nodes.current.entries()).filter(([k]) => want.has(k)).map(([, n]) => n));
+    }
     setRendered((prev) => {
       let changed = false;
       const next = prev.map((r) => {
@@ -120,9 +125,20 @@ export function PresenceList<T>({ items, getKey, children, enter, exit, classNam
       if (!r.leaving && !seen.current.has(r.key)) {
         seen.current.add(r.key);
         glideIn(el, enter);
+      } else if (!r.leaving && el.dataset.leaving === "1") {
+        // Back before its exit finished: drop the exit (it would leave it see-through).
+        delete el.dataset.leaving;
+        exits.current.get(r.key)?.cancel();
+        exits.current.delete(r.key);
+        clearPose(el);
+        glideIn(el, enter);
       } else if (r.leaving && el.dataset.leaving !== "1") {
         el.dataset.leaving = "1";
-        glideOut(el, exit).finished.then(() => {
+        const out = glideOut(el, exit);
+        exits.current.set(r.key, out);
+        out.finished.then(() => {
+          if (exits.current.get(r.key) !== out) return;
+          exits.current.delete(r.key);
           pendingFlip.current = captureFlip(Array.from(nodes.current.entries()).filter(([k]) => k !== r.key).map(([, n]) => n));
           seen.current.delete(r.key);
           setRendered((prev) => prev.filter((x) => x.key !== r.key || !x.leaving));

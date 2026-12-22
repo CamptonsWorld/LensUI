@@ -54,6 +54,8 @@ Never log, export, display or transmit API keys, tokens, passwords or secrets st
 
 No hooks, injection or overlays in anti-cheat processes or fullscreen games; optional in-process styling skips every name on Lens's anti-cheat list.
 
+One exception, on the person's own click: after they open a game or a game launcher from Lens (for 3 minutes), open anything else from Lens (for 1 minute), or bring a minimised game back from a Dock, Lens may place a game's window on the clicked screen with an ordinary window move (`app/launch_screen.rs`). Never an anti-cheat program's window, never an app set to be left alone, and never while the game holds a screen in exclusive full screen.
+
 ### 3.5 Human in the loop
 
 Before running a shell command or changing a system setting the person didn't ask for, ask with one card that says exactly what will happen.
@@ -74,7 +76,9 @@ The full rule order, domain risk levels and red-team results are in [`docs/AGENT
 
 ## 5. What always stops on a "Needs your OK" card
 
-Send (with hold-to-confirm), submit, delete, download, launch an installer, change a setting the person didn't start, act on a signed-in site without a live grant, and any step from an unknown MCP client that writes.
+Send, pay (when the person set payments to Ask first), submit, delete, download, launch an installer, change a setting the person didn't start, act on a signed-in site without a live grant, and any step from an unknown MCP client that writes.
+
+Approving is one press. A card ignores presses in its first 0.4 seconds, and a payment or permanent step needs its own button: Enter elsewhere on the card does nothing. So do other risky steps, except sends and deletes that can be undone.
 
 Approval covers **one exact step**. Lens issues a one-time step token bound to a digest of the step id, action kind, target and arguments; it expires after 10 minutes and burns on use. A step that changed after approval is asked again. A yes/no flag from a UI is never accepted as approval.
 

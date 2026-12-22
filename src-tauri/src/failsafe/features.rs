@@ -46,7 +46,7 @@ pub const SWITCHES: &[Switch] = &[
     Switch { id: "ai", label: "Lens AI", paths: &["ai.enabled"] },
     Switch { id: "command", label: "Lens Command", paths: &["command.enabled"] },
     Switch { id: "selectionBar", label: "Magic selection bar", paths: &["selectionBar.enabled"] },
-    Switch { id: "sharedPages", label: "Lens pages share one engine", paths: &["func.sharePages"] },
+    Switch { id: "sharedPages", label: "Lens pages share engines", paths: &["func.sharePages"] },
 ];
 
 static SAFE_MODE: AtomicBool = AtomicBool::new(false);

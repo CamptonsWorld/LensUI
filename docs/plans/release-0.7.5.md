@@ -1,6 +1,7 @@
 # Lens 0.7.5 release: plan and hand-off
 
-Kept current by the thread "Ship Lens 0.7.5 by Tuesday". Last updated: 2026-12-21. Due 2026-12-22.
+**Not published.** On 2026-12-22 Campton decided to skip a 0.7.5 release and put everything into
+[0.7.6](release-0.7.6.md). The code is on `main` (7741ba5e). This page is history.
 
 ## What ships
 
@@ -37,12 +38,4 @@ under that spot. The window-button engine is the same as in 0.7.4 there. Fix aft
 - [x] #194 (stability wave 2a) merged into the release branch, so one full check covers both.
 - [x] Release PR (#193) passed the full Windows check and merged into `main` with Campton's yes (2026-12-22, 7741ba5e).
 - [ ] `robustness` passes on `main`, then `main-channel` publishes `main-build`. The 2026-12-22 run passed on Windows and failed one accessibility rule in Magic Start, fixed with the [0.7.6 plan](release-0.7.6.md).
-- [ ] Campton publishes `v0.7.5` (below); `release.yml` attaches the installers; site-on-release runs.
-
-## Publishing (Campton)
-
-1. Open [the new release page](https://github.com/CamptonsWorld/LensUI/releases/new?tag=v0.7.5&target=main&title=Lens%20v0.7.5).
-2. Choose **Create new tag: v0.7.5 on publish**, with `main` as the target.
-3. Paste the 0.7.5 section of the changelog as the notes, then **Publish release**.
-4. `release.yml` builds, signs and attaches the installers to that release. Until it ends, the page
-   has no download, so check Actions › release before you share the link.
+- Publishing `v0.7.5`: dropped, see the top of this page.

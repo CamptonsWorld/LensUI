@@ -135,6 +135,24 @@ pub(crate) fn restart(app: &tauri::AppHandle, why: &str) {
     crate::commands::power::quit_in_background(app);
 }
 
+/// Restart Lens, asked for by the person (the tray icon's Restart Lens). When something will start
+/// Lens again (the guardian, or Lens-Live.bat for Lens Live), this is [`restart`]: quit first,
+/// then a fresh Lens. Without a guardian, quitting would leave Lens closed, so it is the update
+/// swap instead (a new Lens takes over from this one).
+pub(crate) fn restart_by_hand(app: &tauri::AppHandle) {
+    let dev = std::env::current_exe().is_ok_and(|exe| crate::guardian::relaunch::is_dev_build(&exe));
+    if dev || crate::guardian::watching() {
+        restart(app, "Restart Lens (asked for from the tray)");
+        return;
+    }
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("lens-restart-by-hand".into()).spawn(move || {
+        if let Err(e) = crate::source_update::restart_into_build(&app) {
+            eprintln!("[Lens UI] Restart Lens: {e}");
+        }
+    });
+}
+
 /// Pure: which of the compositors found is this session's. `session_of` may not know (Lens was
 /// not allowed to ask); one compositor on the PC is then this session's.
 pub(crate) fn pick_compositor(dwms: &[u32], mine: u32, session_of: impl Fn(u32) -> Option<u32>) -> u32 {

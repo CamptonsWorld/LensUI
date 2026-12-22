@@ -534,6 +534,10 @@ const SCENARIOS = [
       await cmd.waitForSelector(".ct-approval .ap-card", { state: "detached", timeout: 8000 }).catch(() => {
         throw new Error("Command still shows the card after it was declined in the approval window");
       });
+      // The keyboard goes straight back to where the person was, not to a card that is leaving.
+      await cmd.waitForFunction(() => document.hasFocus(), null, { timeout: 3000 }).catch(() => {
+        throw new Error("Command did not get the keyboard back after the card was answered");
+      });
       const pill = await invoke(dock, "approval_hotkey");
       console.log(`note  approval window hotkey: ${pill || "none registered"}`);
     },

@@ -65,7 +65,7 @@ Every other failure arrives as `done.error`.
 | `lens://ai/delta` | `{ id, text }`: streamed text, in order |
 | `lens://ai/done` | `{ id, provider, model, usage?: { input_tokens, output_tokens }, error? }`: always the last event of a request. `error: "Cancelled."` means it was cancelled |
 | `lens://ai/tool-proposal` | `{ id, call_id, tool, args, summary, risk: "low"\|"confirm"\|"blocked", approval_token?, plan?: { index, total } }` |
-| `lens://ai/tool-result` | `{ id, call_id, ok, message }` |
+| `lens://ai/tool-result` | `{ id, call_id, ok, message, undo_id? }`: `undo_id` only when the step changed something Lens can put back (`control_undo`, `control_undo_all`) |
 
 Each tool call follows the same sequence:
 1. A `tool-proposal` is emitted for every call, so the UI can show a timeline.

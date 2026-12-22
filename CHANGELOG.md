@@ -7,7 +7,51 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Pause agents.** One switch stops Lens Magic and every connected app from using Lens until you
+  resume. It's in the orb's right-click menu, on the "is controlling Lens" banner and on your phone,
+  and it stays on after a restart. Whatever you do yourself still works.
+- **Undo for what Lens Magic did.** Each step Lens can put back has its own Undo, and a finished run
+  has Undo all. It covers the look, sound, brightness, windows and workspaces. Anything you changed
+  since stays as you left it.
+- **Restart Lens from the tray icon.** Right-click the Lens icon by the clock and choose Restart
+  Lens. It works even when the Dock and Top Bar are gone: Lens puts Windows back, then starts fresh.
+
+### Changed
+- **`Ctrl+Alt+Pause` now pauses agents, and resumes them when you press it again.** It used to stop
+  them for ten seconds. `Esc` still stops whatever is running.
+- **A frozen page no longer takes the Dock with it.** The Dock, Top Bar and desktop tab now have an
+  engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or
+  crashes, your Dock keeps working. It uses more memory than one engine for everything.
+- **Approve with one press.** "Needs your OK" no longer asks you to hold a button, payments included.
+  A press in the card's first moment is ignored, so a card that appears under your pointer can't be
+  approved by accident.
+- **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
+  on and leaves your keyboard where it was.
+
 ### Fixed
+- **Stop reaches an app that has gone quiet.** A connected app that was thinking when you pressed Stop
+  could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches
+  connected apps too.
+- **Games open on the clicked screen.** Open a game, or Steam or Epic, from the Dock on one screen
+  and the game's window goes there. Click a minimised game on another screen's Dock and it comes back
+  on that screen. A game already running in full screen (not Borderless) stays where it is. The
+  resolution is still the game's own setting: pick Borderless in its video settings to stop it
+  changing your screen's resolution. Not yet tried with a real game.
+- **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
+  pages down, each dead window steps out of the way at once and comes back when its page does,
+  including the Docks on your other screens, which used to sit there showing an error page.
+- **Lens recovers from a frozen engine by itself.** If the engine behind the Dock and Top Bar
+  freezes instead of crashing, its windows get out of your way within seconds. Lens ends a frozen
+  engine and loads its pages fresh, instead of reloading into it for hours. If the Dock and Top Bar
+  still don't come back, Lens restarts itself after a couple of minutes, at most once in half an
+  hour.
+- **Lens waits for memory after a crash.** With under 1 GB left, it waits up to 3 minutes before
+  opening again, instead of crashing again at once.
+- Notifications no longer show a faint box behind them, and the empty space around them lets your
+  clicks through.
+- Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps
+  them all on screen.
 - **The selection bar is readable, stays put and only shows when you select.** Over a dark page its
   words were near-black on near-black; they now stand out with every Dock material. It no longer comes
   back for text you selected earlier, or pops up after you have started typing. It opens where you

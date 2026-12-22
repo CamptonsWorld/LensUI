@@ -1228,6 +1228,8 @@ pub async fn browser_agent_act(app: AppHandle, req: ActRequest) -> Result<ActRes
         if !rt().state.settings.ai.enabled {
             return Err("AI is turned off in Lens Browser.".into());
         }
+        // The panel waits while agents are paused; this is the check that counts.
+        crate::presence::may_act("internal", crate::presence::pause::Origin::Agent)?;
         // Settings › AI › Tasks on pages is the ceiling: a request can be stricter, never looser.
         let limit = rt().state.settings.ai.task_caps.clone();
         let caps = req.caps.unwrap_or_else(|| limit.clone()).within(&limit);

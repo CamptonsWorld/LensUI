@@ -338,6 +338,7 @@ pub fn run() {
             if matches!(e, tauri::WindowEvent::Destroyed) {
                 crate::app::fastwin::forget(w.label());
                 crate::app::setup::page_closed(w.label());
+                crate::app::renderer::forget(w.label());
             }
         })
         // One renderer watchdog for every webview, including windows created later (B-31).
@@ -365,6 +366,9 @@ pub fn run() {
             topbar_search_open: topbar_search_open_state,
         })
         .setup(move |app| {
+            // The Dock, Top Bar and desktop tab, in a renderer of their own (app/page_share.rs).
+            // First, where Tauri builds the config's windows when it is left to do it.
+            crate::app::page_share::build_desktop_windows(app.handle())?;
             // The centred loading bar before anything else in setup, so it is up while the rest
             // of setup runs (app::boot; it shows only once painted, and never on a fast start).
             // A sign-in start asks "Start Lens?" first, in place of the bar (app::start_ask);
@@ -403,6 +407,7 @@ pub fn run() {
             commands::control::control_preview,
             commands::control::control_apply,
             commands::control::control_undo,
+            commands::control::control_undo_all,
             commands::control::control_history,
             commands::control::control_grants_get,
             commands::control::control_grants_set,
@@ -456,6 +461,8 @@ pub fn run() {
             commands::presence::presence_announce,
             commands::presence::presence_done,
             commands::presence::presence_stop,
+            commands::presence::agents_set_paused,
+            commands::presence::agents_paused,
             commands::presence::presence_get_config,
             commands::presence::presence_set_config,
             commands::presence::presence_last,
@@ -796,6 +803,7 @@ pub fn run() {
             commands::surfaces::open_dock_popout_tab_cmd,
             commands::surfaces::set_settings_content_height_cmd,
             commands::notifications::push_notification_cmd,
+            app::notices::notice_area_cmd,
             commands::surfaces::open_quicksettings_tab_cmd,
             commands::surfaces::qs_hover_cmd,
             commands::surfaces::is_surface_visible_cmd,

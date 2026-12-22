@@ -14,6 +14,8 @@
 //                    the rest of Lens carries on.
 //   webview-killed   every WebView2 renderer of Lens is killed: the Lens process survives, and
 //                    the Dock page is reloaded within seconds (WebView2 reports the dead renderer).
+//   engine-split     a page outside the desktop engine is frozen, then crashed: the Dock, Top Bar
+//                    and desktop tab keep answering and are never reloaded (docs/plans/engine-split.md).
 //   registry-denied  the HKCU Run key is made read-only, then "start with Windows" is switched
 //                    on: the command reports the failure, Lens keeps running.
 //   first-run-windows  a first start with the real first-run windows (setup, then the Lens
@@ -184,6 +186,22 @@ async function cdpEval(surface, expression, timeoutMs = 6000) {
   } catch {
     return undefined;
   }
+}
+
+/** Sends one DevTools command to a surface's page without waiting for its answer (a page told to
+ *  crash never gives one). */
+async function cdpSend(surface, method) {
+  const targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+  const target = targets.find((t) => t.type === "page" && t.webSocketDebuggerUrl && String(t.url).includes(`surface=${surface}`));
+  if (!target) throw new Error(`no ${surface} page to send ${method} to`);
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((done, fail) => {
+    ws.onopen = done;
+    ws.onerror = () => fail(new Error(`no DevTools socket for ${surface}`));
+  });
+  ws.send(JSON.stringify({ id: 1, method }));
+  await sleep(1000);
+  try { ws.close(); } catch {}
 }
 
 /** The DevTools targets that show the Settings page. */
@@ -627,6 +645,82 @@ const SCENARIOS = [
         await cdpEval("dock", "window.__TAURI_INTERNALS__.invoke('quit_lens').catch(() => {}); true");
         for (let i = 0; i < 30 && lensProcessCount() > 0; i++) await sleep(500);
         if (lensProcessCount() > 0) killLens();
+      }
+    },
+  },
+  {
+    id: "engine-split",
+    title: "a page outside the desktop engine that freezes or crashes leaves the Dock, Top Bar and desktop tab working",
+    async run(problems) {
+      // The notification stack is built at every start and never suspended, so it stands in for
+      // Backdrop: both live in the rest engine (app/page_share.rs, docs/plans/engine-split.md).
+      const DESKTOP = ["dock", "topbar", "desktopfolder"];
+      const OTHER = "notifications";
+      const FREEZE_MS = 4000;
+      const ready = async (names) => {
+        for (const n of names) {
+          const up = await waitFor(async () => (await cdpEval(n, "!!window.__TAURI_INTERNALS__ && (document.getElementById('root')?.innerHTML.length || 0) > 0")) === true, 60000);
+          if (!up) throw new Error(`the ${n} page never came up`);
+        }
+      };
+      // Holds one page's script thread, then asks the others a question they can only answer if
+      // their own thread is free.
+      const answersWhileFrozen = async (frozen, asked) => {
+        const held = cdpEval(frozen, `(() => { const t = Date.now(); while (Date.now() - t < ${FREEZE_MS}); return true; })()`, FREEZE_MS + 6000);
+        await sleep(500);
+        const got = await Promise.all(asked.map((n) => cdpEval(n, "1 + 1", 1500)));
+        expect(problems, (await held) === true, `the ${frozen} page could not be frozen, so this check proved nothing`);
+        return asked.filter((_, i) => got[i] === 2);
+      };
+      const start = async (env) => {
+        const s = await startLens({ LENS_SAFE_MODE_CHOICE: "normal", ...env });
+        await waitFor(() => s.logs.join("").includes("Start-up windows built."), 90000);
+        await s.browser.close().catch(() => {}); // the pages are asked over their own sockets
+        await ready([...DESKTOP, OTHER]);
+        return s;
+      };
+      const stop = async () => {
+        await cdpEval("dock", "window.__TAURI_INTERNALS__.invoke('quit_lens').catch(() => {}); true");
+        for (let i = 0; i < 40 && lensProcessCount() > 0; i++) await sleep(500);
+        if (lensProcessCount() > 0) killLens();
+      };
+
+      // First with one engine: the same freeze must stop the Dock, or the check below is empty.
+      await start({ LENS_ONE_ENGINE: "1" });
+      try {
+        const free = await answersWhileFrozen(OTHER, DESKTOP);
+        expect(problems, free.length === 0, `with one engine, a frozen page should hold every desktop page, but these answered: ${free.join(", ")}`);
+      } finally {
+        await stop();
+      }
+
+      const s = await start({});
+      try {
+        for (const n of DESKTOP) expect(problems, (await cdpEval(n, "crossOriginIsolated")) === true, `the ${n} page is not in the desktop engine`);
+        expect(problems, (await cdpEval(OTHER, "crossOriginIsolated")) === false, `the ${OTHER} page is in the desktop engine`);
+
+        // Both engines still see the same saved choices.
+        await cdpEval("dock", "localStorage.setItem('lens.e2e.engine', 'shared'); true");
+        expect(problems, (await cdpEval(OTHER, "localStorage.getItem('lens.e2e.engine')")) === "shared", "the two engines do not share localStorage");
+        await cdpEval("dock", "localStorage.removeItem('lens.e2e.engine'); true");
+
+        const free = await answersWhileFrozen(OTHER, DESKTOP);
+        expect(problems, free.length === DESKTOP.length, `while the ${OTHER} page was frozen only these desktop pages answered: ${free.join(", ") || "none"}`);
+
+        // Crash the rest engine. The desktop pages must be the same pages afterwards, not reloaded.
+        for (const n of DESKTOP) await cdpEval(n, "window.__e2eSamePage = true");
+        await cdpEval(OTHER, "window.__e2eSamePage = true");
+        await cdpSend(OTHER, "Page.crash");
+        const died = await waitFor(() => s.logs.join("").includes(`The ${OTHER} page's renderer exited`), 20000);
+        expect(problems, died, `the ${OTHER} page's crash was never reported, so this check proved nothing`);
+        await sleep(3000);
+        for (const n of DESKTOP) expect(problems, (await cdpEval(n, "window.__e2eSamePage === true")) === true, `the ${n} page went down with the ${OTHER} page's engine`);
+        const back = await waitFor(async () => (await cdpEval(OTHER, "window.__e2eSamePage !== true && (document.getElementById('root')?.innerHTML.length || 0) > 0")) === true, 30000);
+        expect(problems, back, `the ${OTHER} page did not come back after its engine crashed`);
+        const cfg = await cdpEval("dock", "window.__TAURI_INTERNALS__.invoke('get_config').then((c) => !!c && !!c.dock)");
+        expect(problems, cfg === true, "the Dock cannot reach the backend from its own engine");
+      } finally {
+        await stop();
       }
     },
   },

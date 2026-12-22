@@ -160,6 +160,8 @@ const handlers: Record<string, (a: any) => any> = {
     };
   },
   list_crash_reports_cmd: () => [],
+  // ?paused=1: agents are paused (docs/PRESENCE.md).
+  agents_paused: () => params.get("paused") === "1",
   ai_status: () => ({
     providers: [
       { id: "script", kind: "script", label: "Offline helper", available: true, model: "", is_local: true, needs_key: false, has_key: false },
@@ -256,7 +258,7 @@ const handlers: Record<string, (a: any) => any> = {
   claude_code_command: () => "claude mcp add lens -- \"C:\\Program Files\\Lens UI\\lens-ui.exe\" --mcp-stdio",
   transcribe_status: () => [],
   get_mcp_status_cmd: () => ({ running: false, port: 0, connections: 0, command: "C:\\Program Files\\Lens UI\\lens-ui.exe", args: ["--mcp-stdio"], claudeDesktopSnippet: "{}", endpointFile: "" }),
-  list_mcp_actions_cmd: () => [],
+  list_mcp_actions_cmd: () => W.__lensApprovals ?? [],
   get_mcp_audit_cmd: () => [],
   list_top_processes_cmd: () => [
     { pid: 4120, name: "chrome.exe", cpuUsage: 6.4, memoryMb: 812 },

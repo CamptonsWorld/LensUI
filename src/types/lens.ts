@@ -132,7 +132,7 @@ export interface FuncConfig {
   targetMonitor?: string;
   /** Build rarely used windows on first open (takes effect after restart). */
   lazyWindows?: boolean;
-  /** Lens's own pages share one renderer process (applies after restart). On by default. */
+  /** Lens's own pages share two renderer processes instead of one each (applies after restart). On by default. */
   sharePages?: boolean;
   /** "auto" | "light" | "balanced" | "full" (applies after restart). */
   perfTier?: string;

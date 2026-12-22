@@ -246,8 +246,8 @@ function Scene() {
       const target: LRect = { x: WIN.x + 18, y: WIN.y + 120, w: 140, h: 34 };
       return (
         <Desktop body={<button style={{ position: "absolute", left: 18, top: 120, width: 140, height: 34, borderRadius: 6, border: 0, background: "#10b981", color: "#fff" }}>Book table</button>} title="Dinner — Lens Browser">
-          <div style={{ position: "absolute", left: (W - 560) / 2, top: 8, width: 560 }}>
-            <PresenceBar label="Claude Desktop" step="Clicking ‘Book table’ · 3/7" hotkey="Ctrl+Alt+Pause" onStop={() => {}} />
+          <div style={{ position: "absolute", left: (W - 560) / 2, top: 8, width: 660 }}>
+            <PresenceBar label="Claude Desktop" step="Clicking ‘Book table’ · 3/7" hotkey="Ctrl+Alt+Pause" onStop={() => {}} onPause={() => {}} />
           </div>
           <Still e={ev({ kind: "click", visual: "subtle", target, external: true, actor: { kind: "claude-desktop", label: "Claude Desktop" }, caption: caption("Claude Desktop", "Clicking ‘Book table’", 3, 7), index: 3, total: 7 })} from={null} />
         </Desktop>

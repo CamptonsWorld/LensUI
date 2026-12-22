@@ -32,6 +32,10 @@ pub enum VoiceCommand {
     Confirm(bool),
     Undo,
     StopListening,
+    /// "Pause agents". There is no spoken Resume: sound from a video must not let agents go again.
+    PauseAgents,
+    /// "Resume agents": answered with where to press.
+    ResumeAgents,
     /// Conversation mode on/off ("let's talk", "end conversation").
     Converse(bool),
 }
@@ -54,6 +58,7 @@ impl VoiceCommand {
             VoiceCommand::Confirm(_) => "confirm",
             VoiceCommand::Undo => "undo",
             VoiceCommand::StopListening => "stop_listening",
+            VoiceCommand::PauseAgents | VoiceCommand::ResumeAgents => "pause_agents",
             VoiceCommand::Converse(_) => "converse",
         }
     }
@@ -84,6 +89,8 @@ impl VoiceCommand {
             VoiceCommand::Confirm(false) => "No".into(),
             VoiceCommand::Undo => "Undo".into(),
             VoiceCommand::StopListening => "Stop listening".into(),
+            VoiceCommand::PauseAgents => "Pause agents".into(),
+            VoiceCommand::ResumeAgents => "Resume agents".into(),
             VoiceCommand::Converse(true) => "Conversation mode".into(),
             VoiceCommand::Converse(false) => "End the conversation".into(),
         }
@@ -224,6 +231,12 @@ fn voice_only(t: &str, cased: &str) -> Option<(VoiceCommand, f32)> {
             | "be quiet lens" | "turn off voice" | "voice off"
     ) {
         return Some((VoiceCommand::StopListening, 1.0));
+    }
+    if matches!(t, "pause agents" | "pause the agents" | "pause all agents" | "pause my agents" | "pause ai agents") {
+        return Some((VoiceCommand::PauseAgents, 1.0));
+    }
+    if matches!(t, "resume agents" | "resume the agents" | "resume all agents" | "resume my agents" | "unpause agents" | "unpause the agents") {
+        return Some((VoiceCommand::ResumeAgents, 1.0));
     }
 
     if matches!(
@@ -594,6 +607,8 @@ mod tests {
         ("cancel", "confirm", "false"),
         ("never mind", "confirm", "false"),
         ("Stop listening.", "stop_listening", ""),
+        ("Pause agents.", "pause_agents", ""),
+        ("resume the agents", "pause_agents", ""),
         ("mute the mic", "stop_listening", ""),
         ("Let's talk.", "converse", ""),
         ("conversation mode", "converse", ""),
