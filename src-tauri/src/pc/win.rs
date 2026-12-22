@@ -30,8 +30,10 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Controls taken from one read, at most.
 const MAX_ELEMS: i32 = 2_500;
+/// A window read faster than this is read once more right before the last press.
+const QUICK_READ: Duration = Duration::from_millis(80);
 /// Fields whose text is read, at most (each is a question of its own to the app).
-const MAX_VALUES: usize = 40;
+const MAX_VALUES: usize = 120;
 /// How long an app may take to answer one UI Automation request.
 const UIA_TIMEOUT_MS: u32 = 2_000;
 /// How long the caller waits for the worker: a full batch, its settling and a slow app.
@@ -228,17 +230,23 @@ impl Back {
                     if p.CurrentValue().map_err(gone)?.to_string() != *set {
                         return Err(CHANGED.into());
                     }
-                    p.SetValue(&BSTR::from(had.as_str())).map_err(|_| "the app didn't take it back.".to_string())
+                    p.SetValue(&BSTR::from(had.as_str())).map_err(|_| "the app didn't take it back.".to_string())?;
+                    match soon(TAKES, || value(&self.ui), |v| v.as_deref() == Some(had)) {
+                        Some(v) if v != *set || had == set => Ok(()),
+                        _ => Err("the app didn't take it back.".into()),
+                    }
                 }
                 Was::Tick { had, set } => {
                     let p = self.ui.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).map_err(gone)?;
-                    if p.CurrentToggleState().map_err(gone)?.0 != *set {
+                    let mut at = p.CurrentToggleState().map_err(gone)?.0;
+                    if at != *set {
                         return Err(CHANGED.into());
                     }
                     // A box with three states takes two presses.
                     for _ in 0..2 {
                         p.Toggle().map_err(|_| "the app didn't take it back.".to_string())?;
-                        if p.CurrentToggleState().map_err(gone)?.0 == *had {
+                        at = soon(TAKES, || p.CurrentToggleState(), |s| s.as_ref().map_or(true, |s| s.0 != at)).map_err(gone)?.0;
+                        if at == *had {
                             return Ok(());
                         }
                     }
@@ -246,6 +254,24 @@ impl Back {
                 }
             }
         }
+    }
+}
+
+/// How long an app may take to show a value it accepted. Browsers answer first and show it a
+/// moment later.
+const TAKES: Duration = Duration::from_millis(300);
+
+/// Reads until `ok`, or the time is up; the last answer either way.
+fn soon<T>(max: Duration, read: impl Fn() -> T, ok: impl Fn(&T) -> bool) -> T {
+    let started = Instant::now();
+    let mut wait = 3;
+    loop {
+        let now = read();
+        if ok(&now) || started.elapsed() >= max {
+            return now;
+        }
+        std::thread::sleep(Duration::from_millis(wait));
+        wait = (wait * 2).min(30);
     }
 }
 
@@ -442,8 +468,9 @@ fn elem(e: &IUIAutomationElement, src: usize) -> Option<Elem> {
 /// The text in a field. Never called for a password field.
 fn value(e: &IUIAutomationElement) -> Option<String> {
     unsafe {
-        if let Ok(p) = e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId) {
-            return p.CurrentValue().ok().map(|v| v.to_string());
+        // One question to the app. A field without a value of its own answers with something else.
+        if let Some(v) = e.GetCurrentPropertyValueEx(UIA_ValueValuePropertyId, true).ok().and_then(|v| BSTR::try_from(&v).ok()) {
+            return Some(v.to_string());
         }
         let p = e.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok()?;
         p.DocumentRange().ok()?.GetText(4_000).ok().map(|v| v.to_string())
@@ -461,6 +488,11 @@ struct Batch<'a> {
     view: Arc<View>,
     live: LiveView,
     picture_view: Arc<View>,
+    /// What the window showed right before the last press. None when nobody looked: an older view
+    /// can't tell what the press changed from what changed before it.
+    before: Option<Arc<View>>,
+    /// This step is the last one and the answer describes the window.
+    last: bool,
     /// Something was pressed since `view` was read.
     dirty: bool,
     /// Only text was set since then: the controls themselves are still the ones in `view`.
@@ -540,14 +572,6 @@ fn escape(h: HWND) -> Result<(), String> {
 impl Batch<'_> {
     fn check_stop(&self) -> Result<(), String> {
         (self.guard.go)()
-    }
-
-    /// Notes a step that is about to act, before it does: one that fails halfway still counts.
-    fn pressing(&mut self, kind: &'static str) {
-        self.dirty = true;
-        self.typed = false;
-        self.pressed = Some(Instant::now());
-        self.acted.push((kind, None));
     }
 
     /// The step just noted can be taken back, and how.
@@ -692,6 +716,7 @@ impl Engine {
         let mut all: Vec<IUIAutomationElement> = Vec::new();
         let mut elems: Vec<Elem> = Vec::new();
         let mut last = None;
+        let mut bars = Vec::new();
         for h in surfaces(hwnd(win.hwnd)) {
             let found = unsafe { self.auto.ElementFromHandle(h).and_then(|root| root.FindAllBuildCache(TreeScope_Subtree, &self.showing, &self.cache)) };
             let list = match found {
@@ -704,12 +729,17 @@ impl Engine {
             let n = unsafe { list.Length() }.unwrap_or(0).min(MAX_ELEMS);
             for i in 0..n {
                 let Ok(e) = (unsafe { list.GetElement(i) }) else { continue };
-                if let Some(x) = elem(&e, all.len()) {
+                if unsafe { e.CachedControlType() }.is_ok_and(|c| c == UIA_ScrollBarControlTypeId) {
+                    let r = unsafe { e.CachedBoundingRectangle() }.unwrap_or_default();
+                    bars.push([r.left, r.top, r.right - r.left, r.bottom - r.top]);
+                } else if let Some(x) = elem(&e, all.len()) {
                     elems.push(x);
                     all.push(e);
                 }
             }
         }
+        // The arrows of a scroll bar: `scroll` does that without them.
+        elems.retain(|e| e.kind != "button" || !bars.iter().any(|b| model::inside(&e.rect, b)));
         match last {
             Some(e) if elems.is_empty() => Err(format!("That app didn't answer in time. {}", e.message())),
             _ => Ok((elems, all)),
@@ -718,6 +748,7 @@ impl Engine {
 
     /// Reads the window into a numbered view.
     fn read(&self, win: &Win, prev: Option<&View>) -> Result<(View, LiveView), String> {
+        let started = Instant::now();
         let (mut elems, mut all) = self.elems(win)?;
         // Chrome and Electron apps build their list only once someone asks: the first answer is
         // nearly empty.
@@ -752,7 +783,7 @@ impl Engine {
                 live.address = live.by_id.get(&b.id).cloned();
             }
         }
-        Ok((View { id: String::new(), win: win.clone(), elems, url, picture: prev.and_then(|p| p.picture), next }, live))
+        Ok((View { id: String::new(), win: win.clone(), elems, url, picture: prev.and_then(|p| p.picture), next, took: started.elapsed() }, live))
     }
 
     /// Gives a view its id and keeps it for later calls; the old one when nothing changed.
@@ -789,11 +820,11 @@ impl Engine {
         Ok(Reply { text, picture: jpg, view: Some(v.id.clone()), url: v.url.clone(), ..Default::default() })
     }
 
-    /// Reads until the window has settled ([`super::settled`]), or the time is up. `pressed` is
-    /// when something was last pressed since `prev` was read; with nothing pressed, one read is
-    /// enough.
-    fn settle(&self, win: &Win, prev: &View, pressed: Option<Instant>) -> Result<(View, LiveView), String> {
-        let Some(pressed) = pressed else {
+    /// Reads until the window has settled ([`super::settled`]), or the time is up. With nothing
+    /// pressed since the last read, one read is enough.
+    fn settle(&self, b: &Batch) -> Result<(View, LiveView), String> {
+        let (win, prev) = (b.win, &*b.view);
+        let Some(pressed) = b.pressed else {
             return self.read(win, Some(prev));
         };
         let mut last: Option<(View, LiveView)> = None;
@@ -804,7 +835,7 @@ impl Engine {
             }
             let now = self.read(win, Some(prev))?;
             let agree = last.as_ref().is_some_and(|(v, _)| model::same(v, &now.0));
-            let done = super::settled(agree, agree && !model::same(prev, &now.0), pressed.elapsed());
+            let done = super::settled(agree, agree && b.before.as_ref().is_some_and(|w| model::moved(w, &now.0)), pressed.elapsed());
             last = Some(now);
             if done {
                 break;
@@ -830,11 +861,12 @@ impl Engine {
         // The same plan the card was worked out from: with a view when the call gave one.
         let planned = super::plan(steps, &win.exe, matches!(target, Target::View(_)).then_some(&*first));
         let mut b =
-            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
+            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), before: matches!(target, Target::Window(_)).then(|| first.clone()), last: false, dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
         let started = Instant::now();
         let mut done = 0;
         let mut stop = None;
         for (i, st) in steps.iter().enumerate() {
+            b.last = look && i + 1 == steps.len();
             let step = b
                 .check_stop()
                 .and_then(|_| if started.elapsed() > BATCH_MAX { Err("Out of time for one request; send the rest in another.".into()) } else { Ok(()) })
@@ -860,7 +892,7 @@ impl Engine {
             live.keep_undo(&id, std::mem::take(&mut b.acted));
         }
         if look || stop.is_some() {
-            match self.settle(win, &b.view, b.pressed) {
+            match self.settle(&b) {
                 Ok((mut v, l)) => {
                     // A title can change with the page or the file.
                     v.win.title = title(hwnd(win.hwnd));
@@ -906,11 +938,26 @@ impl Engine {
         let (mut v, l) = self.read(b.win, Some(&b.view))?;
         v.id = b.view.id.clone();
         b.view = Arc::new(v);
+        b.before = Some(b.view.clone());
         b.live = l;
         b.dirty = false;
         b.typed = false;
         b.pressed = None;
         Ok(())
+    }
+
+    /// Notes a step that is about to act, before it does: one that fails halfway still counts.
+    fn pressing(&self, b: &mut Batch, kind: &'static str) {
+        if b.dirty || b.before.is_none() {
+            // Only to compare with: the numbers stay those of the view the call named. A window
+            // that is slow to read has had its time by the second read after the press anyway.
+            let quick = b.last && b.view.took < QUICK_READ;
+            b.before = if quick { self.read(b.win, Some(&b.view)).ok().map(|(v, _)| Arc::new(v)) } else { None };
+        }
+        b.dirty = true;
+        b.typed = false;
+        b.pressed = Some(Instant::now());
+        b.acted.push((kind, None));
     }
 
     fn step(&self, b: &mut Batch, st: &Step, planned: &Risk, started: Instant) -> Result<(), String> {
@@ -940,13 +987,13 @@ impl Engine {
                 let hit = unsafe { self.auto.ElementFromPointBuildCache(POINT { x, y }, &self.cache) }.ok().and_then(|e| elem(&e, 0));
                 let live = hit.as_ref().map(|e| risk::click(e, &b.win.exe, *press == Press::Double)).unwrap_or(Risk::Free);
                 exceeds(&live, planned)?;
-                b.pressing("Click");
+                self.pressing(b, "Click");
                 b.pointer(x, y, *press)
             }
             Step::Click { on, press } => {
                 let (e, ui) = self.find(b, on, false)?;
                 exceeds(&risk::click(&e, &b.win.exe, *press == Press::Double), planned)?;
-                b.pressing("Click");
+                self.pressing(b, "Click");
                 self.press(b, &e, &ui, *press)
             }
             Step::Type { on: None, text, replace } => {
@@ -956,7 +1003,7 @@ impl Engine {
                     return Err("Nothing there takes text. Say where with on.".into());
                 }
                 exceeds(&risk::text(text, &b.win.exe, Some(&e.name)), planned)?;
-                b.pressing("Typed text");
+                self.pressing(b, "Typed text");
                 self.write(b, text, *replace, false)
             }
             Step::Type { on: Some(on), text, replace } => {
@@ -990,7 +1037,7 @@ impl Engine {
                     live = live.max_by_rank(risk::click(e, &b.win.exe, true));
                 }
                 exceeds(&live, planned)?;
-                b.pressing("Key press");
+                self.pressing(b, "Key press");
                 if c.vk == keys::ESC {
                     escape(hwnd(b.win.hwnd))
                 } else {
@@ -1121,7 +1168,8 @@ impl Engine {
                 Press::Left if e.can.toggle && e.kind != "menu item" => Some(ui.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).and_then(|p| {
                     let had = p.CurrentToggleState();
                     p.Toggle()?;
-                    if let (Ok(had), Ok(set)) = (had, p.CurrentToggleState()) {
+                    if let Ok(had) = had {
+                        let set = soon(TAKES, || p.CurrentToggleState().unwrap_or(had), |s| *s != had);
                         if had != set {
                             b.can_go_back("Tick box", Back { ui: ui.clone(), was: Was::Tick { had: had.0, set: set.0 } });
                         }
@@ -1154,24 +1202,33 @@ impl Engine {
     }
 
     fn fill(&self, b: &mut Batch, e: &Elem, ui: &IUIAutomationElement, text: &str, replace: bool) -> Result<(), String> {
-        let had = if e.can.value { value(ui).unwrap_or_default() } else { String::new() };
+        // None: the field doesn't say what it holds, so nothing in it is written over unasked.
+        let had = if e.can.value { value(ui) } else { None };
+        let whole = replace || had.as_deref() == Some("");
         // Setting the value in one go: no keys, no focus, whole at once.
-        if e.can.value && (replace || had.is_empty()) && !text.contains('\n') {
+        if e.can.value && whole && !text.contains('\n') {
             let (dirty, typed) = (b.dirty, b.typed);
-            b.pressing("Typed text");
+            self.pressing(b, "Typed text");
             let set = unsafe { ui.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|p| p.SetValue(&BSTR::from(text))) };
-            if set.is_ok() && value(ui).as_deref() == Some(text) {
-                // Nothing but this field changed, as far as Lens can tell without reading it all.
-                b.typed = !dirty || typed;
-                // Text with its own fonts and colours would come back plain, so that stays.
-                if (e.kind == "field" || had.is_empty()) && had.len() <= UNDO_TEXT_MAX {
-                    b.can_go_back("Text in a field", Back { ui: ui.clone(), was: Was::Text { had, set: text.to_string() } });
+            if set.is_ok() {
+                // Typing it too while the app is still taking it would put it there twice.
+                let now = soon(TAKES, || value(ui), |v| v.as_deref() == Some(text));
+                // A field can also put it in its own shape: "5551234" comes back as "555-1234".
+                if now.as_deref() == Some(text) || now.is_some() && now != had {
+                    // Nothing but this field changed, as far as Lens can tell without reading it all.
+                    b.typed = !dirty || typed;
+                    // Text with its own fonts and colours would come back plain, so that stays.
+                    if let (Some(had), Some(set)) = (had, now) {
+                        if (e.kind == "field" || had.is_empty()) && had.len() <= UNDO_TEXT_MAX {
+                            b.can_go_back("Text in a field", Back { ui: ui.clone(), was: Was::Text { had, set } });
+                        }
+                    }
+                    return Ok(());
                 }
-                return Ok(());
             }
             b.acted.pop();
         }
-        b.pressing("Typed text");
+        self.pressing(b, "Typed text");
         b.take_input()?;
         unsafe { ui.SetFocus() }.map_err(|e| text_of(&e))?;
         std::thread::sleep(Duration::from_millis(15));
@@ -1183,7 +1240,8 @@ impl Engine {
         if at.name != e.name && at.auto_id != e.auto_id {
             return Err("Typing would go to another field, so Lens stopped.".into());
         }
-        self.write(b, text, replace, !had.is_empty() || !e.can.value)
+        // An empty field is written over as well: a value the app took late must not end up beside it.
+        self.write(b, text, whole, true)
     }
 
     /// Types where the focus is: over everything, at the end, or at the caret.
@@ -1243,14 +1301,41 @@ pub fn profile(w: &Win) -> Vec<(&'static str, f64)> {
         t[2]
     };
     let h = hwnd(w.hwnd);
-    let (_, all) = e.elems(w).expect("a read");
+    let (elems, all) = e.elems(w).expect("a read");
+    let field = elems.iter().find(|e| e.can.value && !e.password);
+    // The same search asking for less, to see what the time goes on.
+    let less = |ids: &[UIA_PROPERTY_ID], showing: bool, live: bool| unsafe {
+        let c = e.auto.CreateCacheRequest().unwrap();
+        ids.iter().for_each(|id| c.AddProperty(*id).unwrap());
+        if !live {
+            c.SetAutomationElementMode(AutomationElementMode_None).unwrap();
+        }
+        let which = if showing { e.showing.clone() } else { e.auto.ControlViewCondition().unwrap() };
+        mid(&|| drop(e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &which, &c))))
+    };
+    let flags = [UIA_IsInvokePatternAvailablePropertyId, UIA_IsTogglePatternAvailablePropertyId, UIA_IsSelectionItemPatternAvailablePropertyId, UIA_IsExpandCollapsePatternAvailablePropertyId, UIA_IsValuePatternAvailablePropertyId];
+    let no_flags: Vec<_> = CACHED.into_iter().filter(|id| !flags.contains(id)).collect();
+    let plain = [UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId];
+    let tree = unsafe {
+        let c = e.auto.CreateCacheRequest().unwrap();
+        CACHED.into_iter().for_each(|id| c.AddProperty(id).unwrap());
+        c.SetTreeScope(TreeScope_Subtree).unwrap();
+        c.SetTreeFilter(&e.showing).unwrap();
+        mid(&|| drop(e.auto.ElementFromHandleBuildCache(h, &c)))
+    };
     vec![
+        ("  without the pattern flags", less(&no_flags, true, true)),
+        ("  names, kinds and places only", less(&plain, true, true)),
+        ("  everything, off screen too", less(&CACHED, false, true)),
+        ("  names only, off screen too", less(&plain, false, true)),
+        ("  without live links", less(&CACHED, true, false)),
+        ("  as one tree", tree),
         ("list windows", mid(&|| drop(crate::snip::win::windows_list()))),
         ("rules", mid(&|| drop(allowed(w)))),
         ("find menus", mid(&|| drop(surfaces(h)))),
         ("find and copy controls", mid(&|| drop(unsafe { e.auto.ElementFromHandle(h).and_then(|r| r.FindAllBuildCache(TreeScope_Subtree, &e.showing, &e.cache)) }))),
         ("the same, unpacked", mid(&|| drop(e.elems(w)))),
-        ("one field's text", mid(&|| drop(all.first().and_then(value)))),
+        ("one field's text", mid(&|| drop(field.map(|e| value(&all[e.src]))))),
         ("whole read", mid(&|| drop(e.read(w, None)))),
     ]
 }

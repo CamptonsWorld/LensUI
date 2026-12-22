@@ -31,11 +31,27 @@ An agent's time goes on round trips: picture, model, one click, picture again. T
 3. **Several steps in one call.** Up to 20 steps run in order, and Lens checks each one before it runs.
 4. **Act and look in one reply.** The answer to a batch holds what changed, so there is no second call to look.
 5. **Numbers that last.** A control keeps its number between looks, so a small change comes back as a few lines.
-6. **Wait for the app, not the clock.** After a press, Lens reads again until something changed and held still, or until 220 ms went by with nothing happening. After filling fields it reads once, because nothing was pressed.
+6. **Wait for the app, not the clock.** After a press, Lens reads again until something changed and held still, or until 220 ms went by with nothing happening. Where typing goes doesn't count as a change, because a press moves that at once while the app may still be working. A form is filled without reading the window again between fields.
 
 **Budget for Lens's own part**: a look under 150 ms in ordinary apps, a pressed button under 30 ms, settle at most 600 ms. Every reply says how long Lens took. The total also depends on the model and network driving it, which Lens doesn't control: Claude over MCP will not feel like a streaming model until wave 3.
 
-**Measured** on GitHub's Windows machine, a debug build and a small test form, 2026-12-22: a look 34 ms (slowest 35), a look with a picture 117 ms, four steps with the answer 277 ms, three steps typing with real keys 241 ms. The step "PC control on real windows" in the Windows build prints these on every run, now for Notepad, File Explorer and Edge too.
+**Measured** on GitHub's Windows machine with a debug build, 2026-12-22 (the first run in brackets where there was one):
+
+| What | Lens's own time |
+|---|---|
+| A look at a small test form | (34 ms) |
+| Four steps in it, with the answer | 156 ms (277) |
+| Three steps typing with real keys | 164 ms (241) |
+| A five-step form on a page in Edge | 560 ms, before the fix below |
+| A look at File Explorer, 60 files | 215 ms, of which 187 ms is Windows collecting the controls |
+
+The step "PC control on real windows" in the Windows build prints these on every run, with where a look's time goes. File Explorer is over the budget, so that is next.
+
+What the real apps taught, each now covered by those tests:
+
+- **Browsers take a value first and show it a moment later.** Lens read the field too soon, thought it hadn't worked and typed it again, so "Ada" became "AdaAda". It now waits up to 300 ms for the value, and never types beside one.
+- **A press moves the focus at once.** That counted as the change, so a slow button answered too early.
+- **Rows repeat themselves.** A list row that only holds a link of the same name, File Explorer's name cells and the arrows of scroll bars are left out, so the model has less to read.
 
 ## The two tools
 

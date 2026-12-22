@@ -62,6 +62,8 @@ pub struct View {
     pub picture: Option<[u32; 2]>,
     /// The next unused number.
     pub next: u32,
+    /// How long reading it took.
+    pub took: std::time::Duration,
 }
 
 /// The word for a UI Automation control type; None for what an outline leaves out (panes, bars and
@@ -158,7 +160,12 @@ pub fn line(e: &Elem) -> String {
     if e.kind == "text" {
         return format!("- {}", crate::win_mcp::clean_text(&e.name, 300));
     }
-    let mut s = format!("{} {}", e.id, e.kind);
+    format!("{} {}", e.id, words(e, true))
+}
+
+/// What a control says about itself; `focus` adds whether typing goes there.
+fn words(e: &Elem, focus: bool) -> String {
+    let mut s = e.kind.to_string();
     if e.name.trim().is_empty() {
         s.push_str(" (no name)");
     } else {
@@ -185,7 +192,7 @@ pub fn line(e: &Elem) -> String {
     if e.selected {
         state.push("selected");
     }
-    if e.focused {
+    if e.focused && focus {
         state.push("typing goes here");
     }
     if !e.enabled {
@@ -243,6 +250,15 @@ pub fn outline(v: &View, find: Option<&str>) -> String {
 /// Two looks show the same thing (places don't count).
 pub fn same(a: &View, b: &View) -> bool {
     a.win.hwnd == b.win.hwnd && a.win.title == b.win.title && a.url == b.url && a.elems.len() == b.elems.len() && a.elems.iter().zip(&b.elems).all(|(x, y)| line(x) == line(y))
+}
+
+/// Whether the window shows something else than before. Where typing goes doesn't count: a press
+/// moves that at once, and the app's own answer may still be coming.
+pub fn moved(a: &View, b: &View) -> bool {
+    a.win.title != b.win.title
+        || a.url != b.url
+        || a.elems.len() != b.elems.len()
+        || a.elems.iter().zip(&b.elems).any(|(x, y)| x.kind != y.kind || x.name != y.name || words(x, false) != words(y, false))
 }
 
 /// What changed, in a few lines; None when the whole outline is the clearer answer: too much
@@ -347,15 +363,23 @@ pub fn spot(v: &View, x: i32, y: i32) -> Result<(i32, i32), String> {
     Ok((on(x, pw, l, w), on(y, ph, t, h)))
 }
 
-/// Text that only repeats the control it sits in ("Save" inside the Save button) and anything
-/// inside a password field is left out.
+pub fn inside(a: &[i32; 4], b: &[i32; 4]) -> bool {
+    a[0] >= b[0] && a[1] >= b[1] && a[0] + a[2] <= b[0] + b[2] && a[1] + a[3] <= b[1] + b[3]
+}
+
+/// Leaves out what only repeats something: text that says the name of the control it sits in
+/// ("Save" inside the Save button), a list row that only holds a link of the same name, and the
+/// name cell of a file in File Explorer (which would also rename the file). Anything inside a
+/// password field goes too.
 pub fn tidy(elems: Vec<Elem>) -> Vec<Elem> {
-    let inside = |a: &[i32; 4], b: &[i32; 4]| a[0] >= b[0] && a[1] >= b[1] && a[0] + a[2] <= b[0] + b[2] && a[1] + a[3] <= b[1] + b[3];
     let secret: Vec<[i32; 4]> = elems.iter().filter(|e| e.password).map(|e| e.rect).collect();
     let mut out: Vec<Elem> = Vec::with_capacity(elems.len());
     for e in elems {
-        if !e.password && secret.iter().any(|r| inside(&e.rect, r)) {
+        if !e.password && (secret.iter().any(|r| inside(&e.rect, r)) || e.auto_id == "System.ItemNameDisplay") {
             continue;
+        }
+        if out.last().is_some_and(|p| p.kind == "item" && p.can == Can::default() && e.kind != "text" && p.name == e.name && inside(&e.rect, &p.rect)) {
+            out.pop();
         }
         if e.kind == "text" {
             if e.name.trim().is_empty() {

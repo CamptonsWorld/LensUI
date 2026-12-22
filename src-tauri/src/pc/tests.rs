@@ -225,6 +225,29 @@ fn the_outline_never_shows_a_password() {
 }
 
 #[test]
+fn a_row_that_only_repeats_its_link_is_left_out() {
+    let at = |kind, name: &str, rect| Elem { rect, ..el(kind, name) };
+    // A plain row on a page, and one in a list that can be picked.
+    let mut plain = at("item", "Story", [0, 0, 100, 20]);
+    plain.can = Can::default();
+    let mut cell = at("field", "Name", [0, 80, 50, 20]);
+    cell.auto_id = "System.ItemNameDisplay".into();
+    let v = model::tidy(vec![plain, at("link", "Story", [0, 0, 50, 20]), at("item", "Budget", [0, 40, 100, 20]), at("link", "Budget", [0, 40, 50, 20]), at("item", "Report", [0, 80, 100, 20]), cell]);
+    let left: Vec<_> = v.iter().map(|e| (e.kind, e.name.as_str())).collect();
+    assert_eq!(left, [("link", "Story"), ("item", "Budget"), ("link", "Budget"), ("item", "Report")], "a row that can be picked stays");
+}
+
+#[test]
+fn moving_the_focus_is_not_a_change() {
+    let a = view_of("app.exe", vec![el("button", "Slow"), el("text", "Ready")], None);
+    let mut b = a.clone();
+    b.elems[0].focused = true;
+    assert!(!model::moved(&a, &b) && !model::same(&a, &b));
+    b.elems[1].name = "Done".into();
+    assert!(model::moved(&a, &b));
+}
+
+#[test]
 fn a_long_outline_is_cut_and_says_so() {
     let v = view_of("app.exe", (0..2_000).map(|i| el("button", &format!("Button number {i}"))).collect(), None);
     let o = model::outline(&v, None);
@@ -260,6 +283,7 @@ fn pages_follow_the_persons_rules() {
     assert!(g(true).page(Some("https://example.com/login"), "", true).is_err());
     assert!(g(false).page(Some("https://example.com/checkout"), "", true).is_err());
     assert_eq!(as_url("example.com/login").as_deref(), Some("https://example.com/login"));
+    assert_eq!(as_url("localhost:3000").as_deref(), Some("http://localhost:3000"));
     assert_eq!(as_url("cats and dogs"), None);
 }
 
@@ -422,7 +446,7 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
     #[ignore]
     fn live_notepad_takes_text() {
         let _app = App(Command::new("notepad.exe").spawn().expect("notepad"));
-        let first = wait_for("notepad", "ext editor");
+        let first = wait_for("notepad", "Text ");
         println!("{}", first.text);
         let v = view(first.view.as_deref().unwrap()).unwrap();
         let field = v.elems.iter().find(|e| model::editable(e)).expect("somewhere to type").id;
@@ -488,6 +512,10 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         );
         println!("PC CONTROL TIMES edge: a form in 5 steps {} ms\n{}", r.ms, r.text.chars().take(1_200).collect::<String>());
         assert!(r.text.contains("Hello Ada from Phoenix true"), "{}", r.text);
+        let said = undo(&r.undo.unwrap().id).unwrap();
+        assert!(said.starts_with("3 of 4 undone."), "{said}");
+        let now = look("Lens page test", false).unwrap().text;
+        assert!(!now.contains("= \"Ada\"") && !now.contains("= \"Phoenix\"") && now.contains("\"Window seat\" (off)"), "{now}");
         times("edge", "Lens page test");
     }
 }

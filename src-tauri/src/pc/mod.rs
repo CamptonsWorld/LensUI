@@ -517,13 +517,14 @@ impl Guard {
     }
 }
 
-/// Address-bar text as an address ("example.com/login" gets its https://).
+/// Address-bar text as an address ("example.com/login" gets its https://, this PC's own pages http://).
 pub fn as_url(text: &str) -> Option<String> {
     let t = text.trim();
     if t.is_empty() || t.contains(char::is_whitespace) || !(t.contains('.') || t.contains("://") || t.starts_with("localhost")) {
         return None;
     }
-    Some(if t.contains("://") { t.to_string() } else { format!("https://{t}") })
+    let scheme = if t.starts_with("localhost") || t.starts_with("127.") { "http" } else { "https" };
+    Some(if t.contains("://") { t.to_string() } else { format!("{scheme}://{t}") })
 }
 
 #[derive(Debug, Clone, Default)]
