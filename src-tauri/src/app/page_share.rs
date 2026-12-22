@@ -30,7 +30,7 @@
 //! `LENS_ONE_ENGINE=1` puts every page back in one renderer for a run (tests/e2e/failsafe.mjs uses
 //! it to prove its freeze check can fail).
 //!
-//! Off with Settings › Windows & Keys "Lens pages share one engine" (`func.sharePages`), in Safe Mode
+//! Off with Settings › Windows & Keys "Lens pages share engines" (`func.sharePages`), in Safe Mode
 //! (failsafe switch "sharedPages"), or with `LENS_SEPARATE_PAGES=1`. A change applies at the next
 //! start: the environment is made once per run.
 
@@ -65,6 +65,28 @@ pub(crate) fn engine_of(label: &str) -> Engine {
         || label.starts_with(crate::app::extra_docks::PREFIX)
         || label.starts_with("topbar-");
     if desktop { Engine::Desktop } else { Engine::Rest }
+}
+
+/// Pure: the engine a page's address belongs to (`...?surface=dock`). `None` for anything that is
+/// not one of Lens's own surfaces: a plug-in's frame, the start-up bar, a blank page.
+pub(crate) fn engine_of_url(url: &str) -> Option<Engine> {
+    let u = tauri::Url::parse(url).ok()?;
+    if !matches!(u.host_str(), Some("tauri.localhost" | "localhost")) {
+        return None;
+    }
+    let surface = u.query_pairs().find(|(k, _)| k == "surface")?.1.into_owned();
+    Some(engine_of(&surface))
+}
+
+/// Pure: of a WebView2 environment's renderers (process id, the addresses of its pages), the ones
+/// to end when `engine` hangs. With one engine a renderer holds pages of both, and matches either.
+/// If no renderer can be told apart at all (a WebView2 that lists no pages), every one.
+pub(crate) fn renderers_of(engine: Engine, renderers: &[(u32, Vec<String>)]) -> Vec<u32> {
+    let holds = |urls: &[String], e: Option<Engine>| urls.iter().filter_map(|u| engine_of_url(u)).any(|x| e.is_none_or(|e| e == x));
+    if !renderers.iter().any(|(_, urls)| holds(urls, None)) {
+        return renderers.iter().map(|(pid, _)| *pid).collect();
+    }
+    renderers.iter().filter(|(_, urls)| holds(urls, Some(engine))).map(|(pid, _)| *pid).collect()
 }
 
 /// Whether the two engines are apart this run. Set once by [`apply`].
@@ -261,6 +283,27 @@ mod tests {
         for l in crate::app::loadguard::GUARDED {
             assert_eq!(engine_of(l), Engine::Desktop, "{l}");
         }
+    }
+
+    #[test]
+    fn a_hung_engine_is_told_apart_by_its_pages() {
+        let url = |s: &str| format!("http://tauri.localhost/index.html?surface={s}");
+        assert_eq!(engine_of_url(&url("dock")), Some(Engine::Desktop));
+        assert_eq!(engine_of_url(&url("wallpaper&idle=1")), Some(Engine::Rest));
+        assert_eq!(engine_of_url("http://tauri.localhost/boot.html"), None);
+        assert_eq!(engine_of_url("https://example.com/?surface=dock"), None);
+        assert_eq!(engine_of_url("about:blank"), None);
+
+        let two = vec![(10, vec![url("dock"), url("topbar")]), (20, vec![url("wallpaper"), url("settings")]), (30, vec!["http://asset.localhost/plugin".into()])];
+        assert_eq!(renderers_of(Engine::Desktop, &two), [10]);
+        assert_eq!(renderers_of(Engine::Rest, &two), [20]);
+        let one = vec![(10, vec![url("dock"), url("wallpaper")])];
+        assert_eq!(renderers_of(Engine::Desktop, &one), [10]);
+        assert_eq!(renderers_of(Engine::Rest, &one), [10]);
+        // The engine is not there: leave the other one alone.
+        assert_eq!(renderers_of(Engine::Rest, &two[..1]), Vec::<u32>::new());
+        // No addresses to go by.
+        assert_eq!(renderers_of(Engine::Rest, &[(10, vec![]), (20, vec![])]), [10, 20]);
     }
 
     #[test]

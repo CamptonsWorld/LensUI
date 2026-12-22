@@ -4,10 +4,11 @@
 //! Lens draws: a WebGL scene on every screen, all day. Two ways it took the visual desktop with it
 //! on CAMPTOP:
 //!
-//! * **Its page crashed and came back, again and again.** Lens's pages share one renderer
-//!   (app/page_share.rs), so a Backdrop page that brings its renderer down brings the Dock, Top
-//!   Bar and desktop tab down with it, and the renderer watchdog reloaded the Backdrop at once,
-//!   into the same crash. Meanwhile the dead page stayed behind the icons as a blank layer.
+//! * **Its page crashed and came back, again and again.** Lens's pages shared one renderer,
+//!   so a Backdrop page that brought its renderer down took the Dock, Top Bar and desktop tab
+//!   with it (they have their own since, app/page_share.rs), and the renderer watchdog reloaded
+//!   the Backdrop at once, into the same crash. Meanwhile the dead page stayed behind the icons as
+//!   a blank layer.
 //! * **The PC ran out of memory.** 2026-12-15 12:06: `memory allocation of 4429408 bytes failed`,
 //!   and Lens aborted (0xC0000409) with Backdrop drawing on three screens.
 //!

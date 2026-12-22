@@ -27,7 +27,11 @@
 //!     hours while the load guard reloaded them again and again. Now, once a page that should
 //!     answer doesn't, Lens ends the renderer behind its own pages ([`end_shared_renderer`]);
 //!     WebView2 reports every page's renderer as exited, and each page loads in a fresh one.
+//!   * **Only the engine that hung.** The Dock, Top Bar and desktop tab run in one shared renderer
+//!     and every other page in another (app/page_share.rs, docs/plans/engine-split.md). The check,
+//!     the limit and the end are all per engine, so a stuck Backdrop never takes the Dock down.
 
+use crate::app::page_share::{engine_of, Engine};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -119,10 +123,12 @@ pub(crate) fn on_failure(label: &str, kind: i32, shared: bool) -> Response {
     eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).{}", memory_note());
     let hide = steps_aside(label);
     // Backdrop is never reloaded in place: the page that just failed would fail again, in the
-    // renderer the Dock and Top Bar share. It is held and built again later (backdrop_guard.rs).
+    // renderer Lens's other pages share. It is held and built again later (backdrop_guard.rs).
+    // Closing its window does not free a stuck renderer that other pages keep, so a hung one is
+    // still ended.
     if crate::backdrop_guard::is_backdrop_label(label) && !browser_gone(kind) {
         crate::backdrop_guard::page_failed(label, kind);
-        return nothing;
+        return Response { end_hung: hung(kind) && shared, ..nothing };
     }
     if browser_gone(kind) {
         // Reloading cannot help: start a fresh Lens (or, failing that, give Windows back).
@@ -303,29 +309,45 @@ pub(crate) fn end_allowed(history: &mut Vec<std::time::Instant>, now: std::time:
     true
 }
 
-fn end_history() -> &'static Mutex<Vec<std::time::Instant>> {
-    static H: OnceLock<Mutex<Vec<std::time::Instant>>> = OnceLock::new();
-    H.get_or_init(|| Mutex::new(Vec::new()))
+/// Earlier ends, per engine: Backdrop's trouble never uses up the Dock's budget.
+fn end_history(engine: Engine) -> &'static Mutex<Vec<std::time::Instant>> {
+    static DESKTOP: Mutex<Vec<std::time::Instant>> = Mutex::new(Vec::new());
+    static REST: Mutex<Vec<std::time::Instant>> = Mutex::new(Vec::new());
+    match engine {
+        Engine::Desktop => &DESKTOP,
+        Engine::Rest => &REST,
+    }
+}
+
+/// Takes the pages of `engine` out of the ones waiting for an outcome.
+fn take_hung(engine: Engine) -> Vec<String> {
+    let mut all = hung_pages().lock().unwrap_or_else(|e| e.into_inner());
+    let (mine, others) = all.drain().partition(|l: &String| engine_of(l) == engine);
+    *all = others;
+    mine.into_iter().collect()
 }
 
 /// WebView2 reported a page's renderer as hung, and Lens's pages share it. Waits a moment for the
-/// other pages' reports, asks one of the always-on pages for an answer (the load guard's probe),
-/// and only ends the renderer if none comes. One check at a time; its outcome covers every page
-/// reported hung meanwhile.
+/// other pages' reports, asks a page of the same engine for an answer (the load guard's probe),
+/// and only ends the renderer if none comes. One check at a time per engine; its outcome covers
+/// every page of that engine reported hung meanwhile.
 #[cfg(not(test))]
 fn end_when_hung(label: String) {
     use std::sync::atomic::{AtomicBool, Ordering};
-    static CHECKING: AtomicBool = AtomicBool::new(false);
-    if CHECKING.swap(true, Ordering::SeqCst) {
+    static DESKTOP: AtomicBool = AtomicBool::new(false);
+    static REST: AtomicBool = AtomicBool::new(false);
+    let engine = engine_of(&label);
+    let checking: &'static AtomicBool = if engine == Engine::Desktop { &DESKTOP } else { &REST };
+    if checking.swap(true, Ordering::SeqCst) {
         return;
     }
     let spawned = std::thread::Builder::new().name("lens-renderer-hung".into()).spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(2));
         let outcome = crate::app::loadguard::app().map(|app| {
-            let answers = crate::app::loadguard::shared_renderer_answers(&app);
+            let answers = crate::app::loadguard::shared_renderer_answers(&app, &label);
             (app, answers)
         });
-        let pages: Vec<String> = hung_pages().lock().unwrap_or_else(|e| e.into_inner()).drain().collect();
+        let pages = take_hung(engine);
         match outcome {
             Some((_, Some(true))) => {
                 // Busy, not stuck: it answered after all. Its pages come back as they are.
@@ -334,7 +356,7 @@ fn end_when_hung(label: String) {
                     page_back(page);
                 }
             }
-            Some((app, _)) if end_shared_renderer(&app, &format!("stopped answering (the {label} page)")) => {
+            Some((app, _)) if end_shared_renderer(&app, engine, &format!("stopped answering (the {label} page)")) => {
                 // WebView2 now reports every page's renderer as exited, and each one reloads.
             }
             Some((app, _)) => {
@@ -351,26 +373,26 @@ fn end_when_hung(label: String) {
             }
             None => {}
         }
-        CHECKING.store(false, Ordering::SeqCst);
+        checking.store(false, Ordering::SeqCst);
     });
     if spawned.is_err() {
-        CHECKING.store(false, Ordering::SeqCst);
+        checking.store(false, Ordering::SeqCst);
     }
 }
 
-/// Ends the renderer process behind Lens's own pages, so each page loads again in a fresh one.
+/// Ends the renderer process behind one engine's pages, so each page loads again in a fresh one.
 /// Only the renderers of Lens's own WebView2 environment, as WebView2 itself lists them: never its
 /// browser process, and never Lens Browser's tabs (they live in environments of their own). Kept
 /// to [`MAX_ENDS`] in [`END_WINDOW`], [`END_GAP`] apart. True when a renderer was ended.
-pub(crate) fn end_shared_renderer(app: &tauri::AppHandle, why: &str) -> bool {
+pub(crate) fn end_shared_renderer(app: &tauri::AppHandle, engine: Engine, why: &str) -> bool {
     if !shared() {
         return false;
     }
-    if !end_allowed(&mut end_history().lock().unwrap_or_else(|e| e.into_inner()), std::time::Instant::now()) {
+    if !end_allowed(&mut end_history(engine).lock().unwrap_or_else(|e| e.into_inner()), std::time::Instant::now()) {
         eprintln!("[Lens UI] The shared renderer {why}, but it was ended moments ago or too often; leaving it to the load guard.");
         return false;
     }
-    let pids = renderer_pids(app);
+    let pids = crate::app::page_share::renderers_of(engine, &renderers(app));
     if pids.is_empty() {
         eprintln!("[Lens UI] The shared renderer {why}, but WebView2 named no renderer to end.");
         return false;
@@ -382,49 +404,91 @@ pub(crate) fn end_shared_renderer(app: &tauri::AppHandle, why: &str) -> bool {
     }
     crate::tester::log("error", "renderer", &format!("shared renderer {why}; ended {ended:?}"));
     eprintln!(
-        "[Lens UI] Lens's pages share one renderer and it {why}; ended it (pid {}) so every page loads again in a fresh one.{}",
+        "[Lens UI] The {} renderer {why}; ended it (pid {}) so its pages load again in a fresh one.{}",
+        if engine == Engine::Desktop { "Dock, Top Bar and desktop tab's" } else { "shared" },
         ended.iter().map(u32::to_string).collect::<Vec<_>>().join(", "),
         memory_note()
     );
     true
 }
 
-/// The renderer processes of Lens's own WebView2 environment, asked through one of the always-on
-/// pages (on the main thread, where WebView2 answers; given up after 3 s).
+/// The renderer processes of Lens's own WebView2 environment, each with the addresses of its
+/// pages, asked through one of the always-on pages (on the main thread, where WebView2 answers;
+/// given up after 3 s). A WebView2 too old to list the pages names the processes alone; such a
+/// version runs one engine anyway (app/page_share.rs).
 #[cfg(windows)]
-fn renderer_pids(app: &tauri::AppHandle) -> Vec<u32> {
+fn renderers(app: &tauri::AppHandle) -> Vec<(u32, Vec<String>)> {
     use tauri::Manager;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Environment13, ICoreWebView2Environment8, ICoreWebView2ProcessExtendedInfoCollection, ICoreWebView2ProcessInfo,
+        ICoreWebView2_2, COREWEBVIEW2_PROCESS_KIND, COREWEBVIEW2_PROCESS_KIND_RENDERER,
+    };
+    use windows_core::Interface;
+
+    unsafe fn renderer_pid(info: &ICoreWebView2ProcessInfo) -> Option<u32> {
+        let mut kind = COREWEBVIEW2_PROCESS_KIND(0);
+        let mut pid = 0i32;
+        info.Kind(&mut kind).ok()?;
+        info.ProcessId(&mut pid).ok()?;
+        (kind == COREWEBVIEW2_PROCESS_KIND_RENDERER && pid > 0).then_some(pid as u32)
+    }
+
+    unsafe fn with_pages(infos: &ICoreWebView2ProcessExtendedInfoCollection) -> Vec<(u32, Vec<String>)> {
+        let mut out = Vec::new();
+        let mut count = 0u32;
+        if infos.Count(&mut count).is_err() {
+            return out;
+        }
+        for i in 0..count {
+            let Ok(info) = infos.GetValueAtIndex(i) else { continue };
+            let Some(pid) = info.ProcessInfo().ok().and_then(|p| renderer_pid(&p)) else { continue };
+            let mut urls = Vec::new();
+            if let Ok(frames) = info.AssociatedFrameInfos().and_then(|f| f.GetIterator()) {
+                let mut more = windows_core::BOOL(0);
+                while frames.HasCurrent(&mut more).is_ok() && more.as_bool() {
+                    if let Ok(frame) = frames.GetCurrent() {
+                        let mut source = windows_core::PWSTR::null();
+                        if frame.Source(&mut source).is_ok() {
+                            urls.push(webview2_com::take_pwstr(source));
+                        }
+                    }
+                    if frames.MoveNext(&mut more).is_err() {
+                        break;
+                    }
+                }
+            }
+            out.push((pid, urls));
+        }
+        out
+    }
+
     let Some(win) = crate::app::loadguard::GUARDED.iter().find_map(|l| app.get_webview_window(l)) else {
         return Vec::new();
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let asked = win.with_webview(move |pw| {
-        use webview2_com::Microsoft::Web::WebView2::Win32::{
-            ICoreWebView2Environment8, ICoreWebView2_2, COREWEBVIEW2_PROCESS_KIND, COREWEBVIEW2_PROCESS_KIND_RENDERER,
-        };
-        use windows_core::Interface;
-        let pids = crate::failsafe::guard::ffi_guard("renderer-pids", Vec::new(), || unsafe {
-            let mut out = Vec::new();
-            let Ok(core) = pw.controller().CoreWebView2() else { return out };
-            let Ok(core2) = core.cast::<ICoreWebView2_2>() else { return out };
-            let Ok(env) = core2.Environment() else { return out };
-            let Ok(env8) = env.cast::<ICoreWebView2Environment8>() else { return out };
-            let Ok(infos) = env8.GetProcessInfos() else { return out };
-            let mut count = 0u32;
-            if infos.Count(&mut count).is_err() {
-                return out;
-            }
-            for i in 0..count {
-                let Ok(info) = infos.GetValueAtIndex(i) else { continue };
-                let mut kind = COREWEBVIEW2_PROCESS_KIND(0);
-                let mut pid = 0i32;
-                if info.Kind(&mut kind).is_ok() && kind == COREWEBVIEW2_PROCESS_KIND_RENDERER && info.ProcessId(&mut pid).is_ok() && pid > 0 {
-                    out.push(pid as u32);
+        crate::failsafe::guard::ffi_guard("renderer-pids", (), || unsafe {
+            let Ok(env) = pw.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_2>()).and_then(|c| c.Environment()) else {
+                return;
+            };
+            if let Ok(env13) = env.cast::<ICoreWebView2Environment13>() {
+                let tx = tx.clone();
+                let done = webview2_com::GetProcessExtendedInfosCompletedHandler::create(Box::new(move |_, infos| {
+                    crate::failsafe::guard::ffi_guard("renderer-pages", (), || {
+                        let _ = tx.send(infos.map(|i| with_pages(&i)).unwrap_or_default());
+                    });
+                    Ok(())
+                }));
+                if env13.GetProcessExtendedInfos(&done).is_ok() {
+                    return;
                 }
             }
-            out
+            let Ok(infos) = env.cast::<ICoreWebView2Environment8>().and_then(|e| e.GetProcessInfos()) else { return };
+            let mut count = 0u32;
+            let _ = infos.Count(&mut count);
+            let pids = (0..count).filter_map(|i| infos.GetValueAtIndex(i).ok()).filter_map(|p| renderer_pid(&p));
+            let _ = tx.send(pids.map(|pid| (pid, Vec::new())).collect());
         });
-        let _ = tx.send(pids);
     });
     if asked.is_err() {
         return Vec::new();
@@ -433,7 +497,7 @@ fn renderer_pids(app: &tauri::AppHandle) -> Vec<u32> {
 }
 
 #[cfg(not(windows))]
-fn renderer_pids(_app: &tauri::AppHandle) -> Vec<u32> {
+fn renderers(_app: &tauri::AppHandle) -> Vec<(u32, Vec<String>)> {
     Vec::new()
 }
 
@@ -743,6 +807,18 @@ mod tests {
         page_back("dock-1920_0");
         page_back("desktopfolder");
         assert!(!hung_pages().lock().unwrap().contains("desktopfolder"), "a page that is back is no longer waiting");
+    }
+
+    #[test]
+    fn each_engine_has_its_own_check_and_budget() {
+        // Backdrop is held by its own guard, but a stuck renderer is still ended.
+        assert!(!hung_pages().lock().unwrap().contains("wallpaper"));
+        hung_pages().lock().unwrap().extend(["dock-77_7".to_string(), "snip-engine-test".to_string()]);
+        let rest = take_hung(Engine::Rest);
+        assert!(rest.contains(&"snip-engine-test".to_string()) && !rest.contains(&"dock-77_7".to_string()));
+        assert!(hung_pages().lock().unwrap().contains("dock-77_7"), "the other engine's pages keep waiting");
+        page_back("dock-77_7");
+        assert!(!std::ptr::eq(end_history(Engine::Desktop), end_history(Engine::Rest)));
     }
 
     #[test]
