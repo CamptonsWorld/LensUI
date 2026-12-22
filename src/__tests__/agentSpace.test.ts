@@ -31,10 +31,10 @@ describe("Agent Space harness: desktop runs", () => {
     expect(presenceOf(r, 9)).toEqual({ state: "waiting", step: "Close Spotify", at: 9 });
   });
 
-  test("steps count, undo only finished undoable tools, teach lines come along", () => {
+  test("steps count, undo only finished steps Lens can put back, teach lines come along", () => {
     const r = fromDesktop("Edge left, Code right", desk({
       steps: [
-        { call_id: "a", tool: "snap_window", args: {}, summary: "Snap Edge to the left", risk: "low", state: "ok" },
+        { call_id: "a", tool: "snap_window", args: {}, summary: "Snap Edge to the left", risk: "low", state: "ok", undoId: "u1" },
         { call_id: "b", tool: "snap_window", args: {}, summary: "Snap Code to the right", risk: "low", state: "running" },
       ],
     }), { startedAt: 1 });

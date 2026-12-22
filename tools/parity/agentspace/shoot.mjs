@@ -28,7 +28,7 @@ const browser = await chromium.launch();
 let failed = 0;
 for (const preset of PRESETS) {
   for (const skin of SKINS) {
-    const pg = await browser.newPage({ viewport: { width: 1744, height: 640 }, deviceScaleFactor: Number(process.env.SHOT_SCALE || 1) });
+    const pg = await browser.newPage({ viewport: { width: 2170, height: 640 }, deviceScaleFactor: Number(process.env.SHOT_SCALE || 1) });
     await pg.emulateMedia({ reducedMotion: "reduce" });
     const errors = [];
     pg.on("pageerror", (e) => errors.push(e.message));

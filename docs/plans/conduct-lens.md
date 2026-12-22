@@ -1,12 +1,12 @@
 # Conduct Lens: pause, undo, saved runs and routines that start themselves
 
-Status: plan for Campton to review. No code yet   ·   Owner thread: "Assess Rattle for running Lens" (Lens Desktop project)
+Status: waves 1 and 2 built for 0.7.6, not yet tried on a real PC. Waves 3 to 5 not started   ·   Owner thread: "Assess Rattle for running Lens" (Lens Desktop project)
 
 ## The ask
 
 2026-12-22, Campton: "google and understand Rattle if its useful to write this in and more useful ways
 to conduct lens". Rattle is not a fit (§8). Of the four ways to conduct Lens offered instead, Campton
-chose "Plan all four".
+chose "Plan all four", then said "do everything you suggest" when asked to build Pause and Undo first.
 
 | | What you get |
 |---|---|
@@ -107,11 +107,14 @@ Undo all goes newest first.
 - Undo works while paused, because it is yours.
 
 **How it's built**
-- Move voice's snapshot and opposite-step code into `control/`, and add what it lacks: snap, move, tile,
-  focus mode, calm mode and wallpaper. Voice and Lens Magic then share one undo.
+- Changed while building: instead of an opposite step per tool, `control/undo.rs` looks at the desktop
+  before and after a step and records only what really changed. Voice and Lens Magic share it, and
+  `voice/undo.rs` is gone.
 - `ToolHost::run` returns the undo id with the text, `finish_step` adds it to `ToolResultEvent`, and the
   Agent Space calls `control_undo`. This finishes Wave 5 of [agent-space.md](agent-space.md).
-- `lens_undo` from an outside app stays limited by that app's permissions.
+- Fast PC control plugs in through `Foreign` and `undo_foreign` (`control/tools.rs`): its own undo, kept in its
+  own place, listed and called from here.
+- `lens_undo` from an outside app means that app's own last change, and stays limited by that app's permissions.
 
 ## 5. Save this run
 
@@ -166,9 +169,9 @@ routine that starts at a moment in your calendar.
 Save comes before self-starting, which swaps the order in the first list. Saving settles what a routine
 step is, and a routine that runs unasked should come last, once Pause and Undo are there to catch it.
 
-- [ ] **Wave 1: Pause agents.** State, both gates, Lens's own loops, hotkey, menu, banner, orb, phone.
+- [x] **Wave 1: Pause agents.** Built, tests pass; the try on Campton's PC is open. State, both gates, Lens's own loops, hotkey, menu, banner, orb, phone.
   Stop's two gaps. Docs: PRESENCE, MCP, MOBILE, LENS_FOR_AGENTS.
-- [ ] **Wave 2: Undo a run.** Shared snapshot and opposite steps, undo ids through to the Agent Space,
+- [x] **Wave 2: Undo a run.** Built, tests pass; the try on Campton's PC is open. Undo ids through to the Agent Space,
   "your later change wins". Docs: CLAUDE_CONTROL, VOICE, agent-space.
 - [ ] **Wave 3: Save this run.** Tool steps, the sheet, Try it. Docs: LENS_MAGIC.
 - [ ] **Wave 4: Routines that start themselves.** The three triggers, the guards, the note, the Starts row.
@@ -176,8 +179,9 @@ step is, and a routine that runs unasked should come last, once Pause and Undo a
   apps: `lens_routine_list` and `lens_routine_run`, where each step passes that app's own permissions.
   They can't make, change or schedule one.
 
-Each wave is one PR with before and after screenshots, and stays behind a build flag until it is tested on
-Campton's PC (CLAUDE.md rule 5). Nothing merges into `main` before v0.7.5 is published.
+Waves 1 and 2 are one PR into `release/0.7.6`, on without a flag: they only add ways to stop and take back,
+and Campton's test build is where they get tried. 0.7.6 doesn't ship until they pass there. Each later wave is
+one PR with before and after screenshots, behind a build flag until it is tested on Campton's PC (CLAUDE.md rule 5). Nothing merges into `main` before v0.7.5 is published.
 
 ### Done means
 

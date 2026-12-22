@@ -712,10 +712,13 @@ pub fn step_binding(request_id: &str, call_id: &str, tool: &str, args: &Value) -
     crate::agentsafe::step_token::Binding::new(call_id, tool, request_id, &crate::agentsafe::canonical_json(args))
 }
 
+type Ask = (String, Origin, mpsc::Sender<Answer>);
+
 /// Calls waiting for the user's yes/no (`ai_confirm_tool`).
 #[derive(Default)]
 pub struct Approvals {
-    pending: Mutex<HashMap<String, (String, Origin, mpsc::Sender<Answer>)>>,
+    /// By call id: the request, who decided on the step, and where the answer goes.
+    pending: Mutex<HashMap<String, Ask>>,
     /// The one-time tokens of the steps waiting here (one store per runtime).
     pub tokens: crate::agentsafe::step_token::Tokens,
 }

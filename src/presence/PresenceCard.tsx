@@ -1,5 +1,5 @@
 // Settings › Lens Magic › "Lens at work": Full / Subtle / Off, the locked "always show when an
-// outside app is in control" rule, captions, and the "Pause Lens" hotkey.
+// outside app is in control" rule, captions, and the "Pause agents" hotkey.
 import { useEffect, useState } from "react";
 import { getConfig, setConfig, status } from "./api";
 import { hotkeyProblem } from "./model";

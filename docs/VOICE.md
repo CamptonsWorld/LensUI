@@ -21,7 +21,7 @@ Skip setup leaves the manual path fields in Settings › Voice for people who wa
 | State machine: push-to-talk hold/toggle, wake phrase, debounce, barge-in, confirm timeout, mute/pause, typed commands | `src-tauri/src/voice/state.rs` | 10 tests |
 | Grammar: wake phrase, filler/hallucination cleanup, aliases, voice-only commands, spoken numbers, fuzzy app names, ask fallback, did-you-mean | `voice/grammar.rs`, `numbers.rs`, `fuzzy.rs`, `catalog.rs` | 158-phrase table; 13 tests across the four files |
 | Safety: never types into password fields, elevated or credential windows, or Lens itself; always-listening auto-pause | `voice/safety.rs` | 3 tests |
-| Undo: inverse of window actions, volume, mute, brightness, DND, theme, accent, dock style and workspace | `voice/undo.rs` | 1 test |
+| Undo: the same records Lens Magic uses, so "undo" takes back what the last command changed and leaves anything you changed since | `control/undo.rs` | 10 tests |
 | Move window to next/previous monitor | `voice/geometry.rs` | 3 tests |
 | Audio: level meter, energy VAD with calibration, WAV encoding, pre-roll ring | `voice/audio.rs` | 5 tests |
 | Mic capture (WASAPI shared, Windows converts to 16 kHz mono) | `voice/capture.rs` | CI compile |
@@ -185,6 +185,7 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - paste the last clip (guarded)
   - type … (guarded)
 - **Ask and Command:** summarise this page / the selection, ask …, any question ("why is…", "how do I…"), read that back.
+- **Agents:** pause agents. "Resume agents" answers that it takes a press, so sound from a video can't let them go.
 - **Voice:** help, what can I say, undo, yes / no / cancel, stop listening, mute the mic.
 - **Your own phrases:** "lights out" → "dark mode" (Settings › Voice › Your phrases).
 
