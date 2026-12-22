@@ -1,23 +1,44 @@
-// The toast window (docs/audit/shell.md): two leaks found by the shell audit stay fixed.
+// The notification windows (docs/plans/notifications.md): leaks and edges found so far stay fixed.
+// tools/parity/notices/check.mjs checks the same windows in a browser.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { areaOf } from "../surfaces/noticeWindow";
 
-const src = readFileSync(join(import.meta.dir, "..", "surfaces", "NotificationOverlaySurface.tsx"), "utf8");
-const dismiss = src.slice(src.indexOf("const dismiss = "), src.indexOf("useEffect("));
+const root = join(import.meta.dir, "..", "..");
+const src = readFileSync(join(root, "src", "surfaces", "NotificationOverlaySurface.tsx"), "utf8");
+const show = src.slice(src.indexOf("const show = "), src.indexOf("const dismiss = "));
 
 describe("notification toasts", () => {
-  test("a toast removed under the pointer stops counting as hovered", () => {
-    // No mouseleave fires for a node that is removed: without this its 800 ms hover check never ends.
-    expect(dismiss).toContain("hoveredRef.current.delete(id)");
-    expect(dismiss.indexOf("hoveredRef.current.delete(id)")).toBeLessThan(dismiss.indexOf("setItems("));
+  test("a toast that goes takes its clock with it", () => {
+    expect(show).toContain("window.clearTimeout(c.timer)");
+    expect(show).toContain("clocks.current.delete(id)");
+  });
+
+  test("the last toast going lets go of the hover", () => {
+    // No mouseleave fires for a node that is removed: without this the next toast never leaves.
+    expect(show).toContain("held.current = false");
   });
 
   test("the window is only hidden while no toast is showing", () => {
     // A toast that arrives during the last one's exit must not be hidden with it.
-    const hide = dismiss.slice(dismiss.indexOf("window.setTimeout("));
-    expect(hide).toContain('if (shownRef.current.length === 0) void hideSurface("notifications")');
-    const arrive = src.slice(src.indexOf('"lens://notification"'));
-    expect(arrive).toContain("shownRef.current = next");
+    const hide = show.slice(show.indexOf("window.setTimeout("));
+    expect(hide).toContain('if (!keepWindowFor(shownRef.current.length)) void hideSurface("notifications")');
+    expect(show).toContain("shownRef.current = next");
+  });
+});
+
+describe("the windows behind them", () => {
+  const conf = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8"));
+  const win = (label: string) => conf.app.windows.find((w: { label: string }) => w.label === label);
+
+  test("Windows draws no frame or shadow round them, and they never take the focus", () => {
+    for (const label of ["notifications", "approval"]) expect(win(label)).toMatchObject({ transparent: true, decorations: false, shadow: false, focus: false });
+  });
+
+  test("the page reports the box around its cards, and nothing when it is empty", () => {
+    expect(areaOf([])).toBeNull();
+    expect(areaOf([{ left: 5, top: 5, right: 5, bottom: 5 }])).toBeNull();
+    expect(areaOf([{ left: 24, top: 100.4, right: 380, bottom: 200 }, { left: 24, top: 210, right: 380, bottom: 300.2 }])).toEqual([24, 100, 356, 201]);
   });
 });

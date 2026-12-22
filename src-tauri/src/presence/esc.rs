@@ -77,7 +77,7 @@ mod imp {
     use crate::input::{self, Feature};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Mutex, OnceLock};
-    use tauri::{AppHandle, Manager};
+    use tauri::AppHandle;
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
 
@@ -136,16 +136,13 @@ mod imp {
             return;
         }
         // Built on first use and closed again after a while hidden: build it if it isn't there.
-        let show = |w: tauri::WebviewWindow| {
-            let _ = w.show();
-            let _ = w.set_focus();
-        };
-        if let Some(w) = crate::app::setup::ensure_window(app, "approval", move |a| {
-            if let Some(w) = a.get_webview_window("approval") {
-                show(w);
-            }
-        }) {
-            show(w);
+        // Asked for with a key, so it takes the keyboard.
+        if crate::app::setup::ensure_window(app, "approval", |a| {
+            crate::commands::surfaces::glide_show_surface(&a, "approval", true);
+        })
+        .is_some()
+        {
+            crate::commands::surfaces::glide_show_surface(app, "approval", true);
         }
     }
 

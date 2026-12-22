@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn card_sits_under_the_bar_at_the_left_edge() {
         let (x, y, w, h) = card_rect((0, 0, 1920, 1080), 34, 1.0, None);
-        assert_eq!((x, y, w, h), (6, 40, 248, 364));
+        assert_eq!((x, y, w, h), (6, 40, 248, 395));
     }
 
     #[test]

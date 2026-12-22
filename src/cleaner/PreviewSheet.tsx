@@ -206,7 +206,6 @@ export const PreviewSheet: React.FC<{
                 }}
                 onDeny={onClose}
                 onReview={onFullList}
-                holdPref={permanent ? "always" : "confirm"}
               />
             )}
           </div>

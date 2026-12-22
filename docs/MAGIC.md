@@ -85,7 +85,7 @@ Password fields are never read. Elevated, fullscreen and excluded windows contri
 - **Inline results:**
   - AI answers stream into a fixed-height body, so nothing jumps.
   - Each answer offers Copy, Add to Shelf, and Continue in Command (the primary button).
-  - Confirm-risk tool proposals and "Send to Claude" show a **Needs your OK** card with Deny (Esc) and hold-to-approve.
+  - Confirm-risk tool proposals and "Send to Claude" show a **Needs your OK** card with Deny (Esc) and one button to approve.
 - **Footer:** provider and privacy state, plus Expand to Command.
 - **Keys:**
   - Esc clears the filter first, then closes.
@@ -179,7 +179,7 @@ onContextMenu={(e) => {
 
 **3. Shelf / notifications**: the same call with `kind: "shelfItem"` or `kind: "notification"`.
 
-**4. Approval card**: once `feature/claude-control` lands, replace the local `Approval` and `HoldButton` in `MagicSurface.tsx` with `src/approval/*`. The shape is the same: header, question, details grid, Deny / hold-to-approve with key chips.
+**4. Approval card**: once `feature/claude-control` lands, replace the local `Approval` and `HoldButton` in `MagicSurface.tsx` with `src/approval/*`. The shape is the same: header, question, details grid, Deny / one-press approve with key chips.
 
 **5. Caps**: set `caps` when Lens Snip (`snip_window`) and Lens Browser (`browser_open`) exist. For example, read them once from a `features_available` command, or pass `{ snip: true, browser: true }` after those PRs merge.
 

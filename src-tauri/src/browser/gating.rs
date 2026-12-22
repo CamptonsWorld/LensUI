@@ -4,7 +4,7 @@
 //!
 //! * `Auto` — reading, scrolling, typing into an ordinary field, opening a link.
 //! * `AskFirst` — anything that commits: submitting a form, booking, sending, posting,
-//!   deleting, or confirming. The user sees the "Needs your OK" card and must hold to approve.
+//!   deleting, or confirming. The user sees the "Needs your OK" card and must approve it.
 //! * `Blocked` — never done by the agent, whatever the user's toggles say: signing in, typing
 //!   into password / card / one-time-code fields, typing something that looks like a card
 //!   number, and CAPTCHAs. Payments and purchases are blocked too, unless the person holds
@@ -87,7 +87,7 @@ pub struct Capabilities {
     /// Submitting, booking, sending, deleting — always asks first when on; blocked when off.
     pub submit: bool,
     /// Paying or buying. Off (blocked) by default; the user can switch it to "ask first" in
-    /// Settings, with hold-to-confirm. Card numbers are never typed either way.
+    /// Settings, and always asks. Card numbers are never typed either way.
     pub payments: bool,
 }
 
@@ -256,7 +256,7 @@ pub fn classify(action: &PageAction, caps: &Capabilities) -> Decision {
                 Some((Category::Login, why)) => d(Risk::Blocked, Category::Login, why),
                 Some((Category::Purchase, _)) => {
                     if caps.payments && caps.submit {
-                        d(Risk::AskFirst, Category::Purchase, "This pays or buys something. Check the amount and the card before you hold to pay.")
+                        d(Risk::AskFirst, Category::Purchase, "This pays or buys something. Check the amount and the card before you pay.")
                     } else {
                         d(Risk::Blocked, Category::Purchase, "Payments are blocked, so Lens stopped here. Finish it yourself, or let tasks ask before paying in Settings › AI.")
                     }

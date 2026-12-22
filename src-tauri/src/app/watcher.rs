@@ -193,13 +193,9 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             apply_win11_obsidian_backdrop(&qs, true);
         }
 
-        // Bottom-right Notification Overlay (non-activating, anchored cleanly above bottom edge)
+        // Notification toasts: bottom-right corner, above the approval card (app/notices.rs).
+        crate::app::notices::place_toasts(app);
         if let Some(notif) = app.get_webview_window("notifications") {
-            let n_w = (364.0 * scale) as u32;
-            let n_h = (420.0 * scale) as u32;
-            let x = pos.x + size.width as i32 - n_w as i32 - (14.0 * scale) as i32;
-            let y = bottom_edge - n_h as i32 - (14.0 * scale) as i32;
-            crate::app::place::place_window(&notif, x, y, n_w, n_h);
             let _ = notif.set_always_on_top(true);
         }
 
