@@ -2390,6 +2390,9 @@ unsafe fn win_event_cb_guarded(
         // every window and keep re-reading while it settles.
         EVENT_SYSTEM_FOREGROUND => {
             let prev = PREV_FG.with(|p| p.replace(key));
+            // The raised window covers its own overlay until it is restacked, and its own buttons
+            // take clicks until then: that one goes first.
+            verify_slot(key, now);
             // A title bar the app draws fades between its active and inactive colours, and no read
             // keeps up with a fade: those buttons step aside until two reads agree on the new
             // colour. Colours Lens set don't fade.

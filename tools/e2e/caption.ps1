@@ -213,6 +213,10 @@ public static class Cap {
     bool gap = false;
     while (sw.ElapsedMilliseconds < 600) { if (!OnShow(ov)) { gap = true; break; } System.Threading.Thread.Sleep(1); }
     if (!gap) return "{\"gap\":false,\"after\":-1,\"under\":\"\"}";
+    // The focus change raises the window over its own overlay, and Windows tells the engine a few ms
+    // later. The gap lasts 150 ms or more: click inside it, not on that first edge.
+    System.Threading.Thread.Sleep(30);
+    if (OnShow(ov)) return "{\"gap\":false,\"after\":-1,\"under\":\"\"}";
     long after = sw.ElapsedMilliseconds;
     string under = Class(GetAncestor(WindowFromPoint(p), 2));
     mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(20); mouse_event(4, 0, 0, 0, IntPtr.Zero);

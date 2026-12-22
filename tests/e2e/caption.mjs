@@ -207,15 +207,15 @@ try {
           if (persists) {
             const lookedAt = Date.now();
             const due = lookedAt + followGap(lookedAt - t0) + REACT_MS;
+            // What was beside and under the buttons right then, so the log alone says what differed.
+            let seen = null;
+            if (!sawRows) { sawRows = true; seen = (await h(`rows ${o.x - 60} ${o.y - 2} ${o.w + 60} ${o.h + 14}`)).rows; }
             let again;
             do { await sleep(25); again = await overlayOf(win); } while (again && again.badRows > 0 && Date.now() < due);
             persists = !!again && again.badRows > 0;
-            // What was beside and under the buttons, so the log alone says what differed.
-            if (!sawRows) {
-              sawRows = true;
-              const { rows } = await h(`rows ${o.x - 60} ${o.y - 2} ${o.w + 60} ${o.h + 14}`);
+            if (seen) {
               console.log(`       ${name} (${state}) from 60 px left of the buttons, 2 px above them:`);
-              for (const l of rows) console.log(`       row ${l}`);
+              for (const l of seen) console.log(`       row ${l}`);
               if (again) console.log(`       last look: ${again.badRows} of ${again.rows} rows off by up to ${again.worst} (row ${again.worstRow}: overlay #${again.overlayRgb}, title bar #${again.titleRgb}; strip ${again.stripRuns})`);
             }
             if (!persists) console.log(`note ${name} (${state}): a look had ${o.badRows} rows off by up to ${o.worst} (overlay #${o.overlayRgb}, title bar #${o.titleRgb}); ${Date.now() - lookedAt} ms later it was ${again ? "clean" : "without buttons"}`);
