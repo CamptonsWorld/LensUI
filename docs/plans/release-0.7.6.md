@@ -4,6 +4,10 @@ Status: agreed 2026-12-22. Campton asked: "do what you think is best more change
 suggest dev direction". Offered stability first, fast PC control first, or both, Campton picked
 **Both at the same time**.
 
+Later that day Campton decided that 0.7.5 won't be published on its own ("we aint shipping 7.5 we
+working on 7.6 and no deadlines"). Everything in it is already in 0.7.6, so 0.7.6 is the next version
+people get.
+
 ## How both land side by side
 
 - Two lanes, one version, one branch: `release/0.7.6`. Each pull request belongs to one lane and
@@ -13,7 +17,10 @@ suggest dev direction". Offered stability first, fast PC control first, or both,
   An agent that moves quickly needs a stop that lasts and a way back. Until then its code can land
   without anyone seeing it (CLAUDE.md, rule 5).
 - When both lanes change the same file, the stability change merges first and the other lane updates.
-- The version ships when both lanes are done.
+- The version ships when both lanes are done. There is no date.
+- The changelog's 0.7.5 section folds into 0.7.6's when the version is prepared, since nobody
+  outside got 0.7.5.
+- Merging into `main` and publishing each wait for Campton's yes.
 
 ## Why stability can't wait
 
