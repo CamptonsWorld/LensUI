@@ -3,7 +3,7 @@
 // things you reach for from the corner of the screen, and nothing that lives one click away in
 // Quick settings already (Wi-Fi, sound, notifications).
 
-export type LensMenuId = "about" | "settings" | "store" | "ask" | "forcequit" | "sleep" | "restart" | "shutdown" | "lock" | "signout";
+export type LensMenuId = "about" | "settings" | "store" | "ask" | "pause" | "forcequit" | "sleep" | "restart" | "shutdown" | "lock" | "signout";
 
 export interface LensMenuItem {
   id: LensMenuId;
@@ -23,6 +23,7 @@ export const LENS_MENU: LensMenuItem[][] = [
     { id: "settings", label: "Settings…", opens: true, fail: "open Settings" },
     { id: "store", label: "Lens Store…", opens: true, fail: "open the Lens Store" },
     { id: "ask", label: "Ask Lens…", opens: true, fail: "open Lens Magic" },
+    { id: "pause", label: "Pause agents", fail: "pause agents" },
   ],
   [{ id: "forcequit", label: "Force quit…", opens: true, fail: "open Lens Monitor" }],
   [
@@ -35,6 +36,9 @@ export const LENS_MENU: LensMenuItem[][] = [
     { id: "signout", label: "Sign out…", confirm: "Click again to sign out", fail: "sign out" },
   ],
 ];
+
+/** The Pause agents row while agents are paused. */
+export const RESUME_LABEL = "Resume agents";
 
 export const LENS_MENU_ITEMS: LensMenuItem[] = LENS_MENU.flat();
 

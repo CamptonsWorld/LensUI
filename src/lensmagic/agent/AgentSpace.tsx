@@ -36,6 +36,8 @@ export interface AgentSpaceProps {
   onStop?: () => void;
   onUndo?: (stepId: string) => void;
   onUndoAll?: () => void;
+  /** How the last Undo all went: "3 of 4 undone. …" */
+  undoNote?: string;
   onSteer?: (text: string) => void;
   /** Where the words went, in plain words: "Stays on this PC", "Sent to OpenAI". */
   privacy?: string;
@@ -190,7 +192,7 @@ export function AgentSpace(props: AgentSpaceProps) {
       {run.steps.length ? (
         <ol className="as-steps" ref={listRef}>
           {run.steps.map((s) => (
-            <li key={s.id} className={`as-step is-${s.state}`}>
+            <li key={s.id} className={`as-step is-${s.state}${s.undone === "undone" ? " is-undone" : ""}`}>
               <span className="as-glyph" aria-label={STATE_LABEL[s.state]} role="img">
                 <StepGlyph state={s.state} />
               </span>
@@ -203,8 +205,8 @@ export function AgentSpace(props: AgentSpaceProps) {
                   </span>
                 ) : null}
               </div>
-              {s.undoable && props.onUndo ? (
-                <Button variant="ghost" size="sm" className="as-undo" icon={<Undo2 size={12} strokeWidth={2.6} />} onClick={() => props.onUndo?.(s.id)}>
+              {s.undoId && s.state === "ok" && (!s.undone || s.undone === "busy") && props.onUndo ? (
+                <Button variant="ghost" size="sm" className="as-undo" disabled={s.undone === "busy"} icon={<Undo2 size={12} strokeWidth={2.6} />} onClick={() => props.onUndo?.(s.id)}>
                   Undo
                 </Button>
               ) : null}
@@ -247,6 +249,12 @@ export function AgentSpace(props: AgentSpaceProps) {
       ) : null}
 
       {props.extra ?? null}
+
+      {props.undoNote ? (
+        <p className="as-by" role="status">
+          {props.undoNote}
+        </p>
+      ) : null}
 
       <footer className="as-foot">
         {live && props.onSteer ? (

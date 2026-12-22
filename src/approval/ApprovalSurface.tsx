@@ -6,6 +6,7 @@ import { allowForSession, approveRequest, denyMcp, trustSimilar, undoChange, use
 import "./ApprovalCard.css";
 import { useLensState } from "../hooks/useLensState";
 import { logFail } from "../failsafe/calls";
+import { PAUSED_TITLE, setAgentsPaused } from "../presence/paused";
 
 /**
  * The standalone topmost "Needs your OK" window: MCP requests that arrive while Lens is in the
@@ -54,6 +55,14 @@ export const ApprovalSurface: React.FC = () => {
   if (plan) {
     return (
       <main ref={shell} className="ap-window">
+        {plan.some((r) => r.held) ? (
+          <p className="ap-queue">
+            {PAUSED_TITLE} ·{" "}
+            <button type="button" className="ap-link" onClick={() => void setAgentsPaused(false).catch(logFail("Needs your OK", "resume agents"))}>
+              Resume agents
+            </button>
+          </p>
+        ) : null}
         <PlanCard
           key={plan.map((r) => r.id).join("|")}
           source={first.source}

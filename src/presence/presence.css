@@ -139,6 +139,20 @@
   font-weight: 600;
   cursor: pointer;
 }
+.pr-pause {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  border-radius: 999px;
+  background: rgb(var(--lens-ink, 255 255 255) / 0.08);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pr-pause:hover { background: rgb(var(--lens-ink, 255 255 255) / 0.14); }
+.pr-pause:focus-visible,
 .pr-stop:focus-visible { outline: 2px solid var(--lens-focus-ring, #fff); outline-offset: 2px; }
 
 /* In-app twin */

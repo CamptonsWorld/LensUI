@@ -22,7 +22,7 @@ add optional living context; build it bottom up, in waves.
 | Living notes (off by default) | `src-tauri/src/ai/living.rs`, Settings › Lens Magic | Built |
 | In Lens Browser chats | `AgentPanel` renders each run with steps as one `AgentSpace` (`fromBrowser`, split per turn); answers, result cards, injection notes, Take over and Retry ride in `extra`; the approval sits in the panel while the chat is in front and floats over the page only while it is away | Built (wave 3) |
 | Desktop asks run in place (not handed to Command) | flyout `askHere()` with `surfaceApi` `useAiRequest` + `fromSurface`; Open in Command and Clear after a run; Claude through its own app, or Magic switched off, still go to Command | Built (Campton chose it, 2026-12-03) |
-| Undo wired to Lens Control | `ai/tools.rs` results carry `undo_id`; panel calls `control_undo` | Planned (Undo buttons are shown only where a host passes `onUndo`) |
+| Undo wired to Lens Control | `ai/tools.rs` results carry `undo_id`; panel calls `control_undo` | Built in 0.7.6 (`control/undo.rs`, `lensmagic/agent/useRunUndo.ts`); a step with no record shows no Undo |
 | Keep this in mind? | `notesSuggest.ts` (rules only) + `KeepInMind.tsx`, under a finished ask while living notes are on; Add saves one line, Undo takes it back | Built (Campton chose it, 2026-12-03) |
 | Skin picker in Settings | Settings › Lens Magic › Make it yours › How Lens shows its work (`ai.agent_skin`, default Matte) | Built |
 
@@ -128,8 +128,8 @@ Lens never adds to it without asking. Settings › Lens Magic › Living notes.
   layout PR merges.
 - **Wave 4 (done):** desktop asks run in place in the flyout, with Open in Command as the way out.
   Still open: Command's own cards adopt the compact panel.
-- **Wave 5:** Undo for real: route the settings-changing tools through `control::engine::apply` /
-  `record_window`, add `undo_id` to `finish_step`'s result, and pass `onUndo` → `control_undo`.
+- **Wave 5 (done, 0.7.6):** Undo for real. Lens looks before and after a step and records what changed;
+  the panel gets the undo id with the result ([conduct-lens.md](conduct-lens.md) §4).
 - **Wave 6:** Flint's "did you mean" and one-question clarify as tappable chips in the steer area;
   "Make this a routine?" after the same ask twice (Flint's skills from repeats, opt-in).
 - **Wave 7:** Save this run: a plain timeline (goal, each step, who answered, what changed) to a
@@ -174,7 +174,7 @@ Read this section, then the Status table. Everything above is on main unless the
 - **Checks.** `bun test src/__tests__/agentSpace.test.ts src/__tests__/livingContext.test.ts`;
   gallery `node tools/parity/agentspace/build.mjs && node tools/parity/agentspace/shoot.mjs` (in the
   cloud set `ROBUST_PLAYWRIGHT=$(npm root -g)/playwright/index.mjs`); `cargo test --lib ai::living`.
-- **Next, in order.** (1) Lens Browser chats are done (wave 3). (2) Undo for real (Wave 5). (3) Command's cards adopt the
+- **Next, in order.** (1) Lens Browser chats are done (wave 3). (2) Undo for real is done (Wave 5). (3) Command's cards adopt the
   compact panel. (4) Did-you-mean and one-question clarify chips (Wave 6). (5) Save this run (Wave 7).
 - **Don'ts.** Never let Lens write living notes without a tap. Never add a second place that draws an
   agent's steps (DESIGN.md §3.8). Skins change paint, never layout. Keep Matte the default.

@@ -8,7 +8,8 @@ more than 150 ms.
 
 | Where | What |
 | --- | --- |
-| `src-tauri/src/presence/mod.rs` | Config, actors, steps, `announce()`, policy (`effective()`), stop/done |
+| `src-tauri/src/presence/mod.rs` | Config, actors, steps, `announce()`, policy (`effective()`), stop/done, `may_act` (paused?) |
+| `src-tauri/src/presence/pause.rs` | Pause agents: the lasting switch, who it holds, its file |
 | `src-tauri/src/presence/queue.rs` | Ordered playback queue, 150 ms lead, catch-up, run/idle timing |
 | `src-tauri/src/presence/geom.rs` | Physical ↔ logical rects per monitor (mixed DPI), snap slots, `page_to_screen` |
 | `src-tauri/src/presence/mask.rs` | Secret masking (card numbers, key prefixes, JWTs, high-entropy tokens) |
@@ -29,21 +30,35 @@ more than 150 ms.
   captions), **Subtle** — default — (rings and captions only, no orb), **Off**.
 - **Outside apps always show.** "Always show when an outside app is in control" is locked on: an
   external actor is never below Subtle, even with Off, and gets the banner
-  "*Claude Desktop* is controlling Lens · Stop" at the top of the work area.
+  "*Claude Desktop* is controlling Lens", with **Pause** and **Stop**, at the top of the work area.
 - **Suppression.** Nothing is drawn over fullscreen apps or games, the lock screen, or the secure
   desktop (UAC) — the step still runs (or is denied by its own rules); only the visuals are skipped.
   Lens never injects into another process.
 - **Reduced motion.** When Windows animations are off (`SPI_GETCLIENTAREAANIMATION`) or
   `prefers-reduced-motion` is set, the orb fades in place instead of travelling.
-- **Stopping.** Click the orb, press **Stop** on the banner, press **Esc** anywhere, or press the
-  **Pause Lens** hotkey (default `Ctrl+Alt+Pause`, configurable, checked against Lens's own
-  shortcuts and against registration failure). Stop cancels the running actor(s) and, for Lens's
+- **Stopping.** Click the orb, press **Stop** on the banner, or press **Esc** anywhere. Stop cancels the running actor(s) and, for Lens's
   own assistant, the requests behind the run; further steps from them are refused for 10 s.
+  An outside app that called Lens in the last 10 minutes but is quiet now (thinking) is stopped too: its
+  next call is refused, and its 10 s start then. Stop everything on the phone reaches the same apps.
   *How Esc works (`presence/esc.rs`):* while a run is active, and only then, the module holds a
   keyboard claim on the input service (`input.rs`, `Feature::AgentStop`). It observes Esc and
   never swallows it (the app in front still gets the key), keeps observing while a fullscreen app
   is in front, and releases the claim when the run ends. An Esc that was already down when the run
   began is ignored until it is released.
+- **Pausing agents.** One switch that lasts until the person lifts it: *Pause agents* in the Lens menu,
+  **Pause** on the banner, the phone's Agents tab, "Lens, pause agents", or `Ctrl+Alt+Pause`
+  (configurable, checked against Lens's own shortcuts and against registration failure; pressed again it
+  resumes). While paused:
+  - Held: steps a model planned, outside apps (reads as well as changes) and Lens Browser tasks. An
+    outside app is answered at once: "Paused in Lens by the person. Don't retry until they say so."
+  - Still works: what the person does, including typed and spoken commands and a routine they start.
+  - A step under way finishes. Lens's own run waits and carries on after Resume. Cards that need an OK
+    stay, with **Resume agents** where Allow was, and their clocks stop.
+  - It can't hold what an app does outside Lens, such as Claude Code editing files. The words on screen
+    say "They can't use Lens until you resume."
+  - It survives a restart and a crash (`%APPDATA%\LensUI\agents-paused.json`). A file that can't be read
+    counts as paused.
+  - Resuming takes a press on the PC, or on a phone at the Everything level. Voice can't resume.
 - **Timing.** Steps are queued in order. The overlay gets each step ≈150 ms before the action
   (`LEAD_MS`), never more; if the overlay falls behind, it jumps to the newest step (`catch_up`).
 - **In-app twin.** Inside Lens windows a small orb glides to the real control (Guide

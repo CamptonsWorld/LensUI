@@ -312,8 +312,9 @@ fn a_window_has_settled_when_it_changed_and_held_still() {
 fn undo_says_what_stayed_and_why() {
     let no = |s: &str| Err(s.to_string());
     let words = undone_words(&[("Click", no("can't be undone.")), ("Tick box", Ok(())), ("Click", no("can't be undone.")), ("Text in a field", no("it was changed since, so Lens left it."))]);
-    assert_eq!(words, "1 of 4 undone. Click: can't be undone. Text in a field: it was changed since, so Lens left it.");
-    assert_eq!(undone_words(&[("Tick box", Ok(()))]), "1 of 1 undone.");
+    assert_eq!(words.unwrap(), "Undid part of it: 1 of 4 steps. Click: can't be undone. Text in a field: it was changed since, so Lens left it.");
+    assert_eq!(undone_words(&[("Tick box", Ok(()))]).unwrap(), "Undid the step in that app.");
+    assert_eq!(undone_words(&[("Click", no("can't be undone."))]).unwrap_err(), "Nothing was undone. Click: can't be undone.");
     assert!(undo("pc-never-was").unwrap_err().contains("too old to undo"));
 }
 
@@ -417,7 +418,7 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         let u = r.undo.expect("something to take back");
         assert_eq!(u.steps, [("Text in a field", true), ("Tick box", true), ("Click", false)]);
         let said = undo(&u.id).unwrap();
-        assert!(said.starts_with("2 of 3 undone."), "{said}");
+        assert!(said.starts_with("Undid part of it: 2 of 3 steps."), "{said}");
         let now = look(NAME, false).unwrap().text;
         assert!(!now.contains("\"Note\" = \"hello\"") && now.contains("\"Bold\" (off)"), "{now}");
         assert!(undo(&u.id).is_err(), "once is once");
@@ -426,7 +427,7 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         let r = act(&id, json!([{ "do": "type", "on": "Note", "text": "mine", "replace": true }]), free());
         let before = r.undo.unwrap().id;
         act(&id, json!([{ "do": "type", "on": "Note", "text": "changed", "replace": true }]), free());
-        assert!(undo(&before).unwrap().starts_with("0 of 1 undone."));
+        assert!(undo(&before).unwrap_err().contains("changed since"));
 
         // The keyboard, at the end of what is there.
         let r = act(&id, json!([{ "do": "type", "on": "Note", "text": " again" }, { "do": "click", "on": "Save" }, { "do": "wait", "for": "again" }]), free());
@@ -522,7 +523,7 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         println!("PC CONTROL TIMES edge: a form in 5 steps {} ms\n{}", r.ms, r.text.chars().take(1_200).collect::<String>());
         assert!(r.text.contains("Hello Ada from Phoenix true"), "{}", r.text);
         let said = undo(&r.undo.unwrap().id).unwrap();
-        assert!(said.starts_with("3 of 4 undone."), "{said}");
+        assert!(said.starts_with("Undid part of it: 3 of 4 steps."), "{said}");
         let now = look("Lens page test", false).unwrap().text;
         assert!(!now.contains("= \"Ada\"") && !now.contains("= \"Phoenix\"") && now.contains("\"Window seat\" (off)"), "{now}");
         times("edge", "Lens page test");

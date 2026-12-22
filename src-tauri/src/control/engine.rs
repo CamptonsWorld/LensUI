@@ -15,6 +15,11 @@ use std::sync::Mutex;
 pub trait Stores {
     fn read(&self, store: &str) -> Result<Value, String>;
     fn write(&self, store: &str, value: Value) -> Result<(), String>;
+    /// Puts back values that are complete as they are: nothing that follows from them is worked
+    /// out again (a theme pack re-applies its own accent on `write`, for one).
+    fn restore(&self, store: &str, value: Value) -> Result<(), String> {
+        self.write(store, value)
+    }
 }
 
 pub fn get_path<'a>(v: &'a Value, inner: &str) -> Option<&'a Value> {
@@ -116,6 +121,23 @@ pub struct UndoRecord {
     pub window: Option<WindowUndo>,
     pub capabilities: Vec<Capability>,
     pub undone: bool,
+    /// `changes` lists everything the step moved, so it is put back exactly ([`Stores::restore`]).
+    #[serde(default)]
+    pub whole: bool,
+    /// Windows, workspace and layout the step moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<super::undo::DeskBack>,
+    /// An undo another part of Lens keeps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foreign: Option<super::undo::Foreign>,
+}
+
+impl UndoRecord {
+    /// Only settings survive a restart: a window handle may be another window by then, and what
+    /// another part of Lens keeps is gone with it.
+    fn lasts(&self) -> bool {
+        self.window.is_none() && self.desk.is_none() && self.foreign.is_none()
+    }
 }
 
 pub const UNDO_DEPTH: usize = 50;
@@ -133,7 +155,7 @@ pub fn load_undo_journal(path: &Path) -> VecDeque<UndoRecord> {
         .lines()
         .filter(|l| !l.trim().is_empty() && l.len() <= UNDO_RECORD_MAX_BYTES)
         .filter_map(|l| serde_json::from_str::<UndoRecord>(l).ok())
-        .filter(|r| r.window.is_none() && !r.id.is_empty())
+        .filter(|r| r.lasts() && !r.id.is_empty())
         .collect();
     while q.len() > UNDO_DEPTH {
         q.pop_front();
@@ -147,7 +169,7 @@ pub fn undo_journal_text(q: &VecDeque<UndoRecord>) -> String {
     let mut lines: Vec<String> = Vec::new();
     let mut bytes = 0usize;
     for rec in q.iter().rev() {
-        if rec.window.is_some() {
+        if !rec.lasts() {
             continue;
         }
         let Ok(line) = serde_json::to_string(rec) else { continue };
@@ -305,7 +327,8 @@ impl Engine {
 
     /// Writes `changes` (using `after`) atomically: on any failure every store already written
     /// is put back and the error is returned.
-    fn write_batch(&self, stores: &dyn Stores, changes: &[Change], use_before: bool) -> Result<(), String> {
+    fn write_batch(&self, stores: &dyn Stores, changes: &[&Change], use_before: bool, whole: bool) -> Result<(), String> {
+        let put = |s: &str, v: Value| if whole { stores.restore(s, v) } else { stores.write(s, v) };
         let mut by_store: BTreeMap<&str, Vec<&Change>> = BTreeMap::new();
         for c in changes {
             by_store.entry(catalogue::split_store(&c.path).0).or_default().push(c);
@@ -318,9 +341,9 @@ impl Engine {
                 let (_, inner) = catalogue::split_store(&c.path);
                 set_path(&mut next, &inner, if use_before { c.before.clone() } else { c.after.clone() })?;
             }
-            if let Err(e) = stores.write(store, next) {
+            if let Err(e) = put(store, next) {
                 for (s, v) in originals.into_iter().rev() {
-                    let _ = stores.write(s, v);
+                    let _ = put(s, v);
                 }
                 return Err(e);
             }
@@ -347,35 +370,64 @@ impl Engine {
 
     /// Applies a plan. Returns the undo record (one per batch).
     pub fn apply(&self, stores: &dyn Stores, plan: &Plan, client: &str, summary: &str, now: u64) -> Result<UndoRecord, String> {
-        self.write_batch(stores, &plan.changes, false)?;
-        let rec = UndoRecord {
-            id: self.new_id(now),
-            client: crate::win_mcp::clean_text(client, 60),
-            summary: crate::win_mcp::clean_text(summary, 200),
-            ts: now,
-            changes: plan.changes.clone(),
-            window: None,
-            capabilities: plan.capabilities.clone(),
-            undone: false,
-        };
-        self.push(rec.clone());
-        Ok(rec)
+        self.write_batch(stores, &plan.changes.iter().collect::<Vec<_>>(), false, false)?;
+        // A store may round or clean what it is given. Undo compares with what is really there.
+        let mut changes = plan.changes.clone();
+        for c in &mut changes {
+            if let Some(v) = self.current(stores, &c.path) {
+                c.after = v;
+            }
+        }
+        Ok(self.record(UndoRecord { changes, capabilities: plan.capabilities.clone(), ..Self::entry_for(client, summary, now) }))
     }
 
-    /// Records a window action's inverse so `lens_undo` can reverse it.
-    pub fn record_window(&self, client: &str, summary: &str, undo: WindowUndo, caps: Vec<Capability>, now: u64) -> UndoRecord {
-        let rec = UndoRecord {
-            id: self.new_id(now),
+    /// The value at `path` right now.
+    fn current(&self, stores: &dyn Stores, path: &str) -> Option<Value> {
+        let (store, inner) = catalogue::split_store(path);
+        let v = stores.read(store).ok()?;
+        get_path(&v, &inner).cloned()
+    }
+
+    /// An undo record with nothing in it yet; [`Engine::record`] gives it its id.
+    pub fn entry_for(client: &str, summary: &str, now: u64) -> UndoRecord {
+        UndoRecord {
+            id: String::new(),
             client: crate::win_mcp::clean_text(client, 60),
             summary: crate::win_mcp::clean_text(summary, 200),
             ts: now,
             changes: Vec::new(),
-            window: Some(undo),
-            capabilities: caps,
+            window: None,
+            capabilities: Vec::new(),
             undone: false,
-        };
+            whole: false,
+            desk: None,
+            foreign: None,
+        }
+    }
+
+    /// Adds a record to the undo stack.
+    pub fn record(&self, mut rec: UndoRecord) -> UndoRecord {
+        rec.id = self.new_id(rec.ts);
         self.push(rec.clone());
         rec
+    }
+
+    /// The step turned out to change more than was asked (a theme pack brings its accent, icons and
+    /// Dock along): its undo puts all of it back.
+    pub fn amend(&self, id: &str, changes: Vec<Change>) {
+        let mut q = self.undo.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(r) = q.iter_mut().find(|r| r.id == id) {
+            // Settings outside what was looked at stay as they were recorded.
+            r.changes.retain(|c| !changes.iter().any(|n| n.path == c.path));
+            r.changes.extend(changes);
+            r.whole = true;
+        }
+        self.persist(&q);
+    }
+
+    /// Records a window action's inverse so `lens_undo` can reverse it.
+    pub fn record_window(&self, client: &str, summary: &str, undo: WindowUndo, caps: Vec<Capability>, now: u64) -> UndoRecord {
+        self.record(UndoRecord { window: Some(undo), capabilities: caps, ..Self::entry_for(client, summary, now) })
     }
 
     /// The record `lens_undo` would reverse: by id, or the newest not yet undone.
@@ -387,22 +439,45 @@ impl Engine {
         }
     }
 
+    /// The newest step `client` itself made: an outside app that says "undo" means its own step,
+    /// never what the person or another app did since.
+    pub fn undo_target_of(&self, client: &str) -> Option<UndoRecord> {
+        let who = crate::win_mcp::clean_text(client, 60);
+        let q = self.undo.lock().unwrap_or_else(|e| e.into_inner());
+        q.iter().rev().find(|r| !r.undone && r.client == who).cloned()
+    }
+
     pub fn history(&self) -> Vec<UndoRecord> {
         let q = self.undo.lock().unwrap_or_else(|e| e.into_inner());
         q.iter().rev().cloned().collect()
     }
 
-    /// Restores a settings record's `before` values (atomic) and marks it undone. Window records
-    /// are reversed by the caller (it owns the desktop) and then marked with [`Engine::mark_undone`].
-    pub fn undo_settings(&self, stores: &dyn Stores, rec: &UndoRecord) -> Result<(), String> {
-        if rec.undone {
-            return Err("That change was already undone.".into());
+    /// Restores a record's `before` values (atomic), except where the value was changed again
+    /// since: that later change stays. [`super::undo::undo`] marks the record undone.
+    pub fn undo_settings(&self, stores: &dyn Stores, rec: &UndoRecord) -> Result<super::undo::Undone, String> {
+        use super::undo::{verdict, Undone, Verdict};
+        let mut out = Undone::default();
+        let mut back: Vec<&Change> = Vec::new();
+        let mut kept: Vec<&str> = Vec::new();
+        for c in &rec.changes {
+            let now = self.current(stores, &c.path).unwrap_or(Value::Null);
+            match verdict(&c.path, &c.before, &c.after, &now) {
+                Verdict::Restore => back.push(c),
+                Verdict::Already => {}
+                Verdict::Keep => kept.push(&c.label),
+            }
         }
-        if !rec.changes.is_empty() {
-            self.write_batch(stores, &rec.changes, true)?;
+        if !back.is_empty() {
+            self.write_batch(stores, &back, true, rec.whole)?;
         }
-        self.mark_undone(&rec.id);
-        Ok(())
+        out.restored = rec.changes.len() - kept.len();
+        if !kept.is_empty() {
+            let more = kept.len().saturating_sub(3);
+            let names = kept[..kept.len() - more].join(", ");
+            let tail = if more > 0 { format!(" and {more} more") } else { String::new() };
+            out.kept.push(format!("{names}{tail} changed again after that, so Lens left {} alone.", if kept.len() == 1 { "it" } else { "them" }));
+        }
+        Ok(out)
     }
 
     pub fn mark_undone(&self, id: &str) {

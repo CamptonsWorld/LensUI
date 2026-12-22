@@ -215,6 +215,7 @@
   flex: none;
   margin-top: 2px;
 }
+.as-step.is-undone .as-step-label { text-decoration: line-through; opacity: 0.6; }
 .as-undo {
   flex: none;
   align-self: center;

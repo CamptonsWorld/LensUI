@@ -12,7 +12,26 @@
 //!
 //! A page that throws while rendering is not a renderer failure: its own boundary
 //! (`src/failsafe/SurfaceBoundary.tsx`) shows its notice and reloads it.
+//!
+//! Crash recovery (docs/plans/stability-pass.md, "Wave 2c", CAMPTOP 2026-12-18 and 12-22):
+//!   * **A dead page never stays on screen.** Lens's pages share one renderer
+//!     (app/page_share.rs), so when it dies under a memory spike every page dies with it. Only the
+//!     three guarded pages were hidden; the Docks on the other screens (windows as tall as most of
+//!     their screen) were left showing WebView2's error page or a frozen frame. Now the window of
+//!     any page whose renderer failed is cloaked at once ([`step_aside`]: a call to the
+//!     compositor, no message to the window) and comes back when its page says it is ready again
+//!     ([`page_back`], from `surface_ready_cmd`).
+//!   * **A hung renderer is ended, not reloaded into.** `RENDER_PROCESS_UNRESPONSIVE` means the
+//!     renderer is still there, stuck. With shared renderers every reload goes back into the same
+//!     stuck process: on 2026-12-18 the Dock, Top Bar and desktop tab stayed dead for almost seven
+//!     hours while the load guard reloaded them again and again. Now, once a page that should
+//!     answer doesn't, Lens ends the renderer behind its own pages ([`end_shared_renderer`]);
+//!     WebView2 reports every page's renderer as exited, and each page loads in a fresh one.
+//!   * **Only the engine that hung.** The Dock, Top Bar and desktop tab run in one shared renderer
+//!     and every other page in another (app/page_share.rs, docs/plans/engine-split.md). The check,
+//!     the limit and the end are all per engine, so a stuck Backdrop never takes the Dock down.
 
+use crate::app::page_share::{engine_of, Engine};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -58,32 +77,76 @@ pub(crate) fn is_browser_tab(label: &str) -> bool {
     label.starts_with("tab-")
 }
 
+/// What Lens does about one renderer failure. Pure data: [`on_failure`] decides it, the
+/// `ProcessFailed` handler carries it out.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Response {
+    /// Take the window off screen until its page is back ([`step_aside`]).
+    pub(crate) hide: bool,
+    /// Reload the page now, through WebView2.
+    pub(crate) reload: bool,
+    /// The renderer is hung and Lens's pages share it: end it, once it is confirmed stuck
+    /// ([`end_when_hung`]), so every page loads again in a fresh one.
+    pub(crate) end_hung: bool,
+}
+
+/// `RENDER_PROCESS_UNRESPONSIVE`: the renderer is there but stuck.
+pub(crate) fn hung(kind: i32) -> bool {
+    kind == 2
+}
+
+/// Whether the window of a page whose renderer failed should step out of the way. Not Lens
+/// Browser's tabs (their own engine, their own notice), not its chrome (it shares a window with
+/// the tabs, which would vanish with it), not the start-up bar (it never reports ready), and not
+/// Backdrop (its own guard closes it, app/backdrop_guard.rs).
+pub(crate) fn steps_aside(label: &str) -> bool {
+    !is_browser_tab(label)
+        && label != crate::browser::host::UI_LABEL
+        && label != "boot"
+        && !crate::backdrop_guard::is_backdrop_label(label)
+}
+
 /// A renderer behind `label` failed. Guarded pages are left to the load guard; the rest reload.
-/// Returns true when the caller should reload the webview itself.
-pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
+/// `shared`: Lens's pages share one renderer this run (app/page_share.rs).
+pub(crate) fn on_failure(label: &str, kind: i32, shared: bool) -> Response {
+    let nothing = Response::default();
     if classify(kind) == Failure::Ignore {
-        return false;
+        return nothing;
     }
     if is_browser_tab(label) {
         // A web page crashing, or the tabs' own browser process ending, is not Lens's engine
         // going: it must never restart all of Lens (the Dock and Top Bar with it), nor reload a
         // site over and over (stability pass, L5).
-        return false;
+        return nothing;
     }
     crate::tester::log("error", "renderer", &format!("{label} renderer exited (kind {kind})"));
-    eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).");
+    eprintln!("[Lens UI] The {label} page's renderer exited (kind {kind}).{}", memory_note());
+    let hide = steps_aside(label);
     // Backdrop is never reloaded in place: the page that just failed would fail again, in the
-    // renderer the Dock and Top Bar share. It is held and built again later (backdrop_guard.rs).
+    // renderer Lens's other pages share. It is held and built again later (backdrop_guard.rs).
+    // Closing its window does not free a stuck renderer that other pages keep, so a hung one is
+    // still ended.
     if crate::backdrop_guard::is_backdrop_label(label) && !browser_gone(kind) {
         crate::backdrop_guard::page_failed(label, kind);
-        return false;
+        return Response { end_hung: hung(kind) && shared, ..nothing };
     }
     if browser_gone(kind) {
         // Reloading cannot help: start a fresh Lens (or, failing that, give Windows back).
         #[cfg(not(test))]
         crate::app::loadguard::browser_gone();
-        return false;
+        return Response { hide, ..nothing };
     }
+    if hung(kind) && shared {
+        // A reload would go back into the same stuck renderer (see the module notes).
+        hung_pages().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+        return Response { hide, end_hung: true, ..nothing };
+    }
+    Response { hide, reload: reload_or_hand_over(label), ..nothing }
+}
+
+/// Guarded pages go to the load guard; any other page may be reloaded now, within its budget.
+/// True when the caller should reload the page itself.
+fn reload_or_hand_over(label: &str) -> bool {
     if crate::app::loadguard::GUARDED.contains(&label) {
         dead().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
         // Not in unit tests: reaching the load guard from a test pulls window code into the test
@@ -95,11 +158,22 @@ pub(crate) fn on_failure(label: &str, kind: i32) -> bool {
         true
     } else {
         // A page that keeps dying (low memory, a GPU fault) is not reloaded forever: that loop
-        // can take a weak PC down with it (docs/SAFETY_STANDARDS.md S2). It stays closed until
-        // it is opened again.
+        // can take a weak PC down with it (docs/SAFETY_STANDARDS.md S2). Its window stays out of
+        // the way, and the page is tried once more when its budget is back.
         crate::tester::log("error", "renderer", &format!("{label} keeps crashing; not reloading it again for now"));
-        eprintln!("[Lens UI] The {label} page keeps crashing; Lens stops reloading it for now.");
+        eprintln!("[Lens UI] The {label} page keeps crashing; Lens stops reloading it for a few minutes.");
+        #[cfg(not(test))]
+        reload_later(label.to_string());
         false
+    }
+}
+
+/// " Windows has N MB of memory left." when the PC is short of it (under 2 GB of commit), so a
+/// failure in lens.log says whether memory was behind it.
+fn memory_note() -> String {
+    match crate::backdrop_guard::commit_free_mb() {
+        Some(mb) if mb < 2048 => format!(" Windows has {mb} MB of memory left."),
+        _ => String::new(),
     }
 }
 
@@ -126,6 +200,358 @@ fn budget_take(history: &mut Vec<std::time::Instant>, now: std::time::Instant) -
     }
     history.push(now);
     true
+}
+
+// ---------------------------------------------------------------------------------------------
+// A dead page never stays on screen.
+// ---------------------------------------------------------------------------------------------
+
+/// Windows whose page is down, by label, with the top-level window that was cloaked.
+fn down() -> &'static Mutex<HashMap<String, isize>> {
+    static MAP: OnceLock<Mutex<HashMap<String, isize>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// True while the page behind `label` is down: its window is off screen and must not take clicks.
+pub(crate) fn is_down(label: &str) -> bool {
+    down().lock().unwrap_or_else(|e| e.into_inner()).contains_key(label)
+}
+
+/// True if `hwnd` is the window of a page that is down (the hang cloak leaves it cloaked).
+pub(crate) fn is_down_window(hwnd: isize) -> bool {
+    hwnd != 0 && down().lock().unwrap_or_else(|e| e.into_inner()).values().any(|h| *h == hwnd)
+}
+
+/// Takes the window of a page whose renderer failed off screen. Cloaking is a call to the
+/// compositor, not to the window: it sends no message, so it is safe in the `ProcessFailed`
+/// handler, and the window's own show and hide logic (the Docks' ticks, Settings, Search) carries
+/// on untouched underneath. The window comes back in [`page_back`].
+pub(crate) fn step_aside(label: &str, top: isize) {
+    if top == 0 {
+        return;
+    }
+    let first = down().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), top).is_none();
+    if crate::app::hang_cloak::set_cloak(top, true) && first {
+        eprintln!("[Lens UI] The {label} window steps out of the way until its page is back.");
+    }
+}
+
+/// The page behind `label` reported ready (`surface_ready_cmd`): its window comes back if it had
+/// stepped out of the way. Nothing happens for a page that was never down.
+pub(crate) fn page_back(label: &str) {
+    let top = down().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    hung_pages().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    if let Some(top) = top {
+        // Not while the main thread is frozen and the hang cloak has every window out of the way:
+        // it brings this one back with the others.
+        if !crate::app::hang_cloak::cloaked() {
+            crate::app::hang_cloak::set_cloak(top, false);
+        }
+        eprintln!("[Lens UI] The {label} page is back.");
+    }
+}
+
+/// A window was closed: forget it (a window built again under the same label is a new window).
+pub(crate) fn forget(label: &str) {
+    down().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    hung_pages().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+}
+
+/// After its reload budget ran out, the page is tried once more when the budget is back, so a
+/// window like Settings or Search isn't left off screen for the rest of the run.
+#[cfg(not(test))]
+fn reload_later(label: String) {
+    let _ = std::thread::Builder::new().name("lens-renderer-later".into()).spawn(move || {
+        std::thread::sleep(RELOAD_WINDOW);
+        if !is_down(&label) || !reload_allowed(&label, std::time::Instant::now()) {
+            return;
+        }
+        use tauri::Manager;
+        let Some(app) = crate::app::loadguard::app() else { return };
+        if let Some(win) = app.get_webview_window(&label) {
+            eprintln!("[Lens UI] Trying the {label} page again.");
+            reload_page(&win);
+        }
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// A hung renderer is ended, not reloaded into.
+// ---------------------------------------------------------------------------------------------
+
+/// Pages WebView2 reported as hung whose outcome is not known yet.
+fn hung_pages() -> &'static Mutex<HashSet<String>> {
+    static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+/// Whether Lens's pages share one renderer this run (app/page_share.rs).
+pub(crate) fn shared() -> bool {
+    crate::app::page_share::args().is_some_and(|a| a.split_whitespace().any(|x| x == crate::app::page_share::SHARE_ARG))
+}
+
+/// Two ends of the shared renderer at least this far apart ...
+const END_GAP: std::time::Duration = std::time::Duration::from_secs(60);
+/// ... and at most this many ...
+const MAX_ENDS: usize = 3;
+/// ... in this long. Past that, Lens's own pages can't stay up on this PC right now: the load
+/// guard brings the Windows taskbar back and, if they still don't come back, starts a fresh Lens.
+const END_WINDOW: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// Pure: whether the shared renderer may be ended once more at `now`, given the earlier ends.
+/// Records the end when it may.
+pub(crate) fn end_allowed(history: &mut Vec<std::time::Instant>, now: std::time::Instant) -> bool {
+    history.retain(|t| now.duration_since(*t) < END_WINDOW);
+    if history.len() >= MAX_ENDS || history.last().is_some_and(|t| now.duration_since(*t) < END_GAP) {
+        return false;
+    }
+    history.push(now);
+    true
+}
+
+/// Earlier ends, per engine: Backdrop's trouble never uses up the Dock's budget.
+fn end_history(engine: Engine) -> &'static Mutex<Vec<std::time::Instant>> {
+    static DESKTOP: Mutex<Vec<std::time::Instant>> = Mutex::new(Vec::new());
+    static REST: Mutex<Vec<std::time::Instant>> = Mutex::new(Vec::new());
+    match engine {
+        Engine::Desktop => &DESKTOP,
+        Engine::Rest => &REST,
+    }
+}
+
+/// Takes the pages of `engine` out of the ones waiting for an outcome.
+fn take_hung(engine: Engine) -> Vec<String> {
+    let mut all = hung_pages().lock().unwrap_or_else(|e| e.into_inner());
+    let (mine, others) = all.drain().partition(|l: &String| engine_of(l) == engine);
+    *all = others;
+    mine.into_iter().collect()
+}
+
+/// WebView2 reported a page's renderer as hung, and Lens's pages share it. Waits a moment for the
+/// other pages' reports, asks a page of the same engine for an answer (the load guard's probe),
+/// and only ends the renderer if none comes. One check at a time per engine; its outcome covers
+/// every page of that engine reported hung meanwhile.
+#[cfg(not(test))]
+fn end_when_hung(label: String) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static DESKTOP: AtomicBool = AtomicBool::new(false);
+    static REST: AtomicBool = AtomicBool::new(false);
+    let engine = engine_of(&label);
+    let checking: &'static AtomicBool = if engine == Engine::Desktop { &DESKTOP } else { &REST };
+    if checking.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("lens-renderer-hung".into()).spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let outcome = crate::app::loadguard::app().map(|app| {
+            let answers = crate::app::loadguard::shared_renderer_answers(&app, &label);
+            (app, answers)
+        });
+        let pages = take_hung(engine);
+        match outcome {
+            Some((_, Some(true))) => {
+                // Busy, not stuck: it answered after all. Its pages come back as they are.
+                eprintln!("[Lens UI] The shared renderer answers again after the {label} page was reported hung; leaving it.");
+                for page in &pages {
+                    page_back(page);
+                }
+            }
+            Some((app, _)) if end_shared_renderer(&app, engine, &format!("stopped answering (the {label} page)")) => {
+                // WebView2 now reports every page's renderer as exited, and each one reloads.
+            }
+            Some((app, _)) => {
+                // It may not be ended now (it was ended moments ago, or too often): fall back to
+                // the plain path, so the guarded pages still go to the load guard.
+                use tauri::Manager;
+                for page in &pages {
+                    if reload_or_hand_over(page) {
+                        if let Some(win) = app.get_webview_window(page) {
+                            reload_page(&win);
+                        }
+                    }
+                }
+            }
+            None => {}
+        }
+        checking.store(false, Ordering::SeqCst);
+    });
+    if spawned.is_err() {
+        checking.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Ends the renderer process behind one engine's pages, so each page loads again in a fresh one.
+/// Only the renderers of Lens's own WebView2 environment, as WebView2 itself lists them: never its
+/// browser process, and never Lens Browser's tabs (they live in environments of their own). Kept
+/// to [`MAX_ENDS`] in [`END_WINDOW`], [`END_GAP`] apart. True when a renderer was ended.
+pub(crate) fn end_shared_renderer(app: &tauri::AppHandle, engine: Engine, why: &str) -> bool {
+    if !shared() {
+        return false;
+    }
+    if !end_allowed(&mut end_history(engine).lock().unwrap_or_else(|e| e.into_inner()), std::time::Instant::now()) {
+        eprintln!("[Lens UI] The shared renderer {why}, but it was ended moments ago or too often; leaving it to the load guard.");
+        return false;
+    }
+    let pids = crate::app::page_share::renderers_of(engine, &renderers(app));
+    if pids.is_empty() {
+        eprintln!("[Lens UI] The shared renderer {why}, but WebView2 named no renderer to end.");
+        return false;
+    }
+    let ended: Vec<u32> = pids.into_iter().filter(|pid| end_process(*pid)).collect();
+    if ended.is_empty() {
+        eprintln!("[Lens UI] The shared renderer {why}, but it could not be ended.");
+        return false;
+    }
+    crate::tester::log("error", "renderer", &format!("shared renderer {why}; ended {ended:?}"));
+    eprintln!(
+        "[Lens UI] The {} renderer {why}; ended it (pid {}) so its pages load again in a fresh one.{}",
+        if engine == Engine::Desktop { "Dock, Top Bar and desktop tab's" } else { "shared" },
+        ended.iter().map(u32::to_string).collect::<Vec<_>>().join(", "),
+        memory_note()
+    );
+    true
+}
+
+/// The renderer processes of Lens's own WebView2 environment, each with the addresses of its
+/// pages, asked through one of the always-on pages (on the main thread, where WebView2 answers;
+/// given up after 3 s). A WebView2 too old to list the pages names the processes alone; such a
+/// version runs one engine anyway (app/page_share.rs).
+#[cfg(windows)]
+fn renderers(app: &tauri::AppHandle) -> Vec<(u32, Vec<String>)> {
+    use tauri::Manager;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Environment13, ICoreWebView2Environment8, ICoreWebView2ProcessExtendedInfoCollection, ICoreWebView2ProcessInfo,
+        ICoreWebView2_2, COREWEBVIEW2_PROCESS_KIND, COREWEBVIEW2_PROCESS_KIND_RENDERER,
+    };
+    use windows_core::Interface;
+
+    unsafe fn renderer_pid(info: &ICoreWebView2ProcessInfo) -> Option<u32> {
+        let mut kind = COREWEBVIEW2_PROCESS_KIND(0);
+        let mut pid = 0i32;
+        info.Kind(&mut kind).ok()?;
+        info.ProcessId(&mut pid).ok()?;
+        (kind == COREWEBVIEW2_PROCESS_KIND_RENDERER && pid > 0).then_some(pid as u32)
+    }
+
+    unsafe fn with_pages(infos: &ICoreWebView2ProcessExtendedInfoCollection) -> Vec<(u32, Vec<String>)> {
+        let mut out = Vec::new();
+        let mut count = 0u32;
+        if infos.Count(&mut count).is_err() {
+            return out;
+        }
+        for i in 0..count {
+            let Ok(info) = infos.GetValueAtIndex(i) else { continue };
+            let Some(pid) = info.ProcessInfo().ok().and_then(|p| renderer_pid(&p)) else { continue };
+            let mut urls = Vec::new();
+            if let Ok(frames) = info.AssociatedFrameInfos().and_then(|f| f.GetIterator()) {
+                let mut more = windows_core::BOOL(0);
+                while frames.HasCurrent(&mut more).is_ok() && more.as_bool() {
+                    if let Ok(frame) = frames.GetCurrent() {
+                        let mut source = windows_core::PWSTR::null();
+                        if frame.Source(&mut source).is_ok() {
+                            urls.push(webview2_com::take_pwstr(source));
+                        }
+                    }
+                    if frames.MoveNext(&mut more).is_err() {
+                        break;
+                    }
+                }
+            }
+            out.push((pid, urls));
+        }
+        out
+    }
+
+    let Some(win) = crate::app::loadguard::GUARDED.iter().find_map(|l| app.get_webview_window(l)) else {
+        return Vec::new();
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let asked = win.with_webview(move |pw| {
+        crate::failsafe::guard::ffi_guard("renderer-pids", (), || unsafe {
+            let Ok(env) = pw.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_2>()).and_then(|c| c.Environment()) else {
+                return;
+            };
+            if let Ok(env13) = env.cast::<ICoreWebView2Environment13>() {
+                let tx = tx.clone();
+                let done = webview2_com::GetProcessExtendedInfosCompletedHandler::create(Box::new(move |_, infos| {
+                    crate::failsafe::guard::ffi_guard("renderer-pages", (), || {
+                        let _ = tx.send(infos.map(|i| with_pages(&i)).unwrap_or_default());
+                    });
+                    Ok(())
+                }));
+                if env13.GetProcessExtendedInfos(&done).is_ok() {
+                    return;
+                }
+            }
+            let Ok(infos) = env.cast::<ICoreWebView2Environment8>().and_then(|e| e.GetProcessInfos()) else { return };
+            let mut count = 0u32;
+            let _ = infos.Count(&mut count);
+            let pids = (0..count).filter_map(|i| infos.GetValueAtIndex(i).ok()).filter_map(|p| renderer_pid(&p));
+            let _ = tx.send(pids.map(|pid| (pid, Vec::new())).collect());
+        });
+    });
+    if asked.is_err() {
+        return Vec::new();
+    }
+    rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap_or_default()
+}
+
+#[cfg(not(windows))]
+fn renderers(_app: &tauri::AppHandle) -> Vec<(u32, Vec<String>)> {
+    Vec::new()
+}
+
+/// Ends one WebView2 renderer and waits (up to 3 s) for it to be gone. Checks the process is still
+/// WebView2's (`msedgewebview2.exe`) first, so a process id reused in between is never touched.
+#[cfg(windows)]
+fn end_process(pid: u32) -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        #[link_name = "OpenProcess"]
+        fn rr_OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
+        #[link_name = "QueryFullProcessImageNameW"]
+        fn rr_QueryFullProcessImageNameW(process: isize, flags: u32, name: *mut u16, size: *mut u32) -> i32;
+        #[link_name = "TerminateProcess"]
+        fn rr_TerminateProcess(process: isize, code: u32) -> i32;
+        #[link_name = "WaitForSingleObject"]
+        fn rr_WaitForSingleObject(handle: isize, ms: u32) -> u32;
+        #[link_name = "CloseHandle"]
+        fn rr_CloseHandle(handle: isize) -> i32;
+    }
+    const PROCESS_TERMINATE: u32 = 0x0001;
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    // SAFETY: plain Win32 calls on a handle this function opens and closes.
+    unsafe {
+        let h = rr_OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, 0, pid);
+        if h == 0 {
+            return false;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let name = if rr_QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0 {
+            String::from_utf16_lossy(&buf[..len as usize])
+        } else {
+            String::new()
+        };
+        let ours = is_webview_renderer_exe(&name);
+        let ended = ours && rr_TerminateProcess(h, 1) != 0;
+        if ended {
+            rr_WaitForSingleObject(h, 3000);
+        }
+        rr_CloseHandle(h);
+        ended
+    }
+}
+
+#[cfg(not(windows))]
+fn end_process(_pid: u32) -> bool {
+    false
+}
+
+/// Pure: whether a process image path is WebView2's (`msedgewebview2.exe`, any case or folder).
+pub(crate) fn is_webview_renderer_exe(path: &str) -> bool {
+    path.rsplit(['\\', '/']).next().is_some_and(|f| f.eq_ignore_ascii_case("msedgewebview2.exe"))
 }
 
 /// Starts watching the renderer behind `webview`. Called from the app-wide page-load hook, so
@@ -215,16 +641,41 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
                 return;
             };
             let for_handler = label.clone();
+            // The top-level window this page fills, kept as a number (never a COM reference), so
+            // the handler can take it off screen without asking the main thread anything.
+            let top = {
+                #[link(name = "user32")]
+                extern "system" {
+                    #[link_name = "GetAncestor"]
+                    fn rr_GetAncestor(hwnd: isize, flags: u32) -> isize;
+                }
+                const GA_ROOT: u32 = 2;
+                // WebView2's own HWND type (its `windows` crate), read as a number.
+                let mut parent = Default::default();
+                if controller.ParentWindow(&mut parent).is_ok() && !parent.0.is_null() {
+                    rr_GetAncestor(parent.0 as isize, GA_ROOT)
+                } else {
+                    0
+                }
+            };
             let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
                 crate::failsafe::guard::ffi_guard("renderer-failed", (), || {
                     let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND(0);
                     if let Some(args) = args.as_ref() {
                         let _ = args.ProcessFailedKind(&mut kind);
                     }
-                    if on_failure(&for_handler, kind.0) {
+                    let response = on_failure(&for_handler, kind.0, shared());
+                    if response.hide {
+                        step_aside(&for_handler, top);
+                    }
+                    if response.reload {
                         if let Some(view) = sender.as_ref() {
                             let _ = view.Reload();
                         }
+                    }
+                    #[cfg(not(test))]
+                    if response.end_hung {
+                        end_when_hung(for_handler.clone());
                     }
                 });
                 Ok(())
@@ -286,15 +737,18 @@ mod tests {
     fn a_browser_tab_failing_never_restarts_lens_or_reloads_itself() {
         assert!(is_browser_tab("tab-3f2a"));
         assert!(!is_browser_tab("browser-ui") && !is_browser_tab("dock") && !is_browser_tab("topbar"));
-        assert!(!on_failure("tab-3f2a", 0), "the tabs' own browser process ending is the browser's to handle");
-        assert!(!on_failure("tab-3f2a", 1), "no automatic reload of a crashed site");
+        assert_eq!(on_failure("tab-3f2a", 0, true), Response::default(), "the tabs' own browser process ending is the browser's to handle");
+        assert_eq!(on_failure("tab-3f2a", 1, true), Response::default(), "no automatic reload of a crashed site");
+        assert_eq!(on_failure("tab-3f2a", 2, true), Response::default(), "a hung site never ends Lens's renderer");
     }
 
     #[test]
     fn a_dead_browser_process_starts_a_fresh_lens_instead_of_reloading() {
         assert!(browser_gone(0));
         assert!(!browser_gone(1) && !browser_gone(2) && !browser_gone(3));
-        assert!(!on_failure("dock", 0), "nothing to reload: the controllers are gone");
+        let r = on_failure("dock", 0, true);
+        assert!(!r.reload, "nothing to reload: the controllers are gone");
+        assert!(r.hide, "the dead windows step aside while the fresh Lens starts");
         // Line endings follow the checkout (CRLF on Windows runners).
         let src = include_str!("loadguard.rs").replace("\r\n", "\n");
         let body = &src[src.find("pub(crate) fn browser_gone()").unwrap()..];
@@ -313,12 +767,98 @@ mod tests {
 
     #[test]
     fn guarded_pages_are_left_to_the_load_guard() {
-        assert!(!on_failure("dock", 1));
+        assert!(!on_failure("dock", 1, true).reload);
         assert!(take_dead("dock"));
         assert!(!take_dead("dock"));
-        assert!(on_failure("settings", 1));
+        assert!(on_failure("settings", 1, true).reload);
         assert!(!take_dead("settings"));
-        assert!(!on_failure("settings", 6));
+        assert_eq!(on_failure("settings", 6, true), Response::default());
+    }
+
+    #[test]
+    fn every_dead_page_steps_out_of_the_way() {
+        // CAMPTOP 2026-12-18 and 12-22: the Docks on the other screens were left showing a dead
+        // page over most of their screen. Every Lens window steps aside now, guarded or not.
+        for label in ["dock", "topbar", "desktopfolder"] {
+            assert!(steps_aside(label), "{label}");
+        }
+        // (Guarded pages are not failed here: the load guard test owns their dead marks.)
+        for label in ["dock-1920_0", "dock-m2560_m517", "deskwidgets", "palette"] {
+            assert!(steps_aside(label), "{label}");
+            assert!(on_failure(label, 1, true).hide, "{label} (exited)");
+        }
+        // Not Lens Browser's tabs or chrome, not the start-up bar, not Backdrop (its own guard).
+        for label in ["tab-1", "tab-popup-2", crate::browser::host::UI_LABEL, "boot", "wallpaper"] {
+            assert!(!steps_aside(label), "{label}");
+        }
+        assert!(!on_failure("palette", 6, true).hide, "a GPU process failing recovers by itself");
+    }
+
+    #[test]
+    fn a_hung_shared_renderer_is_ended_not_reloaded_into() {
+        let r = on_failure("dock-1920_0", 2, true);
+        assert!(r.end_hung && r.hide && !r.reload, "{r:?}");
+        let r = on_failure("desktopfolder", 2, true);
+        assert!(r.end_hung && !take_dead("desktopfolder"), "the guard waits for the end, then reloads it");
+        assert!(hung_pages().lock().unwrap().contains("desktopfolder"));
+        // Pages that each have their own renderer: the old path, a reload.
+        let r = on_failure("notifications", 2, false);
+        assert!(!r.end_hung && r.reload, "{r:?}");
+        page_back("dock-1920_0");
+        page_back("desktopfolder");
+        assert!(!hung_pages().lock().unwrap().contains("desktopfolder"), "a page that is back is no longer waiting");
+    }
+
+    #[test]
+    fn each_engine_has_its_own_check_and_budget() {
+        // Backdrop is held by its own guard, but a stuck renderer is still ended.
+        assert!(!hung_pages().lock().unwrap().contains("wallpaper"));
+        hung_pages().lock().unwrap().extend(["dock-77_7".to_string(), "snip-engine-test".to_string()]);
+        let rest = take_hung(Engine::Rest);
+        assert!(rest.contains(&"snip-engine-test".to_string()) && !rest.contains(&"dock-77_7".to_string()));
+        assert!(hung_pages().lock().unwrap().contains("dock-77_7"), "the other engine's pages keep waiting");
+        page_back("dock-77_7");
+        assert!(!std::ptr::eq(end_history(Engine::Desktop), end_history(Engine::Rest)));
+    }
+
+    #[test]
+    fn a_page_comes_back_when_it_reports_ready() {
+        step_aside("settings-test", 0);
+        assert!(!is_down("settings-test"), "no window, nothing stepped aside");
+        down().lock().unwrap().insert("settings-test".into(), 77);
+        assert!(is_down("settings-test") && is_down_window(77));
+        page_back("settings-test");
+        assert!(!is_down("settings-test") && !is_down_window(77));
+        down().lock().unwrap().insert("closed-test".into(), 78);
+        forget("closed-test");
+        assert!(!is_down_window(78));
+        let src = include_str!("../commands/surfaces.rs").replace("\r\n", "\n");
+        let ready = &src[src.find("pub(crate) fn surface_ready_cmd(").unwrap()..];
+        assert!(ready[..ready.find("\n}\n").unwrap()].contains("renderer::page_back(&label)"));
+        let cloak = include_str!("hang_cloak.rs");
+        assert!(cloak.contains("renderer::is_down_window(h)"), "the hang cloak leaves a dead page's window off screen");
+    }
+
+    #[test]
+    fn the_shared_renderer_is_ended_at_most_three_times_in_half_an_hour() {
+        let t0 = std::time::Instant::now();
+        let s = std::time::Duration::from_secs;
+        let mut h = Vec::new();
+        assert!(end_allowed(&mut h, t0));
+        assert!(!end_allowed(&mut h, t0 + s(20)), "not twice within a minute");
+        assert!(end_allowed(&mut h, t0 + s(61)));
+        assert!(end_allowed(&mut h, t0 + s(130)));
+        assert!(!end_allowed(&mut h, t0 + s(400)), "a fourth end in half an hour is a PC that can't keep Lens up");
+        assert!(end_allowed(&mut h, t0 + END_WINDOW + s(1)), "the budget comes back");
+    }
+
+    #[test]
+    fn only_webview2_processes_are_ever_ended() {
+        assert!(is_webview_renderer_exe(r"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\131.0\msedgewebview2.exe"));
+        assert!(is_webview_renderer_exe("MSEDGEWEBVIEW2.EXE"));
+        assert!(!is_webview_renderer_exe(r"C:\Windows\explorer.exe"));
+        assert!(!is_webview_renderer_exe(r"C:\Program Files\Lens\lens-ui.exe"));
+        assert!(!is_webview_renderer_exe(""));
     }
 
     #[test]

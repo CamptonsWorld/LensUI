@@ -11,6 +11,7 @@ makes can be undone, and every request goes through the user's per-app permissio
 |---|---|---|
 | Settings catalogue | `src-tauri/src/control/catalogue.rs` | Every leaf of every settings store, with label, one-sentence description, example, JSON schema, category, capability, risk and reversibility |
 | Engine | `control/engine.rs` | Get/set by path; batches are atomic across stores (all or none); one undo record per batch; presets; look snapshots |
+| Undo | `control/undo.rs` | Looks at the desktop before and after a step, records what changed, and puts it back |
 | Grants | `control/grants.rs` | "This task can" per client: Allowed / Ask first / Blocked; session or saved |
 | Audit | `control/audit.rs` | `%APPDATA%\LensUI\control\audit.jsonl`: who, what, when, undo id |
 | Tools | `control/tools.rs` | `lens_*` tools: parsing (never panics), needs (capabilities, risk), approval preview, execution |
@@ -61,7 +62,7 @@ see "Not yet covered" below.
 | `lens_app` | launch apps | Open or switch to an installed app by name |
 | `lens_shelf` | use Shelf | List, add text, or get chosen items as context |
 | `lens_apply_preset` | change look | Presets: `classic-taskbar`, `mac-like`, `minimal-slim`, `focus`, `presenter`, or `pack:<id>` |
-| `lens_undo` | of the original change | Last change, or one by undo id |
+| `lens_undo` | of the original change | This app's own last change, or one by undo id |
 | `lens_snapshot_save` / `lens_snapshot_restore` | read / change look | Whole-desktop look snapshots |
 
 The pre-existing tools are covered by the same grants:
@@ -376,4 +377,7 @@ should delete `control/` (grants revert to the defaults).
 - Typing text (`type_text`) has a capability and a default, but no tool: Lens never types for an AI yet.
 - Window thumbnails in the card need a capture command (`win_previews`); the card already accepts `window.thumbnail`.
 - The undo stack survives a restart: the last 50 settings changes (at most 512 KB) are kept in `%APPDATA%\LensUI\control\undo.jsonl` and read back when Lens starts. Window moves are undoable only until Lens closes (a window handle from before a restart may belong to another window). Damaged lines in the journal are skipped.
+- **What Undo covers.** Settings; the desktop tools for colour mode, theme, accent, Dock style, wallpaper, calm mode, volume, mute, brightness, night light, Do not disturb and focus mode; moving, snapping, tiling, minimising, maximising and pinning windows; and switching workspace. Not covered, and no Undo is offered: opening or closing an app, notes, timers, locking, web pages.
+- **The person's later change wins.** Undo puts a value back only if it is still what the step left. Otherwise it leaves it and says so ("Volume changed again after that, so Lens left it alone."). A window is moved back only if it is the same window: same handle, process and process start time.
+- **A run's steps go back newest first** (`control_undo_all`), and the answer counts what went back. Undo works while agents are paused, because it is the person's.
 - A theme-pack change is applied by the frontend (`lens://mcp-apply-pack`). Undoing a pack and custom tweaks in one batch restores the config first and the pack's tokens second.

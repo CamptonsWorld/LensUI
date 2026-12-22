@@ -26,6 +26,7 @@ fn raw_hello(token: &str) -> String {
 const DESKTOP_TOKEN: &str = "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0";
 const OTHER_TOKEN: &str = "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e";
 
+/// "Paused" stands for Pause agents in the fake: a client by that name is refused, and so is allowing its cards.
 struct Fake { log: Mutex<Vec<String>>, confirm: bool }
 impl McpHost for Fake {
     fn app_for_token(&self, t: &str) -> Option<(String, String)> {
@@ -35,6 +36,8 @@ impl McpHost for Fake {
             _ => None,
         }
     }
+    fn may_call(&self, client: &str) -> Result<(), String> { if client == "Paused" { Err("Paused in Lens by the person.".into()) } else { Ok(()) } }
+    fn held(&self, a: &PendingAction) -> Option<String> { (a.client == "Paused").then(|| "Agents are paused.".to_string()) }
     fn list_windows(&self) -> Result<Value, String> { Ok(json!([{"hwnd": 101i64, "title": "Code", "app": "Code", "focused": true, "minimized": false, "maximized": false}])) }
     fn focus_window(&self, h: i64) -> Result<String, String> { self.log.lock().unwrap().push(format!("focus {}", h)); if h == 101 { Ok("Focused".into()) } else { Err("No open window with that id".into()) } }
     fn tile_windows(&self, l: &str) -> Result<String, String> { self.log.lock().unwrap().push(format!("tile {}", l)); Ok("tiled".into()) }
@@ -310,7 +313,7 @@ fn local_requests_become_pending_actions_on_the_shared_queue() {
     assert!(failed.result.contains("timed out"));
 
     // MCP records are unchanged on the wire: no reference, no preview.
-    let m = PendingAction { id: "x".into(), kind: "tool".into(), tool: "set_volume".into(), args: json!({}), text: "t".into(), client: "c".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new() };
+    let m = PendingAction { id: "x".into(), kind: "tool".into(), tool: "set_volume".into(), args: json!({}), text: "t".into(), client: "c".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new(), held: false };
     let wire = serde_json::to_value(&m).unwrap();
     assert!(wire.get("reference").is_none() && wire.get("preview").is_none() && wire.get("token").is_none());
     let back: PendingAction = serde_json::from_value(json!({ "id": "x", "kind": "tool", "tool": "set_volume", "args": {}, "text": "t", "client": "c", "createdMs": 1, "status": "pending", "result": "" })).unwrap();
@@ -342,7 +345,7 @@ fn an_approval_on_the_card_is_bound_to_its_own_request() {
     finish_local("app", "t-bind-b", true, "ok");
 
     // The binding covers the tool, the client, the wording and the arguments.
-    let base = PendingAction { id: "q1".into(), kind: "tool".into(), tool: "close_app".into(), args: json!({"name": "word"}), text: "Close Word".into(), client: "Claude".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new() };
+    let base = PendingAction { id: "q1".into(), kind: "tool".into(), tool: "close_app".into(), args: json!({"name": "word"}), text: "Close Word".into(), client: "Claude".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new(), held: false };
     let d = record_binding(&base).digest();
     for other in [
         PendingAction { id: "q2".into(), ..base.clone() },
@@ -647,4 +650,26 @@ fn an_approved_answer_is_only_for_the_app_that_asked() {
     assert_eq!(output_for("t-out-1", "Claude Desktop"), Some(("a long page".into(), Some(json!({ "view": "v9" })))));
     assert_eq!(output_for("t-out-1", "Someone else"), None);
     assert_eq!(output_for("t-out-2", "Claude Desktop"), None);
+}
+
+#[test]
+fn a_paused_app_can_neither_act_nor_read_and_its_cards_wait() {
+    let h = Fake { log: Mutex::new(vec![]), confirm: false };
+    let mut s = Session { app: Some(("app-p".into(), "claude-desktop".into())), client: "Paused".into(), ..Session::default() };
+    // Reads are held too, and nothing reaches the host.
+    for (tool, args) in [("set_volume", r#"{"level": 10}"#), ("list_windows", "{}")] {
+        let v = call(&mut s, &h, 1, tool, args);
+        assert!(is_err(&v), "{tool}");
+        assert!(text(&v).contains("Paused in Lens"), "{tool}: {}", text(&v));
+    }
+    assert!(h.log.lock().unwrap().is_empty());
+
+    // A card already on screen can't be allowed, and its token still works after Resume.
+    let e = enqueue_local("app", "t-paused", "apps_get", &json!({"id": "vlc"}), "Get VLC", "Paused", Value::Null).unwrap();
+    assert!(list_for_person(&h).iter().find(|a| a.id == e.id).unwrap().held);
+    assert_eq!(approve_action(&e.id, Some(&e.token), &h).unwrap_err(), "Agents are paused.");
+    let still = find_action(&e.id).unwrap();
+    assert_eq!((still.status.as_str(), &still.token), ("pending", &e.token));
+    // Saying no is always possible.
+    assert_eq!(decline_action(&e.id, &h).unwrap().status, "declined");
 }

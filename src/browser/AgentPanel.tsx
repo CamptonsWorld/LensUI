@@ -28,6 +28,7 @@ import { agentPrompt, parsePlan, scanForInjection, wrapUntrusted, type PlanStep 
 import { elapsed, hostOf } from "./model";
 import { ResultView } from "./ResultCards";
 import { pageStep } from "../presence/browser";
+import { setAgentsPaused, useAgentsPaused } from "../presence/paused";
 import { Avatar } from "./Sidebar";
 import { oops, quiet } from "./oops";
 import { AgentSpace } from "../lensmagic/agent/AgentSpace";
@@ -153,6 +154,24 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   const resume = useRef<(() => void) | null>(null);
   const steer = useRef<string[]>([]);
   const [isPaused, setIsPaused] = useState(false);
+  // Pause agents (every agent, from anywhere in Lens) holds this task too.
+  const allPaused = useAgentsPaused();
+  const allPausedRef = useRef(allPaused);
+  allPausedRef.current = allPaused;
+  const held = () => paused.current || allPausedRef.current;
+  const letGo = () => {
+    resume.current?.();
+    resume.current = null;
+  };
+  useEffect(() => {
+    if (!allPaused && !paused.current) letGo();
+  }, [allPaused]);
+  /** Waits while this task, or every agent, is paused. */
+  const whileHeld = async () => {
+    while (held()) await new Promise<void>((r) => (resume.current = r));
+  };
+  // Goes up on Stop, so a turn that waited knows it is over.
+  const stops = useRef(0);
 
   const push = (it: AgentItem) => setItems((x) => [...x, it]);
   const itemsCb = useRef(onItems);
@@ -170,6 +189,9 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
 
   const lastSnap = useRef<PageSnapshot | null>(null);
   const runTurn = useCallback(async () => {
+    const before = stops.current;
+    await whileHeld();
+    if (stops.current !== before) return;
     let snap: PageSnapshot;
     try {
       snap = await pageRead<PageSnapshot>("snapshot");
@@ -202,8 +224,9 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
 
   const execSteps = useCallback(async () => {
     while (queue.current.length) {
-      if (paused.current) await new Promise<void>((r) => (resume.current = r));
-      const step = queue.current.shift()!;
+      await whileHeld();
+      const step = queue.current.shift();
+      if (!step) return; // stopped while it was paused
       const { action, element } = stepToAction(step);
       // "Lens at work": show the step on the real element first (≤ 150 ms lead); Stop ends the run.
       if ((await pageStep(action, element, lastSnap.current)).stopped) {
@@ -485,12 +508,12 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   }, [quick]);
 
   const togglePause = () => {
-    paused.current = !paused.current;
+    const go = held();
+    // Go on means go on: when every agent is paused, this is the press that resumes them.
+    if (go && allPausedRef.current) void setAgentsPaused(false).catch(quiet);
+    paused.current = !go;
     setIsPaused(paused.current);
-    if (!paused.current) {
-      resume.current?.();
-      resume.current = null;
-    }
+    if (!held()) letGo();
   };
 
   const takeOver = () => {
@@ -509,10 +532,11 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   };
 
   const stop = () => {
+    stops.current += 1;
     paused.current = false;
     setIsPaused(false);
-    resume.current?.();
     queue.current = [];
+    letGo();
     turn.current = MAX_TURNS;
     ai.cancel();
     approveResolve.current?.(false);
@@ -647,7 +671,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           const segItems = seg.user ? [seg.user, ...seg.rest] : seg.rest;
           const run = fromBrowser(segItems, {
             busy: live && running,
-            paused: live && isPaused,
+            paused: live && (isPaused || allPaused),
             awaiting: live && pendingModel ? `${pendingModel.verb} on ${hostOf(pending?.desc.host ?? "") || "this page"}` : null,
             startedAt: live && startedAt ? startedAt : seg.user?.at,
           });
@@ -669,7 +693,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
                   <FloatOk on={!!floatOk}>
                     <ApprovalCard
                       key={`${pending.element}-${pending.capturedAt}`}
-                      request={toApprovalRequest(pending, `browser-${pending.element}-${pending.capturedAt}`, [], t)}
+                      request={{ ...toApprovalRequest(pending, `browser-${pending.element}-${pending.capturedAt}`, [], t), held: allPaused }}
                       onDeny={() => approveResolve.current?.(false)}
                       onApprove={() => {
                         approveResolve.current?.(true);

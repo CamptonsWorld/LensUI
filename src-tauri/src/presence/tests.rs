@@ -1,5 +1,5 @@
 use super::geom::{self, LRect, ScreenArea, PRect};
-use super::queue::{Queue, CATCH_UP_MS, LEAD_MS, RUN_IDLE_MS, STOP_HOLD_MS};
+use super::queue::{Queue, CATCH_UP_MS, HEARD_MS, LEAD_MS, RUN_IDLE_MS, STOP_HOLD_MS};
 use super::*;
 
 fn mons() -> Vec<ScreenArea> {
@@ -295,4 +295,37 @@ fn stop_reaches_a_batch_that_has_been_quiet() {
     // It keeps a run going, and never starts one.
     q.touch("claude-code", later + 300);
     assert!(q.active_kinds(later + 300).is_empty());
+}
+
+// --------------------------------------------------------------- Stop reaches apps that are thinking
+
+#[test]
+fn stop_reaches_an_outside_app_that_is_thinking() {
+    let mut q = Queue::default();
+    assert!(!q.call_from("claude-desktop", 1_000));
+    // A minute of thinking: no active run, yet Stop reaches it.
+    let stop = 61_000;
+    assert!(q.active_kinds(stop).is_empty());
+    assert_eq!(q.stop_all(stop), vec!["claude-desktop".to_string()]);
+    // Its next call is refused even after the usual hold is over, and the hold starts then.
+    let next = stop + STOP_HOLD_MS * 3;
+    assert!(q.call_from("claude-desktop", next));
+    assert!(q.call_from("claude-desktop", next + STOP_HOLD_MS - 1));
+    assert!(!q.call_from("claude-desktop", next + STOP_HOLD_MS));
+}
+
+#[test]
+fn stop_forgets_apps_that_left_and_new_work_is_not_refused_later() {
+    let mut q = Queue::default();
+    q.call_from("claude-code", 0);
+    assert!(q.stop_all(HEARD_MS + 1).is_empty());
+    assert!(!q.call_from("claude-code", HEARD_MS + 2));
+    // Stopped, never told, and back much later: that is new work.
+    q.stop_all(HEARD_MS + 3);
+    assert!(!q.call_from("claude-code", 2 * HEARD_MS + 10));
+    // Two Stops in a row tell it once.
+    q.stop_all(3 * HEARD_MS);
+    q.stop_all(3 * HEARD_MS + 1);
+    assert!(q.call_from("claude-code", 3 * HEARD_MS + 2));
+    assert!(!q.call_from("claude-code", 3 * HEARD_MS + 2 + STOP_HOLD_MS));
 }

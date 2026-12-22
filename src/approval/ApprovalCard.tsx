@@ -26,6 +26,7 @@ import {
   type LookState,
   type TrustSpan,
 } from "./model";
+import { setAgentsPaused } from "../presence/paused";
 import { ReasonChips } from "../agentsafe/ReasonChips";
 import "./ApprovalCard.css";
 
@@ -332,6 +333,13 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
     await approve();
   }, [onAllowSession, grantable, approve]);
 
+  // Agents are paused: the card stays as it was and offers the one press that comes first.
+  const held = !!request.held;
+  const [heldNote, setHeldNote] = useState("");
+  const resumeAgents = () => {
+    setAgentsPaused(false).catch((e) => setHeldNote(String(e)));
+  };
+
   // Esc or Shift+Enter denies; Enter approves when no hold is needed.
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (closed || busy || blocked) return;
@@ -340,7 +348,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
       e.preventDefault();
       e.stopPropagation();
       deny();
-    } else if (e.key === "Enter" && !hold && tag !== "BUTTON" && tag !== "SUMMARY") {
+    } else if (e.key === "Enter" && !held && !hold && tag !== "BUTTON" && tag !== "SUMMARY") {
       e.preventDefault();
       approve();
     }
@@ -425,7 +433,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
         </>
       ) : null}
 
-      {similar && !closed && !s.collapsed ? (
+      {similar && !held && !closed && !s.collapsed ? (
         <div className="ap-similar">
           <button type="button" className="ap-link ap-similar-btn" disabled={busy} onClick={approveSimilar}>
             Approve similar actions for this task
@@ -445,6 +453,12 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
 
       {s.message && closed ? <p className={`ap-message${s.phase === "failed" ? " is-bad" : ""}`}>{s.message}</p> : null}
 
+      {held && !closed ? (
+        <p className="ap-message" role="status">
+          {heldNote || "Agents are paused. Resume them, then answer this."}
+        </p>
+      ) : null}
+
       <footer className="ap-foot">
         {closed ? (
           s.phase === "done" && p.reversible && onUndo ? (
@@ -462,7 +476,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
               <button type="button" className="ap-link ap-review" onClick={onReview}>
                 <List size={13} aria-hidden /> {p.bulk.reviewLabel ?? `Review all ${p.bulk.count.toLocaleString("en-US")}`}
               </button>
-            ) : onAllowSession && grantable.length ? (
+            ) : onAllowSession && !held && grantable.length ? (
               <button
                 type="button"
                 className="ap-btn ap-session lens-raised"
@@ -481,6 +495,11 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
                 Esc
               </kbd>
             </button>
+            {held ? (
+              <button type="button" className="ap-btn ap-primary lens-raised" data-weight="medium" onClick={resumeAgents}>
+                <span className="ap-btn-label">Resume agents</span>
+              </button>
+            ) : (
             <HoldButton
               label={busy ? "Working…" : primaryLabel(p)}
               hold={hold}
@@ -491,6 +510,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
               onCancel={() => dispatch({ type: "hold-cancel" })}
               onDone={approve}
             />
+            )}
           </>
         )}
       </footer>

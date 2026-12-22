@@ -299,10 +299,14 @@ impl Live {
     fn undo(&mut self, id: &str) -> Result<String, String> {
         self.undos.retain(|(_, at, _)| at.elapsed() < UNDO_TTL);
         let i = self.undos.iter().position(|(k, _, _)| k == id).ok_or("That is too old to undo.")?;
-        let (_, _, steps) = self.undos.remove(i).ok_or("That is too old to undo.")?;
+        let steps = &self.undos[i].2;
         let out: Vec<(&'static str, Result<(), String>)> =
             steps.iter().rev().map(|(kind, back)| (*kind, back.as_ref().map_or_else(|| Err("can't be undone.".into()), Back::apply))).collect();
-        Ok(super::undone_words(&out))
+        let said = super::undone_words(&out);
+        if said.is_ok() {
+            self.undos.remove(i);
+        }
+        said
     }
     fn get(&self, id: &str) -> Option<LiveView> {
         self.views.iter().find(|(k, _)| k == id).map(|(_, v)| v.clone())

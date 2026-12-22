@@ -1379,9 +1379,21 @@
     return Math.floor(s / 86400) + " d ago";
   }
   function who(c) { return !c || c === "ai" ? "Lens" : c; }
+  // Pause agents: the same switch as on the PC. It holds every agent until someone resumes.
+  function drawPause(on) {
+    $("agentpause").textContent = on ? "Resume agents" : "Pause agents";
+    $("pausednote").hidden = !on;
+    document.body.classList.toggle("agentspaused", on);
+  }
+  $("agentpause").addEventListener("click", function () {
+    act({ t: "pause", on: !document.body.classList.contains("agentspaused") });
+    buzz(12);
+  });
+
   function renderAgents(m) {
     var w = $("waiting"), r = $("running"), rc = $("recent");
-    var waiting = m.waiting || [], running = m.running || [], recent = m.recent || [];
+    var waiting = m.waiting || [], running = m.running || [], recent = m.recent || [], apps = m.apps || [];
+    drawPause(!!m.paused);
     w.textContent = "";
     if (!waiting.length) w.appendChild(el("p", "empty", "Nothing is waiting for you."));
     var fresh = 0;
@@ -1395,9 +1407,12 @@
       c.appendChild(el("p", "", x.text || x.tool));
       var row = el("div", "two");
       var no = el("button", "ghost", "Don't");
-      var yes = el("button", "primary", "Allow");
+      var yes = el("button", "primary", x.held ? "Resume agents" : "Allow");
       no.addEventListener("click", function () { act({ t: "decide", id: x.id, ok: false }); c.classList.add("gone"); buzz(8); });
-      yes.addEventListener("click", function () { act({ t: "decide", id: x.id, ok: true, token: x.token || undefined }); c.classList.add("gone"); buzz(12); });
+      yes.addEventListener("click", function () {
+        if (x.held) { act({ t: "pause", on: false }); buzz(12); return; }
+        act({ t: "decide", id: x.id, ok: true, token: x.token || undefined }); c.classList.add("gone"); buzz(12);
+      });
       row.appendChild(no);
       row.appendChild(yes);
       c.appendChild(row);
@@ -1408,18 +1423,25 @@
     badge.hidden = !waiting.length;
     badge.textContent = waiting.length > 9 ? "9+" : String(waiting.length);
     r.textContent = "";
-    if (!running.length) r.appendChild(el("p", "empty", "Lens isn't working on anything."));
+    if (!running.length && !apps.length) r.appendChild(el("p", "empty", "Lens isn't working on anything."));
     running.forEach(function (x) {
       var c = el("div", "card run");
-      c.appendChild(el("i", "spin"));
+      c.appendChild(el("i", m.paused ? "still" : "spin"));
       c.appendChild(el("p", "", x.goal || "A Lens Magic task from your PC"));
       var stop = el("button", "ghost small", "Stop");
       stop.addEventListener("click", function () { act({ t: "stop", id: x.id }); buzz(10); });
       c.appendChild(stop);
       r.appendChild(c);
     });
-    if (running.length > 1) {
-      var all = el("button", "stopall", "Stop everything Lens is doing");
+    // Apps from outside, such as Claude, that used Lens in the last few minutes.
+    apps.forEach(function (name) {
+      var c = el("div", "card run");
+      c.appendChild(el("i", "still"));
+      c.appendChild(el("p", "", name + (m.paused ? " is paused" : " used Lens recently")));
+      r.appendChild(c);
+    });
+    if (running.length + apps.length > 1 || apps.length) {
+      var all = el("button", "stopall", "Stop everything");
       all.addEventListener("click", function () { act({ t: "stop" }); buzz(14); });
       r.appendChild(all);
     }

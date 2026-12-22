@@ -143,6 +143,70 @@ Wave 2b (after the release; each needs more care or a PC): H11, H8, H12/D4, R5/R
 crash path, L9/L10, C2, the load guard for other screens, and making `open_dock_popout_tab_cmd`
 async.
 
+### Wave 2c: crash recovery (Campton, 2026-12-22)
+
+Campton: "sometimes lens crashes into edge and blocks lower half of screen when ram and cpu spike
+and has no way to self recover or reset safely." CAMPTOP's logs (`lens.log`, `guardian.log`,
+`crashes\`) show three runs:
+
+- **Fri 2026-12-18, 4:31 PM to 11:19 PM MST.** The renderer every Lens page shares hung (WebView2
+  `RENDER_PROCESS_UNRESPONSIVE`, kind 2). The load guard reloaded the Dock, Top Bar and desktop tab
+  into the same stuck process for almost seven hours ("did not come back; restart Lens to try
+  again", every 30 minutes), and the Docks on the other two screens, the desktop widgets and Snip
+  stayed frozen on screen. It ended when Campton quit Lens.
+- **Mon 2026-12-21, 10:45 PM.** The renderer exited (kind 1): every page at once. The guarded three
+  came back; the others' windows were only reloaded, never hidden, and the dev server was not
+  answering, so they kept WebView2's error page ("crashes into edge"). Each extra Dock is a
+  1920x760 window from y=320 (2560x1330 on the left screen): most of its screen.
+- **11:17 PM.** A Lens started into the same PC aborted 8 s in: `memory allocation of 45042732
+  bytes failed`. The next one panicked in tao (`either event handler is re-entrant`, runner.rs:246)
+  during start-up; its report is `crashes\crash-001797927375205.txt`.
+
+| What could happen | Fix |
+|---|---|
+| A dead page's window stays on screen (error page or frozen frame), over most of a screen | Every Lens window whose renderer exits or hangs is cloaked at once and comes back when its page reports ready (`renderer::step_aside`, `page_back` from `surface_ready_cmd`); the hang cloak leaves it cloaked |
+| A dead Dock still takes clicks (a menu open when it died made the whole window take every click) | A down Dock is click-through and its menu flag is cleared (`watcher.rs`, `extra_docks.rs`) |
+| A hung shared renderer is reloaded into for hours | Confirmed with the load guard's probe, then ended (`renderer::end_shared_renderer`: Lens's own environment's renderers only, `msedgewebview2.exe` checked, 60 s apart, 3 in 30 min); the guard's dead probe ends it before any reload |
+| "Restart Lens to try again" is the end state | After the guard gave up and two more quiet tries, Lens starts a fresh Lens (`loadguard::restart_for_pages`: once in 30 min, not while building an update, not under 1 GB of memory, only with a guardian or Lens Live to start it again) |
+| No safe way to reset | Tray icon: **Restart Lens** (native menu; quit then fresh start, or the update swap without a guardian) |
+| A Lens started into no memory aborts at once | The guardian waits up to 3 min for 1 GB of memory before starting Lens again (L9, first half) |
+| Renderer failures don't say whether memory was behind them | The log line adds "Windows has N MB of memory left" under 2 GB |
+
+Next for this, not in the PR:
+- **tao re-entrancy panic at start** (`RedrawRequested` dispatched while the event handler runs:
+  some main-thread call pumps a paint). Find the call from a symbolized backtrace; until then the
+  guardian's relaunch covers it.
+- **Two engines** (Dock, Top Bar and desktop tab in one renderer, everything else in another) is
+  built on top of this: [`engine-split.md`](engine-split.md). Only the failing page's engine is
+  ended.
+- With separate renderers (`func.sharePages` off) a hung page still only gets a reload.
+- A key that restarts Lens when the bottom of the screen is covered (the tray sits there): needs a
+  free shortcut and Campton's pick.
+- Does `TrySuspend` on a hidden page (`app/suspend.rs`) ever stall the renderer the others share?
+  The 7-hour hang began with no memory note; worth a test on the PC.
+
+Tried on CAMPTOP (2026-12-22, three screens, Lens Live from `b048ebe`, with the PC's real settings).
+The largest renderer under Lens's `--process-per-site` WebView2 browser was crashed with
+`Stop-Process` and, after the pages came back, the new one was frozen with `NtSuspendProcess`:
+
+| | Crash | Freeze |
+|---|---|---|
+| Lens windows stop covering the screen | 0.4 s | 38 s |
+| Pages back | about 5 s | about 43 s (the animated wallpaper about 99 s) |
+| A window took clicks while its page was down | only in the first 0.4 s | yes, until 38 s: the full-screen setup window (the test build was a new version) and, for 0.3 s at 3.5 s, the desktop widgets window. The Docks and Top Bar let clicks through throughout |
+| What ended it | WebView2's kind 1 event | The load guard's probe: "Lens's pages share one renderer and it stopped answering (the topbar page); ended it" |
+
+Nothing restarted Lens, so the self-restart and the tray's **Restart Lens** were not exercised.
+
+Next, before 0.7.6 ships:
+- **A freeze clears in seconds, not 38.** With no clicks WebView2 raises no kind 2 event, so only
+  the guard's 20 s check and two 5 s probes find it. On the first missed probe, step every
+  non-guarded page aside as hung (the kind 2 path: they come back if the renderer answers), and
+  check the shared engine more often. Built on top of the two-engines change, which reworks the
+  same probe.
+- **Lens-Live.bat ends the Claude app's Lens tools.** Its `taskkill /F /IM lens-ui.exe` also ends
+  `lens-ui.exe --mcp-stdio` helpers. End only what `quit-lens.ps1` counts as the shell Lens.
+
 ## Wave 3 (S3 and S4)
 
 D6-D15 (icons after Explorer restarts, Backdrop reattach after 60 s, cloak retries, monitor sleep
@@ -167,6 +231,9 @@ the full Windows check. Worth trying once it's built:
 
 ## Status
 
+- 2026-12-22: wave 1 and 2a shipped in Lens 0.7.5 (PR 193). Wave 2c (crash recovery, PR 196) tried
+  on CAMPTOP: a crash clears in 0.4 s, a freeze in 38 s (to shorten next). It goes into 0.7.6 with
+  the two-engines change (PR 197).
 - 2026-12-21: wave 1 merged into release/0.7.5 (PR 192, with 188/189/191). Wave 2a in its own PR.
 - 2026-12-17: audits done (96 findings), wave 1 in one PR stacked on 188/189/191: 17 Rust items,
   5 page items, 7 input items. Windows clippy (cross-compiled, `-D warnings`) clean; all 2,267 Rust

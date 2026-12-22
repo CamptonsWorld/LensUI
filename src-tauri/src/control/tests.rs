@@ -91,6 +91,12 @@ impl Desktop for Fake {
     fn as_stores(&self) -> &dyn Stores {
         self
     }
+    fn pc(&self, _client: &str, call: &crate::pc::PcCall) -> Result<crate::pc::Reply, String> {
+        // Text in a field can go back, a press can't.
+        let crate::pc::PcCall::Do { steps, .. } = call else { return Ok(Default::default()) };
+        let steps = steps.iter().map(|s| if matches!(s, crate::pc::Step::Type { .. }) { ("Text in a field", true) } else { ("Click", false) }).collect();
+        Ok(crate::pc::Reply { undo: Some(crate::pc::Undo { id: "pc7".into(), steps }), ..Default::default() })
+    }
     fn windows(&self) -> Vec<WinInfo> {
         self.wins.lock().unwrap().clone()
     }
@@ -268,9 +274,8 @@ fn batch_applies_atomically_with_one_undo() {
     let rec = e.apply(&m, &plan, "Claude Desktop", "Nord", 1).unwrap();
     assert_eq!(m.read("config").unwrap()["dock"]["style"], "slim");
     assert_eq!(m.read("windowStyling").unwrap()["dimInactive"], 20);
-    e.undo_settings(&m, &rec).unwrap();
+    assert_eq!(e.undo_settings(&m, &rec).unwrap().restored, 3);
     assert_eq!(m.snapshot(), before, "undo restores exactly");
-    assert!(e.undo_settings(&m, &e.undo_target(Some(&rec.id)).unwrap()).is_err(), "can't undo twice");
 }
 
 fn journal_engine(path: &std::path::Path) -> Engine {
@@ -302,14 +307,16 @@ fn undo_survives_a_restart() {
     let newest = e.undo_target(None).unwrap();
     assert_eq!(newest.summary, "Dim");
     e.undo_settings(&m, &newest).unwrap();
+    e.mark_undone(&newest.id);
     let older = e.undo_target(None).unwrap();
     assert_eq!(older.id, first_id);
     e.undo_settings(&m, &older).unwrap();
+    e.mark_undone(&older.id);
     assert_eq!(m.snapshot(), before, "undo after a restart restores exactly");
     // "Undone" is remembered too: a third engine has nothing left to undo.
     let e = journal_engine(&path);
     assert!(e.undo_target(None).is_none());
-    assert!(e.undo_settings(&m, &e.undo_target(Some(&first_id)).unwrap()).is_err(), "can't undo twice, even across restarts");
+    assert!(e.undo_target(Some(&first_id)).unwrap().undone, "can't undo twice, even across restarts");
     // New ids never repeat one from the journal.
     let plan = e.plan(&m, &changes(json!({ "dock.style": "slim" }))).unwrap();
     let rec = e.apply(&m, &plan, "x", "again", 1_000).unwrap();
@@ -339,13 +346,8 @@ fn the_undo_journal_is_bounded() {
     // The byte limit drops the oldest steps first, and one huge step is not written at all.
     let big = |id: &str, n: usize| engine::UndoRecord {
         id: id.into(),
-        client: "x".into(),
-        summary: "s".into(),
-        ts: 1,
         changes: vec![engine::Change { path: "p".into(), label: "l".into(), before: json!("a".repeat(n)), after: json!(1) }],
-        window: None,
-        capabilities: vec![],
-        undone: false,
+        ..Engine::entry_for("x", "s", 1)
     };
     let mut q = std::collections::VecDeque::new();
     for i in 0..8 {
@@ -1208,6 +1210,15 @@ fn using_an_app_asks_once_per_app_and_always_to_send() {
         assert!(!crate::ai::system_prompt(true, "").contains("lens_pc_"));
         assert!(!crate::agent_cli::help().contains("lens computer look"));
     }
+    // One undo entry for the batch, and none when nothing in it can go back.
+    let (e, d) = (engine(), Fake::new("pc"));
+    let fill = tools::parse_any("lens_pc_do", &json!({ "window": "notepad", "steps": [{ "do": "type", "on": "Note", "text": "hunter2" }, { "do": "click", "on": "Save" }] })).unwrap();
+    let id = tools::execute(&e, &d, "Claude Desktop", &fill).unwrap().undo_id.unwrap();
+    let rec = e.undo_target(Some(&id)).unwrap();
+    assert_eq!((rec.foreign.as_ref().map(|f| f.id.as_str()), &rec.capabilities[..]), (Some("pc7"), &[cap][..]));
+    assert!(!serde_json::to_string(&rec).unwrap().contains("hunter2"), "what was typed never reaches the undo list");
+    assert!(tools::execute(&e, &d, "Claude Desktop", &act).unwrap().undo_id.is_none());
+
     assert_eq!(tools::internal_risk("lens_pc_look"), Some(Risk::Low));
     assert_eq!(tools::internal_risk("lens_pc_do"), Some(Risk::Confirm));
 }

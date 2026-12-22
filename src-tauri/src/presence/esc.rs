@@ -72,6 +72,7 @@ pub fn hotkey_label(spec: &str) -> String {
 
 #[cfg(windows)]
 mod imp {
+    use crate::presence::run_active;
     use super::{take_press, APPROVAL_HOTKEYS, ESC_DOWN, PRESSED, WAIT_MS};
     use crate::input::{self, Feature};
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,11 +88,6 @@ mod imp {
     /// reaches from plain unit tests) does not link the app runtime into every test binary.
     type Unregister = Box<dyn FnOnce() + Send>;
     static UNREGISTER: OnceLock<Mutex<Option<Unregister>>> = OnceLock::new();
-
-    fn run_active() -> bool {
-        let now = crate::presence::now_ms();
-        !crate::presence::state().lock().unwrap_or_else(|e| e.into_inner()).active_kinds(now).is_empty()
-    }
 
     pub fn arm(app: &AppHandle) {
         if WATCHING.swap(true, Ordering::AcqRel) {

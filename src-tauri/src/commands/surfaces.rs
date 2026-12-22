@@ -896,6 +896,8 @@ pub(crate) fn surface_ready_set() -> &'static Mutex<std::collections::HashSet<St
 #[tauri::command]
 pub(crate) fn surface_ready_cmd(app: AppHandle, label: String) {
     crate::app::loadguard::beat(&label);
+    // A window that stepped aside when its renderer failed comes back now (app/renderer.rs).
+    crate::app::renderer::page_back(&label);
     surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
     if label == "settings" {
         redeliver_settings_ask(&app);

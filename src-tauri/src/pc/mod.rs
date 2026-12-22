@@ -560,10 +560,16 @@ fn settled(agree: bool, changed: bool, waited: Duration) -> bool {
     agree && (changed || waited >= QUIET)
 }
 
-/// "2 of 5 undone.", with why the rest stayed. `steps` is every step that acted, newest first.
-fn undone_words(steps: &[(&'static str, Result<(), String>)]) -> String {
+/// How undoing a batch went, with why the rest stayed. `steps` is every step that acted, newest
+/// first. An error means nothing went back.
+fn undone_words(steps: &[(&'static str, Result<(), String>)]) -> Result<String, String> {
     let ok = steps.iter().filter(|(_, r)| r.is_ok()).count();
-    let mut out = format!("{ok} of {} undone.", steps.len());
+    let mut out = match (ok, steps.len()) {
+        (0, _) => "Nothing was undone.".to_string(),
+        (1, 1) => "Undid the step in that app.".to_string(),
+        (n, of) if n == of => format!("Undid all {of} steps in that app."),
+        (n, of) => format!("Undid part of it: {n} of {of} steps."),
+    };
     let mut said: Vec<String> = Vec::new();
     for (kind, r) in steps {
         if let Err(why) = r {
@@ -574,13 +580,19 @@ fn undone_words(steps: &[(&'static str, Result<(), String>)]) -> String {
             }
         }
     }
-    out
+    if ok == 0 {
+        Err(out)
+    } else {
+        Ok(out)
+    }
 }
 
+/// What the undo list calls a batch's own undo ([`crate::control::undo::Foreign`]).
+pub const UNDO_KIND: &str = "pc";
+
 /// Takes back what a batch changed, where that is possible: text Lens set in a field and tick
-/// boxes, and only while they still hold what Lens put there. For the undo in Lens Control
-/// (docs/plans/conduct-lens.md, wave 2), which keeps the id.
-#[allow(dead_code)] // called once that wave lands; the live test covers it until then
+/// boxes, and only while they still hold what Lens put there. The undo list keeps the
+/// id (`control/undo.rs`).
 pub fn undo(id: &str) -> Result<String, String> {
     #[cfg(windows)]
     return win::undo(id);
