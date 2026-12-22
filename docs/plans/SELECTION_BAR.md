@@ -239,6 +239,6 @@ Campton: "the select text immediate popout window is not organic and bugs consta
 | Wrong size on a second display at another scale | Its own placing code | The shared `place_window` |
 | More opened off the screen or moved the buttons | It only grew downwards | It opens the way there is room, and the buttons stay put |
 
-**Tests.** `clip/bar.rs` and `commands/selection_bar.rs` (rules), `src/__tests__/selectionBar.test.ts`, `tools/robust/selection-bar.mjs` (the page in Chromium: fades, bursts, late closes, More both ways, all Dock finishes; in the e2e workflow), and the E2E `selection-bar` (Notepad: typing straight after, old text, triple click).
+**Tests.** `clip/bar.rs` and `commands/selection_bar.rs` (rules), `src/__tests__/selectionBar.test.ts`, `tools/robust/selection-bar.mjs` (the page in Chromium: fades, bursts, late closes, More both ways, all Dock finishes; in the e2e workflow), and the E2E `selection-bar` (Notepad: typing straight after, old text, double and triple click).
 
 **Check on a real PC:** two displays at different scales; Chrome, Lens Browser, Word and VS Code; clicks just outside the bar; that `lens.log` no longer shows two bars in a row in one place without a new selection.

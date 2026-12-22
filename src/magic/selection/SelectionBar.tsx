@@ -150,7 +150,13 @@ export function SelectionBar({ initial }: { initial?: SelectionBarInitial } = {}
       return;
     }
     // The pill's own size: Lens Core adds the see-through edge its shadow needs.
-    const fit = () => invoke<BarPlaced>("selection_bar_fit", { seq: show.seq, width: Math.ceil(el.offsetWidth), height: Math.ceil(el.offsetHeight) });
+    // Words rarely end on a whole pixel and offsetWidth rounds, sometimes down: the window would come
+    // out a pixel short. The computed size keeps the fraction and ignores the rise's transform.
+    const roundUp = (exact: string, whole: number) => Math.ceil(Math.max(whole, parseFloat(exact) || 0));
+    const fit = () => {
+      const { width, height } = getComputedStyle(el);
+      return invoke<BarPlaced>("selection_bar_fit", { seq: show.seq, width: roundUp(width, el.offsetWidth), height: roundUp(height, el.offsetHeight) });
+    };
     if (up.current === show.seq) {
       void fit().catch(oops("selection bar resize")); // More opened or closed
       return;

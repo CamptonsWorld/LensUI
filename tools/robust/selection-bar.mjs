@@ -44,6 +44,8 @@ const core = () => {
 
 async function open(opts = {}) {
   const page = await openSurface(browser, server.base, { surface: "bubble", width: 700, height: 420, settle: 900, init: core, ...opts });
+  // Words that don't end on a whole pixel, whatever font this machine has.
+  await page.addStyleTag({ content: ".sbar-label { letter-spacing: 0.013px; }" });
   // The mock answers selection_bar_state with a sample, which starts a bar: put it away first.
   await page.evaluate(() => window.__lensEmit("lens://selection/bar-hide", { seq: 1, reason: "test" }));
   await page.waitForTimeout(350);
