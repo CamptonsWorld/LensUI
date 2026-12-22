@@ -45,7 +45,7 @@ jobs:
           if [ -n "$T" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::notice::Family sync skipped: FAMILY_SYNC_TOKEN isn't set (docs/plans/family-repos.md)."; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.tok.outputs.ok == '1'
         with:
           fetch-depth: 0

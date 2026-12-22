@@ -46,7 +46,7 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.event.workflow_run.head_branch }}
     steps:
       # The newest checks from the default branch, run against the release's own files.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             tools/installer
