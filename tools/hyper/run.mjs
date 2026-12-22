@@ -234,7 +234,7 @@ for (const mode of FULL ? ["advanced", "simple"] : ["advanced"]) {
 // ------------------------------------------------------------------------------------------------
 const FLYOUTS = new Set(["palette", "quicksettings", "launcher", "widgets", "overview", "settings", "dashboard"]);
 // Surfaces Rust builds on first use that the quick tier also covers (the rest run nightly).
-const QUICK_EXTRA = new Set(["dashboard"]);
+const QUICK_EXTRA = new Set(["dashboard", "magicstart"]);
 // Windows that draw nothing until something opens them: the voice HUD and conversation panel
 // (state.open from the voice events) and the snip overlay (idle until a capture). The gestures
 // window is hidden and never draws (GesturesSurface returns null: it only reads the camera), which

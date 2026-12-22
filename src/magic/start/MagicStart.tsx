@@ -99,9 +99,9 @@ export const MagicStartPanel: React.FC<MagicStartPanelProps> = (p) => {
           </div>
         ) : (
           <>
-            {/* Each section is a group of options, so the list holds only groups (aria-required-children). */}
+            {/* Each section is a group of options, and a list of options may hold no headings (aria-required-children). */}
             <div className="mstart-sec" role="group" aria-labelledby="mstart-h-pinned">
-              <h2 className="mstart-h" id="mstart-h-pinned">Pinned</h2>
+              <div className="mstart-h" id="mstart-h-pinned">Pinned</div>
               {p.pinned.length ? (
                 <div className="mstart-grid">{p.pinned.map((e) => row(e, "tile"))}</div>
               ) : (
@@ -109,11 +109,11 @@ export const MagicStartPanel: React.FC<MagicStartPanelProps> = (p) => {
               )}
             </div>
             <div className="mstart-sec" role="group" aria-labelledby="mstart-h-magic">
-              <h2 className="mstart-h" id="mstart-h-magic">Magic</h2>
+              <div className="mstart-h" id="mstart-h-magic">Magic</div>
               <div className="mstart-actions">{p.actions.map((e) => row(e, "tile"))}</div>
             </div>
             <div className="mstart-sec" role="group" aria-labelledby="mstart-h-recent">
-              <h2 className="mstart-h" id="mstart-h-recent">Recent</h2>
+              <div className="mstart-h" id="mstart-h-recent">Recent</div>
               {p.recent.length ? (
                 <div className="mstart-rows">{p.recent.map((e) => row(e, "row"))}</div>
               ) : (
