@@ -585,6 +585,13 @@ pub fn gate(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<G
 
 /// Runs a call (already approved or allowed) and records it in the audit log.
 pub fn run(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word: &str) -> Result<Outcome, String> {
+    use crate::presence::{pause::Origin, tool};
+    // "you" is the person pressing something in Lens itself; anyone else says who planned it.
+    let origin = if client == "you" { Origin::Person } else { tool::current_origin() };
+    tool::with_origin(origin, || run_as(app, client, tool, args, outcome_word))
+}
+
+fn run_as(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word: &str) -> Result<Outcome, String> {
     let call = tools::parse(tool, args)?;
     let d = LensDesktop::new(app, client);
     let summary = tools::assess(engine(), &d, client, &call).map(|a| a.summary).unwrap_or_else(|_| tool.to_string());

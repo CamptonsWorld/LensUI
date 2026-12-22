@@ -74,7 +74,9 @@ const fakePc = (scenario) => {
         const now = Date.now();
         this.push({
           t: "agents",
-          waiting: [{ id: "q1", client: "Claude", at: now - 20000, text: "Move 14 screenshots from Desktop into Pictures\\Screenshots." }],
+          waiting: [{ id: "q1", client: "Claude", at: now - 20000, text: "Move 14 screenshots from Desktop into Pictures\\Screenshots.", held: !!scenario.paused }],
+          apps: ["Claude Desktop"],
+          paused: !!scenario.paused,
           running: [{ id: "r1", goal: "Sum up this week's downloads" }],
           recent: [
             { client: "TribeCode", tool: "open_app", outcome: "approved", ts: now - 300000 },
@@ -106,6 +108,7 @@ const shots = [
   { name: "12-desk", tab: "desk", toured: true },
   { name: "13-chat", tab: "chat", toured: true },
   { name: "14-agents", tab: "agents", toured: true },
+  { name: "14b-agents-paused", tab: "agents", toured: true, paused: true },
   // Lens Buddy at the top of the chat, in a build that has it: Iris, dressed, as the PC shared her.
   { name: "15-chat-buddy", tab: "chat", toured: true, buddy: BUDDY, ask: "Tidy my windows." },
   // The gear's Light look, on the busiest tabs.
@@ -124,7 +127,7 @@ for (const s of shots) {
     if (!fs.existsSync(p)) return route.fulfill({ status: 404, body: "" });
     route.fulfill({ status: 200, contentType: types[path.extname(p)] || "application/octet-stream", body: fs.readFileSync(p) });
   });
-  await page.addInitScript(fakePc, { level: s.level, buddy: s.buddy });
+  await page.addInitScript(fakePc, { level: s.level, buddy: s.buddy, paused: s.paused });
   await page.addInitScript((p) => localStorage.setItem("lens.mobile.prefs", JSON.stringify(p)), s.look ? { toured: !!s.toured, look: s.look } : { toured: !!s.toured });
   await page.goto("http://192.168.1.20:43121/" + (s.unpaired ? "" : `#p=${ID}.${KEY}`));
   await page.waitForTimeout(250);

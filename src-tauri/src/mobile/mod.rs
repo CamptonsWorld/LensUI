@@ -998,8 +998,19 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
                 Some(id) => {
                     crate::ai::runtime().cancel(id);
                 }
+                // The same Stop as on the PC: outside apps too, and whatever is thinking.
                 None => {
-                    crate::ai::runtime().cancel_all();
+                    if let Some(app) = app {
+                        let _ = crate::presence::stop(app);
+                    }
+                }
+            }
+            let _ = tx.send(agents_json(true));
+        }
+        Cmd::Pause(on) => {
+            if let Some(app) = app {
+                if let Err(e) = crate::presence::set_paused(app, *on) {
+                    eprintln!("[Lens Mobile] saving Pause agents: {e}");
                 }
             }
             let _ = tx.send(agents_json(true));
@@ -1084,11 +1095,15 @@ pub fn on_ai(kind: &str, id: &str, ev: serde_json::Value) {
 
 /// Waiting requests and live runs, the part of the Agents tab that changes.
 fn agents_now() -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
-    let waiting = crate::win_mcp::list_actions()
+    #[cfg(not(test))]
+    let list = APP.get().map(|a| crate::win_mcp::list_for_person(&crate::commands::mcp::mcp_host(a))).unwrap_or_default();
+    #[cfg(test)]
+    let list = crate::win_mcp::list_actions();
+    let waiting = list
         .into_iter()
         .filter(|x| x.status == "pending")
         .take(12)
-        .map(|x| serde_json::json!({ "id": x.id, "text": x.text, "client": x.client, "tool": x.tool, "token": x.token, "at": x.created_ms }))
+        .map(|x| serde_json::json!({ "id": x.id, "text": x.text, "client": x.client, "tool": x.tool, "token": x.token, "at": x.created_ms, "held": x.held }))
         .collect();
     let asks = ASKS.lock().unwrap_or_else(|e| e.into_inner());
     let running = crate::ai::runtime()
@@ -1103,6 +1118,12 @@ fn agents_now() -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
     (waiting, running)
 }
 
+/// The outside apps at work through Lens, by name.
+fn apps_now() -> Vec<String> {
+    let kinds = crate::presence::state().lock().unwrap_or_else(|e| e.into_inner()).heard_kinds(crate::presence::now_ms());
+    kinds.iter().map(|k| if k == "other" { "Another app".to_string() } else { crate::control::grants::client_label(k).to_string() }).collect()
+}
+
 /// The Agents tab: what waits for the person, what runs now, and (with `recent`) the last things
 /// agents did through Lens (the audit log the PC shows in Settings).
 fn agents_json(recent: bool) -> String {
@@ -1115,7 +1136,7 @@ fn agents_json(recent: bool) -> String {
     } else {
         Vec::new()
     };
-    serde_json::json!({ "t": "agents", "waiting": waiting, "running": running, "recent": recent }).to_string()
+    serde_json::json!({ "t": "agents", "waiting": waiting, "running": running, "apps": apps_now(), "paused": crate::presence::pause::paused(), "recent": recent }).to_string()
 }
 
 static LAST_AGENTS: Mutex<String> = Mutex::new(String::new());
@@ -1123,7 +1144,7 @@ static LAST_AGENTS: Mutex<String> = Mutex::new(String::new());
 /// Pushes the Agents tab to every phone when something waits, starts or ends.
 fn push_agents(txs: &[mpsc::Sender<String>]) {
     let (w, r) = agents_now();
-    let key = serde_json::json!([w, r]).to_string();
+    let key = serde_json::json!([w, r, apps_now(), crate::presence::pause::paused()]).to_string();
     let mut last = LAST_AGENTS.lock().unwrap_or_else(|e| e.into_inner());
     if *last != key {
         *last = key;

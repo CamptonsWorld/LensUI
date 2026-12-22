@@ -6,10 +6,30 @@ use std::cell::RefCell;
 
 use serde_json::Value;
 
+use super::pause::Origin;
 use super::{Actor, Step, StepKind};
 
 thread_local! {
     static CURRENT: RefCell<Option<Actor>> = const { RefCell::new(None) };
+    static ORIGIN: std::cell::Cell<Origin> = const { std::cell::Cell::new(Origin::Agent) };
+}
+
+/// Runs `f` with `origin` as who decided on the steps taken on this thread. Pause holds an
+/// agent's steps and never the person's (`super::pause`); without this a step counts as an agent's.
+pub fn with_origin<R>(origin: Origin, f: impl FnOnce() -> R) -> R {
+    struct Back(Origin);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            ORIGIN.with(|c| c.set(self.0));
+        }
+    }
+    let _back = Back(ORIGIN.with(|c| c.replace(origin)));
+    f()
+}
+
+/// Who decided on the step this thread is taking. Read it before handing work to another thread.
+pub fn current_origin() -> Origin {
+    ORIGIN.with(|c| c.get())
 }
 
 /// Runs `f` with `actor` as the presence actor for tool calls made on this thread.

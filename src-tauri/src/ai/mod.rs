@@ -23,6 +23,8 @@ pub mod secrets;
 pub mod sse;
 pub mod tools;
 
+use crate::presence::pause::Origin;
+use crate::presence::tool::with_origin;
 use privacy::{Gate, PrivacyMode};
 use providers::{Block, ChatMessage, ChatRequest, Provider, Role};
 use serde::{Deserialize, Serialize};
@@ -425,6 +427,15 @@ impl StepSafety {
     pub fn person() -> Self {
         StepSafety { untrusted: false, granted: true, injection: None }
     }
+
+    /// Who decided on the step, for Pause: only a step the person asked for directly goes on.
+    pub fn origin(&self) -> Origin {
+        if self.granted {
+            Origin::Person
+        } else {
+            Origin::Agent
+        }
+    }
 }
 
 /// Scans what a request attached. Flagged spans are set aside (the model never sees them) and
@@ -700,18 +711,18 @@ pub fn step_binding(request_id: &str, call_id: &str, tool: &str, args: &Value) -
 /// Calls waiting for the user's yes/no (`ai_confirm_tool`).
 #[derive(Default)]
 pub struct Approvals {
-    pending: Mutex<HashMap<String, (String, mpsc::Sender<Answer>)>>,
+    pending: Mutex<HashMap<String, (String, Origin, mpsc::Sender<Answer>)>>,
     /// The one-time tokens of the steps waiting here (one store per runtime).
     pub tokens: crate::agentsafe::step_token::Tokens,
 }
 
 impl Approvals {
-    pub fn register(&self, request_id: &str, call_id: &str) -> mpsc::Receiver<Answer> {
+    pub fn register(&self, request_id: &str, call_id: &str, origin: Origin) -> mpsc::Receiver<Answer> {
         let (tx, rx) = mpsc::channel();
         self.pending
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .insert(call_id.to_string(), (request_id.to_string(), tx));
+            .insert(call_id.to_string(), (request_id.to_string(), origin, tx));
         rx
     }
 
@@ -720,14 +731,20 @@ impl Approvals {
     pub fn resolve(&self, call_id: &str, approve: bool, token: Option<&str>) -> Result<(), String> {
         let entry = self.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(call_id);
         match entry {
-            Some((_, tx)) => tx.send(approve.then(|| token.unwrap_or("").to_string())).map_err(|_| "That request has already finished.".to_string()),
+            Some((_, _, tx)) => tx.send(approve.then(|| token.unwrap_or("").to_string())).map_err(|_| "That request has already finished.".to_string()),
             None => Err("Nothing is waiting for that approval (it may have timed out).".into()),
         }
     }
 
     /// Drops every pending approval of a request (counts as declined).
     pub fn cancel_request(&self, request_id: &str) {
-        self.pending.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, (r, _)| r != request_id);
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, (r, _, _)| r != request_id);
+    }
+
+    /// Whether a waiting call is a step an agent planned, so it can't be allowed while agents
+    /// are paused.
+    pub fn is_agents(&self, call_id: &str) -> bool {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).get(call_id).is_some_and(|(_, o, _)| *o == Origin::Agent)
     }
 
     #[cfg(test)]
@@ -748,7 +765,26 @@ pub struct RunDeps<'a> {
     /// `system_extra` carries the person's living notes, so the cloud consent names them.
     pub living_notes: bool,
     pub approval_timeout: Duration,
+    /// Whether agents are paused right now (`presence::pause::paused`).
+    pub paused: &'a (dyn Fn() -> bool + Sync),
 }
+
+impl RunDeps<'_> {
+    /// Waits here while agents are paused, for a step or a model turn the person didn't ask for
+    /// themself. `false` when the run was cancelled meanwhile.
+    fn hold(&self, origin: Origin) -> bool {
+        while origin == Origin::Agent && (self.paused)() {
+            if self.cancel.load(Ordering::Relaxed) {
+                return false;
+            }
+            std::thread::sleep(HOLD_TICK);
+        }
+        !self.cancel.load(Ordering::Relaxed)
+    }
+}
+
+/// How often a held run looks again.
+const HOLD_TICK: Duration = Duration::from_millis(100);
 
 pub const MAX_ROUNDS: usize = 6;
 
@@ -802,15 +838,23 @@ You cannot delete files, send messages, spend money, read passwords, or control 
     s
 }
 
-fn wait_for(approvals: &Approvals, rx: &mpsc::Receiver<Answer>, call_id: &str, cancel: &AtomicBool, timeout: Duration) -> Answer {
-    let start = std::time::Instant::now();
+/// Waits for the person's answer. The clock stands still while agents are paused, for a step that
+/// Pause holds.
+fn wait_for(rx: &mpsc::Receiver<Answer>, call_id: &str, origin: Origin, deps: &RunDeps) -> Answer {
+    let mut last = std::time::Instant::now();
+    let mut waited = Duration::ZERO;
     loop {
         match rx.recv_timeout(Duration::from_millis(150)) {
             Ok(v) => return v,
             Err(mpsc::RecvTimeoutError::Disconnected) => return None,
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                if cancel.load(Ordering::Relaxed) || start.elapsed() >= timeout {
-                    let _ = approvals.resolve(call_id, false, None);
+                let now = std::time::Instant::now();
+                if !(origin == Origin::Agent && (deps.paused)()) {
+                    waited += now - last;
+                }
+                last = now;
+                if deps.cancel.load(Ordering::Relaxed) || waited >= deps.approval_timeout {
+                    let _ = deps.approvals.resolve(call_id, false, None);
                     return None;
                 }
             }
@@ -827,22 +871,23 @@ struct Waiting {
     rx: mpsc::Receiver<Answer>,
     binding: crate::agentsafe::step_token::Binding,
     token: Option<String>,
+    origin: Origin,
 }
 
 /// Registers a waiting step and issues its card's token. `propose` shows the card with it.
-fn open_step(binding: crate::agentsafe::step_token::Binding, propose: impl FnOnce(Option<String>), deps: &RunDeps, call_id: &str, request_id: &str) -> Waiting {
+fn open_step(binding: crate::agentsafe::step_token::Binding, propose: impl FnOnce(Option<String>), deps: &RunDeps, call_id: &str, request_id: &str, origin: Origin) -> Waiting {
     use crate::agentsafe::step_token;
-    let rx = deps.approvals.register(request_id, call_id);
+    let rx = deps.approvals.register(request_id, call_id, origin);
     let token = deps.approvals.tokens.issue(&binding, step_token::now_ms()).ok();
     propose(token.clone());
-    Waiting { rx, binding, token }
+    Waiting { rx, binding, token, origin }
 }
 
 /// Waits for the answer and lets the step run only if the approval brought back that step's
 /// own unused token. `Ok(())` = run it.
 fn settle_step(w: &Waiting, deps: &RunDeps, call_id: &str) -> Result<(), &'static str> {
     use crate::agentsafe::step_token;
-    match wait_for(deps.approvals, &w.rx, call_id, deps.cancel, deps.approval_timeout) {
+    match wait_for(&w.rx, call_id, w.origin, deps) {
         None => {
             if let Some(t) = &w.token {
                 deps.approvals.tokens.revoke(t);
@@ -854,7 +899,8 @@ fn settle_step(w: &Waiting, deps: &RunDeps, call_id: &str) -> Result<(), &'stati
 }
 
 fn approved_step(binding: crate::agentsafe::step_token::Binding, propose: impl FnOnce(Option<String>), deps: &RunDeps, call_id: &str, request_id: &str) -> Result<(), &'static str> {
-    let w = open_step(binding, propose, deps, call_id, request_id);
+    // The person asked the question; whether to send it is theirs to say, paused or not.
+    let w = open_step(binding, propose, deps, call_id, request_id, Origin::Person);
     settle_step(&w, deps, call_id)
 }
 
@@ -882,7 +928,7 @@ enum Prepared {
 /// Lens Command, voice, the AI dock, Snip, the bridge inbox. The gate can refuse a step or make
 /// a low-risk one wait for the person; it never lets anything through that the tool's own risk
 /// would have stopped.
-fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDeps, safety: &StepSafety, plan: Option<PlanPos>) -> Prepared {
+fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDeps, safety: &StepSafety, origin: Origin, plan: Option<PlanPos>) -> Prepared {
     let risk = tools::risk_of(name);
     let args = match tools::validate(name, input) {
         Err(e) => {
@@ -949,7 +995,7 @@ fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDe
     };
     let wait = if risk == Risk::Confirm || ask {
         // The binding is made from the arguments that will run, not from the card.
-        Some(open_step(step_binding(id, call_id, name, &args), propose, deps, call_id, id))
+        Some(open_step(step_binding(id, call_id, name, &args), propose, deps, call_id, id, origin))
     } else {
         propose(None);
         None
@@ -958,7 +1004,7 @@ fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDe
 }
 
 /// Waits for the person where the step needs it, runs it, and reports the result.
-fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, ran: &mut Vec<String>) -> (bool, String) {
+fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, origin: Origin, ran: &mut Vec<String>) -> (bool, String) {
     let (ok, message) = match step {
         Prepared::Settled(ok, message) => (ok, message),
         Prepared::Ready { name, args, wait } => {
@@ -967,9 +1013,11 @@ fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, ran: &mu
                 None => Ok(()),
             };
             match go {
+                // Held while agents are paused, and not run at all when the run was stopped meanwhile.
+                Ok(()) if !deps.hold(origin) => (false, "Cancelled.".to_string()),
                 Ok(()) => {
                     ran.push(name.clone());
-                    match deps.host.run(&name, &args) {
+                    match with_origin(origin, || deps.host.run(&name, &args)) {
                         Ok(m) => (true, m),
                         Err(e) => (false, e),
                     }
@@ -984,8 +1032,8 @@ fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, ran: &mu
 
 /// Proposes, gates, runs and reports one tool call. Returns (ok, message).
 fn run_tool_call(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDeps, safety: &StepSafety, ran: &mut Vec<String>) -> (bool, String) {
-    let step = prepare_step(id, call_id, name, input, deps, safety, None);
-    finish_step(id, call_id, step, deps, ran)
+    let step = prepare_step(id, call_id, name, input, deps, safety, safety.origin(), None);
+    finish_step(id, call_id, step, deps, safety.origin(), ran)
 }
 
 /// `ai_run_intent`: runs a parsed intent (from `ai_intent`, possibly edited by the UI) through
@@ -1206,9 +1254,12 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
     let system = system_prompt(allow_tools, &deps.system_extra);
     let mut messages = vec![ChatMessage::user_text(format!("{}{}", prompt, context.render()))];
     let mut total: Option<Usage> = None;
+    // Without a model, the steps are the person's own typed command.
+    let origin = if p.id() == "script" { Origin::Person } else { Origin::Agent };
 
     for round in 0..MAX_ROUNDS {
-        if deps.cancel.load(Ordering::Relaxed) {
+        // The first turn answers what the person just asked. Later ones carry on an agent's work.
+        if !deps.hold(if round == 0 { Origin::Person } else { origin }) {
             return finish(done(total, Some("Cancelled.".into())), ran_tools);
         }
         let chat = ChatRequest { system: system.clone(), messages: messages.clone(), tools: allow_tools, max_tokens: deps.max_tokens };
@@ -1246,11 +1297,11 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             .tool_calls
             .iter()
             .enumerate()
-            .map(|(n, (_, name, input))| prepare_step(id, &call_id(n), name, input, deps, &safety, plan(n)))
+            .map(|(n, (_, name, input))| prepare_step(id, &call_id(n), name, input, deps, &safety, origin, plan(n)))
             .collect();
         let mut results = Vec::new();
         for (n, (step, (tid, name, input))) in prepared.into_iter().zip(out.tool_calls.iter()).enumerate() {
-            let (ok, mut message) = finish_step(id, &call_id(n), step, deps, &mut ran_tools);
+            let (ok, mut message) = finish_step(id, &call_id(n), step, deps, origin, &mut ran_tools);
             if ok {
                 // What the step fetched is someone else's text: scan it before the model reads
                 // it, and check the steps planned after it the way attached text is checked.

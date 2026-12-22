@@ -66,6 +66,7 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo { id: "help", group: "Voice", title: "What can I say?", examples: &["help", "what can I say"], risk: "low" },
     CommandInfo { id: "undo", group: "Voice", title: "Undo the last action", examples: &["undo", "undo that"], risk: "low" },
     CommandInfo { id: "confirm", group: "Voice", title: "Answer a question", examples: &["yes", "no", "cancel"], risk: "low" },
+    CommandInfo { id: "pause_agents", group: "Voice", title: "Pause agents", examples: &["pause agents"], risk: "low" },
     CommandInfo { id: "stop_listening", group: "Voice", title: "Stop listening", examples: &["stop listening", "mute the mic"], risk: "low" },
 ];
 

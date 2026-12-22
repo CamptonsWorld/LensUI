@@ -22,7 +22,7 @@ use super::{Env, ScreenArea, PRect, PresenceEvent, Visual, EVT_BANNER, EVT_STEP}
 
 pub const OVERLAY: &str = "presence";
 pub const BANNER: &str = "presencebar";
-const BANNER_W: f64 = 560.0;
+const BANNER_W: f64 = 660.0;
 const BANNER_H: f64 = 44.0;
 /// Hide the overlay this long after the last step.
 const IDLE_HIDE_MS: u64 = 3_500;
@@ -212,7 +212,7 @@ pub fn show(app: &AppHandle, ev: PresenceEvent) {
     start_poller(app);
 }
 
-/// After Stop: show the final chip briefly and take the banner down.
+/// After Stop or Pause: show the final chip briefly and take the banner down.
 pub fn stopped(app: &AppHandle) {
     let _ = app.emit_to(BANNER, EVT_BANNER, serde_json::json!({ "active": false }));
     if let Some(b) = app.get_webview_window(BANNER) {
@@ -317,7 +317,7 @@ fn shortcut_for(text: &str) -> Option<Shortcut> {
     spec.canonical().parse::<Shortcut>().ok()
 }
 
-/// Registers the pause hotkey (stops whatever Lens or an outside app is doing).
+/// Registers the pause hotkey: it pauses every agent, and resumes them when pressed again.
 pub fn sync_hotkey(app: &AppHandle, text: &str) -> bool {
     let slot = HOTKEY.get_or_init(|| Mutex::new(None));
     let mut cur = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -332,7 +332,11 @@ pub fn sync_hotkey(app: &AppHandle, text: &str) -> bool {
             if ev.state == ShortcutState::Pressed {
                 let h = h.clone();
                 std::thread::spawn(move || {
-                    let _ = super::stop(&h);
+                    let on = !super::pause::paused();
+                    if let Err(e) = super::set_paused(&h, on) {
+                        eprintln!("[Lens presence] saving Pause agents: {e}");
+                    }
+                    super::say_paused(&h, on);
                 });
             }
         })

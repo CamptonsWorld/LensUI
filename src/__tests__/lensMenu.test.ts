@@ -12,7 +12,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 describe("Lens menu: what it holds", () => {
   test("About first, power last, and every id once", () => {
     expect(LENS_MENU[0][0].id).toBe("about");
-    expect(LENS_MENU_ITEMS.map((i) => i.id)).toEqual(["about", "settings", "store", "ask", "forcequit", "sleep", "restart", "shutdown", "lock", "signout"]);
+    expect(LENS_MENU_ITEMS.map((i) => i.id)).toEqual(["about", "settings", "store", "ask", "pause", "forcequit", "sleep", "restart", "shutdown", "lock", "signout"]);
     expect(new Set(LENS_MENU_ITEMS.map((i) => i.id)).size).toBe(LENS_MENU_ITEMS.length);
   });
   test("restart, shut down and sign out need a second click; sleep and lock don't", () => {

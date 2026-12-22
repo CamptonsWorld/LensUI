@@ -1047,6 +1047,19 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                 ..Default::default()
             });
         }
+        VoiceCommand::PauseAgents => {
+            let Some(app) = app() else {
+                failed(heard, &cmd, "Lens isn't ready yet.".into());
+                return;
+            };
+            if let Err(e) = crate::presence::set_paused(&app, true) {
+                eprintln!("[Lens voice] saving Pause agents: {e}");
+            }
+            done(heard, &cmd, confidence, "Agents are paused. They can't use Lens until you resume.".into(), None);
+        }
+        VoiceCommand::ResumeAgents => {
+            refused(heard, &cmd, "Agents only resume with a press. Right-click the Lens orb and choose Resume agents.".into());
+        }
         VoiceCommand::Help => {
             apply_ui("help", json!({}));
             done(heard, &cmd, confidence, "Here's what you can say.".into(), None);
@@ -1352,12 +1365,19 @@ fn snapshot(tool: &str, args: &Value) -> undo::Snapshot {
     s
 }
 
+/// Runs `f` as the person's own voice: shown as Voice, and never held by Pause agents (a question
+/// that goes to an AI runs through `ai::run_request`, which is).
+fn as_voice<R>(f: impl FnOnce() -> R) -> R {
+    use crate::presence::{pause::Origin, tool, Actor};
+    tool::with_actor(Actor::of_kind("voice"), || tool::with_origin(Origin::Person, f))
+}
+
 /// Runs a validated registry tool (same host the AI and MCP use); returns its undo step.
 fn run_tool_raw(tool: &'static str, args: &Value) -> Result<(String, Option<undo::Step>), String> {
     let app = app().ok_or("Lens isn't ready yet.")?;
     let snap = snapshot(tool, args);
     let host = tools::lens::LensToolHost { app };
-    let msg = crate::presence::tool::with_actor(crate::presence::Actor::of_kind("voice"), || host.run(tool, args))?;
+    let msg = as_voice(|| host.run(tool, args))?;
     Ok((msg, undo::inverse(tool, &argv(args), &snap)))
 }
 
@@ -1437,7 +1457,7 @@ fn run_undo_step(step: undo::Step) -> Result<(), String> {
             }
             let args = tools::validate(tool, &Value::Object(m))?;
             let app = app().ok_or("Lens isn't ready yet.")?;
-            crate::presence::tool::with_actor(crate::presence::Actor::of_kind("voice"), || tools::lens::LensToolHost { app }.run(tool, &args))?;
+            as_voice(|| tools::lens::LensToolHost { app }.run(tool, &args))?;
         }
     }
     Ok(())

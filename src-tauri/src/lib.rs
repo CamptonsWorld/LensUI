@@ -456,6 +456,8 @@ pub fn run() {
             commands::presence::presence_announce,
             commands::presence::presence_done,
             commands::presence::presence_stop,
+            commands::presence::agents_set_paused,
+            commands::presence::agents_paused,
             commands::presence::presence_get_config,
             commands::presence::presence_set_config,
             commands::presence::presence_last,

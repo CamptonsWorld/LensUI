@@ -65,6 +65,21 @@ pub async fn presence_done(app: AppHandle, actor: String, label: Option<String>)
     presence::done(&app, &own_actor(&actor), label.as_deref().unwrap_or("Done"));
 }
 
+/// "Pause agents" and "Resume agents" (docs/PRESENCE.md). Lens's own windows call this when the
+/// person presses the button; no tool and no MCP call reaches it.
+#[tauri::command(async)]
+pub fn agents_set_paused(app: AppHandle, paused: bool) -> Result<(), String> {
+    presence::set_paused(&app, paused).map_err(|e| {
+        eprintln!("[Lens presence] saving Pause agents: {e}");
+        if paused { "Agents are paused, but Lens couldn't save that, so a restart would let them go on." } else { "Agents can use Lens again, but Lens couldn't save that, so they may be paused after a restart." }.to_string()
+    })
+}
+
+#[tauri::command]
+pub fn agents_paused() -> bool {
+    presence::pause::paused()
+}
+
 /// Orb click, banner Stop, Esc inside a Lens window.
 #[tauri::command]
 pub fn presence_stop(app: AppHandle) -> Vec<String> {
@@ -107,6 +122,7 @@ pub struct PresenceStatus {
     pub config: PresenceConfig,
     pub hotkey_ok: bool,
     pub active: Vec<String>,
+    pub paused: bool,
 }
 
 #[tauri::command]
@@ -123,7 +139,7 @@ pub fn presence_status(app: AppHandle) -> PresenceStatus {
         false
     };
     let active = presence::state().lock().unwrap_or_else(|e| e.into_inner()).active_kinds(presence::now_ms());
-    PresenceStatus { config, hotkey_ok, active }
+    PresenceStatus { config, hotkey_ok, active, paused: presence::pause::paused() }
 }
 
 /// Called from app setup: registers the pause hotkey.

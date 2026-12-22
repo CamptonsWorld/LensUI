@@ -130,7 +130,7 @@ export function fromDesktop(goal: string, s: AiRunState, opts: { startedAt: numb
 }
 
 /** A surface request (src/ai/surfaceApi useAiRequest: routines, Magic Search), as a run. */
-export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: number; endedAt?: number }): AgentRun {
+export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: number; endedAt?: number; paused?: boolean }): AgentRun {
   const steps: AgentStep[] = s.tools.map((t) => {
     const asks = t.risk !== "low";
     const state: StepState = t.result ? (t.result.ok ? "ok" : "failed") : t.decision === "denied" ? "skipped" : asks && !t.decision ? "waiting" : "running";
@@ -149,6 +149,8 @@ export function fromSurface(goal: string, s: AiRequestState, opts: { startedAt: 
     : s.phase === "cancelled" ? "stopped"
     : s.phase === "error" ? "error"
     : s.phase === "done" ? "done"
+    // Pause agents holds steps, not the first answer to a question.
+    : opts.paused && steps.length ? "paused"
     : steps.some((x) => x.state === "waiting") ? "waiting"
     : steps.some((x) => x.state === "running") ? "running"
     : s.text ? "running" : "thinking";

@@ -85,6 +85,8 @@ export interface ApprovalRequest {
   /** The one-time token Lens Core issued with this card. Approving sends it back; Core refuses
    *  an approval without the token of this exact request. */
   token?: string;
+  /** Agents are paused: this waits, with Resume agents where Allow was. */
+  held?: boolean;
 }
 
 export type Phase = "pending" | "holding" | "working" | "done" | "denied" | "failed";
@@ -202,6 +204,7 @@ export interface PendingActionLike {
   reference?: string;
   preview?: ApprovalPreview | null;
   token?: string;
+  held?: boolean;
 }
 
 const LOCAL_ORIGIN: Record<string, ApprovalRequest["origin"]> = { ai: "ai", bridge: "bridge", app: "app" };
@@ -223,6 +226,7 @@ export function fromPendingAction(a: PendingActionLike, preview?: ApprovalPrevie
     preview: pv ?? fallbackPreview(a.text, a.client || (local ? "Lens" : ""), local ? "low" : "confirm"),
     ...(a.reference ? { reference: a.reference } : {}),
     ...(a.token ? { token: a.token } : {}),
+    ...(a.held ? { held: true } : {}),
     ...(a.kind === "bridge" && args.useClipboard === true ? { wantsClipboard: true } : {}),
   };
 }

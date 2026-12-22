@@ -87,14 +87,14 @@ export function PresenceCard({ initial, hotkeyOk: initialOk }: PresenceCardProps
       </div>
       <div className="pr-row">
         <div className="pr-row-text">
-          <span className="pr-row-title">Pause Lens</span>
+          <span className="pr-row-title">Pause agents</span>
           <span className={`pr-note${problem || !hotkeyOk ? " is-bad" : ""}`}>
-            {problem ?? (hotkeyOk ? "Stops whatever Lens or Claude is doing. Esc or clicking the orb works too." : "Another app holds this shortcut — pick a different one.")}
+            {problem ?? (hotkeyOk ? "Holds every agent until you press it again. Esc stops what's running now." : "Another app holds this shortcut — pick a different one.")}
           </span>
         </div>
         <input
           className={`pr-hotkey${problem ? " is-bad" : ""}`}
-          aria-label="Pause Lens shortcut"
+          aria-label="Pause agents shortcut"
           value={hotkey}
           spellCheck={false}
           onChange={(e) => setHotkey(e.target.value)}

@@ -428,6 +428,9 @@ body.hasbuddy.typing .stage .buddytag { display: none; }
 .card.run .small { height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--key); box-shadow: var(--raise); }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--s3); border-top-color: var(--fg); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.card.run .still { width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--fg3); }
+.paused { margin: 0 0 10px; color: var(--fg); font-size: 14px; font-weight: 600; }
+#agentpause { width: 100%; }
 .stopall { height: 42px; border-radius: 12px; background: var(--key); box-shadow: var(--raise); color: var(--fg); font-size: 13.5px; font-weight: 600; }
 .recent { border-radius: 16px; background: var(--card); box-shadow: var(--flat); }
 .recent .line { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 9px 14px; font-size: 13px; }

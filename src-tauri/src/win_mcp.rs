@@ -129,6 +129,15 @@ pub trait McpHost: Send + Sync {
     fn set_night_light(&self, enabled: Option<bool>) -> Result<String, String>;
     fn switch_workspace(&self, target: &str) -> Result<String, String>;
     fn search(&self, query: &str, kind: &str, limit: usize) -> Result<Value, String>;
+    /// May this outside app use Lens right now? Refused while agents are paused and after Stop
+    /// (`presence::outside_call`); the error is what the app is told.
+    fn may_call(&self, _client: &str) -> Result<(), String> {
+        Ok(())
+    }
+    /// Why this waiting request can't be allowed right now (agents are paused), if it can't.
+    fn held(&self, _action: &PendingAction) -> Option<String> {
+        None
+    }
     /// "Ask me for every action" (McpConfig.confirm_all).
     fn confirm_all(&self) -> bool;
     /// A request was queued for approval or changed state (show it to the user).
@@ -640,6 +649,10 @@ pub struct PendingAction {
     /// Lens card only: MCP clients are given the id and status, never this.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token: String,
+    /// Agents are paused, so this can't be allowed until the person resumes them. Worked out each
+    /// time the list is shown ([`list_for_person`]); never stored.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
 }
 
 /// A queued request as an AI app sees it: everything but the approval token, which is for the
@@ -693,9 +706,22 @@ pub fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// Agents were paused from `from` to `to`: cards that waited keep the time they had left.
+pub fn shift_waiting(from: u64, to: u64) {
+    let mut q = queue().lock().unwrap_or_else(|e| e.into_inner());
+    shift_created(&mut q, from, to);
+}
+
+fn shift_created(q: &mut [PendingAction], from: u64, to: u64) {
+    for a in q.iter_mut().filter(|a| a.status == "pending") {
+        a.created_ms += to.saturating_sub(a.created_ms.max(from));
+    }
+}
+
 fn expire_old(q: &mut Vec<PendingAction>, now: u64) {
+    let paused = crate::presence::pause::paused();
     for a in q.iter_mut() {
-        if a.status == "pending" && now.saturating_sub(a.created_ms) > PENDING_TTL_MS {
+        if !paused && a.status == "pending" && now.saturating_sub(a.created_ms) > PENDING_TTL_MS {
             a.status = "expired".into();
         }
     }
@@ -736,6 +762,7 @@ pub fn enqueue(call: &ToolCall, args: &Value, client: &str) -> Result<PendingAct
         reference: String::new(),
         preview: Value::Null,
         token: String::new(),
+        held: false,
     };
     issue_for(&mut a);
     q.push(a.clone());
@@ -777,6 +804,7 @@ pub fn enqueue_local_with(kind: &str, reference: &str, tool: &str, args: &Value,
         reference: clean_text(reference, 120),
         preview,
         token: String::new(),
+        held: false,
     };
     match owner_token {
         Some(t) if kind == "ai" => a.token = t,
@@ -816,6 +844,15 @@ pub fn list_actions() -> Vec<PendingAction> {
     v
 }
 
+/// [`list_actions`] for the person's cards, each marked when Pause agents holds it.
+pub fn list_for_person(host: &dyn McpHost) -> Vec<PendingAction> {
+    let mut v = list_actions();
+    for a in v.iter_mut().filter(|a| a.status == "pending") {
+        a.held = host.held(a).is_some();
+    }
+    v
+}
+
 fn set_status(id: &str, from: &[&str], status: &str, result: &str) -> Result<PendingAction, String> {
     let mut q = queue().lock().unwrap_or_else(|e| e.into_inner());
     expire_old(&mut q, now_ms());
@@ -844,6 +881,10 @@ pub fn approve_action(id: &str, token: Option<&str>, host: &dyn McpHost) -> Resu
     let current = find_action(id).ok_or("That request no longer exists.")?;
     if current.status != "pending" {
         return Err(format!("That request is already {}.", current.status));
+    }
+    // Before the token is used up: the card stays and can be allowed after Resume.
+    if let Some(why) = host.held(&current) {
+        return Err(why);
     }
     if queue_checks_token(&current.kind) {
         use crate::agentsafe::step_token;
@@ -1108,6 +1149,10 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             if !host.available() {
                 return Some(rpc_result(id, text_result(OFFLINE, None, true), modern));
             }
+            if let Err(m) = host.may_call(&client) {
+                append_audit(&audit_line(&client, call.name(), "held", false, &call.audit_args(), 0));
+                return Some(rpc_result(id, text_result(&m, None, true), modern));
+            }
             let mut needs_approval = matches!(call, ToolCall::RunAction(_))
                 || matches!(&call, ToolCall::Ai { tool, .. } if crate::ai::tools::risk_of(tool) == crate::ai::tools::Risk::Confirm)
                 || (!is_read_only(call.name()) && host.confirm_all());
@@ -1175,7 +1220,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             if !sess.allow_call(Instant::now()) {
                 return Some(rpc_error(id, -32000, "Too many requests; wait a minute.", None));
             }
-            match host.read_resource(&client, uri) {
+            match host.may_call(&client).and_then(|_| host.read_resource(&client, uri)) {
                 Ok(v) => Some(rpc_result(id, v, modern)),
                 Err(m) => Some(rpc_error(id, -32002, &clean_text(&m, 200), None)),
             }
@@ -1849,6 +1894,20 @@ pub mod lens_host {
                 }
             }
             Ok(json!({ "apps": apps, "files": files }))
+        }
+
+        fn may_call(&self, client: &str) -> Result<(), String> {
+            crate::presence::outside_call(client)
+        }
+
+        fn held(&self, action: &PendingAction) -> Option<String> {
+            let agents = match action.kind.as_str() {
+                "ai" => crate::ai::runtime().approvals.is_agents(&action.reference),
+                // Sent from the person's own browser, or by a Lens App they are using.
+                "bridge" | "app" => false,
+                _ => true,
+            };
+            (agents && crate::presence::pause::paused()).then(|| crate::presence::pause::PAUSED_FOR_YOU.to_string())
         }
 
         fn confirm_all(&self) -> bool {

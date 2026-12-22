@@ -81,6 +81,8 @@ pub enum Cmd {
     Ask { a: String, s: String, ctx: String },
     /// Stops one Lens run (`Some(id)`) or everything Lens is doing (`None`).
     Stop(Option<String>),
+    /// Pauses every agent (`true`) or lets them go on.
+    Pause(bool),
     /// Allows or turns down a request waiting in Lens's approval queue.
     Decide { id: String, ok: bool, token: Option<String> },
     /// What agents are doing and what waits for the person.
@@ -141,7 +143,7 @@ impl Cmd {
         match self {
             Cmd::Move { .. } | Cmd::Button { .. } | Cmd::Click { .. } | Cmd::Scroll { .. } | Cmd::Text(_) => true,
             // The screen, Lens's chat and the agents act as the person at the PC.
-            Cmd::Frame { .. } | Cmd::Point { .. } | Cmd::Ask { .. } | Cmd::Stop(_) | Cmd::Decide { .. } | Cmd::Agents => true,
+            Cmd::Frame { .. } | Cmd::Point { .. } | Cmd::Ask { .. } | Cmd::Stop(_) | Cmd::Pause(_) | Cmd::Decide { .. } | Cmd::Agents => true,
             // Closing someone's window is acting as them at the PC, not a remote.
             Cmd::Window { .. } => true,
             // The PC's look is the person's own setting, not a remote's.
@@ -324,6 +326,7 @@ pub fn parse(msg: &[u8]) -> Option<Cmd> {
             Some(Value::String(_)) => Some(token_id(v.get("id")?)?),
             _ => None,
         }),
+        "pause" => Cmd::Pause(v.get("on")?.as_bool()?),
         "decide" => Cmd::Decide {
             id: token_id(v.get("id")?)?,
             ok: v.get("ok")?.as_bool()?,
@@ -443,6 +446,9 @@ mod tests {
         assert_eq!(p(r#"{"t":"ask","a":"m1","s":"   "}"#), None);
         assert_eq!(p(r#"{"t":"ask","a":"m-1","s":"hi"}"#), None);
         assert_eq!(p(r#"{"t":"stop"}"#), Some(Cmd::Stop(None)));
+        assert_eq!(p(r#"{"t":"pause","on":true}"#), Some(Cmd::Pause(true)));
+        assert_eq!(p(r#"{"t":"pause","on":false}"#), Some(Cmd::Pause(false)));
+        assert_eq!(p(r#"{"t":"pause"}"#), None, "Resume is never a guess");
         assert_eq!(p(r#"{"t":"stop","id":"ai-123-4"}"#), Some(Cmd::Stop(Some("ai-123-4".into()))));
         assert_eq!(p(r#"{"t":"stop","id":"ai 1"}"#), None);
         assert_eq!(p(r#"{"t":"look","k":"pack","v":"nord-frost"}"#), Some(Cmd::Look { k: "pack", v: "nord-frost".into() }));
@@ -468,7 +474,7 @@ mod tests {
         assert_eq!(p(r#"{"t":"decide","id":"lens-9-2"}"#), None);
         assert_eq!(p(r#"{"t":"agents"}"#), Some(Cmd::Agents));
         // All of it acts as the person at the PC, so Remote-only phones can't.
-        for c in [Cmd::Frame { w: 960 }, Cmd::Point { x: 0.0, y: 0.0 }, Cmd::Agents, Cmd::Stop(None)] {
+        for c in [Cmd::Frame { w: 960 }, Cmd::Point { x: 0.0, y: 0.0 }, Cmd::Agents, Cmd::Stop(None), Cmd::Pause(true), Cmd::Pause(false)] {
             assert!(c.needs_full());
         }
     }

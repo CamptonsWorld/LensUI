@@ -149,6 +149,8 @@
   <!-- Agents: what waits for you, what runs, what happened. -->
   <section class="tab" id="tab-agents">
     <!-- The empty lines below show until the PC answers; renderAgents in mobile.js writes the same words. -->
+    <p class="paused" id="pausednote" role="status" hidden>Agents are paused. They can't use Lens until you resume.</p>
+    <button class="stopall" id="agentpause">Pause agents</button>
     <h2 class="label">Waiting for you</h2>
     <div class="cards" id="waiting"><p class="empty">Nothing is waiting for you.</p></div>
     <h2 class="label">Working now</h2>

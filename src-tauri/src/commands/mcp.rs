@@ -192,8 +192,8 @@ pub(crate) fn get_mcp_status_cmd() -> win_mcp::McpStatus {
 }
 
 #[tauri::command]
-pub(crate) fn list_mcp_actions_cmd() -> Vec<win_mcp::PendingAction> {
-    win_mcp::list_actions()
+pub(crate) fn list_mcp_actions_cmd(app: AppHandle) -> Vec<win_mcp::PendingAction> {
+    win_mcp::list_for_person(&mcp_host(&app))
 }
 
 #[tauri::command]
