@@ -185,9 +185,27 @@ Next for this, not in the PR:
 - Does `TrySuspend` on a hidden page (`app/suspend.rs`) ever stall the renderer the others share?
   The 7-hour hang began with no memory note; worth a test on the PC.
 
-Needs the PC: kill `msedgewebview2.exe` renderers in Task Manager with three screens and check every
-Dock steps aside and comes back; freeze one with `LENS_TEST_FREEZE_RENDERER` (not built yet) or a
-debugger; right-click the tray icon, Restart Lens.
+Tried on CAMPTOP (2026-12-22, three screens, Lens Live from `b048ebe`, with the PC's real settings).
+The largest renderer under Lens's `--process-per-site` WebView2 browser was crashed with
+`Stop-Process` and, after the pages came back, the new one was frozen with `NtSuspendProcess`:
+
+| | Crash | Freeze |
+|---|---|---|
+| Lens windows stop covering the screen | 0.4 s | 38 s |
+| Pages back | about 5 s | about 43 s (the animated wallpaper about 99 s) |
+| A window took clicks while its page was down | only in the first 0.4 s | yes, until 38 s: the full-screen setup window (the test build was a new version) and, for 0.3 s at 3.5 s, the desktop widgets window. The Docks and Top Bar let clicks through throughout |
+| What ended it | WebView2's kind 1 event | The load guard's probe: "Lens's pages share one renderer and it stopped answering (the topbar page); ended it" |
+
+Nothing restarted Lens, so the self-restart and the tray's **Restart Lens** were not exercised.
+
+Next, before 0.7.6 ships:
+- **A freeze clears in seconds, not 38.** With no clicks WebView2 raises no kind 2 event, so only
+  the guard's 20 s check and two 5 s probes find it. On the first missed probe, step every
+  non-guarded page aside as hung (the kind 2 path: they come back if the renderer answers), and
+  check the shared engine more often. Built on top of the two-engines change, which reworks the
+  same probe.
+- **Lens-Live.bat ends the Claude app's Lens tools.** Its `taskkill /F /IM lens-ui.exe` also ends
+  `lens-ui.exe --mcp-stdio` helpers. End only what `quit-lens.ps1` counts as the shell Lens.
 
 ## Wave 3 (S3 and S4)
 
@@ -213,8 +231,9 @@ the full Windows check. Worth trying once it's built:
 
 ## Status
 
-- 2026-12-22: wave 1 and 2a shipped in Lens 0.7.5 (PR 193). Wave 2c (crash recovery) on
-  `claude/project-thread-hpuugq` from main, held until 0.7.5 is published.
+- 2026-12-22: wave 1 and 2a shipped in Lens 0.7.5 (PR 193). Wave 2c (crash recovery, PR 196) tried
+  on CAMPTOP: a crash clears in 0.4 s, a freeze in 38 s (to shorten next). It goes into 0.7.6 with
+  the two-engines change (PR 197).
 - 2026-12-21: wave 1 merged into release/0.7.5 (PR 192, with 188/189/191). Wave 2a in its own PR.
 - 2026-12-17: audits done (96 findings), wave 1 in one PR stacked on 188/189/191: 17 Rust items,
   5 page items, 7 input items. Windows clippy (cross-compiled, `-D warnings`) clean; all 2,267 Rust
