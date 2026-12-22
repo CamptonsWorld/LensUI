@@ -146,7 +146,7 @@ Campton's rule: no line that sounds like it was written by an AI for any product
 
 ### 4.3 Avoid (the agent flags these; not linted because they have honest uses)
 
-simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs), agentic, context window, LLM, prompt (say "ask"), seamless in prose, "we're excited", "welcome to the future", "with your OK" in headlines, any second exclamation of the brand line.
+simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs, and in **Pause agents** / **Resume agents**, which hold connected apps as well as Lens), agentic, context window, LLM, prompt (say "ask"), seamless in prose, "we're excited", "welcome to the future", "with your OK" in headlines, any second exclamation of the brand line.
 
 ### 4.4 Our words
 

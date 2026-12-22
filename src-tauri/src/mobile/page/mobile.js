@@ -1437,7 +1437,7 @@
     apps.forEach(function (name) {
       var c = el("div", "card run");
       c.appendChild(el("i", "still"));
-      c.appendChild(el("p", "", name + " is using Lens"));
+      c.appendChild(el("p", "", name + (m.paused ? " is paused" : " used Lens recently")));
       r.appendChild(c);
     });
     if (running.length + apps.length > 1 || apps.length) {

@@ -70,7 +70,7 @@
 .lmg-h { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-fg-secondary); }
 
 /* Agents are paused: Resume comes before everything else in the flyout. */
-.lmg-paused { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px; border-radius: 10px; background: rgb(var(--lens-ink) / 0.06); border: 1px solid rgb(var(--lens-ink) / 0.1); }
+.lmg-paused { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px; border-radius: 10px; background: rgb(var(--lens-ink) / 0.06); }
 
 .lmg-cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .lmg-cmd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 9px 10px; border: 0; border-radius: 10px; background: rgb(var(--lens-ink) / 0.05); color: var(--lens-fg); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast, 140ms) var(--lens-ease-out, ease-out), transform var(--lens-dur-fast, 140ms) var(--lens-ease-out, ease-out); }

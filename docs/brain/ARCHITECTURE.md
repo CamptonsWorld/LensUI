@@ -186,7 +186,7 @@ Frontend listeners: 126 `listen(` call sites; `DockSurface.tsx` alone has 9.
 | `SetWinEventHook` | window_store (feeds win_events and win_tiler), win_focus_dim, win_caption_engine | Foreground, move, create/destroy | Out-of-context |
 | `lens-hotcorners` | win_hotcorners | Polls the pointer | — |
 | `lens-media`, `lens-music` | win_media, music | One media session thread each | — |
-| `lens-presence` | presence | Presence animation scheduler | Ctrl+Alt+Pause stops all |
+| `lens-presence` | presence | Presence animation scheduler | Ctrl+Alt+Pause pauses and resumes agents |
 | `lens-browser-maint` | browser | Tab sleep and store maintenance | — |
 | `lens-idle-monitor` | app | Idle → Playground idle scene | — |
 | bridge IPC, MCP stdio | bridge/ipc, win_mcp | Native messaging and MCP | — |
@@ -266,5 +266,5 @@ sequenceDiagram
 - **Grants** are per actor (Lens, voice, Claude Desktop, Claude Code, extension) and per capability, time-boxed, listed and revocable in Settings › Agents (`control/grants.rs`, `agentsafe` grants).
 - **Audit**: every apply is written to `control/audit*.jsonl`; AI usage is logged without prompt text.
 - **Secrets** are DPAPI-encrypted and never exported in `.lensbackup`.
-- **Presence** makes the actor visible on screen; Ctrl+Alt+Pause stops every running agent.
+- **Presence** makes the actor visible on screen; Ctrl+Alt+Pause pauses agents until you resume; Esc stops what's running.
 - **Gaps** (see BUGS.md): `agentsafe` is not called by any runtime path today. No Rust module outside `agentsafe/` and its command file uses it, and on the frontend only the Settings card (`AgentSafetyCard.tsx`) calls it; the browser agent, Snip, the bridge inbox, Control and the AI tool runner all skip it; several local approval cards remain instead of the shared one; the global hook DLL is still mapped into processes outside its deny list.

@@ -19903,7 +19903,7 @@
    "id": "doc.voice-and-style.12",
    "kind": "doc",
    "title": "Lens voice and style: 4.3 Avoid (the agent flags these; not linted because they have honest uses)",
-   "text": "simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs), agentic, context window, LLM, prompt (say \"ask\"), seamless in prose, \"we're excited\", \"welcome to the future\", \"with your OK\" in headlines, any second exclamation of the brand line.",
+   "text": "simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs, and in Pause agents / Resume agents , which hold connected apps as well as Lens), agentic, context window, LLM, prompt (say \"ask\"), seamless in prose, \"we're excited\", \"welcome to the future\", \"with your OK\" in headlines, any second exclamation of the brand line.",
    "path": [
     "Docs",
     "Lens voice and style",
