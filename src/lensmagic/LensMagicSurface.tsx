@@ -40,6 +40,7 @@ import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
 import { fromSurface } from "./agent/harness";
+import { useRunUndo } from "./agent/useRunUndo";
 import { useWorkroomPet } from "./agent/workroomPet";
 import { PETS_ON } from "../features";
 import { KeepInMind } from "./agent/KeepInMind";
@@ -294,6 +295,10 @@ export const LensMagicSurface: React.FC = () => {
     void hide("spoke to Lens");
   };
 
+  const askUndo = useRunUndo(fromSurface(asked?.goal ?? "", askRun.state, { startedAt: asked?.startedAt ?? 0, endedAt: asked?.endedAt, paused }));
+  // A routine is the person's own press, so Pause doesn't hold it.
+  const routineUndo = useRunUndo(fromSurface(runningRoutine ?? "", routineRun.state, { startedAt: routineStartedAt }));
+
   const resumeAgents = () => {
     setAgentsPaused(false).catch((e) => setStatus(String(e)));
   };
@@ -379,7 +384,10 @@ export const LensMagicSurface: React.FC = () => {
                 broadcast
                 skin={agentSkin}
                 pet={workroomPet}
-                run={fromSurface(asked.goal, askRun.state, { startedAt: asked.startedAt, endedAt: asked.endedAt, paused })}
+                run={askUndo.run}
+                onUndo={askUndo.undo}
+                onUndoAll={askUndo.undoAll}
+                undoNote={askUndo.note}
                 teach={teachSteps}
                 onTeach={setTeachSteps}
                 onApprove={(id) => void askRun.decide(id, true)}
@@ -502,7 +510,10 @@ export const LensMagicSurface: React.FC = () => {
                         broadcast
                         skin={agentSkin}
                         pet={workroomPet}
-                        run={fromSurface(runningRoutine, routineRun.state, { startedAt: routineStartedAt })}
+                        run={routineUndo.run}
+                        onUndo={routineUndo.undo}
+                        onUndoAll={routineUndo.undoAll}
+                        undoNote={routineUndo.note}
                         teach={teachSteps}
                         onTeach={setTeachSteps}
                         onApprove={(id) => void routineRun.decide(id, true)}

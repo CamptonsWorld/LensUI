@@ -212,6 +212,15 @@ impl Stores for LensDesktop {
         v.map_err(|e| e.to_string())
     }
 
+    fn restore(&self, store: &str, value: Value) -> Result<(), String> {
+        if store == "config" {
+            // Every value is here, so the theme pack must not be applied over them again.
+            crate::commands::theme::apply_config(&self.app, from(value, "Lens")?);
+            return Ok(());
+        }
+        self.write(store, value)
+    }
+
     fn write(&self, store: &str, value: Value) -> Result<(), String> {
         match store {
             "config" => {
@@ -255,6 +264,35 @@ impl Stores for LensDesktop {
             other => Err(format!("Unknown settings store \"{}\".", other)),
         }
     }
+}
+
+/// The process that owns a window and when it started, so a reused handle isn't mistaken for it.
+#[cfg(windows)]
+fn window_owner(hwnd: i64) -> Option<super::undo::Owner> {
+    use windows::Win32::Foundation::{CloseHandle, FILETIME, HWND};
+    use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(HWND(hwnd as isize as *mut _), Some(&mut pid)) };
+    if pid == 0 {
+        return None;
+    }
+    let (mut made, mut exit, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+    let known = unsafe {
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).map(|h| {
+            let ok = GetProcessTimes(h, &mut made, &mut exit, &mut kernel, &mut user).is_ok();
+            let _ = CloseHandle(h);
+            ok
+        })
+    };
+    // An app Lens may not look at (run as administrator) is told apart by its process id alone.
+    let started = if known.unwrap_or(false) { ((made.dwHighDateTime as u64) << 32) | made.dwLowDateTime as u64 } else { 0 };
+    Some(super::undo::Owner { pid, started })
+}
+
+#[cfg(not(windows))]
+fn window_owner(_hwnd: i64) -> Option<super::undo::Owner> {
+    None
 }
 
 #[cfg(windows)]
@@ -332,6 +370,28 @@ impl Desktop for LensDesktop {
 
     fn is_pinned(&self, hwnd: i64) -> bool {
         crate::win_focus_dim::list_pinned().iter().any(|p| p.hwnd as i64 == hwnd)
+    }
+
+    fn window_owner(&self, hwnd: i64) -> Option<super::undo::Owner> {
+        window_owner(hwnd)
+    }
+
+    fn active_workspace(&self) -> Option<usize> {
+        let s = crate::win_workspaces::get_workspace_status();
+        s.enabled.then_some(s.active)
+    }
+
+    fn show_workspace(&self, index: usize) -> Result<(), String> {
+        crate::win_workspaces::switch_workspace(&(index + 1).to_string()).map(|_| ())
+    }
+
+    fn tile_layout(&self) -> Option<String> {
+        let s = crate::win_tiler::get_tiling_status();
+        s.enabled.then_some(s.layout)
+    }
+
+    fn set_tile_layout(&self, layout: &str) -> Result<(), String> {
+        crate::commands::workspaces::run_tiling(&self.app, "tile", layout).map(|_| ())
     }
 
     fn window_do(&self, hwnd: i64, action: &WinAction) -> Result<String, String> {
@@ -600,8 +660,12 @@ fn run_as(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word:
         log(client, tool, &summary, "stopped", None);
         return Err(e);
     }
+    let look = changes_pack(&call).then(|| super::undo::look(engine(), &d, &LOOK_WATCH, None));
     match tools::execute(engine(), &d, client, &call) {
         Ok(o) => {
+            if let (Some(before), Some(id)) = (look, &o.undo_id) {
+                settle_pack(&d, id, before);
+            }
             // An outside app was just handed untrusted content: scan it, set the findings aside
             // for the viewer, and remember it so the app's next write requests are checked as
             // possibly planned from that content.
@@ -633,11 +697,76 @@ fn run_as(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word:
 
 /// The in-app assistant and voice: tool proposals were already approved by the user for every
 /// mutating `lens_*` tool, so only Blocked grants stop it here.
-pub fn run_internal(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<String, String> {
+pub fn run_internal(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<Outcome, String> {
     match gate(app, client, tool, args)? {
         Gate::Block(m) => Err(m),
-        _ => run(app, client, tool, args, "approved").map(|o| o.text),
+        _ => run(app, client, tool, args, "approved"),
     }
+}
+
+const LOOK_WATCH: super::undo::Watch =
+    super::undo::Watch { settings: super::undo::LOOK, windows: super::undo::Windows::None, workspace: false, layout: false, wait_ms: super::undo::SOON_MS };
+
+/// A theme pack asked for as one setting brings its accent, icons and Dock along a moment later,
+/// from a Lens page.
+fn changes_pack(call: &Call) -> bool {
+    match call {
+        Call::Set { changes } => changes.contains_key("theme.preset"),
+        Call::Preset(id) => id.starts_with("pack:"),
+        Call::SnapshotRestore(_) => true,
+        _ => false,
+    }
+}
+
+/// Waits for the pack to be in place, then makes the step's undo put back all it changed.
+fn settle_pack(d: &LensDesktop, id: &str, before: super::undo::Seen) {
+    let start = std::time::Instant::now();
+    let mut last = super::undo::Seen::default();
+    while start.elapsed() < std::time::Duration::from_millis(super::undo::SOON_MS) {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let now = super::undo::look(engine(), d, &LOOK_WATCH, None);
+        if now == last {
+            break;
+        }
+        last = now;
+    }
+    let (changes, _) = super::undo::moved(engine(), &before, &last);
+    if !changes.is_empty() {
+        engine().amend(id, changes);
+    }
+}
+
+/// Runs an assistant, voice or menu tool and keeps what it takes to undo it. Gives back the text
+/// and the undo id, when the step changed something Lens can put back.
+pub fn run_undoable(app: &AppHandle, tool: &str, args: &Value, act: impl FnOnce() -> Result<String, String>) -> Result<(String, Option<String>), String> {
+    let Some(watch) = super::undo::watch(tool) else { return Ok((act()?, None)) };
+    let client = crate::presence::tool::current_actor().kind;
+    let d = LensDesktop::new(app, &client);
+    let only = match watch.windows {
+        super::undo::Windows::Named => {
+            let name = args.get("name").and_then(Value::as_str).unwrap_or("focused");
+            crate::voice::winops::resolve_window(name).ok().map(|h| h as i64)
+        }
+        _ => None,
+    };
+    let (text, changes, desk) = super::undo::observe(engine(), &d, &watch, only, act)?;
+    if changes.is_empty() && desk.is_empty() {
+        return Ok((text, None));
+    }
+    let rec = engine().record(super::engine::UndoRecord {
+        capabilities: super::undo::capabilities(engine(), &changes, &desk),
+        changes,
+        whole: true,
+        desk: (!desk.is_empty()).then_some(desk),
+        ..Engine::entry_for(&client, &crate::ai::tools::describe(tool, args), crate::win_mcp::now_ms())
+    });
+    let _ = app.emit("lens://control/changed", json!({ "tool": tool, "undoId": rec.id }));
+    Ok((text, Some(rec.id)))
+}
+
+/// "Undo" pressed or said by the person, for one step or a whole run.
+pub fn undo_steps(app: &AppHandle, ids: &[String]) -> super::undo::UndoneAll {
+    super::undo::undo_all(ids, |id| run(app, "you", "lens_undo", &json!({ "id": id }), "undone").map(|o| o.text))
 }
 
 /// The card for an app Lens can't verify: no green "known source" dot, and nothing to remember

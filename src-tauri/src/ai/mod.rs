@@ -555,6 +555,10 @@ pub struct ToolResultEvent {
     pub call_id: String,
     pub ok: bool,
     pub message: String,
+    /// Takes this step back (`control_undo`). Only there when the step changed something Lens can
+    /// put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo_id: Option<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1005,6 +1009,7 @@ fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDe
 
 /// Waits for the person where the step needs it, runs it, and reports the result.
 fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, origin: Origin, ran: &mut Vec<String>) -> (bool, String) {
+    let mut undo_id = None;
     let (ok, message) = match step {
         Prepared::Settled(ok, message) => (ok, message),
         Prepared::Ready { name, args, wait } => {
@@ -1017,8 +1022,11 @@ fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, origin: 
                 Ok(()) if !deps.hold(origin) => (false, "Cancelled.".to_string()),
                 Ok(()) => {
                     ran.push(name.clone());
-                    match with_origin(origin, || deps.host.run(&name, &args)) {
-                        Ok(m) => (true, m),
+                    match with_origin(origin, || deps.host.run_undoable(&name, &args)) {
+                        Ok((m, undo)) => {
+                            undo_id = undo;
+                            (true, m)
+                        }
                         Err(e) => (false, e),
                     }
                 }
@@ -1026,7 +1034,7 @@ fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, origin: 
             }
         }
     };
-    deps.sink.tool_result(&ToolResultEvent { id: id.into(), call_id: call_id.into(), ok, message: message.clone() });
+    deps.sink.tool_result(&ToolResultEvent { id: id.into(), call_id: call_id.into(), ok, message: message.clone(), undo_id });
     (ok, message)
 }
 
@@ -1235,6 +1243,7 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
                 call_id,
                 ok,
                 message: if ok { "Sending.".into() } else { "Not sent.".into() },
+                undo_id: None,
             });
             if !ok {
                 return finish(done(None, Some(format!("Nothing was sent to {}.", p.label()))), ran_tools);

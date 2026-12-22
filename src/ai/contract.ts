@@ -175,6 +175,8 @@ export interface AiToolResultEvent {
   call_id: string;
   ok: boolean;
   message: string;
+  /** Takes the step back (`control_undo`); only there when there is something to put back. */
+  undo_id?: string;
 }
 
 export const AI_EVENTS = {
@@ -274,6 +276,7 @@ export interface AiToolStep {
   /** proposed → running/awaiting → ok | failed */
   state: "running" | "awaiting" | "ok" | "failed";
   message?: string;
+  undoId?: string;
 }
 
 export interface AiRunState {
@@ -324,7 +327,7 @@ export function reduceAiEvent(s: AiRunState, ev: AiEvent): AiRunState {
     case "tool-result": {
       const r = ev.payload;
       const steps = s.steps.map((x) =>
-        x.call_id === r.call_id ? { ...x, state: (r.ok ? "ok" : "failed") as AiToolStep["state"], message: r.message } : x,
+        x.call_id === r.call_id ? { ...x, state: (r.ok ? "ok" : "failed") as AiToolStep["state"], message: r.message, undoId: r.undo_id } : x,
       );
       const stillWaiting = steps.some((x) => x.state === "awaiting");
       return { ...s, steps, status: stillWaiting ? "waiting" : "running" };

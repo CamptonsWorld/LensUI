@@ -56,6 +56,15 @@ pub(crate) fn control_undo(app: AppHandle, id: Option<String>) -> Result<String,
     })
 }
 
+/// Undoes the steps of a run, newest first. `ids` are in the order the steps ran.
+#[tauri::command(async)]
+pub(crate) fn control_undo_all(app: AppHandle, ids: Vec<String>) -> crate::control::undo::UndoneAll {
+    crate::blocking::block_here(|| {
+        let _turn = IN_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        lens::undo_steps(&app, &ids[..ids.len().min(crate::control::engine::UNDO_DEPTH)])
+    })
+}
+
 #[tauri::command]
 pub(crate) fn control_history() -> Vec<UndoRecord> {
     lens::engine().history()

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { INITIAL_RUN, type AiRunState } from "../ai/contract";
 import type { AgentItem } from "../browser/agent";
 import {
-  canUndoTool, elapsedLabel, fromBrowser, fromDesktop, narrate, presenceOf, progress, teachFor, undoableSteps, waitingStep,
+  elapsedLabel, fromBrowser, fromDesktop, fromSurface, narrate, presenceOf, progress, teachFor, undoableSteps, waitingStep, withUndone,
 } from "../lensmagic/agent/harness";
 import { PRESENCE_EVENT, samePresence } from "../lensmagic/agent/presence";
 
@@ -81,11 +81,23 @@ describe("Agent Space harness: helpers and contracts", () => {
     expect(elapsedLabel(12_400)).toBe("12s");
     expect(elapsedLabel(65_000)).toBe("1m 05s");
   });
-  test("only reversible tools offer Undo; risky ones never", () => {
-    expect(canUndoTool("snap_window")).toBe(true);
-    expect(canUndoTool("close_app")).toBe(false);
-    expect(canUndoTool("create_note")).toBe(false);
+  test("Undo shows only for a step Lens sent an undo id for", () => {
+    const tool = (call_id: string, undo_id?: string) => ({ id: "r", call_id, tool: "set_volume", args: {}, summary: call_id, risk: "low", result: { id: "r", call_id, ok: true, message: "ok", undo_id } });
+    const s = { id: "r", phase: "done", text: "", tools: [tool("a", "undo-1"), tool("b"), tool("c", "undo-3")] } as never;
+    const r = fromSurface("Quieter", s, { startedAt: 1 });
+    expect(undoableSteps(r).map((x) => x.id)).toEqual(["a", "c"]);
+    // Undone once, it isn't offered again, and a later change that was kept says so.
+    const after = withUndone(r, { "undo-1": { state: "undone" }, "undo-3": { state: "kept", note: "Volume changed again after that, so Lens left it alone." } });
+    expect(undoableSteps(after)).toEqual([]);
+    expect(after.steps.map((x) => x.detail)).toEqual(["Undone", undefined, "Volume changed again after that, so Lens left it alone."]);
+    expect(withUndone(r, {})).toBe(r);
     expect(teachFor("nope")).toBeUndefined();
+  });
+  test("Pause agents shows on a run with steps, never on a plain answer", () => {
+    const live = { id: "r", phase: "streaming", text: "", tools: [] };
+    const step = { id: "r", call_id: "a", tool: "set_volume", args: {}, summary: "a", risk: "low" };
+    expect(fromSurface("Why?", live as never, { startedAt: 1, paused: true }).phase).toBe("thinking");
+    expect(fromSurface("Tidy", { ...live, tools: [step] } as never, { startedAt: 1, paused: true }).phase).toBe("paused");
   });
   test("presence event name and shape stay the pets' contract", () => {
     expect(PRESENCE_EVENT).toBe("lens-magic:presence");

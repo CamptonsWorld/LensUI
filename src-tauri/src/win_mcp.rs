@@ -1918,7 +1918,10 @@ pub mod lens_host {
             use crate::ai::tools::ToolHost;
             // An outside AI app is driving: presence shows it (and its "is controlling Lens" banner).
             let actor = crate::presence::Actor { kind: "other".into(), label: "An AI app".into() };
-            crate::presence::tool::with_actor(actor, || crate::ai::tools::lens::LensToolHost { app: self.app.clone() }.run(tool, args))
+            crate::presence::tool::with_actor(actor, || crate::ai::tools::lens::LensToolHost { app: self.app.clone() }.run_undoable(tool, args)).map(|(text, undo)| match undo {
+                Some(id) => format!("{} Undo id: {}.", text, id),
+                None => text,
+            })
         }
 
         fn grant_decision(&self, client: &str, tool: &str) -> Option<crate::control::grants::Decision> {

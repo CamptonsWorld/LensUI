@@ -407,6 +407,7 @@ pub fn run() {
             commands::control::control_preview,
             commands::control::control_apply,
             commands::control::control_undo,
+            commands::control::control_undo_all,
             commands::control::control_history,
             commands::control::control_grants_get,
             commands::control::control_grants_set,
