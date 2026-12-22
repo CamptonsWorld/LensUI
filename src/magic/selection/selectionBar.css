@@ -3,9 +3,14 @@
    included) works. Presses have weight (DESIGN.md §5.2): data-weight + data-pressed from press.ts. */
 html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) { background: transparent; margin: 0; overflow: hidden; }
 
+/* The see-through edge around the pill (EDGE in commands/selection_bar.rs). The shadow must end
+   inside it: one that doesn't is cut off straight, and the window's own box shows. Clicks go
+   through it to the app. */
 .sbar-root {
+  --sbar-edge: 14px;
+  --sbar-shadow: 0 3px 9px rgb(0 0 0 / 0.26), 0 1px 3px rgb(0 0 0 / 0.22);
   display: inline-block;
-  padding: 4px; /* room for the shadow inside the window */
+  padding: var(--sbar-edge);
   font: 500 12px/16px var(--lens-font, "Arial Rounded MT Bold", "Segoe UI Variable", system-ui, sans-serif);
   color: var(--lens-fg);
 }
@@ -49,6 +54,13 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
 .sbar-root[data-size="large"] { --sbar-key: 32px; --sbar-pad: 9px; --sbar-gap: 6px; --sbar-row: 3px; --sbar-radius: 12px; font-size: 13px; }
 .sbar-root[data-size="large"] .sbar-btn svg { width: 15px; height: 15px; }
 .sbar-root.is-embedded { padding: 0; }
+/* More opens upwards when there is no room below: the row of buttons stays put at the bottom. */
+.sbar-root.is-up { position: fixed; left: 0; bottom: 0; }
+.sbar-root.is-up .sbar { flex-direction: column-reverse; }
+.sbar-root.is-up .sbar-more { border-top: 0; border-bottom: 1px solid var(--lens-border); }
+/* The pointer is moving off: the bar steps back before it goes, and comes back with the pointer. */
+.sbar-root { transition: opacity var(--lens-dur-base) var(--lens-ease-out); }
+.sbar-root.is-far { opacity: 0.45; }
 
 .sbar {
   display: flex;
@@ -59,7 +71,7 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
   border-radius: var(--sbar-radius);
   /* The outer hairline (--sbar-rim) is the edge that still reads when the bar and the page are
      the same tone (Light held over a white page). */
-  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 0 0 1px var(--sbar-rim, transparent), 0 8px 24px rgb(0 0 0 / 0.34), 0 2px 6px rgb(0 0 0 / 0.24);
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 0 0 1px var(--sbar-rim, transparent), var(--sbar-shadow);
   overflow: hidden;
   will-change: transform, opacity;
 }
@@ -121,6 +133,13 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
 }
 .sbar-btn.has-label { padding: 0 var(--sbar-pad); }
 .sbar-label { white-space: nowrap; }
+/* It worked: a tick where the icon was (over the word when there are no icons), same width. */
+.sbar-btn.is-done { background: var(--lens-bg-hover); }
+.sbar-btn.is-done > svg, .sbar-tick > svg { animation: sbar-tick-in var(--lens-dur-pop) var(--lens-ease-open); }
+.sbar-tick { position: absolute; inset: 0; display: grid; place-items: center; }
+.sbar-tick ~ .sbar-label { visibility: hidden; }
+@keyframes sbar-tick-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+.sbar-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Words only: no icons, so the groups' hairlines do the separating. */
 .sbar-root[data-labels="text"] .sbar-btn.is-search { padding-left: calc(var(--sbar-pad) + 4px); }
 .sbar-key {
@@ -176,8 +195,8 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
 @keyframes sbar-row-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 
 :root[data-motion="reduce"] .sbar-btn[data-pressed] { transform: none; }
-:root[data-motion="reduce"] .sbar-more > .sbar-more-row, :root[data-motion="reduce"] .sbar-preview-text { animation: none; }
+:root[data-motion="reduce"] .sbar-more > .sbar-more-row, :root[data-motion="reduce"] .sbar-preview-text, :root[data-motion="reduce"] .sbar-btn svg { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="full"]) .sbar-btn[data-pressed] { transform: none; }
-  :root:not([data-motion="full"]) .sbar-more > .sbar-more-row { animation: none; }
+  :root:not([data-motion="full"]) .sbar-more > .sbar-more-row, :root:not([data-motion="full"]) .sbar-btn svg { animation: none; }
 }

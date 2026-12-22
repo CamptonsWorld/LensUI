@@ -4,7 +4,7 @@ Select text anywhere. When you let go of the mouse, a small Lens bar appears at 
 
 | | |
 |---|---|
-| Status | P1 (the bar) and P1.5 (Magic Search) built on `feature/selection-bar` (26 Nov 2026), off by default; not yet confirmed on a real PC. Smart detection ships as a local classifier with previews (part of P2); per-app editor, drag-to-reorder and P3 are still to do. See §8 |
+| Status | P1 (the bar) and P1.5 (Magic Search) built on `feature/selection-bar` (26 Nov 2026), off by default. In daily use on Campton's PC since; reworked on 22 Dec 2026 from what that showed (§9). Smart detection ships as a local classifier with previews (part of P2); per-app editor, drag-to-reorder and P3 are still to do. See §8 |
 | Builds on | The selection bubble (`src-tauri/src/clip/uia.rs`, `clip/selection_rules.rs`, `src/command/mini/BubbleSurface.tsx`, docs/COMMAND.md §d), the one action catalogue (`src/context/actions.ts`, `actions.catalog.json`, `bridge/actions.rs`), the input service (`input.rs`), Magic and LensPan (`src/magic/`) |
 | Prior art (learn only, credited) | PopClip (macOS), SnipDo (Windows), Edge's mini menu, Easydict, Raycast's selected-text commands |
 
@@ -18,10 +18,10 @@ Select text anywhere. When you let go of the mouse, a small Lens bar appears at 
                                                              ╰──────────────────────────────────────────────────────╯
 ```
 
-- **Shape.** One matte pill (Obsidian, hairline border, no blur) sitting 8 px below the end of the selection, or above it when there's no room. Icons are always shown; labels are optional. An action with its own global hotkey shows it as a small mono hint.
+- **Shape.** One matte pill (hairline border, no blur, in the tones of §1.1), 8 px below the last selected line, centred on where you let go and kept over that line. It goes above the first line after selecting upwards over several lines, or when there's no room below. If that line is more than 140 px from the pointer, the bar sits by the pointer. Words are on the buttons by default (§1.1). An action with its own global hotkey shows it as a small mono hint.
 - **Groups.** Clipboard (Cut, Copy, Paste) | Magic Search | your actions | ⋯ More. More pans into the full Magic action list, the same LensPan used by the right-click "Lens ›" item.
 - **Inline preview line.** For content Lens recognises it shows a one-line local result (≈ conversion, = maths, colour swatch, short definition) with no click needed. It is computed locally only.
-- **Motion.** It fades and rises 4 px in 140 ms, and leaves the same way. With reduced motion it just appears.
+- **Motion.** It fades in and rises 4 px (the pop token, 260 ms), and fades out on the exit token (150 ms). It dims while the pointer moves off and comes back with it. After Copy or a save, the button shows a tick for 650 ms, then the bar goes. With reduced motion it just appears and goes.
 
 ### 1.1 The look since 9 Dec 2026 (Campton)
 
@@ -47,11 +47,13 @@ Campton's ask, after seeing another assistant's pill ("Translate · Explain · A
 **Appears** only after a real selection ends, which the existing bubble gesture already detects:
 - a drag of at least 6 px held at least 80 ms, or
 - a double or triple click,
-- then UI Automation (`TextPattern.GetSelection`) confirms non-empty text.
+- then UI Automation (`TextPattern.GetSelection`) confirms non-empty text, and that this gesture selected it: the press has to start on or beside the text (`clip::bar::made_by`). After a double click it waits up to 300 ms for a third.
 
-The read runs on a worker with a 150 ms timeout, so the bar shows about 120–200 ms after release. The delay is a setting (0–600 ms).
+The read runs on a worker with a 150 ms timeout, so the bar shows about 120–200 ms after release (about 300 ms or more after a double click, which waits for a third). The delay is a setting (0–600 ms).
 
 **Doesn't appear** when:
+- you have already gone on (a key, a click, a scroll, another window, or the pointer moved past the hide distance) by the time the bar is ready;
+- the text was selected earlier and something else was dragged or double-clicked;
 - a modifier is held;
 - Magic Mouse's hold or grab took the gesture;
 - the selection is in a password field, a Lens window, an elevated or protected app, or an app on the clipboard exclusion list;
@@ -60,8 +62,8 @@ The read runs on a worker with a 150 ms timeout, so the bar shows about 120–20
 
 **Goes away** on:
 - any key that isn't one of its hotkeys (the key still reaches the app);
-- a click elsewhere, or scrolling;
-- moving the pointer more than about 120 px away;
+- a click elsewhere, or scrolling (over More it scrolls the list);
+- moving the pointer more than about 120 px (the hide distance) from both the bar and the selected text, counting the place you let go;
 - the app losing focus;
 - the auto-hide timer (default 4 s; can be turned off);
 - Esc.
@@ -214,6 +216,29 @@ Settings go through the one settings writer and are covered by the control catal
 
 **9 Dec 2026, it never appeared on web pages.** On Campton's PC the log showed the bar had never once been offered: every read ended in "the focused element has no TextPattern" or "the selection was empty". Web pages (Chrome, Edge, Lens Browser tabs, Electron apps) keep focus on whatever was clicked last, often a group, while the TextPattern that knows the selection is on the document above it. The read now also asks the elements above the focused one and the one under the pointer, inside the same program only (`clip/uia.rs`, `patterns_above`, `patterns_at`); the policy is still checked before any text is read. **Check on a real PC:** select text on a page in Lens Browser, Chrome and Edge and confirm the log says "offering"; and that the read still fits its 150 ms (+250 ms once) budget.
 
-**Deferred:** drag-to-reorder (↑/↓ for now), a per-app action-set editor (stored and honoured; Settings shows and clears them), date/time and offline-dictionary smart kinds, currency conversion, "open a result in a split view", "compare sources", the bar's leave animation (the window hides at once), voice "search that", P3 (browsers).
+**Deferred:** drag-to-reorder (↑/↓ for now), a per-app action-set editor (stored and honoured; Settings shows and clears them), date/time and offline-dictionary smart kinds, currency conversion, "open a result in a split view", "compare sources", voice "search that", P3 (browsers).
 
 **Check on a real PC:** that clicking the bar never activates it (WebView2 inside a `WS_EX_NOACTIVATE` window); placement on mixed-DPI monitors; UIA line rectangles in Word, VS Code and Chromium apps; Copy's fallback in apps that ignore a synthetic Ctrl+C; the 120–200 ms show time.
+
+## 9. Reliable and natural (22 Dec 2026)
+
+Campton: "the select text immediate popout window is not organic and bugs constantly do robust fixing and testing and ux".
+
+**What the log on Campton's PC showed.** 105 bars offered, 1 used. 41 were closed by a key, 28 by the pointer moving off, 25 by a click, and 14 opened in exactly the place and size of the one before: old text, still selected, offered again.
+
+| What it did | Why | Now |
+|---|---|---|
+| Over a dark page the words couldn't be read | The tone set the ink, but the Dock's finish (Matte by default) painted the fill, so the bar was near-black on near-black | With a tone the bar keeps its own fill and ink (`flyoutFinish.css`); in every finish the words hold 4.5:1 or better |
+| A grey box around the bar | A 48 px shadow in a 4 px edge, cut off straight; the edge also took clicks | A 12 px shadow in a 14 px edge (`EDGE`, `--sbar-edge`), and clicks pass through the edge |
+| It came back for old text | Any drag or double click read whatever was still selected | `made_by`: the gesture has to be the one that selected it |
+| It popped up over what you did next | Nothing cancelled a read under way (up to 2.5 s the first time) | Each gesture has a token; a key, click, scroll or window change ends it, and the window checks it again before it shows |
+| It flashed on a triple click | Shown at the second click, hidden and shown at the third | It waits for the third |
+| It opened far away and left at once | Placed at the end of the last line; "away" measured from the bar only | Placed by the pointer; "away" measured from the bar and the place you let go |
+| It flashed on opening and vanished on closing | The window showed the full bar, then the fade began | The window is only shown or hidden while the page draws nothing |
+| An old close or resize hit a new bar | Neither said which bar it was for | Both carry the bar's number |
+| Wrong size on a second display at another scale | Its own placing code | The shared `place_window` |
+| More opened off the screen or moved the buttons | It only grew downwards | It opens the way there is room, and the buttons stay put |
+
+**Tests.** `clip/bar.rs` and `commands/selection_bar.rs` (rules), `src/__tests__/selectionBar.test.ts`, `tools/robust/selection-bar.mjs` (the page in Chromium: fades, bursts, late closes, More both ways, all Dock finishes; in the e2e workflow), and the E2E `selection-bar` (Notepad: typing straight after, old text, triple click).
+
+**Check on a real PC:** two displays at different scales; Chrome, Lens Browser, Word and VS Code; clicks just outside the bar; that `lens.log` no longer shows two bars in a row in one place without a new selection.

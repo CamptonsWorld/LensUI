@@ -192,7 +192,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("selectionBar.triggerTripleClick", "Open after a triple click", "Triple-clicking a line or paragraph opens the bar.", r#"{}"#),
     ("selectionBar.delayMs", "Selection bar delay", "How long after you let go of the mouse the bar appears, in milliseconds.", r#"{"minimum":0,"maximum":600}"#),
     ("selectionBar.minChars", "Minimum characters", "Shorter selections don't open the bar.", r#"{"minimum":1,"maximum":50}"#),
-    ("selectionBar.placement", "Bar placement", "Below the selection, above it, or at the pointer.", r#"{"enum":["below","above","pointer"]}"#),
+    ("selectionBar.placement", "Bar placement", "By the text (below: under it, or over it after selecting upwards), above the text (above), or at the pointer (pointer).", r#"{"enum":["below","above","pointer"]}"#),
     ("selectionBar.autoHideMs", "Auto-hide", "The bar hides on its own after this many milliseconds (0 = never).", r#"{"minimum":0,"maximum":30000}"#),
     ("selectionBar.hideDistancePx", "Hide distance", "The bar hides when the pointer moves this many pixels away.", r#"{"minimum":40,"maximum":600}"#),
     ("selectionBar.smart", "Smart actions", "Recognises links, e-mail addresses, sums, units, colours, paths and code, and shows a one-line preview. Local only.", r#"{}"#),

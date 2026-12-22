@@ -1603,7 +1603,7 @@ pub struct SelectionBarConfig {
     pub delay_ms: u32,
     /// Shortest selection that opens the bar.
     pub min_chars: u32,
-    /// "below" (flips above at the edge), "above", "pointer".
+    /// "below" (where you let go: under the text, or over it after selecting upwards), "above", "pointer".
     pub placement: String,
     /// Hides on its own after this long (0 = never). 1.5–30 s.
     pub auto_hide_ms: u32,

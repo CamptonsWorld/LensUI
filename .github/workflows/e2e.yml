@@ -170,6 +170,10 @@ jobs:
         if: always()
         run: node tools/robust/flyout-close.mjs
 
+      - name: Selection bar opens and closes without a flash, readable in every finish
+        if: always()
+        run: node tools/robust/selection-bar.mjs
+
       - name: Desktop tab survives open / Condense / close cycles and drags
         if: always()
         run: node tools/robust/desktop-tab.mjs

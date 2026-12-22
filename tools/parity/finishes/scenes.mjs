@@ -9,6 +9,8 @@ const ts = readFileSync(join(here, "../../../src/dock/finishes.ts"), "utf8");
 const block = ts.slice(ts.indexOf("export const DOCK_FINISHES"), ts.indexOf("] as const;"));
 /** Every Dock finish id, in picker order (read from src/dock/finishes.ts). */
 export const DOCK_FINISH_IDS = [...block.matchAll(/\{ id: "([a-z-]+)"/g)].map((m) => m[1]);
+/** Each finish's ink: "dark" or "light" for a material that keeps its colour, "theme" for the rest. */
+export const FINISH_INK = Object.fromEntries([...block.matchAll(/\{ id: "([a-z-]+)".*? ink: "(\w+)"/g)].map((m) => [m[1], m[2]]));
 
 export const SCENES = [
   { id: "dock-menu", surface: "dock", size: [1366, 640], root: ".dock-ctx-menu", act: (p) => p.locator(".dock-item >> nth=3").click({ button: "right", force: true }) },
