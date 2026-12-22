@@ -18,5 +18,5 @@
   background: var(--lens-fg, #fafafa);
   pointer-events: none;
 }
-.lob-pause::before, .lob-pause::after { content: ""; width: 1.5px; height: 5px; border-radius: 1px; background: var(--lens-bg, #09090b); }
+.lob-pause::before, .lob-pause::after { content: ""; width: 1.5px; height: 5px; border-radius: 1px; background: var(--lens-bg-base, #09090b); }
 @media (forced-colors: active) { .lob-pause { outline: 1px solid CanvasText; } }
