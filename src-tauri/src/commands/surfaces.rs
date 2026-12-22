@@ -121,6 +121,9 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
         disable_dwm_transitions(&win);
         let _ = win.unminimize();
         if focus {
+            if label == "approval" {
+                crate::app::notices::remember_keyboard(&win);
+            }
             let _ = win.show();
             let _ = win.set_focus();
         } else {
@@ -228,6 +231,10 @@ pub(crate) fn glide_hide_surface(app: &AppHandle, label: &str) {
         // Not visible, or already closing: one exit is enough.
         return;
     };
+    if label == "approval" {
+        // Before the exit, not after it: what is typed next goes to the app it was meant for.
+        crate::app::notices::return_keyboard(app);
+    }
     // The page plays its exit and answers with surface_exit_done_cmd; the window is hidden then,
     // on a finished, see-through frame. The timer below only covers a page that never answers.
     let _ = app.emit(
@@ -275,7 +282,7 @@ pub(crate) fn hide_window_really(w: &tauri::WebviewWindow) {
 
 /// Surfaces whose page plays the shared glide and reports when its exit is done.
 pub(crate) fn has_glide_page(label: &str) -> bool {
-    matches!(label, "settings" | "quicksettings" | "palette" | "widgets" | "launcher" | "overview")
+    matches!(label, "settings" | "quicksettings" | "palette" | "widgets" | "launcher" | "overview" | "approval")
 }
 
 /// How long to wait for a closing surface before hiding it anyway. A glide page normally answers
@@ -1274,7 +1281,7 @@ mod glide_tests {
 
     #[test]
     fn glide_pages_get_time_to_finish_their_exit() {
-        for label in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview"] {
+        for label in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview", "approval"] {
             assert!(has_glide_page(label));
             assert!(exit_fallback_ms(label) >= 300, "{label} must outlast a slow exit");
         }

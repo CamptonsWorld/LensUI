@@ -27,7 +27,8 @@ Status: wave 1 built (this PR), for 0.7.6. Not yet tried on a real PC.
 - **Smooth.** Cards slide in and out, and the rest glide to their new place (DESIGN.md §5).
 - **Pointing at a toast keeps them all**, with a moment more after you leave. Four show at most.
 - **One press approves**, payments and permanent deletes included.
-- **Your keyboard stays where it was.** The approval hotkey opens the card with the keyboard.
+- **Your keyboard stays where it was.** The approval hotkey opens the card with the keyboard,
+  and answering hands it straight back to the app you were in, before the card has slid away.
 
 ## Keeping one press safe
 

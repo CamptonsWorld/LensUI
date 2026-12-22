@@ -10,7 +10,7 @@
 use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 const TOASTS: &str = "notifications";
 const APPROVAL: &str = "approval";
@@ -95,6 +95,42 @@ pub(crate) fn place_approval(app: &AppHandle) {
     }
 }
 
+/// The last window in front that wasn't the approval card, while the card is up (0: none).
+static KEYBOARD_FROM: AtomicIsize = AtomicIsize::new(0);
+
+/// Notes whose keyboard it is, unless the card has it.
+pub(crate) fn remember_keyboard(card: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        // SAFETY: a plain read of the foreground window.
+        let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
+        if card.fast_hwnd().is_ok_and(|h| h.0 as isize != front) {
+            KEYBOARD_FROM.store(front, Ordering::Release);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = card;
+}
+
+/// The card was answered: if it still has the keyboard, the window that had it gets it back.
+pub(crate) fn return_keyboard(app: &AppHandle) {
+    let from = KEYBOARD_FROM.swap(0, Ordering::AcqRel);
+    #[cfg(windows)]
+    if let Some(card) = app.get_webview_window(APPROVAL).and_then(|w| w.fast_hwnd().ok()) {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible, SetForegroundWindow};
+        let back = HWND(from as *mut _);
+        // SAFETY: Windows checks the handle; one that is gone is reported as not visible.
+        unsafe {
+            if from != 0 && GetForegroundWindow().0 as isize == card.0 as isize && IsWindowVisible(back).as_bool() && !IsIconic(back).as_bool() {
+                let _ = SetForegroundWindow(back);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (app, from);
+}
+
 /// Shows the toast window without taking the focus. Goes through the shared state machine, so a
 /// toast that arrives while the last one is closing keeps the window.
 pub(crate) fn show_toasts(app: &AppHandle) {
@@ -151,6 +187,9 @@ pub(crate) fn watch(app: &AppHandle) {
                     continue;
                 }
                 up = true;
+                if label == APPROVAL {
+                    remember_keyboard(&win); // a click on the card takes the keyboard too
+                }
                 let (Some(at), Ok(origin)) = (cursor(), win.fast_outer_position()) else { continue };
                 let scale = win.fast_scale_factor().unwrap_or(1.0);
                 let on = on_cards(at, (origin.x, origin.y), scale, area(label));

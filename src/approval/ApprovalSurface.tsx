@@ -8,7 +8,8 @@ import type { ApprovalRequest } from "./model";
 import "./ApprovalCard.css";
 import { useLensState } from "../hooks/useLensState";
 import { hideSurface, quiet } from "../failsafe/calls";
-import { PresenceList, duration } from "../ui/motion";
+import { PresenceList } from "../ui/motion";
+import { useSurfaceExitAck } from "../ui/motion/useSurfaceTransition";
 import { useNoticeArea } from "../surfaces/noticeWindow";
 
 /** True from the moment the window is on screen until it closes, so the card slides in where it can be seen. */
@@ -70,6 +71,7 @@ export const ApprovalSurface: React.FC = () => {
   const first = requests[requests.length - 1];
   const up = useOnScreen(requests.length > 0);
   const hasKeys = useHasKeys();
+  useSurfaceExitAck("approval"); // the window goes once the last card has slid out
 
   const drew = useRef(false);
   useEffect(() => {
@@ -78,9 +80,9 @@ export const ApprovalSurface: React.FC = () => {
       return;
     }
     if (!up) return;
-    // The last card glides out first, then the window goes. Opened with nothing to show, it waits
-    // for the list to load before it gives up.
-    const t = window.setTimeout(() => void hideSurface("approval"), drew.current ? duration("close") + 40 : 1500);
+    // Closing at once hands the keyboard back while the last card slides out. Opened with nothing
+    // to show, it waits for the list to load before it gives up.
+    const t = window.setTimeout(() => void hideSurface("approval"), drew.current ? 0 : 1500);
     drew.current = false;
     return () => window.clearTimeout(t);
   }, [requests.length, up]);
