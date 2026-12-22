@@ -7,6 +7,21 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Restart Lens from the tray icon.** Right-click the Lens icon by the clock and choose Restart
+  Lens. It works even when the Dock and Top Bar are gone: Lens puts Windows back, then starts fresh.
+
+### Fixed
+- **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
+  pages down, every Lens window steps out of the way at once and comes back when its page does,
+  including the Docks on your other screens, which used to sit there showing an error page.
+- **Lens recovers from a frozen engine by itself.** If the engine behind Lens's pages freezes
+  instead of crashing, Lens ends it and loads every page fresh, instead of reloading into it for
+  hours. If the Dock and Top Bar still don't come back, Lens restarts itself after a couple of
+  minutes, at most once in half an hour.
+- **Lens waits for memory after a crash.** With under 1 GB left, it waits up to 3 minutes before
+  opening again, instead of crashing again at once.
+
 ## [0.7.5] - 2026-12-22
 
 Lens recovers from crashes, a full disk and low memory, five looks redraw a whole desktop era, and

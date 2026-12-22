@@ -979,9 +979,9 @@ fn give_up() {
     crate::tester::log("error", "loadguard", "gave up; native taskbar restored");
     let message = "Lens could not load its dock or top bar, so it hid them and brought back the \
 Windows taskbar.\n\nLens keeps trying in the background and puts them back by itself once they load. \
-If they still don't load in a couple of minutes, Lens restarts itself. To restart it now, right-click \
-the Lens icon by the clock and choose Restart Lens. If this keeps happening, run Fix-My-Desktop.bat in \
-the Lens folder.";
+If they still don't load in a couple of minutes, Lens may restart itself. To restart Lens now, \
+right-click its icon by the clock and choose Restart Lens. If this keeps happening, run \
+Fix-My-Desktop.bat in the Lens folder.";
     thread::spawn(move || notify(message));
 }
 

@@ -67,6 +67,23 @@ checks in a row, the page is reloaded with the same backoff as a page that never
 message explains. The thresholds are long on purpose: a browser slows a hidden page's timers to
 one a minute, and a check that itself ran late (the PC slept) judges nothing.
 
+**When the renderer every page shares dies or hangs** (`app/renderer.rs`, CAMPTOP 2026-12-18 and
+12-22). Lens's pages share one renderer (`app/page_share.rs`), so a memory spike takes every page
+at once. Only the Dock, Top Bar and desktop tab used to be hidden while they reloaded; the Docks on
+the other screens, windows as tall as most of their screen, kept WebView2's error page or a frozen
+frame. And a renderer that hangs instead of exiting can't be reloaded into: on 12-18 the three
+pages stayed dead for almost seven hours while the guard reloaded them into the same stuck process.
+
+| What fails | What Lens does |
+|---|---|
+| Any page's renderer exits or hangs | Its window is cloaked at once (a call to the compositor, no message to the window) and takes no clicks. It comes back when its page says it is ready again. A Dock menu that was open when the page died is closed. |
+| The shared renderer hangs | Lens asks one of the always-on pages for an answer once the main thread is free. Unless it answers, Lens ends that renderer (only the renderers WebView2 lists for Lens's own pages, each checked to be `msedgewebview2.exe`; never the browser process, never Lens Browser's tabs), and every page loads in a fresh one. A minute apart at least, three times in 30 minutes at most. |
+| A page keeps crashing (3 times in 5 minutes) | It stays out of the way and is tried once more 5 minutes later. |
+| The Dock, Top Bar or desktop tab still don't come back after the guard gave up | After two more quiet tries (about two minutes) Lens starts a fresh Lens (§14), at most once in 30 minutes (`pages-restart` in the guardian folder), never while an update is being built, never with under 1 GB of memory left, and only when the guardian or Lens Live will start it again. |
+
+The tray icon has **Restart Lens**: a native menu, so it works when every page is down. With the
+guardian (or Lens Live) watching it quits and a fresh Lens starts; without, it is the update swap.
+
 ## 2. Window state machine
 
 `app/surface_state.rs` owns show and hide for every surface window:
@@ -528,7 +545,9 @@ Lens Live own it); not while another Lens runs; and at most twice in 10 minutes
 (`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`, written whole through a temporary file), so a
 Lens that crashes at once stays closed. If that count can't be read or saved, the guardian does not
 start Lens: an unknown count is treated as a full one. The started Lens has
-`LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
+`LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened. With under 1 GB of memory
+left the guardian waits first (up to 3 minutes): a Lens started into a PC with none left aborted
+eight seconds in on 2026-12-22 (`memory allocation of 45042732 bytes failed`).
 
 **When the desktop compositor or WebView2 restarts** (`src-tauri/src/app/fresh_start.rs`).
 2026-12-16 the PC ran out of memory and dwm.exe crashed twice (`0xC00001AD`). Windows started a new
