@@ -9397,7 +9397,7 @@
    "id": "doc.agent-safety.1",
    "kind": "doc",
    "title": "Agent safety (W8-O): Rules the pipeline applies",
-   "text": "In order; any block wins over any ask. 1. Never: - signing in; - typing into password, card, one-time-code, PIN, IBAN, seed or API-key fields; - payments, unless the task switched payments to \"Ask first\" and the user asked for this step (then it asks with hold-to-confirm); - local-only data leaving the PC; - your data going into a link when the step came from untrusted text. 2. Injection: when a step was planned from untrusted text (a page, file, OCR, tool output), any write action is blocked if that text hid instructions, and asks if it gave orders in plain sight. Data exfiltration requested by content is always blocked. 3. Domains: - high or critical risk blocks typing, submitting, sending, downloading and paying, and asks for clicks and navigation; - critical risk (homograph, javascript: ) also blocks clicks; - medium risk asks for writes. Relaxed doesn't ask on navigation; Strict ask",
+   "text": "In order; any block wins over any ask. 1. Never: - signing in; - typing into password, card, one-time-code, PIN, IBAN, seed or API-key fields; - payments, unless the task switched payments to \"Ask first\" and the user asked for this step (then it asks, every time); - local-only data leaving the PC; - your data going into a link when the step came from untrusted text. 2. Injection: when a step was planned from untrusted text (a page, file, OCR, tool output), any write action is blocked if that text hid instructions, and asks if it gave orders in plain sight. Data exfiltration requested by content is always blocked. 3. Domains: - high or critical risk blocks typing, submitting, sending, downloading and paying, and asks for clicks and navigation; - critical risk (homograph, javascript: ) also blocks clicks; - medium risk asks for writes. Relaxed doesn't ask on navigation; Strict asks for eve",
    "path": [
     "Docs",
     "Agent safety (W8-O)",
@@ -9482,7 +9482,7 @@
    "id": "doc.agent-safety.7",
    "kind": "doc",
    "title": "Agent safety (W8-O): Claude control (feature/claude-control)",
-   "text": "1. Run the pipeline in control::lens::gate before the grant decision: 2. MCP tool and resource text is untrusted. Scan it with agentsafe scan(nodes, \"tool:<client \") before it reaches the internal model. 3. Approval card. In src/approval/ApprovalCard.tsx , under the one-line question: Use hold-to-confirm whenever holdToConfirm is true.",
+   "text": "1. Run the pipeline in control::lens::gate before the grant decision: 2. MCP tool and resource text is untrusted. Scan it with agentsafe scan(nodes, \"tool:<client \") before it reaches the internal model. 3. Approval card. In src/approval/ApprovalCard.tsx , under the one-line question: When holdToConfirm is true the card needs its own button pressed (except sends and deletes that can be undone): Enter elsewhere on the card does nothing. Nothing is held down; the field keeps its old name.",
    "path": [
     "Docs",
     "Agent safety (W8-O)",
@@ -11036,7 +11036,7 @@
    "id": "doc.claude-control.17",
    "kind": "doc",
    "title": "Lens Control: Claude control over every desktop detail: 5. Voice HUD (feature/voice)",
-   "text": "Use <ApprovalCard compact holdPref=\"never\" … and map a spoken \"yes / confirm\" to onApprove and \"no / cancel\" to onDeny . Confirm-risk items still need a spoken confirmation; never auto-approve.",
+   "text": "Use <ApprovalCard compact … and map a spoken \"yes / confirm\" to onApprove and \"no / cancel\" to onDeny . Confirm-risk items still need a spoken confirmation; never auto-approve.",
    "path": [
     "Docs",
     "Lens Control: Claude control over every desktop detail",
@@ -13637,7 +13637,7 @@
    "id": "doc.lens-browser.23",
    "kind": "doc",
    "title": "Lens Browser: Approval cards",
-   "text": "src/browser/approvalShape.ts builds a card model in the same shape as the shared approval model on feature/claude-control ( ApprovalRequest / ApprovalPreview , origin browser , kind element ), with four layouts: click/booking (element replica, details, \"I'll click this · captured 3s ago\"), delete (counts, \"Review all N\", Bin = undo, no hold), payment (amount in mono, card shown as last four only, warnings, always hold), send (TO recipient and the exact words, \"Don't send\"). When both branches merge, import the types from src/approval/model and delete the local copies. Payments are blocked by default. In Settings › AI › Tasks on pages, Pay or buy can be switched to \"Ask first\" by holding \"Hold to allow\"; the agent then stops at the payment card and needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or without that switch, and sign-ins stay blocked.",
+   "text": "src/browser/approvalShape.ts builds a card model in the same shape as the shared approval model on feature/claude-control ( ApprovalRequest / ApprovalPreview , origin browser , kind element ), with four layouts: click/booking (element replica, details, \"I'll click this · captured 3s ago\"), delete (counts, \"Review all N\", Bin = undo), payment (amount in mono, card shown as last four only, warnings, always its own button), send (TO recipient and the exact words, \"Don't send\"). When both branches merge, import the types from src/approval/model and delete the local copies. Payments are blocked by default. In Settings › AI › Tasks on pages, Pay or buy can be switched to \"Ask first\" by holding \"Hold to allow\"; the agent then stops at the payment card and waits for you to press Pay. Card numbers are never typed (field checks plus a Luhn check), with or without that switch, and sign-ins stay blo",
    "path": [
     "Docs",
     "Lens Browser",

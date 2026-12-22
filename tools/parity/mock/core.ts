@@ -249,7 +249,7 @@ const handlers: Record<string, (a: any) => any> = {
   claude_code_command: () => "claude mcp add lens -- \"C:\\Program Files\\Lens UI\\lens-ui.exe\" --mcp-stdio",
   transcribe_status: () => [],
   get_mcp_status_cmd: () => ({ running: false, port: 0, connections: 0, command: "C:\\Program Files\\Lens UI\\lens-ui.exe", args: ["--mcp-stdio"], claudeDesktopSnippet: "{}", endpointFile: "" }),
-  list_mcp_actions_cmd: () => [],
+  list_mcp_actions_cmd: () => W.__lensApprovals ?? [],
   get_mcp_audit_cmd: () => [],
   list_top_processes_cmd: () => [
     { pid: 4120, name: "chrome.exe", cpuUsage: 6.4, memoryMb: 812 },

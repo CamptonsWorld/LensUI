@@ -7,6 +7,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Approve with one press.** "Needs your OK" no longer asks you to hold a button, payments included.
+  A press in the card's first moment is ignored, so a card that appears under your pointer can't be
+  approved by accident.
+- **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
+  on and leaves your keyboard where it was.
+
+### Fixed
+- Notifications no longer show a faint box behind them, and the empty space around them lets your
+  clicks through.
+- Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps
+  them all on screen.
+
 ## [0.7.5] - 2026-12-22
 
 Lens recovers from crashes, a full disk and low memory, five looks redraw a whole desktop era, and

@@ -2,7 +2,7 @@
 // shared-card mapping for requests raised inside Lens, the safety-flag banner logic, the Lens
 // Apps card and the hook status line.
 import { describe, expect, test } from "bun:test";
-import { fromPendingAction, isLocalKind, needsHold, requestForProposal, type ApprovalPreview } from "../approval/model";
+import { fromPendingAction, isLocalKind, needsButton, requestForProposal, type ApprovalPreview } from "../approval/model";
 import { acceptFlag, flagTitle, mergeFlags, type SafetyFlag } from "../agentsafe/SafetyFlags";
 import { appApprovalPreview, approvalReference, approvalText } from "../apps/approval";
 import { requestForEntry } from "../bridge/BridgeInbox";
@@ -30,7 +30,7 @@ describe("PendingAction → the shared approval card", () => {
     expect(r.source).toBe("Lens");
     expect(r.preview.question).toBe("Set volume to 100%?");
     expect(r.preview.safetyReasons?.[0].code).toBe("origin.untrusted");
-    expect(needsHold(r.preview)).toBe(false);
+    expect(needsButton(r.preview)).toBe(false);
   });
 
   test("an MCP request is unchanged: its Lens Control preview or the fallback card", () => {
@@ -42,7 +42,7 @@ describe("PendingAction → the shared approval card", () => {
     expect(bare.origin).toBe("mcp");
     expect(bare.preview.question).toBe("tidy my desktop?");
     expect(bare.preview.risk).toBe("confirm");
-    expect(needsHold(bare.preview)).toBe(true);
+    expect(needsButton(bare.preview)).toBe(true);
   });
 
   test("bridge and Lens Apps requests map to their own origins", () => {
@@ -87,7 +87,7 @@ describe("PendingAction → the shared approval card", () => {
     expect(r.preview.verb).toBe("Send");
     expect(r.preview.denyLabel).toBe("Decline");
     expect(r.preview.details.map((d) => d.value)).toContain("example.com");
-    expect(needsHold(r.preview)).toBe(false);
+    expect(needsButton(r.preview)).toBe(false);
   });
 
   test("Lens Apps confirmations become a card; an unsigned installer needs a hold", () => {
@@ -98,12 +98,12 @@ describe("PendingAction → the shared approval card", () => {
     expect(get.question).toBe("Get Notepad++?");
     expect(get.details[0]).toEqual({ label: "Source", value: "winget · Notepad++.Notepad++" });
     expect(get.risk).toBe("low");
-    expect(needsHold(get)).toBe(false);
+    expect(needsButton(get)).toBe(false);
     const gh = { id: "x", name: "Tool", license: "MIT", install: { method: "githubRelease", repo: "a/b" } } as never;
     const unsigned = appApprovalPreview(gh, "run", { fileName: "setup.exe", checksum: "none", signatureStatus: "NotSigned", publisher: null } as never);
     expect(unsigned.question).toBe("Run the installer for Tool?");
     expect(unsigned.risk).toBe("confirm");
-    expect(needsHold(unsigned)).toBe(true);
+    expect(needsButton(unsigned)).toBe(true);
     const signed = appApprovalPreview(gh, "run", { fileName: "setup.exe", checksum: "verified", signatureStatus: "Valid", publisher: "Acme" } as never);
     expect(signed.risk).toBe("low");
     expect(signed.details.find((d) => d.label === "Signature")?.value).toBe("signed · Acme");

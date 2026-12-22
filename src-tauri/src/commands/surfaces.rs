@@ -111,6 +111,7 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
     match label {
         "settings" => {}
         "widgets" => place_widgets_on_invoker(app),
+        "approval" => crate::app::notices::place_approval(app),
         _ => crate::app::invoker::carry_to_invoker(app, label),
     }
     // Lens's app windows (Lens Apps, Cleaner, Studio, Arcade) open clear of the Top Bar and Dock.
@@ -147,6 +148,9 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
     );
     surface_state::mark_shown(label, generation);
     note_shown(label);
+    if label == "approval" {
+        crate::app::notices::watch(app);
+    }
 }
 
 /// The Widget drawer has a fixed spot on its display: it is placed there on the invoking display.

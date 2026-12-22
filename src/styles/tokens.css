@@ -81,6 +81,12 @@
     inset 0 1px 0 rgb(var(--lens-ink) / 0.08),
     0 26px 68px rgb(0 0 0 / 0.82),
     0 6px 18px rgb(0 0 0 / 0.55);
+  /* Notifications float in a see-through window: this shadow ends inside the 18 px the window
+     leaves around a card. A wider one is cut off straight, and the window's edge shows. */
+  --lens-shadow-notice:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.08),
+    0 4px 12px rgb(0 0 0 / 0.34),
+    0 1px 3px rgb(0 0 0 / 0.3);
 
   --dock-icon-size: 40px;
   --dock-hover-scale: 1.2;
@@ -131,6 +137,10 @@
     inset 0 1px 0 rgb(255 255 255 / 0.7),
     0 20px 52px rgb(0 0 0 / 0.2),
     0 5px 14px rgb(0 0 0 / 0.1);
+  --lens-shadow-notice:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 4px 12px rgb(0 0 0 / 0.14),
+    0 1px 3px rgb(0 0 0 / 0.1);
 }
 
 /* ---------- Accessibility tokens ---------- */

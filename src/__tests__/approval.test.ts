@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
+  ARM_MS,
   agoLabel,
+  armed,
   cardReducer,
   fallbackPreview,
   canApproveSimilar,
@@ -13,7 +17,7 @@ import {
   initialCard,
   lookDiff,
   lookTokens,
-  needsHold,
+  needsButton,
   orderTaskList,
   pendingLabel,
   reversibilityLine,
@@ -34,30 +38,17 @@ const base: ApprovalPreview = {
 };
 
 describe("card state machine", () => {
-  test("hold → approve → done", () => {
-    let s = initialCard();
-    s = cardReducer(s, { type: "hold-start" });
-    expect(s.phase).toBe("holding");
-    s = cardReducer(s, { type: "hold-progress", p: 0.5 });
-    expect(s.progress).toBe(0.5);
-    s = cardReducer(s, { type: "hold-progress", p: 7 });
-    expect(s.progress).toBe(1);
-    s = cardReducer(s, { type: "approve" });
+  test("approve → working → done", () => {
+    let s = cardReducer(initialCard(), { type: "approve" });
     expect(s.phase).toBe("working");
     s = cardReducer(s, { type: "result", ok: true });
     expect(s.phase).toBe("done");
-  });
-  test("releasing early cancels the hold", () => {
-    let s = cardReducer(initialCard(), { type: "hold-start" });
-    s = cardReducer(s, { type: "hold-progress", p: 0.4 });
-    s = cardReducer(s, { type: "hold-cancel" });
-    expect(s).toMatchObject({ phase: "pending", progress: 0 });
   });
   test("deny, failure and closed cards ignore further input", () => {
     const denied = cardReducer(initialCard(), { type: "deny" });
     expect(denied.phase).toBe("denied");
     expect(cardReducer(denied, { type: "approve" }).phase).toBe("denied");
-    expect(cardReducer(denied, { type: "hold-start" }).phase).toBe("denied");
+    expect(cardReducer(denied, { type: "approve" }).phase).toBe("denied");
     const working = cardReducer(initialCard(), { type: "approve" });
     const failed = cardReducer(working, { type: "result", ok: false, message: "nope" });
     expect(failed).toMatchObject({ phase: "failed", message: "nope" });
@@ -70,17 +61,21 @@ describe("card state machine", () => {
   });
 });
 
-describe("hold to confirm", () => {
-  test("risky or irreversible items hold by default", () => {
-    expect(needsHold(base)).toBe(false);
-    expect(needsHold({ ...base, risk: "confirm" })).toBe(true);
-    expect(needsHold({ ...base, reversible: false })).toBe(true);
-    expect(needsHold({ ...base, holdToConfirm: true })).toBe(true);
+describe("one press answers a card", () => {
+  test("risky or irreversible steps need the button itself, not Enter anywhere on the card", () => {
+    expect(needsButton(base)).toBe(false);
+    expect(needsButton({ ...base, risk: "confirm" })).toBe(true);
+    expect(needsButton({ ...base, reversible: false })).toBe(true);
+    expect(needsButton({ ...base, holdToConfirm: true })).toBe(true);
+    expect(needsButton({ ...base, risk: "blocked" })).toBe(false);
   });
-  test("preference overrides, blocked never holds", () => {
-    expect(needsHold(base, "always")).toBe(true);
-    expect(needsHold({ ...base, risk: "confirm" }, "never")).toBe(false);
-    expect(needsHold({ ...base, risk: "blocked" }, "always")).toBe(false);
+  test("nothing on the card is held any more", () => {
+    const card = readFileSync(join(import.meta.dir, "..", "approval", "ApprovalCard.tsx"), "utf8");
+    expect(card).not.toMatch(/Hold to|HoldButton|onPointerDown/);
+  });
+  test("a double click never answers the next card", () => {
+    expect(armed(1000, 1150)).toBe(false);
+    expect(armed(1000, 1000 + ARM_MS)).toBe(true);
   });
 });
 
@@ -122,7 +117,7 @@ describe("requests and previews", () => {
     const r = fromPendingAction({ id: "lens-1", tool: "run_action", text: "mute chrome.", client: "Claude Desktop", createdMs: 5 });
     expect(r.preview.question).toBe("mute chrome?");
     expect(r.preview.risk).toBe("confirm");
-    expect(needsHold(r.preview)).toBe(true);
+    expect(needsButton(r.preview)).toBe(true);
     expect(r.source).toBe("Claude Desktop");
     expect(fallbackPreview("", "").question).toBe("Do this?");
   });
@@ -163,12 +158,11 @@ describe("typed variants", () => {
     expect(denyLabel(send)).toBe("Don't send");
     expect(denyLabel(pay)).toBe("Deny");
   });
-  test("payments always hold; messages and bin deletes are one press", () => {
-    expect(needsHold(pay)).toBe(true);
-    expect(needsHold(pay, "never")).toBe(true);
-    expect(needsHold(send)).toBe(false);
-    expect(needsHold(del)).toBe(false);
-    expect(needsHold(del, "always")).toBe(true);
+  test("money and deletes for good need the button; messages and bin deletes take Enter too", () => {
+    expect(needsButton(pay)).toBe(true);
+    expect(needsButton(send)).toBe(false);
+    expect(needsButton(del)).toBe(false);
+    expect(needsButton({ ...del, reversible: false })).toBe(true);
   });
   test("status dot", () => {
     expect(toneOf(pay)).toBe("danger");

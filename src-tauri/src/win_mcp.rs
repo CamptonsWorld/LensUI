@@ -1910,24 +1910,23 @@ pub mod lens_host {
                 return;
             }
             if action.status == "pending" {
-                // The standalone "Needs your OK" window (docs/CLAUDE_CONTROL.md), when configured.
-                // Built on first use: build it, then show it.
-                if let Some(w) = crate::app::setup::ensure_window(&self.app, "approval", |a| {
-                    if let Some(w) = a.get_webview_window("approval") {
-                        let _ = w.show();
-                    }
-                }) {
-                    let _ = w.show();
+                // "Needs your OK" slides into the corner without taking the keyboard from the app in
+                // front (docs/CLAUDE_CONTROL.md). Built on first use: build it, then show it.
+                if crate::app::setup::ensure_window(&self.app, "approval", |a| {
+                    crate::commands::surfaces::glide_show_surface(&a, "approval", false);
+                })
+                .is_some()
+                {
+                    crate::commands::surfaces::glide_show_surface(&self.app, "approval", false);
                 }
-            }
-            if action.status == "pending" {
-                crate::push_notification_cmd(
-                    self.app.clone(),
-                    "An AI app is asking Lens".into(),
-                    format!("{}. Approve or decline in Settings › Lens Magic › AI apps (MCP).", action.text.trim_end_matches('.')),
-                    Some(if action.client.is_empty() { "MCP".into() } else { action.client.clone() }),
-                    Some("agent".into()),
+                // The card is the notice. The Notification Center keeps a line; no second pop-up.
+                crate::win_notifications::record_notification(
+                    "An AI app is asking Lens",
+                    &format!("{}. Approve or deny it in Settings › Lens Magic › AI apps (MCP).", action.text.trim_end_matches('.')),
+                    if action.client.is_empty() { "MCP" } else { &action.client },
+                    "agent",
                 );
+                let _ = self.app.emit("lens://notifications-changed", ());
             }
         }
     }

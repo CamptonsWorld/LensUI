@@ -99,6 +99,7 @@ Twelve rules. When a case isn't covered below, the principle decides it. Each on
 
 - A pop-out anchored to the Top Bar (Quick settings, Search) attaches **flush at `0px`** beneath it (`border-top: none`, `border-right: none`, `border-radius: 0 0 0 var(--lens-radius)`). A pop-out off a Dock joins that Dock's pill the same way, on whichever display the Dock is (§6.2). No floating gap, no double edge, rounded only on the outer corners.
 - Every pop-out has the same small × (top-right) and closes on `Escape` and on a click outside.
+- Nothing a see-through window draws may reach its edge: leave room for the shadow, turn off the frame Windows adds (`"shadow": false`), and let clicks through where nothing is drawn (`app/notices.rs`, Campton 2026-12-22).
 - Pop-outs exclude each other: opening Search closes Quick settings, and the other way round.
 - Window roundness `0–20px` (`8px` default, matching Windows 11); window opacity `40–100 %`. Hit targets at least `32px`.
 

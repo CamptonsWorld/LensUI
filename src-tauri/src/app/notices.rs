@@ -1,0 +1,221 @@
+//! The two windows that put a notification on screen: the toasts (`notifications`) and "Needs your
+//! OK" (`approval`). Plan: docs/plans/notifications.md.
+//!
+//! Both are see-through windows larger than what they draw, so a card can slide, grow and make
+//! room without the window itself being resized (a resized see-through window tears for a frame).
+//! The empty part must never be felt: the page reports the box its cards fill
+//! (`notice_area_cmd`), and while a notice is up a small loop lets every click outside that box
+//! through to the app underneath. Both sit in the bottom-right corner, the toasts above the card.
+
+use crate::app::fastwin::FastWin as _;
+use crate::*;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+const TOASTS: &str = "notifications";
+const APPROVAL: &str = "approval";
+const LABELS: [&str; 2] = [TOASTS, APPROVAL];
+
+/// Window sizes in logical px. The page pads its cards by 18 px on the right and
+/// bottom (`--notice-pad`), which is also the room their shadow has.
+const TOASTS_SIZE: (f64, f64) = (398.0, 480.0);
+const APPROVAL_SIZE: (f64, f64) = (462.0, 800.0);
+/// Space between a toast and the approval card under it.
+const GAP: f64 = 10.0;
+/// How often the pointer is checked while a notice is on screen.
+const POLL: Duration = Duration::from_millis(40);
+
+/// What each page draws right now: x, y, width, height in CSS px inside its window.
+static AREAS: Mutex<BTreeMap<String, [f64; 4]>> = Mutex::new(BTreeMap::new());
+static WATCHING: AtomicBool = AtomicBool::new(false);
+
+fn area(label: &str) -> Option<[f64; 4]> {
+    AREAS.lock().unwrap_or_else(|e| e.into_inner()).get(label).copied()
+}
+
+/// Pure (tested): the window rect (x, y, w, h, physical px) in the bottom-right corner of a display.
+/// `lift` is how far above the corner the window ends; it never starts above the display's top.
+fn corner_rect(pos: (i32, i32), width: i32, bottom: i32, scale: f64, size: (f64, f64), lift: i32) -> (i32, i32, u32, u32) {
+    let w = ((size.0 * scale) as i32).min(width).max(1);
+    let end = bottom - lift;
+    let h = ((size.1 * scale) as i32).min(end - pos.1).max(1);
+    (pos.0 + width - w, end - h, w as u32, h as u32)
+}
+
+/// Pure (tested): is the pointer (physical px) on what the page draws? `None` (nothing reported):
+/// no, so an empty window never takes a click.
+fn on_cards(cursor: (i32, i32), origin: (i32, i32), scale: f64, area: Option<[f64; 4]>) -> bool {
+    let Some([x, y, w, h]) = area else { return false };
+    let (cx, cy) = ((cursor.0 - origin.0) as f64 / scale, (cursor.1 - origin.1) as f64 / scale);
+    w > 0.0 && h > 0.0 && cx >= x && cy >= y && cx < x + w && cy < y + h
+}
+
+fn bottom_of(mon: &tauri::window::Monitor) -> i32 {
+    let work = mon.work_area();
+    if crate::config::snapshot().func.hide_native_taskbar {
+        mon.position().y + mon.size().height as i32
+    } else {
+        work.position.y + work.size.height as i32
+    }
+}
+
+fn place(win: &tauri::WebviewWindow, mon: &tauri::window::Monitor, size: (f64, f64), lift: i32) {
+    let p = mon.position();
+    let (x, y, w, h) = corner_rect((p.x, p.y), mon.size().width as i32, bottom_of(mon), mon.scale_factor(), size, lift);
+    crate::app::place::place_window(win, x, y, w, h);
+}
+
+fn visible(app: &AppHandle, label: &str) -> bool {
+    app.get_webview_window(label).and_then(|w| w.fast_is_visible().ok()).unwrap_or(false)
+}
+
+/// Puts the toast window in its corner on Lens's display, above the approval card if that is there.
+pub(crate) fn place_toasts(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(TOASTS) else { return };
+    let pref = crate::config::snapshot().func.target_monitor.clone();
+    let Ok(Some(mon)) = crate::app::watcher::lens_monitor(app, &pref) else { return };
+    let card = area(APPROVAL).filter(|_| visible(app, APPROVAL)).filter(|_| {
+        crate::app::invoker::surface_monitor(app, APPROVAL, &pref).is_some_and(|m| m.position() == mon.position())
+    });
+    let lift = card.map(|[_, _, _, h]| ((h + GAP) * mon.scale_factor()) as i32).unwrap_or(0);
+    place(&win, &mon, TOASTS_SIZE, lift);
+}
+
+/// Before "Needs your OK" shows: the corner of the display the person is on. A card that is
+/// already up stays where it is.
+pub(crate) fn place_approval(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(APPROVAL) else { return };
+    if visible(app, APPROVAL) {
+        return;
+    }
+    crate::app::place::set_click_through(&win, true);
+    let pref = crate::config::snapshot().func.target_monitor.clone();
+    if let Some(mon) = crate::app::invoker::open_on_invoker(app, APPROVAL, &pref) {
+        place(&win, &mon, APPROVAL_SIZE, 0);
+    }
+}
+
+/// Shows the toast window without taking the focus. Goes through the shared state machine, so a
+/// toast that arrives while the last one is closing keeps the window.
+pub(crate) fn show_toasts(app: &AppHandle) {
+    use crate::app::surface_state::{self, Step};
+    let Some(win) = app.get_webview_window(TOASTS) else { return };
+    let Step::Show(generation) = surface_state::request_show(TOASTS) else { return };
+    if !visible(app, TOASTS) {
+        crate::app::place::set_click_through(&win, true);
+        place_toasts(app);
+    }
+    #[cfg(windows)]
+    if let Ok(raw) = win.fast_hwnd() {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        // SAFETY: a live window handle of ours; the call has no other preconditions.
+        unsafe {
+            let _ = ShowWindow(HWND(raw.0 as *mut _), SW_SHOWNOACTIVATE);
+        }
+    } else {
+        let _ = win.show();
+    }
+    #[cfg(not(windows))]
+    let _ = win.show();
+    surface_state::mark_shown(TOASTS, generation);
+    watch(app);
+}
+
+#[cfg(windows)]
+fn cursor() -> Option<(i32, i32)> {
+    let mut p = windows::Win32::Foundation::POINT::default();
+    // SAFETY: `p` is a valid out pointer for the length of the call.
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) }.ok().map(|_| (p.x, p.y))
+}
+
+#[cfg(not(windows))]
+fn cursor() -> Option<(i32, i32)> {
+    None
+}
+
+/// Lets clicks through everywhere but the cards, for as long as a notice is on screen.
+pub(crate) fn watch(app: &AppHandle) {
+    if WATCHING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        let mut was: BTreeMap<&str, bool> = BTreeMap::new();
+        loop {
+            let mut up = false;
+            for label in LABELS {
+                let Some(win) = app.get_webview_window(label) else { continue };
+                if !win.fast_is_visible().unwrap_or(false) {
+                    was.remove(label);
+                    continue;
+                }
+                up = true;
+                let (Some(at), Ok(origin)) = (cursor(), win.fast_outer_position()) else { continue };
+                let scale = win.fast_scale_factor().unwrap_or(1.0);
+                let on = on_cards(at, (origin.x, origin.y), scale, area(label));
+                crate::app::place::set_click_through(&win, !on);
+                // A page whose window stops taking the pointer may never hear it leave.
+                if was.insert(label, on) != Some(on) {
+                    let _ = app.emit_to(label, "lens://notice-pointer", on);
+                }
+            }
+            if !up {
+                WATCHING.store(false, Ordering::Release);
+                // Shown between the check above and the line before: carry on.
+                if !LABELS.iter().any(|l| visible(&app, l)) || WATCHING.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+            }
+            thread::sleep(POLL);
+        }
+    });
+}
+
+/// The page's cards changed place or size (`None`: nothing is drawn).
+#[tauri::command]
+pub(crate) fn notice_area_cmd(app: AppHandle, label: String, area: Option<[f64; 4]>) {
+    if !LABELS.contains(&label.as_str()) {
+        return;
+    }
+    {
+        let mut all = AREAS.lock().unwrap_or_else(|e| e.into_inner());
+        match area {
+            Some(a) if a.iter().all(|v| v.is_finite()) => all.insert(label.clone(), a),
+            _ => all.remove(&label),
+        };
+    }
+    // The toasts sit above the approval card: they follow its height.
+    if label == APPROVAL && visible(&app, TOASTS) {
+        place_toasts(&app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sits_in_the_corner_of_its_display() {
+        assert_eq!(corner_rect((0, 0), 1920, 1080, 1.0, TOASTS_SIZE, 0), (1522, 600, 398, 480));
+        // A display up and to the left, at 150 %.
+        assert_eq!(corner_rect((-2560, -400), 2560, 1040, 1.5, TOASTS_SIZE, 0), (-597, 320, 597, 720));
+    }
+
+    #[test]
+    fn stays_on_a_short_display_and_above_the_card() {
+        let (_, y, _, h) = corner_rect((0, 0), 1366, 768, 1.0, APPROVAL_SIZE, 0);
+        assert_eq!((y, h), (0, 768));
+        let (_, y, _, h) = corner_rect((0, 0), 1920, 1080, 1.0, TOASTS_SIZE, 260);
+        assert_eq!(y + h as i32, 820);
+    }
+
+    #[test]
+    fn only_the_cards_take_clicks() {
+        let card = Some([24.0, 300.0, 356.0, 100.0]);
+        assert!(on_cards((1600, 950), (1522, 600), 1.0, card));
+        assert!(!on_cards((1600, 700), (1522, 600), 1.0, card), "the empty part above the card");
+        assert!(on_cards((150, 700), (0, 0), 1.5, Some([24.0, 400.0, 356.0, 100.0])));
+        assert!(!on_cards((1600, 950), (1522, 600), 1.0, None), "an empty window takes nothing");
+    }
+}
