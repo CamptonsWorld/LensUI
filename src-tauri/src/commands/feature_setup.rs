@@ -9,8 +9,8 @@ pub(crate) const LABEL: &str = "featuresetup";
 /// Sent to the window when it opens: the flow's id.
 const EVT_OPEN: &str = "lens://featuresetup/open";
 /// The flows a feature setup can show ("calibrate": only camera gestures' "where you sit" page;
-/// "social": Feeds & Messages, docs/plans/social-feed-inbox.md).
-pub(crate) const FLOWS: [&str; 4] = ["gestures", "calibrate", "voice", "social"];
+/// "social": Feeds & Messages, docs/plans/social-feed-inbox.md; "mobile": Lens Mobile, docs/MOBILE.md).
+pub(crate) const FLOWS: [&str; 5] = ["gestures", "calibrate", "voice", "social", "mobile"];
 
 static FLOW: Mutex<String> = Mutex::new(String::new());
 
@@ -50,6 +50,7 @@ mod tests {
         assert_eq!(flow_or_default("gestures"), "gestures");
         assert_eq!(flow_or_default("calibrate"), "calibrate");
         assert_eq!(flow_or_default("social"), "social");
+        assert_eq!(flow_or_default("mobile"), "mobile");
         assert_eq!(flow_or_default("rm -rf"), "gestures");
         assert_eq!(flow_or_default(""), "gestures");
     }

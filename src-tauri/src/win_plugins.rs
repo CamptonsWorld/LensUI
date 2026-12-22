@@ -275,7 +275,7 @@ fn save_state_to(path: &Path, state: &PluginState) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
-    fs::write(path, json).map_err(|e| e.to_string())
+    crate::win_backup::write_atomic(path, json.as_bytes())
 }
 
 /// Loads the state with only *verified* grants. A grant list whose signature is missing or
@@ -1181,11 +1181,7 @@ pub fn storage_set(id: &str, key: &str, value: Option<&str>) -> Result<(), Strin
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    fs::write(
-        path,
-        serde_json::to_string(&map).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())
+    crate::win_backup::write_atomic(&path, serde_json::to_string(&map).map_err(|e| e.to_string())?.as_bytes())
 }
 
 // ---------------------------------------------------------------------------------------

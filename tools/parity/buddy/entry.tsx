@@ -1,0 +1,303 @@
+// Lens Buddy on the parity harness: the studio and the Settings page exactly as Lens shows them,
+// with Lens Core mocked. Two ways to use it.
+//
+//   Stills   ?scene=<name>&preset=<pack>[&view=settings][&who=&wear=&material=&palette=&eyes=&hair=
+//            &lashes=&on=&shot=&level=&tab=&brain=&plan=&run=][&accent=RRGGBB]
+//            scenes: still thinking working waiting asleep smile wink turn wave dance cheer bow,
+//            or any move part way through, as move:<id>@<seconds> (move:point@1, move:jump@0.7).
+//            Time is held, so a screenshot is the same every run (tools/parity/buddy/shoot.mjs).
+//            The Buddy's look is `wear`, because the shared mock already reads `look` (a theme
+//            pack's featured look) and `accent` (a custom accent colour). `on` is a list of things
+//            to put on it: on=cap,glasses,scarf,cape,mug. `plan` is how Claude Code stands for the
+//            Claude plan brain: get npm signin ready other unknown (core.ts). `run` is seconds to
+//            let the Buddy stand first, so the cloud is seen further along its drift (run=4.5 has
+//            every colour near the middle of its path).
+//
+//   Preview  ?scene=live, or a build made with `node tools/parity/buddy/build.mjs --preview`.
+//            The Buddy runs, a strip above the window switches between every theme pack, and a
+//            switch shows the studio or the Lens Buddy page in Settings. This is the page to open in
+//            a browser when there is no Windows PC to hand. A talk runs on stand-ins for the brain,
+//            the voice and the microphone (previewPorts.ts).
+//
+//   App      The Lens Buddy app (apps/buddy) is this preview in a window of its own, built with
+//            __BUDDY_APP__: the talk is the app's (appPorts.ts), the first brain is Lens's sample
+//            lines, and a third view, Phone, shows Lens Mobile's Chat on the playground's stand-in
+//            PC (tools/buddy/play).
+import React, { useEffect, useMemo, useState } from "react";
+import ReactDOM from "react-dom/client";
+import "../../../src/styles/tokens.css";
+import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
+import { BuddyEngine } from "../../../src/buddy/engine";
+import { lookById } from "../../../src/buddy/looks";
+import { MOVES, type MoveId } from "../../../src/buddy/moves";
+import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
+import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
+import { lensPlanPort } from "../../../src/buddy/talk/planPort";
+import { SHAPE_PRESETS } from "../../../src/buddy/render/shape";
+import { readStyle, withLook } from "../../../src/buddy/style";
+import type { MagicState } from "../../../src/buddy/types";
+import { AUTO_WEAR, inHand, wearById } from "../../../src/buddy/wear";
+import { WindowButtons } from "../../../src/browser/WindowButtons";
+import { useLensState } from "../../../src/hooks/useLensState";
+import { ControlCenterSurface } from "../../../src/surfaces/ControlCenterSurface";
+import { THEME_PACKS, applyThemePack } from "../../../src/themes/packs";
+import { ThemePicker } from "./ThemePicker";
+import { Chip, Segmented } from "../../../src/ui";
+import { OPEN_EVENT } from "./core";
+import { emitLocal } from "../mock/event";
+import { appTalkPorts } from "./appPorts";
+import { StateTester } from "./StateTester";
+import { NO_CAPABILITIES, previewTalkPorts, type Capabilities, type Capability } from "./previewPorts";
+import "./harness.css";
+
+declare const __BUDDY_PREVIEW__: boolean | undefined;
+declare const __BUDDY_APP__: boolean | undefined;
+const APP = typeof __BUDDY_APP__ !== "undefined" && __BUDDY_APP__ === true;
+
+const q = new URLSearchParams(location.search);
+const PREVIEW = APP || (typeof __BUDDY_PREVIEW__ !== "undefined" && __BUDDY_PREVIEW__ === true) || q.get("scene") === "live";
+const scene = PREVIEW ? "live" : q.get("scene") || "still";
+type View = "studio" | "settings" | "phone" | "site";
+/** The site's Buddy page as `bun run buddy:site` serves it, from the site's own sources (play.mjs starts it with the app). */
+const SITE_PAGE = "http://127.0.0.1:5182/buddy.html";
+
+/** The Lens Buddy app's Site view: the website's proposed Buddy page, at desktop or phone width. A tester view: nothing here is published. */
+function SiteView() {
+  const [width, setWidth] = useState<"desktop" | "phone">("desktop");
+  return (
+    <div className="bh-site">
+      <div className="bh-site-bar">
+        <Segmented<"desktop" | "phone">
+          label="Page width"
+          value={width}
+          options={[
+            { id: "desktop", label: "Desktop" },
+            { id: "phone", label: "Phone" },
+          ]}
+          onChange={setWidth}
+        />
+        <span className="bh-site-note">The proposed Buddy page, from the site's sources on this PC. Not published.</span>
+      </div>
+      <div className="bh-site-page" data-width={width}>
+        <iframe src={SITE_PAGE} title="The Lens website's Buddy page, proposed" />
+      </div>
+    </div>
+  );
+}
+/** The Claude plan brain's setup, asked of the mocked Lens Core (core.ts answers from `?plan=`). */
+const PLAN = lensPlanPort();
+
+/** What the address asks the Buddy to have on, by place. */
+function wornFrom(list: string | null): Record<string, string> {
+  const worn: Record<string, string> = {};
+  for (const id of (list ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    if (id === AUTO_WEAR) worn.hand = AUTO_WEAR;
+    const item = wearById(id);
+    if (item) worn[item.slot] = item.id;
+  }
+  return worn;
+}
+
+// Choices given in the address win over whatever an earlier visit stored.
+function seed(): void {
+  const asked = ["who", "wear", "material", "palette", "eyes", "hair", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn"].some((k) => q.has(k));
+  let visited = false;
+  try {
+    visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
+  } catch {
+    // Storage can be switched off for a page: it is a first visit every time then.
+    visited = false;
+  }
+  if (!asked && (visited || !PREVIEW)) return;
+  // The preview starts from what an earlier visit stored (a look chosen in the first preview carries
+  // over); a still starts from the defaults, so a picture is the same on any machine.
+  let next: BuddySettings = PREVIEW ? loadSettings() : defaultSettings();
+  // A first visit to this preview starts with Claude as the brain, where the page can reach Claude.
+  // The app has no Claude of its own to ask: it starts on Lens's sample lines.
+  if (PREVIEW && !visited) next = { ...next, brain: APP ? "lens" : "claude" };
+  // Each is read as a note of today's edition, so a look asked for in the address is taken as chosen.
+  next = readSettings(JSON.stringify({ ...next, edition: SETTINGS_EDITION }));
+  let style = styleNow(next);
+  const look = q.get("wear") ? lookById(q.get("wear")!) : null;
+  if (look) style = withLook(style, look);
+  style = readStyle(
+    {
+      ...style,
+      // who=iris gives it the slender body (the name the two bodies were first made under).
+      who: q.get("who") ?? style.who,
+      material: q.get("material") ?? style.material,
+      palette: q.get("palette") ?? style.palette,
+      eyes: q.get("eyes") ?? style.eyes,
+      hair: q.get("hair") ?? style.hair,
+      lashes: q.has("lashes") ? q.get("lashes") === "1" : style.lashes,
+      wear: { ...style.wear, ...wornFrom(q.get("on")) },
+      // shape=sturdy puts a ready shape on; tint=head:blue,neck:gold colours what is worn.
+      shape: SHAPE_PRESETS.find((p) => p.id === q.get("shape"))?.shape ?? style.shape,
+      wearColour: { ...style.wearColour, ...Object.fromEntries((q.get("tint") ?? "").split(",").filter(Boolean).map((t) => t.split(":"))) },
+    },
+    style.who,
+  );
+  next = withStyle(next, style);
+  next = readSettings(
+    JSON.stringify({
+      ...next, edition: SETTINGS_EDITION,
+      shot: q.get("shot") ?? next.shot, level: q.get("level") ?? next.level, tab: q.get("tab") ?? next.tab, brain: q.get("brain") ?? next.brain,
+    }),
+  );
+  saveSettings(next);
+}
+
+/** A Buddy stepped to a moment worth a picture. */
+function posed(name: string): BuddyEngine {
+  const engine = new BuddyEngine({ seed: 7 });
+  engine.level = "lively";
+  engine.settle();
+  // turn=0.9 shows the figure as the person left it after dragging it round.
+  if (q.has("turn")) engine.turn = { x: Number(q.get("turn")) || 0, y: 0 };
+  // What is in its hand decides how that arm is held. The view tells the engine each frame; a still
+  // holds time, so the engine hears of it here, while it is stepped to its moment.
+  const style = styleNow(loadSettings());
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      engine.hold = inHand(style, engine.magic)?.hold ?? null;
+      engine.step(1 / 60);
+    }
+  };
+  const moves: Record<string, [MoveId, number]> = {
+    smile: ["smile", 0.9], wink: ["winkLeft", 0.45], wave: ["hello", 1.1], dance: ["dance", 1.5], cheer: ["cheer", 0.9], bow: ["bow", 1.1],
+  };
+  const moods: Record<string, MagicState> = { thinking: "thinking", working: "acting", waiting: "waiting" };
+  run(0.6 + Math.min(120, Math.max(0, Number(q.get("run")) || 0)));
+  const asked = /^move:([A-Za-z]+)(?:@([\d.]+))?$/.exec(name);
+  const move = asked ? MOVES.find((m) => m.id === asked[1]) : undefined;
+  if (move) {
+    engine.perform(move.id);
+    run(Math.min(30, Number(asked?.[2] ?? 1) || 0));
+  } else if (name in moves) {
+    engine.perform(moves[name][0]);
+    run(moves[name][1]);
+  } else if (name in moods) {
+    engine.setMagic(moods[name]);
+    run(1.4);
+  } else if (name === "asleep") {
+    engine.perform("sleep");
+    run(2.4);
+  } else if (name === "turn") {
+    engine.attend({ x: 0.9, y: 0.35 }, "pad");
+    run(1.6);
+  }
+  return engine;
+}
+
+/** What this page can do beyond drawing: ask Claude, speak, take dictation. Each arrives when the page's host answers, or never. */
+function useCapabilities(): [Capabilities, (gone: Capability) => void] {
+  const [caps, setCaps] = useState<Capabilities>(NO_CAPABILITIES);
+  useEffect(() => {
+    let alive = true;
+    let tries = 0;
+    let timer = 0;
+    const look = () => {
+      const host = (window as unknown as { claude?: { use?: (name: string) => Promise<unknown> } }).claude;
+      if (!host?.use) {
+        // The host can arrive a moment after the page's own script.
+        if (++tries < 20) timer = window.setTimeout(look, 500);
+        return;
+      }
+      for (const name of ["sample", "tts", "dictation"] as const) {
+        host.use(name).then(
+          (ns) => {
+            if (alive && ns) setCaps((c) => ({ ...c, [name]: ns }));
+          },
+          () => undefined,
+        );
+      }
+    };
+    look();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return [caps, (gone) => setCaps((c) => ({ ...c, [gone]: null }))];
+}
+
+function App() {
+  const { config, updateConfig } = useLensState();
+  const engine = useMemo(() => {
+    if (scene !== "live") return posed(scene);
+    const live = new BuddyEngine();
+    // turn=3.14 opens it turned that far round (radians), for pictures of it from every side.
+    if (q.has("turn")) live.turn = { x: Number(q.get("turn")) || 0, y: 0 };
+    // For the sweeps in tools/parity/buddy: they drive moves, states and turns from outside.
+    (window as unknown as { buddyEngine?: BuddyEngine }).buddyEngine = live;
+    return live;
+  }, []);
+  const [caps, dropCapability] = useCapabilities();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ports = useMemo(() => (APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN)), [caps]);
+  const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : "studio");
+  const preset = config?.theme.preset ?? "obsidian";
+  const buttons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
+
+  // "Open the studio" on the Settings page opens a window in Lens. Here it shows the studio view.
+  useEffect(() => {
+    const open = () => setView("studio");
+    window.addEventListener(OPEN_EVENT, open);
+    return () => window.removeEventListener(OPEN_EVENT, open);
+  }, []);
+  // Settings opens on its Quick page; ask it for the Lens Buddy page once it is listening.
+  useEffect(() => {
+    if (view !== "settings") return;
+    const timers = [60, 400, 1200].map((ms) => window.setTimeout(() => emitLocal("lens://settings-tab", "buddy"), ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [view]);
+
+  const shown =
+    view === "site" ? (
+      <SiteView />
+    ) : view === "phone" ? (
+      <iframe className="bh-phone" src="/play/?app=1" title="Lens Mobile's Chat, on a stand-in PC" />
+    ) : view === "settings" ? (
+      <ControlCenterSurface />
+    ) : (
+      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
+    );
+  if (!PREVIEW) return shown;
+  return (
+    <div className="bh">
+      <div className="bh-strip">
+        <span className="bh-strip-name">{APP ? "Show" : "Preview"}</span>
+        <Segmented<View>
+          label="What to show"
+          value={view}
+          options={[
+            { id: "studio", label: "Studio" },
+            { id: "settings", label: "Settings page" },
+            ...(APP ? [{ id: "phone" as const, label: "Phone" }, { id: "site" as const, label: "Site" }] : []),
+          ]}
+          onChange={setView}
+        />
+        <span className="bh-gap" />
+        {APP && view === "studio" && scene === "live" ? <StateTester engine={engine} /> : null}
+        <div className="bh-theme">
+          <span className="bh-strip-name">Theme</span>
+          <ThemePicker packs={THEME_PACKS} value={preset} onPick={(id) => config && void updateConfig(applyThemePack(config, id))} />
+        </div>
+        {/* Where the page is hosted as a claude.ai artifact, its own Share, Comment and who-is-here
+            buttons sit here, in place of a second row above the preview. Each tag draws nothing
+            anywhere else. */}
+        <span className="bh-host">
+          {React.createElement("claude-people")}
+          {React.createElement("claude-comment")}
+          {React.createElement("claude-share")}
+        </span>
+      </div>
+      <div className="bh-window">{shown}</div>
+    </div>
+  );
+}
+
+seed();
+document.documentElement.classList.add("lens-buddy-page");
+ReactDOM.createRoot(document.getElementById("root")!).render(<App />);

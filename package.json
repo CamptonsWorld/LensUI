@@ -1,7 +1,7 @@
 {
   "name": "lens-ui",
   "private": true,
-  "version": "0.7.4",
+  "version": "0.7.5",
   "type": "module",
   "description": "Lens, the everything open-source desktop for Windows 10 and 11",
   "scripts": {
@@ -22,6 +22,12 @@
     "parity:setup": "node tools/parity/build.mjs && node tools/parity/setup/shoot.mjs",
     "lab:startup": "node node_modules/vite/bin/vite.js --config tools/startup-lab/vite.config.mjs",
     "lab:startup:check": "node tools/startup-lab/check.mjs",
+    "parity:buddy": "node tools/parity/buddy/build.mjs && node tools/parity/buddy/shoot.mjs",
+    "buddy:play": "node tools/buddy/play.mjs",
+    "buddy:site": "node tools/buddy/site-dev.mjs",
+    "buddy:app": "cd apps/buddy && tauri dev",
+    "buddy:app:web": "node apps/buddy/build-web.mjs",
+    "buddy:app:build": "cd apps/buddy && tauri build --no-bundle",
     "gen:whatsnew": "node tools/setup/whats-new.mjs",
     "contrib:check": "node tools/contrib/check.mjs",
     "credits": "node tools/credits/gen.mjs",

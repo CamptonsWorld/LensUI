@@ -7,7 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openSettingsAt } from "../update/useLensUpdate";
 import { logFail } from "../failsafe/calls";
 
-export type LaterStep = { kind: "flow"; flow: "gestures" | "voice" | "social" } | { kind: "settings"; target: string };
+export type LaterStep = { kind: "flow"; flow: "gestures" | "voice" | "social" | "mobile" } | { kind: "settings"; target: string } | { kind: "buddy" };
 
 const KEY = "lens.setupLater.v1";
 const MAX_AGE_MS = 60 * 60 * 1000;
@@ -51,7 +51,7 @@ export function writeQueue(steps: LaterStep[], now = Date.now(), store: Store | 
 
 function isStep(x: unknown): x is LaterStep {
   const s = x as LaterStep;
-  return !!s && ((s.kind === "flow" && (s.flow === "gestures" || s.flow === "voice" || s.flow === "social")) || (s.kind === "settings" && typeof s.target === "string"));
+  return !!s && ((s.kind === "flow" && (s.flow === "gestures" || s.flow === "voice" || s.flow === "social" || s.flow === "mobile")) || (s.kind === "settings" && typeof s.target === "string") || s.kind === "buddy");
 }
 
 /** Takes the next step off the queue, or null. */
@@ -64,7 +64,10 @@ export function shiftQueue(now = Date.now(), store: Store | null = storage()): L
 
 /** Opens one step. */
 export function openStep(step: LaterStep): Promise<void> {
-  return step.kind === "flow" ? invoke<void>("open_feature_setup", { flow: step.flow }) : openSettingsAt(step.target);
+  if (step.kind === "flow") return invoke<void>("open_feature_setup", { flow: step.flow });
+  // The Lens Buddy studio is its own window: meeting the Buddy and dressing it is its setup.
+  if (step.kind === "buddy") return invoke<void>("open_surface", { label: "buddy" });
+  return openSettingsAt(step.target);
 }
 
 /** Queues the steps and opens the first. Feature setups go first; at most one Settings page opens,
@@ -72,13 +75,17 @@ export function openStep(step: LaterStep): Promise<void> {
 export function startLater(steps: LaterStep[]): void {
   const flows = steps.filter((s) => s.kind === "flow");
   const page = steps.find((s) => s.kind === "settings");
-  const all = page ? [...flows, page] : flows;
-  writeQueue(all);
+  const buddy = steps.find((s) => s.kind === "buddy");
+  writeQueue([...flows, ...(page ? [page] : []), ...(buddy ? [buddy] : [])]);
   continueLater();
 }
 
 /** Opens the next queued step, if any. Feature setups call this when they close. */
 export function continueLater(): void {
   const next = shiftQueue();
-  if (next) openStep(next).catch(logFail("Setup", "open the next setup"));
+  if (!next) return;
+  openStep(next).catch(logFail("Setup", "open the next setup"));
+  // A feature setup says when it has closed. Settings and the Lens Buddy studio are windows that
+  // stay open, so whatever is queued after one of them opens straight away beside it.
+  if (next.kind !== "flow") continueLater();
 }

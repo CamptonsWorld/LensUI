@@ -214,3 +214,15 @@ src/music/ResizeEdges.tsx
 src/music/PlaylistViews.tsx
 src/music/SearchBox.tsx
 src/music/LiveCover.tsx
+src/buddy/BuddyView.tsx
+src/buddy/studio/BuddyStudio.tsx
+src/buddy/studio/Choices.tsx
+src/buddy/studio/LookPad.tsx
+src/buddy/studio/LookTab.tsx
+src/buddy/studio/MoreTab.tsx
+src/buddy/studio/MovesTab.tsx
+src/buddy/studio/PlanSteps.tsx
+src/buddy/studio/TalkTab.tsx
+src/buddy/studio/WearTab.tsx
+src/settings/pages/BuddyPage.tsx
+src/surfaces/BuddySurface.tsx

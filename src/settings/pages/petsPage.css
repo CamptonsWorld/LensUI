@@ -193,3 +193,4 @@
   font-size: 12px;
   color: var(--lens-fg-secondary);
 }
+.pets-behaviours { flex-wrap: wrap; max-width: 420px; justify-content: flex-end; }

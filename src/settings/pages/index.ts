@@ -45,12 +45,18 @@ export const PAGE_COMPONENTS: Partial<Record<PageId, React.FC<PageProps>>> = {
   mobile: page(() => import("./MobilePage"), "MobilePage") as unknown as React.FC<PageProps>,
   handsfree: page(() => import("./HandsFreePage"), "HandsFreePage") as unknown as React.FC<PageProps>,
   pets: page(() => import("./PetsPage"), "PetsPage") as unknown as React.FC<PageProps>,
+  // Lens Buddy's page (docs/plans/lens-buddy.md): only in a build or dev server started with
+  // LENS_BUDDY=1. Otherwise `__LENS_BUDDY__` is false, and this entry and its chunk are left out.
+  ...(typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__
+    ? { buddy: page(() => import("./BuddyPage"), "BuddyPage") as unknown as React.FC<PageProps> }
+    : {}),
 };
 
 const PAGE_IDS_TO_NAMES: Partial<Record<PageId, string>> = {
   mobile: "MobilePage",
   handsfree: "HandsFreePage",
   pets: "PetsPage",
+  buddy: "BuddyPage",
   display: "DisplayPage",
   sound: "SoundPage",
   network: "NetworkPage",

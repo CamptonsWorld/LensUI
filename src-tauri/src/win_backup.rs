@@ -551,13 +551,23 @@ fn pretty(v: &Value) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Write to `<path>.tmp` then rename over the target, so a crash mid-write can never leave a
-/// truncated file. (std::fs::rename replaces an existing file on Windows.)
+/// Write to `<path>.tmp`, flush it to disk, then rename over the target, so a crash or a power
+/// cut mid-write can never leave a truncated or empty file. (Without the flush, NTFS can commit
+/// the rename before the data, and the file comes back empty after a power cut.)
+/// (std::fs::rename replaces an existing file on Windows.)
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    let written = fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(bytes)?;
+        f.sync_all()
+    });
+    if let Err(e) = written {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
     fs::rename(&tmp, path).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         e.to_string()

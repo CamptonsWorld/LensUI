@@ -38,7 +38,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
 pub(crate) fn apply_win11_obsidian_backdrop(_window: &tauri::WebviewWindow, _acrylic: bool) {}
 
 /// Surfaces that may be marked `"create": false` in tauri.conf.json and built on first use.
-pub(crate) const LAZY_LABELS: [&str; 20] = [
+pub(crate) const LAZY_LABELS: [&str; 21] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
@@ -56,6 +56,9 @@ pub(crate) const LAZY_LABELS: [&str; 20] = [
     "petmaker",
     "petchat",
     "petlab",
+    // Lens Buddy's studio (docs/plans/lens-buddy.md): built the first time it is opened, and
+    // never while the Buddy is hidden (crate::buddy::shut, checked in ensure_window).
+    "buddy",
     // Feature setups (camera gestures, voice): full screen, built the first time one opens.
     "featuresetup",
     // Built at start-up only when their feature is on (performance pass, docs/plans/performance.md):
@@ -68,10 +71,10 @@ pub(crate) const LAZY_LABELS: [&str; 20] = [
 ];
 
 /// Lazy windows never built at start-up, only when first opened: Lens Command and Cleaner, the
-/// tester hub, Lens Studio and the three pet windows (most people never open the Pet maker or
-/// the Pet lab, and a pet's chat opens on its first talk).
-const FIRST_USE_ONLY: [&str; 11] =
-    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "approval", "nowplaying", "apps", "featuresetup"];
+/// tester hub, Lens Studio, the three pet windows (most people never open the Pet maker or
+/// the Pet lab, and a pet's chat opens on its first talk) and Lens Buddy's studio.
+const FIRST_USE_ONLY: [&str; 12] =
+    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "buddy", "approval", "nowplaying", "apps", "featuresetup"];
 
 /// The voice HUD and conversation panel: needed only while voice is on.
 const VOICE_WINDOWS: [&str; 2] = ["voicehud", "conversation"];
@@ -102,8 +105,8 @@ const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
 /// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
 /// shows them without building them), and windows that a loop of their own keeps (desktop
 /// widgets, the lyrics line, the gestures camera).
-const REAPABLE: [&str; 14] = [
-    "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab",
+const REAPABLE: [&str; 15] = [
+    "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab", "buddy",
     "approval", "nowplaying", "apps", "tour", "arcade",
     // Only while the Edge Shelf is off (turning it on builds it again).
     "edgeshelf",
@@ -401,6 +404,11 @@ pub(crate) fn ensure_window<F>(app: &AppHandle, label: &str, retry: F) -> Option
 where
     F: FnOnce(AppHandle) + Send + 'static,
 {
+    // Lens Buddy's studio is never built while the Buddy is hidden (docs/plans/lens-buddy.md,
+    // "Release gate"). Checked here, so every way of opening a window by its label is covered.
+    if crate::buddy::shut(label) {
+        return None;
+    }
     let mut queued = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
     let exists = app.get_webview_window(label);
     let state = FirstUseState {
@@ -714,6 +722,7 @@ pub(crate) fn run_setup(
     // screen until Lens takes over the desktop.
     crate::app::mainwatch::start(&handle);
     crate::app::hang_cloak::start(&handle);
+    crate::app::fresh_start::watch_compositor(&handle);
     // `lens-ui.exe --quit` runs this Lens's own Quit; the Start menu keeps a way out.
     crate::guardian::handback::listen(&handle);
     let _ = std::thread::Builder::new().name("lens-start-menu".into()).spawn(crate::guardian::handback::ensure_start_menu_links);
@@ -765,17 +774,8 @@ pub(crate) fn run_setup(
     {
         let styling = initial_config.clone();
         crate::app::loadguard::on_reveal(&handle, move |_| {
-            // Lens DWM Hook Engine (retroactive + active Win32 borders/titlebars/roundness/opacity)
-            apply_theme_to_system(&styling, false);
-            if styling.func.injected_hook {
-                win_dwm_engine::start_dwm_hook_engine();
-            }
-            // Native Win32 pixel-matched Green·Yellow·Red Caption Engine (Chrome, Electron, Explorer…)
-            #[cfg(windows)]
-            {
-                win_caption_engine::set_caption_engine_config(&styling.window_controls, styling.theme.border_radius);
-                win_caption_engine::start_caption_engine();
-            }
+            // Until setup is finished or skipped this waits (app::first_setup, docs/SAFETY_STANDARDS.md S4).
+            crate::app::first_setup::start_styling_or_hold(&styling);
         });
     }
     // Auto-register startup in release builds when enabled
@@ -984,7 +984,10 @@ pub(crate) fn start_live(
 
     // Wallpaper (default off) + its pause monitor. Its window is built only while a Lens wallpaper
     // is on: here, in setup, as Tauri used to build it, so a start with it on looks the same.
-    if handle.get_webview_window("wallpaper").is_none() && win_wallpaper::should_attach(&win_wallpaper::current_state()) {
+    if handle.get_webview_window("wallpaper").is_none()
+        && win_wallpaper::should_attach(&win_wallpaper::current_state())
+        && !crate::backdrop_guard::held()
+    {
         let _ = build_window_from_config(&handle, "wallpaper");
     }
     // Attached when Lens takes over the desktop, in the same moment as the Dock and Top Bar, never
@@ -1047,21 +1050,9 @@ pub(crate) fn start_live(
 
     crate::app::tray::build_tray(&handle)?;
 
-    // Global Hotkeys: the Command Palette and Widget Drawer keys from config.func (Alt+Space, Ctrl+Alt+W by default)
-    let palette_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
-    let widgets_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyW);
-    let h_pal = handle.clone();
-    let _ = handle.global_shortcut().on_shortcut(palette_shortcut, move |_app, _s, ev| {
-        if ev.state == ShortcutState::Pressed {
-            crate::commands::surfaces::search_key(h_pal.clone());
-        }
-    });
-    let h_wid = handle.clone();
-    let _ = handle.global_shortcut().on_shortcut(widgets_shortcut, move |_app, _s, ev| {
-        if ev.state == ShortcutState::Pressed {
-            toggle_surface(h_wid.clone(), "widgets".into());
-        }
-    });
+    // Global hotkeys: palette and widgets (from config.func), Launcher and Overview. None until
+    // setup is finished or skipped (app/hotkeys.rs, docs/SAFETY_STANDARDS.md S4).
+    crate::app::hotkeys::sync(&handle, &crate::config::snapshot());
 
     // Alt+1..9 activates the Nth Dock app (opt-in: takes these keys away from every app).
     if initial_config.func.dock_number_hotkeys {
@@ -1088,22 +1079,6 @@ pub(crate) fn start_live(
             );
         }
     }
-
-    // Alt+A (Launcher), Alt+` (Overview)
-    let launcher_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyA);
-    let overview_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Backquote);
-    let h_lau = handle.clone();
-    let _ = handle.global_shortcut().on_shortcut(launcher_shortcut, move |_app, _s, ev| {
-        if ev.state == ShortcutState::Pressed {
-            toggle_surface(h_lau.clone(), "launcher".into());
-        }
-    });
-    let h_ovw = handle.clone();
-    let _ = handle.global_shortcut().on_shortcut(overview_shortcut, move |_app, _s, ev| {
-        if ev.state == ShortcutState::Pressed {
-            toggle_surface(h_ovw.clone(), "overview".into());
-        }
-    });
 
     // Shell mode only: Ctrl+Alt+Shift+E brings Windows Explorer back at any time.
     if running_as_shell {
@@ -1138,8 +1113,10 @@ pub(crate) fn start_live(
             (ca, Code::KeyK, "snap", "bottom-right"),
             (ca, Code::Enter, "snap", "maximize"),
             (ca, Code::KeyC, "snap", "center"),
-            (ca, Code::Space, "cycle", "next"),
-            (cas, Code::Space, "cycle", "prev"),
+            // Not Ctrl+Alt+Space (Lens Command's key) and not Ctrl+Alt+Shift+Arrow (swap): the
+            // same keys as win_tiler::TILING_HOTKEYS, which Settings shows.
+            (ca, Code::PageDown, "cycle", "next"),
+            (ca, Code::PageUp, "cycle", "prev"),
             (ca, Code::KeyT, "tile", "focus-stack"),
             (ca, Code::KeyG, "tile", "grid"),
         ];
@@ -1261,6 +1238,7 @@ mod tests {
     fn hidden_windows_are_closed_on_their_own_clock() {
         assert_eq!(reap_wait("cleaner", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("approval", false), Some(REAP_AFTER));
+        assert_eq!(reap_wait("buddy", false), Some(REAP_AFTER));
         // The Edge Shelf only while it is off.
         assert_eq!(reap_wait("edgeshelf", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("edgeshelf", true), None);
@@ -1299,3 +1277,4 @@ mod tests {
         }
     }
 }
+

@@ -1,7 +1,7 @@
 // The Settings hub's map: every page, its sections, and the Windows Settings pages Lens can open.
 // Pure data + helpers (no React), so search and deep links are unit-testable.
 
-import { ARCADE_ON, PETS_ON } from "../features";
+import { ARCADE_ON, BUDDY_ON, PETS_ON } from "../features";
 
 export type GroupId = "quick" | "lens" | "windows" | "status";
 
@@ -18,6 +18,7 @@ export type PageId =
   | "mobile"
   | "handsfree"
   | "pets"
+  | "buddy"
   | "store"
   // Windows
   | "display"
@@ -243,6 +244,22 @@ export const ALL_PAGES: PageDef[] = [
       { id: "make", label: "Make a pet", keywords: ["pet studio", "starter pets", "roll a pet", "describe a pet", "tweak pet", "pet colours", "pet name", "personality"] },
       { id: "shelf", label: "Your pets", keywords: ["pet shelf", "import pet", "export pet", "lenspet", "codex pet", "rename pet", "remove pet", "pet previews"] },
       { id: "where", label: "Where it goes", keywords: ["pet walks", "pet size", "pet zoom", "pet on battery", "pet on all displays"] },
+    ],
+  },
+  {
+    id: "buddy",
+    group: "lens",
+    label: "Lens Buddy",
+    description: "A soft figure with two bright eyes that keeps you company, wears what you like and talks with you.",
+    icon: "person",
+    color: "#8B7CF6",
+    controls: ["Your Buddy", "Look", "How lively", "Talk"],
+    keywords: ["buddy", "lens buddy", "name", "companion", "character", "avatar", "persona", "talk to lens", "studio", "accessories", "outfit"],
+    sections: [
+      { id: "buddy", label: "Your Buddy", keywords: ["buddy name", "rename", "open the studio", "buddy studio", "pop out"] },
+      { id: "look", label: "Look", keywords: ["nebula", "obsidian", "chrome", "hologram", "buddy colours", "buddy look"] },
+      { id: "level", label: "How lively", keywords: ["resting", "passive", "lively", "showtime", "buddy level", "follow the pointer"] },
+      { id: "talk", label: "Talk", keywords: ["brain", "claude", "claude plan", "claude code", "headless", "chatgpt", "gemini", "on this pc", "say answers aloud", "buddy name", "voice"] },
     ],
   },
   // "Lens Apps", not "Apps": "Apps & Startup" (installed Windows apps) sits further down.
@@ -483,7 +500,6 @@ export const ALL_PAGES: PageDef[] = [
 ];
 
 /** Windows Settings pages Lens can open directly (ms-settings URIs, all documented by Microsoft). */
-/** The pages people see: Pets stays hidden until it ships (src/features.ts). */
 /** Lens Mobile without the Lens Arcade, for builds that hide it (src/features.ts, ARCADE_ON):
  *  no section, control, search words or description line that points at it. */
 export function withoutArcade(p: PageDef): PageDef {
@@ -497,7 +513,9 @@ export function withoutArcade(p: PageDef): PageDef {
   };
 }
 
-export const PAGES: PageDef[] = ALL_PAGES.filter((p) => p.id !== "pets" || PETS_ON).map((p) => (ARCADE_ON ? p : withoutArcade(p)));
+/** The pages people see: Pets and Lens Buddy stay hidden until they ship (src/features.ts). */
+const NOT_SHIPPED: Partial<Record<PageId, boolean>> = { pets: !PETS_ON, buddy: !BUDDY_ON };
+export const PAGES: PageDef[] = ALL_PAGES.filter((p) => !NOT_SHIPPED[p.id]).map((p) => (ARCADE_ON ? p : withoutArcade(p)));
 
 export interface WinSetting {
   label: string;

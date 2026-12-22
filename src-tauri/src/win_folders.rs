@@ -518,15 +518,19 @@ pub fn apply_folder_theme(folder_path: &str, theme: &str, accent_hex: &str) -> R
         let backup = folder_backup_dir().join(backup_name_for(folder_path));
         if !written_by_lens && !backup.exists() {
             fs::create_dir_all(folder_backup_dir()).map_err(|e| e.to_string())?;
-            fs::write(&backup, bytes).map_err(|e| e.to_string())?;
+            // The undo record, whole or not at all: no change to the folder without it.
+            crate::win_backup::write_atomic(&backup, bytes)?;
         }
     }
 
     let content = merge_icon_into_ini(&existing_text, &ico_str);
 
     run_attrib(&["-s", "-h", &ini_str]);
-    fs::write(&ini_path, encode_ini_utf16(&content)).map_err(|e| e.to_string())?;
+    let written = fs::write(&ini_path, encode_ini_utf16(&content)).map_err(|e| e.to_string());
+    // Hidden again whatever happened: an error here used to leave desktop.ini showing in the
+    // folder (stability audit R7).
     run_attrib(&["+s", "+h", &ini_str]);
+    written?;
     run_attrib(&["+r", folder_path]);
 
     #[cfg(windows)]

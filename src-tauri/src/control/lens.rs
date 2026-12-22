@@ -274,8 +274,9 @@ fn get_rect(_hwnd: i64) -> Option<[i32; 4]> {
 #[cfg(windows)]
 fn set_rect(hwnd: i64, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
-    unsafe { SetWindowPos(HWND(hwnd as isize as *mut _), HWND::default(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) }
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER};
+    // Queued to the app that owns the window, so a frozen app cannot hold Lens up.
+    unsafe { SetWindowPos(HWND(hwnd as isize as *mut _), HWND::default(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) }
         .map_err(|_| "Windows didn't let Lens move that window.".to_string())
 }
 
@@ -483,6 +484,41 @@ impl Desktop for LensDesktop {
         Ok(())
     }
 
+    fn pet_status(&self, client: &str, who: &str, state: &'static str, detail: &str, progress: Option<f64>) -> Result<Value, String> {
+        use crate::pets::agents;
+        if !self.cfg().pet.sanitized().agent_pets {
+            // The person's own switch; an app can't turn it on for itself (pet.agentPets is theirs to set).
+            return Err("The user hasn't let AI apps show on their pet. They can turn it on in Settings > Pets > AI apps may bring a pet.".into());
+        }
+        let now = crate::pets::chat::now_ms();
+        if let Some(live) = agents::with_agents(|a| a.report(client, who, state, detail, progress, now)) {
+            let _ = self.app.emit(agents::EVT_AGENTS, &live);
+        }
+        Ok(json!({ "status": "shown", "state": state, "leaseSeconds": agents::LEASE_MS / 1000 }))
+    }
+
+    fn pet_release(&self, client: &str) -> Result<(), String> {
+        use crate::pets::agents;
+        if let Some(live) = agents::with_agents(|a| a.release(client, crate::pets::chat::now_ms())) {
+            let _ = self.app.emit(agents::EVT_AGENTS, &live);
+        }
+        Ok(())
+    }
+
+    fn pet_get(&self, id: &str) -> Result<Value, String> {
+        let mut pet = crate::pets::list_in(&crate::pets::pets_dir())
+            .into_iter()
+            .find(|p| p.get("id").and_then(Value::as_str) == Some(id))
+            .ok_or("No pet has that id. lens_pet_list shows the ones there are.")?;
+        // The painted sheet is a picture of up to 2 MB: say that there is one, never send it.
+        if let Some(o) = pet.as_object_mut() {
+            if o.remove("sheet").is_some() {
+                o.insert("hasSheet".into(), Value::Bool(true));
+            }
+        }
+        Ok(pet)
+    }
+
     fn pet_do(&self, what: &str) -> Result<(), String> {
         crate::pets::lab::send_move(&self.app, what).map(|_| ())
     }
@@ -575,7 +611,7 @@ pub fn run(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word
                     }
                 }
             }
-            if !matches!(call, Call::List { .. } | Call::Get { .. } | Call::Windows | Call::PetList | Call::PetListen(_)) {
+            if !matches!(call, Call::List { .. } | Call::Get { .. } | Call::Windows | Call::PetList | Call::PetListen(_) | Call::PetStatus { .. } | Call::PetRelease | Call::PetCapabilities | Call::PetGet(_) | Call::PetValidate(_)) {
                 log(client, tool, &summary, outcome_word, o.undo_id.clone());
                 let _ = app.emit("lens://control/changed", json!({ "tool": tool, "undoId": o.undo_id }));
             }

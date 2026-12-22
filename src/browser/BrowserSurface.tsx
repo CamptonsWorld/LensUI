@@ -2135,7 +2135,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
                 },
               })
             }
-            onBlur={() => window.setTimeout(() => { if (addrMenuRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
+            // A press that blurs and then focuses the address again (the + new tab key on the start page)
+            // leaves it open: the late blur used to close it right after the new tab focused it.
+            onBlur={() => window.setTimeout(() => { if (addrMenuRef.current || document.activeElement === addrRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
             onMouseDown={() => setAddrQuiet(false)}

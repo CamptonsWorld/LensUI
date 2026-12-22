@@ -61,7 +61,7 @@ $autoLogon = "Set-ItemProperty '$winlogon' AutoAdminLogon '1'; " +
              "Set-ItemProperty '$winlogon' DefaultUserName '$User'; " +
              "Set-ItemProperty '$winlogon' DefaultPassword '$Password'; " +
              # UAC stays on, but approves admins without a prompt, so test runs can elevate unattended.
-             "Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' ConsentPromptBehaviorAdmin 0"
+             "Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' ConsentPromptBehaviorAdmin 0" # safety-ok: runs only inside the throwaway test VM, never on the PC that hosts it
 # Encoded, so no quotes have to survive the trip through VBoxManage and Windows Setup.
 $post = "powershell.exe -NoProfile -EncodedCommand " +
         [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($autoLogon))

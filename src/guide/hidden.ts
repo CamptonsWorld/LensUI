@@ -1,6 +1,6 @@
 // The Guide leaves out features that are built but not shipped yet (src/features.ts), so search,
 // Lens Magic's offline answers and tips never point at something people can't open.
-import { ARCADE_ON, PETS_ON } from "../features";
+import { ARCADE_ON, BUDDY_ON, PETS_ON } from "../features";
 import type { GuideEntry, GuideIndex, Lesson } from "./types";
 
 /** Lens Pets: its Settings page, its feature card and its two docs. */
@@ -9,6 +9,16 @@ const PET_SOURCES = new Set(["docs/PETS.md", "docs/pet.md"]);
 export function isPetEntry(e: GuideEntry): boolean {
   return e.target?.tab === "pets" || e.id === "feature.pets" || PET_SOURCES.has(e.source);
 }
+
+/**
+ * Lens Buddy (docs/plans/lens-buddy.md). Its Settings page never reaches the index while it is
+ * hidden (guide/features.json, `internal.tabs`), so this only has to catch what a doc says about
+ * it: today, its credit in the third-party notices.
+ */
+export function isBuddyEntry(e: GuideEntry): boolean {
+  return e.target?.tab === "buddy" || e.id === "feature.buddy" || /\bLens Buddy\b/.test(e.title);
+}
+
 
 /** Lens Arcade: its feature card, its Settings section and its part of docs/MOBILE.md. */
 export function isArcadeEntry(e: GuideEntry): boolean {
@@ -47,8 +57,16 @@ function lessonWithoutArcade(l: Lesson): Lesson {
 }
 
 /** The index as people may see it in this build. */
-export function withoutHidden(index: GuideIndex, petsOn: boolean = PETS_ON, arcadeOn: boolean = ARCADE_ON): GuideIndex {
+export function withoutHidden(index: GuideIndex, petsOn: boolean = PETS_ON, arcadeOn: boolean = ARCADE_ON, buddyOn: boolean = BUDDY_ON): GuideIndex {
   let out = index;
+  if (!buddyOn) {
+    out = {
+      ...out,
+      tabs: out.tabs.filter((t) => t.id !== "buddy"),
+      entries: out.entries.filter((e) => !isBuddyEntry(e)),
+      lessons: out.lessons.filter((l) => !JSON.stringify(l).includes('"tab":"buddy"')),
+    };
+  }
   if (!petsOn) {
     out = {
       ...out,

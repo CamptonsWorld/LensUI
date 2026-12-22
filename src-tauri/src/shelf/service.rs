@@ -81,5 +81,5 @@ pub fn save_templates(all: &[CommandTemplate]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    std::fs::write(path, serde_json::to_vec_pretty(&user).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    crate::win_backup::write_atomic(&path, &serde_json::to_vec_pretty(&user).map_err(|e| e.to_string())?)
 }

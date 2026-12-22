@@ -15,16 +15,18 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { PetEnv as RustPetEnv, PetWorldFacts, PetConfig } from "../types/generated";
 import type { MagicPresence, PetEnv, PetSettings, PetSpec, PetWorld, Rect } from "../pets/types";
-import { DEFAULT_PET_SETTINGS } from "../pets/types";
+import { withPetDefaults } from "../pets/types";
 import { drawPet, frameAt } from "../pets/art/render";
 import { sanitizePetSpec } from "../pets/art/validate";
 import { STARTER_PETS, starterById } from "../pets/art/starters";
 import { AI_EVENT, presenceFromEvent } from "../pets/life/magicLink";
 import { AWAY_MS } from "../pets/life/visibility";
 import { NoticeQueue, newAttention, wants, type Notice } from "../pets/life/notices";
+import { AGENTS_EVENT, agentsFromEvent, nextLapse, type AgentStatus } from "../pets/life/agentLink";
+import { appCue, musicSignal, PERCH_EVENT, timerSignal, type AppSignals } from "../pets/life/apps";
 import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
 import {
-  createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk,
+  createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk, touchZone,
   type Desk, type DeskFrame, type DeskPointer, type DeskWorldFacts, type MenuAction,
 } from "../pets/desk/controller";
 import { PetMenu } from "../pets/desk/PetMenu";
@@ -44,13 +46,17 @@ const DRAG_PX = 4;
 const MENU_IDLE_MS = 6000;
 /** How long a connected app's line from the pet chat stays over the pet. */
 const SAID_MS = 7000;
+/** How long a bubble stays (Settings > Pets > Bubble time). */
+const saidMs = (s: PetSettings | null) => (s?.bubbleSeconds ? Math.min(20, Math.max(3, s.bubbleSeconds)) * 1000 : SAID_MS);
+/** A pet that fades under the pointer is drawn this solid while the pointer rests on it. */
+const HOVER_FADE = 0.18;
 
 const NO_ENV: PetEnv = {
   fullscreen: false, game: false, locked: false, presenting: false, dnd: false, meeting: false, focus: false,
   onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0,
 };
 
-const toSettings = (c: PetConfig | null | undefined): PetSettings | null => (c ? { ...DEFAULT_PET_SETTINGS, ...(c as Partial<PetSettings>) } : null);
+const toSettings = (c: PetConfig | null | undefined): PetSettings | null => (c ? withPetDefaults(c as Partial<PetSettings>) : null);
 
 /** The adopted pet from the shelf, checked by the same gate as every import; a starter if it is missing or bad. */
 async function loadPet(active: string | null): Promise<PetSpec> {
@@ -108,6 +114,7 @@ export const PetSurface: React.FC = () => {
   /** A connected app's line from the pet chat (pet://say), shown for a few seconds over any Magic bubble. */
   const [said, setSaid] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
+  const [note, setNote] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dragging, setDragging] = useState(false);
   /** Who is drawn: the pet's sprite, or the Lens orb (settings.roamer). */
@@ -126,6 +133,16 @@ export const PetSurface: React.FC = () => {
     desk: null as Desk | null,
     pointer: {} as DeskPointer,
     hover: null as { x: number; y: number; down: boolean; since: number } | null,
+    /** What the Lens apps are doing, as far as the pet may know (src/pets/life/apps.ts). */
+    apps: {} as AppSignals,
+    agents: [] as AgentStatus[],
+    agentTimer: 0,
+    musicSpot: null as { centre: number; width: number } | null,
+    timersDone: 0,
+    downloadsDone: null as Set<string> | null,
+    note: false,
+    /** The pet's box of the last frame drawn, logical px: where a touch landed (head or body). */
+    petBox: null as Rect | null,
     frame: null as DeskFrame | null,
     menuRect: null as Rect | null,
     held: false,
@@ -214,9 +231,22 @@ export const PetSurface: React.FC = () => {
         if (o && o.dataset.pose !== d.pose) o.dataset.pose = d.pose;
         if (o) o.dataset.flip = d.flip ? "1" : "0";
       } else {
-        drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
         const side = L.desk.spec.size * d.zoom;
-        L.drawn = { x: d.x, y: d.y, w: side, h: side };
+        if (d.tilt) {
+          // Carried: it hangs from the hand (the top of its box) and its feet trail behind.
+          ctx.save();
+          ctx.translate(d.x + side / 2, d.y);
+          ctx.rotate((d.tilt * Math.PI) / 180);
+          ctx.translate(-(d.x + side / 2), -d.y);
+          drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
+          ctx.restore();
+          const m = Math.ceil(side * 0.4);
+          L.drawn = { x: d.x - m, y: d.y - m, w: side + m * 2, h: side + m * 2 };
+        } else {
+          drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
+          L.drawn = { x: d.x, y: d.y, w: side, h: side };
+        }
+        L.petBox = f.box;
       }
       if (el) {
         el.style.visibility = "visible";
@@ -262,7 +292,15 @@ export const PetSurface: React.FC = () => {
       const env = L.reduced && !L.env.reducedMotion ? { ...L.env, reducedMotion: true } : L.env;
       const scale = window.devicePixelRatio || L.world.scale || 1;
       const hover = L.hover ? { hover: L.hover, hoverMs: Date.now() - L.hover.since } : {};
-      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now(), dockHidden: !L.dockShown }, { ...L.pointer, ...hover });
+      // How solid it is drawn: the chosen opacity, and nearly gone while the pointer rests on it (if chosen).
+      const faded = L.settings.hideOnHover && !!L.hover && Date.now() - L.hover.since > 250 && !L.held;
+      const solid = String(((L.settings.opacity || 100) / 100) * (faded ? HOVER_FADE : 1));
+      if (canvas.current && canvas.current.style.opacity !== solid) canvas.current.style.opacity = solid;
+      const tickNow = Date.now();
+      if (L.apps.music && L.apps.music.spot !== L.musicSpot) L.apps.music = { ...L.apps.music, spot: L.musicSpot };
+      const cue = appCue(L.settings.apps, L.apps, tickNow, L.dockShown ? L.world.dock : null);
+      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: tickNow, dockHidden: !L.dockShown, cue, agents: L.agents }, { ...L.pointer, ...hover });
+      if (!!f.note !== L.note) setNote((L.note = !!f.note));
       L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
       L.frame = f;
       sizeCanvas();
@@ -400,6 +438,47 @@ export const PetSurface: React.FC = () => {
       listen<{ app?: unknown; title?: unknown }>("pet://notify", (e) => {
         notice({ app: typeof e.payload?.app === "string" ? e.payload.app : "Lens", title: typeof e.payload?.title === "string" ? e.payload.title : "", source: "sample" });
       }),
+      // Lens apps (pets.md §15): only what Lens already knows. Playing or paused, a timer's end, a finished
+      // download, Lens listening. Never a title, a label, a file name or any sound.
+      listen<{ status?: unknown; trackKey?: unknown }>("lens://music/now", (e) => {
+        const status = typeof e.payload?.status === "string" ? e.payload.status : "none";
+        const trackKey = typeof e.payload?.trackKey === "string" ? e.payload.trackKey : "";
+        L.apps.music = musicSignal(L.apps.music, { status, trackKey }, Date.now());
+        poke();
+      }),
+      listen<{ centre?: unknown; width?: unknown } | null>(PERCH_EVENT, (e) => {
+        const c = Number(e.payload?.centre), w = Number(e.payload?.width);
+        const spot = e.payload && Number.isFinite(c) && Number.isFinite(w) ? { centre: c, width: w } : null;
+        L.musicSpot = spot;
+        if (L.apps.music) L.apps.music = { ...L.apps.music, spot };
+        poke();
+      }),
+      listen<{ endsAtMs: number | null; paused: boolean; done: boolean }[]>("lens://coreapp-timers", (e) => {
+        const items = Array.isArray(e.payload) ? e.payload : [];
+        const rang = items.filter((t) => t?.done).length;
+        if (rang > L.timersDone) L.apps.timerRangAt = Date.now();
+        L.timersDone = rang;
+        L.apps.timerEndsAt = timerSignal(items);
+        poke();
+      }),
+      listen<{ id?: unknown; state?: unknown }[]>("lens://browser/downloads", (e) => {
+        const done = new Set((Array.isArray(e.payload) ? e.payload : []).filter((d) => d?.state === "done" || d?.state === "complete" || d?.state === "completed").map((d) => String(d.id)));
+        if (L.downloadsDone && [...done].some((id) => !L.downloadsDone!.has(id))) L.apps.downloadAt = Date.now();
+        L.downloadsDone = done;
+        poke();
+      }),
+      listen<{ state?: unknown }>("lens://voice/state", (e) => {
+        L.apps.listening = e.payload?.state === "listening";
+        poke();
+      }),
+      // AI apps (pets.md §16): what each connected app says it is doing. Shown only when the person lets them.
+      listen<unknown>(AGENTS_EVENT, (e) => {
+        L.agents = agentsFromEvent(e.payload);
+        window.clearTimeout(L.agentTimer);
+        const lapse = nextLapse(L.agents, Date.now());
+        if (lapse !== null) L.agentTimer = window.setTimeout(poke, lapse + 50);
+        poke();
+      }),
       listen<{ id?: unknown }>("pet://preview", (e) => {
         // A preview that replaced the adopted pet's file: show the new look.
         if (L.settings?.active && e.payload?.id === L.settings.active) usePet(L.settings.active, true);
@@ -435,14 +514,15 @@ export const PetSurface: React.FC = () => {
     function showNotice() {
       window.clearTimeout(noticeTimer);
       const now = Date.now();
-      const text = L.notices.next(now);
+      const perHour = L.settings?.bubblesPerHour ?? 0;
+      const text = L.notices.next(now, perHour);
       if (text) {
         setSaid(text);
         L.pointer.petted = true; // it turns to you and leans in
         poke();
       }
-      const due = L.notices.dueIn(now);
-      if (due !== null) noticeTimer = window.setTimeout(showNotice, Math.max(due, SAID_MS));
+      const due = L.notices.dueIn(now, perHour);
+      if (due !== null) noticeTimer = window.setTimeout(showNotice, Math.max(due, saidMs(L.settings)));
     }
 
     function notice(n: Notice) {
@@ -512,7 +592,7 @@ export const PetSurface: React.FC = () => {
   useEffect(() => live.current.poke(), [bubble, said]);
   useEffect(() => {
     if (!said) return;
-    const t = window.setTimeout(() => setSaid(null), SAID_MS);
+    const t = window.setTimeout(() => setSaid(null), saidMs(live.current.settings));
     return () => window.clearTimeout(t);
   }, [said]);
   const menuGone = useCallback(() => {
@@ -555,6 +635,10 @@ export const PetSurface: React.FC = () => {
     switch (a) {
       case "pet":
         L.pointer.petted = true;
+        L.poke();
+        return;
+      case "sitHere":
+        if (L.desk) deskCommand(L.desk, "sit");
         L.poke();
         return;
       case "settle":
@@ -631,7 +715,10 @@ export const PetSurface: React.FC = () => {
         window.clearTimeout(clickTimer.current);
         clickTimer.current = 0;
         closeMenu();
-        L.pointer.petted = true;
+        // Head or body: a pat pleases it, a poke startles it, and too many of either and it steps away.
+        const b = L.petBox;
+        if (b) L.pointer.touch = touchZone(b, e.clientY);
+        else L.pointer.petted = true;
         L.poke();
       } else {
         const wasOpen = !!menu?.open;
@@ -678,6 +765,7 @@ export const PetSurface: React.FC = () => {
           </div>
         ) : null}
         {ask ? <span className="pet-ask-mark" aria-label="Needs your OK" role="img" /> : null}
+        {note && !ask ? <span className="pet-note" aria-hidden="true">♪</span> : null}
       </div>
       {menu ? (
         <PetMenu name={name} actions={menu.actions} rect={menu.rect} open={menu.open} onPick={pick} onClose={closeMenu} onGone={menuGone} />

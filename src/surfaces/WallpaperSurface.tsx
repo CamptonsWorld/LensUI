@@ -131,6 +131,12 @@ export const WallpaperSurface: React.FC = () => {
 
   useEffect(() => {
     refresh();
+    // The pause monitor only sends changes: a window built after the last one (another screen's,
+    // or this one turned on again) asks for the current pause, or it would draw on under a
+    // maximised app, the lock screen or an idle PC until the reason changed.
+    invoke<string | null>("wallpaper_pause_now_cmd", { label: IDLE_MODE ? "wallpaper" : label })
+      .then((r) => setPaused((cur) => cur ?? (isMain ? pauseFor(r ?? null, IDLE_MODE) : (r ?? null))))
+      .catch((e) => console.warn("[lens] wallpaper: couldn't read the current pause", e));
     const un1 = listen("lens://wallpaper-changed", () => refresh());
     // The main screen follows the main pause; another screen's wallpaper pauses for what covers
     // its own screen (lens://wallpaper-pause-screen, sent to this window only).
@@ -152,6 +158,20 @@ export const WallpaperSurface: React.FC = () => {
       un3.then((f) => f());
     };
   }, [refresh]);
+
+  // Tell Rust this window's page is up (state read, first render committed), so it is put behind
+  // the icons only now: before, another screen's window was attached at once and that screen
+  // showed WebView2's blank white page for a moment. A timer, not a frame callback: the window is
+  // still hidden here, and hidden pages get no animation frames.
+  const toldDrawn = useRef(false);
+  useEffect(() => {
+    if (IDLE_MODE || !state || toldDrawn.current) return;
+    const t = window.setTimeout(() => {
+      toldDrawn.current = true;
+      invoke("wallpaper_ready_cmd", { label }).catch((e) => console.warn("[lens] wallpaper: couldn't report ready", e));
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [state, label]);
 
   // Wallpaper Switcher's auto-change clock. The rules live in Rust (src-tauri/src/wallpapers): this
   // asks once shortly after start ("change when Lens starts") and then every minute, and says

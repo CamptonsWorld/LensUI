@@ -1,0 +1,256 @@
+/* The preview strip above the Buddy window (tools/parity/buddy/entry.tsx). Harness only: Lens itself
+   never shows it. */
+.bh {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+}
+.bh-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  min-width: 0;
+  border-bottom: 1px solid var(--lens-border);
+  color: var(--lens-fg-secondary);
+  font-size: 12px;
+}
+.bh-strip > .lens-seg {
+  flex: none;
+  white-space: nowrap;
+}
+.bh-strip-name {
+  flex: none;
+  font-weight: 700;
+  color: var(--lens-fg);
+}
+.bh-gap {
+  flex: 1;
+}
+/* The theme to preview in: one dropdown, so the bar never scrolls sideways. */
+.bh-theme {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The theme picker: a key with the theme's swatch and name, over a grid of swatch cards. */
+.bh-theme-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px 0 5px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.06);
+  box-shadow: inset 0 0 0 1px var(--lens-border);
+  color: var(--lens-fg);
+  font: 560 12.5px/1 var(--lens-font, inherit);
+  cursor: pointer;
+}
+.bh-theme-key:hover {
+  background: rgb(var(--lens-ink) / 0.1);
+}
+.bh-theme-key:focus-visible,
+.bh-card:focus-visible {
+  outline: 2px solid var(--lens-focus-ring, var(--lens-accent-ui));
+  outline-offset: 2px;
+}
+.bh-swatch {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.35);
+}
+.bh-swatch i {
+  position: absolute;
+  inset: 55% 0 0;
+}
+.bh-swatch b {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.bh-theme-pop .bst-pop {
+  width: min(470px, calc(100vw - 24px));
+}
+.bh-themes h3 {
+  margin: 4px 2px 8px;
+  color: var(--lens-fg-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bh-themes section + section {
+  margin-top: 12px;
+}
+.bh-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 6px;
+}
+.bh-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg-secondary);
+  font: 560 11.5px/1.2 var(--lens-font, inherit);
+  cursor: pointer;
+}
+.bh-card .bh-swatch {
+  width: 38px;
+  height: 38px;
+}
+.bh-card .bh-swatch b {
+  right: 7px;
+  top: 7px;
+  width: 10px;
+  height: 10px;
+}
+.bh-card:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.bh-card[aria-checked="true"] {
+  background: rgb(var(--lens-ink) / 0.1);
+  color: var(--lens-fg);
+  box-shadow: inset 0 0 0 1.5px var(--lens-accent-ui);
+}
+.bh-card-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bh-card-on {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: var(--lens-accent-ui);
+}
+/* The host's own buttons, in the theme being previewed. Empty, and so no width, outside claude.ai. */
+.bh-host {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  --claude-color: var(--lens-fg);
+  --claude-background: var(--lens-bg-hover);
+  --claude-radius: 999px;
+  --claude-height: 28px;
+  --claude-font-family: inherit;
+}
+.bh-host > :not(:defined) {
+  display: none;
+}
+.bh-window {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The sheets of Buddies (tools/parity/buddy/gallery.tsx). */
+.bg-sheet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--lens-border);
+}
+.bg-sheet[data-cols="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.bg-sheet[data-cols="6"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.bg-cell {
+  position: relative;
+  margin: 0;
+  min-height: 0;
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+}
+.bg-cell .buddy-view {
+  position: absolute;
+  inset: 0;
+}
+.bg-cell figcaption {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
+
+/* The Lens Buddy app's Phone view: the playground's switches and phone (tools/buddy/play). */
+.bh-phone { display: block; width: 100%; height: 100%; border: 0; }
+
+/* The Lens Buddy app's Site view: the website's Buddy page, at desktop width or in a phone-wide
+   column. */
+.bh-site { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--lens-bg-base); }
+.bh-site-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--lens-border); }
+.bh-site-note { font-size: 12px; color: var(--lens-fg-secondary); }
+.bh-site-page { position: relative; min-height: 0; display: flex; justify-content: center; }
+.bh-site-page iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; transition: width var(--lens-dur-normal, 200ms) var(--lens-ease-out, ease-out); }
+.bh-site-page[data-width="phone"] { padding: 16px 0; }
+.bh-site-page[data-width="phone"] iframe { width: 390px; border-radius: 28px; box-shadow: 0 0 0 1px var(--lens-border), 0 12px 40px rgba(0, 0, 0, 0.35); }
+
+/* The Lens Buddy app's state tester (StateTester.tsx): a key in the bar, and when it is on, a small
+   strip at the top of the stage and the caption under the figure. */
+.bh-states-key {
+  flex: none;
+}
+.bh-states {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 80px);
+  padding: 6px;
+  border: 1px solid var(--lens-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lens-surface-solid, #111) 82%, transparent);
+  backdrop-filter: blur(10px);
+}
+.bh-states .lens-chip {
+  flex: none;
+}
+.bh-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--lens-fg);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 2;
+}

@@ -6,7 +6,9 @@ mod config_store;
 // How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
 mod keep;
 mod report;
+mod safety;
 mod size_flyout;
+mod backdrop_guard;
 mod backdrop_migration;
 mod voice;
 #[cfg(windows)]
@@ -91,6 +93,7 @@ mod clip;
 mod magic;
 mod presence;
 mod pets;
+mod buddy;
 mod identity;
 mod coreapps;
 mod commands;
@@ -201,6 +204,10 @@ pub fn run() {
     }
     // The installer (`--show-taskbar`, `--remove-changes`): give Windows back, then exit.
     if let Some(code) = win_uninstall::early_exit_code() {
+        std::process::exit(code);
+    }
+    // No WebView2 runtime: a plain message with the fix, then a clean exit (app::webview_check).
+    if let Some(code) = app::webview_check::missing_runtime_exit() {
         std::process::exit(code);
     }
     // Browser native-messaging host, lens:// links, Explorer verbs and `--ask`: forward and exit.
@@ -388,6 +395,7 @@ pub fn run() {
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![
             app::perf_tier::perf_tier_cmd,
+            buddy::buddy_share,
             commands::studio::studio_report_draft,
             commands::studio::studio_take_pending,
             commands::control::control_catalogue,
@@ -875,6 +883,8 @@ pub fn run() {
             commands::search::run_user_script_cmd,
             commands::search::run_shell_command_cmd,
             commands::wallpaper::get_wallpaper_state_cmd,
+            commands::wallpaper::wallpaper_ready_cmd,
+            commands::wallpaper::wallpaper_pause_now_cmd,
             commands::wallpaper::wallpaper_screens_cmd,
             commands::wallpaper::set_wallpaper_settings_cmd,
             commands::wallpaper::list_wallpapers_cmd,
@@ -1081,6 +1091,7 @@ pub fn run() {
             commands::snip::snip_record_start,
             commands::snip::snip_record_stop,
             commands::snip::snip_record_state,
+            commands::snip::snip_recbar_resize_cmd,
             commands::snip::snip_record_trim,
             commands::snip::snip_record_mics,
             commands::snip::snip_record_get_ffmpeg,

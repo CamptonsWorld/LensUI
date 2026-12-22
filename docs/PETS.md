@@ -31,9 +31,10 @@ Lens calms your pet down by itself. In a full-screen app, a game, a presentation
 
 ## Using your pet
 
-- **Drag** it anywhere. Let go and it falls to the nearest floor.
-- **Double-click** it to pet it.
-- **Click** it for its menu: **Chat with <name>**, pet it, **Settle down** (one level quieter for 30 minutes), **Put away**, **Pet maker**, and **Ask Lens Magic** when the pet shows what Lens Magic is doing.
+- **Drag** it anywhere. Let go and it falls to the nearest floor. Let go while your hand is moving and it flies, bounces off the side of the screen and lands.
+- **Double-click** its head to pat it, or its body to poke it. After a few in a row it steps away for a moment.
+- Put it on a window and it rides along when you move the window.
+- **Click** it for its menu: **Chat with <name>**, pet it, **Sit here**, **Settle down** (one level quieter for 30 minutes), **Put away**, **Pet maker**, and **Ask Lens Magic** when the pet shows what Lens Magic is doing.
 - **Pet speech** (off by default) adds a one-line bubble for what Lens Magic is doing. It never shows file names, web addresses or code.
 
 The pet only catches clicks on itself. Everywhere else your clicks go straight through. It never takes the keyboard focus, and it never appears in screenshots, recordings or screen shares (except while the Pet lab is open).
@@ -47,6 +48,18 @@ The pet only catches clicks on itself. Everywhere else your clicks go straight t
 - **What it tells you**: **Nothing**, **From Lens** (the default: a one-line bubble for timers, your calendar and Lens Magic waiting for your OK) or **Everything** (also apps asking for attention, like a new chat message). A bubble shows the app's name and the title, never the message itself. Nothing shows during Do Not Disturb, games or meetings, and you get one bubble at a time.
 - **Who roams**: your pet, or the **Lens orb**. The orb is Lens's own logo, and it bobs, hops and squashes when it lands.
 - **Layer**: **Free** (the default) keeps it in front of your apps, and now and then it slips behind the Dock, peeks over the edge and pops up onto it. **In front** keeps it in front of the Dock too. **Over everything** puts it over Lens's pop-outs and other always-on-top overlays as well. Games and full screen apps still hide it.
+
+## Lens apps
+
+**Settings › Pets › Lens apps › Pets join in with Lens apps** is off until you turn it on. Then your pet walks to the Lens Music player on the Dock when a song starts, hops up and dances for a bit, and sits there listening after that. It looks up for the last minute of a timer and is pleased when it rings, is pleased when a Lens Browser download finishes, and looks up while Lens Voice is listening. Each app has its own switch. Your pet only knows what Lens already knows, like playing or paused; it never reads a song's name, a file's name or any sound.
+
+## AI apps
+
+**Settings › Pets › AI apps › AI apps may show on your pet** (off until you turn it on) lets apps you connected to Lens, such as Claude Code, show what they are doing through your pet: it thinks and works with them, looks up when one needs you, and is pleased when one is done. With Pet speech on, a bubble says who ("Claude Code: needs you"). An app sends a state and a few plain words; Lens removes anything that looks like a file name, a link or code. When an app stops, it fades from your pet within 30 seconds.
+
+## More options
+
+Under **More options**: how far a throw carries and how heavy your pet is, whether it rides windows, naps more at night, and tells a pat from a poke; a switch for each thing it may do on its own; how solid it is drawn and whether it fades under your pointer; and how many bubbles an hour it may show and for how long.
 
 ## Pet lab
 

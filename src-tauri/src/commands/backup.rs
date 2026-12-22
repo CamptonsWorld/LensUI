@@ -40,6 +40,8 @@ pub(crate) fn import_backup_cmd(
         let report = win_backup::restore_backup(&config::config_dir(), &text, restore_training)?;
         if let Some(dnd) = report.dnd {
             win_notifications::set_dnd(dnd);
+            // The bell, Calendar and Settings follow this event (src/hooks/useDnd.ts).
+            let _ = app.emit("lens://dnd-changed", dnd);
         }
         let cfg = config::replace(config::load_config_for_run());
         apply_theme_to_system(&cfg, true);

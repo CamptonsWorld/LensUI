@@ -10,6 +10,8 @@ import { SetupSlides, SlideHead, TryItem, DoneSlide } from "./SetupSlides";
 import { CALIBRATE_PAGES, GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, START_CHOICES, SWIPES, WHEN_CHOICES, calibrationFrom, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft, type SitSample } from "./flows";
 import { Classifier, handSize, palmCenter, palmFacing, pose as poseOf, type Gesture, type Hand } from "../../gestures/classify";
 import { FigureView } from "../../gestures/figure";
+import { BUDDY_ON } from "../../features";
+import type { SetupBuddyHandle } from "../../buddy/SetupBuddy";
 import { GESTURES, type GestureSettings } from "../../gestures/catalog";
 import { GestureGlyph } from "../../gestures/Glyphs";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
@@ -24,6 +26,12 @@ const name = (id: string) => GESTURES.find((g) => g.id === id)?.name ?? id;
 const PAGE_MOVES: Record<string, readonly string[]> = { sit: ["sit"], wake: ["wake"], swipes: SWIPES, pinch: ["pinch", "grab"], holds: ["point", "fist"] };
 /** How long a finished page stays up, so the ticks can be seen, before the next one. */
 const NEXT_AFTER_MS = 1400;
+
+/**
+ * The person's Lens Buddy, standing in the corner: it copies you and cheers at each tick. Only in a
+ * build with the Buddy in it (src/features.ts); its code is fetched when this setup opens.
+ */
+const SetupBuddy = BUDDY_ON ? React.lazy(() => import("../../buddy/SetupBuddy")) : null;
 
 export interface GesturesFlowProps {
   config: LensConfig;
@@ -43,6 +51,8 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   const [seenHand, setSeenHand] = useState(false);
   const [inView, setInView] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
+  const doneNow = useRef(done);
+  doneNow.current = done;
   const [level, setLevel] = useState<number | null>(null);
   // The wake page's live read of your hand: what to change, and how far through the hold you are.
   const [wakeHint, setWakeHint] = useState<"" | "open" | "turn" | "hold">("");
@@ -57,6 +67,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   const figure = useRef<FigureView | null>(null);
   if (!figure.current) figure.current = new FigureView(() => canvas.current);
   useEffect(() => () => figure.current?.stop(), []);
+  const buddy = useRef<SetupBuddyHandle>(null);
   // Privacy first: the stick figure, and your picture only while you ask for it (never saved).
   const [showPicture, setShowPicture] = useState(false);
   const picture = useRef<HTMLVideoElement>(null);
@@ -130,6 +141,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   // A move counts on its own page only, so a page never ticks (and moves on) before you try it.
   const mark = (id: string) => {
     if (!PAGE_MOVES[page]?.includes(id)) return;
+    if (!doneNow.current.has(id)) buddy.current?.play("cheer");
     setDone((s) => (s.has(id) ? s : new Set(s).add(id)));
   };
 
@@ -137,6 +149,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     setInView(!!hand);
     if (hand) setSeenHand(true);
     figure.current?.setHand(hand);
+    buddy.current?.setHand(hand);
     const now = performance.now();
     const raw = hand ? toCamera(hand) : null;
     if (page === "sit") {
@@ -161,7 +174,10 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     for (const x of got) mark(x === "release" ? "grab" : x);
     const drag = moves.current.drag;
     setLevel(drag.active ? slideLevel(drag.dy) : null);
-  }, (b) => figure.current?.setBody(b));
+  }, (b) => {
+    figure.current?.setBody(b);
+    buddy.current?.setBody(b);
+  });
 
   // While you slide, the bar shows the real volume once Lens has set it (it really changes here).
   const shownLevel = level === null ? null : typeof cam.level === "number" ? cam.level : level;
@@ -221,6 +237,11 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
       <div className={`fsu-view ${showPicture ? "has-picture" : ""}`}>
         {showPicture && <video ref={picture} className="fsu-picture" muted playsInline aria-hidden />}
         <canvas ref={canvas} width={640} height={480} className="fsu-hand" aria-label="You and your hand, as a stick figure" />
+        {SetupBuddy ? (
+          <React.Suspense fallback={null}>
+            <SetupBuddy ref={buddy} className="fsu-buddy" />
+          </React.Suspense>
+        ) : null}
         <button type="button" className="fsu-picture-toggle" aria-pressed={showPicture} onClick={() => setShowPicture((v) => !v)}>
           {showPicture ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
           {showPicture ? "Hide picture" : "Show picture"}

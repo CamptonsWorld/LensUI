@@ -48,6 +48,26 @@
   // same layout on the monitor beside the phone, and moves it when Lens tidies).
   var geo = { "Lens Browser": [64, 62, 690, 452], Notes: [792, 64, 410, 270], Files: [150, 330, 450, 300], Spotify: [700, 372, 470, 290] };
   var pointer = { x: 640, y: 420 };
+  // The pretend PC's look (the gear's "Your PC") and Lens Music's extras (the Media tab).
+  var PACKS = [
+    { id: "obsidian", label: "Obsidian", base: "#09090B", accent: "#FAFAFA", light: false }, { id: "midnight", label: "Midnight", base: "#050507", accent: "#818CF8", light: false },
+    { id: "nord-frost", label: "Nord Frost", base: "#2E3440", accent: "#88C0D0", light: false }, { id: "tokyo-night", label: "Tokyo Night", base: "#1A1B26", accent: "#7AA2F7", light: false },
+    { id: "catppuccin-mocha", label: "Catppuccin Mocha", base: "#1E1E2E", accent: "#CBA6F7", light: false }, { id: "gruvbox-warm", label: "Gruvbox Warm", base: "#282828", accent: "#FE8019", light: false },
+    { id: "rose-pine", label: "Rosé Pine", base: "#191724", accent: "#EBBCBA", light: false }, { id: "alabaster-daylight", label: "Alabaster Daylight", base: "#EEEEF0", accent: "#2563EB", light: true },
+    { id: "paper-minimal", label: "Paper Minimal", base: "#F5F1E8", accent: "#C2410C", light: true },
+  ];
+  var look = { pack: "obsidian", accent: "", undo: [] };
+  var lookMsg = function (list) {
+    var p = PACKS.filter(function (x) { return x.id === look.pack; })[0] || PACKS[0];
+    var m = { t: "look", pack: p.id, label: p.label, base: p.base, accent: look.accent || p.accent, light: p.light };
+    if (list) m.packs = PACKS;
+    return m;
+  };
+  var mus = { shuffle: false, repeat: "none", sleepAt: null, sleepEnd: false };
+  var musicMsg = function () {
+    return { t: "music", on: true, lyrics: true, history: true, sources: [{ id: "spotify", label: "Spotify", playing: song.playing, active: true }, { id: "firefox", label: "Firefox", playing: false, active: false }], canShuffle: true, canRepeat: true, shuffle: mus.shuffle, repeat: mus.repeat, sleepAt: mus.sleepAt, sleepEnd: mus.sleepEnd };
+  };
+  var WORDS = ["Harbour lights along the water", "Every window holds a star", "We were quiet, we were laughing", "Counting boats from where we are", "Slow tide, carry us over", "Morning finds us where we fell", "Harbour lights, a little closer", "Nothing more we need to tell"];
   // Agents: a request from a connected app, one run, and what happened lately.
   var agents = {
     waiting: [{ id: "lens-1", client: "Claude", tool: "move_files", text: "Move 14 screenshots from Desktop into Pictures\\Screenshots.", token: "t1", at: Date.now() - 40000 }],
@@ -199,6 +219,25 @@
     emit("out", m);
     this.handle(m);
   };
+  // Claude mode: a pretend Claude app (the real one is read with UI Automation, claude.rs).
+  var cid = function (n) { return ("00000000000" + n.toString(16)).slice(-12); };
+  var cl = {
+    open: true, front: false, mode: "Claude", title: "Plan a picnic for Saturday", stop: false,
+    chats: ["Plan a picnic for Saturday", "Sourdough starter, day 3", "Trip budget", "Fix my bike's gears"],
+    msgs: {
+      "Plan a picnic for Saturday": [{ me: true, text: "Plan a picnic for six on Saturday." }, { me: false, text: "Here's a simple plan:\nSandwiches, fruit and lemonade.\nA blanket, a frisbee and a speaker.\nThe park by the river opens at 9." }],
+    },
+    asks: [{ id: cid(901), label: "Allow once", q: "Claude wants to read Saturday plans.txt" }, { id: cid(902), label: "Deny", q: "Claude wants to read Saturday plans.txt" }],
+  };
+  var clView = function () {
+    return {
+      t: "claudeview", title: cl.title, mode: cl.mode, newId: cid(1), stop: cl.stop ? cid(2) : null, canType: true, canReply: false, model: "Sonnet", usage: "", note: "", tabs: [], thread: [], nav: [],
+      modes: ["Claude", "Code"].map(function (n, k) { return { id: cid(10 + k), name: n, on: cl.mode === n }; }),
+      projects: [{ id: cid(20), name: "Home", state: "" }, { id: cid(21), name: "Garden", state: "Unread messages" }],
+      chats: cl.chats.map(function (c, k) { return { id: cid(100 + k), name: c, pinned: false }; }),
+      msgs: cl.msgs[cl.title] || [], asks: cl.asks,
+    };
+  };
   FakeWS.prototype.handle = function (m) {
     if (m.t === "hello") {
       live = this;
@@ -206,6 +245,48 @@
       this.now();
       this.push({ t: "art", url: tracks[song.i].art });
       this.push({ t: "windows", list: windows });
+      this.push(lookMsg(true));
+      this.push(musicMsg());
+    } else if (m.t === "claude") {
+      var me2 = this;
+      if (m.a === "watch") { this.push({ t: "claude", open: cl.open, front: cl.front }); if (m.on) this.push(clView()); return; }
+      if (m.a === "open") { cl.open = true; cl.front = true; this.push({ t: "claude", open: true, front: true }); }
+      else if (m.a === "go") {
+        var k = parseInt(m.id, 16);
+        if (k >= 100) cl.title = cl.chats[k - 100] || cl.title;
+        else if (k === 10 || k === 11) cl.mode = k === 10 ? "Claude" : "Code";
+      } else if (m.a === "new") { cl.title = "New chat"; cl.chats.unshift("New chat"); }
+      else if (m.a === "stop") cl.stop = false;
+      else if (m.a === "press") cl.asks = cl.asks.filter(function (a) { return a.q !== (cl.asks.filter(function (x) { return x.id === m.id; })[0] || {}).q; });
+      else if (m.a === "send") {
+        (cl.msgs[cl.title] = cl.msgs[cl.title] || []).push({ me: true, text: m.s });
+        cl.stop = true;
+        setTimeout(function () { cl.msgs[cl.title].push({ me: false, text: "On it. This is the website's pretend PC, so the reply is made up here; with Lens on your PC it is Claude's own." }); cl.stop = false; me2.push(clView()); }, 1200);
+      }
+      this.push(clView());
+    } else if (m.t === "look") {
+      var before = { pack: look.pack, accent: look.accent }, id = "u" + Date.now();
+      if (m.k === "undo") {
+        var u = look.undo.filter(function (x) { return x.id === m.v; })[0];
+        if (u) { look.pack = u.pack; look.accent = u.accent; }
+        this.push({ t: "note", text: "Put back" });
+      } else {
+        if (m.k === "pack") { look.pack = m.v; look.accent = ""; }
+        else if (m.k === "mode") { look.pack = m.v === "light" ? "alabaster-daylight" : "obsidian"; look.accent = ""; }
+        else if (m.k === "accent") look.accent = m.v;
+        look.undo.push({ id: id, pack: before.pack, accent: before.accent });
+        this.push({ t: "note", text: m.k === "accent" ? "Accent changed on your PC" : "Theme changed on your PC", undo: id });
+      }
+      this.push(lookMsg(false));
+      this.push({ t: "demo", look: lookMsg(false) });
+    } else if (m.t === "music") {
+      if (m.a === "shuffle") mus.shuffle = !!m.on;
+      else if (m.a === "repeat") mus.repeat = ["none", "track", "list"][m.v] || "none";
+      else if (m.a === "sleep") { mus.sleepEnd = !!m.end; mus.sleepAt = m.min ? Date.now() + m.min * 60000 : null; }
+      else if (m.a === "lyrics") this.push({ t: "lyrics", key: "t" + song.i, found: true, synced: true, instrumental: false, from: "lrclib", lines: WORDS.map(function (w, k) { return [8000 + k * 24000, w]; }) });
+      else if (m.a === "played") this.push({ t: "played", list: tracks.map(function (t, k) { return { title: t.title, artist: t.artist, app: "Spotify", at: Date.now() - (k + 1) * 240000 }; }) });
+      else if (m.a === "open") this.push({ t: "demo", hud: "Lens Music is on the big screen" });
+      this.push(musicMsg());
     } else if (m.t === "list") {
       this.push({ t: "windows", list: windows });
     } else if (m.t === "media") {

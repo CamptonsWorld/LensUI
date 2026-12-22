@@ -30,7 +30,7 @@ fs.writeFileSync(path.join(dir, "index.html"), html);
 const url = pathToFileURL(path.join(dir, "index.html")).href;
 
 // Buttons that only change the page itself (no message to the PC is expected).
-const LOCAL = /^(desktypebtn|deskchrome|chatsend|opensheet|closesheet|showtour|tournext|tourskip|homescreen)$|data-mod=|data-seg=/;
+const LOCAL = /^(desktypebtn|deskchrome|chatsend|clsend|clcopy|clread|opensheet|closesheet|showtour|tournext|tourskip|homescreen|msleep)$|data-mod=|data-seg=|data-cl=/;
 // Not tapped: Forget unpairs the phone, and a game opens the controller (tested by shoot.mjs).
 const SKIP = /^forget$|data-game=/;
 
@@ -59,7 +59,7 @@ const fresh = async (tab) => {
 };
 
 let failed = 0;
-const tabs = ["desk", "chat", "agents", "apps", "pad", "keys", "media", "play"];
+const tabs = ["desk", "chat", "agents", "apps", "claude", "pad", "keys", "media", "play"];
 for (const tab of tabs) {
   await fresh(tab);
   await page.screenshot({ path: path.join(out, `${tab}.png`) });
@@ -97,6 +97,95 @@ const after = await page.locator("#winlist .win").count();
 const closeOk = closeSent && after === before - 1;
 if (!closeOk) failed++;
 console.log(`${closeOk ? "PASS" : "FAIL"} apps   close a window from its X (${before} -> ${after})`);
+
+// The gear: Simple and Advanced hold the same settings, the phone's look changes the page, and a
+// change to the PC's look is asked of the PC and can be undone.
+await fresh("apps");
+const step = async (ok, what) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} gear   ${what}`); };
+await page.tap("#opensheet");
+await step(await page.locator("#sadv").isHidden(), "Simple opens with More options closed");
+await page.waitForTimeout(600);
+await page.screenshot({ path: path.join(out, "gear-simple.png") });
+await page.tap("#smore");
+await step(await page.locator("#sadv").isVisible(), "More options opens the rest in place");
+await page.tap('#smode [data-mode="advanced"]');
+await step((await page.locator("#sadv").isVisible()) && (await page.locator("#smore").isHidden()), "Advanced is the same sheet with More options open");
+await page.locator("#sadv").scrollIntoViewIfNeeded();
+await page.screenshot({ path: path.join(out, "gear-advanced.png") });
+await page.evaluate(() => document.getElementById("sbody").scrollTo(0, 0));
+await page.tap('#plook [data-look="light"]');
+await step(await page.evaluate(() => document.documentElement.classList.contains("light")), "Light paints the phone light");
+await page.screenshot({ path: path.join(out, "gear-light.png") });
+await page.tap('#plook [data-look="dark"]');
+await page.tap('#paccent [data-c="#34D399"]');
+await step((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim())) === "#34D399", "the phone's accent follows the swatch");
+await page.evaluate(() => { window.__sent = []; document.getElementById("sbody").scrollTo(0, 0); });
+await page.tap('#pcpacks [data-pack="nord-frost"]');
+await page.waitForTimeout(300);
+await step(await page.evaluate(() => window.__sent.some((m) => m.t === "look" && m.k === "pack" && m.v === "nord-frost")), "picking a theme asks the PC for it");
+await step((await page.locator("#pcpack").textContent()) === "Nord Frost", "the PC's answer shows as the theme in use");
+await step(await page.locator("#toastundo").isVisible(), "the change offers Undo");
+await page.tap("#toastundo");
+await page.waitForTimeout(300);
+await step(await page.evaluate(() => window.__sent.some((m) => m.t === "look" && m.k === "undo")), "Undo asks the PC to put it back");
+await step((await page.locator("#pcpack").textContent()) === "Obsidian", "and the theme is back");
+await page.tap('#pstart [data-start="chat"]');
+await page.reload();
+await page.waitForTimeout(600);
+await step((await page.evaluate(() => document.body.dataset.tab)) !== "", "the page opens after a reload");
+
+// Lens Music on the Media tab.
+await fresh("media");
+await page.tap("#mlyrics");
+await page.waitForTimeout(700);
+await step((await page.locator("#lyrlines p").count()) > 3, "Lyrics shows the words");
+await step((await page.locator("#lyrlines p.on").count()) === 1, "and lights the line being sung");
+await page.screenshot({ path: path.join(out, "media-lyrics.png") });
+await page.tap("#msleep");
+await page.tap('#msleeppick [data-min="30"]');
+await page.waitForTimeout(300);
+await step((await page.locator("#msleeplabel").textContent()).includes("min"), "the sleep timer shows on its key");
+
+// Claude mode: the pretend Claude app (mobile-demo.js) is open but not in front.
+const cstep = async (ok, what) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} claude ${what}`); };
+await fresh("desk");
+await cstep(await page.locator("#clcard").isHidden(), "no Claude card while Claude isn't in front");
+await page.evaluate(() => window.__lensDemoPC.handle({ t: "claude", a: "open" }));
+await page.waitForTimeout(500);
+await cstep((await page.evaluate(() => document.body.dataset.tab)) === "claude", "Claude coming to the front turns the phone into Claude mode");
+await cstep(await page.locator(".tabs").isHidden(), "and Lens Mobile's own tabs step aside");
+await cstep((await page.locator("#clchats .win").count()) === 4, "the chats are listed");
+await page.screenshot({ path: path.join(out, "claude-list.png") });
+await page.tap("#clback");
+await page.waitForTimeout(300);
+await cstep((await page.evaluate(() => document.body.dataset.tab)) === "desk" && (await page.locator("#clcard").isHidden()), "Back goes home, and Not now holds until Claude leaves the front");
+await page.evaluate(() => window.__lensMobile.setTab("apps"));
+await page.waitForTimeout(200);
+await page.tap("#clapp");
+await page.waitForTimeout(400);
+await cstep((await page.evaluate(() => document.body.dataset.tab)) === "claude", "the Claude key on Apps opens Claude mode");
+await page.evaluate(() => { window.__sent = []; });
+await page.locator("#clchats .winmain").nth(1).tap();
+await page.waitForTimeout(400);
+await cstep(await page.evaluate(() => window.__sent.some((m) => m.t === "claude" && m.a === "go")), "tapping a chat opens it in Claude");
+await page.tap('#clseg [data-cl="chat"]');
+await page.fill("#clin", "Add a dessert");
+await page.tap("#clsend");
+await page.waitForTimeout(300);
+await cstep(await page.evaluate(() => window.__sent.some((m) => m.t === "claude" && m.a === "send" && m.s === "Add a dessert")), "Send types the message into Claude");
+await cstep(await page.locator("#clstop").isVisible(), "Stop shows while Claude works");
+await page.screenshot({ path: path.join(out, "claude-chat-busy.png") });
+await page.waitForTimeout(1400);
+await cstep(await page.locator("#clstop").isHidden(), "and goes when Claude is done");
+await page.screenshot({ path: path.join(out, "claude-chat.png") });
+await page.tap('#clseg [data-cl="needs"]');
+await page.waitForTimeout(200);
+await cstep((await page.locator("#clasks .clask").count()) === 1, "Needs you shows what Claude waits for");
+await page.screenshot({ path: path.join(out, "claude-needs.png") });
+await page.locator("#clasks .clask button.primary").tap();
+await page.waitForTimeout(400);
+await cstep(await page.evaluate(() => window.__sent.some((m) => m.t === "claude" && m.a === "press")), "Allow presses Claude's own button");
+await cstep((await page.locator("#clasks .clask").count()) === 0, "and the card goes");
 
 // Desk sideways.
 await page.setViewportSize({ width: 852, height: 393 });

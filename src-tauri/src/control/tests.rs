@@ -635,7 +635,7 @@ fn mcp_tool_list_snapshot() {
     ];
     // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
     if crate::pets::available() {
-        want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"]);
+        want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_status", "lens_pet_release", "lens_pet_capabilities", "lens_pet_get", "lens_pet_validate", "lens_pet_do"]);
     }
     want.extend(["lens_studio_open", "lens_studio_draft", "lens_studio_propose"]);
     assert_eq!(names, want);
@@ -661,7 +661,7 @@ fn pets_stay_hidden_until_they_ship() {
     }
     assert!(tools::shown().all(|t| !tools::is_pet_tool(t.name)));
     assert!(tools::TOOLS.iter().any(|t| tools::is_pet_tool(t.name)), "the pet tools are still built");
-    for name in ["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"] {
+    for name in ["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do", "lens_pet_status", "lens_pet_release", "lens_pet_capabilities", "lens_pet_get", "lens_pet_validate"] {
         assert_eq!(tools::parse(name, &json!({})).err().as_deref(), Some(crate::pets::HIDDEN), "{name}");
     }
     assert!(super::lens::shown_entries(catalogue::build(&super::lens::default_stores())).iter().all(|e| !e.path.starts_with("pet.")));
@@ -1134,6 +1134,33 @@ fn pet_chat_tools_parse_clean_and_cap() {
     // Talking through the pet changes nothing on the PC: both are reads for the grants.
     assert_eq!(tools::spec("lens_pet_say").map(|t| t.read_only), Some(true));
     assert_eq!(tools::spec("lens_pet_listen").map(|t| t.read_only), Some(true));
+}
+
+#[test]
+fn pet_status_takes_a_known_state_and_a_few_safe_words() {
+    match tools::parse_any("lens_pet_status", &json!({ "state": " Editing ", "detail": "Fixing C:\\Users\\you\\secret.txt in the tests", "progress": 0.4 })) {
+        Ok(Call::PetStatus { state, detail, progress }) => {
+            assert_eq!(state, "editing");
+            assert!(!detail.contains('\\') && !detail.contains("secret.txt"), "paths never reach the pet: {detail}");
+            assert!(detail.chars().count() <= crate::pets::agents::MAX_DETAIL);
+            assert_eq!(progress, Some(0.4));
+        }
+        _ => panic!("expected PetStatus"),
+    }
+    assert!(tools::parse_any("lens_pet_status", &json!({ "state": "dancing" })).is_err());
+    assert!(tools::parse_any("lens_pet_status", &json!({})).is_err());
+    assert!(matches!(tools::parse_any("lens_pet_release", &Value::Null), Ok(Call::PetRelease)));
+    assert!(matches!(tools::parse_any("lens_pet_capabilities", &Value::Null), Ok(Call::PetCapabilities)));
+    assert!(matches!(tools::parse_any("lens_pet_get", &json!({ "id": "sleepy-moth" })), Ok(Call::PetGet(id)) if id == "sleepy-moth"));
+    assert!(tools::parse_any("lens_pet_get", &json!({ "id": "../../evil" })).map(|c| matches!(c, Call::PetGet(id) if !id.contains('.') && !id.contains('/'))).unwrap_or(true));
+    assert!(tools::parse_any("lens_pet_validate", &json!({})).is_err());
+    for name in ["lens_pet_status", "lens_pet_release", "lens_pet_capabilities", "lens_pet_get", "lens_pet_validate"] {
+        assert_eq!(tools::spec(name).map(|t| t.read_only), Some(true), "{name}");
+    }
+    // Whether AI apps may show on the pet is the person's switch: no AI app can set it.
+    let e = catalogue::build(&super::lens::default_stores()).into_iter().find(|e| e.path == "pet.agentPets").expect("pet.agentPets is in the catalogue");
+    assert_eq!(e.risk, Risk::Blocked);
+    assert_eq!(tools::spec_changes(&json!({ "name": "Dusk", "ears": "wings", "extra": 1 }), &json!({ "name": "Dusk", "ears": "none" })), vec!["ears: changed to \"none\"".to_string(), "extra: left out (Lens doesn't keep it)".to_string()]);
 }
 
 #[test]

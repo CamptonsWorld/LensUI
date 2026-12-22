@@ -6,3 +6,7 @@ declare const __LENS_PETS__: boolean;
 declare const __LENS_COMMUNITY__: boolean;
 // Set from LENS_ARCADE=1 the same way (src/features.ts, ARCADE_ON).
 declare const __LENS_ARCADE__: boolean;
+// Set by vite.config.ts from LENS_BUDDY=1 (docs/plans/lens-buddy.md, "Release gate"). Read it
+// through src/features.ts, except in src/main.tsx, where the bare test lets the bundler drop the
+// surface and its chunk.
+declare const __LENS_BUDDY__: boolean;

@@ -76,6 +76,13 @@ export const LOOK_SHADOWS = ["default", "none", "hard", "soft", "long"] as const
 export const LOOK_CHROMES = ["plain", "solid", "gradient", "glass", "gel", "bevel", "stripes"] as const;
 export const LOOK_CONTROLS = ["default", "bevel", "gel", "pill", "outline", "block", "glass"] as const;
 export const LOOK_BARS = ["theme", "solid", "gradient", "glass"] as const;
+/**
+ * Skin kits (docs/plans/skin-kits.md): a whole desktop era drawn by Lens's own stylesheet
+ * (src/themes/kits/kits.css), past colour: the taskbar or Dock's shape, its Start button, app
+ * buttons and tray, the Top Bar, window title bars and the Launcher as a Start menu. Ids only:
+ * a kit is never CSS from a file, and every name and drawing is Lens's own.
+ */
+export const LOOK_KITS = ["bevel-95", "meadow-blue", "sky-glass", "gel-candy", "quiet-hills"] as const;
 
 export type LookTexture = (typeof LOOK_TEXTURES)[number];
 export type LookGlow = (typeof LOOK_GLOWS)[number];
@@ -84,6 +91,7 @@ export type LookShadow = (typeof LOOK_SHADOWS)[number];
 export type LookChrome = (typeof LOOK_CHROMES)[number];
 export type LookControls = (typeof LOOK_CONTROLS)[number];
 export type LookBar = (typeof LOOK_BARS)[number];
+export type LookKit = (typeof LOOK_KITS)[number];
 
 export interface ThemeLook {
   /** Body font (the whole interface). Applying the look sets the Font setting to it. */
@@ -160,6 +168,9 @@ export interface ThemeLook {
 
   /** The wallpaper this look was drawn with: a Backdrop Lab preset id. Never applied on its own. */
   wallpaper?: string;
+
+  /** The skin kit that redraws the taskbar, Start button, tray, title bars and Launcher for an era. */
+  kit?: LookKit;
 }
 
 /* ---------- small helpers ---------- */
@@ -367,6 +378,8 @@ export function validateLook(raw: unknown, opts: ValidateOptions = {}): ThemeLoo
   }
 
   if (typeof raw.wallpaper === "string" && PRESET_ID.test(raw.wallpaper)) out.wallpaper = raw.wallpaper;
+  const kit = oneOf(raw.kit, LOOK_KITS);
+  if (kit) out.kit = kit;
   return out;
 }
 
@@ -384,7 +397,7 @@ export interface LookRootState {
   vars: Record<string, string>;
 }
 
-const ATTR_KEYS = ["look", "lookDisplay", "lookCaps", "lookTexture", "lookGlow", "lookEdge", "lookShadow", "lookChrome", "lookControls", "lookBar", "lookPanel", "lookText", "lookSquare"] as const;
+const ATTR_KEYS = ["look", "lookKit", "lookDisplay", "lookCaps", "lookTexture", "lookGlow", "lookEdge", "lookShadow", "lookChrome", "lookControls", "lookBar", "lookPanel", "lookText", "lookSquare"] as const;
 const VAR_KEYS = [
   "--look-display",
   "--look-tracking",
@@ -431,6 +444,7 @@ export function lookRootState(look: ThemeLook | undefined | null, accent: string
   if (!hasLook(look)) return { attrs, vars };
   const ink = light ? "#000000" : "#FFFFFF";
   attrs.look = "on";
+  if (look.kit) attrs.lookKit = look.kit;
   // The body font is the Font setting (applying a look sets it), so the person can always change
   // it; only the title face is the look's own.
   if (look.display) {

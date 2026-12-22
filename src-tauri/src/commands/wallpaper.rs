@@ -61,8 +61,48 @@ pub(crate) fn plan_extras(base: &win_wallpaper::WallpaperState, screens: &[(Stri
         .collect()
 }
 
-/// Labels being built right now (a build runs on its own thread).
+/// Labels being built right now (a build runs on its own thread, and waits for the page to draw).
 static BUILDING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Wallpaper windows (by label) whose page has drawn its first frame (`wallpaper_ready_cmd`).
+/// Kept apart from the surface-ready set: each page reports its own window label there now, but
+/// this set means "drew a frame", which the ready set never promised.
+static DRAWN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn drawn(label: &str) -> bool {
+    DRAWN.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|l| l == label)
+}
+
+fn forget_drawn(label: &str) {
+    DRAWN.lock().unwrap_or_else(|e| e.into_inner()).retain(|l| l != label);
+}
+
+/// Waits (on a build thread) until `label`'s page has drawn, at most [`MAIN_READY_LIMIT`]: a
+/// window put behind the icons before its page drew shows WebView2's blank white page there.
+fn wait_drawn(label: &str) {
+    let started = std::time::Instant::now();
+    while started.elapsed() < MAIN_READY_LIMIT && !drawn(label) {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// A wallpaper page has drawn its first frame. `label` is its own window label.
+#[tauri::command]
+pub(crate) fn wallpaper_ready_cmd(label: String) {
+    if label == "wallpaper" || is_extra_wallpaper(&label) {
+        let mut list = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
+        if !list.contains(&label) {
+            list.push(label);
+        }
+    }
+}
+
+/// Why the wallpaper window `label` should be paused right now (None: play). A window asks once
+/// when its page starts, since the pause monitor only sends changes.
+#[tauri::command]
+pub(crate) fn wallpaper_pause_now_cmd(label: String) -> Option<String> {
+    win_wallpaper::pause_now(&label).map(str::to_string)
+}
 
 /// Builds, attaches and closes the other screens' wallpaper windows so each screen that should
 /// show a Lens wallpaper has exactly one. Safe to call often.
@@ -70,30 +110,34 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
     let base = win_wallpaper::current_state();
     let all = screens(app);
     let plain: Vec<_> = all.iter().map(|(k, r, m, _)| (k.clone(), *r, *m)).collect();
-    let wanted = plan_extras(&base, &plain);
+    // Held off (backdrop_guard.rs): no other screen gets one either.
+    let wanted = if crate::backdrop_guard::held() { Vec::new() } else { plan_extras(&base, &plain) };
     for (label, win) in app.webview_windows() {
         if is_extra_wallpaper(&label) && !wanted.contains(&label) {
             #[cfg(windows)]
             if let Ok(raw) = win.fast_hwnd() {
                 win_wallpaper::detach_extra_window(raw.0 as isize);
             }
+            forget_drawn(&label);
             let _ = win.destroy();
         }
     }
     for label in wanted {
         let Some((_, rect, _, _)) = all.iter().find(|(k, ..)| format!("{EXTRA_PREFIX}{k}") == label) else { continue };
         let rect = *rect;
-        if let Some(win) = app.get_webview_window(&label) {
-            attach_extra(&win, rect);
-            continue;
-        }
         {
             let mut b = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
             if b.contains(&label) {
+                continue; // its build thread attaches it once its page has drawn
+            }
+            if let Some(win) = app.get_webview_window(&label) {
+                drop(b);
+                attach_extra(&win, rect);
                 continue;
             }
             b.push(label.clone());
         }
+        forget_drawn(&label);
         let app = app.clone();
         std::thread::spawn(move || {
             let built = (|| {
@@ -103,10 +147,14 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
                 wc.y = Some(rect.top as f64);
                 tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()).ok()
             })();
+            if built.is_some() {
+                wait_drawn(&label);
+            }
             BUILDING.lock().unwrap_or_else(|e| e.into_inner()).retain(|l| *l != label);
             match built {
                 // Attach (or close) by what is wanted now: the settings may have changed meanwhile.
-                Some(_) => sync_extra_wallpapers(&app),
+                // On the wallpaper thread, in turn with every other sync.
+                Some(_) => sync_wallpaper_soon(&app),
                 None => eprintln!("[Lens Wallpaper] could not build {label}"),
             }
         });
@@ -117,6 +165,7 @@ fn attach_extra(win: &tauri::WebviewWindow, rect: win_wallpaper::Rect) {
     #[cfg(windows)]
     if let Ok(raw) = win.fast_hwnd() {
         let r = win_wallpaper::attach_extra_window(raw.0 as isize, rect);
+        eprintln!("[Lens Wallpaper] attach {}: {:?}", win.label(), r);
         if !r.attached {
             crate::tester::log("warn", "wallpaper", &format!("attach {} failed: {}", win.label(), r.detail));
         }
@@ -139,19 +188,15 @@ fn build_main_wallpaper(app: &AppHandle) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove("wallpaper");
+        forget_drawn("wallpaper");
         let built = crate::app::setup::build_window_from_config(&app, "wallpaper").is_some();
         if built {
-            let started = std::time::Instant::now();
-            while started.elapsed() < MAIN_READY_LIMIT
-                && !crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains("wallpaper")
-            {
-                std::thread::sleep(Duration::from_millis(25));
-            }
+            wait_drawn("wallpaper");
         }
         MAIN_BUILDING.store(false, Ordering::SeqCst);
         if built {
-            sync_wallpaper(&app);
+            // On the wallpaper thread, in turn with every other sync (two syncs never race).
+            sync_wallpaper_soon(&app);
         } else {
             eprintln!("[Lens Wallpaper] could not build the wallpaper window");
         }
@@ -190,9 +235,13 @@ pub(crate) fn sync_wallpaper_soon(app: &AppHandle) {
 
 pub(crate) fn sync_wallpaper(app: &AppHandle) {
     let state = win_wallpaper::current_state();
+    // Held off (its page failed, or the PC is short of memory: backdrop_guard.rs): the Windows
+    // wallpaper shows, and the window is closed rather than hidden so its memory goes back.
+    let held = crate::backdrop_guard::held();
+    let wanted = win_wallpaper::should_attach(&state) && !held;
     let Some(win) = app.get_webview_window("wallpaper") else {
         // Not built while the Lens wallpaper is off: build it now that it is wanted.
-        if win_wallpaper::should_attach(&state) {
+        if wanted {
             build_main_wallpaper(app);
         }
         sync_extra_wallpapers(app);
@@ -200,7 +249,9 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         crate::app::integration::sync_desktop_input(app, &state, false);
         return;
     };
-    if win_wallpaper::should_attach(&state) {
+    if wanted && MAIN_BUILDING.load(std::sync::atomic::Ordering::SeqCst) {
+        // Its build thread attaches it once its page has drawn.
+    } else if wanted {
         let cfg = crate::config::snapshot();
         if let Ok(Some(mon)) = lens_monitor(app, &cfg.func.target_monitor) {
             let rect = rect_of(&mon);
@@ -217,7 +268,12 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         }
     } else {
         win_wallpaper::detach_wallpaper_window();
-        let _ = win.hide();
+        if held {
+            forget_drawn("wallpaper");
+            let _ = win.destroy();
+        } else {
+            let _ = win.hide();
+        }
     }
     sync_extra_wallpapers(app);
     let _ = app.emit("lens://wallpaper-changed", ());

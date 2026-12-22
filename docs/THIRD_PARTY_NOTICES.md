@@ -66,6 +66,29 @@ both removed by Equalizer › Off and Remove all Lens changes. Credit only (COMB
 Its structure follows the widely described algorithm of Project Nayuki's QR Code generator (MIT
 License, Copyright (c) Project Nayuki). No file of that project is included. "QR Code" is a
 registered trademark of DENSO WAVE INCORPORATED.
+
+## broski — design followed, no code used (Lens Buddy)
+
+- Project: <https://github.com/joeblau/broski>, by joeblau. A persona for iPhone, iPad and Mac in
+  Swift, SwiftUI and Metal: a 3D head on a 2D body, with eyes that blink, wink and smile.
+- Licence: **to be confirmed.** Lens Buddy was asked for as a rewrite of MIT code, but the repository
+  had no licence file, header or licence field when Lens Buddy was written (9 December 2026, commit
+  `3639914`). Lens Buddy stays behind its build flag until this is settled
+  (`docs/plans/lens-buddy.md`, Decisions).
+- Used for: Lens Buddy (`src/buddy/`) follows broski's design: a head drawn in 3D over a body drawn
+  as a soft shape, eyes drawn on the face, an engine built from springs, idle life, attention and
+  short clips, a list of moves with one key each, and a tuning panel with a pad and inputs.
+- Lens's version is its own implementation in TypeScript and WebGL 2. No Swift or Metal source, no
+  mesh and no other file of broski's is in Lens: the head is generated from maths at start-up, the
+  look is the Lens cloud, and the studio is built from Lens's own controls.
+- The original persona: broski's code says it follows a persona rigged in Rive, and its
+  `references/` folder keeps a clip of it under the name alanomrv. Lens Buddy's soft bust with two
+  bright eyes is in that family. Credit here; the artist has not been asked.
+- Two pictures that came with later asks: the body's proportions were measured from one (a whole
+  figure on a dark stage), and the Waves hairstyle was drawn from the other (a head with wavy hair
+  to the shoulders). Neither picture is in Lens, and nothing was said about where they are from
+  (`docs/plans/lens-buddy.md`, Decisions).
+
 ## MediaPipe Tasks Vision — bundled (camera gestures)
 
 - Source: <https://github.com/google-ai-edge/mediapipe> (`@mediapipe/tasks-vision` 1.2.3 and the

@@ -32,8 +32,8 @@ describe("Lens Mobile design parity", () => {
 
   test("no blur, and gradients only where they draw a pattern or a fill", () => {
     expect(css).not.toMatch(/backdrop-filter/);
-    // The trackpad's dot grid, the artwork fade, the fill bar's fill and the typing dots.
-    const allowed = [".pad::before", ".glow::after", "input[type=range]::-webkit-slider-runnable-track", ".msg.busy p:empty::after"];
+    // The trackpad's dot grid, the artwork fade, the fill bar's fill, the typing dots and the "Auto" accent swatch.
+    const allowed = [".pad::before", ".glow::after", "input[type=range]::-webkit-slider-runnable-track", ".msg.busy p:empty::after", ".sw8.auto"];
     for (const [sel, body] of rules) {
       if (/gradient\(/.test(body)) expect(allowed).toContain(sel);
     }

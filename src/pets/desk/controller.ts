@@ -10,7 +10,9 @@
 import type { MagicPresence, PetEnv, PetLevel, PetPose, PetSettings, PetSpec, PetWorld, Rect } from "../types";
 import { generateFrames } from "../art/generate";
 import { petZoom } from "../art/render";
-import { command, newPetState, petRng, step, type PetCommand, type PetState, type Rng } from "../life/behaviour";
+import { command, newPetState, petRng, step, type Intent, type PetCommand, type PetState, type Rng } from "../life/behaviour";
+import { pickPresence, type AgentStatus } from "../life/agentLink";
+import type { AppCue } from "../life/apps";
 import { bubbleText, MAGIC_STALE_MS, magicPose } from "../life/magicLink";
 import { effectiveLevel, LEVEL_BUDGET, type EffectiveLevel, type Visibility } from "../life/visibility";
 import { worldFrom, type Box } from "../life/world";
@@ -35,6 +37,10 @@ export interface DeskFacts {
   magic: MagicPresence | null;
   /** Wall clock, ms (the same clock as MagicPresence.at). */
   now: number;
+  /** What the connected AI apps say they are doing (pet://agents), for when the person lets them show (§16). */
+  agents?: readonly AgentStatus[];
+  /** What a Lens app asks of the pet right now (src/pets/life/apps.ts appCue), or nothing. */
+  cue?: AppCue | null;
   /** The Dock slid away (auto-hide): a pet on it sinks with it (pets.md §12.2). */
   dockHidden?: boolean;
 }
@@ -47,6 +53,8 @@ export interface DeskPointer {
   released?: boolean;
   /** A quick double click: the pet was petted. */
   petted?: boolean;
+  /** Where on the pet the quick double click landed: the head is a pat, the body a poke (pets.md §13.1). */
+  touch?: "head" | "body";
   /** The pointer while it is next to the pet (Rust's pet://pointer, never reported elsewhere), and how
    *  long it has been near. Lets the pet look at it and step aside. */
   hover?: { x: number; y: number; down: boolean } | null;
@@ -62,6 +70,8 @@ export interface DrawCommand {
   x: number;
   y: number;
   flip: boolean;
+  /** While carried: the lean in degrees, feet trailing the hand (0 when not carried). */
+  tilt: number;
 }
 
 export interface DeskFrame {
@@ -81,6 +91,8 @@ export interface DeskFrame {
   ask: boolean;
   /** Behind the Dock: the window asks to sit under the Dock's (pet_layer). */
   behind: boolean;
+  /** A small note floats over the pet (it is on the music player while a song plays). */
+  note?: boolean;
 }
 
 export interface Desk {
@@ -99,6 +111,8 @@ export interface Desk {
   lastBox?: Box;
   /** How far the pet has sunk with a hidden Dock, logical px (0 = not at all). */
   sink?: number;
+  /** The Lens app one-off last played (AppCue.once.at), so each plays once. */
+  onceAt?: number;
 }
 
 export type FrameOf = (spec: PetSpec, pose: PetPose, ms: number) => number;
@@ -170,9 +184,15 @@ export function chosenLevel(settings: PetSettings, desk: Desk, now: number): Pet
   return settled(desk, now) ? lowerLevel(base) : base;
 }
 
+/** Lens Magic while it is busy, else the lead AI app when the person lets AI apps show on the pet. */
+export function presenceOf(facts: DeskFacts): MagicPresence | null {
+  const s = facts.settings;
+  return pickPresence(facts.magic, facts.agents ?? [], facts.now, { magicBody: s.magicBody, agentPets: !!s.agentPets });
+}
+
 export function deskVisibility(facts: DeskFacts, desk: Desk): Visibility {
   const s = facts.settings;
-  const magicWaiting = s.magicBody && facts.magic?.state === "waiting";
+  const magicWaiting = presenceOf(facts)?.state === "waiting";
   return effectiveLevel(chosenLevel(s, desk, facts.now), facts.env, { pauseOnBattery: s.pauseOnBattery, magicWaiting });
 }
 
@@ -221,6 +241,12 @@ const NOTHING = (level: EffectiveLevel, vis: Visibility): DeskFrame => ({
   level, vis, draw: null, box: null, fps: 0, sleepMs: Infinity, bubble: null, ask: false, behind: false,
 });
 
+/** The behaviours switched off in Settings, as the engine's allow map (undefined when none are). */
+function offMap(off: readonly string[] | undefined): Partial<Record<Intent, boolean>> | undefined {
+  if (!off?.length) return undefined;
+  return Object.fromEntries(off.map((k) => [k, false])) as Partial<Record<Intent, boolean>>;
+}
+
 /** A move someone asked for (Pet lab, lens_pet_do). False before the first tick or when the move can't happen. */
 export function deskCommand(desk: Desk, cmd: PetCommand): boolean {
   if (!desk.state || !desk.lastWorld) return false;
@@ -237,7 +263,8 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const vis = deskVisibility(facts, desk);
   const level = vis.level;
   const budget = LEVEL_BUDGET[level];
-  if (level === "off" || level === "hidden" || budget.fpsMoving === 0) {
+  const cue = facts.cue ?? null;
+  if (level === "off" || level === "hidden" || budget.fpsMoving === 0 || cue?.hide) {
     desk.last = facts.now;
     return NOTHING(level, vis);
   }
@@ -246,7 +273,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const scale = facts.world.scale > 0.1 ? facts.world.scale : 1;
   const { zoom, w, h } = deskBox(desk.spec, scale, settings.zoom);
   const box: Box = { w, h };
-  const magic = settings.magicBody ? facts.magic : null;
+  const magic = presenceOf(facts);
 
   if (!desk.state) desk.state = newPetState(world, box);
   desk.lastWorld = world;
@@ -260,6 +287,11 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const skipped = gap - walk;
   let s = desk.state;
   if (skipped > 0) s = { ...s, intentT: s.intentT - skipped, poseT: s.poseT + skipped };
+  // A Lens app's one-off (a timer rang, a download finished): once per event.
+  if (cue?.once && cue.once.at !== desk.onceAt && !s.held) {
+    desk.onceAt = cue.once.at;
+    s = { ...s, oneShot: { pose: cue.once.pose, left: cue.once.ms } };
+  }
   let first = true;
   do {
     const dt = Math.min(SLICE_MS, walk);
@@ -273,6 +305,13 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
       personality: desk.spec.personality,
       idleMs: env.idleMs,
       petted: first && !!pointer.petted,
+      touch: first && pointer.touch ? (settings.touchZones === false ? "head" : pointer.touch) : null,
+      hour: settings.dayNight === false ? undefined : new Date(now).getHours(),
+      throwStrength: (settings.throwStrength ?? 100) / 100,
+      gravity: (settings.gravity ?? 100) / 100,
+      rideWindows: settings.rideWindows !== false,
+      allow: offMap(settings.off),
+      cue: cue?.pose ? { x: cue.x, floor: cue.floor, pose: cue.pose } : null,
       dragTo: pointer.dragTo ?? null,
       released: first && !!pointer.released,
       now,
@@ -296,7 +335,8 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   desk.sink = sink;
   const at = boxAt(s, desk.spec, scale, zoom, sink);
   const moving = s.held || s.climbing || !s.onFloor || s.vx !== 0 || s.force > 0 || s.intent === "tucked" || sink !== sinkTo;
-  const fps = moving || s.oneShot ? budget.fpsMoving : budget.fpsStill;
+  const cap = settings.fpsCap > 0 ? Math.max(5, settings.fpsCap) : Infinity;
+  const fps = Math.min(cap, moving || s.oneShot ? budget.fpsMoving : budget.fpsStill);
 
   // The loop may sleep when the picture can't change by itself: a held pose, standing, nothing playing.
   // It wakes for the next pick (intentT), when a Magic reaction would fade, or for any event.
@@ -312,21 +352,22 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   return {
     level,
     vis,
-    draw: { pose: s.pose, frame, zoom, x: at.draw.x, y: at.draw.y, flip: s.facing === -1 },
+    draw: { pose: s.pose, frame, zoom, x: at.draw.x, y: at.draw.y, flip: s.facing === -1, tilt: env.reducedMotion ? 0 : Math.round((s.sway ?? 0) * 1.5) },
     box: at.box,
     fps,
     sleepMs,
     bubble,
     ask: vis.ask && mp === "ask",
     behind: s.behind,
+    note: !!cue?.note && !!s.perched && !still,
   };
 }
 
 /** Rows the pet menu shows, in order. "Ask Lens Magic" only when the pet is Magic's body (decision D1). "Chat"
  *  opens the pet chat and "studio" the Pet maker (docs/plans/pets.md §10). */
-export type MenuAction = "chat" | "pet" | "settle" | "putAway" | "studio" | "magic";
+export type MenuAction = "chat" | "pet" | "sitHere" | "settle" | "putAway" | "studio" | "magic";
 export function menuActions(settings: PetSettings): MenuAction[] {
-  const rows: MenuAction[] = ["chat", "pet", "settle", "putAway", "studio"];
+  const rows: MenuAction[] = ["chat", "pet", "sitHere", "settle", "putAway", "studio"];
   if (settings.magicBody) rows.push("magic");
   return rows;
 }
@@ -381,4 +422,9 @@ function clampRect(r: Rect, keep: Rect | null): Rect {
 export function sameRect(a: Rect | null, b: Rect | null): boolean {
   if (!a || !b) return a === b;
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+}
+
+/** Head or body: a touch in the upper part of the pet's box is a pat on the head, lower down a poke (§13.1). */
+export function touchZone(pet: Rect, y: number): "head" | "body" {
+  return y < pet.y + pet.h * 0.55 ? "head" : "body";
 }

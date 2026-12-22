@@ -4,6 +4,8 @@
 // env: DB (D1), SECRET (a long random string), AUDIENCE (this server's own address, which
 // sign-in proofs are tied to), MAKERS (comma-separated Lens IDs that are makers from day one),
 // ORIGINS (comma-separated web origins allowed to call it, on top of Lens's own windows).
+// Optional: RELAY_URL and FORUM_KEY (a secret) send "This is a bug" topics to the bug inbox;
+// FORUM_SITE is the website's forum page that links in those copies point at.
 
 import { HttpError, d1, newChallenge, signIn, whoIs, member } from "./core.mjs";
 import * as forum from "./forum.mjs";
@@ -23,6 +25,36 @@ async function readBody(request) {
   }
 }
 
+/**
+ * A new topic. With `bug` ({ version, windows }) and the relay set up (RELAY_URL, FORUM_KEY), a copy
+ * goes to the private bug inbox through Lens's report relay (tools/report-relay), so the twice-daily
+ * digest sees it next to reports from Lens and the website. The topic is posted either way: a relay
+ * that is down or slow never costs the person their post.
+ */
+async function newTopic(c) {
+  const made = await forum.newTopic(c.db, c.me, c.body, c.now);
+  const bug = c.body?.bug;
+  if (!bug || !c.env.RELAY_URL || !c.env.FORUM_KEY) return { ...made, copied: false };
+  const site = (c.env.FORUM_SITE || "https://lensdesktop.com/forum.html").replace(/#.*$/, "");
+  const windows = typeof bug.windows === "string" ? bug.windows.slice(0, 40) : "";
+  const report = {
+    label: "bug",
+    title: String(c.body.title ?? "").slice(0, 120),
+    text: (windows ? `Windows: ${windows}\n\n` : "") + String(c.body.body ?? "").slice(0, 20_000),
+    version: typeof bug.version === "string" ? bug.version.slice(0, 40) : "",
+    source: "forum",
+    topic: `${site}#/t/${made.topic}`,
+    member: String(c.me.short ?? "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 40),
+    contact: "",
+  };
+  try {
+    const res = await c.fetch(new Request(c.env.RELAY_URL.replace(/\/$/, "") + "/v1/report", { method: "POST", headers: { "content-type": "application/json", "x-relay-key": c.env.FORUM_KEY }, body: JSON.stringify(report), signal: AbortSignal.timeout(5000) }));
+    return { ...made, copied: res.ok };
+  } catch {
+    return { ...made, copied: false };
+  }
+}
+
 /** [method, pattern, handler(ctx, ...captures)]. Patterns use :n for a number and :id for a Lens ID. */
 const ROUTES = [
   ["POST", "/auth/challenge", (c) => newChallenge(c.env, c.now)],
@@ -31,7 +63,7 @@ const ROUTES = [
 
   ["GET", "/forum/boards", (c) => forum.boards(c.db, c.me)],
   ["GET", "/forum/topics", (c) => forum.listTopics(c.db, c.me, c.query)],
-  ["POST", "/forum/topics", (c) => forum.newTopic(c.db, c.me, c.body, c.now)],
+  ["POST", "/forum/topics", (c) => newTopic(c)],
   ["GET", "/forum/topics/:n", (c, id) => forum.readTopic(c.db, c.me, id, c.query)],
   ["POST", "/forum/topics/:n/posts", (c, id) => forum.reply(c.db, c.me, id, c.body, c.now)],
   ["POST", "/forum/topics/:n/answer", (c, id) => forum.pickAnswer(c.db, c.me, id, c.body, c.now)],
@@ -47,6 +79,7 @@ const ROUTES = [
   ["GET", "/forum/members/:id", (c, id) => forum.profile(c.db, c.me, id)],
   ["POST", "/forum/mute", (c) => forum.mute(c.db, c.me, c.body)],
   ["POST", "/forum/report", (c) => forum.report(c.db, c.me, c.body, c.now)],
+  ["POST", "/forum/leave", (c) => forum.leave(c.db, c.me, c.now)],
   ["GET", "/forum/mod/reports", (c) => forum.modReports(c.db, c.me)],
   ["POST", "/forum/mod/reports/:n", (c, id) => forum.modResolve(c.db, c.me, id, c.body)],
   ["POST", "/forum/mod/topics/:n", (c, id) => forum.modTopic(c.db, c.me, id, c.body)],
@@ -75,7 +108,7 @@ function cors(env, request) {
 }
 
 /** Handles one request. `db` and `now` can be passed in (tests, running on one PC). */
-export async function handle(request, env, { db = d1(env.DB), now = Date.now() } = {}) {
+export async function handle(request, env, { db = d1(env.DB), now = Date.now(), fetch: send = fetch } = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...cors(env, request) };
   const json = (status, data) => new Response(JSON.stringify(data), { status, headers });
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -84,7 +117,7 @@ export async function handle(request, env, { db = d1(env.DB), now = Date.now() }
     for (const [method, pattern, handler] of ROUTES) {
       const m = request.method === method && pattern.exec(url.pathname);
       if (!m) continue;
-      const ctx = { env, db, now, query: Object.fromEntries(url.searchParams), body: await readBody(request), me: await whoIs(env, db, request, now) };
+      const ctx = { env, db, now, fetch: send, query: Object.fromEntries(url.searchParams), body: await readBody(request), me: await whoIs(env, db, request, now) };
       return json(200, await handler(ctx, ...m.slice(1).map(decodeURIComponent)));
     }
     return json(404, { error: "not-found" });

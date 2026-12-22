@@ -15,7 +15,7 @@ import type { LensConfig } from "../types/lens";
 import { DEFAULT_COMMAND_SETTINGS } from "../command/settings";
 import { withBar } from "../magic/selection/model";
 import type { LaterStep } from "./queue";
-import { ARCADE_ON } from "../features";
+import { ARCADE_ON, BUDDY_ON } from "../features";
 
 export type ChoiceTag = "recommended" | "optional" | "windows" | "own-setup";
 
@@ -26,7 +26,7 @@ export const TAG_LABEL: Record<ChoiceTag, string> = {
   "own-setup": "Its own setup",
 };
 
-export type FeatureId = "music" | "command" | "magicMouse" | "selectionBar" | "hotCorners" | "magicStart" | "gestures" | "voice" | "social" | "ai" | "mobile" | "windowStyling";
+export type FeatureId = "music" | "command" | "magicMouse" | "selectionBar" | "hotCorners" | "magicStart" | "gestures" | "voice" | "social" | "ai" | "mobile" | "windowStyling" | "buddy";
 
 export interface SetupFeature {
   id: FeatureId;
@@ -46,7 +46,23 @@ export interface SetupFeature {
   later?: LaterStep;
 }
 
-export const FEATURES: readonly SetupFeature[] = [
+/**
+ * Lens Buddy, as an optional part of setting Lens up: tick it and its studio opens after Finish, to
+ * name it and make it yours. Only offered in a build that has the Buddy in it
+ * (src/features.ts): hidden stays hidden (docs/SETUP_PATTERN.md, rule 10).
+ */
+export const BUDDY_FEATURE: SetupFeature = {
+  id: "buddy",
+  guide: "buddy",
+  label: "Lens Buddy",
+  desc: "A figure for Lens that looks at you, moves, and answers when you talk to it. Name it and make it yours.",
+  tag: "own-setup",
+  where: "Settings › Lens Buddy",
+  since: "0.7.2",
+  later: { kind: "buddy" },
+};
+
+const SHIPPED_FEATURES: readonly SetupFeature[] = [
   {
     id: "music",
     guide: "music",
@@ -151,7 +167,7 @@ export const FEATURES: readonly SetupFeature[] = [
     tag: "own-setup",
     where: "Settings › Lens Mobile",
     since: "0.7.0",
-    later: { kind: "settings", target: "mobile#phone" },
+    later: { kind: "flow", flow: "mobile" },
   },
   {
     id: "windowStyling",
@@ -167,6 +183,8 @@ export const FEATURES: readonly SetupFeature[] = [
   // here as tag "own-setup" with `later` pointing at the Buddy setup window, once Buddy ships
   // (plan: thread "Lens Buddy"). Until then Buddy is not listed, like other unfinished features.
 ];
+
+export const FEATURES: readonly SetupFeature[] = BUDDY_ON ? [...SHIPPED_FEATURES, BUDDY_FEATURE] : SHIPPED_FEATURES;
 
 /** The order groups show in, and their headings. */
 export const GROUPS: readonly { tag: ChoiceTag; title: string; line: string }[] = [
@@ -314,6 +332,7 @@ export function describeFeatures(ticks: Partial<Record<FeatureId, boolean>>, fea
     .map((f) => {
       if (f.tag !== "own-setup") return `${f.label}: on`;
       if (f.later?.kind === "flow") return `${f.label}: its setup opens next`;
+      if (f.later?.kind === "buddy") return `${f.label}: its studio opens next`;
       if (!pageOpens) {
         pageOpens = true;
         return `${f.label}: Settings opens there next`;

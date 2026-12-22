@@ -194,9 +194,15 @@ fn apply_print_screen(on: bool) {
         if on {
             let (act, backup) = printscreen::plan_enable(current, stored);
             if let Some(b) = backup {
+                // Written whole, and no takeover without it: a missing record left Print Screen
+                // pointing at Lens after Lens was removed (stability audit R3).
                 let _ = std::fs::create_dir_all(service::snip_dir());
-                if let Ok(json) = serde_json::to_vec(&b) {
-                    let _ = std::fs::write(&path, json);
+                let saved = serde_json::to_vec(&b)
+                    .map_err(|e| e.to_string())
+                    .and_then(|json| crate::win_backup::write_atomic(&path, &json));
+                if let Err(e) = saved {
+                    eprintln!("[Lens Snip] Print Screen left as it was: its undo record couldn't be saved ({e}).");
+                    return;
                 }
             }
             if let printscreen::RegAction::SetDword(v) = act {
@@ -1980,6 +1986,27 @@ pub(crate) fn snip_record_stop(app: AppHandle) -> Result<RecordState, String> {
     })
 }
 
+/// Pure: the recording bar's new left edge and width (physical px) when it becomes `width` 96-dpi px
+/// wide at `scale`, keeping its centre where it was. None when the width barely changes.
+pub(crate) fn recbar_fit(left: i32, old_w: u32, width: f64, scale: f64) -> Option<(i32, u32)> {
+    let next = (width * scale).round().max(1.0) as u32;
+    if (next as i64 - old_w as i64).abs() < 2 {
+        return None;
+    }
+    Some((left + (old_w as i32 - next as i32) / 2, next))
+}
+
+/// Resizes the recording bar to `width` (96-dpi px) and keeps it centred, in one native step, so it
+/// never draws at the new size in the old place.
+#[tauri::command]
+pub(crate) fn snip_recbar_resize_cmd(app: AppHandle, width: f64) {
+    let Some(w) = app.get_webview_window("snip-recbar") else { return };
+    let (Ok(pos), Ok(size), Ok(scale)) = (w.fast_outer_position(), w.fast_inner_size(), w.fast_scale_factor()) else { return };
+    if let Some((x, nw)) = recbar_fit(pos.x, size.width, width, scale) {
+        crate::app::place::place_window(&w, x, pos.y, nw, size.height);
+    }
+}
+
 #[tauri::command]
 pub(crate) fn snip_record_state() -> RecordState {
     let slot = recording().lock().unwrap_or_else(|e| e.into_inner());
@@ -2175,5 +2202,19 @@ mod overlay_guard_tests {
         assert!(OverlayUp::take().is_none(), "and so is a third: the refusal didn't free the slot");
         drop(first);
         assert!(OverlayUp::take().is_some(), "the slot is free once the snip ends");
+    }
+}
+
+#[cfg(test)]
+mod recbar_fit_tests {
+    use super::recbar_fit;
+
+    #[test]
+    fn the_bar_keeps_its_centre_and_skips_tiny_changes() {
+        // 470 -> 620 px at 100 %: 75 px further left on each side.
+        assert_eq!(recbar_fit(1000, 470, 620.0, 1.0), Some((925, 620)));
+        // At 175 %: 470 css px = 823 physical; 300 css = 525 physical, centre held.
+        assert_eq!(recbar_fit(500, 823, 300.0, 1.75), Some((649, 525)));
+        assert_eq!(recbar_fit(500, 470, 470.6, 1.0), None, "under 2 px is left alone");
     }
 }

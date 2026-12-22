@@ -5,6 +5,7 @@
 import type { PetSettings } from "../types";
 
 export const GAP_MS = 20_000;
+const HOUR_MS = 3_600_000;
 const MAX_CHARS = 64;
 
 export type NoticeSource = "lens" | "app" | "sample";
@@ -33,6 +34,8 @@ export function wants(notify: PetSettings["notify"], source: NoticeSource): bool
 export class NoticeQueue {
   private waiting: Notice[] = [];
   private lastAt = -Infinity;
+  /** When each bubble of the last hour showed (samples don't count). */
+  private shown: number[] = [];
 
   push(n: Notice): void {
     if (!noticeText(n)) return;
@@ -46,9 +49,14 @@ export class NoticeQueue {
   }
 
   /** The line to show now, or null (nothing waiting, or too soon after the last). */
-  next(now: number): string | null {
+  next(now: number, perHour = 0): string | null {
     if (!this.waiting.length || now - this.lastAt < GAP_MS) return null;
+    const sample = this.waiting[0].source === "sample";
+    // The hourly limit (Settings > Pets > Bubbles an hour): past it, the rest wait; a sample always shows.
+    this.shown = this.shown.filter((t) => now - t < HOUR_MS);
+    if (!sample && perHour > 0 && this.shown.length >= perHour) return null;
     this.lastAt = now;
+    if (!sample) this.shown.push(now);
     if (this.waiting.length >= 3) {
       const n = this.waiting.length;
       this.waiting = [];
@@ -58,9 +66,12 @@ export class NoticeQueue {
   }
 
   /** When next() could give something, ms from now; null when nothing waits. */
-  dueIn(now: number): number | null {
+  dueIn(now: number, perHour = 0): number | null {
     if (!this.waiting.length) return null;
-    return Math.max(0, GAP_MS - (now - this.lastAt));
+    const gap = Math.max(0, GAP_MS - (now - this.lastAt));
+    const live = this.shown.filter((t) => now - t < HOUR_MS);
+    if (perHour > 0 && live.length >= perHour && this.waiting[0].source !== "sample") return Math.max(gap, live[live.length - perHour] + HOUR_MS - now);
+    return gap;
   }
 
   clear(): void {

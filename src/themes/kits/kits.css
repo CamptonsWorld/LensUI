@@ -1,0 +1,412 @@
+/*
+ * Skin kits (docs/plans/skin-kits.md). A kit is the part of a look that redraws a whole desktop
+ * era: the taskbar or Dock's shape, the Start button, app buttons, the tray, the Top Bar and the
+ * Launcher as a Start menu. It is chosen by an id on the look (`kit`, src/themes/looks/look.ts),
+ * which puts data-look-kit on <html>; everything below is Lens's own drawing, keyed on that id.
+ *
+ * Rules: a kit only draws. It never hides a control, never moves anything, and never ships a file,
+ * name or picture from another company. The taskbar kits draw on the Taskbar Dock style and the
+ * Dock kits on the floating Dock, so a person who keeps another style sees the look without the kit.
+ * High contrast and Windows forced colours turn kits off, as they turn looks off.
+ */
+
+/* ---------- Bevel 95: a grey raised bar, a bevelled Start button, pressed app buttons ---------- */
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] {
+  --kit-hi: #ffffff;
+  --kit-hi2: #dfdfdf;
+  --kit-lo: #0a0a0a;
+  --kit-lo2: #808080;
+  --kit-face: #c0c0c0;
+  --kit-raised: inset -1px -1px var(--kit-lo), inset 1px 1px var(--kit-hi), inset -2px -2px var(--kit-lo2), inset 2px 2px var(--kit-hi2);
+  --kit-pressed: inset -1px -1px var(--kit-hi), inset 1px 1px var(--kit-lo), inset -2px -2px var(--kit-hi2), inset 2px 2px var(--kit-lo2);
+  --kit-sunken: inset -1px -1px var(--kit-hi), inset 1px 1px var(--kit-lo2);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill {
+  height: 30px;
+  padding: 2px 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--kit-face);
+  box-shadow: inset 0 1px var(--kit-hi2), inset 0 2px var(--kit-hi);
+  backdrop-filter: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn {
+  width: auto;
+  height: 22px;
+  padding: 0 6px 0 3px;
+  gap: 4px;
+  border-radius: 0;
+  background: var(--kit-face);
+  box-shadow: var(--kit-raised);
+  color: #000;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn::after {
+  content: "Start";
+  font: 700 11px/1 var(--lens-font, sans-serif);
+  letter-spacing: 0;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn:active,
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn.is-launching {
+  box-shadow: var(--kit-pressed);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.dock-launcher-btn) {
+  height: 22px;
+  width: 26px;
+  border-radius: 0;
+  background: var(--kit-face);
+  box-shadow: var(--kit-raised);
+  border-color: transparent;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.dock-launcher-btn) > :is(img, svg) {
+  width: 16px;
+  height: 16px;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-item:hover {
+  background: var(--kit-face);
+}
+
+/* The app in front is pressed in, on a light dither, as the 90s taskbar drew it. */
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused,
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused:hover {
+  box-shadow: var(--kit-pressed);
+  background: repeating-conic-gradient(#ffffff 0 25%, var(--kit-face) 0 50%) 0 0 / 2px 2px;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-indicator {
+  display: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-sys {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 0;
+  box-shadow: var(--kit-sunken);
+  color: #000;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-btn {
+  height: 20px;
+  border-radius: 0;
+  background: transparent;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-btn {
+  height: 24px;
+  background: transparent;
+}
+
+/* A 30 px bar shows the time alone, as the tray of the time did; the date stays in the clock's flyout. */
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-date,
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-sys-date {
+  display: none;
+}
+
+/* The mini player fits the 30 px bars too: one 24 px pill with 20 px art and keys, so nothing hangs
+   below the bar's edge. */
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock {
+  height: 24px;
+  padding: 1px 4px 1px 2px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock :is(.lm-mini-art, .lm-mini-key, .lm-mini-key.lm-mini-play) {
+  width: 20px;
+  height: 20px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-dock .lm-mini-slot {
+  height: 22px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .lm-mini-folded-dock {
+  width: 24px;
+  height: 24px;
+}
+:is(:root:not([data-contrast="high"])[data-look-kit="bevel-95"], :root:not([data-contrast="high"])[data-look-kit="meadow-blue"]) .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-icons-row {
+  height: 100%;
+  align-items: center;
+}
+
+/* The Launcher as a one-column Start menu with a side banner. */
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .ln-shell {
+  border-radius: 0;
+  background: var(--kit-face);
+  box-shadow: var(--kit-raised), 2px 2px 0 rgb(0 0 0 / 0.35);
+  padding-left: 26px;
+  color: #000;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .ln-shell::before {
+  content: "Lens";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  bottom: 3px;
+  width: 21px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  background: linear-gradient(180deg, #000080, #1a6bc0);
+  color: #fff;
+  font: 700 15px/1 var(--lens-font, sans-serif);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="bevel-95"] .ln-result.selected {
+  background: #000080;
+  color: #fff;
+  border-radius: 0;
+}
+
+/* ---------- Meadow Blue: a blue gradient bar, a green start pill, a light tray strip ---------- */
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill {
+  height: 30px;
+  padding: 0 0 0 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #3d95ff 0%, #2f73e9 9%, #245edb 45%, #1f4fc6 92%, #1941a5 100%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.35);
+  backdrop-filter: none;
+  color: #fff;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn {
+  width: auto;
+  height: 30px;
+  padding: 0 18px 0 10px;
+  gap: 6px;
+  border-radius: 0 14px 14px 0;
+  background: linear-gradient(180deg, #5fb85f 0%, #3c9c3c 12%, #2f8b2f 55%, #237a23 100%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.45), 2px 0 4px rgb(0 0 0 / 0.35);
+  color: #fff;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn::after {
+  content: "start";
+  font: italic 700 15px/1 var(--lens-font, sans-serif);
+  text-shadow: 1px 1px 1px rgb(0 0 0 / 0.5);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.dock-launcher-btn) {
+  height: 24px;
+  width: 30px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3c8cf5, #2a6ee0);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.3), inset 0 -1px rgb(0 0 0 / 0.2);
+  border-color: transparent;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused,
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused:hover {
+  background: linear-gradient(180deg, #1e52b7, #1a48a8);
+  box-shadow: inset 1px 1px 2px rgb(0 0 0 / 0.45);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-indicator {
+  display: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .dock-stage.dock-style-taskbar.is-bar .dock-sys {
+  align-self: stretch;
+  height: auto;
+  padding: 0 10px;
+  border-left: 1px solid #1042af;
+  background: linear-gradient(180deg, #16a6f3 0%, #0f8ee6 10%, #0b77d6 60%, #0a66c2 100%);
+  box-shadow: inset 1px 0 rgb(255 255 255 / 0.3);
+  color: #fff;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .ln-shell {
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+  border: 1px solid #1941a5;
+  padding-top: 52px;
+  background: linear-gradient(90deg, #fff 0 58%, #d3e5fa 58% 100%);
+  color: #000;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .ln-shell::before {
+  content: "Lens";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  background: linear-gradient(180deg, #4a90ee, #1e5bd2 60%, #1a4cb4);
+  color: #fff;
+  font: 700 15px/1 var(--lens-font, sans-serif);
+  text-shadow: 1px 1px 1px rgb(0 0 0 / 0.5);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="meadow-blue"] .ln-result.selected {
+  background: #316ac5;
+  color: #fff;
+}
+
+/* ---------- Sky Glass: a tall smoked-glass bar, a round orb, glowing pins, a show-desktop strip ---------- */
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill {
+  height: 40px;
+  padding: 0 12px 0 4px;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.28);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04) 50%, rgb(0 0 0 / 0.12) 51%), rgb(22 34 52 / 0.62);
+  backdrop-filter: blur(14px) saturate(1.3);
+  color: #fff;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, rgb(255 255 255 / 0.85), rgb(140 200 255 / 0.35) 38%, #10407a 62%, #08213f 100%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar .dock-launcher-btn:hover {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 14px rgb(120 200 255 / 0.85);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.dock-launcher-btn) {
+  width: 54px;
+  height: 38px;
+  border-radius: 3px;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.dock-launcher-btn) > :is(img, svg) {
+  width: 28px;
+  height: 28px;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar .dock-item:not(.dock-launcher-btn):hover {
+  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--lens-accent, #4aa3ff) 70%, transparent), transparent 70%), rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.06));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+}
+
+/* The strip at the far end that shows the desktop. Drawn only; the Dock's own Show desktop keeps working. */
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  border-left: 1px solid rgb(255 255 255 / 0.25);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent);
+  pointer-events: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="sky-glass"] .ln-shell {
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.92) 0 62%, rgb(24 40 64 / 0.78) 62% 100%);
+  color: #000;
+  backdrop-filter: blur(16px);
+}
+
+/* ---------- Gel Candy: a glass shelf Dock with reflections, triangle marks, a pinstripe menu bar ---------- */
+
+:root:not([data-contrast="high"])[data-look-kit="gel-candy"] .dock-stage:not(.is-bar):not(.dock-style-islands) .dock-pill {
+  border-radius: 4px 4px 0 0;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-bottom-color: rgb(255 255 255 / 0.85);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.12) 70%, rgb(255 255 255 / 0.45));
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.25);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="gel-candy"] .dock-stage:not(.is-bar) .dock-item > img {
+  -webkit-box-reflect: below 1px linear-gradient(transparent 62%, rgb(255 255 255 / 0.28));
+}
+
+:root:not([data-contrast="high"])[data-look-kit="gel-candy"] .dock-stage:not(.is-bar) .dock-indicator {
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  background: none;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 5px solid rgb(20 20 20 / 0.85);
+  box-shadow: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="gel-candy"] .topbar.topbar.topbar {
+  background: repeating-linear-gradient(180deg, #ffffff 0 1px, #eeeeee 1px 2px);
+  color: #000;
+  border-bottom: 1px solid #a5a5a5;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+:root:not([data-contrast="high"])[data-look-kit="gel-candy"] .ln-shell {
+  border-radius: 6px;
+  background: repeating-linear-gradient(180deg, #fafafa 0 1px, #f0f0f0 1px 2px);
+  color: #000;
+  border: 1px solid #9a9a9a;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="gel-candy"] .ln-result.selected {
+  background: linear-gradient(180deg, #6fa8f7, #3b78e0);
+  color: #fff;
+}
+
+/* ---------- Quiet Hills: a black top bar, a flat Dock, a centred overview ---------- */
+
+:root:not([data-contrast="high"])[data-look-kit="quiet-hills"] .topbar.topbar.topbar {
+  background: #000;
+  color: #fff;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="quiet-hills"] .topbar .topbar-clock {
+  font-weight: 700;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="quiet-hills"] .dock-stage:not(.is-bar) .dock-pill {
+  border-radius: 18px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(36 36 36 / 0.92);
+  backdrop-filter: none;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="quiet-hills"] .dock-stage:not(.is-bar) .dock-indicator {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="quiet-hills"] .ln-shell {
+  border-radius: 14px;
+  background: rgb(30 30 30 / 0.96);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+
+:root:not([data-contrast="high"])[data-look-kit="quiet-hills"] .ln-search {
+  border-radius: 999px;
+}
+
+/* ---------- Off where people need plain drawing ---------- */
+
+@media (forced-colors: active) {
+  :root[data-look-kit] .dock-launcher-btn::after,
+  :root[data-look-kit] .ln-shell::before,
+  :root[data-look-kit] .dock-pill::after {
+    content: none;
+  }
+}

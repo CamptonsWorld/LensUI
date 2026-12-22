@@ -83,6 +83,7 @@ Type these in Lens Command, the palette (Alt+Space) or the dock's Ask field. The
 | `Ctrl+J` | Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, ) work when the Lens frame has |
 | `Ctrl+Shift+S` | Drag a tab onto the page, or ; Ctrl+Shift+X |
 | `Ctrl+Shift+X` | Drag a tab onto the page, or Ctrl+Shift+S; |
+| `Ctrl+Shift+L` | - A chat is a tab. Chat with Lens (the + menu, the pane's New chat, or ) opens a tab in the tab row and the left pane. |
 | `Ctrl+Shift+T` | Sessions Done: state is saved atomically on every change (crash-safe);  reopens the last 25 closed tabs. |
 | `Ctrl+Alt+Q` | Ctrl + Alt + Q hotkey ✓ Works in every mode and opens at the pointer. |
 | `Ctrl+Alt+Shift+S` | - Ctrl+Alt+S, Ctrl+Alt+Space, Alt+Shift+S/L,  and Ctrl+Alt+M are Lens shortcuts. |
@@ -94,8 +95,9 @@ Type these in Lens Command, the palette (Alt+Space) or the dock's Ask field. The
 | `Win+E` | Win key shortcuts (, Win+R, Win+D, Win+Tab, snap layouts…) Mostly unavailable; Explorer handles them |
 | `Win+R` | Win key shortcuts (Win+E, , Win+D, Win+Tab, snap layouts…) Mostly unavailable; Explorer handles them |
 | `Ctrl+Alt+Shift+E` | , and quitting Lens — all three bring Explorer's desktop back immediately. |
-| `Ctrl+Shift+C` | Actions bar 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Shelf · 6 Paste to Claude · 7 Ask · 8 Translate · 9 Share · 0 Send to…, plus Ctrl+C /  / Ctrl+S, arrows + Enter, Esc. |
+| `Ctrl+Shift+C` | Every action keeps its number key: 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Clipboard · 6 Paste to Claude · 7 Ask Lens · 8 Translate · 9 Send to…, plus Ctrl+C /  / Ctrl+S, arrows + Enter, Esc. |
 | `Ctrl+0` | Pins Always-on-top windows: drag to move, Ctrl+wheel zoom,  reset, opacity, click-through (turn off from the card: "Make pins clickable"), copy, Esc / double-click to close. |
+| `Win+Shift+S` | If PowerToys Keyboard Manager remaps that key (often Home →  for Snipping Tool) its hook gets the key first, so Settings reads the Keyboard Manager profile (read only) and says which remap to remove. |
 | `Win+Shift+T` | PowerToys Text Extractor , drag a region, the text lands on the clipboard. |
 
 Shortcuts that would take keys away from other apps are off until you turn them on in Settings.

@@ -18,8 +18,8 @@ export function effectiveMode(config: Pick<LensConfig, "settingsMode" | "onboard
 /** True until the person picks a mode once (drives the one-time hint chip). */
 export const modeUnchosen = (config: Pick<LensConfig, "settingsMode">) => !config.settingsMode;
 
-/** Pages in the Simple sidebar, in order. Everything else folds under "More (N pages)". */
-export const SIMPLE_NAV: PageId[] = ["quick", "appearance", "dock", "keys", "ai", "music", "display", "sound", "network", "power"];
+/** Pages in the Simple sidebar, in order. Accessibility and Privacy stay in reach from day one. Everything else folds under "More (N pages)". */
+export const SIMPLE_NAV: PageId[] = ["quick", "appearance", "dock", "keys", "ai", "music", "display", "sound", "network", "power", "accessibility", "privacy"];
 
 /** Pages that open on core cards in Simple mode, with the full page behind "More options". The
  *  Windows pages and Music in SIMPLE_NAV are already essentials-only, so they show as they are. */

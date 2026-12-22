@@ -3,7 +3,7 @@
 // shared glide (DESIGN.md §5.0) and closes on Esc, a click outside it, or a pick. Placement and size come from
 // src/pets/desk/controller.ts (placeMenu, menuSize) so the hit rect the window reports always covers it.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { EyeOff, Hand, MessageCircle, Moon, Palette } from "lucide-react";
+import { Armchair, EyeOff, Hand, MessageCircle, Moon, Palette } from "lucide-react";
 import { LensOrb } from "../../presence/LensOrb";
 import type { MenuAction } from "./controller";
 import "./PetMenu.css";
@@ -26,6 +26,7 @@ function row(a: MenuAction, name: string): { label: string; icon: React.ReactNod
   switch (a) {
     case "chat": return { label: `Chat with ${name}`, icon: <MessageCircle {...ICON} /> };
     case "pet": return { label: `Pet ${name}`, icon: <Hand {...ICON} /> };
+    case "sitHere": return { label: "Sit here", icon: <Armchair {...ICON} /> };
     case "settle": return { label: "Settle down", icon: <Moon {...ICON} /> };
     case "putAway": return { label: "Put away", icon: <EyeOff {...ICON} /> };
     case "studio": return { label: "Pet maker…", icon: <Palette {...ICON} /> };

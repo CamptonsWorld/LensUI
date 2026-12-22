@@ -4,7 +4,7 @@
 // work on the same draft. Nothing reaches the desktop until Apply, and Apply has an Undo.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { AppWindow, Check, Eye, MessageCircle, Monitor, MousePointer2, Palette, Plus, Redo2, Share2, Type, Undo2, Activity, PanelBottom } from "lucide-react";
+import { AppWindow, Check, Eye, MessageCircle, Monitor, MousePointer2, Palette, Plus, Redo2, Share2, Type, Undo2, Activity, PanelBottom, Smile } from "lucide-react";
 import { LensMark } from "../../presence/LensMark";
 import { Segmented } from "../../ui/Segmented";
 import { toast } from "../../ui/Toast";
@@ -30,6 +30,7 @@ const ICONS: Record<PartId, React.ComponentType<{ size?: number; strokeWidth?: n
   icons: MousePointer2,
   colour: Type,
   motion: Activity,
+  buddy: Smile,
   share: Share2,
 };
 

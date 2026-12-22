@@ -713,7 +713,9 @@ impl Default for LensConfig {
             },
             top_bar: TopBarConfig::default(),
             func: FuncConfig {
-                hide_native_taskbar: true,
+                // Off until the person picks "Hide the Windows taskbar" in setup or Settings
+                // (docs/SAFETY_STANDARDS.md S4).
+                hide_native_taskbar: false,
                 run_on_startup: false,
                 ask_on_startup: true,
                 palette_hotkey: "Alt+Space".into(),
@@ -974,7 +976,30 @@ fn keep_unreadable_copy(path: &std::path::Path) {
 pub fn load_config() -> LensConfig {
     use crate::failsafe::{config_check, notify_once};
     let path = config_path();
-    if let Ok(content) = fs::read_to_string(&path) {
+    let read = read_config_text(&path);
+    if let Err(e) = &read {
+        match e.kind() {
+            std::io::ErrorKind::NotFound => {}
+            std::io::ErrorKind::InvalidData => {
+                // Not text at all: the same as a file that isn't JSON.
+                keep_unreadable_copy(&path);
+                eprintln!("[Lens Config] config.json could not be loaded ({}); kept a copy, using defaults.", e);
+                config_reset_notice();
+            }
+            _ => {
+                // The file is there but can't be read right now (another program holds it, the
+                // disk is failing, ...). Use defaults for this run but never save them over it:
+                // that used to wipe every setting on a passing read error. The first real save
+                // keeps a copy of the file first (save_config).
+                UNREAD_CONFIG.store(true, std::sync::atomic::Ordering::SeqCst);
+                eprintln!("[Lens Config] config.json could not be read ({}); using defaults for now and leaving the file as it is.", e);
+                let mut cfg = LensConfig::default();
+                let _ = merge_windows_taskbar_pins(&mut cfg);
+                return cfg;
+            }
+        }
+    }
+    if let Ok(content) = read {
         // Written by a newer Lens (a dev build, or before a rollback): use everything this build
         // understands and leave the file alone until the person changes something. It used to be
         // replaced with defaults here, which wiped every choice on the way back to stable.
@@ -1031,6 +1056,27 @@ pub fn load_config() -> LensConfig {
     let _ = merge_windows_taskbar_pins(&mut default_cfg);
     let _ = save_config(&default_cfg);
     default_cfg
+}
+
+/// Set when config.json was there but couldn't be read at start: the next save copies it aside
+/// first, so a passing read error never costs the person their settings.
+static UNREAD_CONFIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Reads config.json, trying again for about a second when the error may pass (antivirus or
+/// a backup tool holding the file at start-up). Missing and not-text errors come back at once.
+fn read_config_text(path: &Path) -> std::io::Result<String> {
+    let mut last = None;
+    for attempt in 0..5 {
+        match fs::read_to_string(path) {
+            Ok(text) => return Ok(text),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData) => return Err(e),
+            Err(e) => last = Some(e),
+        }
+        if attempt < 4 {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+    Err(last.unwrap_or_else(|| std::io::Error::other("config.json could not be read")))
 }
 
 /// `doc` as settings when a newer Lens wrote it (its `configVersion` is above this build's), else
@@ -1097,6 +1143,11 @@ pub fn load_config_for_run() -> LensConfig {
 pub fn save_config(cfg: &LensConfig) -> Result<(), String> {
     let dir = config_dir();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    if UNREAD_CONFIG.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        // config.json couldn't be read at start, so these are defaults plus today's changes:
+        // keep what was on disk before writing over it.
+        keep_unreadable_copy(&config_path());
+    }
     let mut doc = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
     let stored = fs::read_to_string(config_path())
         .ok()
@@ -1245,6 +1296,35 @@ impl Default for PetWalkOn {
     }
 }
 
+/// Which Lens apps the pet joins in with (docs/plans/pets.md §15). Nothing happens until `enabled`
+/// is switched on; then each app has its own switch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PetApps {
+    /// The one switch. Off by default.
+    pub enabled: bool,
+    /// Perches on the Lens Music player and moves to the song.
+    pub music: bool,
+    /// Sits by a running timer and holds a sign in its last minute.
+    pub timer: bool,
+    /// Pleased when a Lens Browser download finishes.
+    pub browser: bool,
+    /// Looks up while Lens Voice is listening.
+    pub voice: bool,
+}
+
+impl Default for PetApps {
+    fn default() -> Self {
+        Self { enabled: false, music: true, timer: true, browser: true, voice: true }
+    }
+}
+
+/// The behaviours that can be switched off one by one (`PetConfig::off`). The names are the
+/// engine's intents (src/pets/life/behaviour.ts); "idle" is not here because it can't be off.
+pub const PET_BEHAVIOURS: &[&str] = &[
+    "sit", "sleep", "look", "shuffle", "walk", "perch", "jumpDown", "follow", "run", "chase", "climb", "hop", "tuck",
+];
+
 /// Lens Pets settings (docs/plans/pets.md). Off by default: no pet window exists until a pet is
 /// adopted and the level is above Off. Mirrors `PetSettings` / `DEFAULT_PET_SETTINGS` in
 /// src/pets/types.ts. A value Lens doesn't know (a newer file, a typo) falls back to its default
@@ -1284,6 +1364,75 @@ pub struct PetConfig {
     /// What it tells you with a bubble. Lens's own notifications by default.
     #[serde(default, deserialize_with = "lenient")]
     pub notify: PetNotify,
+    // ---- Wave 9 (docs/plans/pets.md §14): the Advanced controls. Every one has a default that
+    // keeps the pet exactly as it was before the setting existed.
+    /// How solid the pet is drawn, 30 to 100 percent.
+    #[serde(default = "pet_100", deserialize_with = "lenient_100")]
+    pub opacity: u8,
+    /// Fades the pet while the pointer rests on it, so what is under it can be read.
+    #[serde(default)]
+    pub hide_on_hover: bool,
+    /// How hard a throw carries, percent: 0 drops it straight down, 100 is the hand's own speed.
+    #[serde(default = "pet_100", deserialize_with = "lenient_100")]
+    pub throw_strength: u8,
+    /// Gravity, percent: 40 floaty to 200 heavy.
+    #[serde(default = "pet_100", deserialize_with = "lenient_100")]
+    pub gravity: u8,
+    /// Stays on a window top while the window is moved.
+    #[serde(default = "yes")]
+    pub ride_windows: bool,
+    /// Naps more and wanders less at night (22:00 to 06:00).
+    #[serde(default = "yes")]
+    pub day_night: bool,
+    /// A pat on the head and a poke in the body are different. Off: every touch is a pat.
+    #[serde(default = "yes")]
+    pub touch_zones: bool,
+    /// Frames per second at most, 5 to 30; 0 lets the level decide.
+    #[serde(default, deserialize_with = "lenient")]
+    pub fps_cap: u8,
+    /// Behaviours switched off, by name (`PET_BEHAVIOURS`).
+    #[serde(default, deserialize_with = "lenient")]
+    pub off: Vec<String>,
+    /// Bubbles an hour at most, 1 to 60; 0 is no limit beyond one every 20 seconds.
+    #[serde(default = "pet_bubbles_hour", deserialize_with = "lenient_bubbles_hour")]
+    pub bubbles_per_hour: u8,
+    /// How long a bubble stays, 3 to 20 seconds.
+    #[serde(default = "pet_bubble_secs", deserialize_with = "lenient_bubble_secs")]
+    pub bubble_seconds: u8,
+    /// Which Lens apps it joins in with. Off as a whole by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub apps: PetApps,
+    /// AI apps connected to Lens may show what they are doing through the pet (docs/plans/pets.md
+    /// §16). Off by default, and only the person can switch it on (the catalogue blocks it for AI apps).
+    #[serde(default)]
+    pub agent_pets: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+fn pet_100() -> u8 {
+    100
+}
+fn pet_bubbles_hour() -> u8 {
+    12
+}
+fn pet_bubble_secs() -> u8 {
+    7
+}
+/// `lenient`, with the field's own default (not the type's) when the stored value has the wrong shape.
+fn lenient_or<'de, D: serde::Deserializer<'de>>(d: D, fallback: u8) -> Result<u8, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_u64().and_then(|n| u8::try_from(n).ok()).unwrap_or(fallback))
+}
+fn lenient_100<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, 100)
+}
+fn lenient_bubbles_hour<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, pet_bubbles_hour())
+}
+fn lenient_bubble_secs<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, pet_bubble_secs())
 }
 
 impl Default for PetConfig {
@@ -1303,6 +1452,19 @@ impl Default for PetConfig {
             roamer: PetRoamer::Pet,
             reach: PetReach::Dock,
             notify: PetNotify::Lens,
+            opacity: 100,
+            hide_on_hover: false,
+            throw_strength: 100,
+            gravity: 100,
+            ride_windows: true,
+            day_night: true,
+            touch_zones: true,
+            fps_cap: 0,
+            off: Vec::new(),
+            bubbles_per_hour: pet_bubbles_hour(),
+            bubble_seconds: pet_bubble_secs(),
+            apps: PetApps::default(),
+            agent_pets: false,
         }
     }
 }
@@ -1311,6 +1473,19 @@ impl PetConfig {
     /// Clamp values that came from disk, an import or an AI into their allowed ranges.
     pub fn sanitized(mut self) -> Self {
         self.zoom = self.zoom.min(4);
+        self.opacity = self.opacity.clamp(30, 100);
+        self.throw_strength = self.throw_strength.min(200);
+        self.gravity = self.gravity.clamp(40, 200);
+        self.fps_cap = if self.fps_cap == 0 { 0 } else { self.fps_cap.clamp(5, 30) };
+        self.bubbles_per_hour = self.bubbles_per_hour.min(60);
+        self.bubble_seconds = self.bubble_seconds.clamp(3, 20);
+        let mut off: Vec<String> = Vec::new();
+        for b in PET_BEHAVIOURS {
+            if self.off.iter().any(|o| o == b) {
+                off.push((*b).to_string());
+            }
+        }
+        self.off = off;
         self.active = self.active.and_then(|a| crate::pets::sanitize_id(&a));
         self
     }

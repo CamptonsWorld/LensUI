@@ -17,3 +17,10 @@ export const COMMUNITY_ON: boolean = typeof __LENS_COMMUNITY__ !== "undefined" &
 // (Vite sets __LENS_ARCADE__; Rust reads the same variable in src-tauri/src/commands/mobile.rs,
 // `arcade_available`). To ship it again, make both default to on.
 export const ARCADE_ON: boolean = typeof __LENS_ARCADE__ !== "undefined" && __LENS_ARCADE__ === true;
+// Lens Buddy (docs/plans/lens-buddy.md, "Release gate"): the studio window and its page in
+// Settings. Hidden until the feature is complete and tested on a real PC, and stricter than Pets:
+// their code is only compiled when LENS_BUDDY=1 is set for the dev server or a build (Vite sets
+// __LENS_BUDDY__; src/main.tsx and src/settings/pages/index.ts leave them out otherwise). Rust
+// reads the same variable (src-tauri/src/buddy.rs, `buddy::available`). To ship the Buddy, make
+// both default to on.
+export const BUDDY_ON: boolean = typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__ === true;

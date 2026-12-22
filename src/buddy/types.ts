@@ -1,0 +1,255 @@
+// Lens Buddy: shared types (docs/plans/lens-buddy.md). Lens Buddy is a body for Lens: a soft figure
+// with two bright eyes that looks at you, moves, listens, answers, and shows what Lens is doing.
+import type { MagicState } from "../pets/types";
+
+export type { MagicState };
+
+/**
+ * How lively the Buddy is. The same ladder Lens Magic and pets use (CAMPTON_PHILOSOPHY §7.3), without
+ * "off": off means there is no Buddy on screen at all, which is the caller's choice, not the engine's.
+ */
+export type BuddyLevel = "resting" | "passive" | "lively" | "showtime";
+export const BUDDY_LEVELS: readonly BuddyLevel[] = ["resting", "passive", "lively", "showtime"];
+
+/** The two bodies, a choice in the Shape panel: "ray" is the broad one, "iris" the slender one (the ids are older than the choice). */
+export type BuddyWho = "ray" | "iris";
+export const BUDDY_WHO: readonly BuddyWho[] = ["ray", "iris"];
+
+/** What the Buddy is made of (src/buddy/looks.ts). */
+export type BuddyMaterial = "glass" | "matte" | "clay" | "chrome" | "hologram" | "line";
+export const BUDDY_MATERIALS: readonly BuddyMaterial[] = ["glass", "matte", "clay", "chrome", "hologram", "line"];
+
+/** Its colours. "lens" is the Lens cloud itself; "accent" follows the person's accent. */
+export type BuddyPalette = "lens" | "aurora" | "tide" | "dusk" | "rose" | "ember" | "gold" | "moss" | "mono" | "accent";
+export const BUDDY_PALETTES: readonly BuddyPalette[] = ["lens", "aurora", "tide", "dusk", "rose", "ember", "gold", "moss", "mono", "accent"];
+
+export type BuddyEyes = "pill" | "round" | "wide" | "dot";
+export const BUDDY_EYES: readonly BuddyEyes[] = ["pill", "round", "wide", "dot"];
+
+export type BuddyHair = "none" | "crop" | "bob" | "waves" | "pony" | "bun" | "long";
+export const BUDDY_HAIR: readonly BuddyHair[] = ["none", "crop", "bob", "waves", "pony", "bun", "long"];
+
+/** Where a thing is worn. One thing per place. */
+export type WearSlot = "head" | "face" | "neck" | "back" | "hand";
+export const WEAR_SLOTS: readonly WearSlot[] = ["head", "face", "neck", "back", "hand"];
+
+/**
+ * How the figure is built, as nudges to the body it was drawn with (src/buddy/render/shape.ts). Each
+ * is −1…1, and 0 is that body exactly as it was drawn.
+ */
+export interface BuddyShape {
+  /** The head against the body. */
+  head: number;
+  shoulders: number;
+  waist: number;
+  hips: number;
+  /** How long the body is from the shoulders to the hips. */
+  torso: number;
+  /** How long the arms and the legs are. */
+  arms: number;
+  legs: number;
+  /** How thick the arms, the legs and the neck are. */
+  limbs: number;
+  /** The hands and the feet. */
+  hands: number;
+}
+export const SHAPE_KEYS: readonly (keyof BuddyShape)[] = ["head", "shoulders", "waist", "hips", "torso", "arms", "legs", "limbs", "hands"];
+
+/** The colour of one thing it wears. "look" takes the colour of the look, as every thing did before. */
+export type WearColour = "look" | "ink" | "snow" | "red" | "orange" | "gold" | "green" | "blue" | "violet" | "pink";
+export const WEAR_COLOURS: readonly WearColour[] = ["look", "ink", "snow", "red", "orange", "gold", "green", "blue", "violet", "pink"];
+
+/** Everything about how one Buddy looks. A look never changes how it moves or what it does (IDENTITY §3.1). */
+export interface BuddyStyle {
+  who: BuddyWho;
+  material: BuddyMaterial;
+  palette: BuddyPalette;
+  eyes: BuddyEyes;
+  lashes: boolean;
+  /** A small, thin smile under the eyes, in the same light as them. On unless it was turned off. */
+  mouth: boolean;
+  hair: BuddyHair;
+  /** The id of what is worn in each place, or "none" (src/buddy/wear.ts). */
+  wear: Record<WearSlot, string>;
+  /** The colour of the thing in each place. */
+  wearColour: Record<WearSlot, WearColour>;
+  shape: BuddyShape;
+}
+
+/** How close the view is. */
+export type BuddyShot = "full" | "bust" | "close";
+export const BUDDY_SHOTS: readonly BuddyShot[] = ["full", "bust", "close"];
+
+/** What the Buddy is paying attention to. */
+export type AttentionSource = "idle" | "pointer" | "pad" | "voice";
+
+/** Where a conversation is: nobody talking, the Buddy listening, thinking of an answer, or saying it. */
+export type TalkPhase = "idle" | "listening" | "thinking" | "speaking";
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+/** The live inputs under "More options": each is added on top of whatever the Buddy is doing. */
+export interface BuddyRig {
+  /** 0…1: how far the left lid is held shut. */
+  leftEye: number;
+  rightEye: number;
+  /** 0…1: happy, arched eyes. */
+  smile: number;
+  /** 0…1: how bright the eyes are. */
+  glow: number;
+  /** 0…1: how far the light around the eyes reaches. */
+  glowWidth: number;
+  /** 0…1: soft light from the upper left. 0 is flat, the default. */
+  shading: number;
+  /** 0…1: how strong the perspective is. 0 is nearly flat, 1 is a wide lens close to the face. */
+  lens: number;
+  /** 0.8…1.2: head size against the shoulders. */
+  size: number;
+}
+
+export const DEFAULT_RIG: Readonly<BuddyRig> = Object.freeze({
+  leftEye: 0,
+  rightEye: 0,
+  smile: 0,
+  glow: 0.7,
+  glowWidth: 0.45,
+  shading: 0,
+  lens: 0.35,
+  size: 1,
+});
+
+/** Everything the renderer needs for one frame. Angles in radians, lengths in head or block units. */
+export interface BuddyPose {
+  yaw: number;
+  pitch: number;
+  roll: number;
+  /** Head up (+) or down (−). */
+  lift: number;
+  /** Head towards the viewer (+) or away (−). */
+  lean: number;
+  /** Where the eyes sit on the face, −1…1 on both axes, +y up. */
+  eyeX: number;
+  eyeY: number;
+  /** 0 open … 1 shut. */
+  blinkL: number;
+  blinkR: number;
+  smile: number;
+  squint: number;
+  /** 1 is the resting size. */
+  eyeScale: number;
+  glow: number;
+  glowWidth: number;
+  /** Shoulders trail the head a little, in block units. */
+  bodyShift: number;
+  /** How far the person has turned the whole figure by hand, in radians (+ is to the right of the screen). */
+  bodyTurn: number;
+  /** −1…1, one slow breath. */
+  breath: number;
+  /**
+   * The arms. `arm` swings the upper arm out from the side (0 hangs straight down, a quarter turn is
+   * straight out, a half turn is straight up). `fore` bends the elbow: + folds the forearm up and
+   * out, − folds it in across the body. "L" is the arm on the left of the screen.
+   */
+  armL: number;
+  foreL: number;
+  armR: number;
+  foreR: number;
+  /** 0…1: the hand is in front of the body and the face, not beside them. */
+  handL: number;
+  handR: number;
+  /** The whole figure off the ground, in block units. */
+  hop: number;
+  /** The upper body to one side (+ is right on screen), in block units. The feet stay put. */
+  sway: number;
+  /** 0…1: the knees bent. */
+  crouch: number;
+  /** Seconds of billow so far. It runs faster while Lens works, and never jumps. */
+  cloud: number;
+  /** 0…1.5: how bright the nebula is. */
+  energy: number;
+  /** 0…1: the nebula showing in the eyes (Lens is thinking). */
+  iris: number;
+  /** 0 below the frame and out of focus … 1 in place and sharp. */
+  presence: number;
+  /** How big the figure is against its size in place: under 1 while it arrives, a touch over as it lands (states.ts). */
+  grow: number;
+  /** 0…1: how much of the face shows (its eyes and mouth). Loading fades it out (states.ts). */
+  face: number;
+  /** 0…1: the light drifting inside the head while it loads. */
+  inner: number;
+  /** 0…1: how far the mouth is open: it moves with each word it says. */
+  mouth: number;
+  time: number;
+}
+
+/** What a move, a mood or a voice adds to the pose at one instant. */
+export interface PoseDelta {
+  yaw: number;
+  pitch: number;
+  roll: number;
+  lift: number;
+  lean: number;
+  blinkL: number;
+  blinkR: number;
+  smile: number;
+  squint: number;
+  /** Added to the eye size (0.3 is wide-eyed). */
+  wide: number;
+  glow: number;
+  energy: number;
+  iris: number;
+  armL: number;
+  foreL: number;
+  armR: number;
+  foreR: number;
+  handL: number;
+  handR: number;
+  hop: number;
+  sway: number;
+  crouch: number;
+  /** A place to look that wins over the pointer, by `lookWeight` (0…1). */
+  look: Vec2 | null;
+  lookWeight: number;
+}
+
+export function noDelta(): PoseDelta {
+  return {
+    yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
+    energy: 0, iris: 0, armL: 0, foreL: 0, armR: 0, foreR: 0, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
+    look: null, lookWeight: 0,
+  };
+}
+
+/** Layers `b` onto `a`: turns, leans and limbs add up, lids and expressions take the stronger, the firmer look wins. */
+export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
+  a.yaw += b.yaw;
+  a.pitch += b.pitch;
+  a.roll += b.roll;
+  a.lift += b.lift;
+  a.lean += b.lean;
+  a.blinkL = Math.max(a.blinkL, b.blinkL);
+  a.blinkR = Math.max(a.blinkR, b.blinkR);
+  a.smile = Math.max(a.smile, b.smile);
+  a.squint = Math.max(a.squint, b.squint);
+  a.wide += b.wide;
+  a.glow += b.glow;
+  a.energy += b.energy;
+  a.iris = Math.max(a.iris, b.iris);
+  a.armL += b.armL;
+  a.foreL += b.foreL;
+  a.armR += b.armR;
+  a.foreR += b.foreR;
+  a.handL = Math.max(a.handL, b.handL);
+  a.handR = Math.max(a.handR, b.handR);
+  a.hop += b.hop;
+  a.sway += b.sway;
+  a.crouch = Math.max(a.crouch, b.crouch);
+  if (b.look && b.lookWeight >= a.lookWeight) {
+    a.look = b.look;
+    a.lookWeight = b.lookWeight;
+  }
+  return a;
+}

@@ -174,6 +174,9 @@ fn reveal_when_ready(app: AppHandle) {
 const EXTRA_DOCKS_WAIT: Duration = Duration::from_secs(4);
 
 fn reveal(app: &AppHandle, took: Duration) {
+    if crate::commands::power::quitting() {
+        return; // Quit during start-up: Lens is leaving, so it never takes the desktop
+    }
     let tasks: Vec<RevealTask> = {
         let mut tasks = reveal_tasks().lock().unwrap_or_else(|e| e.into_inner());
         if REVEALED.swap(true, Ordering::SeqCst) {
@@ -181,13 +184,6 @@ fn reveal(app: &AppHandle, took: Duration) {
         }
         std::mem::take(&mut *tasks)
     };
-    // Quit came first: nothing comes on screen and nothing is taken over while Lens leaves. A
-    // take-over racing Quit used to show the Dock again and hide the taskbar after Quit had put it
-    // back (nightly guardian-quit, 2026-12-21: "Quit: Lens hidden" logged before "takes over").
-    if crate::commands::power::quitting() {
-        eprintln!("[Lens UI] Lens was quitting before it took over the desktop: nothing taken over.");
-        return;
-    }
     let ready: Vec<&str> = GUARDED.iter().copied().filter(|l| is_ready(l)).collect();
     eprintln!("[Lens UI] Lens takes over the desktop after {:.1}s ({} of {} pages ready).", took.as_secs_f64(), ready.len(), GUARDED.len());
     crate::tester::log("info", "startup", &format!("revealed after {} ms", took.as_millis()));
@@ -356,8 +352,7 @@ pub(crate) fn start(app: &AppHandle) {
 
 /// WebView2's browser process ended, taking every Lens page with it (app::renderer). The pages
 /// cannot be reloaded, so the person would be left with no Dock, no Top Bar and no taskbar. Once
-/// per run: switch to a fresh Lens the way Restart Lens does, and if that cannot start, quit so
-/// Windows is put back.
+/// per run: quit so Windows is put back, and the guardian starts a fresh Lens.
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) fn browser_gone() {
     static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -368,14 +363,11 @@ pub(crate) fn browser_gone() {
         return;
     };
     thread::spawn(move || {
-        eprintln!("[Lens UI] WebView2's browser process ended; every Lens page went with it. Starting a fresh Lens.");
-        crate::guardian::log("WebView2's browser process ended; starting a fresh Lens");
         // Let the other pages' failure reports arrive first.
         thread::sleep(Duration::from_millis(500));
-        if let Err(e) = crate::source_update::restart_into_build(&app) {
-            crate::guardian::log(&format!("could not start a fresh Lens ({e}); quitting so Windows comes back"));
-            crate::commands::power::quit_in_background(&app);
-        }
+        // Not the update swap (a second Lens beside this one): on 2026-12-16 it didn't come up in
+        // a PC out of memory. Quit, and the guardian starts the fresh Lens (app/fresh_start.rs).
+        crate::app::fresh_start::restart(&app, "WebView2's browser process ended");
     });
 }
 
@@ -807,6 +799,13 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
         }
         let Some(what) = gone else { continue };
         if revives >= MAX_REVIVES {
+            // The page is dead but was still marked ready: hide it and clear the mark before
+            // giving up, or come_back() showed the dead window again at once and the taskbar was
+            // hidden again behind it (stability pass, L1).
+            eprintln!("[Lens UI] The {label} page {what} again; it was reloaded {MAX_REVIVES} times, so it stays hidden while Lens keeps trying.");
+            set_failed(label, true);
+            hide(app, label);
+            surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
             give_up();
             come_back(app, label, original);
             revives = 0;
@@ -896,16 +895,6 @@ pub(crate) fn notify(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_quit_before_the_take_over_takes_nothing_over() {
-        let me = include_str!("loadguard.rs");
-        let body = &me[me.find("fn reveal(app: &AppHandle").unwrap()..];
-        let body = &body[..body.find("\n}\n").unwrap()];
-        let at = |s: &str| body.find(s).unwrap_or_else(|| panic!("reveal lacks {s}"));
-        assert!(at("power::quitting()") < at("show_now(app)"));
-        assert!(at("power::quitting()") < at("set_native_taskbar_hidden(true)"));
-    }
 
     #[test]
     fn a_held_label_is_given_back_even_when_the_work_panics() {

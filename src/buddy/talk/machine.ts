@@ -1,0 +1,183 @@
+// Lens Buddy: a talk, as a state machine. Four phases: nobody talking, the Buddy listening, thinking
+// of an answer, and saying it. Pure: every change is one event in, one state out, so the whole talk
+// can be tested without a microphone, a model or a window.
+import type { TalkPhase } from "../types";
+
+export interface TalkTurn {
+  from: "you" | "buddy";
+  text: string;
+}
+
+export interface TalkState {
+  phase: TalkPhase;
+  /** What has been said, oldest first. Kept for this visit only, never stored. */
+  turns: readonly TalkTurn[];
+  /** What the microphone has heard so far, while listening. */
+  heard: string;
+  /** The answer so far, while it is being thought of or said. */
+  reply: string;
+  /** How many words of the answer have been said aloud. */
+  said: number;
+  /** One plain line when something went wrong, shown until the next thing is said. */
+  trouble: string | null;
+  /** The ticket of the ask being answered, so an answer to an earlier one is never taken for it. */
+  ask: number;
+}
+
+export const INITIAL_TALK: TalkState = Object.freeze({
+  phase: "idle", turns: Object.freeze([]) as readonly TalkTurn[], heard: "", reply: "", said: 0, trouble: null, ask: 0,
+});
+
+/** The talk keeps this many turns; older ones fall away. */
+export const MAX_TURNS = 24;
+/** One thing said is no longer than this. */
+export const MAX_SAY = 600;
+
+export type TalkEvent =
+  /** The microphone opened. */
+  | { kind: "listen" }
+  /** What it has heard so far (a live guess that replaces the last). */
+  | { kind: "heard"; text: string }
+  /** The microphone closed with nothing to ask. */
+  | { kind: "unheard"; trouble?: string }
+  /** The person said something, by voice or by typing. `ask` is a fresh ticket. */
+  | { kind: "say"; text: string; ask: number }
+  /** The answer so far. */
+  | { kind: "delta"; ask: number; text: string }
+  /** The whole answer. `aloud` when it is about to be spoken. */
+  | { kind: "answered"; ask: number; text: string; aloud: boolean }
+  | { kind: "failed"; ask: number; line: string }
+  /** A word of the answer has started: `index` counts from 0. */
+  | { kind: "word"; index: number }
+  /** It finished speaking, or was stopped. */
+  | { kind: "spoken" }
+  /** The person asked to hear the last answer again. */
+  | { kind: "again" }
+  /** The person stopped it, whatever it was doing. */
+  | { kind: "stop" }
+  /** Start over. */
+  | { kind: "clear" };
+
+/** Whitespace-separated words, the way Lens Voice counts them. */
+export const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Boolean);
+
+const clip = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_SAY);
+const keep = (turns: readonly TalkTurn[], turn: TalkTurn): readonly TalkTurn[] => [...turns, turn].slice(-MAX_TURNS);
+
+export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
+  switch (e.kind) {
+    case "listen":
+      return { ...s, phase: "listening", heard: "", reply: "", said: 0, trouble: null, ask: s.ask + 1 };
+    case "heard":
+      return s.phase === "listening" ? { ...s, heard: clip(e.text) } : s;
+    case "unheard":
+      return s.phase === "listening" ? { ...s, phase: "idle", heard: "", trouble: e.trouble ?? null } : s;
+    case "say": {
+      const text = clip(e.text);
+      if (!text) return s.phase === "listening" ? { ...s, phase: "idle", heard: "" } : s;
+      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask };
+    }
+    case "delta":
+      return e.ask === s.ask && s.phase === "thinking" ? { ...s, reply: e.text } : s;
+    case "answered": {
+      if (e.ask !== s.ask || s.phase !== "thinking") return s;
+      const text = e.text.trim();
+      if (!text) return { ...s, phase: "idle", reply: "", trouble: "It had nothing to say. Try asking another way." };
+      const turns = keep(s.turns, { from: "buddy", text });
+      const all = wordsOf(text).length;
+      return e.aloud ? { ...s, phase: "speaking", turns, reply: text, said: 0 } : { ...s, phase: "idle", turns, reply: text, said: all };
+    }
+    case "failed": {
+      // Only an answer still being thought of can fail. One already on screen is never taken back.
+      if (e.ask !== s.ask || s.phase !== "thinking") return s;
+      // The question got no answer, so it leaves the talk: the person gets it back to ask again
+      // (runner.ts), and the brain never sees it twice.
+      const unanswered = s.turns.length > 0 && s.turns[s.turns.length - 1].from === "you";
+      return { ...s, phase: "idle", turns: unanswered ? s.turns.slice(0, -1) : s.turns, reply: "", said: 0, trouble: e.line };
+    }
+    case "word": {
+      // A voice counts words its own way: a count past the end, or one that is no number, changes nothing it shouldn't.
+      if (s.phase !== "speaking" || !Number.isFinite(e.index) || e.index < 0) return s;
+      const said = Math.min(wordsOf(s.reply).length, Math.max(s.said, Math.floor(e.index) + 1));
+      return said === s.said ? s : { ...s, said };
+    }
+    case "spoken":
+      return s.phase === "speaking" ? { ...s, phase: "idle", said: wordsOf(s.reply).length } : s;
+    case "again":
+      return s.phase === "idle" && s.reply && !s.trouble ? { ...s, phase: "speaking", said: 0, ask: s.ask + 1 } : s;
+    case "stop":
+      if (s.phase === "idle") return s;
+      // Stopped while thinking: the question stays, the half answer goes. Stopped while speaking:
+      // the whole answer stays to read. Either way a late event for this ask is ignored.
+      return { ...s, phase: "idle", heard: "", reply: s.phase === "speaking" ? s.reply : "", said: s.phase === "speaking" ? wordsOf(s.reply).length : 0, ask: s.ask + 1 };
+    case "clear":
+      return { ...INITIAL_TALK, ask: s.ask + 1 };
+  }
+}
+
+export interface Bubble {
+  /** Whose words these are, and what state they are in. */
+  kind: "heard" | "thinking" | "reply" | "trouble";
+  text: string;
+  /** For a reply: how many of its words have been said so far. */
+  said?: number;
+}
+
+/** What the speech bubble shows right now, or null for no bubble. */
+export function bubbleOf(s: TalkState): Bubble | null {
+  if (s.phase === "listening") return { kind: "heard", text: s.heard };
+  if (s.phase === "thinking") return { kind: "thinking", text: s.reply };
+  if (s.trouble) return { kind: "trouble", text: s.trouble };
+  if (s.reply) return { kind: "reply", text: s.reply, said: s.said };
+  return null;
+}
+
+/**
+ * An answer made fit for a small bubble and a voice: no markdown marks, no list bullets, no code,
+ * one paragraph, and not longer than a short reply should be. A brain that answers the way the talk
+ * was written down ("Ray: Hello.") has that label taken off when `speaker` names the Buddy.
+ * Tidying what is already tidy changes nothing.
+ */
+export function tidyReply(text: string, speaker?: string): string {
+  let plain = text
+    // Code is not for a bubble or a voice. One still being written goes too.
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/```[\s\S]*$/, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[*`~]+/g, "")
+    // An underscore that marks emphasis goes. One inside a word (a_name) is part of the word.
+    .replace(/(^|[^\p{L}\p{N}_])_+|_+(?=[^\p{L}\p{N}_]|$)/gu, "$1")
+    .trim();
+  const label = speaker?.trim().toLowerCase();
+  if (label && plain.toLowerCase().startsWith(`${label}:`)) plain = plain.slice(label.length + 1);
+  // Bullets and headings go. Numbers go only from a real list: "2026. I think." keeps its number.
+  const list = (plain.match(/^\s{0,3}\d+[.)]\s+/gm) ?? []).length >= 2;
+  plain = plain
+    .replace(list ? /^\s{0,3}(?:(?:[-•]|\d+[.)]|#{1,6})\s+)+/gm : /^\s{0,3}(?:(?:[-•]|#{1,6})\s+)+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= MAX_SAY) return plain;
+  // Cut at the last full sentence that fits, so it never stops mid-word.
+  const probe = plain.slice(0, MAX_SAY + 1);
+  const end = Math.max(probe.lastIndexOf(". "), probe.lastIndexOf("? "), probe.lastIndexOf("! "));
+  if (end > MAX_SAY * 0.5) return probe.slice(0, end + 1);
+  // No sentence ends in time: the last whole word, and a mark that says there was more.
+  const room = plain.slice(0, MAX_SAY - 1);
+  const space = room.lastIndexOf(" ");
+  return `${space > 0 ? room.slice(0, space) : room}…`;
+}
+
+/** About how long a word takes to say, in ms: the same guess Lens Voice makes (src/voice/convoState.ts). */
+export function wordMs(word: string): number {
+  return 260 + Math.min(12, word.length) * 22 + (/[.!?]$/.test(word) ? 220 : /[,;:]$/.test(word) ? 120 : 0);
+}
+
+/** Which word is being said `ms` into a line, by that guess. Past the end it is the last word. */
+export function wordAt(words: readonly string[], ms: number, rate = 1): number {
+  let t = 0;
+  for (let i = 0; i < words.length; i++) {
+    t += wordMs(words[i]) / rate;
+    if (ms < t) return i;
+  }
+  return Math.max(0, words.length - 1);
+}

@@ -29,10 +29,12 @@ describe("Settings Simple / Advanced", () => {
   test("Simple sidebar keeps the core pages and folds the rest", () => {
     for (const id of SIMPLE_NAV) expect(PAGES.some((p) => p.id === id)).toBe(true);
     expect(SIMPLE_NAV[0]).toBe("quick");
-    expect(SIMPLE_NAV.length).toBeLessThanOrEqual(10);
+    expect(SIMPLE_NAV.length).toBeLessThanOrEqual(12);
+    expect(SIMPLE_NAV).toContain("accessibility");
+    expect(SIMPLE_NAV).toContain("privacy");
     const folded = morePages().map((p) => p.id);
     expect(folded).toContain("gaming");
-    expect(folded).toContain("privacy");
+    expect(folded).toContain("update");
     expect(folded).not.toContain("appearance");
     expect(folded.length + SIMPLE_NAV.length).toBe(PAGES.length);
     for (const id of SIMPLE_CARD_PAGES) expect(inSimpleNav(id)).toBe(true);

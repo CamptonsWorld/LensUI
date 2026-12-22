@@ -206,3 +206,52 @@ fn the_tier_caps_the_frame_rate_and_never_raises_it() {
     assert_eq!(capped_fps(60, Some(15)), 15);
     assert_eq!(capped_fps(10, Some(15)), 10);
 }
+
+#[test]
+fn the_host_is_never_a_hidden_workerw() {
+    // 24H2+ (icons in Progman): the WorkerW inside Progman, even when a hidden top-level WorkerW
+    // sits behind Progman (CAMPTOP had 13 of them, 2026-12-14).
+    let h24 = HostSeen { icons_in_progman: true, progman_workerw: Some(0x20), classic_workerw: Some((0x99, false)) };
+    assert_eq!(pick_host(&h24), Some((0x20, "progman-workerw")));
+    // Classic layout: the visible WorkerW after the icons' window.
+    let classic = HostSeen { icons_in_progman: false, progman_workerw: None, classic_workerw: Some((0x30, true)) };
+    assert_eq!(pick_host(&classic), Some((0x30, "workerw")));
+    // Classic, but that WorkerW is hidden: never that one.
+    let hidden = HostSeen { icons_in_progman: false, progman_workerw: None, classic_workerw: Some((0x30, false)) };
+    assert_eq!(pick_host(&hidden), None);
+    let hidden_with_child = HostSeen { progman_workerw: Some(0x40), ..hidden };
+    assert_eq!(pick_host(&hidden_with_child), Some((0x40, "progman-workerw")));
+    assert_eq!(pick_host(&HostSeen::default()), None);
+}
+
+#[test]
+fn a_wallpaper_that_slipped_is_noticed() {
+    let want = r(-2560, -517, 2560, 1600);
+    assert_eq!(misplaced(7, 7, true, want, want), None);
+    assert!(misplaced(6, 7, true, want, want).is_some(), "new host");
+    assert!(misplaced(7, 7, false, want, want).is_some(), "hidden host");
+    // Explorer re-laid its layer out after the attach: shifted by the new virtual-screen corner.
+    assert!(misplaced(7, 7, true, r(-1920, -517, 2560, 1600), want).is_some());
+    // WebView2's own 1 px rounding at 175 % is inside the window, not the window: still exact.
+    assert_eq!(misplaced(7, 7, true, r(0, 0, 1920, 1080), r(0, 0, 1920, 1080)), None);
+}
+
+#[test]
+fn putting_a_wallpaper_back_backs_off_and_never_loops() {
+    let mut m = Mend::default();
+    assert!(!m.tick(false));
+    assert!(m.tick(true), "first slip: at once");
+    // Keeps slipping: 2 s, then 4 s, then 8 s … between tries, never more than a minute.
+    let mut tries = vec![];
+    for s in 1..=200u32 {
+        if m.tick(true) {
+            tries.push(s);
+        }
+    }
+    assert_eq!(&tries[..4], &[3, 8, 17, 34]);
+    let gaps: Vec<u32> = tries.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(gaps.iter().all(|g| *g <= MEND_MAX_WAIT_S + 1), "{gaps:?}");
+    // Found in place: starts over.
+    assert!(!m.tick(false));
+    assert!(m.tick(true));
+}

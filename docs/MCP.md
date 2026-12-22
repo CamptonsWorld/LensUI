@@ -58,6 +58,11 @@ Claude Desktop ──stdio──▶ lens-ui.exe --mcp-stdio ──loopback TCP +
 | `lens_pet_say` | Says something to you through your pet: it shows in the pet chat and, as one safe line, in a bubble over the pet | Directly (it changes nothing on your PC) |
 | `lens_pet_do` | Asks your pet for one move now (hop onto the Dock, go behind it, climb a window, walk, run, drop from the top, nap, wave, go home) | Directly (read-only) |
 | `lens_pet_listen` | Reads what you wrote to connected apps in the pet chat since the app last listened; can wait up to 20 seconds for a new message | Directly (read-only) |
+| `lens_pet_status` | Shows what the app is doing through your pet (thinking, working, needs you, done). Lapses 30 seconds after the last one. Only when you switched on Settings › Pets › AI apps may show on your pet | Directly (read-only) |
+| `lens_pet_release` | Takes the app's status off your pet now | Directly (read-only) |
+| `lens_pet_capabilities` | Lists what a pet understands: states, moves, poses, limits | Directly (read-only) |
+| `lens_pet_get` | Reads one of your pets' designs (never its painted picture) | Directly (read-only) |
+| `lens_pet_validate` | Checks a pet design without saving anything | Directly (read-only) |
 
 \* With "Ask me before every change" on, these also wait for approval.
 

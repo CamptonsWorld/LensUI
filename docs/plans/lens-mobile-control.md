@@ -45,6 +45,22 @@ An audit tapped every button on the phone with the site's pretend PC (`tools/par
 
 Rust in this pass is unchecked in the cloud (Windows-only crate); run `cargo check`, `cargo test --lib mobile::` and `tools/parity/mobile/e2e.mjs` on a Windows PC before merging.
 
+## 4c. Wave 2: music, setup, gear and themes (2026-12-09)
+
+The ask: Lens Music works with Lens Mobile, the phone is easy to link with a QR code, and the phone has a full gear, Simple and Advanced, with themes you can change from the phone. Built to the product docs: [DESIGN.md](../../DESIGN.md) §4.3 (Simple and Advanced are one sheet), [VOICE_AND_STYLE.md](../VOICE_AND_STYLE.md), [SETUP_PATTERN.md](../SETUP_PATTERN.md), [CAMPTON_PHILOSOPHY.md](../../CAMPTON_PHILOSOPHY.md).
+
+What the audit found: pairing by QR was sound but lived only in Settings with no setup; the Media tab was Windows now-playing only; a second phone page, Lens Remote (`music/remote.rs`, port 43120, Tester mode, unsealed), did the same job less safely; the gear had three settings and one dark look.
+
+- **Lens Music on the phone.** `music` command (`proto::MusicAsk`: source, sleep, shuffle, repeat, lyrics, played, open) and three pushes (`music`, `lyrics`, `played`). Both levels, since it reaches no further than the media keys did. The phone asks for lyrics and history only when their panel is open.
+- **One phone page.** Settings › Music's Lens Remote rows became one row that opens Lens Mobile, and it stops the old Remote if it was on. `music/remote.rs` is still in the tree and unreachable from Settings; remove it with its commands in a later clean-up.
+- **Setup.** Feature setup `mobile` (welcome, what phones can do, pair, what's on the phone, done). Opens the first time Lens Mobile is turned on with no phone paired, from Lens setup's queue, and from Setup › Open. Pairing needs the server, so the pair page turns Lens Mobile on (the device-check exception in SETUP_PATTERN); Skip restores on/off and the level and forgets phones paired during setup.
+- **Gear.** Simple and Advanced as one sheet with More options. Phone settings live in the phone's storage (`DEFAULTS` in `mobile.js`).
+- **Themes.** The phone's own look is CSS variables set from a theme (`applyLook`); light themes work. The PC's look changes through Lens Control (`control::tools::execute` as client "Lens Mobile": built-in theme packs, light/dark, accent), so it gets the same checks, audit line and undo as any other change. Everything level only. The phone can only name a built-in pack id or a hex colour.
+
+Checked in the cloud: page and pretend PC (`buttons.mjs`), bun tests, setup screenshots, `proto.rs` tests standalone. The rest of the Rust is unchecked until a Windows PC runs `cargo check` and `cargo test --lib mobile::`.
+
+Not in this wave: Like from the phone (likes live in the Lens Music window's storage), the artist and album pages, and the phone choosing custom themes made in Lens Studio.
+
 ## 5. Not yet (next waves)
 
 1. **Real-PC check.** Capture speed and size at 1080p/1440p/4K, DPI scaling (SetCursorPos uses physical pixels; check per-monitor-aware), pointer drawn in the picture, admin windows refusing input. Measure frame time on CAMPTOP.

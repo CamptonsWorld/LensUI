@@ -1,0 +1,32 @@
+/* Lens Buddy playground: a developer's page, never shipped. Kept plain and quiet. */
+:root { color-scheme: dark; --bg: #09090b; --s1: #111113; --s2: #18181b; --key: #2d2d30; --line: rgba(255,255,255,.09); --fg: #fafafa; --fg2: #a1a1aa; --fg3: #71717a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 "Segoe UI Variable", system-ui, sans-serif; }
+body { display: flex; flex-direction: column; }
+button { font: inherit; color: inherit; background: var(--key); border: 0; border-radius: 9px; padding: 7px 10px; cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.11), inset 0 1px 0 rgba(255,255,255,.07); }
+button:hover { background: #343438; }
+.bar { display: flex; align-items: baseline; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.bar .note { color: var(--fg3); font-size: 12.5px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px auto 1fr; }
+.controls { overflow-y: auto; padding: 12px 14px; border-right: 1px solid var(--line); display: grid; align-content: start; gap: 16px; }
+.controls h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--fg2); }
+.seg { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: #050506; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); margin-bottom: 6px; }
+.seg button { flex: 1; background: none; box-shadow: none; padding: 6px 4px; font-size: 12.5px; color: var(--fg2); }
+.seg button.on { background: var(--fg); color: var(--bg); }
+.fine { color: var(--fg3); font-size: 12px; margin: 4px 0 0; }
+.paste { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--fg2); }
+.paste input { background: #050506; color: var(--fg); border: 0; border-radius: 9px; padding: 8px 10px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); font: 12px ui-monospace, monospace; }
+.asks { display: flex; flex-wrap: wrap; gap: 6px; }
+.asks button { font-size: 12.5px; border-radius: 999px; }
+.row { display: flex; gap: 6px; margin-top: 10px; }
+.row button { flex: 1; font-size: 12.5px; }
+.phonecol { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 18px 22px; overflow: auto; border-right: 1px solid var(--line); }
+.phone { padding: 10px; border-radius: 46px; background: #000; box-shadow: 0 0 0 1px #2a2a2e, 0 0 0 4px #111; }
+.phone iframe { display: block; border: 0; border-radius: 36px; background: #09090b; }
+.studiocol { min-width: 0; }
+.studiocol iframe { width: 100%; height: 100%; border: 0; display: block; }
+a.fine { color: var(--fg3); }
+/* Inside the Lens Buddy app the studio is the window itself: here are the switches and the phone. */
+body.inapp .bar, body.inapp .studiocol, body.inapp #alone { display: none; }
+body.inapp main { grid-template-columns: 260px 1fr; }
+body.inapp .phonecol { border-right: 0; }
