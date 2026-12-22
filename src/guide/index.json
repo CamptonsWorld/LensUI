@@ -1790,7 +1790,7 @@
    "id": "card.system.performancecard",
    "kind": "card",
    "title": "Performance",
-   "text": "Applies after restarting Lens. Performance · Create rarely used windows on demand · Lens pages share one engine. Performance",
+   "text": "Applies after restarting Lens. Performance · Create rarely used windows on demand · Lens pages share engines. Performance",
    "path": [
     "Settings",
     "Windows & Keys",
@@ -1826,22 +1826,22 @@
    "source": "src/components/PerformanceCard.tsx"
   },
   {
-   "id": "setting.system.performancecard.lens-pages-share-one-engine",
+   "id": "setting.system.performancecard.lens-pages-share-engines",
    "kind": "setting",
-   "title": "Lens pages share one engine",
-   "text": "Uses much less memory: the Dock, Top Bar and every Lens panel run in one web engine instead of one each. Turn off if a Lens panel misbehaves. Applies after restarting Lens.",
+   "title": "Lens pages share engines",
+   "text": "Saves memory: the Dock, Top Bar and desktop tab share one web engine, and the rest of Lens shares another. Turn off if a Lens panel misbehaves. Applies after restarting Lens.",
    "path": [
     "Settings",
     "Windows & Keys",
     "Windows integration & shortcuts",
     "Performance",
-    "Lens pages share one engine"
+    "Lens pages share engines"
    ],
    "target": {
     "surface": "settings",
     "tab": "system",
     "card": "PerformanceCard",
-    "label": "Lens pages share one engine"
+    "label": "Lens pages share engines"
    },
    "source": "src/components/PerformanceCard.tsx"
   },
@@ -12522,7 +12522,7 @@
    "id": "doc.failsafe.13",
    "kind": "doc",
    "title": "Failsafe engineering: 11. The guardian: Windows comes back however Lens ends",
-   "text": "src-tauri/src/guardian/ . Lens's own exit paths (Quit, the panic hook, closing the console) put everything back, but a Lens that is killed (Task Manager, taskkill /F ), crashes in native code, overflows its stack or freezes runs none of them. The guardian covers those. Journal. A running Lens keeps lens-<pid .json in %LOCALAPPDATA%\\LensUI\\guardian : whether it hid the taskbar or desktop icons, which other apps' windows it made see-through or recoloured, pinned on top or minimised for a workspace switch, and whether its live wallpaper or tray host ran. It is rewritten within a second of a change, and at once when the taskbar or icons are hidden or shown. Writes are whole-file-and-rename, so it is never read half written. The guardian process. At start-up Lens copies its exe to lens-guardian-<size -<time .exe in the same folder (once per build) and starts it with --lens-guardian <pid . Tha",
+   "text": "src-tauri/src/guardian/ . Lens's own exit paths (Quit, the panic hook, closing the console) put everything back, but a Lens that is killed (Task Manager, taskkill /F ), crashes in native code, overflows its stack or freezes runs none of them. The guardian covers those. Journal. A running Lens keeps lens-<pid .json in %LOCALAPPDATA%\\LensUI\\guardian : whether it hid the taskbar or desktop icons, which other apps' windows it made see-through or recoloured, pinned on top or minimised for a workspace switch, and whether its live wallpaper or tray host ran. It is rewritten within a second of a change, and at once when the taskbar or icons are hidden or shown, or before another app's window is made see-through. Writes are whole-file-and-rename, so it is never read half written. The guardian process. At start-up Lens copies its exe to lens-guardian-<size -<time .exe in the same folder (once per ",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -12573,7 +12573,7 @@
    "id": "doc.failsafe.16",
    "kind": "doc",
    "title": "Failsafe engineering: 14. Backdrop and crashes",
-   "text": "Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL scene on every screen, all day, in the renderer the Dock and Top Bar share (§1, app/page share.rs). Two ways it took the visual desktop down on CAMPTOP, and what Lens does now ( src-tauri/src/backdrop guard.rs ): What happened What Lens does now --- --- A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. A Backdrop page is never reloaded in place. Backdrop is held : taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again (one notice; the setting is not changed). 2026-12-15 ",
+   "text": "Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL scene on every screen, all day. It shares a renderer with Settings and the other pages, but no longer with the Dock and Top Bar (§1, app/page share.rs). Two ways it took the visual desktop down on CAMPTOP, and what Lens does now ( src-tauri/src/backdrop guard.rs ): What happened What Lens does now --- --- A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. A Backdrop page is never reloaded in place. Backdrop is held : taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again ",
    "path": [
     "Docs",
     "Failsafe engineering",

@@ -95,7 +95,7 @@ are from CI unless they say otherwise; update the row when you fix or re-measure
 | Headless "Install test tools" | 12, 12 and 27 minutes on 2026-12-04; cancelled once since | 20 to 25 s | Fixed. 5 minutes a try, one retry (`tools/test/install-test-tools.sh`) |
 | Headless job cancelled at its time limit, nightly | Every nightly run that got as far as the Hyper suite | About 65 minutes of steps against a 55 minute limit | Fixed. The steps that press every control run in their own job (`controls`); about 40 and 27 minutes nightly |
 | Hyper suite, nightly: `surface:gestures` "nothing rendered" | Every nightly run | — | Fixed. The gestures window is hidden and draws nothing by design |
-| Hyper suite, nightly: `surface:studio` and `surface:magicstart`, `aria-required-children` | Every nightly run | — | Open. Real: a list role without the children it needs (`src/magic/start/MagicStart.tsx` `#mstart-list`; Backdrop Lab's lists) |
+| Hyper suite, nightly: `surface:studio` and `surface:magicstart`, `aria-required-children` | Every nightly run | — | Fixed. Magic Start had headings inside its list of options; `surface:studio` passed on `main` on 2026-12-22. The quick tier covers `surface:magicstart` too now |
 | Perf `fcp` a few percent over baseline on a slow runner; theme switching "new theme took N ms to show" | 2026-12-03 | Re-baselined from the median of 32 runs on 2026-12-05 | Not seen in the 25 failed `ready` runs of 2026-12-05 to 12-10 |
 | `bun test` "Export named 'SERIALIZE_TO_IPC_FN' not found" / "'Window' not found" | Depends on which test file runs first | — | Fixed. `tools/test/tauri-mock-preload.ts` lays every Tauri mock over the real exports |
 

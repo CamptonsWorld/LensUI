@@ -39,7 +39,7 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 
 - **Keyboard shortcuts** — Everything Lens listens for. Windows' own keys (Win+L, Ctrl+Alt+Del, Alt+Tab) are never taken.
 - **Performance** — Applies after restarting Lens.
-  Options: Create rarely used windows on demand, Lens pages share one engine.
+  Options: Create rarely used windows on demand, Lens pages share engines.
 - **Start key & Alt+Tab** — Let Lens answer the Windows keys. Win+E, Win+L, Win+Shift+S and every other Win combination keep working; only a single tap of the Win key opens the Launcher.
   Options: Win key opens Lens Launcher, Alt+Tab opens Lens Overview.
 - **Monitor** — One display connected — the Dock and Top Bar are on it.
