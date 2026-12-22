@@ -55,7 +55,7 @@ In the order they win a conflict.
 
 ## 5. Plans
 
-[`../plans/`](../plans/) holds the study plans, one per feature (CAMPTON_PHILOSOPHY §12): status, the ask in Campton's words, research, gaps, design, waves, decisions and proof. Plans whose name ends in `-0.6` are the 0.6 release record; `release-0.7.md` is the 0.7 plan and `release-0.7.5.md` the current release. [`../vision/`](../vision/) holds the vision research behind VISION.md.
+[`../plans/`](../plans/) holds the study plans, one per feature (CAMPTON_PHILOSOPHY §12): status, the ask in Campton's words, research, gaps, design, waves, decisions and proof. Plans whose name ends in `-0.6` are the 0.6 release record; `release-0.7.md` is the 0.7 plan, `release-0.7.5.md` the current release and `release-0.7.6.md` the next one. [`../vision/`](../vision/) holds the vision research behind VISION.md.
 
 ## 6. Reference (dated; true when written)
 
