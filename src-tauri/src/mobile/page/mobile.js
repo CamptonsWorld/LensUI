@@ -1390,9 +1390,13 @@
     buzz(12);
   });
 
+  // Allow comes back where Resume agents was: a double tap on Resume never lands on it.
+  var resumedAt = 0;
   function renderAgents(m) {
     var w = $("waiting"), r = $("running"), rc = $("recent");
     var waiting = m.waiting || [], running = m.running || [], recent = m.recent || [], apps = m.apps || [];
+    if (m.paused) resumedAt = Infinity;
+    else if (resumedAt === Infinity) resumedAt = Date.now();
     drawPause(!!m.paused);
     w.textContent = "";
     if (!waiting.length) w.appendChild(el("p", "empty", "Nothing is waiting for you."));
@@ -1411,6 +1415,7 @@
       no.addEventListener("click", function () { act({ t: "decide", id: x.id, ok: false }); c.classList.add("gone"); buzz(8); });
       yes.addEventListener("click", function () {
         if (x.held) { act({ t: "pause", on: false }); buzz(12); return; }
+        if (Date.now() - resumedAt < 400) return;
         act({ t: "decide", id: x.id, ok: true, token: x.token || undefined }); c.classList.add("gone"); buzz(12);
       });
       row.appendChild(no);

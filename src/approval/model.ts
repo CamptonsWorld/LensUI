@@ -35,6 +35,7 @@ export interface ApprovalPreview {
   details: { label: string; value: string }[];
   reversible: boolean;
   risk: Risk;
+  /** Core's mark for a risky step: only a press on the button itself approves it (`needsButton`). */
   holdToConfirm?: boolean;
   capabilities: string[];
   look?: { before: LookState; after: LookState };
@@ -89,62 +90,58 @@ export interface ApprovalRequest {
   held?: boolean;
 }
 
-export type Phase = "pending" | "holding" | "working" | "done" | "denied" | "failed";
+export type Phase = "pending" | "working" | "done" | "denied" | "failed";
 
 export interface CardState {
   phase: Phase;
   collapsed: boolean;
-  /** Hold progress 0..1. */
-  progress: number;
   message?: string;
 }
 
 export type CardEvent =
-  | { type: "hold-start" }
-  | { type: "hold-progress"; p: number }
-  | { type: "hold-cancel" }
   | { type: "approve" }
   | { type: "deny" }
   | { type: "result"; ok: boolean; message?: string }
   | { type: "toggle-collapse" };
 
-export const HOLD_MS = 900;
+/** A press this soon after a card appeared was meant for whatever was there before it. */
+export const ARM_MS = 400;
 
-export const initialCard = (collapsed = false): CardState => ({ phase: "pending", collapsed, progress: 0 });
+/** Pure: may a press at `now` answer a card that appeared at `shownAt`? */
+export const armed = (shownAt: number, now: number): boolean => now - shownAt >= ARM_MS;
+
+export const initialCard = (collapsed = false): CardState => ({ phase: "pending", collapsed });
 
 export function cardReducer(s: CardState, e: CardEvent): CardState {
-  const open = s.phase === "pending" || s.phase === "holding";
+  const open = s.phase === "pending";
   switch (e.type) {
     case "toggle-collapse":
       return { ...s, collapsed: !s.collapsed };
-    case "hold-start":
-      return open ? { ...s, phase: "holding", progress: 0 } : s;
-    case "hold-progress":
-      return s.phase === "holding" ? { ...s, progress: Math.max(0, Math.min(1, e.p)) } : s;
-    case "hold-cancel":
-      return s.phase === "holding" ? { ...s, phase: "pending", progress: 0 } : s;
     case "approve":
-      return open ? { ...s, phase: "working", progress: 1 } : s;
+      return open ? { ...s, phase: "working" } : s;
     case "deny":
-      return open ? { ...s, phase: "denied", progress: 0, message: "You said no. Nothing changed." } : s;
+      return open ? { ...s, phase: "denied", message: "You said no. Nothing changed." } : s;
     case "result":
       return s.phase === "working" ? { ...s, phase: e.ok ? "done" : "failed", message: e.message } : s;
   }
 }
 
-/** Hold-to-confirm preference: "confirm" (risky items only, default), "always" or "never". */
-export type HoldPref = "confirm" | "always" | "never";
-
-export function needsHold(p: ApprovalPreview, pref: HoldPref = "confirm"): boolean {
+/**
+ * Every card is answered with one press of its button (Campton, 2026-12-22: no more holding).
+ * For money, anything that can't be undone and anything Core marked risky (`holdToConfirm`), the
+ * button itself has to be pressed: Enter somewhere else on the card is not an answer.
+ */
+export function needsButton(p: ApprovalPreview): boolean {
   if (p.risk === "blocked") return false;
-  // Money always needs a hold, whatever the preference.
   if (p.kind === "payment") return true;
-  if (pref === "always") return true;
-  // The card itself is the check for messages and recoverable deletes: one press, shown exactly.
-  if ((p.kind === "send" || p.kind === "delete") && pref === "confirm") return false;
-  if (pref === "never") return false;
+  // The card itself is the check for messages and for deletes that can be undone.
+  if (p.kind === "send") return false;
+  if (p.kind === "delete") return !p.reversible;
   return p.risk === "confirm" || p.holdToConfirm === true || !p.reversible;
 }
+
+/** Pure: may Enter on the card answer it? Never while agents are paused: resuming comes first. */
+export const enterApproves = (r: Pick<ApprovalRequest, "held" | "preview">): boolean => !r.held && r.preview.risk !== "blocked" && !needsButton(r.preview);
 
 export function pendingLabel(n: number): string {
   if (n <= 0) return "";

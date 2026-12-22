@@ -23,6 +23,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A frozen page no longer takes the Dock with it.** The Dock, Top Bar and desktop tab now have an
   engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or
   crashes, your Dock keeps working. It uses more memory than one engine for everything.
+- **Approve with one press.** "Needs your OK" no longer asks you to hold a button, payments included.
+  A press in the card's first moment is ignored, so a card that appears under your pointer can't be
+  approved by accident.
+- **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
+  on and leaves your keyboard where it was.
 
 ### Fixed
 - **Stop reaches an app that has gone quiet.** A connected app that was thinking when you pressed Stop
@@ -31,12 +36,17 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
   pages down, each dead window steps out of the way at once and comes back when its page does,
   including the Docks on your other screens, which used to sit there showing an error page.
-- **Lens recovers from a frozen engine by itself.** If one of Lens's engines freezes
-  instead of crashing, Lens ends it and loads its pages fresh, instead of reloading into it for
-  hours. If the Dock and Top Bar still don't come back, Lens restarts itself after a couple of
-  minutes, at most once in half an hour.
+- **Lens recovers from a frozen engine by itself.** If the engine behind the Dock and Top Bar
+  freezes instead of crashing, its windows get out of your way within seconds. Lens ends a frozen
+  engine and loads its pages fresh, instead of reloading into it for hours. If the Dock and Top Bar
+  still don't come back, Lens restarts itself after a couple of minutes, at most once in half an
+  hour.
 - **Lens waits for memory after a crash.** With under 1 GB left, it waits up to 3 minutes before
   opening again, instead of crashing again at once.
+- Notifications no longer show a faint box behind them, and the empty space around them lets your
+  clicks through.
+- Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps
+  them all on screen.
 
 ## [0.7.5] - 2026-12-22
 

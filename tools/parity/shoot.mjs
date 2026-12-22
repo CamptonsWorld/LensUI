@@ -20,7 +20,7 @@ const SURFACES = {
   palette: [660, 460],
   widgets: [360, 680],
   quicksettings: [404, 580],
-  notifications: [364, 420],
+  notifications: [398, 480],
   desktopfolder: [420, 640],
   launcher: [780, 640],
   overview: [1120, 700],

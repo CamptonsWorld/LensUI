@@ -199,11 +199,15 @@ The largest renderer under Lens's `--process-per-site` WebView2 browser was cras
 Nothing restarted Lens, so the self-restart and the tray's **Restart Lens** were not exercised.
 
 Next, before 0.7.6 ships:
-- **A freeze clears in seconds, not 38.** With no clicks WebView2 raises no kind 2 event, so only
-  the guard's 20 s check and two 5 s probes find it. On the first missed probe, step every
-  non-guarded page aside as hung (the kind 2 path: they come back if the renderer answers), and
-  check the shared engine more often. Built on top of the two-engines change, which reworks the
-  same probe.
+- **A freeze clears in seconds, not 38** (built on release/0.7.6, after the two-engines change).
+  With no clicks WebView2 raises no kind 2 event, so only the guard's 20 s check and two 5 s probes
+  found it. Now a guarded page that beat on time (gap under 6.5 s) and goes 8 s quiet is asked at
+  once (`loadguard::early_probe`). When that 3 s ask goes unanswered and Lens's main thread is free,
+  every window of the Desktop engine steps aside as hung (`renderer::suspect`). A heartbeat from any
+  of its pages brings them back (`renderer::engine_answers`), and an unanswered second ask ends the
+  renderer as before. Expected: off screen about 6-11 s into a freeze, pages back about 20 s in.
+  To try on CAMPTOP with the 0.7.6 switch. The Rest engine (Settings, Search, desk widgets) has no
+  heartbeat: it still waits for WebView2's kind 2 event, raised once someone clicks into it.
 - **Lens-Live.bat ends the Claude app's Lens tools.** Its `taskkill /F /IM lens-ui.exe` also ends
   `lens-ui.exe --mcp-stdio` helpers. End only what `quit-lens.ps1` counts as the shell Lens.
 
