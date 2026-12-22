@@ -35,9 +35,8 @@ under that spot. The window-button engine is the same as in 0.7.4 there. Fix aft
 - [x] #187 merged into `main`; #188, #189, #191 and #192 merged into `release/0.7.5` (2026-12-21).
 - [x] `main` merged in, taskbar fix, version 0.7.5, changelog, README, LENS_FOR_AGENTS, Guide index.
 - [x] #194 (stability wave 2a) merged into the release branch, so one full check covers both.
-- [ ] Release PR into `main` passes the full Windows check (`ready` label).
-- [ ] Campton's yes, then merge the release PR.
-- [ ] `robustness` passes on `main`, then `main-channel` publishes `main-build`.
+- [x] Release PR (#193) passed the full Windows check and merged into `main` with Campton's yes (2026-12-22, 7741ba5e).
+- [ ] `robustness` passes on `main`, then `main-channel` publishes `main-build`. The 2026-12-22 run passed on Windows and failed one accessibility rule in Magic Start, fixed with the [0.7.6 plan](release-0.7.6.md).
 - [ ] Campton publishes `v0.7.5` (below); `release.yml` attaches the installers; site-on-release runs.
 
 ## Publishing (Campton)
