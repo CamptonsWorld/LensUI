@@ -54,7 +54,7 @@ jobs:
             }
             fs.writeFileSync("board.json", JSON.stringify(lib.board(d), null, 2));
             await core.summary.addRaw(body).write();
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: feedback-board
           path: board.json
