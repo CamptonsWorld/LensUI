@@ -251,6 +251,7 @@ export const COVERED_ELSEWHERE: Readonly<Record<string, string>> = {
   setup: "This is it",
   testerhub: "Optional extras (Tester mode)",
   pets: "Hidden until Desktop Pets are finished and tested",
+  "pc-control": "Hidden until Pause and Undo work with it (docs/plans/fast-pc-control.md)",
   forum: "Hidden until the Lens server is live (builds with LENS_COMMUNITY=1)",
   ...(ARCADE_ON ? {} : { arcade: "Hidden for now (builds with LENS_ARCADE=1)" }),
 };

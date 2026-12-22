@@ -19,6 +19,8 @@ export default defineConfig(({ command }) => ({
     // Lens Arcade is hidden for now (src/features.ts). LENS_ARCADE=1 shows it; src-tauri reads the
     // same variable.
     __LENS_ARCADE__: JSON.stringify(process.env.LENS_ARCADE === "1"),
+    // Lens working in other apps is hidden until Pause and Undo work with it (src/features.ts).
+    __LENS_PC_CONTROL__: JSON.stringify(process.env.LENS_PC_CONTROL === "1"),
     // Lens Buddy is hidden until it is complete and tested (src/features.ts). LENS_BUDDY=1 compiles
     // its window in; without it the surface and its code are left out of the bundle.
     __LENS_BUDDY__: JSON.stringify(process.env.LENS_BUDDY === "1"),

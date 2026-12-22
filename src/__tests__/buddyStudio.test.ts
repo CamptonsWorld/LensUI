@@ -2321,7 +2321,7 @@ describe("the release gate", () => {
     const seen = withoutHidden(raw, true, true, false);
     expect(seen.entries.some((e) => /buddy/i.test(e.title) || /buddy/i.test(e.id))).toBe(false);
     // With the flag on, nothing is held back.
-    expect(withoutHidden(raw, true, true, true)).toBe(raw);
+    expect(withoutHidden(raw, true, true, true, true)).toBe(raw);
     expect(raw.entries.length - seen.entries.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -58,6 +58,14 @@ impl Queue {
         (r.run, r.steps)
     }
 
+    /// Keeps a run alive while one long step works (a batch in an app), so Stop and Esc still
+    /// reach it.
+    pub fn touch(&mut self, kind: &str, now: u64) {
+        if let Some(r) = self.runs.get_mut(kind) {
+            r.last_ms = now;
+        }
+    }
+
     pub fn end_run(&mut self, kind: &str) {
         self.runs.remove(kind);
     }

@@ -453,6 +453,14 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
     use crate::control::tools::{Call, WinAction};
     match call {
         Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) | Call::PetList | Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) | Call::StudioOpen(_) | Call::StudioDraft => None,
+        Call::Pc(c) => match crate::pc::place(c) {
+            None if matches!(c, crate::pc::PcCall::Look { .. }) => None,
+            r => {
+                let mut s = Step::new(StepKind::Click, summary);
+                s.target = r.map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });
+                Some(s)
+            }
+        },
         Call::PetStatus { .. } | Call::PetRelease | Call::PetCapabilities | Call::PetGet(_) | Call::PetValidate(_) => None,
         Call::Window { hwnd, action } => {
             let cur = window_rect(*hwnd).map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });
@@ -504,8 +512,22 @@ pub fn before_control(app: &tauri::AppHandle, client: &str, call: &crate::contro
         use tauri::Emitter;
         let _ = app.emit(EVT_UI, serde_json::json!({ "actor": actor, "settings": step.settings, "label": step.label }));
     }
+    // A batch in an app is announced once, with a short lead: the ring and the banner stay while
+    // its steps run, and Stop is checked before each of them (`pc::win`).
+    if matches!(call, crate::control::tools::Call::Pc(_)) {
+        return match announce(app, &actor, step) {
+            Announce::Stopped => Err(STOPPED_MESSAGE.into()),
+            Announce::Go { wait_ms } => {
+                std::thread::sleep(std::time::Duration::from_millis(wait_ms.min(PC_LEAD_MS) as u64));
+                Ok(())
+            }
+        };
+    }
     announce_and_wait(app, &actor, step)
 }
+
+/// How far the ring leads the first step of a batch in an app.
+const PC_LEAD_MS: u32 = 50;
 
 /// One-line hook for `ai::tools::lens::LensToolHost::run` (Lens assistant, voice, magic, MCP's
 /// legacy tools): announce the tool as the current thread's actor, wait the lead, or refuse when

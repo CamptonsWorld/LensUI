@@ -319,6 +319,7 @@ export const PRINCIPLES: Record<string, string> = {
   delete_to_bin: "Deletions go to the Bin",
   payments: "Every payment waits",
   send_messages: "Nothing sent in your name",
+  use_apps: "Sending, deleting and installing wait for you",
   type_text: "Shows you where it'll click",
 };
 

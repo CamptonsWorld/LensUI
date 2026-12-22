@@ -282,3 +282,17 @@ mod props {
         }
     }
 }
+
+/// A long batch in another app keeps its run alive, so Stop still reaches it after the idle time.
+#[test]
+fn stop_reaches_a_batch_that_has_been_quiet() {
+    let mut q = Queue::default();
+    q.begin_step("claude-code", 1_000, None);
+    let later = 1_000 + RUN_IDLE_MS + 2_000;
+    q.touch("claude-code", later);
+    assert_eq!(q.stop_all(later + 100), vec!["claude-code".to_string()]);
+    assert!(q.is_stopped("claude-code", later + 200));
+    // It keeps a run going, and never starts one.
+    q.touch("claude-code", later + 300);
+    assert!(q.active_kinds(later + 300).is_empty());
+}

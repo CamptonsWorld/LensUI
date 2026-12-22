@@ -37,6 +37,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Pointers: Cursor sets and a pointer spotlight (Ctrl+Shift+F8). Open: Settings › Appearance › Mouse pointer.
 - Window styling: Window buttons, focus dim, borders and per-app rules; hold the green button to size a window. Open: Settings › Windows & Keys › Window styling.
 - Tiling, workspaces, Alt+drag, hot corners, summon keys: Snap, tile and move windows, switch workspaces, and summon apps by key. Open: Settings › Windows & Keys.
+- Lens uses your apps: Ask Lens, or an AI app you connected, to work in another app: it reads the buttons and boxes, presses and types. Sending, deleting and installing wait for you. Open: Ask Lens Magic, or Settings › Lens Magic › AI apps (MCP).
 - Lens Music: Now playing, lyrics, Spotify and an equaliser. Open: Settings › Music, or the now playing window.
 - Lens Chat: Talk to people and to your own named characters, each with a face and personality. Open: Launcher › Lens Chat.
 - Lens Forum: The Lens community inside Lens: ask, answer, show your desk and share looks, signed in with your Lens ID. Hidden until the Lens server is live. Open: Launcher › Lens Forum (builds with the community switched on).

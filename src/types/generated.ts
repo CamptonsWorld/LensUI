@@ -1019,6 +1019,7 @@ export type Capability =
   | "send_to_cloud"
   | "read_pages"
   | "browse"
+  | "use_apps"
   | "delete_to_bin"
   | "payments"
   | "send_messages"

@@ -8,6 +8,7 @@
 
 use super::browser::{BrowserCall, PageAct};
 use super::tools::{Call, ShelfAction, WinAction};
+use crate::pc::{PcCall, Step};
 use crate::agentsafe::gate::{self, GateDecision, GateInput, Injection};
 use serde_json::{json, Value};
 
@@ -65,6 +66,17 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
         Call::PetStatus { .. } | Call::PetRelease | Call::PetCapabilities | Call::PetValidate(_) => f("read"),
         // A pet's name and notes may have been written by another AI app.
         Call::PetGet(_) => CallFacts { action: "read", url: None, reads_untrusted: Some("a pet's name and notes") },
+        // What an app shows was written by someone else, and a batch answers with what it shows.
+        // A step that sends, deletes or installs already always asks (`pc::risk`).
+        Call::Pc(c) => CallFacts {
+            action: match c {
+                PcCall::Look { .. } => "read",
+                PcCall::Do { steps, .. } if steps.iter().any(|s| matches!(s, Step::Type { .. } | Step::Key(_))) => "type",
+                PcCall::Do { .. } => "click",
+            },
+            url: None,
+            reads_untrusted: Some("an app's window"),
+        },
         Call::Browser(b) => match b {
             BrowserCall::Tabs => f("read"),
             BrowserCall::Read { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: Some("a web page") },

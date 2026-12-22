@@ -24,3 +24,9 @@ export const ARCADE_ON: boolean = typeof __LENS_ARCADE__ !== "undefined" && __LE
 // reads the same variable (src-tauri/src/buddy.rs, `buddy::available`). To ship the Buddy, make
 // both default to on.
 export const BUDDY_ON: boolean = typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__ === true;
+
+// Lens working in other apps (docs/plans/fast-pc-control.md, "Release gate"): hidden until Pause
+// agents and Undo work with it and it has been tried on a real PC. Build or run with
+// LENS_PC_CONTROL=1 to see it (Vite sets __LENS_PC_CONTROL__; Rust reads the same variable in
+// src-tauri/src/pc/mod.rs, `pc::available`). To ship it, make both default to on.
+export const PC_CONTROL_ON: boolean = typeof __LENS_PC_CONTROL__ !== "undefined" && __LENS_PC_CONTROL__ === true;
