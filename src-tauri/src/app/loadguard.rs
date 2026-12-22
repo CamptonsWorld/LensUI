@@ -805,10 +805,58 @@ fn heartbeats() -> &'static Mutex<std::collections::HashMap<String, Instant>> {
 
 /// The page behind `label` is running (called on ready and by its heartbeat).
 pub(crate) fn beat(label: &str) {
-    if !GUARDED.contains(&label) && !asked().lock().unwrap_or_else(|e| e.into_inner()).contains(label) {
+    if !counts(label) {
         return;
     }
     heartbeats().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), Instant::now());
+    // Noted by Lens, not sent by the page: the page's own rhythm starts again from its next beat.
+    gaps().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+}
+
+/// A heartbeat the page sent itself (`surface_alive_cmd`, also its answer to a probe). Keeps how
+/// long it was since the one before, so a page that beats every 5 s and then goes quiet is asked at
+/// once ([`early_probe`]); and any page answering shows its engine's renderer is running.
+pub(crate) fn heard(label: &str) {
+    if counts(label) {
+        let gap = beat_age(label);
+        heartbeats().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), Instant::now());
+        let mut gaps = gaps().lock().unwrap_or_else(|e| e.into_inner());
+        match gap {
+            Some(g) => gaps.insert(label.to_string(), g),
+            None => gaps.remove(label),
+        };
+    }
+    crate::app::renderer::engine_answers(label);
+}
+
+/// Whether the heartbeat of `label` is kept: the guarded pages, and pages that were asked.
+fn counts(label: &str) -> bool {
+    GUARDED.contains(&label) || asked().lock().unwrap_or_else(|e| e.into_inner()).contains(label)
+}
+
+/// How long it was between the page's last two heartbeats of its own.
+fn gaps() -> &'static Mutex<std::collections::HashMap<String, Duration>> {
+    static MAP: OnceLock<Mutex<std::collections::HashMap<String, Duration>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+fn last_gap(label: &str) -> Option<Duration> {
+    gaps().lock().unwrap_or_else(|e| e.into_inner()).get(label).copied()
+}
+
+/// A page that beats on time (every 5 s, with some slack) ...
+const REGULAR_GAP: Duration = Duration::from_millis(6500);
+/// ... and then goes this long without a beat is asked at once, not at the next check.
+const QUIET_AFTER: Duration = Duration::from_secs(8);
+/// How long that first ask waits before the page's engine steps out of the way.
+const FIRST_PROBE_WAIT: Duration = Duration::from_secs(3);
+
+/// Pure: ask the page now, before its check is due. Only a page whose own heartbeats came on time
+/// (a visible page: a hidden one's timers are slowed, and the check covers it), quiet for
+/// [`QUIET_AFTER`]. CAMPTOP 2026-12-22: waiting for the 20 s check kept a frozen engine's windows
+/// on screen for 38 s.
+pub(crate) fn early_probe(age: Option<Duration>, last_gap: Option<Duration>) -> bool {
+    matches!((age, last_gap), (Some(a), Some(g)) if g <= REGULAR_GAP && a >= QUIET_AFTER)
 }
 
 fn beat_age(label: &str) -> Option<Duration> {
@@ -848,10 +896,17 @@ fn beat_since(label: &str, since: Instant) -> bool {
 /// Asks the page behind `label` to send a heartbeat right now, twice if needed. False when the
 /// page answered neither probe: its renderer is gone or its main thread is stuck.
 fn answers_probe(app: &AppHandle, label: &str, wait: Duration) -> bool {
+    answers_probe_then(app, label, wait, wait, || {})
+}
+
+/// [`answers_probe`], with the first ask waiting `first_wait` and `first_missed` run once if it
+/// goes unanswered, before the second ask.
+fn answers_probe_then(app: &AppHandle, label: &str, first_wait: Duration, wait: Duration, first_missed: impl FnOnce()) -> bool {
     if !GUARDED.contains(&label) {
         asked().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
     }
-    for _ in 0..2 {
+    let mut first_missed = Some(first_missed);
+    for limit in [first_wait, wait] {
         let sent = Instant::now();
         let Some(win) = app.get_webview_window(label) else {
             return true;
@@ -859,11 +914,14 @@ fn answers_probe(app: &AppHandle, label: &str, wait: Duration) -> bool {
         let _ = win.eval(format!(
             "window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke('surface_alive_cmd', {{ label: '{label}' }}).catch(function () {{}})"
         ));
-        while sent.elapsed() < wait {
+        while sent.elapsed() < limit {
             if beat_since(label, sent) {
                 return true;
             }
             thread::sleep(Duration::from_millis(100));
+        }
+        if let Some(missed) = first_missed.take() {
+            missed();
         }
     }
     false
@@ -879,10 +937,16 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
         // Look every quarter second for a renderer that WebView2 reported as gone (app::renderer);
         // that is reloaded at once, whether the window is visible or not.
         let mut gone = None;
+        let mut early = false;
         while before.elapsed() < check {
             tick(label, "waiting");
             if crate::app::renderer::take_dead(label) {
                 gone = Some("stopped answering (its renderer exited)");
+                break;
+            }
+            // A page that was beating on time went quiet: ask it now (a frozen engine).
+            if early_probe(beat_age(label), last_gap(label)) {
+                early = true;
                 break;
             }
             thread::sleep(Duration::from_millis(250));
@@ -898,7 +962,19 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
             return;
         }
         tick(label, "probing");
-        if gone.is_none() && needs_probe(beat_age(label), check, false) && !answers_probe(app, label, probe_wait) {
+        let quiet = gone.is_none() && (early || needs_probe(beat_age(label), check, false));
+        let first_wait = if early { FIRST_PROBE_WAIT.min(probe_wait) } else { probe_wait };
+        if quiet
+            && !answers_probe_then(app, label, first_wait, probe_wait, || {
+                // The first ask went unanswered. Unless it is Lens's own main thread that is stuck
+                // (every page misses the ask then, and the hang cloak has the windows), every
+                // window of the Dock's engine steps aside while the second ask decides: a frozen
+                // engine stops covering the screen in seconds.
+                if !main_thread_busy(app, probe_wait * 2 + check) {
+                    crate::app::renderer::suspect(crate::app::page_share::Engine::Desktop, label);
+                }
+            })
+        {
             // A page's heartbeat and the probe both go through the main thread. When that thread
             // is (or just was) stuck, every page misses them at once: that is not a dead page,
             // and reloading the Dock, Top Bar and desktop tab then only loses their state.
@@ -1166,6 +1242,37 @@ mod tests {
         let body = &body[..body.find("\n}\n").unwrap()];
         let ends = body.find("renderer::end_shared_renderer(app").expect("the probe path ends the shared renderer");
         assert!(ends < body.find("recover_now(app, label, original, what)").unwrap(), "before any reload into it");
+    }
+
+    #[test]
+    fn a_page_that_went_quiet_is_asked_at_once() {
+        // CAMPTOP 2026-12-22: a frozen engine's windows stayed on screen for 38 s, waiting for the
+        // 20 s check and two 5 s probes.
+        let s = Duration::from_secs;
+        assert!(early_probe(Some(s(8)), Some(s(5))));
+        assert!(!early_probe(Some(s(7)), Some(s(5))), "one late beat is not a freeze");
+        assert!(!early_probe(Some(s(30)), Some(s(60))), "a hidden page's slowed timers: the regular check covers it");
+        assert!(!early_probe(Some(s(30)), None), "no rhythm yet, or Lens noted the beat itself");
+        assert!(!early_probe(None, Some(s(5))));
+        assert!(QUIET_AFTER + FIRST_PROBE_WAIT <= s(12), "a frozen engine is off screen in about ten seconds");
+        // A beat Lens notes itself (after a reload, after sleep) starts the rhythm again.
+        asked().lock().unwrap().insert("quiet-gap-test".into());
+        gaps().lock().unwrap().insert("quiet-gap-test".into(), s(5));
+        beat("quiet-gap-test");
+        assert_eq!(last_gap("quiet-gap-test"), None);
+        // The page's own heartbeat is the one that counts, and it vouches for its engine.
+        let cmds = include_str!("../commands/surfaces.rs").replace("\r\n", "\n");
+        let alive = &cmds[cmds.find("pub(crate) fn surface_alive_cmd(").unwrap()..];
+        assert!(alive[..alive.find("\n}\n").unwrap()].contains("loadguard::heard(&label)"));
+        let src = include_str!("loadguard.rs").replace("\r\n", "\n");
+        let heard = &src[src.find("pub(crate) fn heard(").unwrap()..];
+        assert!(heard[..heard.find("\n}\n").unwrap()].contains("renderer::engine_answers(label)"));
+        // The first missed ask steps the engine aside; only the second can end its renderer.
+        let body = &src[src.find("fn keep_alive(").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        let aside = body.find("renderer::suspect(").expect("the engine steps aside on the first missed ask");
+        assert!(aside < body.find("renderer::end_shared_renderer(app").unwrap());
+        assert!(body.contains("if !main_thread_busy(app"), "not when Lens's own main thread is what's stuck");
     }
 
     #[test]
