@@ -1,0 +1,230 @@
+// Lens Buddy studio: the words and the choices. Pure, so a test can read every label without a
+// window. What is remembered between visits lives in src/buddy/store.ts.
+import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
+import type { MoveGroup } from "../moves";
+import type { StudioTab } from "../store";
+import {
+  DEFAULT_RIG,
+  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type MagicState, type TalkPhase,
+} from "../types";
+import type { MicStatus } from "../voice";
+import { NO_WEAR, WEAR, wearById } from "../wear";
+
+// ── The panels ─────────────────────────────────────────────────────────────────────────────────
+
+export const TAB_COPY: Record<StudioTab, { label: string; line: string }> = {
+  look: { label: "Look", line: "What it is made of, and its colours." },
+  body: { label: "Body", line: "How it is built, from head to feet." },
+  face: { label: "Face", line: "Its hair, eyes, lashes and mouth." },
+  outfit: { label: "Outfit", line: "One thing in each place, or nothing." },
+  moves: { label: "Moves", line: "Everything it can do, each with a key, and the reel." },
+  voice: { label: "Voice", line: "Who answers, and how it sounds." },
+};
+
+// ── The look ───────────────────────────────────────────────────────────────────────────────────
+
+export const EYES_COPY: Record<BuddyEyes, string> = { pill: "Pill", round: "Round", wide: "Wide", dot: "Dot" };
+
+export const HAIR_COPY: Record<BuddyHair, string> = {
+  none: "None", crop: "Crop", bob: "Bob", waves: "Waves", pony: "Ponytail", bun: "Bun", long: "Long",
+};
+
+/** The name of a style's look: the ready-made one it matches, or its two halves. */
+export function lookName(style: Pick<BuddyStyle, "material" | "palette">): string {
+  return lookFor(style.material, style.palette)?.label ?? `${MATERIAL_COPY[style.material].label}, ${PALETTE_COPY[style.palette].label}`;
+}
+
+/** The line under the ready-made looks: the chosen one's own, or what a mix of the person's is made of. */
+export function lookLine(style: Pick<BuddyStyle, "material" | "palette">): string {
+  const made = lookFor(style.material, style.palette);
+  return made ? made.line : `Your own mix: ${MATERIAL_COPY[style.material].label.toLowerCase()} in ${PALETTE_COPY[style.palette].label}.`;
+}
+
+/** What it has on, in reading order, for a screen reader: "a cap, glasses and a scarf". */
+export function wearingWords(style: Pick<BuddyStyle, "wear">): string {
+  const worn = WEAR.filter((w) => style.wear[w.slot] === w.id).map((w) => {
+    const word = w.label.toLowerCase();
+    return w.many ? word : `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+  });
+  if (!worn.length) return "";
+  return worn.length === 1 ? worn[0] : `${worn.slice(0, -1).join(", ")} and ${worn[worn.length - 1]}`;
+}
+
+/** How many things it has on. "Follows Lens" counts as one. */
+export const wornCount = (style: Pick<BuddyStyle, "wear">): number => Object.values(style.wear).filter((id) => id !== NO_WEAR).length;
+
+/** The line under one place's choices: what the chosen thing is. */
+export function wearLine(id: string, auto: string): string {
+  if (id === NO_WEAR) return "";
+  return wearById(id)?.line ?? auto;
+}
+
+// ── How lively ─────────────────────────────────────────────────────────────────────────────────
+
+/** The ladder's steps, in the words Lens already uses for them, and what each means for the Buddy. */
+export const LEVEL_COPY: Record<BuddyLevel, { label: string; line: string }> = {
+  resting: { label: "Resting", line: "Keeps still. Blinks now and then, and waits to be called." },
+  passive: { label: "Passive", line: "Breathes, blinks and follows your pointer." },
+  lively: { label: "Lively", line: "Also looks around, tilts its head and stretches by itself." },
+  showtime: { label: "Showtime", line: "The most life: it waves, smiles and dances by itself too." },
+};
+
+// ── The moves ──────────────────────────────────────────────────────────────────────────────────
+
+/** The moves panel's headings, in order. "Lens" is where the Buddy shows what Lens is doing. */
+export const RAIL_GROUPS: readonly { id: MoveGroup | "lens"; label: string; line?: string }[] = [
+  { id: "body", label: "Body" },
+  { id: "face", label: "Face" },
+  { id: "eyes", label: "Eyes" },
+  { id: "head", label: "Head" },
+  { id: "lens", label: "Lens", line: "What it shows while Lens works." },
+  { id: "rest", label: "Rest" },
+];
+
+export interface LensStateButton {
+  id: Exclude<MagicState, "idle">;
+  label: string;
+  key: string;
+  /** Stays until pressed again. The others play once. */
+  holds: boolean;
+}
+
+/** One button for each thing Lens can be doing. The labels are the ones the pet's bubble uses. */
+export const LENS_STATES: readonly LensStateButton[] = [
+  { id: "thinking", label: "Thinking", key: "1", holds: true },
+  { id: "acting", label: "Working on it", key: "2", holds: true },
+  { id: "waiting", label: "Needs your OK", key: "3", holds: true },
+  { id: "done", label: "Done", key: "4", holds: false },
+  { id: "error", label: "Hit a snag", key: "5", holds: false },
+];
+
+export const lensStateForKey = (key: string): LensStateButton | null => LENS_STATES.find((s) => s.key === key) ?? null;
+
+/** The key that plays or stops the reel. */
+export const REEL_KEY = "0";
+
+// ── What it is doing ───────────────────────────────────────────────────────────────────────────
+
+/** The short line in the header: the one thing the Buddy is doing now. */
+export function statusOf(s: {
+  asleep: boolean; magic: MagicState; attention: AttentionSource; level: BuddyLevel; reel: boolean; talk: TalkPhase;
+}): string {
+  if (s.reel) return "Playing the reel";
+  if (s.talk === "listening") return "Listening";
+  if (s.talk === "thinking") return "Thinking of an answer";
+  if (s.talk === "speaking") return "Speaking";
+  if (s.asleep) return "Asleep";
+  switch (s.magic) {
+    case "thinking": return "Thinking";
+    case "acting": return "Working on it";
+    case "waiting": return "Needs your OK";
+    case "done": return "Done";
+    case "error": return "Hit a snag";
+    case "idle": break;
+  }
+  if (s.attention === "pad") return "Following the look pad";
+  if (s.attention === "pointer") return "Looking at your pointer";
+  return s.level === "resting" ? "Resting" : "Awake";
+}
+
+/** The one line at the foot of the stage: what the person can do with the Buddy right now. */
+export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase }): string {
+  if (s.reel) return `Showing what it can do. Press ${REEL_KEY} to stop.`;
+  if (s.talk === "listening") return "Listening. Press the microphone again when you have finished.";
+  if (s.talk !== "idle") return "";
+  if (s.asleep) return "Asleep. Click it, or press Z, to wake it.";
+  if (s.level === "resting") return "Resting. It keeps still until you call it. Click its head, or press a key.";
+  if (s.follow) return "It follows your pointer. Drag to turn it, or click its head.";
+  return "Drag to turn it, or click its head.";
+}
+
+/** What a screen reader hears for the picture itself. */
+export function pictureLabel(name: string, style: BuddyStyle, status: string): string {
+  const worn = wearingWords(style);
+  return `${name}, a Lens Buddy: a soft figure with two bright eyes, in the ${lookName(style)} look${worn ? `, wearing ${worn}` : ""}. ${status}.`;
+}
+
+// ── The talk ───────────────────────────────────────────────────────────────────────────────────
+
+/** What the box under the Buddy says before anything is typed. */
+export const sayPlaceholder = (name: string): string => `Say something to ${name}`;
+
+/** What the speech bubble says while there are no words to show yet. */
+export const BUBBLE_WAIT: Record<"heard" | "thinking", string> = { heard: "Listening", thinking: "Thinking" };
+
+/** The lines under the talk panel's headings. */
+export const TALK_COPY = {
+  brain: "Who answers when you talk to it. It only talks: it can't open, click or change anything.",
+  aloud: "Say answers aloud",
+  aloudLine: "It speaks its answers as well as showing them.",
+  noVoice: "There is no voice here, so answers are shown, not spoken.",
+  name: "Name",
+  nameLine: "What it answers to. You can change it whenever you like.",
+  kept: "This talk isn't saved. It is gone when you close the window.",
+  empty: "Nothing has been said yet.",
+  forget: "Forget this talk",
+} as const;
+
+/** Words that got no answer go back in the talk box, unless the person has typed something new there. */
+export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);
+
+// ── The microphone that only measures loudness ─────────────────────────────────────────────────
+
+/** What the row says under its switch. */
+export function micLine(status: MicStatus): string {
+  switch (status) {
+    case "listening": return "Listening for how loud you are. Nothing is recorded or sent.";
+    case "starting": return "Asking Windows for the microphone.";
+    case "denied": return "Windows didn't allow the microphone. Allow it in Windows Settings › Privacy › Microphone, then try again.";
+    case "unavailable": return "No microphone was found.";
+    case "off": return "It leans in when you speak and nods when you finish. Only loudness is measured.";
+  }
+}
+
+// ── The tuning panel ───────────────────────────────────────────────────────────────────────────
+
+export interface RigBar {
+  key: "leftEye" | "rightEye" | "smile" | "glow" | "glowWidth";
+  label: string;
+}
+
+/** Fill bars, 0 to 100. */
+export const RIG_BARS: readonly RigBar[] = [
+  { key: "leftEye", label: "Left eye" },
+  { key: "rightEye", label: "Right eye" },
+  { key: "smile", label: "Smile" },
+  { key: "glow", label: "Glow" },
+  { key: "glowWidth", label: "Glow reach" },
+];
+
+export interface RigKnob {
+  key: "size" | "lens" | "shading";
+  label: string;
+  line: string;
+  /** The knob's own range, and how it maps onto the rig's value. */
+  min: number;
+  max: number;
+  toRig: (knob: number) => number;
+  fromRig: (rig: number) => number;
+}
+
+const pct = { toRig: (v: number) => v / 100, fromRig: (v: number) => Math.round(v * 100) };
+
+export const RIG_KNOBS: readonly RigKnob[] = [
+  // Each line is the knob's two ends, short enough to sit under it on one line.
+  { key: "size", label: "Head size", line: "Small to large", min: 80, max: 120, ...pct },
+  { key: "lens", label: "Lens", line: "Flat to wide", min: 0, max: 100, ...pct },
+  { key: "shading", label: "Shading", line: "Flat to soft", min: 0, max: 100, ...pct },
+];
+
+/** True when nothing in the tuning panel has been moved. */
+export const rigIsDefault = (rig: BuddyRig): boolean =>
+  (Object.keys(DEFAULT_RIG) as (keyof BuddyRig)[]).every((k) => Math.abs(rig[k] - DEFAULT_RIG[k]) < 0.005);
+
+/** Where the look pad points, in words. `x` and `y` are −1…1, +y up. */
+export function padWords(x: number, y: number): string {
+  const h = x > 0.33 ? "right" : x < -0.33 ? "left" : "";
+  const v = y > 0.33 ? "up" : y < -0.33 ? "down" : "";
+  if (!h && !v) return "Straight ahead";
+  return `Looking ${[v, h].filter(Boolean).join(" and ")}`;
+}

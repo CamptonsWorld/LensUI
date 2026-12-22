@@ -26,7 +26,7 @@ pub const EVT_DOCK: &str = "pet://dock";
 pub const EVT_NOTIFY: &str = "pet://notify";
 
 /// Moves the page knows (src/pets/life/behaviour.ts PET_COMMANDS). Anything else is refused here.
-pub const MOVES: &[&str] = &["dock", "tuck", "climb", "walk", "run", "fall", "sleep", "wave", "home"];
+pub const MOVES: &[&str] = &["dock", "tuck", "climb", "walk", "run", "fall", "sleep", "wave", "home", "sit"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Lab {
@@ -273,6 +273,6 @@ mod tests {
         assert_eq!(clean_move("tuck"), Some("tuck"));
         assert_eq!(clean_move("delete"), None);
         assert_eq!(clean_move(""), None);
-        assert_eq!(MOVES.len(), 9);
+        assert_eq!(MOVES.len(), 10);
     }
 }

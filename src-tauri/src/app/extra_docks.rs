@@ -63,6 +63,9 @@ fn forget(label: &str) {
         r.remove(label);
     });
     LOADED.lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    // Each page reports ready under its own label now; a closed Dock's label goes with it, so a
+    // later Dock on a screen at the same spot starts out not ready.
+    crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
 }
 
 /// Set once the first `sync` has planned the extra Docks (and started building any).
@@ -225,6 +228,49 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
         });
     }
     SYNCED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Pure: how long to wait before building a missing Dock again after `failures` tries
+/// (10 s, 20 s, 40 s, … at most 5 min).
+pub(crate) fn rebuild_wait(failures: u32) -> Duration {
+    Duration::from_secs((10u64 << failures.min(5)).min(300))
+}
+
+/// When the last try to build missing Docks was, and how many tries in a row found one missing.
+static REBUILD: Mutex<Option<(Instant, u32)>> = Mutex::new(None);
+
+/// Builds again any planned Dock that has no window (stability pass, D5). A build can fail when
+/// the PC is short of memory or WebView2 is in trouble; that display used to stay without a Dock
+/// (and, with the Windows taskbar hidden, without any taskbar) until the screens changed again.
+/// Called by the watcher every couple of seconds; cheap when nothing is missing.
+pub(crate) fn rebuild_missing(app: &AppHandle, cfg: &LensConfig) {
+    if !SYNCED.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let (list, _) = displays(app);
+    let ds: Vec<Display> = list.iter().map(|(d, _)| *d).collect();
+    let building = BUILDING.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let missing = plan(&ds, wanted(&cfg.func.target_monitor))
+        .into_iter()
+        .any(|(label, _)| app.get_webview_window(&label).is_none() && !building.contains(&label));
+    let mut state = REBUILD.lock().unwrap_or_else(|e| e.into_inner());
+    if !missing {
+        *state = None;
+        return;
+    }
+    let tries = match *state {
+        // The first time it is seen missing: wait one round, the build may only just have failed.
+        None => {
+            *state = Some((Instant::now(), 0));
+            return;
+        }
+        Some((at, tries)) if at.elapsed() < rebuild_wait(tries) => return,
+        Some((_, tries)) => tries,
+    };
+    *state = Some((Instant::now(), tries + 1));
+    drop(state);
+    eprintln!("[Lens UI] A display has no Dock (its build failed); building it again (try {}).", tries + 1);
+    sync(app, cfg);
 }
 
 /// Marks an extra Dock as being built until dropped (also if the build panics).
@@ -714,7 +760,10 @@ pub(crate) fn tick(
         let covered = st.steady.covered();
         let held = guard.blocks_hide || st.steady.attention_out();
         let pointer_here = cursor.map(|(x, y)| x >= monr.0 && x < monr.2 && y >= monr.1 && y < monr.3).unwrap_or(false);
-        let vis = dock_step(st.visible, should_hide, over_pill || in_keep, at_edge, &mut st.edge_since, &mut st.leave_since, now, REVEAL_MS, leave_ms(pointer_here));
+        // On a game's screen the Dock stays hidden and its edge is dead (app/game_guard.rs).
+        let (should_hide, over_or_keep, at_edge) =
+            crate::app::game_guard::dock_under_game(monr, crate::app::game_guard::game_screen(), should_hide, over_pill || in_keep, at_edge);
+        let vis = dock_step(st.visible, should_hide, over_or_keep, at_edge, &mut st.edge_since, &mut st.leave_since, now, REVEAL_MS, leave_ms(pointer_here));
         let restate = st.restated_at.elapsed() >= Duration::from_millis(2000);
         if vis != st.visible || restate {
             st.restated_at = now;
@@ -777,6 +826,14 @@ mod tests {
 
     fn d(x: i32, y: i32, primary: bool) -> Display {
         Display { x, y, primary }
+    }
+
+    #[test]
+    fn a_dock_that_failed_to_build_is_tried_again_with_growing_waits() {
+        assert_eq!(rebuild_wait(0).as_secs(), 10);
+        assert_eq!(rebuild_wait(1).as_secs(), 20);
+        assert_eq!(rebuild_wait(3).as_secs(), 80);
+        assert_eq!(rebuild_wait(9).as_secs(), 300, "never more than 5 minutes");
     }
 
     #[test]

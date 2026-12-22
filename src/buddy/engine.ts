@@ -1,0 +1,565 @@
+// Lens Buddy: the engine. One instance per Buddy on screen. It owns every piece of the Buddy's state
+// (DESIGN.md P9): what it is looking at, which moves are playing, what Lens is doing, whether it is
+// asleep. `step(dt)` is a pure function of that state, a clock and a seeded generator, so the whole
+// behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
+import { MAGIC_STALE_MS } from "../pets/life/magicLink";
+import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, talking, type MoveId } from "./moves";
+import { HOP_HIGH, REST_ARM, REST_FORE } from "./render/body";
+import { TURN_UP } from "./render/shape";
+import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
+import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
+import {
+  DEFAULT_RIG, addDelta, noDelta,
+  type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
+} from "./types";
+import type { Hold } from "./wear";
+
+/** A pointer that stops moving is let go after this long, and the Buddy goes back to its own thoughts. */
+export const POINTER_LAPSE_S = 2.2;
+/** A gaze that jumps further than this (in look units) gets a blink, the way eyes do. */
+export const GAZE_JUMP = 0.75;
+/** No step is longer than this, so a window that was hidden for a minute doesn't fling the head. */
+export const MAX_STEP_S = 0.1;
+
+interface LevelFeel {
+  /** How much of the idle life shows: breathing, wander, small eye darts. */
+  motion: number;
+  /** Follows the pointer. The look pad always works: that is the person steering by hand. */
+  followsPointer: boolean;
+  /** Seconds between blinks. */
+  blink: [number, number];
+  /** Seconds between moves it makes by itself, or null for never. */
+  whim: [number, number] | null;
+}
+
+/** What each step of the ladder means for the Buddy (CAMPTON_PHILOSOPHY §7.3). */
+export const LEVEL_FEEL: Record<BuddyLevel, LevelFeel> = {
+  resting: { motion: 0.3, followsPointer: false, blink: [4, 9], whim: null },
+  passive: { motion: 0.75, followsPointer: true, blink: [2.4, 6.2], whim: null },
+  lively: { motion: 1, followsPointer: true, blink: [2.2, 5.6], whim: [11, 24] },
+  showtime: { motion: 1.2, followsPointer: true, blink: [2, 5], whim: [5, 12] },
+};
+
+/** Frames per second the Buddy asks for at each level when it is small on the desktop. A Buddy the
+ *  person is looking at in its own window always gets the display's rate. */
+export const LEVEL_FPS: Record<BuddyLevel, number> = { resting: 15, passive: 30, lively: 60, showtime: 60 };
+
+/** Moves the Buddy may make by itself when it is lively, and the extra ones for Showtime. */
+const WHIMS: readonly MoveId[] = ["tilt", "lookAround", "blinkTwice", "stretch"];
+const SHOW_WHIMS: readonly MoveId[] = ["tilt", "lookAround", "blinkTwice", "smile", "nod", "hello", "stretch", "dance"];
+/** An arm that is holding something only joins in a move this much, so it keeps hold of it. */
+const HOLDING_JOINS = 0.3;
+/**
+ * What a body can do, whatever is asked of it. The arm's two angles cover every pose the moves use
+ * (a hand under the chin swings the short, foreshortened upper arm well across the chest; a hand at
+ * the ear takes it nearly straight up), an elbow bends but never folds flat, the upper body leans
+ * only so far over feet that stay put, and nothing goes higher than a jump does.
+ */
+export const ARM_SWING: readonly [number, number] = [-2.1, 3.1];
+export const ELBOW_BEND = 2.7;
+export const SWAY_MAX = 0.09;
+export const HOP_MAX = HOP_HIGH;
+/** A layer that moves an arm this much (angles and reach, added up) has taken that arm for itself. */
+const ARM_TAKEN = 0.35;
+
+interface Clip {
+  id: MoveId;
+  start: number;
+}
+
+const startPose = (): BuddyPose => ({
+  yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, eyeX: 0, eyeY: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0,
+  eyeScale: 1, glow: DEFAULT_RIG.glow, glowWidth: DEFAULT_RIG.glowWidth, bodyShift: 0, bodyTurn: 0, breath: 0,
+  armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
+  cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0, time: 0,
+});
+
+export class BuddyEngine {
+  /** The live inputs under "More options". Change any field at any time. */
+  rig: BuddyRig = { ...DEFAULT_RIG };
+  /**
+   * How far the person has turned the figure by hand: `x` to the side and `y` up, in radians. It is
+   * added to wherever the Buddy is looking, and stays until it is set back to nothing.
+   */
+  turn: Vec2 = { x: 0, y: 0 };
+  /** Turns it slowly round by itself, in radians a second (the studio's turn key); 0 holds it still. */
+  spin = 0;
+  /** Windows "Animation effects" off, or Lens's reduced motion: poses still change, nothing loops. */
+  calm = false;
+  /** How the left arm is held while its hand has something in it (src/buddy/wear.ts), or null. */
+  hold: Hold | null = null;
+  /** A brain is connecting: the Buddy shows it loading (states.ts). */
+  connecting = false;
+
+  private _level: BuddyLevel = "passive";
+  private _asleep = false;
+  private _magic: MagicState = "idle";
+  private _attention: AttentionSource = "idle";
+  private _talk: TalkPhase = "idle";
+  private talkAt = 0;
+  private wordAt = -Infinity;
+  private _here = false;
+  private _pose = startPose();
+  /** The state someone is holding it in (the studio's tester), or null to follow what is going on. */
+  private held: BuddyState | null = null;
+  private heldAt = 0;
+  private _state: BuddyState = "idle";
+  private stateAt = 0;
+  private enterAt = -Infinity;
+
+  private time = 0;
+  private clips: Clip[] = [];
+  private target: Vec2 | null = null;
+  private targetAt = 0;
+  private lastLook: Vec2 = { x: 0, y: 0 };
+  private asleepAt = 0;
+  private magicAt = 0;
+  private magicHeard = 0;
+  private heard: PoseDelta | null = null;
+  private copied: PoseDelta | null = null;
+  private dart: Vec2 = { x: 0, y: 0 };
+  private nextBlink = 1.6;
+  private nextDart = 0.9;
+  private nextWhim = 0;
+  private readonly rand: () => number;
+  private readonly clock: () => number;
+  private readonly listeners = new Set<() => void>();
+  private _version = 0;
+
+  private readonly s = {
+    eyeX: new Spring(), eyeY: new Spring(), yaw: new Spring(), pitch: new Spring(), roll: new Spring(),
+    lift: new Spring(), lean: new Spring(), body: new Spring(), smile: new Spring(), squint: new Spring(),
+    eyeScale: new Spring(1), glow: new Spring(DEFAULT_RIG.glow), energy: new Spring(0.6), iris: new Spring(),
+    presence: new Spring(), turnX: new Spring(), turnY: new Spring(), face: new Spring(1), inner: new Spring(), mouth: new Spring(),
+    armL: new Spring(REST_ARM), foreL: new Spring(REST_FORE), armR: new Spring(REST_ARM), foreR: new Spring(REST_FORE),
+    handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(),
+  };
+
+  /** `seed` replays the idle life; `clock` (ms) is the wall clock a stuck "thinking" is measured against. */
+  constructor(opts: { seed?: number; clock?: () => number } = {}) {
+    this.rand = seeded(opts.seed ?? 0x1e45);
+    this.clock = opts.clock ?? (() => Date.now());
+    this.nextWhim = this.between(8, 14);
+  }
+
+  // ── What the UI reads ────────────────────────────────────────────────────────────────────────
+
+  get pose(): Readonly<BuddyPose> {
+    return this._pose;
+  }
+  get level(): BuddyLevel {
+    return this._level;
+  }
+  get asleep(): boolean {
+    return this._asleep;
+  }
+  /** What Lens is doing, as the Buddy is showing it. */
+  get magic(): MagicState {
+    return this._magic;
+  }
+  get attention(): AttentionSource {
+    return this._attention;
+  }
+  /** Where a conversation is, as the Buddy is showing it. */
+  get talk(): TalkPhase {
+    return this._talk;
+  }
+  /** Which state shows now: loading, idle, searching or its entrance (states.ts). */
+  get state(): BuddyState {
+    return this._state;
+  }
+  /** The state it is being held in, or null when it follows what is going on. */
+  get holding(): BuddyState | null {
+    return this.held;
+  }
+  /** Goes up whenever something the UI shows has changed (asleep, the mood, the level). */
+  get version(): number {
+    return this._version;
+  }
+  isPlaying(id: MoveId): boolean {
+    return this.clips.some((c) => c.id === id && this.time >= c.start);
+  }
+
+  /** Tells the UI when asleep, the mood or the level changes. Returns the way to stop listening. */
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  // ── What the UI and Lens tell it ─────────────────────────────────────────────────────────────
+
+  set level(next: BuddyLevel) {
+    if (next === this._level) return;
+    this._level = next;
+    const whim = LEVEL_FEEL[next].whim;
+    if (whim) this.nextWhim = this.time + this.between(whim[0], whim[1]);
+    this.changed();
+  }
+
+  /** Plays a move. Sleep toggles; any other move wakes a sleeping Buddy instead of playing over it. */
+  perform(id: MoveId): void {
+    if (id === "sleep") {
+      if (this._asleep) this.wake();
+      else this.sleep();
+      return;
+    }
+    if (this._asleep) {
+      this.wake();
+      return;
+    }
+    // Asking again for a move that is playing starts it over; it never stacks on itself.
+    this.clips = this.clips.filter((c) => c.id !== id);
+    this.clips.push({ id, start: this.time });
+  }
+
+  /**
+   * Gives the Buddy somewhere to look: −1…1 on both axes around its head, +y up. Pass null to let go.
+   * A pointer is ignored while Resting; the look pad never is.
+   */
+  attend(point: Vec2 | null, source: Exclude<AttentionSource, "idle">): void {
+    if (!point) {
+      if (source === this._attention) {
+        this.target = null;
+        this._attention = "idle";
+      }
+      return;
+    }
+    if (source === "pointer") {
+      if (!LEVEL_FEEL[this._level].followsPointer) return;
+      // A hand on the look pad outranks a pointer passing by.
+      if (this._attention === "pad") return;
+      // A sleeping Buddy doesn't wake because the pointer crossed it; a click or a move does that.
+      if (this._asleep) return;
+    } else if (this._asleep) {
+      this.wake();
+    }
+    this.target = { x: clamp(point.x, -1.2, 1.2), y: clamp(point.y, -1.2, 1.2) };
+    this.targetAt = this.time;
+    this._attention = source;
+  }
+
+  /**
+   * Shows what Lens is doing (src/pets/life/magicLink.ts turns Lens's events into these states).
+   * Decorative only: nothing here slows or gates Lens. A Buddy that is asleep wakes when Lens needs you.
+   */
+  setMagic(state: MagicState): void {
+    this.magicHeard = this.clock();
+    // Hearing the same state again keeps it alive; it doesn't start the pose over.
+    if (state === this._magic && state !== "done" && state !== "error") return;
+    this._magic = state;
+    this.magicAt = this.time;
+    if (state === "waiting" && this._asleep) this.wake();
+    this.changed();
+  }
+
+  /** What the voice asks for right now (src/buddy/voice.ts), or null when nobody is listening. */
+  hear(delta: PoseDelta | null): void {
+    this.heard = delta;
+  }
+
+  /**
+   * What the camera sees the person doing (src/buddy/mirror.ts), or null when nobody is being copied.
+   * The Buddy copies it under its own moves, so a cheer still plays and the copying picks up after it.
+   */
+  mirror(delta: PoseDelta | null): void {
+    this.copied = delta;
+  }
+
+  /**
+   * Shows where a conversation is: listening, thinking of an answer, or saying it. Decorative, like
+   * `setMagic`: the conversation itself runs somewhere else (src/buddy/talk). A sleeping Buddy wakes
+   * when it is spoken to.
+   */
+  setTalk(phase: TalkPhase): void {
+    if (phase === this._talk) return;
+    this._talk = phase;
+    this.talkAt = this.time;
+    this.wordAt = -Infinity;
+    if (phase !== "idle" && this._asleep) this.wake();
+    this.changed();
+  }
+
+  /** Lens's voice has started another word: the Buddy moves with it. */
+  word(): void {
+    this.wordAt = this.time;
+  }
+
+  /**
+   * Rises into the frame and comes into focus. Arriving from out of sight it makes its entrance:
+   * small and low, it grows into place, a touch past it, and settles (states.ts).
+   */
+  enter(): void {
+    if (!this._here && this._pose.presence < 0.5) this.enterAt = this.time;
+    this._here = true;
+  }
+  /** Makes its entrance again from the start, from out of sight. */
+  replayEnter(): void {
+    this.s.presence.set(0);
+    this._pose.presence = 0;
+    this._here = true;
+    this.enterAt = this.time;
+  }
+  /**
+   * Holds it in a state to look at (the studio's tester), or null to let it follow what is going on
+   * again. Holding "enter" plays the entrance, and then it is idle.
+   */
+  show(state: BuddyState | null): void {
+    this.held = state;
+    this.heldAt = this.time;
+    if (state === "enter") this.replayEnter();
+    this.changed();
+  }
+  /** Sinks back out. */
+  leave(): void {
+    this._here = false;
+  }
+  /** In place at once, for a still picture or reduced motion. */
+  settle(): void {
+    this._here = true;
+    this.s.presence.set(1);
+    this._pose.presence = 1;
+    this.enterAt = -Infinity;
+  }
+
+  // ── One frame ────────────────────────────────────────────────────────────────────────────────
+
+  step(rawDt: number): Readonly<BuddyPose> {
+    const dt = clamp(Number.isFinite(rawDt) ? rawDt : 0, 0, MAX_STEP_S);
+    this.time += dt;
+    const now = this.time;
+    const feel = LEVEL_FEEL[this._level];
+    const motion = this.calm ? Math.min(feel.motion, 0.3) : feel.motion;
+
+    // A pointer that went quiet is let go. The look pad holds until the hand lifts.
+    if (this._attention === "pointer" && now - this.targetAt > POINTER_LAPSE_S) {
+      this.target = null;
+      this._attention = "idle";
+    }
+
+    // One-shot moods end by themselves, and a "thinking" or "working" nobody has confirmed for a
+    // minute is a stuck stream, not a busy Lens. "Needs your OK" never times out: it needs a person.
+    const oneShotOver = (this._magic === "done" || this._magic === "error") && now - this.magicAt >= MOOD_SECONDS[this._magic];
+    const stuck = (this._magic === "thinking" || this._magic === "acting") && this.clock() - this.magicHeard > MAGIC_STALE_MS;
+    if (oneShotOver || stuck) {
+      this._magic = "idle";
+      this.changed();
+    }
+
+    this.idleLife(now, feel, motion);
+
+    // Which state shows. An entrance someone asked to see ends in idle.
+    const entering = !this.calm && now - this.enterAt < ENTER_SECONDS;
+    if (this.held === "enter" && now - this.heldAt >= ENTER_SECONDS) {
+      this.held = "idle";
+      this.changed();
+    }
+    const state = this.held ?? stateFor({ connecting: this.connecting, talk: this._talk, magic: this._magic, entering });
+    if (state !== this._state) {
+      this._state = state;
+      this.stateAt = now;
+      this.changed();
+    }
+
+    // Everything that is asking for something, layered from the quietest up: the voice, what Lens
+    // is doing, the talk, then each move in the order it was asked for. Heads and eyes add up. An
+    // arm does not: a layer that uses an arm takes it from the layers under it, so a wave during
+    // "thinking" is a wave, and the hand goes back to the chin when the wave is over.
+    this.clips = this.clips.filter((c) => now - c.start < moveById(c.id).seconds);
+    const d = noDelta();
+    const layer = (over: PoseDelta): void => {
+      yieldArms(d, over);
+      addDelta(d, over);
+    };
+    if (this._asleep) {
+      layer(sleeping(now - this.asleepAt));
+    } else {
+      // A Resting Buddy keeps its hands down: its eyes and head still say what is going on.
+      const gesture = this._level === "resting" ? 0 : 1;
+      if (this.heard) layer(scaled(this.heard, motion, gesture));
+      // Copying is asked for by the person, so it is never toned down by how lively the Buddy is.
+      if (this.copied) layer(this.copied);
+      // While it thinks of an answer it shows Lens's own thinking, unless Lens is already showing
+      // something. Searching, it keeps the thinking in its eyes and leaves its hands down: a hand
+      // can't stay on the chin while the head looks around.
+      const thinks = this._talk === "thinking" && this._magic === "idle";
+      const hands = state === "searching" && thinks ? 0 : gesture;
+      layer(scaled(thinks ? mood("thinking", now - this.talkAt) : mood(this._magic, now - this.magicAt), 1, hands));
+      if (this._talk === "listening" || this._talk === "speaking") {
+        layer(scaled(talking(this._talk, now - this.talkAt, now - this.wordAt), Math.max(motion, 0.5), gesture));
+      }
+      layer(stateLayer(state, now - this.stateAt, this.calm));
+    }
+    for (const c of this.clips) layer(sampleMove(c.id, now - c.start));
+
+    // Where to look: what has its attention, or a slow wander of its own.
+    const wander = this.calm || this._asleep ? { x: 0, y: 0 } : this.wander(now, motion);
+    let look = this.target ?? wander;
+    if (d.look) look = { x: mix(look.x, d.look.x, d.lookWeight), y: mix(look.y, d.look.y, d.lookWeight) };
+    if (!this._asleep && Math.hypot(look.x - this.lastLook.x, look.y - this.lastLook.y) > GAZE_JUMP) {
+      this.clips.push({ id: "blink", start: now });
+    }
+    this.lastLook = look;
+
+    const darting = this.target || d.lookWeight > 0.5 ? 0.3 : 1;
+    const eyeX = clamp(0.9 * look.x + this.dart.x * darting, -1, 1);
+    const eyeY = clamp(0.9 * look.y + this.dart.y * darting, -1, 1);
+    const breath = Math.sin((now * Math.PI * 2) / (this._asleep ? 5.6 : 4.4)) * (this.calm ? 0 : Math.max(motion, 0.5));
+
+    // Eyes lead, the head follows, the shoulders trail: one target, three speeds.
+    const s = this.s;
+    const p = this._pose;
+    p.eyeX = s.eyeX.step(eyeX, dt, 17);
+    p.eyeY = s.eyeY.step(eyeY, dt, 17);
+    // A turn by hand is sprung by itself, so the figure follows the drag closely and still lands softly.
+    // Across it turns all the way round; up and down only a little.
+    if (this.spin) this.turn = { x: this.turn.x + this.spin * dt, y: this.turn.y };
+    const turnX = s.turnX.step(this.turn.x, dt, 14);
+    const turnY = s.turnY.step(clamp(this.turn.y, -TURN_UP, TURN_UP), dt, 14);
+    p.bodyTurn = turnX;
+    p.yaw = s.yaw.step(look.x * 25 * DEG + d.yaw, dt, 6) + turnX;
+    p.pitch = s.pitch.step(look.y * 17 * DEG + d.pitch, dt, 6) + turnY;
+    // The head rocks a little by itself, slowly. Not under reduced motion: nothing loops there.
+    const rock = this.calm ? 0 : Math.sin(now * 0.47) * 1.1 * DEG * motion;
+    p.roll = s.roll.step(-look.x * 3.5 * DEG + d.roll + rock, dt, 5);
+    p.lift = s.lift.step(d.lift + breath * 0.0055, dt, 7);
+    p.lean = s.lean.step(d.lean, dt, 5.5);
+    p.bodyShift = s.body.step(look.x * 0.02 + d.roll * 0.028, dt, 2.8) + Math.sin(turnX) * 0.018;
+
+    // Lids are not sprung: a blink has to be as quick as it was written.
+    p.blinkL = clamp(d.blinkL + this.rig.leftEye, 0, 1);
+    p.blinkR = clamp(d.blinkR + this.rig.rightEye, 0, 1);
+    p.smile = s.smile.step(clamp(d.smile + this.rig.smile, 0, 1), dt, 12);
+    p.squint = s.squint.step(clamp(d.squint, 0, 1), dt, 12);
+    p.eyeScale = s.eyeScale.step(1 + d.wide, dt, 15);
+    p.glow = s.glow.step(clamp(this.rig.glow + d.glow, 0, 1.6), dt, 8);
+    p.glowWidth = this.rig.glowWidth;
+    p.energy = s.energy.step(clamp(0.6 + d.energy, 0, 1.6), dt, 3);
+    p.iris = s.iris.step(clamp(d.iris, 0, 1), dt, 6);
+    p.presence = clamp(s.presence.step(this._here ? 1 : 0, dt, this._here ? 5.5 : 8), 0, 1);
+    p.grow = entering ? enterGrow(now - this.enterAt) : 1;
+    // Loading closes the eyes to lines first, then the face fades; it comes back as it ends.
+    const faceOf = this._asleep ? STATE_FACE.idle : STATE_FACE[state];
+    const faceTo = state === "loading" && now - this.stateAt < 0.3 && !this.calm ? 1 : faceOf.face;
+    p.face = clamp(s.face.step(faceTo, dt, faceTo < p.face ? 4 : 6), 0, 1);
+    p.inner = clamp(s.inner.step(faceOf.inner, dt, 2.6), 0, 1);
+    p.mouth = clamp(s.mouth.step(this._talk === "speaking" ? mouthOpen(now - this.wordAt) : 0, dt, 28), 0, 1);
+    p.breath = breath;
+
+    // The body. Arms rest at the sides, or the left one holds what is in its hand; a slow shift of
+    // weight keeps the figure from standing like a post.
+    const hold = this.hold;
+    const joins = hold ? HOLDING_JOINS : 1;
+    const idle = this.calm || this._asleep ? 0 : Math.min(motion, 1);
+    const swing = (v: number): number => clamp(v, ARM_SWING[0], ARM_SWING[1]);
+    const bend = (v: number): number => clamp(v, -ELBOW_BEND, ELBOW_BEND);
+    p.armL = s.armL.step(swing((hold ? hold.arm : REST_ARM) + d.armL * joins + breath * 0.012 * idle), dt, 9);
+    p.foreL = s.foreL.step(bend((hold ? hold.fore : REST_FORE) + d.foreL * joins), dt, 10);
+    p.armR = s.armR.step(swing(REST_ARM + d.armR + breath * 0.012 * idle), dt, 9);
+    p.foreR = s.foreR.step(bend(REST_FORE + d.foreR), dt, 10);
+    p.handL = clamp(s.handL.step(Math.max(d.handL * joins, hold ? hold.front : 0), dt, 11), 0, 1);
+    p.handR = clamp(s.handR.step(d.handR, dt, 11), 0, 1);
+    p.sway = s.sway.step(clamp(d.sway + look.x * 0.012 + Math.sin(now * 0.23) * 0.01 * idle, -SWAY_MAX, SWAY_MAX), dt, 5);
+    p.crouch = clamp(s.crouch.step(clamp(d.crouch, 0, 1), dt, 16), 0, 1);
+    // Feet are not sprung: a hop lands when it was written to.
+    p.hop = clamp(d.hop, 0, HOP_MAX);
+    // The billow runs faster while Lens works and slower asleep. Integrated, so changing speed never
+    // makes the colours jump (the rule lens-cloud.css keeps for the orb). Still under reduced motion.
+    if (!this.calm) p.cloud += dt * clamp(0.4 + p.energy, 0.3, 2);
+    p.time = now;
+    return p;
+  }
+
+  // ── Inside ───────────────────────────────────────────────────────────────────────────────────
+
+  private idleLife(now: number, feel: LevelFeel, motion: number): void {
+    if (this._asleep) return;
+    if (now >= this.nextBlink) {
+      // Now and then a double blink, and once in a while a wink.
+      const r = this.rand();
+      this.clips.push({ id: r < 0.12 ? "blinkTwice" : r < 0.15 ? "winkLeft" : r < 0.18 ? "winkRight" : "blink", start: now });
+      this.nextBlink = now + this.between(feel.blink[0], feel.blink[1]);
+    }
+    if (now >= this.nextDart) {
+      // Tiny eye darts. None while Resting or under reduced motion: the eyes stay on you.
+      const k = this.calm || this._level === "resting" ? 0 : motion;
+      this.dart = { x: (this.rand() - 0.5) * 0.46 * k, y: (this.rand() - 0.5) * 0.32 * k };
+      this.nextDart = now + this.between(0.7, 2.6);
+    }
+    const whim = this.calm ? null : feel.whim;
+    if (whim && now >= this.nextWhim) {
+      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0;
+      if (free) {
+        const pool = this._level === "showtime" ? SHOW_WHIMS : WHIMS;
+        this.clips.push({ id: pool[Math.floor(this.rand() * pool.length)], start: now });
+      }
+      this.nextWhim = now + this.between(whim[0], whim[1]);
+    }
+  }
+
+  /** Slow layered sines: reads as alive without a pattern you can catch. */
+  private wander(now: number, motion: number): Vec2 {
+    if (this._level === "resting") return { x: 0, y: 0 };
+    const x = Math.sin(now * 0.29) * 0.6 + Math.sin(now * 0.71 + 1.3) * 0.4;
+    const y = Math.sin(now * 0.21 + 0.7) * 0.5 + Math.sin(now * 0.57) * 0.3;
+    return { x: x * 0.2 * motion, y: y * 0.2 * motion };
+  }
+
+  private sleep(): void {
+    this.clips = [];
+    this.target = null;
+    this._attention = "idle";
+    this._asleep = true;
+    this.asleepAt = this.time;
+    this.changed();
+  }
+
+  private wake(): void {
+    this._asleep = false;
+    this.clips = [
+      { id: "surprised", start: this.time },
+      { id: "blinkTwice", start: this.time + 0.12 },
+    ];
+    this.nextBlink = this.time + this.between(2, 4);
+    this.changed();
+  }
+
+  private between(lo: number, hi: number): number {
+    return lo + this.rand() * (hi - lo);
+  }
+
+  private changed(): void {
+    this._version++;
+    for (const fn of this.listeners) fn();
+  }
+}
+
+/**
+ * A reaction at part strength: turns and leans shrink by `k` (the level's liveliness) while the eyes
+ * still answer in full, and what the arms and legs do is kept (`g` 1) or dropped (`g` 0).
+ */
+function scaled(d: PoseDelta, k: number, g: number): PoseDelta {
+  return {
+    ...d, yaw: d.yaw * k, pitch: d.pitch * k, roll: d.roll * k, lift: d.lift * k, lean: d.lean * k,
+    armL: d.armL * g, foreL: d.foreL * g, armR: d.armR * g, foreR: d.foreR * g, handL: d.handL * g, handR: d.handR * g,
+    hop: d.hop * g, sway: d.sway * g, crouch: d.crouch * g,
+  };
+}
+
+/**
+ * Makes room in `under` for what `over` does with each arm. The more `over` moves an arm, the less
+ * of what was under it is kept, so one arm is never asked to hold two poses at once. It gives way
+ * smoothly, because a move eases in and out.
+ */
+function yieldArms(under: PoseDelta, over: PoseDelta): void {
+  const keepL = 1 - smooth(0, ARM_TAKEN, Math.abs(over.armL) + Math.abs(over.foreL) + over.handL);
+  const keepR = 1 - smooth(0, ARM_TAKEN, Math.abs(over.armR) + Math.abs(over.foreR) + over.handR);
+  under.armL *= keepL;
+  under.foreL *= keepL;
+  under.handL *= keepL;
+  under.armR *= keepR;
+  under.foreR *= keepR;
+  under.handR *= keepR;
+}
+
+/** Every move's id, for menus and tests. */
+export const MOVE_IDS: readonly MoveId[] = MOVES.map((m) => m.id);

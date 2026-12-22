@@ -5,7 +5,7 @@ customising and generating, then polish), and this page is kept current as each 
 
 | | |
 |---|---|
-| Status | **Waves 0-3 built in PR 22**, the pet in the Workroom in PR 27. **Wave 5 (Pet maker, pet.md, pet chat) in progress** on `claude/project-thread-ls09qb`, see [§10](#10-pet-maker-petmd-and-pet-chat) and [docs/handoff/pets-maker-chat.md](../handoff/pets-maker-chat.md). Not yet run on a real PC. Off by default. |
+| Status | **Waves 8-11 (feel, controls, Lens apps, AI apps) built 2026-12-09, hidden, not yet on a real PC** (§13 to §17). Waves 0-3 built in PR 22, the pet in the Workroom in PR 27. **Wave 5 (Pet maker, pet.md, pet chat) in progress** on `claude/project-thread-ls09qb`, see [§10](#10-pet-maker-petmd-and-pet-chat) and [docs/handoff/pets-maker-chat.md](../handoff/pets-maker-chat.md). Not yet run on a real PC. Off by default. |
 | Owner | Campton decides; agents keep this page current |
 | Written | 3 December 2026, on `main` at `1013919` |
 | Branch | `claude/project-thread-e3jask` |
@@ -225,6 +225,13 @@ the "Pets stay hidden" tests, and add Pets back to the changelog.
 ## 9. Study log
 
 Every pet idea, with its date and where it came from.
+
+- **2026-12-09, Campton:** "even though pets, desktop pets is hidden for now, let's build it out with complete
+  custom functionality, a deep research phase of repos, and suggested ways that it functions with a complete set of
+  controls and more, and the ability for AI to plug in and create its own pet, and a pet MD to understand the
+  complete functioning, how the pixels are created, how it moves around and everything." And: "maybe they interact
+  with our apps like this too if they have that setting on" (a character on a music player bar). Waves 8 to 11
+  (§13 to §16); docs/pet.md became the whole-system page.
 
 - **2026-12-04, Campton:** "a pet testing environment. We can use one of my desktops to test it on, and tightening its UI and environment and what it can do on the screen. It should be able to jump on the dock, behind the dock, around everything, over any overlay if the user chooses ... in addition to lens jumping all over the place." Also: pet creation should be intuitive, and making your AI is part of Lens setup (bring your own AI). Setup and AI sign-in went to their own planning thread; the rest is wave 6 (§11).
 
@@ -483,3 +490,62 @@ lab), the engine rules (src/pets/life/behaviour.ts `reach`), hides with the Dock
 `sink`), bubbles (src/pets/life/notices.ts: Lens notifications, apps asking for attention, the lab's sample), the lab
 as a demo (src/pets/lab/LabDemo.tsx runs the real controller on a small world). Tests: petsReach.test.ts. Not yet:
 other apps' Windows notifications in Everything, clicking a bubble, old configs keep reach On the Dock.
+
+## 13. Feel (wave 8)
+
+From the 2026-12-09 build-out (§9). Pure engine work in `src/pets/life/behaviour.ts`, tests in petsFeel.test.ts.
+
+- **Throw:** the hand's speed, smoothed over the last ticks, is what the pet leaves with (cap 1.6 px/ms). Air drag
+  0.0007 per ms, half-speed bounce off the screen's sides. A still hand drops it straight down.
+- **Landings:** faster than 0.9 px/ms is a hard landing (a 420 ms squash; 160 ms otherwise).
+- **Carried:** the feet trail the hand (Shimeji's sway) and the sprite leans; not with reduced motion.
+- **Rides windows:** remembers the window top it stands on (left edge, width) and goes with it up to 160 px a tick.
+- **Touch:** head pat, body poke (`touchZone`, upper 55 % is the head); past 5 touches it steps away.
+- **Night:** 22:00 to 06:00 naps weigh 3x, wandering 0.4x.
+- **Sit here:** in the pet's menu and as the move `sit` (10 minutes).
+
+Not built: edge peek, eyes that track the pointer pixel by pixel (a curious idle pet turns to face it), ceiling
+crawl.
+
+## 14. Controls (wave 9)
+
+Fourteen settings, each with a default that leaves the pet as it was: opacity, hideOnHover, throwStrength, gravity,
+rideWindows, dayNight, touchZones, fpsCap, off (behaviours), bubblesPerHour, bubbleSeconds, apps, agentPets. The
+full table is docs/pet.md §14. Settings › Pets: **Lens apps** and **AI apps** sections for everyone; **How it feels**,
+**How it is drawn** and **Bubbles** under More options.
+
+Not built: a hide key, hide for chosen apps, per-app quiet for bubbles, bubbles you can click, sound volume and
+per-event sounds, a live reading of what the pet costs, still mode beyond reduced motion.
+
+## 15. Lens apps (wave 10)
+
+Campton, 2026-12-09, with a picture of a character standing on a music player: "maybe they interact with our apps
+like this too if they have that setting on". `pet.apps` (off as a whole), `src/pets/life/apps.ts` (`appCue`),
+tests in petsApps.test.ts. What each app does and reads: docs/pet.md §13. The Dock tells the pet windows where the
+mini player sits (`pet://perch`, two fractions of the Dock's width) only in a `LENS_PETS=1` build.
+
+Not built: Calendar, Quick Settings and Lens Snip (no signal the pet may read; the snip begin event is no longer
+sent), the sound level, perching on the Top Bar's mini player, drag onto any window to sit (use Sit here).
+
+## 16. AI apps on the pet (wave 11)
+
+`pet.agentPets` (off; blocked for AI apps in the catalogue, so only the person switches it on). Tools:
+`lens_pet_status`, `lens_pet_release`, `lens_pet_capabilities`, `lens_pet_get`, `lens_pet_validate`. Rust keeps the
+statuses in memory (`src-tauri/src/pets/agents.rs`: a 30 second lease per connection, most urgent first, at most
+8) and sends `pet://agents`; `src/pets/life/agentLink.ts` turns the lead app into the presence Lens Magic uses.
+Lens Magic wins while it is busy. The agent-facing guide is docs/pet.md §8.
+
+Changed from the first plan: there is no register or heartbeat call (the status is the lease, and the app's name
+comes from its connection), and consent is one switch for all connected apps, not a card per app.
+
+Not built: a pet of its own per app ("a pet each"), an app wearing a pet it made, emotes, custom animations as
+data, a check that returns a picture (frames are drawn in the page, not in Rust), a ready-made Claude Code hook
+file (the mapping is in docs/pet.md §8.1).
+
+## 17. Still to come
+
+- **Run it on a real PC** (§7.1 plus the lists above). Nothing here has run on Windows.
+- **Creator (wave 12):** several accessories with draw order, expressions, palette tools, per-pixel touch-ups,
+  custom animations, GIF and sticker export, Aseprite and GIF import.
+- **Company (wave 13):** a focus timer with the pet working beside you, a second pet, keepsakes with no decay.
+- Research and licences: the plan doc from 2026-12-09 (25 projects read; ideas only, no code or art taken).

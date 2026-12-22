@@ -17,7 +17,9 @@
 //! * **one watchdog** (`lens-input-watchdog`). It refreshes the pause signal, re-installs a hook
 //!   Windows silently dropped, and recovers from a stalled handler: the stuck thread is
 //!   abandoned, its hooks are removed (so input flows again at once), the feature that was
-//!   running is benched for a minute and a fresh thread takes over.
+//!   running is benched for a minute and a fresh thread takes over. Drops and stalls are
+//!   counted per hook: 3 in 10 minutes and that hook rests for 5 ([`HookDrops`]). After any of
+//!   these, half-finished gestures are dropped, since events may have gone by unheard.
 //!
 //! Handlers must stay tiny: no blocking locks (use `try_lock`), no window work, no IPC. Anything
 //! slow belongs on the feature's own worker thread.
@@ -203,6 +205,21 @@ pub fn protected_combo(vk: u32, ctrl: bool, alt: bool, shift: bool, win: bool) -
     }
 }
 
+/// Pure: may a key event a handler wants to swallow be swallowed? `protected` says whether the
+/// combination is protected right now ([`protected_combo`]); it is only asked when it matters.
+/// `forced`: protection already let this key's down through. Returns (swallow, forced from now
+/// on). A protected key-down always passes and is remembered, and its key-up then passes too,
+/// so no app is left with a key that went down and never came up.
+pub fn protection_allows(down: bool, swallow: bool, forced: bool, protected: impl FnOnce() -> bool) -> (bool, bool) {
+    if !down {
+        return (swallow && !forced && !protected(), false);
+    }
+    if swallow && protected() {
+        return (false, true);
+    }
+    (swallow, forced)
+}
+
 /// The same keys by name, for people (Settings › Help & Feedback › Safety) and for the test that
 /// keeps the names and [`protected_combo`] in step: (label, key, [ctrl, alt, shift, win]).
 pub const PROTECTED_KEYS: [(&str, u32, [bool; 4]); 7] = [
@@ -271,6 +288,95 @@ impl KeySilence {
     }
 }
 
+/// How many times Windows may drop a hook inside [`HOOK_DROP_WINDOW_MS`] before Lens stops
+/// putting it back for [`HOOK_REST_MS`]. The keyboard and the mouse hook each keep their own count.
+pub const HOOK_DROPS_BEFORE_REST: usize = 3;
+pub const HOOK_DROP_WINDOW_MS: u64 = 10 * 60_000;
+pub const HOOK_REST_MS: u64 = 5 * 60_000;
+/// The same numbers under the names PR 191 gave them, when only the mouse rested.
+pub const MOUSE_DROPS_BEFORE_REST: usize = HOOK_DROPS_BEFORE_REST;
+pub const MOUSE_DROP_WINDOW_MS: u64 = HOOK_DROP_WINDOW_MS;
+pub const MOUSE_REST_MS: u64 = HOOK_REST_MS;
+
+/// Windows drops a low-level hook that did not answer in time (LowLevelHooksTimeout), and every
+/// pointer move or key press on the PC waited for it until then. Up to 0.7.4 Lens put the hook
+/// straight back every time, so on a PC short of memory (DWM crashing, the page file full) the
+/// pointer froze again and again: "the mouse can't move in some windows" (CAMPTOP, 2026-12-16,
+/// 18 drops in two days). After [`HOOK_DROPS_BEFORE_REST`] drops in [`HOOK_DROP_WINDOW_MS`] the
+/// hook rests for [`HOOK_REST_MS`]: the features that use it pause, and that device belongs to
+/// Windows alone. A stalled hook thread counts as a drop too: Windows waited on it the same way.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HookDrops {
+    /// `now_ms()` of each recent drop, oldest first.
+    pub recent: Vec<u64>,
+    /// The hook stays out until this `now_ms()`; 0 when it is not resting.
+    pub rest_until: u64,
+}
+
+/// PR 191's name, from when only the mouse hook was counted.
+pub type MouseDrops = HookDrops;
+
+impl HookDrops {
+    /// Windows dropped the hook at `now`. True: start resting now (don't put it back).
+    pub fn dropped(&mut self, now: u64) -> bool {
+        self.recent.retain(|&t| now.saturating_sub(t) < HOOK_DROP_WINDOW_MS);
+        self.recent.push(now);
+        if self.recent.len() >= HOOK_DROPS_BEFORE_REST {
+            self.recent.clear();
+            self.rest_until = now + HOOK_REST_MS;
+            return true;
+        }
+        false
+    }
+
+    pub fn resting(&self, now: u64) -> bool {
+        now < self.rest_until
+    }
+}
+
+/// Was a keyboard refresh ([`KeySilence`]) a hook Windows really dropped? Only then does it count
+/// toward a rest ([`HookDrops`]). [`KeySilence`] can't tell on its own: a game controller keeps
+/// Windows' last-input time fresh with nobody at the keyboard (CAMPTOP has one plugged in, so
+/// every pause in reading would have counted), and keys typed into an app running as
+/// administrator never reach Lens's hook at all. So a refresh counts only when, in the quiet
+/// spell before it, Windows' own key state showed a key going down that the hook never heard,
+/// and at the next look the refreshed hook hears keys again.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct KeyDropCheck {
+    /// In this quiet spell a key went down that the keyboard hook didn't hear.
+    pub unheard_key: bool,
+    /// The hook was refreshed after such a spell; the next look decides.
+    pub refreshed: bool,
+}
+
+impl KeyDropCheck {
+    /// One look, alongside [`KeySilence::look`]. `quiet_input`: the same quiet look KeySilence
+    /// got. `key_went_down`: Windows' key state shows a key down that was up at the last look.
+    /// `keys_heard`: the keyboard hook heard a key since the last look. `refreshing`: KeySilence
+    /// asked for a refresh at this look. True: count a keyboard drop now.
+    pub fn look(&mut self, quiet_input: bool, key_went_down: bool, keys_heard: bool, refreshing: bool) -> bool {
+        let confirmed = self.refreshed && keys_heard;
+        self.refreshed = false;
+        self.unheard_key = quiet_input && (self.unheard_key || key_went_down);
+        if refreshing {
+            self.refreshed = self.unheard_key;
+            self.unheard_key = false;
+        }
+        confirmed
+    }
+}
+
+/// Which hooks a stalled hook thread counts against ([`HookDrops`]): (mouse, keyboard). Every
+/// stall is a stretch where Windows waited on Lens, like a drop. With a handler running, the
+/// hook whose event it was handling; with none (`culprit_running` false), the whole thread was
+/// starved (paged out, a PC short of memory), so both.
+pub fn stall_counts_against(culprit_running: bool, mouse_event: bool) -> (bool, bool) {
+    if !culprit_running {
+        return (true, true);
+    }
+    (mouse_event, !mouse_event)
+}
+
 /// A handler has been inside the hook procedure for this long: Windows has already given up on
 /// the event (LowLevelHooksTimeout), so the thread is abandoned and replaced.
 pub const STALL_MS: u64 = 400;
@@ -311,8 +417,10 @@ mod rt {
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::{
-        GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-        PROCESS_QUERY_LIMITED_INFORMATION,
+        GetCurrentThread, GetCurrentThreadId, GetProcessIdOfThread, OpenProcess, OpenThread,
+        QueryFullProcessImageNameW, SetThreadPriority, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_TIME_CRITICAL, THREAD_QUERY_LIMITED_INFORMATION,
+        THREAD_SET_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::Shell::{
@@ -357,6 +465,19 @@ mod rt {
         (Feature::AltDrag, crate::win_altdrag::input_paused),
         (Feature::Magic, crate::magic::win::input_paused),
         (Feature::MagicMouse, crate::magic_waves::mouse_win::input_paused),
+    ];
+
+    /// Told when events may have gone by unheard: a hook was dropped, reinstalled or rested, or
+    /// its thread was replaced after a stall. A button-up or key-up Lens never heard must not
+    /// leave a gesture half done (an Alt+drag window following a pointer with no button held,
+    /// the Magic menu opening after the button is already up, Alt "held" for ever). The
+    /// keyboard machine is told too; on a pause it keeps tracking keys itself.
+    const ON_GAP: [(Feature, fn()); 5] = [
+        (Feature::AltDrag, crate::win_altdrag::input_paused),
+        (Feature::Magic, crate::magic::win::input_paused),
+        (Feature::MagicMouse, crate::magic_waves::mouse_win::input_paused),
+        (Feature::Keyhook, crate::win_keyhook::input_gap),
+        (Feature::VoiceHold, crate::voice::keyhold::input_gap),
     ];
 
     const WM_INPUT_SYNC: u32 = WM_APP + 0x51;
@@ -407,8 +528,18 @@ mod rt {
     static IN_PROC_SINCE: AtomicU64 = AtomicU64::new(0);
     /// Feature index + 1 of the handler that is running; 0 for none.
     static IN_PROC_FEATURE: AtomicUsize = AtomicUsize::new(0);
+    /// The event being handled is a mouse event (else a key).
+    static IN_PROC_MOUSE: AtomicBool = AtomicBool::new(false);
     static REINSTALLS: AtomicU32 = AtomicU32::new(0);
     static STALLS: AtomicU32 = AtomicU32::new(0);
+    /// `now_ms()` until which the mouse hook rests after Windows dropped it again and again
+    /// ([`HookDrops`]); 0 when it is not resting.
+    static MOUSE_REST_UNTIL: AtomicU64 = AtomicU64::new(0);
+    /// The same for the keyboard hook.
+    static KEY_REST_UNTIL: AtomicU64 = AtomicU64::new(0);
+    /// Key-downs a handler wanted to swallow but protection passed on (one bit per virtual key):
+    /// their key-ups pass too, so no app sees a key go down and never come up.
+    static FORCED_DOWN: [AtomicU64; 4] = [ZERO64; 4];
     static PROBLEM: OnceLock<Mutex<String>> = OnceLock::new();
     static EPOCH: OnceLock<Instant> = OnceLock::new();
 
@@ -488,10 +619,36 @@ mod rt {
     }
 
     /// [`super::protected_combo`] for a key going down now, with the real modifier state.
-    unsafe fn protected_now(vk: u32) -> bool {
+    /// `alt_is_lens`: Alt is held for Lens's own Alt+Tab, so it doesn't make a protected combo.
+    unsafe fn protected_now(vk: u32, alt_is_lens: bool) -> bool {
         use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
         let held = |k: i32| (GetAsyncKeyState(k) as u16 & 0x8000) != 0;
-        super::protected_combo(vk, held(0x11), held(0x12), held(0x10), held(0x5B) || held(0x5C))
+        super::protected_combo(vk, held(0x11), held(0x12) && !alt_is_lens, held(0x10), held(0x5B) || held(0x5C))
+    }
+
+    /// Sign-in, lock and "get me out" keys always pass, whatever a handler said. A key-down
+    /// that protection let through passes its key-up too: a handler that swallowed only the up
+    /// left the app with a key that went down and never came up. One exception: Esc while
+    /// Lens's own Alt+Tab is cycling. Lens holds that Alt, and passing the Esc that cancels it
+    /// made Windows run Alt+Esc as well, which sent the window in front to the back. Only the
+    /// Alt is discounted, so Ctrl+Shift+Esc still always reaches Windows.
+    /// `lens_alt_tab`: the Win key and Alt+Tab handler ran for this key and was cycling.
+    unsafe fn swallow_allowed(ev: &KeyEvent, swallow: bool, lens_alt_tab: bool) -> bool {
+        const VK_ESCAPE: u32 = 0x1B;
+        let i = (ev.vk & 0xFF) as usize;
+        let (word, bit) = (&FORCED_DOWN[i / 64], 1u64 << (i % 64));
+        let forced = word.load(Ordering::Relaxed) & bit != 0;
+        let alt_is_lens = ev.down() && ev.vk == VK_ESCAPE && lens_alt_tab;
+        let (swallow, forced_now) =
+            super::protection_allows(ev.down(), swallow, forced, || protected_now(ev.vk, alt_is_lens));
+        if forced_now != forced {
+            if forced_now {
+                word.fetch_or(bit, Ordering::Relaxed);
+            } else {
+                word.fetch_and(!bit, Ordering::Relaxed);
+            }
+        }
+        swallow
     }
 
     /// The keyboard hook's work. True when a handler swallowed the event.
@@ -512,12 +669,15 @@ mod rt {
             let now = now_ms();
             LAST_HOOK_INPUT.store(now, Ordering::Relaxed);
             let slots = key_slots(now);
+            IN_PROC_MOUSE.store(false, Ordering::Relaxed);
             IN_PROC_SINCE.store(now, Ordering::Relaxed);
+            let mut keyhook_ran = false;
             let swallow = dispatch(&slots, &ev, paused, |i| {
+                keyhook_ran |= KEY_TABLE[i].0 == Feature::Keyhook;
                 IN_PROC_FEATURE.store(KEY_TABLE[i].0 as usize + 1, Ordering::Relaxed)
             });
-            // Sign-in, lock and "get me out" keys always pass, whatever a handler said.
-            let swallow = swallow && !protected_now(ev.vk);
+            let lens_alt_tab = keyhook_ran && crate::win_keyhook::was_cycling();
+            let swallow = swallow_allowed(&ev, swallow, lens_alt_tab);
             if current_thread_is_live() {
                 IN_PROC_FEATURE.store(0, Ordering::Relaxed);
                 IN_PROC_SINCE.store(0, Ordering::Relaxed);
@@ -561,6 +721,7 @@ mod rt {
             let now = now_ms();
             LAST_HOOK_INPUT.store(now, Ordering::Relaxed);
             let slots = mouse_slots(now);
+            IN_PROC_MOUSE.store(true, Ordering::Relaxed);
             IN_PROC_SINCE.store(now, Ordering::Relaxed);
             let swallow = dispatch(&slots, &ev, paused, |i| {
                 IN_PROC_FEATURE.store(MOUSE_TABLE[i].0 as usize + 1, Ordering::Relaxed)
@@ -575,11 +736,17 @@ mod rt {
     }
 
     fn key_hook_wanted(paused: bool) -> bool {
+        if now_ms() < KEY_REST_UNTIL.load(Ordering::SeqCst) {
+            return false;
+        }
         let claims = KEY_TABLE.map(|(f, _, when)| (KEY_CLAIMED[f as usize].load(Ordering::SeqCst), when));
         hook_wanted(&claims, paused)
     }
 
     fn mouse_hook_wanted(paused: bool) -> bool {
+        if now_ms() < MOUSE_REST_UNTIL.load(Ordering::SeqCst) {
+            return false;
+        }
         let claims = MOUSE_TABLE.map(|(f, _, when)| (MOUSE_CLAIMED[f as usize].load(Ordering::SeqCst), when));
         hook_wanted(&claims, paused)
     }
@@ -630,6 +797,11 @@ mod rt {
             if GENERATION.load(Ordering::SeqCst) != generation {
                 return;
             }
+            // Every key press and pointer move on the PC waits for this thread's hook procedures.
+            // It sleeps in GetMessageW, so a top priority costs nothing at rest, and under load
+            // (a build, a game, a PC short of memory) it still answers before Windows gives up
+            // on the hook and the pointer stutters.
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
             THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
             sync_hooks();
             let mut msg = MSG::default();
@@ -762,11 +934,66 @@ mod rt {
         }
     }
 
+    /// Drop every half-finished gesture ([`ON_GAP`]). Watchdog thread; each handler only uses
+    /// `try_lock`, so this never waits on the hook thread.
+    fn reset_gestures() {
+        for (f, on_gap) in ON_GAP {
+            if MOUSE_CLAIMED[f as usize].load(Ordering::SeqCst) || KEY_CLAIMED[f as usize].load(Ordering::SeqCst) {
+                on_gap();
+            }
+        }
+    }
+
+    /// A hook reached its limit of drops ([`HookDrops`]): leave that device to Windows until
+    /// `until`. The next sync removes the hook, and `key_hook_wanted` / `mouse_hook_wanted` keep
+    /// it out until then.
+    fn start_rest(keyboard: bool, until: u64) {
+        if keyboard {
+            KEY_REST_UNTIL.store(until, Ordering::SeqCst);
+            set_problem(
+                "Lens answered key presses too slowly 3 times in 10 minutes, so it's leaving the keyboard to Windows for 5 minutes. Until then the Win key and Alt+Tab work the Windows way, and hold-to-talk is off.",
+            );
+        } else {
+            MOUSE_REST_UNTIL.store(until, Ordering::SeqCst);
+            set_problem(
+                "Lens answered the mouse too slowly 3 times in 10 minutes, so it's leaving the mouse to Windows for 5 minutes. Alt+drag and the Magic menu wait until then.",
+            );
+        }
+    }
+
+    /// The keys people type with, as Windows' own key state has them (a dropped hook doesn't
+    /// touch it), one bit each: Backspace, Enter, Space, digits and letters. Not Esc: reading a
+    /// key clears its "pressed since the last read" bit, which `presence::esc` uses to stop an
+    /// agent. Not the modifiers either.
+    fn typing_keys_down() -> u64 {
+        use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+        let keys = [0x08, 0x0D, 0x20].into_iter().chain(0x30..=0x39).chain(0x41..=0x5A);
+        keys.enumerate()
+            .filter(|&(_, vk)| unsafe { GetAsyncKeyState(vk) } as u16 & 0x8000 != 0)
+            .fold(0u64, |set, (i, _)| set | (1 << i))
+    }
+
+    /// The stuck thread was raised to top priority for its hooks. If its handler is spinning
+    /// rather than waiting, at that priority it would starve a core for every normal thread on
+    /// the PC (other apps' too) until it returns, so it goes back to normal.
+    unsafe fn lower_abandoned_thread(tid: u32) {
+        let access = THREAD_SET_LIMITED_INFORMATION | THREAD_QUERY_LIMITED_INFORMATION;
+        if let Ok(h) = OpenThread(access, false, tid) {
+            // Only while the id is still one of Lens's threads (it may have ended just now).
+            if GetProcessIdOfThread(h) == std::process::id() {
+                let _ = SetThreadPriority(h, THREAD_PRIORITY_NORMAL);
+            }
+            let _ = CloseHandle(h);
+        }
+    }
+
     /// A handler has not returned for `STALL_MS`. Windows has already passed the event on; get
     /// out of its way: remove the hooks from here, bench the feature that was running, retire the
-    /// stuck thread and start a fresh one.
-    fn recover_from_stall() {
+    /// stuck thread and start a fresh one. The stall counts as a drop ([`HookDrops`]), so a PC
+    /// that keeps starving the hook thread gets a rest instead of stall, restart, stall.
+    fn recover_from_stall(mouse_drops: &mut HookDrops, key_drops: &mut HookDrops) {
         let culprit = IN_PROC_FEATURE.swap(0, Ordering::SeqCst);
+        let mouse_event = IN_PROC_MOUSE.load(Ordering::SeqCst);
         IN_PROC_SINCE.store(0, Ordering::SeqCst);
         let old_tid = THREAD_ID.swap(0, Ordering::SeqCst);
         let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
@@ -774,6 +1001,7 @@ mod rt {
             unhook(&KEY_HOOK);
             unhook(&MOUSE_HOOK);
             if old_tid != 0 {
+                lower_abandoned_thread(old_tid);
                 // Read once the stuck handler returns; the thread then ends itself.
                 let _ = PostThreadMessageW(old_tid, WM_QUIT, WPARAM(0), LPARAM(0));
             }
@@ -789,6 +1017,16 @@ mod rt {
             }
             _ => set_problem("Input handling stopped answering; Lens restarted it. Nothing was blocked."),
         }
+        let now = now_ms();
+        let (mouse, keys) = super::stall_counts_against(culprit != 0, mouse_event);
+        if mouse && mouse_drops.dropped(now) {
+            start_rest(false, mouse_drops.rest_until);
+        }
+        if keys && key_drops.dropped(now) {
+            start_rest(true, key_drops.rest_until);
+        }
+        reset_gestures();
+        // A resting hook is left out by the new thread's first sync.
         if any_claim() {
             spawn_hook_thread(generation);
         }
@@ -803,6 +1041,10 @@ mod rt {
             let mut last_mouse = 0u64;
             let mut mouse_silent = 0u32;
             let mut key_silence = KeySilence::default();
+            let mut key_check = KeyDropCheck::default();
+            let mut last_typed = 0u64;
+            let mut mouse_drops = HookDrops::default();
+            let mut key_drops = HookDrops::default();
             WATCH_WAKE.register();
             loop {
                 while !any_claim()
@@ -833,7 +1075,7 @@ mod rt {
                 // 2. A stalled handler.
                 let since = IN_PROC_SINCE.load(Ordering::SeqCst);
                 if since != 0 && now_ms().saturating_sub(since) > STALL_MS {
-                    recover_from_stall();
+                    recover_from_stall(&mut mouse_drops, &mut key_drops);
                     continue;
                 }
 
@@ -861,23 +1103,54 @@ mod rt {
                 let input = last_input_tick();
                 let input_seen = input != last_input;
                 last_input = input;
+                // Windows' own key state before the hooks' counts: a key the hook heard was
+                // counted before Windows marked it down, so it can't look unheard. Not while a
+                // game or fullscreen app is in front: Lens stays out of its key state too.
+                let typed = if key_on && input_seen && !moved && !paused_now { typing_keys_down() } else { 0 };
                 let keys = KEY_EVENTS.load(Ordering::Relaxed);
                 let mice = MOUSE_EVENTS.load(Ordering::Relaxed);
-                mouse_silent = if mouse_on && moved && mice == last_mouse { mouse_silent + 1 } else { 0 };
+                // `input_seen` too: a game or a browser's pointer lock moves the pointer with
+                // SetCursorPos, which no hook hears and which is not input; only a real mouse
+                // move the hook missed means Windows dropped it.
+                mouse_silent = if mouse_on && moved && input_seen && mice == last_mouse { mouse_silent + 1 } else { 0 };
                 let hooks_heard = keys != last_key || mice != last_mouse;
-                let refresh_keys = key_silence.look(key_on && input_seen && !moved && !hooks_heard, hooks_heard);
+                let quiet_input = key_on && input_seen && !moved && !hooks_heard;
+                let refresh_keys = key_silence.look(quiet_input, hooks_heard);
+                let key_dropped =
+                    key_check.look(quiet_input, (typed & !last_typed) != 0, keys != last_key, refresh_keys);
+                last_typed = typed;
                 last_key = keys;
                 last_mouse = mice;
+                let now = now_ms();
+                if key_dropped {
+                    // The refresh at the last look brought a dropped keyboard hook back.
+                    if key_drops.dropped(now) {
+                        start_rest(true, key_drops.rest_until);
+                        reset_gestures();
+                        post(WM_INPUT_SYNC);
+                    } else {
+                        set_problem("Windows switched off Lens's key watcher. Lens turned it back on.");
+                    }
+                }
                 if mouse_silent >= 2 {
                     mouse_silent = 0;
                     key_silence.silent = 0;
-                    REINSTALLS.fetch_add(1, Ordering::Relaxed);
-                    set_problem("Windows dropped the mouse hook; Lens installed it again.");
+                    reset_gestures();
+                    if mouse_drops.dropped(now) {
+                        start_rest(false, mouse_drops.rest_until);
+                    } else {
+                        REINSTALLS.fetch_add(1, Ordering::Relaxed);
+                        set_problem("Windows switched off Lens's mouse watcher. Lens turned it back on.");
+                    }
+                    // Both hooks come out and go back in, a resting one excepted: a keyboard
+                    // hook Windows dropped at the same moment comes back now too.
                     post(WM_INPUT_REINSTALL);
                 } else if refresh_keys {
                     // Could also be wheel or button input with no keyboard use, or a game
                     // controller (KeySilence): refreshing the hook is harmless, so do it quietly.
+                    // It counts toward a rest only once KeyDropCheck confirms it at the next look.
                     REINSTALLS.fetch_add(1, Ordering::Relaxed);
+                    reset_gestures();
                     post(WM_INPUT_REINSTALL);
                 }
             }
@@ -1029,3 +1302,186 @@ pub fn status() -> InputStatus {
 #[cfg(test)]
 #[path = "tests/input.rs"]
 mod tests;
+
+/// Rests, gaps and protected keys, kept beside the code they test (the rest of the input
+/// service's tests are in `tests/input.rs`).
+#[cfg(test)]
+mod safety_tests {
+    use super::*;
+
+    #[test]
+    fn a_protected_key_down_that_passed_passes_its_key_up_too() {
+        // Esc with Alt held (protected): the handler wanted it, protection let it through.
+        let (swallow, forced) = protection_allows(true, true, false, || true);
+        assert!(!swallow && forced);
+        // Alt was let go first, so the Esc-up alone isn't protected any more; the handler
+        // still wants it. It passes anyway, and the key is forgotten.
+        assert_eq!(protection_allows(false, true, forced, || false), (false, false));
+        // Next time, a key-up nobody forced is the handler's to swallow.
+        assert_eq!(protection_allows(false, true, false, || false), (true, false));
+    }
+
+    #[test]
+    fn protection_is_asked_only_when_a_handler_wants_the_key() {
+        let asked = std::cell::Cell::new(false);
+        let ask = || {
+            asked.set(true);
+            true
+        };
+        assert_eq!(protection_allows(true, false, false, ask), (false, false));
+        assert!(!asked.get());
+        // A key-down nobody wanted leaves an earlier forced down alone (key repeat).
+        assert_eq!(protection_allows(true, false, true, || unreachable!()), (false, true));
+        // An unprotected key-down a handler wants is swallowed.
+        assert_eq!(protection_allows(true, true, false, || false), (true, false));
+    }
+
+    #[test]
+    fn esc_cancelling_lens_alt_tab_counts_without_its_alt_but_ctrl_shift_esc_stays() {
+        // `protected_now` discounts the Alt Lens's own Alt+Tab holds: what is left of Alt+Esc
+        // is a plain Esc, and Ctrl+Shift+Esc (Task Manager) is still protected.
+        assert!(!protected_combo(0x1B, false, false, false, false));
+        assert!(protected_combo(0x1B, true, false, true, false));
+        let src = include_str!("input.rs").replace("\r\n", "\n");
+        assert!(src.contains("held(0x12) && !alt_is_lens"));
+    }
+
+    /// One 2 s look of the watchdog's keyboard check, as `start_watchdog` runs it.
+    fn look(s: &mut KeySilence, c: &mut KeyDropCheck, quiet: bool, typed_unheard: bool, keys_heard: bool) -> bool {
+        let refresh = s.look(quiet, keys_heard);
+        c.look(quiet, typed_unheard, keys_heard, refresh)
+    }
+
+    #[test]
+    fn a_controller_with_nobody_typing_never_counts_as_a_keyboard_drop() {
+        // CAMPTOP: a DualShock keeps Windows' last-input time fresh, so every pause in reading
+        // is a quiet spell, and KeySilence refreshes the hook once per spell.
+        let (mut s, mut c) = (KeySilence::default(), KeyDropCheck::default());
+        for _ in 0..50 {
+            for _ in 0..5 {
+                assert!(!look(&mut s, &mut c, true, false, false));
+            }
+            // The person comes back and types: the refreshed hook hears it, but no key went
+            // down unheard in the spell, so it was never a drop.
+            assert!(!look(&mut s, &mut c, false, false, true));
+        }
+    }
+
+    #[test]
+    fn typing_the_hook_missed_counts_once_the_refresh_hears_keys() {
+        let (mut s, mut c) = (KeySilence::default(), KeyDropCheck::default());
+        assert!(!look(&mut s, &mut c, true, true, false));
+        assert!(!look(&mut s, &mut c, true, false, false));
+        assert!(!look(&mut s, &mut c, true, false, false), "refreshed here");
+        assert!(look(&mut s, &mut c, false, false, true), "the refreshed hook hears the typing: a drop");
+        // Counted once.
+        assert!(!look(&mut s, &mut c, false, false, true));
+    }
+
+    #[test]
+    fn typing_into_an_admin_window_is_not_a_drop() {
+        // Keys typed into an app running as administrator never reach Lens's hook, refreshed or
+        // not, so the refresh changes nothing and nothing is counted.
+        let (mut s, mut c) = (KeySilence::default(), KeyDropCheck::default());
+        for _ in 0..3 {
+            assert!(!look(&mut s, &mut c, true, true, false));
+        }
+        for _ in 0..20 {
+            assert!(!look(&mut s, &mut c, true, true, false));
+        }
+        assert_eq!(c, KeyDropCheck { unheard_key: true, refreshed: false });
+    }
+
+    #[test]
+    fn an_unheard_key_is_forgotten_when_the_quiet_spell_ends() {
+        let (mut s, mut c) = (KeySilence::default(), KeyDropCheck::default());
+        assert!(!look(&mut s, &mut c, true, true, false));
+        // The pointer moved: not a quiet look, the spell starts again.
+        assert!(!look(&mut s, &mut c, false, false, false));
+        for _ in 0..3 {
+            assert!(!look(&mut s, &mut c, true, false, false));
+        }
+        assert!(!look(&mut s, &mut c, false, false, true), "no unheard key in this spell");
+    }
+
+    #[test]
+    fn the_keyboard_rests_after_three_confirmed_drops_in_ten_minutes() {
+        let (mut s, mut c, mut d) = (KeySilence::default(), KeyDropCheck::default(), HookDrops::default());
+        let mut rests = Vec::new();
+        let mut now = 0u64;
+        for _ in 0..3 {
+            for typed in [true, false, false] {
+                now += 2_000;
+                if look(&mut s, &mut c, true, typed, false) && d.dropped(now) {
+                    rests.push(now);
+                }
+            }
+            now += 2_000;
+            if look(&mut s, &mut c, false, false, true) && d.dropped(now) {
+                rests.push(now);
+            }
+        }
+        assert_eq!(rests.len(), 1, "the third drop starts the rest");
+        assert!(d.resting(rests[0] + HOOK_REST_MS - 1));
+        assert!(!d.resting(rests[0] + HOOK_REST_MS));
+    }
+
+    #[test]
+    fn stalls_count_against_the_hook_they_held_up() {
+        // A handler was running: the hook whose event it was handling.
+        assert_eq!(stall_counts_against(true, true), (true, false));
+        assert_eq!(stall_counts_against(true, false), (false, true));
+        // No handler running: the whole thread was starved, so both.
+        assert_eq!(stall_counts_against(false, true), (true, true));
+        assert_eq!(stall_counts_against(false, false), (true, true));
+    }
+
+    #[test]
+    fn three_stalls_rest_a_hook_like_three_drops() {
+        let mut d = HookDrops::default();
+        assert!(!d.dropped(10_000));
+        assert!(!d.dropped(10_400));
+        assert!(d.dropped(10_800), "stall, restart, stall no longer loops");
+        assert_eq!(d.rest_until, 10_800 + HOOK_REST_MS);
+        assert_eq!((MOUSE_DROPS_BEFORE_REST, MOUSE_REST_MS), (HOOK_DROPS_BEFORE_REST, HOOK_REST_MS));
+    }
+
+    #[test]
+    fn the_watchdog_wires_gaps_rests_and_stalls_together() {
+        let src = include_str!("input.rs").replace("\r\n", "\n");
+        let rt = &src[src.find("mod rt {").unwrap()..];
+        // Both hooks can rest.
+        let wanted = |name: &str| {
+            let f = &rt[rt.find(name).unwrap()..];
+            f[..f.find("\n    }\n").unwrap()].to_string()
+        };
+        assert!(wanted("fn key_hook_wanted(").contains("KEY_REST_UNTIL"));
+        assert!(wanted("fn mouse_hook_wanted(").contains("MOUSE_REST_UNTIL"));
+        // A stall counts as a drop, lowers the stuck thread and drops half-finished gestures.
+        let stall = wanted("fn recover_from_stall(");
+        assert!(stall.contains(".dropped(now)") && stall.contains("start_rest("));
+        assert!(stall.contains("lower_abandoned_thread(old_tid)"));
+        assert!(stall.contains("reset_gestures()"));
+        // Every drop, rest and refresh the watchdog acts on drops half-finished gestures first.
+        let dog = wanted("fn start_watchdog(");
+        let keys = &dog[dog.find("if key_dropped {").unwrap()..dog.find("if mouse_silent >= 2").unwrap()];
+        let mouse = &dog[dog.find("if mouse_silent >= 2").unwrap()..dog.find("} else if refresh_keys").unwrap()];
+        let refresh = &dog[dog.find("} else if refresh_keys").unwrap()..];
+        for branch in [keys, mouse, refresh] {
+            assert!(branch.contains("reset_gestures()"), "{branch}");
+        }
+        // The mouse rest puts a co-dropped keyboard hook back, not just syncs.
+        assert!(mouse.contains("post(WM_INPUT_REINSTALL)") && !mouse.contains("WM_INPUT_SYNC"));
+    }
+
+    #[test]
+    fn hook_handlers_ask_the_shell_nothing_and_send_no_messages() {
+        // SHQueryUserNotificationState is a shell call, and GetWindowTextW on a Lens window sends
+        // WM_GETTEXT to Lens's busy main thread: either one in the mouse hook held every click.
+        let magic = include_str!("magic/win.rs");
+        let altdrag = include_str!("win_altdrag.rs");
+        assert!(!magic.contains("user_is_busy()") && !altdrag.contains("user_is_busy()"));
+        assert!(!magic.contains("GetWindowTextW("));
+        assert!(magic.contains("trigger_press(m.mode, ev)"), "only the trigger button reaches the gate");
+    }
+}

@@ -443,3 +443,31 @@ export async function modMember(db, me, memberId, body, now) {
   }
   return { ok: true };
 }
+
+// ---------------------------------------------------------------- leaving
+
+/**
+ * Leaving the forum (house rules, "Leaving"): the person's name, picture and Lens ID are taken off
+ * the forum, and their posts stay under "Former member" so answers keep helping. Their follows,
+ * saved topics, reads, mutes and notifications go. Signing in again later with the same Lens ID
+ * starts a new, empty member: nothing links it to the old posts. Removing the posts as well is done
+ * by hand on request (Help and feedback). Chat has its own leave (/relay/leave).
+ */
+export async function leave(db, me, now) {
+  need(me);
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const gone = "gone:" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const moves = [
+    "UPDATE topics SET author = ?1 WHERE author = ?2",
+    "UPDATE posts SET author = ?1 WHERE author = ?2",
+    "UPDATE reactions SET member = ?1 WHERE member = ?2",
+    "UPDATE poll_votes SET member = ?1 WHERE member = ?2",
+    "UPDATE notifications SET actor = ?1 WHERE actor = ?2",
+    "UPDATE reports SET reporter = ?1 WHERE reporter = ?2",
+    "UPDATE reports SET target_id = ?1 WHERE target_kind = 'member' AND target_id = ?2",
+  ];
+  for (const sql of moves) await db.run(sql, gone, me.id);
+  for (const sql of ["DELETE FROM follows WHERE member = ?1", "DELETE FROM saved WHERE member = ?1", "DELETE FROM reads WHERE member = ?1", "DELETE FROM mutes WHERE member = ?1 OR muted = ?1", "DELETE FROM notifications WHERE member = ?1", "DELETE FROM rate WHERE member = ?1"]) await db.run(sql, me.id);
+  await db.run("UPDATE members SET id = ?, short = ?, name = 'Former member', card = '', picture = NULL, picture_off = 0, role = 'member', last_seen = ? WHERE id = ?", gone, gone, now, me.id);
+  return { ok: true };
+}

@@ -32,6 +32,19 @@ Status: built on release/0.7.4, Windows checks pending. Owner: the 0.7.4 bug pas
 - Watcher and extra Docks: a hidden Dock is not re-shown while a game is in front.
 - `open_place::keep_new_window_clear` never moves a game's or protected process's first window.
 
+## Re-check (same evening, Lens Live 3a733f26)
+
+- Still jumped. lens.log: the display guard fired ("the Docks wait until it leaves") and no Dock
+  was rebuilt. The game lost the front right after a click on a Dock ("dock fg=true
+  clicked=true"): the panel's own Dock (auto-hide "overlap") still came out at its edge over the
+  game, sat on top, and one click took the front. Rocket League's restore spot is on the panel
+  (GetWindowPlacement), so it came back there.
+- Fix: `game_screen()` (cached 250 ms); `dock_under_game()` keeps the main Dock and every extra
+  Dock on the game's screen hidden with a dead edge; `edge_live()` does the same for the Top Bar
+  edges. Docks and bars on other screens behave as usual.
+- Lens never moves a game's window (AGENTS.md §3.4), so a game whose window lives on the panel
+  still opens there. Borderless in the game's video settings avoids the resolution switches.
+
 ## Alt+drag
 
 - Restoring a maximised window used `ShowWindow` and a blocking `SetWindowPos` inside the mouse

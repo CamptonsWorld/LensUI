@@ -1,0 +1,116 @@
+// Lens Buddy: where the Buddy sits in its canvas. Shared by the renderer (pixels) and the view
+// (pointer), so what you point at is what it looks at. Pure.
+//
+// Everything is measured in "block" units: a square whose origin is the base of the chin line, +y
+// down. The head's centre is at y = −0.2 and it is 0.4 tall; the shoulders reach about ±0.32, the
+// hands hang near ±0.39 and the feet stand near y = 1.94 (render/body.ts). Close in, the body melts
+// away below the shoulders; from further back the whole figure shows.
+import type { BuddyShot, Vec2 } from "../types";
+
+/** Head centre and height, in block units. */
+export const HEAD_Y = -0.2;
+export const HEAD_H = 0.4;
+
+/** How close the view is, and which height of the Buddy sits in the middle of it. */
+export interface Frame {
+  zoom: number;
+  /** Block y at the centre of the canvas. */
+  aim: number;
+}
+
+export const SHOTS: Record<BuddyShot, Frame> = {
+  full: { zoom: 0.36, aim: 0.77 },
+  bust: { zoom: 1, aim: 0.035 },
+  close: { zoom: 2.05, aim: -0.185 },
+};
+
+export const SHOT_COPY: Record<BuddyShot, string> = { full: "Full body", bust: "Bust", close: "Close-up" };
+
+/**
+ * How much of the whole figure a frame shows: 0 at the bust shot and closer, where the body melts
+ * away below the shoulders, up to 1 at the full shot, where it stands on its feet.
+ */
+export function fullness(frame: Frame): number {
+  const t = Math.min(1, Math.max(0, (SHOTS.bust.zoom - frame.zoom) / (SHOTS.bust.zoom - SHOTS.full.zoom - 0.08)));
+  return t * t * (3 - 2 * t);
+}
+
+export interface Layout {
+  /** One block unit in px. */
+  unit: number;
+  /** The block's origin on the canvas, in px from its top left. */
+  x: number;
+  y: number;
+  /** The head's centre on the canvas, in px. */
+  headX: number;
+  headY: number;
+}
+
+/**
+ * Lays the Buddy out in a canvas `w` × `h` (any unit, usually CSS px). `presence` (0…1) is the
+ * entrance: at 0 it sits a little below its place and a touch smaller. `grow` is its size against
+ * its size in place, while it makes its entrance (src/buddy/states.ts).
+ */
+export function layoutFor(w: number, h: number, frame: Frame, presence = 1, grow = 1): Layout {
+  const base = Math.max(1, Math.min(h * 0.9, w * 1.2));
+  const arrive = 1 - Math.min(1, Math.max(0, presence));
+  const unit = base * frame.zoom * (1 - 0.08 * arrive) * (grow > 0 ? grow : 1);
+  const x = w / 2;
+  const y = h / 2 - frame.aim * unit + arrive * 0.3 * unit;
+  return { unit, x, y, headX: x, headY: y + HEAD_Y * unit };
+}
+
+/** The air left between the top of whatever is on the head and the edge of the picture, block units. */
+const AIR = 0.03;
+/** How much of the neck stays in the picture under the chin when the view tips up, block units. */
+const UNDER_CHIN = 0.03;
+
+/**
+ * A frame with room over the head. `rise` is how far above the bare crown the head reaches with its
+ * hair and its hat on, in head heights (render/wearMeshes.ts `riseOver`); `size` is the head's own
+ * size. Where a shot would cut that off, the view tips up just enough to keep it in the picture,
+ * and never so far that the chin leaves it: in a close-up a tall hat still runs out of the top.
+ */
+export function withHeadroom(frame: Frame, rise: number, w: number, h: number, size = 1): Frame {
+  if (!(rise > 0)) return frame;
+  const unit = layoutFor(w, h, frame).unit;
+  /** Half the canvas, in block units. */
+  const half = h / 2 / unit;
+  // The chin stays on the neck whatever the head's size, so the crown is one head above it.
+  const top = -(1 + rise) * HEAD_H * size - AIR;
+  const aim = Math.max(Math.min(frame.aim, top + half), UNDER_CHIN - half);
+  return aim === frame.aim ? frame : { zoom: frame.zoom, aim: Math.min(frame.aim, aim) };
+}
+
+/** A point on the canvas as somewhere to look: −1…1 around the head, +y up. */
+export function lookAt(l: Layout, px: number, py: number): Vec2 {
+  const reach = 0.55 * l.unit;
+  return { x: (px - l.headX) / reach, y: -(py - l.headY) / reach };
+}
+
+/** Whether a point on the canvas is on the head (a little generous, so a tap near the edge counts). */
+export function onHead(l: Layout, px: number, py: number, size = 1): boolean {
+  const rx = 0.15 * l.unit * size, ry = 0.215 * l.unit * size;
+  const dx = (px - l.headX) / rx, dy = (py - l.headY) / ry;
+  return dx * dx + dy * dy <= 1;
+}
+
+/** Moves a frame towards another: the view's zoom eases, it never cuts. `k` is 0…1, and at either end the frame is exactly that one. */
+export function blendFrame(a: Frame, b: Frame, k: number): Frame {
+  return { zoom: a.zoom * (1 - k) + b.zoom * k, aim: a.aim * (1 - k) + b.aim * k };
+}
+
+/** Where the feet of the figure the shots were framed for stand, block units. */
+const FRAMED_SOLE = 1.94;
+
+/**
+ * A shot for a figure of another height. `sole` is where its feet stand (render/body.ts `soleY`).
+ * The full shot keeps the whole figure in the picture: a taller one is seen from a step further
+ * back, a shorter one stays the size it is and stands in the middle. The closer shots are about
+ * the head and are left alone.
+ */
+export function fitFigure(shot: BuddyShot, frame: Frame, sole: number): Frame {
+  if (shot !== "full" || Math.abs(sole - FRAMED_SOLE) < 0.01) return frame;
+  const tall = (FRAMED_SOLE + HEAD_H) / (sole + HEAD_H);
+  return { zoom: frame.zoom * Math.min(1, tall), aim: frame.aim + (sole - FRAMED_SOLE) / 2 };
+}

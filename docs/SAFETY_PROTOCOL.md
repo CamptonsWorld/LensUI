@@ -47,7 +47,11 @@ off mid-click, no helper program left running, and no Lens window left on screen
   and at once for the taskbar and icons. Every kind of change has a row in the change registry
   (`changes.rs`) with its undo.
 * **Load.** After the surfaces: the taskbar is hidden once the Dock is up (if the Dock never comes
-  up, the taskbar comes back, B-21); window styling starts on the reveal.
+  up, the taskbar comes back, B-21), and only while a guardian is confirmed watching
+  (`guardian::watching`); window styling starts on the reveal. Until setup is finished or skipped,
+  styling waits even if the reveal went ahead (`app/first_setup.rs`), and hiding the taskbar is
+  off until the person picks it (docs/SAFETY_STANDARDS.md S4). Calls into Explorer's taskbar wait
+  at most 1.5 s and use the async forms, so a frozen Explorer never holds Lens.
 * **Unload.** Window styling is reverted alongside segments 3 and 5; then the taskbar and wallpaper
   come back together; then Explorer if Lens was the shell; then the journal is marked `clean`.
 * **Health check.** While a release Lens has changed anything outside itself, the sign-in restore
@@ -65,9 +69,14 @@ off mid-click, no helper program left running, and no Lens window left on screen
 
 * **Isolation.** One owner per hook (`input::claim`); handlers run behind the breaker, which benches
   a handler after three timeouts so Windows never drops the hook for the whole PC.
-* **Load.** During setup, from the saved settings; Safe Mode installs none.
+* **Load.** During setup, from the saved settings; Safe Mode installs none. The global shortcuts
+  (palette, widgets, Launcher, Overview) wait until setup is finished or skipped (`app/hotkeys.rs`).
 * **Unload.** Released in parallel with segment 5 and the styling revert, within the 2.5 s limit.
-* **Health check.** The breaker counts timeouts and panics per handler.
+* **Health check.** The breaker counts timeouts and panics per handler. The watchdog counts
+  Windows dropping a hook, and stalls, per hook: three in ten minutes and that hook rests for five,
+  leaving the device to Windows. Any gap resets half-made gestures, so a button-up or Alt-up that
+  went by unheard never leaves a drag or a cycle running. Keys a protected combo let through
+  (such as Ctrl+Alt+Del, Ctrl+Shift+Esc and Win+L) pass on their key-up too.
 * **Recovery.** Windows removes a process's hooks when it ends, so a dead Lens holds no input.
 * **Guardian.** Nothing to do.
 * **Kill switches.** `keyboard`, `altDrag`, `hotCorners`, `tiling`, `appSummon`, `clipboard`,

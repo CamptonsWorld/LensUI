@@ -36,20 +36,22 @@ pub fn lens_turned_on() -> bool {
 }
 
 /// Lens is about to turn auto-hide on (it was off): say so first, so a Lens that dies a moment
-/// later still has its auto-hide undone.
-pub fn mark_lens_turned_on() {
+/// later still has its auto-hide undone. Written whole and flushed. `false` when it couldn't be
+/// saved: then Lens leaves auto-hide as the person had it (stability audit R3).
+pub fn mark_lens_turned_on() -> bool {
     if lens_turned_on() {
-        return;
+        return true;
     }
     let path = marker_path();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let tmp = path.with_extension("json.tmp");
-    let ok = std::fs::write(&tmp, br#"{"lensTurnedOn":true}"#).is_ok() && std::fs::rename(&tmp, &path).is_ok();
-    if !ok {
-        let _ = std::fs::remove_file(&tmp);
-        super::log("could not write the taskbar auto-hide marker");
+    match crate::win_backup::write_atomic(&path, br#"{"lensTurnedOn":true}"#) {
+        Ok(()) => true,
+        Err(e) => {
+            super::log(&format!("could not write the taskbar auto-hide marker ({e}); auto-hide left as it was"));
+            false
+        }
     }
 }
 

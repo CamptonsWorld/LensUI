@@ -121,9 +121,28 @@ pub fn apply_in(dir: &Path, backup: &Path, p: &Preset) -> Result<(), String> {
     std::fs::write(dir.join(PRESET_FILE), preset_text(p)).map_err(refused)?;
     let next = with_include(&cfg);
     if next != cfg {
-        std::fs::write(&cfg_path, next).map_err(refused)?;
+        replace_whole(&cfg_path, &next).map_err(refused)?;
     }
     Ok(())
+}
+
+/// Replaces `path` with `text` all at once: written beside it, flushed, then renamed over it.
+/// `config.txt` is Equalizer APO's system-wide file (every app's sound goes through it), so a
+/// full disk or a crash mid-write must never leave it empty or cut short.
+fn replace_whole(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension("txt.lens-tmp");
+    let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(text.as_bytes())?;
+        f.sync_all()
+    });
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    std::fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
 }
 
 /// Removes Lens's include line and preset file. Leaves the rest of `config.txt` alone.
@@ -132,7 +151,7 @@ pub fn off_in(dir: &Path) -> Result<String, String> {
     let mut did = false;
     if let Ok(cfg) = std::fs::read_to_string(&cfg_path) {
         if has_include(&cfg) || cfg.contains(MARK) {
-            std::fs::write(&cfg_path, without_include(&cfg)).map_err(refused)?;
+            replace_whole(&cfg_path, &without_include(&cfg)).map_err(refused)?;
             did = true;
         }
     }

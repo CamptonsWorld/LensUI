@@ -1077,6 +1077,8 @@ pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String
     if !crate::pets::available() && matches!(label.as_str(), "petmaker" | "petchat" | "petlab") {
         return;
     }
+    // Lens Buddy's studio stays shut the same way while the Buddy is hidden: ensure_window
+    // refuses to build it (buddy::shut), so this returns below without opening anything.
     {
         let retry_label = label.clone();
         let existing = ensure_window(&app, &label, move |a| {
@@ -1220,9 +1222,9 @@ mod search_key_tests {
         assert_eq!(search_key_goes(true, false, true), SearchKey::Close, "a second press closes it");
         assert_eq!(search_key_goes(false, false, false), SearchKey::Launcher, "no Dock: the launcher's field");
         // Every way in uses it, never the bare results panel.
-        let setup = include_str!("../app/setup.rs").replace("\r\n", "\n");
-        let key = &setup[setup.find("on_shortcut(palette_shortcut").unwrap()..];
-        assert!(key[..key.find("});").unwrap()].contains("search_key(h_pal.clone())"));
+        let hotkeys = include_str!("../app/hotkeys.rs").replace("\r\n", "\n");
+        let key = &hotkeys[hotkeys.find("if surface == \"palette\"").unwrap()..];
+        assert!(key[..key.find("} else {").unwrap()].contains("crate::commands::surfaces::search_key(h.clone())"));
         let tray = include_str!("../app/tray.rs");
         assert!(tray.contains("\"open_palette\" => crate::commands::surfaces::search_key(app.clone())"));
         let shell = include_str!("shell.rs");

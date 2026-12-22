@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { Download, FolderOpen, Mic, MicOff, Play, Scissors, Square, Video } from "lucide-react";
 import * as tauriWindow from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import type { RecordState } from "./api";
 import { EVT, on, snipRecordAgain, snipRecordGetFfmpeg, snipRecordOpen, snipRecordState, snipRecordStop, snipRecordTrim } from "./api";
 import { failLine, logFail, quiet } from "../failsafe/calls";
@@ -13,15 +14,8 @@ import { barWidth, recClock, trimRange } from "./recordModel";
 
 export const RecBorder: React.FC = () => <div className="snip-root snip-rec-border" aria-hidden />;
 
-/** Resizes the bar to `width` (96-dpi px) x 40, keeping it centred where it is. */
-async function fitBar(width: number) {
-  const win = tauriWindow.getCurrentWindow();
-  const [pos, size, scale] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor()]);
-  const next = Math.round(width * scale);
-  if (Math.abs(next - size.width) < 2) return;
-  await win.setSize(new tauriWindow.LogicalSize(width, 40));
-  await win.setPosition(new tauriWindow.PhysicalPosition(Math.round(pos.x + (size.width - next) / 2), pos.y));
-}
+/** Resizes the bar to `width` (96-dpi px) x 40, kept centred where it is: one native step in Rust. */
+const fitBar = (width: number) => invoke<null>("snip_recbar_resize_cmd", { width });
 
 const hide = () => void tauriWindow.getCurrentWindow().hide().catch(logFail("Snip", "close the recording bar"));
 

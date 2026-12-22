@@ -33,8 +33,9 @@ When a surface throws while rendering:
    the top of the stack, with the user name and profile path removed.
 2. **First failure:** the window says "This part of Lens hit a problem. Reloading…" and reloads
    itself after 0.8 s.
-3. **Second failure in a row** (within a minute): a window offers a **Reload** button and waits
-   for it. An overlay, which has nothing to click, waits 4 s and reloads once more.
+3. **Second failure in a row** (within ten minutes of the last): a window offers a **Reload**
+   button and waits for it. An overlay, which has nothing to click, waits 4 s and reloads once
+   more.
 4. **Third failure in a row:** the surface is off until Lens restarts. A window says so and offers
    **Try again**; the person is told once by a Lens notification.
 
@@ -42,8 +43,14 @@ Overlay surfaces (wallpaper, pointer effects, focus dimming, the notification st
 overlay, the desktop tab and the like) never show a card, and a crashed overlay asks for its own
 window to be hidden, so it can never sit over the desktop as an invisible sheet that eats clicks.
 
-A surface that runs for 30 s without failing starts from a clean slate. The count lives in the
-window's `sessionStorage`, so it survives the window's own reloads and ends with Lens.
+A surface that runs for ten minutes without failing starts from a clean slate. There is no
+shorter reset: a crash that comes back half a minute after every load still reaches the third
+failure and stops, instead of reloading for ever. The count lives in the window's `sessionStorage`,
+so it survives the window's own reloads and ends with Lens.
+
+Each window speaks for itself. Another screen's Dock (`dock-<x>_<y>`), Top Bar (`topbar-N`) or
+wallpaper (`wallpaper-<x>_<y>`) runs the same page as the main one, but its ready signal, heartbeat
+and crash-hide carry its own window label, so it never stands in for the main screen's window.
 
 Coach marks and the "Lens at work" twin are mounted beside the surface in their own quiet
 boundaries: if one of them throws it disappears and is reported, and the surface carries on.
@@ -419,7 +426,9 @@ hides the taskbar again as usual.
 **Next sign-in.** If the session ends or the PC loses power with Lens and its guardian gone,
 Explorer starts with the taskbar still in auto-hide. While a release build has changed anything outside itself (the taskbar, icons,
 other apps' windows, the wallpaper, or auto-hide by the marker) it keeps a per-user RunOnce entry, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce`
-`LensUIRestore` = `"lens-ui.exe" --restore-windows` (change registry row `crash-guardian`). Lens checks every 15 s that the entry is still
+`LensUIRestore` = `"<guardian copy of the exe>" --restore-windows` (change registry row `crash-guardian`). The copy is in
+`%LOCALAPPDATA%\LensUI\guardian`, so the entry still works when the folder Lens was started from is gone; without a copy it
+points at the exe Lens runs from. Lens checks every 15 s that the entry is still
 there and writes it again if not, and logs each time it sets or removes it. A clean Quit removes it; otherwise Windows runs it once at the next sign-in, and it puts back what
 any journal of a Lens that is gone lists and shows the taskbar unless a running Lens has it hidden.
 Every Lens start does the same sweep before it hides anything. Development builds skip the entry
@@ -496,3 +505,55 @@ The installers do their part too, so removing Lens from Installed apps is safe o
 | Windows changes | `--remove-changes` (every row of the change registry) | `--remove-changes` (deferred, as the person) |
 | Lens's data | With "Delete the application data": `%APPDATA%\LensUI`, `%LOCALAPPDATA%\LensUI`, WebView2 data, `%TEMP%` files, tools, `HKCU\Software\LensUI` | Kept (no such box); use Uninstall Lens completely |
 | Hooks | `windows/hooks.nsh` | `windows/wix-uninstall.wxs` |
+
+## 14. Backdrop and crashes
+
+Backdrop (the live wallpaper behind the desktop icons) is the heaviest thing Lens draws: a WebGL
+scene on every screen, all day, in the renderer the Dock and Top Bar share (§1, app/page_share.rs).
+Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
+(`src-tauri/src/backdrop_guard.rs`):
+
+| What happened | What Lens does now |
+|---|---|
+| A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. | A Backdrop page is never reloaded in place. Backdrop is *held*: taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again (one notice; the setting is not changed). |
+| 2026-12-15 12:06: the PC ran out of commit (`memory allocation of 4429408 bytes failed`) and Lens aborted (0xC0000409) with Backdrop on three screens. | Every 5 s the wallpaper monitor reads the commit Windows has left. Under 1.5 GB Backdrop is held (its windows closed, so their renderer and GPU memory go back) with one notice. It comes back after 3 GB have been free for a minute. |
+
+After a crash the guardian puts Windows back as before (§11), then starts the same Lens exe again
+(`src-tauri/src/guardian/relaunch.rs`). Not for a normal end, Task Manager, taskkill, or a frozen
+Lens the person chose to close (exit codes 0 and 1); not for PowerShell's `Stop-Process`, which ends
+a program with -1 (0xFFFFFFFF); not for a Lens that had already finished a
+clean Quit when it ended, whatever its exit code; not while Windows is shutting down or signing
+out; not for a development build (an exe under a `target` or `*-target` folder: `cargo run` and
+Lens Live own it); not while another Lens runs; and at most twice in 10 minutes
+(`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`, written whole through a temporary file), so a
+Lens that crashes at once stays closed. If that count can't be read or saved, the guardian does not
+start Lens: an unknown count is treated as a full one. The started Lens has
+`LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened.
+
+**When the desktop compositor or WebView2 restarts** (`src-tauri/src/app/fresh_start.rs`).
+2026-12-16 the PC ran out of memory and dwm.exe crashed twice (`0xC00001AD`). Windows started a new
+compositor, but Lens's see-through windows (the Dock across the bottom of each screen, the Top Bar,
+the desktop layer) stopped drawing and taking clicks, and only ending Lens in Task Manager got the
+screen back. Lens now reads this session's dwm.exe process id every 2 s (the toolhelp list, with
+the session from `ProcessIdToSessionId`, or from the Terminal Services list when Windows won't
+open dwm.exe; when only one dwm.exe runs, it is this session's). A read that fails is ignored, never
+taken for a restart. Only a different compositor seen on two reads in a row is a restart; then
+Lens waits 3 s, checks it isn't quitting, and starts fresh. lens.log says "Watching the desktop
+compositor (dwm.exe N)" at start, so a PC where the watch can't work is visible. WebView2's browser
+process ending (every Lens page gone) takes the same path. A Lens Browser tab's engine is its own
+process: a tab failing never restarts Lens or reloads Lens's pages.
+Instead of the update swap, which starts a second Lens beside the first one and failed to come up
+in a PC out of memory that morning, Lens asks the guardian to start it again (`restart-<pid>` in the
+guardian folder) and quits the normal way. A Quit that hasn't finished after 15 s ends the process.
+The guardian puts back what is left and then starts the new Lens: one Lens at a time, under the
+same two-in-ten-minutes limit. A development build has no guardian restart: it writes `dev-restart`
+in the guardian folder and quits, and `tools/live/Lens-Live.bat` starts it again (three times at
+most per run).
+
+**When the disk is full** (`src-tauri/src/win_crash.rs`). Lens's stderr used to be lens.log
+itself, and Rust's `eprintln!` panics when a write to stderr fails, so on a full disk (CAMPTOP,
+2026-12-16, 27 MB free) any log line could crash Lens. stderr is now a 1 MB pipe that a `lens-log`
+thread copies into lens.log. A chunk that can't be written is dropped and counted, and a note with
+the count goes in once writing works again. lens.log is also set aside as lens.log.1 when it passes
+4 MB while Lens runs, not only at start. A full disk also stops Windows growing the page file,
+which is how the PC ran out of memory and dwm.exe crashed that day.

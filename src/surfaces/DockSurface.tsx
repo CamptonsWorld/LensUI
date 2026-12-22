@@ -18,6 +18,8 @@ import type { AiContext } from "../ai/surfaceApi";
 import { toDockResults } from "../search/dockAdapter";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
+import { PETS_ON } from "../features";
+import { PERCH_EVENT } from "../pets/life/apps";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { captureFlip, duration, useLingering, type FlipCapture } from "../ui/motion";
 import { createSearchCloseGlide } from "../dock/searchClose";
@@ -142,6 +144,32 @@ export const DockSurface: React.FC = () => {
   const voiceDock = useVoiceDock(dockVisible, mainDock);
   const musicMini = useMiniPlacement();
   const miniSide = useMiniPrefs().side;
+  // Pets (hidden behind LENS_PETS): tell the pet windows where the mini player sits on the Dock, as fractions of
+  // the Dock's width, so a pet that joins in with Lens Music can stand on it (docs/plans/pets.md §15).
+  useEffect(() => {
+    if (!PETS_ON) return;
+    let last = "";
+    let quiet = 0;
+    const tell = () => {
+      const pill = pillRef.current;
+      const mini = musicMini === "dock" ? pill?.querySelector<HTMLElement>(".lm-mini") : null;
+      const p = pill?.getBoundingClientRect();
+      const m = mini?.getBoundingClientRect();
+      const spot = p && m && p.width > 0 && m.width > 0 ? { centre: (m.left + m.width / 2 - p.left) / p.width, width: m.width / p.width } : null;
+      const key = spot ? `${spot.centre.toFixed(3)}:${spot.width.toFixed(3)}` : "";
+      // Said again every ten seconds, so a pet window that opened later hears it too.
+      if (key === last && ++quiet < 5) return;
+      quiet = 0;
+      last = key;
+      void emit(PERCH_EVENT, spot).catch(dockFail("tell the pet where the music player is"));
+    };
+    tell();
+    const t = window.setInterval(tell, 2000);
+    return () => {
+      window.clearInterval(t);
+      if (last) void emit(PERCH_EVENT, null).catch(dockFail("tell the pet the music player moved"));
+    };
+  }, [musicMini]);
   const [dockSearchOpen, setDockSearchOpen] = useState(false);
   const [dockSearchClosing, setDockSearchClosing] = useState(false);
   const [dockSearchQuery, setDockSearchQuery] = useState("");
@@ -865,7 +893,7 @@ export const DockSurface: React.FC = () => {
     sig: `${edge}|${dockStyle}|${alignment}|${miniSide}|${pinnedApps.length}|${runningWindows.length}|${dockExtras.iconSize ?? ""}|${resolveSystemArea(config.dock, config.topBar)}` };
   const miniEl = musicMini === "dock" ? (
     <Suspense fallback={null}>
-      <MiniPlayer variant="dock" fit={miniFit >= 3 ? "key" : miniFit === 2 ? "short" : undefined} vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
+      <MiniPlayer variant="dock" offscreen={!dockVisible} fit={miniFit >= 3 ? "key" : miniFit === 2 ? "short" : undefined} vertical={edge === "left" || edge === "right"} onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
     </Suspense>
   ) : null;
   // "Left end" on a centred, horizontal bar: the empty side opposite the tray, where Windows puts

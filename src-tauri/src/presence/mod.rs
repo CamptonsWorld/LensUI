@@ -453,6 +453,7 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
     use crate::control::tools::{Call, WinAction};
     match call {
         Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) | Call::PetList | Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) | Call::StudioOpen(_) | Call::StudioDraft => None,
+        Call::PetStatus { .. } | Call::PetRelease | Call::PetCapabilities | Call::PetGet(_) | Call::PetValidate(_) => None,
         Call::Window { hwnd, action } => {
             let cur = window_rect(*hwnd).map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });
             let mon = cur.and_then(|r| geom::monitor_for(monitors, r));

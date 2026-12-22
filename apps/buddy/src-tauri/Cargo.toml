@@ -1,0 +1,16 @@
+[package]
+name = "lens-buddy"
+version = "0.1.0"
+description = "Lens Buddy on its own: the Buddy's studio and the phone's Chat, for working on the Buddy without Lens"
+authors = ["Lens"]
+edition = "2021"
+publish = false
+
+# A program of its own, not a part of Lens (apps/buddy/README.md). It has no Rust of Lens's in it:
+# the window shows the Buddy's pages, which need nothing from Lens Core.
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

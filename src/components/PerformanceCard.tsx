@@ -34,6 +34,13 @@ export function tierSummary(setting: string, info: PerfTierInfo | null): string 
   return `In use now: ${inUse}. Auto would pick ${TIER_NAME[info.autoPick] ?? info.autoPick} for this PC (${pc}).${restart}`;
 }
 
+/** Whether the "on demand" switch has a job: not when Light is in use or chosen, since Light does it. */
+export function showsOnDemand(setting: string, info: PerfTierInfo | null): boolean {
+  const chosen = (setting || "auto").toLowerCase();
+  const tier = chosen === "auto" ? info?.autoPick ?? "balanced" : chosen;
+  return tier !== "light";
+}
+
 export const PerformanceCard: React.FC<{ config: LensConfig; updateConfig: (c: LensConfig) => void }> = ({ config, updateConfig }) => {
   const [info, setInfo] = useState<PerfTierInfo | null>(null);
   useEffect(() => {
@@ -44,6 +51,7 @@ export const PerformanceCard: React.FC<{ config: LensConfig; updateConfig: (c: L
   const setting = (func.perfTier || "auto").toLowerCase();
   const shown = setting === "auto" ? info?.autoPick ?? "balanced" : setting;
   const sharePages = func.sharePages !== false;
+  const lazy = !!func.lazyWindows;
   return (
     <>
       <div className="cc-row">
@@ -69,6 +77,25 @@ export const PerformanceCard: React.FC<{ config: LensConfig; updateConfig: (c: L
           ))}
         </div>
       </div>
+
+      {/* Light already builds rarely used panels on first open, so this switch only shows for Balanced and Full. */}
+      {showsOnDemand(setting, info) && (
+        <div className="cc-row">
+          <div>
+            <div className="cc-label">Create rarely used windows on demand</div>
+            <div className="cc-desc">Saves memory: Control Center, Launcher, Overview and other panels load the first time you open them. Light does this already. Applies after restarting Lens.</div>
+          </div>
+          <button
+            data-weight="light"
+            type="button"
+            role="switch"
+            aria-checked={lazy}
+            aria-label="Create rarely used windows on demand"
+            className={`cc-toggle ${lazy ? "on" : ""}`}
+            onClick={() => updateConfig({ ...config, func: { ...config.func, lazyWindows: !lazy } })}
+          />
+        </div>
+      )}
 
       <div className="cc-row">
         <div>

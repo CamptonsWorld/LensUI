@@ -14,6 +14,10 @@ fs.mkdirSync(out, { recursive: true });
 const pwPath = process.env.ROBUST_PLAYWRIGHT;
 const { chromium } = pwPath ? await import(pathToFileURL(pwPath).href) : createRequire(import.meta.url)("playwright");
 
+// A shared Buddy as Lens hands it to the phone: "lensbuddy:" and base64url of its name and look.
+const BUDDY =
+  "lensbuddy:" +
+  Buffer.from(JSON.stringify({ lensBuddy: 1, name: "Juno", style: { who: "iris", material: "glass", palette: "lens", eyes: "pill", lashes: true, hair: "waves", wear: { head: "headphones", face: "none", neck: "scarf", back: "none", hand: "none" }, wearColour: { head: "snow", neck: "gold" } } })).toString("base64url");
 const KEY = "A".repeat(43);
 const ID = "0123456789abcdef";
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml" };
@@ -59,7 +63,8 @@ const fakePc = (scenario) => {
       const m = JSON.parse(new TextDecoder().decode(got.plain));
       (window.__sent ||= []).push(m);
       if (m.t === "hello") {
-        this.push({ t: "welcome", pc: "CAMPTOP", level: scenario.level || "full", apps });
+        // A PC whose Lens has a Buddy names it in the welcome (an empty line means "as it comes").
+        this.push({ t: "welcome", pc: "CAMPTOP", level: scenario.level || "full", apps, ...(typeof scenario.buddy === "string" ? { buddy: scenario.buddy } : {}) });
         this.push({ t: "now", title: "Harbour Lights", artist: "Neon Coast", app: "Spotify", playing: true, positionMs: 83000, durationMs: 214000, volume: 62 });
         this.push({ t: "art", url: art });
         this.push({ t: "windows", list: windows });
@@ -85,7 +90,7 @@ const fakePc = (scenario) => {
   window.__NativeWS = NativeWS;
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const shots = [
   { name: "01-trackpad", tab: "pad", toured: true },
   { name: "02-tour", tab: "pad", toured: false },
@@ -101,6 +106,13 @@ const shots = [
   { name: "12-desk", tab: "desk", toured: true },
   { name: "13-chat", tab: "chat", toured: true },
   { name: "14-agents", tab: "agents", toured: true },
+  // Lens Buddy at the top of the chat, in a build that has it: Iris, dressed, as the PC shared her.
+  { name: "15-chat-buddy", tab: "chat", toured: true, buddy: BUDDY, ask: "Tidy my windows." },
+  // The gear's Light look, on the busiest tabs.
+  { name: "16-light-media", tab: "media", toured: true, look: "light" },
+  { name: "17-light-apps", tab: "apps", toured: true, look: "light" },
+  { name: "18-light-keys", tab: "keys", toured: true, look: "light" },
+  { name: "19-light-settings", tab: "pad", toured: true, look: "light", sheet: true },
 ];
 for (const s of shots) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -112,8 +124,8 @@ for (const s of shots) {
     if (!fs.existsSync(p)) return route.fulfill({ status: 404, body: "" });
     route.fulfill({ status: 200, contentType: types[path.extname(p)] || "application/octet-stream", body: fs.readFileSync(p) });
   });
-  await page.addInitScript(fakePc, { level: s.level });
-  await page.addInitScript((toured) => localStorage.setItem("lens.mobile.prefs", JSON.stringify({ toured })), !!s.toured);
+  await page.addInitScript(fakePc, { level: s.level, buddy: s.buddy });
+  await page.addInitScript((p) => localStorage.setItem("lens.mobile.prefs", JSON.stringify(p)), s.look ? { toured: !!s.toured, look: s.look } : { toured: !!s.toured });
   await page.goto("http://192.168.1.20:43121/" + (s.unpaired ? "" : `#p=${ID}.${KEY}`));
   await page.waitForTimeout(250);
   if (!s.unpaired) await page.evaluate((t) => window.__lensMobile.setTab(t), s.tab);
@@ -121,6 +133,11 @@ for (const s of shots) {
   if (s.controller) await page.evaluate(() => window.__lensMobile.showController("stars"));
   if (s.sheet) await page.evaluate(() => window.__lensMobile.openSheet());
   if (s.tab === "keys") await page.fill("#type", "See you at 7 ");
+  if (s.ask) {
+    await page.fill("#chatin", s.ask);
+    await page.click("#chatsend");
+    await page.waitForTimeout(2200);
+  }
   await page.waitForTimeout(450);
   await page.screenshot({ path: path.join(out, s.name + ".png") });
   await ctx.close();

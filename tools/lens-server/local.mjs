@@ -11,6 +11,6 @@ const database = new Database(new URL("./local.sqlite", import.meta.url).pathnam
 database.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
 const db = sqlite(database);
 await seedBoards(db);
-const env = { SECRET: process.env.LENS_SERVER_SECRET ?? "local-only-secret", AUDIENCE: `http://127.0.0.1:${port}`, MAKERS: process.env.LENS_SERVER_MAKERS ?? "" };
+const env = { SECRET: process.env.LENS_SERVER_SECRET ?? "local-only-secret", AUDIENCE: `http://127.0.0.1:${port}`, MAKERS: process.env.LENS_SERVER_MAKERS ?? "", ORIGINS: process.env.LENS_SERVER_ORIGINS ?? "" };
 Bun.serve({ port, hostname: "127.0.0.1", fetch: (request) => handle(request, env, { db }) });
 console.log(`Lens server on ${env.AUDIENCE} (this PC only)`);

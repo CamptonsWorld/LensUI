@@ -1,0 +1,500 @@
+// Lens Buddy: the moves. Each is a short clip layered on top of whatever the Buddy is already doing
+// (looking at you, idling, following the look pad), written as a pure function of time so it can be
+// tested without a canvas. Moods are the held poses that show what Lens is doing.
+import { BUILDS, HOP_HIGH, REST_ARM, REST_FORE, reachFor } from "./render/body";
+import { DEG, lid, smooth, swell } from "./spring";
+import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./types";
+
+export type MoveId =
+  | "blink" | "blinkTwice" | "winkLeft" | "winkRight" | "squint" | "surprised"
+  | "smile" | "think" | "listen"
+  | "tilt" | "nod" | "shake" | "lookAround"
+  | "hello" | "point" | "shrug" | "cheer" | "dance" | "bow" | "jump" | "stretch"
+  | "sleep";
+
+export type MoveGroup = "eyes" | "face" | "head" | "body" | "rest";
+
+export interface Move {
+  id: MoveId;
+  /** What the Buddy does, in the words a person would use. */
+  label: string;
+  group: MoveGroup;
+  /** One key that plays it while the Buddy window is in front. */
+  key: string;
+  /** Clip length in seconds. Sleep holds until something wakes the Buddy. */
+  seconds: number;
+}
+
+export const MOVES: readonly Move[] = [
+  { id: "blink", label: "Blink", group: "eyes", key: "B", seconds: 0.24 },
+  { id: "blinkTwice", label: "Blink twice", group: "eyes", key: "V", seconds: 0.62 },
+  { id: "winkLeft", label: "Wink left", group: "eyes", key: "Q", seconds: 0.95 },
+  { id: "winkRight", label: "Wink right", group: "eyes", key: "E", seconds: 0.95 },
+  { id: "squint", label: "Squint", group: "eyes", key: "X", seconds: 1.8 },
+  { id: "surprised", label: "Surprised", group: "eyes", key: "O", seconds: 1.5 },
+  { id: "smile", label: "Smile", group: "face", key: "S", seconds: 2.0 },
+  { id: "think", label: "Think", group: "face", key: "K", seconds: 3.0 },
+  { id: "listen", label: "Listen", group: "face", key: "L", seconds: 3.2 },
+  { id: "tilt", label: "Tilt", group: "head", key: "T", seconds: 1.8 },
+  { id: "nod", label: "Nod", group: "head", key: "N", seconds: 1.3 },
+  { id: "shake", label: "Shake", group: "head", key: "H", seconds: 1.4 },
+  { id: "lookAround", label: "Look around", group: "head", key: "A", seconds: 3.2 },
+  { id: "hello", label: "Wave hello", group: "body", key: "G", seconds: 2.4 },
+  { id: "point", label: "Point", group: "body", key: "P", seconds: 2.2 },
+  { id: "shrug", label: "Shrug", group: "body", key: "U", seconds: 1.8 },
+  { id: "cheer", label: "Cheer", group: "body", key: "C", seconds: 2.2 },
+  { id: "dance", label: "Dance", group: "body", key: "D", seconds: 4.4 },
+  { id: "bow", label: "Bow", group: "body", key: "W", seconds: 2.4 },
+  { id: "jump", label: "Jump", group: "body", key: "J", seconds: 1.5 },
+  { id: "stretch", label: "Stretch", group: "body", key: "R", seconds: 3.0 },
+  { id: "sleep", label: "Sleep", group: "rest", key: "Z", seconds: Infinity },
+];
+
+export const MOVE_GROUPS: readonly { id: MoveGroup; label: string }[] = [
+  { id: "eyes", label: "Eyes" },
+  { id: "face", label: "Face" },
+  { id: "head", label: "Head" },
+  { id: "body", label: "Body" },
+  { id: "rest", label: "Rest" },
+];
+
+const BY_ID = new Map(MOVES.map((m) => [m.id, m]));
+const BY_KEY = new Map(MOVES.map((m) => [m.key, m]));
+
+export function moveById(id: MoveId): Move {
+  return BY_ID.get(id)!;
+}
+
+/** The move a key plays, or null. Keys with Ctrl, Alt or Win held belong to Windows and Lens, not the Buddy. */
+export function moveForKey(key: string, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean } = {}): Move | null {
+  if (mods.ctrl || mods.alt || mods.meta || key.length !== 1) return null;
+  return BY_KEY.get(key.toUpperCase()) ?? null;
+}
+
+const TURN = Math.PI * 2;
+
+/** An arm pose: the two angles BuddyPose has, and how far the hand has come in front of the body. */
+interface Arm {
+  arm: number;
+  fore: number;
+  front: number;
+}
+const reach = (x: number, y: number, front: number, elbow: "out" | "in"): Arm => {
+  // Worked out on Ray; Iris's arms are a touch shorter, so her hand lands a touch nearer her middle.
+  const b = BUILDS.ray;
+  // A place a little too far is brought in towards the shoulder until the hand gets there.
+  for (let k = 1; k > 0.3; k -= 0.02) {
+    const r = reachFor(b, 1, b.shoulder[0] + (x - b.shoulder[0]) * k, b.shoulder[1] + (y - b.shoulder[1]) * k, front, elbow);
+    if (r) return { ...r, front };
+  }
+  return { arm: REST_ARM, fore: REST_FORE, front: 0 };
+};
+/**
+ * Hand under the chin, cupped to the ear, held out over a keyboard, and laid on the chest. Each is
+ * where the hand grips. The one at the chin is a little below and beside it, so the elbow tucks in
+ * front of the chest and the fingertips come up to the chin; nearer the shoulder than that and the
+ * arm would have to fold flat.
+ */
+const CHIN = reach(0.07, 0.11, 1, "in");
+const EAR = reach(0.21, -0.14, 0, "out");
+const KEYS = reach(0.2, 0.6, 1, "in");
+const HEART = reach(0.02, 0.39, 1, "in");
+
+/** Moves an arm from rest towards a pose by `e` (0…1). Deltas are measured from the resting arm. */
+function arm(d: PoseDelta, side: "L" | "R", to: Arm | { arm: number; fore: number; front?: number }, e: number): void {
+  const a = (to.arm - REST_ARM) * e, f = (to.fore - REST_FORE) * e, h = (to.front ?? 0) * e;
+  if (side === "L") {
+    d.armL += a;
+    d.foreL += f;
+    d.handL = Math.max(d.handL, h);
+  } else {
+    d.armR += a;
+    d.foreR += f;
+    d.handR = Math.max(d.handR, h);
+  }
+}
+
+/** What `id` adds to the pose `t` seconds after it began. Nothing before it starts or after it ends. */
+export function sampleMove(id: MoveId, t: number): PoseDelta {
+  const d = noDelta();
+  const len = moveById(id).seconds;
+  if (t <= 0 || t >= len) return d;
+  switch (id) {
+    case "blink":
+      d.blinkL = d.blinkR = lid(t, 0, len);
+      break;
+
+    case "blinkTwice":
+      d.blinkL = d.blinkR = Math.max(lid(t, 0, 0.22), lid(t, 0.34, 0.26));
+      break;
+
+    case "winkLeft":
+    case "winkRight": {
+      const e = swell(t, len, 0.14, 0.32);
+      const left = id === "winkLeft";
+      if (left) {
+        d.blinkL = e;
+        d.blinkR = 0.18 * e;
+      } else {
+        d.blinkR = e;
+        d.blinkL = 0.18 * e;
+      }
+      // The head tips towards the eye that winks.
+      d.roll = (left ? 6 : -6) * DEG * e;
+      d.smile = 0.3 * e;
+      d.lift = 0.008 * e;
+      break;
+    }
+
+    case "squint": {
+      const e = swell(t, len, 0.22, 0.4);
+      d.squint = 0.8 * e;
+      d.lean = 0.045 * e;
+      d.pitch = -3 * DEG * e;
+      break;
+    }
+
+    case "surprised": {
+      const e = swell(t, len, 0.07, 0.6);
+      d.wide = 0.3 * e;
+      d.pitch = 7 * DEG * e;
+      d.lift = 0.03 * e;
+      d.lean = -0.05 * e;
+      d.glow = 0.5 * e;
+      d.energy = 0.5 * e;
+      break;
+    }
+
+    case "smile": {
+      const e = swell(t, len, 0.2, 0.45);
+      d.smile = e;
+      d.pitch = 4 * DEG * e;
+      d.roll = 3 * DEG * Math.sin(2.6 * t) * e;
+      d.lift = 0.012 * e;
+      d.glow = 0.12 * e;
+      break;
+    }
+
+    case "think": {
+      const e = swell(t, len, 0.3, 0.5);
+      d.look = { x: 0.5, y: 0.6 };
+      d.lookWeight = e;
+      d.roll = -5 * DEG * e;
+      d.squint = 0.25 * e;
+      d.iris = e;
+      d.energy = 0.7 * e;
+      d.glow = (0.2 + 0.2 * Math.sin(5.5 * t)) * e;
+      // A hand under the chin.
+      arm(d, "R", CHIN, swell(t, len, 0.45, 0.5));
+      break;
+    }
+
+    case "listen": {
+      const e = swell(t, len, 0.25, 0.45);
+      d.lean = 0.07 * e;
+      d.roll = -7 * DEG * e;
+      d.wide = 0.05 * e;
+      d.glow = (0.15 + 0.3 * (0.5 + 0.5 * Math.sin(4.6 * t))) * e;
+      // A hand cupped to the ear, and the head tipped towards it.
+      arm(d, "R", EAR, swell(t, len, 0.4, 0.5));
+      break;
+    }
+
+    case "hello": {
+      const e = swell(t, len, 0.16, 0.5);
+      // An elbow out to the side, the hand up beside the head, and the forearm waves.
+      const up = swell(t, len, 0.3, 0.45);
+      arm(d, "R", { arm: 1.35, fore: 1.5 + 0.4 * Math.sin(TURN * 2.1 * t) * swell(t, len, 0.5, 0.5) }, up);
+      d.roll = -5 * DEG * e;
+      d.sway = -0.012 * e;
+      d.smile = smooth(0.1, 0.5, t) * e;
+      d.lift = 0.02 * e;
+      d.wide = 0.08 * e;
+      d.glow = 0.25 * e;
+      d.energy = 0.4 * e;
+      break;
+    }
+
+    case "point": {
+      const e = swell(t, len, 0.28, 0.45);
+      // An arm straight out, and a look along it.
+      arm(d, "R", { arm: 1.78, fore: 0.02 }, e);
+      d.look = { x: 0.9, y: 0.1 };
+      d.lookWeight = e;
+      d.sway = 0.018 * e;
+      d.roll = -3 * DEG * e;
+      break;
+    }
+
+    case "shrug": {
+      const e = swell(t, len, 0.2, 0.45);
+      // Elbows in, both forearms out, palms up, and the head sinks between the shoulders.
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 0.32, fore: 1.2 }, e);
+      d.lift = -0.022 * e;
+      d.roll = 7 * DEG * e;
+      d.squint = 0.2 * e;
+      d.pitch = 3 * DEG * e;
+      break;
+    }
+
+    case "cheer": {
+      const e = swell(t, len, 0.16, 0.5);
+      // Both arms up, and two small hops.
+      const beat = Math.abs(Math.sin(TURN * 1.1 * t));
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.62, fore: 0.22 + 0.12 * beat }, e);
+      d.hop = 0.07 * beat * swell(t, len, 0.2, 0.7);
+      d.smile = e;
+      d.pitch = 5 * DEG * e;
+      d.glow = 0.3 * e;
+      d.energy = 0.6 * e;
+      break;
+    }
+
+    case "dance": {
+      const e = swell(t, len, 0.35, 0.6);
+      // Side to side on a slow beat: the hips lead, the arms answer, the head tips the other way.
+      const beat = TURN * 1.05 * t;
+      const s = Math.sin(beat);
+      d.sway = 0.055 * s * e;
+      d.roll = -7 * DEG * s * e;
+      d.hop = 0.03 * Math.abs(Math.cos(beat)) * e;
+      d.crouch = 0.22 * Math.abs(s) * e;
+      arm(d, "L", { arm: 0.85 + 0.5 * s, fore: 1.2 - 0.35 * s }, e);
+      arm(d, "R", { arm: 0.85 - 0.5 * s, fore: 1.2 + 0.35 * s }, e);
+      d.smile = 0.8 * e;
+      d.energy = 0.7 * e;
+      d.glow = 0.15 * e;
+      break;
+    }
+
+    case "bow": {
+      const e = swell(t, len, 0.5, 0.6);
+      // A hand on the chest, the head and shoulders down.
+      arm(d, "R", HEART, swell(t, len, 0.35, 0.5));
+      d.pitch = -27 * DEG * e;
+      d.lift = -0.035 * e;
+      d.crouch = 0.14 * e;
+      d.lean = 0.09 * e;
+      d.blinkL = d.blinkR = 0.85 * smooth(0.3, 0.7, e);
+      break;
+    }
+
+    case "jump": {
+      // Down, up, down, and up again: the knees take the landing.
+      const down = swell(t, 0.42, 0.2, 0.14);
+      const air = t > 0.36 && t < 1.02 ? Math.sin((Math.PI * (t - 0.36)) / 0.66) : 0;
+      const land = swell(t - 0.98, 0.5, 0.08, 0.36);
+      d.crouch = Math.max(0.85 * down, 0.6 * land);
+      d.hop = HOP_HIGH * air;
+      const up = smooth(0.25, 0.5, t) * (1 - smooth(0.95, 1.3, t));
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.3, fore: 0.3 }, up);
+      d.wide = 0.15 * air;
+      d.smile = 0.6 * up;
+      d.lift = 0.01 * air;
+      break;
+    }
+
+    case "stretch": {
+      const e = swell(t, len, 0.7, 0.8);
+      // Arms up and out, the head back, up on the toes, and a slow lean to each side.
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.78, fore: 0.12 }, e);
+      d.pitch = 9 * DEG * e;
+      d.hop = 0.025 * e;
+      d.sway = 0.03 * Math.sin((TURN * t) / len) * e;
+      d.squint = 0.7 * e;
+      d.smile = 0.3 * e;
+      break;
+    }
+
+    case "tilt": {
+      const e = swell(t, len, 0.28, 0.45);
+      d.roll = 15 * DEG * e;
+      d.yaw = -5 * DEG * e;
+      d.pitch = 2 * DEG * e;
+      d.wide = 0.05 * e;
+      break;
+    }
+
+    case "nod": {
+      const e = swell(t, len, 0.12, 0.35);
+      d.pitch = -10 * DEG * Math.sin(TURN * 1.9 * t) * e;
+      d.blinkL = d.blinkR = 0.12 * e;
+      break;
+    }
+
+    case "shake": {
+      const e = swell(t, len, 0.12, 0.4);
+      d.yaw = 14 * DEG * Math.sin(TURN * 2.1 * t) * e;
+      d.squint = 0.25 * e;
+      break;
+    }
+
+    case "lookAround": {
+      // Left, rest there, right, rest there, back to you. A blink on the way across.
+      let x: number;
+      if (t < 0.45) x = -smooth(0, 0.45, t);
+      else if (t < 1.25) x = -1;
+      else if (t < 1.8) x = -1 + 2 * smooth(1.25, 1.8, t);
+      else if (t < 2.6) x = 1;
+      else x = 1 - smooth(2.6, 3.2, t);
+      d.look = { x: 0.85 * x, y: 0.05 };
+      d.lookWeight = swell(t, len, 0.15, 0.35);
+      d.blinkL = d.blinkR = lid(t, 1.3, 0.22);
+      break;
+    }
+
+    case "sleep":
+      // Held by the engine (sleeping), not played as a clip.
+      break;
+  }
+  return d;
+}
+
+/** The pose of a sleeping Buddy, `t` seconds after it nodded off: lids shut, head bowed, lights low. */
+export function sleeping(t: number): PoseDelta {
+  const d = noDelta();
+  const e = smooth(0, 1.3, t);
+  d.blinkL = d.blinkR = e;
+  d.pitch = (-13 + 1.6 * Math.sin(1.05 * t)) * DEG * e;
+  d.roll = 5 * DEG * e;
+  d.lift = -0.018 * e;
+  d.glow = -0.5 * e;
+  d.energy = -0.45 * e;
+  return d;
+}
+
+/** How long the one-shot moods last, in seconds. The same lengths the pet uses (src/pets/life/magicLink.ts). */
+export const MOOD_SECONDS = { done: 1.2, error: 1.0 } as const;
+
+/** Lens's own words for each mood, as the pet's bubble says them. */
+export const MOOD_LABEL: Record<MagicState, string | null> = {
+  idle: null,
+  thinking: "Thinking",
+  acting: "Working on it",
+  waiting: "Needs your OK",
+  done: "Done",
+  error: "Hit a snag",
+};
+
+/**
+ * What Lens is doing, shown on the Buddy `t` seconds after the state began. Thinking, working and
+ * waiting hold for as long as the state does; done and a snag play once and end.
+ */
+export function mood(state: MagicState, t: number): PoseDelta {
+  const d = noDelta();
+  if (t < 0) return d;
+  switch (state) {
+    case "idle":
+      break;
+
+    case "thinking": {
+      // Eyes up and to the side, the nebula in them.
+      const e = smooth(0, 0.4, t);
+      d.look = { x: 0.45 + 0.12 * Math.sin(0.6 * t), y: 0.55 };
+      d.lookWeight = 0.85 * e;
+      d.roll = (-4 + 1.5 * Math.sin(0.9 * t)) * DEG * e;
+      d.squint = 0.2 * e;
+      d.iris = e;
+      d.energy = 0.8 * e;
+      d.glow = (0.15 + 0.15 * Math.sin(4 * t)) * e;
+      arm(d, "R", CHIN, smooth(0.1, 0.7, t));
+      break;
+    }
+
+    case "acting": {
+      // Head down over the work, eyes moving across it.
+      const e = smooth(0, 0.4, t);
+      d.look = { x: 0.25 * Math.sin(1.3 * t), y: -0.35 };
+      d.lookWeight = 0.8 * e;
+      d.lean = 0.04 * e;
+      d.pitch = -4 * DEG * e;
+      d.squint = 0.15 * e;
+      d.iris = 0.7 * e;
+      d.energy = 1.1 * e;
+      d.glow = 0.1 * e;
+      // Both hands out in front, busy.
+      const busy = smooth(0.1, 0.6, t);
+      arm(d, "L", { ...KEYS, fore: KEYS.fore + 0.1 * Math.sin(9 * t) }, busy);
+      arm(d, "R", { ...KEYS, fore: KEYS.fore + 0.1 * Math.sin(9 * t + 2) }, busy);
+      break;
+    }
+
+    case "waiting": {
+      // Looks straight at you and stays there. This one needs a person, so it never times out.
+      const e = smooth(0, 0.35, t);
+      d.look = { x: 0, y: 0.12 };
+      d.lookWeight = 0.9 * e;
+      d.wide = 0.12 * e;
+      d.lift = (0.014 + 0.006 * Math.sin(2.2 * t)) * e;
+      d.roll = 4 * DEG * Math.sin(0.7 * t) * e;
+      d.glow = (0.2 + 0.25 * (0.5 + 0.5 * Math.sin(2.4 * t))) * e;
+      const beat = t % 3.2;
+      d.blinkL = d.blinkR = Math.max(lid(beat, 2.4, 0.2), lid(beat, 2.7, 0.22));
+      // A hand up, the way you would ask for a moment of someone's time.
+      arm(d, "R", { arm: 2.05, fore: 0.62 + 0.06 * Math.sin(2.2 * t) }, smooth(0.05, 0.6, t));
+      break;
+    }
+
+    case "done": {
+      const len = MOOD_SECONDS.done;
+      const e = swell(t, len, 0.12, 0.4);
+      d.smile = e;
+      d.pitch = -9 * DEG * Math.sin(Math.PI * Math.min(1, t / 0.55)) * e;
+      d.glow = 0.3 * e;
+      d.energy = 0.6 * e;
+      // Both arms up for a moment, and the heels leave the ground.
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.5, fore: 0.3 }, e);
+      // Nothing once it is over: a sine of a half turn is only nearly zero.
+      d.hop = t < len ? 0.045 * Math.sin((Math.PI * t) / len) : 0;
+      break;
+    }
+
+    case "error": {
+      const len = MOOD_SECONDS.error;
+      const e = swell(t, len, 0.1, 0.35);
+      d.yaw = 9 * DEG * Math.sin(TURN * 2.4 * t) * e;
+      d.squint = 0.45 * e;
+      d.pitch = -3 * DEG * e;
+      d.glow = -0.2 * e;
+      d.energy = -0.3 * e;
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 0.42, fore: 1.0 }, e);
+      break;
+    }
+  }
+  return d;
+}
+
+/**
+ * A conversation, shown on the Buddy `t` seconds into a phase. `beat` is the seconds since the last
+ * word it spoke (Lens's voice says which word it is on), so it moves with its own speech. Thinking is
+ * not here: while it thinks of an answer it shows Lens's own thinking mood.
+ */
+export function talking(phase: TalkPhase, t: number, beat = Infinity): PoseDelta {
+  const d = noDelta();
+  if (t < 0) return d;
+  if (phase === "listening") {
+    // Leans in, a hand to the ear, eyes on you.
+    const e = smooth(0, 0.35, t);
+    d.lean = 0.06 * e;
+    d.roll = -6 * DEG * e;
+    d.wide = 0.07 * e;
+    d.look = { x: 0, y: 0.06 };
+    d.lookWeight = 0.75 * e;
+    d.glow = (0.18 + 0.14 * Math.sin(3.2 * t)) * e;
+    arm(d, "R", EAR, smooth(0.05, 0.55, t));
+  } else if (phase === "speaking") {
+    // An open hand that moves as it talks, and a small nod on each word.
+    const e = smooth(0, 0.3, t);
+    const word = Number.isFinite(beat) ? Math.exp(-Math.max(0, beat) * 7) : 0;
+    d.look = { x: 0, y: 0.05 };
+    d.lookWeight = 0.7 * e;
+    d.pitch = (-3.2 * word + 1.2 * Math.sin(2.1 * t)) * DEG * e;
+    d.roll = 2.4 * DEG * Math.sin(1.3 * t) * e;
+    d.lift = 0.006 * word * e;
+    d.smile = 0.22 * e;
+    d.glow = (0.12 + 0.28 * word) * e;
+    d.energy = 0.35 * e;
+    arm(d, "R", { arm: 0.42 + 0.08 * Math.sin(1.7 * t), fore: 1.35 + 0.22 * Math.sin(2.9 * t) + 0.12 * word }, e);
+  }
+  return d;
+}

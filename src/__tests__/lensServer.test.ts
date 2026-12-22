@@ -256,6 +256,55 @@ describe("Lens Forum", () => {
   });
 });
 
+describe("leaving the forum and bug copies", () => {
+  test("leaving takes the name, picture and Lens ID off the forum and keeps the posts as Former member", async () => {
+    const ann = await join_("Ann");
+    const bo = await join_("Bo");
+    const { data: t } = await call("POST", "/forum/topics", { board: "help", title: "The Dock flickers on wake", body: "Every morning." }, ann.session);
+    const { data: r } = await call("POST", `/forum/topics/${t.topic}/posts`, { body: "Same here, every time." }, bo.session);
+    await call("POST", `/forum/posts/${r.post}/react`, { kind: "same", on: true }, ann.session);
+    await call("POST", `/forum/topics/${t.topic}/follow`, { level: "all" }, ann.session);
+    expect((await call("POST", "/forum/leave", {}, ann.session)).status).toBe(200);
+    const { data: page } = await call("GET", `/forum/topics/${t.topic}`);
+    expect(page.topic.author_name).toBe("Former member");
+    expect(page.posts[0].body).toBe("Every morning.");
+    expect(page.posts[0].author).toStartWith("gone:");
+    expect(JSON.stringify(page)).not.toContain(ann.member.id);
+    expect(page.posts[1].reactions).toEqual([{ kind: "same", n: 1, mine: false }]);
+    // The old session is signed out, and the old Lens ID is nowhere in the database.
+    expect((await call("GET", "/auth/me", undefined, ann.session)).data.member).toBeNull();
+    for (const table of ["members", "topics", "posts", "reactions", "follows", "notifications"]) expect(JSON.stringify(await db.all(`SELECT * FROM ${table}`))).not.toContain(ann.member.id);
+    // Signing in again with the same Lens ID starts a new, empty member.
+    const { data: c } = await call("POST", "/auth/challenge");
+    const again = await call("POST", "/auth/sign-in", { card: ann.card, proof: await ann.prove(c.audience, c.challenge, now) });
+    expect(again.data.member.posts).toBe(0);
+    expect((await call("POST", "/forum/leave", {})).status).toBe(403);
+  });
+
+  test("a topic marked as a bug sends a copy to the bug inbox when the relay is set up, and posts either way", async () => {
+    const ann = await join_("Ann");
+    const sent: { url: string; key: string | null; body: any }[] = [];
+    const relay = async (req: Request) => (sent.push({ url: req.url, key: req.headers.get("x-relay-key"), body: await req.json() }), new Response(JSON.stringify({ id: "LR-1" }), { status: 201 }));
+    const post = (body: unknown, fetchImpl?: typeof relay) => handle(new Request(AUD + "/forum/topics", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${ann.session}` }, body: JSON.stringify(body) }), env, { db, now, fetch: fetchImpl }).then((r: Response) => r.json());
+    const bug = { board: "help", title: "Dock gone after unplugging", body: "Gone until I restart Lens.", bug: { version: "0.7.2 beta", windows: "Windows 11" } };
+    expect((await post(bug, relay)).copied).toBe(false); // no relay set up: nothing sent
+    expect(sent).toHaveLength(0);
+    env = { ...env, RELAY_URL: "https://relay.test/", FORUM_KEY: "k", FORUM_SITE: "https://lensdesktop.com/forum.html" };
+    const made = await post(bug, relay);
+    expect(made.copied).toBe(true);
+    expect(sent[0].url).toBe("https://relay.test/v1/report");
+    expect(sent[0].key).toBe("k");
+    expect(sent[0].body).toEqual({ label: "bug", title: "Dock gone after unplugging", text: "Windows: Windows 11\n\nGone until I restart Lens.", version: "0.7.2 beta", source: "forum", topic: `https://lensdesktop.com/forum.html#/t/${made.topic}`, member: ann.member.short.replace(/[^A-Za-z0-9-]/g, ""), contact: "" });
+    // A relay that is down never costs the post.
+    const down = await post({ ...bug, title: "Another one that is long enough" }, async () => { throw new Error("down"); });
+    expect(down.copied).toBe(false);
+    expect(down.topic).toBeGreaterThan(made.topic);
+    // Without `bug`, nothing is sent.
+    await post({ board: "help", title: "Just a question here", body: "How do I?" }, relay);
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe("Lens Relay (chat between people)", () => {
   const blob = (text: string) => b64(new TextEncoder().encode(text));
 

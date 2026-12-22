@@ -2,6 +2,7 @@
 // Simple is a short, curated list of big choices per part; Advanced is every catalogue setting of
 // the part (catalogue.ts). Every Simple control names a catalogue path (or a Lens Chat look key), so
 // Simple never reaches a setting Advanced can't (DESIGN §4.3: move, don't remove).
+import { BUDDY_ON } from "../../features";
 import type { PartId } from "./catalogue";
 
 export interface Part {
@@ -13,7 +14,13 @@ export interface Part {
   intro: string;
 }
 
-export const PARTS: readonly Part[] = [
+/**
+ * Lens Buddy's place on the rail. Only there in a build with the Buddy in it (src/features.ts), so
+ * a hidden Buddy is nowhere in Lens Studio either.
+ */
+export const BUDDY_PART: Part = { id: "buddy", label: "Lens Buddy", sub: "Look, shape, what it wears", intro: "Your Lens Buddy: how it looks, how it is built and what it wears." };
+
+const SHIPPED_PARTS: readonly Part[] = [
   { id: "looks", label: "Looks", sub: "Start from a whole look", intro: "Pick a whole look: colours, materials and window buttons together. A look never moves your Dock; it can offer one." },
   { id: "desktop", label: "Desktop", sub: "Wallpaper, scenes, dimming", intro: "What sits behind your windows." },
   { id: "dock", label: "Dock & bar", sub: "Shape, material, size, Top Bar", intro: "How your Dock and Top Bar look and behave, on every screen." },
@@ -24,6 +31,9 @@ export const PARTS: readonly Part[] = [
   { id: "motion", label: "Motion & feel", sub: "Animation, Dock feel", intro: "How things move: animation, the Dock's magnify and launch feel." },
   { id: "share", label: "Save & share", sub: "Desks, files", intro: "Keep this desk to come back to, or send it to someone as a file." },
 ];
+
+/** The Buddy sits just before Save & share, which stays last. */
+export const PARTS: readonly Part[] = BUDDY_ON ? [...SHIPPED_PARTS.slice(0, -1), BUDDY_PART, ...SHIPPED_PARTS.slice(-1)] : SHIPPED_PARTS;
 
 export function partById(id: string): Part {
   return PARTS.find((p) => p.id === id) ?? PARTS[0];

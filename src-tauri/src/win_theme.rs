@@ -259,20 +259,34 @@ pub fn accent_backup_path() -> std::path::PathBuf {
     crate::config::config_dir().join("backups").join("windows-accent.json")
 }
 
-/// Records the accent values as they are now, unless a record already exists.
+/// Pure: does this file hold a record "Remove all Lens changes" can use? An empty or half-written
+/// one doesn't, and is written again (it used to be kept for good because the file existed).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn accent_record_usable(bytes: Option<&[u8]>) -> bool {
+    bytes.is_some_and(|b| serde_json::from_slice::<AccentBackup>(b).is_ok())
+}
+
+/// What a change says when its undo record can't be saved: Windows is left as it was.
+pub const UNDO_NOT_SAVED: &str = "Nothing changed: Lens couldn't save the undo.";
+
+/// Records the accent values as they are now, unless a usable record already exists. Written whole
+/// (`write_atomic`); if it can't be saved, the change doesn't go ahead, so Lens never changes
+/// Windows without a way back (AGENTS §3, stability audit R3).
 #[cfg(windows)]
-fn remember_accent_once() {
+fn remember_accent_once() -> Result<(), String> {
     let path = accent_backup_path();
-    if path.exists() {
-        return;
+    if accent_record_usable(std::fs::read(&path).ok().as_deref()) {
+        return Ok(());
     }
     let values = ACCENT_VALUES.iter().map(|(k, v)| crate::snip::win::reg_get_dword(k, v)).collect();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(json) = serde_json::to_vec(&AccentBackup { values }) {
-        let _ = std::fs::write(&path, json);
-    }
+    let json = serde_json::to_vec(&AccentBackup { values }).map_err(|_| UNDO_NOT_SAVED.to_string())?;
+    crate::win_backup::write_atomic(&path, &json).map_err(|e| {
+        eprintln!("[Lens UI] accent undo record not saved ({e}); the accent change was skipped");
+        UNDO_NOT_SAVED.to_string()
+    })
 }
 
 /// "Remove all Lens changes": puts the Windows accent colour and the "accent on title bars"
@@ -353,7 +367,7 @@ pub fn set_windows_native_titlebar_accent(enabled: bool) -> Result<(), String> {
         .collect();
     let val_name: Vec<u16> = "ColorPrevalence\0".encode_utf16().collect();
     let dword: u32 = if enabled { 1 } else { 0 };
-    remember_accent_once();
+    remember_accent_once()?;
 
     unsafe {
         let mut hkey = HKEY::default();
@@ -418,7 +432,7 @@ pub fn set_windows_accent_color(hex: &str) -> Result<(), String> {
     // Windows DWM AccentColor is 0xAABBGGRR
     let abgr: u32 = 0xFF00_0000 | (b << 16) | (g << 8) | r;
     let bytes = abgr.to_le_bytes();
-    remember_accent_once();
+    remember_accent_once()?;
 
     unsafe {
         for (subkey_str, val_str) in [
@@ -468,6 +482,17 @@ pub fn set_windows_accent_color(_hex: &str) -> Result<(), String> {
 #[cfg(test)]
 mod os_tests {
     use super::*;
+
+    #[test]
+    fn a_missing_empty_or_cut_short_accent_record_is_written_again() {
+        assert!(!accent_record_usable(None));
+        assert!(!accent_record_usable(Some(b"")));
+        assert!(!accent_record_usable(Some(b"{\"values\":[1,")));
+        assert!(accent_record_usable(Some(b"{\"values\":[1,null,3]}")));
+        let src = include_str!("win_theme.rs").replace("\r\n", "\n");
+        let code = &src[..src.find("mod os_tests").unwrap()];
+        assert_eq!(code.matches("remember_accent_once()?;").count(), 2, "no accent change without its undo record");
+    }
 
     #[test]
     fn windows_10_keeps_dark_titlebars_but_not_win11_styling() {

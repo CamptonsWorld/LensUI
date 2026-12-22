@@ -13,7 +13,7 @@ import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
-import { page, REPO, setStars, SITE_COMMUNITY } from "./lib/layout.mjs";
+import { page, REPO, setStars, SITE_BUDDY, SITE_COMMUNITY } from "./lib/layout.mjs";
 import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
 import { home, download, featuresPage, supportPage, testersPage, AGENT_SECTION, MOBILE_SECTION } from "./pages.mjs";
@@ -24,6 +24,7 @@ import { feedbackPage } from "./content/feedback.mjs";
 import { forumPage, chatPage } from "./content/community.mjs";
 import { buildPage } from "./content/build.mjs";
 import { creditsPage } from "./content/credits.mjs";
+import { buddyPage } from "./content/buddy.mjs";
 import { people as contributorsFrom } from "../contrib/contributors.mjs";
 import { createRequire } from "node:module";
 const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
@@ -265,6 +266,12 @@ const FORUM_LIVE = /^https:\/\/[a-z0-9.-]+$/.test(process.env.LENS_FORUM_SERVER 
 if (SITE_COMMUNITY) {
   write("forum.html", page({ title: "Lens Forum", desc: FORUM_LIVE ? "Lens Forum, the Lens community: ask, answer, show your desk and share looks." : "A preview of Lens Forum, the Lens community inside Lens. Not open yet: the real window with sample topics.", path: "forum.html", body: forumPage({ live: FORUM_LIVE }), scripts: ["js/community.js"] }));
   write("chat.html", page({ title: "Lens Chat", desc: "Lens Chat comes with Lens: chat with characters you name, in 25 themes you can make your own.", path: "chat.html", body: chatPage(), scripts: ["js/community.js"] }));
+}
+if (SITE_BUDDY) {
+  // The Lens Buddy page runs the Lens Buddy studio itself, built from src for the site each time, so its
+  // files (js/buddystudio.js, css/buddystudio.css) are never older than the studio.
+  execFileSync("node", [join(root, "tools/buddy/site/build.mjs")], { stdio: "inherit" });
+  write("buddy.html", page({ title: "Lens Buddy", desc: "Lens Buddy: a figure for Lens that looks at you, moves, and answers when you talk to it. Make one your own, name it and talk to it, in your browser.", path: "buddy.html", body: buddyPage(), scripts: ["js/lensbuddy.js", "js/buddy.js"] }));
 }
 
 // Build: change Lens with your own AI (docs/BUILD_WITH_AI.md). Contributors from the history.

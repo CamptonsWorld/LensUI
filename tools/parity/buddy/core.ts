@@ -1,0 +1,43 @@
+// Lens Buddy on the parity harness: Lens Core, mocked, with three calls answered here. Opening a
+// window has no meaning in a browser page, so "open the Lens Buddy studio" asks the page to show its
+// studio view instead (tools/parity/buddy/entry.tsx listens). The Claude plan brain's two calls are
+// answered from the address, so each step of its setup can be pictured: there is no Claude Code
+// behind a mocked Lens. Everything else is the shared mock's.
+import { invoke as mocked } from "../mock/core";
+
+export * from "../mock/core";
+
+// The shared mock keeps the window buttons in the order its own suites picture. Lens ships them
+// Yellow, Green, Red (src-tauri/src/config.rs), and the Buddy is shown in Lens as it ships.
+void mocked("save_config_patch_cmd", { patch: { windowControls: { order: "yellow-green-red" } } });
+
+/** The page-level event that stands in for a window opening. */
+export const OPEN_EVENT = "lens-buddy-harness:open";
+
+/**
+ * Claude Code as `?plan=` asks for it: get (not on this PC, the default, which is also the truth
+ * for a browser page), npm (only an npm copy), signin (there, not signed in), ready (signed in with
+ * a Claude plan), other (signed in another way), unknown (Lens couldn't find out).
+ */
+export function planFrom(asked: string | null): { installed: boolean; npmOnly: boolean; signedIn: boolean; otherSignIn: boolean } | null {
+  const none = { installed: false, npmOnly: false, signedIn: false, otherSignIn: false };
+  switch (asked) {
+    case "npm": return { ...none, npmOnly: true };
+    case "signin": return { ...none, installed: true };
+    case "ready": return { ...none, installed: true, signedIn: true };
+    case "other": return { ...none, installed: true, otherSignIn: true };
+    case "unknown": return null;
+    default: return none;
+  }
+}
+
+export async function invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (cmd === "open_surface" && args?.label === "buddy") {
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT));
+    return null as T;
+  }
+  if (cmd === "claude_plan_status") return planFrom(new URLSearchParams(location.search).get("plan")) as T;
+  // Claude Code's sign-in is a window of its own on a PC. Here there is nothing to open.
+  if (cmd === "claude_plan_sign_in") return null as T;
+  return mocked<T>(cmd, args);
+}

@@ -15,6 +15,7 @@ pub fn reason(code: u32) -> &'static str {
     match code {
         0 => "it exited normally",
         1 => "it was ended from outside (Task Manager, taskkill, or the guardian after a freeze)",
+        0xFFFF_FFFF => "it was ended from outside (PowerShell's Stop-Process or another program)",
         0x4000_0015 => "it aborted itself (fatal error)",
         0xC000_0005 => "it crashed: access violation",
         0xC000_00FD => "it crashed: stack overflow",
@@ -164,6 +165,7 @@ mod tests {
     #[test]
     fn exit_codes_get_a_plain_reason() {
         assert_eq!(describe(1), "exit code 1, it was ended from outside (Task Manager, taskkill, or the guardian after a freeze)");
+        assert!(describe(0xFFFF_FFFF).contains("ended from outside"), "Stop-Process is not a crash");
         assert_eq!(describe(0xC000_0005), "exit code 0xC0000005, it crashed: access violation");
         assert!(describe(0xC000_00FD).contains("stack overflow"));
         assert!(describe(0xC000_0409).contains("fail-fast"));

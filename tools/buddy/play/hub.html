@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lens Buddy playground</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/play/hub.css">
+</head>
+<body>
+<header class="bar">
+  <b>Lens Buddy playground</b>
+  <span class="note">No Lens here: the phone talks to a stand-in PC, and the studio runs on mocked Lens Core. Edits rebuild and reload by themselves.</span>
+</header>
+<main>
+  <aside class="controls">
+    <section>
+      <h2>Buddy on the phone</h2>
+      <div class="seg" id="buddymode">
+        <button data-v="studio" class="on">Studio</button>
+        <button data-v="plain">As it comes</button>
+        <button data-v="none">None</button>
+      </div>
+      <p class="fine" id="buddynote">Change the Buddy in the studio on the right and the phone follows.</p>
+      <label class="paste">Or paste a shared Buddy<input id="paste" placeholder="lensbuddy:..." spellcheck="false" autocomplete="off"></label>
+    </section>
+    <section>
+      <h2>What the PC lets the phone do</h2>
+      <div class="seg" id="level">
+        <button data-v="full" class="on">Everything</button>
+        <button data-v="remote">Media and apps</button>
+      </div>
+    </section>
+    <section>
+      <h2>How fast Lens answers</h2>
+      <div class="seg" id="pace">
+        <button data-v="0.5">Slow</button>
+        <button data-v="1" class="on">Normal</button>
+        <button data-v="3">Fast</button>
+      </div>
+    </section>
+    <section>
+      <h2>Phone</h2>
+      <div class="seg" id="size">
+        <button data-v="393x852" class="on">Large</button>
+        <button data-v="360x740">Small</button>
+        <button data-v="852x393">Sideways</button>
+      </div>
+      <div class="seg" id="tab">
+        <button data-v="chat" class="on">Chat</button>
+        <button data-v="agents">Agents</button>
+        <button data-v="desk">Desk</button>
+        <button data-v="apps">Apps</button>
+      </div>
+    </section>
+    <section>
+      <h2>Ask on the phone</h2>
+      <div class="asks" id="asks">
+        <button>Tidy my windows</button>
+        <button>Move my screenshots</button>
+        <button>What's open?</button>
+        <button>Tell me something long</button>
+        <button>Make it fail</button>
+      </div>
+      <div class="row">
+        <button id="clear">Clear the chat</button>
+        <button id="reload">Reload the phone</button>
+      </div>
+      <p class="fine">"Move my screenshots" waits for an OK: answer it in the phone's Agents tab.</p>
+    </section>
+  </aside>
+  <section class="phonecol">
+    <div class="phone" id="phone"><iframe id="phoneframe" title="Lens Mobile, on a stand-in PC"></iframe></div>
+    <a class="fine" href="/phone.html" target="_blank" id="alone">Open the phone page on its own</a>
+  </section>
+  <section class="studiocol">
+    <iframe id="studioframe" title="Lens Buddy studio"></iframe>
+  </section>
+</main>
+<script src="/play/hub.js"></script>
+</body>
+</html>

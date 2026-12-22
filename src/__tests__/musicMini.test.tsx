@@ -56,6 +56,14 @@ describe("mini player visualizer cost", () => {
     expect(src).toContain("reducedMotion()");
     expect(src).toContain('attributeFilter: ["data-motion"]');
   });
+  // The Dock's auto-hide only slides it off with CSS: the page still counts as visible, so the
+  // level poll (about 8 calls a second) went on for the whole song (frontend audit F7).
+  test("stops asking for the level while its Dock is auto-hidden", () => {
+    expect(src).toContain("if (!bars || offscreen || !prefs.visualizer");
+    expect(src).toContain("motion.visualizer, offscreen]);");
+    const dock = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../surfaces/DockSurface.tsx"), "utf8") as string;
+    expect(dock).toContain('<MiniPlayer variant="dock" offscreen={!dockVisible}');
+  });
 });
 
 // 2026-12-08 (ORION): Hide used to last only until the next song, with no way back meanwhile. Now it

@@ -60,7 +60,8 @@ lens_studio_propose; they wait on a card and only the user's Apply changes the d
 /// Added to [`INSTRUCTIONS`] only while Pets are offered (`crate::pets::available`).
 const PET_INSTRUCTIONS: &str = " Desktop pets: design one with lens_pet_create (read the lens://pet/spec resource \
 first); it arrives as a preview the user keeps or discards. Talk to the user through their pet with lens_pet_say and \
-read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open).";
+read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open). Show the user what you are doing with lens_pet_status \
+(waiting when you need them, done, error; it lapses after 30 seconds); lens_pet_capabilities lists what a pet understands.";
 
 /// What an AI app reads first about this server.
 fn instructions() -> String {

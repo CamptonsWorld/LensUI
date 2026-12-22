@@ -80,7 +80,7 @@ pub fn save(list: &[Played]) {
         let _ = std::fs::create_dir_all(d);
     }
     if let Ok(s) = serde_json::to_string(list) {
-        let _ = std::fs::write(p, s);
+        let _ = crate::win_backup::write_atomic(&p, s.as_bytes());
     }
 }
 

@@ -87,6 +87,51 @@ pub enum Cmd {
     Agents,
     /// Closes, minimises or maximises one open window (the phone's window lists).
     Window { id: String, action: &'static str },
+    /// Changes the PC's look from the phone's settings: a theme pack, light or dark, the accent
+    /// colour, or undoing one of those (`v` is then the undo id Lens gave for it).
+    Look { k: &'static str, v: String },
+    /// Lens Music from the phone's Media tab.
+    Music(MusicAsk),
+    /// Claude mode: the Claude app on this PC, from the phone (claude.rs).
+    Claude(ClaudeAsk),
+}
+
+/// What Claude mode may ask. Ids are the ones Lens gave in its last look at the Claude app
+/// (claude.rs `id_for`); Lens looks again and presses only an element that still has that id.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClaudeAsk {
+    /// Whether Claude is open and in front, and, with `true`, keep sending what it shows.
+    Watch(bool),
+    /// Opens Claude, or brings it to the front.
+    Open,
+    /// Opens a chat or project, or picks Claude or Code (a sidebar link, the switch, a tab).
+    Go(String),
+    /// A new chat.
+    New,
+    /// Claude's own Stop.
+    Stop,
+    /// One of the answers Claude is waiting for (Allow, Deny, a question card's choice).
+    Press(String),
+    /// Types a message into Claude's box and sends it. `reply`: the side panel's reply box.
+    Send { s: String, reply: bool },
+}
+
+/// What the phone's Media tab may ask of Lens Music, beyond the transport keys in `Cmd::Media`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MusicAsk {
+    /// Which app to show and control (one of the ids Lens listed).
+    Source(String),
+    /// Sleep timer: pause after `min` minutes (0 clears it), or at the end of this song.
+    Sleep { min: u32, end: bool },
+    Shuffle(bool),
+    /// 0 off, 1 this song, 2 the list.
+    Repeat(u8),
+    /// The words of the song that is playing.
+    Lyrics,
+    /// Played before (Lens Music's history).
+    Played,
+    /// Opens Lens Music on the PC.
+    Open,
 }
 
 impl Cmd {
@@ -99,6 +144,10 @@ impl Cmd {
             Cmd::Frame { .. } | Cmd::Point { .. } | Cmd::Ask { .. } | Cmd::Stop(_) | Cmd::Decide { .. } | Cmd::Agents => true,
             // Closing someone's window is acting as them at the PC, not a remote.
             Cmd::Window { .. } => true,
+            // The PC's look is the person's own setting, not a remote's.
+            Cmd::Look { .. } => true,
+            // Reading and pressing Claude is acting as the person; opening it is a remote's job.
+            Cmd::Claude(a) => !matches!(a, ClaudeAsk::Watch(false) | ClaudeAsk::Open),
             Cmd::Key { key, mods } => !(is_slide_key(*key) && *mods == Mods::default()),
             _ => false,
         }
@@ -281,6 +330,55 @@ pub fn parse(msg: &[u8]) -> Option<Cmd> {
             token: v.get("token").and_then(token_id),
         },
         "agents" => Cmd::Agents,
+        "look" => {
+            let val = v.get("v")?.as_str()?;
+            let (k, ok) = match v.get("k")?.as_str()? {
+                "pack" => ("pack", !val.is_empty() && val.len() <= 48 && val.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')),
+                "accent" => ("accent", is_hex(val)),
+                "mode" => ("mode", val == "light" || val == "dark"),
+                "undo" => ("undo", !val.is_empty() && val.len() <= 60 && val.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')),
+                _ => return None,
+            };
+            if !ok {
+                return None;
+            }
+            Cmd::Look { k, v: val.to_string() }
+        }
+        "music" => Cmd::Music(match v.get("a")?.as_str()? {
+            "source" => {
+                let id = v.get("id")?.as_str()?;
+                if id.is_empty() || id.len() > 200 || id.chars().any(|c| c.is_control()) {
+                    return None;
+                }
+                MusicAsk::Source(id.to_string())
+            }
+            "sleep" => MusicAsk::Sleep {
+                min: v.get("min").and_then(|x| x.as_f64()).filter(|x| x.is_finite() && (0.0..=720.0).contains(x)).unwrap_or(0.0) as u32,
+                end: v.get("end").and_then(|x| x.as_bool()).unwrap_or(false),
+            },
+            "shuffle" => MusicAsk::Shuffle(v.get("on")?.as_bool()?),
+            "repeat" => MusicAsk::Repeat(v.get("v")?.as_u64().filter(|x| *x <= 2)? as u8),
+            "lyrics" => MusicAsk::Lyrics,
+            "played" => MusicAsk::Played,
+            "open" => MusicAsk::Open,
+            _ => return None,
+        }),
+        "claude" => Cmd::Claude(match v.get("a")?.as_str()? {
+            "watch" => ClaudeAsk::Watch(v.get("on")?.as_bool()?),
+            "open" => ClaudeAsk::Open,
+            "go" => ClaudeAsk::Go(claude_id(v.get("id")?)?),
+            "new" => ClaudeAsk::New,
+            "stop" => ClaudeAsk::Stop,
+            "press" => ClaudeAsk::Press(claude_id(v.get("id")?)?),
+            "send" => {
+                let s = clean(v.get("s")?.as_str()?, 3000);
+                if s.trim().is_empty() {
+                    return None;
+                }
+                ClaudeAsk::Send { s, reply: v.get("reply").and_then(|r| r.as_bool()).unwrap_or(false) }
+            }
+            _ => return None,
+        }),
         "win" => Cmd::Window {
             id: short_id(v.get("id")?)?,
             action: match v.get("a")?.as_str()? {
@@ -292,6 +390,11 @@ pub fn parse(msg: &[u8]) -> Option<Cmd> {
         },
         _ => return None,
     })
+}
+
+/// A colour as #rrggbb.
+pub fn is_hex(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Keeps line breaks (a chat message can have them) but no other control characters.
@@ -306,6 +409,12 @@ fn token_id(v: &Value) -> Option<String> {
         return None;
     }
     Some(s.to_string())
+}
+
+/// An element id from claude.rs: twelve hex digits.
+fn claude_id(v: &Value) -> Option<String> {
+    let s = v.as_str()?;
+    (s.len() == 12 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_string())
 }
 
 fn short_id(v: &Value) -> Option<String> {
@@ -336,6 +445,20 @@ mod tests {
         assert_eq!(p(r#"{"t":"stop"}"#), Some(Cmd::Stop(None)));
         assert_eq!(p(r#"{"t":"stop","id":"ai-123-4"}"#), Some(Cmd::Stop(Some("ai-123-4".into()))));
         assert_eq!(p(r#"{"t":"stop","id":"ai 1"}"#), None);
+        assert_eq!(p(r#"{"t":"look","k":"pack","v":"nord-frost"}"#), Some(Cmd::Look { k: "pack", v: "nord-frost".into() }));
+        assert_eq!(p(r#"{"t":"look","k":"pack","v":"../x"}"#), None);
+        assert_eq!(p(r##"{"t":"look","k":"accent","v":"#A78BFA"}"##), Some(Cmd::Look { k: "accent", v: "#A78BFA".into() }));
+        assert_eq!(p(r#"{"t":"look","k":"accent","v":"red"}"#), None);
+        assert_eq!(p(r#"{"t":"look","k":"mode","v":"light"}"#), Some(Cmd::Look { k: "mode", v: "light".into() }));
+        assert_eq!(p(r#"{"t":"look","k":"mode","v":"sepia"}"#), None);
+        assert_eq!(p(r#"{"t":"look","k":"css","v":"x"}"#), None);
+        assert!(p(r#"{"t":"look","k":"mode","v":"dark"}"#).unwrap().needs_full());
+        assert_eq!(p(r#"{"t":"music","a":"sleep","min":30}"#), Some(Cmd::Music(MusicAsk::Sleep { min: 30, end: false })));
+        assert_eq!(p(r#"{"t":"music","a":"sleep","end":true}"#), Some(Cmd::Music(MusicAsk::Sleep { min: 0, end: true })));
+        assert_eq!(p(r#"{"t":"music","a":"repeat","v":3}"#), None);
+        assert_eq!(p(r#"{"t":"music","a":"source","id":"Spotify.exe"}"#), Some(Cmd::Music(MusicAsk::Source("Spotify.exe".into()))));
+        assert_eq!(p(r#"{"t":"music","a":"delete"}"#), None);
+        assert!(!p(r#"{"t":"music","a":"lyrics"}"#).unwrap().needs_full());
         assert_eq!(p(r#"{"t":"win","id":"w123","a":"close"}"#), Some(Cmd::Window { id: "w123".into(), action: "close" }));
         assert_eq!(p(r#"{"t":"win","id":"w123","a":"minimize"}"#), Some(Cmd::Window { id: "w123".into(), action: "minimize" }));
         assert_eq!(p(r#"{"t":"win","id":"w123","a":"kill"}"#), None);
@@ -347,6 +470,27 @@ mod tests {
         // All of it acts as the person at the PC, so Remote-only phones can't.
         for c in [Cmd::Frame { w: 960 }, Cmd::Point { x: 0.0, y: 0.0 }, Cmd::Agents, Cmd::Stop(None)] {
             assert!(c.needs_full());
+        }
+    }
+
+    #[test]
+    fn claude_mode() {
+        let c = |a: ClaudeAsk| Some(Cmd::Claude(a));
+        assert_eq!(p(r#"{"t":"claude","a":"watch","on":true}"#), c(ClaudeAsk::Watch(true)));
+        assert_eq!(p(r#"{"t":"claude","a":"go","id":"0a1b2c3d4e5f"}"#), c(ClaudeAsk::Go("0a1b2c3d4e5f".into())));
+        assert_eq!(p(r#"{"t":"claude","a":"press","id":"0a1b2c3d4e5f"}"#), c(ClaudeAsk::Press("0a1b2c3d4e5f".into())));
+        assert_eq!(p(r#"{"t":"claude","a":"send","s":"Run the tests\nthen push","reply":true}"#), c(ClaudeAsk::Send { s: "Run the tests\nthen push".into(), reply: true }));
+        assert_eq!(p(r#"{"t":"claude","a":"stop"}"#), c(ClaudeAsk::Stop));
+        // Ids are Lens's own twelve hex digits; nothing else gets pressed.
+        assert_eq!(p(r#"{"t":"claude","a":"press","id":"Allow"}"#), None);
+        assert_eq!(p(r#"{"t":"claude","a":"go","id":"0a1b2c3d4e5f0"}"#), None);
+        assert_eq!(p(r#"{"t":"claude","a":"send","s":"  "}"#), None);
+        assert_eq!(p(r#"{"t":"claude","a":"delete"}"#), None);
+        // Seeing and pressing Claude needs Everything; asking whether it's open, or opening it, doesn't.
+        assert!(!p(r#"{"t":"claude","a":"open"}"#).unwrap().needs_full());
+        assert!(!p(r#"{"t":"claude","a":"watch","on":false}"#).unwrap().needs_full());
+        for a in [r#"{"t":"claude","a":"watch","on":true}"#, r#"{"t":"claude","a":"stop"}"#, r#"{"t":"claude","a":"new"}"#, r#"{"t":"claude","a":"send","s":"hi"}"#] {
+            assert!(p(a).unwrap().needs_full(), "{a}");
         }
     }
 

@@ -275,3 +275,15 @@ describe("settings and tokens", () => {
     expect(formatTokens(24000)).toBe("24k tok");
   });
 });
+
+describe("/transcribe", () => {
+  test("passes its .srt choice as `options`, the name the Rust command reads (continuity audit C9)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(join(import.meta.dir, "..", "command", "CommandSurface.tsx"), "utf8");
+    const call = src.slice(src.indexOf('invoke("transcribe_file"'));
+    const args = call.slice(0, call.indexOf(");"));
+    expect(args).toContain("options: { srt: true");
+    expect(args).not.toContain("opts:");
+  });
+});

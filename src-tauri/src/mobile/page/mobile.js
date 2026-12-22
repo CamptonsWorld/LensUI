@@ -26,19 +26,29 @@
   var ready = false;
   var level = "full";
   var retry = 0;
-  var prefs = { speed: 5, natural: false, haptics: true, toured: false };
+  // This phone's own settings (the gear). Kept on the phone; the PC never sees them.
+  var DEFAULTS = { speed: 5, scroll: 5, natural: false, tapclick: true, haptics: true, toured: false, mode: "simple", look: "pc", accent: "", start: "desk", quality: "auto", text: "normal", calm: false, tabnames: true, clauto: true };
+  var prefs = Object.assign({}, DEFAULTS);
 
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: works until closed */ } }
   prefs = Object.assign(prefs, load(PREFS, {}));
 
-  function toast(msg) {
+  // A short line at the bottom. With `undo` (a change this phone made on the PC) it stays longer
+  // and offers to put it back.
+  function toast(msg, undo) {
     var t = $("toast");
-    t.textContent = msg;
+    $("toasttext").textContent = msg;
+    $("toastundo").hidden = !undo;
+    toast.undo = undo || "";
+    t.classList.toggle("act", !!undo);
     t.classList.add("on");
     clearTimeout(toast.h);
-    toast.h = setTimeout(function () { t.classList.remove("on"); }, 2200);
+    toast.h = setTimeout(function () { t.classList.remove("on"); }, undo ? 6000 : 2200);
   }
+  $("toastundo").addEventListener("click", function () {
+    if (toast.undo && act({ t: "look", k: "undo", v: toast.undo })) { toast.undo = ""; $("toast").classList.remove("on"); buzz(8); }
+  });
 
   function buzz(ms) {
     if (prefs.haptics && navigator.vibrate) { try { navigator.vibrate(ms || 8); } catch (e) { /* not on iOS */ } }
@@ -186,7 +196,9 @@
         setConn("ok", "Connected");
         setLocks();
         if (m.apps) renderApps(m.apps);
+        setBuddy(m.buddy);
         if (!prefs.toured) showTour();
+        send({ t: "claude", a: "watch", on: document.body.dataset.tab === "claude" && level === "full" });
         onTab();
         break;
       case "now": renderNow(m); break;
@@ -194,7 +206,11 @@
       case "apps": renderApps(m.apps || []); break;
       case "windows": renderWindows(m.list || []); break;
       case "game": onGame(m); break;
-      case "note": toast(m.text); break;
+      case "note": toast(m.text, m.undo); break;
+      case "look": onLook(m); break;
+      case "music": onMusic(m); break;
+      case "lyrics": onLyrics(m); break;
+      case "played": onPlayed(m); break;
       case "level":
         level = m.level;
         setLocks();
@@ -204,6 +220,8 @@
       case "reply": onReply(m); break;
       case "ai": onAi(m); break;
       case "agents": renderAgents(m); break;
+      case "claude": onClaude(m); break;
+      case "claudeview": onClaudeView(m); break;
       case "bye":
         ready = false;
         setConn("", m.text || "Disconnected");
@@ -231,9 +249,10 @@
   }
 
   function setLocks() {
-    ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked"].forEach(function (id) { $(id).hidden = level === "full"; });
+    ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked", "cllocked"].forEach(function (id) { $(id).hidden = level === "full"; });
     // Closing windows acts as you at the PC, so only Everything phones get the X.
     document.body.classList.toggle("remoteonly", level !== "full");
+    drawPc();
   }
 
   // ------------------------------------------------------------------ tabs
@@ -244,6 +263,12 @@
   var lastRemote = "pad";
   function setTab(t) {
     if (t === "remote") t = lastRemote;
+    var was = document.body.dataset.tab;
+    if (was === "claude" && t !== "claude" && ready) send({ t: "claude", a: "watch", on: false });
+    if (t === "claude" && was !== "claude") {
+      claude.back = was || "desk";
+      if (ready) send({ t: "claude", a: "watch", on: level === "full" });
+    }
     if (REMOTE[t]) lastRemote = t;
     document.body.dataset.tab = t;
     document.body.classList.toggle("remote", !!REMOTE[t]);
@@ -260,6 +285,8 @@
   function onTab() {
     if (document.body.dataset.tab === "desk") { askFrame(); if (ready) send({ t: "list" }); }
     if (document.body.dataset.tab === "chat") scrollChat();
+    if (buddyView) buddyView.setPaused(document.body.dataset.tab !== "chat");
+    if (document.body.dataset.tab === "claude") drawClaude();
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button");
@@ -269,6 +296,230 @@
     var b = e.target.closest("button");
     if (b) { setTab(b.dataset.tab); buzz(4); }
   });
+
+  // ------------------------------------------------------------------ Claude mode
+  // When Claude (Claude for Windows) is in front on the PC, the phone can turn into Claude: chats
+  // and projects, the open chat with Claude's replies as they come, Stop, and the answers Claude
+  // waits for. Lens reads only what the Claude app shows on screen (claude.rs) and presses the
+  // app's own buttons; nothing here is made up or stored.
+
+  var claude = { open: false, front: false, v: null, sub: "list", dismissed: false, back: "desk", asks: 0, seenMsgs: 0 };
+  function onClaude(m) {
+    var wasFront = claude.front;
+    claude.open = !!m.open;
+    claude.front = !!m.front;
+    if (!claude.front) claude.dismissed = false;
+    drawClaudeCard();
+    var t = document.body.dataset.tab;
+    if (claude.front && !wasFront && prefs.clauto && !claude.dismissed && level === "full" && t !== "claude" && t !== "keys" && t !== "pad" && t !== "play") {
+      setTab("claude");
+      buzz(10);
+    }
+    if (t === "claude") drawClaude();
+  }
+  function drawClaudeCard() {
+    $("clcard").hidden = !(claude.front && !claude.dismissed);
+    $("clappstate").textContent = claude.front ? "In front on your PC" : claude.open ? "Open on your PC" : "Open Claude on your PC";
+  }
+  function onClaudeView(v) {
+    var before = claude.v;
+    claude.v = v;
+    var asks = askCount(v);
+    if (asks > claude.asks && document.body.dataset.tab === "claude") { buzz(20); if (claude.sub !== "needs") toast("Claude is waiting for you"); }
+    claude.asks = asks;
+    if (document.body.dataset.tab !== "claude") return;
+    // Opening a chat from the list moves to it once the app shows it.
+    if (claude.goChat && before && v.title !== before.title) { claude.goChat = false; setClaudeSub("chat"); }
+    drawClaude();
+  }
+  // One per question: Allow and Deny on the same prompt are one thing to answer.
+  function askCount(v) {
+    var qs = {};
+    (v.asks || []).forEach(function (a) { qs[a.q] = 1; });
+    return Object.keys(qs).length;
+  }
+  function setClaudeSub(s) {
+    claude.sub = s;
+    var bs = $("clseg").querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].dataset.cl === s);
+    drawClaude();
+    if (s === "chat") setTimeout(function () { var b = $("clmsgs"); b.scrollTop = b.scrollHeight; }, 0);
+  }
+  function claudeRow(name, sub, onTap) {
+    var w = el("div", "win");
+    var b = el("button", "winmain");
+    var d = el("div");
+    d.appendChild(el("b", "", name));
+    if (sub) d.appendChild(el("small", "", sub));
+    b.appendChild(d);
+    b.addEventListener("click", onTap);
+    w.appendChild(b);
+    return w;
+  }
+  function drawClaude() {
+    var v = claude.v || {};
+    $("clclosed").hidden = claude.open || level !== "full";
+    $("clstate").textContent = !claude.open ? "Not open on your PC" : claude.front ? (v.mode ? v.mode + " \u00b7 in front on your PC" : "In front on your PC") : (v.mode ? v.mode + " \u00b7 open on your PC" : "Open on your PC");
+    $("clstate").classList.toggle("live", claude.front);
+    var asks = v.asks || [];
+    $("clcount").hidden = !asks.length;
+    $("clcount").textContent = askCount(v);
+    ["list", "chat", "needs"].forEach(function (s) { $("cl-" + s).hidden = claude.sub !== s; });
+
+    // Chats: the Claude/Code switch, New chat, projects, recents.
+    var modes = $("clmodes");
+    modes.textContent = "";
+    modes.hidden = !(v.modes || []).length;
+    (v.modes || []).forEach(function (m) {
+      var b = el("button", m.on ? "on" : "", m.name);
+      b.setAttribute("aria-pressed", m.on ? "true" : "false");
+      b.addEventListener("click", function () { act({ t: "claude", a: "go", id: m.id }); buzz(6); });
+      modes.appendChild(b);
+    });
+    $("clnew").hidden = !v.newId;
+    var pj = $("clprojects");
+    pj.textContent = "";
+    $("clprojlabel").hidden = !(v.projects || []).length;
+    (v.projects || []).forEach(function (p) {
+      var b = el("button", "clchip" + (/running|working/i.test(p.state) ? " run" : /unread|waiting|needs/i.test(p.state) ? " new" : ""));
+      b.appendChild(el("i"));
+      b.appendChild(el("span", "", p.name));
+      if (p.state) b.appendChild(el("small", "", p.state));
+      b.addEventListener("click", function () { act({ t: "claude", a: "go", id: p.id }); claude.goChat = true; buzz(6); });
+      pj.appendChild(b);
+    });
+    var cl = $("clchats");
+    cl.textContent = "";
+    var chats = (v.chats || []).slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+    if (!chats.length) cl.appendChild(el("p", "empty", claude.open ? "Your chats show here when Claude's side bar is open on your PC." : "Nothing yet."));
+    chats.forEach(function (c) {
+      cl.appendChild(claudeRow(c.name, c.name === v.title ? "Open now" : c.state || (c.pinned ? "Pinned" : ""), function () {
+        act({ t: "claude", a: "go", id: c.id });
+        claude.goChat = true;
+        buzz(6);
+      }));
+    });
+    $("clusage").textContent = [v.model ? "Model: " + v.model : "", v.usage ? "Use: " + v.usage : "", v.note || ""].filter(Boolean).join(" \u00b7 ");
+
+    // The open chat.
+    $("cltitle").textContent = v.title || "Claude";
+    var tabs = $("cltabs");
+    tabs.textContent = "";
+    var thread = (v.thread || []).length > 0;
+    if (thread) {
+      ["Chat", "Thread"].forEach(function (n) {
+        var on = (claude.pane || "Chat") === n;
+        var b = el("button", on ? "on" : "", n);
+        b.addEventListener("click", function () { claude.pane = n; drawClaude(); });
+        tabs.appendChild(b);
+      });
+    } else claude.pane = "Chat";
+    var list = claude.pane === "Thread" ? v.thread || [] : v.msgs || [];
+    var box = $("clmsgs");
+    var nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.textContent = "";
+    if (!list.length) {
+      var hi = el("div", "hello");
+      hi.appendChild(el("i", "clmark big"));
+      hi.lastChild.innerHTML = '<svg><use href="#i-claude"/></svg>';
+      hi.appendChild(el("p", "", claude.open ? "Open a chat in Chats, or start one here." : "Claude isn't open on your PC."));
+      box.appendChild(hi);
+    }
+    list.forEach(function (m) {
+      var row = el("div", "msg" + (m.me ? " me" : " cl"));
+      row.appendChild(el("p", "", m.text));
+      box.appendChild(row);
+    });
+    if (nearEnd || list.length !== claude.seenMsgs) box.scrollTop = box.scrollHeight;
+    claude.seenMsgs = list.length;
+    var busy = !!v.stop;
+    $("clbusy").hidden = !busy;
+    $("clstop").hidden = !busy;
+    $("clsend").hidden = busy && !$("clin").value.trim();
+    $("clin").placeholder = claude.pane === "Thread" ? "Reply in this thread" : "Message Claude on your PC";
+    $("clquick").hidden = !list.some(function (m) { return !m.me; });
+
+    // What Claude waits for: its own buttons, grouped by the question they answer.
+    var ab = $("clasks");
+    ab.textContent = "";
+    if (!asks.length) ab.appendChild(el("p", "empty", "Claude isn't waiting for you."));
+    var groups = [];
+    asks.forEach(function (a) {
+      var g = groups.filter(function (x) { return x.q === a.q; })[0];
+      if (!g) { g = { q: a.q, list: [] }; groups.push(g); }
+      g.list.push(a);
+    });
+    groups.forEach(function (g) {
+      var c = el("div", "card clask");
+      var who = el("div", "who");
+      who.appendChild(el("b", "", "Claude is waiting"));
+      who.appendChild(el("small", "", v.title || ""));
+      c.appendChild(who);
+      if (g.q) c.appendChild(el("p", "", g.q));
+      var row = el("div", "clanswers");
+      g.list.forEach(function (a) {
+        var b = el("button", /^(deny|don't|do not|decline|reject)/i.test(a.label) ? "ghost" : "primary", a.label);
+        b.addEventListener("click", function () {
+          c.classList.add("gone");
+          act({ t: "claude", a: "press", id: a.id });
+          buzz(12);
+        });
+        row.appendChild(b);
+      });
+      c.appendChild(row);
+      ab.appendChild(c);
+    });
+  }
+  $("clseg").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b) { setClaudeSub(b.dataset.cl); buzz(4); }
+  });
+  $("clback").addEventListener("click", function () { claude.dismissed = true; setTab(claude.back && claude.back !== "claude" ? claude.back : "desk"); buzz(4); });
+  $("clshow").addEventListener("click", function () { if (act({ t: "claude", a: "open" })) { toast("Showing Claude on your PC"); buzz(8); } });
+  $("clopen").addEventListener("click", function () { if (act({ t: "claude", a: "open" })) { toast("Opening Claude"); buzz(8); } });
+  $("clnew").addEventListener("click", function () { act({ t: "claude", a: "new" }); buzz(8); setClaudeSub("chat"); });
+  $("clgo").addEventListener("click", function () { setTab("claude"); buzz(8); });
+  $("clnotnow").addEventListener("click", function () { claude.dismissed = true; drawClaudeCard(); buzz(4); });
+  $("clapp").addEventListener("click", function () {
+    if (level === "full") setTab("claude");
+    else if (act({ t: "claude", a: "open" })) toast("Opening Claude");
+    buzz(8);
+  });
+  $("clstop").addEventListener("click", function () { act({ t: "claude", a: "stop" }); buzz(12); });
+  $("clcopy").addEventListener("click", function () {
+    var list = (claude.pane === "Thread" ? (claude.v || {}).thread : (claude.v || {}).msgs) || [];
+    var last = list.filter(function (m) { return !m.me; }).pop();
+    if (!last) return;
+    var done = function () { toast("Copied"); buzz(6); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(last.text).then(done, function () { toast("This browser didn't allow copying"); });
+    else toast("This browser didn't allow copying");
+  });
+  $("clread").addEventListener("click", function () {
+    var list = (claude.pane === "Thread" ? (claude.v || {}).thread : (claude.v || {}).msgs) || [];
+    var last = list.filter(function (m) { return !m.me; }).pop();
+    if (!last || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(last.text));
+    buzz(6);
+  });
+  (function () {
+    var box = $("clin");
+    box.addEventListener("input", function () {
+      box.style.height = "auto";
+      box.style.height = Math.min(box.scrollHeight, 120) + "px";
+      if (claude.v && claude.v.stop) $("clsend").hidden = !box.value.trim();
+    });
+    $("clcompose").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var s = box.value.trim();
+      if (!s) return;
+      if (act({ t: "claude", a: "send", s: s.slice(0, 3000), reply: claude.pane === "Thread" })) {
+        box.value = "";
+        box.style.height = "auto";
+        buzz(8);
+      }
+    });
+  })();
 
   // ------------------------------------------------------------------ trackpad
 
@@ -347,7 +598,8 @@
     } else if (n === 2) {
       // Two fingers: each finger reports half the scroll.
       var k = prefs.natural ? 1 : -1;
-      pend.sx += dx * 0.5 * -k * 1.2; pend.sy += dy * 0.5 * k * 1.2;
+      var sp = 0.24 * prefs.scroll;
+      pend.sx += dx * 0.5 * -k * sp; pend.sy += dy * 0.5 * k * sp;
     } else if (n >= 3 && gesture && !gesture.fired) {
       gesture.sx = (gesture.sx || 0) + dx / n;
       gesture.sy = (gesture.sy || 0) + dy / n;
@@ -376,6 +628,7 @@
     var quick = now - g.start < 240 && g.moved < 14;
     if (!quick) return;
     if (g.n === 1) {
+      if (!prefs.tapclick) return;
       act({ t: "click", b: "left" });
       lastTap = now;
       ripple(g.x, g.y);
@@ -518,9 +771,94 @@
     playing = !!n.playing;
     $("ppicon").setAttribute("href", playing ? "#i-pp" : "#i-tri");
     nowDur = n.durationMs || 0; nowPos = n.positionMs || 0; nowAt = Date.now();
+    var song = (n.title || "") + "\u001f" + (n.artist || "");
+    if (song !== renderNow.song) { renderNow.song = song; if (mopen === "lyrics") { lyr.lines = []; act({ t: "music", a: "lyrics" }); } }
     if (typeof n.volume === "number") { $("vol").value = n.volume; fill($("vol")); }
     tick();
   }
+  // ---- Lens Music: which app, shuffle, repeat, lyrics, the sleep timer, Played before.
+  var music = { on: false, sources: [], repeat: "none", shuffle: false, sleepAt: 0, sleepEnd: false };
+  var lyr = { key: "", lines: [], synced: false, at: -1 }, mopen = "";
+  var REPEAT = { none: "Repeat", track: "This song", list: "The list" }, REPEATV = { none: 0, track: 1, list: 2 };
+  function musicPanel(which) {
+    mopen = mopen === which ? "" : which;
+    $("msleeppanel").hidden = mopen !== "sleep";
+    $("mlyricspanel").hidden = mopen !== "lyrics";
+    $("mplayedpanel").hidden = mopen !== "played";
+    $("mlyrics").setAttribute("aria-pressed", mopen === "lyrics" ? "true" : "false");
+    $("mplayed").setAttribute("aria-pressed", mopen === "played" ? "true" : "false");
+    document.body.classList.toggle("musicopen", !!mopen);
+    if (mopen === "lyrics") { lyr.key = ""; $("lyrnote").textContent = "Looking for the words"; $("lyrlines").textContent = ""; act({ t: "music", a: "lyrics" }); }
+    if (mopen === "played") act({ t: "music", a: "played" });
+  }
+  function onMusic(m) {
+    music = m;
+    var src = $("msources"), list = (m.sources || []);
+    // Only worth a row when more than one app is playing.
+    src.hidden = list.length < 2;
+    src.textContent = "";
+    list.forEach(function (x) {
+      var b = el("button", x.active ? "on" : "", x.label || "An app");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", x.active ? "true" : "false");
+      b.addEventListener("click", function () { act({ t: "music", a: "source", id: x.id }); buzz(6); });
+      src.appendChild(b);
+    });
+    $("mshuffle").hidden = !m.canShuffle;
+    $("mshuffle").setAttribute("aria-pressed", m.shuffle ? "true" : "false");
+    $("mrepeat").hidden = !m.canRepeat;
+    $("mrepeat").setAttribute("aria-pressed", m.repeat && m.repeat !== "none" ? "true" : "false");
+    $("mrepeatlabel").textContent = REPEAT[m.repeat] || "Repeat";
+    var sleeping = !!m.sleepAt || !!m.sleepEnd;
+    $("msleep").setAttribute("aria-pressed", sleeping ? "true" : "false");
+    $("msleeplabel").textContent = m.sleepEnd ? "This song" : m.sleepAt ? Math.max(1, Math.round((m.sleepAt - Date.now()) / 60000)) + " min" : "Sleep";
+    $("mplayed").hidden = !m.history;
+  }
+  function onLyrics(m) {
+    lyr = { key: m.key || "", lines: m.lines || [], synced: !!m.synced, at: -1 };
+    var box = $("lyrlines");
+    box.textContent = "";
+    box.classList.toggle("plain", !lyr.synced);
+    lyr.lines.forEach(function (l) { box.appendChild(el("p", "", l[1] || "\u00b7")); });
+    $("lyrnote").textContent = m.instrumental ? "This one has no words." : lyr.lines.length ? (m.from === "lrclib" ? "Lyrics from LRCLIB" : "") : (m.note || "No lyrics found for this song.");
+    lyricTick();
+  }
+  // Follows the song: the line being sung is lit and kept in view.
+  function lyricTick() {
+    if (mopen !== "lyrics" || !lyr.synced || !lyr.lines.length) return;
+    var pos = Math.min(nowDur || Infinity, nowPos + (playing ? Date.now() - nowAt : 0)), at = -1;
+    for (var i = 0; i < lyr.lines.length; i++) { if (lyr.lines[i][0] <= pos) at = i; else break; }
+    if (at === lyr.at) return;
+    var ps = $("lyrlines").children;
+    if (ps[lyr.at]) ps[lyr.at].classList.remove("on");
+    lyr.at = at;
+    if (ps[at]) { ps[at].classList.add("on"); ps[at].scrollIntoView({ block: "center", behavior: prefs.calm ? "auto" : "smooth" }); }
+  }
+  function onPlayed(m) {
+    var box = $("playedlist");
+    box.textContent = "";
+    if (!m.list || !m.list.length) { box.appendChild(el("p", "empty", "Nothing played yet.")); return; }
+    m.list.forEach(function (x) {
+      var line = el("div", "line");
+      line.appendChild(el("b", "", x.title || "A song"));
+      line.appendChild(el("span", "", x.artist || x.app || ""));
+      line.appendChild(el("small", "", ago(x.at)));
+      box.appendChild(line);
+    });
+  }
+  $("mshuffle").addEventListener("click", function () { act({ t: "music", a: "shuffle", on: !music.shuffle }); buzz(6); });
+  $("mrepeat").addEventListener("click", function () { act({ t: "music", a: "repeat", v: ((REPEATV[music.repeat] || 0) + 1) % 3 }); buzz(6); });
+  $("mlyrics").addEventListener("click", function () { musicPanel("lyrics"); buzz(4); });
+  $("mplayed").addEventListener("click", function () { musicPanel("played"); buzz(4); });
+  $("msleep").addEventListener("click", function () { musicPanel("sleep"); buzz(4); });
+  $("mopen").addEventListener("click", function () { if (act({ t: "music", a: "open" })) { toast("Showing on your PC"); buzz(8); } });
+  $("msleeppick").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var end = b.dataset.end === "1", min = +(b.dataset.min || 0);
+    if (act({ t: "music", a: "sleep", min: min, end: end })) { toast(end ? "Pauses after this song" : min ? "Pauses in " + b.textContent : "Sleep timer off"); musicPanel("sleep"); buzz(8); }
+  });
+
   function setArt(url) {
     var img = $("art"), glow = $("artglow");
     if (url) { img.src = url; glow.src = url; img.parentNode.classList.add("has"); }
@@ -532,7 +870,7 @@
     $("dur").textContent = fmt(nowDur);
     if (!seeking) { $("seekbar").value = nowDur ? Math.round(1000 * pos / nowDur) : 0; fill($("seekbar")); }
   }
-  setInterval(tick, 500);
+  setInterval(function () { tick(); lyricTick(); }, 500);
   $("seekbar").addEventListener("input", function () { seeking = true; fill(this); });
   $("seekbar").addEventListener("change", function () { seeking = false; act({ t: "media", a: "seek", v: Math.round(nowDur * this.value / 1000) }); });
   $("vol").addEventListener("input", function () { fill(this); });
@@ -627,7 +965,9 @@
     if (frameAsked && Date.now() - frameAsked < 4000) return;
     frameAsked = Date.now();
     var px = Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1) * view.k;
-    send({ t: "frame", w: Math.round(Math.min(landscape() ? 1600 : 1280, Math.max(640, px))) });
+    // Desk picture (the gear): Faster sends smaller pictures, Sharper the largest the PC gives.
+    var q = prefs.quality === "fast" ? 0.6 : prefs.quality === "sharp" ? 1.5 : 1;
+    send({ t: "frame", w: Math.round(Math.min(prefs.quality === "fast" ? 960 : landscape() || prefs.quality === "sharp" ? 1600 : 1280, Math.max(640, px * q))) });
     // A picture lost on the way would stop the Desk view: ask again if none arrives.
     frameTimer = setTimeout(askFrame, 4100);
   }
@@ -785,17 +1125,26 @@
   function saveChat() { save(CHAT, chat.slice(-40).map(function (m) { return { me: m.me, text: m.text, err: m.err, steps: m.steps }; })); }
   function scrollChat() { var b = $("msgs"); setTimeout(function () { b.scrollTop = b.scrollHeight; }, 0); }
   function drawChat() {
+    buddySync();
     var b = $("msgs");
     b.textContent = "";
-    if (!chat.length) {
+    if (!chat.length && buddyView) {
+      // With a Buddy, the hello is the first thing it says.
+      var greet = el("div", "msg said");
+      greet.appendChild(el("p", "", "Hi, I'm " + buddyName + ". Ask me about your PC, or ask me to do something on it."));
+      b.appendChild(greet);
+    } else if (!chat.length) {
       var hi = el("div", "hello");
       hi.appendChild(el("i", "orb"));
       hi.appendChild(el("b", "", "Lens"));
       hi.appendChild(el("p", "", "Ask about your PC, or ask Lens to do something on it."));
       b.appendChild(hi);
     }
-    chat.forEach(function (m) {
-      var row = el("div", "msg" + (m.me ? " me" : "") + (m.err ? " err" : "") + (m.busy ? " busy" : ""));
+    var lastSaid = -1;
+    if (buddyView) chat.forEach(function (m, i) { if (!m.me) lastSaid = i; });
+    if (lastSaid >= 0 && lastSaid !== chat.length - 1) lastSaid = -1;
+    chat.forEach(function (m, i) {
+      var row = el("div", "msg" + (m.me ? " me" : "") + (m.err ? " err" : "") + (m.busy ? " busy" : "") + (i === lastSaid ? " said" : "") + (m.steps && m.steps.length ? " steps" : ""));
       row.appendChild(el("p", "", m.text || (m.busy ? "" : "...")));
       (m.steps || []).forEach(function (st) {
         var s = el("button", "step" + (st.ok === true ? " ok" : st.ok === false ? " no" : st.waits ? " waits" : ""));
@@ -823,6 +1172,8 @@
     chat.push(reply);
     asks[a] = reply;
     send({ t: "ask", a: a, s: text.slice(0, 1000), ctx: context() });
+    // It heard you: a small tilt as your line goes up.
+    if (buddyView) buddyView.perform("tilt");
     drawChat();
     buzz(6);
   }
@@ -849,7 +1200,164 @@
     }
     drawChat();
   }
+  // ------------------------------------------------------------------ buddy
+  // Your Lens Buddy in the chat, head and shoulders across the bottom half, with what it says above
+  // it: the same figure, drawn by the same code, as in Lens on the PC (lensbuddy.js, fetched from
+  // the PC only when it has a Buddy to show). Drag it to turn it; tap its head and it answers.
+  // The PC sends its look as one line of text; the Buddy's own reader checks it before it is drawn,
+  // and only a look is ever taken from it. It moves only while the Chat tab is showing.
+  var BUDDY_STORE = "lens.mobile.buddy";
+  var TUCK_STORE = "lens.mobile.buddy.tucked";
+  var buddyShot = "bust";
+  // Head and shoulders, a little closer and lower than the usual bust, so its chest runs on off the
+  // bottom of the chat and is cut by it, under the box to talk.
+  var BUST = { zoom: 1.12, aim: -0.16 };
+  var buddyView = null, buddyName = "Buddy", buddyWas = "", buddyAsked = false, buddyCode = "";
+  function hideBuddy() {
+    $("buddystage").hidden = true;
+    document.body.classList.remove("hasbuddy");
+    $("chatin").placeholder = "Message Lens";
+    if (buddyView) { buddyView.destroy(); buddyView = null; }
+    drawChat();
+  }
+  function setBuddy(code) {
+    // A PC whose Lens has no Buddy says nothing about one.
+    if (typeof code !== "string") { hideBuddy(); return; }
+    if (code) { try { localStorage.setItem(BUDDY_STORE, code); } catch (e) { /* storage off: it lasts for this visit */ } }
+    else { try { code = localStorage.getItem(BUDDY_STORE) || ""; } catch (e) { code = ""; } }
+    buddyCode = code;
+    if (window.LensBuddy) { showBuddy(code); return; }
+    if (buddyAsked) return;
+    buddyAsked = true;
+    var s = document.createElement("script");
+    s.src = "/lensbuddy.js";
+    // The newest look the PC sent, if another came while the script was on its way.
+    s.onload = function () { showBuddy(buddyCode); };
+    s.onerror = function () { buddyAsked = false; };
+    document.head.appendChild(s);
+  }
+  function showBuddy(code) {
+    var B = window.LensBuddy;
+    if (!B) return;
+    var got = code ? B.readBuddyCode(code) : null;
+    var style = got ? got.style : B.styleFor("ray");
+    buddyName = got ? got.name : "Buddy";
+    if (buddyView) buddyView.setStyle(style);
+    else {
+      // The stage is shown first, so the Buddy is drawn at the size it will have.
+      $("buddystage").hidden = false;
+      document.body.classList.add("hasbuddy");
+      // A phone draws it at 30 frames a second and no more than 1.5 pixels a point, to keep it smooth
+      // and cool. A double tap moves between head and shoulders and the whole Buddy.
+      buddyView = B.mount($("buddybust"), { style: style, shot: "bust", frame: BUST, light: false, level: "lively", follow: true, turnable: true, maxFps: 30, maxDpr: 1.5, shots: ["bust", "full"] });
+      if (document.body.classList.contains("tucked")) buddyView.setShot("close");
+    }
+    // A phone that cannot draw it keeps the chat as it was.
+    if (!buddyView.ok) { buddyView = null; hideBuddy(); return; }
+    $("buddyname").textContent = buddyName;
+    $("chatin").placeholder = "Message " + buddyName;
+    $("buddystage").hidden = false;
+    document.body.classList.add("hasbuddy");
+    buddyView.setPaused(document.body.dataset.tab !== "chat");
+    buddyWas = "";
+    drawChat();
+  }
+  function buddyState() {
+    var last = chat.length ? chat[chat.length - 1] : null;
+    if (!last || last.me || !last.busy) return "idle";
+    var steps = last.steps || [];
+    if (steps.some(function (st) { return st.waits && st.ok == null; })) return "asking";
+    if (steps.some(function (st) { return st.ok == null; })) return "working";
+    return last.text ? "speaking" : "thinking";
+  }
+  var BUDDY_SAY = { idle: "Your Lens Buddy", thinking: "Thinking", working: "Working on it", asking: "Needs your OK. Tap to answer", speaking: "Answering" };
+  // Called whenever the chat is drawn: the Buddy shows what Lens is doing with the last thing you asked.
+  function buddySync() {
+    if (!buddyView) return;
+    var st = buddyState();
+    if (st === buddyWas) return;
+    var was = buddyWas;
+    var done = st === "idle" && was && was !== "idle";
+    buddyWas = st;
+    buddyView.setTalk(st === "thinking" ? "thinking" : st === "speaking" ? "speaking" : "idle");
+    buddyView.setMagic(st === "working" ? "acting" : st === "asking" ? "waiting" : "idle");
+    if (done) buddyView.perform("nod");
+    else if (st === "speaking" && was === "thinking") buddyView.perform("smile");
+    $("buddysay").textContent = BUDDY_SAY[st];
+    $("buddystage").dataset.mood = st;
+    $("buddytag").tabIndex = st === "asking" ? 0 : -1;
+  }
+
   var chatin = $("chatin");
+  // While you type to your Buddy, the stage steps back and the tabs go, so the talk and the keyboard
+  // fit. A phone whose keyboard covers the page rather than shrinking it gets the page fitted above it.
+  var vv = window.visualViewport;
+  function fitKeyboard() {
+    var typing = document.body.classList.contains("typing");
+    document.body.style.height = typing && vv && vv.height < window.innerHeight - 80 ? Math.round(vv.height) + "px" : "";
+    if (typing) { window.scrollTo(0, 0); scrollChat(); }
+  }
+  chatin.addEventListener("focus", function () { if (buddyView) { document.body.classList.add("typing"); fitKeyboard(); } });
+  // Leaving the box lets the stage come back a moment later, so a tap that took the focus from it
+  // lands where it was aimed before anything moves.
+  chatin.addEventListener("blur", function () {
+    setTimeout(function () {
+      if (document.activeElement === chatin) return;
+      document.body.classList.remove("typing");
+      fitKeyboard();
+    }, 220);
+  });
+  // Send keeps the keyboard up, so the next line can follow at once.
+  $("chatsend").addEventListener("pointerdown", function (e) { if (document.activeElement === chatin) e.preventDefault(); });
+  if (vv) vv.addEventListener("resize", fitKeyboard);
+  $("buddytag").addEventListener("click", function () { if ($("buddystage").dataset.mood === "asking") setTab("agents"); });
+
+  // Swipe down on the Buddy and it tucks into a small head beside the box to talk, so the chat has the whole
+  // screen; tap the head and it comes back. It stays tucked until then, across visits. Two fingers
+  // pinching move between head and shoulders and the whole Buddy, as a double tap does.
+  function setTucked(on) {
+    document.body.classList.toggle("tucked", on);
+    try { if (on) localStorage.setItem(TUCK_STORE, "1"); else localStorage.removeItem(TUCK_STORE); } catch (e) {}
+    if (buddyView) buddyView.setShot(on ? "close" : buddyShot);
+    scrollChat();
+  }
+  try { if (localStorage.getItem(TUCK_STORE) === "1") document.body.classList.add("tucked"); } catch (e) {}
+  var fingers = {}, swipe = null, pinch = 0;
+  var stage = $("buddybust");
+  stage.addEventListener("pointerdown", function (e) {
+    fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(fingers);
+    swipe = ids.length === 1 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+    if (ids.length === 2) {
+      var a = fingers[ids[0]], b = fingers[ids[1]];
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  stage.addEventListener("pointermove", function (e) {
+    if (!fingers[e.pointerId]) return;
+    fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(fingers);
+    if (ids.length !== 2 || !pinch || !buddyView) return;
+    var a = fingers[ids[0]], b = fingers[ids[1]];
+    var ratio = Math.hypot(a.x - b.x, a.y - b.y) / pinch;
+    if (ratio > 1.25 || ratio < 0.8) {
+      buddyShot = ratio > 1 ? "bust" : "full";
+      buddyView.setShot(buddyShot);
+      pinch = 0;
+    }
+  });
+  function lift(e) {
+    delete fingers[e.pointerId];
+    if (!Object.keys(fingers).length) pinch = 0;
+    var s = swipe;
+    swipe = null;
+    if (document.body.classList.contains("tucked")) { if (e.type === "pointerup") setTucked(false); return; }
+    if (!s || e.type !== "pointerup") return;
+    var dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (dy > 70 && dy > Math.abs(dx) * 1.5 && Date.now() - s.t < 700) setTucked(true);
+  }
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
   chatin.addEventListener("input", function () { chatin.style.height = "auto"; chatin.style.height = Math.min(120, chatin.scrollHeight) + "px"; });
   chatin.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("compose").requestSubmit ? $("compose").requestSubmit() : $("chatsend").click(); } });
   $("compose").addEventListener("submit", function (e) {
@@ -995,20 +1503,171 @@
 
   // ------------------------------------------------------------------ settings sheet
 
-  function openSheet() { $("sheet").hidden = false; }
+  // Simple shows the cards most people change; More options opens the rest in place, and
+  // Advanced is the same sheet with More options already open (DESIGN.md 4.3). Nothing lives in
+  // one mode only.
+  var ACCENTS = ["#A78BFA", "#60A5FA", "#38BDF8", "#34D399", "#FBBF24", "#FB923C", "#F472B6"]; // Settings > Quick on the PC
+  var pcLook = { pack: "", label: "", base: "#09090B", accent: "#FAFAFA", light: false, packs: [] };
+  var moreOpen = false;
+
+  function hexRgb(h) { var n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function isHex(h) { return /^#[0-9a-f]{6}$/i.test(h || ""); }
+  function mix(a, b, t) { return "rgb(" + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(" ") + ")"; }
+  function lum(c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
+
+  // Paints the phone: the PC's surface and accent ("Match my PC"), or Lens's own dark or light.
+  function applyLook() {
+    var root = document.documentElement, st = root.style;
+    var light = prefs.look === "light" || (prefs.look === "pc" && pcLook.light);
+    var base = prefs.look === "pc" && isHex(pcLook.base) ? hexRgb(pcLook.base) : light ? [244, 244, 245] : [9, 9, 11];
+    var W = [255, 255, 255], K = [0, 0, 0];
+    root.classList.toggle("light", light);
+    st.setProperty("--bg", mix(base, K, 0));
+    if (light) {
+      st.setProperty("--s1", mix(base, W, 0.7)); st.setProperty("--s2", mix(base, K, 0.04)); st.setProperty("--s3", mix(base, K, 0.1));
+      st.setProperty("--card", mix(base, W, 0.75)); st.setProperty("--key", mix(base, W, 0.92)); st.setProperty("--key-hi", mix(base, W, 1));
+    } else {
+      st.setProperty("--s1", mix(base, W, 0.035)); st.setProperty("--s2", mix(base, W, 0.065)); st.setProperty("--s3", mix(base, W, 0.11));
+      st.setProperty("--card", mix(base, W, 0.06)); st.setProperty("--key", mix(base, W, 0.15)); st.setProperty("--key-hi", mix(base, W, 0.18));
+    }
+    var acc = isHex(prefs.accent) ? prefs.accent : prefs.look === "pc" && isHex(pcLook.accent) ? pcLook.accent : light ? "#18181B" : "#FAFAFA";
+    // An accent too close to the page would vanish: fall back to ink on paper.
+    var a = hexRgb(acc);
+    if (Math.abs(lum(a) - lum(base)) < 0.25) { acc = light ? "#18181B" : "#FAFAFA"; a = hexRgb(acc); }
+    st.setProperty("--accent", acc);
+    st.setProperty("--accent-ink", lum(a) > 0.55 ? "#09090b" : "#fafafa");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mix(base, K, 0));
+    document.body.classList.toggle("calm", !!prefs.calm);
+    document.body.classList.toggle("notabnames", !prefs.tabnames);
+    document.body.dataset.text = prefs.text;
+  }
+
+  function radio(box, attr, value) {
+    var bs = box.querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) {
+      var on = bs[i].dataset[attr] === value;
+      bs[i].classList.toggle("on", on);
+      bs[i].setAttribute("aria-checked", on ? "true" : "false");
+    }
+  }
+  function swatch(color, label) {
+    var b = el("button", "sw8");
+    b.dataset.c = color;
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-label", label);
+    if (color) b.style.setProperty("--c", color); else b.classList.add("auto");
+    return b;
+  }
+  function drawSettings() {
+    radio($("smode"), "mode", prefs.mode);
+    radio($("plook"), "look", prefs.look);
+    radio($("pstart"), "start", prefs.start);
+    radio($("pquality"), "q", prefs.quality);
+    radio($("ptext"), "text", prefs.text);
+    radio($("paccent"), "c", prefs.accent);
+    $("speed").value = prefs.speed; fill($("speed"));
+    $("scrollspeed").value = prefs.scroll; fill($("scrollspeed"));
+    $("natural").checked = prefs.natural;
+    $("tapclick").checked = prefs.tapclick;
+    $("haptics").checked = prefs.haptics;
+    $("calm").checked = prefs.calm;
+    $("tabnames").checked = prefs.tabnames;
+    $("clauto").checked = prefs.clauto;
+    var open = prefs.mode === "advanced" || moreOpen;
+    $("sadv").hidden = !open;
+    $("smore").hidden = prefs.mode === "advanced";
+    $("smore").setAttribute("aria-expanded", open ? "true" : "false");
+    $("smorestate").textContent = open ? "Hide" : "Show";
+    drawPc();
+  }
+  // "Your PC": its look, as the PC last told this phone.
+  function drawPc() {
+    var full = level === "full";
+    $("pcsec").hidden = !full;
+    $("pclocked").hidden = full;
+    $("lkpc").style.setProperty("--b", pcLook.base);
+    $("lkpc").style.setProperty("--a", pcLook.accent);
+    $("lkpc").classList.toggle("lt", !!pcLook.light);
+    radio($("pcmode"), "mode", pcLook.light ? "light" : "dark");
+    $("pcpack").textContent = pcLook.label || "";
+    var box = $("pcpacks"), all = prefs.mode === "advanced" || moreOpen;
+    box.textContent = "";
+    box.classList.toggle("all", all);
+    // Simple: the pack in use and the first few; More options: every pack.
+    var list = pcLook.packs.slice();
+    if (!all) {
+      var cur = list.filter(function (p) { return p.id === pcLook.pack; });
+      list = cur.concat(list.filter(function (p) { return p.id !== pcLook.pack; })).slice(0, 6);
+    }
+    list.forEach(function (p) {
+      var b = el("button", "pack" + (p.id === pcLook.pack ? " on" : ""));
+      b.dataset.pack = p.id;
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", p.id === pcLook.pack ? "true" : "false");
+      var i = el("i", "lk" + (p.light ? " lt" : ""));
+      if (isHex(p.base)) i.style.setProperty("--b", p.base);
+      if (isHex(p.accent)) i.style.setProperty("--a", p.accent);
+      i.appendChild(el("u")); i.appendChild(el("u")); i.appendChild(el("u"));
+      b.appendChild(i);
+      b.appendChild(el("span", "", p.label));
+      box.appendChild(b);
+    });
+    radio($("pcaccent"), "c", String(pcLook.accent || "").toUpperCase());
+    if (isHex(pcLook.accent)) $("pccolor").value = pcLook.accent.toLowerCase();
+  }
+  function onLook(m) {
+    pcLook.pack = m.pack || ""; pcLook.label = m.label || ""; pcLook.light = !!m.light;
+    if (isHex(m.base)) pcLook.base = m.base;
+    if (isHex(m.accent)) pcLook.accent = m.accent;
+    if (m.packs && m.packs.length) pcLook.packs = m.packs.slice(0, 60);
+    applyLook();
+    drawPc();
+  }
+  function setPref(k, v) { prefs[k] = v; save(PREFS, prefs); applyLook(); drawSettings(); }
+  function pcLookAsk(k, v) { if (act({ t: "look", k: k, v: v })) buzz(8); }
+
+  (function buildSwatches() {
+    var p = $("paccent"), pc = $("pcaccent");
+    p.appendChild(swatch("", "The theme's own"));
+    ACCENTS.forEach(function (c) { p.appendChild(swatch(c, c)); pc.appendChild(swatch(c, c)); });
+    pc.appendChild(swatch("#FAFAFA", "White"));
+  })();
+
+  function openSheet() { drawSettings(); $("sheet").hidden = false; }
   function closeSheet() { $("sheet").hidden = true; }
   $("opensheet").addEventListener("click", openSheet);
   $("closesheet").addEventListener("click", closeSheet);
   $("sheet").addEventListener("click", function (e) { if (e.target === this) closeSheet(); });
-  $("speed").value = prefs.speed;
-  $("natural").checked = prefs.natural;
-  $("haptics").checked = prefs.haptics;
-  fill($("speed"));
+  function pickFrom(id, attr, fn) {
+    $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset[attr] !== undefined) { fn(b.dataset[attr]); buzz(4); } });
+  }
+  pickFrom("smode", "mode", function (v) { moreOpen = false; setPref("mode", v); });
+  pickFrom("plook", "look", function (v) { setPref("look", v); });
+  pickFrom("paccent", "c", function (v) { setPref("accent", v); });
+  pickFrom("pstart", "start", function (v) { setPref("start", v); });
+  pickFrom("pquality", "q", function (v) { setPref("quality", v); });
+  pickFrom("ptext", "text", function (v) { setPref("text", v); });
+  pickFrom("pcmode", "mode", function (v) { pcLookAsk("mode", v); });
+  pickFrom("pcpacks", "pack", function (v) { pcLookAsk("pack", v); });
+  pickFrom("pcaccent", "c", function (v) { pcLookAsk("accent", v); });
+  $("pccolor").addEventListener("change", function () { if (isHex(this.value)) pcLookAsk("accent", this.value.toUpperCase()); });
+  $("smore").addEventListener("click", function () { moreOpen = !moreOpen; drawSettings(); if (moreOpen) $("sadv").scrollIntoView({ block: "start", behavior: prefs.calm ? "auto" : "smooth" }); });
   $("speed").addEventListener("input", function () { prefs.speed = +this.value; fill(this); save(PREFS, prefs); });
-  $("natural").addEventListener("change", function () { prefs.natural = this.checked; save(PREFS, prefs); });
-  $("haptics").addEventListener("change", function () { prefs.haptics = this.checked; save(PREFS, prefs); });
+  $("scrollspeed").addEventListener("input", function () { prefs.scroll = +this.value; fill(this); save(PREFS, prefs); });
+  [["natural", "natural"], ["tapclick", "tapclick"], ["haptics", "haptics"], ["calm", "calm"], ["tabnames", "tabnames"], ["clauto", "clauto"]].forEach(function (x) {
+    $(x[0]).addEventListener("change", function () { setPref(x[1], this.checked); });
+  });
   $("homescreen").addEventListener("click", function () { $("hsnote").hidden = !$("hsnote").hidden; });
   $("showtour").addEventListener("click", function () { closeSheet(); showTour(); });
+  $("resetprefs").addEventListener("click", function () {
+    var keep = { toured: prefs.toured, mode: prefs.mode };
+    prefs = Object.assign({}, DEFAULTS, keep);
+    save(PREFS, prefs);
+    applyLook();
+    drawSettings();
+    toast("This phone's settings are back to how they started");
+  });
   $("forget").addEventListener("click", function () {
     send({ t: "forget" });
     try { localStorage.removeItem(STORE); } catch (e) { /* nothing stored */ }
@@ -1057,6 +1716,8 @@
     $("pcname").textContent = "Lens Mobile";
   }
 
+  applyLook();
+  if (prefs.start && prefs.start !== "desk") setTab(prefs.start);
   drawChat();
   if (readDevice()) {
     document.body.classList.remove("unpaired");

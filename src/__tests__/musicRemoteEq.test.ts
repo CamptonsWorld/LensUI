@@ -124,9 +124,9 @@ describe("Status text in Settings asks only while it can be seen", () => {
     expect(doc.on.size).toBe(0);
   });
 
-  test("the Discord and Lens Remote rows use it", () => {
+  test("the Discord row uses it (the phone remote is Lens Mobile now, which needs no polling here)", () => {
     const src = readFileSync(join(ROOT, "src", "music", "MusicSettingsExtras.tsx"), "utf8");
-    expect(src.match(/pollWhileVisible\(/g)?.length).toBe(2);
+    expect(src.match(/pollWhileVisible\(/g)?.length).toBe(1);
     expect(src).not.toContain("window.setInterval(");
   });
 });

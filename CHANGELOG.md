@@ -7,6 +7,115 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-22
+
+Lens recovers from crashes, a full disk and low memory, five looks redraw a whole desktop era, and
+Lens Mobile adds Claude mode.
+
+### Added
+- **Skin kits.** Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives
+  the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue
+  gives it a blue bar and a green start pill. Sky Glass gives it smoked glass, a round orb and a
+  show-desktop strip. Gel Candy turns the Dock into a glass shelf with a pinstripe Top Bar. Quiet
+  Hills brings a black Top Bar and a flat dark Dock. The Launcher opens as each era's Start menu.
+  A kit only draws: your settings and layout stay yours, and high contrast turns it off.
+- **Lens Mobile does more from your phone.** A full gear with Simple and Advanced settings, a Light
+  look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which
+  player), and your PC's look changed from the phone with Undo. Pairing has its own short setup with
+  the QR code, and the old Lens Remote is now part of Lens Mobile.
+- **Claude mode on Lens Mobile.** When the Claude app is in front on your PC, the phone shows it as
+  an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
+  It needs the Everything level.
+
+### Fixed
+- **Lens waits for you on a new PC.** Window styling and Lens's shortcuts start only once you finish
+  or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its
+  guardian, the part that brings it back if Lens crashes, is running.
+- **Quitting Lens always brings the taskbar back.** Quitting in the first seconds, while Lens was still
+  starting, could leave the Windows taskbar hidden.
+- **The source download is safer to open.** On a PC without developer tools, `Launch-Lens-UI.bat`
+  installs the ready-made release instead of trying to build. It never runs as administrator, and
+  it only closes a Lens started from its own folder.
+- **Force quit leaves Windows alone.** Lens won't end Explorer, Windows' own processes or
+  Windows Security, and a double-click on a power option no longer confirms it.
+- **Backdrop can't take your desktop down.** When a Backdrop page fails, your Windows wallpaper
+  shows straight away and Backdrop comes back by itself a little later, instead of reloading into
+  the same crash and taking the Dock and Top Bar with it. If it keeps failing, it rests until the
+  next start and says so. When your PC runs low on memory, Backdrop rests and gives its memory back
+  until there is room again.
+- **Lens starts again after a crash.** Once Windows is put back, Lens opens again by itself, but
+  never after you or a script ended it on purpose. If it crashes twice in ten minutes, it stays
+  closed so it can't loop.
+- **No more dead strip across the bottom of your screens.** When Windows' desktop compositor
+  crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
+  taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
+  by itself within a few seconds. The same happens when Lens's web engine stops.
+- **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
+  lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
+  there is space.
+- **Lens no longer freezes while it checks Spotify.** Checking your Spotify sign-in and loading
+  what you played ran where every Lens window waits its turn, and on a busy PC held them all for
+  up to 10 seconds.
+- **Hold-to-talk keeps working.** On a PC short of memory, one press could switch hold-to-talk off
+  until Lens restarted, and a missed key release could leave it listening.
+- **Every Windows change keeps its way back.** Before Lens changes the accent colour, Print
+  Screen, taskbar auto-hide, a folder's look or a system setting, it saves the full undo first.
+  If it can't, it leaves Windows as it was. Window rules, clipboard exclusions, plugin data,
+  templates and what you played are saved in full too.
+- **The Dock and Top Bar come up on a slow start.** If Lens couldn't read your settings straight
+  away, they stayed blank until you restarted Lens. Now they keep trying.
+- **Clicks on the desktop no longer crash Explorer.** They used to read Explorer's icon list through
+  a buffer that Lens freed while Explorer might still be writing to it. Lens now keeps one small
+  buffer for as long as Explorer runs.
+- **Lens restarts itself only when it should.** When Windows restarts its display engine
+  (dwm.exe), Lens starts fresh only after seeing it twice in a row, never because a check failed.
+  Lens isn't started again after a clean Quit, or while Windows is shutting down or signing out,
+  and a Lens Browser tab that crashes no longer restarts Lens.
+- **Your settings survive a busy disk.** When the settings file can't be read for a moment, Lens
+  tries again, and if it still can't, it runs on the defaults without saving them over your
+  settings. Settings backups and the equaliser's file are written whole, so a crash halfway can't
+  leave them cut short.
+- **Apps' title bars keep their light or dark look.** When Lens stops styling a window, it puts
+  back the title bar colour the window had before, instead of switching it to Lens's.
+- **A part of Lens that keeps crashing stops.** A page that crashed half a minute after every load
+  reloaded for ever; now the third crash in ten minutes switches it off until Lens restarts, and a
+  window Lens can't bring back is hidden instead of left over the desktop.
+- **A Dock on another screen comes back.** If a screen's Dock couldn't be built, Lens tries again,
+  waiting a little longer each time.
+- **One Do Not Disturb.** The bell, the Calendar pane, Settings and Lens now share one switch.
+  Opening the bell no longer turns Do Not Disturb back off after you set it elsewhere.
+- **Next and previous tiling layout are Ctrl+Alt+Page Down and Ctrl+Alt+Page Up.** The old keys
+  were the same ones that swap tiles.
+- **/transcribe in Lens Command works again**, and the Dock's music visualizer rests while the Dock
+  is hidden.
+- **Your pointer stays smooth when the PC is short of memory.** Lens's mouse watcher now answers
+  first under load, and if Windows still finds it too slow three times in ten minutes, Lens leaves
+  the mouse to Windows for five minutes instead of slowing every move again. When the watcher
+  misses events, a drag in progress ends, so a window no longer follows the pointer after a missed
+  release. The keyboard gets the same care: a key watcher Windows keeps dropping rests too, and a
+  missed Alt release no longer opens Lens's Alt+Tab on a plain Tab. Keys that always reach Windows,
+  like Ctrl+Shift+Esc, also pass when you let go of them.
+- **Moving wallpapers stay put on every screen.** With more than one screen, the Lens wallpaper
+  could shift off its screen, vanish behind the Windows wallpaper, or flash white on a side screen
+  after a game changed resolution or a screen woke at another size. Lens now checks each screen's
+  wallpaper once a second and puts it back if Windows moved it, never parents it into one of the
+  hidden desktop layers Windows 11 keeps around, and shows a new screen's wallpaper only once it
+  has drawn. Wallpapers on other screens also rest straight away when a window already covers
+  them, the PC is locked or idle, and the main wallpaper pauses for its own screen rather than the
+  primary one. Changing a wallpaper setting no longer redraws every screen.
+- **A game in full screen keeps its screen to itself.** The Dock and Top Bar on the screen a game
+  fills stay hidden and don't come out at the edge, so a stray click on them can't knock the game
+  out of full screen (Rocket League minimised and came back on another screen). The Docks and bars
+  on your other screens work as usual.
+- **Accessibility and Privacy are in the Simple sidebar.** New users start in Simple, and these two
+  pages no longer fold away under More.
+- **One switch fewer in Windows & Keys.** "Create rarely used windows on demand" sits with
+  Performance now, and only shows for Balanced and Full, since Light already does it.
+- **A layout tiles minimised windows.** With every window minimised, 50/50 and the other layouts
+  bring them back and arrange them instead of saying there is nothing to tile.
+- **The address bar stays open on a new tab.** Pressing + on the Lens Browser start page left the
+  address bar closed a moment after it opened.
+
 ## [0.7.4] - 2026-12-14
 
 A quick fix-up of 0.7.3.

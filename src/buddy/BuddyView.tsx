@@ -1,0 +1,311 @@
+// Lens Buddy: the live view. A canvas, the engine's clock and the pointer. Give it an engine and it
+// keeps that Buddy on screen: it steps the engine once a frame, draws the pose, and does neither
+// while nobody can see it (a hidden window, a scrolled-away card).
+//
+// The view owns no behaviour. What the Buddy does is the engine's; what it looks like is the
+// renderer's. The view only passes along what the pointer does over it.
+import React, { useEffect, useRef, useState } from "react";
+import { reducedMotion } from "../ui/motion";
+import type { BuddyEngine } from "./engine";
+import { paintFor, type LookPaint } from "./looks";
+import type { MoveId } from "./moves";
+import { HEADS } from "./render/head";
+import { soleY } from "./render/body";
+import { SHOTS, fitFigure, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
+import { BuddyRenderError, BuddyRenderer, figureShown } from "./render/renderer";
+import { TURN_UP, buildFor, headScale } from "./render/shape";
+import { riseOver } from "./render/wearMeshes";
+import { Spring } from "./spring";
+import type { BuddyShot, BuddyStyle } from "./types";
+import { useLensLook, type LensLook } from "./useLensLook";
+import { inHand } from "./wear";
+import "./buddy.css";
+
+export interface BuddyViewProps {
+  engine: BuddyEngine;
+  /** Which Buddy, and how it looks: body, material, colours, eyes, hair, what it wears. */
+  style: BuddyStyle;
+  shot: BuddyShot;
+  /** What a screen reader says this picture is, for example "Lens Buddy, looking at you". */
+  label: string;
+  /** Looks at the pointer while it is over the view. The engine still decides (never while Resting). */
+  follow?: boolean;
+  /** Holds time still: no step, same pose. For still pictures. */
+  paused?: boolean;
+  /** A cap on frames a second, for a small Buddy on the desktop. Leave out in a window the person is looking at. */
+  maxFps?: number;
+  className?: string;
+  /** Runs once a frame, before the engine steps, with the seconds that passed. */
+  onFrame?: (dt: number) => void;
+  /**
+   * The person can turn the figure by dragging it, and bring it closer with the wheel. The studio
+   * sets this; a small Buddy on the desktop leaves it off.
+   */
+  turnable?: boolean;
+  /** How much closer than the shot the view is: 1 is the shot itself. */
+  zoom?: number;
+  /** The wheel asks for a new zoom. */
+  onZoom?: (zoom: number) => void;
+  /** Where the Buddy can't be drawn, show nothing in place of the message: for a small Buddy beside something else. */
+  quiet?: boolean;
+  /** A view of its own in place of the shot's, for a place that needs one (the waist up, to watch its arms). */
+  frame?: Frame;
+}
+
+/** How close and how far the wheel can take the view, against the shot. */
+export const ZOOM_MIN = 0.6;
+export const ZOOM_MAX = 2.4;
+/** A press that moves further than this many pixels is a drag, not a click. */
+const DRAG_PX = 4;
+
+/** What a click on the head plays, in turn. */
+const HEAD_TAPS: readonly MoveId[] = ["smile", "blinkTwice", "tilt", "nod"];
+/** Past two device pixels per CSS pixel a soft shape gains nothing and costs four times the work. */
+const MAX_DPR = 2;
+/** How quickly the view moves from one shot to the next. */
+const SHOT_OMEGA = 5.2;
+
+export const BuddyView: React.FC<BuddyViewProps> = ({
+  engine, style, shot, label, follow = true, paused = false, maxFps, className, onFrame, turnable = false, zoom: zoomBy = 1, onZoom, frame: ownFrame, quiet = false,
+}) => {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [trouble, setTrouble] = useState(false);
+  const theme = useLensLook();
+  const taps = useRef(0);
+  const renderer = useRef<BuddyRenderer | null>(null);
+  const frameNow = useRef<Frame>({ ...SHOTS[shot] });
+  // The loop reads these every frame. Keeping them in a ref means a new look or shot never restarts it.
+  const live = useRef({ style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame });
+  live.current = { style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame };
+  const drag = useRef<{ id: number; x: number; y: number; turnX: number; turnY: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  const [grabbing, setGrabbing] = useState(false);
+
+  useEffect(() => {
+    const el = canvas.current, host = box.current;
+    if (!el || !host) return;
+    let r: BuddyRenderer;
+    try {
+      r = new BuddyRenderer(el, () => setTrouble(true), { round: turnable });
+    } catch (e) {
+      // Shown in place of the Buddy below; anything that is not a drawing problem is a real bug.
+      if (!(e instanceof BuddyRenderError)) throw e;
+      setTrouble(true);
+      return;
+    }
+    renderer.current = r;
+    setTrouble(false);
+
+    const fit = () => {
+      const rect = host.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
+      if (el.width !== w) el.width = w;
+      if (el.height !== h) el.height = h;
+    };
+    fit();
+    const sized = new ResizeObserver(fit);
+    sized.observe(host);
+
+    // Each shot, with room over the head for the hair and the hat this Buddy has on.
+    let rise = 0;
+    let riseOf: { who: BuddyStyle["who"]; hair: BuddyStyle["hair"]; hat: string } | null = null;
+    const frameFor = (shot: BuddyShot, style: BuddyStyle): Frame => {
+      if (!riseOf || riseOf.who !== style.who || riseOf.hair !== style.hair || riseOf.hat !== style.wear.head) {
+        rise = riseOver(HEADS[style.who], style.hair, style.wear.head);
+        riseOf = { who: style.who, hair: style.hair, hat: style.wear.head };
+      }
+      // A taller or shorter figure still stands whole in the full shot; the wheel then comes closer.
+      const fitted = live.current.ownFrame ?? fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
+      const by = live.current.zoomBy;
+      const near = by === 1 ? fitted : { zoom: fitted.zoom * by, aim: fitted.aim };
+      return withHeadroom(near, rise, el.width, el.height, engine.rig.size * headScale(style.shape));
+    };
+    // The wheel brings the figure closer or sends it back. It must be able to stop the page scrolling.
+    const onWheel = (e: WheelEvent) => {
+      const { turnable, onZoom, zoomBy } = live.current;
+      if (!turnable || !onZoom || e.ctrlKey) return;
+      e.preventDefault();
+      onZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomBy * Math.exp(-e.deltaY * 0.0016))));
+    };
+    host.addEventListener("wheel", onWheel, { passive: false });
+    const first = frameFor(live.current.shot, live.current.style);
+    const zoom = new Spring(first.zoom);
+    const aim = new Spring(first.aim);
+    let paint: LookPaint | null = null;
+    let paintOf: { material: BuddyStyle["material"]; palette: BuddyStyle["palette"]; theme: LensLook } | null = null;
+    let raf = 0, last = 0, seen = true;
+    // Out of focus while it makes its entrance; nothing on the canvas once it has landed.
+    let blurNow = "";
+
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      // Its shaders are still compiling: it starts, entrance and all, once it can be drawn.
+      if (!r.ready) {
+        last = 0;
+        return;
+      }
+      const { style, shot, theme, paused, maxFps, onFrame } = live.current;
+      const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
+      if (maxFps && last && dt < 1 / maxFps - 0.003) return;
+      last = now;
+      const calm = reducedMotion();
+      engine.calm = calm;
+      const step = paused ? 0 : dt;
+      onFrame?.(step);
+      // What is in its hand decides how that arm is held, so the engine hears of it before it steps.
+      const held = inHand(style, engine.magic);
+      engine.hold = held?.hold ?? null;
+      const pose = engine.step(step);
+      // The view glides from one shot to the next. With motion reduced, it cuts.
+      const want = frameFor(shot, style);
+      if (calm || paused) {
+        zoom.set(want.zoom);
+        aim.set(want.aim);
+      } else {
+        zoom.step(want.zoom, dt, SHOT_OMEGA);
+        aim.step(want.aim, dt, SHOT_OMEGA);
+      }
+      frameNow.current = { zoom: zoom.value, aim: aim.value };
+      if (!paint || !paintOf || paintOf.material !== style.material || paintOf.palette !== style.palette || paintOf.theme !== theme) {
+        paint = paintFor(style, theme.light, theme.accent);
+        paintOf = { material: style.material, palette: style.palette, theme };
+      }
+      r.draw({ pose, rig: engine.rig, style, paint, light: theme.light, frame: frameNow.current, held });
+      figureShown();
+      const blur = pose.presence < 0.985 && !calm ? `blur(${((1 - pose.presence) * 7).toFixed(1)}px)` : "";
+      if (blur !== blurNow) {
+        el.style.filter = blur;
+        blurNow = blur;
+      }
+    };
+    // Draws only while it can be seen.
+    const run = () => {
+      const should = seen && !document.hidden;
+      if (should && !raf) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      } else if (!should && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    const watch = new IntersectionObserver((entries) => {
+      seen = entries.some((e) => e.isIntersecting);
+      run();
+    });
+    watch.observe(host);
+    document.addEventListener("visibilitychange", run);
+    if (reducedMotion()) engine.settle();
+    else engine.enter();
+    run();
+    return () => {
+      cancelAnimationFrame(raf);
+      host.removeEventListener("wheel", onWheel);
+      document.removeEventListener("visibilitychange", run);
+      watch.disconnect();
+      sized.disconnect();
+      r.dispose();
+      renderer.current = null;
+    };
+  }, [engine]);
+
+  /** Where a pointer event is on the canvas, and where the Buddy is. */
+  const at = (e: { clientX: number; clientY: number }): { l: Layout; x: number; y: number } | null => {
+    const el = canvas.current, r = renderer.current;
+    if (!el || !r) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return null;
+    return {
+      l: r.layout({ frame: frameNow.current, pose: engine.pose }),
+      x: ((e.clientX - rect.left) / rect.width) * el.width,
+      y: ((e.clientY - rect.top) / rect.height) * el.height,
+    };
+  };
+
+  const size = (): number => engine.rig.size * headScale(style.shape);
+  // Dragging turns the figure: across to the side, up and down a little. It stays where it is left.
+  const onDown = (e: React.PointerEvent) => {
+    if (!turnable || e.button !== 0) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, turnX: engine.turn.x, turnY: engine.turn.y, moved: false };
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    dragged.current = d.moved;
+    if (d.moved) {
+      setGrabbing(false);
+      box.current?.releasePointerCapture?.(e.pointerId);
+    }
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (d && d.id === e.pointerId) {
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+      if (!d.moved) {
+        d.moved = true;
+        setGrabbing(true);
+        box.current?.setPointerCapture?.(e.pointerId);
+        engine.attend(null, "pointer");
+      }
+      const rect = box.current?.getBoundingClientRect();
+      const across = Math.max(120, rect?.width ?? 400), tall = Math.max(120, rect?.height ?? 400);
+      engine.turn = {
+        // Across the whole figure is once round.
+        x: d.turnX + (dx / across) * Math.PI * 2,
+        y: Math.min(TURN_UP, Math.max(-TURN_UP, d.turnY - (dy / tall) * TURN_UP * 2.6)),
+      };
+      return;
+    }
+    if (!follow) return;
+    const p = at(e);
+    if (p) engine.attend(lookAt(p.l, p.x, p.y), "pointer");
+  };
+  const onLeave = () => engine.attend(null, "pointer");
+  // A click on the head gets an answer; a click anywhere else gets a look and a blink. Every move
+  // here also has a button, so nothing is reachable by pointer alone.
+  const onClick = (e: React.MouseEvent) => {
+    // The click that ends a drag is the end of the drag, not a tap.
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    const p = at(e);
+    if (!p) return;
+    if (onHead(p.l, p.x, p.y, size())) engine.perform(HEAD_TAPS[taps.current++ % HEAD_TAPS.length]);
+    else engine.perform("blink");
+  };
+  const onDouble = (e: React.MouseEvent) => {
+    const p = at(e);
+    if (p && onHead(p.l, p.x, p.y, size())) engine.perform(p.x < p.l.headX ? "winkLeft" : "winkRight");
+    // Twice anywhere else puts a turned figure back to face you.
+    else if (turnable) engine.turn = { x: 0, y: 0 };
+  };
+
+  return (
+    <div
+      ref={box}
+      className={`buddy-view${turnable ? " is-turnable" : ""}${grabbing ? " is-grabbing" : ""}${className ? ` ${className}` : ""}`}
+      role="img"
+      aria-label={trouble ? "Lens Buddy can't be drawn here" : label}
+      onPointerDown={onDown}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      onClick={onClick}
+      onDoubleClick={onDouble}
+    >
+      <canvas ref={canvas} className="buddy-view-canvas" aria-hidden="true" />
+      {trouble && !quiet ? (
+        <p className="buddy-view-trouble">
+          <b>The Buddy can't be drawn here.</b>
+          <span>This PC's graphics driver isn't offering WebGL 2. Updating the driver usually fixes it.</span>
+        </p>
+      ) : null}
+    </div>
+  );
+};

@@ -905,8 +905,12 @@ pub(crate) fn spawn_watcher(
                                 .map(|(cx, _)| cx >= mon_left && cx <= mon_right)
                                 .unwrap_or(false);
                             let (reveal_px, stay_px) = topbar_zones(&cfg.top_bar, scale);
-                            let cursor_at_top_edge = cursor_in_mon_x
-                                && cursor.map(|(_, cy)| cy <= mon_top + reveal_px).unwrap_or(false);
+                            // Dead over a game on this screen (app/game_guard.rs).
+                            let cursor_at_top_edge = crate::app::game_guard::edge_live(
+                                cursor_in_mon_x && cursor.map(|(_, cy)| cy <= mon_top + reveal_px).unwrap_or(false),
+                                cursor,
+                                crate::app::game_guard::game_screen(),
+                            );
                             let cursor_inside_bar = cursor_in_mon_x
                                 && cursor
                                     .map(|(_, cy)| cy >= mon_top && cy <= mon_top + bar_h + stay_px)
@@ -1212,7 +1216,11 @@ pub(crate) fn spawn_watcher(
                             let (l, t, r) = (p.x, p.y, p.x + sz.width as i32);
                             let in_x = cursor.map(|(cx, _)| cx >= l && cx < r).unwrap_or(false);
                             let (reveal_px, stay_px) = topbar_zones(&cfg.top_bar, scale);
-                            let at_edge = in_x && cursor.map(|(_, cy)| cy <= t + reveal_px && cy >= t - 4).unwrap_or(false);
+                            let at_edge = crate::app::game_guard::edge_live(
+                                in_x && cursor.map(|(_, cy)| cy <= t + reveal_px && cy >= t - 4).unwrap_or(false),
+                                cursor,
+                                crate::app::game_guard::game_screen(),
+                            );
                             let inside = in_x && cursor.map(|(_, cy)| cy >= t && cy <= t + bar_h + stay_px).unwrap_or(false);
                             let covered = cfg.top_bar.auto_hide != "never"
                                 && cfg.top_bar.auto_hide != "always"
@@ -1242,6 +1250,8 @@ pub(crate) fn spawn_watcher(
                         let key = format!("{}|{}", crate::app::extra_docks::displays_key(&watcher_handle), cfg.func.target_monitor.trim());
                         if key == displays_key {
                             displays_pending = None;
+                            // Nothing changed, but a Dock whose build failed is built again.
+                            crate::app::extra_docks::rebuild_missing(&watcher_handle, &cfg);
                         } else if displays_key.is_empty() {
                             displays_key = key;
                         } else {
@@ -1589,11 +1599,19 @@ pub(crate) fn spawn_watcher(
                         // On another display (a Dock on every display), it closes by itself a
                         // little later instead of the moment you get there.
                         let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
-                        let next_dock_vis = crate::app::extra_docks::dock_step(
-                            dock_visible,
+                        // On a game's screen the Dock stays hidden and its edge is dead (app/game_guard.rs).
+                        let (should_hide_dock, dock_over_or_keep, dock_at_edge) = crate::app::game_guard::dock_under_game(
+                            (mon_left, mon_top, mon_right, mon_bottom),
+                            crate::app::game_guard::game_screen(),
                             should_hide_dock,
                             cursor_over_pill || cursor_in_keep,
                             cursor_at_bottom_edge,
+                        );
+                        let next_dock_vis = crate::app::extra_docks::dock_step(
+                            dock_visible,
+                            should_hide_dock,
+                            dock_over_or_keep,
+                            dock_at_edge,
                             &mut dock_edge_since,
                             &mut dock_leave_since,
                             Instant::now(),

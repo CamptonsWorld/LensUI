@@ -1112,3 +1112,28 @@
   background: linear-gradient(90deg, var(--_acc) var(--lse-fill, 0%), transparent var(--lse-fill, 0%));
   border-radius: 999px;
 }
+
+/* ── The Buddy part: your Lens Buddy on a small stage, with its own panels under it ─────────── */
+.lse-buddy.bst {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.lse-buddy-stage {
+  position: relative;
+  height: 260px;
+  border-radius: 16px;
+  border: 1px solid var(--lens-border);
+  background: rgb(0 0 0 / calc(0.26 * var(--lens-shade-k, 1) + 0.02));
+  overflow: hidden;
+}
+.lse-buddy-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lse-buddy-rail.bst-rail {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

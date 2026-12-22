@@ -39,10 +39,10 @@ import {
   type FocusTimer,
 } from "../utils/calendarAlarms";
 import { oops } from "../ui/oops";
+import { useDnd } from "../hooks/useDnd";
 import "./CalendarClockPane.css";
 
 const WEEK_PREFS: WeekStartPref[] = ["auto", "1", "0", "6"];
-const DND_KEY = "lens_dnd"; // shared with NotificationCenterPane and NotificationOverlaySurface
 
 function readWeekPref(): WeekStartPref {
   try {
@@ -120,7 +120,8 @@ export const CalendarClockPane: React.FC = () => {
   };
   const [draftTitle, setDraftTitle] = useState("");
   const [draftTime, setDraftTime] = useState(() => nextHour(new Date()));
-  const [dnd, setDnd] = useState(() => load(DND_KEY) === "1");
+  // Do not disturb is Lens Core's, the same switch as the bell and Settings (useDnd).
+  const { manual: dnd, set: setDnd } = useDnd();
   // The Focus timer lives in storage, so it keeps running when the flyout closes or changes tab;
   // the notification window sends its "done" pop-up (useCalendarAlarms).
   const [timer, setTimerState] = useState<FocusTimer>(() => readFocus(load(FOCUS_KEY)));
@@ -134,7 +135,6 @@ export const CalendarClockPane: React.FC = () => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === CALENDAR_KEY) setEventsState(readCalendar(e.newValue));
       if (e.key === FOCUS_KEY) setTimerState(readFocus(e.newValue));
-      if (e.key === DND_KEY) setDnd(e.newValue === "1");
     };
     // Quick settings sleeps while hidden: catch up on what changed when it is shown again.
     const onShow = () => {
@@ -142,7 +142,6 @@ export const CalendarClockPane: React.FC = () => {
       setNow(new Date());
       setEventsState(readCalendar(load(CALENDAR_KEY)));
       setTimerState(readFocus(load(FOCUS_KEY)));
-      setDnd(load(DND_KEY) === "1");
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener("focus", onShow);
@@ -156,11 +155,7 @@ export const CalendarClockPane: React.FC = () => {
   }, []);
 
   const toggleDnd = () => {
-    const next = !dnd;
-    setDnd(next);
-    save(DND_KEY, next ? "1" : "0");
-    // The same call the Notifications pane makes; before, this button only changed the label.
-    invoke("set_dnd_cmd", { enabled: next }).catch(oops("change Do Not Disturb"));
+    setDnd(!dnd).catch(oops("change Do Not Disturb"));
   };
 
   // Analog Circle Clock angles

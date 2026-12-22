@@ -3,7 +3,7 @@
 // Dock hides and comes back every few seconds, so you see the pet go with it. The same engine as the desktop,
 // so what you see here is what it does there.
 import React, { useEffect, useRef } from "react";
-import type { PetEnv, PetSettings, PetSpec, Rect } from "../types";
+import { DEFAULT_PET_SETTINGS, type PetEnv, type PetSettings, type PetSpec, type Rect } from "../types";
 import { createDesk, deskCommand, tickDesk, type Desk, type DeskWorldFacts } from "../desk/controller";
 import type { PetCommand } from "../life/behaviour";
 import { drawPet, frameAt } from "../art/render";
@@ -70,7 +70,7 @@ export const LabDemo: React.FC<{
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const { facts } = demoWorld(reach);
     const settings: PetSettings = {
-      enabled: true, level: REACH_LEVEL[reach], active: spec.id, magicBody: false, pauseOnBattery: false,
+      ...DEFAULT_PET_SETTINGS, enabled: true, level: REACH_LEVEL[reach], active: spec.id, magicBody: false, pauseOnBattery: false,
       walkOn: { dock: true, topbar: false, windows: true }, zoom: 1, sounds: false, displays: "home", speech: false,
       layer: "free", roamer: orb ? "orb" : "pet", reach, notify: "off",
     };

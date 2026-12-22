@@ -61,6 +61,10 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
         Call::StudioPropose { .. } => f("settings_write"),
         // Words for the user in the pet chat; their replies are their own words, not untrusted content.
         Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) => f("read"),
+        // An app's own status on the pet, the fixed lists, and a check that saves nothing.
+        Call::PetStatus { .. } | Call::PetRelease | Call::PetCapabilities | Call::PetValidate(_) => f("read"),
+        // A pet's name and notes may have been written by another AI app.
+        Call::PetGet(_) => CallFacts { action: "read", url: None, reads_untrusted: Some("a pet's name and notes") },
         Call::Browser(b) => match b {
             BrowserCall::Tabs => f("read"),
             BrowserCall::Read { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: Some("a web page") },

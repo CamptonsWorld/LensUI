@@ -17,6 +17,8 @@ import {
   type DndStatus,
 } from "../utils/productivity";
 import { useLensState } from "../hooks/useLensState";
+import { useDnd } from "../hooks/useDnd";
+import { oops } from "../ui/oops";
 import { AskPanel } from "../ai/AskPanel";
 import { notificationDigest } from "../ai/actions";
 import type { AiContext } from "../ai/surfaceApi";
@@ -41,6 +43,7 @@ interface WindowsToastResult {
 }
 
 interface NotificationCenterState {
+  /** Do not disturb rides along with each refresh; the pane takes it through `useDnd`. */
   dnd: boolean;
   dndStatus?: DndStatus;
   items: NotificationItem[];
@@ -59,25 +62,7 @@ interface Group {
 /** A group shows this many notifications until it is expanded. */
 export const GROUP_PREVIEW = 3;
 
-const DND_STORAGE_KEY = "lens_dnd"; // also read by NotificationOverlaySurface and CalendarClockPane
 const REFRESH_MS = 4000;
-
-function readStoredDnd(): boolean | null {
-  try {
-    const v = localStorage.getItem(DND_STORAGE_KEY);
-    return v === null ? null : v === "1";
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredDnd(enabled: boolean) {
-  try {
-    localStorage.setItem(DND_STORAGE_KEY, enabled ? "1" : "0");
-  } catch {
-    /* storage unavailable — the backend flag still applies */
-  }
-}
 
 function GroupIcon({ category, source }: { category: string; source: string }) {
   if (source === "windows") return <Monitor size={13} strokeWidth={2.4} color="#60A5FA" />;
@@ -132,36 +117,29 @@ export function groupNotifications(items: NotificationItem[]): Group[] {
  */
 export const NotificationCenterPane: React.FC = () => {
   const [state, setState] = useState<NotificationCenterState | null>(null);
-  const [dnd, setDnd] = useState<boolean>(() => readStoredDnd() ?? false);
+  // Do not disturb is Lens Core's (useDnd): read from there, never from a copy in this page, so
+  // opening the bell can't switch it back.
+  const { manual: dnd, status, set: setDnd, adopt: adoptDnd, stamp: dndStamp } = useDnd();
   const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const aliveRef = useRef(true);
-  const syncedDndRef = useRef(false);
   const [schedule, setSchedule] = useState<DndSchedule>(DEFAULT_DND_SCHEDULE);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const refresh = useCallback(() => {
     if (document.hidden) return;
+    const asked = dndStamp();
     invoke<NotificationCenterState>("get_notification_center_cmd")
       .then((s) => {
         if (!aliveRef.current) return;
         setState(s);
         setNowMs(Date.now());
-        // First load: the flag other surfaces already use (localStorage) wins; otherwise adopt the saved one.
-        if (!syncedDndRef.current) {
-          syncedDndRef.current = true;
-          const stored = readStoredDnd();
-          if (stored === null) {
-            setDnd(s.dnd);
-            writeStoredDnd(s.dnd);
-          } else if (stored !== s.dnd) {
-            invoke("set_dnd_cmd", { enabled: stored }).catch(() => {});
-          }
-        }
+        // Keeps quiet hours and full-screen current while the pane is open.
+        if (s.dndStatus) adoptDnd(s.dndStatus, asked);
       })
       .catch(() => {});
-  }, []);
+  }, [adoptDnd, dndStamp]);
 
   // Quiet hours live in the config (LensConfig.dndSchedule) so they travel with backups.
   useEffect(() => {
@@ -176,8 +154,9 @@ export const NotificationCenterPane: React.FC = () => {
 
   const saveSchedule = (next: DndSchedule) => {
     setSchedule(next);
+    const asked = dndStamp();
     invoke<DndStatus>("set_dnd_schedule_cmd", { schedule: next })
-      .then((st) => setState((prev) => (prev ? { ...prev, dndStatus: st } : prev)))
+      .then((st) => adoptDnd(st, asked))
       .catch(() => {});
   };
   const updateRange = (i: number, patch: Partial<DndRange>) =>
@@ -189,19 +168,10 @@ export const NotificationCenterPane: React.FC = () => {
     const timer = window.setInterval(refresh, REFRESH_MS);
     const unlistenChanged = listen("lens://notifications-changed", () => refresh());
     const unlistenPush = listen("lens://notification", () => refresh());
-    // Do Not Disturb toggled from another surface (e.g. the Calendar pane)
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== DND_STORAGE_KEY) return;
-      const enabled = e.newValue === "1";
-      setDnd(enabled);
-      invoke("set_dnd_cmd", { enabled }).catch(() => {});
-    };
-    window.addEventListener("storage", onStorage);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       aliveRef.current = false;
       window.clearInterval(timer);
-      window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", refresh);
       unlistenChanged.then((fn) => fn());
       unlistenPush.then((fn) => fn());
@@ -222,10 +192,7 @@ export const NotificationCenterPane: React.FC = () => {
   const [digest, setDigest] = useState<{ prompt: string; context: AiContext } | null>(null);
 
   const toggleDnd = () => {
-    const next = !dnd;
-    setDnd(next);
-    writeStoredDnd(next);
-    invoke("set_dnd_cmd", { enabled: next }).catch(() => {});
+    setDnd(!dnd).catch(oops("change Do Not Disturb"));
   };
 
   const dismiss = (item: NotificationItem) => {
@@ -281,7 +248,6 @@ export const NotificationCenterPane: React.FC = () => {
       });
   };
 
-  const status = state?.dndStatus;
   const autoQuiet = !dnd && !!status?.active;
 
   return (

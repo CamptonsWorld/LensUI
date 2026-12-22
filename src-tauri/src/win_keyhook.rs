@@ -145,6 +145,43 @@ impl KeyMachine {
         self.swallowed_esc = false;
     }
 
+    /// Keys may have gone by unheard (the input service reinstalled or rested its hook, or
+    /// replaced a stalled hook thread): forget which modifiers are held and any half-finished
+    /// gesture. An Overview still cycling is cancelled, since the Alt release that would commit
+    /// it may already have gone by. A pending Alt mask is kept, so letting go of Alt after the
+    /// cancel still doesn't open the app's menu bar.
+    pub fn forget_keys(&mut self) -> Option<HookEvent> {
+        let was_cycling = self.cycling;
+        let mask = self.alt_needs_mask;
+        self.reset_gestures();
+        self.alt_needs_mask = mask;
+        self.alt = false;
+        self.ctrl = false;
+        self.shift = false;
+        was_cycling.then_some(HookEvent::OverviewCancel)
+    }
+
+    /// Windows' own view of the modifiers, read as a Tab goes down. The machine's view comes
+    /// from the key events it heard, and a key-up can go unheard: Ctrl+Alt+Del and UAC prompts
+    /// hide it, and a stall, a dropped hook or a busy lock miss it. A stale Alt swallowed every
+    /// plain Tab in every app and opened the Overview. Alt only counts when both agree (an Alt
+    /// Lens heard and let through always shows as held in Windows' state), so a missed Alt-down
+    /// leaves Alt+Tab to Windows. Returns `OverviewCancel` when a cycle was still open with Alt
+    /// already up.
+    pub fn confirm_modifiers(&mut self, alt: bool, ctrl: bool, shift: bool) -> Option<HookEvent> {
+        self.ctrl = ctrl;
+        self.shift = shift;
+        if alt || !self.alt {
+            return None;
+        }
+        self.alt = false;
+        if !self.cycling {
+            return None;
+        }
+        self.cycling = false;
+        Some(HookEvent::OverviewCancel)
+    }
+
     /// `injected` events (from SendInput, including our own mask key) are always passed and never
     /// change state. `suppressed` = fullscreen game / presentation / excluded process in front:
     /// modifiers are still tracked so nothing gets out of sync, but nothing is intercepted.
@@ -417,6 +454,8 @@ mod rt {
     static WANT_WIN: AtomicBool = AtomicBool::new(false);
     static WANT_ALT_TAB: AtomicBool = AtomicBool::new(false);
     static SUSPENDED: AtomicBool = AtomicBool::new(false);
+    /// The Overview was cycling when the key the machine last saw arrived (see [`was_cycling`]).
+    static CYCLING_BEFORE: AtomicBool = AtomicBool::new(false);
     static SEQ: AtomicU64 = AtomicU64::new(0);
     static SERVICES_STARTED: AtomicBool = AtomicBool::new(false);
     /// The watchdog thread sleeps while neither feature is wanted and no event waits for an answer.
@@ -485,24 +524,63 @@ mod rt {
     pub fn on_key(ev: &KeyEvent) -> bool {
         let injected = (ev.injected() && !accept_injected()) || ev.extra == LENS_EXTRA_INFO;
         // try_lock: never block on the input thread.
-        let decision = match machine().try_lock() {
-            Ok(mut m) => m.on_key(ev.vk, ev.down(), injected, ev.paused),
-            Err(_) => Decision::default(),
+        let (decision, cancel) = match machine().try_lock() {
+            Ok(mut m) => {
+                // Before a Tab is taken for Alt+Tab, check Alt with Windows. Its key state is
+                // from before this key, and Lens never swallows Alt, so an Alt that is really
+                // held shows as held.
+                let cancel = if ev.vk == VK_TAB && ev.down() && !injected {
+                    m.confirm_modifiers(held(VK_MENU), held(VK_CONTROL), held(VK_SHIFT))
+                } else {
+                    None
+                };
+                CYCLING_BEFORE.store(m.is_cycling(), Ordering::Relaxed);
+                (m.on_key(ev.vk, ev.down(), injected, ev.paused), cancel)
+            }
+            Err(_) => (Decision::default(), None),
         };
         if decision.mask_before {
             send_keys(&[(VK_MASK, false), (VK_MASK, true)]);
         }
+        if let Some(event) = cancel {
+            emit(event);
+        }
         if let Some(event) = decision.emit {
-            let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
-            if let Some(tx) = SENDER
-                .get()
-                .and_then(|s| s.try_lock().ok())
-                .and_then(|g| g.clone())
-            {
-                let _ = tx.send((seq, event));
-            }
+            emit(event);
         }
         decision.swallow
+    }
+
+    fn held(vk: u32) -> bool {
+        unsafe { (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 }
+    }
+
+    /// Hands an event to the worker thread. Never blocks.
+    fn emit(event: HookEvent) {
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+        if let Some(tx) = SENDER
+            .get()
+            .and_then(|s| s.try_lock().ok())
+            .and_then(|g| g.clone())
+        {
+            let _ = tx.send((seq, event));
+        }
+    }
+
+    /// The Overview was cycling when the key the machine last saw arrived: Lens holds that Alt,
+    /// so the Esc that cancels it is Lens's own and not Windows' Alt+Esc.
+    pub fn was_cycling() -> bool {
+        CYCLING_BEFORE.load(Ordering::Relaxed)
+    }
+
+    /// The input service's hook was reinstalled, rested or replaced: keys may have gone by
+    /// unheard. Watchdog thread; never blocks.
+    pub fn on_gap() {
+        let cancel = machine().try_lock().ok().and_then(|mut m| m.forget_keys());
+        CYCLING_BEFORE.store(false, Ordering::Relaxed);
+        if let Some(event) = cancel {
+            emit(event);
+        }
     }
 
     /// Claims the keyboard from the input service (which owns the one low-level hook).
@@ -701,6 +779,20 @@ mod rt {
 #[cfg(windows)]
 pub(crate) fn input_key(ev: &crate::input::KeyEvent) -> bool {
     rt::on_key(ev)
+}
+
+/// Called by the input service when keys may have gone by unheard (its hook was reinstalled,
+/// rested or replaced after a stall), so no stale modifier or half-finished gesture lives on.
+#[cfg(windows)]
+pub(crate) fn input_gap() {
+    rt::on_gap()
+}
+
+/// The input service asks whether the Esc it is about to let through (Alt+Esc is protected)
+/// is the one cancelling Lens's own Alt+Tab.
+#[cfg(windows)]
+pub(crate) fn was_cycling() -> bool {
+    rt::was_cycling()
 }
 
 /// Starts the hook services once. `on_event(seq, event)` runs on a worker thread; the UI must
@@ -986,6 +1078,75 @@ mod tests {
         press(&mut m, VK_LWIN);
         m.on_key(0x10, true, false, true);
         assert_eq!(release(&mut m, VK_LWIN).emit, None);
+    }
+
+    #[test]
+    fn a_stale_alt_no_longer_swallows_plain_tab() {
+        // Ctrl+Alt+Del: the secure desktop hid both key-ups, then Ctrl was pressed and let go.
+        let mut m = KeyMachine::new(true, true);
+        press(&mut m, VK_LCONTROL);
+        press(&mut m, VK_LMENU);
+        press(&mut m, VK_LCONTROL);
+        release(&mut m, VK_LCONTROL);
+        assert!(m.alt, "the machine alone still thinks Alt is held");
+        // Windows says Alt is up: Tab is an ordinary Tab.
+        assert_eq!(m.confirm_modifiers(false, false, false), None);
+        assert_eq!(press(&mut m, VK_TAB), Decision::default());
+        assert_eq!(release(&mut m, VK_TAB), Decision::default());
+    }
+
+    #[test]
+    fn a_held_alt_still_cycles_after_the_check() {
+        let mut m = KeyMachine::new(false, true);
+        press(&mut m, VK_LMENU);
+        assert_eq!(m.confirm_modifiers(true, false, false), None);
+        assert_eq!(press(&mut m, VK_TAB).emit, Some(HookEvent::OverviewOpen { backwards: false }));
+        release(&mut m, VK_TAB);
+        // Shift as Windows has it, even if its key-down went by unheard.
+        assert_eq!(m.confirm_modifiers(true, false, true), None);
+        assert_eq!(press(&mut m, VK_TAB).emit, Some(HookEvent::OverviewStep { delta: -1 }));
+    }
+
+    #[test]
+    fn an_alt_windows_never_saw_go_down_leaves_alt_tab_to_windows() {
+        let mut m = KeyMachine::new(false, true);
+        // Alt is held by Windows' count, but the machine never heard it go down.
+        assert_eq!(m.confirm_modifiers(true, false, false), None);
+        assert_eq!(press(&mut m, VK_TAB), Decision::default());
+    }
+
+    #[test]
+    fn an_alt_release_missed_mid_cycle_cancels_the_overview() {
+        let mut m = KeyMachine::new(false, true);
+        press(&mut m, VK_LMENU);
+        press(&mut m, VK_TAB);
+        release(&mut m, VK_TAB);
+        assert_eq!(m.confirm_modifiers(false, false, false), Some(HookEvent::OverviewCancel));
+        assert!(!m.is_cycling());
+        assert_eq!(press(&mut m, VK_TAB), Decision::default());
+        // Esc is the app's again.
+        assert_eq!(press(&mut m, VK_ESCAPE), Decision::default());
+    }
+
+    #[test]
+    fn a_gap_forgets_held_keys_and_cancels_a_cycle() {
+        let mut m = KeyMachine::new(true, true);
+        press(&mut m, VK_LMENU);
+        press(&mut m, VK_TAB);
+        assert_eq!(m.forget_keys(), Some(HookEvent::OverviewCancel));
+        assert!(!m.is_cycling());
+        // The Tab-up whose down was swallowed before the gap is not held back.
+        assert_eq!(release(&mut m, VK_TAB), Decision::default());
+        // Alt is forgotten, so Tab passes...
+        assert_eq!(press(&mut m, VK_TAB), Decision::default());
+        release(&mut m, VK_TAB);
+        // ...but letting go of Alt is still masked: a Tab was swallowed in this hold.
+        assert!(release(&mut m, VK_LMENU).mask_before);
+        // Nothing to cancel the second time.
+        assert_eq!(m.forget_keys(), None);
+        // A Win tap after the gap still opens the Launcher.
+        press(&mut m, VK_LWIN);
+        assert_eq!(release(&mut m, VK_LWIN).emit, Some(HookEvent::LauncherToggle));
     }
 
     #[test]

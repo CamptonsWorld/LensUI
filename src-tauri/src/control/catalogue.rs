@@ -127,6 +127,8 @@ pub const RULES: &[Rule] = &[
     // previews instead.
     r("pet", "Desktop pet", C::ChangeSettings, L),
     r("pet.active", "Desktop pet", C::Destructive, B),
+    // Whether AI apps may show on the pet is the person's consent: an AI app can't give it to itself.
+    r("pet.agentPets", "Desktop pet", C::Destructive, B),
 ];
 
 /// (path, label, description, extra schema). Schema keys are merged into the inferred schema.
@@ -156,6 +158,23 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.reach", "Where the pet roams", "Where the pet roams on its own: On the Dock (walks the Dock and hides with it), Along the bottom (the bottom of the desktop and the Dock) or Everywhere (windows, the Top Bar, every display it may visit).", r#"{"enum":["dock","bottom","everywhere"]}"#),
     ("pet.notify", "Pet bubbles", "What the pet tells you with a one-line bubble: Nothing, From Lens (Lens's own notifications) or Everything (also apps asking for attention and other apps' notifications).", r#"{"enum":["off","lens","all"]}"#),
     ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on the main display.", r#"{"enum":["home","all"]}"#),
+    ("pet.opacity", "Pet opacity", "How solid the pet is drawn, 30 to 100 percent.", r#"{"minimum":30,"maximum":100}"#),
+    ("pet.hideOnHover", "Pet fades under the pointer", "The pet fades while the pointer rests on it, so you can read what is under it.", r#"{}"#),
+    ("pet.throwStrength", "Pet throw strength", "How far a throw carries when you let go while moving, percent. 0 always drops it straight down.", r#"{"minimum":0,"maximum":200}"#),
+    ("pet.gravity", "Pet gravity", "How fast the pet falls, percent: 40 is floaty, 200 is heavy.", r#"{"minimum":40,"maximum":200}"#),
+    ("pet.rideWindows", "Pet rides windows", "A pet on a window top stays on it while you move the window.", r#"{}"#),
+    ("pet.dayNight", "Pet day and night", "At night (22:00 to 06:00) the pet naps more and wanders less.", r#"{}"#),
+    ("pet.touchZones", "Pet pats and pokes", "A double-click on the head is a pat and on the body a poke. Off: every touch is a pat.", r#"{}"#),
+    ("pet.fpsCap", "Pet frame cap", "The most frames a second the pet may draw, 5 to 30; 0 lets its level decide.", r#"{"minimum":0,"maximum":30}"#),
+    ("pet.off", "Pet behaviours switched off", "Behaviours the pet never picks on its own: sit, sleep, look, shuffle, walk, perch, jumpDown, follow, run, chase, climb, hop, tuck.", r#"{"items":{"enum":["sit","sleep","look","shuffle","walk","perch","jumpDown","follow","run","chase","climb","hop","tuck"]}}"#),
+    ("pet.bubblesPerHour", "Pet bubbles an hour", "The most bubbles the pet shows in an hour, 1 to 60; 0 is no limit beyond one every 20 seconds.", r#"{"minimum":0,"maximum":60}"#),
+    ("pet.bubbleSeconds", "Pet bubble time", "How long a bubble stays, 3 to 20 seconds.", r#"{"minimum":3,"maximum":20}"#),
+    ("pet.apps.enabled", "Pets join in with Lens apps", "The pet reacts to Lens's own apps, like dancing on the Lens Music player while a song plays. Off until you turn it on.", r#"{}"#),
+    ("pet.apps.music", "Pet and Lens Music", "The pet hops onto the Lens Music player and moves to the song. Needs Pets join in with Lens apps.", r#"{}"#),
+    ("pet.apps.timer", "Pet and timers", "The pet sits up for the last minute of a timer and is pleased when it ends.", r#"{}"#),
+    ("pet.apps.browser", "Pet and Lens Browser", "The pet is pleased when a download finishes.", r#"{}"#),
+    ("pet.apps.voice", "Pet and Lens Voice", "The pet looks up while Lens is listening.", r#"{}"#),
+    ("pet.agentPets", "AI apps may bring a pet", "AI apps connected to Lens may show what they are doing through your pet (thinking, needs you, done). Only you can switch this on.", r#"{}"#),
     ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Copy, Search and your actions, with Paste and Cut where they'd work. Off by default.", r#"{}"#),
     ("selectionBar.labels", "Button labels", "What the selection bar's buttons show: icons only (off), icons with a name when you point at one (hover), icons and words (always) or words only (text).", r#"{"enum":["off","hover","always","text"]}"#),
     ("selectionBar.tone", "Bar colours", "The selection bar's colours: against the page (auto: a light bar over a dark page, a dark bar over a light one), the Lens theme (lens), always light or always dark.", r#"{"enum":["auto","lens","light","dark"]}"#),

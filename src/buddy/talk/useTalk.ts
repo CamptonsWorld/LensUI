@@ -1,0 +1,52 @@
+// Lens Buddy: one talk, for a window. The talk itself is run by TalkRunner (runner.ts), which has no
+// React in it and is tested as it ships. This hook keeps one runner for as long as the Buddy is on
+// screen, hands it the newest ports and choices, and tells React when the talk changes.
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import type { BuddyEngine } from "../engine";
+import type { TalkState } from "./machine";
+import type { TalkPorts } from "./ports";
+import { TalkRunner, type TalkOptions } from "./runner";
+
+export type { TalkOptions } from "./runner";
+
+export interface Talk {
+  state: TalkState;
+  /** Says something to the Buddy, as typed. */
+  send: (text: string) => void;
+  /** Opens the microphone. Call it straight from a click or a key press. */
+  listen: () => void;
+  /** Closes the microphone and sends what was heard. */
+  listenDone: () => void;
+  /** Says the last answer aloud again. Call it straight from a click or a key press. */
+  again: () => void;
+  /** Stops whatever it is doing: listening, thinking or speaking. */
+  stop: () => void;
+  /** Forgets the talk. */
+  clear: () => void;
+  /** This place has a microphone the Buddy can use. */
+  canListen: boolean;
+  /** This place has a voice the Buddy can use. */
+  canSpeak: boolean;
+}
+
+export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOptions): Talk {
+  // The ports and the choices change without the talk starting over: a voice can arrive a moment
+  // after the window, and the name can be changed mid-talk.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const runner = useMemo(() => new TalkRunner(engine, ports, options), [engine]);
+  runner.ports = ports;
+  runner.options = options;
+  useEffect(() => runner.close, [runner]);
+  const state = useSyncExternalStore(runner.watch, runner.now, runner.now);
+  return {
+    state,
+    send: runner.send,
+    listen: runner.listen,
+    listenDone: runner.listenDone,
+    again: runner.again,
+    stop: runner.stop,
+    clear: runner.clear,
+    canListen: ports.listen !== null,
+    canSpeak: ports.speak !== null,
+  };
+}

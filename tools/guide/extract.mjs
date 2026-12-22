@@ -82,13 +82,22 @@ export function pageIds(root) {
   if (!exists(root, REGISTRY)) return extractTabs(root).map((t) => t.id);
   return [...read(root, REGISTRY).matchAll(/\{\s*id:\s*"([a-z-]+)",\s*group:\s*"[a-z]+",\s*label:/g)].map((m) => m[1]);
 }
+/** Settings pages that are built but not shown yet, with the reason for each (guide/features.json,
+ *  `internal.tabs`). They stay out of the Guide, Lens Magic's feature map and the site until they
+ *  ship: take a page off that list and the feature check asks for its feature. */
+export function internalTabs(root) {
+  const manifest = "guide/features.json";
+  if (!exists(root, manifest)) return {};
+  return JSON.parse(read(root, manifest)).internal?.tabs ?? {};
+}
 export function extractTabs(root) {
   const out = [];
   if (exists(root, REGISTRY)) {
     const src = read(root, REGISTRY);
+    const hidden = internalTabs(root);
     const re = /\{\s*id:\s*"([a-z-]+)",\s*group:\s*"[a-z]+",\s*label:\s*"([^"]+)"/g;
     let m;
-    while ((m = re.exec(src))) out.push({ id: legacy(m[1]), label: clean(m[2]) });
+    while ((m = re.exec(src))) if (!hidden[m[1]]) out.push({ id: legacy(m[1]), label: clean(m[2]) });
     if (out.length) return out;
   }
   const src = read(root, CC);
