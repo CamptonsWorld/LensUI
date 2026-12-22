@@ -61,8 +61,8 @@ pub(crate) fn is_launcher(path: &str) -> bool {
         name.as_str(),
         "steam" | "steamwebhelper" | "epicgameslauncher" | "battlenet" | "battlenetlauncher" | "galaxyclient" | "goggalaxy"
             | "eadesktop" | "eaapp" | "ea" | "ubisoftconnect" | "upc" | "xboxpcapp" | "xbox" | "playnitedesktopapp" | "playnite"
-            | "rockstargameslauncher" | "launcher" | "riotclientservices" | "riotclient"
-    )
+            | "rockstargameslauncher" | "launcher"
+    ) || name.starts_with("riotclient")
 }
 
 /// Pure: the program at `exe` is a game: it lives in a game library, or it is on the shared list.
@@ -361,7 +361,7 @@ mod tests {
             assert!(!is_game(no), "{no}");
         }
         // The Dock's own pins on CAMPTOP, and links.
-        for l in [r"C:\x\TaskBar\Steam.lnk", "C:\\x\\TaskBar\\Battle\u{2024}net.lnk", "steam://rungameid/252950", r"C:\Program Files (x86)\Steam\bin\cef\steamwebhelper.exe"] {
+        for l in [r"C:\x\TaskBar\Steam.lnk", "C:\\x\\TaskBar\\Battle\u{2024}net.lnk", "steam://rungameid/252950", r"C:\Riot Games\Riot Client\RiotClientServices.exe", r"C:\Program Files (x86)\Steam\bin\cef\steamwebhelper.exe"] {
             assert!(is_launcher(l), "{l}");
         }
         assert!(!is_launcher(r"C:\x\TaskBar\Discord.lnk"));
