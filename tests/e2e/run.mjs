@@ -1458,7 +1458,7 @@ const SCENARIOS = [
         c.magicWaves = { ...(c.magicWaves || {}), mouse: true, mouseHoldMs: 400 };
       });
       // A target that is not Lens: Notepad, maximised, with the drag in the middle of it.
-      const W = `Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.UIntPtr e); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'; $cx=[int]([W.M]::GetSystemMetrics(0)/2); $cy=[int]([W.M]::GetSystemMetrics(1)/2); $z=[System.UIntPtr]::Zero;`;
+      const W = `Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.UIntPtr e); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); [DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(long p); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'; $cx=[int]([W.M]::GetSystemMetrics(0)/2); $cy=[int]([W.M]::GetSystemMetrics(1)/2); $z=[System.UIntPtr]::Zero;`;
       try {
         // The first apply renders and checks the pointer files (a debug build is slow at this).
         const on = await until("the pointer and the hook", (st) => st.pointerApplied && st.hookLive, 45000);
@@ -1470,9 +1470,11 @@ const SCENARIOS = [
         // Windows itself must accept the generated files (RIFF/ACON .ani, multi-size .cur).
         const loads = ps(`Add-Type -Namespace W -Name C -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadCursorFromFileW(string p);'; $k = Get-ItemProperty 'HKCU:\\Control Panel\\Cursors'; foreach ($n in 'Arrow','AppStarting','Wait','IBeam','SizeAll') { $p = $k.$n; '{0}={1}' -f $n, ([W.C]::LoadCursorFromFileW($p) -ne [System.IntPtr]::Zero) }`).trim();
         if (/=False/.test(loads)) throw new Error(`Windows could not load a Magic pointer file: ${loads.replace(/\s+/g, " ")}`);
+        // Waits for Notepad's window: without it the press lands on whatever is behind, and Magic
+        // Mouse leaves Lens's own windows alone.
         // Not maximised: on a runner without a taskbar a maximised window fills the screen,
         // which Lens rightly treats as fullscreen (Magic Mouse steps aside there).
-        ps(`$p = Start-Process notepad -PassThru; Start-Sleep -Milliseconds 1500; Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr h,int x,int y,int w,int ht,bool r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'; $cx=[int]([W.P]::GetSystemMetrics(0)/2); $cy=[int]([W.P]::GetSystemMetrics(1)/2); [W.P]::MoveWindow($p.MainWindowHandle, $cx-400, $cy-300, 800, 600, $true) | Out-Null`);
+        ps(`$p = Start-Process notepad -PassThru; for ($i = 0; $i -lt 40 -and $p.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }; Start-Sleep -Milliseconds 500; Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr h,int x,int y,int w,int ht,bool r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'; $cx=[int]([W.P]::GetSystemMetrics(0)/2); $cy=[int]([W.P]::GetSystemMetrics(1)/2); [W.P]::MoveWindow($p.MainWindowHandle, $cx-400, $cy-300, 800, 600, $true) | Out-Null`);
         let ready = null;
         try {
           ready = await until("the gestures to be live", (st) => st.hookLive && !st.steppedAside, 8000);
@@ -1482,8 +1484,8 @@ const SCENARIOS = [
           return;
         }
         // Hold-then-drag: press, hold past the hold time, drag 200×120, release.
-        ps(`${W} [W.M]::SetCursorPos($cx-100,$cy-60) | Out-Null; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(2,0,0,0,$z); Start-Sleep -Milliseconds 700; for($i=0;$i -lt 10;$i++){ [W.M]::mouse_event(1,20,12,0,$z); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(4,0,0,0,$z)`);
-        const grabbed = await until("the grab", (st) => st.grabs >= 1);
+        const under = ps(`${W} [W.M]::SetCursorPos($cx-100,$cy-60) | Out-Null; $o = 0; [W.M]::GetWindowThreadProcessId([W.M]::WindowFromPoint(([long]($cy-60) -shl 32) -bor ($cx-100)), [ref]$o) | Out-Null; (Get-Process -Id $o).ProcessName; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(2,0,0,0,$z); Start-Sleep -Milliseconds 700; for($i=0;$i -lt 10;$i++){ [W.M]::mouse_event(1,20,12,0,$z); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(4,0,0,0,$z)`).trim();
+        const grabbed = await until(`the grab (the press landed on ${under || "nothing"})`, (st) => st.grabs >= 1);
         if (!/^grab /.test(grabbed.last)) throw new Error(`last action was "${grabbed.last}", expected a grab`);
         const studio = await waitForSurface(s, "snip", 15000).catch(async (e) => {
           throw new Error(`${e.message}; Magic Mouse status ${JSON.stringify(await status())}`);
