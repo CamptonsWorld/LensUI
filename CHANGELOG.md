@@ -14,6 +14,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Undo for what Lens Magic did.** Each step Lens can put back has its own Undo, and a finished run
   has Undo all. It covers the look, sound, brightness, windows and workspaces. Anything you changed
   since stays as you left it.
+- **Save as routine.** When Lens Magic finishes something, keep the steps as a routine and run them
+  again by name, with no AI. You see everything each step keeps before you save. On in Lens Live for
+  now, and hidden in builds until it has been tried on a real PC.
 - **Restart Lens from the tray icon.** Right-click the Lens icon by the clock and choose Restart
   Lens. It works even when the Dock and Top Bar are gone: Lens puts Windows back, then starts fresh.
 

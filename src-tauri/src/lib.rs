@@ -971,6 +971,8 @@ pub fn run() {
             commands::ai::magic_skill_markdown,
             commands::ai::magic_preview_steps,
             commands::ai::magic_run_routine,
+            commands::ai::magic_preview_run,
+            commands::ai::magic_save_run,
             commands::voice::voice_setup_find,
             commands::voice::voice_setup_use_found,
             commands::voice::voice_status,

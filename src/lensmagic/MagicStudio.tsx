@@ -13,6 +13,7 @@ import {
   STARTER_ROUTINES,
   STARTER_SKILLS,
   magicGet,
+  magicPreviewRun,
   magicPreviewSteps,
   magicReset,
   magicSave,
@@ -23,6 +24,8 @@ import {
   type MagicRoutine,
   type MagicSkill,
   type MagicStore,
+  type SavedRun,
+  type SavedStepPreview,
   type StepPreview,
 } from "./magicApi";
 import { oops } from "../ui/oops";
@@ -34,9 +37,9 @@ import { DEFAULT_AI_CONFIG, type AiConfig, type AgentSkinId } from "../ai/contra
 import { MAGIC_LIVING_NOTE } from "./brand";
 import { LIVING_FILE, livingGet, livingReset, livingSet, sizeMeter } from "./livingNotes";
 import "./meetMagic.css";
-import { PETS_ON } from "../features";
+import { PETS_ON, SAVE_RUN_ON } from "../features";
 
-const allIds = (s: MagicStore) => [...s.routines.map((r) => r.id), ...s.skills.map((k) => k.id)];
+const allIds = (s: MagicStore) => [...s.routines, ...s.skills, ...s.saved_runs].map((x) => x.id);
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
@@ -118,6 +121,72 @@ const RoutineEditor: React.FC<{
             <Plus size={12} strokeWidth={2.6} aria-hidden="true" /> Add a step
           </button>
         )}
+      </div>
+    </div>
+  );
+};
+
+/** A routine saved from a run: rename it, take a step out, run it or delete it. */
+const SavedRunEditor: React.FC<{
+  saved: SavedRun;
+  onChange: (r: SavedRun) => void;
+  onDelete: () => void;
+  onRun: () => void;
+  running: boolean;
+}> = ({ saved, onChange, onDelete, onRun, running }) => {
+  const [preview, setPreview] = useState<SavedStepPreview[]>([]);
+  useEffect(() => {
+    let stale = false;
+    magicPreviewRun(saved.steps)
+      .then((p) => !stale && setPreview(p))
+      .catch(oops("read that routine's steps"));
+    return () => {
+      stale = true;
+    };
+  }, [saved.steps]);
+  return (
+    <div className="ms-item">
+      <div className="ms-item-row">
+        <input
+          className="cc-input"
+          aria-label="Routine name"
+          value={saved.name}
+          maxLength={60}
+          onChange={(e) => onChange({ ...saved, name: e.target.value })}
+          data-strong="1"
+        />
+        <button type="button" data-weight="medium" className="cc-btn" onClick={onRun} disabled={running}>
+          <Play size={12} strokeWidth={2.6} aria-hidden="true" /> Run
+        </button>
+        <button type="button" className="cc-btn-ghost ms-icon-btn" aria-label={`Delete ${saved.name}`} onClick={onDelete}>
+          <Trash2 size={13} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="ms-steps">
+        {saved.steps.map((_, i) => {
+          const p = preview.length === saved.steps.length ? preview[i] : undefined;
+          return (
+            <React.Fragment key={i}>
+              <div className="ms-step">
+                <span className={`ms-step-check ${p ? (p.ok ? "ok" : "bad") : ""}`} aria-hidden="true">
+                  {p && !p.ok ? <X size={13} strokeWidth={2.8} /> : <Check size={13} strokeWidth={2.8} />}
+                </span>
+                <span className="ms-grow">{p?.summary ?? ""}</span>
+                {saved.steps.length > 1 && (
+                  <button
+                    type="button"
+                    className="cc-btn-ghost ms-icon-btn"
+                    aria-label={`Remove step ${i + 1}`}
+                    onClick={() => onChange({ ...saved, steps: saved.steps.filter((_, j) => j !== i) })}
+                  >
+                    <X size={12} strokeWidth={2.4} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {p && (p.detail || !p.ok) && <div className={`ms-step-sum ms-saved-detail ${p.ok ? "" : "bad"}`}>{p.ok ? p.detail : p.reason}</div>}
+            </React.Fragment>
+          );
+        })}
       </div>
     </div>
   );
@@ -381,7 +450,7 @@ export const MagicStudio: React.FC = () => {
     }, 500);
   }, []);
 
-  const runRoutine = async (r: MagicRoutine) => {
+  const runRoutine = async (r: MagicRoutine | SavedRun) => {
     window.clearTimeout(saveTimer.current);
     saveTimer.current = undefined;
     setRunningId(r.id);
@@ -414,6 +483,25 @@ export const MagicStudio: React.FC = () => {
 
   const pending = run.asks;
 
+  const runOutput = (id: string) =>
+    runningId === id && run.state.phase !== "idle" ? (
+      <div className="ms-run-out" role="status">
+        {run.state.text || "Running…"}
+        {run.state.error && run.state.phase === "error" ? `\n${run.state.error}` : ""}
+        {pending.map((t) => (
+          <span key={t.call_id} className="ms-item-row ms-ask">
+            <span className="ms-grow">{t.summary}</span>
+            <button type="button" className="cc-btn" onClick={() => void run.decide(t.call_id, true)}>
+              Allow
+            </button>
+            <button type="button" className="cc-btn-ghost" onClick={() => void run.decide(t.call_id, false)}>
+              Skip
+            </button>
+          </span>
+        ))}
+      </div>
+    ) : null;
+
   return (
     <div className="cc-card ms" data-guide-id="lensmagic.studio">
       <div className="ms-head">
@@ -444,26 +532,35 @@ export const MagicStudio: React.FC = () => {
               onDelete={() => update({ ...store, routines: store.routines.filter((x) => x.id !== r.id) })}
               onRun={() => void runRoutine(r)}
             />
-            {runningId === r.id && run.state.phase !== "idle" && (
-              <div className="ms-run-out" role="status">
-                {run.state.text || "Running…"}
-                {run.state.error && run.state.phase === "error" ? `\n${run.state.error}` : ""}
-                {pending.map((t) => (
-                  <span key={t.call_id} className="ms-item-row ms-ask">
-                    <span className="ms-grow">{t.summary}</span>
-                    <button type="button" className="cc-btn" onClick={() => void run.decide(t.call_id, true)}>
-                      Allow
-                    </button>
-                    <button type="button" className="cc-btn-ghost" onClick={() => void run.decide(t.call_id, false)}>
-                      Skip
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
+            {runOutput(r.id)}
           </React.Fragment>
         ))}
       </div>
+
+      {SAVE_RUN_ON && store.saved_runs.length > 0 && (
+        <>
+          <div className="ms-head" data-ms-saved>
+            <div>
+              <div className="ms-title">Saved routines</div>
+              <div className="cc-desc">Steps Lens already did once, ready to do again without an AI. To add one, press Save as routine when Lens finishes.</div>
+            </div>
+          </div>
+          <div className="ms-list">
+            {store.saved_runs.map((r) => (
+              <React.Fragment key={r.id}>
+                <SavedRunEditor
+                  saved={r}
+                  running={runningId === r.id && run.state.phase === "streaming"}
+                  onChange={(nr) => update({ ...store, saved_runs: store.saved_runs.map((x) => (x.id === r.id ? nr : x)) })}
+                  onDelete={() => update({ ...store, saved_runs: store.saved_runs.filter((x) => x.id !== r.id) })}
+                  onRun={() => void runRoutine(r)}
+                />
+                {runOutput(r.id)}
+              </React.Fragment>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="cc-divider" />
 
@@ -549,7 +646,7 @@ export const MagicStudio: React.FC = () => {
             </button>
           </span>
         ) : (
-          <button type="button" className="cc-btn-ghost ms-btns" onClick={() => setConfirmReset(true)} disabled={!store.routines.length && !store.skills.length}>
+          <button type="button" className="cc-btn-ghost ms-btns" onClick={() => setConfirmReset(true)} disabled={!store.routines.length && !store.skills.length && !store.saved_runs.length}>
             Reset
           </button>
         )}

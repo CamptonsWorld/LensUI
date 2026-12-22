@@ -975,6 +975,37 @@ fn routines_run_each_step_through_the_same_gating() {
     assert!(d.error.unwrap().contains("None of"));
 }
 
+/// Save this run: the same calls again, no AI, and a step that asks still asks.
+#[test]
+fn a_saved_run_makes_the_same_calls_again() {
+    use super::magic::SavedStep;
+    let cancel = AtomicBool::new(false);
+    let step = |tool: &str, args: Value| SavedStep { tool: tool.into(), args };
+    let steps = vec![
+        step("set_volume", json!({ "level": 40 })),
+        step("close_app", json!({ "name": "Notepad" })),
+        // Hand-edited into the file: refused every time it runs.
+        step("run_shell", json!({ "command": "dir" })),
+        step("launch_app", json!({ "name": "C:\\evil.exe" })),
+        step("lens_window_action", json!({ "hwnd": 4128, "action": "minimize" })),
+    ];
+    let (rec, host) = (Recorder::with(Some(true)), Host::default());
+    let (d, ran) = run_saved("s1", "Movie night", &steps, &deps_for(&rec, &host, &cancel));
+    assert!(d.error.is_none());
+    assert_eq!(ran, vec!["set_volume".to_string(), "close_app".to_string()]);
+    assert_eq!(
+        *host.calls.lock().unwrap(),
+        vec![("set_volume".to_string(), json!({ "level": 40 })), ("close_app".to_string(), json!({ "name": "Notepad" }))]
+    );
+    assert_eq!(rec.all("proposal")[1]["risk"], "confirm");
+    assert_eq!(rec.text().matches('✗').count(), 3);
+
+    // Declined: the step that asked doesn't run.
+    let (rec, host) = (Recorder::with(Some(false)), Host::default());
+    run_saved("s2", "Movie night", &steps[..2], &deps_for(&rec, &host, &cancel));
+    assert_eq!(host.calls.lock().unwrap().len(), 1);
+}
+
 /// The starter routines offered in Settings (src/lensmagic/magicApi.ts) only use steps the
 /// offline engine understands.
 #[test]

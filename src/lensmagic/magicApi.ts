@@ -1,12 +1,34 @@
 // Lens Magic's routines and skills (src-tauri/src/ai/magic.rs), plus the pure helpers the
 // Settings card and the orb flyout share. Tested in src/__tests__/lensMagicBrand.test.ts.
 import { invoke } from "@tauri-apps/api/core";
+import { SAVE_RUN_ON } from "../features";
 
 export interface MagicRoutine {
   id: string;
   name: string;
   /** Plain-language steps ("dark mode", "do not disturb for an hour", "open Spotify"). */
   steps: string[];
+}
+
+/** One step Lens took: a tool and its details. */
+export interface SavedStep {
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+/** A routine made from a run (Save as routine). */
+export interface SavedRun {
+  id: string;
+  name: string;
+  steps: SavedStep[];
+}
+
+/** What a step would keep, or why it can't be saved. */
+export interface SavedStepPreview {
+  summary: string;
+  detail: string;
+  ok: boolean;
+  reason: string;
 }
 
 export interface MagicSkill {
@@ -22,6 +44,7 @@ export interface MagicStore {
   version: number;
   routines: MagicRoutine[];
   skills: MagicSkill[];
+  saved_runs: SavedRun[];
 }
 
 export interface StepPreview {
@@ -31,7 +54,7 @@ export interface StepPreview {
   ok: boolean;
 }
 
-export const EMPTY_STORE: MagicStore = { version: 1, routines: [], skills: [] };
+export const EMPTY_STORE: MagicStore = { version: 1, routines: [], skills: [], saved_runs: [] };
 export const MAGIC_UPDATED = "lens://magic-updated";
 export const MAX_ROUTINE_STEPS = 12;
 
@@ -41,6 +64,9 @@ export const magicReset = () => invoke<void>("magic_reset");
 export const magicSkillParse = (text: string) => invoke<MagicSkill>("magic_skill_parse", { text });
 export const magicSkillMarkdown = (skill: MagicSkill) => invoke<string>("magic_skill_markdown", { skill });
 export const magicPreviewSteps = (steps: string[]) => invoke<StepPreview[]>("magic_preview_steps", { steps });
+export const magicPreviewRun = (steps: SavedStep[]) => invoke<SavedStepPreview[]>("magic_preview_run", { steps });
+export const magicSaveRun = (name: string, steps: SavedStep[]) => invoke<SavedRun>("magic_save_run", { name, steps });
+/** Runs a routine, typed or saved from a run. */
 export const magicRunRoutine = (id: string) => invoke<string>("magic_run_routine", { id });
 
 /** Starter routines offered on an empty list. Every step is one the offline engine understands
@@ -82,10 +108,15 @@ export function newId(prefix: "r" | "s", taken: string[]): string {
   return `${prefix}-${n}`;
 }
 
+/** Every routine the person can run by name: the ones saved from a run first, newest first. */
+export function runnable(store: Partial<MagicStore> | null | undefined, savedOn: boolean = SAVE_RUN_ON): (MagicRoutine | SavedRun)[] {
+  return [...(savedOn ? [...(store?.saved_runs ?? [])].reverse() : []), ...(store?.routines ?? [])];
+}
+
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
 /** The routine a typed or spoken phrase names: "focus", "run focus", "start Wind down". */
-export function matchRoutine(text: string, routines: MagicRoutine[]): MagicRoutine | null {
+export function matchRoutine<R extends { name: string }>(text: string, routines: R[]): R | null {
   const t = norm(text).replace(/^(run|start|do|begin|routine)\s+/, "").replace(/\s+routine$/, "");
   if (!t) return null;
   return routines.find((r) => norm(r.name) === t) ?? null;

@@ -55,7 +55,9 @@ hour.
   fresh (`loadguard::browser_gone`). The graphics process is shared too.
 - It costs the memory of one more renderer. Not measured yet.
 - WebView2 before version 137 ignores the header and runs one engine, as in 0.7.5.
-- Dev mode (`tauri dev`) loads pages from Vite, without the header, so it runs one engine.
+- Dev mode (`tauri dev`, so Lens Live too) loads pages from Vite, where Lens Core can't add the header. The dev
+  server sends it instead (`tools/dev/desktop-engine.ts`). Until 2026-12-22 it didn't, and a freeze test on
+  CAMPTOP found every Lens Live page in one renderer.
 
 ## Way back
 

@@ -132,7 +132,9 @@ Lens never adds to it without asking. Settings › Lens Magic › Living notes.
   the panel gets the undo id with the result ([conduct-lens.md](conduct-lens.md) §4).
 - **Wave 6:** Flint's "did you mean" and one-question clarify as tappable chips in the steer area;
   "Make this a routine?" after the same ask twice (Flint's skills from repeats, opt-in).
-- **Wave 7:** Save this run: a plain timeline (goal, each step, who answered, what changed) to a
+- **Save as routine (built, 0.7.6, behind `LENS_SAVE_RUN`):** a finished ask becomes a routine
+  ([conduct-lens.md](conduct-lens.md) §5).
+- **Wave 7:** Export a run: a plain timeline (goal, each step, who answered, what changed) to a
   file, Flint's proof of work.
 - **Wave 8 (done):** Settings › Lens Magic › Make it yours › How Lens shows its work: Matte or
   Workroom. With pets on and a pet chosen (`docs/plans/pets.md` D3), the pet sits in the Workroom:

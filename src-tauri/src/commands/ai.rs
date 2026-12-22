@@ -467,7 +467,22 @@ pub(crate) fn magic_preview_steps(steps: Vec<String>) -> Vec<ai::StepPreview> {
     ai::preview_steps(&steps)
 }
 
-/// Runs a saved routine through the tool registry with the usual gating. Like `ai_run_intent`
+/// What each step of a finished run would keep as a routine, or why it can't. Runs nothing.
+#[tauri::command]
+pub(crate) fn magic_preview_run(steps: Vec<crate::ai::magic::SavedStep>) -> Vec<ai::saved_run::SavedStepPreview> {
+    ai::saved_run::preview(&steps[..steps.len().min(100)])
+}
+
+/// Save as routine: keeps the steps the person ticked. Only Lens's own pages can call this; no
+/// agent tool does (docs/plans/conduct-lens.md §2).
+#[tauri::command]
+pub(crate) async fn magic_save_run(app: AppHandle, name: String, steps: Vec<crate::ai::magic::SavedStep>) -> Result<crate::ai::magic::SavedRun, String> {
+    let (run, store) = tauri::async_runtime::spawn_blocking(move || crate::ai::magic::add_run(&name, &steps)).await.map_err(|e| e.to_string())??;
+    let _ = app.emit("lens://magic-updated", &store);
+    Ok(run)
+}
+
+/// Runs a routine, typed or saved from a run, through the tool registry with the usual gating. Like `ai_run_intent`
 /// it needs no model and works while AI answers are off, but not when AI actions are off.
 #[tauri::command]
 pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, String> {
@@ -476,8 +491,12 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
         return Err("AI actions are turned off in Lens settings › Lens Magic.".into());
     }
     let store = crate::ai::magic::load();
-    let routine = store.routines.iter().find(|r| r.id == id).cloned().ok_or_else(|| "That routine doesn't exist any more.".to_string())?;
-    if routine.steps.is_empty() {
+    let saved = store.saved_runs.iter().find(|r| r.id == id).cloned();
+    let routine = match &saved {
+        Some(_) => crate::ai::magic::Routine::default(),
+        None => store.routines.iter().find(|r| r.id == id).cloned().ok_or_else(|| "That routine doesn't exist any more.".to_string())?,
+    };
+    if saved.is_none() && routine.steps.is_empty() {
         return Err(format!("{} has no steps yet.", routine.name));
     }
     let (rid, cancel) = ai::runtime().start();
@@ -499,7 +518,10 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
             approval_timeout: APPROVAL_TIMEOUT,
             paused: &crate::presence::pause::paused,
         };
-        let (done, tools_run) = ai::run_routine(&request_id, &routine.name, &routine.steps, &deps);
+        let (done, tools_run) = match &saved {
+            Some(run) => ai::run_saved(&request_id, &run.name, &run.steps, &deps),
+            None => ai::run_routine(&request_id, &routine.name, &routine.steps, &deps),
+        };
         if cfg.usage_log {
             ai::append_usage(&ai::usage_line(&done, &[], &tools_run, started.elapsed().as_millis() as u64));
         }
