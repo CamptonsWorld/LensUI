@@ -33,6 +33,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Stop reaches an app that has gone quiet.** A connected app that was thinking when you pressed Stop
   could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches
   connected apps too.
+- **Games open on the clicked screen.** Open a game, or Steam or Epic, from the Dock on one screen
+  and the game's window goes there. Click a minimised game on another screen's Dock and it comes back
+  on that screen. A game already running in full screen (not Borderless) stays where it is. The
+  resolution is still the game's own setting: pick Borderless in its video settings to stop it
+  changing your screen's resolution. Not yet tried with a real game.
 - **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
   pages down, each dead window steps out of the way at once and comes back when its page does,
   including the Docks on your other screens, which used to sit there showing an error page.

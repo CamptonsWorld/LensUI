@@ -783,27 +783,34 @@ pub fn launch_path(path: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows::core::PCWSTR;
-        use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::Shell::ShellExecuteW;
-        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        use windows::Win32::Foundation::{HANDLE, POINT};
+        use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST};
+        use windows::Win32::UI::Shell::{
+            ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_HMONITOR, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, SHELLEXECUTEINFOW_0,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SW_SHOWNORMAL};
 
-        // Direct Win32 ShellExecuteW("open") — immune to cmd.exe metacharacter injection
+        // Direct Win32 ShellExecuteExW("open"): immune to cmd.exe metacharacter injection. It names
+        // the screen with the pointer, where an app that leaves its spot to Windows then opens.
         let verb: Vec<u16> = "open\0".encode_utf16().collect();
         let target: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
-        let res = unsafe {
-            ShellExecuteW(
-                HWND::default(),
-                PCWSTR(verb.as_ptr()),
-                PCWSTR(target.as_ptr()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+            lpVerb: PCWSTR(verb.as_ptr()),
+            lpFile: PCWSTR(target.as_ptr()),
+            nShow: SW_SHOWNORMAL.0,
+            ..Default::default()
         };
-        if (res.0 as isize) <= 32 {
-            return Err(format!("ShellExecuteW(open) failed with code {}", res.0 as isize));
+        // SAFETY: plain reads, then the call with strings that outlive it.
+        unsafe {
+            let mut p = POINT::default();
+            if GetCursorPos(&mut p).is_ok() {
+                info.fMask |= SEE_MASK_HMONITOR;
+                info.Anonymous = SHELLEXECUTEINFOW_0 { hMonitor: HANDLE(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST).0) };
+            }
+            ShellExecuteExW(&mut info).map_err(|e| format!("ShellExecuteExW(open) failed: {e}"))
         }
-        Ok(())
     }
     #[cfg(not(windows))]
     {

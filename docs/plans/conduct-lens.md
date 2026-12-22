@@ -181,7 +181,7 @@ step is, and a routine that runs unasked should come last, once Pause and Undo a
 
 Waves 1 and 2 are one PR into `release/0.7.6`, on without a flag: they only add ways to stop and take back,
 and Campton's test build is where they get tried. 0.7.6 doesn't ship until they pass there. Each later wave is
-one PR with before and after screenshots, behind a build flag until it is tested on Campton's PC (CLAUDE.md rule 5). Nothing merges into `main` before v0.7.5 is published.
+one PR with before and after screenshots, behind a build flag until it is tested on Campton's PC (CLAUDE.md rule 5). 0.7.6 goes into `main` when Campton says yes.
 
 ### Done means
 
