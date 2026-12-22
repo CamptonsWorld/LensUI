@@ -162,6 +162,34 @@ pub fn may_return(quiet_until_ms: u64, now_ms: u64, dragging: bool) -> bool {
     !dragging && now_ms >= quiet_until_ms
 }
 
+/// How long buttons that stepped aside over a still window keep catching clicks, unseen. The app's
+/// own Close reaches under Lens's green and red, so a click aimed at the buttons a moment ago must
+/// not land on it. Longer than a repaint or focus change usually keeps them away (125 to 450 ms on
+/// CI), and never so long that an app whose title bar Lens can't match has dead buttons. Under
+/// [`BURST_MS`], so the frame-rate check that ends it is still running.
+pub const GUARD_MS: u64 = 500;
+
+/// Whether an unseen guard started at `since_ms` still catches clicks: only for [`GUARD_MS`], and
+/// only while its window is exactly where it was.
+pub fn guard_holds(since_ms: u64, now_ms: u64, look: Verdict) -> bool {
+    look == Verdict::Keep && now_ms < since_ms.saturating_add(GUARD_MS)
+}
+
+/// The picture of an unseen guard (premultiplied BGRA, `w` pixels for each colour in `rows`): alpha
+/// 1 of 255, the least that still takes clicks. Each channel is 1 where the title bar is light and
+/// 0 where it is dark, so the blend rounds back to the title bar's own colour and a screen read
+/// that catches the guard is still true.
+pub fn guard_pixels(w: usize, rows: &[u32]) -> Vec<u8> {
+    let mut px = Vec::with_capacity(w * rows.len() * 4);
+    for &c in rows {
+        let ch = |s: u32| u8::from((c >> s) & 0xFF >= 128);
+        for _ in 0..w {
+            px.extend_from_slice(&[ch(0), ch(8), ch(16), 1]);
+        }
+    }
+    px
+}
+
 /// Stack check: the buttons must sit directly above their window. `above_window` is the window
 /// right above it in the stack, `above_cover` the one above the cover (when the buttons sit on the
 /// left, a cover hides the native ones on the right and sits between).
@@ -462,6 +490,31 @@ mod tests {
         assert_eq!(read_backoff_ms(5), 960);
         assert_eq!(read_backoff_ms(200), 960);
         assert!((0..=255u8).all(|m| read_backoff_ms(m) <= 1_000));
+    }
+
+    #[test]
+    fn a_guard_ends_on_time_and_with_any_move() {
+        assert!(guard_holds(1_000, 1_000, Verdict::Keep));
+        assert!(guard_holds(1_000, 1_000 + GUARD_MS - 1, Verdict::Keep));
+        assert!(!guard_holds(1_000, 1_000 + GUARD_MS, Verdict::Keep));
+        for v in [Verdict::Move, Verdict::HideUntilStill, Verdict::Hide] {
+            assert!(!guard_holds(1_000, 1_000, v), "{v:?}");
+        }
+        const { assert!(GUARD_MS < BURST_MS, "the frame-rate check must outlast the guard") };
+    }
+
+    #[test]
+    fn a_guard_takes_clicks_and_never_changes_the_title_bar() {
+        for level in 0..=255u32 {
+            let px = guard_pixels(2, &[level * 0x01_01_01]);
+            assert_eq!(px.len(), 8);
+            assert_eq!(px[3], 1, "a pixel with alpha 0 lets clicks through");
+            assert!(px[0] <= px[3], "premultiplied");
+            let seen = px[0] as f32 + level as f32 * 254.0 / 255.0;
+            assert!((seen - level as f32).abs() <= 0.51, "{level} became {seen}");
+        }
+        // Blue, green, red, alpha.
+        assert_eq!(guard_pixels(1, &[0xFF0010]), vec![0, 0, 1, 1]);
     }
 
     #[test]
