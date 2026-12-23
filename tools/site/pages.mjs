@@ -306,6 +306,19 @@ function homeHtml({ version = "", credits = null, visionHref, apps = {}, catalog
   </div>
 </section>
 
+<section id="more" class="sec xsec" aria-labelledby="more-h">
+  <div class="inner">
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>${EXTRAS.length} more in the box</p><h2 id="more-h">Small tools, built in.</h2><p>Pick one and watch it. Each is part of Lens, with nothing more to install.</p></div>
+    <div class="xt" id="extras" data-offscreen-still>
+      <div class="xt-list" role="tablist" aria-label="Extras" aria-orientation="vertical">${EXTRAS.map((e, i) => `<button type="button" role="tab" class="xt-tab" id="xt-t-${e.id}" aria-controls="xt-stage" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-clip-id="${e.clip}" data-poster="media/${e.poster}" data-name="${esc(e.name)}" data-line="${esc(e.line)}" data-points="${esc(JSON.stringify(e.points))}"><span class="xt-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${XT_ICON[e.id] ?? ""}</svg></span><span class="xt-tt"><b>${esc(e.name)}</b><span>${esc(e.line)}</span></span></button>`).join("")}</div>
+      <div class="xt-stage" id="xt-stage" role="tabpanel" aria-labelledby="xt-t-${EXTRAS[0].id}">
+        <figure class="xt-pic"><video muted playsinline loop preload="none" poster="media/${EXTRAS[0].poster}" aria-label="${esc(EXTRAS[0].name)}"><source src="media/${EXTRAS[0].clip}.mp4" type="video/mp4"></video></figure>
+        <div class="xt-body"><h3 class="xt-name">${esc(EXTRAS[0].name)}</h3><ul class="xt-pts">${EXTRAS[0].points.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="f-browser" class="sec xsec feature bw-sec" aria-labelledby="f-browser-h">
   <div class="inner">
     <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A browser that's part of your desktop.</h2><p>Your sites, tabs and chats with Lens, all in one sidebar. Click around, or take the tour.</p></div>
@@ -436,21 +449,6 @@ ${MOBILE_SECTION ? `<section id="f-mobile" class="sec xsec" aria-labelledby="f-m
         <div class="lab-row"><button type="button" class="btn small" data-export>Download .lenstheme</button></div>
         <p class="lab-now" aria-live="polite"></p>
       </aside>
-    </div>
-  </div>
-</section>
-
-
-
-<section id="more" class="sec xsec" aria-labelledby="more-h">
-  <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>${EXTRAS.length} more in the box</p><h2 id="more-h">Small tools, built in.</h2><p>Pick one and watch it. Each is part of Lens, with nothing more to install.</p></div>
-    <div class="xt" id="extras" data-offscreen-still>
-      <div class="xt-list" role="tablist" aria-label="Extras" aria-orientation="vertical">${EXTRAS.map((e, i) => `<button type="button" role="tab" class="xt-tab" id="xt-t-${e.id}" aria-controls="xt-stage" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-clip-id="${e.clip}" data-poster="media/${e.poster}" data-name="${esc(e.name)}" data-line="${esc(e.line)}" data-points="${esc(JSON.stringify(e.points))}"><span class="xt-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${XT_ICON[e.id] ?? ""}</svg></span><span class="xt-tt"><b>${esc(e.name)}</b><span>${esc(e.line)}</span></span></button>`).join("")}</div>
-      <div class="xt-stage" id="xt-stage" role="tabpanel" aria-labelledby="xt-t-${EXTRAS[0].id}">
-        <figure class="xt-pic"><video muted playsinline loop preload="none" poster="media/${EXTRAS[0].poster}" aria-label="${esc(EXTRAS[0].name)}"><source src="media/${EXTRAS[0].clip}.mp4" type="video/mp4"></video></figure>
-        <div class="xt-body"><h3 class="xt-name">${esc(EXTRAS[0].name)}</h3><ul class="xt-pts">${EXTRAS[0].points.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
-      </div>
     </div>
   </div>
 </section>
