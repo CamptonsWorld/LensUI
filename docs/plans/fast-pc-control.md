@@ -26,7 +26,7 @@ No code is copied. Lens's version is written from scratch in Rust on the pieces 
 
 An agent's time goes on round trips: picture, model, one click, picture again. The engine takes out as many as it can.
 
-1. **Read controls, not pixels.** Windows UI Automation gives the names, states and places of an app's controls in one cached read of the whole window as a tree. Searching for the controls instead took half as long again (File Explorer 181 ms against 126, a page in Edge 77 against 46). A picture is only taken when asked for.
+1. **Read controls, not pixels.** Windows UI Automation gives the names, states and places of an app's controls in one cached read of the whole window as a tree. Searching for the controls one by one takes longer: on the same run, File Explorer 127 ms against 88 and a page in Edge 55 against 27. A picture is only taken when asked for.
 2. **Press without the pointer.** A button is invoked, a box is ticked and a field is filled through the app's accessibility patterns. The pointer moves only when an app offers no other way.
 3. **Several steps in one call.** Up to 20 steps run in order, and Lens checks each one before it runs.
 4. **Act and look in one reply.** The answer to a batch holds what changed, so there is no second call to look.
@@ -35,21 +35,21 @@ An agent's time goes on round trips: picture, model, one click, picture again. T
 
 **Budget for Lens's own part**: a look under 150 ms in ordinary apps, a pressed button under 30 ms, settle at most 600 ms. Every reply says how long Lens took. The total also depends on the model and network driving it, which Lens doesn't control: Claude over MCP will not feel like a streaming model until wave 3.
 
-**Measured** on GitHub's Windows machine with a debug build, 2026-12-22, before windows were read as one tree:
+**Measured** on GitHub's Windows machines with a debug build, 2026-12-22. "Before" is the build that still searched for controls one by one. The machines differ a little from run to run, so part of each difference is the machine:
 
-| What | Lens's own time |
-|---|---|
-| A look at a small test form | 37 ms |
-| A look at Notepad | 28 ms |
-| A look at a page in Edge, 150 links | 82 ms |
-| A look at File Explorer, 60 files | 195 ms, over the budget |
-| Four steps in the form, with the answer | 151 ms (277 in the first version) |
-| Three steps in it, typing with real keys | 157 ms (241 in the first version) |
-| A press the app answers 120 ms later | 275 ms |
-| Typing a line in Notepad | 130 ms |
-| A five-step form on a page in Edge | 360 ms |
+| What | Lens's own time | Before |
+|---|---|---|
+| A look at a small test form | 25 ms | 37 ms |
+| A look at Notepad | 16 ms | 28 ms |
+| A look at a page in Edge, 150 links | 30 ms | 82 ms |
+| A look at File Explorer, 60 files | 95 ms | 195 ms |
+| Four steps in the form, with the answer | 104 ms | 151 ms |
+| Three steps in it, typing with real keys | 116 ms | 157 ms |
+| A press the app answers 120 ms later | 310 ms | 275 ms |
+| Typing a line in Notepad | 109 ms | 130 ms |
+| A five-step form on a page in Edge | 177 ms | 360 ms |
 
-A picture adds 90 ms for the form and 200 to 310 ms for the bigger windows in a debug build. The step "PC control on real windows" in the Windows build prints all of this on every run, with where the time goes.
+A picture adds about 70 ms for the form and 150 to 230 ms for the bigger windows in a debug build. The step "PC control on real windows" in the Windows build prints all of this on every run, with where the time goes.
 
 What the real apps taught, each now covered by those tests:
 

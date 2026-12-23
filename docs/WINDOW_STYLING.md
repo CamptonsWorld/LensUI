@@ -268,7 +268,7 @@ window's own buttons alone. Four rules (pure parts unit-tested in `caption_track
 
 | Rule | Why (what Steam showed, CAMPTOP, 96 DPI) |
 |---|---|
-| **The app must say where its buttons are.** An app-drawn title bar gets Lens's buttons only when `WM_NCHITTEST` answers min/max/close over its own buttons (`caption_paint::probe_caption_buttons` finds them). Chrome, Edge, Firefox and Electron's built-in buttons do. | Steam (class `SDL_app`) draws its buttons and answers "client" over them. Lens fell back to the standard 138 px overlay and sat over Steam's buttons plus the strip beside them. |
+| **The app must say where its buttons are.** An app-drawn title bar gets Lens's buttons only when `WM_NCHITTEST` answers min/max/close over its own buttons (`caption_paint::probe_caption_buttons` finds them). Chrome, Edge, Firefox and Electron's built-in buttons do. A window too busy to answer (an app still starting) hasn't said no: Lens asks again for about 11 s (`probe_window`, `probe_retry_ms`). | Steam (class `SDL_app`) draws its buttons and answers "client" over them. Lens fell back to the standard 138 px overlay and sat over Steam's buttons plus the strip beside them. |
 | **Never wider than the app's own buttons.** On a title bar the app draws, narrower buttons shrink the overlay to their width; under 70 % of the standard width (dots too small, or a window with fewer than three buttons) the window keeps its own (`caption_paint::fit_width`). Wider ones still get padding (`pad_for`). A title bar Windows draws keeps the standard width: `WM_NCHITTEST` answers there with an older, smaller size (104 px for buttons drawn 138 wide). | The old rule only ever grew the overlay. |
 | **The colour beside must be under the buttons too.** A plain strip beside the buttons names the row's colour only when it is a near shade of the colour under the buttons (`BESIDE_SHADE`, 32) or covers a fair share of that row (`BESIDE_SHARE`); otherwise the read fails and Windows' or the app's buttons show (`caption_track::row_colour`). | Steam's green account button (#3A4E1A) sits right beside its buttons on a #181D25 bar; Lens painted the green. |
 | **Keeps failing: give up.** For a guessed (sampled) colour, reads that find a title bar Lens can't match count like a known colour's mismatches (`caption_known::Check`): three in a row over 1.5 s and the window keeps its own buttons until it changes size or a setting changes (`SAMPLE_CHECKS`). | The dots no longer come and go in a wrong colour. |
@@ -353,6 +353,13 @@ What the third and fourth runs taught about the reads themselves:
   row's colour is its most common colour, used when the strip beside agrees (within 12, and the
   colour covers at least 30% of the row) or, with nothing beside to agree, when it covers 60% of
   the row (`caption_track::row_colour`).
+- The strip beside isn't always title bar. VS Code opens panels over its own title bar but under its
+  window controls, so the strip showed the panel's shadow, edge and inside, and Lens drew them across
+  its buttons (and the test failed when it caught the panel fading in: "28 of 33 overlay rows
+  differ"). An edge between two neighbouring rows of the strip that the title bar under the buttons
+  doesn't have means a panel: the strip is then ignored and the colour under the buttons is used
+  (`caption_track::strip_covered`). The test sees the same edge and then asks for one even colour
+  across the buttons.
 - A title bar the app draws fades between its active and inactive colours on a focus change, and no
   read keeps up with a fade. Those buttons step aside on the focus change (every window whose
   active state changed) and come back once the colour has held still for 150 ms; some apps start

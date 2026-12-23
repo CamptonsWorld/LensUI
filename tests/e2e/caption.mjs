@@ -195,11 +195,13 @@ try {
       let bad = 0;
       let samples = 0;
       let sawRows = false;
+      let panels = 0;
       while (Date.now() - t0 < APPEAR_MS + SAMPLE_MS) {
         const o = await overlayOf(win);
         samples++;
         if (o) {
           if (seenAt === null) seenAt = Date.now() - t0;
+          if (o.panel) panels++;
           // An app can repaint its title bar any time (a late theme or inactive colour); Lens then
           // hides its buttons within one follow read. A mismatch counts when it is still there once
           // that read and its reaction are due; a shorter one is printed as a note.
@@ -231,6 +233,8 @@ try {
         if (seenAt !== null && Date.now() - t0 - seenAt >= SAMPLE_MS) break;
         await sleep(120);
       }
+      // Every look through a panel would leave the colour itself unchecked.
+      if (panels) console.log(`note ${name} (${state}): in ${panels} of ${samples} looks the app had a panel over its title bar beside the buttons; there they had to be one even colour`);
       r.states[state] = { overlay: seenAt !== null, appearedMs: seenAt, worst, samples };
       if (seenAt === null) { fail(`${name} (${state}): Lens's buttons never appeared (${info.class})`); traceFor(win, traceFrom); }
       console.log(`${seenAt === null ? "FAIL" : "ok  "} ${name} ${state}: ${seenAt === null ? "no buttons" : `buttons in ${seenAt} ms, worst row difference ${worst}`}`);

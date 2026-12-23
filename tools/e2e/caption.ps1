@@ -10,7 +10,8 @@
 #       every visible Lens window-button overlay, the window under it (by geometry: same top and
 #       right edge), and a pixel check: each overlay row's background (its most common colour)
 #       against the real title bar just left of the overlay on that row. `worst` is the largest
-#       channel difference over all rows, `badRows` how many rows differ by more than 2.
+#       channel difference over all rows, `badRows` how many rows differ by more than 2. `panel`:
+#       the app has a panel over its title bar there, so the rows are compared with each other.
 #   shot PATH X Y W H         -> PNG of a screen rectangle (for the failure report)
 #   state HWND                -> {"exists","visible","iconic","zoomed","dpi"}
 #   restore HWND              -> un-minimises / un-maximises the window
@@ -155,7 +156,7 @@ public static class Cap {
       // The title bar just left of the overlay (40 px, starting 6 px out) on every row.
       int sx = r.L - 46, sw = 40;
       int worst = 0, bad = 0, rows = 0, wy = -1, wo = 0, ws = 0;
-      string runs = "";
+      string runs = ""; bool panel = false;
       using (var bmp = new Bitmap(w + 46, h, PixelFormat.Format32bppArgb)) {
         // While Lens reads the title bar through an overlay it hides that overlay from screen
         // captures for a few ms (people still see it): a capture then shows the native buttons
@@ -168,6 +169,20 @@ public static class Cap {
           if (a0 == 0 && a1 == 0) break;
           System.Threading.Thread.Sleep(15);
         }
+        // An app can open a panel over its own title bar, under its window controls (VS Code): the
+        // strip then shows the panel's shadow, edge and inside, not the title bar. The sign is an
+        // edge between two plain rows, away from the top and bottom two. The buttons must then be
+        // one even colour (none of the panel drawn across them), so their middle row is the
+        // reference, and `panel` says so.
+        var sm = new int[h]; var sp = new bool[h]; var om = new int[h];
+        for (int y = 0; y < h; y++) {
+          var s0 = new int[sw]; for (int x = 0; x < sw; x++) s0[x] = bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF;
+          var o0 = new int[w]; for (int x = 0; x < w; x++) o0[x] = bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF;
+          sm[y] = Mode(s0); om[y] = Mode(o0);
+          int n0 = 0; foreach (var c in s0) if (D(c, sm[y]) <= 4) n0++;
+          sp[y] = n0 * 100 >= sw * 85;
+        }
+        for (int y = 3; y < h - 2; y++) if (sp[y - 1] && sp[y] && D(sm[y - 1], sm[y]) > 6) panel = true;
         for (int y = 0; y < h; y++) {
           var strip = new List<int>();
           for (int x = 0; x < sw; x++) strip.Add(bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF);
@@ -177,7 +192,8 @@ public static class Cap {
           // A strip that isn't one colour (a gradient, a tab edge, an icon) is no reference: the
           // overlay can't match it and the row says nothing either way.
           int near = 0; foreach (var c in strip) if (D(c, me) <= 4) near++;
-          if (near * 10 < sw * 6) continue;
+          if (panel) me = om[h / 2];
+          else if (near * 10 < sw * 6) continue;
           int d = D(mo, me);
           if (d > worst) { worst = d; wy = y; wo = mo; ws = me; runs = Runs(strip); }
           if (d > 2) bad++; rows++;
@@ -185,7 +201,7 @@ public static class Cap {
       }
       if (!first) sb.Append(","); first = false;
       string tc = t == IntPtr.Zero ? "" : Class(t).Replace("\\", "\\\\").Replace("\"", "'");
-      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\",\"stripRuns\":\"" + runs + "\"}");
+      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"panel\":" + (panel ? "true" : "false") + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\",\"stripRuns\":\"" + runs + "\"}");
     }
     sb.Append("]}");
     return sb.ToString();

@@ -16,7 +16,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A download carries on when you close its tab.** Closing the window while one is running asks
   first, and a tab that only opened to download a file closes itself.
 
-## [0.7.6]
+## [0.7.6] - 2026-12-23
 
 Lens gets itself back after a crash, a freeze or low memory. Pause agents and Undo put you in charge of
 what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude mode.
@@ -63,7 +63,8 @@ what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude
 - **Apps like Steam keep their own window buttons.** Lens's buttons sat over Steam's own ones and
   its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it
   can't tell where they are or can't match the title bar, and its own are never wider than the
-  app's. Not yet checked on a real PC.
+  app's. Apps that are slow to open still get Lens's buttons once they answer. Not yet checked on a
+  real PC.
 - **No window buttons over full-screen videos.** Lens's buttons go the moment a window goes full
   screen, on any display. Not yet checked on a real PC.
 - **Videos in Lens Browser fill the whole screen.** A video's full-screen button used to fill only
@@ -95,6 +96,7 @@ what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude
 - **Clicking the green button no longer closes your app.** While an app like VS Code or Chrome
   repainted its title bar, a click on green or yellow could land on the app's own buttons
   underneath, including Close. Now that click does what Lens's button does.
+- A panel opened over VS Code's title bar no longer leaves a line across Lens's window buttons.
 - **The selection bar is readable, stays put and only shows when you select.** Over a dark page its
   words were near-black on near-black; they now stand out with every Dock material. It no longer comes
   back for text you selected earlier, or pops up after you have started typing. It opens where you

@@ -229,15 +229,17 @@ const HOLD_TIMER_ID: usize = 8;
 static HOLD_ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Asks the window what is at a screen point (`WM_NCHITTEST`), giving up at once if it is hung.
-unsafe fn nc_hit(hwnd: HWND, x: i32, y: i32) -> u32 {
+/// `None` when it didn't answer within `wait_ms`, which says nothing about what is there.
+unsafe fn nc_ask(hwnd: HWND, x: i32, y: i32, wait_ms: u32) -> Option<u32> {
     let mut res: usize = 0;
     let lp = (((y as i16 as u16 as u32) << 16) | (x as i16 as u16 as u32)) as i32 as isize;
-    let ok = SendMessageTimeoutW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(lp), SMTO_ABORTIFHUNG, 20, Some(&mut res));
-    if ok.0 == 0 {
-        0
-    } else {
-        res as u32
-    }
+    let ok = SendMessageTimeoutW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(lp), SMTO_ABORTIFHUNG, wait_ms, Some(&mut res));
+    (ok.0 != 0).then_some(res as u32)
+}
+
+/// `nc_ask`, with no answer read as "nothing there" (0).
+unsafe fn nc_hit(hwnd: HWND, x: i32, y: i32) -> u32 {
+    nc_ask(hwnd, x, y, 20).unwrap_or(0)
 }
 static MANAGER_HWND: AtomicIsize = AtomicIsize::new(0);
 
@@ -371,6 +373,9 @@ thread_local! {
     static READY: RefCell<Vec<(ReadMeta, Under)>> = const { RefCell::new(Vec::new()) };
     /// Windows whose own buttons the reader thread is measuring now, by window size and scale.
     static PROBING: RefCell<HashMap<isize, (i32, i32, u32)>> = RefCell::new(HashMap::new());
+    /// Windows too busy to answer when Lens measured their buttons (an app still starting): how
+    /// many tries went unanswered, and when to ask again.
+    static PROBE_RETRY: RefCell<HashMap<isize, (u32, u64)>> = RefCell::new(HashMap::new());
     /// Per window: the screen check of the colour Lens set (`caption_known::Check`), and the
     /// window size it was made at (a resize starts it afresh).
     static CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
@@ -666,7 +671,8 @@ struct ProbeDone {
     w: i32,
     h: i32,
     dpi: u32,
-    r: Option<(i32, i32)>,
+    /// `None`: the window didn't answer in time. `Some(None)`: it did, and reports no buttons.
+    r: Option<Option<(i32, i32)>>,
 }
 
 static JOBS: std::sync::Mutex<Option<std::sync::mpsc::Sender<Job>>> = std::sync::Mutex::new(None);
@@ -708,7 +714,13 @@ unsafe fn run_job(job: Job) {
         Job::Probe { key, right, top, w, h, dpi } => {
             let hwnd = HWND(key as *mut _);
             let t0 = std::time::Instant::now();
-            let r = paint::probe_caption_buttons(|x, y| nc_hit(hwnd, x, y), right, top, dpi as f32 / 96.0);
+            // An app still starting answers late: give it longer than a glance, but never hold up
+            // the reads of other windows for more than `PROBE_BUDGET_MS`.
+            let ask = |x, y| {
+                let left = paint::PROBE_BUDGET_MS.saturating_sub(t0.elapsed().as_millis() as u32);
+                if left == 0 { None } else { nc_ask(hwnd, x, y, left.min(paint::PROBE_ASK_MS)) }
+            };
+            let r = paint::probe_window(ask, right, top, dpi as f32 / 96.0);
             let ms = t0.elapsed().as_millis();
             if ms >= 8 {
                 trace(|| format!("probe key={key} {ms} ms (reader)"));
@@ -1191,12 +1203,16 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
         Some((_, _, _, r)) if unsettled => r,
         None if unsettled => None,
         other => {
-            measuring = true;
+            let retry = PROBE_RETRY.with(|p| p.borrow().get(&key).copied());
+            // A title bar Windows draws doesn't need the answer to be covered: while a busy app
+            // keeps Lens waiting, the standard size does.
+            measuring = kind == known::TitleBar::Custom || retry.is_none();
             let asked = PROBING.with(|p| p.borrow().get(&key) == Some(&(win_w, win_h, dpi)));
-            if !asked && send_job(Job::Probe { key, right: rect.right, top: rect.top, w: win_w, h: win_h, dpi }) {
+            let due = retry.is_none_or(|(_, at)| now_ms() >= at);
+            if !asked && due && send_job(Job::Probe { key, right: rect.right, top: rect.top, w: win_w, h: win_h, dpi }) {
                 PROBING.with(|p| p.borrow_mut().insert(key, (win_w, win_h, dpi)));
             }
-            other.and_then(|(_, _, _, r)| r)
+            if measuring { other.and_then(|(_, _, _, r)| r) } else { None }
         }
     };
     // Caption height: Chromium browsers draw their own 38 px tab strip; otherwise DWM's own
@@ -1424,6 +1440,7 @@ unsafe fn clear_all_slots() {
             CHECKS.with(|p| p.borrow_mut().clear());
             READY.with(|p| p.borrow_mut().clear());
             PROBING.with(|p| p.borrow_mut().clear());
+            PROBE_RETRY.with(|p| p.borrow_mut().clear());
             finish_flight();
         });
     });
@@ -1528,6 +1545,11 @@ const RR_EVERY_MS: u64 = 880;
 /// `sync_all_windows`). Blocked slots wait for an event (the window above moves or closes).
 fn next_due(now: u64) -> u64 {
     let mut due = now + SAFETY_SYNC_MS;
+    PROBE_RETRY.with(|p| {
+        for (_, at) in p.borrow().values() {
+            due = due.min(*at);
+        }
+    });
     SLOTS.with(|s| {
         for sl in s.borrow().values() {
             if sl.blocked {
@@ -1845,6 +1867,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             // its answer must outlive its slot: without it Lens would ask the window again on every
             // other sync. Kept while the window lives; the answer is tied to its size, so a resize
             // asks again.
+            PROBE_RETRY.with(|p| p.borrow_mut().retain(|k, _| active_keys.contains(k)));
             PROBES.with(|p| p.borrow_mut().retain(|k, (_, _, _, r)| active_keys.contains(k) || (r.is_none() && IsWindow(HWND(*k as *mut _)).as_bool())));
         });
     });
@@ -2564,7 +2587,19 @@ unsafe fn manager_wnd_proc_guarded(
             if asked == Some((d.w, d.h, d.dpi)) {
                 PROBING.with(|p| p.borrow_mut().remove(&d.key));
             }
-            PROBES.with(|p| p.borrow_mut().insert(d.key, (d.w, d.h, d.dpi, d.r)));
+            // No answer is not "no buttons": an app still starting is asked again, a little later
+            // each time. Only one that never answers is taken as reporting none.
+            let tries = PROBE_RETRY.with(|p| p.borrow().get(&d.key).map_or(0, |r| r.0)) + 1;
+            match (d.r, paint::probe_retry_ms(tries)) {
+                (None, Some(wait)) => {
+                    PROBE_RETRY.with(|p| p.borrow_mut().insert(d.key, (tries, now_ms() + wait)));
+                    trace(|| format!("probe key={} not answered (try {tries}), again in {wait} ms", d.key));
+                }
+                (r, _) => {
+                    PROBE_RETRY.with(|p| p.borrow_mut().remove(&d.key));
+                    PROBES.with(|p| p.borrow_mut().insert(d.key, (d.w, d.h, d.dpi, r.flatten())));
+                }
+            }
             request_sync();
             LRESULT(0)
         }
