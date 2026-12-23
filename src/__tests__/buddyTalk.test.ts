@@ -1061,8 +1061,16 @@ describe("a talk, run", () => {
 
 const req = (brain: BuddyBrain, prompt = "PROMPT"): AskRequest => ({ prompt, say: "hi", name: "Pip", brain });
 
+/** Writes down everything a microphone hands over. */
+const hears = (got: string[]): ListenHandlers => ({
+  partial: (t) => void got.push(`partial ${t}`),
+  final: (t) => void got.push(`final ${t}`),
+  kept: (t) => void got.push(`kept ${t}`),
+  trouble: (l) => void got.push(`trouble ${l}`),
+});
+
 describe("inside Lens: asking the brain the person picked", () => {
-  test("all six brains are offered, the voice is the one chosen in Settings, and it does not listen yet", () => {
+  test("all six brains are offered, the voice is the one chosen in Settings, and it listens through Lens Voice", () => {
     const ports = lensTalkPorts();
     expect(ports.brains).toEqual(BUDDY_BRAINS);
     expect(ports.brains).toHaveLength(6);
@@ -1071,7 +1079,68 @@ describe("inside Lens: asking the brain the person picked", () => {
     expect(ports.speak).not.toBeNull();
     expect(ports.voices).toEqual([]);
     expect(ports.voiceLine).toBe("Lens Voice is the voice chosen in Settings › Hands-free › Voice.");
-    expect(ports.listen).toBeNull();
+    expect(ports.listen).not.toBeNull();
+  });
+
+  test("listening: Lens Voice's words come here, and only this sentence's", async () => {
+    core.answer.voice_dictate = () => null;
+    const got: string[] = [];
+    const mic = lensTalkPorts().listen!(hears(got));
+    await settle();
+    const { turn, step } = core.calls[0].args as { turn: number; step: string };
+    expect(step).toBe("start");
+    const say = (kind: string, text: string, t = turn) => fire(VOICE_EVENTS.dictation, { turn: t, kind, text, line: "" });
+    say("partial", "open note");
+    say("final", "somebody else", turn - 1);
+    mic.stop();
+    await settle();
+    expect(core.calls[1].args).toEqual({ turn, step: "send" });
+    say("final", "open notepad");
+    say("final", "twice");
+    expect(got).toEqual(["partial open note", "final open notepad"]);
+    expect(listeners()).toBe(0);
+    // Closed for good: nothing more is asked of Lens Voice.
+    mic.stop();
+    mic.drop();
+    await settle();
+    expect(core.calls).toHaveLength(2);
+  });
+
+  test("listening: a quick press closes what it opened, in order, and dropping forgets the words", async () => {
+    core.answer.voice_dictate = () => null;
+    lensTalkPorts().listen!(hears([])).stop();
+    await settle();
+    expect(core.calls.map((c) => c.args?.step)).toEqual(["start", "send"]);
+    core.calls.length = 0;
+    const mic = lensTalkPorts().listen!(hears([]));
+    await settle();
+    mic.drop();
+    await settle();
+    expect(core.calls.map((c) => c.args?.step)).toEqual(["start", "drop"]);
+  });
+
+  test("listening: Lens Voice being off, or hearing nothing, is said in one plain line", async () => {
+    const got: string[] = [];
+    core.answer.voice_dictate = () => Promise.reject("Lens Voice is off.");
+    lensTalkPorts().listen!(hears(got));
+    await settle();
+    core.answer.voice_dictate = () => null;
+    core.calls.length = 0;
+    lensTalkPorts().listen!(hears(got));
+    await settle();
+    fire(VOICE_EVENTS.dictation, { turn: core.calls[0].args?.turn, kind: "final", text: "", line: "" });
+    expect(got).toEqual(["trouble Lens Voice is off.", "trouble I didn't catch that. Try again."]);
+    expect(listeners()).toBe(0);
+  });
+
+  test("the voice key talks to the Buddy while Lens Core sends it here", async () => {
+    const acts: string[] = [];
+    const off = lensTalkPorts().holdKey!({ start: () => void acts.push("start"), send: () => void acts.push("send"), cancel: () => void acts.push("cancel") });
+    await settle();
+    for (const a of ["start", "latched", "send", "cancel"]) fire(VOICE_EVENTS.key, a);
+    expect(acts).toEqual(["start", "send", "cancel"]);
+    off();
+    expect(listeners()).toBe(0);
   });
 
   test("Claude answers inside Lens: asked with the person's key, tools off and no hand-off to another app", async () => {

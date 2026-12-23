@@ -5,10 +5,9 @@
 // (brains.ts, planPort.ts). The voice is Lens Voice's (src/voice/contract.ts): it speaks through
 // Windows and reports each word.
 //
-// Listening by voice is not wired here yet. Lens Voice turns what it hears into commands, and it
-// has no way to hand one sentence to a window instead: that is a small addition to Lens Core that
-// needs a PC to build and test (docs/plans/lens-buddy.md, "Where the Buddy lives in Lens"). Until
-// then the Buddy takes typed words in Lens, and the microphone key is not shown.
+// Listening is Lens Voice's too: it opens its own microphone for one sentence and hands this window
+// the words instead of reading them as a command (src-tauri/src/voice/dictate.rs). Its switch, its
+// mute and its key all still hold.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -17,16 +16,20 @@ import {
 } from "../../ai/client";
 import { logFail, quiet } from "../../failsafe/calls";
 import type { UndoneAll } from "../../types/generated";
-import { VOICE_EVENTS, voiceSay, voiceStopSpeaking, type VoiceSpeechEvent } from "../../voice/contract";
+import {
+  VOICE_EVENTS, voiceDictate, voiceSay, voiceStopSpeaking, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
+} from "../../voice/contract";
 import { asksForMore, type ActPort, type ActStep } from "./act";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, SpeakOptions, TalkPorts } from "./ports";
+import type { AskRequest, ListenHandlers, SpeakOptions, TalkPorts } from "./ports";
 
 /** How long to wait for Windows speech to report a word before showing the words by a guess. */
 export const SPEECH_WAIT_MS = 1500;
+const NOTHING_HEARD = "I didn't catch that. Try again.";
+const NO_MIC = "The microphone couldn't be opened.";
 
 /**
  * Follows one of Lens Core's requests from start to end: its words, and its steps when `onStep` is
@@ -239,6 +242,73 @@ async function speak(text: string, opts: SpeakOptions): Promise<void> {
   return lensVoiceSpeak(text, opts);
 }
 
+let turns = 0;
+
+/** Opens Lens Voice's microphone for one sentence. What it hears comes here as words and runs nothing. */
+function listenOnce(on: ListenHandlers): { stop: () => void; drop: () => void } {
+  const turn = ++turns;
+  let over = false;
+  let off: (() => void) | undefined;
+  const end = () => {
+    over = true;
+    off?.();
+  };
+  const heard = (e: VoiceDictationEvent) => {
+    if (over || e.turn !== turn) return;
+    if (e.kind === "partial") {
+      on.partial(e.text);
+      return;
+    }
+    end();
+    if (e.kind === "kept") on.kept(e.text);
+    else if (e.kind === "trouble") on.trouble(e.line, e.text);
+    else if (e.text) on.final(e.text);
+    else on.trouble(NOTHING_HEARD);
+  };
+  // Closing waits for the opening, so a quick press can't leave the microphone open behind it.
+  const opened = listen<VoiceDictationEvent>(VOICE_EVENTS.dictation, (e) => heard(e.payload)).then((un) => {
+    off = un;
+    if (over) un();
+    else return voiceDictate(turn, "start");
+  });
+  opened.catch((e: unknown) => {
+    if (over) return;
+    end();
+    on.trouble(typeof e === "string" ? e : NO_MIC);
+  });
+  const close = (step: "send" | "drop") => void opened.then(() => voiceDictate(turn, step)).catch(logFail("Lens Buddy", "close the microphone"));
+  return {
+    stop: () => {
+      if (!over) close("send");
+    },
+    drop: () => {
+      if (over) return;
+      end();
+      close("drop");
+    },
+  };
+}
+
+/** The key Lens Voice is held with talks to the Buddy while its window is in front (Lens Core decides). */
+function holdKey(on: { start: () => void; send: () => void; cancel: () => void }): () => void {
+  let over = false;
+  let off: (() => void) | undefined;
+  listen<VoiceKeyAct>(VOICE_EVENTS.key, ({ payload }) => {
+    if (payload === "start") on.start();
+    else if (payload === "send") on.send();
+    else if (payload === "cancel") on.cancel();
+  })
+    .then((un) => {
+      off = un;
+      if (over) un();
+    })
+    .catch(logFail("Lens Buddy", "follow the voice key"));
+  return () => {
+    over = true;
+    off?.();
+  };
+}
+
 /** The talk ports for a Lens window. */
 export function lensTalkPorts(): TalkPorts {
   return {
@@ -250,6 +320,7 @@ export function lensTalkPorts(): TalkPorts {
     voices: [],
     voiceLine: "Lens Voice is the voice chosen in Settings › Hands-free › Voice.",
     findVoices: voiceboxVoices,
-    listen: null,
+    listen: listenOnce,
+    holdKey,
   };
 }

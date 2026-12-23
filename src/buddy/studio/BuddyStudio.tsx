@@ -70,6 +70,8 @@ const TAB_ICON: Record<StudioTab, React.ReactNode> = {
 };
 /** Surprise me spins it once round in this long. */
 const SPIN_MS = 750;
+/** The microphone key held this long is being held, not tapped: letting go sends. */
+const MIC_HOLD_MS = 350;
 const stillWanted = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** One press of a turn key goes this far round, and one press of a zoom key this much closer. */
 /** Each press of a turn key: an eighth of the way round. */
@@ -314,12 +316,46 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     setHidden(-1);
     talk.send(text);
   };
-  // Called straight from the click, with nothing awaited first: a microphone opens only that way.
+  // Called straight from the press, with nothing awaited first: a microphone opens only that way.
   const toggleListening = () => {
     setHidden(-1);
     if (talk.state.phase === "listening") talk.listenDone();
     else talk.listen();
   };
+  // Held, the microphone key sends on release. Tapped, it listens until the next tap. A click with
+  // no pointer behind it is a keyboard's or a screen reader's, and works like a tap.
+  const micHeld = useRef<number | null>(null);
+  const micDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    micHeld.current = talk.state.phase === "listening" ? null : e.timeStamp;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    toggleListening();
+  };
+  const micUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const from = micHeld.current;
+    micHeld.current = null;
+    if (from !== null && e.timeStamp - from >= MIC_HOLD_MS) talk.listenDone();
+  };
+  const micLost = () => {
+    if (micHeld.current !== null) talk.stop();
+    micHeld.current = null;
+  };
+  const micClick = (e: React.MouseEvent) => {
+    if (e.detail === 0) toggleListening();
+  };
+  // The key Lens Voice is held with, while this window is in front.
+  useEffect(
+    () =>
+      ports.holdKey?.({
+        start: () => {
+          setHidden(-1);
+          talkNow.current.listen();
+        },
+        send: () => talkNow.current.listenDone(),
+        cancel: () => talkNow.current.stop(),
+      }),
+    [ports],
+  );
 
   // Keys play moves anywhere in the window. Ctrl, Alt and Win belong to Windows and Lens.
   useEffect(() => {
@@ -546,7 +582,10 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             label={listening ? "Stop listening and send" : `Speak to ${name}`}
             aria-pressed={listening}
             icon={<Mic size={16} strokeWidth={2.2} aria-hidden="true" />}
-            onClick={toggleListening}
+            onPointerDown={micDown}
+            onPointerUp={micUp}
+            onPointerCancel={micLost}
+            onClick={micClick}
           />
         ) : null}
         <input

@@ -73,4 +73,6 @@ export interface TalkPorts {
    * it and lets the last words arrive; `drop` closes it and throws them away. null where nothing can listen.
    */
   listen: ((on: ListenHandlers) => { stop: () => void; drop: () => void }) | null;
+  /** Follows the key Lens Voice is held with, while this window is in front. Returns the way to stop. */
+  holdKey?: (on: { start: () => void; send: () => void; cancel: () => void }) => () => void;
 }

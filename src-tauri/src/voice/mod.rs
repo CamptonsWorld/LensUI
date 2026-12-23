@@ -14,6 +14,7 @@ pub mod capture;
 pub mod catalog;
 pub mod config;
 pub mod converse;
+pub mod dictate;
 pub mod early;
 pub mod fuzzy;
 pub mod geometry;
@@ -35,7 +36,7 @@ use state::{Activation, Effect, Input, Machine, Phase, PttStyle};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub const EV_STATE: &str = "lens://voice/state";
 pub const EV_LEVEL: &str = "lens://voice/level";
@@ -166,6 +167,8 @@ struct Inner {
     mic_restarts: u32,
     apps: (u64, Vec<String>),
     last_phase: Phase,
+    /// The window this utterance is for, as words (`dictate.rs`). None: it is a command.
+    dictation: Option<dictate::Dictation>,
 }
 
 static START: OnceLock<Instant> = OnceLock::new();
@@ -234,6 +237,7 @@ fn voice() -> MutexGuard<'static, Inner> {
                 mic_restarts: 0,
                 apps: (0, Vec::new()),
                 last_phase: Phase::Off,
+                dictation: None,
             })
         })
         .lock()
@@ -404,6 +408,9 @@ fn register_hotkeys(app: &AppHandle, cfg: &VoiceConfig) {
             // Even in wake mode the key works, so there's always an explicit way in.
             match cfg.ptt_hotkey.parse::<Shortcut>() {
                 Ok(sc) => match gs.on_shortcut(sc, |_app, _s, ev| {
+                    if key_for_window(if ev.state == ShortcutState::Pressed { hold::HoldOut::Start } else { hold::HoldOut::Send }) {
+                        return;
+                    }
                     if ev.state == ShortcutState::Pressed {
                         feed(Input::PttDown);
                     } else {
@@ -438,6 +445,9 @@ fn register_hotkeys(app: &AppHandle, cfg: &VoiceConfig) {
 
 /// Hold-to-talk decisions from the single-key hook (and the Dock button via `hold_button`).
 fn on_hold(o: hold::HoldOut) {
+    if key_for_window(o) {
+        return;
+    }
     match o {
         hold::HoldOut::Start => feed(Input::PttDown),
         hold::HoldOut::Send => feed(Input::PttUp),
@@ -488,13 +498,21 @@ fn emit_state() {
 
 /// Feeds one input to the state machine and performs the effects.
 pub fn feed(input: Input) {
-    let (effects, changed) = {
+    let (effects, changed, left) = {
         let mut v = voice();
         let t = now();
+        let given_up = dictate::gives_up(&input);
+        let starts = input == Input::Dictate;
         let fx = v.machine.step(input, t);
         let changed = v.machine.phase != v.last_phase;
-        (fx, changed)
+        // Something else took the microphone or closed it: the window gets back what was heard.
+        let over = given_up || fx.contains(&Effect::StartCapture) || !matches!(v.machine.phase, Phase::Listening | Phase::Thinking);
+        let left = if over && !starts { v.dictation.take() } else { None };
+        (fx, changed, left)
     };
+    if let Some(d) = left {
+        tell(&d, d.kept());
+    }
     for fx in effects {
         perform(fx);
     }
@@ -528,16 +546,22 @@ fn perform(fx: Effect) {
                 if v.speech_end_at == 0 {
                     v.speech_end_at = now();
                 }
+                let for_window = v.dictation.is_some();
+                let words = v.dictation.as_ref().filter(|_| v.heard_speech).and_then(|d| d.covering(v.last_loud));
                 // A partial that already covers everything said is as good as a final pass.
                 let ready = v
                     .partial
                     .as_ref()
-                    .filter(|c| v.heard_speech && c.covered >= v.last_loud && !c.interp.heard.is_empty())
-                    .map(|c| c.interp.heard.clone());
+                    .filter(|c| !for_window && v.heard_speech && c.covered >= v.last_loud && !c.interp.heard.is_empty())
+                    .map(|c| c.interp.heard.clone())
+                    .or(words);
                 (v.utterance.take().unwrap_or_default(), v.generation, ready)
             };
             match ready {
                 Some(text) => {
+                    if finish_dictation(Ok(text.clone())) {
+                        return;
+                    }
                     emit(&app(), EV_HEARD, json!({ "text": text, "partial": false }));
                     feed(Input::Transcript(text));
                 }
@@ -646,6 +670,9 @@ fn on_capture_error(stop: &Arc<AtomicBool>, e: String) {
         }
         v.mic_error = Some(e.clone());
         v.mic_error_at = now();
+    }
+    if fail_dictation(&e) {
+        return;
     }
     result(ResultEvent { status: "failed", label: "Microphone".into(), message: e, ..Default::default() });
     feed(Input::Cancel);
@@ -762,6 +789,9 @@ fn recognise(samples: Vec<i16>, generation: u64) {
     if voice().generation != generation {
         return; // cancelled or superseded
     }
+    if finish_dictation(r.clone()) {
+        return;
+    }
     match r {
         Ok(text) => {
             emit(&app(), EV_HEARD, json!({ "text": text, "partial": false, "ms": started.elapsed().as_millis() as u64 }));
@@ -787,7 +817,9 @@ fn recognise(samples: Vec<i16>, generation: u64) {
 /// the user talks, shows the live words, wakes the Dock when "Lens" is heard, and lets safe
 /// commands fire the moment speech ends. Runs only when the recogniser is free.
 fn partial_transcript(samples: Vec<i16>, covered: usize, generation: u64) {
-    let window = &samples[samples.len().saturating_sub(16_000 * 6)..];
+    // A sentence for a window is shown whole; a command is short, so its last 6 s are enough.
+    let for_window = voice().dictation.is_some();
+    let window = if for_window { &samples[..] } else { &samples[samples.len().saturating_sub(16_000 * 6)..] };
     let wav = audio::wav(window, audio::SAMPLE_RATE);
     let text = {
         let Some(Ok(guard)) = ENGINE.get().map(|m| m.try_lock()) else {
@@ -804,6 +836,20 @@ fn partial_transcript(samples: Vec<i16>, covered: usize, generation: u64) {
             }
         }
     };
+    if for_window {
+        let ev = {
+            let mut v = voice();
+            v.partial_busy = false;
+            if v.generation != generation || v.utterance.is_none() {
+                return;
+            }
+            v.dictation.as_mut().and_then(|d| d.heard(&text, covered).map(|ev| (d.clone(), ev)))
+        };
+        if let Some((d, ev)) = ev {
+            tell(&d, ev);
+        }
+        return;
+    }
     let opts = options_for_next();
     let interp = grammar::interpret(&text, &opts);
     let key = interp.command.as_ref().and_then(early::intent_key);
@@ -849,6 +895,9 @@ fn risk3(r: &crate::ai::intent::RawIntent) -> early::Risk3 {
 fn maybe_fire_early() {
     let text = {
         let mut v = voice();
+        if v.dictation.is_some() {
+            return; // words for a window: never a command
+        }
         if v.early_fired || v.machine.phase != Phase::Listening || v.machine.expects_answer() {
             return;
         }
@@ -1463,6 +1512,119 @@ pub fn cancel() {
     feed(Input::Cancel);
 }
 
+// ---------------------------------------------------------------------------------------------
+// One sentence for a window, as words (`dictate.rs`)
+// ---------------------------------------------------------------------------------------------
+
+fn tell(d: &dictate::Dictation, ev: dictate::DictationEvent) {
+    if let Some(app) = app() {
+        let _ = app.emit_to(d.window.as_str(), dictate::EV_DICTATION, ev);
+    }
+}
+
+/// Opens the microphone for `window`, or closes it and sends or drops what was heard. Shares
+/// Lens Voice's microphone, switch, mute and recogniser. Nothing it hears is run as a command.
+pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), String> {
+    let mine = |v: &Inner| v.dictation.as_ref().is_some_and(|d| d.is(window, turn));
+    match step {
+        dictate::Step::Start => {
+            {
+                let mut v = voice();
+                dictate::may_start(v.cfg.enabled, v.machine.is_muted(), v.machine.expects_answer(), mic_allowed_now())?;
+                if let Some(e) = v.engine_error.clone() {
+                    // Said now, not after a whole sentence. The next press finds out if it is fixed.
+                    std::thread::spawn(|| {
+                        let _ = ensure_engine();
+                    });
+                    return Err(e);
+                }
+                v.generation += 1; // a guess still running belongs to what came before
+                v.mic_error = None; // the person pressed again: try the microphone again now
+                v.dictation = Some(dictate::Dictation::new(window, turn));
+            }
+            feed(Input::Dictate);
+            let mut v = voice();
+            if v.machine.phase != Phase::Listening && mine(&v) {
+                v.dictation = None;
+                return Err("Lens Voice isn't ready yet. Try again in a moment.".into());
+            }
+        }
+        dictate::Step::Send => {
+            let ours = {
+                let mut v = voice();
+                let ours = mine(&v);
+                if let Some(d) = v.dictation.as_mut().filter(|_| ours) {
+                    d.sent = true;
+                }
+                ours
+            };
+            if ours {
+                feed(Input::DictateDone);
+            }
+        }
+        dictate::Step::Drop => {
+            let ours = {
+                let mut v = voice();
+                let ours = mine(&v);
+                if ours {
+                    v.dictation = None;
+                }
+                ours
+            };
+            if ours {
+                feed(Input::Cancel);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Hands the recognised words to the window that asked. False when this was a command.
+fn finish_dictation(r: Result<String, String>) -> bool {
+    let Some(d) = voice().dictation.take() else { return false };
+    tell(&d, d.ended(r));
+    feed(Input::Dictated);
+    true
+}
+
+/// The microphone failed during a sentence for a window: that window says so, not the HUD.
+fn fail_dictation(line: &str) -> bool {
+    let Some(d) = voice().dictation.take() else { return false };
+    tell(&d, d.ended(Err(line.to_string())));
+    feed(Input::Cancel);
+    true
+}
+
+/// The microphone never stays open for a window that has gone.
+fn end_dictation_of_a_closed_window() {
+    let Some((app, window)) = ({
+        let v = voice();
+        v.app.clone().zip(v.dictation.as_ref().map(|d| d.window.clone()))
+    }) else {
+        return;
+    };
+    let on_screen = app.get_webview_window(&window).is_some_and(|w| w.is_visible().unwrap_or(true));
+    if !on_screen {
+        voice().dictation = None;
+        feed(Input::Cancel);
+    }
+}
+
+/// The voice key talks to Lens Buddy while its window is in front, and to Lens everywhere else.
+/// Where a press goes is settled as it starts, so its release goes to the same place.
+fn key_for_window(o: hold::HoldOut) -> bool {
+    static TO_WINDOW: AtomicBool = AtomicBool::new(false);
+    let Some(app) = app() else { return false };
+    if o == hold::HoldOut::Start {
+        TO_WINDOW.store(crate::buddy::available() && app.get_webview_window(crate::buddy::LABEL).is_some_and(|w| crate::app::watcher::is_foreground(&w)), Ordering::Relaxed);
+    }
+    if !TO_WINDOW.load(Ordering::Relaxed) {
+        return false;
+    }
+    let _ = app.emit_to(crate::buddy::LABEL, dictate::EV_KEY, dictate::key_word(o));
+    true
+}
+
 pub fn undo_last() -> Result<String, String> {
     run_undo()
 }
@@ -1514,6 +1676,7 @@ fn tick_loop() {
         // Auto-pause always-listening (locked, fullscreen, games, calls, mic busy).
         if t.saturating_sub(last_env) >= 1_000 {
             last_env = t;
+            end_dictation_of_a_closed_window();
             let (wants_wake, meetings, fullscreen) = {
                 let v = voice();
                 (v.cfg.wants_wake(), v.cfg.pause_in_meetings, v.cfg.pause_in_fullscreen)
@@ -1548,7 +1711,9 @@ fn tick_loop() {
             };
             if give_up {
                 voice().mic_error = Some("The microphone stopped responding.".into());
-                feed(Input::Cancel);
+                if !fail_dictation("The microphone stopped responding.") {
+                    feed(Input::Cancel);
+                }
             } else {
                 sync_capture();
             }

@@ -333,7 +333,7 @@ The plan for making Lens Buddy a working part of Lens, place by place.
 | **Settings › Lens Buddy** | The everyday choices, and the way in to the studio. | Built, hidden behind the flag. |
 | **The studio**, a window of its own | Where it is dressed, moved and talked to. | Built, hidden. Opens from Settings. |
 | **Lens Magic** | The Buddy mirrors what Lens is doing, and does what it is asked through the same tools, checks and approval card ([It does things](#it-does-things-the-twelfth-ask)). | Built, not yet run on a real PC. |
-| **Lens Voice** | Its voice today. Its ears next (suggestions 1 to 4), then the face of the conversation panel (15). | Speaking is built. Listening needs Lens Core. |
+| **Lens Voice** | Its voice today. Its ears next (suggestions 1 to 4), then the face of the conversation panel (15). | Speaking and listening are built. Not yet run on a real PC. |
 | **Lens Chat** | A body for an agent (16). The Buddy's brain already uses Lens Chat's picker and keys. | Planned. |
 | **The chat in Lens Browser** | Nothing of the Buddy's shows there. The two share one way onto a Claude plan (`claude_via: "plan"`) and one setup for it, so a person who has set Claude up in either has it in both. | Built. |
 | **The desktop** | Desk Buddy (17), with one body at a time (18) and the calm-down (21). | Planned, on the pet's window code. |
@@ -341,7 +341,7 @@ The plan for making Lens Buddy a working part of Lens, place by place.
 
 **How a talk runs inside Lens today.** The person types. The studio sends one request through Lens Magic's `ai_ask`, routed to the brain they picked (`src/buddy/talk/brains.ts`), with hand-off refused. A plain command runs before any of that, and the brains that can use tools have them while Do things on this PC is on. For the Claude plan brain, Lens Core starts the person's own Claude Code for that one answer and ends it on Stop. The answer streams into the bubble. If "Say answers aloud" is on, Lens Voice says it and reports each word, and the Buddy moves on each one. Stop cancels the request in Lens Core or stops the voice. Nothing about the talk is stored.
 
-**What listening needs.** Lens Voice turns what it hears into commands and has no way to give one sentence to a window as plain words. The addition is small and belongs in Lens Core, where it can be built and tested on a PC: a command (say `voice_dictate`) that opens the microphone for one utterance on behalf of a window, sends that window the words as they are heard and the final sentence, and runs no command. It goes through the same switch, the same chip and the same pauses (calls, games, the lock screen) as the rest of Lens Voice, and it shares Lens Voice's microphone instead of opening a second one. The studio's side is already written against that shape: `TalkPorts.listen` in `src/buddy/talk/ports.ts` is `null` in `lensPorts.ts` today, and the microphone key appears the moment it is not.
+**What listening needed** (built on 2026-12-23, [Hold a key and talk](#hold-a-key-and-talk-2026-12-23)). Lens Voice turned what it heard into commands and had no way to give one sentence to a window as plain words. The addition is small and belongs in Lens Core, where it can be built and tested on a PC: a command (say `voice_dictate`) that opens the microphone for one utterance on behalf of a window, sends that window the words as they are heard and the final sentence, and runs no command. It goes through the same switch, the same chip and the same pauses (calls, games, the lock screen) as the rest of Lens Voice, and it shares Lens Voice's microphone instead of opening a second one. The studio's side is already written against that shape: `TalkPorts.listen` in `src/buddy/talk/ports.ts`, filled in by `lensPorts.ts`.
 
 **Where the settings go.** Today they are one note in the window's own storage, which every Lens window shares. Before the Buddy ships they move into Lens Core beside the pet's (suggestion 14), with generated IPC types, so they survive a reinstall, take part in Undo and can be changed by the Control catalogue (22).
 
@@ -468,7 +468,15 @@ What was in the way: every talk went out with tools off, so the Buddy could only
 - **The bubble says what is happening:** the step while it runs, "Needs your OK" only when it does, and an Undo key when something can go back.
 - **The switch** is Do things on this PC, in the studio under Voice and in Settings › Lens Buddy › Talk. It is on to begin with. Off, the Buddy only talks.
 - **Code.** `src/buddy/talk/act.ts` and `quick.ts`, `runner.ts`, `lensPorts.ts`; in Lens Core `pc/instant.rs`, `ToolHost::direct` in `ai/tools.rs` and `use_app` in `ai/mod.rs`.
-- **Not done.** It has not run on a real PC. Listening still needs `voice_dictate`. The settings are still in the window's own storage.
+- **Not done.** It has not run on a real PC. The settings are still in the window's own storage.
+
+### Hold a key and talk (2026-12-23)
+
+- **Two ways to talk.** Hold the key Lens Voice uses (Right Ctrl to begin with) while the Buddy's window is in front, or hold the microphone key beside the talk box. Letting go sends. Tapping the microphone key listens until the next tap. Escape forgets it.
+- **It is Lens Voice's microphone.** The same switch, mute, key, recogniser and Dock indicator. With Lens Voice off, the Buddy says where to turn it on. In front of any other window the key gives Lens a command, as before.
+- **Words, not commands.** `voice_dictate` (`src-tauri/src/voice/dictate.rs`) opens the microphone for one sentence and gives the words to the Buddy's window alone. Lens Voice never reads them as a command and shows them nowhere else. What the Buddy then does with them follows the same rules as typing.
+- **Only words the person sent are sent.** After 15 seconds, or when something else takes the microphone, what was heard goes back in the talk box. The microphone closes when the window is hidden.
+- **Not done.** It has not run on a real PC with a real microphone.
 
 ## Waves
 

@@ -238,7 +238,16 @@ function App() {
   const ports = useMemo(() => {
     const base = APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN);
     // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything.
-    return PREVIEW ? base : { ...base, act: { read: async () => null, undo: async () => "Put back." } };
+    if (PREVIEW) return base;
+    // And a stand-in microphone that hears one sentence, so its key can be pressed and held here.
+    return {
+      ...base,
+      act: { read: async () => null, undo: async () => "Put back." },
+      listen: (on) => {
+        on.partial("open Notepad");
+        return { stop: () => on.final("open Notepad"), drop: () => {} };
+      },
+    };
   }, [caps]);
   const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : "studio");
   const preset = config?.theme.preset ?? "obsidian";

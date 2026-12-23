@@ -122,6 +122,7 @@ Commands (camelCase arguments on the JS side):
 | `voice_status` | — | `VoiceStatus { config, phase, muted, paused_reason, engine_ready, engine_error, hotkey_error, mic_error }` |
 | `voice_set_config` | `config: VoiceConfig` | `VoiceStatus` (saves, re-registers hotkeys, warms the engine) |
 | `voice_ptt` | `down: bool` | Mic button press/release |
+| `voice_dictate` | `turn: number, step: "start" \| "send" \| "drop"` | One sentence as plain words, for Lens Buddy's window only (hidden until it ships). The words arrive as `lens://voice/dictation`, sent to that window alone, and never run as a command here. While that window is in front, the voice key reaches it as `lens://voice/key` |
 | `voice_set_dock_ui` | `active: bool` | The Dock shows the voice UI (HUD steps aside) |
 | `voice_mute` | `muted: bool` | |
 | `voice_cancel` | — | |

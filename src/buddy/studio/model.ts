@@ -132,7 +132,7 @@ export function statusOf(s: {
 /** The one line at the foot of the stage: what the person can do with the Buddy right now. */
 export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase }): string {
   if (s.reel) return `Showing what it can do. Press ${REEL_KEY} to stop.`;
-  if (s.talk === "listening") return "Listening. Press the microphone again when you have finished.";
+  if (s.talk === "listening") return "Listening. Let go to send, or tap the microphone again.";
   if (s.talk !== "idle") return "";
   if (s.asleep) return "Asleep. Click it, or press Z, to wake it.";
   if (s.level === "resting") return "Resting. It keeps still until you call it. Click its head, or press a key.";

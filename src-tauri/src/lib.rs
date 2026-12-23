@@ -983,6 +983,7 @@ pub fn run() {
             commands::voice::voice_ptt,
             commands::voice::voice_mute,
             commands::voice::voice_cancel,
+            commands::voice::voice_dictate,
             commands::voice::voice_answer,
             commands::voice::voice_undo,
             commands::voice::voice_run_text,

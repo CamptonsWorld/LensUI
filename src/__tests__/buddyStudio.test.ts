@@ -1985,7 +1985,7 @@ describe("the studio's words", () => {
     expect(hintFor({ ...base, asleep: true })).toBe(`Asleep. Click it, or press ${moveById("sleep").key}, to wake it.`);
     expect(hintFor({ ...base, asleep: true, reel: true })).toBe(`Showing what it can do. Press ${REEL_KEY} to stop.`);
     // While it listens the hint says how to finish; while it thinks or speaks the bubble does the talking.
-    expect(hintFor({ ...base, talk: "listening" })).toContain("Press the microphone again");
+    expect(hintFor({ ...base, talk: "listening" })).toContain("tap the microphone again");
     expect(hintFor({ ...base, talk: "thinking" })).toBe("");
     expect(hintFor({ ...base, talk: "speaking" })).toBe("");
   });
@@ -2208,9 +2208,10 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(read("src/settings/pages/BuddyPage.tsx")).not.toMatch(/openMic|getUserMedia|listen\s*\(/);
   });
 
-  test("inside Lens the Buddy does not listen for speech yet: it takes typed words, and the key is not shown", () => {
+  test("inside Lens the Buddy listens only through Lens Voice, and the key is not shown where nothing can listen", () => {
     const ports = read("src/buddy/talk/lensPorts.ts");
-    expect(ports).toMatch(/listen: null,/);
+    expect(ports).toMatch(/voiceDictate\(turn, "start"\)/);
+    expect(ports).not.toMatch(/getUserMedia|SpeechRecognition/);
     // The microphone key is only drawn where there is something to listen with.
     expect(read("src/buddy/studio/BuddyStudio.tsx")).toMatch(/\{talk\.canListen \? \(/);
   });
