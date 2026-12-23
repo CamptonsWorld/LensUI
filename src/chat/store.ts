@@ -36,3 +36,15 @@ export function saveChats(chats: Chat[]) {
     /* storage can be off (private window); the chat still works for this session */
   }
 }
+
+/**
+ * Which chats to show once the file on disk (`%APPDATA%\LensUI\chat\chats.json`, read by
+ * `lens_chat_load`) has answered. The file wins when it holds chats. When there is no file yet, the
+ * window's own copy is kept and written to disk once (`migrate`), so chats made before 0.7.5 move
+ * over by themselves.
+ */
+export function chooseChats(disk: unknown, local: Chat[]): { chats: Chat[]; migrate: boolean } {
+  const list = Array.isArray(disk) ? (disk as Chat[]).filter((c) => c && typeof c === "object" && typeof c.id === "string" && c.contact && Array.isArray(c.messages)) : null;
+  if (list && list.length) return { chats: list.filter((c) => c.contact.kind !== "bridge"), migrate: false };
+  return { chats: local, migrate: true };
+}

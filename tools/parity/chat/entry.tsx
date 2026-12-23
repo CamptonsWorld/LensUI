@@ -23,13 +23,21 @@ if (pack?.base) {
 }
 root.style.setProperty("--lens-accent", pack?.accent ?? "#fafafa");
 
+// Keys on pretend Lens Core: saved, except in the "key" scene, where saving one works.
+const savedKeys = new Set<string>(scene === "key" ? [] : ["claude", "gemini"]);
+const fakeKeys: NonNullable<LensChatProps["keys"]> = {
+  has: async (ai) => savedKeys.has(ai),
+  save: async (ai) => void savedKeys.add(ai),
+  open: () => {},
+};
+
 const fakeAsk: LensChatProps["ask"] = async (_c, ask, onText) => {
   const out = ask.includes("one short reply") ? "Perfect, I'll pick it up tomorrow." : "Sure. Here's what I'd do.";
   onText(out);
   return out;
 };
 
-type S = { look?: string; more?: boolean; fade?: boolean; w: number; h: number; chats: Chat[]; layout?: "split" | "single"; initial?: LensChatProps["initial"] };
+type S = { noKey?: boolean; look?: string; more?: boolean; fade?: boolean; w: number; h: number; chats: Chat[]; layout?: "split" | "single"; initial?: LensChatProps["initial"] };
 const SCENES: Record<string, S> = {
   split: { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "andrea" } },
   convo: { w: 400, h: 770, chats: [andreaChat], layout: "single", initial: { open: "andrea" } },
@@ -45,6 +53,7 @@ const SCENES: Record<string, S> = {
   reply: { w: 420, h: 760, chats: [tribeChat], layout: "single", initial: { open: "tribe", replyTo: "t1", draft: "Bring the dark ones too" } },
   list: { w: 380, h: 640, chats: CHATS, layout: "single" },
   about: { w: 780, h: 640, chats: CHATS, layout: "split", initial: { open: "lumina", pop: "about" } },
+  key: { w: 780, h: 760, chats: CHATS, layout: "split", initial: { open: "lumina", pop: "about" }, noKey: true },
   // Chat looks (src/chat/themes): the look page, and a few themes worn by a real conversation.
   look: { w: 860, h: 820, chats: CHATS, layout: "split", initial: { open: "tribe", pop: "look" }, look: "obsidian" },
   "look-paper": { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "tribe" }, look: "paper" },
@@ -82,7 +91,7 @@ const Gallery: React.FC = () => {
   return (
     <div style={{ padding: 24, background: SITE ? "transparent" : "var(--lens-bg-base)", minHeight: "100%", boxSizing: "border-box" }}>
       <div id="frame" style={{ width: s.w, height: s.h }}>
-        <LensChat chats={chats} onChats={setChats} now={NOW} initial={s.initial} layout={s.layout} ask={fakeAsk} looks={looks} onLooks={looks ? setLooks : undefined} />
+        <LensChat chats={chats} onChats={setChats} now={NOW} initial={s.initial} layout={s.layout} ask={fakeAsk} keys={fakeKeys} looks={looks} onLooks={looks ? setLooks : undefined} />
       </div>
     </div>
   );

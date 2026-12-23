@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lens Chat and Forum playground</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/play/hub.css">
+</head>
+<body>
+<header class="bar">
+  <b>Lens Chat and Forum playground</b>
+  <span class="note">No Lens here: Chat runs on sample chats and Forum on the real Lens server code with sample topics. Edits rebuild and reload by themselves.</span>
+</header>
+<main>
+  <aside class="controls">
+    <section>
+      <h2>Look</h2>
+      <div class="seg" id="preset">
+        <button data-v="obsidian" class="on">Obsidian</button>
+        <button data-v="alabaster-daylight">Alabaster Daylight</button>
+      </div>
+    </section>
+    <section>
+      <h2>Lens Chat</h2>
+      <div class="pick" id="chat"></div>
+    </section>
+    <section>
+      <h2>Lens Forum</h2>
+      <div class="pick" id="forum"></div>
+    </section>
+    <section>
+      <h2>Show</h2>
+      <div class="seg" id="show">
+        <button data-v="both" class="on">Both</button>
+        <button data-v="chat">Chat</button>
+        <button data-v="forum">Forum</button>
+      </div>
+      <p class="fine">Each window also opens on its own: <a id="open-chat" target="_blank">Chat</a> · <a id="open-forum" target="_blank">Forum</a></p>
+    </section>
+  </aside>
+  <section class="stage" id="stage">
+    <figure id="fig-chat"><figcaption>Lens Chat</figcaption><iframe id="frame-chat" title="Lens Chat"></iframe></figure>
+    <figure id="fig-forum"><figcaption>Lens Forum</figcaption><iframe id="frame-forum" title="Lens Forum"></iframe></figure>
+  </section>
+</main>
+<script src="/play/hub.js"></script>
+<script src="/__play/reload.js" data-what="hub"></script>
+</body>
+</html>

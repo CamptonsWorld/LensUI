@@ -49,6 +49,7 @@ pub(crate) mod playground;
 pub(crate) mod command_ui;
 pub(crate) mod control;
 pub(crate) mod snip;
+pub(crate) mod lens_chat;
 pub(crate) mod smooth;
 pub(crate) mod tester;
 pub(crate) mod voice;

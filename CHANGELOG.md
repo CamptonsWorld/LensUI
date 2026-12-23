@@ -18,6 +18,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which
   player), and your PC's look changed from the phone with Undo. Pairing has its own short setup with
   the QR code, and the old Lens Remote is now part of Lens Mobile.
+- **Lens Chat keeps your chats on your PC.** Your characters' chats are saved in
+  `%APPDATA%\LensUI\chat`, so they last through updates and a cleared window. Chats you already
+  have move over the first time Lens Chat opens.
+- **Paste a key right in a character's sheet.** A Claude or Gemini character's sheet has a box for
+  the key, with a link to get one. One key works for every character on that AI, and Lens Magic uses
+  the same one. Not yet checked on a real PC.
 - **Claude mode on Lens Mobile.** When the Claude app is in front on your PC, the phone shows it as
   an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
 
