@@ -55,7 +55,15 @@ that same engine.
    **Save as routine** keeps a finished run. Built, same plan §5, on in Lens Live; needs a try on a real PC.
 4. The flag comes off once all three pass a try on a real PC.
 
-## Done when
+## Released on 2026-12-23
+
+Campton asked to ship 0.7.6 as quickly as possible, so it goes out before the list below is finished.
+Seven green nightlies, a week on Campton's PC and the tries there become follow-ups for the next fix
+release. The changelog says which fixes haven't been tried on a real PC, and fast PC control stays
+behind its flag. Before publishing: the full Windows check on the release branch, then the signed
+installers on clean Windows (`release-check.yml`).
+
+## Done when (now the follow-up list)
 
 - Each of these has been tried on Campton's PC: Pause agents across a restart, Undo all, a game opened
   from a side screen's Dock (then drop "Not yet tried with a real game" from the changelog), the

@@ -16,7 +16,7 @@ export interface WhatsNewRelease {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     "version": "0.7.6",
-    "date": "",
+    "date": "2026-12-23",
     "sections": [
       {
         "title": "Added",
@@ -69,6 +69,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "Notifications no longer show a faint box behind them, and the empty space around them lets your clicks through",
           "Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps them all on screen",
           "Clicking the green button no longer closes your app",
+          "A panel opened over VS Code's title bar no longer leaves a line across Lens's window buttons",
           "The selection bar is readable, stays put and only shows when you select",
           "Lens waits for you on a new PC",
           "Quitting Lens always brings the taskbar back",
@@ -112,6 +113,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "",
           "",
           "While an app like VS Code or Chrome repainted its title bar, a click on green or yellow could land on the app's own buttons underneath, including Close. Now that click does what Lens's button does.",
+          "",
           "Over a dark page its words were near-black on near-black; they now stand out with every Dock material. It no longer comes back for text you selected earlier, or pops up after you have started…",
           "Window styling and Lens's shortcuts start only once you finish or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its guardian, the part that brings it back if…",
           "Quitting in the first seconds, while Lens was still starting, could leave the Windows taskbar hidden.",

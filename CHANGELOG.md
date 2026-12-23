@@ -7,7 +7,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
-## [0.7.6]
+## [0.7.6] - 2026-12-23
 
 Lens gets itself back after a crash, a freeze or low memory. Pause agents and Undo put you in charge of
 what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude mode.
@@ -54,7 +54,8 @@ what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude
 - **Apps like Steam keep their own window buttons.** Lens's buttons sat over Steam's own ones and
   its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it
   can't tell where they are or can't match the title bar, and its own are never wider than the
-  app's. Not yet checked on a real PC.
+  app's. Apps that are slow to open still get Lens's buttons once they answer. Not yet checked on a
+  real PC.
 - **No window buttons over full-screen videos.** Lens's buttons go the moment a window goes full
   screen, on any display. Not yet checked on a real PC.
 - **Videos in Lens Browser fill the whole screen.** A video's full-screen button used to fill only
