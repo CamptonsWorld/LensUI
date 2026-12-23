@@ -35,7 +35,7 @@ An agent's time goes on round trips: picture, model, one click, picture again. T
 
 **Budget for Lens's own part**: a look under 150 ms in ordinary apps, a pressed button under 30 ms, settle at most 600 ms. Every reply says how long Lens took. The total also depends on the model and network driving it, which Lens doesn't control: Claude over MCP will not feel like a streaming model until wave 3.
 
-**Measured** on GitHub's Windows machines with a debug build, 2026-12-22. "Before" is the build that still searched for controls one by one. The machines differ a little from run to run, so part of each gain is the machine:
+**Measured** on GitHub's Windows machines with a debug build, 2026-12-22. "Before" is the build that still searched for controls one by one. The machines differ a little from run to run, so part of each difference is the machine:
 
 | What | Lens's own time | Before |
 |---|---|---|
