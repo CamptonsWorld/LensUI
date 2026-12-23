@@ -243,6 +243,19 @@ describe("hotkeys, presses and motion", () => {
     expect(m.pageKey("a")).toBe("none");
   });
 
+  test("page and Lens Core agree on the window's edge and on which actions show a tick", () => {
+    const rust = readFileSync(join(ROOT, "src-tauri/src/commands/selection_bar.rs"), "utf8");
+    const css = readFileSync(join(ROOT, "src/magic/selection/selectionBar.css"), "utf8");
+    expect(Number(css.match(/--sbar-edge: (\d+)px/)![1])).toBe(Number(rust.match(/const EDGE: f64 = ([\d.]+)/)![1]));
+    const stays = ["copy", ...[...rust.matchAll(/^\s+((?:"[\w:]+"(?: \| )?)+) => BackendAction::(?:CopyValue|CopyText|Shelf)/gm)].flatMap((x) => [...x[1].matchAll(/"([^"]+)"/g)].map((y) => y[1]))];
+    expect(Object.keys(m.CONFIRMS).sort()).toEqual(stays.sort());
+  });
+
+  test("with a tone the bar keeps its own fill and ink: the Dock's finish leaves it alone", () => {
+    const css = readFileSync(join(ROOT, "src/styles/flyoutFinish.css"), "utf8").split("@media (forced-colors")[0];
+    for (const sel of css.match(/^:root body[^,{]*\.sbar(?=[,\s{])/gm)!) expect(sel).toEndWith(".sbar-root:not([data-tone]) .sbar");
+  });
+
   test("editing your list", () => {
     expect(m.moveAction(["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);
     expect(m.moveAction(["a", "b"], "a", -1)).toEqual(["a", "b"]);

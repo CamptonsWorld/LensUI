@@ -276,8 +276,8 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
           <Row label="Minimum characters">
             <Slider label="Minimum characters" value={s.minChars} min={1} max={20} unit="" onCommit={(v) => set({ minChars: v })} />
           </Row>
-          <Row label="Bar placement">
-            <Segmented label="Bar placement" value={s.placement as "below" | "above" | "pointer"} options={[{ id: "below", label: "Below" }, { id: "above", label: "Above" }, { id: "pointer", label: "At the pointer" }]} onChange={(v) => set({ placement: v })} />
+          <Row label="Bar placement" desc="By the text: below it, or above it after selecting upwards.">
+            <Segmented label="Bar placement" value={s.placement as "below" | "above" | "pointer"} options={[{ id: "below", label: "By the text" }, { id: "above", label: "Above" }, { id: "pointer", label: "At the pointer" }]} onChange={(v) => set({ placement: v })} />
           </Row>
           <Row label="Hide on its own" desc="After you move the pointer on. A still pointer, or one on or by the bar, keeps it open.">
             <Toggle label="Hide on its own" checked={s.autoHideMs > 0} onChange={(v) => set({ autoHideMs: v ? 4000 : 0 })} />
@@ -287,7 +287,7 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
               <Slider label="Auto-hide" value={s.autoHideMs / 1000} min={1.5} max={30} step={0.5} unit=" s" onCommit={(v) => set({ autoHideMs: Math.round(v * 1000) })} />
             </Row>
           ) : null}
-          <Row label="Hide distance" desc="The bar goes away when the pointer moves this far from it.">
+          <Row label="Hide distance" desc="The bar fades as the pointer moves away from it and your text, and closes at this distance.">
             <Slider label="Hide distance" value={s.hideDistancePx} min={40} max={600} step={10} unit=" px" onCommit={(v) => set({ hideDistancePx: v })} />
           </Row>
           <Row label="Smart actions" desc="Recognises links, e-mail addresses, sums, units, colours, file paths and code, and shows a one-line preview. Worked out on this PC.">

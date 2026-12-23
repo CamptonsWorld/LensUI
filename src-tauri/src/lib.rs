@@ -494,6 +494,7 @@ pub fn run() {
             commands::selection_bar::selection_bar_fit,
             commands::selection_bar::selection_bar_state,
             commands::selection_bar::selection_bar_hide,
+            commands::selection_bar::selection_bar_gone,
             commands::selection_bar::selection_bar_paste_preview,
             commands::selection_bar::selection_bar_run,
             commands::magic_search::magic_search_open,

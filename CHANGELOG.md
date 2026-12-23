@@ -58,6 +58,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Clicking the green button no longer closes your app.** While an app like VS Code or Chrome
   repainted its title bar, a click on green or yellow could land on the app's own buttons
   underneath, including Close. Now that click does what Lens's button does.
+- **The selection bar is readable, stays put and only shows when you select.** Over a dark page its
+  words were near-black on near-black; they now stand out with every Dock material. It no longer comes
+  back for text you selected earlier, or pops up after you have started typing. It opens where you
+  let go, fades in and out, and shows a tick when Copy worked. The grey box around it is gone.
 
 ## [0.7.5] - 2026-12-22
 

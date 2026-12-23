@@ -270,6 +270,17 @@ export function weightOf(b: Pick<BarButton, "kind">): "medium" | "heavy" {
   return b.kind === "search" ? "heavy" : "medium";
 }
 
+/**
+ * Actions that only copy or save: the bar stays a moment with a tick on the button, so the person
+ * sees that it worked, then goes (commands/selection_bar.rs `confirms`). The word is what a screen
+ * reader hears.
+ */
+export const CONFIRMS: Record<string, string> = {
+  copy: "Copied", copy_md: "Copied", "smart:copy_result": "Copied", "smart:copy_colour": "Copied", shelf_add: "Saved to Shelf", micro_save: "Saved to Shelf", clip: "Saved as a note",
+};
+/** How long the tick is held before the bar goes (ms). */
+export const CONFIRM_MS = 650;
+
 /** The rise when the bar appears: 4 px from the selection end (up when below it, down when above). */
 export function riseFrom(above: boolean): number {
   return above ? -4 : 4;

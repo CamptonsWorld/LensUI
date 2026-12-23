@@ -3321,7 +3321,7 @@
    "id": "setting.ai.selectionbarcard.bar-placement",
    "kind": "setting",
    "title": "Bar placement",
-   "text": "",
+   "text": "By the text: below it, or above it after selecting upwards.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -3381,7 +3381,7 @@
    "id": "setting.ai.selectionbarcard.hide-distance",
    "kind": "setting",
    "title": "Hide distance",
-   "text": "The bar goes away when the pointer moves this far from it.",
+   "text": "The bar fades as the pointer moves away from it and your text, and closes at this distance.",
    "path": [
     "Settings",
     "Lens Magic",

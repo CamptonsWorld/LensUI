@@ -1245,7 +1245,7 @@ const SCENARIOS = [
   },
   {
     id: "selection-bar",
-    title: "selection bar: select in Notepad → bar without stealing focus → Copy → Esc; excluded app and password field get no bar; Magic Search opens",
+    title: "selection bar: select in Notepad → bar without stealing focus → Copy → Esc; not after typing, not again for old text, no flash on a triple click; excluded app and password field get no bar; Magic Search opens",
     async run(s) {
       // Like the other scenarios that build windows: start-up window building must be over first.
       await waitStartupBuilt(s);
@@ -1318,6 +1318,60 @@ const SCENARIOS = [
         esc();
         await waitBar(false, "after Esc");
         if (!/notepad/i.test(foreground())) throw new Error("Notepad lost the focus after Esc");
+        // 3a. Typing or moving the caret straight after selecting: the bar stays away.
+        const RIGHT = "[W.U]::keybd_event(0x27,0,0,[UIntPtr]::Zero); [W.U]::keybd_event(0x27,0,2,[UIntPtr]::Zero)";
+        const staysAway = async (what, wait = 1500) => {
+          const t0 = Date.now();
+          while (Date.now() - t0 < wait) {
+            if (await visible()) throw new Error(`the bar showed ${what}`);
+            await sleep(50);
+          }
+        };
+        ps(`${U32} [W.U]::SetCursorPos(${x1},${y + 22}); Start-Sleep -Milliseconds 80; [W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 60; for ($x=${x1}; $x -le ${x2}; $x+=20) { [W.U]::SetCursorPos($x,${y + 22}); Start-Sleep -Milliseconds 12 }; Start-Sleep -Milliseconds 120; [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 15; ${RIGHT}`);
+        await staysAway("after the person had already gone on to the keyboard");
+        // 3b. Text that is still selected doesn't bring the bar back when something else is dragged
+        // (here Notepad's own window, there and back).
+        drag(x1, y + 22, x2);
+        await waitBar(true, "before dragging the window");
+        esc();
+        await waitBar(false, "after Esc, before dragging the window");
+        const cap = Math.round((L + R) / 2) + 60;
+        drag(cap, T + 14, cap + 40);
+        await staysAway("for old text after the window was dragged");
+        ps(`${U32} [W.U]::SetCursorPos(${cap + 40},${T + 14}); [W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80; for ($x=${cap + 40}; $x -ge ${cap}; $x-=10) { [W.U]::SetCursorPos($x,${T + 14}); Start-Sleep -Milliseconds 12 }; [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero)`);
+        await staysAway("for old text after the window was dragged back");
+        // 3c. A double click on a word shows it, and it stays.
+        const CLICK = "[W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero)";
+        dblClick(x1 + 60, y + 22);
+        await waitBar(true, "after a double click on a word");
+        await sleep(900);
+        if (!(await visible())) throw new Error("the bar went away by itself after a double click");
+        esc();
+        await waitBar(false, "after the double click's Esc");
+        await sleep(700);
+        // 3d. A third click never flashes a bar for the second one. The page counts every time the bar
+        // is drawn, so one that comes and goes while the clicks run is caught too. (The third click
+        // selects the line in most apps; the classic Notepad on the test machine clears the selection,
+        // so there the right count is none.)
+        await bar.evaluate(() => {
+          window.__barsDrawn = 0;
+          let up = !!document.querySelector(".sbar");
+          window.__barWatch = new MutationObserver(() => {
+            const now = !!document.querySelector(".sbar");
+            if (now && !up) window.__barsDrawn++;
+            up = now;
+          });
+          window.__barWatch.observe(document.documentElement, { childList: true, subtree: true });
+        });
+        ps(`${U32} [W.U]::SetCursorPos(${x1 + 60},${y + 22}); Start-Sleep -Milliseconds 100; ${CLICK}; Start-Sleep -Milliseconds 90; ${CLICK}; Start-Sleep -Milliseconds 160; ${CLICK}`);
+        await sleep(1500);
+        const drawn = await bar.evaluate(() => { window.__barWatch.disconnect(); return window.__barsDrawn; });
+        const upNow = await visible();
+        if (drawn !== (upNow ? 1 : 0)) throw new Error(`a triple click drew the bar ${drawn} times and left it ${upNow ? "up" : "away"}: it flashed`);
+        if (upNow) {
+          esc();
+          await waitBar(false, "after the triple click's Esc");
+        }
         // 4. An excluded app gets no bar.
         const before = await invoke(dock, "selection_policy_get");
         await invoke(dock, "selection_policy_set", { policy: { ...before, mode: "deny", apps: [...before.apps, "notepad.exe"] } });

@@ -274,7 +274,14 @@ const handlers: Record<string, (a: any) => any> = {
   selection_policy_get: () => ({ bubble: false, readOnRequest: true, mode: "deny", apps: ["windowsterminal.exe", "cmd.exe", "powershell.exe", "mstsc.exe", "vmconnect.exe"], maxChars: 20000, version: 2 }),
   // The Magic selection bar and Magic Search (docs/plans/SELECTION_BAR.md).
   selection_bar_state: () => ({ seq: 1, chars: 86, app: "C:\\Program Files\\Microsoft Office\\WINWORD.EXE", category: "office", cut: true, copy: true, paste: true, pastePreview: true, editable: true, smart: { kind: "quantity", preview: "≈ 7.77 mi", value: "12.5 km in mi", action: "smart:convert" } }),
-  selection_bar_fit: () => ({ shown: true, above: false }),
+  selection_bar_fit: (a) => {
+    // tools/robust/selection-bar.mjs plays Lens Core: it answers for the window and keeps a log.
+    const core = (globalThis as any).__selbar;
+    return core ? core.fit(a) : { shown: true, above: false, moreUp: false };
+  },
+  selection_bar_gone: (a) => (globalThis as any).__selbar?.gone(a) ?? null,
+  selection_bar_hide: (a) => (globalThis as any).__selbar?.hide(a) ?? null,
+  selection_bar_run: (a) => (globalThis as any).__selbar?.run(a) ?? "",
   selection_bar_paste_preview: () => "Ship it behind a setting",
   magic_search_last: () => ({ seq: 1, query: "calm technology", action: null, app: "C:\\x\\WINWORD.EXE", editable: true, origin: null, above: false, atMs: 0 }),
   magic_search_web: () => ({

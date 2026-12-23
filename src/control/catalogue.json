@@ -3326,7 +3326,7 @@
       "capability": "change_settings",
       "category": "Selection bar",
       "default": "below",
-      "description": "Below the selection, above it, or at the pointer.",
+      "description": "By the text (below: under it, or over it after selecting upwards), above the text (above), or at the pointer (pointer).",
       "example": "{\"args\":{\"changes\":{\"selectionBar.placement\":\"above\"}},\"tool\":\"lens_set\"}",
       "label": "Bar placement",
       "path": "selectionBar.placement",
