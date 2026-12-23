@@ -8,7 +8,7 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
 
-const { routeQuery, decideIntent } = await import("../ai/intent");
+const { routeQuery, decideIntent, leads } = await import("../ai/intent");
 const { aiPaletteItems } = await import("../ai/paletteAi");
 
 const h = { openAsk: mock(() => {}), runIntent: mock(() => {}), runQuickAction: mock(() => {}) };
@@ -35,6 +35,21 @@ describe("routeQuery", () => {
   });
 });
 
+describe("another app's window", () => {
+  const act = (app: string | null) => ({ action: "use_app", args: { say: "x", app }, confidence: 0.95, summary: 'Click "release"' });
+  test("its verbs are commands only where Lens has that", () => {
+    expect(routeQuery("click Save", true).kind).toBe("command");
+    expect(routeQuery("type hello in Notepad", true).kind).toBe("command");
+    expect(routeQuery("click Save", false).kind).toBe("none");
+  });
+  test("one that names no open app never pushes the results down", () => {
+    expect(leads(act(null))).toBe(false);
+    expect(leads(act("Notepad"))).toBe(true);
+    expect(leads({ action: "set_volume", args: {}, confidence: 1, summary: "" })).toBe(true);
+    expect(decideIntent(act("Notepad"))).toMatchObject({ confirm: false, subtitle: "In the app you had open · Enter to run" });
+  });
+});
+
 describe("decideIntent", () => {
   test("confident, harmless intents are one key", () => {
     const d = decideIntent({ action: "set_night_light", args: { on: true }, confidence: 0.92, summary: "Turn on night light" });
@@ -53,6 +68,12 @@ describe("decideIntent", () => {
 describe("aiPaletteItems", () => {
   test("nothing when AI is off", () => {
     expect(aiPaletteItems({ query: "how do I fix this?", enabled: false, hasLocalPlan: false }, h).items).toHaveLength(0);
+    expect(aiPaletteItems({ query: "turn on night light", enabled: false, hasLocalPlan: false }, h).items).toHaveLength(0);
+  });
+  test("a command for another app uses no AI, so it is there with AI off, on its own", () => {
+    const intent = { action: "use_app", args: { say: "close the tab in Edge", app: "Edge" }, confidence: 1, summary: "Close the tab in Edge" };
+    const r = aiPaletteItems({ query: "close the tab in Edge", enabled: false, hasLocalPlan: false, intent }, h);
+    expect(r.items.map((i) => i.badge)).toEqual(["Do it"]);
   });
   test("intent becomes a 'Do it' row above 'Ask AI'", () => {
     const r = aiPaletteItems(

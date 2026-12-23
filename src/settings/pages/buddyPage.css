@@ -66,6 +66,16 @@
   max-width: 720px;
   margin: 4px 0 10px;
 }
+.bdy-memory {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 560px;
+  padding: 4px 0 8px;
+}
+.bdy-memory .bst-memory {
+  width: 100%;
+}
 /* The Claude plan brain's steps, under the keys (src/buddy/studio/PlanSteps.tsx). */
 .bdy-plan {
   max-width: 560px;

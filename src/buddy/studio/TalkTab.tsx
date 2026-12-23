@@ -11,6 +11,7 @@ import { voiceboxName } from "../talk/voicebox";
 import { ACTING_BRAINS } from "../talk/act";
 import type { BuddyWho } from "../types";
 import { Choices } from "./Choices";
+import { MemoryList } from "./MemoryList";
 import { TALK_COPY, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
 
@@ -23,15 +24,19 @@ export const TalkTab: React.FC<{
   speak: boolean;
   voice: string;
   acts: boolean;
+  followUp: boolean;
+  memory: readonly string[];
   turns: readonly TalkTurn[];
   onBrain: (brain: BuddyBrain) => void;
   onSpeak: (speak: boolean) => void;
   onVoice: (voice: string) => void;
   onActs: (acts: boolean) => void;
+  onFollowUp: (followUp: boolean) => void;
+  onMemory: (memory: readonly string[]) => void;
   /** Puts something to say in the talk box. */
   onTry: (say: string) => void;
   onForget: () => void;
-}> = ({ ports, name, brain, speak, voice, acts, turns, onBrain, onSpeak, onVoice, onActs, onTry, onForget }) => {
+}> = ({ ports, name, brain, speak, voice, acts, followUp, memory, turns, onBrain, onSpeak, onVoice, onActs, onFollowUp, onMemory, onTry, onForget }) => {
   const id = useId();
   const using = brainFor(brain, ports.brains);
   const line = (b: BuddyBrain): string => ports.brainLine?.(b) ?? BRAIN_COPY[b].line;
@@ -108,6 +113,15 @@ export const TalkTab: React.FC<{
               </span>
               <Toggle labelledBy={`${id}-aloud`} checked={speak} onChange={onSpeak} />
             </div>
+            {ports.listen ? (
+              <div className="bst-row">
+                <span className="bst-row-words">
+                  <b id={`${id}-follow`}>{TALK_COPY.followUp}</b>
+                  <span>{TALK_COPY.followUpLine}</span>
+                </span>
+                <Toggle labelledBy={`${id}-follow`} checked={followUp && speak} disabled={!speak} onChange={onFollowUp} />
+              </div>
+            ) : null}
             {ports.voices.length > 1 ? (
               <Segmented
                 label="Voice"
@@ -142,6 +156,11 @@ export const TalkTab: React.FC<{
         ) : (
           <p className="bst-line">{TALK_COPY.noVoice}</p>
         )}
+      </section>
+
+      <section className="bst-sec" aria-labelledby={`${id}-memory`}>
+        <h2 id={`${id}-memory`}>{TALK_COPY.memory}</h2>
+        <MemoryList memory={memory} onChange={onMemory} />
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-said`}>

@@ -71,11 +71,21 @@ struct Host {
     reply: Option<(&'static str, String)>,
     /// What a command for another app turns into.
     direct: Option<tools::Direct>,
+    /// What a window says when it is read out.
+    read: Option<String>,
+    /// Apps a routine waited for.
+    waited: Mutex<Vec<String>>,
 }
 
 impl ToolHost for Host {
     fn direct(&self, _say: &str) -> Result<tools::Direct, String> {
         self.direct.clone().ok_or_else(|| "No app window is open.".into())
+    }
+    fn read_window(&self, _say: &str) -> Result<String, String> {
+        self.read.clone().ok_or_else(|| "No app window is open.".into())
+    }
+    fn wait_for_app(&self, name: &str) {
+        self.waited.lock().unwrap().push(name.into());
     }
     fn run(&self, tool: &str, args: &Value) -> Result<String, String> {
         self.calls.lock().unwrap().push((tool.into(), args.clone()));
@@ -616,7 +626,7 @@ fn a_command_for_another_app_runs_as_said() {
         ..Default::default()
     };
     let intent = pc_intent_for("click Save", &|_| false).unwrap();
-    assert_eq!((intent.action.as_str(), &intent.args), (USE_APP, &json!({ "say": "click Save" })));
+    assert_eq!((intent.action.as_str(), &intent.args), (USE_APP, &json!({ "say": "click Save", "app": null })));
     if !crate::pc::available() {
         // Hidden, the tool itself is refused, whatever the client sends.
         let (rec, h) = (Recorder::with(None), host(false, "Done: 1 step."));
@@ -644,6 +654,40 @@ fn a_command_for_another_app_runs_as_said() {
     assert_eq!(run_intent("p3", &intent, &deps_for(&rec, &h, &cancel)).0.error.as_deref(), Some("Nothing called \"Save\" is showing."));
     let (rec, h) = (Recorder::with(None), Host::default());
     assert!(run_intent("p4", &intent, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("No app window"));
+}
+
+#[test]
+fn a_window_is_read_out_and_never_changed() {
+    let cancel = AtomicBool::new(false);
+    let intent = pc_intent_for("read this window to me", &|_| false).unwrap();
+    assert_eq!((intent.action.as_str(), intent.summary.as_str()), (READ_APP, "Read this window"));
+    let (rec, h) = (Recorder::with(None), Host { read: Some("Dear Ada. All is well.".into()), ..Default::default() });
+    let (d, ran) = run_intent("r1", &intent, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran, rec.text()), (None, vec!["lens_pc_look".to_string()], "Dear Ada. All is well.".to_string()));
+    assert!(h.calls.lock().unwrap().is_empty());
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("r2", &intent, &deps_for(&rec, &h, &cancel)).0.error.is_some());
+}
+
+#[test]
+fn a_routine_can_use_another_app() {
+    if !crate::pc::available() {
+        assert!(!preview_steps(&["click Save".into()])[0].ok, "hidden: not a step Lens can run");
+        return;
+    }
+    let cancel = AtomicBool::new(false);
+    let args = json!({ "window": "notepad", "steps": [{ "do": "key", "keys": "ctrl+s" }], "look": false });
+    let h = Host {
+        direct: Some(tools::Direct { args, did: "Pressed Ctrl+S in Notepad".into(), ask: false }),
+        reply: Some(("lens_pc_do", "Done: 1 step.".into())),
+        ..Default::default()
+    };
+    let rec = Recorder::with(None);
+    let (d, ran) = run_routine("q1", "Save", &["open Notepad".into(), "press ctrl s".into()], &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran), (None, vec!["launch_app".to_string(), "lens_pc_do".to_string()]));
+    assert!(rec.text().contains("Pressed Ctrl+S in Notepad."), "{}", rec.text());
+    assert_eq!(*h.waited.lock().unwrap(), vec!["notepad".to_string()], "the app gets a moment to open");
+    assert!(preview_steps(&["press ctrl s".into()])[0].ok);
 }
 
 /// A model's own plan for another app still waits for the person: only what they said themself is

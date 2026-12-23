@@ -21,6 +21,10 @@ export interface ActPlan {
   summary: string;
   /** Does it, and resolves with one line that says how it went. Rejects with why not. */
   run: (onStep: (step: ActStep) => void, signal: AbortSignal) => Promise<string>;
+  /** It reads something out: the whole of it is said, and only `noted` stays in the talk, so no brain is sent it later. */
+  noted?: string;
+  /** A command that can be a step of a routine. */
+  repeats?: boolean;
 }
 
 export interface ActPort {
@@ -31,6 +35,8 @@ export interface ActPort {
   read: (say: string, acts: boolean) => Promise<ActPlan | null>;
   /** Puts back what the last answer did. Resolves with one plain line. */
   undo: (ids: readonly string[]) => Promise<string>;
+  /** Keeps what was just done as one of the person's Lens Magic routines. Resolves with one plain line. */
+  keep: (name: string, steps: readonly string[]) => Promise<string>;
 }
 
 /** The brains that can use Lens's tools. Claude on a Claude plan answers with every tool off. */

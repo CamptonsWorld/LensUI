@@ -401,6 +401,13 @@ pub fn run() {
         let lens_handler = ipc_handler(tauri::generate_handler![
             app::perf_tier::perf_tier_cmd,
             buddy::buddy_share,
+            buddy::keep::buddy_note,
+            buddy::keep::buddy_note_set,
+            buddy::desk::buddy_desk,
+            buddy::desk::buddy_desk_set,
+            buddy::desk::buddy_desk_hit,
+            buddy::desk::buddy_desk_rest,
+            buddy::desk::buddy_desk_typing,
             commands::studio::studio_report_draft,
             commands::studio::studio_take_pending,
             commands::control::control_catalogue,

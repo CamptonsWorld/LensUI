@@ -163,16 +163,44 @@ export const TALK_COPY = {
   tryLine: "Try one. It goes in the box, and you press Send.",
   aloud: "Say answers aloud",
   aloudLine: "It speaks its answers as well as showing them.",
+  followUp: "Keep listening after it answers",
+  followUpLine: "Speak once, then carry on talking. It stops when you say nothing, or say \"that's all\".",
   noVoice: "There is no voice here, so answers are shown, not spoken.",
   name: "Name",
   nameLine: "What it answers to. You can change it whenever you like.",
   kept: "This talk isn't saved. It is gone when you close the window.",
   empty: "Nothing has been said yet.",
   forget: "Forget this talk",
+  memory: "What it remembers",
+  memoryLine: "Only what you tell it to. Say \"remember that I like tea\" or \"call me Sam\", and \"forget that\" to take it back.",
+  memoryKept: "Kept on this PC. When an AI brain answers, it gets these lines too. A Buddy you share never carries them.",
+  memoryClear: "Forget everything",
 } as const;
 
-/** Things to say, for a first try. They are plain commands, so they work with any brain. */
-export const TRY_SAYING: readonly string[] = ["open Notepad", "type hello in Notepad", "scroll down", "dark mode", "volume 30", "timer 10 minutes"];
+/** How much it remembers, for the closed section's one line. */
+export const memoryCount = (n: number): string => (n ? `${n} ${n === 1 ? "thing" : "things"}` : "Nothing yet");
+
+/** The switch that puts it on the desktop: in the studio's settings and on its Settings page. */
+export const DESK_COPY = {
+  title: "On the desktop",
+  out: "Stand on my desktop",
+  line: "Small, in a corner. Click it to talk, drag it to move it. It points at what Lens is pressing, and hides for games and full screen.",
+} as const;
+
+export type DeskMenuId = "talk" | "studio" | "hour" | "away";
+/** A right click on it there. */
+export const DESK_MENU: readonly { id: DeskMenuId; label: string; line?: string }[] = [
+  { id: "talk", label: "Talk" },
+  { id: "studio", label: "Open the studio" },
+  { id: "hour", label: "Hide for an hour" },
+  { id: "away", label: "Put away", line: "Bring it back in Settings › Lens Buddy." },
+];
+
+/** Things to say, for a first try. Lens answers all of them itself, so they work with any brain. */
+export const TRY_SAYING: readonly string[] = [
+  "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "dark mode", "timer 10 minutes", "remember that as morning",
+  "wear a red scarf",
+];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);

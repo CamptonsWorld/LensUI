@@ -52,6 +52,8 @@ pub const BATCH_MAX: Duration = Duration::from_secs(20);
 /// Looks kept for numbers and pictures, and for how long.
 const VIEWS_KEPT: usize = 12;
 const VIEW_TTL: Duration = Duration::from_secs(600);
+/// Characters of a window read aloud at a time.
+pub const READ_MAX: usize = 2_400;
 /// The wide side of a picture, at most.
 pub const PICTURE_MAX_W: u32 = 1280;
 

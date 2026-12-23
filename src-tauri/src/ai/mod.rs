@@ -590,15 +590,21 @@ pub fn intent_for(text: &str) -> Option<Intent> {
 
 /// The intent of something said about another app ("click Save"): `args.say` holds the sentence.
 pub const USE_APP: &str = "use_app";
+/// The intent of "read this window to me": `args.say` holds the sentence.
+pub const READ_APP: &str = "read_app";
 
 /// `ai_pc_intent`: a command for another app, read with no model (`pc::instant`), or `None`.
 pub fn pc_intent_for(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    if let Some(window) = crate::pc::instant::reads(text, open) {
+        let summary = format!("Read {}", window.unwrap_or_else(|| "this window".into()));
+        return Some(Intent { action: READ_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary });
+    }
     let asked = crate::pc::instant::read(text, open)?;
     let summary = match &asked.window {
         Some(app) => format!("{} in {}", asked.words(), app),
         None => asked.words(),
     };
-    Some(Intent { action: USE_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary })
+    Some(Intent { action: USE_APP.into(), args: json!({ "say": text, "app": asked.window }), confidence: 0.95, summary })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1075,6 +1081,23 @@ fn run_tool_call(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunD
     finish_step(id, call_id, step, deps, safety.origin(), ran)
 }
 
+/// Does what the person said in another app ([`USE_APP`]). Returns (ok, one line for the person).
+fn run_said(id: &str, call_id: &str, say: &str, deps: &RunDeps, ran: &mut Vec<String>) -> (bool, String) {
+    let direct = match with_origin(Origin::Person, || deps.host.direct(say)) {
+        Ok(d) => d,
+        Err(why) => return (false, why),
+    };
+    let safety = StepSafety { cleared: !direct.ask, ..StepSafety::person() };
+    let (ok, message) = run_tool_call(id, call_id, "lens_pc_do", &direct.args, deps, &safety, ran);
+    if !ok {
+        return (false, message);
+    }
+    match crate::pc::instant::outcome(&message, &direct.did) {
+        Ok(line) => (true, line),
+        Err(why) => (false, why),
+    }
+}
+
 /// `ai_run_intent`: runs a parsed intent (from `ai_intent`, possibly edited by the UI) through
 /// the same registry and gating, with no model. The intent is re-validated here; the client is
 /// not trusted. Maths/conversions just echo their summary. Emits the usual events, ending in
@@ -1089,18 +1112,17 @@ pub fn run_intent(id: &str, intent: &Intent, deps: &RunDeps) -> (DoneEvent, Vec<
     if intent.action == USE_APP {
         // Only the person's sentence is taken from the client; the steps are read from it again here.
         let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
-        let direct = match with_origin(Origin::Person, || deps.host.direct(say)) {
-            Ok(d) => d,
-            Err(why) => {
-                deps.sink.delta(&DeltaEvent { id: id.into(), text: why.clone() });
-                return finish(Some(why), ran);
+        let (ok, text) = run_said(id, &format!("{}-i0", id), say, deps, &mut ran);
+        deps.sink.delta(&DeltaEvent { id: id.into(), text: text.clone() });
+        return finish((!ok).then_some(text), ran);
+    }
+    if intent.action == READ_APP {
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        let (text, error) = match with_origin(Origin::Person, || deps.host.read_window(say)) {
+            Ok(t) => {
+                ran.push("lens_pc_look".into());
+                (t, None)
             }
-        };
-        let safety = StepSafety { cleared: !direct.ask, ..StepSafety::person() };
-        let (ok, message) = run_tool_call(id, &format!("{}-i0", id), "lens_pc_do", &direct.args, deps, &safety, &mut ran);
-        let said = if ok { crate::pc::instant::outcome(&message, &direct.did) } else { Err(message) };
-        let (text, error) = match said {
-            Ok(t) => (t, None),
             Err(why) => (why.clone(), Some(why)),
         };
         deps.sink.delta(&DeltaEvent { id: id.into(), text });
@@ -1157,7 +1179,8 @@ pub struct StepPreview {
 pub fn preview_steps(steps: &[String]) -> Vec<StepPreview> {
     steps
         .iter()
-        .map(|t| match intent_for(t) {
+        .map(|t| match step_intent(t) {
+            Some(i) if i.action == USE_APP => StepPreview { text: t.clone(), summary: i.summary, tool: Some("lens_pc_do".into()), ok: true },
             Some(i) => {
                 let tool = intent_tool(&i).map(|(n, _)| n.to_string());
                 let ok = tool.is_some() || matches!(i.action.as_str(), "calculate" | "convert");
@@ -1166,6 +1189,12 @@ pub fn preview_steps(steps: &[String]) -> Vec<StepPreview> {
             None => StepPreview { text: t.clone(), summary: String::new(), tool: None, ok: false },
         })
         .collect()
+}
+
+/// A routine step as an intent: a command for another app where this Lens has that, then the rest.
+fn step_intent(step: &str) -> Option<Intent> {
+    let pc = crate::pc::available().then(|| pc_intent_for(step, &crate::pc::is_open)).flatten();
+    pc.filter(|i| i.action == USE_APP).or_else(|| intent_for(step))
 }
 
 /// The registry tool an intent runs, and the arguments its schema declares.
@@ -1194,13 +1223,27 @@ fn intent_tool(intent: &Intent) -> Option<(&'static str, Value)> {
 /// model, no network. One request id, one `done` at the end; a step that isn't understood or
 /// fails is reported and the rest still run.
 pub fn run_routine(id: &str, name: &str, steps: &[String], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
+    // "open Notepad" then "type hello in Notepad": the next step waits for the app's window.
+    let opened = std::cell::RefCell::new(None::<String>);
     run_steps(id, name, steps, deps, |step, call_id, ran| {
         let shown = privacy::cap(step, 80);
-        let Some(intent) = intent_for(step) else {
+        if let Some(app) = opened.take() {
+            deps.host.wait_for_app(&app);
+        }
+        let Some(intent) = step_intent(step) else {
             return (false, format!("Lens didn't understand \"{}\".", shown));
         };
+        if intent.action == USE_APP {
+            return run_said(id, call_id, step, deps, ran);
+        }
         match intent_tool(&intent) {
-            Some((tool, args)) => run_tool_call(id, call_id, tool, &args, deps, &StepSafety::person(), ran),
+            Some((tool, args)) => {
+                let did = run_tool_call(id, call_id, tool, &args, deps, &StepSafety::person(), ran);
+                if did.0 && tool == "launch_app" {
+                    *opened.borrow_mut() = args.get("name").and_then(Value::as_str).map(str::to_string);
+                }
+                did
+            }
             None if matches!(intent.action.as_str(), "calculate" | "convert") => (true, privacy::cap(&intent.summary, 200)),
             None => (false, format!("Lens can't run \"{}\".", shown)),
         }

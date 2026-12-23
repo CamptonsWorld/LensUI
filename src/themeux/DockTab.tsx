@@ -189,7 +189,7 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
         forceOpen={section === "layout"}
       >
         <div className="cc-card">
-          <Seg label="Screen edge" value={dock.position ?? "bottom"} options={EDGE_CHOICES} onChange={(id) => setDock({ position: id })} />
+          <Seg label="Screen edge" desc="Move the Dock to the bottom, left, right or top." value={dock.position ?? "bottom"} options={EDGE_CHOICES} onChange={(id) => setDock({ position: id })} />
           <Seg
             label="App alignment"
             desc={style === "taskbar" ? "Start matches the classic Windows 10 taskbar." : "Where the apps sit along the edge."}
@@ -225,7 +225,7 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
         forceOpen={section === "behaviour"}
       >
         <div className="cc-card">
-          <Seg label="Auto-hide" desc="Slides away so it never covers your windows." value={dock.autoHide} options={AUTOHIDE_CHOICES} onChange={(id) => setDock({ autoHide: id })} />
+          <Seg label="Auto-hide" desc="The Dock slides away so it never covers your windows." value={dock.autoHide} options={AUTOHIDE_CHOICES} onChange={(id) => setDock({ autoHide: id })} />
           <ValueSlider label="Hover zoom" value={Math.round(dock.hoverScale * 100)} min={100} max={140} step={2} unit="%" onChange={(v) => setDock({ hoverScale: v / 100 })} />
           <Seg label="Running app marks" desc="How open apps are marked under their icons." value={adv.indicator} options={INDICATOR_CHOICES} onChange={(id) => updateConfig(setIndicator(config, id))} />
           <Toggle label="Live window previews" desc="Hover a running app to see its windows." on={!!dock.livePreviews} onChange={(v) => setDock({ livePreviews: v })} />

@@ -11,7 +11,7 @@ import {
 import { useLensState } from "../hooks/useLensState";
 import type { RunningWindow } from "../types/lens";
 import {
-  aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
+  aiAsk, aiCancel, aiConfirmTool, aiCommand, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
 } from "./ai";
 import {
   MODE_LABEL, MODES, cycleMode, destinationOf, mentionAtCaret, mentionSuggestions, parseMentions, parseSlash,
@@ -419,7 +419,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       setIntent(null);
       return;
     }
-    const t = window.setTimeout(() => aiIntent(text).then(setIntent).catch(() => setIntent(null)), 120);
+    const t = window.setTimeout(() => aiCommand(text).then(setIntent).catch(() => setIntent(null)), 120);
     return () => window.clearTimeout(t);
   }, [mode, text]);
 
@@ -809,7 +809,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     const out = await runDo(
       typed,
       {
-        intent: aiIntent,
+        intent: aiCommand,
         runIntent: aiRunIntent,
         ask: async (t) => {
           const built = buildRequest({ text: t, slash: null, chips: [], overrides: settings.providers, providers: ai?.providers ?? [], active: ai?.active ?? "local", allowTools: true });

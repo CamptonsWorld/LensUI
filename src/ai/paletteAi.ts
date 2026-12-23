@@ -13,8 +13,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchItem } from "../search/engine";
-import { aiIntent, type AiIntent } from "./surfaceApi";
-import { decideIntent, routeQuery, type QueryRoute } from "./intent";
+import { aiCommand, aiPcIntent, type AiIntent } from "./surfaceApi";
+import { decideIntent, leads, routeQuery, type QueryRoute } from "./intent";
+import { PC_CONTROL_ON } from "../features";
 import { clipboardActions, type QuickAction } from "./actions";
 
 export interface AiPaletteHandlers {
@@ -28,7 +29,7 @@ export interface AiPaletteHandlers {
 
 export interface AiPaletteInput {
   query: string;
-  /** False when AI is off; then nothing is added. */
+  /** False when AI is off. Then only a command for another app is added, because it uses no AI. */
   enabled: boolean;
   /** True when Lens's local plan already matched this query. */
   hasLocalPlan: boolean;
@@ -40,9 +41,9 @@ export interface AiPaletteInput {
 
 /** Pure: which items to add for this query. Kept separate from the hook so it can be unit-tested. */
 export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { items: SearchItem[]; exclusive: boolean } {
-  if (!input.enabled) return { items: [], exclusive: false };
   const route = routeQuery(input.query);
   const items: SearchItem[] = [];
+  if (!input.enabled && !(route.kind === "command" && input.intent)) return { items, exclusive: false };
 
   if (route.kind === "ask-exclusive") {
     return {
@@ -70,7 +71,7 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
       items.push({
         key: `ai-intent:${intent.action}`,
         kind: "nl",
-        special: "top",
+        special: leads(intent) ? "top" : "bottom",
         title: d.title,
         subtitle: d.subtitle,
         badge: "Do it",
@@ -79,6 +80,8 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
       });
     }
   }
+
+  if (!input.enabled) return { items, exclusive: false };
 
   const prompt = route.kind === "command" ? route.text : route.kind === "question" || route.kind === "maybe" ? route.prompt : "";
   if (prompt && !(route.kind === "command" && input.hasLocalPlan)) {
@@ -125,10 +128,11 @@ export function useAiPaletteItems(
   const route: QueryRoute = useMemo(() => routeQuery(query), [query]);
 
   useEffect(() => {
-    if (!opts.enabled || route.kind !== "command" || opts.hasLocalPlan) return;
+    if (!(opts.enabled || PC_CONTROL_ON) || route.kind !== "command" || opts.hasLocalPlan) return;
     const my = ++seq.current;
+    const read = opts.enabled ? aiCommand : aiPcIntent;
     const t = window.setTimeout(() => {
-      aiIntent(route.text)
+      read(route.text)
         .then((r) => {
           if (my === seq.current) setIntent({ q: query, intent: r });
         })

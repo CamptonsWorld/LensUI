@@ -14,6 +14,8 @@ export function getCurrentWindow() {
   // `listen` on the window (events for this window) behaves like the global one in the harness.
   return new Proxy({}, { get: (_t, k) => (k === "label" ? harnessLabel() : k === "onFocusChanged" ? async () => () => {} : k === "listen" ? listen : noop) });
 }
+/** No display to measure in the harness. */
+export const primaryMonitor = async () => null;
 /** Sizes are plain records in the harness (src/snip/Record.tsx builds one). */
 export class LogicalSize {
   constructor(public width: number, public height: number) {}

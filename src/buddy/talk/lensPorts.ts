@@ -19,12 +19,15 @@ import type { UndoneAll } from "../../types/generated";
 import {
   VOICE_EVENTS, voiceDictate, voiceSay, voiceStopSpeaking, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
 } from "../../voice/contract";
-import { asksForMore, type ActPort, type ActStep } from "./act";
-import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
+import { magicGet, magicRunRoutine, magicSave, matchRoutine, newId, runnable } from "../../lensmagic/magicApi";
+import { asksForMore, type ActPlan, type ActPort, type ActStep } from "./act";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
+import { lensGuide } from "./lensGuide";
+import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, ListenHandlers, SpeakOptions, TalkPorts } from "./ports";
+import type { AskRequest, ListenHandlers, ListenMore, SpeakOptions, TalkPorts } from "./ports";
+import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 
 /** How long to wait for Windows speech to report a word before showing the words by a guess. */
 export const SPEECH_WAIT_MS = 1500;
@@ -112,9 +115,33 @@ const ask = ({ prompt, brain, acts, onStep }: AskRequest, onText: (soFar: string
 const SURE = 0.8;
 const isSum = (i: Intent): boolean => i.action === "calculate" || i.action === "convert";
 
+/** What a routine came to, in one line for a bubble and a voice. Lens Core reports a line for each step. */
+export function routineLine(name: string, text: string): string {
+  const steps = text.split("\n").filter((l) => /^[✓✗] /.test(l));
+  const missed = steps.filter((l) => l.startsWith("✗")).map((l) => l.slice(2).trim());
+  if (!missed.length) return `${name} is done.`;
+  return `${name} did ${steps.length - missed.length} of ${steps.length} steps. ${missed.join(" ")}`;
+}
+
+/** The person's own Lens Magic routines (Settings › Lens Magic): run by name, or listed. */
+async function routineAsked(say: string): Promise<ActPlan | null> {
+  const all = runnable((await magicGet().catch(quiet)) ?? null);
+  if (/^(what (are my|routines do i have|routines are there)|(show|list|tell me)( me)?( my| the)?|my)( routines)?[.?!]*$/i.test(say) && /routines/i.test(say)) {
+    const line = all.length ? `You have ${all.map((r) => r.name).join(", ")}. Say a name to run it.` : "You have none yet. Tell me what to do, then say \"remember that as\" and a name.";
+    return { summary: "List your routines", run: async () => line };
+  }
+  const one = matchRoutine(say, all);
+  if (!one) return null;
+  return { summary: `Run ${one.name}`, run: async (onStep, signal) => routineLine(one.name, await follow(() => magicRunRoutine(one.id), () => undefined, signal, onStep)) };
+}
+
+const MAX_ROUTINES = 30;
+
 /** Commands with no model: first for another app ("click Save"), then for Lens and Windows ("dark mode"). */
 const act: ActPort = {
   read: async (say, acts) => {
+    const routine = acts ? await routineAsked(say) : null;
+    if (routine) return routine;
     let intent = acts ? await aiPcIntent(say) : null;
     if (!intent) {
       const i = await aiIntent(say);
@@ -122,10 +149,19 @@ const act: ActPort = {
     }
     if (!intent) return null;
     const plan = intent;
-    return { summary: plan.summary, run: (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep) };
+    const reads = plan.action === "read_app";
+    return { summary: plan.summary, ...(reads ? { noted: `${plan.summary} to you.` } : { repeats: !isSum(plan) }), run: (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep) };
   },
   undo: async (ids) => {
     return (await invoke<UndoneAll>("control_undo_all", { ids: [...ids] })).text;
+  },
+  keep: async (name, steps) => {
+    const store = await magicGet();
+    const same = (n: string) => n.toLowerCase() === name.toLowerCase();
+    if (runnable(store, true).some((r) => same(r.name))) return `You already have a routine called ${name}. Pick another name.`;
+    if (store.routines.length >= MAX_ROUTINES) return `You have ${MAX_ROUTINES} routines. Delete one in Settings › Lens Magic first.`;
+    await magicSave({ ...store, routines: [...store.routines, { id: newId("r", store.routines.map((r) => r.id)), name, steps: [...steps] }] });
+    return `${name} is saved: ${steps.join(", then ")}. Say "run ${name}" and I'll do it again.`;
   },
 };
 
@@ -245,7 +281,7 @@ async function speak(text: string, opts: SpeakOptions): Promise<void> {
 let turns = 0;
 
 /** Opens Lens Voice's microphone for one sentence. What it hears comes here as words and runs nothing. */
-function listenOnce(on: ListenHandlers): { stop: () => void; drop: () => void } {
+function listenOnce(on: ListenHandlers, { follow: hands = false }: ListenMore = {}): { stop: () => void; drop: () => void } {
   const turn = ++turns;
   let over = false;
   let off: (() => void) | undefined;
@@ -263,13 +299,15 @@ function listenOnce(on: ListenHandlers): { stop: () => void; drop: () => void } 
     if (e.kind === "kept") on.kept(e.text);
     else if (e.kind === "trouble") on.trouble(e.line, e.text);
     else if (e.text) on.final(e.text);
+    // Nobody pressed anything, so hearing nothing is no trouble: the talk just rests.
+    else if (hands) on.kept("");
     else on.trouble(NOTHING_HEARD);
   };
   // Closing waits for the opening, so a quick press can't leave the microphone open behind it.
   const opened = listen<VoiceDictationEvent>(VOICE_EVENTS.dictation, (e) => heard(e.payload)).then((un) => {
     off = un;
     if (over) un();
-    else return voiceDictate(turn, "start");
+    else return voiceDictate(turn, hands ? "follow" : "start");
   });
   opened.catch((e: unknown) => {
     if (over) return;
@@ -316,6 +354,9 @@ export function lensTalkPorts(): TalkPorts {
     plan: lensPlanPort(),
     ask,
     act,
+    guide: lensGuide,
+    tell: lensTell,
+    now: () => new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }),
     speak,
     voices: [],
     voiceLine: "Lens Voice is the voice chosen in Settings › Hands-free › Voice.",

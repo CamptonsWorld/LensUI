@@ -33,7 +33,7 @@ import {
   type Usage,
 } from "./contract";
 
-export { aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus, aiSetSecret, aiClearSecret, aiCloudPresets } from "./client";
+export { aiAsk, aiCancel, aiConfirmTool, aiCommand, aiIntent, aiPcIntent, aiRunIntent, aiStatus, aiSetSecret, aiClearSecret, aiCloudPresets } from "./client";
 export type { CloudPreset } from "./contract";
 export type { AiContext, AiStatus } from "./contract";
 

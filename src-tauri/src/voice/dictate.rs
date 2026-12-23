@@ -17,6 +17,8 @@ pub const EV_KEY: &str = "lens://voice/key";
 pub enum Step {
     /// Open the microphone.
     Start,
+    /// Open it for a follow-up with nothing held down: it ends by itself ([`Dictation::over`]).
+    Follow,
     /// Close it and hand over the words.
     Send,
     /// Close it and forget them.
@@ -42,11 +44,39 @@ pub struct Dictation {
     pub sent: bool,
     words: String,
     covered: usize,
+    /// When it opened, for one that ends by itself.
+    follow: Option<u64>,
+}
+
+/// A follow-up is over once the person has been quiet this long.
+const FOLLOW_SILENCE_MS: u64 = 1_200;
+/// And closes, with nothing sent, when nobody has spoken for this long.
+const FOLLOW_WAIT_MS: u64 = 7_000;
+
+/// How a follow-up ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Over {
+    Send,
+    Quiet,
 }
 
 impl Dictation {
     pub fn new(window: &str, turn: u32) -> Self {
-        Dictation { window: window.into(), turn, sent: false, words: String::new(), covered: 0 }
+        Dictation { window: window.into(), turn, sent: false, words: String::new(), covered: 0, follow: None }
+    }
+
+    /// One that ends by itself, opened at `now`.
+    pub fn follow(window: &str, turn: u32, now: u64) -> Self {
+        Dictation { follow: Some(now), ..Self::new(window, turn) }
+    }
+
+    /// Whether a follow-up has ended, and how. Never for one the person opened.
+    pub fn over(&self, spoke: bool, silence_ms: u64, now: u64) -> Option<Over> {
+        let opened = self.follow?;
+        if spoke {
+            return (silence_ms >= FOLLOW_SILENCE_MS).then_some(Over::Send);
+        }
+        (now.saturating_sub(opened) >= FOLLOW_WAIT_MS).then_some(Over::Quiet)
     }
 
     pub fn is(&self, window: &str, turn: u32) -> bool {
@@ -156,6 +186,16 @@ mod tests {
         for (e, m, a, ok) in [(false, false, false, true), (true, true, false, true), (true, false, true, true), (true, false, false, false)] {
             assert!(may_start(e, m, a, ok).is_err());
         }
+    }
+
+    #[test]
+    fn a_follow_up_ends_by_itself_and_one_you_opened_never_does() {
+        let d = Dictation::follow("buddy", 4, 1_000);
+        assert_eq!(d.over(false, 0, 7_900), None);
+        assert_eq!(d.over(false, 0, 8_000), Some(Over::Quiet));
+        assert_eq!(d.over(true, 900, 60_000), None, "a breath isn't the end");
+        assert_eq!(d.over(true, 1_200, 9_000), Some(Over::Send));
+        assert_eq!(Dictation::new("buddy", 5).over(true, 9_000, 90_000), None);
     }
 
     #[test]

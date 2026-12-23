@@ -33,11 +33,32 @@ export function personaFor(name: string, brain: BuddyBrain, acts = false): strin
   ].join("\n\n");
 }
 
-/** One ask: the persona, the talk so far, and what the person just said. */
-export function promptFor(o: { name: string; brain: BuddyBrain; turns: readonly TalkTurn[]; say: string; acts?: boolean }): string {
+/** What a brain is told about the entries of the Guide that go with a question. */
+const FROM_GUIDE =
+  "What Lens's own Guide says, numbered. If the question is about Lens, answer from it: name settings and places exactly as written, and put the number of the one you used at the end, like [2]. If it is about something else, ignore this.";
+
+export interface PromptParts {
+  name: string;
+  brain: BuddyBrain;
+  turns: readonly TalkTurn[];
+  say: string;
+  acts?: boolean;
+  /** The day and time, in words. */
+  now?: string;
+  /** What the person asked it to remember (remember.ts). */
+  memory?: string;
+  /** What the Guide has on the question (guide.ts). */
+  guide?: string;
+}
+
+/** One ask: the persona, what it knows, the talk so far, and what the person just said. */
+export function promptFor(o: PromptParts): string {
   const before = o.turns.slice(-TURNS_SENT).map((t) => `${t.from === "you" ? "Person" : o.name}: ${t.text}`);
   return [
     personaFor(o.name, o.brain, o.acts),
+    o.now ? `It is ${o.now}.` : "",
+    o.memory ?? "",
+    o.guide ? `${FROM_GUIDE}\n${o.guide}` : "",
     before.length ? `The talk so far:\n${before.join("\n")}` : "",
     `Person: ${o.say}`,
     `Answer as ${o.name}, with only the words ${o.name} says.`,

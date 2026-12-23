@@ -12,10 +12,7 @@
 // component is the window's content (src/surfaces/BuddySurface.tsx) and the harness's
 // (tools/parity/buddy): each hands it the talk ports for where it is.
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import {
-  ArrowUp, ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimize2, Minus, Palette, PanelRightClose, PanelRightOpen, PersonStanding, Play, Plus,
-  RotateCcw, Rotate3d, Settings2, Share2, Shirt, Smile, Square, TriangleAlert, Undo2, Volume2, X, Zap,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimize2, Minus, Palette, PanelRightClose, PanelRightOpen, PersonStanding, Play, Plus, RotateCcw, Rotate3d, Settings2, Share2, Shirt, Smile, Square, Undo2, Zap } from "lucide-react";
 import { LensOrb } from "../../presence/LensOrb";
 import { Button, Chip, IconButton, KeyChip } from "../../ui";
 import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
@@ -26,11 +23,12 @@ import { SHOT_COPY } from "../render/layout";
 import { STUDIO_TABS, nameNow, styleNow, type BuddySettings, type StudioTab } from "../store";
 import { rollStyle } from "../share";
 import { styleFor } from "../style";
-import { bubbleOf, wordsOf, type Bubble } from "../talk/machine";
+import { bubbleOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
-import { useTalk } from "../talk/useTalk";
 import { BUDDY_SHOTS, type BuddyRig, type BuddyShot, type BuddyStyle, type MagicState } from "../types";
 import { useBuddySettings } from "../useBuddySettings";
+import { useBuddyTalk } from "../useBuddyTalk";
+import type { DeskSwitch } from "../useDesk";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
 import { Choices } from "./Choices";
 import { NameField } from "./NameField";
@@ -42,7 +40,9 @@ import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab } from "./WearTab";
-import { BUBBLE_WAIT, LENS_STATES, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, sayPlaceholder, statusOf } from "./model";
+import { LENS_STATES, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf } from "./model";
+import { SpeechBubble } from "./SpeechBubble";
+import { TalkBox, useVoiceKey } from "./TalkBox";
 import "./studio.css";
 
 export interface BuddyStudioProps {
@@ -54,6 +54,8 @@ export interface BuddyStudioProps {
   windowButtons?: React.ReactNode;
   /** Holds time still, so a picture of the studio is the same every time. */
   still?: boolean;
+  /** The switch that puts it on the desktop. Left out where there is none (the website, the preview). */
+  desk?: DeskSwitch | null;
   /** False where a microphone can't be opened just to measure loudness (a browser preview): that row is left out. */
   micAllowed?: boolean;
 }
@@ -70,8 +72,6 @@ const TAB_ICON: Record<StudioTab, React.ReactNode> = {
 };
 /** Surprise me spins it once round in this long. */
 const SPIN_MS = 750;
-/** The microphone key held this long is being held, not tapped: letting go sends. */
-const MIC_HOLD_MS = 350;
 const stillWanted = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** One press of a turn key goes this far round, and one press of a zoom key this much closer. */
 /** Each press of a turn key: an eighth of the way round. */
@@ -80,48 +80,7 @@ const TURN_STEP = Math.PI / 4;
 const SPIN = (Math.PI * 2) / 12;
 const ZOOM_STEP = 1.25;
 
-/** What the Buddy is hearing, thinking or saying, in a bubble over the stage. */
-const SpeechBubble: React.FC<{ bubble: Bubble; name: string; onHide: () => void; onAgain: (() => void) | null; onUndo: (() => void) | null }> = ({ bubble, name, onHide, onAgain, onUndo }) => {
-  const waiting = (bubble.kind === "heard" || bubble.kind === "thinking") && !bubble.text;
-  const words = bubble.kind === "reply" ? wordsOf(bubble.text) : [];
-  return (
-    <div className={`bst-bubble is-${bubble.kind}`}>
-      <b className="bst-bubble-who">{bubble.kind === "heard" ? "You" : name}</b>
-      <p role="status">
-        {bubble.kind === "trouble" ? <TriangleAlert size={13} strokeWidth={2.2} aria-hidden="true" /> : null}
-        {waiting ? (
-          <span className="bst-dots">
-            {BUBBLE_WAIT[bubble.kind as "heard" | "thinking"]}
-            <i aria-hidden="true" />
-            <i aria-hidden="true" />
-            <i aria-hidden="true" />
-          </span>
-        ) : bubble.kind === "reply" ? (
-          // Words it has not reached yet wait in quieter ink. The text itself never changes, so a
-          // screen reader reads the answer once.
-          words.map((w, i) => (
-            <span key={i} className={i < (bubble.said ?? words.length) ? undefined : "is-unsaid"}>
-              {w}{" "}
-            </span>
-          ))
-        ) : (
-          bubble.text
-        )}
-      </p>
-      {bubble.kind === "reply" || bubble.kind === "trouble" ? (
-        <span className="bst-bubble-keys">
-          {onUndo ? <IconButton size="sm" label="Undo what it did" icon={<Undo2 size={13} strokeWidth={2.2} aria-hidden="true" />} onClick={onUndo} /> : null}
-          {bubble.kind === "reply" && onAgain ? (
-            <IconButton size="sm" label="Say it aloud" icon={<Volume2 size={13} strokeWidth={2.2} aria-hidden="true" />} onClick={onAgain} />
-          ) : null}
-          <IconButton size="sm" label="Hide this" icon={<X size={12} strokeWidth={2.4} aria-hidden="true" />} onClick={onHide} />
-        </span>
-      ) : null}
-    </div>
-  );
-};
-
-export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, micAllowed = true }) => {
+export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, micAllowed = true }) => {
   const own = useMemo(() => new BuddyEngine(), []);
   const engine = given ?? own;
   // Asleep, the mood, the level and the talk change rarely; the studio redraws its chrome only when they do.
@@ -168,7 +127,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Words the microphone heard before something else closed it wait in the box, to send or change.
   // Words that got no answer go back in the box, unless the person has typed something new there.
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useTalk(engine, ports, { name, brain: settings.brain, speak: settings.speak, voice: settings.voice, acts: settings.acts, onKept: giveBack });
+  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, () => setUndo({ name, style }));
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const phase = talk.state.phase;
@@ -308,54 +267,9 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     [engine, play, stopReel],
   );
 
-  // ── Talking to it ──
-  const say = () => {
-    const text = typed.trim();
-    if (!text) return;
-    setTyped("");
-    setHidden(-1);
-    talk.send(text);
-  };
-  // Called straight from the press, with nothing awaited first: a microphone opens only that way.
-  const toggleListening = () => {
-    setHidden(-1);
-    if (talk.state.phase === "listening") talk.listenDone();
-    else talk.listen();
-  };
-  // Held, the microphone key sends on release. Tapped, it listens until the next tap. A click with
-  // no pointer behind it is a keyboard's or a screen reader's, and works like a tap.
-  const micHeld = useRef<number | null>(null);
-  const micDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
-    micHeld.current = talk.state.phase === "listening" ? null : e.timeStamp;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    toggleListening();
-  };
-  const micUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const from = micHeld.current;
-    micHeld.current = null;
-    if (from !== null && e.timeStamp - from >= MIC_HOLD_MS) talk.listenDone();
-  };
-  const micLost = () => {
-    if (micHeld.current !== null) talk.stop();
-    micHeld.current = null;
-  };
-  const micClick = (e: React.MouseEvent) => {
-    if (e.detail === 0) toggleListening();
-  };
-  // The key Lens Voice is held with, while this window is in front.
-  useEffect(
-    () =>
-      ports.holdKey?.({
-        start: () => {
-          setHidden(-1);
-          talkNow.current.listen();
-        },
-        send: () => talkNow.current.listenDone(),
-        cancel: () => talkNow.current.stop(),
-      }),
-    [ports],
-  );
+  // ── Talking to it (TalkBox.tsx) ──
+  const showBubbleAgain = useCallback(() => setHidden(-1), []);
+  useVoiceKey(ports, talkNow, showBubbleAgain);
 
   // Keys play moves anywhere in the window. Ctrl, Alt and Win belong to Windows and Lens.
   useEffect(() => {
@@ -479,9 +393,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             <SpeechBubble
               bubble={bubble}
               name={name}
+              talk={talk}
               onHide={() => setHidden(talk.state.ask)}
-              onAgain={talk.canSpeak && phase === "idle" ? talk.again : null}
-              onUndo={phase === "idle" && talk.state.undo.length ? talk.undo : null}
             />
           ) : null}
           {hint && !bare ? <p className="bst-hint">{hint}</p> : null}
@@ -530,6 +443,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         >
           <MoreTab
                 level={settings.level}
+                desk={desk}
                 follow={settings.follow}
                 onLevel={(level) => patch({ level })}
                 onFollow={(follow) => patch({ follow })}
@@ -573,57 +487,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         </div>
       </div>
 
-          <div className="bst-talk" role="group" aria-label={`Talk to ${name}`}>
-        {talk.canListen ? (
-          <IconButton
-            className="bst-talk-mic"
-            // While it listens this key is the one main action, so it wears the accent fill.
-            variant={listening ? "primary" : "default"}
-            label={listening ? "Stop listening and send" : `Speak to ${name}`}
-            aria-pressed={listening}
-            icon={<Mic size={16} strokeWidth={2.2} aria-hidden="true" />}
-            onPointerDown={micDown}
-            onPointerUp={micUp}
-            onPointerCancel={micLost}
-            onClick={micClick}
-          />
-        ) : null}
-        <input
-          ref={box}
-          className="lens-pill-input bst-talk-box"
-          type="text"
-          value={typed}
-          placeholder={listening ? "Listening" : sayPlaceholder(name)}
-          aria-label={sayPlaceholder(name)}
-          autoComplete="off"
-          maxLength={600}
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              say();
-            }
-          }}
-        />
-        {busy ? (
-          <IconButton
-            className="bst-talk-send"
-            variant="default"
-            label={phase === "speaking" ? "Stop speaking" : "Stop"}
-            icon={<Square size={14} strokeWidth={2.4} aria-hidden="true" />}
-            onClick={talk.stop}
-          />
-        ) : (
-          <IconButton
-            className="bst-talk-send"
-            variant="primary"
-            label="Send"
-            disabled={!typed.trim()}
-            icon={<ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
-            onClick={say}
-          />
-        )}
-      </div>
+      <TalkBox talk={talk} name={name} typed={typed} onTyped={setTyped} box={box} onStart={showBubbleAgain} />
 
       <aside className="bst-side" aria-label="Make your Buddy">
         <div className="bst-rail-col">
@@ -684,11 +548,15 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 speak={settings.speak}
                 voice={settings.voice}
                 acts={settings.acts}
+                followUp={settings.followUp}
+                memory={settings.memory}
                 turns={talk.state.turns}
                 onBrain={(brain) => patch({ brain })}
                 onSpeak={(speak) => patch({ speak })}
                 onVoice={(voice) => patch({ voice })}
                 onActs={(acts) => patch({ acts })}
+                onFollowUp={(followUp) => patch({ followUp })}
+                onMemory={(memory) => patch({ memory })}
                 onTry={(line) => {
                   setTyped(line);
                   box.current?.focus();

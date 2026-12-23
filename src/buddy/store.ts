@@ -1,14 +1,16 @@
-// Lens Buddy: what is remembered. One small note holds every choice about the Buddy: what it is
-// called and how it looks, how lively it is, and how it talks. The
-// studio window and the Lens Buddy page in Settings both read and write this note, so they can
+// Lens Buddy: what is kept. One small note holds every choice about the Buddy: what it is called and
+// how it looks, how lively it is, how it talks, and what the person asked it to remember. The studio
+// window and the Lens Buddy page in Settings both read and write this note, so they can
 // never disagree, and a change in one shows in the other at once (windows of Lens share storage,
 // the way Lens Chat's do).
 //
-// Three things are never kept: the chat itself, the microphone (it starts off every time, and only
-// the person turns it on, CAMPTON_PHILOSOPHY §7.4), and anything about the person.
+// Two things are never kept: the talk itself, and the microphone (it starts off every time, and only
+// the person turns it on, CAMPTON_PHILOSOPHY §7.4). About the person it keeps only the lines they told
+// it to (talk/remember.ts); each is on show in its Voice panel, where it can be taken out.
 import { BODY_COPY, BUDDY_NAME, styleFor, readStyle } from "./style";
 import type { BuddyBrain } from "./talk/brains";
 import { BUDDY_BRAINS } from "./talk/brains";
+import { readMemory } from "./talk/remember";
 import {
   BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_WHO,
   type BuddyLevel, type BuddyShot, type BuddyStyle,
@@ -46,8 +48,12 @@ export interface BuddySettings {
   speak: boolean;
   /** The voice it speaks in, where there is a choice. "" is the default voice. */
   voice: string;
+  /** After it answers something you said aloud, it listens once more, so a talk needs one press. */
+  followUp: boolean;
   /** Does what the person asks on this PC, through Lens Magic's tools and cards. Off, it only talks. */
   acts: boolean;
+  /** What the person asked it to remember, in their own words (talk/remember.ts). */
+  memory: readonly string[];
   /** Buddies the person made and kept, newest first. */
   saved: SavedBuddy[];
 }
@@ -66,7 +72,9 @@ export function defaultSettings(): BuddySettings {
     brain: "lens",
     speak: true,
     voice: "",
+    followUp: false,
     acts: true,
+    memory: [],
     saved: [],
   };
 }
@@ -179,7 +187,9 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     brain: oneOf(BUDDY_BRAINS, got.brain, d.brain),
     speak: typeof got.speak === "boolean" ? got.speak : d.speak,
     voice: typeof got.voice === "string" ? got.voice.slice(0, 80) : d.voice,
+    followUp: typeof got.followUp === "boolean" ? got.followUp : d.followUp,
     acts: typeof got.acts === "boolean" ? got.acts : d.acts,
+    memory: readMemory(got.memory),
     saved,
   };
 }
@@ -237,6 +247,15 @@ export function loadSettings(): BuddySettings {
     return readSettings(window.localStorage.getItem(SETTINGS_KEY), window.localStorage.getItem(OLD_SETTINGS_KEY));
   } catch {
     return defaultSettings();
+  }
+}
+
+/** The note as it is stored, or null when this PC's window storage has none. */
+export function storedNote(): string | null {
+  try {
+    return window.localStorage.getItem(SETTINGS_KEY) ?? window.localStorage.getItem(OLD_SETTINGS_KEY);
+  } catch {
+    return null;
   }
 }
 

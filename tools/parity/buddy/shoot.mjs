@@ -40,6 +40,14 @@ const SCENES = [
   ["tints", "scene=still&tab=wear&shot=bust&on=beanie,shades,scarf,backpack,balloon&tint=head:blue,neck:gold,back:green,hand:red", DESK],
   ["share", "scene=still&tab=share", DESK],
   ["turned", "scene=still&turn=0.9&on=cap,cape", DESK],
+  // The small one on the desktop: standing, talking, and pointing at what Lens is on.
+  ["desk", "view=desk&scene=still", { width: 300, height: 440 }],
+  ["desk-open", "view=desk&scene=still&open=1", { width: 300, height: 440 }],
+  ["desk-menu", "view=desk&scene=still&menu=1", { width: 300, height: 440 }],
+  ["desk-music", "view=desk&scene=music", { width: 300, height: 440 }],
+  ["desk-carried", "view=desk&scene=carried", { width: 300, height: 440 }],
+  ["desk-left", "view=desk&scene=point:-1,-0.5", { width: 300, height: 440 }],
+  ["desk-right", "view=desk&scene=point:1,0.2", { width: 300, height: 440 }],
   // What it does.
   ["thinking", "scene=thinking&shot=close", DESK],
   ["working", "scene=working", DESK],
@@ -128,7 +136,7 @@ async function shoot(file, address, viewport, calm = false) {
   await page.goto(address);
   // What the picture is of has to be there first: the studio, the Lens Buddy page in Settings
   // (Settings opens on another page and is then sent to this one), or a sheet.
-  const subject = address.includes("gallery.html") ? ".bg-sheet" : address.includes("view=settings") ? ".bdy" : ".bst";
+  const subject = address.includes("gallery.html") ? ".bg-sheet" : address.includes("view=settings") ? ".bdy" : address.includes("view=desk") ? ".dbd" : ".bst";
   await page.waitForSelector(subject, { timeout: 30000 }).catch(() => errors.push(`nothing matching ${subject} came on screen`));
   // Small pictures of each look arrive one at a time; a sheet draws up to eleven Buddies. Give both
   // the time a software renderer needs, and no longer than that.

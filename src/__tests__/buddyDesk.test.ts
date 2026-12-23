@@ -1,0 +1,313 @@
+// Desk Buddy (docs/plans/lens-buddy.md): where it points while Lens works in an app, its choices
+// kept by Lens Core, and the window it stands in.
+import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const calls: { cmd: string; args?: Record<string, unknown> }[] = [];
+let note = "";
+mock.module("@tauri-apps/api/core", () => ({
+  invoke: async (cmd: string, args?: Record<string, unknown>) => (calls.push({ cmd, args }), cmd === "buddy_note" ? note : null),
+}));
+
+const { HOLD_S, Pointer, pointing, wayTo } = await import("../buddy/pointing");
+const { DeskLife, GROOVE, carried, grooving, landing, timerLine, voicePhase } = await import("../buddy/deskLife");
+const { BuddyEngine } = await import("../buddy/engine");
+const { restoreNote } = await import("../buddy/keepNote");
+const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
+const { DESK_COPY, DESK_MENU } = await import("../buddy/studio/model");
+import type { PresenceEvent } from "../presence/types";
+
+const read = (rel: string) => readFileSync(join(import.meta.dir, "..", "..", rel), "utf8");
+const step = (over: Partial<PresenceEvent>): PresenceEvent =>
+  ({
+    kind: "click",
+    target: { x: 100, y: 50, w: 40, h: 20 },
+    dest: null,
+    monitor: { rect: { x: 1920, y: 0, w: 2560, h: 1440 }, scale: 1.5 },
+    ...over,
+  }) as PresenceEvent;
+
+describe("where it points", () => {
+  test("with the arm on that side, looking the same way, and nothing at all when there is nowhere to point", () => {
+    const left = pointing({ x: -1, y: 0 }, 1), right = pointing({ x: 1, y: 0 }, 1);
+    expect(left.armL).toBeGreaterThan(1);
+    expect(left.armR).toBe(0);
+    expect(right.armR).toBeCloseTo(left.armL, 6);
+    expect(right.armL).toBe(0);
+    expect(left.look!.x).toBeLessThan(0);
+    expect(right.look!.x).toBeGreaterThan(0);
+    // Up on the screen is up for the arm and the eyes.
+    expect(pointing({ x: 1, y: -1 }, 1).armR).toBeGreaterThan(right.armR);
+    expect(pointing({ x: 1, y: -1 }, 1).look!.y).toBeGreaterThan(0);
+    const none = pointing({ x: 0, y: 0 }, 1);
+    expect([none.armL, none.armR, none.look]).toEqual([0, 0, null]);
+  });
+
+  test("it raises the arm, holds it, and lets it down by itself", () => {
+    const p = new Pointer();
+    expect(p.sample(0.016)).toBeNull();
+    p.at({ x: 1, y: 0 });
+    let top = 0, t = 0;
+    for (; t < 10; t += 1 / 60) {
+      const d = p.sample(1 / 60);
+      if (!d) break;
+      top = Math.max(top, d.lookWeight);
+    }
+    expect(top).toBe(1);
+    expect(t).toBeGreaterThan(HOLD_S);
+    expect(t).toBeLessThan(HOLD_S + 1);
+    // A second step before the arm is down carries on from where the arm is, with no jump.
+    p.at({ x: 1, y: 0 });
+    for (let i = 0; i < 30; i++) p.sample(1 / 60);
+    p.at({ x: 1, y: 0.2 });
+    expect(p.sample(1 / 60)!.lookWeight).toBe(1);
+  });
+
+  test("the middle of what the step is on, across displays and their scales", () => {
+    expect(wayTo(step({}), { x: 0, y: 0 })).toEqual({ x: 1920 + 120 * 1.5, y: 60 * 1.5 });
+    expect(wayTo(step({ dest: { x: 0, y: 0, w: 10, h: 10 } }), { x: 1920, y: 0 })).toEqual({ x: 7.5, y: 7.5 });
+    expect(wayTo(step({ target: null }), { x: 0, y: 0 })).toBeNull();
+    expect(wayTo(step({ monitor: null }), { x: 0, y: 0 })).toBeNull();
+    expect(wayTo(step({ kind: "done" }), { x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe("its life on the desktop", () => {
+  const CALM = { shown: true, away: false, quiet: false };
+  function stand(level: "resting" | "passive" | "lively" | "showtime" = "lively", calm = false) {
+    const did: string[] = [];
+    let asked: ReturnType<typeof grooving> | null = null;
+    const body = {
+      level, calm, asleep: false,
+      perform: (id: string) => void did.push(id),
+      nap: (on: boolean) => {
+        if (body.asleep !== on) did.push(on ? "asleep" : "awake");
+        body.asleep = on;
+      },
+      desk: (d: typeof asked) => void (asked = d),
+    };
+    const life = new DeskLife(body);
+    const run = (s: number) => {
+      const seen: NonNullable<typeof asked>[] = [];
+      for (let t = 0; t < s; t += 1 / 30) {
+        life.frame(1 / 30);
+        if (asked) seen.push(asked);
+      }
+      return seen;
+    };
+    return { life, body, did, run, asks: () => asked };
+  }
+  const most = (all: { sway: number }[]) => Math.max(0, ...all.map((d) => Math.abs(d.sway)));
+
+  test("it moves to music as much as the person lets it, and stops when the music does", () => {
+    const sways = (["resting", "passive", "lively", "showtime"] as const).map((level) => {
+      const s = stand(level);
+      s.life.music(true);
+      return most(s.run(4));
+    });
+    expect(sways[0]).toBe(0);
+    expect(sways[1]).toBeGreaterThan(0);
+    expect(sways[2]).toBeGreaterThan(sways[1]);
+    expect(sways[3]).toBeGreaterThan(sways[2]);
+    expect(GROOVE.resting).toBe(0);
+    const s = stand();
+    s.life.music(true);
+    s.run(2);
+    s.life.music(false);
+    s.run(1);
+    expect(s.asks()).toBeNull();
+  });
+
+  test("not in quiet hours, not with animations off, and headphones only from Lively", () => {
+    const quiet = stand();
+    quiet.life.music(true);
+    quiet.life.pc({ ...CALM, quiet: true });
+    expect(most(quiet.run(3))).toBe(0);
+    expect(quiet.life.listening).toBe(false);
+    const still = stand("lively", true);
+    still.life.music(true);
+    expect(most(still.run(3))).toBe(0);
+    for (const [level, on] of [["passive", false], ["lively", true], ["showtime", true]] as const) {
+      const s = stand(level);
+      s.life.music(true);
+      expect(s.life.listening).toBe(on);
+    }
+  });
+
+  test("it sleeps when you step away, wakes when you are back, and waves if you were gone a while", () => {
+    const s = stand();
+    s.life.pc({ ...CALM, away: true });
+    s.run(60);
+    s.life.pc(CALM);
+    expect(s.did).toEqual(["asleep", "awake"]);
+    s.life.pc({ ...CALM, away: true });
+    for (let i = 0; i < 10 * 60 + 5; i++) s.life.frame(1);
+    s.life.pc(CALM);
+    expect(s.did.slice(2)).toEqual(["asleep", "awake", "hello"]);
+  });
+
+  test("a timer that rings gets a jump and one line, once; one that rang before it was looking does not", () => {
+    const s = stand();
+    const tea = { id: 1, label: "Tea", done: true }, eggs = { id: 2, label: "Eggs", done: false };
+    expect(s.life.timers([tea, eggs])).toBeNull();
+    expect(s.life.timers([tea, { ...eggs, done: true }])).toBe("Eggs: time's up.");
+    expect(s.life.timers([tea, { ...eggs, done: true }])).toBeNull();
+    expect(s.did).toEqual(["jump"]);
+    expect(timerLine("Timer")).toBe("Time's up.");
+    expect(timerLine("")).toBe("Time's up.");
+  });
+
+  test("a new notification gets a glance that way, and nothing else does", () => {
+    const s = stand();
+    s.life.notices(["a"], { x: 1, y: 0.5 });
+    expect(s.run(0.5)).toEqual([]);
+    s.life.notices(["b", "a"], { x: 1, y: 0.5 });
+    const looked = s.run(2);
+    expect(Math.max(...looked.map((d) => d.look?.x ?? 0))).toBeGreaterThan(0.7);
+    expect(Math.min(...looked.map((d) => d.look?.y ?? 0))).toBeLessThan(0);
+    s.life.notices(["b"], { x: 1, y: 0.5 }); // one was dismissed
+    expect(s.run(0.5)).toEqual([]);
+  });
+
+  test("picked up it holds its arms out, and put down its knees take it", () => {
+    const s = stand();
+    s.life.pickUp();
+    for (let i = 0; i < 15; i++) {
+      s.life.moved(30, 0);
+      s.life.frame(1 / 30);
+    }
+    const up = s.asks()!;
+    expect(up.hop).toBeGreaterThan(0.03);
+    expect(up.armL).toBeGreaterThan(0.8);
+    expect(up.armR).toBeGreaterThan(0.8);
+    s.life.drop();
+    const down = s.run(1);
+    expect(Math.max(...down.map((d) => d.crouch))).toBeGreaterThan(0.3);
+    expect(s.asks()).toBeNull();
+    // Nobody said it was put down: it settles by itself.
+    s.life.pickUp();
+    s.run(4);
+    expect(s.asks()).toBeNull();
+    expect(carried(0, { x: 0, y: 0 }, 0).hop).toBe(0);
+    expect(landing(5).crouch).toBe(0);
+  });
+
+  test("pointing keeps the arm steady while music plays", () => {
+    const s = stand("showtime");
+    s.life.music(true);
+    s.run(2);
+    s.life.at({ x: 1, y: 0 });
+    const d = s.run(1).at(-1)!;
+    expect(d.armR).toBeGreaterThan(1);
+    expect(d.look!.x).toBeGreaterThan(0.5);
+  });
+
+  test("it looks up when Lens Voice is listening for you anywhere in Lens", () => {
+    expect(voicePhase({ phase: "listening", armed: true })).toBe("listening");
+    // Waiting for its wake phrase is not listening to you.
+    expect(voicePhase({ phase: "listening", armed: false })).toBe("idle");
+    expect(voicePhase({ phase: "thinking" })).toBe("thinking");
+    expect(voicePhase({ phase: "idle", speaking: true })).toBe("speaking");
+    expect(voicePhase({ phase: "idle" })).toBe("idle");
+  });
+
+  test("the engine takes all of it: asleep it does nothing else, and waking is by the same switch", () => {
+    const e = new BuddyEngine();
+    e.settle();
+    e.nap(true);
+    e.nap(true);
+    expect(e.asleep).toBe(true);
+    e.nap(false);
+    expect(e.asleep).toBe(false);
+    e.desk(carried(0.1, { x: 0, y: 0 }, 1));
+    for (let i = 0; i < 60; i++) e.step(1 / 60);
+    expect(e.pose.hop).toBeGreaterThan(0.03);
+    expect(e.pose.armL).toBeGreaterThan(1);
+    e.desk(null);
+    for (let i = 0; i < 90; i++) e.step(1 / 60);
+    expect(e.pose.hop).toBeLessThan(0.01);
+  });
+});
+
+describe("its choices, kept by Lens Core", () => {
+  const g = globalThis as Record<string, unknown>;
+  const before = { window: Object.getOwnPropertyDescriptor(globalThis, "window"), StorageEvent: Object.getOwnPropertyDescriptor(globalThis, "StorageEvent") };
+  const stored = new Map<string, string>();
+  const sent: { type: string; key?: string }[] = [];
+  beforeAll(() => {
+    g.window = {
+      localStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) },
+      dispatchEvent: (e: { type: string; key?: string }) => (sent.push({ type: e.type, key: e.key }), true),
+    };
+    g.StorageEvent = class {
+      type: string;
+      key?: string;
+      constructor(type: string, init: { key?: string }) {
+        this.type = type;
+        this.key = init.key;
+      }
+    };
+  });
+  afterAll(() => {
+    for (const [k, was] of Object.entries(before)) {
+      if (was) Object.defineProperty(globalThis, k, was);
+      else delete g[k];
+    }
+  });
+  const fresh = () => (calls.splice(0), sent.splice(0), stored.clear());
+
+  test("with the window's storage cleared, they come back, and the open window hears of it", async () => {
+    fresh();
+    note = writeSettings({ ...defaultSettings(), name: "Pip", speak: true });
+    await restoreNote();
+    expect(loadSettings().name).toBe("Pip");
+    expect(loadSettings().speak).toBe(true);
+    expect(sent).toContainEqual({ type: "storage", key: SETTINGS_KEY });
+  });
+
+  test("what this PC has wins, and is handed over to be kept", async () => {
+    fresh();
+    note = writeSettings({ ...defaultSettings(), name: "Old" });
+    stored.set(SETTINGS_KEY, writeSettings({ ...defaultSettings(), name: "New" }));
+    await restoreNote();
+    expect(loadSettings().name).toBe("New");
+    expect(calls.map((c) => c.cmd)).toEqual(["buddy_note_set"]);
+    expect(JSON.parse(calls[0].args!.note as string).name).toBe("New");
+  });
+
+  test("a first run has nothing to bring back and writes nothing", async () => {
+    fresh();
+    note = "";
+    await restoreNote();
+    expect(stored.size).toBe(0);
+    expect(calls.map((c) => c.cmd)).toEqual(["buddy_note"]);
+  });
+});
+
+describe("the window it stands in", () => {
+  const conf = JSON.parse(read("src-tauri/tauri.conf.json")) as { app: { windows: Record<string, unknown>[] } };
+  const win = conf.app.windows.find((w) => w.label === "deskbuddy")!;
+
+  test("small, see-through, over other windows, off the taskbar, and never built until it is put out", () => {
+    expect({ url: win.url, create: win.create, visible: win.visible, focus: win.focus }).toEqual({ url: "index.html?surface=deskbuddy", create: false, visible: false, focus: false });
+    expect({ clear: win.transparent, top: win.alwaysOnTop, off: win.skipTaskbar, frame: win.decorations }).toEqual({ clear: true, top: true, off: true, frame: false });
+    // Lens Core places it by the size the page was drawn for.
+    expect(read("src-tauri/src/buddy/desk.rs")).toContain(`const SIZE: (f64, f64) = (${win.width}.0, ${win.height}.0);`);
+  });
+
+  test("compiled in only behind the flag, and it asks for no microphone of its own", () => {
+    const main = read("src/main.tsx");
+    const at = main.indexOf("deskbuddy: lazy(");
+    expect(at).toBeGreaterThan(0);
+    expect(main.slice(Math.max(0, at - 420), at)).toContain('typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__');
+    expect(read("src/surfaces/DeskBuddySurface.tsx")).not.toMatch(/openMic|getUserMedia/);
+  });
+
+  test("putting it away names the way back, and the way back is there", () => {
+    expect(DESK_MENU.find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
+    expect(DESK_MENU.map((m) => m.id)).toEqual(["talk", "studio", "hour", "away"]);
+    for (const place of ["src/settings/pages/BuddyPage.tsx", "src/buddy/studio/MoreTab.tsx"]) expect(read(place)).toContain("DESK_COPY");
+    expect(DESK_COPY.out).toBe("Stand on my desktop");
+  });
+});

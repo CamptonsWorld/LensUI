@@ -219,6 +219,9 @@ html.lens-buddy-page body {
   line-height: 1.5;
   color: var(--lens-fg);
   overflow-wrap: anywhere;
+  /* A window read out is longer than a reply: it scrolls inside the bubble. */
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
 }
 .bst-bubble p > svg {
   margin-right: 6px;
@@ -238,6 +241,14 @@ html.lens-buddy-page body {
   align-self: start;
   display: inline-flex;
   gap: 2px;
+}
+/* What can be done about the answer: be shown the place, or have it done. */
+.bst-bubble-do {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
 }
 /* Three dots that take turns, while there are no words yet. */
 .bst-dots {
@@ -286,6 +297,7 @@ html.lens-buddy-page body {
   min-width: 0;
   height: 40px;
   font-size: 13.5px;
+  text-overflow: ellipsis;
 }
 .bst-talk-mic,
 .bst-talk-send {
@@ -655,6 +667,32 @@ html.lens-buddy-page body {
 }
 .bst-turns li.is-buddy b {
   color: var(--lens-accent-ui);
+}
+
+/* What it remembers: the person's own lines, each with a key to take it out. */
+.bst-memory {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bst-memory li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bst-memory-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* ── The moves pad ────────────────────────────────────────────────────────────────────────── */

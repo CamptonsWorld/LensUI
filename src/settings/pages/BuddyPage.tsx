@@ -18,8 +18,9 @@ import { BuddyEngine } from "../../buddy/engine";
 import { LOOKS, lookFor } from "../../buddy/looks";
 import { NAME_MAX, nameNow, styleNow, tidyName } from "../../buddy/store";
 import { Choices } from "../../buddy/studio/Choices";
+import { MemoryList } from "../../buddy/studio/MemoryList";
 import { PlanSteps } from "../../buddy/studio/PlanSteps";
-import { LEVEL_COPY, TALK_COPY, lookLine, lookName, pictureLabel, statusOf } from "../../buddy/studio/model";
+import { DESK_COPY, LEVEL_COPY, TALK_COPY, lookLine, lookName, memoryCount, pictureLabel, statusOf } from "../../buddy/studio/model";
 import { Swatch } from "../../buddy/studio/Swatch";
 import { useThumbs } from "../../buddy/studio/thumbs";
 import { withLook } from "../../buddy/style";
@@ -27,6 +28,8 @@ import { NameField } from "../../buddy/studio/NameField";
 import { BRAIN_COPY, BUDDY_BRAINS } from "../../buddy/talk/brains";
 import { lensPlanPort } from "../../buddy/talk/planPort";
 import { BUDDY_LEVELS, BUDDY_WHO, type BuddyLevel, type BuddyWho } from "../../buddy/types";
+import { useKeptNote } from "../../buddy/keepNote";
+import { useDesk } from "../../buddy/useDesk";
 import { useBuddySettings } from "../../buddy/useBuddySettings";
 import { useLensLook } from "../../buddy/useLensLook";
 import "../../buddy/studio/studio.css";
@@ -37,6 +40,8 @@ import { usePhoneLink } from "../../buddy/phoneLink";
 export const BuddyPage: React.FC<PageProps> = ({ section }) => {
   const { settings, patch, restyle } = useBuddySettings();
   usePhoneLink();
+  useKeptNote();
+  const desk = useDesk();
   const engine = useMemo(() => new BuddyEngine(), []);
   useSyncExternalStore(engine.subscribe, () => engine.version);
   useEffect(() => {
@@ -74,6 +79,11 @@ export const BuddyPage: React.FC<PageProps> = ({ section }) => {
             </div>
           </div>
         </div>
+        {desk ? (
+          <Row label={DESK_COPY.out} desc={DESK_COPY.line}>
+            <Toggle label={DESK_COPY.out} checked={desk.on} onChange={desk.set} />
+          </Row>
+        ) : null}
       </Section>
 
       <Section id="look" title="Look" summary={lookName(style)} forceOpen={section === "look"}>
@@ -145,6 +155,15 @@ export const BuddyPage: React.FC<PageProps> = ({ section }) => {
         <Row label={TALK_COPY.aloud} desc={TALK_COPY.aloudLine}>
           <Toggle label={TALK_COPY.aloud} checked={settings.speak} onChange={(speak) => patch({ speak })} />
         </Row>
+        <Row label={TALK_COPY.followUp} desc={TALK_COPY.followUpLine}>
+          <Toggle label={TALK_COPY.followUp} checked={settings.followUp && settings.speak} disabled={!settings.speak} onChange={(followUp) => patch({ followUp })} />
+        </Row>
+      </Section>
+
+      <Section id="memory" title={TALK_COPY.memory} summary={memoryCount(settings.memory.length)} forceOpen={section === "memory"}>
+        <div className="bdy-memory">
+          <MemoryList memory={settings.memory} onChange={(memory) => patch({ memory })} />
+        </div>
       </Section>
     </div>
   );

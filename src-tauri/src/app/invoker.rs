@@ -26,6 +26,7 @@ pub(crate) fn stays_put(label: &str) -> bool {
         || crate::commands::wallpaper::is_extra_wallpaper(label)
         || matches!(label, "wallpaper" | "cursorfx" | "desktopfolder" | "edgeshelf" | "deskwidgets" | "notifications")
         || crate::pets::is_pet_label(label)
+        || label == crate::buddy::desk::LABEL
 }
 
 /// The display with the pointer, or (no pointer reading) the display Lens's bars live on.

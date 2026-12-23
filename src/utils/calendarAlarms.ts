@@ -25,6 +25,15 @@ export function toDateKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** The calendar as it is saved now, for a window that only reads it. */
+export function savedCalendar(): CalendarEvent[] {
+  try {
+    return readCalendar(localStorage.getItem(CALENDAR_KEY));
+  } catch {
+    return [];
+  }
+}
+
 /** When an event is due, in local time, or null for an event with no usable time. */
 export function dueAt(ev: Pick<CalEvent, "dateKey" | "time">): number | null {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ev.dateKey ?? "");

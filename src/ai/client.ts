@@ -5,6 +5,8 @@
 //   await ai.ask({ prompt: "tidy my windows", context: {}, allow_tools: true });
 //   ai.text / ai.steps / ai.status;  ai.confirm(callId, true);  ai.cancel();
 
+import { quiet } from "../failsafe/calls";
+import { PC_CONTROL_ON } from "../features";
 import { confirmArgs, rememberStepToken } from "./stepTokens";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -59,6 +61,9 @@ export const aiRunIntent = (intent: Intent) => invoke<string>("ai_run_intent", {
  * aiRunIntent. null when it isn't one, or while using other apps is hidden (PC_CONTROL_ON).
  */
 export const aiPcIntent = (text: string) => invoke<Intent | null>("ai_pc_intent", { text });
+/** What was typed as a command, with no model: for another app first where this Lens has that, then for Lens and Windows. */
+export const aiCommand = async (text: string): Promise<Intent | null> =>
+  (PC_CONTROL_ON ? await aiPcIntent(text).catch(quiet) : null) ?? aiIntent(text);
 /** Metadata-only usage log (provider, model, tokens, which context fields were sent). */
 export const aiCloudPresets = () => invoke<CloudPreset[]>("ai_cloud_presets");
 export const aiUsageLog = (limit = 50) => invoke<Record<string, unknown>[]>("ai_usage_log", { limit });

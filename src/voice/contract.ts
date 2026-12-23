@@ -142,7 +142,7 @@ export const voiceSetConfig = (config: VoiceConfig) => invoke<VoiceStatus>("voic
 /** Mic button: true on press, false on release. */
 export const voicePtt = (down: boolean) => invoke<void>("voice_ptt", { down });
 /** One sentence as plain words, for Lens Buddy's window. Rejects with one plain line when it can't listen. */
-export const voiceDictate = (turn: number, step: "start" | "send" | "drop") => invoke<void>("voice_dictate", { turn, step });
+export const voiceDictate = (turn: number, step: "start" | "follow" | "send" | "drop") => invoke<void>("voice_dictate", { turn, step });
 export const voiceMute = (muted: boolean) => invoke<void>("voice_mute", { muted });
 export const voiceCancel = () => invoke<void>("voice_cancel");
 export const voiceAnswer = (yes: boolean) => invoke<void>("voice_answer", { yes });

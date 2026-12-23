@@ -2,6 +2,7 @@
  * Pure routing for the palette and Dock "Ask" field: decide whether a query is a command (ask the backend's
  * ai_intent for a one-key "Do it"), a question (offer "Ask AI"), or neither (normal search only).
  */
+import { PC_CONTROL_ON } from "../features";
 import type { AiIntent } from "./surfaceApi";
 
 export type QueryRoute =
@@ -25,6 +26,18 @@ const COMMAND_VERBS = [
   "rename", "pin", "unpin", "focus", "go", "take", "screenshot", "record", "empty", "restart", "sleep",
 ];
 
+/** Verbs for another app's window ("click Save", "type hello in Notepad"), where this Lens has that. */
+const APP_VERBS = ["click", "doubleclick", "press", "type", "scroll", "read"];
+
+/** A step in another app, or one that reads its window out (src-tauri/src/ai/mod.rs USE_APP, READ_APP). */
+const forAnApp = (intent: AiIntent): boolean => intent.action === "use_app" || intent.action === "read_app";
+
+/**
+ * Whether a command goes above the results. "press release" can be a search as easily as a button,
+ * so a step in another app does only when it names one that is open; otherwise it waits below.
+ */
+export const leads = (intent: AiIntent): boolean => intent.action !== "use_app" || typeof intent.args?.app === "string";
+
 const QUESTION_WORDS = [
   "what", "why", "how", "who", "when", "where", "which", "is", "are", "can", "could", "should", "would",
   "does", "do", "did", "explain", "summarise", "summarize", "translate", "write", "draft", "rewrite",
@@ -37,7 +50,7 @@ const QUESTION_WORDS = [
  */
 const RESERVED = /^[>?=]/;
 
-export function routeQuery(raw: string): QueryRoute {
+export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON): QueryRoute {
   const q = raw.trim();
   if (!q || RESERVED.test(q)) return { kind: "none" };
   const pre = q.match(ASK_PREFIX);
@@ -49,7 +62,7 @@ export function routeQuery(raw: string): QueryRoute {
 
   if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3)) return { kind: "question", prompt: q };
   // Two words are enough for a command ("mute volume", "lock pc"); one word is just a search.
-  if (COMMAND_VERBS.includes(first) && tokens.length >= 2) return { kind: "command", text: q };
+  if ((COMMAND_VERBS.includes(first) || (apps && APP_VERBS.includes(first))) && tokens.length >= 2) return { kind: "command", text: q };
   if (tokens.length >= 3) return { kind: "maybe", prompt: q };
   return { kind: "none" };
 }
@@ -82,6 +95,8 @@ export function decideIntent(intent: AiIntent | null | undefined): IntentDecisio
     title: intent.summary || intent.action,
     subtitle: confirm
       ? `AI action · ${pct}% sure · Enter twice to run`
+      : forAnApp(intent)
+        ? "In the app you had open · Enter to run"
       : `AI action · Enter to run`,
   };
 }

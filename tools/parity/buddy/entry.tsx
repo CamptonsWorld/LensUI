@@ -23,6 +23,9 @@
 //            __BUDDY_APP__: the talk is the app's (appPorts.ts), the first brain is Lens's sample
 //            lines, and a third view, Phone, shows Lens Mobile's Chat on the playground's stand-in
 //            PC (tools/buddy/play).
+import { DeskBuddySurface } from "../../../src/surfaces/DeskBuddySurface";
+import { pointing } from "../../../src/buddy/pointing";
+import { carried, grooving } from "../../../src/buddy/deskLife";
 import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -58,7 +61,7 @@ const APP = typeof __BUDDY_APP__ !== "undefined" && __BUDDY_APP__ === true;
 const q = new URLSearchParams(location.search);
 const PREVIEW = APP || (typeof __BUDDY_PREVIEW__ !== "undefined" && __BUDDY_PREVIEW__ === true) || q.get("scene") === "live";
 const scene = PREVIEW ? "live" : q.get("scene") || "still";
-type View = "studio" | "settings" | "phone" | "site";
+type View = "studio" | "settings" | "phone" | "site" | "desk";
 /** The site's Buddy page as `bun run buddy:site` serves it, from the site's own sources (play.mjs starts it with the app). */
 const SITE_PAGE = "http://127.0.0.1:5182/buddy.html";
 
@@ -183,6 +186,18 @@ function posed(name: string): BuddyEngine {
   } else if (name === "asleep") {
     engine.perform("sleep");
     run(2.4);
+  } else if (name.startsWith("point:")) {
+    // point:-1,0.4 points that way on the screen, as Desk Buddy does at what Lens is pressing.
+    const [x, y] = name.slice(6).split(",").map(Number);
+    engine.setMagic("acting");
+    engine.desk(pointing({ x: x || 0, y: y || 0 }, 1));
+    run(1.4);
+  } else if (name === "music") {
+    engine.desk(grooving(0.47, 1));
+    run(1.4);
+  } else if (name === "carried") {
+    engine.desk(carried(0.2, { x: 0.8, y: 0 }, 1));
+    run(1.4);
   } else if (name === "turn") {
     engine.attend({ x: 0.9, y: 0.35 }, "pad");
     run(1.6);
@@ -242,14 +257,14 @@ function App() {
     // And a stand-in microphone that hears one sentence, so its key can be pressed and held here.
     return {
       ...base,
-      act: { read: async () => null, undo: async () => "Put back." },
+      act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },
       listen: (on) => {
         on.partial("open Notepad");
         return { stop: () => on.final("open Notepad"), drop: () => {} };
       },
     };
   }, [caps]);
-  const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : "studio");
+  const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : q.get("view") === "desk" ? "desk" : "studio");
   const preset = config?.theme.preset ?? "obsidian";
   const buttons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
 
@@ -271,6 +286,8 @@ function App() {
       <SiteView />
     ) : view === "phone" ? (
       <iframe className="bh-phone" src="/play/?app=1" title="Lens Mobile's Chat, on a stand-in PC" />
+    ) : view === "desk" ? (
+      <DeskBuddySurface ports={ports} engine={engine} startOpen={q.has("open")} startMenu={q.has("menu")} still={scene !== "live"} />
     ) : view === "settings" ? (
       <ControlCenterSurface />
     ) : (

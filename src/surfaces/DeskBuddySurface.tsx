@@ -1,0 +1,355 @@
+// Desk Buddy (docs/plans/lens-buddy.md): the Buddy on the desktop, in a small see-through window.
+// Lens Core owns the window (src-tauri/src/buddy/desk.rs): it lets clicks through everywhere but the
+// places this page reports, hides it over full screen apps and remembers where it was dragged.
+//
+// Click it and its talk box opens; it is the studio's own talk, voice and commands. Right-click it
+// for a small menu. While Lens works in an app, it looks and points at the control Lens is on, and
+// the rest of its life there (music, timers, being picked up) is src/buddy/deskLife.ts.
+//
+// Not shown yet: only registered when Lens is built with LENS_BUDDY=1 (src/features.ts).
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
+import { Clock, Ellipsis, EyeOff, MessageCircle, Sparkles } from "lucide-react";
+import { BuddyView } from "../buddy/BuddyView";
+import { DeskLife, voicePhase, type DeskPc, type DeskTimer } from "../buddy/deskLife";
+import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
+import { useKeptNote } from "../buddy/keepNote";
+import { wayTo } from "../buddy/pointing";
+import { nameNow, styleNow } from "../buddy/store";
+import { SpeechBubble } from "../buddy/studio/SpeechBubble";
+import { TalkBox, useVoiceKey } from "../buddy/studio/TalkBox";
+import { DESK_MENU, type DeskMenuId, backInBox, pictureLabel, statusOf } from "../buddy/studio/model";
+import { lensTalkPorts } from "../buddy/talk/lensPorts";
+import { bubbleOf, type Bubble } from "../buddy/talk/machine";
+import type { TalkPorts } from "../buddy/talk/ports";
+import { useBuddySettings } from "../buddy/useBuddySettings";
+import { useBuddyTalk } from "../buddy/useBuddyTalk";
+import { useDesk } from "../buddy/useDesk";
+import { useLensDoing } from "../buddy/useLensDoing";
+import { NO_WEAR } from "../buddy/wear";
+import { logFail, quiet } from "../failsafe/calls";
+import { GUIDE_EVENTS, type PlaceShown } from "../guide/coach";
+import { EVT_STEP, type PresenceEvent } from "../presence/types";
+import type { MediaNowPlaying, NotificationCenterState } from "../types/generated";
+import { IconButton } from "../ui";
+import { oops } from "../ui/oops";
+import { VOICE_EVENTS, type VoiceResultEvent, type VoiceStateEvent } from "../voice/contract";
+import "../buddy/studio/studio.css";
+import "./deskBuddy.css";
+
+/** A press that moves further than this is a drag, not a click. */
+const DRAG_PX = 5;
+/** An answer stays over its head this long once it has been said. */
+const BUBBLE_MS = 12_000;
+/** Lens Core drops a place it hasn't heard of for three seconds. */
+const REPORT_MS = 1000;
+const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
+/** It points at what "Show me" has found this long. */
+const SHOWN_S = 6;
+/** Something half awake (quiet hours, Battery saver) needs no more than this. */
+const QUIET_FPS = 15;
+const NOWHERE = { x: 0, y: 0 };
+const same = (a: DeskPc, b: DeskPc): boolean => a.shown === b.shown && a.away === b.away && a.quiet === b.quiet;
+
+/** Where its head is on the desktop, in physical px: a little above the middle of the figure at the foot of the window. */
+async function itsHead(): Promise<{ x: number; y: number }> {
+  const w = getCurrentWindow();
+  const [at, size] = await Promise.all([w.outerPosition(), w.outerSize()]);
+  return { x: at.x + size.width / 2, y: at.y + size.height * 0.68 };
+}
+
+/** The way from its head to the corner notifications come up in: the bottom right of the main display. */
+async function wayToNotices(): Promise<{ x: number; y: number }> {
+  const [head, screen] = await Promise.all([itsHead(), primaryMonitor()]);
+  if (!screen) return NOWHERE;
+  const s = screen.scaleFactor;
+  return { x: screen.position.x + screen.size.width - 200 * s - head.x, y: screen.position.y + screen.size.height - 160 * s - head.y };
+}
+
+const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
+  talk: <MessageCircle {...ICON} />,
+  studio: <Sparkles {...ICON} />,
+  hour: <Clock {...ICON} />,
+  away: <EyeOff {...ICON} />,
+};
+
+/** What a right click on it offers. */
+const DeskMenu: React.FC<{ name: string; open: boolean; onPick: (id: DeskMenuId) => void }> = ({ name, open, onPick }) => {
+  const list = useRef<HTMLDivElement>(null);
+  const keys = () => [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+  useEffect(() => keys()[0]?.focus({ preventScroll: true }), []);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const all = keys();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    all[(to + all.length) % all.length]?.focus();
+  };
+  return (
+    <div className="dbd-menu" role="menu" aria-label={name} ref={list} onKeyDown={onKeyDown}>
+      {DESK_MENU.filter((m) => m.id !== "talk" || !open).map((m) => (
+        <button key={m.id} type="button" role="menuitem" className="dbd-menu-row" onClick={() => onPick(m.id)}>
+          {MENU_ICON[m.id]}
+          <span>
+            {m.label}
+            {m.line ? <small>{m.line}</small> : null}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+/** Pictures pass their own ports and engine; in Lens both are made here. */
+export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngine; startOpen?: boolean; startMenu?: boolean; still?: boolean }> = ({ ports: given, engine: posed, startOpen = false, startMenu = false, still = false }) => {
+  const engine = useMemo(() => posed ?? new BuddyEngine(), [posed]);
+  useSyncExternalStore(engine.subscribe, () => engine.version);
+  const ports = useMemo(() => given ?? lensTalkPorts(), [given]);
+  const choices = useBuddySettings();
+  const { settings } = choices;
+  const style = styleNow(settings);
+  const name = nameNow(settings);
+  const desk = useDesk();
+  useKeptNote();
+  useLensDoing(engine);
+
+  const life = useMemo(() => new DeskLife(engine), [engine]);
+
+  const [open, setOpen] = useState(startOpen);
+  const [menu, setMenu] = useState(startMenu);
+  const [pc, setPc] = useState<DeskPc>({ shown: true, away: false, quiet: false });
+  /** Playing now, and it is lively enough to show it. */
+  const [music, setMusic] = useState(false);
+  /** One line of its own, for a timer that rang. */
+  const [note, setNote] = useState("");
+  const [typed, setTyped] = useState("");
+  const [hidden, setHidden] = useState(-1);
+  const box = useRef<HTMLInputElement>(null);
+  const figure = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    engine.level = settings.level;
+  }, [engine, settings.level]);
+  useEffect(() => {
+    document.documentElement.classList.add("desk-buddy-page");
+    return () => document.documentElement.classList.remove("desk-buddy-page");
+  }, []);
+
+  const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
+  const talk = useBuddyTalk(engine, ports, choices, giveBack);
+  const talkNow = useRef(talk);
+  talkNow.current = talk;
+  const { phase, ask } = talk.state;
+  const again = useCallback(() => setHidden(-1), []);
+  useVoiceKey(ports, talkNow, again);
+
+  const said = bubbleOf(talk.state);
+  const spoken = said && !(phase === "idle" && hidden === ask) ? said : null;
+  const bubble: Bubble | null = spoken ?? (note ? { kind: "reply", text: note } : null);
+  // Trouble waits for the person. An answer leaves by itself once it has been read or heard.
+  useEffect(() => {
+    if (phase !== "idle" || !said || said.kind === "trouble" || still) return;
+    const t = window.setTimeout(() => setHidden(ask), BUBBLE_MS);
+    return () => window.clearTimeout(t);
+  }, [phase, ask, said?.kind, said?.text, still]);
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(""), BUBBLE_MS);
+    return () => window.clearTimeout(t);
+  }, [note]);
+
+  // ── It takes the keyboard only while its talk box or its menu is open ──
+  const menuNow = useRef(menu);
+  menuNow.current = menu;
+  const toggle = useCallback((next: boolean) => {
+    setOpen(next);
+    setMenu(false);
+  }, []);
+  const typing = open || menu;
+  useEffect(() => {
+    invoke("buddy_desk_typing", { on: typing }).catch(logFail("Lens Buddy", "take the keyboard"));
+  }, [typing]);
+  useEffect(() => {
+    if (open) box.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (menuNow.current) setMenu(false);
+      else if (talkNow.current.state.phase !== "idle") talkNow.current.stop();
+      else toggle(false);
+    };
+    // Gone to another window with nothing half said: the box closes and only the Buddy stays.
+    const onBlur = () => {
+      setMenu(false);
+      if (!box.current?.value && talkNow.current.state.phase === "idle") toggle(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [toggle]);
+
+  // ── Where it takes the pointer ──
+  const report = useCallback(() => {
+    const rects = [figure.current, panel.current].flatMap((el) => {
+      const r = el?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 ? [{ x: r.x, y: r.y, w: r.width, h: r.height }] : [];
+    });
+    // The answer is how the PC is, for the moment before the first event about it.
+    invoke<DeskPc | null>("buddy_desk_hit", { rects }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
+  }, []);
+  useEffect(report, [report, open, menu, bubble?.text]);
+  useEffect(() => {
+    const t = window.setInterval(report, REPORT_MS);
+    return () => window.clearInterval(t);
+  }, [report]);
+
+  // ── Its life there: what Lens is on, the PC, music, timers and notifications ──
+  useEffect(() => {
+    if (still) return;
+    life.pc(pc);
+    setMusic(life.listening);
+  }, [life, pc, settings.level, still]);
+  useEffect(() => {
+    if (still) return;
+    const news = async () => {
+      const [all, way] = await Promise.all([invoke<NotificationCenterState>("get_notification_center_cmd"), wayToNotices()]);
+      life.notices(all.items.map((n) => n.id), way);
+    };
+    const media = (m: MediaNowPlaying | null) => {
+      life.music(!!m?.isPlaying);
+      setMusic(life.listening);
+    };
+    const timers = (all: DeskTimer[] | null) => {
+      const line = life.timers(all ?? []);
+      if (line) setNote(line);
+    };
+    const missed = logFail("Lens Buddy", "follow what the PC is doing");
+    news().catch(missed);
+    invoke<MediaNowPlaying | null>("get_media_now_playing_cmd").then(media, missed);
+    invoke<DeskTimer[] | null>("coreapp_timers").then(timers, missed);
+    const offs = [
+      listen<DeskPc>("lens://buddy/desk-pc", (e) => setPc(e.payload)),
+      listen("lens://buddy/desk-dropped", () => life.drop()),
+      listen("lens://notifications-changed", () => void news().catch(missed)),
+      listen<MediaNowPlaying>("lens://media-now", (e) => media(e.payload)),
+      listen<DeskTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
+      // Lens Voice listening somewhere else in Lens ("Hey Lens"): it looks up and listens too.
+      listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
+        if (talkNow.current.state.phase === "idle") engine.setTalk(voicePhase(e.payload));
+      }),
+      listen<VoiceResultEvent>(VOICE_EVENTS.result, ({ payload: r }) => {
+        if (r.status === "done") engine.perform("nod");
+        else if (r.status === "failed") engine.perform("shrug");
+      }),
+      listen<PresenceEvent>(EVT_STEP, async ({ payload }) => {
+        const way = wayTo(payload, await itsHead());
+        if (way) life.at(way);
+      }),
+      // "Show me": it points at what the ring is around, for as long as the ring is there.
+      listen<PlaceShown>(GUIDE_EVENTS.shown, async ({ payload: at }) => {
+        const head = await itsHead();
+        life.at({ x: at.x - head.x, y: at.y - head.y }, SHOWN_S);
+      }),
+    ];
+    let last: { x: number; y: number } | null = null;
+    offs.push(
+      getCurrentWindow().onMoved(({ payload: p }) => {
+        if (last) life.moved(p.x - last.x, p.y - last.y);
+        last = p;
+      }),
+    );
+    for (const off of offs) off.catch(missed);
+    return () => {
+      for (const off of offs) void off.then((stop) => stop()).catch(quiet);
+    };
+  }, [engine, life, still]);
+  const onFrame = useCallback((dt: number) => void (still || life.frame(dt)), [life, still]);
+
+  // ── Drag it to move it; click it to talk ──
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button === 0) press.current = { x: e.clientX, y: e.clientY };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const from = press.current;
+    if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_PX) return;
+    press.current = null;
+    life.pickUp();
+    getCurrentWindow().startDragging().catch(logFail("Lens Buddy", "move it"));
+  };
+  const onUp = () => {
+    if (!press.current) return;
+    press.current = null;
+    toggle(!open);
+  };
+
+  const pick = (id: DeskMenuId) => {
+    setMenu(false);
+    if (id === "talk") toggle(true);
+    else if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
+    else if (id === "hour") invoke("buddy_desk_rest").catch(oops("hide it for an hour"));
+    else desk?.set(false);
+  };
+
+  // Its headphones, while music plays and nothing else is on its head.
+  const wearing = useMemo(() => (music && style.wear.head === NO_WEAR ? { ...style, wear: { ...style.wear, head: "headphones" } } : style), [music, style]);
+  const status = statusOf({
+    asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, doing: talk.state.doing, waits: talk.state.waits,
+  });
+  return (
+    <div className="dbd">
+      <div className="dbd-panel" ref={panel}>
+        {menu ? <DeskMenu name={name} open={open} onPick={pick} /> : null}
+        {bubble && !menu ? (
+          <SpeechBubble
+            bubble={bubble}
+            name={name}
+            talk={spoken ? talk : null}
+            onHide={() => (spoken ? setHidden(ask) : setNote(""))}
+          />
+        ) : null}
+        {open && !menu ? (
+          <div className="dbd-talk">
+            <TalkBox talk={talk} name={name} typed={typed} onTyped={setTyped} box={box} onStart={again} small />
+            <IconButton size="sm" label="More" aria-haspopup="menu" aria-expanded={menu} icon={<Ellipsis {...ICON} />} onClick={() => setMenu(!menu)} />
+          </div>
+        ) : null}
+      </div>
+      <div
+        className="dbd-figure"
+        ref={figure}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={() => (press.current = null)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu(true);
+        }}
+      >
+        {pc.shown && desk?.on !== false ? (
+          <BuddyView
+            engine={engine}
+            style={wearing}
+            shot="full"
+            follow={settings.follow}
+            label={pictureLabel(name, wearing, status)}
+            maxFps={pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level]}
+            paused={still}
+            onFrame={onFrame}
+            quiet
+          />
+        ) : null}
+        <button type="button" className="dbd-open" data-weight="light" aria-expanded={open} aria-label={`Talk to ${name}`} onClick={(e) => e.detail === 0 && toggle(!open)} />
+      </div>
+    </div>
+  );
+};

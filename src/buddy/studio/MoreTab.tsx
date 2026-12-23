@@ -2,14 +2,15 @@
 // face and shape. Everything here is for the person who wants to go further; the other panels are
 // enough for everyone else (DESIGN.md P10: simple first).
 import React, { useId } from "react";
-import { Eye, Mic, MousePointer2, RotateCcw, Smile, Sparkles, Sun } from "lucide-react";
+import { Eye, Mic, MousePointer2, PersonStanding, RotateCcw, Smile, Sparkles, Sun } from "lucide-react";
 import { PillFillBar } from "../../components/PillFillBar";
 import { RotaryDial } from "../../components/RotaryDial";
 import { Button, Segmented, Toggle } from "../../ui";
 import { BUDDY_LEVELS, DEFAULT_RIG, type BuddyLevel, type BuddyRig } from "../types";
+import type { DeskSwitch } from "../useDesk";
 import type { MicStatus } from "../voice";
 import { LookPad } from "./LookPad";
-import { LEVEL_COPY, RIG_BARS, RIG_KNOBS, micLine, rigIsDefault, type RigBar } from "./model";
+import { DESK_COPY, LEVEL_COPY, RIG_BARS, RIG_KNOBS, micLine, rigIsDefault, type RigBar } from "./model";
 
 const ICON = { size: 15, strokeWidth: 2, "aria-hidden": true } as const;
 const BAR_ICON: Record<RigBar["key"], React.ReactNode> = {
@@ -23,6 +24,7 @@ const BAR_ICON: Record<RigBar["key"], React.ReactNode> = {
 export const MoreTab: React.FC<{
   level: BuddyLevel;
   follow: boolean;
+  desk?: DeskSwitch | null;
   onLevel: (level: BuddyLevel) => void;
   onFollow: (follow: boolean) => void;
   rig: BuddyRig;
@@ -32,7 +34,7 @@ export const MoreTab: React.FC<{
   /** False where a microphone can never be opened this way: the row is left out. */
   micAllowed: boolean;
   onMic: (on: boolean) => void;
-}> = ({ level, follow, onLevel, onFollow, rig, onRig, onLook, mic, micAllowed, onMic }) => {
+}> = ({ level, follow, desk, onLevel, onFollow, rig, onRig, onLook, mic, micAllowed, onMic }) => {
   const id = useId();
   const micOn = mic === "listening" || mic === "starting";
   return (
@@ -48,6 +50,20 @@ export const MoreTab: React.FC<{
         />
         <p className="bst-line">{LEVEL_COPY[level].line}</p>
       </section>
+
+      {desk ? (
+        <section className="bst-sec" aria-labelledby={`${id}-desk`}>
+          <h2 id={`${id}-desk`}>{DESK_COPY.title}</h2>
+          <div className="bst-row">
+            <PersonStanding {...ICON} />
+            <span className="bst-row-words">
+              <b id={`${id}-out`}>{DESK_COPY.out}</b>
+              <span>{DESK_COPY.line}</span>
+            </span>
+            <Toggle labelledBy={`${id}-out`} checked={desk.on} onChange={desk.set} />
+          </div>
+        </section>
+      ) : null}
 
       <section className="bst-sec" aria-labelledby={`${id}-senses`}>
         <h2 id={`${id}-senses`}>Senses</h2>

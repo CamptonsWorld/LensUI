@@ -1,11 +1,10 @@
 // The Guide as a right-hand drawer inside a surface (Settings by default). Opens on
-// `lens://guide/open` (from Command "/guide", the "?" buttons, voice "Lens, how do I…") and always
-// hosts the coach-mark layer for "Show me". Mount once per window — see docs/GUIDE.md.
+// `lens://guide/open` (from Command "/guide", the "?" buttons, voice "Lens, how do I…"). The ring
+// "Show me" draws is not here: main.tsx mounts one layer in every window. See docs/GUIDE.md.
 import React, { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { CoachMarkLayer } from "./CoachMarkLayer";
 import { GuidePanel, type GuideContext } from "./GuidePanel";
-import { GUIDE_EVENTS } from "./coach";
+import { GUIDE_EVENTS, type GuideAsk } from "./coach";
 import { loadProgress, updateProgress } from "./progress";
 import "./guide.css";
 
@@ -19,6 +18,8 @@ export interface GuideDrawerProps {
 
 export const GuideDrawer: React.FC<GuideDrawerProps> = ({ config, context, aiEnabled, initiallyOpen }) => {
   const [open, setOpen] = useState(!!initiallyOpen);
+  /** What it was opened on. The panel is not there to hear that until it is open. */
+  const [ask, setAsk] = useState<GuideAsk>({});
   const [enabled, setEnabled] = useState<boolean | null>(initiallyOpen ? true : null);
 
   useEffect(() => {
@@ -26,7 +27,8 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({ config, context, aiEna
   }, [enabled]);
 
   useEffect(() => {
-    const show = () => {
+    const show = (asked: GuideAsk | undefined) => {
+      setAsk(asked ?? {});
       // Asking for the Guide ("Ask the Guide", "?", /guide) is the person turning it on: it is
       // offline and local, and doing nothing on a click read as broken. Already on, it just opens.
       loadProgress()
@@ -40,15 +42,16 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({ config, context, aiEna
           setOpen(true);
         });
     };
-    window.addEventListener(GUIDE_EVENTS.open, show);
+    const onLocal = (e: Event) => show((e as CustomEvent<GuideAsk>).detail);
+    window.addEventListener(GUIDE_EVENTS.open, onLocal);
     let un: (() => void) | null = null;
     let alive = true;
-    listen(GUIDE_EVENTS.open, show)
+    listen<GuideAsk>(GUIDE_EVENTS.open, (e) => show(e.payload))
       .then((u) => (alive ? (un = u) : u()))
       .catch(() => {});
     return () => {
       alive = false;
-      window.removeEventListener(GUIDE_EVENTS.open, show);
+      window.removeEventListener(GUIDE_EVENTS.open, onLocal);
       un?.();
     };
   }, []);
@@ -67,10 +70,9 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({ config, context, aiEna
 
   return (
     <>
-      <CoachMarkLayer />
       {open && enabled && (
         <aside className="guide-drawer" aria-label="Guide" data-guide-id="guide">
-          <GuidePanel config={config} context={context} aiEnabled={aiEnabled} onClose={() => setOpen(false)} />
+          <GuidePanel config={config} context={context} aiEnabled={aiEnabled} initialQuery={ask.query} initialLesson={ask.lesson} onClose={() => setOpen(false)} />
         </aside>
       )}
     </>

@@ -42,5 +42,6 @@ function errorText(e: unknown, fallback: string): string {
   return s.trim() || fallback;
 }
 
-/** Results of a calculation or conversion arrive as text, so they need an answer card. */
-export const answersInText = (intent: Intent) => intent.action === "calculate" || intent.action === "convert";
+/** Sums, conversions, a window read out and what a step in another app came to arrive as text, so they need an answer card. */
+const IN_TEXT = ["calculate", "convert", "read_app", "use_app"];
+export const answersInText = (intent: Intent) => IN_TEXT.includes(intent.action);

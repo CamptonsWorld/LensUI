@@ -363,6 +363,46 @@ pub fn spot(v: &View, x: i32, y: i32) -> Result<(i32, i32), String> {
     Ok((on(x, pw, l, w), on(y, ph, t, h)))
 }
 
+/// The words a person would read in a window, in order: a long document on its own when there is
+/// one, otherwise the text on show. Buttons, menus and password fields are left out. A link counts
+/// only inside a line of text, so a page's menu isn't read out. Ends at a sentence where it can.
+pub fn readable(elems: &[Elem], max: usize) -> String {
+    let doc = elems.iter().filter(|e| e.kind == "text area" && !e.password).filter_map(|e| e.value.as_deref()).map(str::trim).max_by_key(|v| v.len());
+    let mut out = String::new();
+    if let Some(d) = doc.filter(|d| d.chars().count() >= 40) {
+        out.push_str(d);
+    } else {
+        let mut line: Option<[i32; 4]> = None;
+        for e in elems.iter().filter(|e| !e.password) {
+            let words = e.name.trim();
+            let middle = e.rect[1] + e.rect[3] / 2;
+            let in_line = e.kind == "link" && line.is_some_and(|l| middle >= l[1] && middle < l[1] + l[3]);
+            if words.is_empty() || !(e.kind == "text" || in_line) {
+                continue;
+            }
+            if !out.is_empty() {
+                let same = line.is_some_and(|l| middle >= l[1] && middle < l[1] + l[3]);
+                out.push_str(if same || out.ends_with(['.', '!', '?', ':', ',', ';']) { " " } else { ". " });
+            }
+            out.push_str(words);
+            line = Some(e.rect);
+        }
+        if out.is_empty() {
+            out.push_str(doc.unwrap_or(""));
+        }
+    }
+    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if out.chars().count() <= max {
+        return out;
+    }
+    let cut: String = out.chars().take(max).collect();
+    let end = [". ", "! ", "? "].iter().filter_map(|m| cut.rfind(m)).max().map(|i| i + 1).filter(|i| *i > cut.len() / 2);
+    match end {
+        Some(i) => cut[..i].to_string(),
+        None => format!("{}…", cut.rsplit_once(' ').map(|(a, _)| a).unwrap_or(&cut)),
+    }
+}
+
 pub fn inside(a: &[i32; 4], b: &[i32; 4]) -> bool {
     a[0] >= b[0] && a[1] >= b[1] && a[0] + a[2] <= b[0] + b[2] && a[1] + a[3] <= b[1] + b[3]
 }

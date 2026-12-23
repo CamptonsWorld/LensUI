@@ -56,7 +56,8 @@
     "petchat",
     "petlab",
     "missioncontrol",
-    "buddy"
+    "buddy",
+    "deskbuddy"
   ],
   "permissions": [
     "core:default",

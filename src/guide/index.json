@@ -440,6 +440,287 @@
    "source": "src/components/MessagesCard.tsx"
   },
   {
+   "id": "setting.theme.themetab.glass-opacity",
+   "kind": "setting",
+   "title": "Glass opacity",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Glass opacity"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Glass opacity"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.roundness",
+   "kind": "setting",
+   "title": "Roundness",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Roundness"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Roundness"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.glass-blur",
+   "kind": "setting",
+   "title": "Glass blur",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Glass blur"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Glass blur"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.accent-tint",
+   "kind": "setting",
+   "title": "Accent tint",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Accent tint"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Accent tint"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.button-style",
+   "kind": "setting",
+   "title": "Button style",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Other apps' windows",
+    "Button style"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Button style",
+    "section": "frames"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.button-order",
+   "kind": "setting",
+   "title": "Button order",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Other apps' windows",
+    "Button order"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Button order",
+    "section": "frames"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.tile-behind-each-icon",
+   "kind": "setting",
+   "title": "Tile behind each icon",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Dock and app icons",
+    "Tile behind each icon"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Tile behind each icon",
+    "section": "icons"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.tile-shape",
+   "kind": "setting",
+   "title": "Tile shape",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Dock and app icons",
+    "Tile shape"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Tile shape",
+    "section": "icons"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.file-and-folder-icons",
+   "kind": "setting",
+   "title": "File and folder icons",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Dock and app icons",
+    "File and folder icons"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "File and folder icons",
+    "section": "icons"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.dock-folder-colour",
+   "kind": "setting",
+   "title": "Dock folder colour",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Dock and app icons",
+    "Dock folder colour"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Dock folder colour",
+    "section": "icons"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.shape-of-lens",
+   "kind": "setting",
+   "title": "Shape of Lens",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Shape of Lens"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Shape of Lens",
+    "section": "shapes"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.font",
+   "kind": "setting",
+   "title": "Font",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Text size and font",
+    "Font"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Font",
+    "section": "fonts"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.overall-size",
+   "kind": "setting",
+   "title": "Overall size",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Text size and font",
+    "Overall size"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Overall size",
+    "section": "fonts"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
+   "id": "setting.theme.themetab.text-and-panel-scale",
+   "kind": "setting",
+   "title": "Text and panel scale",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Text size and font",
+    "Text and panel scale"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "ThemeTab",
+    "label": "Text and panel scale",
+    "section": "fonts"
+   },
+   "source": "src/themeux/ThemeTab.tsx"
+  },
+  {
    "id": "setting.theme.themetab.dock-style-and-material",
    "kind": "setting",
    "title": "Dock style and material",
@@ -832,7 +1113,7 @@
    "id": "card.theme.cursorsuitecard",
    "kind": "card",
    "title": "Mouse pointer",
-   "text": "Pointer sets, how the mouse behaves, and effects. Everything here can be undone in one click. Mouse pointer · Tone · Size · Magnifier · Colour · High visibility · Follow theme pack · Enhance pointer precision. Cursor suite. Look (code-drawn Windows pointer sets), Behaviour (speed, wheel, focus follows mouse … through SystemParametersInfo) and Effects (the click-through overlay). Every OS change is backed up before the first write and has a one-click restore",
+   "text": "Pointer sets, how the mouse behaves, and effects. Everything here can be undone in one click. Mouse pointer · Tone · Size · Magnifier · Colour · High visibility · Follow theme pack · Pointer speed. Cursor suite. Look (code-drawn Windows pointer sets), Behaviour (speed, wheel, focus follows mouse … through SystemParametersInfo) and Effects (the click-through overlay). Every OS change is backed up before the first write and has a one-click restore",
    "path": [
     "Settings",
     "Appearance",
@@ -961,6 +1242,25 @@
    "source": "src/components/CursorSuiteCard.tsx"
   },
   {
+   "id": "setting.theme.cursorsuitecard.pointer-speed",
+   "kind": "setting",
+   "title": "Pointer speed",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Mouse pointer",
+    "Pointer speed"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "CursorSuiteCard",
+    "label": "Pointer speed"
+   },
+   "source": "src/components/CursorSuiteCard.tsx"
+  },
+  {
    "id": "setting.theme.cursorsuitecard.enhance-pointer-precision",
    "kind": "setting",
    "title": "Enhance pointer precision",
@@ -976,6 +1276,25 @@
     "tab": "theme",
     "card": "CursorSuiteCard",
     "label": "Enhance pointer precision"
+   },
+   "source": "src/components/CursorSuiteCard.tsx"
+  },
+  {
+   "id": "setting.theme.cursorsuitecard.pointer-trails",
+   "kind": "setting",
+   "title": "Pointer trails",
+   "text": "Windows' own trails. Off at the far left.",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Mouse pointer",
+    "Pointer trails"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "CursorSuiteCard",
+    "label": "Pointer trails"
    },
    "source": "src/components/CursorSuiteCard.tsx"
   },
@@ -1018,6 +1337,25 @@
    "source": "src/components/CursorSuiteCard.tsx"
   },
   {
+   "id": "setting.theme.cursorsuitecard.double-click-speed",
+   "kind": "setting",
+   "title": "Double-click speed",
+   "text": "Longest gap between the two clicks.",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Mouse pointer",
+    "Double-click speed"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "CursorSuiteCard",
+    "label": "Double-click speed"
+   },
+   "source": "src/components/CursorSuiteCard.tsx"
+  },
+  {
    "id": "setting.theme.cursorsuitecard.clicklock",
    "kind": "setting",
    "title": "ClickLock",
@@ -1033,6 +1371,44 @@
     "tab": "theme",
     "card": "CursorSuiteCard",
     "label": "ClickLock"
+   },
+   "source": "src/components/CursorSuiteCard.tsx"
+  },
+  {
+   "id": "setting.theme.cursorsuitecard.lines-per-notch",
+   "kind": "setting",
+   "title": "Lines per notch",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Mouse pointer",
+    "Lines per notch"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "CursorSuiteCard",
+    "label": "Lines per notch"
+   },
+   "source": "src/components/CursorSuiteCard.tsx"
+  },
+  {
+   "id": "setting.theme.cursorsuitecard.characters-per-tilt",
+   "kind": "setting",
+   "title": "Characters per tilt",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Mouse pointer",
+    "Characters per tilt"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "CursorSuiteCard",
+    "label": "Characters per tilt"
    },
    "source": "src/components/CursorSuiteCard.tsx"
   },
@@ -1090,6 +1466,25 @@
     "tab": "theme",
     "card": "CursorSuiteCard",
     "label": "Focus follows mouse"
+   },
+   "source": "src/components/CursorSuiteCard.tsx"
+  },
+  {
+   "id": "setting.theme.cursorsuitecard.delay",
+   "kind": "setting",
+   "title": "Delay",
+   "text": "",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Mouse pointer",
+    "Delay"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "CursorSuiteCard",
+    "label": "Delay"
    },
    "source": "src/components/CursorSuiteCard.tsx"
   },
@@ -1212,13 +1607,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Look",
     "Dock style"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Dock style"
+    "label": "Dock style",
+    "section": "look"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1230,13 +1627,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Look",
     "Material and rim"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Material and rim"
+    "label": "Material and rim",
+    "section": "look"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1248,13 +1647,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Look",
     "Colours"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Colours"
+    "label": "Colours",
+    "section": "look"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1266,13 +1667,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Icon size for"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Icon size for"
+    "label": "Icon size for",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1284,13 +1687,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Other styles with their own size"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Other styles with their own size"
+    "label": "Other styles with their own size",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1302,13 +1707,195 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Dividers"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Dividers"
+    "label": "Dividers",
+    "section": "advanced"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.screen-edge",
+   "kind": "setting",
+   "title": "Screen edge",
+   "text": "Move the Dock to the bottom, left, right or top.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Layout",
+    "Screen edge"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Screen edge",
+    "section": "layout"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.app-alignment",
+   "kind": "setting",
+   "title": "App alignment",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Layout",
+    "App alignment"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "App alignment",
+    "section": "layout"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.system-area",
+   "kind": "setting",
+   "title": "System area",
+   "text": "Clock, tray and quick settings. Auto uses the Top Bar when it is on.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Layout",
+    "System area"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "System area",
+    "section": "layout"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.icon-size",
+   "kind": "setting",
+   "title": "Icon size",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Layout",
+    "Icon size"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Icon size",
+    "section": "layout"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.gap-from-edge",
+   "kind": "setting",
+   "title": "Gap from edge",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Layout",
+    "Gap from edge"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Gap from edge",
+    "section": "layout"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.icon-spacing",
+   "kind": "setting",
+   "title": "Icon spacing",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Layout",
+    "Icon spacing"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Icon spacing",
+    "section": "layout"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.auto-hide",
+   "kind": "setting",
+   "title": "Auto-hide",
+   "text": "The Dock slides away so it never covers your windows.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Behaviour",
+    "Auto-hide"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Auto-hide",
+    "section": "behaviour"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.hover-zoom",
+   "kind": "setting",
+   "title": "Hover zoom",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Behaviour",
+    "Hover zoom"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Hover zoom",
+    "section": "behaviour"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.running-app-marks",
+   "kind": "setting",
+   "title": "Running app marks",
+   "text": "How open apps are marked under their icons.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Behaviour",
+    "Running app marks"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Running app marks",
+    "section": "behaviour"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1320,13 +1907,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Behaviour",
     "Live window previews"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Live window previews"
+    "label": "Live window previews",
+    "section": "behaviour"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1338,13 +1927,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Behaviour",
     "Lock the Dock"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Lock the Dock"
+    "label": "Lock the Dock",
+    "section": "behaviour"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1356,13 +1947,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Behaviour",
     "Hide the Windows taskbar"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Hide the Windows taskbar"
+    "label": "Hide the Windows taskbar",
+    "section": "behaviour"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1374,13 +1967,75 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Behaviour",
     "Suggest apps you usually open now"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Suggest apps you usually open now"
+    "label": "Suggest apps you usually open now",
+    "section": "behaviour"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.magnification",
+   "kind": "setting",
+   "title": "Magnification",
+   "text": "Icons grow under the pointer.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Advanced",
+    "Magnification"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Magnification",
+    "section": "advanced"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.magnification-reach",
+   "kind": "setting",
+   "title": "Magnification reach",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Advanced",
+    "Magnification reach"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Magnification reach",
+    "section": "advanced"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.launch-animation",
+   "kind": "setting",
+   "title": "Launch animation",
+   "text": "What an icon does when you open its app.",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Advanced",
+    "Launch animation"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Launch animation",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1392,13 +2047,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Minimise pulse"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Minimise pulse"
+    "label": "Minimise pulse",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1410,13 +2067,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Show app names"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Show app names"
+    "label": "Show app names",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1428,13 +2087,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Scroll to switch windows"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Scroll to switch windows"
+    "label": "Scroll to switch windows",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1446,13 +2107,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Drop files on apps"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Drop files on apps"
+    "label": "Drop files on apps",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1464,13 +2127,15 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Middle-click opens a new window"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Middle-click opens a new window"
+    "label": "Middle-click opens a new window",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -1482,13 +2147,35 @@
    "path": [
     "Settings",
     "Dock & Bar",
+    "Advanced",
     "Close pop-outs when the pointer leaves"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Close pop-outs when the pointer leaves"
+    "label": "Close pop-outs when the pointer leaves",
+    "section": "advanced"
+   },
+   "source": "src/themeux/DockTab.tsx"
+  },
+  {
+   "id": "setting.dock.docktab.close-after",
+   "kind": "setting",
+   "title": "Close after",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Advanced",
+    "Close after"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "card": "DockTab",
+    "label": "Close after",
+    "section": "advanced"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -3685,6 +4372,27 @@
    "source": "src/components/SnipCard.tsx"
   },
   {
+   "id": "setting.ai.snipcard.default-capture-mode",
+   "kind": "setting",
+   "title": "Default capture mode",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "Default capture mode"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "Default capture mode",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
    "id": "setting.ai.snipcard.after-a-capture",
    "kind": "setting",
    "title": "After a capture",
@@ -3785,6 +4493,27 @@
     "tab": "ai",
     "card": "SnipCard",
     "label": "Frame",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
+   "id": "setting.ai.snipcard.frame-preset",
+   "kind": "setting",
+   "title": "Frame preset",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "Frame preset"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "Frame preset",
     "section": "snip"
    },
    "source": "src/components/SnipCard.tsx"
@@ -3979,6 +4708,27 @@
    "source": "src/components/SnipCard.tsx"
   },
   {
+   "id": "setting.ai.snipcard.recording-format",
+   "kind": "setting",
+   "title": "Recording format",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "Recording format"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "Recording format",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
    "id": "setting.ai.snipcard.quality",
    "kind": "setting",
    "title": "Quality",
@@ -3995,6 +4745,27 @@
     "tab": "ai",
     "card": "SnipCard",
     "label": "Quality",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
+   "id": "setting.ai.snipcard.recording-quality",
+   "kind": "setting",
+   "title": "Recording quality",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "Recording quality"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "Recording quality",
     "section": "snip"
    },
    "source": "src/components/SnipCard.tsx"
@@ -7321,7 +8092,7 @@
    "text": "Matte black glass with crisp white chrome. The Lens default. Theme pack (Core).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Obsidian"
    ],
@@ -7339,7 +8110,7 @@
    "text": "Follows your Windows accent colour on a familiar Windows-dark base. Theme pack (Core).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Windows Mesh"
    ],
@@ -7357,7 +8128,7 @@
    "text": "Quiet grey, borderless windows and monochrome icons. Nothing shouts. Theme pack (Core).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Graphite"
    ],
@@ -7375,7 +8146,7 @@
    "text": "True-black surfaces with an indigo glow. Easy on OLED screens. Theme pack (Core).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Midnight"
    ],
@@ -7393,7 +8164,7 @@
    "text": "Soft pastel mauve on a cosy dark base. Rounded and friendly. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Catppuccin Mocha"
    ],
@@ -7411,7 +8182,7 @@
    "text": "Deep navy with neon-city blue. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Tokyo Night"
    ],
@@ -7429,7 +8200,7 @@
    "text": "Arctic slate grey with icy cyan. Lighter than most dark themes. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Nord Frost"
    ],
@@ -7447,7 +8218,7 @@
    "text": "Dracula's grey-violet base with hot-pink highlights and pill buttons. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Dracula Glass"
    ],
@@ -7465,7 +8236,7 @@
    "text": "Retro warm grey with orange and squarer corners. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Gruvbox Warm"
    ],
@@ -7483,7 +8254,7 @@
    "text": "Ink-wash dark with a muted wave red. Calm, low-contrast chrome. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Kanagawa Wave"
    ],
@@ -7501,7 +8272,7 @@
    "text": "Dusky purple with rose-gold accents and round icons. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Rosé Pine"
    ],
@@ -7519,7 +8290,7 @@
    "text": "Forest green-grey with moss highlights. Relaxed and natural. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Everforest"
    ],
@@ -7537,7 +8308,7 @@
    "text": "Tiling-desktop look with glowing cyan borders. Theme pack (Linux Suite).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Hyprland Neon"
    ],
@@ -7555,7 +8326,7 @@
    "text": "Polished studio dark with system blue, full-colour icons and big corners. Theme pack (Studio).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Sequoia Frost"
    ],
@@ -7573,7 +8344,7 @@
    "text": "Hard edges, electric yellow glow and a sharp taskbar. Theme pack (Studio).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Cyberpunk Amber"
    ],
@@ -7591,7 +8362,7 @@
    "text": "Classic teal-blue Solarized, matte. Theme pack (Studio).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Solarized Matte"
    ],
@@ -7609,7 +8380,7 @@
    "text": "Obsidian colours with soft, playful shapes: pill tiles and a scalloped clock. Theme pack (Studio).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Lens Expressive"
    ],
@@ -7627,7 +8398,7 @@
    "text": "Obsidian colours, flat tiles and LED-dot numerals, with stat pills. Theme pack (Studio).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Lens Dot Matrix"
    ],
@@ -7645,7 +8416,7 @@
    "text": "Clean cool-grey daylight with white cards and a clear blue accent. Theme pack (Light).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Alabaster Daylight"
    ],
@@ -7663,7 +8434,7 @@
    "text": "Alabaster daylight colours with the Expressive shapes. Theme pack (Light).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Lens Expressive Light"
    ],
@@ -7681,7 +8452,7 @@
    "text": "Warm paper white with terracotta ink. Borderless and bookish. Theme pack (Light).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Paper Minimal"
    ],
@@ -7699,7 +8470,7 @@
    "text": "Soft lavender morning light with a deep violet accent. Rounded and calm. Theme pack (Light).",
    "path": [
     "Settings",
-    "Theme & Look",
+    "Appearance",
     "Choose a theme",
     "Lilac Dawn"
    ],
@@ -7717,7 +8488,7 @@
    "text": "The centred Lens Dock. Grounded to the edge, full-size icons. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Floating"
    ],
@@ -7735,7 +8506,7 @@
    "text": "A thinner centred Dock with smaller icons and tighter spacing. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Slim"
    ],
@@ -7753,7 +8524,7 @@
    "text": "Full-width bar with centred apps, Launcher first, and the clock and system icons on the right. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Taskbar"
    ],
@@ -7771,7 +8542,7 @@
    "text": "Full-width bar with apps on the left and the clock and system icons on the right. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Studio"
    ],
@@ -7789,7 +8560,7 @@
    "text": "Just the icons. The Dock background appears only while you point at it. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Minimal"
    ],
@@ -7807,7 +8578,7 @@
    "text": "Centred app Dock plus a small separate pill on the right for Quick Settings, clock and notifications. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Split"
    ],
@@ -7825,7 +8596,7 @@
    "text": "Full-width row of separate rounded islands: launcher and workspaces, apps, then tray and clock. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Islands"
    ],
@@ -7843,7 +8614,7 @@
    "text": "One floating pill: Launcher, apps, then tray, notifications and the clock with the date. A dock style.",
    "path": [
     "Settings",
-    "Dock & Top Bar",
+    "Dock & Bar",
     "Dock style",
     "Unified"
    ],
@@ -21474,7 +22245,7 @@
    "id": "feature.snip",
    "kind": "feature",
    "title": "Lens Snip",
-   "text": "Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).",
+   "text": "Snip or record any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).",
    "path": [
     "Lens",
     "Lens Snip"

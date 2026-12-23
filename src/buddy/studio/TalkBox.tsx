@@ -1,0 +1,131 @@
+// Lens Buddy: where the person talks to it: the microphone key, the box to type in, and Send or
+// Stop. The studio and Desk Buddy use this one.
+import React, { useEffect, useRef } from "react";
+import { ArrowUp, Mic, Square } from "lucide-react";
+import { IconButton } from "../../ui";
+import type { TalkPorts } from "../talk/ports";
+import type { Talk } from "../talk/useTalk";
+import { sayPlaceholder } from "./model";
+
+/** The microphone key held this long is being held, not tapped: letting go sends. */
+const MIC_HOLD_MS = 350;
+
+/** The key Lens Voice is held with talks to the Buddy while its window is in front. */
+export function useVoiceKey(ports: TalkPorts, talk: React.RefObject<Talk>, onStart: () => void): void {
+  useEffect(
+    () =>
+      ports.holdKey?.({
+        start: () => {
+          onStart();
+          talk.current?.listen();
+        },
+        send: () => talk.current?.listenDone(),
+        cancel: () => talk.current?.stop(),
+      }),
+    [ports, talk, onStart],
+  );
+}
+
+export const TalkBox: React.FC<{
+  talk: Talk;
+  name: string;
+  typed: string;
+  onTyped: (text: string) => void;
+  box: React.RefObject<HTMLInputElement | null>;
+  /** Something new is about to be said, by voice or by typing. */
+  onStart: () => void;
+  /** Fewer words in the empty box, where there is little room. */
+  small?: boolean;
+}> = ({ talk, name, typed, onTyped, box, onStart, small = false }) => {
+  const phase = talk.state.phase;
+  const listening = phase === "listening";
+  const busy = phase === "thinking" || phase === "speaking";
+  const say = () => {
+    const text = typed.trim();
+    if (!text) return;
+    onTyped("");
+    onStart();
+    talk.send(text);
+  };
+  // Called straight from the press, with nothing awaited first: a microphone opens only that way.
+  const toggleListening = () => {
+    onStart();
+    if (talk.state.phase === "listening") talk.listenDone();
+    else talk.listen();
+  };
+  // Held, the microphone key sends on release. Tapped, it listens until the next tap. A click with
+  // no pointer behind it is a keyboard's or a screen reader's, and works like a tap.
+  const micHeld = useRef<number | null>(null);
+  const micDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    micHeld.current = talk.state.phase === "listening" ? null : e.timeStamp;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    toggleListening();
+  };
+  const micUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const from = micHeld.current;
+    micHeld.current = null;
+    if (from !== null && e.timeStamp - from >= MIC_HOLD_MS) talk.listenDone();
+  };
+  const micLost = () => {
+    if (micHeld.current !== null) talk.stop();
+    micHeld.current = null;
+  };
+  const micClick = (e: React.MouseEvent) => {
+    if (e.detail === 0) toggleListening();
+  };
+
+  return (
+    <div className="bst-talk" role="group" aria-label={`Talk to ${name}`}>
+      {talk.canListen ? (
+        <IconButton
+          className="bst-talk-mic"
+          // While it listens this key is the one main action, so it wears the accent fill.
+          variant={listening ? "primary" : "default"}
+          label={listening ? "Stop listening and send" : `Speak to ${name}`}
+          aria-pressed={listening}
+          icon={<Mic size={16} strokeWidth={2.2} aria-hidden="true" />}
+          onPointerDown={micDown}
+          onPointerUp={micUp}
+          onPointerCancel={micLost}
+          onClick={micClick}
+        />
+      ) : null}
+      <input
+        ref={box}
+        className="lens-pill-input bst-talk-box"
+        type="text"
+        value={typed}
+        placeholder={listening ? "Listening" : small ? "Ask or tell" : sayPlaceholder(name)}
+        aria-label={sayPlaceholder(name)}
+        autoComplete="off"
+        maxLength={600}
+        onChange={(e) => onTyped(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            say();
+          }
+        }}
+      />
+      {busy ? (
+        <IconButton
+          className="bst-talk-send"
+          variant="default"
+          label={phase === "speaking" ? "Stop speaking" : "Stop"}
+          icon={<Square size={14} strokeWidth={2.4} aria-hidden="true" />}
+          onClick={talk.stop}
+        />
+      ) : (
+        <IconButton
+          className="bst-talk-send"
+          variant="primary"
+          label="Send"
+          disabled={!typed.trim()}
+          icon={<ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
+          onClick={say}
+        />
+      )}
+    </div>
+  );
+};

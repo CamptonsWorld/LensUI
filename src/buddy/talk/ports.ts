@@ -4,7 +4,10 @@
 // talk itself (machine.ts, useTalk.ts) is the same in both, so what is tested is what ships.
 import type { ActPort, ActStep } from "./act";
 import type { BuddyBrain } from "./brains";
+import type { GuideFound, GuideNotes, HowAsked, ShowPlace } from "./guide";
+import type { Offer } from "./machine";
 import type { PlanPort } from "./plan";
+import type { Tell } from "./tell";
 
 export interface SpeakOptions {
   /** The voice to use, where there is a choice. "" is the default. */
@@ -26,6 +29,14 @@ export interface ListenHandlers {
   trouble: (line: string, heard?: string) => void;
 }
 
+export interface ListenMore {
+  /**
+   * A follow-up with nothing held down: it sends when the person stops talking, and closes by itself,
+   * with nothing sent, when nobody says anything.
+   */
+  follow?: boolean;
+}
+
 export interface AskRequest {
   /** Everything the brain needs: who the Buddy is, the talk so far and what was just said. */
   prompt: string;
@@ -40,6 +51,23 @@ export interface AskRequest {
   onStep?: (step: ActStep) => void;
 }
 
+/** Lens's own Guide (guide.ts). */
+export interface GuidePort {
+  /** What it has on a question: an answer to say, and the entries a brain can answer from. */
+  look: (asked: HowAsked, acts: boolean) => Promise<{ found: GuideFound | null; notes: GuideNotes | null }>;
+  /** Opens the place and marks it. */
+  show: (place: ShowPlace) => Promise<void>;
+}
+
+/** The answer to a small question about right now. */
+export interface Told {
+  line: string;
+  /** Said in its place in the talk, for something that is the person's own and no brain's business. */
+  noted?: string;
+  /** What the Buddy can do about it. */
+  offer?: Offer;
+}
+
 export interface TalkPorts {
   /** The brains that can answer here, in the order to show them. */
   brains: readonly BuddyBrain[];
@@ -52,6 +80,12 @@ export interface TalkPorts {
   plan?: PlanPort | null;
   /** Doing things on the PC (act.ts). Left out or null where there is no PC to do them on. */
   act?: ActPort | null;
+  /** Answers about Lens itself, and showing where things are. Left out where there is no Lens. */
+  guide?: GuidePort | null;
+  /** Small questions about right now: the time, what is playing, the timers (tell.ts). */
+  tell?: ((what: Tell) => Promise<Told>) | null;
+  /** The day and time in words, for a brain that can't know them. */
+  now?: () => string;
   /**
    * Asks a brain. `onText` gets the whole answer so far; the promise resolves with the whole answer,
    * or rejects with an Error whose message is one plain line the person can read.
@@ -72,7 +106,7 @@ export interface TalkPorts {
    * Opens the microphone. Must be called straight from the person's click or key press. `stop` closes
    * it and lets the last words arrive; `drop` closes it and throws them away. null where nothing can listen.
    */
-  listen: ((on: ListenHandlers) => { stop: () => void; drop: () => void }) | null;
+  listen: ((on: ListenHandlers, more?: ListenMore) => { stop: () => void; drop: () => void }) | null;
   /** Follows the key Lens Voice is held with, while this window is in front. Returns the way to stop. */
   holdKey?: (on: { start: () => void; send: () => void; cancel: () => void }) => () => void;
 }

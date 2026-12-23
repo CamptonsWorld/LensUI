@@ -960,8 +960,100 @@ fn handle_text(text: &str, generation: u64) {
     decide(interp, generation);
 }
 
+/// A command for another app ("click Save", "type hello in Notepad"), where Lens's own grammar has
+/// nothing better: it knows no such command, or it would type an app's name as if it were text.
+/// Never while a yes or no is waited for: "press OK" is no answer, and must not press anything.
+fn for_an_app(i: &Interpretation) -> Option<crate::ai::Intent> {
+    if !crate::pc::available() || !i.woke || i.heard.is_empty() || voice().machine.expects_answer() {
+        return None;
+    }
+    let intent = crate::ai::pc_intent_for(&i.heard, &crate::pc::is_open)?;
+    let named = intent.args.get("app").is_some_and(|a| a.is_string());
+    match &i.command {
+        None => Some(intent),
+        Some(VoiceCommand::Dictate(_)) if named => Some(intent),
+        Some(VoiceCommand::Ask(_)) if intent.action == crate::ai::READ_APP => Some(intent),
+        Some(_) => None,
+    }
+}
+
+/// Runs one of those. A step that needs the person's OK goes to the approval card, which shows
+/// exactly what will happen: a "yes" heard in the room is not enough to send or delete something.
+fn use_app(intent: crate::ai::Intent, heard: String) {
+    let Some(app) = app() else {
+        feed(Input::ActionFailed);
+        return;
+    };
+    let host = tools::lens::LensToolHost { app: app.clone() };
+    let base = ResultEvent { heard: heard.clone(), command: Some(intent.action.clone()), label: intent.summary.clone(), confidence: 1.0, ..Default::default() };
+    if intent.action == crate::ai::READ_APP {
+        match as_voice(|| host.read_window(&heard)) {
+            Ok(text) => {
+                result(ResultEvent { status: "done", message: "Reading it to you. Say \"stop\" or press Esc to stop.".into(), ..base });
+                feed(Input::ActionDone);
+                if let Err(e) = speak_answer(&text) {
+                    result(ResultEvent { status: "failed", label: "Reading aloud".into(), message: e, ..Default::default() });
+                }
+            }
+            Err(e) => {
+                result(ResultEvent { status: "failed", message: e, ..base });
+                feed(Input::ActionFailed);
+            }
+        }
+        return;
+    }
+    let direct = match as_voice(|| host.direct(&heard)) {
+        Ok(d) => d,
+        Err(e) => {
+            result(ResultEvent { status: "failed", message: e, ..base });
+            feed(Input::ActionFailed);
+            return;
+        }
+    };
+    if direct.ask {
+        let asked = crate::commands::ai::ai_run_intent(app, intent);
+        let (status, message) = match asked {
+            Ok(_) => ("info", "This one needs your OK. Look at the card.".to_string()),
+            Err(e) => ("failed", e),
+        };
+        result(ResultEvent { status, message, ..base });
+        feed(Input::ActionDone);
+        return;
+    }
+    let ran = as_voice(|| host.run_undoable("lens_pc_do", &direct.args)).and_then(|(text, undo)| crate::pc::instant::outcome(&text, &direct.did).map(|line| (line, undo)));
+    match ran {
+        Ok((message, undo)) => {
+            let label = undo.is_some().then(|| intent.summary.clone());
+            push_undo(undo.into_iter().collect(), intent.summary.clone());
+            result(ResultEvent { status: "done", message, undo: label, ..base });
+            feed(Input::ActionDone);
+        }
+        Err(e) => {
+            result(ResultEvent { status: "failed", message: e, ..base });
+            feed(Input::ActionFailed);
+        }
+    }
+}
+
+/// The person switched this command off in the Voice list.
+fn turned_off(about: ResultEvent) {
+    result(ResultEvent { status: "refused", message: "That voice command is turned off in Voice settings.".into(), ..about });
+    feed(Input::ActionFailed);
+}
+
 fn decide(i: Interpretation, generation: u64) {
     let heard = i.heard.clone();
+    if let Some(intent) = for_an_app(&i) {
+        if voice().generation != generation {
+            return;
+        }
+        if voice().cfg.disabled_commands.contains(&intent.action) {
+            turned_off(ResultEvent { heard, command: Some(intent.action), label: intent.summary, ..Default::default() });
+            return;
+        }
+        use_app(intent, heard);
+        return;
+    }
     let Some(cmd) = i.command.clone() else {
         if !i.woke {
             feed(Input::Cancel); // not for Lens
@@ -1032,15 +1124,7 @@ fn decide(i: Interpretation, generation: u64) {
         other => vec![other.id().to_string()],
     };
     if voice().cfg.disabled_commands.iter().any(|d| ids.contains(d)) {
-        result(ResultEvent {
-            status: "refused",
-            heard,
-            command: Some(cmd.id().to_string()),
-            label: cmd.label(),
-            message: "That voice command is turned off in Voice settings.".into(),
-            ..Default::default()
-        });
-        feed(Input::ActionFailed);
+        turned_off(ResultEvent { heard, command: Some(cmd.id().to_string()), label: cmd.label(), ..Default::default() });
         return;
     }
     if voice().generation != generation {
@@ -1527,7 +1611,7 @@ fn tell(d: &dictate::Dictation, ev: dictate::DictationEvent) {
 pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), String> {
     let mine = |v: &Inner| v.dictation.as_ref().is_some_and(|d| d.is(window, turn));
     match step {
-        dictate::Step::Start => {
+        dictate::Step::Start | dictate::Step::Follow => {
             {
                 let mut v = voice();
                 dictate::may_start(v.cfg.enabled, v.machine.is_muted(), v.machine.expects_answer(), mic_allowed_now())?;
@@ -1540,7 +1624,10 @@ pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), Strin
                 }
                 v.generation += 1; // a guess still running belongs to what came before
                 v.mic_error = None; // the person pressed again: try the microphone again now
-                v.dictation = Some(dictate::Dictation::new(window, turn));
+                v.dictation = Some(match step {
+                    dictate::Step::Follow => dictate::Dictation::follow(window, turn, now()),
+                    _ => dictate::Dictation::new(window, turn),
+                });
             }
             feed(Input::Dictate);
             let mut v = voice();
@@ -1579,6 +1666,36 @@ pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), Strin
     Ok(())
 }
 
+/// Ends a follow-up nobody is holding a key for: sent once the person stops talking, closed when
+/// they said nothing.
+fn end_a_follow_up() {
+    let over = {
+        let mut v = voice();
+        if v.utterance.is_none() {
+            return;
+        }
+        let (spoke, silence) = (v.heard_speech, v.silence_ms);
+        let over = v.dictation.as_ref().and_then(|d| d.over(spoke, silence, now()));
+        match over {
+            Some(dictate::Over::Send) => {
+                if let Some(d) = v.dictation.as_mut() {
+                    d.sent = true;
+                }
+                None
+            }
+            Some(dictate::Over::Quiet) => v.dictation.take(),
+            None => return,
+        }
+    };
+    match over {
+        None => feed(Input::DictateDone),
+        Some(d) => {
+            tell(&d, d.kept());
+            feed(Input::Cancel);
+        }
+    }
+}
+
 /// Hands the recognised words to the window that asked. False when this was a command.
 fn finish_dictation(r: Result<String, String>) -> bool {
     let Some(d) = voice().dictation.take() else { return false };
@@ -1613,15 +1730,15 @@ fn end_dictation_of_a_closed_window() {
 /// The voice key talks to Lens Buddy while its window is in front, and to Lens everywhere else.
 /// Where a press goes is settled as it starts, so its release goes to the same place.
 fn key_for_window(o: hold::HoldOut) -> bool {
-    static TO_WINDOW: AtomicBool = AtomicBool::new(false);
+    static TO_WINDOW: Mutex<Option<&str>> = Mutex::new(None);
     let Some(app) = app() else { return false };
+    let mut to = TO_WINDOW.lock().unwrap_or_else(|e| e.into_inner());
     if o == hold::HoldOut::Start {
-        TO_WINDOW.store(crate::buddy::available() && app.get_webview_window(crate::buddy::LABEL).is_some_and(|w| crate::app::watcher::is_foreground(&w)), Ordering::Relaxed);
+        let front = |l: &&str| app.get_webview_window(l).is_some_and(|w| crate::app::watcher::is_foreground(&w));
+        *to = crate::buddy::available().then(|| crate::buddy::WINDOWS.into_iter().find(front)).flatten();
     }
-    if !TO_WINDOW.load(Ordering::Relaxed) {
-        return false;
-    }
-    let _ = app.emit_to(crate::buddy::LABEL, dictate::EV_KEY, dictate::key_word(o));
+    let Some(label) = *to else { return false };
+    let _ = app.emit_to(label, dictate::EV_KEY, dictate::key_word(o));
     true
 }
 
@@ -1672,6 +1789,7 @@ fn tick_loop() {
             continue;
         }
         feed(Input::Tick);
+        end_a_follow_up();
 
         // Auto-pause always-listening (locked, fullscreen, games, calls, mic busy).
         if t.saturating_sub(last_env) >= 1_000 {
@@ -1781,8 +1899,7 @@ fn end_mic_test(t: u64) {
 /// The command catalog for help and settings.
 pub fn catalog_json() -> Value {
     Value::Array(
-        catalog::COMMANDS
-            .iter()
+        catalog::commands()
             .map(|c| json!({ "id": c.id, "group": c.group, "title": c.title, "examples": c.examples, "risk": c.risk }))
             .collect(),
     )

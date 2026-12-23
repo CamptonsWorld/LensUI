@@ -53,6 +53,24 @@ pub fn read(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Asked> {
     Some(Asked { window, steps, parsed })
 }
 
+/// "read this window to me", "read Notepad to me": which window to read out. The inner `None` is
+/// the app in front.
+pub fn reads(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Option<String>> {
+    let text = strip(text.trim(), &["please ", "lens, ", "can you ", "now "]).unwrap_or(text.trim()).trim_end_matches(['.', '!', '?']).trim_end();
+    if text.eq_ignore_ascii_case("what does this say") || text.eq_ignore_ascii_case("what does it say") {
+        return Some(None);
+    }
+    let rest = strip(text, &["read out ", "read me ", "read "])?;
+    let low = rest.to_lowercase();
+    let end = [" to me", " out loud", " aloud", " out"].iter().find(|e| low.ends_with(**e));
+    let what = end.and_then(|e| rest.get(..rest.len() - e.len())).unwrap_or(rest).trim();
+    let name = strip(what, &["the "]).unwrap_or(what);
+    if ["this", "it", "this window", "this page", "window", "page", "screen", "what's on screen"].iter().any(|w| name.eq_ignore_ascii_case(w)) {
+        return Some(None);
+    }
+    is_app(name, open).then(|| Some(name.to_string()))
+}
+
 impl Asked {
     /// The arguments for `lens_pc_do`, on the view Lens just took of the window.
     pub fn args(&self, view: &str) -> Value {
@@ -302,6 +320,18 @@ mod tests {
         assert_eq!(steps("scroll up a bit"), json!([{ "do": "scroll", "by": -2 }]));
         assert_eq!(steps("type Hello There"), json!([{ "do": "type", "text": "Hello There" }]), "its case is kept");
         assert_eq!(steps("type Ada into the Name field"), json!([{ "do": "type", "text": "Ada", "on": "=Name" }]));
+    }
+
+    #[test]
+    fn a_window_to_read_out() {
+        let r = |t: &str| reads(t, &|app| app.eq_ignore_ascii_case("notepad"));
+        for t in ["read this to me", "Read this window", "please read the page aloud", "read it out loud", "what does this say?"] {
+            assert_eq!(r(t), Some(None), "{t}");
+        }
+        assert_eq!(r("read Notepad to me"), Some(Some("Notepad".into())));
+        for t in ["read", "read the news", "read that back", "read me a story", "reading list"] {
+            assert_eq!(r(t), None, "{t}");
+        }
     }
 
     #[test]

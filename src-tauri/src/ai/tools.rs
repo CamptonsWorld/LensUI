@@ -571,6 +571,12 @@ pub trait ToolHost: Send + Sync {
     fn direct(&self, _say: &str) -> Result<Direct, String> {
         Err(crate::pc::HIDDEN.into())
     }
+    /// The words showing in the window the person asked to have read (`pc::instant::reads`).
+    fn read_window(&self, _say: &str) -> Result<String, String> {
+        Err(crate::pc::HIDDEN.into())
+    }
+    /// Waits a moment for an app that was just opened to have a window.
+    fn wait_for_app(&self, _name: &str) {}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -642,6 +648,29 @@ pub mod lens {
             let args = asked.args(view);
             let ask = crate::control::lens::asks_first(&self.app, "internal", "lens_pc_do", &args)?;
             Ok(Direct { args, did: format!("{} in {}", asked.did(), crate::pc::app_name(&win.exe)), ask })
+        }
+
+        fn read_window(&self, say: &str) -> Result<String, String> {
+            use crate::pc::{instant, PcCall};
+            if !crate::pc::available() {
+                return Err(crate::pc::HIDDEN.into());
+            }
+            let window = instant::reads(say, &crate::pc::is_open).ok_or("Lens didn't understand that.")?;
+            let win = crate::pc::target(&PcCall::Look { window, find: None, picture: false, since: None })?;
+            let look = crate::control::lens::run_internal(&self.app, "internal", "lens_pc_look", &json!({ "window": win.hwnd }))?;
+            let view = look.structured.as_ref().and_then(|s| s["view"].as_str()).and_then(crate::pc::view).ok_or("Lens couldn't read that window.")?;
+            let text = crate::pc::model::readable(&view.elems, crate::pc::READ_MAX);
+            if text.is_empty() {
+                return Err(format!("There are no words Lens can read in {}.", crate::pc::app_name(&win.exe)));
+            }
+            Ok(text)
+        }
+
+        fn wait_for_app(&self, name: &str) {
+            let started = std::time::Instant::now();
+            while crate::pc::available() && started.elapsed() < std::time::Duration::from_secs(4) && !crate::pc::is_open(name) {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
         }
 
         fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {

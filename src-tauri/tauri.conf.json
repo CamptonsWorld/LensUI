@@ -716,6 +716,22 @@
         "create": false
       },
       {
+        "label": "deskbuddy",
+        "title": "Lens Buddy on the desktop",
+        "url": "index.html?surface=deskbuddy",
+        "width": 300,
+        "height": 440,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "focus": false,
+        "create": false
+      },
+      {
         "label": "pet-main",
         "title": "Lens pet",
         "url": "index.html?surface=pet",

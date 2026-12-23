@@ -56,7 +56,7 @@ pub fn voice_cancel() {
 /// ask, and only in a build that has it. The words arrive as `lens://voice/dictation`.
 #[tauri::command]
 pub fn voice_dictate(window: tauri::WebviewWindow, turn: u32, step: voice::dictate::Step) -> Result<(), String> {
-    if !crate::buddy::available() || window.label() != crate::buddy::LABEL {
+    if !crate::buddy::available() || !crate::buddy::WINDOWS.contains(&window.label()) {
         return Err("This window can't use the microphone.".into());
     }
     voice::init(window.app_handle());

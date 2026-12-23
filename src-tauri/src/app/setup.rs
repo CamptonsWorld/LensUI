@@ -944,6 +944,8 @@ pub(crate) fn start_live(
     crate::app::loadguard::on_reveal(&handle, |h| crate::commands::desktop_widgets::start(h.clone()));
     // Lens Pets (off by default): the pet windows, built after the Dock and Top Bar are ready.
     crate::pets::start(&handle);
+    // Desk Buddy (off by default, and hidden with the rest of Lens Buddy): the same way.
+    crate::buddy::desk::start(&handle);
     // Lens Mobile and camera gestures (both off by default): serve / watch only if left on.
     {
         let h = handle.clone();
@@ -1217,7 +1219,7 @@ mod tests {
         for held in [
             "global_shortcut", "build_tray", "start_window_event_tracker", "sync_wallpaper", "build_lazy_windows",
             "desktop_widgets::start", "integration::setup", "voice::init", "bridge::autostart", "icon_room::start",
-            "start_file_index", "sync_mcp_server", "start_clipboard", "start_tray_host", "pets::start", "start_if_enabled",
+            "start_file_index", "sync_mcp_server", "start_clipboard", "start_tray_host", "pets::start", "desk::start", "start_if_enabled",
             "apply_hot_corners_config", "apply_alt_drag_config", "spawn_watcher",
         ] {
             assert!(!before_ask.contains(held), "{held} must wait for Start on the \"Start Lens?\" card");

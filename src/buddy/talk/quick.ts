@@ -34,16 +34,39 @@ export function moveAsked(say: string): { move: MoveId; line: string } | null {
 }
 
 /** What the built-in brain says to anything that isn't a command. */
-export function quickReply(say: string, name: string, acts: boolean): string {
+export function quickReply(say: string, name: string, acts: boolean, person = ""): string {
   const s = bare(say);
-  if (/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(s)) return `Hello. I'm ${name}. ${acts ? "Tell me what to do." : "It's good to see you."}`;
+  if (/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(s)) return `${person ? `Hello, ${person}.` : `Hello. I'm ${name}.`} ${acts ? "Tell me what to do." : "It's good to see you."}`;
   if (/^(thanks|thank you|cheers)\b/.test(s)) return "Any time.";
   if (/your name|who are you|what are you/.test(s)) return `I'm ${name}, your Lens Buddy.`;
   if (/what can you do|^help\b/.test(s))
     return acts
-      ? "I open apps, press buttons, type, set the volume and change how Lens looks. Try \"open Notepad\", then \"type hello\"."
+      ? "I open apps, press buttons, type, read a window to you and change how Lens looks. Ask me how to do something in Lens and I'll show you. Say \"remember that as\" and a name, and I'll do it all again when you say the name."
       : "I can wave, dance and do sums. Turn on \"Do things on this PC\" in the Voice panel and I can use your apps too.";
   return acts
     ? "I didn't catch a command in that. Try \"open Notepad\" or \"click Save\". To talk about anything, pick another brain in the Voice panel."
     : "The built-in brain only knows a few words. Pick another one in the Voice panel and we can talk about anything.";
+}
+
+/** A few words about the talk itself: put the last thing back, say it again, show it, do it, or that is all. */
+export function wordFor(say: string): "undo" | "again" | "show" | "do" | "clear" | "forget" | "stop" | null {
+  const s = say.toLowerCase().replace(/[.!?,]+/g, "").replace(/^(please|ok|okay|no|thanks)\s+/, "").replace(/\s+(please|thanks|thank you)$/, "").trim();
+  if (/^(undo|undo (that|it)|take (that|it) back|put (that|it) back)$/.test(s)) return "undo";
+  if (/^(again|say (that|it) again|repeat that|what did you say)$/.test(s)) return "again";
+  if (/^(show me( (that|it|where( it is| that is)?|how))?|where is (it|that)|point (to|at) (it|that))$/.test(s)) return "show";
+  if (/^(yes|yeah|yep|sure|go ahead|do (it|that)( for me)?|yes do (it|that)( for me)?)$/.test(s)) return "do";
+  if (/^forget (this|our) (talk|chat|conversation)$/.test(s)) return "clear";
+  if (/^forget (that|it)$/.test(s)) return "forget";
+  if (/^(stop|stop (it|talking|listening)|be quiet|never ?mind|that'?s (all|it)|that is all|nothing( else)?|bye|goodbye)$/.test(s)) return "stop";
+  return null;
+}
+
+/** "remember that as morning": the name to keep what was just done under. `last`: only the last thing. */
+export function keepAsked(say: string): { name: string; last: boolean } | null {
+  const m = /^(?:please )?(?:(?:remember|save|keep) (this|that|it|these|those|all of that|the last one)(?: as(?: a routine)?(?: called| named)?| called| named)|call (that|this|those|the last one)) (.+)$/i.exec(
+    say.trim().replace(/[.!?]+$/, ""),
+  );
+  const name = m?.[3].replace(/^["“']|["”']$/g, "").trim().slice(0, 40).trim();
+  if (!m || !name) return null;
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), last: /last one/i.test(m[1] ?? m[2]) };
 }

@@ -340,7 +340,7 @@ fn dock_on_same_display(app: &AppHandle, pet: &tauri::WebviewWindow) -> Option<t
 }
 
 #[cfg(windows)]
-mod platform {
+pub(crate) mod platform {
     use std::ffi::c_void;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -413,6 +413,17 @@ mod platform {
         }
     }
 
+    /// Whether a click gives the window the keyboard (Desk Buddy's talk box).
+    pub fn activates(w: &tauri::WebviewWindow, on: bool) {
+        if let Some(h) = hwnd(w) {
+            unsafe {
+                let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+                let bit = WS_EX_NOACTIVATE.0 as isize;
+                SetWindowLongPtrW(h, GWL_EXSTYLE, if on { ex & !bit } else { ex | bit });
+            }
+        }
+    }
+
     pub fn show_noactivate(w: &tauri::WebviewWindow) {
         match hwnd(w) {
             Some(h) => unsafe {
@@ -426,9 +437,10 @@ mod platform {
 }
 
 #[cfg(not(windows))]
-mod platform {
+pub(crate) mod platform {
     pub fn harden(_w: &tauri::WebviewWindow) {}
     pub fn capture(_w: &tauri::WebviewWindow, _allowed: bool) {}
+    pub fn activates(_w: &tauri::WebviewWindow, _on: bool) {}
     pub fn below(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
     pub fn above(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
     pub fn to_top(_p: &tauri::WebviewWindow) {}

@@ -124,7 +124,7 @@ const PHASES: readonly TalkPhase[] = ["idle", "listening", "thinking", "speaking
 
 describe("a talk, step by step", () => {
   test("it starts with nobody talking and nothing to show", () => {
-    expect(INITIAL_TALK).toEqual({ phase: "idle", turns: [], heard: "", reply: "", said: 0, trouble: null, ask: 0, doing: "", waits: false, undo: [] });
+    expect(INITIAL_TALK).toEqual({ phase: "idle", turns: [], heard: "", reply: "", said: 0, trouble: null, ask: 0, doing: "", waits: false, undo: [], show: null, offer: null });
     expect(Object.isFrozen(INITIAL_TALK)).toBe(true);
     expect(bubbleOf(INITIAL_TALK)).toBeNull();
   });
@@ -1234,8 +1234,8 @@ describe("inside Lens: asking the brain the person picked", () => {
     const { runner } = doer("claude");
     runner.send("click Save");
     await settle();
-    expect(cmds()).toEqual(["ai_pc_intent", "ai_run_intent"]);
-    expect(core.calls[1].args).toEqual({ intent: CLICK });
+    expect(cmds()).toEqual(["magic_get", "ai_pc_intent", "ai_run_intent"]);
+    expect(core.calls[2].args).toEqual({ intent: CLICK });
     fire(AI_EVENTS.toolProposal, { id: "r1", call_id: "c", tool: "lens_pc_do", args: {}, summary: "Do 1 step in Notepad", risk: "confirm" });
     expect(bubbleOf(runner.now())).toEqual({ kind: "thinking", text: "Needs your OK: Do 1 step in Notepad" });
     fire(AI_EVENTS.toolResult, { id: "r1", call_id: "c", ok: true, message: "Done", undo_id: "u1" });

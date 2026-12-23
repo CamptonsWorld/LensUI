@@ -70,6 +70,18 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo { id: "stop_listening", group: "Voice", title: "Stop listening", examples: &["stop listening", "mute the mic"], risk: "low" },
 ];
 
+/// What works in other apps' windows (`pc/instant.rs`). Listed only where this Lens has that, and
+/// never offered as a "did you mean": the words after "click" are the app's own.
+pub const IN_APPS: &[CommandInfo] = &[
+    CommandInfo { id: crate::ai::USE_APP, group: "Apps", title: "Click, type and scroll in an app", examples: &["click save", "type hello in notepad", "scroll down"], risk: "confirm" },
+    CommandInfo { id: crate::ai::READ_APP, group: "Apps", title: "Read a window to you", examples: &["read this window to me"], risk: "low" },
+];
+
+/// Every command this Lens has.
+pub fn commands() -> impl Iterator<Item = &'static CommandInfo> {
+    COMMANDS.iter().chain(IN_APPS.iter().filter(|_| crate::pc::available()))
+}
+
 /// The catalog id a parsed intent action belongs to (volume up/down share "set_volume", …).
 pub fn id_for_action(action: &str) -> &str {
     match action {
@@ -91,15 +103,28 @@ mod tests {
 
     #[test]
     fn ids_unique_and_grouped() {
-        let mut ids: Vec<&str> = COMMANDS.iter().map(|c| c.id).collect();
+        let every = || COMMANDS.iter().chain(IN_APPS);
+        let mut ids: Vec<&str> = every().map(|c| c.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), COMMANDS.len());
-        for c in COMMANDS {
+        assert_eq!(ids.len(), every().count());
+        for c in every() {
             assert!(GROUPS.contains(&c.group), "{}", c.id);
             assert!(!c.examples.is_empty(), "{}", c.id);
             assert!(["low", "confirm", "guarded"].contains(&c.risk), "{}", c.id);
         }
         assert!(all_examples().len() > 60);
+    }
+
+    #[test]
+    fn commands_for_other_apps_are_listed_only_where_lens_has_them() {
+        let listed = commands().any(|c| c.id == crate::ai::USE_APP);
+        assert_eq!(listed, crate::pc::available());
+        for c in IN_APPS {
+            for said in c.examples {
+                let read = crate::pc::instant::reads(said, &|_| true).is_some() || crate::pc::instant::read(said, &|_| true).is_some();
+                assert!(read, "the list offers \"{said}\", so it has to work");
+            }
+        }
     }
 }

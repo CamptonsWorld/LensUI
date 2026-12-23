@@ -3,7 +3,7 @@
 // the target is actually in its window.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { findTarget, GUIDE_EVENTS, openSection, type HighlightRequest } from "./coach";
+import { findTarget, GUIDE_EVENTS, openSection, sayShown, type HighlightRequest } from "./coach";
 import "./guide.css";
 
 interface Box {
@@ -14,9 +14,11 @@ interface Box {
 }
 
 const PAD = 6;
-const FIND_TRIES = 24;
+const FIND_TRIES = 50;
 const FIND_EVERY_MS = 80;
 const SHOW_MS = 7000;
+/** Scrolling to it has ended by now. */
+const SETTLE_MS = 450;
 
 const reducedMotion = () => {
   try {
@@ -68,8 +70,13 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
     setMissing(false);
     let tries = 0;
     let timer = 0;
+    let settle = 0;
+    let hide = 0;
     let raf = 0;
     let stop = false;
+    // A setting is looked for in Settings only: another window can have the same words on it.
+    const settings = req.target.surface === "settings";
+    const elsewhere = () => settings && !document.querySelector(".cc-nav-btn");
     const follow = () => {
       if (stop) return;
       const el = elRef.current;
@@ -85,27 +92,30 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
     };
     const attempt = () => {
       if (stop) return;
-      if (tries === 0) openSection(document, req.target.section);
-      const el = findTarget(document, req.target);
+      const away = elsewhere();
+      if (!away) openSection(document, req.target.section);
+      const el = away ? null : findTarget(document, req.target);
       if (el) {
         elRef.current = el;
         el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
         follow();
+        if (!sticky) hide = window.setTimeout(dismiss, SHOW_MS);
+        settle = window.setTimeout(() => void sayShown(el), SETTLE_MS);
         return;
       }
       if (++tries >= FIND_TRIES) {
         // Not in this window. Only Settings reports "couldn't find" (it owns settings targets).
-        if (req.target.surface === "settings" && document.querySelector(".cc-nav-btn")) setMissing(true);
+        if (settings && !away) setMissing(true);
         else setReq(null);
         return;
       }
       timer = window.setTimeout(attempt, FIND_EVERY_MS);
     };
     attempt();
-    const hide = sticky ? 0 : window.setTimeout(dismiss, SHOW_MS);
     return () => {
       stop = true;
       clearTimeout(timer);
+      clearTimeout(settle);
       clearTimeout(hide);
       cancelAnimationFrame(raf);
     };
