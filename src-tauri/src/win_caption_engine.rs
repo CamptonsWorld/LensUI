@@ -229,17 +229,17 @@ const HOLD_TIMER_ID: usize = 8;
 static HOLD_ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Asks the window what is at a screen point (`WM_NCHITTEST`), giving up at once if it is hung.
-/// `None` when it didn't answer in time, which says nothing about what is there.
-unsafe fn nc_ask(hwnd: HWND, x: i32, y: i32) -> Option<u32> {
+/// `None` when it didn't answer within `wait_ms`, which says nothing about what is there.
+unsafe fn nc_ask(hwnd: HWND, x: i32, y: i32, wait_ms: u32) -> Option<u32> {
     let mut res: usize = 0;
     let lp = (((y as i16 as u16 as u32) << 16) | (x as i16 as u16 as u32)) as i32 as isize;
-    let ok = SendMessageTimeoutW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(lp), SMTO_ABORTIFHUNG, 20, Some(&mut res));
+    let ok = SendMessageTimeoutW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(lp), SMTO_ABORTIFHUNG, wait_ms, Some(&mut res));
     (ok.0 != 0).then_some(res as u32)
 }
 
 /// `nc_ask`, with no answer read as "nothing there" (0).
 unsafe fn nc_hit(hwnd: HWND, x: i32, y: i32) -> u32 {
-    nc_ask(hwnd, x, y).unwrap_or(0)
+    nc_ask(hwnd, x, y, 20).unwrap_or(0)
 }
 static MANAGER_HWND: AtomicIsize = AtomicIsize::new(0);
 
@@ -714,7 +714,13 @@ unsafe fn run_job(job: Job) {
         Job::Probe { key, right, top, w, h, dpi } => {
             let hwnd = HWND(key as *mut _);
             let t0 = std::time::Instant::now();
-            let r = paint::probe_window(|x, y| nc_ask(hwnd, x, y), right, top, dpi as f32 / 96.0);
+            // An app still starting answers late: give it longer than a glance, but never hold up
+            // the reads of other windows for more than `PROBE_BUDGET_MS`.
+            let ask = |x, y| {
+                let left = paint::PROBE_BUDGET_MS.saturating_sub(t0.elapsed().as_millis() as u32);
+                if left == 0 { None } else { nc_ask(hwnd, x, y, left.min(paint::PROBE_ASK_MS)) }
+            };
+            let r = paint::probe_window(ask, right, top, dpi as f32 / 96.0);
             let ms = t0.elapsed().as_millis();
             if ms >= 8 {
                 trace(|| format!("probe key={key} {ms} ms (reader)"));

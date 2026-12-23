@@ -112,11 +112,16 @@ pub fn probe_window(mut ask: impl FnMut(i32, i32) -> Option<u32>, right: i32, to
     (!silent).then_some(r)
 }
 
+/// While measuring, how long one question may take, and all of them together.
+pub const PROBE_ASK_MS: u32 = 100;
+pub const PROBE_BUDGET_MS: u32 = 300;
+
 /// How long to wait before measuring again after `tries` measurements in a row went unanswered:
-/// 100 ms, doubling up to 2 s. `None` after ten (about 11 s): the window is taken as reporting no
-/// buttons.
+/// 100, 200, 300, then every 400 ms, so the buttons come soon after the app is ready (Firefox
+/// starting on a slow runner answered after 6 s). `None` after 30 (about 11 s of waiting): the
+/// window is taken as reporting no buttons.
 pub fn probe_retry_ms(tries: u32) -> Option<u64> {
-    (tries < 10).then(|| (100u64 << tries.saturating_sub(1).min(5)).min(2_000))
+    (tries < 30).then(|| 100 * u64::from(tries.clamp(1, 4)))
 }
 
 /// Order codes shared with the engine and the config (`windowControls.order`).
@@ -1010,7 +1015,8 @@ mod tests {
     #[test]
     fn a_busy_window_is_asked_again_for_a_while() {
         let waits: Vec<u64> = (1..).map_while(probe_retry_ms).collect();
-        assert_eq!(waits, [100, 200, 400, 800, 1600, 2000, 2000, 2000, 2000]);
+        assert_eq!(waits[..5], [100, 200, 300, 400, 400]);
+        assert!((10_000..13_000).contains(&waits.iter().sum::<u64>()), "about 11 s in all");
     }
 
     #[test]
