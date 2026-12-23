@@ -52,6 +52,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   clicks through.
 - Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps
   them all on screen.
+- **Clicking the green button no longer closes your app.** While an app like VS Code or Chrome
+  repainted its title bar, a click on green or yellow could land on the app's own buttons
+  underneath, including Close. Now that click does what Lens's button does.
 
 ## [0.7.5] - 2026-12-22
 

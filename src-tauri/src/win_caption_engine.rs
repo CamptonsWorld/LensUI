@@ -304,6 +304,8 @@ struct CaptionSlot {
     /// some repaint late (Firefox's private window and VS Code take their inactive colour over a
     /// second after focus leaves).
     follow_from_ms: u64,
+    /// Not shown, but still there unseen and catching clicks since then (0: not): see `guard_slot`.
+    guard_ms: u64,
 }
 
 /// An overlay's area on screen: x, y, width, height.
@@ -596,6 +598,9 @@ struct UnderAsk {
     overlay: HWND,
     cover: HWND,
     visible: bool,
+    /// Unseen but on screen (`guard_slot`): left out of the read like a visible one, and read
+    /// either way (it can't change what the read shows).
+    guard: bool,
     x: i32,
     y: i32,
     w: i32,
@@ -759,7 +764,7 @@ unsafe fn dispatch_reads(asks: Vec<UnderAsk>, now: u64) {
     let (vx1, vy1) = (vx0 + GetSystemMetrics(SM_CXVIRTUALSCREEN), vy0 + GetSystemMetrics(SM_CYVIRTUALSCREEN));
     for a in asks {
         let mut visible_ok = false;
-        if a.visible && through_ok {
+        if (a.visible || a.guard) && through_ok {
             visible_ok = SetWindowDisplayAffinity(a.overlay, WINDOW_DISPLAY_AFFINITY(WDA_EXCLUDEFROMCAPTURE)).is_ok();
             if visible_ok {
                 excluded.push(a.overlay.0 as isize);
@@ -1343,7 +1348,52 @@ unsafe fn destroy_cover(cover: HWND) {
     let _ = DestroyWindow(cover);
 }
 
+/// On an overlay that is only guarding (`guard_slot`), so the real-app test can tell it from
+/// buttons people can see.
+const GUARD_PROP: PCWSTR = windows::core::w!("LensCaptionGuard");
+
+unsafe fn set_guard_prop(slot: &CaptionSlot, on: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{RemovePropW, SetPropW};
+    if on {
+        let _ = SetPropW(slot.overlay, GUARD_PROP, windows::Win32::Foundation::HANDLE(1 as *mut _));
+    } else {
+        let _ = RemovePropW(slot.overlay, GUARD_PROP);
+    }
+}
+
+/// The buttons step aside over a window that hasn't moved (its title bar is being repainted, or
+/// fades after a focus change). Hiding them outright put the app's own buttons under the pointer
+/// for that moment, and its Close reaches under Lens's green: a click on green closed VS Code. So
+/// they turn unseen instead and go on catching clicks (`caption_track::guard_pixels`), for at most
+/// `caption_track::GUARD_MS` and only while the window stays put (`verify_slot`).
+unsafe fn guard_slot(key: isize, slot: &mut CaptionSlot, now: u64) {
+    let mut rows = rows_of(key, slot.h, slot.bg_rgb);
+    rows.resize(slot.h.max(1) as usize, slot.bg_rgb);
+    let clear = track::guard_pixels(slot.w.max(1) as usize, &rows);
+    set_guard_prop(slot, true);
+    blit_layered(slot.overlay, None, slot.w, slot.h, &clear);
+    if !slot.cover.0.is_null() {
+        blit_layered(slot.cover, None, slot.w, slot.h, &clear);
+    }
+    slot.guard_ms = now.max(1);
+    slot.shown = false;
+    slot.hidden_ms = now;
+    trace(|| format!("guard key={key}"));
+}
+
+/// Ends a guard: the overlay really leaves the screen.
+unsafe fn end_guard(key: isize, slot: &mut CaptionSlot, why: &str) {
+    if slot.guard_ms != 0 {
+        hide_slot(slot);
+        slot.guard_ms = 0;
+        trace(|| format!("guard over key={key} ({why})"));
+    }
+}
+
 unsafe fn hide_slot(slot: &CaptionSlot) {
+    if slot.guard_ms != 0 {
+        set_guard_prop(slot, false);
+    }
     let _ = ShowWindow(slot.overlay, SW_HIDE);
     if !slot.cover.0.is_null() {
         let _ = ShowWindow(slot.cover, SW_HIDE);
@@ -1496,6 +1546,7 @@ unsafe fn mark_change() {
 /// Hides the overlay now and keeps it away until the window has been still for
 /// `caption_track::STILL_MS` (a follow-up sync then measures it afresh).
 unsafe fn hide_until_still(key: isize, slot: &mut CaptionSlot, now: u64) {
+    end_guard(key, slot, "changing");
     if slot.shown {
         hide_slot(slot);
         slot.hidden_ms = now;
@@ -1581,7 +1632,11 @@ unsafe fn verify_slot(key: isize, now: u64) -> bool {
     let seen = look(hwnd);
     let dragging = DRAGGING.with(|d| d.borrow().contains(&key));
     let mut changed = false;
-    match track::verdict(&slot.placed, &seen, dragging) {
+    let verdict = track::verdict(&slot.placed, &seen, dragging);
+    if slot.guard_ms != 0 && !track::guard_holds(slot.guard_ms, now, verdict) {
+        end_guard(key, &mut slot, if verdict == Verdict::Keep { "time" } else { "window changed" });
+    }
+    match verdict {
         Verdict::Keep => {}
         Verdict::Hide => {
             if slot.shown {
@@ -1622,7 +1677,7 @@ unsafe fn verify_slot(key: isize, now: u64) -> bool {
             }
         }
     }
-    if slot.shown {
+    if slot.shown || slot.guard_ms != 0 {
         // Directly above its window, exactly where and as big as it should be.
         let right_x = track::overlay_origin(&slot.placed, slot.w, false, slot.inset).0;
         let mut r = RECT::default();
@@ -1812,6 +1867,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             was_fg: GetForegroundWindow() == target.hwnd,
             fade_until_ms: 0,
             follow_from_ms: now,
+            guard_ms: 0,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1876,7 +1932,7 @@ unsafe fn sync_all_windows(mode: Resample) {
         let dragging = DRAGGING.with(|d| d.borrow().contains(&key));
         // The window changed shape since the overlay was placed (an event not handled yet), or is
         // being dragged: hide until it is still.
-        if !is_new_slot && ((dragging && slot.shown) || (!dragging && !slot.placed.same_shape(&target.geo))) {
+        if !is_new_slot && ((dragging && (slot.shown || slot.guard_ms != 0)) || (!dragging && !slot.placed.same_shape(&target.geo))) {
             hide_until_still(key, &mut slot, now);
         }
         let size_changed = is_new_slot || slot.w != target.cap_w || slot.h != target.cap_h || slot.pad != target.pad;
@@ -1912,6 +1968,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 overlay: slot.overlay,
                 cover: slot.cover,
                 visible: slot.shown,
+                guard: slot.guard_ms != 0,
                 x,
                 y,
                 w: target.cap_w,
@@ -2119,11 +2176,24 @@ unsafe fn sync_all_windows(mode: Resample) {
         }
         if slot.shown && !show {
             // The title bar stopped matching, or the window is changing: Windows' own buttons show
-            // until it matches again.
-            hide_slot(&slot);
-            slot.hidden_ms = now;
+            // until it matches again. Over a still window Lens's keep catching clicks for a moment.
+            if may && !target.measuring && !moved_meanwhile && !size_changed && slot.x == x && slot.y == y {
+                guard_slot(key, &mut slot, now);
+            } else {
+                hide_slot(&slot);
+                slot.hidden_ms = now;
+            }
             any_change = true;
             trace(|| format!("hide key={key} (sync)"));
+        }
+
+        if show {
+            if slot.guard_ms != 0 {
+                set_guard_prop(&slot, false);
+                slot.guard_ms = 0;
+            }
+        } else if slot.guard_ms != 0 && (moved_meanwhile || size_changed || pos_changed || !track::guard_holds(slot.guard_ms, now, Verdict::Keep)) {
+            end_guard(key, &mut slot, "sync");
         }
 
         slot.x = x;
@@ -2145,8 +2215,9 @@ unsafe fn sync_all_windows(mode: Resample) {
             s.borrow_mut().insert(key, slot);
         });
 
-        // Only re-render the bitmap when its size or look changed, never for a move.
-        if size_changed || visual_changed || becomes_visible {
+        // Only re-render the bitmap when its size or look changed, never for a move. A guard stays
+        // unseen (showing it again paints it afresh).
+        if slot.guard_ms == 0 && (size_changed || visual_changed || becomes_visible) {
             paint_layered_caption(slot.overlay, Some((x, y)), target.cap_w, target.pad, target.cap_h, &rows, slot.hovered, order, style, slot.side);
             if !slot.cover.0.is_null() {
                 paint_layered_cover(slot.cover, right_x, y, target.cap_w, target.pad, target.cap_h, &rows);
@@ -2294,6 +2365,7 @@ unsafe fn win_event_cb_guarded(
                 SLOTS.with(|s| {
                     if let Some(sl) = s.borrow_mut().get_mut(&key) {
                         sl.shown = false;
+                        sl.guard_ms = 0;
                         sl.hidden_ms = now_ms();
                     }
                 });
@@ -2318,6 +2390,9 @@ unsafe fn win_event_cb_guarded(
         // every window and keep re-reading while it settles.
         EVENT_SYSTEM_FOREGROUND => {
             let prev = PREV_FG.with(|p| p.replace(key));
+            // The raised window covers its own overlay until it is restacked, and its own buttons
+            // take clicks until then: that one goes first.
+            verify_slot(key, now);
             // A title bar the app draws fades between its active and inactive colours, and no read
             // keeps up with a fade: those buttons step aside until two reads agree on the new
             // colour. Colours Lens set don't fade.
@@ -2330,9 +2405,7 @@ unsafe fn win_event_cb_guarded(
                 slot.follow_from_ms = now;
                 SLOTS.with(|s| s.borrow_mut().insert(k, slot));
                 if slot.sampled && slot.shown {
-                    hide_slot(&slot);
-                    slot.shown = false;
-                    slot.hidden_ms = now;
+                    guard_slot(k, &mut slot, now);
                     slot.quiet_until_ms = now + FADE_MS;
                     slot.fade_until_ms = now + 1_500;
                     AGREE.with(|a| a.borrow_mut().remove(&k));
@@ -2558,8 +2631,11 @@ unsafe fn caption_wnd_proc_guarded(
                         dwHoverTime: 0,
                     };
                     let _ = TrackMouseEvent(&mut tme);
-                    let rows = rows_of(key, slot.h, slot.bg_rgb);
-                    paint_layered_caption(hwnd, None, slot.w, slot.pad, slot.h, &rows, true, slot.order, slot.style, slot.side);
+                    // Unseen buttons take the pointer without showing (`guard_slot`).
+                    if slot.guard_ms == 0 {
+                        let rows = rows_of(key, slot.h, slot.bg_rgb);
+                        paint_layered_caption(hwnd, None, slot.w, slot.pad, slot.h, &rows, true, slot.order, slot.style, slot.side);
+                    }
                 }
             }
             LRESULT(0)
@@ -2642,7 +2718,7 @@ unsafe fn caption_wnd_proc_guarded(
                         }
                     }
                 });
-                if let Some(slot) = need_paint {
+                if let Some(slot) = need_paint.filter(|s| s.guard_ms == 0) {
                     let rows = rows_of(key, slot.h, slot.bg_rgb);
                     paint_layered_caption(hwnd, None, slot.w, slot.pad, slot.h, &rows, false, slot.order, slot.style, slot.side);
                 }
@@ -2665,10 +2741,10 @@ unsafe fn caption_wnd_proc_guarded(
                 if press.is_some() && release != Some(crate::size_flyout::Release::Click) {
                     return LRESULT(0);
                 }
-                // Only an overlay that is on screen exactly over its window acts: a click that
-                // lands in the frame the window has just left does nothing (and the overlay is
-                // put right at once).
-                let in_place = slot_opt.is_some_and(|sl| sl.shown && look(HWND(key as *mut _)) == track::Seen::At(sl.placed));
+                // Only an overlay that is on screen exactly over its window acts (seen, or unseen for
+                // a moment while the title bar is repainted): a click that lands in the frame the
+                // window has just left does nothing (and the overlay is put right at once).
+                let in_place = slot_opt.is_some_and(|sl| (sl.shown || sl.guard_ms != 0) && look(HWND(key as *mut _)) == track::Seen::At(sl.placed));
                 if !in_place {
                     verify_slot(key, now_ms());
                     mark_change();

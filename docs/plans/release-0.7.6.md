@@ -40,7 +40,8 @@ that same engine.
    those failing can't take the desktop with it. Built on #196.
 5. **Notifications**: no hidden window over the desktop, smooth, no hold to accept.
 6. **Window buttons on VS Code**: a click on green can land on VS Code's own Close while it repaints
-   its title bar (seen once in CI, [0.7.5 plan](release-0.7.5.md)).
+   its title bar (seen once in CI, [0.7.5 plan](release-0.7.5.md)). Lens's buttons now go on taking
+   clicks for up to half a second ([how](../WINDOW_STYLING.md#window-buttons-never-trail-their-window)).
 
 7. **Games on the clicked screen**: a game opens, and comes back, on the screen whose Dock was
    clicked ([plan](games-on-the-clicked-screen.md)). Needs a try with Rocket League on CAMPTOP.

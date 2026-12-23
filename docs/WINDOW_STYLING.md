@@ -271,8 +271,22 @@ maximised state, directly above it in the stack) or not on screen at all:
 | Size, scale (DPI) or maximised state changes (maximise, restore, snap, a move to another display) | Hide on the first event, back once it has been still for 260 ms and re-measured. |
 | Another window raised over it, or it is raised | Put back directly above their own window on the same event (`EVENT_OBJECT_REORDER`, focus), never above a window that covers it. Restacking never moves a background window's buttons to the top of the stack any more (the old sync did that whenever their window's size or colour changed). |
 | Minimised, hidden, closed, cloaked (another virtual desktop) | Hide on the event. |
-| A click on the dots | Acts only if the buttons are on screen exactly over their window; a click that lands where the window has just left does nothing. |
+| The app repaints its title bar, or focus changes and it fades, while the window stays put | Out of sight at once, but for up to half a second they go on catching clicks where they were ("The unseen moment" below). |
+| A click on the dots | Acts only if the buttons are on screen (seen, or in that unseen moment) exactly over their window; a click that lands where the window has just left does nothing. |
 | A hover repaint | Repaints in place; it can no longer pull the buttons back to the place the window has just left. |
+
+**The unseen moment.** When an app repaints its own title bar, the buttons step aside for about 125
+to 450 ms. They used to leave the screen for it, which put the app's own buttons under the pointer,
+and Windows' Close (46 px wide) reaches under Lens's green (38 px in from the edge). In a CI run a
+click on green landed in such a gap and closed VS Code: the engine's read from that moment shows the
+red hover of VS Code's own Close under the pointer. Now they turn unseen instead of leaving
+(`guard_slot`): every pixel has alpha 1 of 255, the least that still takes a click, so a click does
+what Lens's button there does. It ends when the buttons show again, when the window moves, changes
+size, is dragged or goes away, or after 500 ms (`caption_track::GUARD_MS`), so an app whose title bar
+Lens can't match gets its own buttons back. Colour reads leave it out, as they do shown buttons. If a
+read catches it anyway, its pixels still round back to the title bar's colour
+(`caption_track::guard_pixels`). The real-window test clicks green inside the gap after a focus
+change on every browser and VS Code.
 
 Every event for a tracked window runs one cheap look (`verify_slot`: frame, DPI, maximised, visible,
 the overlay's own rectangle and its place in the stack; no screen read). After any change, the same
