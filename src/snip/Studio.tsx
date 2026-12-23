@@ -760,7 +760,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                     </button>
                   ))}
                 </div>
-                {magic.some((c) => c.type === "ask") ? <div className="snip-muted snip-small">Asks open in Lens Magic with this snip.</div> : null}
+                {magic.some((c) => c.type === "ask") ? <div className="snip-muted snip-small">Questions open in Lens Magic with this snip.</div> : null}
               </>
             ) : (
               <div className="snip-muted">Turn on Lens Magic in Settings to ask about your snips.</div>
@@ -797,6 +797,8 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                   </label>
                 ))}
               </>
+            ) : analysis?.error ? (
+              <div className="snip-muted">Couldn't check this snip. Look it over before you share it.</div>
             ) : (
               <div className="snip-ok">
                 <Check size={14} aria-hidden />
@@ -809,7 +811,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
             {red ? <div className="snip-muted snip-small">{red} area{red === 1 ? " is" : "s are"} hidden. They're burned into the image you copy, save or share.</div> : null}
           </section>
 
-          <section className="snip-section" aria-label="Beautify">
+          <section className="snip-section" aria-label="Frame">
             <div className="snip-sec-head">
               <h4>
                 <FrameIcon size={13} aria-hidden /> Frame

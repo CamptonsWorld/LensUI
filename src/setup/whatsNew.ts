@@ -51,7 +51,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "The Dock, Top Bar and desktop tab now have an engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or crashes, your Dock keeps working. It uses more memory than…",
           "When Lens Magic, Lens Browser or a connected app needs your OK, one press is enough, payments included. A press in the card's first moment is ignored, so a card that appears under your pointer…",
           "It slides in at the bottom right of the display you are on and leaves your keyboard where it was.",
-          "Text comes first, with one Copy all, then Lens Magic, Private details and Frame. Every button looks like a button, and a new row picks words on the image for you."
+          "Text comes first, with one Copy all, then Lens Magic, Private details and Frame. Panel buttons now look like buttons, and Select words on the image is one press."
         ]
       },
       {
@@ -101,7 +101,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         ],
         "details": [
           "Lens's buttons sat over Steam's own ones and its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it can't tell where they are or can't match the title bar…",
-          "Lens's buttons go the moment a window fills its screen, on any screen. Not yet checked on a real PC.",
+          "Lens's buttons go the moment a window goes full screen, on any display. Not yet checked on a real PC.",
           "A video's full-screen button used to fill only the tab. Press Esc to come back. Not yet checked on a real PC.",
           "Its shadow was cut off, which drew a pale box around it on light windows.",
           "A connected app that was thinking when you pressed Stop could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches connected apps too.",
