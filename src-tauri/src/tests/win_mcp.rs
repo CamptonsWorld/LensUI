@@ -510,6 +510,14 @@ fn the_app_token_is_read_from_the_bridges_arguments() {
 /// A stand-in for Lens's endpoint. Each connection: hello, then every line goes to `on_line`
 /// with the connection's number; `None` closes the connection without an answer.
 fn fake_lens(on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
+    fake_lens_that_quits(on_line, |_| false)
+}
+
+/// [`fake_lens`] that closes connection `n` after its first answer when `quits(n)`.
+fn fake_lens_that_quits(
+    on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'static,
+    quits: fn(usize) -> bool,
+) -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -529,6 +537,9 @@ fn fake_lens(on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'st
                     match on_line(n, &line) {
                         Some(reply) => {
                             let _ = w.write_all(format!("{reply}\n").as_bytes());
+                            if quits(n) {
+                                return;
+                            }
                         }
                         None => return,
                     }
@@ -601,12 +612,17 @@ fn a_connection_that_dropped_before_the_request_is_replaced_and_the_request_sent
     assert!(log.contains(&format!("1: {INIT}")), "the new connection is told who the app is: {log:?}");
 
     // The same, with the link still held: the bridge sees it is closed before it sends.
-    let (port, seen) = fake_lens(|_, _| Some(r#"{"jsonrpc":"2.0","id":7,"result":{"ok":true}}"#.into()));
+    // Lens's end closes it, as a restart does: shutting down our own end can fail on Windows
+    // (NotConnected) and leave the connection open.
+    let (port, seen) = fake_lens_that_quits(|_, _| Some(r#"{"jsonrpc":"2.0","id":7,"result":{"ok":true}}"#.into()), |n| n == 0);
     let connect = move || connect_link(port, "t", None, Duration::from_secs(3));
     let mut b = Bridge { link: None, hello: None, connect: &connect };
     assert!(b.send(INIT).unwrap().contains("result"));
-    // Windows may already see the socket as closed (NotConnected); either way the link is gone.
-    let _ = b.link.as_ref().unwrap().writer.shutdown(std::net::Shutdown::Both);
+    let until = Instant::now() + Duration::from_secs(5);
+    while link_idle(b.link.as_ref().unwrap()) {
+        assert!(Instant::now() < until, "the closed connection was never noticed");
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert!(b.send(SLOW_CALL).unwrap().contains("\"ok\":true"));
     let log = seen.lock().unwrap().clone();
     assert_eq!(log.iter().filter(|l| l.contains("set_volume")).count(), 1, "{log:?}");
