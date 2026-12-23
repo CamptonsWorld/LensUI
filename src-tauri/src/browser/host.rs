@@ -901,12 +901,18 @@ fn plan() -> Option<Plan> {
     let window = r.window.clone()?;
     let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
     let place = placements(&r.state, r.viewport);
+    let full = r.full_tab.clone().filter(|t| r.views.contains_key(t));
+    let normal = Plan { window, vp: r.viewport, overlay: r.overlay, locked, place };
+    // The window's size comes from the main thread, which may itself be waiting for this lock:
+    // asking with it held freezes Lens. Let go first, and ask only when a page is full screen.
+    drop(r);
+    let Some(full) = full else { return Some(normal) };
     // A page in its own full screen takes the whole window, over Lens Browser's bar and buttons.
-    let size = window.inner_size().ok().zip(window.scale_factor().ok()).map(|(s, f)| (s.width as f64 / f, s.height as f64 / f));
-    if let Some(full) = size.and_then(|(w, h)| super::page_fullscreen::full_placement(r.full_tab.as_deref().filter(|t| r.views.contains_key(*t)), &place, w, h)) {
-        return Some(Plan { window, vp: full[0].1, overlay: false, locked: false, place: full });
+    let size = normal.window.inner_size().ok().zip(normal.window.scale_factor().ok()).map(|(s, f)| (s.width as f64 / f, s.height as f64 / f));
+    match size.and_then(|(w, h)| super::page_fullscreen::full_placement(Some(&full), &normal.place, w, h)) {
+        Some(place) => Some(Plan { vp: place[0].1, overlay: false, locked: false, place, ..normal }),
+        None => Some(normal),
     }
-    Some(Plan { window, vp: r.viewport, overlay: r.overlay, locked, place })
 }
 
 /// Shows the active tab (or the active split) in the content area and hides the others.
