@@ -30,7 +30,7 @@ pub fn default_stores() -> Vec<(&'static str, Value)> {
 
 /// Quick settings as a store (`live.volume` …). Values here are only the shape; reads are live.
 pub fn live_default() -> Value {
-    json!({ "volume": 50, "muted": false, "brightness": 80, "nightLight": false, "dnd": false })
+    json!({ "volume": 50, "muted": false, "brightness": 80, "nightLight": false, "nightLightWarmth": 40, "dnd": false })
 }
 
 pub fn engine() -> &'static Engine {
@@ -204,7 +204,7 @@ impl Stores for LensDesktop {
                 let q = crate::win_quick_settings::get_quick_settings_state();
                 return Ok(json!({
                     "volume": q.volume, "muted": q.muted, "brightness": q.brightness,
-                    "nightLight": q.night_light_enabled, "dnd": crate::win_notifications::is_dnd()
+                    "nightLight": q.night_light_enabled, "nightLightWarmth": night_warmth(q.night_light_warmth), "dnd": crate::win_notifications::is_dnd()
                 }));
             }
             other => return Err(format!("Unknown settings store \"{}\".", other)),
@@ -251,9 +251,10 @@ impl Stores for LensDesktop {
                 if let Some(v) = get("brightness").and_then(Value::as_u64) {
                     crate::win_quick_settings::set_screen_brightness(v.clamp(10, 100) as u32)?;
                 }
-                if let Some(v) = get("nightLight").and_then(Value::as_bool) {
-                    let q = crate::win_quick_settings::get_quick_settings_state();
-                    crate::win_quick_settings::set_night_light(v, if q.night_light_warmth == 0 { 40 } else { q.night_light_warmth })?;
+                if get("nightLight").is_some() || get("nightLightWarmth").is_some() {
+                    let of = |k: &str| value.get(k).or_else(|| cur.get(k));
+                    let warmth = of("nightLightWarmth").and_then(Value::as_u64).unwrap_or(0) as u32;
+                    crate::win_quick_settings::set_night_light(of("nightLight") == Some(&json!(true)), night_warmth(warmth))?;
                 }
                 if let Some(v) = get("dnd").and_then(Value::as_bool) {
                     crate::win_notifications::set_dnd(v);
@@ -264,6 +265,11 @@ impl Stores for LensDesktop {
             other => Err(format!("Unknown settings store \"{}\".", other)),
         }
     }
+}
+
+/// How warm the night light is, in percent: 40 until it was ever set.
+fn night_warmth(set: u32) -> u32 {
+    if set == 0 { 40 } else { set.clamp(10, 100) }
 }
 
 /// The process that owns a window and when it started, so a reused handle isn't mistaken for it.
@@ -667,6 +673,16 @@ pub fn gate(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<G
         Decision::Run if !safety.is_ask() => Gate::Run,
         _ => Gate::Ask(a),
     })
+}
+
+/// Whether a call waits for the person: its own steps need a card, or they set this to ask. `Err`
+/// with the reason when Lens won't do it at all.
+pub fn asks_first(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<bool, String> {
+    match gate(app, client, tool, args)? {
+        Gate::Run => Ok(false),
+        Gate::Ask(_) => Ok(true),
+        Gate::Block(why) => Err(why),
+    }
 }
 
 /// Runs a call (already approved or allowed) and records it in the audit log.

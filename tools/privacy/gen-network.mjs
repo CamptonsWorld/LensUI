@@ -21,8 +21,10 @@ export function render() {
     "Lens has no telemetry, analytics or ads. This is every internet host named in Lens's shipped code,",
     "what uses it and when. Besides these, Lens contacts only what you point it at: sites you open in",
     "Lens Browser (and their icons), feeds and servers you add, the AI provider you set up, and apps you",
-    "install through Lens Apps (winget). A test fails the build when code names a host that isn't listed",
-    "here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).",
+    "install through Lens Apps (winget). A site or a search you ask for in words (\"open Gmail\", \"search",
+    "YouTube for cat videos\") opens in your browser, on a host listed here or the address you said. A test",
+    "fails the build when code names a host that isn't listed here. Plain-language summary:",
+    "[PRIVACY.md](../PRIVACY.md).",
   ];
   for (const kind of Object.keys(KIND_TITLE)) {
     const rows = Object.entries(hosts).filter(([, v]) => v.kind === kind).sort(([a], [b]) => a.localeCompare(b));

@@ -1741,6 +1741,9 @@ describe("what is remembered", () => {
     brain: "claude",
     speak: false,
     voice: "airy",
+    acts: false,
+    followUp: true,
+    memory: ["Call me Sam", "I like tea"],
     saved: [{ id: "k1", name: "Kit", style: { ...DEFAULT_STYLE.ray, hair: "crop" } }],
   });
 
@@ -1748,7 +1751,7 @@ describe("what is remembered", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", shot: "full", follow: true, tab: "look", brain: "lens", speak: true, voice: "", saved: [],
+      level: "passive", shot: "full", follow: true, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], saved: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1765,7 +1768,7 @@ describe("what is remembered", () => {
       const s = { ...custom(), level, shot, tab, brain };
       expect(readSettings(writeSettings(s))).toEqual(s);
     }
-    const hurt = readSettings(`{"edition":${SETTINGS_EDITION},"name":7,"level":"lively","shot":7,"follow":"yes","tab":"secrets","brain":"hal","speak":1,"voice":9,"style":{"material":"plaid","hair":"crop"}}`);
+    const hurt = readSettings(`{"edition":${SETTINGS_EDITION},"name":7,"level":"lively","shot":7,"follow":"yes","tab":"secrets","brain":"hal","speak":1,"voice":9,"memory":"tea","style":{"material":"plaid","hair":"crop"}}`);
     expect(hurt).toEqual({ ...defaultSettings(), level: "lively", style: { ...DEFAULT_STYLE.ray, hair: "crop" } });
   });
 
@@ -1833,7 +1836,7 @@ describe("what is remembered", () => {
   });
 
   test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["brain", "follow", "level", "name", "saved", "shot", "speak", "style", "tab", "voice"]);
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "saved", "shot", "speak", "style", "tab", "voice"]);
     const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
     for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);
@@ -1984,7 +1987,7 @@ describe("the studio's words", () => {
     expect(hintFor({ ...base, asleep: true })).toBe(`Asleep. Click it, or press ${moveById("sleep").key}, to wake it.`);
     expect(hintFor({ ...base, asleep: true, reel: true })).toBe(`Showing what it can do. Press ${REEL_KEY} to stop.`);
     // While it listens the hint says how to finish; while it thinks or speaks the bubble does the talking.
-    expect(hintFor({ ...base, talk: "listening" })).toContain("Press the microphone again");
+    expect(hintFor({ ...base, talk: "listening" })).toContain("tap the microphone again");
     expect(hintFor({ ...base, talk: "thinking" })).toBe("");
     expect(hintFor({ ...base, talk: "speaking" })).toBe("");
   });
@@ -2034,8 +2037,8 @@ describe("the studio's words", () => {
   });
 
   test("the talk says plainly what the brain can and cannot do, and that the talk is not kept", () => {
-    expect(TALK_COPY.brain).toContain("It only talks");
-    expect(TALK_COPY.brain).toContain("can't open, click or change anything");
+    expect(TALK_COPY.actsLine).toContain("Sending, deleting and installing wait for your OK");
+    expect(TALK_COPY.actsPlan).toContain("only talks");
     expect(TALK_COPY.kept).toContain("isn't saved");
     expect(TALK_COPY.noVoice).toContain("shown, not spoken");
     expect(sayPlaceholder("Juno")).toBe("Say something to Juno");
@@ -2128,7 +2131,7 @@ describe("the studio's words", () => {
 
 describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
   /** The Buddy's own code, and the window it lives in. Its talk with Lens is checked in buddyTalk.test.ts. */
-  const sources = () => [...sourcesUnder("src/buddy"), { rel: "src/surfaces/BuddySurface.tsx", text: read("src/surfaces/BuddySurface.tsx") }, { rel: "src/settings/pages/BuddyPage.tsx", text: read("src/settings/pages/BuddyPage.tsx") }];
+  const sources = () => [...sourcesUnder("src/buddy"), ...["src/surfaces/BuddySurface.tsx", "src/surfaces/DeskBuddySurface.tsx", "src/settings/pages/BuddyPage.tsx"].map((rel) => ({ rel, text: read(rel) }))];
 
   test("what the loudness microphone hears is measured and dropped: nothing in the Buddy records or sends sound", () => {
     const SOUND_OUT = /\b(MediaRecorder|XMLHttpRequest|WebSocket|EventSource|RTCPeerConnection|sendBeacon|indexedDB|sessionStorage|fetch\s*\(|createMediaStreamDestination|\.destination\b)/;
@@ -2146,12 +2149,26 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(sources().filter((f) => f.text.includes("localStorage")).map((f) => f.rel)).toEqual(["src/buddy/store.ts"]);
   });
 
-  test("Lens Core is asked from four places only: the talk, the Claude plan brain's setup, the one key that opens the studio, and the look handed to the phone", () => {
+  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the kept choices and the desktop", () => {
     // A call may name what it expects back (`invoke<T>(`), so that spelling counts too.
     const CALLS = /\b(invoke|aiAsk|aiCancel|voiceSay|voiceStopSpeaking|emit)\s*(?:<[^<>()]*>)?\s*\(/;
     const called = (text: string) => [...text.matchAll(/\binvoke\s*(?:<[^<>()]*>)?\s*\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
-    expect(reaches).toEqual(["src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/planPort.ts", "src/settings/pages/BuddyPage.tsx"]);
+    expect(reaches).toEqual([
+      "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
+      "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
+    ]);
+    // Small questions about right now: each of these only reads.
+    expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
+      "coreapp_monitor_sample", "coreapp_timers", "get_battery_cmd", "get_media_now_playing_cmd", "get_notification_center_cmd", "sys_drives_cmd",
+    ]);
+    // Its choices, handed over to be kept and read back; the desktop switch; and on the desktop,
+    // where the pointer may touch it and when its talk box is open.
+    expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
+    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_rest", "buddy_desk_set"]);
+    expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
+      "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
+    ]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.
     expect(called(read("src/buddy/phoneLink.ts"))).toEqual(["buddy_share"]);
     // The page's one call opens the studio. It says nothing else to Lens Core.
@@ -2162,12 +2179,16 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // and open Claude Code's own sign-in. It never starts a program itself, and never sees a sign-in.
     const plan = read("src/buddy/talk/planPort.ts");
     expect(called(plan)).toEqual(["claude_plan_status", "claude_plan_sign_in"]);
+    // The one file that may name them is the one that turns them away (tested in buddyAnswers.test.ts).
+    const TURNS_AWAY = "src/buddy/talk/remember.ts";
     for (const f of sources()) {
       // What the code does, not what its notes say.
       const code = f.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      const hit = /(Command\.create|\.spawn\s*\(|plugin-shell|shell\.open|child_process|\btoken\b|\bpassword\b|apiKey|api_key|ai_set_secret)/i.exec(code);
+      const hit = /(Command\.create|\.spawn\s*\(|plugin-shell|shell\.open|child_process|apiKey|api_key|ai_set_secret)/i.exec(code)
+        ?? (f.rel === TURNS_AWAY ? null : /\b(token|password)\b/i.exec(code));
       if (hit) throw new Error(`${f.rel} has "${hit[0]}": the Buddy starts no program and holds no sign-in or key.`);
     }
+    expect(read(TURNS_AWAY)).toMatch(/if \(SECRET\.test\(text\)\) return \{ memory, line: "I won't keep passwords/);
     // The window listens to what Lens is doing and says nothing back.
     const surface = read("src/surfaces/BuddySurface.tsx");
     expect(surface).not.toMatch(CALLS);
@@ -2207,11 +2228,12 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(read("src/settings/pages/BuddyPage.tsx")).not.toMatch(/openMic|getUserMedia|listen\s*\(/);
   });
 
-  test("inside Lens the Buddy does not listen for speech yet: it takes typed words, and the key is not shown", () => {
+  test("inside Lens the Buddy listens only through Lens Voice, and the key is not shown where nothing can listen", () => {
     const ports = read("src/buddy/talk/lensPorts.ts");
-    expect(ports).toMatch(/listen: null,/);
+    expect(ports).toMatch(/voiceDictate\(turn, hands \? "follow" : "start"\)/);
+    expect(ports).not.toMatch(/getUserMedia|SpeechRecognition/);
     // The microphone key is only drawn where there is something to listen with.
-    expect(read("src/buddy/studio/BuddyStudio.tsx")).toMatch(/\{talk\.canListen \? \(/);
+    expect(read("src/buddy/studio/TalkBox.tsx")).toMatch(/\{talk\.canListen \? \(/);
   });
 
   test("the camera is not used at all", () => {
@@ -2273,13 +2295,13 @@ describe("the release gate", () => {
     expect(build).toContain("crate::buddy::shut(label)");
     const gate = read("src-tauri/src/buddy.rs");
     expect(gate).toContain('matches!(option_env!("LENS_BUDDY"), Some("1"))');
-    expect(gate).toContain("label == LABEL && !available()");
+    expect(gate).toContain("WINDOWS.contains(&label) && !available()");
     expect(read("src-tauri/src/lib.rs")).toContain("\nmod buddy;\n");
   });
 
   test("nothing else in Lens reaches for the Buddy", () => {
     const allowed = new Set([
-      "src/surfaces/BuddySurface.tsx", "src/main.tsx", "src/features.ts",
+      "src/surfaces/BuddySurface.tsx", "src/surfaces/DeskBuddySurface.tsx", "src/main.tsx", "src/features.ts",
       // The page in Settings, its place in the list, and the Guide's rule for leaving it out.
       "src/settings/pages/BuddyPage.tsx", "src/settings/pages/index.ts", "src/settings/registry.ts", "src/guide/hidden.ts",
       // Wave 3, each behind the build's switch: the figure in the camera gestures setup, the choice

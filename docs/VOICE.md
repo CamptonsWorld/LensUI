@@ -4,7 +4,7 @@
 
 ## Setting up
 
-Settings › Voice shows **Set up voice** until a speech engine is set (turning the switch on opens it too), and **Run setup again** after. It opens the full-screen voice setup (`src/setup/feature/VoiceFlow.tsx`, docs/SETUP.md "Feature setups"): Voice, Speech engine, Microphone, How to start, Try it, What to say, Done. It:
+Settings › Hands-free › Voice shows **Set up voice** until a speech engine is set (turning the switch on opens it too), and **Run setup again** after. It opens the full-screen voice setup (`src/setup/feature/VoiceFlow.tsx`, docs/SETUP.md "Feature setups"): Voice, Speech engine, Microphone, How to start, Try it, What to say, Done. It:
 
 1. Looks for whisper.cpp and a ggml model in Lens's own tools folder (`%APPDATA%\LensUI\tools\whisper`) and `whisper-server.exe` on PATH (`voice_setup_find`, `voice/whisper.rs::find_installed`).
 2. If anything is missing, shows what it will download (whisper.cpp 1.7.6 and the base model, about 150 MB, each checked against a pinned SHA-256 in `media/setup.rs`) and downloads only after you press **Download and set up**.
@@ -12,7 +12,7 @@ Settings › Voice shows **Set up voice** until a speech engine is set (turning 
 4. **Try it** turns voice on with those choices and asks for three commands (“open Notepad”, “close Notepad”, “show all windows”); each ticks when Lens hears and does it, and **Run it** runs it typed. **What to say** lists examples from the command catalogue.
 5. **Finish** keeps voice on with the choices. **Skip setup** puts back what was there before.
 
-Skip setup leaves the manual path fields in Settings › Voice for people who want to choose files themselves.
+Skip setup leaves the manual path fields in Settings › Hands-free › Voice for people who want to choose files themselves.
 
 ## How it works
 
@@ -38,6 +38,8 @@ New intents in `ai/intent.rs` are used by voice, the palette's "Do it" and `ai_r
 
 - **low:** `window_action`, `move_window`, `open_overview`, `set_dock_style`, `next_wallpaper`, `set_wallpaper_scene`, `set_calm_mode`
 - **confirm:** `lock_screen`
+
+The sentences only a person can say (`ai/said.rs` for Lens's settings, `ai/everyday.rs` for music, sound, alarms, websites and the rest, `ai/several.rs` for several at once) are read here too, with their own risks; [AI.md](AI.md) lists them. Where this Lens can use other apps (`LENS_PC_CONTROL`), "click Save" and "read this window to me" work by voice as well, after the wake word or with the key held, and never while Lens waits for a yes or a no. A step in another app that needs an OK shows the approval card, and a spoken yes doesn't answer it.
 
 `close_app` and `create_note` stay **confirm**. Dictation and paste are **voice-only**. They are not AI tools, because the registry still blocks `type_text` and `press_keys` for AI, and every use goes through `safety::dictation_allowed`.
 
@@ -72,7 +74,7 @@ When voice is active, the **Dock itself becomes the voice capture module**. The 
   - Results report `latency_ms` (end of speech → action done) and `early`.
 - **"Lens…" structure:**
   - Wake mode always needs "Lens" / "Hey Lens" first. Anything else is dropped silently, as soon as three words go by without it.
-  - Push-to-talk can require it too: Settings › Voice › Require "Lens" first.
+  - Push-to-talk can require it too: Settings › Hands-free › Voice › Require "Lens" first.
   - **Chaining:** "Lens, dark mode and mute" or "snap left then open Spotify" runs two to four intents in order with **one undo**. Every part must parse; otherwise the phrase is read as one command. A chain asks first if any step is confirm-risk.
 - **Mount snippet** (`DockSurface.tsx`, not edited here):
   ```tsx
@@ -92,7 +94,7 @@ When voice is active, the **Dock itself becomes the voice capture module**. The 
 
 ## Conversation mode
 
-An optional large panel or full-screen view for spoken Q&A (Settings › Voice › Conversation view: Off / Panel / Full screen; default Panel).
+An optional large panel or full-screen view for spoken Q&A (Settings › Hands-free › Voice › Conversation view: Off / Panel / Full screen; default Panel).
 
 - **Opening it:** say "let's talk" / "conversation mode", or ask a question by voice while the view isn't Off.
 - **Closing it:** say "that's all" / "end the conversation", press **Esc**, or click ✕.
@@ -122,6 +124,7 @@ Commands (camelCase arguments on the JS side):
 | `voice_status` | — | `VoiceStatus { config, phase, muted, paused_reason, engine_ready, engine_error, hotkey_error, mic_error }` |
 | `voice_set_config` | `config: VoiceConfig` | `VoiceStatus` (saves, re-registers hotkeys, warms the engine) |
 | `voice_ptt` | `down: bool` | Mic button press/release |
+| `voice_dictate` | `turn: number, step: "start" \| "follow" \| "send" \| "drop"` | One sentence as plain words, for Lens Buddy's window only (hidden until it ships). `follow` ends by itself: sent when the person stops talking, closed after 7 seconds of nothing. The words arrive as `lens://voice/dictation`, sent to that window alone, and never run as a command here. While that window is in front, the voice key reaches it as `lens://voice/key` |
 | `voice_set_dock_ui` | `active: bool` | The Dock shows the voice UI (HUD steps aside) |
 | `voice_mute` | `muted: bool` | |
 | `voice_cancel` | — | |
@@ -159,24 +162,31 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - move this window to workspace N
   - arrange windows, grid layout, side by side
   - show desktop, minimise everything
-- **Apps:** open / launch *app*, switch to / go to / bring up *app*, find *file*, where is *file*.
+- **Apps:** open / launch *app*, switch to / go to / bring up *app*, find *file*, where is *file*, pin *app* to the dock, search the web for …, search YouTube for …, go to *website*.
 - **Desktop:**
   - workspace N, next / previous workspace
   - overview, show all windows, task view
   - next wallpaper, play the lagoon backdrop, night drive (any Backdrop Lab look by name)
   - calm mode on/off, freeze the wallpaper
+  - new desktop, close this desktop, hide / show the desktop icons
+  - hide the taskbar (asks first), bring back the taskbar
 - **Look:**
   - dark / light mode
   - theme *pack* (all 18 packs)
   - accent *colour* (26 named colours or #hex)
   - make the dock slim / taskbar / studio / minimal / split / floating
+  - about 50 of Lens's own settings: hide the dock, bigger text, make the dock wooden, turn off animations
 - **System:**
   - volume N percent, louder, turn it down, mute, unmute
   - brightness N, dim the screen
-  - do not disturb (for N minutes), focus mode, night light
-  - timer for N minutes, pomodoro
+  - pause the music, next song, pause Spotify, mute *app*, turn *app* down, use my headphones
+  - do not disturb (for N minutes, until five), focus mode, night light, night light sixty percent
+  - turn on Bluetooth, Wi-Fi off
+  - timer for N minutes, pomodoro, cancel the timer
+  - wake me at seven thirty, set an alarm for six on Friday
+  - take a screenshot, record the screen
   - open *page* settings
-  - lock the screen (asks first)
+  - lock the screen, put the PC to sleep, restart the PC, shut down, sign out (each asks first)
   - take a note … (asks first)
   - what's 12 times 7, 5 km in miles
 - **Shelf and clipboard:**
@@ -187,7 +197,8 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
 - **Ask and Command:** summarise this page / the selection, ask …, any question ("why is…", "how do I…"), read that back.
 - **Agents:** pause agents. "Resume agents" answers that it takes a press, so sound from a video can't let them go.
 - **Voice:** help, what can I say, undo, yes / no / cancel, stop listening, mute the mic.
-- **Your own phrases:** "lights out" → "dark mode" (Settings › Voice › Your phrases).
+- **Your own phrases:** "lights out" → "dark mode" (Settings › Hands-free › Voice › Your phrases).
+- **Several at once:** up to six, joined with "and", "then" or a pause: "mute Spotify, hide the dock and open Notepad". "Turn off Wi-Fi and Bluetooth" needs the verb once.
 
 ## Latency
 

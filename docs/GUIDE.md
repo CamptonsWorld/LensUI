@@ -10,9 +10,11 @@ it can also answer in plain sentences, but only from Lens's own help text.
 - **Search.** Type "how do I…" and get the top three matching settings, lessons or commands. Each
   result shows where it lives (`Settings › Theme & Look › Mouse pointer`) and has a **Show me**
   button.
-- **Show me.** Opens the right surface and tab, opens a collapsed Customise section if needed,
-  scrolls to the control and draws a calm ring plus a short tooltip. Esc, "Got it" or 7 seconds
-  dismisses it. With reduced motion on, the ring doesn't pulse and the scroll jumps.
+- **Show me.** Opens the right surface and tab, waits until that window is up, opens the section
+  the control is in, scrolls to it and draws a calm ring plus a short tooltip. Esc, "Got it" or
+  7 seconds dismisses it. With reduced motion on, the ring doesn't pulse and the scroll jumps. Each
+  window has one ring layer (`src/main.tsx`). The window with the ring says where on the screen it is
+  (`lens://guide/shown`), for anything that points at it.
 - **Lessons.** 11 short interactive lessons (`guide/*.md`):
   1. First 5 minutes with Lens
   2. Make it yours (themes, accents, dock, pointers)

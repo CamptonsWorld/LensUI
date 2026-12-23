@@ -5,6 +5,7 @@
 
 use super::{catalog, fuzzy, numbers};
 use crate::ai::intent::{self, ArgV, RawIntent};
+use crate::ai::several;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Target {
@@ -313,27 +314,22 @@ fn voice_only(t: &str, cased: &str) -> Option<(VoiceCommand, f32)> {
     None
 }
 
-/// "dark mode and mute", "snap left then open spotify": two to four intents. Every part must
-/// parse on its own, otherwise the whole phrase is read as one command.
+/// "dark mode and mute", "open Spotify and Chrome": every part must be a command on its own
+/// (`ai::several`), otherwise the whole phrase is read as one command.
 fn parse_chain(t: &str, apps: &[String]) -> Option<(Vec<RawIntent>, f32)> {
-    let mut parts: Vec<String> = vec![t.to_string()];
-    for sep in [" and then ", ", then ", " then ", " and also ", " and ", ", "] {
-        parts = parts.iter().flat_map(|p| p.split(sep).map(|x| x.trim().to_string()).collect::<Vec<_>>()).collect();
-    }
-    parts.retain(|p| !p.is_empty());
-    if parts.len() < 2 || parts.len() > 4 {
-        return None;
-    }
-    let mut out = Vec::new();
-    let mut conf: f32 = 1.0;
-    for p in &parts {
-        let raw = intent::parse(&intent::normalize(p))?;
+    let known = |name: &str| fuzzy::best_app(name, apps).is_some_and(|(_, score)| score >= SAID_CLEARLY);
+    let parts = several::split(t, &|said| {
+        let raw = intent::parse(said)?;
+        let kind = several::kind(said, &raw, &known)?;
         let (fixed, c) = fix_app_name(raw, apps);
-        conf = conf.min(fixed.confidence * c);
-        out.push(fixed);
-    }
-    Some((out, conf))
+        Some(((fixed.confidence * c, fixed), kind))
+    })?;
+    let conf = parts.iter().map(|(c, _)| *c).fold(1.0, f32::min);
+    Some((parts.into_iter().map(|(_, i)| i).collect(), conf))
 }
+
+/// How close a name has to sound to an app's to be taken for it when its verb was left out.
+const SAID_CLEARLY: f32 = 0.85;
 
 fn looks_like_question(t: &str) -> bool {
     let words = t.split_whitespace().count();
@@ -346,7 +342,7 @@ fn looks_like_question(t: &str) -> bool {
 
 /// Replaces an app name the recogniser misheard with the closest installed/running app.
 fn fix_app_name(mut i: RawIntent, apps: &[String]) -> (RawIntent, f32) {
-    if apps.is_empty() || !matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action") {
+    if apps.is_empty() || !matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "pin_app" | "app_volume") {
         return (i, 1.0);
     }
     let Some(name) = i.arg_str("name").map(str::to_string) else { return (i, 1.0) };
@@ -437,8 +433,9 @@ mod tests {
             require_wake: false,
             aliases: vec![("lights out".into(), "dark mode".into()), ("work mode".into(), "focus mode on".into())],
             app_names: ["Spotify", "Google Chrome", "Firefox", "Visual Studio Code", "Notepad", "Microsoft Teams", "Discord", "OneNote"]
-                .iter()
-                .map(|s| s.to_string())
+                .into_iter()
+                .chain(crate::ai::everyday::names())
+                .map(str::to_string)
                 .collect(),
             asr_confidence: 1.0,
         }
@@ -561,6 +558,35 @@ mod tests {
         ("open display settings", "open_settings_page", "page=ms-display"),
         ("Open dock settings.", "open_settings_page", "page=dock"),
         ("bluetooth settings", "open_settings_page", "page=ms-bluetooth"),
+        ("Next song.", "control_music", "do=next"),
+        ("Lens, pause the music please.", "control_music", "do=pause"),
+        ("Mute Spotify.", "app_volume", "name=Spotify"),
+        ("turn chrome down a bit", "app_volume", "name=Google Chrome"),
+        ("Set Discord to forty percent.", "app_volume", "level=40"),
+        ("Switch the sound to my headphones.", "switch_sound", "name=headphones"),
+        ("Turn on Bluetooth.", "set_radio", "kind=bluetooth"),
+        ("Turn Wi-Fi off.", "set_radio", "on=false"),
+        ("Set an alarm for seven thirty.", "set_alarm", "minute=30"),
+        ("Set an alarm for 7:30 a.m.", "set_alarm", "hour=7"),
+        ("Wake me up at half past six.", "set_alarm", "minute=30"),
+        ("Remind me to call mum at five p.m.", "set_alarm", "hour=17"),
+        ("Cancel the timer.", "change_timer", "do=cancel"),
+        ("Take a screenshot.", "take_screenshot", "what=any"),
+        ("Record my screen.", "take_screenshot", "what=record"),
+        ("Pin spot if i to the dock.", "pin_app", "name=Spotify"),
+        ("Hide the Dock.", "change_setting", "setting=dock.autoHide"),
+        ("Make the Dock wooden.", "change_setting", "to=grove"),
+        ("Make the text a bit bigger.", "change_setting", "setting=theme.uiScale"),
+        ("Hide the taskbar.", "hide_taskbar", ""),
+        ("Bring back the taskbar.", "hide_taskbar", ""),
+        ("Hide my desktop icons.", "desktop_icons", "shown=false"),
+        ("Search the web for tide times.", "web_search", "query=tide times"),
+        ("Search YouTube for cat videos.", "web_search", "where=youtube"),
+        ("Go to Wikipedia dot org.", "open_site", "site=wikipedia.org"),
+        ("Open Lens Music.", "open_app", "name=lens music"),
+        ("Open my downloads.", "open_app", "name=downloads"),
+        ("Restart my PC.", "power", "do=restart"),
+        ("Shut down the computer.", "power", "do=shutdown"),
         ("Lock the screen.", "lock_screen", ""),
         ("lock my computer", "lock_screen", ""),
         ("take a note buy milk", "create_note", "text=buy milk"),
@@ -715,10 +741,18 @@ mod tests {
         assert_eq!(ids("snap left then open spotify"), vec!["snap_window", "open_app"]);
         assert_eq!(ids("dark mode, volume thirty percent and do not disturb"), vec!["set_color_mode", "set_volume", "set_dnd"]);
         assert_eq!(ids("minimise chrome and show desktop"), vec!["window_action", "show_desktop"]);
-        // Not every part is a command → one command (an app called "spotify and chrome" is
-        // fuzzy-matched later) or nothing.
-        assert!(!matches!(interpret("open spotify and chrome", &o).command, Some(VoiceCommand::Chain(_))));
-        assert!(!matches!(interpret("rock and roll", &o).command, Some(VoiceCommand::Chain(_))));
+        // The verb is said once, and names are heard as they are.
+        let names = |t: &str| match interpret(t, &o).command {
+            Some(VoiceCommand::Chain(list)) => list.iter().map(|i| i.arg_str("name").unwrap_or(i.action).to_string()).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        assert_eq!(names("open spotify and chrome"), vec!["Spotify", "Google Chrome"]);
+        assert_eq!(names("mute spot if i, discourd and fire fox"), vec!["Spotify", "Discord", "Firefox"]);
+        assert_eq!(names("hide the dock, set the volume to fifty and lock the pc").len(), 3);
+        // Not every part is a command: one command, or nothing.
+        for t in ["rock and roll", "open pen and paper", "search the web for salt and pepper", "remind me at five pm to buy milk and eggs"] {
+            assert!(!matches!(interpret(t, &o).command, Some(VoiceCommand::Chain(_))), "{t}");
+        }
         // Dictation keeps its "and".
         assert_eq!(interpret("type salt and pepper", &o).command, Some(VoiceCommand::Dictate("salt and pepper".into())));
         let c = interpret("dark mode and mute", &o);

@@ -2,7 +2,7 @@
 // with Lens Core mocked. Two ways to use it.
 //
 //   Stills   ?scene=<name>&preset=<pack>[&view=settings][&who=&wear=&material=&palette=&eyes=&hair=
-//            &lashes=&on=&shot=&level=&tab=&brain=&plan=&run=][&accent=RRGGBB]
+//            &lashes=&on=&shot=&level=&tab=&brain=&plan=&run=&memory=&desk=][&accent=RRGGBB]
 //            scenes: still thinking working waiting asleep smile wink turn wave dance cheer bow,
 //            or any move part way through, as move:<id>@<seconds> (move:point@1, move:jump@0.7).
 //            Time is held, so a screenshot is the same every run (tools/parity/buddy/shoot.mjs).
@@ -23,6 +23,9 @@
 //            __BUDDY_APP__: the talk is the app's (appPorts.ts), the first brain is Lens's sample
 //            lines, and a third view, Phone, shows Lens Mobile's Chat on the playground's stand-in
 //            PC (tools/buddy/play).
+import { DeskBuddySurface } from "../../../src/surfaces/DeskBuddySurface";
+import { pointing } from "../../../src/buddy/pointing";
+import { carried, grooving } from "../../../src/buddy/deskLife";
 import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -33,7 +36,9 @@ import { lookById } from "../../../src/buddy/looks";
 import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
 import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
+import { lensGuide } from "../../../src/buddy/talk/lensGuide";
 import { lensPlanPort } from "../../../src/buddy/talk/planPort";
+import { useDesk } from "../../../src/buddy/useDesk";
 import { SHAPE_PRESETS } from "../../../src/buddy/render/shape";
 import { readStyle, withLook } from "../../../src/buddy/style";
 import type { MagicState } from "../../../src/buddy/types";
@@ -58,7 +63,7 @@ const APP = typeof __BUDDY_APP__ !== "undefined" && __BUDDY_APP__ === true;
 const q = new URLSearchParams(location.search);
 const PREVIEW = APP || (typeof __BUDDY_PREVIEW__ !== "undefined" && __BUDDY_PREVIEW__ === true) || q.get("scene") === "live";
 const scene = PREVIEW ? "live" : q.get("scene") || "still";
-type View = "studio" | "settings" | "phone" | "site";
+type View = "studio" | "settings" | "phone" | "site" | "desk";
 /** The site's Buddy page as `bun run buddy:site` serves it, from the site's own sources (play.mjs starts it with the app). */
 const SITE_PAGE = "http://127.0.0.1:5182/buddy.html";
 
@@ -101,7 +106,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["who", "wear", "material", "palette", "eyes", "hair", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn"].some((k) => q.has(k));
+  const asked = ["who", "wear", "material", "palette", "eyes", "hair", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -143,6 +148,8 @@ function seed(): void {
     JSON.stringify({
       ...next, edition: SETTINGS_EDITION,
       shot: q.get("shot") ?? next.shot, level: q.get("level") ?? next.level, tab: q.get("tab") ?? next.tab, brain: q.get("brain") ?? next.brain,
+      // memory=I like tea|My cat is called Pixel: what it was told to remember.
+      memory: q.get("memory")?.split("|") ?? next.memory,
     }),
   );
   saveSettings(next);
@@ -183,6 +190,18 @@ function posed(name: string): BuddyEngine {
   } else if (name === "asleep") {
     engine.perform("sleep");
     run(2.4);
+  } else if (name.startsWith("point:")) {
+    // point:-1,0.4 points that way on the screen, as Desk Buddy does at what Lens is pressing.
+    const [x, y] = name.slice(6).split(",").map(Number);
+    engine.setMagic("acting");
+    engine.desk(pointing({ x: x || 0, y: y || 0 }, 1));
+    run(1.4);
+  } else if (name === "music") {
+    engine.desk(grooving(0.47, 1));
+    run(1.4);
+  } else if (name === "carried") {
+    engine.desk(carried(0.2, { x: 0.8, y: 0 }, 1));
+    run(1.4);
   } else if (name === "turn") {
     engine.attend({ x: 0.9, y: 0.35 }, "pad");
     run(1.6);
@@ -235,8 +254,25 @@ function App() {
   }, []);
   const [caps, dropCapability] = useCapabilities();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const ports = useMemo(() => (APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN)), [caps]);
-  const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : "studio");
+  const ports = useMemo(() => {
+    const base = APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN);
+    // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything.
+    if (PREVIEW) return base;
+    // A stand-in microphone that hears one sentence, so its key can be pressed and held here. And
+    // Lens's own Guide, so a question about Lens gets its real answer and its keys.
+    return {
+      ...base,
+      guide: lensGuide,
+      act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },
+      listen: (on) => {
+        on.partial("open Notepad");
+        return { stop: () => on.final("open Notepad"), drop: () => {} };
+      },
+    };
+  }, [caps]);
+  const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : q.get("view") === "desk" ? "desk" : "studio");
+  // desk=0 or desk=1 shows the switch that puts it on the desktop (core.ts answers it).
+  const desk = useDesk();
   const preset = config?.theme.preset ?? "obsidian";
   const buttons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
 
@@ -258,10 +294,12 @@ function App() {
       <SiteView />
     ) : view === "phone" ? (
       <iframe className="bh-phone" src="/play/?app=1" title="Lens Mobile's Chat, on a stand-in PC" />
+    ) : view === "desk" ? (
+      <DeskBuddySurface ports={ports} engine={engine} startOpen={q.has("open")} startMenu={q.has("menu")} still={scene !== "live"} />
     ) : view === "settings" ? (
       <ControlCenterSurface />
     ) : (
-      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
+      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} desk={desk} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
     );
   if (!PREVIEW) return shown;
   return (

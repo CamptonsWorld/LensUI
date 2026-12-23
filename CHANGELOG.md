@@ -7,6 +7,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Ask for it in your own words.** Type or say "mute Spotify", "wake me at 7 on Friday", "hide the
+  Dock" or "search YouTube for cat videos" and Lens does it: in search, by voice and in Lens Magic. It
+  runs on your PC with no AI, also with Lens Magic off. About 50 of Lens's settings answer to it, each
+  with Undo. Sleep, restart, shut down and sign out ask first. Not yet checked on a real PC.
+- **Several things in one sentence.** "Mute Spotify, hide the Dock and open Notepad" runs in that order.
+- **Apps by the names you call them.** "VS Code", "Word", "cmd" and "GTA" find the app.
+- **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent."
+
 ### Changed
 - **Downloads in Lens Browser work like Chrome's.** A Downloads button appears in the toolbar with a
   ring that fills as the file comes in. Press it to pause, resume, cancel, try again or open, and
@@ -15,6 +24,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
   day and a search.
 - **A download carries on when you close its tab.** Closing the window while one is running asks
   first, and a tab that only opened to download a file closes itself.
+- **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
+  whole sentence that asks for something does anything.
+
+### Fixed
+- **Show me points at the right thing.** In the Guide it now waits until Settings is open, opens the
+  section the control is in and draws one ring. It could draw two, or none the first time.
+- **Auto-hide shows what is picked.** On a new PC, Settings showed nothing under Auto-hide.
 
 ## [0.7.6] - 2026-12-23
 

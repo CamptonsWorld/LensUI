@@ -86,6 +86,19 @@ export function dockAdvancedView(config: LensConfig): DockAdvancedView {
 const withDockPatch = (config: LensConfig, patch: Partial<Dock>): LensConfig => ({ ...config, dock: { ...config.dock, ...patch } });
 const withFuncPatch = (config: LensConfig, patch: Partial<LensConfig["func"]>): LensConfig => ({ ...config, func: { ...config.func, ...patch } });
 
+/**
+ * The Dock's auto-hide. Settings used to write "overlap" for "When covered", where a new PC, the
+ * layouts and Lens Core say "smart", so a new PC's Settings showed no choice at all. Lens Core takes both.
+ */
+export const AUTOHIDE_CHOICES: { id: "never" | "smart" | "always"; label: string }[] = [
+  { id: "never", label: "Never" },
+  { id: "smart", label: "When covered" },
+  { id: "always", label: "Always" },
+];
+export const autoHideOf = (config: LensConfig): "never" | "smart" | "always" =>
+  AUTOHIDE_CHOICES.find((c) => c.id === config.dock.autoHide)?.id ?? (config.dock.autoHide === "overlap" ? "smart" : "never");
+export const setAutoHide = (config: LensConfig, id: string): LensConfig => withDockPatch(config, { autoHide: id });
+
 export const setMagnification = (config: LensConfig, id: string): LensConfig => withDockPatch(config, { magnification: normalizeMagnification(id) });
 export const setMagnificationRange = (config: LensConfig, n: number): LensConfig => withDockPatch(config, { magnificationRange: clampMagnificationRange(n) });
 export const setLaunchAnimation = (config: LensConfig, id: string): LensConfig => withDockPatch(config, { launchAnimation: normalizeLaunchAnimation(id) });

@@ -24,7 +24,7 @@ await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 
 const DESK = { width: 1280, height: 800 };
-/** name, query, viewport, [calm] */
+/** name, query, viewport, [calm], [what to ask it first], [the key to press first, by its label] */
 const SCENES = [
   // The studio, panel by panel.
   ["studio", "scene=still", DESK],
@@ -32,6 +32,7 @@ const SCENES = [
   ["wear", "scene=still&tab=wear&shot=bust&on=cap,glasses,scarf,cape,mug", DESK],
   ["moves", "scene=wave&tab=moves", DESK],
   ["talk", "scene=thinking&tab=talk&shot=bust", DESK],
+  ["talk-tall", "scene=still&tab=talk&shot=bust", { width: 1280, height: 1500 }],
   ["more", "scene=still&tab=more", DESK],
   // Wave 3: the shape panel on a ready shape, things in colours of their own, sharing, a turned figure.
   ["shape", "scene=still&tab=shape&shape=sturdy", DESK],
@@ -39,6 +40,21 @@ const SCENES = [
   ["tints", "scene=still&tab=wear&shot=bust&on=beanie,shades,scarf,backpack,balloon&tint=head:blue,neck:gold,back:green,hand:red", DESK],
   ["share", "scene=still&tab=share", DESK],
   ["turned", "scene=still&turn=0.9&on=cap,cape", DESK],
+  // The small one on the desktop: standing, talking, and pointing at what Lens is on.
+  ["desk", "view=desk&scene=still", { width: 300, height: 440 }],
+  ["desk-open", "view=desk&scene=still&open=1", { width: 300, height: 440 }],
+  ["desk-menu", "view=desk&scene=still&menu=1", { width: 300, height: 440 }],
+  ["desk-music", "view=desk&scene=music", { width: 300, height: 440 }],
+  ["desk-carried", "view=desk&scene=carried", { width: 300, height: 440 }],
+  ["desk-left", "view=desk&scene=point:-1,-0.5", { width: 300, height: 440 }],
+  ["desk-right", "view=desk&scene=point:1,0.2", { width: 300, height: 440 }],
+  // A question about Lens, with "Show me" and "Do it for me": on the desktop, then in the studio.
+  ["desk-ask", "view=desk&scene=still&open=1", { width: 300, height: 440 }, false, "how do I make the Dock bigger"],
+  ["ask", "scene=still&shot=bust&open=1", DESK, false, "how do I make the Dock bigger"],
+  // What it remembers, and the switch that puts it on the desktop.
+  ["memory", "scene=still&tab=talk&shot=bust&memory=You like tea|Your cat is called Pixel", { width: 1280, height: 1700 }],
+  ["more-desk", "scene=still&desk=1", DESK, false, "", "Studio settings: how lively, following the pointer"],
+  ["settings-desk", "scene=still&view=settings&desk=1&memory=You like tea|Your cat is called Pixel", { width: 1100, height: 1700 }, true],
   // What it does.
   ["thinking", "scene=thinking&shot=close", DESK],
   ["working", "scene=working", DESK],
@@ -118,7 +134,7 @@ const browser = await chromium.launch({
 let failed = 0;
 let taken = 0;
 /** Opens one page, waits until it has drawn, takes its picture and reports what went wrong on it. */
-async function shoot(file, address, viewport, calm = false) {
+async function shoot(file, address, viewport, calm = false, ask = "", press = "") {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, ...(calm ? { reducedMotion: "reduce" } : {}) });
   const errors = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
@@ -127,7 +143,7 @@ async function shoot(file, address, viewport, calm = false) {
   await page.goto(address);
   // What the picture is of has to be there first: the studio, the Lens Buddy page in Settings
   // (Settings opens on another page and is then sent to this one), or a sheet.
-  const subject = address.includes("gallery.html") ? ".bg-sheet" : address.includes("view=settings") ? ".bdy" : ".bst";
+  const subject = address.includes("gallery.html") ? ".bg-sheet" : address.includes("view=settings") ? ".bdy" : address.includes("view=desk") ? ".dbd" : ".bst";
   await page.waitForSelector(subject, { timeout: 30000 }).catch(() => errors.push(`nothing matching ${subject} came on screen`));
   // Small pictures of each look arrive one at a time; a sheet draws up to eleven Buddies. Give both
   // the time a software renderer needs, and no longer than that.
@@ -137,6 +153,16 @@ async function shoot(file, address, viewport, calm = false) {
   await page.waitForTimeout(address.includes("gallery.html") ? 2500 : 900);
   // The Buddy must actually be on screen: a page that fell back to its message is a failure here.
   if (await page.locator(".buddy-view-trouble").count()) errors.push("the Buddy could not be drawn (no WebGL 2 in this browser)");
+  if (press) {
+    await page.getByRole("button", { name: press }).click();
+    await page.waitForTimeout(500);
+  }
+  if (ask) {
+    await page.locator(".bst-talk-box").first().fill(ask);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".bst-bubble-do button", { timeout: 15000 }).catch(() => errors.push("the answer never came with its keys"));
+    await page.waitForTimeout(500);
+  }
   // The Buddy's own time is held by the page. Lens's cloud in the header keeps billowing, so the
   // picture is taken with page animations held too (as tools/parity/mission and finishes do): the
   // same build then gives the same picture, run after run.
@@ -150,8 +176,8 @@ const report = (errors, preset, name) => console.log(`${errors.length ? "FAIL" :
 
 for (const preset of PRESETS) {
   const done = [];
-  for (const [name, query, viewport, calm] of SCENES.filter(([name]) => wanted(name))) {
-    report(await shoot(`${preset}-${name}.png`, `${base}/out/harness.html?${query}&preset=${preset}`, viewport, calm), preset, name);
+  for (const [name, query, viewport, calm, ask, press] of SCENES.filter(([name]) => wanted(name))) {
+    report(await shoot(`${preset}-${name}.png`, `${base}/out/harness.html?${query}&preset=${preset}`, viewport, calm, ask, press), preset, name);
     done.push(name);
   }
   if (SHEET_PRESETS.includes(preset)) {

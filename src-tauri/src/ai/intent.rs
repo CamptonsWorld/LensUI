@@ -90,6 +90,24 @@ pub const ACTIONS: &[&str] = &[
     "make_backdrop",
     "set_calm_mode",
     "lock_screen",
+    // Only from the person's own sentence, never from a model (said.rs, everyday.rs).
+    "change_setting",
+    "control_music",
+    "virtual_desktop",
+    "app_volume",
+    "switch_sound",
+    "set_radio",
+    "desktop_icons",
+    "show_taskbar",
+    "hide_taskbar",
+    "pin_app",
+    "take_screenshot",
+    "web_search",
+    "open_site",
+    "set_alarm",
+    "change_timer",
+    "desk_buddy",
+    "power",
 ];
 
 /// Dock styles the engine recognises: (spoken names, style id). Must match src/dock/styles.ts.
@@ -232,6 +250,12 @@ pub const SETTINGS_PAGES: &[(&[&str], &str)] = &[
 ];
 
 const POLITE_PREFIXES: &[&str] = &[
+    "ok, ",
+    "okay, ",
+    "ok then, ",
+    "and ",
+    "also ",
+    "then ",
     "hey lens, ",
     "ok lens, ",
     "lens, ",
@@ -291,7 +315,16 @@ pub fn normalize(text: &str) -> String {
     t.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn title_case(s: &str) -> String {
+/// A sentence as it was typed, without "Hey Lens, could you please" in front or the full stop.
+pub fn bare(text: &str) -> &str {
+    let mut t = text.trim().trim_end_matches(['?', '!', '.', ' ']);
+    while let Some(p) = POLITE_PREFIXES.iter().find(|p| t.get(..p.len()).is_some_and(|s| s.eq_ignore_ascii_case(p))) {
+        t = t[p.len()..].trim_start();
+    }
+    t
+}
+
+pub(super) fn title_case(s: &str) -> String {
     s.split_whitespace()
         .map(|w| {
             let mut c = w.chars();
@@ -358,16 +391,56 @@ fn parse_level(s: &str) -> Option<f64> {
     }
 }
 
-fn on_off(t: &str) -> Option<bool> {
-    let on = ["on", "enable", "enabled", "start", "activate", "turn on", "switch on", "begin"];
-    let off = ["off", "disable", "disabled", "stop", "deactivate", "turn off", "switch off", "end", "exit", "leave"];
-    if on.iter().any(|w| t == *w || t.starts_with(&format!("{} ", w)) || t.ends_with(&format!(" {}", w))) {
-        return Some(true);
-    }
-    if off.iter().any(|w| t == *w || t.starts_with(&format!("{} ", w)) || t.ends_with(&format!(" {}", w))) {
-        return Some(false);
-    }
-    None
+/// Parts of Lens and Windows, which are never an app. Without this, "hide the wallpaper" minimised
+/// an app called Wallpaper.
+const PARTS: &[&str] = &[
+    "dock", "docks", "taskbar", "windows taskbar", "task bar", "top bar", "topbar", "menu bar", "menubar", "status bar", "tray", "system tray", "icons", "dock icons", "desktop icons", "wallpaper",
+    "background", "backdrop", "animations", "blur", "transparency", "corners", "borders", "labels", "badges", "window",
+];
+
+/// Things people hide, close or go to that aren't an app either. Opening "Clock" is fine.
+const NOT_WINDOWS: &[&str] = &[
+    "desktop", "start button", "clock", "date", "time", "battery", "weather", "pc", "computer", "laptop", "machine", "screen", "display", "monitor", "windows", "lens", "sound", "volume", "brightness",
+    "mouse", "cursor", "pointer", "keyboard", "colours", "colors", "full screen", "fullscreen", "sleep", "bed", "work", "help", "more", "less", "everything", "something", "nothing", "anything", "me",
+    "you", "out", "off", "on", "back", "away", "home", "tab", "tabs", "this tab", "that tab",
+];
+
+/// Whether a name can be an app's: not a part of Lens or Windows, and not "a joke".
+fn could_be_app(name: &str) -> bool {
+    const VAGUE: [&str; 33] = [
+        "a ", "an ", "some ", "any ", "another ", "more ", "new ", "your ", "how ", "what ", "what's ", "why ", "where ", "when ", "who ", "if ", "something ", "anything ", "everything ", "nothing ", "behind ",
+        "in ", "on ", "of ", "at ", "under ", "from ", "with ", "and ", "or ", "to ", "for ", "by ",
+    ];
+    const NEVER: [&str; 14] = ["it", "this", "that", "them", "these", "those", "over", "up", "down", "off", "out", "around", "away", "again"];
+    !PARTS.contains(&name) && !NEVER.contains(&name) && !VAGUE.iter().any(|w| name.starts_with(w))
+}
+
+fn could_be_window(name: &str) -> bool {
+    could_be_app(name) && !NOT_WINDOWS.contains(&name) && !name.starts_with("all ")
+}
+
+/// Whether a sentence asks something, where a command asks for something to be done.
+fn asks(t: &str) -> bool {
+    const FIRST: [&str; 34] = [
+        "what", "whats", "why", "whys", "how", "hows", "who", "whos", "whose", "when", "whens", "where", "wheres", "which", "is", "isnt", "are", "arent", "am", "was", "were", "does", "doesnt",
+        "did", "didnt", "has", "have", "had", "should", "shall", "would", "will", "might", "could",
+    ];
+    let first: String = t.split(' ').next().unwrap_or("").chars().filter(|c| *c != '\'').collect();
+    FIRST.contains(&first.as_str()) || ["do i ", "do you ", "do we ", "do they ", "do my ", "do the ", "tell me about ", "tell me how ", "tell me what ", "tell me why ", "explain "].iter().any(|p| t.starts_with(p))
+}
+
+/// Whether words name something kept as a file: "budget.xlsx", "the holiday photos".
+fn is_a_file(q: &str) -> bool {
+    const KINDS: [&str; 27] = [
+        "file", "files", "folder", "folders", "document", "documents", "doc", "docs", "spreadsheet", "presentation", "slides", "pdf", "photo", "photos", "picture", "pictures", "video", "videos", "song", "report",
+        "invoice", "receipt", "contract", "cv", "resume", "letter", "essay",
+    ];
+    q.contains('.') || q.split(' ').any(|w| KINDS.contains(&w))
+}
+
+fn looks_for(q: &str, sure: f32) -> Option<RawIntent> {
+    let q = q.trim().trim_matches('"');
+    (!q.is_empty() && q.len() <= 120).then(|| RawIntent::new("search_files", sure, format!("Search for \"{q}\"")).s("query", q))
 }
 
 /// Parses one request. `None` = not a desktop command (send it to a model instead).
@@ -390,9 +463,48 @@ pub fn parse(text: &str) -> Option<RawIntent> {
         return Some(RawIntent::new("open_settings_page", 0.95, "Open Lens setup").s("page", "setup"));
     }
 
+    // --- Lens's own settings ("hide the Dock", "bigger text"): whole sentences only
+    if let Some(i) = super::said::parse(t) {
+        return Some(i);
+    }
+
+    // --- music, one app's sound, focus mode, alarms, websites, pins, the power menu…
+    let question = asks(t);
+    if !question {
+        if let Some(i) = super::everyday::parse(t) {
+            return Some(i);
+        }
+    }
+
     // --- maths and units first: "5 km in miles" must not become "open ..."
     if let Some(i) = parse_math(t) {
         return Some(i);
+    }
+
+    // --- Lens Cleaner: opens the window; anything that deletes still waits for your click
+    match t {
+        "free up space" | "free up some space" | "free some space" | "make some room" | "make room" | "clean my pc" | "clean up my pc"
+        | "clean up my computer" | "my disk is full" | "my drive is full" => {
+            return Some(RawIntent::new("open_settings_page", 0.95, "Open Lens Cleaner").s("page", "cleaner"));
+        }
+        "what's taking up space" | "what is taking up space" | "whats taking up space" | "what's using my space" | "what is using my disk"
+        | "show me what's taking up space" => {
+            return Some(RawIntent::new("open_settings_page", 0.95, "Show what's taking up space").s("page", "cleaner"));
+        }
+        "empty the recycle bin" | "empty recycle bin" | "empty the trash" | "empty my recycle bin" => {
+            return Some(RawIntent::new("open_settings_page", 0.95, "Empty the Recycle Bin (you'll confirm in Lens Cleaner)").s("page", "cleaner-bin"));
+        }
+        _ => {}
+    }
+
+    // --- "where is budget.xlsx", "where are my downloads"
+    if let Some(q) = strip_any(t, &["where is ", "where's ", "wheres ", "where are ", "where did i put ", "where did i save "]) {
+        return super::everyday::whereabouts(q).or_else(|| looks_for(q.trim_start_matches("the "), if is_a_file(q) { 0.85 } else { 0.7 }));
+    }
+
+    // --- Any other question is for a model: "what is focus mode", "is the volume at 40"
+    if question {
+        return None;
     }
 
     // --- timers
@@ -420,11 +532,6 @@ pub fn parse(text: &str) -> Option<RawIntent> {
         return Some(i);
     }
 
-    // --- focus / do not disturb / night light
-    if let Some(i) = parse_toggles(t) {
-        return Some(i);
-    }
-
     // --- volume / brightness
     if let Some(i) = parse_levels(t) {
         return Some(i);
@@ -445,22 +552,6 @@ pub fn parse(text: &str) -> Option<RawIntent> {
         return Some(i);
     }
 
-    // --- Lens Cleaner: opens the window; anything that deletes still waits for your click
-    match t {
-        "free up space" | "free up some space" | "free some space" | "make some room" | "make room" | "clean my pc" | "clean up my pc"
-        | "clean up my computer" | "my disk is full" | "my drive is full" => {
-            return Some(RawIntent::new("open_settings_page", 0.95, "Open Lens Cleaner").s("page", "cleaner"));
-        }
-        "what's taking up space" | "what is taking up space" | "whats taking up space" | "what's using my space" | "what is using my disk"
-        | "show me what's taking up space" => {
-            return Some(RawIntent::new("open_settings_page", 0.95, "Show what's taking up space").s("page", "cleaner"));
-        }
-        "empty the recycle bin" | "empty recycle bin" | "empty the trash" | "empty my recycle bin" => {
-            return Some(RawIntent::new("open_settings_page", 0.95, "Empty the Recycle Bin (you'll confirm in Lens Cleaner)").s("page", "cleaner-bin"));
-        }
-        _ => {}
-    }
-
     // --- settings pages
     if let Some(i) = parse_settings(t) {
         return Some(i);
@@ -469,17 +560,16 @@ pub fn parse(text: &str) -> Option<RawIntent> {
     // --- notes
     if let Some(rest) = strip_any(t, &["take a note ", "take note ", "make a note ", "note to self ", "note ", "jot down ", "remember to "]) {
         let body = rest.trim_start_matches(['-', ':', ' ']).trim().trim_start_matches("that ").trim();
-        if !body.is_empty() {
+        if !body.is_empty() && !["that", "this", "it", "down"].contains(&body) {
             let shown: String = body.chars().take(40).collect();
             return Some(RawIntent::new("create_note", 0.9, format!("Save a note: \"{}\"", shown)).s("text", body));
         }
     }
 
     // --- file search
-    if let Some(rest) = strip_any(t, &["search files for ", "search my files for ", "find file ", "find files ", "find my ", "find the ", "find ", "search for ", "search ", "where is ", "where's ", "locate ", "look for "]) {
-        let q = rest.trim_start_matches("files ").trim_start_matches("for ").trim().trim_matches('"');
-        if !q.is_empty() && q.len() <= 120 {
-            return Some(RawIntent::new("search_files", 0.85, format!("Search for \"{}\"", q)).s("query", q));
+    if let Some(rest) = strip_any(t, &["search files for ", "search my files for ", "find file ", "find files ", "find my ", "find the ", "find ", "search for ", "search ", "locate ", "look for "]) {
+        if let Some(i) = looks_for(rest.trim_start_matches("files ").trim_start_matches("for "), 0.85) {
+            return Some(i);
         }
     }
 
@@ -553,16 +643,23 @@ fn parse_timer(t: &str) -> Option<RawIntent> {
                 None => (r, None),
             }
         }
+        // "remind me to stretch in 20 minutes"
+        None if t.starts_with("remind me to ") => {
+            let (label, dur) = t["remind me to ".len()..].rsplit_once(" in ")?;
+            (dur, Some(label))
+        }
         None => {
-            // "5 minute timer", "10 min timer"
-            let r = t.strip_suffix(" timer").or_else(|| t.strip_suffix(" countdown"))?;
-            (r.trim_start_matches("a ").trim_end_matches(" long"), None)
+            // "5 minute timer", "set a 10 min timer for the pasta"
+            let r = strip_any(t, &["set ", "start ", "give me ", "make "]).unwrap_or(t);
+            let (r, label) = r.split_once(" timer for ").map_or((r, None), |(r, l)| (r, Some(l)));
+            let r = if label.is_some() { r } else { r.strip_suffix(" timer").or_else(|| r.strip_suffix(" countdown"))? };
+            (r.trim_start_matches("a ").trim_start_matches("an ").trim_end_matches(" long"), label)
         }
     };
     let secs = calc::parse_duration_secs(dur_text.trim())?;
     let mut i = RawIntent::new("start_timer", 0.95, format!("Start a {} timer", calc::describe_duration(secs))).n("seconds", secs as f64);
     if let Some(l) = label.filter(|l| !l.is_empty()) {
-        i.summary = format!("{} — {}", i.summary, l);
+        i.summary = format!("{}: {}", i.summary, l);
         i = i.s("label", l);
     }
     Some(i)
@@ -620,63 +717,42 @@ fn parse_theme(t: &str) -> Option<RawIntent> {
     Some(RawIntent::new("set_theme_pack", if themed { 0.95 } else { 0.8 }, format!("Apply the {} theme", shown)).s("id", id))
 }
 
-fn parse_toggles(t: &str) -> Option<RawIntent> {
-    // Focus mode
-    if t.contains("focus mode") || t == "focus" || t == "start focusing" || t == "stop focusing" || t == "help me focus" {
-        let enabled = match t {
-            "stop focusing" => false,
-            "start focusing" | "focus" | "help me focus" => true,
-            _ => on_off(&t.replace("focus mode", "").trim().to_string()).unwrap_or(!t.contains("toggle")),
-        };
-        if t.contains("toggle") {
-            return Some(RawIntent::new("set_focus_mode", 0.9, "Toggle focus mode"));
-        }
-        return Some(
-            RawIntent::new("set_focus_mode", 0.95, if enabled { "Turn on focus mode" } else { "Turn off focus mode" })
-                .b("enabled", enabled),
-        );
+/// A push on the volume or the screen's brightness, and whether it is up.
+fn nudge(t: &str) -> Option<(&'static str, bool)> {
+    Some(match t {
+        "louder" | "volume up" | "turn it up" | "turn up the volume" | "turn the volume up" | "raise volume" | "increase volume" | "make it louder" | "turn up the sound"
+        | "turn the sound up" | "raise the volume" | "increase the volume" => ("volume", true),
+        "quieter" | "softer" | "volume down" | "turn it down" | "turn down the volume" | "turn the volume down" | "lower volume" | "decrease volume" | "make it quieter"
+        | "turn down the sound" | "turn the sound down" | "lower the volume" | "decrease the volume" | "too loud" | "its too loud" | "it's too loud" => ("volume", false),
+        "brighter" | "brightness up" | "increase brightness" | "raise brightness" | "turn up the brightness" | "turn the brightness up" | "increase the brightness"
+        | "raise the brightness" | "make the screen brighter" | "brighten the screen" | "make it brighter" => ("brightness", true),
+        "dimmer" | "dim the screen" | "dim screen" | "brightness down" | "decrease brightness" | "lower brightness" | "turn down the brightness" | "turn the brightness down"
+        | "decrease the brightness" | "lower the brightness" | "make the screen dimmer" | "make it dimmer" => ("brightness", false),
+        _ => return None,
+    })
+}
+
+/// A sentence that ends in a number out of 100: what comes before it, whether that is where to end up
+/// ("down to 20"), and the number. "Volume up 10" and "up by 10%" are how far.
+pub(super) fn out_of_100(t: &str) -> Option<(&str, bool, f64)> {
+    let body = t.trim_end_matches('%').trim_end_matches(" percent").trim_end();
+    let (rest, n) = body.rsplit_once(' ')?;
+    let n: f64 = n.parse().ok().filter(|n| (0.0..=100.0).contains(n))?;
+    let to = [" to", " at", " on"].iter().find_map(|w| rest.strip_suffix(w));
+    Some((to.unwrap_or_else(|| rest.strip_suffix(" by").unwrap_or(rest)), to.is_some(), n.round()))
+}
+
+/// "Turn the volume up to 40", "dim the screen by 10%".
+fn pushed(t: &str) -> Option<RawIntent> {
+    let (rest, to, n) = out_of_100(t)?;
+    let (what, up) = nudge(rest)?;
+    let (set, change) = if what == "volume" { ("set_volume", "change_volume") } else { ("set_brightness", "change_brightness") };
+    if to {
+        let n = if what == "brightness" { n.max(10.0) } else { n };
+        return Some(RawIntent::new(set, 0.95, format!("Set {what} to {n}%")).n("level", n));
     }
-    // Do not disturb
-    let dnd_words = ["do not disturb", "don't disturb", "dnd", "notifications", "notification"];
-    if let Some(w) = dnd_words.iter().find(|w| t.contains(*w)) {
-        let rest = t.replace(w, "");
-        let rest = rest.trim();
-        let mut enabled = on_off(rest);
-        if w.starts_with("notification") {
-            // "mute notifications" / "silence notifications" = DND on; "show notifications" = off
-            if ["mute", "silence", "hide", "pause", "block", "stop"].iter().any(|v| rest.starts_with(v)) {
-                enabled = Some(true);
-            } else if ["unmute", "unsilence", "resume", "allow", "show"].iter().any(|v| rest.starts_with(v)) {
-                enabled = Some(false);
-            } else {
-                return None; // "open notifications" etc. is not DND
-            }
-        } else if rest.is_empty() || rest == "mode" || rest == "go" || rest == "enter" || rest == "i need" || rest.starts_with("for ") {
-            enabled = enabled.or(Some(true));
-        }
-        let enabled = enabled?;
-        let mut i = RawIntent::new("set_dnd", 0.95, if enabled { "Turn on Do Not Disturb" } else { "Turn off Do Not Disturb" })
-            .b("enabled", enabled);
-        if enabled {
-            if let Some(idx) = rest.find("for ") {
-                if let Some(secs) = calc::parse_duration_secs(&rest[idx + 4..]) {
-                    i.summary = format!("Turn on Do Not Disturb for {}", calc::describe_duration(secs));
-                    i = i.n("minutes", (secs as f64 / 60.0).round());
-                }
-            }
-        }
-        return Some(i);
-    }
-    // Night light
-    if t.contains("night light") || t.contains("nightlight") || t.contains("blue light") {
-        let rest = t.replace("night light", "").replace("nightlight", "").replace("blue light filter", "").replace("blue light", "");
-        let enabled = on_off(rest.trim());
-        return Some(match enabled {
-            Some(e) => RawIntent::new("set_night_light", 0.95, if e { "Turn on night light" } else { "Turn off night light" }).b("enabled", e),
-            None => RawIntent::new("set_night_light", 0.85, "Toggle night light"),
-        });
-    }
-    None
+    let way = if up { "up" } else { "down" };
+    (n > 0.0).then(|| RawIntent::new(change, 0.95, format!("Turn the {what} {way} by {n}%")).n("delta", if up { n } else { -n }))
 }
 
 fn parse_levels(t: &str) -> Option<RawIntent> {
@@ -688,19 +764,20 @@ fn parse_levels(t: &str) -> Option<RawIntent> {
         "unmute" | "unmute sound" | "unmute audio" | "sound on" => {
             return Some(RawIntent::new("set_mute", 0.95, "Unmute sound").b("muted", false))
         }
-        "louder" | "volume up" | "turn it up" | "turn up the volume" | "turn the volume up" | "raise volume" | "increase volume" => {
-            return Some(RawIntent::new("change_volume", 0.95, "Turn the volume up").n("delta", 10.0))
-        }
-        "quieter" | "softer" | "volume down" | "turn it down" | "turn down the volume" | "turn the volume down" | "lower volume" | "decrease volume" => {
-            return Some(RawIntent::new("change_volume", 0.95, "Turn the volume down").n("delta", -10.0))
-        }
-        "brighter" | "brightness up" | "increase brightness" | "raise brightness" | "turn up the brightness" => {
-            return Some(RawIntent::new("change_brightness", 0.95, "Make the screen brighter").n("delta", 10.0))
-        }
-        "dimmer" | "dim the screen" | "dim screen" | "brightness down" | "decrease brightness" | "lower brightness" | "turn down the brightness" => {
-            return Some(RawIntent::new("change_brightness", 0.95, "Dim the screen").n("delta", -10.0))
-        }
         _ => {}
+    }
+    // "a bit louder", "turn it down a lot"
+    let (say, notches) = super::said::notches(t);
+    let by = notches as f64 * 5.0;
+    match nudge(&say) {
+        Some(("volume", true)) => return Some(RawIntent::new("change_volume", 0.95, "Turn the volume up").n("delta", by)),
+        Some(("volume", _)) => return Some(RawIntent::new("change_volume", 0.95, "Turn the volume down").n("delta", -by)),
+        Some((_, true)) => return Some(RawIntent::new("change_brightness", 0.95, "Make the screen brighter").n("delta", by)),
+        Some(_) => return Some(RawIntent::new("change_brightness", 0.95, "Dim the screen").n("delta", -by)),
+        None => {}
+    }
+    if let Some(i) = pushed(t) {
+        return Some(i);
     }
     for (word, action, summary) in [("volume", "set_volume", "Set volume to"), ("brightness", "set_brightness", "Set brightness to")] {
         if !t.contains(word) {
@@ -716,6 +793,7 @@ fn parse_levels(t: &str) -> Option<RawIntent> {
             .replace("put the ", "")
             .replace(word, "")
             .replace(" at ", " ")
+            .replace(" on ", " ")
             .replace(" level", "");
         let rest = rest.trim().trim_start_matches("to ").trim();
         if let Some(v) = parse_level(rest) {
@@ -723,7 +801,24 @@ fn parse_levels(t: &str) -> Option<RawIntent> {
             return Some(RawIntent::new(action, 0.95, format!("{} {}%", summary, v)).n("level", v));
         }
     }
-    None
+    short_level(t)
+}
+
+/// "screen 40%", "vol 30": the word for it and a number, whichever way round.
+fn short_level(t: &str) -> Option<RawIntent> {
+    let said = t.replace(" percent", "%");
+    let words: Vec<&str> = said.split(' ').filter(|w| !["set", "the", "my", "to", "at"].contains(w)).collect();
+    let [a, b] = words.as_slice() else { return None };
+    let (what, n) = if a.starts_with(|c: char| c.is_ascii_digit()) { (*b, *a) } else { (*a, *b) };
+    let share = n.ends_with('%');
+    let (tool, low, summary) = match what {
+        "vol" => ("set_volume", 0.0, "Set volume to"),
+        "sound" | "audio" if share => ("set_volume", 0.0, "Set volume to"),
+        "screen" | "display" | "monitor" if share => ("set_brightness", 10.0, "Set brightness to"),
+        _ => return None,
+    };
+    let v = n.trim_end_matches('%').parse::<f64>().ok().filter(|v| (0.0..=100.0).contains(v))?.round().max(low);
+    Some(RawIntent::new(tool, 0.92, format!("{summary} {v}%")).n("level", v))
 }
 
 fn parse_workspace(t: &str) -> Option<RawIntent> {
@@ -755,7 +850,7 @@ fn parse_workspace(t: &str) -> Option<RawIntent> {
 
 fn parse_windows(t: &str) -> Option<RawIntent> {
     match t {
-        "show desktop" | "show the desktop" | "minimize everything" | "minimise everything" | "minimize all" | "minimise all"
+        "show desktop" | "show the desktop" | "show my desktop" | "go to the desktop" | "go to desktop" | "minimize everything" | "minimise everything" | "minimize all" | "minimise all"
         | "hide all windows" | "clear the screen" => return Some(RawIntent::new("show_desktop", 0.95, "Show the desktop")),
         "tile windows" | "tile all windows" | "tile everything" | "arrange windows" | "arrange my windows" | "organize windows"
         | "organise windows" | "tidy windows" | "tidy up windows" => {
@@ -775,7 +870,7 @@ fn parse_windows(t: &str) -> Option<RawIntent> {
     ];
     for (name, id) in layouts {
         if t == format!("{} layout", name) || t == format!("tile {}", name) || t == format!("{} windows", name) || t == format!("windows {}", name) || t == format!("use {} layout", name) || (name == "split screen" && t == name) || (name == "side by side" && t == name) {
-            return Some(RawIntent::new("arrange_windows", 0.92, format!("Arrange windows: {}", name)).s("layout", id));
+            return Some(RawIntent::new("arrange_windows", 0.92, super::tools::describe("arrange_windows", &serde_json::json!({ "layout": id }))).s("layout", id));
         }
     }
     let slots = [
@@ -823,18 +918,17 @@ fn word_number(w: &str) -> Option<u32> {
     w.parse::<u32>().ok().or_else(|| words.iter().position(|x| *x == w).map(|i| i as u32 + 1))
 }
 
+/// Ways to say the window in front.
+const IN_FRONT: [&str; 14] = ["this", "it", "that", "window", "this window", "the window", "that window", "my window", "the current window", "current window", "this app", "the app", "that app", "everything here"];
+
 /// Strips "this", "the window", "it", "my window"… and returns the app name if one was given.
 /// `None` = the focused window.
 fn window_target(rest: &str) -> Option<Option<String>> {
     let r = rest.trim();
-    let focused = [
-        "", "this", "it", "that", "window", "this window", "the window", "that window", "my window", "the current window",
-        "current window", "this app", "the app", "everything here",
-    ];
-    if focused.contains(&r) {
+    if r.is_empty() || IN_FRONT.contains(&r) {
         return Some(None);
     }
-    clean_app_name(r).map(Some)
+    clean_app_name(r).filter(|n| could_be_window(n)).map(Some)
 }
 
 fn with_target(mut i: RawIntent, target: Option<String>, verb: &str) -> RawIntent {
@@ -930,25 +1024,6 @@ fn parse_extras(t: &str) -> Option<RawIntent> {
         return Some(RawIntent::new("lock_screen", 0.95, "Lock the PC"));
     }
 
-    // Calm mode (freezes the living wallpaper)
-    if t.contains("calm mode") || matches!(t, "freeze the wallpaper" | "pause the wallpaper" | "stop the wallpaper" | "unfreeze the wallpaper" | "resume the wallpaper") {
-        let rest = t.replace("calm mode", "");
-        let rest = rest.trim();
-        let enabled = if t.contains("unfreeze") || t.contains("resume") {
-            Some(false)
-        } else if t.contains("freeze") || t.contains("pause") || t.contains("stop the") {
-            Some(true)
-        } else if rest.is_empty() {
-            Some(true)
-        } else {
-            on_off(rest)
-        };
-        return Some(match enabled {
-            Some(e) => RawIntent::new("set_calm_mode", 0.93, if e { "Turn on calm mode" } else { "Turn off calm mode" }).b("enabled", e),
-            None => RawIntent::new("set_calm_mode", 0.85, "Toggle calm mode"),
-        });
-    }
-
     // Wallpaper
     if matches!(
         t,
@@ -1009,28 +1084,26 @@ fn parse_settings(t: &str) -> Option<RawIntent> {
 }
 
 fn parse_apps(t: &str) -> Option<RawIntent> {
-    // Lens's own panels are opened by the UI, not launched as apps.
-    if ["notifications", "notification center", "quick settings", "calendar", "the dock", "the launcher"]
-        .iter()
-        .any(|n| t.ends_with(n) && (t.starts_with("open ") || t.starts_with("show ")))
-    {
-        return None;
-    }
     if let Some(rest) = strip_any(t, &["close ", "quit ", "exit ", "kill ", "shut down "]) {
-        if rest == "this" || rest == "window" || rest == "this window" || rest == "it" {
+        if IN_FRONT.contains(&rest) {
             return Some(RawIntent::new("close_app", 0.8, "Close the focused window").s("name", "focused"));
         }
-        let name = clean_app_name(rest)?;
+        let name = clean_app_name(rest).filter(|n| could_be_window(n))?;
         return Some(RawIntent::new("close_app", 0.88, format!("Close {}", title_case(&name))).s("name", name));
     }
+    if t.starts_with("focus mode ") {
+        return None;
+    }
     if let Some(rest) = strip_any(t, &["switch to ", "go to ", "focus on ", "focus ", "bring up ", "show me ", "show ", "back to ", "jump to "]) {
-        let name = clean_app_name(rest)?;
-        return Some(RawIntent::new("switch_app", 0.85, format!("Switch to {}", title_case(&name))).s("name", name));
+        let name = clean_app_name(rest).filter(|n| could_be_window(n))?;
+        // "focus better" is a wish, where "focus on firefox" names an app.
+        let sure = if t.starts_with("focus ") && !t.starts_with("focus on ") { 0.7 } else { 0.85 };
+        return Some(RawIntent::new("switch_app", sure, format!("Switch to {}", title_case(&name))).s("name", name));
     }
     if let Some(rest) = strip_any(t, &["open up ", "open ", "launch ", "start ", "run ", "fire up ", "load "]) {
         let name = clean_app_name(rest)?;
         // "open a new tab" etc. are in-app actions, not app names.
-        if name.starts_with("a ") || name.starts_with("an ") || name.starts_with("new ") {
+        if !could_be_app(&name) {
             return None;
         }
         return Some(RawIntent::new("open_app", 0.88, format!("Open {}", title_case(&name))).s("name", name));
@@ -1092,6 +1165,8 @@ mod tests {
         ("mute notifications", "set_dnd", "enabled=true"),
         ("resume notifications", "set_dnd", "enabled=false"),
         ("night light on", "set_night_light", "enabled=true"),
+        ("night light", "set_night_light", ""),
+        ("toggle night light", "set_night_light", ""),
         ("turn off the night light", "set_night_light", "enabled=false"),
         // volume / brightness
         ("volume 40", "set_volume", "level=40"),
@@ -1213,7 +1288,6 @@ mod tests {
             "what do you think about rust",
             "explain quantum computing simply",
             "open a new tab",
-            "open notifications",
             "play rain sounds",
             &"x".repeat(500),
         ] {
@@ -1221,10 +1295,167 @@ mod tests {
         }
     }
 
+    /// Things people ask or mention. Reading one as a command switches something they only asked about.
+    const ASKED: &[&str] = &[
+        "what is focus mode", "how does focus mode work", "does focus mode hide notifications", "is focus mode on", "focus mode is great", "focus mode keeps turning off", "i love focus mode",
+        "is night light on", "what does night light do", "night light hurts my eyes", "night light app", "blue light glasses", "is do not disturb on", "do not disturb is annoying",
+        "stop notifications from slack", "allow notifications for chrome", "what is calm mode", "calm mode is nice", "is calm mode on", "is the volume at 40", "what is the volume",
+        "volume 40 is too loud", "how do i close chrome", "how do i open settings", "why does my wallpaper stop", "what is the nord theme", "who made the dracula theme", "when should i use dark mode",
+        "is dark mode on", "are notifications on", "is wifi on", "where is my mouse", "how do i restart my pc", "should i shut down my pc", "do i have wifi", "do you like music", "what song is playing",
+        "is spotify playing", "how do i make a new desktop", "start over", "show up", "show me something cool", "hide behind the curtain", "silence of the lambs", "note that", "open the window",
+        "do not disturb the neighbours", "3 screen setup", "100 glass bottles", "new desktop wallpaper", "new desktop computer", "play chess on my phone", "pause for a second", "resume template",
+        "stop the car", "screen 40", "sound 40", "monitor stand", "split the bill", "tile the bathroom", "group my photos", "sort out my life",
+    ];
+
+    #[test]
+    fn a_question_is_never_a_command() {
+        let read: Vec<String> = ASKED.iter().filter_map(|p| parse(p).filter(|i| i.confidence >= 0.8).map(|i| format!("{p:?}: {} {:?}", i.action, i.args))).collect();
+        assert!(read.is_empty(), "{}", read.join("\n"));
+        // These questions have an answer Lens can give, or a place it can open.
+        for (p, action) in [("what is 5% of 20", "calculate"), ("how many miles is 5 km", "convert"), ("what's taking up space", "open_settings_page"), ("where is budget.xlsx", "search_files"), ("where's the holiday photos folder", "search_files"), ("where are my downloads", "open_app"), ("can you mute spotify?", "app_volume"), ("could you turn on dark mode", "set_color_mode")] {
+            assert_eq!(parse(p).map(|i| i.action), Some(action), "{p:?}");
+        }
+    }
+
+    #[test]
+    fn a_word_and_a_number_is_a_level() {
+        for (say, action, level) in [
+            ("screen 40%", "set_brightness", 40.0),
+            ("40% screen", "set_brightness", 40.0),
+            ("screen 3%", "set_brightness", 10.0),
+            ("vol 30", "set_volume", 30.0),
+            ("set the sound to 40 percent", "set_volume", 40.0),
+            ("80% volume", "set_volume", 80.0),
+            ("turn the volume up to 40", "set_volume", 40.0),
+            ("lower the volume to 20%", "set_volume", 20.0),
+            ("turn it down to 15", "set_volume", 15.0),
+            ("put the volume on 35", "set_volume", 35.0),
+            ("dim the screen to 30%", "set_brightness", 30.0),
+            ("turn the brightness down to 3", "set_brightness", 10.0),
+        ] {
+            let i = parse(say).unwrap_or_else(|| panic!("{say}"));
+            assert_eq!((i.action, i.arg_num("level")), (action, Some(level)), "{say}");
+        }
+        assert_eq!(parse("sound 140%").map(|i| i.action), None);
+    }
+
+    /// Things people type or say to a helper, and whether they are a command ("" for no).
+    const WISHES: &[(&str, &str)] = &[
+        ("hide the dock", "change_setting"),
+        ("make text bigger", "change_setting"),
+        ("make the top bar see through", "change_setting"),
+        ("hide the taskbar", "hide_taskbar"),
+        ("hide the wallpaper", ""),
+        ("hide notifications", "set_dnd"),
+        ("change the wallpaper", "next_wallpaper"),
+        ("open lens command", "open_app"),
+        ("start a timer", "open_app"),
+        ("search the web", "open_site"),
+        ("go to sleep", ""),
+        ("close all windows", ""),
+        ("close this tab", ""),
+        ("open it", ""),
+        ("exit full screen", ""),
+        ("shut down spotify", "close_app"),
+        ("shut down my pc", "power"),
+        ("pin a window on top", ""),
+        ("move the dock to the left", "change_setting"),
+        ("show me a joke", ""),
+        ("show me how to hide the dock", ""),
+        ("focus better", "switch_app"),
+        ("snap windows", ""),
+        ("set up my phone", ""),
+        ("uninstall lens", ""),
+        ("change my accent colour", ""),
+        ("turn on voice", ""),
+        ("back up my settings", ""),
+        ("check for updates", ""),
+        ("report a bug", ""),
+        ("set a hot corner", ""),
+        ("connect claude", ""),
+        ("change the font", ""),
+        ("turn off sounds", ""),
+        ("make my own theme", ""),
+        ("read a page aloud", ""),
+        ("change the voice you speak with", ""),
+        ("tidy my desktop", ""),
+        ("write an email to my boss", ""),
+        ("learn spanish", ""),
+        ("make friends", ""),
+        ("get rid of a cold", ""),
+        ("ask for a raise", ""),
+        ("play guitar", ""),
+        ("cook rice", ""),
+        ("start a business", ""),
+        ("open a bank account", ""),
+        ("use excel", ""),
+        ("center a div", ""),
+        ("speed up my pc", ""),
+        ("send a file", ""),
+        ("delete a file", ""),
+        ("trust you", ""),
+        ("look", ""),
+        ("move to canada", ""),
+        ("set a table", ""),
+        ("clean a mouse", ""),
+        ("dock a boat", ""),
+        ("change my mind", ""),
+        ("close a deal", ""),
+        ("pin a tweet", ""),
+        ("lock my door", ""),
+        ("launch a rocket", ""),
+        ("turn the tables", ""),
+        ("turn over a new leaf", ""),
+        ("make the text louder than words", ""),
+        ("put the kettle on", ""),
+        ("take it to the bank", ""),
+        ("remove the background from this photo", ""),
+        ("add milk to the list", ""),
+    ];
+
+    #[test]
+    fn a_wish_is_not_a_command() {
+        let wrong: Vec<String> = WISHES
+            .iter()
+            .filter(|(p, want)| parse(p).map_or("", |i| i.action) != *want)
+            .map(|(p, want)| format!("{p:?}: wanted {want:?}, got {:?}", parse(p).map(|i| (i.action, i.args))))
+            .collect();
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // Only a suggestion: a helper that acts on its own waits for more than 0.8.
+        assert!(parse("focus better").unwrap().confidence < 0.8);
+        assert!(parse("set the oven to 40").unwrap().confidence < 0.8);
+    }
+
+    #[test]
+    fn a_bit_and_a_lot() {
+        for (say, action, by) in [
+            ("a bit louder", "change_volume", 5.0),
+            ("turn it up a bit", "change_volume", 5.0),
+            ("louder", "change_volume", 10.0),
+            ("turn the volume down a lot", "change_volume", -20.0),
+            ("much quieter", "change_volume", -20.0),
+            ("it's too loud", "change_volume", -10.0),
+            ("a little brighter", "change_brightness", 5.0),
+            ("make the screen brighter", "change_brightness", 10.0),
+            ("turn the volume up by 15%", "change_volume", 15.0),
+            ("volume down 5", "change_volume", -5.0),
+            ("turn it down by 5%", "change_volume", -5.0),
+            ("turn the brightness down by 20 percent", "change_brightness", -20.0),
+        ] {
+            let i = parse(say).unwrap_or_else(|| panic!("{say}"));
+            assert_eq!((i.action, i.arg_num("delta")), (action, Some(by)), "{say}");
+        }
+        for (say, seconds, label) in [("remind me to stretch in 20 minutes", 1200.0, "stretch"), ("set a 5 minute timer", 300.0, ""), ("start a 10 minute timer for the pasta", 600.0, "the pasta")] {
+            let i = parse(say).unwrap_or_else(|| panic!("{say}"));
+            assert_eq!((i.action, i.arg_num("seconds"), i.arg_str("label").unwrap_or("")), ("start_timer", Some(seconds), label), "{say}");
+        }
+    }
+
     #[test]
     fn ambiguous_names_stay_apps() {
         // A bare generic pack name without the word "theme" is treated as an app.
-        assert_eq!(parse("switch to windows").map(|i| i.action), Some("switch_app"));
+        assert_eq!(parse("switch to paper").map(|i| i.action), Some("switch_app"));
+        assert_eq!(parse("switch to windows"), None);
         assert_eq!(parse("use the windows theme").map(|i| i.action), Some("set_theme_pack"));
         assert_eq!(parse("open paper").map(|i| i.action), Some("open_app"));
         // "move to workspace N" keeps meaning "switch"; moving the window needs an object.

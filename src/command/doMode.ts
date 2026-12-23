@@ -18,21 +18,28 @@ export type DoOutcome =
   | { kind: "ai"; reqId: string }
   | { kind: "error"; message: string; intent?: Intent };
 
+/** Below this Lens is guessing: an AI reads it better, where there is one. */
+const SURE = 0.7;
+export const isGuess = (intent: Intent): boolean => intent.confidence < SURE;
+
 /** `known`: the intent the preview already parsed for this text, if any (saves a round trip). */
 export async function runDo(text: string, deps: DoDeps, known?: Intent | null): Promise<DoOutcome> {
   const t = text.trim();
   if (!t) return { kind: "none" };
   const intent = known ?? (await deps.intent(t).catch(() => null));
-  if (intent) {
+  const run = async (i: Intent): Promise<DoOutcome> => {
     try {
-      return { kind: "intent", intent, reqId: await deps.runIntent(intent) };
+      return { kind: "intent", intent: i, reqId: await deps.runIntent(i) };
     } catch (e) {
-      return { kind: "error", message: errorText(e, "Lens couldn't run that."), intent };
+      return { kind: "error", message: errorText(e, "Lens couldn't run that."), intent: i };
     }
-  }
+  };
+  if (intent && !isGuess(intent)) return run(intent);
   try {
     return { kind: "ai", reqId: await deps.ask(t) };
   } catch (e) {
+    // With no AI the guess is still worth trying: Lens says what it couldn't find.
+    if (intent) return run(intent);
     return { kind: "error", message: errorText(e, "Lens didn't recognise that, and AI is off. Turn it on in Settings › Lens Magic.") };
   }
 }
@@ -42,5 +49,6 @@ function errorText(e: unknown, fallback: string): string {
   return s.trim() || fallback;
 }
 
-/** Results of a calculation or conversion arrive as text, so they need an answer card. */
-export const answersInText = (intent: Intent) => intent.action === "calculate" || intent.action === "convert";
+/** Sums, conversions, a window read out and what a step in another app or several steps came to arrive as text, so they need an answer card. */
+const IN_TEXT = ["calculate", "convert", "read_app", "use_app", "several"];
+export const answersInText = (intent: Intent) => IN_TEXT.includes(intent.action);

@@ -30,6 +30,7 @@ Payload fields are snake_case, exactly as written here. Command **arguments** fo
 | `ai_cancel` | `{ id }` | `boolean` (false if the id is unknown or already finished) |
 | `ai_confirm_tool` | `{ callId, approve, token }` | `void`; errors if nothing is waiting under that id. `token` is the proposal's `approval_token`; an approval without that step's own token does not run the step (docs/AGENT_SAFETY.md "Step tokens"). Declining needs no token |
 | `ai_intent` | `{ text }` | `Intent \| null`. Instant and offline (script engine only) |
+| `ai_pc_intent` *(extra)* | `{ text }` | `Intent \| null`. A plain command for another app ("click Save"), read with no model. Running it reads the person's sentence again in Lens Core; risky steps still show a card. `null` in builds without `LENS_PC_CONTROL` |
 | `ai_run_intent` | `{ intent: Intent }` | request id. Runs a parsed intent through the **same tool registry and risk gating**, with no model and no network: `low` tools run at once, `confirm` tools emit `tool-proposal` and wait for `ai_confirm_tool`, and results arrive as `tool-result`. The tool's message is then sent as a `delta`, followed by `done` (provider `"script"`). The intent is re-validated in the backend: `_tool` must name a registry tool, unknown arguments are dropped and arguments are schema-checked. Maths and conversions just echo their summary. It works while AI is off (like `ai_intent`), but not when `allow_tools` is false. Added for the surfaces package (PR #12) |
 | `ai_usage_log` *(extra)* | `{ limit?: number }` | the most recent usage-log lines (metadata only) |
 | `ai_cloud_presets` *(extra)* | – | `CloudPreset[] { id, label, default_model, key_url, has_key }`: the other cloud AIs and which keys are saved |
@@ -180,7 +181,7 @@ export default function AiApplyBridge({ config, update, openSettings, startTimer
 
 ## Script assistant: what it understands
 
-`ai_intent` actions are listed below. The phrase table in `intent.rs` tests 80 phrasings.
+`ai_intent` actions are listed below, read strictly: a question is never a command, and a name nothing on this PC has comes back with a confidence of 0.6 and `_not_here: true`. The tables in `intent.rs`, `said.rs`, `everyday.rs` and `several.rs` test every phrasing they name.
 
 | Action | Examples |
 |---|---|
@@ -189,6 +190,10 @@ export default function AiApplyBridge({ config, update, openSettings, startTimer
 | `set_theme_pack` | "apply tokyo night", "use the nord theme", "dracula theme" (all 18 built-in packs, with spoken aliases) |
 | `snap_window` / `arrange_windows` / `show_desktop` | "snap left", "move window to the top left", "maximize", "grid layout", "side by side", "show desktop" |
 | `set_focus_mode` / `set_dnd` / `set_night_light` | "focus mode on", "help me focus", "dnd on for 30 minutes", "mute notifications", "night light off" |
+| `set_accent` / `set_dock_style` | "accent purple", "make the dock slim" |
+| `next_wallpaper` / `set_wallpaper_scene` / `make_backdrop` / `set_calm_mode` | "next wallpaper", "play the lagoon backdrop", "make me a calm blue backdrop", "calm mode" |
+| `window_action` / `move_window` / `open_overview` | "minimise this", "pin this on top", "move this to the next monitor", "show all windows" |
+| `lock_screen` | "lock the screen" |
 | `set_volume` / `change_volume` / `set_mute` | "volume 40", "set volume to 75%", "louder", "mute" |
 | `set_brightness` / `change_brightness` | "brightness 60", "dim the screen" |
 | `switch_workspace` | "workspace 3", "go to desktop two", "next workspace" |
@@ -198,6 +203,23 @@ export default function AiApplyBridge({ config, update, openSettings, startTimer
 | `convert` | "5 km in miles", "100 f to c", "how many cm in 3 feet", "2 gb to mb" (length, mass, temperature, volume, speed, data, time) |
 | `open_settings_page` | "open display settings", "bluetooth settings", "open dock settings" |
 | `create_note` | "take a note: buy milk" |
+
+These run only from the person's own sentence. No model and no MCP client is given them, and one that names them is refused (`SAID_TOOLS` in `src/ai/contract.ts` mirrors the list):
+
+| Action | Examples |
+|---|---|
+| `change_setting` | About 50 of Lens's own settings: "hide the dock", "bigger text", "make the dock wooden", "put the clock in the middle" |
+| `control_music` / `app_volume` / `switch_sound` | "pause the music", "next song on Spotify", "mute Chrome", "set Discord to 40%", "use my headphones" |
+| `set_radio` | "turn on Bluetooth", "wifi off" |
+| `set_alarm` / `change_timer` | "wake me at 7", "alarm at 6:30 on Friday", "cancel the timer" |
+| `take_screenshot` | "take a screenshot", "snip this window", "record the screen", "stop recording" |
+| `web_search` / `open_site` | "search YouTube for cat videos", "directions to the airport", "go to wikipedia.org" |
+| `pin_app` / `desktop_icons` | "pin Spotify to the dock", "hide the desktop icons" |
+| `show_taskbar` / `hide_taskbar` | "bring back the taskbar"; "hide the taskbar" asks first |
+| `virtual_desktop` | "new desktop", "close this desktop" |
+| `power` | "put the PC to sleep", "restart the PC", "shut down", "sign out" (each asks first) |
+| `desk_buddy` | Hidden with Lens Buddy (`LENS_BUDDY`): "hide Buddy", "show Buddy" |
+| `several` | Up to six of any of these in one sentence: "mute Spotify, hide the Dock and open Notepad" |
 
 Filler is stripped first: "hey lens", "please", "can you", "for me" and similar.
 

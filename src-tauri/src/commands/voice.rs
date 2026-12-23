@@ -4,7 +4,7 @@
 use crate::voice::{self, config::VoiceConfig, VoiceStatus};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 #[derive(Serialize)]
 pub struct Mic {
@@ -50,6 +50,17 @@ pub fn voice_mute(app: AppHandle, muted: bool) {
 #[tauri::command]
 pub fn voice_cancel() {
     voice::cancel();
+}
+
+/// One sentence for Lens Buddy's window, as plain words (`voice/dictate.rs`). Only that window can
+/// ask, and only in a build that has it. The words arrive as `lens://voice/dictation`.
+#[tauri::command]
+pub fn voice_dictate(window: tauri::WebviewWindow, turn: u32, step: voice::dictate::Step) -> Result<(), String> {
+    if !crate::buddy::available() || !crate::buddy::WINDOWS.contains(&window.label()) {
+        return Err("This window can't use the microphone.".into());
+    }
+    voice::init(window.app_handle());
+    voice::dictate(window.label(), turn, step)
 }
 
 /// Yes / No on a confirmation card.

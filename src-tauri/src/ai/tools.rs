@@ -76,7 +76,12 @@ pub const BLOCKED: &[&str] = &[
 ];
 
 pub fn spec(name: &str) -> Option<&'static ToolSpec> {
-    REGISTRY.iter().find(|t| t.name == name)
+    REGISTRY.iter().find(|t| t.name == name).or_else(|| super::everyday::spec(name))
+}
+
+/// Whether only the person's own sentence runs this tool. No AI is given it (`ai::everyday`).
+pub fn said_only(name: &str) -> bool {
+    super::everyday::spec(name).is_some()
 }
 
 pub fn risk_of(name: &str) -> Risk {
@@ -101,6 +106,9 @@ fn page_ids() -> Vec<&'static str> {
 pub fn schema(name: &str) -> Value {
     if crate::control::tools::is_control_tool(name) {
         return crate::control::tools::schema(name);
+    }
+    if said_only(name) {
+        return super::everyday::schema(name);
     }
     let obj = |props: Value, required: &[&str]| {
         json!({ "type": "object", "properties": props, "required": required, "additionalProperties": false })
@@ -400,7 +408,7 @@ pub fn validate(name: &str, args: &Value) -> Result<Value, String> {
             }
             json!({ "prompt": p })
         }
-        _ => return Err("unknown tool".into()),
+        _ => return super::everyday::validate(name, m),
     })
 }
 
@@ -408,6 +416,9 @@ pub fn validate(name: &str, args: &Value) -> Result<Value, String> {
 pub fn describe(name: &str, args: &Value) -> String {
     if crate::control::tools::is_control_tool(name) {
         return crate::control::tools::describe(name, args);
+    }
+    if said_only(name) {
+        return super::everyday::describe(name, args);
     }
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let n = |k: &str| args.get(k).and_then(Value::as_i64);
@@ -420,8 +431,19 @@ pub fn describe(name: &str, args: &Value) -> String {
         "set_color_mode" => format!("Switch to {} mode", s("mode")),
         "set_theme_pack" => format!("Apply the \"{}\" theme pack", s("id")),
         "set_accent" => format!("Set the accent colour to {}", s("color")),
-        "snap_window" => format!("Snap the window: {}", s("slot")),
-        "arrange_windows" => format!("Arrange windows: {}", s("layout")),
+        "snap_window" => match s("slot").as_str() {
+            "maximize" => "Maximise the window".into(),
+            "center" => "Centre the window".into(),
+            slot => format!("Snap the window to the {}", slot.replace('-', " ")),
+        },
+        "arrange_windows" => match s("layout").as_str() {
+            "split" => "Put the windows side by side",
+            "thirds" => "Put the windows in three columns",
+            "grid" => "Put the windows in a grid",
+            "focus-stack" => "Give one window most of the screen",
+            _ => "Tile the open windows",
+        }
+        .into(),
         "show_desktop" => "Show the desktop".into(),
         "set_focus_mode" => match b("enabled") {
             Some(true) => "Turn on focus mode".into(),
@@ -429,7 +451,7 @@ pub fn describe(name: &str, args: &Value) -> String {
             None => "Toggle focus mode".into(),
         },
         "set_dnd" => match (b("enabled"), n("minutes")) {
-            (Some(true), Some(m)) => format!("Turn on Do Not Disturb for {} min", m),
+            (Some(true), Some(m)) => format!("Turn on Do Not Disturb for {}", super::calc::describe_duration(m.max(0) as u64 * 60)),
             (Some(true), _) => "Turn on Do Not Disturb".into(),
             _ => "Turn off Do Not Disturb".into(),
         },
@@ -448,7 +470,11 @@ pub fn describe(name: &str, args: &Value) -> String {
             Some(false) => "Turn off night light".into(),
             None => "Toggle night light".into(),
         },
-        "switch_workspace" => format!("Switch to workspace {}", s("target")),
+        "switch_workspace" => match s("target").as_str() {
+            "next" => "Go to the next workspace".into(),
+            "prev" => "Go to the previous workspace".into(),
+            n => format!("Go to workspace {n}"),
+        },
         "search_files" => format!("Search for \"{}\"", s("query")),
         "start_timer" => {
             let secs = n("seconds").unwrap_or(0).max(0) as u64;
@@ -544,8 +570,20 @@ pub fn tool_for_action(action: &str) -> Option<(&'static str, &'static [&'static
         "make_backdrop" => ("make_backdrop", &["prompt"]),
         "set_calm_mode" => ("set_calm_mode", &["enabled"]),
         "lock_screen" => ("lock_screen", &[]),
-        _ => return None,
+        _ => return super::everyday::spec(action).map(|t| (t.name, super::everyday::keys(t.name))),
     })
+}
+
+/// Something the person asked for in another app, ready to run (`pc::instant`): Lens has looked at
+/// the window, so the card and the rules go by the controls that are really there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Direct {
+    /// For `lens_pc_do`.
+    pub args: Value,
+    /// What it will have done, in words: `Clicked "Save" in Notepad`.
+    pub did: String,
+    /// A step in it sends, deletes, installs or can't be told, or the person set this to ask.
+    pub ask: bool,
 }
 
 /// Runs a validated tool call. The app implements this with Lens's own command layer.
@@ -554,6 +592,23 @@ pub trait ToolHost: Send + Sync {
     /// [`ToolHost::run`], with the id that takes the step back when there is one.
     fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
         self.run(tool, args).map(|m| (m, None))
+    }
+    /// Looks at the window the person means and works out their command in it.
+    fn direct(&self, _say: &str) -> Result<Direct, String> {
+        Err(crate::pc::HIDDEN.into())
+    }
+    /// The words showing in the window the person asked to have read (`pc::instant::reads`).
+    fn read_window(&self, _say: &str) -> Result<String, String> {
+        Err(crate::pc::HIDDEN.into())
+    }
+    /// The app window in front now, to tell later that another one came.
+    fn front_window(&self) -> Option<i64> {
+        None
+    }
+    /// Waits for an app that was just opened or switched to. `was` is the window that was in front
+    /// before. False: it isn't in front, so what was meant for it must not be done.
+    fn wait_for_app(&self, _name: &str, _opened: bool, _was: Option<i64>) -> bool {
+        true
     }
 }
 
@@ -597,7 +652,76 @@ pub mod lens {
         by(&|n: &str| n == q)
             .or_else(|| by(&|n: &str| n.starts_with(&q)))
             .or_else(|| by(&|n: &str| n.split_whitespace().any(|w| w.starts_with(&q))))
+            .or_else(|| by(&|n: &str| names_app(&q, n)))
             .or_else(|| by(&|n: &str| n.contains(&q)))
+    }
+
+    /// The other name to look an app up by: "Microsoft Word" is Word in the Start menu.
+    fn also(name: &str) -> Option<&str> {
+        match name {
+            "cmd" => Some("command prompt"),
+            "ppt" => Some("powerpoint"),
+            _ => ["microsoft ", "ms ", "windows ", "google ", "adobe ", "apple "].iter().find_map(|maker| name.strip_prefix(maker)),
+        }
+    }
+
+    /// Whether Lens knows an app, a folder, a website or one of its own windows by this name, so
+    /// "open Command and Conquer" isn't taken for two things. Quick: the app list is kept.
+    pub fn known_name(name: &str) -> bool {
+        use super::super::everyday::{lens_window, place, site};
+        let ours = lens_window(name).is_some() || place(name).is_some() || site(name).is_some() || crate::coreapps::voice_target(name).is_some();
+        ours || crate::sys_telemetry::scan_start_menu_apps().iter().any(|a| names_app(name, &a.name)) || crate::pc::is_open(name)
+    }
+
+    /// Whether something on this PC goes by the name in a command: an app, a folder, a website, or
+    /// for a command about a window, one with the name in its title. `true` while Windows hasn't
+    /// said which apps there are.
+    pub fn is_here(action: &str, name: &str) -> bool {
+        let apps = crate::sys_telemetry::scan_start_menu_apps();
+        if known_name(name) || apps.is_empty() {
+            return true;
+        }
+        match action {
+            "open_app" => apps.iter().any(|a| starts_app(name, &a.name)),
+            "switch_app" | "close_app" | "window_action" => crate::win_windows::list_running_windows().iter().any(|w| names_app(name, &w.title)),
+            _ => false,
+        }
+    }
+
+    /// Whether a name is an app's or some whole words of it ("chrome" for Google Chrome), or its words
+    /// run together or cut to their first letters ("power point", "vs code", "gta").
+    pub fn names_app(said: &str, app: &str) -> bool {
+        let words = |s: &str| {
+            let s = s.to_lowercase().replace('&', " and ");
+            s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect::<Vec<_>>()
+        };
+        let app = words(app);
+        let names = |said: &str| {
+            let said = words(said);
+            let whole = said.concat();
+            whole.chars().count() > 1 && (app.windows(said.len().max(1)).any(|w| w == said) || app.contains(&whole) || (0..app.len()).any(|i| spells(&whole, &app[i..], 0, false)))
+        };
+        let said = said.trim().to_lowercase();
+        names(&said) || also(&said).is_some_and(names)
+    }
+
+    /// Whether the first of these words spell it, each in full or by its first letter: two words with
+    /// one of them in full ("vscode"), or the first letters of three ("gta").
+    fn spells(said: &str, words: &[String], used: usize, full: bool) -> bool {
+        if said.is_empty() {
+            return used > if full { 1 } else { 2 };
+        }
+        let Some((word, rest)) = words.split_first() else {
+            return false;
+        };
+        said.strip_prefix(word.as_str()).is_some_and(|left| spells(left, rest, used + 1, true))
+            || word.chars().next().and_then(|c| said.strip_prefix(c)).is_some_and(|left| spells(left, rest, used + 1, full))
+    }
+
+    /// Whether an app's name has a word that starts with this one: "calc" for Calculator.
+    fn starts_app(said: &str, app: &str) -> bool {
+        let said = said.trim().to_lowercase();
+        said.chars().count() > 3 && app.to_lowercase().split_whitespace().any(|w| w.starts_with(&said))
     }
 
     const WINDOWS_PAGES: [(&str, &str); 10] = [
@@ -614,9 +738,63 @@ pub mod lens {
     ];
 
     impl ToolHost for LensToolHost {
+        fn direct(&self, say: &str) -> Result<Direct, String> {
+            use crate::pc::{instant, PcCall};
+            if !crate::pc::available() {
+                return Err(crate::pc::HIDDEN.into());
+            }
+            let asked = instant::read(say, &crate::pc::is_open).ok_or("Lens didn't understand that.")?;
+            let win = crate::pc::target(&PcCall::Look { window: asked.window.clone(), find: None, picture: false, since: None })?;
+            let look = crate::control::lens::run_internal(&self.app, "internal", "lens_pc_look", &json!({ "window": win.hwnd }))?;
+            let view = look.structured.as_ref().and_then(|s| s["view"].as_str()).ok_or("Lens couldn't read that window.")?;
+            let args = asked.args(view);
+            let ask = crate::control::lens::asks_first(&self.app, "internal", "lens_pc_do", &args)?;
+            Ok(Direct { args, did: format!("{} in {}", asked.did(), crate::pc::app_name(&win.exe)), ask })
+        }
+
+        fn read_window(&self, say: &str) -> Result<String, String> {
+            use crate::pc::{instant, PcCall};
+            if !crate::pc::available() {
+                return Err(crate::pc::HIDDEN.into());
+            }
+            let window = instant::reads(say, &crate::pc::is_open).ok_or("Lens didn't understand that.")?;
+            let win = crate::pc::target(&PcCall::Look { window, find: None, picture: false, since: None })?;
+            let look = crate::control::lens::run_internal(&self.app, "internal", "lens_pc_look", &json!({ "window": win.hwnd }))?;
+            let view = look.structured.as_ref().and_then(|s| s["view"].as_str()).and_then(crate::pc::view).ok_or("Lens couldn't read that window.")?;
+            let text = crate::pc::model::readable(&view.elems, crate::pc::READ_MAX);
+            if text.is_empty() {
+                return Err(format!("There are no words Lens can read in {}.", crate::pc::app_name(&win.exe)));
+            }
+            Ok(text)
+        }
+
+        fn front_window(&self) -> Option<i64> {
+            crate::pc::front().map(|w| w.hwnd)
+        }
+
+        fn wait_for_app(&self, name: &str, opened: bool, was: Option<i64>) -> bool {
+            use crate::pc::{arrived, front, is_named, is_open, Seen};
+            let started = std::time::Instant::now();
+            // A big app can take a while to show its window.
+            while started.elapsed() < std::time::Duration::from_secs(8) {
+                if let Some(w) = front() {
+                    let named = is_named(&w, name);
+                    let ms = started.elapsed().as_millis() as u64;
+                    if arrived(Seen { opened, changed: was != Some(w.hwnd), named, open: named || is_open(name), ms }) {
+                        return true;
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            false
+        }
+
         fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
             if crate::control::tools::is_control_tool(tool) {
                 return crate::control::lens::run_internal(&self.app, "internal", tool, args).map(|o| (o.text, o.undo_id));
+            }
+            if said_only(tool) {
+                return super::super::everyday::host::run(&self.app, tool, args);
             }
             crate::control::lens::run_undoable(&self.app, tool, args, || self.run(tool, args))
         }
@@ -627,6 +805,9 @@ pub mod lens {
             let b = |k: &str| args.get(k).and_then(Value::as_bool);
             if crate::control::tools::is_control_tool(tool) {
                 return crate::control::lens::run_internal(&self.app, "internal", tool, args).map(|o| o.text);
+            }
+            if said_only(tool) {
+                return super::super::everyday::host::run(&self.app, tool, args).map(|(text, _)| text);
             }
             // "Lens at work": show the step (as this thread's actor) before doing it; refuse after Stop.
             crate::presence::before_tool(&self.app, tool, args, &super::describe(tool, args))?;
@@ -639,6 +820,13 @@ pub mod lens {
                     }
                     let apps: Vec<(String, String)> =
                         crate::sys_telemetry::scan_start_menu_apps().into_iter().map(|a| (a.name, a.path)).collect();
+                    // The person's own words also open Lens's windows, their folders and websites.
+                    // For an AI it stays what its description says: apps in the Start menu.
+                    if crate::presence::tool::current_origin() == crate::presence::pause::Origin::Person {
+                        if let Some(done) = super::super::everyday::host::open_named(&self.app, &s("name"), &apps) {
+                            return done;
+                        }
+                    }
                     let (name, path) = best_match(&s("name"), &apps).ok_or_else(|| format!("No installed app called \"{}\".", s("name")))?;
                     crate::win_windows::launch_path(path)?;
                     Ok(format!("Opened {}.", name))
@@ -659,6 +847,10 @@ pub mod lens {
                             (w.map(|w| w.title.clone()).unwrap_or_default(), *h)
                         })
                     };
+                    // "Go to Spotify" opens it when it isn't open, for the person's own words.
+                    if target.is_none() && tool == "focus_app" && s("name") != "focused" && crate::presence::tool::current_origin() == crate::presence::pause::Origin::Person {
+                        return self.run("launch_app", args);
+                    }
                     let (title, hwnd) = target.ok_or_else(|| format!("\"{}\" isn't open.", s("name")))?;
                     let shown = crate::win_mcp::clean_text(&title, 80);
                     if tool == "focus_app" {
@@ -912,6 +1104,30 @@ mod tests {
     }
 
     #[test]
+    fn a_name_is_whole_words_of_an_apps() {
+        for (said, app) in [("chrome", "Google Chrome"), ("command and conquer", "Command & Conquer™ Remastered"), ("visual studio code", "Visual Studio Code"), ("notepad++", "Notepad++")] {
+            assert!(lens::names_app(said, app), "{said}");
+        }
+        for (said, app) in [
+            ("vs code", "Visual Studio Code"),
+            ("vscode", "Visual Studio Code"),
+            ("power point", "PowerPoint"),
+            ("ppt", "PowerPoint"),
+            ("Microsoft Word", "Word"),
+            ("ms paint", "Paint"),
+            ("cmd", "Command Prompt"),
+            ("gta", "Grand Theft Auto V"),
+            ("obs", "OBS Studio (64bit)"),
+        ] {
+            assert!(lens::names_app(said, app), "{said}");
+        }
+        for (said, app) in [("rome", "Google Chrome"), ("chrome google", "Google Chrome"), ("a", "A Way Out"), ("", "Notepad"), ("pen and paper", "Paper"), ("gc", "Google Chrome"), ("word", "WordPress"), ("gtx", "Grand Theft Auto V")] {
+            assert!(!lens::names_app(said, app), "{said}");
+        }
+        assert!(lens::known_name("downloads") && lens::known_name("youtube") && !lens::known_name("the sea of holes"));
+    }
+
+    #[test]
     fn best_match_prefers_exact_then_prefix() {
         let c: Vec<(String, u8)> = vec![
             ("Visual Studio Code".into(), 1),
@@ -924,6 +1140,8 @@ mod tests {
         assert!([1, 2].contains(&lens::best_match("visual", &c).unwrap().1));
         assert_eq!(lens::best_match("visual studio 2", &c).unwrap().1, 2);
         assert_eq!(lens::best_match("code", &c).unwrap().1, 5);
+        assert_eq!(lens::best_match("vs code", &c).unwrap().1, 1);
+        assert_eq!(lens::best_match("Microsoft Spotify", &c).unwrap().1, 3);
         assert!(lens::best_match("zzz", &c).is_none());
         assert!(lens::best_match("", &c).is_none());
     }

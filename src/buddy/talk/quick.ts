@@ -1,0 +1,93 @@
+// Lens Buddy: what it can answer with no AI at all. Two things: its own moves ("wave", "dance"), and
+// a few plain words when the built-in brain is the one chosen, which knows commands and sums and
+// can't hold a talk.
+import type { MoveId } from "../moves";
+
+const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
+  { said: /^(wave|say (hi|hello))( (to|at) me)?$/, move: "hello", line: "Hello." },
+  { said: /^(dance|do a dance)$/, move: "dance", line: "This is my favourite one." },
+  { said: /^(jump|do a jump)$/, move: "jump", line: "Up." },
+  { said: /^(take a bow|bow)$/, move: "bow", line: "Thank you." },
+  { said: /^cheer$/, move: "cheer", line: "Well done." },
+  { said: /^nod$/, move: "nod", line: "Yes." },
+  { said: /^shake your head$/, move: "shake", line: "No." },
+  { said: /^shrug$/, move: "shrug", line: "Who knows." },
+  { said: /^stretch$/, move: "stretch", line: "That feels better." },
+  { said: /^smile$/, move: "smile", line: "Like this." },
+  { said: /^wink$/, move: "winkRight", line: "Between us." },
+  { said: /^look around$/, move: "lookAround", line: "All clear." },
+];
+
+const bare = (say: string): string =>
+  say
+    .toLowerCase()
+    .replace(/[.!?]+$/, "")
+    .replace(/^(please|can you|could you|now)\s+/, "")
+    .replace(/\s+(for me|again|please)$/, "")
+    .trim();
+
+/** A move the person asked it for by name, and what it says as it does it. */
+export function moveAsked(say: string): { move: MoveId; line: string } | null {
+  const s = bare(say);
+  const hit = MOVES.find((m) => m.said.test(s));
+  return hit ? { move: hit.move, line: hit.line } : null;
+}
+
+const DESKTOP = "(?:(?:out |over |up )?(?:on|onto|to) (?:my|the) desktop)";
+const OUT = new RegExp(`^(?:come (?:on )?(?:out|over|here|back)(?: here| now)?|(?:come|go|get|stand|sit|live|stay|walk|hop|jump) ${DESKTOP}|come out ${DESKTOP})$`);
+const AWAY = /^(?:(?:go|move|step) away|go home|hide(?: yourself)?|put yourself away|leave(?: (?:my|the) desktop)?|(?:get|go) off (?:my|the) (?:desktop|screen))$/;
+const HOUR = /^(?:go away|hide(?: yourself)?|leave|rest) for (?:an|one|1) hour$/;
+
+/** Asked to stand on the desktop, or to go from it: for good, or for an hour. */
+export function deskAsked(say: string): "out" | "away" | "hour" | null {
+  const s = bare(say);
+  return OUT.test(s) ? "out" : HOUR.test(s) ? "hour" : AWAY.test(s) ? "away" : null;
+}
+
+/** What was said to it, without calling it: "hey Pip, open Notepad" is "open Notepad". */
+export function withoutName(say: string, name: string): string {
+  const called = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rest = say
+    // "Pip is my cat" is about a Pip. "Pip open Notepad", heard with no comma, is said to it.
+    .replace(new RegExp(`^(?:(?:hey|hi|ok|okay|yo|hello)[, ]+)?${called}(?:[,.!:]+\\s*|\\s+(?!(?:is|was|has|had|and|or|are|were|will|would|isn't|hasn't)\\b))`, "i"), "")
+    .replace(new RegExp(`,\\s*${called}([.!?]*)$`, "i"), "$1");
+  return rest.trim() || say;
+}
+
+/** What the built-in brain says to anything that isn't a command. */
+export function quickReply(say: string, name: string, acts: boolean, person = ""): string {
+  const s = bare(say);
+  if (/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(s)) return `${person ? `Hello, ${person}.` : `Hello. I'm ${name}.`} ${acts ? "Tell me what to do." : "It's good to see you."}`;
+  if (/^(thanks|thank you|cheers)\b/.test(s)) return "Any time.";
+  if (/your name|who are you|what are you/.test(s)) return `I'm ${name}, your Lens Buddy.`;
+  if (/what can you do|^help\b/.test(s))
+    return acts
+      ? "I open apps, press buttons, type, read a window to you and change how Lens looks. Ask me how to do something in Lens and I'll show you. Say \"remember that as\" and a name, and I'll do it all again when you say the name."
+      : "I can wave, dance and do sums. Turn on \"Do things on this PC\" in the Voice panel and I can use your apps too.";
+  return acts
+    ? "I didn't catch a command in that. Try \"open Notepad\" or \"click Save\". To talk about anything, pick another brain in the Voice panel."
+    : "The built-in brain only knows a few words. Pick another one in the Voice panel and we can talk about anything.";
+}
+
+/** A few words about the talk itself: put the last thing back, say it again, show it, do it, or that is all. */
+export function wordFor(say: string): "undo" | "again" | "show" | "do" | "clear" | "forget" | "stop" | null {
+  const s = say.toLowerCase().replace(/[.!?,]+/g, "").replace(/^(please|ok|okay|no|thanks)\s+/, "").replace(/\s+(please|thanks|thank you)$/, "").trim();
+  if (/^(undo|undo (that|it)|take (that|it) back|put (that|it) back)$/.test(s)) return "undo";
+  if (/^(again|say (that|it) again|repeat that|what did you say)$/.test(s)) return "again";
+  if (/^(show me( (that|it|where( it is| that is)?|how))?|where is (it|that)|point (to|at) (it|that))$/.test(s)) return "show";
+  if (/^(yes|yeah|yep|sure|go ahead|do (it|that)( for me)?|yes do (it|that)( for me)?)$/.test(s)) return "do";
+  if (/^forget (this|our) (talk|chat|conversation)$/.test(s)) return "clear";
+  if (/^forget (that|it)$/.test(s)) return "forget";
+  if (/^(stop|stop (it|talking|listening)|(be )?quiet|silence|hush|shush|shut up|enough|never ?mind|that'?s (all|it|enough)|that is all|nothing( else)?|bye|goodbye)$/.test(s)) return "stop";
+  return null;
+}
+
+/** "remember that as morning": the name to keep what was just done under. `last`: only the last thing. */
+export function keepAsked(say: string): { name: string; last: boolean } | null {
+  const m = /^(?:please )?(?:(?:remember|save|keep) (this|that|it|these|those|all of that|the last one)(?: as(?: a routine)?(?: called| named)?| called| named)|call (that|this|those|the last one)) (.+)$/i.exec(
+    say.trim().replace(/[.!?]+$/, ""),
+  );
+  const name = m?.[3].replace(/^["“']|["”']$/g, "").trim().slice(0, 40).trim();
+  if (!m || !name) return null;
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), last: /last one/i.test(m[1] ?? m[2]) };
+}

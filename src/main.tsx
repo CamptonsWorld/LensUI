@@ -148,6 +148,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   ...(typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__
     ? {
         buddy: lazy(() => import("./surfaces/BuddySurface").then((m) => ({ default: m.BuddySurface }))),
+        // The same Buddy, small, on the desktop: put out from the studio (src-tauri/src/buddy/desk.rs).
+        deskbuddy: lazy(() => import("./surfaces/DeskBuddySurface").then((m) => ({ default: m.DeskBuddySurface }))),
       }
     : {}),
 };
@@ -204,7 +206,7 @@ toastBus.setOrphanHandler((text) => {
 import("./smooth/probe").then((m) => m.installSmoothProbe(surfaceName)).catch(() => {});
 // "Lens at work" in-app twin (docs/PRESENCE.md): not on the overlay windows themselves.
 const PresenceTwin = lazy(() => import("./presence/PresenceTwin").then((m) => ({ default: m.PresenceTwin })));
-const withTwin = !["presence", "presencebar", "lyricsline", "gesturehud", "deskwidgets", "pet", "tour"].includes(surfaceName);
+const withTwin = !["presence", "presencebar", "lyricsline", "gesturehud", "deskwidgets", "pet", "deskbuddy", "tour"].includes(surfaceName);
 
 // Rendered after <Surface/>, so its effect runs after the surface's own effects have issued their
 // listen() calls. Windows built on first use wait for this before their opening command is replayed.

@@ -8,7 +8,7 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
 
-const { routeQuery, decideIntent } = await import("../ai/intent");
+const { routeQuery, decideIntent, leads, worthReading } = await import("../ai/intent");
 const { aiPaletteItems } = await import("../ai/paletteAi");
 
 const h = { openAsk: mock(() => {}), runIntent: mock(() => {}), runQuickAction: mock(() => {}) };
@@ -28,10 +28,34 @@ describe("routeQuery", () => {
     expect(routeQuery("how do I change my wallpaper").kind).toBe("question");
     expect(routeQuery("best pizza dough?").kind).toBe("question");
   });
+  test("a command put politely is still asked of Lens, and a question to an AI isn't", () => {
+    for (const q of ["can you mute spotify?", "Could you please turn on dark mode", "hey Lens, would you open Notepad", "please can you hide the dock"]) {
+      expect(routeQuery(q), q).toEqual({ kind: "question", prompt: q, nicely: true });
+      expect(worthReading(routeQuery(q), q), q).toBe(true);
+    }
+    for (const q of ["can I mute spotify?", "how do you mute spotify", "why can you do that", "will it rain today"]) {
+      expect(worthReading(routeQuery(q), q), q).toBe(false);
+    }
+  });
   test("short searches stay searches", () => {
     expect(routeQuery("chrome").kind).toBe("none");
     expect(routeQuery("visual studio").kind).toBe("none");
     expect(routeQuery("").kind).toBe("none");
+  });
+});
+
+describe("another app's window", () => {
+  const act = (app: string | null) => ({ action: "use_app", args: { say: "x", app }, confidence: 0.95, summary: 'Click "release"' });
+  test("its verbs are commands only where Lens has that", () => {
+    expect(routeQuery("click Save", true).kind).toBe("command");
+    expect(routeQuery("type hello in Notepad", true).kind).toBe("command");
+    expect(routeQuery("click Save", false).kind).toBe("none");
+  });
+  test("one that names no open app never pushes the results down", () => {
+    expect(leads(act(null))).toBe(false);
+    expect(leads(act("Notepad"))).toBe(true);
+    expect(leads({ action: "set_volume", args: {}, confidence: 1, summary: "" })).toBe(true);
+    expect(decideIntent(act("Notepad"))).toMatchObject({ confirm: false, subtitle: "In the app you had open · Enter to run" });
   });
 });
 
@@ -44,6 +68,20 @@ describe("decideIntent", () => {
     expect(decideIntent({ action: "set_volume", args: {}, confidence: 0.6, summary: "x" }).confirm).toBe(true);
     expect(decideIntent({ action: "close_window", args: {}, confidence: 0.99, summary: "x" }).confirm).toBe(true);
   });
+  test("where Lens's own card asks first, search doesn't ask as well", () => {
+    const d = decideIntent({ action: "close_app", args: { name: "chrome" }, confidence: 0.92, summary: "Close Chrome" });
+    expect(d).toMatchObject({ confirm: false, subtitle: "Lens asks you first · Enter to run" });
+    expect(decideIntent({ action: "power", args: { do: "restart" }, confidence: 0.95, summary: "Restart this PC" }).confirm).toBe(false);
+    // A guess still takes two Enters.
+    expect(decideIntent({ action: "close_app", args: {}, confidence: 0.6, summary: "x" }).confirm).toBe(true);
+  });
+  test("several things at once are as risky as the riskiest", () => {
+    const row = (steps: string[], confidence = 0.88) => decideIntent({ action: "several", args: { say: "x", steps }, confidence, summary: "x" });
+    expect(row(["set_mute", "change_setting", "open_app"])).toMatchObject({ confirm: false, subtitle: "3 steps · Enter to run" });
+    expect(row(["set_mute", "close_app"])).toMatchObject({ confirm: false, subtitle: "2 steps, and Lens asks before some of them · Enter to run" });
+    expect(row(["set_mute", "close_window"]).confirm).toBe(true);
+    expect(row(["set_mute", "set_volume"], 0.6).confirm).toBe(true);
+  });
   test("weak intents are hidden", () => {
     expect(decideIntent({ action: "x", args: {}, confidence: 0.2, summary: "x" }).show).toBe(false);
     expect(decideIntent(null).show).toBe(false);
@@ -51,8 +89,35 @@ describe("decideIntent", () => {
 });
 
 describe("aiPaletteItems", () => {
+  const read = (query: string, intent: Parameters<typeof decideIntent>[0], enabled = true) => aiPaletteItems({ query, enabled, hasLocalPlan: false, intent }, h).items;
+  const MUTE = { action: "app_volume", args: { name: "spotify", muted: true }, confidence: 0.88, summary: "Mute Spotify" };
+  test("a polite command leads, and Ask AI waits below it", () => {
+    expect(read("can you mute Spotify?", MUTE).map((i) => [i.badge, i.special])).toEqual([["Do it", "top"], ["Ask", "bottom"]]);
+    expect(read("can you mute Spotify?", MUTE, false).map((i) => i.badge)).toEqual(["Do it"]);
+    // Not sure it was one: it stays a question.
+    expect(read("can you mute Spotify?", { ...MUTE, confidence: 0.6 }).map((i) => [i.badge, i.special])).toEqual([["Ask", "top"]]);
+    expect(read("can you mute Spotify?", null).map((i) => [i.badge, i.special])).toEqual([["Ask", "top"]]);
+  });
+  test("something this PC hasn't got is no row, and a guess waits at the bottom", () => {
+    const open = { action: "open_app", args: { name: "pod bay doors", _not_here: true }, confidence: 0.6, summary: "Open Pod Bay Doors" };
+    expect(read("open the pod bay doors", open, false)).toEqual([]);
+    const half = read("open Notepad and write a poem", { action: "open_app", args: { name: "notepad" }, confidence: 0.6, summary: "Open Notepad" }, false);
+    expect(half.map((i) => i.special)).toEqual(["bottom"]);
+    expect(half[0].confirm).toBe("Press Enter again to open Notepad");
+  });
+  test("several commands in one sentence are one, however it starts", () => {
+    const row = { action: "several", args: { say: "bigger text and mute Spotify", steps: ["change_setting", "app_volume"] }, confidence: 0.88, summary: "Make text bigger, then mute Spotify" };
+    expect(read("bigger text and mute Spotify", row, false).map((i) => [i.title, i.special])).toEqual([["Make text bigger, then mute Spotify", "top"]]);
+    expect(read("text and mute Spotify", { ...row, confidence: 0.6 }, false)).toEqual([]);
+  });
   test("nothing when AI is off", () => {
     expect(aiPaletteItems({ query: "how do I fix this?", enabled: false, hasLocalPlan: false }, h).items).toHaveLength(0);
+    expect(aiPaletteItems({ query: "turn on night light", enabled: false, hasLocalPlan: false }, h).items).toHaveLength(0);
+  });
+  test("a command for another app uses no AI, so it is there with AI off, on its own", () => {
+    const intent = { action: "use_app", args: { say: "close the tab in Edge", app: "Edge" }, confidence: 1, summary: "Close the tab in Edge" };
+    const r = aiPaletteItems({ query: "close the tab in Edge", enabled: false, hasLocalPlan: false, intent }, h);
+    expect(r.items.map((i) => i.badge)).toEqual(["Do it"]);
   });
   test("intent becomes a 'Do it' row above 'Ask AI'", () => {
     const r = aiPaletteItems(

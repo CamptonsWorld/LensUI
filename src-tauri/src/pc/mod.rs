@@ -4,12 +4,14 @@
 //! * `model`: one look at a window as numbered controls, what changed, finding a control by name.
 //! * `risk`: what a step may do: run, wait for a card, or never.
 //! * `keys`: the key presses an AI may ask for.
+//! * `instant`: "click Save" as steps, with no model.
 //! * `win`: UI Automation, input and pictures on Windows.
 //!
 //! This file reads the arguments, works out what a call needs before anything happens
 //! ([`needs`]), and keeps the last looks so a card can say what a number stands for.
 //! Permissions, cards and Stop are Lens Control's (`control::lens`).
 
+pub mod instant;
 pub mod keys;
 pub mod model;
 pub mod risk;
@@ -50,6 +52,8 @@ pub const BATCH_MAX: Duration = Duration::from_secs(20);
 /// Looks kept for numbers and pictures, and for how long.
 const VIEWS_KEPT: usize = 12;
 const VIEW_TTL: Duration = Duration::from_secs(600);
+/// Characters of a window read aloud at a time.
+pub const READ_MAX: usize = 2_400;
 /// The wide side of a picture, at most.
 pub const PICTURE_MAX_W: u32 = 1280;
 
@@ -462,6 +466,45 @@ pub fn settle(tool: &str, mut args: Value) -> Value {
     args
 }
 
+/// Whether an app of this name has a window open, by its name only (never a title, which a page can
+/// set). An app Lens stays out of counts as open, so the person hears why.
+pub fn is_open(app: &str) -> bool {
+    !matches!(target(&PcCall::Do { target: Target::Window(Some(app.into())), steps: Vec::new(), look: false }), Err(e) if e.starts_with(NOT_OPEN) || cfg!(not(windows)))
+}
+
+/// Whether a window is of the app a person means by a name ("notepad", "File Explorer").
+pub fn is_named(win: &Win, name: &str) -> bool {
+    let q = name.trim().to_lowercase();
+    win.exe.trim_end_matches(".exe") == q.trim_end_matches(".exe") || app_name(&win.exe).to_lowercase() == q
+}
+
+/// What there is to see of an app that was just opened or switched to.
+#[derive(Debug, Clone, Copy)]
+pub struct Seen {
+    /// It was opened, so a window that wasn't there before should come.
+    pub opened: bool,
+    /// Another window is in front than before.
+    pub changed: bool,
+    /// The window in front is the app's, by its name.
+    pub named: bool,
+    /// The app has a window somewhere, by its name. A few are called something else by Windows.
+    pub open: bool,
+    pub ms: u64,
+}
+
+/// Whether the app is in front, so that what comes next can be done in it. Typing waits for this:
+/// nothing may land in the app that was there before.
+pub fn arrived(s: Seen) -> bool {
+    if s.named {
+        // Opened again while in front, some apps show no new window.
+        return !s.opened || s.changed || s.ms >= 1200;
+    }
+    !s.open && (s.changed || (!s.opened && s.ms >= 400))
+}
+
+/// How the engine says that no window fits an app's name.
+pub const NOT_OPEN: &str = "No open window for";
+
 /// The call in words without looking at the desktop (logs, before anything is known).
 pub fn describe(call: &PcCall) -> String {
     match call {
@@ -608,6 +651,17 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
 #[cfg(windows)]
 pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
     win::run(call, guard)
+}
+
+/// The app window in front, whichever it is: only to tell that another one came.
+#[cfg(windows)]
+pub fn front() -> Option<Win> {
+    win::front()
+}
+
+#[cfg(not(windows))]
+pub fn front() -> Option<Win> {
+    None
 }
 
 #[cfg(not(windows))]

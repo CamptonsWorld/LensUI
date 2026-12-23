@@ -1,6 +1,6 @@
 # Fast PC control: study plan
 
-Status: **wave 1 built, hidden behind `LENS_PC_CONTROL=1`, runs on GitHub's Windows machine, not yet tried on a person's PC** (PR 200, into `release/0.7.6`) · Asked for by Campton, 2026-12-22
+Status: **waves 1 and 2 built. Using other apps is hidden behind `LENS_PC_CONTROL=1`, runs on GitHub's Windows machine and is not yet tried on a person's PC** (PR 200 into `release/0.7.6`, wave 2 on `release/0.7.7`) · Asked for by Campton, 2026-12-22
 
 ## The ask
 
@@ -98,8 +98,28 @@ On that day, add the two tools to `docs/CLAUDE_CONTROL.md` and `docs/MCP.md`, th
 ## Waves
 
 1. **This branch**: the engine, both tools over MCP and in Lens Magic, `lens computer look`, `press`, `type`, `keys` and `steps` in the terminal, docs and tests.
-2. **Instant commands**: "click Save" typed or spoken in Lens runs with no model at all.
+2. **Instant commands**: a sentence typed or spoken in Lens runs with no model at all, also with Lens Magic off. Built for Lens search (the Dock, the launcher and the Top Bar), Lens Command, Lens Voice, routines and Lens Buddy. See [Instant commands](#instant-commands).
 3. **Live**: a streaming voice and screen model of the person's choice driving the same engine.
+
+## Instant commands
+
+Lens Core reads the sentence itself and runs only what it read, so a window or a model can't pass steps off as the person's. `ai_intent` says what a sentence means, `ai_run_intent` reads it again and runs it. It takes about a millisecond, so search reads at every key.
+
+| What | Code | Examples |
+|---|---|---|
+| In another app's window (behind `LENS_PC_CONTROL`) | `pc/instant.rs` | "click Save", "type hello in Notepad", "scroll down", "read this window to me" |
+| Lens's own settings, about 50 of them | `ai/said.rs` | "hide the Dock", "bigger text", "make the dock wooden", "turn off animations" |
+| Everyday things | `ai/everyday.rs` | "pause the music", "mute Spotify", "switch the sound to my headphones", "turn on Bluetooth", "wake me at 7 on Friday", "search YouTube for cat videos", "new desktop", "hide the taskbar", "restart the PC" |
+| Several in one sentence, up to six | `ai/several.rs` | "mute Spotify, hide the Dock and open Notepad" |
+
+- **Read strictly.** Whole sentences only. A question ("what is focus mode", "should I restart") is never a command, and neither is a name nothing on this PC has: that is a guess, which waits at the bottom of the search results and which Lens Magic asks its AI about first. Every part of a longer sentence has to be something Lens can do, or it stays one sentence.
+- **Names as people use them.** "VS Code", "Microsoft Word", "cmd", "ppt" and "GTA" find the app; so do the first letters of a name and the start of one.
+- **What asks.** The person's own low-risk steps run without a card. Sleep, restart, shut down, sign out, hiding the taskbar, closing an app and everything on the risk list still show one. By voice, a spoken yes is not enough for a step in another app.
+- **Only the person.** The tools in `everyday.rs`, `said.rs` and `several.rs` are not given to an AI or an MCP client, and refuse one that names them (`Origin::Person`).
+- **Undo.** A changed setting, a pinned app and the taskbar go back with Undo. Music, sound devices, Wi-Fi and the PC's power have none, so what Lens says afterwards names the sentence that turns it round where there is one.
+- **In order.** After "open Notepad" in a longer sentence, Lens waits until Notepad is in front before it types, so nothing lands in the wrong app.
+- **Each has a switch** in Settings › Hands-free › Voice › Commands. Off there, Lens Voice doesn't do it.
+- **Shipping.** `said.rs`, `everyday.rs` and `several.rs` are in every build, not behind the flag. Before 0.7.7 is released they need a run on a real PC: each row of the table in each place, a Bluetooth headset, two sound devices, an alarm that rings the next morning, and the three that end the session.
 
 ## Testing
 

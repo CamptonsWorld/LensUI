@@ -7,11 +7,19 @@
 // One thing happens at a time. Saying something new, or opening the microphone, stops whatever was
 // going on first, so the Buddy can always be talked over.
 import { logFail } from "../../failsafe/calls";
-import type { TalkPhase } from "../types";
+import type { BuddyStyle, TalkPhase } from "../types";
+import type { MoveId } from "../moves";
+import type { DeskSwitch } from "../useDesk";
+import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { brainFor, type BuddyBrain } from "./brains";
-import { INITIAL_TALK, reduceTalk, tidyReply, type TalkEvent, type TalkState } from "./machine";
+import { dressAsked, type Dressing } from "./dress";
+import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
+import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
+import { deskAsked, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
+import { calledFrom, memoryFor, rememberAsked } from "./remember";
+import { tellAsked } from "./tell";
 
 export interface TalkOptions {
   /** What the Buddy is called. */
@@ -20,6 +28,16 @@ export interface TalkOptions {
   /** Says answers aloud as well as showing them. */
   speak: boolean;
   voice: string;
+  /** After a spoken answer to something spoken, listens once more by itself. */
+  followUp?: boolean;
+  /** How it looks now, and how to change that, so it can be dressed by saying so. */
+  dress?: { now: BuddyStyle; change: (to: Dressing) => void };
+  /** What the person asked it to remember, and how to change that. */
+  memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
+  /** The switch that puts it on the desktop, where there is one. */
+  desk?: DeskSwitch | null;
+  /** May do things on this PC, where the place it runs in can (ports.act). */
+  acts?: boolean;
   /**
    * Called with words that were not answered, so they can go back in the box: what had been heard
    * when something other than the person closed the microphone or it failed part-way, and what was
@@ -32,6 +50,8 @@ export interface TalkOptions {
 export interface TalkBody {
   setTalk(phase: TalkPhase): void;
   word(): void;
+  /** Plays a move it was asked for by name. */
+  perform?(id: MoveId): void;
 }
 
 /** One plain line for an answer that never came. */
@@ -39,6 +59,44 @@ export function troubleLine(e: unknown): string {
   const said = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   const line = said.replace(/\s+/g, " ").trim();
   return line ? line.slice(0, 220) : "That didn't work. Try again in a moment.";
+}
+
+/** A routine holds this many steps (src-tauri/src/ai/magic.rs MAX_ROUTINE_STEPS). */
+const MAX_KEPT = 12;
+
+/** The Undo of something that changed here (its look, its name, what it remembers), not on the PC. */
+const HERE = "buddy";
+
+/** Somewhere to look that failed: logged, and the answer is found another way. */
+const unread = (e: unknown): null => {
+  logFail("Lens Buddy", "look for an answer")(e);
+  return null;
+};
+
+/** One thing said, and what is needed to answer it. */
+interface Question {
+  say: string;
+  word: ReturnType<typeof wordFor>;
+  /** The answer before this one. */
+  was: TalkState;
+  before: readonly TalkTurn[];
+  live: () => boolean;
+  onStep: (step: ActStep) => void;
+  onText: (soFar: string) => void;
+  signal: AbortSignal;
+}
+
+/** One answer, and what goes with it. */
+interface Answer {
+  text: string;
+  /** What stays in the talk in its place. */
+  noted?: string;
+  /** What the person said is private: it leaves the talk. */
+  hush?: boolean;
+  show?: ShowPlace | null;
+  offer?: Offer | null;
+  /** Puts back what it changed here, and says so. */
+  back?: () => string;
 }
 
 export class TalkRunner {
@@ -50,6 +108,14 @@ export class TalkRunner {
   private mic: { stop: () => void; drop: () => void } | null = null;
   /** Which opening of the microphone is the current one. An earlier one's late words are ignored. */
   private micTurn: object | null = null;
+  /** The plain commands done in this talk, as they were said, for "remember that as morning". */
+  private did: string[] = [];
+  /** The talk as it was when the microphone opened. */
+  private held: TalkState = INITIAL_TALK;
+  /** Puts back what the last answer changed here. */
+  private back: (() => string) | null = null;
+  /** The line remembered last in this talk. "Forget that" means it, or, with none, never mind. */
+  private latest = "";
   private readonly watchers = new Set<() => void>();
 
   /**
@@ -74,44 +140,70 @@ export class TalkRunner {
   };
 
   /** Says something to the Buddy, as typed. */
-  readonly send = (text: string): void => {
-    const say = text.replace(/\s+/g, " ").trim();
-    if (!say) return;
+  readonly send = (text: string): void => this.take(text, false);
+
+  private take(text: string, spoken: boolean): void {
+    const typed = text.replace(/\s+/g, " ").trim();
+    if (!typed) return;
+    const asked = withoutName(typed, this.options.name);
+    const was = this.last();
     this.halt();
+    let word = wordFor(asked);
+    if (word === "stop" || (word === "forget" && !this.latest)) {
+      this.stop();
+      return;
+    }
+    if (word === "clear") {
+      this.clear();
+      this.dispatch({ kind: "undone", line: "Forgotten." });
+      return;
+    }
+    // "Do it" is what it has just offered to do, read again like anything else that is said.
+    const offered = word === "do" ? was.offer : null;
+    if (offered) word = null;
+    const say = offered?.say ?? asked;
     const ask = ++this.tickets;
-    const before = this.state.turns;
-    this.dispatch({ kind: "say", text: say, ask });
+    const { turns: before } = this.state;
+    this.dispatch({ kind: "say", text: offered?.say ?? typed, ask });
     const stopper = new AbortController();
     this.running = stopper;
     const ports = this.ports;
     const { name, speak, voice } = this.options;
-    const brain = brainFor(this.options.brain, ports.brains);
     const live = () => this.running === stopper && !stopper.signal.aborted;
     const onWord = (index: number) => {
       if (!live()) return;
       this.dispatch({ kind: "word", index });
       this.body.word();
     };
-    let asked: Promise<string>;
-    try {
-      asked = ports.ask({ prompt: promptFor({ name, brain, turns: before, say }), say, name, brain }, (soFar) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) }), stopper.signal);
-    } catch (e) {
-      asked = Promise.reject(e);
-    }
-    asked
-      .then(async (whole) => {
+    let steps = 0;
+    // An Undo is kept even when the person has just pressed Stop: that step has run.
+    const onStep = (step: ActStep) => {
+      if (step.undo) this.dispatch({ kind: "undoable", ask: this.state.ask, id: step.undo });
+      if (!live()) return;
+      if (step.line) steps++;
+      this.dispatch({ kind: "step", ask, line: step.line, waits: step.waits });
+    };
+    const onText = (soFar: string) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) });
+    this.answer({ say, word, was, before, live, onStep, onText, signal: stopper.signal })
+      .then(async (a) => {
         if (!live()) return;
-        const reply = tidyReply(whole, name);
+        // A brain may do as it was asked and add nothing.
+        const reply = tidyReply(a.text, name, a.noted ? MAX_READ : MAX_SAY) || (steps ? "Done." : "");
         const aloud = speak && ports.speak !== null && reply !== "";
-        this.dispatch({ kind: "answered", ask, text: reply, aloud });
+        this.back = a.back ?? null;
+        if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
+        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer });
         if (!aloud || !ports.speak) return;
         try {
-          await ports.speak(reply, { voice, signal: stopper.signal, onWord });
+          await ports.speak(forVoice(reply), { voice, signal: stopper.signal, onWord });
         } catch (e) {
           // A voice that fails is logged. The answer is not lost: it stays on screen, in full.
           logFail("Lens Buddy", "say the answer")(e);
         } finally {
-          if (live()) this.dispatch({ kind: "spoken" });
+          if (live()) {
+            this.dispatch({ kind: "spoken" });
+            if (spoken && this.options.followUp) this.open(true);
+          }
         }
       })
       .catch((e: unknown) => {
@@ -119,20 +211,136 @@ export class TalkRunner {
         const unanswered = this.state.phase === "thinking" && this.state.ask === ask;
         this.dispatch({ kind: "failed", ask, line: troubleLine(e) });
         // The question got no answer: it goes back to the person, ready to be asked again.
-        if (unanswered) this.options.onKept?.(say);
+        if (unanswered) this.options.onKept?.(offered?.say ?? typed);
       })
       .finally(() => {
         if (this.running === stopper) this.running = null;
       });
-  };
+  }
+
+  /**
+   * Finds the answer: in the Buddy itself, then on this PC and in Lens's Guide, and only then from the
+   * brain. With none of those to look in, the brain is asked before this returns.
+   */
+  private async answer(q: Question): Promise<Answer> {
+    const { say, word, was } = q;
+    const ports = this.ports;
+    const { act, guide } = ports;
+    const { name, dress, memory, desk } = this.options;
+    const acts = this.options.acts === true && !!act;
+    const brain = brainFor(this.options.brain, ports.brains);
+
+    // One of its own moves.
+    const move = this.body.perform ? moveAsked(say) : null;
+    if (move) {
+      this.body.perform?.(move.move);
+      return { text: move.line };
+    }
+    const stand = desk ? deskAsked(say) : null;
+    if (desk && stand) return this.stand(desk, stand);
+    if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer };
+    if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
+    if (guide && was.show && (word === "show" || (word === "do" && brain === "lens"))) {
+      await guide.show(was.show);
+      return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };
+    }
+
+    const dressing = dress ? dressAsked(say, dress.now) : null;
+    if (dress && dressing) {
+      const { to, line } = dressing;
+      const old: Dressing = { ...(to.style ? { style: dress.now } : {}), ...(to.name ? { name } : {}) };
+      dress.change(to);
+      return { text: line, ...(to.style || to.name ? { back: () => (this.options.dress?.change(old), "Back to how I was.") } : {}) };
+    }
+
+    const keep = acts ? keepAsked(say) : null;
+    if (keep && act && this.did.length) {
+      const line = await act.keep(keep.name, keep.last ? this.did.slice(-1) : this.did);
+      this.did = [];
+      return { text: line };
+    }
+    if (keep && /^(?:please )?(?:remember|save)\b/i.test(say)) return { text: "There's nothing to keep yet. Tell me what to do first, then say that again." };
+
+    const told = memory ? rememberAsked(say, memory.now, this.latest) : null;
+    if (memory && told) {
+      const old = memory.now;
+      if (told.memory === old) return { text: told.line, hush: told.hush };
+      this.latest = told.memory.find((line) => !old.includes(line)) ?? "";
+      memory.change(told.memory);
+      return { text: told.line, hush: told.hush, noted: told.hush ? "Forgotten." : undefined, back: () => (this.options.memory?.change(old), "Put back.") };
+    }
+
+    const what = ports.tell ? tellAsked(say) : null;
+    if (what && ports.tell) {
+      const { line, noted, offer } = await ports.tell(what);
+      return { text: line, noted, offer: acts ? offer : null };
+    }
+
+    // "What's 12 times 8" is a question a command answers. "How do I hide the Dock" is never an order.
+    const how = guide ? asksHow(say) : null;
+    const plan: ActPlan | null = act && (!how || (how.kind === "what" && !how.show)) ? await act.read(say, acts).catch(unread) : null;
+    if (plan && (!plan.guess || brain === "lens")) {
+      if (!q.live()) throw new Error("Stopped.");
+      const line = await plan.run(q.onStep, q.signal);
+      if (plan.repeats) this.did = [...this.did, say].slice(-MAX_KEPT);
+      return { text: line, noted: plan.noted };
+    }
+    const got = guide && how ? await guide.look(how, acts).catch(unread) : null;
+    if (how && got?.found?.sure) return this.guided(how, got.found, acts);
+    if (brain === "lens" && act) return got?.found ? { text: got.found.text, show: got.found.show } : { text: quickReply(say, name, acts, calledFrom(memory?.now ?? [])) };
+
+    if (!q.live()) throw new Error("Stopped.");
+    const notes = got?.notes ?? null;
+    const prompt = promptFor({ name, brain, turns: q.before, say, acts, now: ports.now?.(), memory: memoryFor(memory?.now ?? []), guide: notes?.text });
+    const whole = await ports.ask(
+      { prompt, say, name, brain, ...(acts && ACTING_BRAINS.includes(brain) ? { acts, onStep: q.onStep } : {}) },
+      notes ? (soFar) => q.onText(withoutMarks(soFar)) : q.onText,
+      q.signal,
+    );
+    if (!notes) return { text: whole };
+    const { text, show } = cited(whole, notes);
+    if (show && how?.show && q.live()) await guide?.show(show);
+    return { text, show };
+  }
+
+  /** The Guide's own answer: shown at once when that was asked for, and offered where a command does it. */
+  private async guided(how: HowAsked, found: GuideFound, acts: boolean): Promise<Answer> {
+    const { act, guide } = this.ports;
+    // Asked how to do something that is a command as it stands: "how do I turn on dark mode".
+    const read = acts && act && how.kind === "how" ? await act.read(how.about, true).catch(unread) : null;
+    const plan = read?.guess ? null : read;
+    if (how.show && found.show) await guide?.show(found.show);
+    return {
+      text: plan && found.command ? `Say "${how.about}" and I'll do it.` : found.text,
+      show: found.show,
+      offer: plan ? { say: how.about, line: plan.summary } : null,
+    };
+  }
+
+  /** Puts back what an answer did: on the PC through Lens Core, or here, in the Buddy's own choices. */
+  private async putBack(ids: readonly string[]): Promise<string> {
+    if (!ids.includes(HERE)) return this.ports.act ? this.ports.act.undo(ids) : "There's nothing to put back.";
+    const back = this.back;
+    this.back = null;
+    return back?.() ?? "There's nothing to put back.";
+  }
+
+  /** The last answer, and what can still be done with it. Opening the microphone clears the bubble, not this. */
+  private last(): TalkState {
+    return this.state.phase === "listening" ? this.held : this.state;
+  }
 
   /** Opens the microphone. Call it straight from a click or a key press. */
-  readonly listen = (): void => {
+  readonly listen = (): void => this.open(false);
+
+  private open(follow: boolean): void {
     const open = this.ports.listen;
     if (!open) return;
     this.halt();
     this.tickets++;
-    this.dispatch({ kind: "listen" });
+    // A half answer that was talked over is nothing to come back to.
+    this.held = this.state.phase === "thinking" ? INITIAL_TALK : this.last();
+    this.dispatch({ kind: "listen", follow });
     const turn = {};
     this.micTurn = turn;
     const mine = () => this.micTurn === turn;
@@ -147,7 +355,7 @@ export class TalkRunner {
       final: (text) => {
         if (!mine()) return;
         closed();
-        if (text.trim()) this.send(text);
+        if (text.trim()) this.take(text, true);
         else this.dispatch({ kind: "unheard" });
       },
       kept: (text) => {
@@ -162,10 +370,10 @@ export class TalkRunner {
         this.dispatch({ kind: "unheard", trouble: line });
         if (heard?.trim()) this.options.onKept?.(heard.trim());
       },
-    });
+    }, { follow });
     // A microphone that could not open says so at once, and is not kept.
     if (mine()) this.mic = opened;
-  };
+  }
 
   /** Closes the microphone and sends what was heard. */
   readonly listenDone = (): void => {
@@ -185,7 +393,7 @@ export class TalkRunner {
     const live = () => this.running === stopper && !stopper.signal.aborted;
     let said: Promise<void>;
     try {
-      said = speak(reply, {
+      said = speak(forVoice(reply), {
         voice: this.options.voice,
         signal: stopper.signal,
         onWord: (index) => {
@@ -213,9 +421,49 @@ export class TalkRunner {
     this.dispatch({ kind: "stop" });
   };
 
+  /** Onto the desktop, or off it. The way back is always there: said again, by Undo, or in Settings. */
+  private stand(desk: DeskSwitch, where: NonNullable<ReturnType<typeof deskAsked>>): Answer {
+    const back = (on: boolean, line: string) => () => (this.options.desk?.set(on), line);
+    if (where === "out" && desk.on) return { text: "I'm on your desktop already." };
+    if (where !== "out" && !desk.on) return { text: "I'm not on your desktop. Say \"come out\" and I will be." };
+    if (where === "hour") {
+      desk.rest();
+      return { text: "See you in an hour.", back: back(true, "Back already.") };
+    }
+    desk.set(where === "out");
+    return where === "out"
+      ? { text: "I'm on your desktop now. Click me there to talk.", back: back(false, "I'm off your desktop.") }
+      : { text: "I'm off your desktop. Say \"come out\" to have me back.", back: back(true, "Here I am.") };
+  }
+
+  /** Puts back what the last answer did. */
+  readonly undo = (): void => {
+    const { undo: ids, phase } = this.state;
+    if (!ids.length || phase !== "idle") return;
+    this.putBack(ids).then(
+      (line) => this.dispatch({ kind: "undone", line }),
+      (e: unknown) => this.dispatch({ kind: "undone", line: troubleLine(e) }),
+    );
+  };
+
+  /** Opens the place the last answer is about, and marks it. */
+  readonly show = (): void => {
+    const { show } = this.state;
+    if (show) this.ports.guide?.show(show).catch(logFail("Lens Buddy", "show where it is"));
+  };
+
+  /** Does what the last answer offered. */
+  readonly doIt = (): void => {
+    const { offer } = this.state;
+    if (offer) this.take(offer.say, false);
+  };
+
   /** Forgets the talk. */
   readonly clear = (): void => {
     this.halt();
+    this.did = [];
+    this.back = null;
+    this.latest = "";
     this.tickets++;
     this.dispatch({ kind: "clear" });
   };

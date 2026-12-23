@@ -5,8 +5,9 @@
 // their own signed-in Claude Code, with every tool off (docs/plans/claude-plan-chat.md). So Lens has
 // one way to pick an AI, one set of keys and one way onto a Claude plan.
 //
-// The Buddy only talks. It asks with tools off, so no brain can click, type, open or change anything
-// through it: Lens Magic keeps its three doors, and the Buddy is not a fourth (DESIGN.md §3.8).
+// A brain is asked with Lens's tools off unless the person lets the Buddy do things on this PC
+// (act.ts), and Claude on a Claude plan always answers with them off. What it does then goes through
+// Lens Magic: the same rules, the same approval card, the same Stop.
 import type { AgentAi } from "../../chat/model";
 
 export type BuddyBrain = AgentAi | "claude-plan";

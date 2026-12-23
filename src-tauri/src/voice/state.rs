@@ -68,6 +68,13 @@ pub enum Input {
     /// A safe, complete command was recognised from the partial transcript and speech has
     /// ended: act on it now instead of waiting for the final recognition pass.
     EarlyFire(String),
+    /// A window asked for one sentence as words (`dictate.rs`): the microphone opens for it,
+    /// whichever way the voice key is set to work.
+    Dictate,
+    /// That sentence is over: write down what was heard.
+    DictateDone,
+    /// The words went to the window that asked. Nothing runs here.
+    Dictated,
     Tick,
 }
 
@@ -421,6 +428,32 @@ impl Machine {
                     self.go(self.rest_phase(), now);
                 }
             }
+            Input::Dictate => {
+                if self.muted || self.confirm_pending {
+                    return fx;
+                }
+                match self.phase {
+                    Phase::Thinking => fx.push(AbortWork),
+                    Phase::Listening => fx.push(StopAndDiscard),
+                    _ => {}
+                }
+                self.ptt_down_at = None;
+                self.by_ptt = true;
+                fx.push(StartCapture);
+                self.go(Phase::Listening, now);
+            }
+            Input::DictateDone => {
+                if self.phase == Phase::Listening && self.by_ptt {
+                    self.ptt_down_at = None;
+                    fx.push(StopAndRecognise);
+                    self.go(Phase::Thinking, now);
+                }
+            }
+            Input::Dictated => {
+                if self.phase == Phase::Thinking {
+                    self.go(self.rest_phase(), now);
+                }
+            }
             Input::Typed => {
                 match self.phase {
                     Phase::Listening => fx.push(StopAndDiscard),
@@ -470,6 +503,31 @@ mod tests {
         let mut m = Machine::new(a, s);
         m.step(Input::Enable, 0);
         m
+    }
+
+    #[test]
+    fn a_sentence_for_a_window_opens_and_closes_in_either_key_style() {
+        for style in [PttStyle::Hold, PttStyle::Toggle] {
+            let mut m = on(Activation::PushToTalk, style);
+            assert_eq!(m.step(Input::Dictate, 1000), vec![StartCapture]);
+            assert_eq!(m.phase, Phase::Listening);
+            assert_eq!(m.step(Input::PttUp, 1010), vec![], "a stray key-up doesn't end it");
+            assert_eq!(m.step(Input::DictateDone, 1020), vec![StopAndRecognise]);
+            assert_eq!(m.step(Input::Dictated, 1500), vec![], "nothing is interpreted or run");
+            assert_eq!(m.phase, Phase::Idle);
+        }
+    }
+
+    #[test]
+    fn a_sentence_for_a_window_never_opens_a_muted_microphone_or_answers_a_question() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Mute, 0);
+        assert_eq!(m.step(Input::Dictate, 1000), vec![]);
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Typed, 0);
+        m.step(Input::NeedsConfirm, 1);
+        assert_eq!(m.step(Input::Dictate, 1000), vec![]);
+        assert_eq!(m.phase, Phase::Confirming);
     }
 
     #[test]

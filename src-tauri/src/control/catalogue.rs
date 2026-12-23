@@ -283,6 +283,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("live.brightness", "Brightness", "Built-in display brightness, 10–100 %.", r#"{"minimum":10,"maximum":100}"#),
     ("live.muted", "Mute", "Mutes or unmutes the sound.", "{}"),
     ("live.nightLight", "Night light", "Warm night light on or off.", "{}"),
+    ("live.nightLightWarmth", "Night light strength", "How warm the night light is, 10–100 %.", r#"{"minimum":10,"maximum":100}"#),
     ("live.dnd", "Do Not Disturb", "Pauses notification pop-ups.", "{}"),
     ("clipboard.enabled", "Clipboard history", "Keeps an encrypted clipboard history on this PC.", "{}"),
     ("clipboard.maxItems", "Clipboard size", "How many clips to keep.", r#"{"minimum":10,"maximum":10000}"#),

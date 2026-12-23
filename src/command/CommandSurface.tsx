@@ -11,7 +11,7 @@ import {
 import { useLensState } from "../hooks/useLensState";
 import type { RunningWindow } from "../types/lens";
 import {
-  aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
+  aiAsk, aiCancel, aiConfirmTool, aiCommand, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
 } from "./ai";
 import {
   MODE_LABEL, MODES, cycleMode, destinationOf, mentionAtCaret, mentionSuggestions, parseMentions, parseSlash,
@@ -31,7 +31,8 @@ import {
   DEFAULT_CLIP_SETTINGS, sourceAppName, type ClipKind, type ClipView,
 } from "../clip/contract";
 import { DEFAULT_SHELF, approxTokens, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
-import { answersInText, runDo } from "./doMode";
+import { useReading } from "../ai/paletteAi";
+import { answersInText, isGuess, runDo } from "./doMode";
 import { magicGet, magicRunRoutine, matchRoutine, runnable } from "../lensmagic/magicApi";
 import { quiet } from "../failsafe/calls";
 import { isNewOpen, pendingOpen } from "./openSeq";
@@ -133,7 +134,6 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   const [picked, setPicked] = useState<Set<string>>(new Set(initial?.picked ?? []));
   const [active, setActive] = useState(0);
   const [clipKind, setClipKind] = useState<ClipKind | "all">("all");
-  const [intent, setIntent] = useState<Intent | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [pages, setPages] = useState<Record<string, BridgeRequest>>({});
   const [layout, setLayout] = useState<"mini" | "full">(initial?.layout ?? "full");
@@ -413,15 +413,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   );
   const dest = destinationOf(provider.kind);
 
-  // Do mode: show what the offline parser understood, instantly.
-  useEffect(() => {
-    if (mode !== "do" || !text.trim()) {
-      setIntent(null);
-      return;
-    }
-    const t = window.setTimeout(() => aiIntent(text).then(setIntent).catch(() => setIntent(null)), 120);
-    return () => window.clearTimeout(t);
-  }, [mode, text]);
+  // Do mode: show what the offline parser understood, instantly. A guess is the AI's to work out, where there is one.
+  const read = useReading(mode === "do" && text.trim() ? text : null);
+  const intent = read && (aiOff || !isGuess(read)) ? read : null;
 
   const shelfFiltered = useMemo(() => {
     const q = text.trim().toLowerCase();
@@ -809,7 +803,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     const out = await runDo(
       typed,
       {
-        intent: aiIntent,
+        intent: aiCommand,
         runIntent: aiRunIntent,
         ask: async (t) => {
           const built = buildRequest({ text: t, slash: null, chips: [], overrides: settings.providers, providers: ai?.providers ?? [], active: ai?.active ?? "local", allowTools: true });
@@ -825,7 +819,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     }
     if (out.kind === "intent") {
       // "Teach me": the card also says where this setting lives, with a link.
-      dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent.summary, detail: "Offline · no AI needed", ok: true, ts: Date.now(), where: whereItLives(out.intent.action) ?? undefined } });
+      dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent.summary, detail: "Offline · no AI needed", ok: true, ts: Date.now(), where: whereItLives(out.intent.action, out.intent.args) ?? undefined } });
       if (!answersInText(out.intent)) return;
     } else {
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: typed.slice(0, 60), detail: "Asked the AI", ok: true, ts: Date.now() } });

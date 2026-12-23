@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { InstalledApp, LensConfig, RunningWindow } from "../types/lens";
 import { allPacks, applyThemePack } from "../themes/packs";
 import { executeNaturalLanguagePlan, parseNaturalLanguageActions } from "../utils/nlActionRouter";
+import { aiPaletteItems, useTypedIntent } from "../ai/paletteAi";
+import { runFromSearch } from "../ai/runFromSearch";
 import { rankItems, specialItems, type RankedItem, type SearchItem } from "./engine";
 import { SETTINGS_PAGES } from "./settingsIndex";
 import { browseCategory, inCategory, parseChip, tabCompletion, type Category } from "./quick";
@@ -309,6 +311,21 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windows, config, updateConfig, appsCache, homeCache, scriptsCache]);
 
+  // "mute Spotify", "hide the Dock": Lens's instant commands, in the Dock's search and the Launcher too.
+  // The Top Bar's search adds its own row, with "Ask AI" below it. Where Lens may not act for the
+  // person (Settings › Lens Magic), the short local list is still there: volume, brightness and the like.
+  const acts = config?.ai?.allow_tools !== false;
+  const plan = useMemo(() => (acts ? [] : parseNaturalLanguageActions(q)), [q, acts]);
+  const intent = useTypedIntent(q, surface === "palette" || !!category || !acts);
+  const command = useMemo(
+    () =>
+      aiPaletteItems(
+        { query: q, enabled: false, hasLocalPlan: plan.length > 0, intent },
+        { openAsk: () => {}, runIntent: (i) => void runFromSearch(i, surface) },
+      ).items,
+    [q, plan, intent, surface],
+  );
+
   const { results, calc } = useMemo(() => {
     // A chip with nothing after it lists everything in that category (search-0.6.md C2).
     if (!q && category) return { results: browseCategory(baseItems, category).map((i) => ({ ...i, score: 0 })), calc: null };
@@ -317,9 +334,9 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
     if (special.exclusive) {
       return { results: rankItems(q, special.items), calc: null };
     }
-    const items: SearchItem[] = [...special.items];
+    const items: SearchItem[] = [...command, ...special.items];
 
-    const nl = parseNaturalLanguageActions(q);
+    const nl = plan;
     if (nl.length > 0 && config && updateConfig && !special.calc) {
       items.unshift({
         key: "nl-plan",
@@ -352,7 +369,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
     }
     const ranked = rankItems(q, items.filter((i) => coreAppMatches(q, i) && inCategory(i, category)), { limit: limit ?? 40 });
     return { results: ranked, calc: category ? null : special.calc };
-  }, [q, category, baseItems, fileHits, handlers, config, updateConfig, surface, limit]);
+  }, [q, category, baseItems, fileHits, handlers, config, updateConfig, surface, limit, plan, command]);
 
   const completion = useMemo(() => tabCompletion(query, results), [query, results]);
 

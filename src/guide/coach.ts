@@ -3,6 +3,8 @@
 // label text, so settings work even before the anchors snippet is applied.
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
+import { logFail } from "../failsafe/calls";
+import { screenPoint } from "../ui/screenPoint";
 import type { GuideTarget } from "./types";
 
 export const GUIDE_EVENTS = {
@@ -10,9 +12,23 @@ export const GUIDE_EVENTS = {
   highlight: "lens://guide/highlight",
   /** Payload: string event name (e.g. "palette-opened"), used by lesson checks. */
   event: "lens://guide/event",
-  /** Payload: { query?: string; lesson?: string } — opens the Guide panel. */
+  /** Payload: GuideAsk. Opens the Guide panel. */
   open: "lens://guide/open",
+  /** Payload: PlaceShown. The window with the ring says where on the screen it is. */
+  shown: "lens://guide/shown",
 } as const;
+
+/** What the Guide is opened on. Empty: its first page. */
+export interface GuideAsk {
+  query?: string;
+  lesson?: string;
+}
+
+/** The middle of what the ring is around, in physical px on the desktop. */
+export interface PlaceShown {
+  x: number;
+  y: number;
+}
 
 export interface HighlightRequest {
   target: GuideTarget;
@@ -32,15 +48,31 @@ const SURFACE_WINDOW: Record<string, string | undefined> = {
   dashboard: "dashboard",
 };
 
+const OPEN_EVERY_MS = 100;
+const OPEN_LIMIT_MS = 6000;
+
+/**
+ * Opens a window and waits until it is up. One that is opened for the first time is built first, and
+ * until it is up its page hears nothing: "Show me" opened Settings and drew no ring.
+ */
+async function openWindow(label: string): Promise<void> {
+  try {
+    await invoke("open_surface", { label });
+    for (let t = 0; t < OPEN_LIMIT_MS; t += OPEN_EVERY_MS) {
+      if ((await invoke<boolean>("is_surface_visible_cmd", { label })) !== false) return;
+      await new Promise((r) => setTimeout(r, OPEN_EVERY_MS));
+    }
+  } catch {
+    /* it may not exist in this build, or this is the harness: carry on without it */
+  }
+}
+
 export async function showMe(target: GuideTarget, note?: string, title?: string): Promise<void> {
   const win = SURFACE_WINDOW[target.surface];
-  try {
-    if (win) await invoke("open_surface", { label: win });
-  } catch {
-    /* surface may already be open or not exist in this build: highlight anyway */
-  }
+  if (win) await openWindow(win);
   if (target.surface === "settings" && target.tab) {
-    await emit("lens://settings-tab", target.tab).catch(() => {});
+    // With its section, the page opens the fold (and Simple's More options) the control is in.
+    await emit("lens://settings-tab", target.section ? `${target.tab}#${target.section}` : target.tab).catch(() => {});
   }
   const req: HighlightRequest = { target, note, title, ts: Date.now() };
   await emit(GUIDE_EVENTS.highlight, req).catch(() => {});
@@ -56,6 +88,7 @@ export function guideEvent(name: string): void {
 
 const LABEL_SELECTORS = [
   ".cc-label",
+  ".sh-row-label",
   ".cc-section-title",
   ".tux-field-label",
   ".tux-slider-label",
@@ -67,7 +100,8 @@ const LABEL_SELECTORS = [
   ".cc-nav-btn",
 ].join(",");
 
-const CONTAINER = ".cc-row, .cc-card, .tux-section, .tux-block, section, .cc-nav-btn";
+/** What the ring goes around: the control's own row where there is one, else its card or section. */
+const CONTAINER = ".cc-row, .sh-row, .tux-row, .tux-field, .tux-slider, .cc-card, .tux-section, .tux-block, section, .cc-nav-btn";
 
 const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -86,7 +120,8 @@ export function openSection(root: ParentNode, sectionId: string | undefined): bo
 export function findTarget(root: ParentNode, target: GuideTarget): HTMLElement | null {
   if (target.anchor) {
     const a = root.querySelector<HTMLElement>(`[data-guide-id="${CSS.escape(target.anchor)}"]`);
-    if (a) return a;
+    // A window root as wide as the screen (the Dock's) marks the part people see.
+    if (a) return a.querySelector<HTMLElement>("[data-guide-frame]") ?? a;
   }
   if (target.surface !== "settings") return null;
   if (target.label) {
@@ -108,13 +143,17 @@ export function findTarget(root: ParentNode, target: GuideTarget): HTMLElement |
   return null;
 }
 
+/** Says where on the screen the ring is, for anything that points at it (Desk Buddy). */
+export async function sayShown(el: HTMLElement): Promise<void> {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const at: PlaceShown = await screenPoint(r.left + r.width / 2, r.top + r.height / 2);
+  await emit(GUIDE_EVENTS.shown, at).catch(logFail("guide", "say where the ring is"));
+}
+
 /** Open the Guide (in the Settings window's drawer), optionally with a question or a lesson. */
-export async function openGuide(payload: { query?: string; lesson?: string } = {}): Promise<void> {
-  try {
-    await invoke("open_surface", { label: "settings" });
-  } catch {
-    /* already open, or running in the harness */
-  }
+export async function openGuide(payload: GuideAsk = {}): Promise<void> {
+  await openWindow("settings");
   await emit(GUIDE_EVENTS.open, payload).catch(() => {});
   window.dispatchEvent(new CustomEvent(GUIDE_EVENTS.open, { detail: payload }));
 }

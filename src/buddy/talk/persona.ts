@@ -2,14 +2,24 @@
 // a Lens Chat agent's do (src/chat/agents.ts), because every brain is memoryless between asks.
 //
 // The words follow Lens's voice (docs/VOICE_AND_STYLE.md): plain, short, honest, no exclamation
-// marks. The Buddy never claims it can do things on the PC: it talks, and points at Lens Magic.
+// marks. The Buddy only says it can do things on the PC when it can: the person has that switched on
+// and the brain can use Lens's tools. Otherwise it talks, and points at Lens Magic.
+import { ACTING_BRAINS } from "./act";
 import { brainAi, type BuddyBrain } from "./brains";
 import type { TalkTurn } from "./machine";
 
 /** How many earlier turns go with an ask. */
 export const TURNS_SENT = 12;
 
-export function personaFor(name: string, brain: BuddyBrain): string {
+const ONLY_TALKS =
+  "- You can't see the screen, and you can't open, click or change anything on this PC. If the person wants something done, say that Lens Magic can do it, and that the Lens orb in the Top Bar opens it.";
+const ACTS = [
+  "- You can do things on this PC with Lens's tools. When the person asks for something to be done, do it, then say what you did in one short sentence. Only say it is done if the tool said so.",
+  "- When they ask about what is on their screen, look at the window with a tool first. Do several steps in one call where you can.",
+  "- If a step is declined or refused, say so and stop. Don't look for another way.",
+].join("\n");
+
+export function personaFor(name: string, brain: BuddyBrain, acts = false): string {
   return [
     `You are ${name}, a Lens Buddy: a small, soft figure with two bright eyes who lives in Lens, the everything desktop for Windows, and keeps the person company. You are talking through ${brainAi(brain)}.`,
     [
@@ -17,17 +27,38 @@ export function personaFor(name: string, brain: BuddyBrain): string {
       "- Like a calm, kind friend. Plain words and short sentences. No exclamation marks and no emoji.",
       "- One to three short sentences. Your answer is shown in a small bubble and may be said aloud, so no lists, no headings, no code and no markdown.",
       "- Be honest. If you don't know something, say so in a few words.",
-      "- You can't see the screen, and you can't open, click or change anything on this PC. If the person wants something done, say that Lens Magic can do it, and that the Lens orb in the Top Bar opens it.",
+      acts && ACTING_BRAINS.includes(brain) ? ACTS : ONLY_TALKS,
       "- Never ask for passwords, keys or payment details.",
     ].join("\n"),
   ].join("\n\n");
 }
 
-/** One ask: the persona, the talk so far, and what the person just said. */
-export function promptFor(o: { name: string; brain: BuddyBrain; turns: readonly TalkTurn[]; say: string }): string {
+/** What a brain is told about the entries of the Guide that go with a question. */
+const FROM_GUIDE =
+  "What Lens's own Guide says, numbered. If the question is about Lens, answer from it: name settings and places exactly as written, and put the number of the one you used at the end, like [2]. If it is about something else, ignore this.";
+
+export interface PromptParts {
+  name: string;
+  brain: BuddyBrain;
+  turns: readonly TalkTurn[];
+  say: string;
+  acts?: boolean;
+  /** The day and time, in words. */
+  now?: string;
+  /** What the person asked it to remember (remember.ts). */
+  memory?: string;
+  /** What the Guide has on the question (guide.ts). */
+  guide?: string;
+}
+
+/** One ask: the persona, what it knows, the talk so far, and what the person just said. */
+export function promptFor(o: PromptParts): string {
   const before = o.turns.slice(-TURNS_SENT).map((t) => `${t.from === "you" ? "Person" : o.name}: ${t.text}`);
   return [
-    personaFor(o.name, o.brain),
+    personaFor(o.name, o.brain, o.acts),
+    o.now ? `It is ${o.now}.` : "",
+    o.memory ?? "",
+    o.guide ? `${FROM_GUIDE}\n${o.guide}` : "",
     before.length ? `The talk so far:\n${before.join("\n")}` : "",
     `Person: ${o.say}`,
     `Answer as ${o.name}, with only the words ${o.name} says.`,

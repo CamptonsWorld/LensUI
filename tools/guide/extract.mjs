@@ -197,6 +197,24 @@ export function extractMounts(root, file = CC, inherited = null) {
   return mounts;
 }
 
+/** The `<Section id title>` that is open at `pos` in a file, or null outside one. */
+export function sectionAt(src, pos) {
+  const from = src.lastIndexOf("<Section", pos);
+  if (from < 0 || src.slice(from, pos).includes("</Section>")) return null;
+  const head = src.slice(from, Math.min(pos, from + 300));
+  const id = head.match(/\bid="([a-z0-9-]+)"/);
+  const title = head.match(/\btitle="([^"]+)"/);
+  return id && title ? { id: id[1], title: clean(title[1]) } : null;
+}
+
+/** The Appearance › Customise row a label belongs to: ThemeTab draws each row's body in a `case "<row id>":`. */
+function customiseAt(root, file, src, pos) {
+  if (!file.endsWith("/ThemeTab.tsx") || pos < src.indexOf("const rowBody")) return null;
+  const before = [...src.slice(0, pos).matchAll(/case "([a-zA-Z]+)":/g)].pop();
+  const row = before && extractCustomise(root).find((r) => r.id === `setting.theme.customise.${before[1]}`);
+  return row ? { id: before[1], title: row.title, path: ["Customise", row.title] } : null;
+}
+
 /** Labels (with descriptions) inside one component file. */
 export function extractLabels(root, file, component = null) {
   const src = read(root, file);
@@ -213,16 +231,16 @@ export function extractLabels(root, file, component = null) {
     // Inline emphasis (<b>Lens</b>) is part of the sentence, not its end.
     const d = after.match(/className="(?:cc-desc|tux-field-desc|cs-desc|ai-card-desc|cc-hint)"[^>]*>((?:[^<]|<\/?(?:b|i|em|strong|code)>){1,400})</);
     const desc = d ? d[1].replace(/<\/?(?:b|i|em|strong|code)>/g, "") : "";
-    out.push({ label, desc: desc ? textOf(desc) ?? "" : "", at: m.index });
+    out.push({ label, desc: desc ? textOf(desc) ?? "" : "", at: m.index, pos: m.index });
   }
   // Local row helpers: <Toggle label="…" desc="…" /> and friends.
-  const props = /<(?:Toggle|ToggleRow|Row|SettingRow|Field)\b([^>]*?)\/?>/gs;
+  const props = /<(?:Toggle|ToggleRow|Row|SettingRow|Field|Chips|Seg|ValueSlider|RangeRow|Slider)\b([^>]*?)\/?>/gs;
   while ((m = props.exec(src))) {
     const l = m[1].match(/\blabel="([^"]+)"/);
     if (!l) continue;
     const d = m[1].match(/\bdesc="([^"]+)"/);
     const label = clean(l[1]);
-    if (label.length >= 3 && label.length <= 70) out.push({ label, desc: d ? clean(d[1]) : "" });
+    if (label.length >= 3 && label.length <= 70) out.push({ label, desc: d ? clean(d[1]) : "", pos: m.index });
   }
   for (const h of src.matchAll(/className="tux-h2"[^>]*>([^<{]+)</g)) out.push({ label: clean(h[1]), desc: "", heading: true });
   const sec = /<Section\b[\s\S]{0,200}?\btitle="([^"]+)"/g;
@@ -251,6 +269,7 @@ export function extractSettings(root) {
     if (!file) return;
     const labels = extractLabels(root, file, mount.component);
     const isTab = /Tab$/.test(mount.component);
+    const src = isTab ? read(root, file) : "";
     const cardTitle = isTab ? null : labels.find((l) => !l.section && !l.heading)?.label ?? humanize(mount.component);
     const cardKey = `${tab}:${mount.component}`;
     if (!isTab && !seenCards.has(cardKey)) {
@@ -274,13 +293,15 @@ export function extractSettings(root) {
     for (const l of labels) {
       if (l.section) continue;
       if (!isTab && l.label === cardTitle) continue;
+      // A tab's own rows sit in its folding sections: the path names the section, and Show me opens it.
+      const inside = isTab && l.pos !== undefined ? sectionAt(src, l.pos) ?? customiseAt(root, file, src, l.pos) : null;
       entries.push({
         id: `setting.${tab}.${slug(mount.component)}.${slug(l.label)}`,
         kind: "setting",
         title: l.label,
         text: l.desc,
-        path: dedupe(["Settings", tabLabel[tab], mount.section, cardTitle, l.label].filter(Boolean)),
-        target: { surface: "settings", tab, card: mount.component, label: l.label, section: mount.sectionId ?? undefined },
+        path: dedupe(["Settings", tabLabel[tab], mount.section, cardTitle, ...(inside?.path ?? [inside?.title]), l.label].filter(Boolean)),
+        target: { surface: "settings", tab, card: mount.component, label: l.label, section: inside?.id ?? mount.sectionId ?? undefined },
         source: file,
       });
     }
@@ -376,6 +397,9 @@ function uniqueIds(entries) {
 // Catalogues: theme packs, dock styles, Playground scenes, script commands, hotkeys.
 // ---------------------------------------------------------------------------------------------
 
+/** A page's name as Settings shows it. */
+const pageName = (root, id) => extractTabs(root).find((t) => t.id === id)?.label ?? id;
+
 export function extractPacks(root) {
   const src = read(root, "src/themes/packs.ts");
   const out = [];
@@ -385,7 +409,7 @@ export function extractPacks(root) {
       kind: "pack",
       title: m[2],
       text: `${m[4]} Theme pack (${m[3]}).`,
-      path: ["Settings", "Theme & Look", "Choose a theme", m[2]],
+      path: ["Settings", pageName(root, "theme"), "Choose a theme", m[2]],
       target: { surface: "settings", tab: "theme", label: "Choose a theme" },
       source: "src/themes/packs.ts",
     });
@@ -402,7 +426,7 @@ export function extractDockStyles(root) {
       kind: "dock-style",
       title: `${m[2]} dock style`,
       text: `${m[3]} A dock style.`,
-      path: ["Settings", "Dock & Top Bar", "Dock style", m[2]],
+      path: ["Settings", pageName(root, "dock"), "Dock style", m[2]],
       target: { surface: "settings", tab: "dock", label: "Dock style" },
       source: "src/dock/styles.ts",
     });

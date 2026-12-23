@@ -64,6 +64,18 @@ export interface VoiceHeardEvent {
   ms?: number;
 }
 
+/** What `voice_dictate` heard, for the window that asked. */
+export interface VoiceDictationEvent {
+  turn: number;
+  /** A live guess, the words the person sent, words nobody sent, or a microphone that failed. */
+  kind: "partial" | "final" | "kept" | "trouble";
+  text: string;
+  /** Why, for "trouble". */
+  line: string;
+}
+
+export type VoiceKeyAct = "start" | "send" | "cancel" | "latched";
+
 /** UI-layer actions voice asks other surfaces to do. */
 export type VoiceApplyAction = "help" | "shelf_open" | "shelf_add_selection" | "shelf_clear" | "summarize" | "ask" | "read_back" | "conversation";
 
@@ -87,6 +99,10 @@ export const VOICE_EVENTS = {
   result: "lens://voice/result",
   apply: "lens://voice/apply",
   speech: "lens://voice/speech",
+  /** One sentence for the window that asked (`voice_dictate`). */
+  dictation: "lens://voice/dictation",
+  /** The voice key, while a window that talks for itself is in front. */
+  key: "lens://voice/key",
 } as const;
 
 export const VOICE_GROUPS = ["Windows", "Apps", "Desktop", "Look", "System", "Shelf & clipboard", "Ask & Command", "Voice"] as const;
@@ -125,6 +141,8 @@ export const voiceStatus = () => invoke<VoiceStatus>("voice_status");
 export const voiceSetConfig = (config: VoiceConfig) => invoke<VoiceStatus>("voice_set_config", { config });
 /** Mic button: true on press, false on release. */
 export const voicePtt = (down: boolean) => invoke<void>("voice_ptt", { down });
+/** One sentence as plain words, for Lens Buddy's window. Rejects with one plain line when it can't listen. */
+export const voiceDictate = (turn: number, step: "start" | "follow" | "send" | "drop") => invoke<void>("voice_dictate", { turn, step });
 export const voiceMute = (muted: boolean) => invoke<void>("voice_mute", { muted });
 export const voiceCancel = () => invoke<void>("voice_cancel");
 export const voiceAnswer = (yes: boolean) => invoke<void>("voice_answer", { yes });

@@ -29,7 +29,8 @@ import { ResultIcon, resultBadge } from "../search/ResultIcon";
 import { FileIcon } from "../icons/fileIcons";
 import { useAiPaletteItems } from "../ai/paletteAi";
 import { AskPanel } from "../ai/AskPanel";
-import { aiRunIntent } from "../ai/client";
+import type { aiRunIntent } from "../ai/client";
+import { runFromSearch } from "../ai/runFromSearch";
 import { parseNaturalLanguageActions } from "../utils/nlActionRouter";
 import "./CommandPaletteSurface.css";
 import { oops } from "../ui/oops";
@@ -219,14 +220,15 @@ export const CommandPaletteSurface: React.FC = () => {
       },
       // "Do it": the offline intent runs through ai-core's tool registry with its risk gating.
       runIntent: (intent: Parameters<typeof aiRunIntent>[0]) => {
-        aiRunIntent(intent).catch(() => {});
+        void runFromSearch(intent, "palette");
       },
     }),
     []
   );
+  const acts = config?.ai?.allow_tools !== false;
   const ai = useAiPaletteItems(
     query,
-    { enabled: aiOn, hasLocalPlan: aiOn && parseNaturalLanguageActions(query).length > 0 },
+    { enabled: aiOn, commands: acts, hasLocalPlan: !acts && parseNaturalLanguageActions(query).length > 0 },
     aiHandlers
   );
   const filtered = useMemo(() => {

@@ -2,10 +2,19 @@
 // of an answer, and saying it. Pure: every change is one event in, one state out, so the whole talk
 // can be tested without a microphone, a model or a window.
 import type { TalkPhase } from "../types";
+import type { ShowPlace } from "./guide";
 
 export interface TalkTurn {
   from: "you" | "buddy";
   text: string;
+}
+
+/** Something Lens can do about an answer, for "Do it for me". */
+export interface Offer {
+  /** The command, as the person would say it. It is read again like anything else that is said. */
+  say: string;
+  /** What that does, in Lens's words. */
+  line: string;
 }
 
 export interface TalkState {
@@ -22,20 +31,33 @@ export interface TalkState {
   trouble: string | null;
   /** The ticket of the ask being answered, so an answer to an earlier one is never taken for it. */
   ask: number;
+  /** The step it is on now, in words. "" when it is only thinking. */
+  doing: string;
+  /** That step waits for the person on the approval card. */
+  waits: boolean;
+  /** What puts back the steps of the last answer, in the order they ran. */
+  undo: readonly string[];
+  /** The place the last answer is about, for "Show me". */
+  show: ShowPlace | null;
+  /** What it can do about the last answer, for "Do it for me". */
+  offer: Offer | null;
 }
 
 export const INITIAL_TALK: TalkState = Object.freeze({
   phase: "idle", turns: Object.freeze([]) as readonly TalkTurn[], heard: "", reply: "", said: 0, trouble: null, ask: 0,
+  doing: "", waits: false, undo: Object.freeze([]) as readonly string[], show: null, offer: null,
 });
 
 /** The talk keeps this many turns; older ones fall away. */
 export const MAX_TURNS = 24;
 /** One thing said is no longer than this. */
 export const MAX_SAY = 600;
+/** A window read out may be this long. */
+export const MAX_READ = 2600;
 
 export type TalkEvent =
   /** The microphone opened. */
-  | { kind: "listen" }
+  | { kind: "listen"; follow?: boolean }
   /** What it has heard so far (a live guess that replaces the last). */
   | { kind: "heard"; text: string }
   /** The microphone closed with nothing to ask. */
@@ -44,8 +66,17 @@ export type TalkEvent =
   | { kind: "say"; text: string; ask: number }
   /** The answer so far. */
   | { kind: "delta"; ask: number; text: string }
-  /** The whole answer. `aloud` when it is about to be spoken. */
-  | { kind: "answered"; ask: number; text: string; aloud: boolean }
+  /** A step started, or waits for the person. An empty line: the step has ended. */
+  | { kind: "step"; ask: number; line: string; waits: boolean }
+  /** A step that ran can be put back. */
+  | { kind: "undoable"; ask: number; id: string }
+  /** A line of its own that is no part of the talk: how an Undo went. */
+  | { kind: "undone"; line: string }
+  /**
+   * The whole answer. `aloud` when it is about to be spoken. `noted` stays in the talk in its place,
+   * for something that was only read out. `hush`: what the person said was private, and leaves the talk.
+   */
+  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null }
   | { kind: "failed"; ask: number; line: string }
   /** A word of the answer has started: `index` counts from 0. */
   | { kind: "word"; index: number }
@@ -64,10 +95,16 @@ export const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Bool
 const clip = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_SAY);
 const keep = (turns: readonly TalkTurn[], turn: TalkTurn): readonly TalkTurn[] => [...turns, turn].slice(-MAX_TURNS);
 
+const NOTHING_DONE = { doing: "", waits: false, undo: [] as readonly string[], show: null, offer: null };
+/** What stands in the talk for something private. */
+export const HUSHED = "Something private";
+
 export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
   switch (e.kind) {
     case "listen":
-      return { ...s, phase: "listening", heard: "", reply: "", said: 0, trouble: null, ask: s.ask + 1 };
+      // A follow-up leaves the answer, and its Undo, on screen until the person says something.
+      if (e.follow) return { ...s, phase: "listening", heard: "", trouble: null, ask: s.ask + 1 };
+      return { ...s, phase: "listening", heard: "", reply: "", said: 0, trouble: null, ask: s.ask + 1, ...NOTHING_DONE };
     case "heard":
       return s.phase === "listening" ? { ...s, heard: clip(e.text) } : s;
     case "unheard":
@@ -75,17 +112,25 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
     case "say": {
       const text = clip(e.text);
       if (!text) return s.phase === "listening" ? { ...s, phase: "idle", heard: "" } : s;
-      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask };
+      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask, ...NOTHING_DONE };
     }
     case "delta":
-      return e.ask === s.ask && s.phase === "thinking" ? { ...s, reply: e.text } : s;
+      return e.ask === s.ask && s.phase === "thinking" ? { ...s, reply: e.text, doing: "", waits: false } : s;
+    case "step":
+      return e.ask === s.ask && s.phase === "thinking" ? { ...s, doing: clip(e.line), waits: e.waits } : s;
+    case "undoable":
+      return e.ask === s.ask && !s.undo.includes(e.id) ? { ...s, undo: [...s.undo, e.id] } : s;
+    case "undone":
+      return s.phase === "idle" ? { ...s, reply: e.line, said: wordsOf(e.line).length, trouble: null, undo: [], show: null, offer: null } : s;
     case "answered": {
       if (e.ask !== s.ask || s.phase !== "thinking") return s;
       const text = e.text.trim();
-      if (!text) return { ...s, phase: "idle", reply: "", trouble: "It had nothing to say. Try asking another way." };
-      const turns = keep(s.turns, { from: "buddy", text });
+      if (!text) return { ...s, phase: "idle", reply: "", doing: "", waits: false, trouble: "It had nothing to say. Try asking another way." };
+      const before = e.hush && s.turns.length ? [...s.turns.slice(0, -1), { from: "you" as const, text: HUSHED }] : s.turns;
+      const turns = keep(before, { from: "buddy", text: e.noted ?? text });
       const all = wordsOf(text).length;
-      return e.aloud ? { ...s, phase: "speaking", turns, reply: text, said: 0 } : { ...s, phase: "idle", turns, reply: text, said: all };
+      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null };
+      return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: all };
     }
     case "failed": {
       // Only an answer still being thought of can fail. One already on screen is never taken back.
@@ -93,7 +138,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       // The question got no answer, so it leaves the talk: the person gets it back to ask again
       // (runner.ts), and the brain never sees it twice.
       const unanswered = s.turns.length > 0 && s.turns[s.turns.length - 1].from === "you";
-      return { ...s, phase: "idle", turns: unanswered ? s.turns.slice(0, -1) : s.turns, reply: "", said: 0, trouble: e.line };
+      return { ...s, phase: "idle", turns: unanswered ? s.turns.slice(0, -1) : s.turns, reply: "", said: 0, doing: "", waits: false, trouble: e.line };
     }
     case "word": {
       // A voice counts words its own way: a count past the end, or one that is no number, changes nothing it shouldn't.
@@ -109,7 +154,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       if (s.phase === "idle") return s;
       // Stopped while thinking: the question stays, the half answer goes. Stopped while speaking:
       // the whole answer stays to read. Either way a late event for this ask is ignored.
-      return { ...s, phase: "idle", heard: "", reply: s.phase === "speaking" ? s.reply : "", said: s.phase === "speaking" ? wordsOf(s.reply).length : 0, ask: s.ask + 1 };
+      return { ...s, phase: "idle", heard: "", doing: "", waits: false, reply: s.phase === "speaking" ? s.reply : "", said: s.phase === "speaking" ? wordsOf(s.reply).length : 0, ask: s.ask + 1 };
     case "clear":
       return { ...INITIAL_TALK, ask: s.ask + 1 };
   }
@@ -125,8 +170,8 @@ export interface Bubble {
 
 /** What the speech bubble shows right now, or null for no bubble. */
 export function bubbleOf(s: TalkState): Bubble | null {
-  if (s.phase === "listening") return { kind: "heard", text: s.heard };
-  if (s.phase === "thinking") return { kind: "thinking", text: s.reply };
+  if (s.phase === "listening") return s.heard || !s.reply ? { kind: "heard", text: s.heard } : { kind: "reply", text: s.reply, said: s.said };
+  if (s.phase === "thinking") return { kind: "thinking", text: s.waits ? `Needs your OK: ${s.doing}` : s.doing || s.reply };
   if (s.trouble) return { kind: "trouble", text: s.trouble };
   if (s.reply) return { kind: "reply", text: s.reply, said: s.said };
   return null;
@@ -138,7 +183,7 @@ export function bubbleOf(s: TalkState): Bubble | null {
  * was written down ("Ray: Hello.") has that label taken off when `speaker` names the Buddy.
  * Tidying what is already tidy changes nothing.
  */
-export function tidyReply(text: string, speaker?: string): string {
+export function tidyReply(text: string, speaker?: string, max: number = MAX_SAY): string {
   let plain = text
     // Code is not for a bubble or a voice. One still being written goes too.
     .replace(/```[\s\S]*?```/g, " ")
@@ -156,16 +201,19 @@ export function tidyReply(text: string, speaker?: string): string {
     .replace(list ? /^\s{0,3}(?:(?:[-•]|\d+[.)]|#{1,6})\s+)+/gm : /^\s{0,3}(?:(?:[-•]|#{1,6})\s+)+/gm, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (plain.length <= MAX_SAY) return plain;
+  if (plain.length <= max) return plain;
   // Cut at the last full sentence that fits, so it never stops mid-word.
-  const probe = plain.slice(0, MAX_SAY + 1);
+  const probe = plain.slice(0, max + 1);
   const end = Math.max(probe.lastIndexOf(". "), probe.lastIndexOf("? "), probe.lastIndexOf("! "));
-  if (end > MAX_SAY * 0.5) return probe.slice(0, end + 1);
+  if (end > max * 0.5) return probe.slice(0, end + 1);
   // No sentence ends in time: the last whole word, and a mark that says there was more.
-  const room = plain.slice(0, MAX_SAY - 1);
+  const room = plain.slice(0, max - 1);
   const space = room.lastIndexOf(" ");
   return `${space > 0 ? room.slice(0, space) : room}…`;
 }
+
+/** An answer as a voice should have it. A path's marks are pauses, and the words still count the same. */
+export const forVoice = (text: string): string => text.replace(/›/g, ",");
 
 /** About how long a word takes to say, in ms: the same guess Lens Voice makes (src/voice/convoState.ts). */
 export function wordMs(word: string): number {

@@ -117,6 +117,7 @@ export class BuddyEngine {
   private magicHeard = 0;
   private heard: PoseDelta | null = null;
   private copied: PoseDelta | null = null;
+  private asked: PoseDelta | null = null;
   private dart: Vec2 = { x: 0, y: 0 };
   private nextBlink = 1.6;
   private nextDart = 0.9;
@@ -266,6 +267,21 @@ export class BuddyEngine {
   }
 
   /**
+   * What standing on the desktop asks of its body (src/buddy/deskLife.ts): pointing, moving to music,
+   * being carried. null when it asks nothing. Over what Lens is doing, under a move asked for.
+   */
+  desk(delta: PoseDelta | null): void {
+    this.asked = delta;
+  }
+
+  /** Falls asleep, or wakes up. Doing either twice changes nothing. */
+  nap(on: boolean): void {
+    if (on === this._asleep) return;
+    if (on) this.sleep();
+    else this.wake();
+  }
+
+  /**
    * Shows where a conversation is: listening, thinking of an answer, or saying it. Decorative, like
    * `setMagic`: the conversation itself runs somewhere else (src/buddy/talk). A sleeping Buddy wakes
    * when it is spoken to.
@@ -388,6 +404,7 @@ export class BuddyEngine {
         layer(scaled(talking(this._talk, now - this.talkAt, now - this.wordAt), Math.max(motion, 0.5), gesture));
       }
       layer(stateLayer(state, now - this.stateAt, this.calm));
+      if (this.asked) layer(this.asked);
     }
     for (const c of this.clips) layer(sampleMove(c.id, now - c.start));
 

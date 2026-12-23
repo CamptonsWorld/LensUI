@@ -125,6 +125,11 @@ pub fn next_alarm(now_ms: i64, tz_offset_min: i32, hour: u8, minute: u8, weekday
     day_start + DAY_MS + at - off
 }
 
+/// Today's weekday in local time, Monday first.
+pub fn weekday(now_ms: i64, tz_offset_min: i32) -> i64 {
+    ((now_ms + tz_offset_min as i64 * 60_000).div_euclid(DAY_MS) + 3).rem_euclid(7)
+}
+
 fn fmt_len(ms: i64) -> String {
     let s = (ms / 1000).max(0);
     let (h, m, sec) = (s / 3600, (s % 3600) / 60, s % 60);
@@ -199,6 +204,20 @@ impl TimerStore {
         t.ends_at_ms = Some(next_alarm(now, t.tz_offset_min, hour, minute, t.weekdays));
         let id = t.id;
         self.items.push(t);
+        Ok(id)
+    }
+
+    /// An alarm that rings once, `in_days` from today (1 is tomorrow), where [`Self::add_alarm`] takes
+    /// the next time it is that time.
+    pub fn add_alarm_on(&mut self, label: &str, hour: u8, minute: u8, in_days: i64, tz_offset_min: i32, now: i64) -> Result<u64, String> {
+        let off = tz_offset_min.clamp(-14 * 60, 14 * 60) as i64 * 60_000;
+        let day = (now + off).div_euclid(DAY_MS) + in_days;
+        let at = day * DAY_MS + (hour as i64 * 60 + minute as i64) * 60_000 - off;
+        if at <= now {
+            return Err("That time has gone by.".into());
+        }
+        let id = self.add_alarm(label, hour, minute, 0, tz_offset_min, now)?;
+        self.get(id)?.ends_at_ms = Some(at);
         Ok(id)
     }
 
@@ -389,7 +408,11 @@ impl TimerStore {
             }
             match t.ends_at_ms {
                 Some(end) if end <= now => continue,
-                Some(_) => t.ends_at_ms = Some(next_alarm(now, tz, t.hour, t.minute, t.weekdays)),
+                Some(end) => {
+                    // One that rings once may be for tomorrow or later: it keeps its day.
+                    let same_day = end + (t.tz_offset_min - tz) as i64 * 60_000;
+                    t.ends_at_ms = Some(if t.weekdays == 0 && same_day > now { same_day } else { next_alarm(now, tz, t.hour, t.minute, t.weekdays) });
+                }
                 None => {}
             }
             t.tz_offset_min = tz;
@@ -540,6 +563,28 @@ mod tests {
         t.add_timer("Tea", 180, MON_9).unwrap();
         assert!(!t.retime_alarms(60, MON_9));
         assert_eq!(t.items[0].ends_at_ms, Some(MON_9 + 180_000));
+    }
+
+    #[test]
+    fn an_alarm_for_another_day_rings_on_that_day() {
+        // MON_9 is 11:00 on Monday at UTC+2.
+        let mut s = TimerStore::default();
+        s.add_alarm_on("Up", 12, 30, 1, 120, MON_9).unwrap();
+        let tuesday = MON_9 + 25 * 3_600_000 + 30 * 60_000;
+        assert_eq!((s.items[0].ends_at_ms, s.items[0].weekdays), (Some(tuesday), 0));
+        // The clocks change: still Tuesday, still half past twelve.
+        assert!(s.retime_alarms(60, MON_9 + 60_000));
+        assert_eq!(s.items[0].ends_at_ms, Some(tuesday + 3_600_000));
+        assert!(s.tick(MON_9 + 2 * 3_600_000).is_empty());
+        assert_eq!(s.tick(tuesday + 3_600_000).len(), 1);
+        assert_eq!(s.items[0].ends_at_ms, None);
+        // Midnight belongs to the day it starts, and today only while it is still to come.
+        s.add_alarm_on("New year", 0, 0, 4, 0, MON_9).unwrap();
+        assert_eq!(s.items[1].ends_at_ms, Some(MON_9 - 9 * 3_600_000 + 4 * DAY_MS));
+        assert!(s.add_alarm_on("Tea", 8, 0, 0, 0, MON_9).is_err());
+        assert!(s.add_alarm_on("Tea", 24, 0, 1, 0, MON_9).is_err());
+        assert_eq!(s.items.len(), 2);
+        assert_eq!((weekday(MON_9, 0), weekday(MON_9, 14 * 60), weekday(MON_9 + 15 * 3_600_000, 0)), (0, 0, 1));
     }
 
     #[test]

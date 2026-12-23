@@ -11,14 +11,14 @@
 
 An installed Lens has its interface built into the exe, so every fix waited for a release, a
 download and a restart. Lens Live runs Lens from a source folder with the dev server: interface
-changes (Lens Browser, Settings, Dock, any React) show up in a second or two, and Rust changes
-rebuild and restart Lens by themselves.
+changes (Lens Browser, Settings, Dock, any React) show up in a second or two. When the program
+itself changes (Rust), GitHub builds it and Lens restarts into it.
 
 ## 2. Three steps from a change to everyone
 
 | Step | What runs | How a change gets there | Who uses it |
 |---|---|---|---|
-| **Live** | `tools/live/Lens-Live.bat` in a folder on the release branch | Push to the release branch; Live pulls it within a minute | The maintainer, every day |
+| **Live** | `tools/live/Lens-Live.bat` in a folder on the release branch | Push to the release branch; Live pulls it within a minute (once GitHub has built it, if Rust changed) | The maintainer, every day |
 | **Next** | Signed nightly build (`main-channel.yml`, "Every update to main") | Nightly, after the robustness run passes | Testers who choose it |
 | **Stable** | Signed release from GitHub Releases | `release.yml` when a version is tagged | Everyone |
 
@@ -30,11 +30,11 @@ and the maintainer sees them in Lens Live straight away; the release merges that
 Live and the installed Lens can't run together: both draw a Dock and Top Bar, hook the shell
 and share `%APPDATA%\LensUI`. So they take turns:
 
-- **Lens-Live.bat** catches the folder up with its branch, builds while the current Lens keeps
-  running, copies `%APPDATA%\LensUI` to `%APPDATA%\LensUI-backups\before-live-<time>` (newest 5
+- **Lens-Live.bat** downloads the newest program while the current Lens keeps running, catches the
+  folder up with its branch, copies `%APPDATA%\LensUI` to `%APPDATA%\LensUI-backups\before-live-<time>` (newest 5
   kept, files over 50 MB skipped), starts `live-pull.ps1`, closes the running Lens and starts
-  Lens Live (`tauri dev --release`, so Rust runs at release speed). Mission Control stays out:
-  the `admin` feature is for debug builds only. Closing its window closes Lens Live.
+  `live-run.ps1`, which runs the dev server and Lens without a window. Mission Control stays out:
+  the `admin` feature is for debug builds only. Quitting Lens closes Lens Live.
 - **Lens-Stable.bat** closes Lens Live and starts the installed Lens.
 - After a Windows restart, the installed Lens starts as usual. Double-click Lens Live to go back.
 
@@ -47,8 +47,19 @@ the way back.
 - Every minute: fetch the branch; fast-forward only. A folder with local commits, local edits
   or a rewritten branch is left alone and the reason goes in `.dev\live-pull.log`.
 - `bun.lock` changed: runs `bun install` after the pull.
-- Rust changed (`src-tauri/`): `tauri dev` rebuilds and restarts Lens Live; the log says so.
+- The program changed (`src-tauri/` and the few other files compiled into it, listed in
+  `tools/live/live-key.mjs`): the pull waits until `.github/workflows/live-build.yml` has built it,
+  so the interface never runs ahead of its program. Then Lens quits, `live-run.ps1` puts the new
+  program in place and starts it. The log says what a pull waits for. If that build fails, nothing
+  changes on the PC until a later push builds.
+  While a game or a video is full screen, the restart waits until it isn't.
+- A new program that ends with an error in its first minute is replaced by the one before
+  (`.dev\live-run.log`).
 - Stops by itself once Lens Live has been closed for five minutes. One follower per folder.
+
+**Why GitHub builds it.** On 23 December 2026 CAMPTOP couldn't compile Lens: the last step passed 4.5 GB
+of memory and was still growing. Nothing is compiled on that PC for Lens Live any more. The program is a
+plain `cargo build --release`: without `tauri build` it opens the dev server's address, like `tauri dev`.
 
 ## 5. Inside Lens
 
@@ -56,11 +67,16 @@ the way back.
 `win_update.rs`: Lens Live never offers "Restart to update" or rebuilds main beside itself, and
 Settings › Updates says which branch it follows.
 
+Lens Live also turns on two features that released builds hide, so Campton can use them while they are
+being built: Lens Buddy (`LENS_BUDDY=1`) and fast PC control (`LENS_PC_CONTROL=1`), both set in
+Lens-Live.bat (interface) and `live-build.yml` (program). Set one to 0 before starting to leave its interface out. Save as routine is on through the dev server.
+
 ## 6. Safety
 
 - Nothing changes the installed, signed Lens or its updates. Live has no updater key and never
   installs anything.
-- Live only runs code from this repository's branch, pulled over git from GitHub.
+- Live only runs code from this repository's branch, pulled over git from GitHub, and a program that
+  `live-build.yml` built from a push to this repository. `live-exe.ps1` refuses one from a pull request.
 - The settings copy is taken before every switch.
 
 ## 7. Keeping the disk clear (Rust cleanups)
@@ -77,6 +93,6 @@ On 10 December 2026 CAMPTOP's C: drive hit 0 bytes: every worktree kept its own 
   removed (its branch stays). Any other worktree untouched for a day loses only its build folders. Running
   Lens folders, Lens Live folders and the main clone are never touched. The shared folder is emptied past
   40 GB when idle. It warns (exit code 2) under 30 GB free.
-- **When it runs:** Lens-Live.bat runs it before building when C: has under 30 GB free, and a daily Windows
+- **When it runs:** a daily Windows
   task ("Lens Rust cleanup", 3:30 AM) runs it with `-Apply`. Agents remove their own worktree once its
   work lands.

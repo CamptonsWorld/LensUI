@@ -2,6 +2,8 @@
  * Pure routing for the palette and Dock "Ask" field: decide whether a query is a command (ask the backend's
  * ai_intent for a one-key "Do it"), a question (offer "Ask AI"), or neither (normal search only).
  */
+import { PC_CONTROL_ON } from "../features";
+import { AI_TOOLS, SAID_TOOLS } from "./contract";
 import type { AiIntent } from "./surfaceApi";
 
 export type QueryRoute =
@@ -9,8 +11,11 @@ export type QueryRoute =
   | { kind: "ask-exclusive"; prompt: string }
   /** Imperative phrasing ("turn on night light", "move spotify to workspace 2"): try ai_intent first. */
   | { kind: "command"; text: string }
-  /** Question phrasing ("why is…", "how do I…", ends with "?"): show "Ask AI" near the top. */
-  | { kind: "question"; prompt: string }
+  /**
+   * Question phrasing ("why is…", "how do I…", ends with "?"): show "Ask AI" near the top.
+   * `nicely`: it may be a command put politely ("can you mute Spotify?"), so try ai_intent too.
+   */
+  | { kind: "question"; prompt: string; nicely?: true }
   /** Anything else of 3+ words: "Ask AI" goes to the bottom, above web search. */
   | { kind: "maybe"; prompt: string }
   | { kind: "none" };
@@ -23,11 +28,53 @@ const COMMAND_VERBS = [
   "move", "send", "snap", "tile", "maximize", "maximise", "minimize", "minimise", "hide", "show", "lock",
   "dim", "brighten", "increase", "decrease", "raise", "lower", "volume", "brightness", "remind", "schedule",
   "rename", "pin", "unpin", "focus", "go", "take", "screenshot", "record", "empty", "restart", "sleep",
+  "keep", "stop", "put", "use", "more", "less", "bigger", "smaller", "louder", "quieter", "reduce", "unhide", "restore",
+  "wake", "cancel", "add", "remove", "reboot", "shut", "log", "sign", "bring", "visit", "google", "search", "arrange",
+  "organise", "organize", "tidy", "split", "freeze", "no",
 ];
+
+/** Verbs for another app's window ("click Save", "type hello in Notepad"), where this Lens has that. */
+const APP_VERBS = ["click", "doubleclick", "press", "type", "scroll", "read", "select", "copy", "paste", "save"];
+
+/**
+ * Commands that don't start with a verb: "bigger text", "wifi off", "next song". Lens reads whole
+ * sentences, so when it is this sure one is meant. A name or a file stays a result.
+ */
+const STAYS_A_RESULT = ["open_app", "switch_app", "search_files", "calculate", "convert", "use_app", "read_app"];
+/** Several things in one sentence, each of them a command (src-tauri/src/ai/mod.rs SEVERAL). */
+const SEVERAL = "several";
+export const speaksForItself = (intent: AiIntent): boolean =>
+  intent.confidence >= (intent.action === SEVERAL ? SURE : 0.9) && !STAYS_A_RESULT.includes(intent.action);
+
+/** Whether to ask Lens Core what a query means: two words or more, and not a question, unless it may be a polite command. */
+export function worthReading(route: QueryRoute, query: string): boolean {
+  if (route.kind === "command") return true;
+  if (route.kind === "question") return route.nicely === true;
+  return (route.kind === "maybe" || route.kind === "none") && !RESERVED.test(query.trim()) && /\S\s+\S/.test(query);
+}
+
+/** Whether what Lens Core read is shown as a command for this query. */
+export function isCommand(route: QueryRoute, query: string, intent: AiIntent): boolean {
+  if (intent.args?._not_here === true) return false;
+  if (route.kind === "command") return true;
+  if (route.kind === "question") return route.nicely === true && intent.confidence >= SURE;
+  return worthReading(route, query) && speaksForItself(intent);
+}
+
+/** A step in another app, or one that reads its window out (src-tauri/src/ai/mod.rs USE_APP, READ_APP). */
+const forAnApp = (intent: AiIntent): boolean => intent.action === "use_app" || intent.action === "read_app";
+
+/**
+ * Whether a command goes above the results. "press release" can be a search as easily as a button,
+ * so a step in another app does only when it names one that is open; otherwise it waits below. So
+ * does one Lens isn't sure of.
+ */
+export const leads = (intent: AiIntent): boolean =>
+  intent.confidence >= INTENT_CONFIRM_THRESHOLD && (intent.action !== "use_app" || typeof intent.args?.app === "string");
 
 const QUESTION_WORDS = [
   "what", "why", "how", "who", "when", "where", "which", "is", "are", "can", "could", "should", "would",
-  "does", "do", "did", "explain", "summarise", "summarize", "translate", "write", "draft", "rewrite",
+  "will", "was", "were", "has", "does", "do", "did", "explain", "summarise", "summarize", "translate", "write", "draft", "rewrite",
   "fix", "help", "tell", "compare", "describe", "define",
 ];
 
@@ -37,7 +84,10 @@ const QUESTION_WORDS = [
  */
 const RESERVED = /^[>?=]/;
 
-export function routeQuery(raw: string): QueryRoute {
+/** "Can you mute Spotify?", "hey Lens, could you please open Notepad". */
+const ASKED_NICELY = /^(?:hey\s+lens,?\s+)?(?:please\s+)?(?:can|could|would|will)\s+you\s+(?=\S)/i;
+
+export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON): QueryRoute {
   const q = raw.trim();
   if (!q || RESERVED.test(q)) return { kind: "none" };
   const pre = q.match(ASK_PREFIX);
@@ -47,20 +97,29 @@ export function routeQuery(raw: string): QueryRoute {
   const tokens = lower.split(/\s+/);
   const first = tokens[0].replace(/[^a-z]/g, "");
 
+  if (ASKED_NICELY.test(q)) return { kind: "question", prompt: q, nicely: true };
   if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3)) return { kind: "question", prompt: q };
   // Two words are enough for a command ("mute volume", "lock pc"); one word is just a search.
-  if (COMMAND_VERBS.includes(first) && tokens.length >= 2) return { kind: "command", text: q };
+  if ((COMMAND_VERBS.includes(first) || (apps && APP_VERBS.includes(first))) && tokens.length >= 2) return { kind: "command", text: q };
   if (tokens.length >= 3) return { kind: "maybe", prompt: q };
   return { kind: "none" };
 }
 
 /** Intents below this confidence are shown as a suggestion that needs Enter twice, never one-key. */
 export const INTENT_CONFIRM_THRESHOLD = 0.75;
+/** From here Lens takes something said in another way (a polite question, several things at once) as a command. */
+const SURE = 0.8;
 /** Intents below this are ignored and the query falls back to "Ask AI". */
 export const INTENT_MIN = 0.4;
 
 /** Actions that change or remove something get a second-Enter confirmation even at high confidence. */
 const RISKY_ACTION = /(close|quit|kill|end|delete|remove|empty|restart|shutdown|shut_down|sleep|lock|uninstall|send)/i;
+
+/** What a command does: its action, or each one's when several things were asked in one sentence. */
+const actionsOf = (intent: AiIntent): readonly string[] => (Array.isArray(intent.args?.steps) ? intent.args.steps : [intent.action]);
+
+/** Lens's own approval card asks before this one runs, so search doesn't ask as well. */
+const lensAsks = (action: string): boolean => (AI_TOOLS[action] ?? SAID_TOOLS[action]) === "confirm";
 
 export interface IntentDecision {
   show: boolean;
@@ -73,15 +132,15 @@ export interface IntentDecision {
 export function decideIntent(intent: AiIntent | null | undefined): IntentDecision {
   if (!intent || !intent.action || intent.confidence < INTENT_MIN)
     return { show: false, confirm: false, title: "", subtitle: "" };
-  const risky = RISKY_ACTION.test(intent.action);
-  const confirm = risky || intent.confidence < INTENT_CONFIRM_THRESHOLD;
-  const pct = Math.round(intent.confidence * 100);
-  return {
-    show: true,
-    confirm,
-    title: intent.summary || intent.action,
-    subtitle: confirm
-      ? `AI action · ${pct}% sure · Enter twice to run`
-      : `AI action · Enter to run`,
-  };
+  const does = actionsOf(intent);
+  const confirm = intent.confidence < INTENT_CONFIRM_THRESHOLD || does.some((a) => RISKY_ACTION.test(a) && !lensAsks(a));
+  return { show: true, confirm, title: intent.summary || intent.action, subtitle: confirm ? `Lens action · ${Math.round(intent.confidence * 100)}% sure · Enter twice to run` : `${kindOf(intent, does)} · Enter to run` };
+}
+
+/** What a row says a command is. */
+function kindOf(intent: AiIntent, does: readonly string[]): string {
+  const asks = does.some(lensAsks);
+  if (intent.action === SEVERAL) return asks ? `${does.length} steps, and Lens asks before some of them` : `${does.length} steps`;
+  if (forAnApp(intent)) return "In the app you had open";
+  return asks ? "Lens asks you first" : "Lens action";
 }
