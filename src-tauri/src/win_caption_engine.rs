@@ -1242,9 +1242,9 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let zoomed = IsZoomed(hwnd).as_bool();
     let inset = track::inset_for(zoomed);
     cap_h = (cap_h - inset).max(1);
-    // Never wider than the window's own buttons (it would cover what sits beside them); buttons
-    // too narrow for Lens's three leave the window its own.
-    let Some((cap_w, pad)) = paint::fit_width(base_w, probed.map(|(pw, _)| pw)) else {
+    // On a title bar the app draws, never wider than its own buttons (it would cover what sits
+    // beside them); buttons too narrow for Lens's three leave the window its own.
+    let Some((cap_w, pad)) = paint::fit_width(base_w, probed.map(|(pw, _)| pw), kind == known::TitleBar::Custom) else {
         return BOOL(1);
     };
     let is_topmost = (ex & WS_EX_TOPMOST.0) != 0;
