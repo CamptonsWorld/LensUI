@@ -27,28 +27,43 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo { id: "open_app", group: "Apps", title: "Open an app", examples: &["open spotify", "launch visual studio code"], risk: "low" },
     CommandInfo { id: "switch_app", group: "Apps", title: "Switch to an app", examples: &["switch to chrome", "go to slack"], risk: "low" },
     CommandInfo { id: "search_files", group: "Apps", title: "Find files and apps", examples: &["find budget", "where is my resume"], risk: "low" },
+    CommandInfo { id: "pin_app", group: "Apps", title: "Pin an app to the Dock", examples: &["pin spotify to the dock", "take word off the dock"], risk: "low" },
+    CommandInfo { id: "web_search", group: "Apps", title: "Search the web", examples: &["search the web for tide times", "search youtube for cat videos", "directions to the airport"], risk: "low" },
+    CommandInfo { id: "open_site", group: "Apps", title: "Open a website", examples: &["go to wikipedia dot org"], risk: "low" },
     // Desktop
     CommandInfo { id: "switch_workspace", group: "Desktop", title: "Switch workspace", examples: &["workspace two", "next workspace", "previous workspace"], risk: "low" },
+    CommandInfo { id: "virtual_desktop", group: "Desktop", title: "New desktop", examples: &["new desktop", "close this desktop"], risk: "low" },
     CommandInfo { id: "open_overview", group: "Desktop", title: "Overview", examples: &["overview", "show all windows"], risk: "low" },
     CommandInfo { id: "next_wallpaper", group: "Desktop", title: "Next wallpaper", examples: &["next wallpaper"], risk: "low" },
     CommandInfo { id: "set_wallpaper_scene", group: "Desktop", title: "Moving wallpaper", examples: &["play the lagoon backdrop", "night drive"], risk: "low" },
     CommandInfo { id: "set_calm_mode", group: "Desktop", title: "Calm mode", examples: &["calm mode", "calm mode off"], risk: "low" },
+    CommandInfo { id: "desktop_icons", group: "Desktop", title: "Desktop icons", examples: &["hide the desktop icons", "show the desktop icons"], risk: "low" },
+    CommandInfo { id: "hide_taskbar", group: "Desktop", title: "The Windows taskbar", examples: &["hide the taskbar", "bring back the taskbar"], risk: "confirm" },
     CommandInfo { id: "make_backdrop", group: "Look", title: "Make a backdrop", examples: &["make me a calm blue aurora backdrop", "create a pink gradient"], risk: "low" },
     // Look
     CommandInfo { id: "set_color_mode", group: "Look", title: "Dark or light mode", examples: &["dark mode", "light mode"], risk: "low" },
     CommandInfo { id: "set_theme_pack", group: "Look", title: "Theme", examples: &["theme tokyo night", "use the nord theme"], risk: "low" },
     CommandInfo { id: "set_accent", group: "Look", title: "Accent colour", examples: &["accent purple", "change the accent colour to teal"], risk: "low" },
     CommandInfo { id: "set_dock_style", group: "Look", title: "Dock style", examples: &["make the dock slim", "switch the dock to taskbar"], risk: "low" },
+    CommandInfo { id: "change_setting", group: "Look", title: "Change a Lens setting", examples: &["hide the dock", "bigger text", "make the dock wooden", "turn off animations"], risk: "low" },
     // System
     CommandInfo { id: "set_volume", group: "System", title: "Volume", examples: &["volume thirty percent", "louder", "turn it down"], risk: "low" },
     CommandInfo { id: "set_mute", group: "System", title: "Mute sound", examples: &["mute", "unmute"], risk: "low" },
+    CommandInfo { id: "app_volume", group: "System", title: "One app's sound", examples: &["mute spotify", "turn chrome down", "set discord to forty percent"], risk: "low" },
+    CommandInfo { id: "switch_sound", group: "System", title: "Where sound plays", examples: &["switch the sound to my headphones", "use the speakers"], risk: "low" },
+    CommandInfo { id: "control_music", group: "System", title: "Music and videos", examples: &["pause the music", "next song", "pause spotify"], risk: "low" },
     CommandInfo { id: "set_brightness", group: "System", title: "Brightness", examples: &["brightness sixty", "dim the screen"], risk: "low" },
-    CommandInfo { id: "set_dnd", group: "System", title: "Do Not Disturb", examples: &["do not disturb", "do not disturb for thirty minutes"], risk: "low" },
+    CommandInfo { id: "set_dnd", group: "System", title: "Do Not Disturb", examples: &["do not disturb", "do not disturb for thirty minutes", "no notifications until five"], risk: "low" },
     CommandInfo { id: "set_focus_mode", group: "System", title: "Focus mode", examples: &["focus mode on", "help me focus"], risk: "low" },
-    CommandInfo { id: "set_night_light", group: "System", title: "Night light", examples: &["night light on"], risk: "low" },
+    CommandInfo { id: "set_night_light", group: "System", title: "Night light", examples: &["night light on", "turn off the night light"], risk: "low" },
+    CommandInfo { id: "set_radio", group: "System", title: "Wi-Fi and Bluetooth", examples: &["turn on bluetooth", "wifi off"], risk: "low" },
     CommandInfo { id: "start_timer", group: "System", title: "Timers", examples: &["timer for five minutes", "pomodoro"], risk: "low" },
+    CommandInfo { id: "set_alarm", group: "System", title: "Alarms and reminders", examples: &["set an alarm for seven", "wake me up at half past six", "remind me to call mum at five"], risk: "low" },
+    CommandInfo { id: "change_timer", group: "System", title: "Stop or pause a timer", examples: &["cancel the timer", "pause the timer", "turn off the alarm"], risk: "low" },
+    CommandInfo { id: "take_screenshot", group: "System", title: "Screenshots and recordings", examples: &["take a screenshot", "record my screen", "stop recording"], risk: "low" },
     CommandInfo { id: "open_settings_page", group: "System", title: "Open settings", examples: &["open display settings", "open dock settings"], risk: "low" },
     CommandInfo { id: "lock_screen", group: "System", title: "Lock the PC", examples: &["lock the screen"], risk: "confirm" },
+    CommandInfo { id: "power", group: "System", title: "Sleep, restart or shut down", examples: &["put the computer to sleep", "restart my pc", "shut down my pc", "sign out"], risk: "confirm" },
     CommandInfo { id: "create_note", group: "System", title: "Take a note", examples: &["take a note buy milk"], risk: "confirm" },
     CommandInfo { id: "calculate", group: "System", title: "Maths and units", examples: &["what's twelve times seven", "five km in miles"], risk: "low" },
     // Shelf & clipboard
@@ -88,6 +103,7 @@ pub fn id_for_action(action: &str) -> &str {
         "change_volume" => "set_volume",
         "change_brightness" => "set_brightness",
         "convert" => "calculate",
+        "show_taskbar" => "hide_taskbar",
         other => other,
     }
 }
@@ -114,6 +130,23 @@ mod tests {
             assert!(["low", "confirm", "guarded"].contains(&c.risk), "{}", c.id);
         }
         assert!(all_examples().len() > 60);
+    }
+
+    /// Every tool only the person's own sentence runs is in the list, so it can be switched off,
+    /// and every sentence the list offers for one works.
+    #[test]
+    fn what_only_you_can_ask_for_is_listed() {
+        use crate::ai::tools::{risk_of, tool_for_intent, Risk};
+        use crate::voice::grammar::{interpret, Options, VoiceCommand};
+        for t in crate::ai::everyday::TOOLS {
+            let c = COMMANDS.iter().find(|c| c.id == id_for_action(t.name)).unwrap_or_else(|| panic!("{} isn't in the list", t.name));
+            assert!(c.risk == "confirm" || risk_of(t.name) == Risk::Low, "{}", t.name);
+            for said in c.examples {
+                let Some(VoiceCommand::Intent(i)) = interpret(said, &Options::default()).command else { panic!("\"{said}\" doesn't work") };
+                assert_eq!(id_for_action(i.action), c.id, "\"{said}\"");
+                assert!(tool_for_intent(&i).is_some(), "\"{said}\"");
+            }
+        }
     }
 
     #[test]

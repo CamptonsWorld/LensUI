@@ -152,6 +152,14 @@ pub(crate) fn toggle_lens_magic(app: AppHandle, anchor_x: Option<i32>) -> Result
     Ok(true)
 }
 
+/// Opens Lens Magic, and leaves it open when it already is ("open Lens Magic").
+pub(crate) fn open_lens_magic(app: &AppHandle) -> Result<(), String> {
+    if is_showing(app) {
+        return Ok(());
+    }
+    toggle_lens_magic(app.clone(), None).map(|_| ())
+}
+
 /// What was on screen at the last open (the page asks once on its first load, when the open
 /// event may have been sent before it was listening).
 #[tauri::command]

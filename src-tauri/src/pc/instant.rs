@@ -32,20 +32,21 @@ pub fn read(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Asked> {
     }
     let text = strip(text, &["please ", "lens, ", "can you ", "now "]).unwrap_or(text).trim_end_matches(['.', '!']);
     let (mut window, text) = lead_app(text, open);
-    let pieces = split_then(text);
+    let pieces: Vec<&str> = split_then(text).into_iter().flat_map(split_and).collect();
     if pieces.is_empty() || pieces.len() > MAX_SAID {
         return None;
     }
-    let last = pieces.len() - 1;
+    let ahead = window.is_some();
     let mut steps = Vec::new();
-    for (i, piece) in pieces.iter().enumerate() {
+    for piece in &pieces {
         let mut piece = piece.trim();
-        // "…in Notepad" at the end names the app for all of it.
-        if i == last && window.is_none() {
-            if let Some((rest, app)) = tail_app(piece, open) {
-                window = Some(app);
-                piece = rest;
+        // "type hello in Notepad and press enter" names the app for all of it. Two are two things.
+        if let Some((rest, app)) = tail_app(piece, open).filter(|_| !ahead) {
+            if window.as_ref().is_some_and(|w| !w.eq_ignore_ascii_case(&app)) {
+                return None;
             }
+            window = Some(app);
+            piece = rest;
         }
         steps.push(one(piece)?);
     }
@@ -75,6 +76,11 @@ impl Asked {
     /// The arguments for `lens_pc_do`, on the view Lens just took of the window.
     pub fn args(&self, view: &str) -> Value {
         json!({ "view": view, "steps": self.steps, "look": false })
+    }
+
+    /// Whether it ends in something to type, so words said after it would be typed too.
+    pub fn ends_typing(&self) -> bool {
+        matches!(self.parsed.last(), Some(Step::Type { .. }))
     }
 
     /// `Click "Save", then press Ctrl+S`.
@@ -163,6 +169,42 @@ fn split_then(text: &str) -> Vec<&str> {
     out
 }
 
+/// How a step starts, for "click File and click Save". A button can be called "Save and close".
+const STARTS: [&str; 10] =
+    ["click ", "double click ", "double-click ", "right click ", "right-click ", "press ", "hit ", "tap ", "type ", "scroll "];
+
+/// Splits at "and" where another step plainly starts. What is typed keeps its own "and", but for a
+/// key at the end: "type hello and press enter".
+fn split_and(piece: &str) -> Vec<&str> {
+    let typing = strip(piece.trim_start(), &["type "]).is_some();
+    let mut quoted = false;
+    for (i, c) in piece.char_indices() {
+        if QUOTES.contains(&c) {
+            quoted = !quoted;
+        }
+        if quoted {
+            continue;
+        }
+        for sep in [", and ", " and ", ", "] {
+            let Some(next) = piece.get(i..).and_then(|p| p.get(..sep.len()).filter(|s| s.eq_ignore_ascii_case(sep)).map(|_| &p[sep.len()..])) else { continue };
+            let cut = if typing { strip(next, &["press ", "hit "]).is_some_and(|k| is_key(first_step(k))) } else { strip(next, &STARTS).is_some() };
+            if cut {
+                let mut out = vec![&piece[..i]];
+                out.extend(split_and(next));
+                return out;
+            }
+        }
+    }
+    vec![piece]
+}
+
+/// "enter and click Send" and "enter in Notepad" as far as the key.
+fn first_step(said: &str) -> &str {
+    let low = said.to_ascii_lowercase();
+    let end = [" and ", ", ", " in "].iter().filter_map(|s| low.find(s)).min().unwrap_or(said.len());
+    &said[..end]
+}
+
 /// "in Notepad, type hello": the app, and the rest.
 fn lead_app<'a>(text: &'a str, open: &dyn Fn(&str) -> bool) -> (Option<String>, &'a str) {
     if let Some((app, rest)) = strip(text, &["in "]).and_then(|r| r.split_once(',')) {
@@ -205,17 +247,13 @@ fn one(piece: &str) -> Option<Value> {
         return Some(json!({ "do": "click", "on": control(rest)?, "button": "right" }));
     }
     if let Some(rest) = strip(piece, &["press ", "hit "]) {
-        let said = rest.trim().to_lowercase();
-        let said = said.strip_prefix("the ").unwrap_or(&said);
-        let said = said.strip_suffix(" key").unwrap_or(said).replace(" + ", "+").replace("page up", "pageup").replace("page down", "pagedown");
-        // "ctrl s" is said as often as "ctrl+s".
-        let chord = said.split_whitespace().collect::<Vec<_>>().join("+");
+        let (chord, plus) = chord(rest);
         // A known key, or one with Ctrl or Alt: refusals (the Windows key) are the person's to hear.
         if keys::parse(&chord).is_ok() {
             return Some(json!({ "do": "key", "keys": chord }));
         }
         // Keys Lens doesn't press (the Windows key, Alt+Tab) are never a control's name.
-        if chord.contains('+') && keys::parse(&chord).is_err() && said.contains('+') {
+        if plus {
             return None;
         }
     }
@@ -250,6 +288,19 @@ fn one(piece: &str) -> Option<Value> {
         return Some(json!({ "do": "wait", "for": control(rest)?.trim_start_matches('=') }));
     }
     None
+}
+
+/// "the enter key" and "ctrl s" as `keys` writes them, and whether they were said with a plus.
+fn chord(said: &str) -> (String, bool) {
+    let said = said.trim().to_lowercase();
+    let said = said.strip_prefix("the ").unwrap_or(&said);
+    let said = said.strip_suffix(" key").unwrap_or(said).replace(" + ", "+").replace("page up", "pageup").replace("page down", "pagedown");
+    // "ctrl s" is said as often as "ctrl+s".
+    (said.split_whitespace().collect::<Vec<_>>().join("+"), said.contains('+'))
+}
+
+fn is_key(said: &str) -> bool {
+    keys::parse(&chord(said).0).is_ok()
 }
 
 /// "the Save button" and "\"Save\"" as the name Lens looks for. The "=" keeps a control called 7
@@ -345,6 +396,23 @@ mod tests {
         assert_eq!(a.window.as_deref(), Some("file explorer"));
         // Quotes hold what looks like more steps, or an app.
         assert_eq!(steps("type \"first this, then that in Notepad\""), json!([{ "do": "type", "text": "first this, then that in Notepad" }]));
+    }
+
+    #[test]
+    fn and_joins_steps_too() {
+        assert_eq!(said("click File and click Save").unwrap().words(), "Click \"File\", then click \"Save\"");
+        assert_eq!(said("Type hello and press enter").unwrap().words(), "Type \"hello\", then press Enter");
+        assert_eq!(said("click To, type Ada, and press tab").unwrap().steps.len(), 3);
+        let a = said("type hello in Notepad and hit enter and click Send").unwrap();
+        assert_eq!((a.window.as_deref(), a.words().as_str()), (Some("Notepad"), "Type \"hello\", then press Enter, then click \"Send\""));
+        assert_eq!(said("type hello and press enter in Notepad").unwrap().window.as_deref(), Some("Notepad"));
+        assert!(said("click Save in Notepad, then click OK in Edge").is_none(), "two apps are two things");
+        // One name, or words to type.
+        assert_eq!(steps("click Save and close"), json!([{ "do": "click", "on": "=Save and close" }]));
+        assert_eq!(steps("type salt and pepper"), json!([{ "do": "type", "text": "salt and pepper" }]));
+        assert_eq!(steps("type click Save and click OK"), json!([{ "do": "type", "text": "click Save and click OK" }]));
+        assert_eq!(steps("type press release and hit songs"), json!([{ "do": "type", "text": "press release and hit songs" }]));
+        assert!(said("type hello").unwrap().ends_typing() && !said("type hello and press enter").unwrap().ends_typing());
     }
 
     #[test]

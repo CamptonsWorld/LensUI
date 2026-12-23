@@ -3,7 +3,7 @@
 //! can do. Being deterministic, it is also the provider tests and CI run against.
 
 use super::{Block, ChatRequest, Output, Provider, Role};
-use crate::ai::{calc, intent, tools, Usage};
+use crate::ai::{calc, intent, several, tools, Usage};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub struct ScriptProvider;
@@ -39,30 +39,46 @@ fn approx_tokens(s: &str) -> u64 {
     ((s.split_whitespace().count() as f64) * 1.33).ceil() as u64
 }
 
-/// What the script assistant says for one user turn: (reply, optional tool call).
-pub fn respond(text: &str, tools_allowed: bool) -> (String, Option<(String, serde_json::Value)>) {
+/// What the script assistant says for one user turn: the reply, and the tools it calls.
+pub fn respond(text: &str, tools_allowed: bool) -> (String, Vec<(String, serde_json::Value)>) {
     // The prompt may carry a <context> block from the frontend; commands live before it.
     let command = text.split("\n\n<context>").next().unwrap_or(text).trim();
     let lower = command.to_lowercase();
+    let known = tools::lens::known_name;
+    let row = several::split(command, &|said| {
+        let i = intent::parse(said)?;
+        let (tool, args) = tools::tool_for_intent(&i)?;
+        Some(((tool.to_string(), args, i.summary.clone()), several::kind(said, &i, &known)?))
+    });
+    if let Some(row) = row {
+        if tools_allowed {
+            return (String::new(), row.into_iter().map(|(tool, args, _)| (tool, args)).collect());
+        }
+        return (needs_tools(&several::words(row.iter().map(|(.., does)| does.as_str()))), Vec::new());
+    }
     match intent::parse(command) {
         Some(i) if i.action == "calculate" => {
             let expr = i.arg_str("expression").unwrap_or("");
-            (format!("{} = {}", expr, calc::format_number(i.arg_num("result").unwrap_or(0.0))), None)
+            (format!("{} = {}", expr, calc::format_number(i.arg_num("result").unwrap_or(0.0))), Vec::new())
         }
-        Some(i) if i.action == "convert" => (i.summary.clone(), None),
+        Some(i) if i.action == "convert" => (i.summary.clone(), Vec::new()),
         Some(i) => match tools::tool_for_intent(&i) {
-            Some((tool, args)) if tools_allowed => (String::new(), Some((tool.to_string(), args))),
-            _ => (format!("That's a desktop command ({}). Turn on \"Let AI use Lens tools\" to let me run it.", i.summary), None),
+            Some((tool, args)) if tools_allowed => (String::new(), vec![(tool.to_string(), args)]),
+            _ => (needs_tools(&i.summary), Vec::new()),
         },
         None if ["count words", "word count", "how many words"].iter().any(|p| lower.contains(p)) => {
             let ctx = text.split("<selection>").nth(1).and_then(|s| s.split("</selection>").next());
             match ctx {
-                Some(sel) => (format!("The selection has {} words.", sel.split_whitespace().count()), None),
-                None => ("Select some text first and I'll count the words.".into(), None),
+                Some(sel) => (format!("The selection has {} words.", sel.split_whitespace().count()), Vec::new()),
+                None => ("Select some text first and I'll count the words.".into(), Vec::new()),
             }
         }
-        None => (HELP.into(), None),
+        None => (HELP.into(), Vec::new()),
     }
+}
+
+fn needs_tools(does: &str) -> String {
+    format!("That's a desktop command ({does}). Turn on \"Let AI use Lens tools\" to let me run it.")
 }
 
 impl Provider for ScriptProvider {
@@ -89,18 +105,18 @@ impl Provider for ScriptProvider {
             .iter()
             .filter_map(|b| if let Block::ToolResult { content, is_error, .. } = b { Some((content, *is_error)) } else { None })
             .collect();
-        let (text, call) = if last.role == Role::User && !results.is_empty() {
+        let (text, calls) = if last.role == Role::User && !results.is_empty() {
             let lines: Vec<String> = results
                 .iter()
                 .map(|(c, err)| if *err { format!("I couldn't do that: {}", c) } else { (*c).clone() })
                 .collect();
-            (lines.join("\n"), None)
+            (lines.join("\n"), Vec::new())
         } else {
             respond(&last.text(), req.tools)
         };
 
         stream_words(&text, on_text, cancel);
-        let tool_calls = call.map(|(name, args)| vec![("script-call-1".to_string(), name, args)]).unwrap_or_default();
+        let tool_calls: Vec<_> = calls.into_iter().enumerate().map(|(n, (name, args))| (format!("script-call-{}", n + 1), name, args)).collect();
         let stop = if tool_calls.is_empty() { "end_turn" } else { "tool_use" };
         Ok(Output {
             usage: Some(Usage { input_tokens, output_tokens: approx_tokens(&text) + tool_calls.len() as u64 * 8 }),

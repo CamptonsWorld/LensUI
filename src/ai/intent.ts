@@ -29,6 +29,19 @@ const COMMAND_VERBS = [
 /** Verbs for another app's window ("click Save", "type hello in Notepad"), where this Lens has that. */
 const APP_VERBS = ["click", "doubleclick", "press", "type", "scroll", "read"];
 
+/**
+ * Commands that don't start with a verb: "bigger text", "wifi off", "next song". Lens reads whole
+ * sentences, so when it is this sure one is meant. A name or a file stays a result.
+ */
+const STAYS_A_RESULT = ["open_app", "switch_app", "search_files", "calculate", "convert", "use_app", "read_app"];
+export const speaksForItself = (intent: AiIntent): boolean => intent.confidence >= 0.9 && !STAYS_A_RESULT.includes(intent.action);
+
+/** Whether to ask Lens Core what a query means: two words or more, and not a question. */
+export function worthReading(route: QueryRoute, query: string): boolean {
+  if (route.kind === "command") return true;
+  return (route.kind === "maybe" || route.kind === "none") && !RESERVED.test(query.trim()) && /\S\s+\S/.test(query);
+}
+
 /** A step in another app, or one that reads its window out (src-tauri/src/ai/mod.rs USE_APP, READ_APP). */
 const forAnApp = (intent: AiIntent): boolean => intent.action === "use_app" || intent.action === "read_app";
 
@@ -94,9 +107,9 @@ export function decideIntent(intent: AiIntent | null | undefined): IntentDecisio
     confirm,
     title: intent.summary || intent.action,
     subtitle: confirm
-      ? `AI action · ${pct}% sure · Enter twice to run`
+      ? `Lens action · ${pct}% sure · Enter twice to run`
       : forAnApp(intent)
         ? "In the app you had open · Enter to run"
-      : `AI action · Enter to run`,
+      : "Lens action · Enter to run",
   };
 }

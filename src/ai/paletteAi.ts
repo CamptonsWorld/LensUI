@@ -1,10 +1,10 @@
 /**
- * AI results for the Command Palette (and the Dock/top-bar search, which share the search engine).
+ * Commands and AI results for Lens search.
  *
- * - Command-like queries ("turn on night light") call ai_intent (debounced). A confident, harmless intent
- *   becomes a one-key "Do it" result at the top; a risky or unsure one needs Enter twice.
- *   The local rule-based plan (parseNaturalLanguageActions) always wins when it matches, so ai_intent is
- *   only asked when Lens's own router has nothing.
+ * - A command ("turn on night light", "mute Spotify", "bigger text") is read by Lens Core with no AI
+ *   (debounced). A confident, harmless one becomes a one-key "Do it" result at the top; a risky or unsure
+ *   one needs Enter twice. The Top Bar's search adds the row here, the Dock's and the Launcher's through
+ *   useUnifiedSearch. The local plan (parseNaturalLanguageActions) wins when it matches.
  * - Question-like queries get an "Ask AI" result near the top; other longer queries get it at the bottom,
  *   just above "Search the web".
  * - "ai: …", "/ask …", "@ai …" open the Ask panel directly and hide everything else.
@@ -13,9 +13,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchItem } from "../search/engine";
-import { aiCommand, aiPcIntent, type AiIntent } from "./surfaceApi";
-import { decideIntent, leads, routeQuery, type QueryRoute } from "./intent";
-import { PC_CONTROL_ON } from "../features";
+import { aiCommand, type AiIntent } from "./surfaceApi";
+import { decideIntent, leads, routeQuery, speaksForItself, worthReading, type QueryRoute } from "./intent";
 import { clipboardActions, type QuickAction } from "./actions";
 
 export interface AiPaletteHandlers {
@@ -29,7 +28,7 @@ export interface AiPaletteHandlers {
 
 export interface AiPaletteInput {
   query: string;
-  /** False when AI is off. Then only a command for another app is added, because it uses no AI. */
+  /** False when AI is off. Then only a command is added, because reading one uses no AI. */
   enabled: boolean;
   /** True when Lens's local plan already matched this query. */
   hasLocalPlan: boolean;
@@ -43,7 +42,8 @@ export interface AiPaletteInput {
 export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { items: SearchItem[]; exclusive: boolean } {
   const route = routeQuery(input.query);
   const items: SearchItem[] = [];
-  if (!input.enabled && !(route.kind === "command" && input.intent)) return { items, exclusive: false };
+  const command = input.intent && (route.kind === "command" || (worthReading(route, input.query) && speaksForItself(input.intent)));
+  if (!input.enabled && !command) return { items, exclusive: false };
 
   if (route.kind === "ask-exclusive") {
     return {
@@ -64,7 +64,7 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
     };
   }
 
-  if (route.kind === "command" && !input.hasLocalPlan) {
+  if (command && !input.hasLocalPlan) {
     const d = decideIntent(input.intent);
     if (d.show && input.intent) {
       const intent = input.intent;
@@ -76,7 +76,7 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
         subtitle: d.subtitle,
         badge: "Do it",
         confirm: d.confirm ? `Press Enter again to ${d.title.charAt(0).toLowerCase()}${d.title.slice(1)}` : undefined,
-        run: () => h.runIntent(intent, route.text),
+        run: () => h.runIntent(intent, input.query.trim()),
       });
     }
   }
@@ -114,34 +114,37 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
   return { items, exclusive: false };
 }
 
-/**
- * Hook: fetches the intent for command-like queries (debounced, latest query wins) and returns the
- * items to merge into the palette's results.
- */
-export function useAiPaletteItems(
-  query: string,
-  opts: { enabled: boolean; hasLocalPlan: boolean; clipboardPreview?: string; debounceMs?: number },
-  handlers: AiPaletteHandlers
-) {
+/** What a query means as a command, asked once typing pauses (the latest query wins). null: none, or not known yet. */
+export function useTypedIntent(query: string, skip: boolean, debounceMs = 220): AiIntent | null {
   const [intent, setIntent] = useState<{ q: string; intent: AiIntent | null } | null>(null);
   const seq = useRef(0);
   const route: QueryRoute = useMemo(() => routeQuery(query), [query]);
 
   useEffect(() => {
-    if (!(opts.enabled || PC_CONTROL_ON) || route.kind !== "command" || opts.hasLocalPlan) return;
+    if (skip || !worthReading(route, query)) return;
     const my = ++seq.current;
-    const read = opts.enabled ? aiCommand : aiPcIntent;
     const t = window.setTimeout(() => {
-      read(route.text)
+      aiCommand(query.trim())
         .then((r) => {
           if (my === seq.current) setIntent({ q: query, intent: r });
         })
         .catch(() => {
           if (my === seq.current) setIntent({ q: query, intent: null });
         });
-    }, opts.debounceMs ?? 220);
+    }, debounceMs);
     return () => window.clearTimeout(t);
-  }, [query, route, opts.enabled, opts.hasLocalPlan, opts.debounceMs]);
+  }, [query, route, skip, debounceMs]);
+
+  return intent && intent.q === query ? intent.intent : null;
+}
+
+/** Hook: the rows to merge into the Top Bar search's results. `commands` is off when Lens may not act. */
+export function useAiPaletteItems(
+  query: string,
+  opts: { enabled: boolean; commands: boolean; hasLocalPlan: boolean; clipboardPreview?: string },
+  handlers: AiPaletteHandlers
+) {
+  const intent = useTypedIntent(query, !opts.commands || opts.hasLocalPlan);
 
   return useMemo(
     () =>
@@ -150,7 +153,7 @@ export function useAiPaletteItems(
           query,
           enabled: opts.enabled,
           hasLocalPlan: opts.hasLocalPlan,
-          intent: intent && intent.q === query ? intent.intent : null,
+          intent,
           clipboardPreview: opts.clipboardPreview,
         },
         handlers

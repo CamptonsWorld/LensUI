@@ -472,6 +472,36 @@ pub fn is_open(app: &str) -> bool {
     !matches!(target(&PcCall::Do { target: Target::Window(Some(app.into())), steps: Vec::new(), look: false }), Err(e) if e.starts_with(NOT_OPEN) || cfg!(not(windows)))
 }
 
+/// Whether a window is of the app a person means by a name ("notepad", "File Explorer").
+pub fn is_named(win: &Win, name: &str) -> bool {
+    let q = name.trim().to_lowercase();
+    win.exe.trim_end_matches(".exe") == q.trim_end_matches(".exe") || app_name(&win.exe).to_lowercase() == q
+}
+
+/// What there is to see of an app that was just opened or switched to.
+#[derive(Debug, Clone, Copy)]
+pub struct Seen {
+    /// It was opened, so a window that wasn't there before should come.
+    pub opened: bool,
+    /// Another window is in front than before.
+    pub changed: bool,
+    /// The window in front is the app's, by its name.
+    pub named: bool,
+    /// The app has a window somewhere, by its name. A few are called something else by Windows.
+    pub open: bool,
+    pub ms: u64,
+}
+
+/// Whether the app is in front, so that what comes next can be done in it. Typing waits for this:
+/// nothing may land in the app that was there before.
+pub fn arrived(s: Seen) -> bool {
+    if s.named {
+        // Opened again while in front, some apps show no new window.
+        return !s.opened || s.changed || s.ms >= 1200;
+    }
+    !s.open && (s.changed || (!s.opened && s.ms >= 400))
+}
+
 /// How the engine says that no window fits an app's name.
 pub const NOT_OPEN: &str = "No open window for";
 
@@ -621,6 +651,17 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
 #[cfg(windows)]
 pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
     win::run(call, guard)
+}
+
+/// The app window in front, whichever it is: only to tell that another one came.
+#[cfg(windows)]
+pub fn front() -> Option<Win> {
+    win::front()
+}
+
+#[cfg(not(windows))]
+pub fn front() -> Option<Win> {
+    None
 }
 
 #[cfg(not(windows))]

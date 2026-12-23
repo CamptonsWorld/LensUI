@@ -86,7 +86,7 @@
     "Lens Mobile": 2,
     "Magic (preview)": 9,
     "Pointer effects": 11,
-    "Quick settings": 5,
+    "Quick settings": 6,
     "Selection bar": 27,
     "Sessions": 2,
     "Summon keys": 2,
@@ -101,7 +101,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 313,
+  "count": 314,
   "entries": [
     {
       "capability": "change_settings",
@@ -2311,6 +2311,23 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "live"
+    },
+    {
+      "capability": "quick_settings",
+      "category": "Quick settings",
+      "default": 40,
+      "description": "How warm the night light is, 10–100 %.",
+      "example": "{\"args\":{\"changes\":{\"live.nightLightWarmth\":55}},\"tool\":\"lens_set\"}",
+      "label": "Night light strength",
+      "path": "live.nightLightWarmth",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maximum": 100,
+        "minimum": 10,
+        "type": "integer"
       },
       "store": "live"
     },

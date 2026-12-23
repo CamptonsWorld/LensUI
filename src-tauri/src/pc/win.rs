@@ -103,6 +103,11 @@ fn listed(w: &crate::snip::service::WindowInfo) -> Win {
     win_of(hwnd(w.hwnd), w.title.clone(), [w.rect.x, w.rect.y, w.rect.w, w.rect.h])
 }
 
+pub fn front() -> Option<Win> {
+    let f = crate::clip::uia::front_app_window()?;
+    Some(win_of(hwnd(f.hwnd as i64), f.title, [0; 4]))
+}
+
 /// Finds the window a call is about and refuses the ones Lens stays out of. Quick: no UI
 /// Automation, so it can run before the card.
 pub fn target(call: &PcCall) -> Result<Win, String> {
@@ -126,9 +131,8 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
             Err(_) => {
                 let q = w.to_lowercase();
                 let all: Vec<Win> = list.iter().filter(|w| !w.title.is_empty()).map(listed).collect();
-                let stem = q.trim_end_matches(".exe");
                 all.iter()
-                    .find(|w| w.exe.trim_end_matches(".exe") == stem || super::app_name(&w.exe).to_lowercase() == q)
+                    .find(|w| super::is_named(w, &q))
                     .or_else(|| all.iter().filter(|_| titles).find(|w| w.title.to_lowercase().contains(&q)))
                     .cloned()
                     .ok_or_else(|| format!("{NOT_OPEN} \"{}\". Open it with lens_app, or pick one from lens_windows.", crate::win_mcp::clean_text(&w, 40)))?

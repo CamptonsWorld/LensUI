@@ -1,6 +1,7 @@
-// A command picked in Lens search. Search closes as it runs, so the page you were on is in front
-// again; if it couldn't be done, search comes back and says why. A window you asked to have read is
-// read out by Lens Voice.
+// A command picked in Lens search (the Top Bar's, the Dock's or the Launcher's). Search closes as it
+// runs, so the page you were on is in front again. If it couldn't be done, the Top Bar's search comes
+// back and says why, and the others say it in a notification. So does a command whose result you can't
+// see, such as an alarm. A window you asked to have read is read out by Lens Voice.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AI_EVENTS, aiRunIntent, type AiDeltaEvent, type AiDoneEvent, type Intent } from "./client";
@@ -8,12 +9,23 @@ import { quiet } from "../failsafe/calls";
 import { toast } from "../ui/toastBus";
 import { voiceSay } from "../voice/contract";
 
-async function comeBack(why: string): Promise<void> {
-  await invoke("open_surface", { label: "palette" }).catch(quiet);
-  toast.error(why);
-}
+/** Where it was typed. */
+export type SearchPlace = "palette" | "dock" | "launcher";
 
-export async function runFromSearch(intent: Intent): Promise<void> {
+/** Commands that leave nothing on the screen to see, or that say how to go back. */
+const TELLS = ["set_alarm", "change_timer", "start_timer", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app"];
+
+export const tells = (intent: Intent): boolean => TELLS.includes(intent.action);
+
+const notice = (text: string): Promise<unknown> =>
+  invoke("push_notification_cmd", { title: "Lens", body: text, appName: "Lens", category: "system" }).catch(quiet);
+
+export async function runFromSearch(intent: Intent, from: SearchPlace): Promise<void> {
+  const comeBack = async (why: string): Promise<void> => {
+    if (from !== "palette") return void (await notice(why));
+    await invoke("open_surface", { label: "palette" }).catch(quiet);
+    toast.error(why);
+  };
   let id = "";
   let over = false;
   const offs: (() => void)[] = [];
@@ -26,6 +38,7 @@ export async function runFromSearch(intent: Intent): Promise<void> {
     const text = said.get(d.id)?.trim() ?? "";
     if (d.error) void comeBack(d.error);
     else if (intent.action === "read_app" && text) voiceSay(text).catch((e: unknown) => comeBack(String(e)));
+    else if (text && tells(intent)) void notice(text);
   };
   try {
     offs.push(await listen<AiDeltaEvent>(AI_EVENTS.delta, ({ payload: p }) => void said.set(p.id, (said.get(p.id) ?? "") + p.text)));

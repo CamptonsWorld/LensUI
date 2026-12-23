@@ -141,7 +141,7 @@ pub fn action_for_tool(tool: &str) -> &'static str {
         "search_files" | "list_windows" | "search" | "get_action_status" => "read",
         "focus_app" | "focus_window" | "snap_window" | "arrange_windows" | "tile_windows" | "show_desktop" | "switch_workspace"
         | "window_action" | "move_window" | "open_overview" => "window",
-        "launch_app" | "open_settings_page" | "make_backdrop" => "launch",
+        "launch_app" | "open_settings_page" | "make_backdrop" | "open_site" | "web_search" | "take_screenshot" => "launch",
         "close_app" => "close_app",
         _ => "settings_write",
     }

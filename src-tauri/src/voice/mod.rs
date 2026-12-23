@@ -928,6 +928,8 @@ fn app_names() -> Vec<String> {
     for w in crate::win_windows::list_running_windows() {
         names.push(w.process_name.trim_end_matches(".exe").to_string());
     }
+    // Lens's own windows, folders and websites by name, so "downloads" isn't heard as an app.
+    names.extend(crate::ai::everyday::names().map(str::to_string));
     names.sort();
     names.dedup();
     names.truncate(2000);
@@ -967,6 +969,10 @@ fn for_an_app(i: &Interpretation) -> Option<crate::ai::Intent> {
     if !crate::pc::available() || !i.woke || i.heard.is_empty() || voice().machine.expects_answer() {
         return None;
     }
+    // "Open Notepad and type hello": Lens's own grammar can only have half of it.
+    if let Some(row) = crate::ai::several_now(&i.heard).filter(|r| steps_of(r).contains(&crate::ai::USE_APP)) {
+        return Some(row);
+    }
     let intent = crate::ai::pc_intent_for(&i.heard, &crate::pc::is_open)?;
     let named = intent.args.get("app").is_some_and(|a| a.is_string());
     match &i.command {
@@ -974,6 +980,14 @@ fn for_an_app(i: &Interpretation) -> Option<crate::ai::Intent> {
         Some(VoiceCommand::Dictate(_)) if named => Some(intent),
         Some(VoiceCommand::Ask(_)) if intent.action == crate::ai::READ_APP => Some(intent),
         Some(_) => None,
+    }
+}
+
+/// What an intent does: one action, or each of several asked in one sentence.
+fn steps_of(i: &crate::ai::Intent) -> Vec<&str> {
+    match i.args.get("steps").and_then(Value::as_array).filter(|_| i.action == crate::ai::SEVERAL) {
+        Some(steps) => steps.iter().filter_map(Value::as_str).collect(),
+        None => vec![i.action.as_str()],
     }
 }
 
@@ -999,6 +1013,28 @@ fn use_app(intent: crate::ai::Intent, heard: String) {
                 result(ResultEvent { status: "failed", message: e, ..base });
                 feed(Input::ActionFailed);
             }
+        }
+        return;
+    }
+    if intent.action == crate::ai::SEVERAL {
+        // While a step waits on its card, Voice is ready for the next thing.
+        let waiting = AtomicBool::new(false);
+        let waits = || {
+            if !waiting.swap(true, Ordering::Relaxed) {
+                result(ResultEvent { status: "info", message: "One of these needs your OK. Look at the card.".into(), ..base.clone() });
+                feed(Input::ActionDone);
+            }
+        };
+        let ran = as_voice(|| crate::commands::ai::run_here(&app, &intent, &waits));
+        let (failed, message, undo) = match ran {
+            Ok(said) => (said.error.is_some(), said.error.unwrap_or(said.text), said.undo),
+            Err(e) => (true, e, Vec::new()),
+        };
+        let label = (!undo.is_empty()).then(|| intent.summary.clone());
+        push_undo(undo, intent.summary.clone());
+        result(ResultEvent { status: if failed { "failed" } else { "done" }, message, undo: label, ..base });
+        if !waiting.load(Ordering::Relaxed) {
+            feed(if failed { Input::ActionFailed } else { Input::ActionDone });
         }
         return;
     }
@@ -1047,7 +1083,8 @@ fn decide(i: Interpretation, generation: u64) {
         if voice().generation != generation {
             return;
         }
-        if voice().cfg.disabled_commands.contains(&intent.action) {
+        let off = &voice().cfg.disabled_commands.clone();
+        if steps_of(&intent).iter().any(|a| off.iter().any(|d| d == catalog::id_for_action(a))) {
             turned_off(ResultEvent { heard, command: Some(intent.action), label: intent.summary, ..Default::default() });
             return;
         }
@@ -1473,7 +1510,22 @@ fn run_tool(tool: &'static str, args: &Value) -> Result<(String, Option<String>)
 
 /// Runs a chain in order; one undo puts all of it back. Stops at the first failure.
 fn run_chain(calls: &[(&'static str, Value)]) -> Result<(String, Option<String>), String> {
-    let (ids, outcome) = chain_steps(calls, run_tool_raw);
+    use crate::ai::several::{acts_in_front, Row};
+    let host = tools::lens::LensToolHost { app: app().ok_or("Lens isn't ready yet.")? };
+    let mut row = Row::new(&host);
+    let (ids, outcome) = chain_steps(calls, |tool, args| {
+        // "Open Notepad and snap it left": Notepad has to be in front first.
+        if acts_in_front(tool, args) {
+            row.settle();
+            if let Some(why) = row.left_out(&tools::describe(tool, args)) {
+                return Err(why);
+            }
+        }
+        let opening = row.opening(tool, args);
+        let did = run_tool_raw(tool, args);
+        row.went(opening, did.is_ok(), did.as_ref().map_or("", |(m, _)| m.as_str()));
+        did
+    });
     let label = (!ids.is_empty()).then(|| if ids.len() == 1 { "Undo that change".to_string() } else { format!("Undo all {} changes", ids.len()) });
     // Kept when a later step failed too: what already changed can still be put back with "undo".
     if let Some(l) = label.clone() {

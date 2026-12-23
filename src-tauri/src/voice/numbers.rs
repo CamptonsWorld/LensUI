@@ -41,7 +41,7 @@ const TENS: &[(&str, u32)] = &[
 /// Words after which a number is expected.
 const BEFORE: &[&str] = &[
     "volume", "brightness", "workspace", "desktop", "to", "at", "for", "by", "timer", "number", "monitor", "screen", "level",
-    "in", "of",
+    "in", "of", "past",
 ];
 
 /// Words that mark the preceding words as a number.
@@ -50,7 +50,7 @@ const AFTER: &[&str] = &[
     "km", "kilometres", "kilometers", "kilometre", "kilometer", "mile", "miles", "mi", "kg", "kilograms", "kilos", "pound", "pounds",
     "lb", "lbs", "foot", "feet", "ft", "inch", "inches", "cm", "centimetres", "centimeters", "metre", "metres", "meter", "meters",
     "degrees", "celsius", "fahrenheit", "litre", "litres", "liter", "liters", "gb", "mb", "gigabytes", "megabytes", "times", "plus",
-    "minus", "divided",
+    "minus", "divided", "past", "o'clock", "oclock", "am", "pm", "a.m", "p.m", "a.m.", "p.m.",
 ];
 
 fn unit(w: &str) -> Option<u32> {
@@ -86,7 +86,7 @@ fn read_number(words: &[&str], i: usize) -> Option<(u32, usize)> {
         return Some((t, 1));
     }
     if *w == "oh" {
-        return None; // only meaningful inside clock times, which we don't parse here
+        return None; // only meaningful inside a clock time ("one oh five", see `convert`)
     }
     unit(w).map(|u| (u, 1))
 }
@@ -96,12 +96,26 @@ pub fn convert(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut out: Vec<String> = Vec::with_capacity(words.len());
     let mut i = 0;
+    // The hour of a clock time was just read: "seven" of "at seven thirty".
+    let mut hour = false;
     while i < words.len() {
+        if std::mem::take(&mut hour) {
+            let minutes = match (words[i], words.get(i + 1).and_then(|w| unit(w))) {
+                ("oh", Some(u)) if (1..10).contains(&u) => Some((format!("0{u}"), 2)),
+                _ => read_number(&words, i).filter(|(n, _)| (10..60).contains(n)).map(|(n, used)| (n.to_string(), used)),
+            };
+            if let Some((minutes, used)) = minutes {
+                out.push(minutes);
+                i += used;
+                continue;
+            }
+        }
         if let Some((value, used)) = read_number(&words, i) {
             let prev = if i == 0 { None } else { words.get(i - 1).copied() };
             let next = words.get(i + used).copied();
             let expected = prev.map(|p| BEFORE.contains(&p)).unwrap_or(false) || next.map(|n| AFTER.contains(&n)).unwrap_or(false);
             if expected {
+                hour = value <= 23 && prev.is_some_and(|p| ["at", "for", "to"].contains(&p));
                 out.push(value.to_string());
                 i += used;
                 continue;
@@ -127,6 +141,17 @@ mod tests {
         assert_eq!(convert("ten minute timer"), "10 minute timer");
         assert_eq!(convert("volume to a hundred"), "volume to 100");
         assert_eq!(convert("dnd for ninety minutes"), "dnd for 90 minutes");
+    }
+
+    #[test]
+    fn times_of_day() {
+        assert_eq!(convert("set an alarm for seven thirty"), "set an alarm for 7 30");
+        assert_eq!(convert("wake me up at half past six"), "wake me up at half past 6");
+        assert_eq!(convert("ten past six"), "10 past 6");
+        assert_eq!(convert("at one oh five pm"), "at 1 05 pm");
+        assert_eq!(convert("at twelve forty five"), "at 12 45");
+        assert_eq!(convert("remind me to call mum at five o'clock"), "remind me to call mum at 5 o'clock");
+        assert_eq!(convert("timer for five minutes thirty"), "timer for 5 minutes thirty");
     }
 
     #[test]

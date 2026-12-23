@@ -75,6 +75,8 @@ struct Host {
     read: Option<String>,
     /// Apps a routine waited for.
     waited: Mutex<Vec<String>>,
+    /// They never came to the front.
+    never: bool,
 }
 
 impl ToolHost for Host {
@@ -84,8 +86,9 @@ impl ToolHost for Host {
     fn read_window(&self, _say: &str) -> Result<String, String> {
         self.read.clone().ok_or_else(|| "No app window is open.".into())
     }
-    fn wait_for_app(&self, name: &str) {
+    fn wait_for_app(&self, name: &str, _opened: bool, _was: Option<i64>) -> bool {
         self.waited.lock().unwrap().push(name.into());
+        !self.never
     }
     fn run(&self, tool: &str, args: &Value) -> Result<String, String> {
         self.calls.lock().unwrap().push((tool.into(), args.clone()));
@@ -690,6 +693,101 @@ fn a_routine_can_use_another_app() {
     assert!(preview_steps(&["press ctrl s".into()])[0].ok);
 }
 
+#[test]
+fn several_things_in_one_sentence_run_in_order() {
+    let cancel = AtomicBool::new(false);
+    let i = intent_for("Volume 40, dark mode and close Notepad").unwrap();
+    assert_eq!((i.action.as_str(), i.summary.as_str()), (SEVERAL, "Set volume to 40%, then switch to dark mode, then close Notepad"));
+    assert_eq!(i.args["steps"], json!(["set_volume", "set_color_mode", "close_app"]));
+    assert!(i.confidence >= 0.8);
+
+    // Each step has its own card where it needs one, and declining it skips only that one.
+    let (rec, h) = (Recorder::with(Some(false)), Host::default());
+    let (d, ran) = run_intent("s1", &i, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran), (None, vec!["set_volume".to_string(), "set_color_mode".to_string()]));
+    assert_eq!(rec.all("proposal").iter().map(|p| p["risk"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["low", "low", "confirm"]);
+    assert!(!rec.text().contains(['✓', '\n']), "said in sentences: {}", rec.text());
+
+    // The sentence is read again here: what the client says the steps are doesn't matter.
+    let forged = Intent { args: json!({ "say": "tell me a joke and dance", "steps": ["close_app"] }), ..i.clone() };
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("s2", &forged, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("didn't understand"));
+    assert!(h.calls.lock().unwrap().is_empty());
+
+    // In a routine, and with the offline assistant.
+    assert!(preview_steps(&["volume 40 and dark mode".into()])[0].ok);
+    let (rec, h) = (Recorder::with(None), Host::default());
+    let (_, ran) = run_routine("s3", "Evening", &["volume 40 and dark mode".into()], &deps_for(&rec, &h, &cancel));
+    assert_eq!(ran, ["set_volume", "set_color_mode"]);
+    assert_eq!(rec.text().matches('✓').count(), 2);
+    let (text, calls) = providers::script::respond("volume 40 and dark mode", true);
+    assert_eq!((text.as_str(), calls.len()), ("", 2));
+    assert!(providers::script::respond("volume 40 and dark mode", false).0.contains("then switch to dark mode"));
+}
+
+#[test]
+fn half_a_sentence_is_no_command() {
+    let i = intent_for("open notepad and write a poem about the sea").unwrap();
+    assert!(i.confidence < 0.75, "asks first in search, and Buddy hands it to its brain: {}", i.confidence);
+    assert!(intent_for("open notepad").unwrap().confidence >= 0.8);
+}
+
+#[test]
+fn typing_waits_for_the_app_and_never_lands_elsewhere() {
+    let cancel = AtomicBool::new(false);
+    let row = |never: bool| Host {
+        direct: Some(tools::Direct { args: json!({ "window": "notepad", "steps": [{ "do": "type", "text": "hello" }], "look": false }), did: "Typed \"hello\" in Notepad".into(), ask: false }),
+        reply: Some(("lens_pc_do", "Done: 1 step.".into())),
+        never,
+        ..Default::default()
+    };
+    let calls = |h: &Host| h.calls.lock().unwrap().iter().map(|(t, _)| t.clone()).collect::<Vec<_>>();
+
+    // What comes next has to be in the window the app opens, for windows as for typing.
+    let snap = intent_for("open Notepad and snap left").unwrap();
+    let (rec, h) = (Recorder::with(None), row(false));
+    run_intent("w0", &snap, &deps_for(&rec, &h, &cancel));
+    assert_eq!((calls(&h), h.waited.lock().unwrap().clone()), (vec!["launch_app".to_string(), "snap_window".to_string()], vec!["notepad".to_string()]));
+    let (rec, h) = (Recorder::with(None), row(true));
+    run_intent("w1", &snap, &deps_for(&rec, &h, &cancel));
+    assert_eq!(calls(&h), ["launch_app"]);
+    assert!(rec.text().contains("because Notepad isn't in front"), "{}", rec.text());
+    // Nothing to wait for.
+    let (rec, h) = (Recorder::with(None), row(true));
+    run_intent("w2", &intent_for("open Notepad and volume 40").unwrap(), &deps_for(&rec, &h, &cancel));
+    assert_eq!((calls(&h), h.waited.lock().unwrap().len()), (vec!["launch_app".to_string(), "set_volume".to_string()], 0));
+
+    if !crate::pc::available() {
+        assert!(intent_for("open Notepad and type hello").unwrap().confidence < 0.75, "hidden: only half of it is known");
+        return;
+    }
+    let typing = intent_for("Open Notepad, type hello and press enter").unwrap();
+    assert_eq!((typing.summary.as_str(), &typing.args["steps"]), ("Open Notepad, then type \"hello\", then press Enter", &json!(["open_app", USE_APP])), "one turn in the app");
+    let (rec, h) = (Recorder::with(None), row(false));
+    let (d, _) = run_intent("w3", &typing, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, calls(&h)), (None, vec!["launch_app".to_string(), "lens_pc_do".to_string()]));
+    assert!(rec.text().ends_with("Typed \"hello\" in Notepad."), "{}", rec.text());
+    let (rec, h) = (Recorder::with(None), row(true));
+    run_intent("w4", &typing, &deps_for(&rec, &h, &cancel));
+    assert_eq!(calls(&h), ["launch_app"], "nothing is typed anywhere else");
+    // Steps in one app are one command for that app.
+    assert_eq!(several_now("click File and click Save").map(|i| i.action), Some(USE_APP.into()));
+    assert_eq!(intent_for("click Save and hide the Dock").unwrap().args["steps"], json!([USE_APP, "change_setting"]));
+}
+
+#[test]
+fn an_app_has_arrived_when_its_window_is_in_front() {
+    use crate::pc::{arrived, Seen};
+    let s = Seen { opened: true, changed: true, named: true, open: true, ms: 0 };
+    assert!(arrived(s));
+    assert!(!arrived(Seen { changed: false, ..s }), "its old window is in front, the new one is still coming");
+    assert!(arrived(Seen { changed: false, ms: 1500, ..s }), "it opens no second window");
+    assert!(!arrived(Seen { named: false, ..s }), "something else came to the front");
+    assert!(arrived(Seen { named: false, open: false, ..s }), "an app Windows calls something else");
+    assert!(!arrived(Seen { named: false, open: false, changed: false, ms: 7000, ..s }), "nothing came");
+    assert!(arrived(Seen { opened: false, changed: false, ..s }), "switched to the one in front");
+}
+
 /// A model's own plan for another app still waits for the person: only what they said themself is
 /// ever cleared.
 #[test]
@@ -1272,4 +1370,25 @@ fn what_the_person_typed_runs_while_agents_are_paused() {
     let (rec, host) = (Recorder::default(), Host::default());
     let (before, _) = run_paused(&ScriptProvider, &ask("set volume to 20", true), &rec, &host, false);
     assert_eq!(before, 1);
+}
+
+#[test]
+fn a_name_nothing_has_is_a_guess() {
+    let here = |_: &str, name: &str| ["spotify", "notepad"].contains(&name);
+    let named = |say: &str| super::names_something(&super::intent::parse(say).unwrap(), &here);
+    assert!(named("open spotify") && named("close this window") && named("mute notepad"));
+    // Not about an app at all, so there is no name to look for.
+    assert!(named("dark mode") && named("note buy milk") && named("use the speakers"));
+    assert!(!named("open the pod bay doors") && !named("close the door") && !named("close my account") && !named("mute swan") && !named("show me the money"));
+}
+
+#[test]
+#[ignore]
+fn zz_read_a_list() {
+    for line in std::fs::read_to_string("/tmp/say.txt").unwrap().lines() {
+        match super::intent_for(line) {
+            Some(i) => println!("{:<44} {:.2} {:<18} {} | {}", line, i.confidence, i.action, i.summary, i.args),
+            None => println!("{:<44} -", line),
+        }
+    }
 }

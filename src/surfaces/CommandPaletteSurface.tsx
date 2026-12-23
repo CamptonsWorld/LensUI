@@ -220,14 +220,14 @@ export const CommandPaletteSurface: React.FC = () => {
       },
       // "Do it": the offline intent runs through ai-core's tool registry with its risk gating.
       runIntent: (intent: Parameters<typeof aiRunIntent>[0]) => {
-        void runFromSearch(intent);
+        void runFromSearch(intent, "palette");
       },
     }),
     []
   );
   const ai = useAiPaletteItems(
     query,
-    { enabled: aiOn, hasLocalPlan: aiOn && parseNaturalLanguageActions(query).length > 0 },
+    { enabled: aiOn, commands: config?.ai?.allow_tools !== false, hasLocalPlan: parseNaturalLanguageActions(query).length > 0 },
     aiHandlers
   );
   const filtered = useMemo(() => {
