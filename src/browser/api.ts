@@ -190,7 +190,10 @@ export interface BrowserSettings {
   /** "" = the Windows Downloads folder. */
   downloadFolder?: string;
   askWhereToSave?: boolean;
+  /** Show the downloads pop-out for a moment when files are in. */
   downloadsOpenPanel?: boolean;
+  /** File types that open by themselves once downloaded. */
+  autoOpenTypes?: string[];
   startup?: StartupMode;
   startupPages?: string[];
   /** Address bar suggestions from history, bookmarks and open tabs. */
@@ -259,6 +262,7 @@ export const PREF_DEFAULTS = {
   downloadFolder: "",
   askWhereToSave: false,
   downloadsOpenPanel: true,
+  autoOpenTypes: [] as string[],
   startup: "continue" as StartupMode,
   startupPages: [] as string[],
   suggestions: true,
@@ -331,7 +335,27 @@ export interface Download {
   progress?: number | null;
   /** Why it failed, when the tool said. */
   error?: string | null;
+  /** Bytes so far, and in all when the site said. */
+  received?: number;
+  total?: number | null;
+  /** Bytes a second while it runs. */
+  speed?: number | null;
+  /** Waiting to be resumed (`state` stays "downloading"). */
+  paused?: boolean;
+  /** Pause works on it (not on a video or a saved link, which Lens fetches itself). */
+  pausable?: boolean;
+  /** You stopped it (`state` is "failed"). */
+  canceled?: boolean;
+  /** It stopped by itself and can carry on from where it was. */
+  resumable?: boolean;
+  openWhenDone?: boolean;
+  /** Lens fetched it itself: "link" or "video"; "" when the engine did. */
+  by?: string;
+  endedMs?: number | null;
 }
+
+/** Where a frame pop-out shows through the page, in the frame's own pixels; `r` rounds its corners. */
+export interface Hole { x: number; y: number; w: number; h: number; r: number }
 
 export interface BrowserView {
   state: BrowserState;
@@ -465,6 +489,8 @@ export interface MenuEvent {
 
 export const EVT_BROWSER_STATE = "lens://browser/state";
 export const EVT_BROWSER_DOWNLOADS = "lens://browser/downloads";
+/** The window was asked to close with files still coming in; carries how many. */
+export const EVT_BROWSER_LEAVING = "lens://browser/downloads-leaving";
 /** A page on screen has gone (its renderer or the browser process ended): `{ tab }`. */
 /** A shortcut pressed while a page has focus, caught before the page saw it: `{ tab, key }`. */
 export const EVT_BROWSER_KEY = "lens://browser/key";
@@ -501,6 +527,8 @@ export const permissionForget = (origin: string, kind: PermissionKind | null) =>
 export const browserOpen = (url?: string) => invoke<BrowserView>("browser_open", { url: url ?? null });
 export const browserState = () => invoke<BrowserView>("browser_state");
 export const setViewport = (x: number, y: number, w: number, h: number) => invoke<void>("browser_set_viewport", { x, y, w, h });
+/** Shows a pop-out through the page while the page stays live. Empty: the page is whole again. */
+export const setHoles = (holes: Hole[]) => invoke<void>("browser_set_holes", { holes });
 export const setOverlay = (on: boolean) => invoke<void>("browser_set_overlay", { on });
 export const navigate = (input: string, newTab = false) =>
   invoke<{ view: BrowserView | null; ask: string | null }>("browser_navigate", { input, newTab });
@@ -555,6 +583,16 @@ export const historyRemove = (url: string) => invoke<void>("browser_history_remo
 export const searchSuggest = (query: string) => invoke<string[]>("browser_search_suggest", { query });
 /** Clears finished downloads from the list (files stay). With `id`, removes only that one. */
 export const downloadsClear = (id?: number) => invoke<Download[]>("browser_downloads_clear", { id: id ?? null });
+export const downloadControl = (id: number, act: "pause" | "resume" | "cancel") => invoke<void>("browser_download_control", { id, act });
+/** Opens a finished download; on a running one, turns Open when done on or off. */
+export const downloadOpen = (id: number) => invoke<void>("browser_download_open", { id });
+/** Hands a finished file to Windows' own drag, while the button is held. */
+export const downloadDrag = (id: number) => invoke<void>("browser_download_drag", { id });
+/** Finished downloads whose file was moved or deleted since. */
+export const downloadsMissing = () => invoke<number[]>("browser_downloads_missing");
+export const downloadsFolder = () => invoke<void>("browser_downloads_folder");
+/** Closes the window although files are still coming in. */
+export const leaveDownloads = () => invoke<void>("browser_leave_downloads");
 /** Saves a whole copy of the settings. Only for setup's Done; everything else sends its change with `settingsPatch`. */
 export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("browser_settings_set", { settings });
 /** Saves only the fields in `patch`, merged into the current settings (src/browser/settingsSave.ts). */

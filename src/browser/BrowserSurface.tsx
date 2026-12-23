@@ -13,11 +13,11 @@ import { browserAccentLook } from "./accentLook";
 import { browserPalette } from "./palette";
 import { themeAccentInput } from "../themes/accentTokens";
 import { shelfAdd } from "../shelf/contract";
-import { isPageMenuEvent, runPageMenu } from "./pageMenu";
+import { isPageMenuEvent, runPageMenu, saveUrl } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
-  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
+  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_LEAVING, EVT_BROWSER_STATE, downloadsClear, leaveDownloads, mediaDownload, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemoveFile, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
@@ -51,7 +51,9 @@ import { Key } from "./ApprovalCard";
 import { BookmarksPanel } from "./BookmarksPanel";
 import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
-import { DownloadsPanel, HistoryPanel } from "./Lists";
+import { HistoryPanel } from "./Lists";
+import { DownloadsButton, DownloadsPage, DownloadsPopout, LeavingDownloads, type DownloadsKit } from "./Downloads";
+import { GLIMPSE_GAP_MS, justIn } from "./downloadModel";
 import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, tabLabel } from "./model";
 import { NewTabLook } from "./NewTabLook";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
@@ -89,6 +91,7 @@ import { clampVolume, dueReloads, savedFolderName, savedIn, setReloadEvery, spac
 import { ReadAloudBar, useReadAloud } from "./ReadAloudBar";
 import { readerSource, textSource, type ReadSource, type ReadState, type VoiceLike } from "./readAloud";
 import "./tabTools.css";
+import "./downloads.css";
 import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
@@ -119,7 +122,7 @@ const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ 
 // A Lens app opened as a tab from the Lens apps grid (src/coreapps/CoreAppSurface.tsx CoreAppInTab).
 const CoreAppInTabLazy = React.lazy(() => import("../coreapps/CoreAppSurface").then((m) => ({ default: m.CoreAppInTab })));
 
-type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | "signins" | null;
+type Panel = "ask" | "transcript" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | "signins" | null;
 
 export interface BrowserInitial {
   view: BrowserView;
@@ -148,6 +151,8 @@ export interface BrowserInitial {
   suggestions?: HistoryEntry[];
   find?: string;
   findTotal?: number;
+  /** Parity: the downloads pop-out ("recent"), the one that comes by itself ("done"), the page, or the question on closing. */
+  downloadsShow?: "recent" | "done" | "page" | "leaving";
   /** Parity: which match is current (1-based). */
   findIndex?: number;
   /** Parity: the QR code popover, open on this page. */
@@ -282,7 +287,6 @@ const PAGE_PANELS: PanelDef[] = [
   ["bookmarks", "Bookmarks", BookmarkIcon],
   ["notes", "Notes", NotebookPen],
   ["history", "History", HistoryIcon],
-  ["downloads", "Downloads", Download],
 ];
 
 const TYPEFACES: Record<Appearance["typeface"], string> = {
@@ -358,12 +362,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       return Date.now();
     }
   });
-  // Settings › Downloads › Show downloads when one starts: the ids already listed, to spot a new one.
-  const dlKnown = useRef<Set<number>>(new Set());
-  useEffect(() => {
-    dlKnown.current = new Set(downloads.map((d) => d.id));
-  }, [downloads]);
-  const openOnDownload = useRef(true);
+  // The downloads pop-out: opened from its button, or by itself for a moment with the files that
+  // just came in (their ids). Its button is `dlBtn`; pressing it settles the button's colour.
+  const [dlOpen, setDlOpen] = useState<{ glimpse: number[] | null } | null>(
+    initial?.downloadsShow === "recent" ? { glimpse: null } : initial?.downloadsShow === "done" ? { glimpse: (initial.view.downloads.filter((d) => d.state === "done").slice(0, 1)).map((d) => d.id) } : null,
+  );
+  const dlBtn = useRef<HTMLButtonElement>(null);
+  const dlRef = useRef(downloads);
+  dlRef.current = downloads;
+  const dlGlimpsed = useRef(0);
+  const dlHeld = useRef<number[]>([]);
+  const closeDl = useCallback(() => setDlOpen(null), []);
+  const [leaving, setLeaving] = useState(initial?.downloadsShow === "leaving" ? 2 : 0);
+  const showWhenDone = useRef(true);
   // Who you are on this PC (the Windows account's name and picture), for the profile page.
   const [account, setAccount] = useState<BrowserAccount | null>(initial?.account ?? null);
   // Settings, full screen: the left pane lists its sections, the page area shows this one (null: closed).
@@ -641,7 +652,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }, 300);
     return () => window.clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  openOnDownload.current = !!s && pref(s.settings, "downloadsOpenPanel");
+  showWhenDone.current = !!s && pref(s.settings, "downloadsOpenPanel");
   // Language learning acts from the page-event loop, which outlives a render: it reads these.
   const settingsRef = useRef(s?.settings);
   settingsRef.current = s?.settings;
@@ -752,7 +763,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!aiOn && (panel === "ask" || panel === "transcript")) setPanel(null);
   }, [aiOn, panel]);
   // One layout, no right side pane. Lens chat opens in the middle, where the page is, and anything that
-  // opens Ask opens it. Bookmarks, history, downloads, notes and captions open in the left pane; settings
+  // opens Ask opens it. Bookmarks, history, notes and captions open in the left pane; settings
   // open in the middle. Chats are kept on this PC and listed under Chats in the left pane.
   const [chats, setChats] = useState<StoredChat[]>(() => (live ? loadChats() : (initial?.chats ?? []).map((c) => ({ ...c, items: [] }))));
   // Projects (folders of chats) and Files on the chat page, kept on this PC (chats.ts, chatFiles.ts).
@@ -772,6 +783,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (live) return loadLensTabs();
     const first = initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null);
     if (initial?.studio && initial.view) return openLensTab(EMPTY_LENS_TABS, "studio", "site", initial.view.state.activeSpace, 0);
+    if (initial?.downloadsShow === "page" && initial.view) return openLensTab(EMPTY_LENS_TABS, "downloads", "all", initial.view.state.activeSpace, 0);
     if (initial?.docOpen && initial.view) return openLensTab(EMPTY_LENS_TABS, "doc", initial.docOpen, initial.view.state.activeSpace, 0);
     return first && initial?.view ? openLensTab(EMPTY_LENS_TABS, "chat", first, initial.view.state.activeSpace, 0) : EMPTY_LENS_TABS;
   });
@@ -822,6 +834,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Once opened it stays loaded while its tab is open, so its undo history waits while you look at a page.
   const inStudio = frontTab?.kind === "studio" && !settingsAt && !store;
   const studioOpen = lensTabs.tabs.some((t) => t.kind === "studio");
+  // The Downloads page (Ctrl+J): a tab, one per space.
+  const inDownloads = frontTab?.kind === "downloads" && !settingsAt && !store;
+  const openDownloads = useCallback(() => {
+    setPanel(null);
+    setStore(null);
+    setSettingsAt(null);
+    setStartOpen(false);
+    setEditing(false);
+    setDlOpen(null);
+    setLensTabs((st) => openLensTab(st, "downloads", "all", spaceRef.current));
+  }, []);
   const openStudio = useCallback(() => {
     setPanel(null);
     setStore(null);
@@ -943,10 +966,30 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     browserState().then(setView).catch(quiet);
     const un1 = listen<BrowserView>(EVT_BROWSER_STATE, (e) => setView(e.payload));
     const un2 = listen<Dl[]>(EVT_BROWSER_DOWNLOADS, (e) => {
-      const fresh = e.payload.some((d) => d.state === "downloading" && !dlKnown.current.has(d.id));
+      const done = justIn(dlRef.current, e.payload);
+      dlRef.current = e.payload;
       setDownloads(e.payload);
-      if (fresh && openOnDownload.current) setPanel("downloads");
+      if (!done.length || !showWhenDone.current || Date.now() - dlGlimpsed.current < GLIMPSE_GAP_MS) return;
+      const show = (ids: number[]) => {
+        dlGlimpsed.current = Date.now();
+        setDlOpen((o) => o ?? { glimpse: ids });
+      };
+      // Full screen: nothing comes over what you're watching. It shows once you leave (Chrome's way).
+      const full = frameWindow()?.isFullscreen() ?? Promise.resolve(false);
+      void full.then((on) => (on ? dlHeld.current.push(...done) : show(done))).catch(quiet);
     });
+    const afterFull = () => {
+      if (!dlHeld.current.length) return;
+      void frameWindow()?.isFullscreen().then((on) => {
+        if (on || !dlHeld.current.length) return;
+        const ids = dlHeld.current;
+        dlHeld.current = [];
+        dlGlimpsed.current = Date.now();
+        setDlOpen((o) => o ?? { glimpse: ids });
+      }).catch(quiet);
+    };
+    window.addEventListener("resize", afterFull);
+    const unLeave = listen<number>(EVT_BROWSER_LEAVING, (e) => setLeaving(e.payload || 1));
     permissionsWaiting().then(setAsks).catch(quiet);
     permissionsList().then(setPerms).catch(quiet);
     insecureWaiting().then(setInsecure).catch(quiet);
@@ -976,13 +1019,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     // sees them (src-tauri/src/browser/keys.rs). The page agent's poll below stays as the fallback.
     const un8 = listen<{ tab: string; key: string }>(EVT_BROWSER_KEY, (e) => comboRef.current(e.payload.key));
     return () => {
-      un8.then((u) => u());
+      window.removeEventListener("resize", afterFull);
+      unLeave.then((u) => u());
       un1.then((u) => u());
       un2.then((u) => u());
       un3.then((u) => u());
       un4.then((u) => u());
       un5.then((u) => u());
       un6.then((u) => u());
+      un8.then((u) => u());
       un7.then((u) => u());
     };
   }, [live]);
@@ -1100,7 +1145,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || inApp || inStudio || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || inApp || inStudio || inDownloads || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1463,7 +1508,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           break;
         case "ctrl+j":
           // Downloads, as in every other browser (2026-12-05 gap pass). Lens chat is Ctrl+Shift+L.
-          setPanel((p) => (p === "downloads" ? null : "downloads"));
+          openDownloads();
           break;
         case "ctrl+shift+l":
           if (aiOn) setChatView(chatViewRef.current ? null : lastChat.current ?? newChatId());
@@ -1793,18 +1838,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   };
 
-  // Opening (a hook, so it sits above the loading return) the Downloads list marks everything in it as seen.
-  useEffect(() => {
-    if (panel !== "downloads") return;
-    const t = Date.now();
-    setDlSeen(t);
-    try {
-      localStorage.setItem("lb.downloadsSeen", String(t));
-    } catch {
-      // Storage off (private profile): the dot just comes back next start.
-    }
-  }, [panel, downloads.length]);
-
   const openMenu = (e: React.MouseEvent) => {
     if (!s) return;
     const el = (e.target as Element).closest<HTMLElement>("[data-tab-id], [data-folder-id]");
@@ -2042,9 +2075,35 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
   const active = omni.active;
-  const running = downloads.filter((d) => d.state === "downloading").length;
-  // Finished since the Downloads list was last opened: the foot shows its key only for these.
-  const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
+  const dlKit: DownloadsKit = {
+    items: downloads,
+    live,
+    now: initial?.now,
+    autoOpen: pref(s.settings, "autoOpenTypes"),
+    onAutoOpen: (types) => saveSettings({ autoOpenTypes: types }),
+    onChange: setDownloads,
+    onRetry: (d) => {
+      if (!live) return;
+      // The new try takes the old one's place in the list. A file the engine fetched goes through a
+      // tab, which closes again once the download has started (downloads.rs).
+      void downloadsClear(d.id).then(setDownloads).catch(quiet);
+      if (d.by === "link") void saveUrl(d.url, "").catch(oops("download that file"));
+      else if (d.by === "video") void mediaDownload(d.url).catch(() => go(d.url, true));
+      else void go(d.url, true);
+    },
+    onError: flash,
+  };
+  const pressDownloads = () => {
+    const t = Date.now();
+    setDlSeen(t);
+    try {
+      localStorage.setItem("lb.downloadsSeen", String(t));
+    } catch {
+      // Storage off: the button just wears its accent for the full minute.
+    }
+    dlGlimpsed.current = 0;
+    setDlOpen((o) => (o && !o.glimpse ? null : o ? null : { glimpse: null }));
+  };
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   // A Lens tab in front (a chat, a doc, Site studio): the address bar names it, never the hidden page's address.
@@ -2220,12 +2279,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         </span>
       ) : null}
       <ReadAloudBar ra={ra} />
-      {downloads.length ? (
-        <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
-          <Download size={15} />
-          {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
-        </button>
-      ) : null}
+      <DownloadsButton kit={dlKit} seen={dlSeen} open={!!dlOpen} onPress={pressDownloads} btnRef={dlBtn} />
       {tab && shownSplit && !lensAddr ? (
         <SplitPill
           split={shownSplit}
@@ -2346,11 +2400,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               </li>
             ))}
           </ul>
-        </div>
-      ) : null}
-      {shown === "downloads" ? (
-        <div className="lb-panel-body">
-          <DownloadsPanel items={downloads} live={live} now={initial?.now} onChange={setDownloads} onRetry={(u) => void go(u, true)} onError={flash} />
         </div>
       ) : null}
       {shown === "history" ? (
@@ -2605,8 +2654,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           store={store}
           onStoreSection={setStore}
           onStoreClose={() => setStore(null)}
-          downloadsWaiting={running + unseenDone}
-          onPanel={(p) => setPanel((cur) => (cur === p || (p === "bookmarks" && (cur === "history" || cur === "notes")) ? null : p))}
+          onPanel={(p) => p === "downloads" ? openDownloads() : setPanel((cur) => (cur === p || (p === "bookmarks" && (cur === "history" || cur === "notes")) ? null : p))}
           onClosePanel={() => sideSheet && setPanel(null)}
           panel={sideSheet ? shown : null}
           atStart={showStart && !inChat && !inSheet}
@@ -2828,7 +2876,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               </React.Suspense>
             </section>
           ) : null}
-          {inChat || inSheet || inDoc || inApp || inStudio ? null : locked ? (
+          {inDownloads ? <DownloadsPage kit={dlKit} /> : null}
+          {inChat || inSheet || inDoc || inApp || inStudio || inDownloads ? null : locked ? (
 
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
@@ -2982,6 +3031,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         index={cyc?.index ?? 0}
         onPick={(id) => { if (cycRef.current) cycRef.current = { ...cycRef.current, index: Math.max(0, cycRef.current.ids.indexOf(id)) }; cycleEnd(); }}
       />
+      {dlOpen ? <DownloadsPopout kit={dlKit} anchor={dlBtn} glimpse={dlOpen.glimpse} onClose={closeDl} onAll={openDownloads} /> : null}
+      {leaving ? <LeavingDownloads count={leaving} live={live} onStay={() => setLeaving(0)} onLeave={() => { setLeaving(0); if (live) void leaveDownloads().catch(oops("close the window")); }} /> : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">
           <ApprovalCard

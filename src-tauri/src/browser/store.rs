@@ -74,8 +74,18 @@ pub fn load_downloads_from(path: &Path) -> Vec<super::host::Download> {
     let mut list: Vec<super::host::Download> = read_or_quarantine(path);
     for d in list.iter_mut().filter(|d| d.state == "downloading") {
         d.state = "failed".into();
+        d.paused = false;
+        d.speed = None;
+        d.progress = None;
+        d.ended_ms = d.ended_ms.or(Some(d.started_ms));
     }
-    list.truncate(50);
+    // The engine's side of every download ended with the last run.
+    for d in list.iter_mut() {
+        d.pausable = false;
+        d.resumable = false;
+        d.open_when_done = false;
+    }
+    list.truncate(super::host::DOWNLOADS_CAP);
     list
 }
 
@@ -145,8 +155,8 @@ mod tests {
         let d = tmp("dl");
         let p = d.join("downloads.json");
         let list = vec![
-            Download { id: 2, url: "https://a.test/big.zip".into(), path: Some("C:/dl/big.zip".into()), state: "downloading".into(), started_ms: 20, progress: None, error: None },
-            Download { id: 1, url: "https://a.test/a.pdf".into(), path: Some("C:/dl/a.pdf".into()), state: "done".into(), started_ms: 10, progress: None, error: None },
+            Download { id: 2, url: "https://a.test/big.zip".into(), path: Some("C:/dl/big.zip".into()), state: "downloading".into(), started_ms: 20, ..Default::default() },
+            Download { id: 1, url: "https://a.test/a.pdf".into(), path: Some("C:/dl/a.pdf".into()), state: "done".into(), started_ms: 10, ..Default::default() },
         ];
         save_downloads_to(&p, &list).unwrap();
         let back = load_downloads_from(&p);

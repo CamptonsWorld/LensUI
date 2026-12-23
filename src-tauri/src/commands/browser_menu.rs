@@ -168,6 +168,10 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
         .await;
     }
     let id = host::download_add(&app, &url, None);
+    host::download_update(&app, id, |d| d.by = "link".into());
+    let halt = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop = halt.clone();
+    crate::browser::downloads::own(id, move || stop.store(true, std::sync::atomic::Ordering::Relaxed));
     let referer = page.filter(|p| p.starts_with("https://") || p.starts_with("http://"));
     std::thread::spawn(move || {
         let result = (|| -> Result<PathBuf, String> {
@@ -200,6 +204,11 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
                         return Err("The download stopped partway. Try again.".into());
                     }
                 };
+                if halt.load(std::sync::atomic::Ordering::Relaxed) {
+                    drop(file);
+                    let _ = std::fs::remove_file(&path);
+                    return Err(String::new()); // cancelled: the list already says so
+                }
                 done += n as u64;
                 if done > MAX_SAVE || file.write_all(&buf[..n]).is_err() {
                     drop(file);
@@ -210,15 +219,21 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
                     let pct = ((done * 100) / t) as u32;
                     if pct != shown {
                         shown = pct;
-                        host::download_update(&app, id, |d| d.progress = Some(done as f64 / t as f64));
+                        host::download_update(&app, id, |d| {
+                            d.progress = Some(done as f64 / t as f64);
+                            d.received = done;
+                            d.total = Some(t);
+                        });
                     }
                 }
             }
             Ok(path)
         })();
+        crate::browser::downloads::disown(id);
         host::download_update(&app, id, |d| {
             d.progress = None;
             match &result {
+                Err(_) if d.canceled => {}
                 Ok(p) => {
                     d.state = "done".into();
                     d.path = Some(p.display().to_string());

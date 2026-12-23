@@ -233,7 +233,6 @@
 .lb-you-pic.s-36 { width: 36px; height: 36px; font-size: 14px; }
 .lb-you-pic.is-icon { color: var(--lens-fg-muted); }
 .lb-root .lb-side.is-home .lb-hspace.is-you { position: relative; gap: 4px; padding: 4px 6px 4px 4px; }
-.lb-you-dot { position: absolute; left: 24px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--lens-accent-ui); box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg-base)); }
 /* The You menu spans the pane under its top row, so it never runs past the pane's edge (where the
    native page would cover it), whichever side the pane is on. */
 .lb-side.is-home .lb-hspace-wrap:has(> .lb-you-menu) { position: static; }

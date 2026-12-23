@@ -27,6 +27,13 @@ const extra: Record<string, (a: any) => any> = {
   browser_history_clear: () => null,
   browser_downloads_clear: (a) => ((globalThis as any).__lensBrowserView?.downloads ?? []).filter((d: any) => d.state === "downloading" || (a.id != null && d.id !== a.id)),
   browser_download_reveal: () => null,
+  browser_download_open: () => null,
+  browser_download_control: () => null,
+  browser_download_drag: () => null,
+  browser_downloads_missing: () => [],
+  browser_downloads_folder: () => null,
+  browser_leave_downloads: () => null,
+  browser_set_holes: () => null,
   browser_tab_duplicate: () => (globalThis as any).__lensBrowserView,
   // Moving a tab: the same ordering as browser::model::move_tab, so drag tests see the new order.
   browser_tab_move: (a) => {

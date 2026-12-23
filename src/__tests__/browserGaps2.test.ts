@@ -12,7 +12,7 @@ const state = (tabs: Tab[]) => ({ tabs, activeSpace: "s1", activeTab: tabs[0]?.i
 
 describe("shortcuts people expect from Chrome", () => {
   test("Ctrl+J opens Downloads and Lens chat moves to Ctrl+Shift+L", () => {
-    expect(surface).toMatch(/case "ctrl\+j":[\s\S]{0,160}setPanel\(\(p\) => \(p === "downloads" \? null : "downloads"\)\)/);
+    expect(surface).toMatch(/case "ctrl\+j":[\s\S]{0,160}openDownloads\(\)/);
     expect(surface).toMatch(/case "ctrl\+shift\+l":\s*if \(aiOn\) setChatView/);
   });
   test("Ctrl+PgUp/PgDn, Alt+D, F6, F11 and Ctrl+Shift+Delete are handled in the frame and on pages", () => {

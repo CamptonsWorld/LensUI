@@ -51,7 +51,7 @@ export function searchAddress(text: string, searchUrl?: string): string | null {
   return (searchUrl && searchUrl.includes("{q}") ? searchUrl : "https://duckduckgo.com/?q={q}").replace("{q}", encodeURIComponent(q));
 }
 
-const saveUrl = (url: string, page: string) => invoke<number>("browser_save_url", { url, page });
+export const saveUrl = (url: string, page: string) => invoke<number>("browser_save_url", { url, page });
 const copyImage = (url: string, page: string) => invoke<null>("browser_copy_image", { url, page });
 const paste = () => invoke<boolean>("browser_paste");
 

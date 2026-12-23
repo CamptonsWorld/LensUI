@@ -7,6 +7,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Downloads in Lens Browser work like Chrome's.** A Downloads button appears in the toolbar with a
+  ring that fills as the file comes in. Press it to pause, resume, cancel, try again or open, and
+  drag a finished file straight into another app. It shows itself for a moment when everything is
+  done, and the page behind it keeps playing. `Ctrl+J` opens a Downloads page with everything by
+  day and a search.
+- **A download carries on when you close its tab.** Closing the window while one is running asks
+  first, and a tab that only opened to download a file closes itself.
+
 ## [0.7.6]
 
 Lens gets itself back after a crash, a freeze or low memory. Pause agents and Undo put you in charge of

@@ -84,7 +84,7 @@ Sections, in order:
 5. **Privacy** — tracking level, blocking lists, Do Not Track and GPC, HTTPS first, unsafe-site check, site icons, what is sent, clear browsing data
 6. **Site settings** — what sites may ask for (camera, microphone, location, notifications, clipboard, several downloads), JavaScript, saved answers, per-site zoom, sites where blocking is off
 7. **Passwords and forms** — offer to save passwords, fill in forms, passwords from another browser (opens Import)
-8. **Downloads** — where files go, ask each time, show downloads when one starts, rules
+8. **Downloads** — where files go, ask each time, show downloads when they're done, files that open by themselves, rules
 9. **Start-up and new tab** — continue where you left off, a new tab, or chosen pages
 10. **Tabs and memory** — sleep, awake at most, archive, mini player, link rules
 11. **Accessibility** — page zoom, focus rings, underline links, calmer pages, link address at the bottom, pinch and swipe
@@ -119,7 +119,8 @@ Copy follows VOICE_AND_STYLE §8: spaces keep "separate sign-ins", tabs "sleep",
 | JavaScript | `javascript` | engine script switch per tab (Lens's own page helpers still run) |
 | Save passwords, fill forms | `savePasswords`, `autofill` | per profile |
 | Download folder, ask each time | `downloadFolder`, `askWhereToSave` | download handler (save dialog when asked) |
-| Show downloads when one starts | `downloadsOpenPanel` | frame opens the Downloads list on the event |
+| Show downloads when they're done | `downloadsOpenPanel` | the pop-out comes for five seconds when everything is in (docs/plans/browser-downloads.md) |
+| Files that open by themselves | `autoOpenTypes` | set from a download's menu, cleared here; never a kind that runs |
 | On start-up | `startup`, `startupPages` | first frame open each run |
 | Address bar suggestions | `suggestions` | the address bar's own list (history, bookmarks, tabs; nothing sent) |
 | Focus rings, underline links, calmer pages | `pageAccess` | one page style, added at load and pushed to open tabs |

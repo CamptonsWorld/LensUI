@@ -224,6 +224,23 @@ pub async fn browser_set_overlay(app: AppHandle, on: bool) -> Result<(), String>
     .await
 }
 
+/// Lets a frame pop-out show through the page while the page stays live: `holes` is where it sits,
+/// in the frame's own coordinates. None: the page is whole again.
+#[tauri::command]
+pub async fn browser_set_holes(app: AppHandle, holes: Vec<host::Hole>) -> Result<(), String> {
+    blocking(move || {
+        {
+            let mut r = rt();
+            if r.holes == holes {
+                return Ok(());
+            }
+            r.holes = holes;
+        }
+        host::layout(&app)
+    })
+    .await
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavigateResult {
@@ -1542,13 +1559,77 @@ pub async fn browser_media_download(app: AppHandle, url: String) -> Result<u64, 
     .await
 }
 
-/// Shows a finished download in File Explorer (selected). Never runs the file.
-#[tauri::command]
-pub fn browser_download_reveal(id: u64) -> Result<(), String> {
+/// A file in the list that is in, or what to say instead.
+fn finished_path(id: u64) -> Result<String, String> {
     let path = rt().downloads.iter().find(|d| d.id == id && d.state == "done").and_then(|d| d.path.clone()).ok_or("That download isn't finished.")?;
     if !std::path::Path::new(&path).exists() {
         return Err("The file has been moved or deleted.".into());
     }
+    Ok(path)
+}
+
+/// Pause, resume or cancel a download.
+#[tauri::command]
+pub async fn browser_download_control(app: AppHandle, id: u64, act: crate::browser::downloads::Act) -> Result<(), String> {
+    blocking(move || crate::browser::downloads::control(&app, id, act)).await
+}
+
+/// Opens a finished download with its own app, or, while it still runs, turns Open when done on or
+/// off. Only ever from the person's click.
+#[tauri::command]
+pub async fn browser_download_open(app: AppHandle, id: u64) -> Result<(), String> {
+    blocking(move || {
+        let running = rt().downloads.iter().any(|d| d.id == id && d.state == "downloading");
+        if running {
+            host::download_update(&app, id, |d| d.open_when_done = !d.open_when_done);
+            return Ok(());
+        }
+        crate::browser::downloads::open_file(&finished_path(id)?)
+    })
+    .await
+}
+
+/// Which finished downloads are no longer where they were saved.
+#[tauri::command]
+pub async fn browser_downloads_missing() -> Result<Vec<u64>, String> {
+    blocking(|| {
+        let list = rt().downloads.clone();
+        Ok(list.into_iter().filter(|d| d.state == "done" && d.path.as_deref().is_some_and(|p| !std::path::Path::new(p).exists())).map(|d| d.id).collect())
+    })
+    .await
+}
+
+/// Starts dragging a finished download out of Lens. The button is still held.
+#[tauri::command]
+pub async fn browser_download_drag(app: AppHandle, id: u64) -> Result<(), String> {
+    blocking(move || {
+        crate::browser::downloads::drag_out(&app, finished_path(id)?);
+        Ok(())
+    })
+    .await
+}
+
+/// Opens the folder downloads go to.
+#[tauri::command]
+pub async fn browser_downloads_folder(app: AppHandle) -> Result<(), String> {
+    blocking(move || crate::browser::downloads::open_file(&crate::browser::media_dl::downloads_dir(&app).display().to_string())).await
+}
+
+/// The person chose to close the window with downloads still running.
+#[tauri::command]
+pub async fn browser_leave_downloads() -> Result<(), String> {
+    blocking(move || {
+        crate::browser::downloads::leave_anyway();
+        let window = rt().window.clone();
+        window.map_or(Ok(()), |w| w.close().map_err(|e| e.to_string()))
+    })
+    .await
+}
+
+/// Shows a finished download in File Explorer (selected). Never runs the file.
+#[tauri::command]
+pub fn browser_download_reveal(id: u64) -> Result<(), String> {
+    let path = finished_path(id)?;
     #[cfg(windows)]
     {
         std::process::Command::new("explorer.exe").arg(format!("/select,{path}")).spawn().map_err(|e| e.to_string())?;

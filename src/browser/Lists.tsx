@@ -1,9 +1,9 @@
-// The History and Downloads side panels.
+// The History side panel.
 import React, { useEffect, useState } from "react";
-import { Download, FolderOpen, RotateCw, Search, Trash2, X } from "lucide-react";
-import { downloadReveal, downloadsClear, historyClear, historyRemove, historySearch, type ArchivedTab, type Download as Dl, type HistoryEntry } from "./api";
-import { elapsed, hostOf, relTime } from "./model";
-import { fileName, groupByDay } from "./nav";
+import { Search, X } from "lucide-react";
+import { historyClear, historyRemove, historySearch, type ArchivedTab, type HistoryEntry } from "./api";
+import { hostOf, relTime } from "./model";
+import { groupByDay } from "./nav";
 import { Avatar } from "./Sidebar";
 
 interface HistoryProps {
@@ -93,82 +93,6 @@ export function HistoryPanel(p: HistoryProps) {
             <span className="lb-mono lb-dim">{a.space}</span>
           </button>
         ))}
-      </div>
-    </>
-  );
-}
-
-interface DownloadsProps {
-  items: Dl[];
-  live: boolean;
-  now?: number;
-  onChange(list: Dl[]): void;
-  onRetry(url: string): void;
-  onError(msg: string): void;
-}
-
-export function DownloadsPanel(p: DownloadsProps) {
-  // Running downloads show elapsed time, so tick once a second while any is running.
-  const running = p.items.some((d) => d.state === "downloading");
-  const [, setBeat] = useState(0);
-  useEffect(() => {
-    if (!running || !p.live) return;
-    const id = window.setInterval(() => setBeat((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [running, p.live]);
-  const now = p.live ? Date.now() : p.now ?? Date.now();
-  const finished = p.items.filter((d) => d.state !== "downloading").length;
-  const clear = (id?: number) => {
-    if (!p.live) return p.onChange(p.items.filter((d) => d.state === "downloading" || (id !== undefined && d.id !== id)));
-    void downloadsClear(id).then(p.onChange).catch((e) => p.onError(String(e)));
-  };
-  return (
-    <>
-      {finished ? (
-        <div className="lb-list-tools">
-          <div className="lb-list-actions">
-            <span className="lb-mono lb-dim">{running ? `${p.items.length - finished} running · ` : ""}{finished} finished</span>
-            <button data-weight="light" className="lb-chip lb-push" onClick={() => clear()}><Trash2 size={12} /> Clear list</button>
-          </div>
-        </div>
-      ) : null}
-      <div className="lb-list" role="list" aria-label="Downloads">
-        {p.items.length === 0 ? (
-          <div className="lb-empty">
-            <Download size={18} className="lb-dim" />
-            <p className="lb-dim">Nothing downloaded yet. Files you download appear here and stay listed after a restart.</p>
-          </div>
-        ) : null}
-        {p.items.map((d) => {
-          const name = fileName(d.path || d.url);
-          return (
-            <div key={d.id} className={`lb-dl is-${d.state}`} role="listitem">
-              <Download size={14} className={d.state === "failed" ? "lb-never" : "lb-dim"} />
-              <div className="lb-dl-text">
-                <span className="lb-tab-title">{name}</span>
-                <span className="lb-mono lb-dim">
-                  {d.state === "downloading" ? `Downloading · ${typeof d.progress === "number" ? `${Math.round(d.progress * 100)} % · ` : ""}${elapsed(now - d.startedMs)}` : d.state === "done" ? `${hostOf(d.url) || "Saved"} · ${relTime(d.startedMs, now)}` : d.error ? `Didn't finish: ${d.error}` : "Interrupted"}
-                </span>
-                {d.state === "downloading" ? (
-                  <span
-                    className="lb-dl-bar"
-                    role="progressbar"
-                    aria-label={`Downloading ${name}`}
-                    data-known={typeof d.progress === "number" ? "" : undefined}
-                    aria-valuenow={typeof d.progress === "number" ? Math.round(d.progress * 100) : undefined}
-                    style={typeof d.progress === "number" ? ({ "--p": d.progress } as React.CSSProperties) : undefined}
-                  />
-                ) : null}
-              </div>
-              {d.path && d.state === "done" ? (
-                <button data-weight="light" className="lb-chip" onClick={() => void downloadReveal(d.id).catch((e) => p.onError(String(e)))}><FolderOpen size={12} /> Show in folder</button>
-              ) : null}
-              {d.state === "failed" ? <button data-weight="light" className="lb-chip" onClick={() => p.onRetry(d.url)}><RotateCw size={12} /> Try again</button> : null}
-              {d.state !== "downloading" ? <button data-weight="medium" className="lb-icon-btn sm" aria-label={`Remove ${name} from the list`} onClick={() => clear(d.id)}><X size={12} /></button> : null}
-            </div>
-          );
-        })}
-        <p className="lb-mono lb-dim lb-note">Rules by file type live in Settings › Lens Browser. Lens never opens a download for you.</p>
       </div>
     </>
   );

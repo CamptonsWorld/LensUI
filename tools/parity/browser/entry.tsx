@@ -371,12 +371,18 @@ const closedSeed = [
   { tab: t("c2", "https://weather.example/lisbon", "Lisbon · 10-day forecast"), closedMs: NOW - 4 * 60_000 },
 ];
 const withState = (patch: Partial<BrowserView["state"]>, top: Partial<BrowserView> = {}): BrowserView => ({ ...view, ...top, state: { ...view.state, ...patch } });
+const MB = 1024 * 1024;
+const dl = (id: number, name: string, url: string, over: object) => ({ id, url, path: `C:\\Users\\sen\\Downloads\\${name}`, received: 0, startedMs: NOW, ...over });
 const downloadsSeed = [
-  { id: 4, url: "https://releases.example/lens-setup-1.9.0.exe", path: "C:\\Users\\sen\\Downloads\\lens-setup-1.9.0.exe", state: "downloading" as const, startedMs: NOW - 42_000 },
-  { id: 3, url: "https://tables.example/receipt/8841.pdf", path: "C:\\Users\\sen\\Downloads\\Harbor-Vine-receipt.pdf", state: "done" as const, startedMs: NOW - 11 * 60_000 },
-  { id: 2, url: "https://www.figma.example/export/sidebar-v4.zip", path: "C:\\Users\\sen\\Downloads\\sidebar-v4.zip", state: "failed" as const, startedMs: NOW - 3 * 3600_000 },
-  { id: 1, url: "https://docs.example/Lease%202026.docx", path: "D:\\Documents\\Lease 2026.docx", state: "done" as const, startedMs: NOW - 26 * 3600_000 },
+  dl(7, "lens-setup-1.9.0.exe", "https://releases.example/lens-setup-1.9.0.exe", { state: "downloading" as const, startedMs: NOW - 9_000, received: 38.4 * MB, total: 96.2 * MB, speed: 4.8 * MB, pausable: true }),
+  dl(6, "harbor-drone-footage-4k.mp4", "https://media.example/harbor-drone-footage-4k.mp4", { state: "downloading" as const, startedMs: NOW - 60_000, received: 212 * MB, total: 640 * MB, paused: true, pausable: true }),
+  dl(5, "Harbor-Vine-receipt.pdf", "https://tables.example/receipt/8841.pdf", { state: "done" as const, startedMs: NOW - 25_000, endedMs: NOW - 20_000, received: 184_320, total: 184_320 }),
+  dl(4, "Quarterly planning workbook with every region, final version (3).xlsx", "https://docs.example/export/quarterly.xlsx", { state: "done" as const, startedMs: NOW - 11 * 60_000, endedMs: NOW - 11 * 60_000, received: 2.4 * MB, total: 2.4 * MB }),
+  dl(3, "sidebar-v4.zip", "https://www.figma.example/export/sidebar-v4.zip", { state: "failed" as const, startedMs: NOW - 3 * 3600_000, endedMs: NOW - 3 * 3600_000, received: 5 * MB, error: "Check your internet connection", resumable: true }),
+  dl(2, "old-installer.msi", "https://releases.example/old-installer.msi", { state: "failed" as const, startedMs: NOW - 4 * 3600_000, endedMs: NOW - 4 * 3600_000, canceled: true }),
+  dl(1, "tile-samples.png", "https://tiles.example/tile-samples.png", { state: "done" as const, startedMs: NOW - 26 * 3600_000, endedMs: NOW - 26 * 3600_000, received: 912_000, total: 912_000 }),
 ];
+const downloadsDone = downloadsSeed.filter((d) => d.state !== "downloading");
 const importItemsSeed = {
   truncated: false,
   defaults: { searchName: "Google", searchUrl: "https://www.google.com/search?q={q}", homepage: "https://start.example/" },
@@ -573,8 +579,11 @@ const scenes: Record<string, BrowserInitial> = {
   "error-cert": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_CERT_DATE_INVALID" } },
   "error-offline": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { error: "ERR_INTERNET_DISCONNECTED" } },
   history: { view, panel: "history", chats, mockPage: <MockPage />, now: NOW, history: historySeed, nav: back },
-  downloads: { view: { ...view, downloads: downloadsSeed }, panel: "downloads", chats, mockPage: <MockPage />, now: NOW, nav: back },
-  "downloads-empty": { view, panel: "downloads", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  downloads: { view: { ...view, downloads: downloadsSeed }, panel: null, downloadsShow: "recent", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "downloads-done": { view: { ...view, downloads: downloadsDone }, panel: null, downloadsShow: "done", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "downloads-page": { view: { ...view, downloads: downloadsSeed }, panel: null, downloadsShow: "page", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "downloads-leaving": { view: { ...view, downloads: downloadsSeed }, panel: null, downloadsShow: "leaving", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "downloads-empty": { view, panel: null, downloadsShow: "page", chats, mockPage: <MockPage />, now: NOW, nav: back },
   "import-pick": { view, panel: "import", chats, mockPage: <MockPage />, now: NOW, nav: back, importSeed: { sources: importSources, pick: { browser: "chrome", profile: "Default" }, counts: { bookmarks: 7, history: 18_204, openTabs: 2, pinnedTabs: 1, spaces: 0, notes: [] }, items: importItemsSeed, receipts: receiptsSeed, open: "bookmarks", skip: ["https://oldjob.example/wiki", "https://oldjob.example/payroll"], now: NOW } },
   frame: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- Ardia lessons pass: split view, the ads-and-trackers shield, the fuller Arc import ----

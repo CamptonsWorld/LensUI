@@ -87,7 +87,6 @@
 .lb-root .lb-side-foot.lb-hfoot { gap: 8px; padding-top: 10px; height: 44px; }
 .lb-root .lb-side-foot .lb-foot-btn { width: 40px; height: 40px; border-radius: 12px; }
 .lb-root .lb-side-foot .lb-foot-btn svg { width: 18px; height: 18px; stroke-width: 2.25; }
-.lb-root .lb-side-foot .lb-foot-dot { top: 7px; right: 7px; width: 7px; height: 7px; }
 
 /* Scrollbars in the frame: a slim rounded thumb, no arrow buttons, no track (Campton: the ▼ by
    the orb at the bottom right read as part of a frame). */

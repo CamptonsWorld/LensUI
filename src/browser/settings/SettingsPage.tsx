@@ -736,9 +736,14 @@ function DownloadsPane(p: SettingsPageProps) {
         <Row label="Ask where to save each file" sub="Windows' Save as box opens for every download." words="save as dialog prompt">
           <Toggle label="Ask where to save each file" on={pref(s, "askWhereToSave")} onChange={(on) => p.save({ askWhereToSave: on })} />
         </Row>
-        <Row label="Show downloads when one starts" sub="Opens the Downloads list in the left pane." words="shelf panel">
-          <Toggle label="Show downloads when one starts" on={pref(s, "downloadsOpenPanel")} onChange={(on) => p.save({ downloadsOpenPanel: on })} />
+        <Row label="Show downloads when they're done" sub="The list opens under the downloads button for 5 seconds." words="shelf panel bubble pop-out">
+          <Toggle label="Show downloads when they're done" on={pref(s, "downloadsOpenPanel")} onChange={(on) => p.save({ downloadsOpenPanel: on })} />
         </Row>
+        {pref(s, "autoOpenTypes").length ? (
+          <Row label="Files that open by themselves" sub={pref(s, "autoOpenTypes").map((x) => `.${x}`).join(", ")} words="always open automatically type">
+            <Btn onClick={() => p.save({ autoOpenTypes: [] })}>Clear</Btn>
+          </Row>
+        ) : null}
       </Group>
       <Group title="Rules">
         <Row label="Files by type" sub="Send one kind of file to its own folder: PDFs to Documents, images to Pictures. A rule wins over the folder above." words="rules extension type" stack>

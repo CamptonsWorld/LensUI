@@ -1088,21 +1088,6 @@
   outline: 2px solid var(--lens-focus-ring);
   outline-offset: -2px;
 }
-.lb-tray { position: relative; }
-.lb-tray-n {
-  position: absolute;
-  top: 1px;
-  right: 0;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-radius: 7px;
-  background: var(--lens-fg);
-  color: var(--lens-on-fg, var(--lens-bg-base));
-  font: 600 9px/13px var(--lb-mono);
-  text-align: center;
-}
 .lb-htab .lb-tab-x { opacity: 0; margin-right: -4px; }
 .lb-htab:hover .lb-tab-x, .lb-htab.is-active .lb-tab-x, .lb-htab:focus-within .lb-tab-x { opacity: 1; }
 .lb-tab:focus-within .lb-tab-x { opacity: 1; }
@@ -1141,20 +1126,6 @@
 .lb-row-main { all: unset; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 32px; padding: 0 4px 0 8px; border-radius: 8px; }
 .lb-row-x { opacity: 0; margin-right: 6px; }
 .lb-row-split:hover .lb-row-x, .lb-row-split:focus-within .lb-row-x { opacity: 1; }
-.lb-dl { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border-radius: 8px; }
-.lb-dl:hover { background: var(--lens-bg-hover); }
-.lb-dl-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
-.lb-dl-bar { position: relative; display: block; height: 2px; margin-top: 4px; border-radius: 2px; overflow: hidden; background: var(--lens-border-strong); }
-.lb-dl-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--lens-accent-ui);
-  transform-origin: 0 50%;
-  animation: lb-load 1.4s var(--lens-ease-in-out, ease-in-out) infinite;
-}
-/* A video save through yt-dlp knows how far along it is: the bar fills instead of sweeping. */
-.lb-dl-bar[data-known]::after { animation: none; transform: scaleX(var(--p, 0)); transition: transform var(--lens-dur-base, 240ms) var(--lens-ease-out, ease-out); }
 .lb-empty > svg { margin-bottom: 2px; }
 
 /* Import: choose items, what carries over, past imports */
@@ -1176,7 +1147,7 @@
 .lb-receipts > p { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lb-loadbar::after, .lb-dl-bar::after { animation: none; transform: scaleX(1); opacity: 0.6; }
+  .lb-loadbar::after { animation: none; transform: scaleX(1); opacity: 0.6; }
 }
 
 /* Six panel tabs don't fit as words: the open one keeps its name, the rest are icons (each is labelled). */

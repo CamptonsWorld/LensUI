@@ -217,8 +217,14 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
     })?;
     crate::failsafe::job::adopt(&child); // a download ends with Lens
     let id = super::host::download_add(app, &url, None);
+    super::host::download_update(app, id, |d| d.by = "video".into());
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
+    let child = std::sync::Arc::new(std::sync::Mutex::new(child));
+    let running = child.clone();
+    super::downloads::own(id, move || {
+        let _ = running.lock().unwrap_or_else(|e| e.into_inner()).kill();
+    });
     let app = app.clone();
     std::thread::spawn(move || {
         let shown = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
@@ -261,10 +267,15 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
                 }
             }
         }
-        let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+        let ok = child.lock().unwrap_or_else(|e| e.into_inner()).wait().map(|s| s.success()).unwrap_or(false);
         let err = err_thread.join().unwrap_or_default();
         let ok = ok && saved.as_ref().is_some_and(|p| p.is_file());
+        super::downloads::disown(id);
         super::host::download_update(&app, id, |d| {
+            // Cancelled: the list already says so.
+            if d.canceled {
+                return;
+            }
             d.state = if ok { "done".into() } else { "failed".into() };
             d.progress = None;
             if let Some(p) = &saved {

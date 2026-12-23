@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::webview::{DownloadEvent, PageLoadEvent};
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Webview, WebviewBuilder, WebviewUrl, Window, WindowEvent};
 
 use super::filter;
@@ -128,7 +128,21 @@ pub struct Viewport {
     pub h: f64,
 }
 
-#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
+/// A rounded hole in the page, in frame coordinates: what the frame draws there shows through.
+#[derive(Debug, Clone, Copy, Serialize, serde::Deserialize, PartialEq)]
+pub struct Hole {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    /// Corner radius.
+    pub r: f64,
+}
+
+/// The most downloads the list keeps.
+pub const DOWNLOADS_CAP: usize = 200;
+
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Download {
     pub id: u64,
@@ -142,6 +156,35 @@ pub struct Download {
     /// Why it failed, when the tool said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Bytes on this PC so far, and in all when the site said.
+    #[serde(default)]
+    pub received: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+    /// Bytes a second while it runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
+    /// Waiting for the person to resume it (`state` stays "downloading").
+    #[serde(default)]
+    pub paused: bool,
+    /// Pause works on it (the engine runs it, not Lens).
+    #[serde(default)]
+    pub pausable: bool,
+    /// Stopped by the person (`state` is "failed").
+    #[serde(default)]
+    pub canceled: bool,
+    /// Stopped by itself, and can carry on from where it was.
+    #[serde(default)]
+    pub resumable: bool,
+    /// Open it once it is in.
+    #[serde(default)]
+    pub open_when_done: bool,
+    /// Lens fetched it itself: "link" (Save link as, Save image) or "video". Empty: the engine did.
+    #[serde(default)]
+    pub by: String,
+    /// When it finished or stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_ms: Option<u64>,
 }
 
 pub struct Runtime {
@@ -152,6 +195,8 @@ pub struct Runtime {
     pub window: Option<Window>,
     pub viewport: Viewport,
     pub overlay: bool,
+    /// Where a frame pop-out shows through the page (downloads). The page stays live around it.
+    pub holes: Vec<Hole>,
     pub downloads: Vec<Download>,
     pub extra_block: Vec<String>,
     /// The Glance preview (a link opened over the page), if one is showing.
@@ -182,6 +227,7 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
             window: None,
             viewport: Viewport { x: 264.0, y: 52.0, w: 900.0, h: 700.0 },
             overlay: false,
+            holes: vec![],
             downloads: store::load_downloads_from(&store::downloads_path()),
             extra_block: vec![],
             glance: None,
@@ -310,8 +356,10 @@ pub fn download_add(app: &AppHandle, url: &str, path: Option<String>) -> u64 {
     let id = r.next_download;
     r.next_download += 1;
     let state = if path.is_some() { "done" } else { "downloading" };
-    r.downloads.insert(0, Download { id, url: url.to_string(), path, state: state.into(), started_ms: now(), progress: None, error: None });
-    r.downloads.truncate(50);
+    let size = path.as_deref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len());
+    let ended_ms = path.is_some().then(now);
+    r.downloads.insert(0, Download { id, url: url.to_string(), path, state: state.into(), started_ms: now(), received: size.unwrap_or(0), total: size, ended_ms, ..Default::default() });
+    r.downloads.truncate(DOWNLOADS_CAP);
     save_downloads(&r);
     let list = r.downloads.clone();
     drop(r);
@@ -324,6 +372,14 @@ pub fn download_update(app: &AppHandle, id: u64, f: impl FnOnce(&mut Download)) 
     let mut r = rt();
     let Some(d) = r.downloads.iter_mut().find(|d| d.id == id) else { return };
     f(d);
+    // Lens's own downloads say only how they went; the list also shows when, and how big.
+    if d.state != "downloading" && d.ended_ms.is_none() {
+        d.ended_ms = Some(now());
+        if let (0, Some(m)) = (d.received, d.path.as_deref().and_then(|p| std::fs::metadata(p).ok()).filter(|_| d.state == "done")) {
+            d.received = m.len();
+            d.total = Some(m.len());
+        }
+    }
     // Progress ticks aren't worth a disk write; state changes are.
     if r.downloads.iter().find(|d| d.id == id).is_some_and(|d| d.state != "downloading") {
         save_downloads(&r);
@@ -396,6 +452,13 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     let _ = window.set_focus();
     let app2 = app.clone();
     window.on_window_event(move |e| {
+        // Closing the window stops its downloads: the person says first, as in Chrome.
+        if let WindowEvent::CloseRequested { api, .. } = e {
+            if !super::downloads::may_close() {
+                api.prevent_close();
+                let _ = app2.emit(super::downloads::EVT_LEAVING, super::downloads::at_stake());
+            }
+        }
         if matches!(e, WindowEvent::Destroyed) {
             crate::app::watcher::set_own_app_window(frame_hwnd, false);
             on_frame_closed(&app2);
@@ -496,6 +559,8 @@ fn forget_window(r: &mut Runtime) -> Vec<String> {
 fn on_frame_closed(app: &AppHandle) {
     let mut r = rt();
     let closed = forget_window(&mut r);
+    super::downloads::window_gone(&mut r.downloads);
+    save_downloads(&r);
     save(&r);
     drop(r);
     flush_state();
@@ -569,7 +634,6 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let tab_id = tab.id.clone();
     let app_load = app.clone();
     let tab_load = tab_id.clone();
-    let app_dl = app.clone();
     let marks_on = rt().state.settings.page_marks;
     let prefs = rt().state.settings.prefs.clone();
     let mut builder = WebviewBuilder::new(view_label(&tab.id), WebviewUrl::External(url))
@@ -604,8 +668,6 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let by_person_new = by_person.clone();
     let app_new = app.clone();
     let tab_new = tab_id.clone();
-    let ask_gate = std::sync::Arc::new(super::save_ask::AskGate::default());
-    let ask_gate_dl = ask_gate.clone();
     let builder = builder
         // target=_blank, window.open, Ctrl or middle click: a Lens tab, never the engine's window.
         // A window the page gives a size ("Sign in with Google", PayPal…) opens as a real
@@ -675,45 +737,6 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 let tab = tab_load.clone();
                 std::thread::spawn(move || after_load(&app, &tab, &url, view));
             }
-        })
-        .on_download(move |_view, mut event| {
-            if let DownloadEvent::Requested { url, destination } = &mut event {
-                let (rules, dl_prefs) = {
-                    let r = rt();
-                    (r.state.settings.download_rules.clone(), r.state.settings.prefs.clone())
-                };
-                let file = destination.file_name().map(|f| f.to_os_string());
-                let ruled = file.as_ref().and_then(|f| super::model::rule_for(&rules, &f.to_string_lossy())).map(|rule| std::path::PathBuf::from(&rule.folder)).filter(|d| d.is_dir());
-                // A rule wins; then Settings › Downloads' folder; then the engine's (Windows Downloads).
-                if let (Some(dir), Some(file)) = (ruled.or_else(|| super::prefs::download_dir(&dl_prefs)), file.as_ref()) {
-                    **destination = dir.join(file);
-                }
-                // Settings › Downloads › Ask where to save each file. The dialog opens after this
-                // handler has returned (`save_ask` holds the download meanwhile), so the engine is
-                // never kept waiting on it; the download is listed once a place is picked.
-                if dl_prefs.ask_where_to_save {
-                    if ask_gate_dl.hand_over(url.as_str()) {
-                        return true;
-                    }
-                    match super::prefs::dialogs::save_as(destination) {
-                        Some(p) => **destination = p,
-                        None => return false,
-                    }
-                }
-                record_download(&app_dl, url.as_str(), destination.as_path());
-            } else if let DownloadEvent::Finished { url, path, success } = event {
-                let mut r = rt();
-                if let Some(d) = r.downloads.iter_mut().find(|d| d.url == url.as_str() && d.state == "downloading") {
-                    d.state = if success { "done".into() } else { "failed".into() };
-                    if let Some(p) = path {
-                        d.path = Some(p.display().to_string());
-                    }
-                }
-                save_downloads(&r);
-                drop(r);
-                let _ = app_dl.emit(EVT_DOWNLOADS, rt().downloads.clone());
-            }
-            true
         });
     let (pos, size) = if hidden { (LogicalPosition::new(-20000.0, 0.0), LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0))) } else { (LogicalPosition::new(vp.x, vp.y), LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0))) };
     let view = window.add_child(builder, pos, size).map_err(|e| e.to_string())?;
@@ -737,8 +760,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     if https_first {
         super::secure::attach(app, &view, tab_id.clone());
     }
-    // "Ask where to save each file": the dialog opens off the engine's download handler.
-    super::save_ask::attach(app, &view, ask_gate);
+    // Where each download goes, how far along it is, and "Ask where to save each file".
+    super::downloads::attach(app, &view, tab_id.clone());
     if (tab.zoom - 1.0).abs() > 0.001 {
         let _ = view.set_zoom(tab.zoom);
     }
@@ -746,17 +769,19 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     Ok(view)
 }
 
-/// Lists a download that has just started.
-pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path) {
+/// Lists a download that has just started. Returns its id.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path) -> u64 {
     let mut r = rt();
     let id = r.next_download;
     r.next_download += 1;
-    r.downloads.insert(0, Download { id, url: url.to_string(), path: Some(path.display().to_string()), state: "downloading".into(), started_ms: now(), progress: None, error: None });
-    r.downloads.truncate(50);
+    r.downloads.insert(0, Download { id, url: url.to_string(), path: Some(path.display().to_string()), state: "downloading".into(), started_ms: now(), pausable: true, ..Default::default() });
+    r.downloads.truncate(DOWNLOADS_CAP);
     save_downloads(&r);
     let list = r.downloads.clone();
     drop(r);
     let _ = app.emit(EVT_DOWNLOADS, list);
+    id
 }
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
@@ -916,6 +941,18 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     };
     let mut spawn_err = None;
     for (tab, profile) in need_spawn {
+        // Reopened while it was still downloading: its page never went away.
+        if let Some(view) = super::downloads::unpark(&tab.id) {
+            let orphan = {
+                let mut r = rt();
+                let r = &mut *r;
+                adopt(&mut r.views, &mut r.state, &tab.id, view)
+            };
+            if let Some(view) = orphan {
+                let _ = view.close();
+            }
+            continue;
+        }
         let at = first.place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(first.vp);
         let hidden = rt().overlay || first.locked;
         let started = std::time::Instant::now();
@@ -955,12 +992,14 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         super::auto_pip::on_switch(app, left, back);
     }
     let glance = rt().glance.as_ref().map(|(_, v)| v.clone());
+    let holes = rt().holes.clone();
     if let Some(g) = &glance {
         if overlay || locked {
             let _ = g.hide();
         } else {
             let _ = g.set_position(LogicalPosition::new(vp.x, vp.y));
             let _ = g.set_size(LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0)));
+            pierce(g, vp, &holes);
             let _ = g.show();
         }
     }
@@ -972,6 +1011,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
                 super::freeze::thaw(&id, &view);
                 let _ = view.set_position(LogicalPosition::new(at.x, at.y));
                 let _ = view.set_size(LogicalSize::new(at.w.max(1.0), at.h.max(1.0)));
+                pierce(&view, *at, &holes);
                 let _ = view.show();
             }
             _ => {
@@ -981,6 +1021,68 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     }
     spawn_err.map_or(Ok(()), Err)
 }
+
+/// `holes` as they fall on a page placed at `at`: left, top, right, bottom and corner size in the
+/// page window's own physical pixels. Holes that miss the page are left out.
+pub fn holes_in(at: Viewport, holes: &[Hole], scale: f64) -> Vec<(i32, i32, i32, i32, i32)> {
+    let px = |v: f64| (v * scale).round() as i32;
+    holes
+        .iter()
+        .filter(|h| h.w > 0.0 && h.h > 0.0 && h.x < at.x + at.w && h.x + h.w > at.x && h.y < at.y + at.h && h.y + h.h > at.y)
+        .map(|h| (px(h.x - at.x), px(h.y - at.y), px(h.x - at.x + h.w), px(h.y - at.y + h.h), px(h.r * 2.0)))
+        .collect()
+}
+
+/// Cuts `holes` out of a page's window, so a pop-out the frame draws there shows and takes clicks
+/// while the page keeps playing and scrolling around it (hiding the page under a still froze it).
+#[cfg(windows)]
+fn pierce(view: &Webview, at: Viewport, holes: &[Hole]) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_DIFF};
+    static PIERCED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let label = view.label().to_string();
+    {
+        // A page that was never cut has nothing to mend.
+        let mut p = PIERCED.lock().unwrap_or_else(|e| e.into_inner());
+        let was = p.contains(&label);
+        if holes.is_empty() {
+            if !was {
+                return;
+            }
+            p.retain(|l| *l != label);
+        } else if !was {
+            p.push(label);
+        }
+    }
+    let scale = view.window().scale_factor().unwrap_or(1.0);
+    let cuts = holes_in(at, holes, scale);
+    let _ = view.with_webview(move |pv| {
+        let mut parent = Default::default();
+        // SAFETY: plain Win32 calls on this page's own window. Windows owns a region once it is set.
+        unsafe {
+            if pv.controller().ParentWindow(&mut parent).is_err() {
+                return;
+            }
+            let hwnd = HWND(parent.0 as _);
+            if cuts.is_empty() {
+                let _ = SetWindowRgn(hwnd, HRGN::default(), true);
+                return;
+            }
+            // Far larger than any page, so it needs no change when the page grows.
+            let page = CreateRectRgn(0, 0, 32_000, 32_000);
+            for (l, t, r, b, round) in cuts {
+                let hole = CreateRoundRectRgn(l, t, r + 1, b + 1, round, round);
+                let _ = CombineRgn(page, page, hole, RGN_DIFF);
+                let _ = DeleteObject(hole);
+            }
+            if SetWindowRgn(hwnd, page, true) == 0 {
+                let _ = DeleteObject(page);
+            }
+        }
+    });
+}
+#[cfg(not(windows))]
+fn pierce(_view: &Webview, _at: Viewport, _holes: &[Hole]) {}
 
 /// True while a tab is in the content area: the active tab, or the other side of its split.
 pub fn on_screen(state: &BrowserState, tab_id: &str) -> bool {
@@ -998,6 +1100,10 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
         return;
     }
     for (id, view) in views {
+        // Its file is still coming in: sleep would stop it.
+        if super::downloads::busy(&id) {
+            continue;
+        }
         let status = eval_op(&view, json!({ "op": "status" }), Duration::from_millis(800)).ok();
         if status.as_ref().and_then(|s| s.get("busy")).and_then(Value::as_bool) == Some(true) {
             // Unsaved form input or a chosen upload: keep it awake and remember why.
@@ -1224,7 +1330,10 @@ pub fn close_glance() {
 pub fn close_view(tab_id: &str) {
     let view = rt().views.remove(tab_id);
     if let Some(v) = view {
-        let _ = v.close();
+        // Still downloading: the page waits out of sight until the file is in.
+        if !super::downloads::park(tab_id, &v) {
+            let _ = v.close();
+        }
     }
     forget_tab(tab_id);
 }
@@ -1345,6 +1454,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn holes_are_measured_from_the_page_in_physical_pixels() {
+        let page = Viewport { x: 200.0, y: 100.0, w: 800.0, h: 600.0 };
+        let hole = |x: f64, y: f64| Hole { x, y, w: 360.0, h: 400.0, r: 12.0 };
+        assert_eq!(holes_in(page, &[hole(600.0, 80.0)], 1.0), [(400, -20, 760, 380, 24)]);
+        assert_eq!(holes_in(page, &[hole(600.0, 80.0)], 1.5), [(600, -30, 1140, 570, 36)]);
+        // Beside the page, touching its edge, or empty: nothing to cut.
+        assert!(holes_in(page, &[hole(1000.0, 100.0), hole(-160.0, 100.0), Hole { w: 0.0, ..hole(600.0, 100.0) }], 1.0).is_empty());
+    }
+
+    #[test]
     fn autocorrect_follows_the_typing_settings() {
         // Never touched: on, with the page's defaults.
         let s = autocorrect_bootstrap(&Value::Null).expect("on by default");
@@ -1435,6 +1554,7 @@ mod tests {
             window: None,
             viewport: Viewport { x: 0.0, y: 0.0, w: 1.0, h: 1.0 },
             overlay: false,
+            holes: vec![],
             downloads: vec![],
             extra_block: vec![],
             glance: None,

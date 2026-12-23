@@ -137,8 +137,6 @@ interface Props {
   onSettingsClose?(): void;
   /** The foot's profile key: opens the profile page (Settings › Profile). */
   onProfile?(): void;
-  /** Downloads running or finished and not looked at yet; 0 hides the foot's Downloads key. */
-  downloadsWaiting?: number;
   /** Open (or close) a list in the left pane: downloads, or the library (bookmarks, history, notes). */
   onPanel?(p: "bookmarks" | "history" | "downloads" | "notes" | "transcript"): void;
   /** The start page is showing (its foot button carries the "you are here" mark). */
@@ -711,7 +709,7 @@ export function Sidebar(props: Props) {
             data-weight="medium"
             ref={youRef}
             className={`lb-space-btn lb-hspace${youBadge ? " is-you" : ""}${youBadge || s.spaces.length > 1 ? "" : " is-solo"}`}
-            aria-label={youBadge ? `${props.you?.name ?? "You"}: your menu${props.downloadsWaiting ? `, ${props.downloadsWaiting} new ${props.downloadsWaiting === 1 ? "download" : "downloads"}` : ""}` : `Space: ${spaceLabel(space?.name)}. Switch space`}
+            aria-label={youBadge ? `${props.you?.name ?? "You"}: your menu` : `Space: ${spaceLabel(space?.name)}. Switch space`}
             aria-haspopup="menu"
             aria-expanded={spaceMenu}
             onClick={() => setSpaceMenu((o) => !o)}
@@ -720,7 +718,6 @@ export function Sidebar(props: Props) {
             {youBadge && props.badgeLabel !== "none" ? (
               <span className="lb-space-name lb-you-label">{props.badgeLabel === "name" ? (props.you?.name ?? "You") : spaceLabel(space?.name)}</span>
             ) : null}
-            {youBadge && props.downloadsWaiting ? <span className="lb-you-dot" aria-hidden /> : null}
             {fullMenu || s.spaces.length > 1 ? <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} /> : null}
           </button>
           {spaceMenu ? (
@@ -765,7 +762,6 @@ export function Sidebar(props: Props) {
                       <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("notes"); }}><StickyNote size={13} /> Notes</button>
                       <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("downloads"); }}>
                         <Download size={13} /> Downloads
-                        {props.downloadsWaiting ? <span className="lb-hcount lb-push">{props.downloadsWaiting} new</span> : null}
                       </button>
                     </>
                   ) : null}
@@ -1005,20 +1001,13 @@ export function Sidebar(props: Props) {
       ) : null}
 
       {/* The foot, like a signed-in browser's corner (2026-12-04, Campton): you (your spaces), home,
-          the Lens Store and settings. Downloads appears only while something is downloading or a
-          finished file hasn't been looked at yet. */}
+          the Lens Store and settings. */}
       {props.showFoot === false ? null : (
       <div className="lb-side-foot lb-hfoot">
         {gear}
         <FootBtn label={`You and your space: ${spaceLabel(space?.name)}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
-        {props.downloadsWaiting ? (
-          <FootBtn label={`Downloads: ${props.downloadsWaiting} new`} on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}>
-            <Download size={16} />
-            <span className="lb-foot-dot" aria-hidden />
-          </FootBtn>
-        ) : null}
         {props.make ? (
           <span className="lb-push">
             <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />

@@ -1,0 +1,117 @@
+/* Downloads: the toolbar button and its ring, the pop-out under it, the Downloads page
+   (Downloads.tsx, docs/plans/browser-downloads.md). */
+
+/* ---------- The button ---------- */
+.lb-dn-btn { position: relative; }
+.lb-dn-btn.is-live { color: var(--lens-accent-ui); }
+.lb-root .lb-icon-btn.lb-dn-btn svg.lb-dn-ring { width: 24px; height: 24px; flex: none; position: absolute; left: 50%; top: 50%; margin: -12px 0 0 -12px; transform: rotate(-90deg); }
+.lb-dn-ring circle { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: 0.22; }
+.lb-dn-ring .lb-dn-ring-p { opacity: 1; stroke-linecap: round; transition: stroke-dasharray var(--lens-dur-base, 240ms) linear; }
+.lb-dn-glyph { display: grid; place-items: center; }
+.lb-root .lb-dn-btn .lb-dn-ring ~ .lb-dn-glyph > svg { width: 11px; height: 11px; }
+.lb-dn-n {
+  position: absolute; right: 1px; bottom: 1px; min-width: 13px; height: 13px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
+  display: grid; place-items: center; font-size: 9px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--lb-plate, var(--lens-surface-solid)); color: var(--lens-accent-ui); box-shadow: 0 0 0 1px var(--lens-border-strong);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-dn-ring.is-turning { animation: lb-dn-turn 1.1s linear infinite; }
+  .lb-dn-glyph.is-drop { animation: lb-dn-drop var(--lens-dur-open, 420ms) var(--lens-ease-open, ease-out); }
+}
+@keyframes lb-dn-turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes lb-dn-drop { 0% { transform: translateY(-9px); opacity: 0; } 45% { opacity: 1; } 70% { transform: translateY(1.5px); } 100% { transform: none; } }
+
+/* ---------- The pop-out ---------- */
+.lb-dn-pop {
+  position: fixed; z-index: 60; box-sizing: border-box; width: min(360px, calc(100vw - 16px)); padding: 6px 0; outline: none; overflow: hidden;
+  border-radius: 12px; border: 1px solid var(--lens-border-strong); background: var(--lens-pack-elevated, var(--lens-surface-solid)); color: var(--lens-fg);
+  font-size: 13px;
+}
+/* Its place in the page is cut to its final shape, so what's inside moves and the box doesn't. */
+@media (prefers-reduced-motion: no-preference) {
+  .lb-dn-pop > * { animation: lb-dn-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out); }
+}
+@keyframes lb-dn-in { from { opacity: 0; transform: translateY(-6px); } }
+.lb-dn-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 2px 10px 4px 16px; font-size: 14px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-dn-rows { max-height: min(450px, calc(100vh - 200px)); overflow-y: auto; }
+.lb-dn-row { position: relative; }
+.lb-dn-row:hover, .lb-dn-row:focus-within { background: var(--lens-bg-hover); }
+.lb-dn-main { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; cursor: default; }
+.lb-dn-row.is-done .lb-dn-main { cursor: pointer; }
+.lb-dn-main:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -3px; border-radius: 10px; }
+.lb-dn-icon { flex: none; display: grid; place-items: center; color: var(--lens-fg-secondary, var(--lens-fg)); }
+.lb-dn-main .lb-dn-icon { width: 20px; height: 20px; margin-top: 1px; }
+.lb-dn-icon.is-dim { opacity: 0.6; }
+.lb-dn-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lb-dn-name { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 18px; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-dn-status { font-size: 12px; line-height: 16px; color: var(--lens-fg-muted); font-variant-numeric: tabular-nums; }
+.lb-dn-row.is-failed .lb-dn-status, .lb-dnp-card.is-failed .lb-dnp-line { color: var(--lens-danger); }
+.lb-dn-row.is-canceled .lb-dn-name, .lb-dn-row.is-missing .lb-dn-name, .lb-dnp-card.is-canceled .lb-dnp-name, .lb-dnp-card.is-missing .lb-dnp-name { color: var(--lens-fg-muted); text-decoration: line-through; }
+.lb-dn-quick { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; padding-left: 18px; opacity: 0; pointer-events: none; }
+.lb-dn-row:hover .lb-dn-quick, .lb-dn-row:focus-within .lb-dn-quick { opacity: 1; pointer-events: auto; }
+/* The keys sit over the end of the name: the row's own colour fades in under them. */
+.lb-dn-quick::before {
+  content: ""; position: absolute; inset: -2px -10px -2px 0; z-index: -1;
+  background: linear-gradient(var(--lens-bg-hover), var(--lens-bg-hover)), var(--lens-pack-elevated, var(--lens-surface-solid));
+  -webkit-mask: linear-gradient(90deg, transparent, #000 18px); mask: linear-gradient(90deg, transparent, #000 18px);
+}
+.lb-dn-quick { z-index: 0; }
+.lb-dn-quick .lb-icon-btn { width: 28px; height: 28px; border-radius: 50%; }
+.lb-dn-none { margin: 0; padding: 18px 16px; color: var(--lens-fg-muted); }
+.lb-dn-foot {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; margin-top: 6px; padding: 0 16px;
+  border-top: 1px solid var(--lens-border); font-weight: 500; cursor: pointer;
+}
+.lb-dn-foot:hover { background: var(--lens-bg-hover); }
+.lb-dn-foot:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -3px; border-radius: 10px; }
+.lb-dn-pop:has(.lb-dn-foot) { padding-bottom: 0; }
+
+.lb-dn-bar { position: relative; display: block; height: 3px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: var(--lens-border-strong); }
+.lb-dn-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--lens-accent-ui); transform-origin: 0 50%; animation: lb-load 1.4s var(--lens-ease-in-out, ease-in-out) infinite; }
+.lb-dn-bar[data-known]::after { animation: none; transform: scaleX(var(--p, 0)); transition: transform var(--lens-dur-base, 240ms) linear; }
+.lb-dn-bar.is-paused::after { background: var(--lens-fg-muted); animation-play-state: paused; }
+
+.lb-root .lb-dn-menu { width: 232px; animation: none; box-shadow: inset 0 0 0 1px var(--lens-border-strong); }
+
+/* ---------- The Downloads page ---------- */
+.lb-dnp { container: lb-dnp / inline-size; position: absolute; inset: 0; overflow-y: auto; background: var(--lens-bg-base); color: var(--lens-fg); scrollbar-gutter: stable; }
+.lb-dnp-top {
+  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 12px 20px; background: var(--lens-bg-base); border-bottom: 1px solid var(--lens-border);
+}
+.lb-dnp-top h1 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); overflow: hidden; text-overflow: ellipsis; }
+/* A narrow window gives the search the title's room; the tab already says Downloads. */
+@container lb-dnp (max-width: 620px) {
+  .lb-dnp-top { grid-template-columns: minmax(0, 1fr) auto; }
+  .lb-dnp-top h1 { display: none; }
+}
+.lb-dnp-find.lb-filter { height: 36px; padding: 0 12px; border-radius: 18px; }
+.lb-dnp-find.lb-filter input { font-size: 13.5px; }
+.lb-dnp-more { position: relative; justify-self: end; }
+.lb-root .lb-dnp-moremenu { position: absolute; top: 38px; right: 0; width: 220px; }
+.lb-dnp-moremenu .lb-ctxmenu-item:disabled { opacity: 0.45; cursor: default; }
+.lb-dnp-list { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 12px 20px 48px; }
+.lb-dnp-day h2 { margin: 16px 0 8px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--lens-fg-secondary, var(--lens-fg)); }
+.lb-dnp-card { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 8px; padding: 14px 10px 14px 18px; border-radius: 12px; background: var(--lens-bg-surface); border: 1px solid var(--lens-border); }
+.lb-dnp-card .lb-dn-icon { width: 32px; height: 32px; margin-top: 2px; }
+.lb-dnp-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: 1; min-width: 0; }
+.lb-dnp-name { all: unset; max-width: 100%; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--lens-fg-strong, var(--lens-fg)); }
+button.lb-dnp-name { cursor: pointer; }
+button.lb-dnp-name:hover { text-decoration: underline; }
+button.lb-dnp-name:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 2px; border-radius: 4px; }
+.lb-dnp-from { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; line-height: 18px; color: var(--lens-fg-muted); }
+.lb-dnp-line { font-size: 12.5px; line-height: 18px; color: var(--lens-fg-muted); font-variant-numeric: tabular-nums; }
+.lb-dnp-text .lb-dn-bar { align-self: stretch; margin: 6px 0 2px; }
+.lb-dnp-keys { display: flex; gap: 8px; margin-top: 8px; }
+.lb-dnp-side { display: flex; gap: 2px; flex: none; }
+.lb-dnp-none { margin: 96px 0; text-align: center; color: var(--lens-fg-muted); font-size: 14px; }
+
+/* ---------- Closing with files still coming in ---------- */
+.lb-dn-leave {
+  position: fixed; z-index: 80; left: 50%; top: 84px; width: min(360px, calc(100vw - 32px)); margin-left: calc(min(360px, 100vw - 32px) / -2); box-sizing: border-box; padding: 18px 20px 16px;
+  border-radius: 12px; border: 1px solid var(--lens-border-strong); background: var(--lens-pack-elevated, var(--lens-surface-solid)); color: var(--lens-fg);
+}
+.lb-dn-leave h2 { margin: 0 0 4px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-dn-leave p { margin: 0 0 16px; font-size: 13px; line-height: 19px; color: var(--lens-fg-secondary, var(--lens-fg)); }
+.lb-dn-leave-keys { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .lb-dn-bar::after { animation: none; transform: scaleX(1); opacity: 0.6; } .lb-dn-bar[data-known]::after { transform: scaleX(var(--p, 0)); opacity: 1; } }

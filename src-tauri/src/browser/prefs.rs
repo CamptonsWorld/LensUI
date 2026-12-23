@@ -103,8 +103,10 @@ pub struct BrowserPrefs {
     pub download_folder: String,
     /// Ask where to save each file.
     pub ask_where_to_save: bool,
-    /// Open the Downloads list when a download starts.
+    /// Show the downloads pop-out for a moment when files are in.
     pub downloads_open_panel: bool,
+    /// File types (no dot) that open by themselves once downloaded.
+    pub auto_open_types: Vec<String>,
     /// continue (default), newtab or pages.
     pub startup: String,
     pub startup_pages: Vec<String>,
@@ -137,6 +139,7 @@ impl Default for BrowserPrefs {
             download_folder: String::new(),
             ask_where_to_save: false,
             downloads_open_panel: true,
+            auto_open_types: vec![],
             startup: "continue".into(),
             startup_pages: vec![],
             suggestions: true,
@@ -166,6 +169,11 @@ impl BrowserPrefs {
         let mut seen = std::collections::HashSet::new();
         self.startup_pages.retain(|u| super::model::is_web_url(u) && u.len() <= super::model::MAX_URL && seen.insert(u.clone()));
         self.startup_pages.truncate(STARTUP_PAGES_CAP);
+        // Never a kind that runs or installs (downloads.rs), whatever the file says.
+        let mut seen_ext = std::collections::HashSet::new();
+        self.auto_open_types.iter_mut().for_each(|e| *e = e.trim().trim_start_matches('.').to_ascii_lowercase());
+        self.auto_open_types.retain(|e| super::downloads::opens_by_itself(e) && e.len() <= 12 && seen_ext.insert(e.clone()));
+        self.auto_open_types.truncate(50);
         if self.download_folder.len() > 1024 {
             self.download_folder.clear();
         }

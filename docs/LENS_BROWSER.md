@@ -274,9 +274,31 @@ the tab script, after the page agent and the marks' pure logic, which decides th
 `browser_history_nav(back|forward|reload)`, `browser_zoom`, `browser_find`,
 `browser_space_{add,remove,switch}`, `browser_folder_{add,remove,toggle}`,
 `browser_bookmark_toggle`, `browser_history_{search,clear}`, `browser_downloads`,
-`browser_download_reveal`, `browser_settings_set`, `browser_page(snapshot|readable|status)`,
+`browser_download_{reveal,control,open,drag}`, `browser_downloads_{missing,folder}`,
+`browser_leave_downloads`, `browser_set_holes`, `browser_settings_set`, `browser_page(snapshot|readable|status)`,
 `browser_events`, `browser_agent_{check,describe,act}`, `browser_untrusted`, `browser_captions`,
-`browser_seek`, `browser_pip`. Events: `lens://browser/state`, `lens://browser/downloads`.
+`browser_seek`, `browser_pip`. Events: `lens://browser/state`, `lens://browser/downloads`,
+`lens://browser/downloads-leaving`.
+
+## Downloads
+
+They work the way Chrome's do (plan, numbers and limits: `docs/plans/browser-downloads.md`).
+
+* A **Downloads** button joins the toolbar when a download starts. Its ring fills as the file comes
+  in, with a number from two files up. It leaves an hour after the last one ends.
+* Pressing it opens **Recent downloads**: the last day, with time left, pause, resume, cancel and
+  try again. A click opens the file, right-click has the rest, and a finished file drags out of the
+  list into any app. The page behind stays live.
+* When everything is in, the pop-out shows for five seconds by itself. Settings › Downloads ›
+  *Show downloads when they're done* turns that off.
+* `Ctrl+J` opens the **Downloads page**, a tab with everything by day and a search.
+* *Open when done* and *Always open .pdf files* open a file as it lands. Lens never does that for a
+  kind that runs or installs (`downloads::opens_by_itself`).
+* Closing a tab doesn't stop its downloads, and a tab that only opened to download closes itself.
+  Closing the window with downloads running asks first.
+* Code: `src-tauri/src/browser/downloads.rs`, `src/browser/Downloads.tsx`,
+  `src/browser/downloadModel.ts`. `src/browser/holes.ts` cuts the pop-out's place out of the page's
+  window (`host::pierce`).
 
 ## Shared-file edits made on this branch
 
@@ -499,7 +521,7 @@ without that switch, and sign-ins stay blocked.
 | Lens row | Done (parity harness): Tidy, Close duplicates and Group by site show a plan and wait for Apply; Summarise sends tab titles and hosts (never page text) to Ask. Group by task is not built. |
 | Bookmarks editing | Done: Bookmarks panel with nested folders ("A / B"), rename, move, remove. |
 | Background opens, crashed tab | Done: Ctrl/middle-click on bookmarks and pinned sites opens asleep in the background; a tab that stops answering shows "This tab stopped responding · Reload". |
-| Downloads | Partial: rules by file type (`downloadRules`: ext → existing folder). "Ask where to save" needs a native save dialog in the download callback; not done. |
+| Downloads | Done, on Chrome's model: see [Downloads](#downloads). Rules by file type (`downloadRules`: ext → existing folder) and Ask where to save still apply. |
 | Shortcuts while a page has focus | Done via an injected key bridge for Lens's own combos only (Ctrl+L/T/W/F/J/D, Ctrl+Shift+T/K); the page agent queues them and the UI polls every 300 ms. The native `AcceleratorKeyPressed` handler remains the better fix (native extras). |
 | AI off means off | Done (see above). |
 

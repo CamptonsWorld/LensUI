@@ -125,6 +125,7 @@ src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
 src/browser/CommandPalette.tsx
 src/browser/CustomisePanel.tsx
+src/browser/Downloads.tsx
 src/browser/ImportPanel.tsx
 src/browser/LensLogo.tsx
 src/browser/Lists.tsx
