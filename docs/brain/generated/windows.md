@@ -2,7 +2,7 @@
 
 Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 
-## Declared windows (46)
+## Declared windows (47)
 
 | Label | Visible at start | Size |
 |---|---|---|
@@ -51,6 +51,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `gesturehud` | no (on demand) | 460×132 |
 | `deskwidgets` | no (on demand) | 1280×720 |
 | `tour` | no (on demand) | 1280×720 |
+| `deskbuddy` | no (on demand) | 300×440 |
 | `pet-main` | no (on demand) | 1280×720 |
 
 ## Frontend routes (51) — `index.html?surface=<id>`

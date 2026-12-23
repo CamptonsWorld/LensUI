@@ -296,13 +296,15 @@ const NOT_APPS: &[&str] = &[
 /// An app's name as a person says it: a few words, and none of the things that aren't an app.
 fn app_named(name: &str) -> Option<String> {
     let mut n = name.trim();
-    for lead in ["the ", "my "] {
+    for lead in ["the ", "volume of ", "volume on ", "volume for ", "volume in ", "sound of ", "sound on ", "sound from ", "the ", "my "] {
         n = n.strip_prefix(lead).unwrap_or(n).trim();
     }
     for tail in [" app", " window", "'s", " sound", " volume"] {
         n = n.strip_suffix(tail).unwrap_or(n).trim();
     }
-    let vague = ["a ", "an ", "some ", "another ", "more ", "new ", "this ", "that ", "all ", "your ", "of ", "in ", "on ", "at ", "for ", "from ", "with "].iter().any(|w| n.starts_with(w));
+    let vague = ["a ", "an ", "some ", "another ", "more ", "new ", "this ", "that ", "it ", "all ", "your ", "of ", "in ", "on ", "at ", "for ", "from ", "with "].iter().any(|w| n.starts_with(w));
+    // "Turn the volume up", "lower the": the rest of a sentence, not a name.
+    let vague = vague || [" the", " my", " up", " down"].iter().any(|w| n.ends_with(w)) || ["up ", "down "].iter().any(|w| n.starts_with(w));
     let words = n.split_whitespace().count();
     (!n.is_empty() && !vague && words <= 5 && n.len() <= 60 && !NOT_APPS.contains(&n) && !n.contains(['\\', '/', ':', '%', '"', '<', '>', '|', '*', '?'])).then(|| n.to_string())
 }
@@ -633,16 +635,15 @@ pub fn whereabouts(name: &str) -> Option<RawIntent> {
 fn level(t: &str) -> Option<RawIntent> {
     static WAYS: OnceLock<[Vec<Around>; 2]> = OnceLock::new();
     let [to, bare] = WAYS.get_or_init(|| [ask(&["[set|turn|put|change|make] {the}[volume|sound] [of|for|on|in] *", "[set|turn|put|change|make] *", "* volume"], |_| None).named, ask(&["* volume"], |_| None).named]);
-    let body = t.trim_end_matches('%').trim_end_matches(" percent").trim_end();
+    let (rest, there, n) = super::intent::out_of_100(t)?;
+    // "turn spotify down to 20%", "make chrome louder by 10"
+    if let Some(i) = table().iter().find_map(|a| name_in(&a.named, rest).and_then(a.make)).filter(|i| i.action == "app_volume" && i.arg_num("delta").is_some()) {
+        let v = if there { ("level", n) } else { ("delta", if i.arg_num("delta") < Some(0.0) { -n } else { n }) };
+        return (there || n > 0.0).then(|| intent("app_volume", &[("name", say(i.arg_str("name").unwrap_or_default())), (v.0, ArgV::N(v.1))], 0.88));
+    }
     // "set the oven to 40" is about something else; "set spotify to 40%" can only be this.
-    let sure = body != t || t.contains("volume");
-    let (rest, n) = body.rsplit_once(' ')?;
-    let n: f64 = n.parse().ok().filter(|n| (0.0..=100.0).contains(n))?;
-    let (ways, rest) = match rest.strip_suffix(" to").or_else(|| rest.strip_suffix(" at")) {
-        Some(rest) => (to, rest),
-        None => (bare, rest),
-    };
-    sound_of(name_in(ways, rest)?, "level", ArgV::N(n.round())).map(|i| RawIntent { confidence: if sure { i.confidence } else { 0.7 }, ..i })
+    let sure = t.ends_with('%') || t.ends_with(" percent") || t.contains("volume");
+    sound_of(name_in(if there { to } else { bare }, rest)?, "level", ArgV::N(n)).map(|i| RawIntent { confidence: if sure { i.confidence } else { 0.7 }, ..i })
 }
 
 /// "search the web for tide times", "search youtube for cat videos", "google banana bread".
@@ -841,14 +842,18 @@ fn day_of(t: &str) -> (String, Option<OneDay>) {
 /// "set an alarm for 7:30", "wake me up at 6 tomorrow", "remind me on friday at 5pm to pay the rent".
 fn alarm(t: &str) -> Option<RawIntent> {
     let (t, day) = day_of(t);
+    // "An alarm for 6" gets somebody up; "remind me at 6" is after work.
+    let dawn = if t.starts_with("remind me") { 7 } else { 5 };
     let make = |time: &str, days: u8, label: &str| {
         let (mut h, m, mut either) = time_of(time)?;
         if days != 0 && day.is_some() {
             return None;
         }
-        // On another day the next 7 o'clock to come doesn't say which half: 7 is the morning, 3 is not.
-        if let Some((_, half)) = day.filter(|(d, half)| either && (*d != "today" || half.is_some())) {
-            h = h % 12 + if half.unwrap_or(h < 7 || h == 12) { 12 } else { 0 };
+        // On another day, or on every one, the next 7 o'clock to come doesn't say which half: 7 is
+        // the morning, 3 is not.
+        let (usual, half) = day.map_or((days != 0, None), |(d, half)| (d != "today" || half.is_some(), half));
+        if either && usual {
+            h = h % 12 + if half.unwrap_or(h < dawn || h == 12) { 12 } else { 0 };
             either = false;
         }
         let mut args = vec![("hour", ArgV::N(h as f64)), ("minute", ArgV::N(m as f64)), ("either", ArgV::B(either))];
@@ -1672,6 +1677,11 @@ mod tests {
         ("turn off the sound", "set_mute", "muted=true"),
         ("set the volume of chrome to 25 percent", "app_volume", "level=25"),
         ("spotify volume 60", "app_volume", "level=60"),
+        ("turn spotify down to 20%", "app_volume", "level=20"),
+        ("turn up chrome by 15", "app_volume", "delta=15"),
+        ("turn the volume up to 40", "set_volume", "level=40"),
+        ("lower the volume to 20", "set_volume", "level=20"),
+        ("turn the volume of chrome down to 10", "app_volume", "name=chrome"),
         ("mute it", "set_mute", "muted=true"),
         // Where sound plays
         ("switch the sound to my headphones", "switch_sound", "name=headphones"),
@@ -1919,9 +1929,17 @@ mod tests {
         assert_eq!(day("set an alarm for 8 tomorrow evening"), is(20, "tomorrow", ""));
         assert_eq!(day("alarm friday 7am"), is(7, "friday", ""));
         assert_eq!(day("set an alarm for 12 tomorrow"), is(12, "tomorrow", ""));
+        assert_eq!(day("set an alarm for 6 on friday"), is(6, "friday", ""));
+        assert_eq!(day("remind me on friday at 6 to call mum"), is(18, "friday", "call mum"));
         assert_eq!(day("remind me tomorrow to call mum at 5pm"), is(17, "tomorrow", "call mum"));
         assert_eq!(day("remind me at 5pm to pack for tomorrow"), is(17, "", "pack for tomorrow"));
         assert_eq!(day("set an alarm for 7 tomorrow every day"), None);
+        // So is one that rings every week.
+        let each = |s: &str| alarm(s).map(|i| (i.arg_num("hour").unwrap() as i64, i.arg_num("days").unwrap_or(0.0) as i64, i.args.contains(&("either", ArgV::B(true)))));
+        assert_eq!(each("set an alarm for 7 on weekdays"), Some((7, 0x1F, false)));
+        assert_eq!(each("set an alarm for 6 every day"), Some((6, 0x7F, false)));
+        assert_eq!(each("remind me at 5 on weekdays to stretch"), Some((17, 0x1F, false)));
+        assert_eq!(each("set an alarm for 7"), Some((7, 0, true)));
         assert_eq!(days_until("tomorrow", 2, false), 1);
         assert_eq!(days_until("today", 2, true), 0);
         assert_eq!((days_until("friday", 0, true), days_until("monday", 4, false)), (4, 3));

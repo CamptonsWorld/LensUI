@@ -552,6 +552,8 @@ fn intents_over_ipc() {
     assert_eq!(i.action, "convert");
     assert!(i.args.get("_tool").is_none());
     assert!(intent_for("write a haiku").is_none());
+    assert_eq!(intent_for("timer for five minutes").unwrap().args["seconds"], json!(300));
+    assert_eq!(intent_for("volume thirty percent and mute Spotify").unwrap().args["steps"], json!(["set_volume", "app_volume"]));
 }
 
 #[test]
@@ -1380,15 +1382,4 @@ fn a_name_nothing_has_is_a_guess() {
     // Not about an app at all, so there is no name to look for.
     assert!(named("dark mode") && named("note buy milk") && named("use the speakers"));
     assert!(!named("open the pod bay doors") && !named("close the door") && !named("close my account") && !named("mute swan") && !named("show me the money"));
-}
-
-#[test]
-#[ignore]
-fn zz_read_a_list() {
-    for line in std::fs::read_to_string("/tmp/say.txt").unwrap().lines() {
-        match super::intent_for(line) {
-            Some(i) => println!("{:<44} {:.2} {:<18} {} | {}", line, i.confidence, i.action, i.summary, i.args),
-            None => println!("{:<44} -", line),
-        }
-    }
 }

@@ -574,8 +574,10 @@ pub struct ToolResultEvent {
 // ---------------------------------------------------------------------------------------------
 
 /// `ai_intent`: the script engine's reading of a command, or of several in one sentence ([`SEVERAL`]).
+/// "Timer for five minutes" works with the number in words, as it does by voice.
 pub fn intent_for(text: &str) -> Option<Intent> {
-    several_now(text).or_else(|| lens_intent(text))
+    let read = |said: &str| several_now(said).or_else(|| lens_intent(said));
+    read(text).or_else(|| Some(crate::voice::numbers::convert(text)).filter(|digits| digits != text).and_then(|digits| read(&digits)))
 }
 
 /// One command for Lens or Windows.

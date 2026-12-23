@@ -41,7 +41,7 @@ const TENS: &[(&str, u32)] = &[
 /// Words after which a number is expected.
 const BEFORE: &[&str] = &[
     "volume", "brightness", "workspace", "desktop", "to", "at", "for", "by", "timer", "number", "monitor", "screen", "level",
-    "in", "of", "past",
+    "in", "of", "past", "until", "till",
 ];
 
 /// Words that mark the preceding words as a number.
@@ -115,7 +115,7 @@ pub fn convert(text: &str) -> String {
             let next = words.get(i + used).copied();
             let expected = prev.map(|p| BEFORE.contains(&p)).unwrap_or(false) || next.map(|n| AFTER.contains(&n)).unwrap_or(false);
             if expected {
-                hour = value <= 23 && prev.is_some_and(|p| ["at", "for", "to"].contains(&p));
+                hour = value <= 23 && prev.is_some_and(|p| ["at", "for", "to", "until", "till"].contains(&p));
                 out.push(value.to_string());
                 i += used;
                 continue;
@@ -141,6 +141,7 @@ mod tests {
         assert_eq!(convert("ten minute timer"), "10 minute timer");
         assert_eq!(convert("volume to a hundred"), "volume to 100");
         assert_eq!(convert("dnd for ninety minutes"), "dnd for 90 minutes");
+        assert_eq!(convert("do not disturb until five"), "do not disturb until 5");
     }
 
     #[test]
@@ -150,6 +151,7 @@ mod tests {
         assert_eq!(convert("ten past six"), "10 past 6");
         assert_eq!(convert("at one oh five pm"), "at 1 05 pm");
         assert_eq!(convert("at twelve forty five"), "at 12 45");
+        assert_eq!(convert("no notifications until five thirty"), "no notifications until 5 30");
         assert_eq!(convert("remind me to call mum at five o'clock"), "remind me to call mum at 5 o'clock");
         assert_eq!(convert("timer for five minutes thirty"), "timer for 5 minutes thirty");
     }

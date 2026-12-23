@@ -3,6 +3,7 @@
 // label text, so settings work even before the anchors snippet is applied.
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
+import { logFail } from "../failsafe/calls";
 import { screenPoint } from "../ui/screenPoint";
 import type { GuideTarget } from "./types";
 
@@ -147,7 +148,7 @@ export async function sayShown(el: HTMLElement): Promise<void> {
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return;
   const at: PlaceShown = await screenPoint(r.left + r.width / 2, r.top + r.height / 2);
-  await emit(GUIDE_EVENTS.shown, at).catch(() => {});
+  await emit(GUIDE_EVENTS.shown, at).catch(logFail("guide", "say where the ring is"));
 }
 
 /** Open the Guide (in the Settings window's drawer), optionally with a question or a lesson. */

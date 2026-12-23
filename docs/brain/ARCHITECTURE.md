@@ -163,6 +163,7 @@ Frontend listeners: 126 `listen(` call sites; `DockSurface.tsx` alone has 9.
 | `feeds/` | feeds | Sources, cache, token vault |
 | `music/`, `music.json` | music | History, lyrics cache, Spicetify export |
 | `magic.json` | magic | Magic menu settings |
+| `buddy.json` | buddy | Lens Buddy's choices as the studio wrote them, and whether and where it stands on the desktop (hidden, `LENS_BUDDY`) |
 | `notifications.json` | win_notifications | Notification center state |
 | `window-rules.json`, `window-styling.json` | win_rules, win_focus_dim | Per-app rules, styling 2.0 |
 | `themes/`, `folder-icons/`, `folder-backups/` | win_themes, win_folders | `.lenstheme` files, generated icons, `desktop.ini` backups |

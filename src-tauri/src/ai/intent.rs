@@ -717,31 +717,67 @@ fn parse_theme(t: &str) -> Option<RawIntent> {
     Some(RawIntent::new("set_theme_pack", if themed { 0.95 } else { 0.8 }, format!("Apply the {} theme", shown)).s("id", id))
 }
 
+/// A push on the volume or the screen's brightness, and whether it is up.
+fn nudge(t: &str) -> Option<(&'static str, bool)> {
+    Some(match t {
+        "louder" | "volume up" | "turn it up" | "turn up the volume" | "turn the volume up" | "raise volume" | "increase volume" | "make it louder" | "turn up the sound"
+        | "turn the sound up" | "raise the volume" | "increase the volume" => ("volume", true),
+        "quieter" | "softer" | "volume down" | "turn it down" | "turn down the volume" | "turn the volume down" | "lower volume" | "decrease volume" | "make it quieter"
+        | "turn down the sound" | "turn the sound down" | "lower the volume" | "decrease the volume" | "too loud" | "its too loud" | "it's too loud" => ("volume", false),
+        "brighter" | "brightness up" | "increase brightness" | "raise brightness" | "turn up the brightness" | "turn the brightness up" | "increase the brightness"
+        | "raise the brightness" | "make the screen brighter" | "brighten the screen" | "make it brighter" => ("brightness", true),
+        "dimmer" | "dim the screen" | "dim screen" | "brightness down" | "decrease brightness" | "lower brightness" | "turn down the brightness" | "turn the brightness down"
+        | "decrease the brightness" | "lower the brightness" | "make the screen dimmer" | "make it dimmer" => ("brightness", false),
+        _ => return None,
+    })
+}
+
+/// A sentence that ends in a number out of 100: what comes before it, whether that is where to end up
+/// ("down to 20"), and the number. "Volume up 10" and "up by 10%" are how far.
+pub(super) fn out_of_100(t: &str) -> Option<(&str, bool, f64)> {
+    let body = t.trim_end_matches('%').trim_end_matches(" percent").trim_end();
+    let (rest, n) = body.rsplit_once(' ')?;
+    let n: f64 = n.parse().ok().filter(|n| (0.0..=100.0).contains(n))?;
+    let to = [" to", " at", " on"].iter().find_map(|w| rest.strip_suffix(w));
+    Some((to.unwrap_or_else(|| rest.strip_suffix(" by").unwrap_or(rest)), to.is_some(), n.round()))
+}
+
+/// "Turn the volume up to 40", "dim the screen by 10%".
+fn pushed(t: &str) -> Option<RawIntent> {
+    let (rest, to, n) = out_of_100(t)?;
+    let (what, up) = nudge(rest)?;
+    let (set, change) = if what == "volume" { ("set_volume", "change_volume") } else { ("set_brightness", "change_brightness") };
+    if to {
+        let n = if what == "brightness" { n.max(10.0) } else { n };
+        return Some(RawIntent::new(set, 0.95, format!("Set {what} to {n}%")).n("level", n));
+    }
+    let way = if up { "up" } else { "down" };
+    (n > 0.0).then(|| RawIntent::new(change, 0.95, format!("Turn the {what} {way} by {n}%")).n("delta", if up { n } else { -n }))
+}
+
 fn parse_levels(t: &str) -> Option<RawIntent> {
-    // "a bit louder", "turn it down a lot"
-    let (nudge, notches) = super::said::notches(t);
-    let by = notches as f64 * 5.0;
     // Mute / unmute (sound)
-    match nudge.as_str() {
+    match t {
         "mute" | "mute sound" | "mute audio" | "mute the sound" | "mute volume" | "silence" | "be quiet" | "sound off" => {
             return Some(RawIntent::new("set_mute", 0.95, "Mute sound").b("muted", true))
         }
         "unmute" | "unmute sound" | "unmute audio" | "sound on" => {
             return Some(RawIntent::new("set_mute", 0.95, "Unmute sound").b("muted", false))
         }
-        "louder" | "volume up" | "turn it up" | "turn up the volume" | "turn the volume up" | "raise volume" | "increase volume" | "make it louder" | "turn up the sound"
-        | "turn the sound up" | "raise the volume" | "increase the volume" => return Some(RawIntent::new("change_volume", 0.95, "Turn the volume up").n("delta", by)),
-        "quieter" | "softer" | "volume down" | "turn it down" | "turn down the volume" | "turn the volume down" | "lower volume" | "decrease volume" | "make it quieter"
-        | "turn down the sound" | "turn the sound down" | "lower the volume" | "decrease the volume" | "too loud" | "its too loud" | "it's too loud" => {
-            return Some(RawIntent::new("change_volume", 0.95, "Turn the volume down").n("delta", -by))
-        }
-        "brighter" | "brightness up" | "increase brightness" | "raise brightness" | "turn up the brightness" | "turn the brightness up" | "increase the brightness"
-        | "raise the brightness" | "make the screen brighter" | "brighten the screen" | "make it brighter" => {
-            return Some(RawIntent::new("change_brightness", 0.95, "Make the screen brighter").n("delta", by))
-        }
-        "dimmer" | "dim the screen" | "dim screen" | "brightness down" | "decrease brightness" | "lower brightness" | "turn down the brightness" | "turn the brightness down"
-        | "decrease the brightness" | "lower the brightness" | "make the screen dimmer" | "make it dimmer" => return Some(RawIntent::new("change_brightness", 0.95, "Dim the screen").n("delta", -by)),
         _ => {}
+    }
+    // "a bit louder", "turn it down a lot"
+    let (say, notches) = super::said::notches(t);
+    let by = notches as f64 * 5.0;
+    match nudge(&say) {
+        Some(("volume", true)) => return Some(RawIntent::new("change_volume", 0.95, "Turn the volume up").n("delta", by)),
+        Some(("volume", _)) => return Some(RawIntent::new("change_volume", 0.95, "Turn the volume down").n("delta", -by)),
+        Some((_, true)) => return Some(RawIntent::new("change_brightness", 0.95, "Make the screen brighter").n("delta", by)),
+        Some(_) => return Some(RawIntent::new("change_brightness", 0.95, "Dim the screen").n("delta", -by)),
+        None => {}
+    }
+    if let Some(i) = pushed(t) {
+        return Some(i);
     }
     for (word, action, summary) in [("volume", "set_volume", "Set volume to"), ("brightness", "set_brightness", "Set brightness to")] {
         if !t.contains(word) {
@@ -757,6 +793,7 @@ fn parse_levels(t: &str) -> Option<RawIntent> {
             .replace("put the ", "")
             .replace(word, "")
             .replace(" at ", " ")
+            .replace(" on ", " ")
             .replace(" level", "");
         let rest = rest.trim().trim_start_matches("to ").trim();
         if let Some(v) = parse_level(rest) {
@@ -1289,6 +1326,12 @@ mod tests {
             ("vol 30", "set_volume", 30.0),
             ("set the sound to 40 percent", "set_volume", 40.0),
             ("80% volume", "set_volume", 80.0),
+            ("turn the volume up to 40", "set_volume", 40.0),
+            ("lower the volume to 20%", "set_volume", 20.0),
+            ("turn it down to 15", "set_volume", 15.0),
+            ("put the volume on 35", "set_volume", 35.0),
+            ("dim the screen to 30%", "set_brightness", 30.0),
+            ("turn the brightness down to 3", "set_brightness", 10.0),
         ] {
             let i = parse(say).unwrap_or_else(|| panic!("{say}"));
             assert_eq!((i.action, i.arg_num("level")), (action, Some(level)), "{say}");
@@ -1394,6 +1437,10 @@ mod tests {
             ("it's too loud", "change_volume", -10.0),
             ("a little brighter", "change_brightness", 5.0),
             ("make the screen brighter", "change_brightness", 10.0),
+            ("turn the volume up by 15%", "change_volume", 15.0),
+            ("volume down 5", "change_volume", -5.0),
+            ("turn it down by 5%", "change_volume", -5.0),
+            ("turn the brightness down by 20 percent", "change_brightness", -20.0),
         ] {
             let i = parse(say).unwrap_or_else(|| panic!("{say}"));
             assert_eq!((i.action, i.arg_num("delta")), (action, Some(by)), "{say}");
