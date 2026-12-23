@@ -16,6 +16,17 @@ $pidFile = Join-Path $dev 'live-pull.pid'
 $waiting = ''
 
 function Log([string]$m) { "$(Get-Date -Format s) $m" | Add-Content -LiteralPath $log }
+# A game, a full-screen video or a presentation is up: Windows' own test for holding notifications.
+function FullScreenUp {
+    try {
+        if (-not ('LensLive.Shell' -as [type])) {
+            Add-Type -Namespace LensLive -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);' -ErrorAction Stop
+        }
+        $state = 0
+        if ([LensLive.Shell]::SHQueryUserNotificationState([ref]$state) -ne 0) { return $false }
+        return $state -in 2, 3, 4
+    } catch { return $false }
+}
 function DevServerUp { [bool](Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) }
 
 # One follower per folder: a new Lens Live replaces the last one's.
@@ -59,6 +70,11 @@ while ($true) {
         continue
     }
     $program = Test-Path -LiteralPath (Join-Path $dev 'live-next\lens-ui.exe')
+    if ($program -and (FullScreenUp)) {
+        # The restart takes the Dock and Top Bar away for a moment: not in the middle of a game.
+        if ($waiting -ne "$remote-game") { Log "$($remote.Substring(0, 8)) waits: something is full screen."; $waiting = "$remote-game" }
+        continue
+    }
     git merge --ff-only --quiet "origin/$Branch"
     if ($LASTEXITCODE -ne 0) { Log 'The fast-forward failed; trying again in a minute.'; continue }
     $note = if ($program) { ' New program: Lens restarts into it.' } else { ' Interface only: shows up at once.' }

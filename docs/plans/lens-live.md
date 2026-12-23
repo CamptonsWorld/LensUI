@@ -52,6 +52,7 @@ the way back.
   so the interface never runs ahead of its program. Then Lens quits, `live-run.ps1` puts the new
   program in place and starts it. The log says what a pull waits for. If that build fails, nothing
   changes on the PC until a later push builds.
+  While a game or a video is full screen, the restart waits until it isn't.
 - A new program that ends with an error in its first minute is replaced by the one before
   (`.dev\live-run.log`).
 - Stops by itself once Lens Live has been closed for five minutes. One follower per folder.
