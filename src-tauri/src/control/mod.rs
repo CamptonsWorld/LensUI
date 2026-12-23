@@ -44,6 +44,8 @@ pub enum Capability {
     ReadPages,
     /// Open pages and search in Lens Browser.
     Browse,
+    /// See and use the controls inside other apps (docs/plans/fast-pc-control.md).
+    UseApps,
     /// Bulk changes and deletions that go to a recoverable bin (never a hard delete).
     DeleteToBin,
     /// Paying with a method the site already has saved. Blocked by default; at most "Ask first".
@@ -55,7 +57,7 @@ pub enum Capability {
 }
 
 impl Capability {
-    pub const ALL: [Capability; 16] = [
+    pub const ALL: [Capability; 17] = [
         Capability::ReadSettings,
         Capability::ChangeLook,
         Capability::ChangeSettings,
@@ -68,6 +70,7 @@ impl Capability {
         Capability::SendToCloud,
         Capability::ReadPages,
         Capability::Browse,
+        Capability::UseApps,
         Capability::DeleteToBin,
         Capability::Payments,
         Capability::SendMessages,
@@ -91,6 +94,7 @@ impl Capability {
             Capability::Payments => Some("Every payment waits"),
             Capability::SendMessages => Some("Nothing sent in your name"),
             Capability::TypeText => Some("Shows you where it'll click"),
+            Capability::UseApps => Some("Sending, deleting and installing wait for you"),
             Capability::ReadPages => Some("Banking pages and private Spaces stay private"),
             _ => None,
         }
@@ -110,6 +114,7 @@ impl Capability {
             Capability::SendToCloud => "Send context to a cloud AI",
             Capability::ReadPages => "Read your browser tabs, pages and transcripts",
             Capability::Browse => "Open pages and search in Lens Browser",
+            Capability::UseApps => "See and use your apps",
             Capability::DeleteToBin => "Delete or clear things (to the Bin)",
             Capability::Payments => "Pay with a saved method",
             Capability::SendMessages => "Send messages in your name",
@@ -131,6 +136,7 @@ impl Capability {
             Capability::SendToCloud => "send_to_cloud",
             Capability::ReadPages => "read_pages",
             Capability::Browse => "browse",
+            Capability::UseApps => "use_apps",
             Capability::DeleteToBin => "delete_to_bin",
             Capability::Payments => "payments",
             Capability::SendMessages => "send_messages",

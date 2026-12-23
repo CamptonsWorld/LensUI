@@ -8,6 +8,8 @@ declare const __LENS_COMMUNITY__: boolean;
 declare const __LENS_ARCADE__: boolean;
 // Set by vite.config.ts: on for the dev server, or from LENS_SAVE_RUN=1 (src/features.ts, SAVE_RUN_ON).
 declare const __LENS_SAVE_RUN__: boolean;
+// Set from LENS_PC_CONTROL=1 the same way (src/features.ts, PC_CONTROL_ON).
+declare const __LENS_PC_CONTROL__: boolean;
 // Set by vite.config.ts from LENS_BUDDY=1 (docs/plans/lens-buddy.md, "Release gate"). Read it
 // through src/features.ts, except in src/main.tsx, where the bare test lets the bundler drop the
 // surface and its chunk.

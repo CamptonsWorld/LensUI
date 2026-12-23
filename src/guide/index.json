@@ -21692,6 +21692,21 @@
    "source": "guide/features.json"
   },
   {
+   "id": "feature.pc-control",
+   "kind": "feature",
+   "title": "Lens uses your apps",
+   "text": "Ask Lens, or an AI app you connected, to work in another app: it reads the buttons and boxes, presses and types. Sending, deleting and installing wait for you. Ask Lens Magic, or Settings › Lens Magic › AI apps (MCP).",
+   "path": [
+    "Lens",
+    "Lens uses your apps"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/fast-pc-control.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
    "id": "feature.music",
    "kind": "feature",
    "title": "Lens Music",

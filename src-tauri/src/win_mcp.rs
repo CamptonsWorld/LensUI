@@ -40,6 +40,11 @@ const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const MAX_LINE_BYTES: usize = 256 * 1024;
 const RATE_WINDOW: Duration = Duration::from_secs(60);
 const RATE_MAX_CALLS: usize = 40;
+/// Using an app is many small calls (look, do, look): they get a count of their own, so a person
+/// watching an agent work isn't left with "wait a minute" halfway through a form.
+const RATE_MAX_PC_CALLS: usize = 180;
+/// Where a tool puts a JPEG (base64) for the reply's picture; it never stays in the structured part.
+pub const PICTURE_KEY: &str = "_picture";
 const MAX_PENDING: usize = 5;
 const PENDING_TTL_MS: u64 = 10 * 60 * 1000;
 const MAX_CONNECTIONS: usize = 4;
@@ -63,13 +68,20 @@ first); it arrives as a preview the user keeps or discards. Talk to the user thr
 read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open). Show the user what you are doing with lens_pet_status \
 (waiting when you need them, done, error; it lapses after 30 seconds); lens_pet_capabilities lists what a pet understands.";
 
+/// Added to [`INSTRUCTIONS`] only while using other apps is offered (`crate::pc::available`).
+const PC_INSTRUCTIONS: &str = " Using another app: lens_pc_look lists a window's controls by number, lens_pc_do runs \
+several steps at once and answers with what changed; it's much faster than pictures and single clicks.";
+
 /// What an AI app reads first about this server.
 fn instructions() -> String {
-    if crate::pets::available() {
-        format!("{INSTRUCTIONS}{PET_INSTRUCTIONS}")
-    } else {
-        INSTRUCTIONS.to_string()
+    let mut s = INSTRUCTIONS.to_string();
+    if crate::pc::available() {
+        s.push_str(PC_INSTRUCTIONS);
     }
+    if crate::pets::available() {
+        s.push_str(PET_INSTRUCTIONS);
+    }
+    s
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -107,6 +119,11 @@ pub trait McpHost: Send + Sync {
         ControlGate::Block(OFFLINE.into())
     }
     /// Runs an allowed or approved `lens_*` call.
+    /// Arguments that mean one thing now and maybe another later ("the app in front"), made exact,
+    /// so what runs after a card is what the card showed.
+    fn settle_args(&self, _tool: &str, args: Value) -> Value {
+        args
+    }
     fn run_control(&self, _client: &str, _tool: &str, _args: &Value) -> Result<(String, Option<Value>), String> {
         Err(OFFLINE.into())
     }
@@ -576,7 +593,12 @@ pub fn parse_tool_call(name: &str, args: &Value) -> Result<ToolCall, Option<Stri
 
 fn text_result(text: &str, structured: Option<Value>, is_error: bool) -> Value {
     let mut r = json!({ "content": [{ "type": "text", "text": text }], "isError": is_error });
-    if let Some(s) = structured {
+    if let Some(mut s) = structured {
+        if let Some(Value::String(jpg)) = s.as_object_mut().and_then(|o| o.remove(PICTURE_KEY)) {
+            if let Some(c) = r["content"].as_array_mut() {
+                c.push(json!({ "type": "image", "data": jpg, "mimeType": "image/jpeg" }));
+            }
+        }
         r["structuredContent"] = s;
     }
     r
@@ -928,12 +950,44 @@ pub fn approve_action(id: &str, token: Option<&str>, host: &dyn McpHost) -> Resu
         Err(_) => Err("The request is no longer valid.".into()),
     };
     let done = match out {
-        Ok((msg, _)) => set_status(id, &["approved"], "done", &msg)?,
+        Ok((msg, structured)) => {
+            let done = set_status(id, &["approved"], "done", &msg)?;
+            keep_output(id, &a.client, msg, structured);
+            done
+        }
         Err(e) => set_status(id, &["approved"], "failed", &e)?,
     };
     host.pending_changed(&done);
     append_audit(&audit_line(&a.client, &a.tool, "approved", true, &a.text, 0));
     Ok(done)
+}
+
+/// What an approved call answered, whole: the queue record keeps one short line for the person, but
+/// the app that asked needs the page or the outline it waited for. Kept in memory for a few
+/// requests, as long as a request lives, and only for the app that asked.
+struct Output {
+    id: String,
+    client: String,
+    at: u64,
+    text: String,
+    structured: Option<Value>,
+}
+
+static OUTPUTS: Mutex<Vec<Output>> = Mutex::new(Vec::new());
+
+fn keep_output(id: &str, client: &str, text: String, structured: Option<Value>) {
+    let mut o = OUTPUTS.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+    o.retain(|x| now.saturating_sub(x.at) <= PENDING_TTL_MS);
+    o.push(Output { id: id.into(), client: client.into(), at: now, text, structured });
+    let extra = o.len().saturating_sub(MAX_PENDING);
+    o.drain(..extra);
+}
+
+fn output_for(id: &str, client: &str) -> Option<(String, Option<Value>)> {
+    let now = now_ms();
+    let o = OUTPUTS.lock().unwrap_or_else(|e| e.into_inner());
+    o.iter().find(|x| x.id == id && x.client == client && now.saturating_sub(x.at) <= PENDING_TTL_MS).map(|x| (x.text.clone(), x.structured.clone()))
 }
 
 pub fn decline_action(id: &str, host: &dyn McpHost) -> Result<PendingAction, String> {
@@ -965,6 +1019,7 @@ pub struct Session {
     /// connection that showed no token Lens gave out, whatever name it uses.
     pub app: Option<(String, String)>,
     calls: VecDeque<Instant>,
+    pc_calls: VecDeque<Instant>,
 }
 
 impl Session {
@@ -992,18 +1047,19 @@ impl Session {
         }
     }
 
-    fn allow_call(&mut self, now: Instant) -> bool {
-        while let Some(t) = self.calls.front() {
+    fn allow_call(&mut self, now: Instant, tool: &str) -> bool {
+        let (calls, max) = if crate::pc::is_tool(tool) { (&mut self.pc_calls, RATE_MAX_PC_CALLS) } else { (&mut self.calls, RATE_MAX_CALLS) };
+        while let Some(t) = calls.front() {
             if now.duration_since(*t) > RATE_WINDOW {
-                self.calls.pop_front();
+                calls.pop_front();
             } else {
                 break;
             }
         }
-        if self.calls.len() >= RATE_MAX_CALLS {
+        if calls.len() >= max {
             return false;
         }
-        self.calls.push_back(now);
+        calls.push_back(now);
         true
     }
 }
@@ -1125,10 +1181,10 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
         "tools/list" => Some(rpc_result(id, json!({ "tools": tool_defs() }), modern)),
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+            let args = host.settle_args(name, params.get("arguments").cloned().unwrap_or(Value::Null));
             let started = Instant::now();
             let client = sess.name();
-            if !sess.allow_call(started) {
+            if !sess.allow_call(started, name) {
                 append_audit(&audit_line(&client, name, "rate-limited", false, "", 0));
                 return Some(rpc_result(
                     id,
@@ -1204,7 +1260,21 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 let ms = started.elapsed().as_millis() as u64;
                 append_audit(&audit_line(&client, call.name(), "ran", out.is_ok(), &call.audit_args(), ms));
                 match out {
-                    Ok((text, structured)) => text_result(&text, structured, false),
+                    Ok((mut text, mut structured)) => {
+                        if let ToolCall::ActionStatus(id) = &call {
+                            if let Some((full, extra)) = output_for(id, &client) {
+                                text = format!("Request {id}: done.\n{full}");
+                                if let (Some(s), Some(x)) = (structured.as_mut(), extra) {
+                                    s["output"] = x;
+                                    // The picture goes out as a picture, not inside the status.
+                                    if let Some(p) = s["output"].as_object_mut().and_then(|o| o.remove(PICTURE_KEY)) {
+                                        s[PICTURE_KEY] = p;
+                                    }
+                                }
+                            }
+                        }
+                        text_result(&text, structured, false)
+                    }
                     Err(e) => text_result(&e, None, true),
                 }
             };
@@ -1217,7 +1287,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 return Some(rpc_error(id, -32602, "uri is required", None));
             }
             let client = sess.name();
-            if !sess.allow_call(Instant::now()) {
+            if !sess.allow_call(Instant::now(), "") {
                 return Some(rpc_error(id, -32000, "Too many requests; wait a minute.", None));
             }
             match host.may_call(&client).and_then(|_| host.read_resource(&client, uri)) {
@@ -1939,6 +2009,10 @@ pub mod lens_host {
 
         fn run_control(&self, client: &str, tool: &str, args: &Value) -> Result<(String, Option<Value>), String> {
             crate::control::lens::run(&self.app, client, tool, args, "ran").map(|o| (o.text, o.structured))
+        }
+
+        fn settle_args(&self, tool: &str, args: Value) -> Value {
+            crate::pc::settle(tool, args)
         }
 
         fn app_for_token(&self, token: &str) -> Option<(String, String)> {

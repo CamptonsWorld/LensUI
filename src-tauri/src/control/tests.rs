@@ -91,6 +91,12 @@ impl Desktop for Fake {
     fn as_stores(&self) -> &dyn Stores {
         self
     }
+    fn pc(&self, _client: &str, call: &crate::pc::PcCall) -> Result<crate::pc::Reply, String> {
+        // Text in a field can go back, a press can't.
+        let crate::pc::PcCall::Do { steps, .. } = call else { return Ok(Default::default()) };
+        let steps = steps.iter().map(|s| if matches!(s, crate::pc::Step::Type { .. }) { ("Text in a field", true) } else { ("Click", false) }).collect();
+        Ok(crate::pc::Reply { undo: Some(crate::pc::Undo { id: "pc7".into(), steps }), ..Default::default() })
+    }
     fn windows(&self) -> Vec<WinInfo> {
         self.wins.lock().unwrap().clone()
     }
@@ -585,7 +591,8 @@ fn task_list_marks_used_capabilities() {
     let g = Grants::default();
     let l = g.task_list("Claude Desktop", &[Capability::ChangeLook]);
     let a = l.as_array().unwrap();
-    assert_eq!(a.len(), Capability::ALL.len());
+    assert_eq!(a.len(), Capability::ALL.len() - usize::from(!crate::pc::available()));
+    assert_eq!(a.iter().any(|x| x["id"] == "use_apps"), crate::pc::available(), "hidden with its tools");
     let look = a.iter().find(|x| x["id"] == "change_look").unwrap();
     assert_eq!(look["used"], true);
     assert_eq!(look["level"], "ask");
@@ -629,6 +636,9 @@ fn mcp_tool_list_snapshot() {
         "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
         "lens_browser_reload", "lens_browser_console", "lens_browser_split",
     ];
+    if crate::pc::available() {
+        want.extend(["lens_pc_look", "lens_pc_do"]);
+    }
     // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
     if crate::pets::available() {
         want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_status", "lens_pet_release", "lens_pet_capabilities", "lens_pet_get", "lens_pet_validate", "lens_pet_do"]);
@@ -1168,4 +1178,47 @@ fn pet_do_takes_only_known_moves() {
     assert!(tools::parse_any("lens_pet_do", &json!({ "move": "rm -rf" })).is_err());
     assert!(tools::parse_any("lens_pet_do", &json!({})).is_err());
     assert_eq!(tools::spec("lens_pet_do").map(|t| t.read_only), Some(true));
+}
+
+/// Fast PC control (docs/plans/fast-pc-control.md) through Lens Control: one permission, trusted per
+/// app, and never for a step that sends.
+#[test]
+fn using_an_app_asks_once_per_app_and_always_to_send() {
+    use super::grants::{Decision, TrustSpan};
+    let cap = Capability::UseApps;
+    let mut g = Grants::default();
+    let at = |g: &Grants, client: &str, risk, exe: &str| g.decide_at(client, &[cap], risk, Some(exe), 1_000);
+    assert_eq!(at(&g, "Claude Desktop", Risk::Low, "notepad.exe"), Decision::Ask);
+    g.trust("Claude Desktop", cap, "notepad.exe", "see and use Notepad", TrustSpan::Run, 900).unwrap();
+    assert_eq!(at(&g, "Claude Desktop", Risk::Low, "notepad.exe"), Decision::Run);
+    assert_eq!(at(&g, "Claude Desktop", Risk::Low, "winword.exe"), Decision::Ask);
+    assert_eq!(at(&g, "Claude Desktop", Risk::Confirm, "notepad.exe"), Decision::Ask);
+    assert!(matches!(at(&g, "Claude Desktop", Risk::Blocked, "notepad.exe"), Decision::Block(_)));
+    assert!(g.trust("x (unverified)", cap, "notepad.exe", "", TrustSpan::Run, 900).is_err());
+
+    let look = tools::parse_any("lens_pc_look", &json!({ "window": "notepad" })).unwrap();
+    let act = tools::parse_any("lens_pc_do", &json!({ "window": "notepad", "steps": [{ "do": "click", "on": "Save" }] })).unwrap();
+    assert!(super::safety::facts(&look, None).reads_untrusted.is_some());
+    assert_eq!(super::safety::facts(&act, Some("notepad.exe")).url, None, "an exe is not an address");
+    if !crate::pc::available() {
+        // Hidden until it ships (docs/plans/fast-pc-control.md, "Release gate").
+        assert!(tools::shown().all(|t| !crate::pc::is_tool(t.name)));
+        for name in ["lens_pc_look", "lens_pc_do"] {
+            assert_eq!(tools::parse(name, &json!({})).err().as_deref(), Some(crate::pc::HIDDEN), "{name}");
+        }
+        assert!(!crate::ai::feature_map_text().contains("lens_pc_") && !crate::ai::feature_map_text().contains("uses your apps"));
+        assert!(!crate::ai::system_prompt(true, "").contains("lens_pc_"));
+        assert!(!crate::agent_cli::help().contains("lens computer look"));
+    }
+    // One undo entry for the batch, and none when nothing in it can go back.
+    let (e, d) = (engine(), Fake::new("pc"));
+    let fill = tools::parse_any("lens_pc_do", &json!({ "window": "notepad", "steps": [{ "do": "type", "on": "Note", "text": "hunter2" }, { "do": "click", "on": "Save" }] })).unwrap();
+    let id = tools::execute(&e, &d, "Claude Desktop", &fill).unwrap().undo_id.unwrap();
+    let rec = e.undo_target(Some(&id)).unwrap();
+    assert_eq!((rec.foreign.as_ref().map(|f| f.id.as_str()), &rec.capabilities[..]), (Some("pc7"), &[cap][..]));
+    assert!(!serde_json::to_string(&rec).unwrap().contains("hunter2"), "what was typed never reaches the undo list");
+    assert!(tools::execute(&e, &d, "Claude Desktop", &act).unwrap().undo_id.is_none());
+
+    assert_eq!(tools::internal_risk("lens_pc_look"), Some(Risk::Low));
+    assert_eq!(tools::internal_risk("lens_pc_do"), Some(Risk::Confirm));
 }

@@ -92,6 +92,7 @@ mod messages;
 mod clip;
 mod magic;
 mod presence;
+mod pc;
 mod pets;
 mod buddy;
 mod identity;

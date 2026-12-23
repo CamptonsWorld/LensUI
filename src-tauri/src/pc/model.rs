@@ -1,0 +1,396 @@
+//! What one look at a window is: a list of controls with lasting numbers, the outline an AI reads,
+//! what changed between two looks, and finding a control by its name. Pure and unit-tested.
+
+use std::collections::HashMap;
+use std::fmt::Write;
+
+/// Characters of outline one reply hands back, at most.
+pub const OUTLINE_MAX: usize = 24_000;
+/// Changed lines a "what changed" reply may hold before the whole outline is shorter to read.
+const CHANGES_MAX: usize = 60;
+
+/// Accessibility patterns the control offers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Can {
+    pub invoke: bool,
+    pub toggle: bool,
+    pub select: bool,
+    pub expand: bool,
+    pub value: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Elem {
+    /// The number an AI uses. 0 for plain text, which can be read but not used.
+    pub id: u32,
+    pub kind: &'static str,
+    pub name: String,
+    pub auto_id: String,
+    pub class: String,
+    pub value: Option<String>,
+    /// Left, top, width, height on the screen.
+    pub rect: [i32; 4],
+    pub enabled: bool,
+    pub password: bool,
+    pub focused: bool,
+    pub can: Can,
+    pub on: Option<bool>,
+    pub selected: bool,
+    pub open: Option<bool>,
+    /// Where the control was in the read it came from (the Windows engine's own index).
+    pub src: usize,
+}
+
+/// The window a call is about.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Win {
+    pub hwnd: i64,
+    /// Exe file name, lower case ("notepad.exe").
+    pub exe: String,
+    pub title: String,
+    pub rect: [i32; 4],
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct View {
+    pub id: String,
+    pub win: Win,
+    pub elems: Vec<Elem>,
+    /// The address in a browser's address bar, when Lens could read it.
+    pub url: Option<String>,
+    /// Size of the picture handed out with this view, for steps given as a spot in it.
+    pub picture: Option<[u32; 2]>,
+    /// The next unused number.
+    pub next: u32,
+    /// How long reading it took.
+    pub took: std::time::Duration,
+}
+
+/// The word for a UI Automation control type; None for what an outline leaves out (panes, bars and
+/// groups that do nothing themselves). `read_only`: its value can't be typed over.
+pub fn kind(control_type: i32, can: Can, read_only: bool) -> Option<&'static str> {
+    let acts = can.invoke || can.toggle || can.select || can.expand;
+    Some(match control_type {
+        50000 => "button",
+        50002 => "tick box",
+        50003 => "list box",
+        50004 if read_only => "text",
+        50004 => "field",
+        50005 => "link",
+        50006 if acts => "picture",
+        50007 => "item",
+        50011 => "menu item",
+        50013 => "choice",
+        50015 => "slider",
+        50016 => "number",
+        50019 => "tab",
+        50020 if acts => "item",
+        50020 => "text",
+        50024 => "tree item",
+        50029 => "row",
+        50031 => "split button",
+        50035 => "column",
+        // A page in a browser is a read-only document; a letter in Word is one you type in.
+        50030 if !(can.value && read_only) => "text area",
+        50022 | 50025 | 50026 | 50033 if acts => "group",
+        _ => return None,
+    })
+}
+
+/// Whether text can be typed into this kind of control.
+pub fn editable(e: &Elem) -> bool {
+    matches!(e.kind, "field" | "text area") || (matches!(e.kind, "list box" | "number") && e.can.value)
+}
+
+/// Controls whose name is their content (a mail, a file, a tab), not a verb.
+pub fn is_content(kind: &str) -> bool {
+    matches!(kind, "item" | "tree item" | "row" | "tab" | "link" | "picture" | "group")
+}
+
+fn key(e: &Elem) -> (&'static str, &str, &str, &str) {
+    (e.kind, e.name.as_str(), e.auto_id.as_str(), e.class.as_str())
+}
+
+fn count<'a>(elems: &'a [Elem]) -> HashMap<(&'static str, &'a str, &'a str, &'a str), usize> {
+    let mut m = HashMap::new();
+    for e in elems.iter().filter(|e| e.kind != "text") {
+        *m.entry(key(e)).or_insert(0) += 1;
+    }
+    m
+}
+
+/// Numbers the controls. One that was in the last look of the same window keeps its number, so an
+/// AI's plan survives a small change. Look-alikes (three "Delete" buttons in a list) keep theirs
+/// only while there are as many as before: when a row goes, none of them can be told apart.
+pub fn number(elems: &mut [Elem], prev: Option<&View>) -> u32 {
+    let mut next = prev.map(|p| p.next).unwrap_or(1).max(1);
+    let mut old: HashMap<_, std::collections::VecDeque<u32>> = HashMap::new();
+    if let Some(p) = prev {
+        let (was, now) = (count(&p.elems), count(elems));
+        for e in p.elems.iter().filter(|e| e.id > 0) {
+            if was.get(&key(e)) == now.get(&key(e)) {
+                old.entry(key(e)).or_default().push_back(e.id);
+            }
+        }
+    }
+    let ids: Vec<u32> = elems
+        .iter()
+        .map(|e| {
+            if e.kind == "text" {
+                return 0;
+            }
+            old.get_mut(&key(e)).and_then(|q| q.pop_front()).unwrap_or_else(|| {
+                next += 1;
+                next - 1
+            })
+        })
+        .collect();
+    for (e, id) in elems.iter_mut().zip(ids) {
+        e.id = id;
+    }
+    next
+}
+
+fn quoted(s: &str, max: usize) -> String {
+    format!("\"{}\"", crate::win_mcp::clean_text(s, max).replace('"', "'"))
+}
+
+/// One control as one line: `7 button "Save" (off)`.
+pub fn line(e: &Elem) -> String {
+    if e.kind == "text" {
+        return format!("- {}", crate::win_mcp::clean_text(&e.name, 300));
+    }
+    format!("{} {}", e.id, words(e, true))
+}
+
+/// What a control says about itself; `focus` adds whether typing goes there.
+fn words(e: &Elem, focus: bool) -> String {
+    let mut s = e.kind.to_string();
+    if e.name.trim().is_empty() {
+        s.push_str(" (no name)");
+    } else {
+        let _ = write!(s, " {}", quoted(&e.name, 120));
+    }
+    if e.password {
+        s.push_str(" (password: Lens never reads or types here)");
+        return s;
+    }
+    if let Some(v) = e.value.as_deref().filter(|v| !v.trim().is_empty() && *v != e.name) {
+        let _ = write!(s, " = {}", quoted(v, 500));
+    }
+    let mut state = Vec::new();
+    match e.on {
+        Some(true) => state.push("on"),
+        Some(false) => state.push("off"),
+        None => {}
+    }
+    match e.open {
+        Some(true) => state.push("open"),
+        Some(false) => state.push("closed"),
+        None => {}
+    }
+    if e.selected {
+        state.push("selected");
+    }
+    if e.focused && focus {
+        state.push("typing goes here");
+    }
+    if !e.enabled {
+        state.push("can't be used now");
+    }
+    if !state.is_empty() {
+        let _ = write!(s, " ({})", state.join(", "));
+    }
+    s
+}
+
+pub fn head(v: &View) -> String {
+    let mut s = format!("{} · {} · view {}", v.win.exe, quoted(&v.win.title, 120), v.id);
+    if let Some(u) = &v.url {
+        let _ = write!(s, " · {}", crate::win_mcp::clean_text(u, 200));
+    }
+    s
+}
+
+/// The whole outline, or only the lines that hold one of the words in `find`.
+pub fn outline(v: &View, find: Option<&str>) -> String {
+    let words: Vec<String> = find.unwrap_or("").to_lowercase().split_whitespace().map(str::to_string).collect();
+    let lines: Vec<String> = v
+        .elems
+        .iter()
+        .map(line)
+        .filter(|l| {
+            let l = l.to_lowercase();
+            words.is_empty() || words.iter().any(|w| l.contains(w))
+        })
+        .collect();
+    let mut s = head(v);
+    if lines.is_empty() {
+        s.push_str(if words.is_empty() {
+            "\nThis window gives no control names. Ask for a picture (picture: true) and use x and y."
+        } else {
+            "\nNothing here matches. Look again without find."
+        });
+        return s;
+    }
+    let total = lines.len();
+    let mut size = s.chars().count();
+    for (i, l) in lines.into_iter().enumerate() {
+        size += l.chars().count() + 1;
+        if size > OUTLINE_MAX {
+            let _ = write!(s, "\n({} more. Use find to narrow it down.)", total - i);
+            break;
+        }
+        s.push('\n');
+        s.push_str(&l);
+    }
+    s
+}
+
+/// Two looks show the same thing (places don't count).
+pub fn same(a: &View, b: &View) -> bool {
+    a.win.hwnd == b.win.hwnd && a.win.title == b.win.title && a.url == b.url && a.elems.len() == b.elems.len() && a.elems.iter().zip(&b.elems).all(|(x, y)| line(x) == line(y))
+}
+
+/// Whether the window shows something else than before. Where typing goes doesn't count: a press
+/// moves that at once, and the app's own answer may still be coming.
+pub fn moved(a: &View, b: &View) -> bool {
+    a.win.title != b.win.title
+        || a.url != b.url
+        || a.elems.len() != b.elems.len()
+        || a.elems.iter().zip(&b.elems).any(|(x, y)| x.kind != y.kind || x.name != y.name || words(x, false) != words(y, false))
+}
+
+/// What changed, in a few lines; None when the whole outline is the clearer answer: too much
+/// changed, or there are look-alike controls that only make sense beside the text around them.
+pub fn changes(old: &View, new: &View) -> Option<String> {
+    if old.win.hwnd != new.win.hwnd {
+        return None;
+    }
+    if count(&new.elems).iter().any(|(k, n)| *n > 1 && !k.1.trim().is_empty()) {
+        return None;
+    }
+    let was: HashMap<u32, String> = old.elems.iter().filter(|e| e.id > 0).map(|e| (e.id, line(e))).collect();
+    let is: HashMap<u32, String> = new.elems.iter().filter(|e| e.id > 0).map(|e| (e.id, line(e))).collect();
+    let mut out: Vec<String> = Vec::new();
+    for e in new.elems.iter().filter(|e| e.id > 0) {
+        match was.get(&e.id) {
+            None => out.push(format!("new: {}", is[&e.id])),
+            Some(w) if *w != is[&e.id] => out.push(format!("now: {}", is[&e.id])),
+            _ => {}
+        }
+    }
+    let gone: Vec<String> = old.elems.iter().filter(|e| e.id > 0 && !is.contains_key(&e.id)).map(|e| e.id.to_string()).collect();
+    if !gone.is_empty() {
+        out.push(format!("gone: {}", gone.join(", ")));
+    }
+    let texts = |v: &View| -> HashMap<String, i32> {
+        let mut m = HashMap::new();
+        for e in v.elems.iter().filter(|e| e.id == 0) {
+            *m.entry(line(e)).or_insert(0) += 1;
+        }
+        m
+    };
+    let mut left = texts(old);
+    for e in new.elems.iter().filter(|e| e.id == 0) {
+        let l = line(e);
+        match left.get_mut(&l) {
+            Some(n) if *n > 0 => *n -= 1,
+            _ => out.push(format!("new text: {}", &l[2..])),
+        }
+    }
+    let lost: i32 = left.values().sum();
+    if lost > 0 {
+        out.push(format!("{lost} line(s) of text gone"));
+    }
+    let touched = out.len() + gone.len();
+    if touched > CHANGES_MAX || touched * 5 > new.elems.len().max(10) * 2 {
+        return None;
+    }
+    let mut s = head(new);
+    if out.is_empty() {
+        s.push_str("\nNothing visible changed. Numbers from before still work.");
+    } else {
+        s.push_str("\nWhat changed (other numbers from before still work):\n");
+        s.push_str(&out.join("\n"));
+    }
+    Some(s)
+}
+
+fn plain(s: &str) -> String {
+    s.to_lowercase().replace(['&', '…', '\u{200b}'], "").replace("...", "").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Finds a control by its name: the exact name, then one that starts with it, then one that holds
+/// it. Two that fit equally well is an error that lists them, never a guess.
+pub fn find<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Result<&'a Elem, String> {
+    let want = plain(name);
+    if want.is_empty() {
+        return Err("Give the control's name or number.".into());
+    }
+    let pool: Vec<(&Elem, String)> = elems.iter().filter(|e| e.id > 0 && (!to_type || editable(e) || e.password)).map(|e| (e, plain(&e.name))).collect();
+    let tries: [&dyn Fn(&str) -> bool; 3] = [&|n| n == want, &|n| n.starts_with(&want), &|n| n.contains(&want)];
+    for t in tries {
+        let hits: Vec<&Elem> = pool.iter().filter(|(_, n)| !n.is_empty() && t(n)).map(|(e, _)| *e).collect();
+        match hits.as_slice() {
+            [] => continue,
+            [one] => return Ok(one),
+            many => {
+                let list: Vec<String> = many.iter().take(6).map(|e| line(e)).collect();
+                return Err(format!("{} things fit \"{}\". Use a number: {}", many.len(), crate::win_mcp::clean_text(name, 60), list.join("; ")));
+            }
+        }
+    }
+    Err(format!("Nothing called \"{}\" is showing.", crate::win_mcp::clean_text(name, 60)))
+}
+
+/// The smallest control under a point on the screen.
+pub fn at(elems: &[Elem], x: i32, y: i32) -> Option<&Elem> {
+    elems
+        .iter()
+        .filter(|e| e.id > 0 && x >= e.rect[0] && y >= e.rect[1] && x < e.rect[0] + e.rect[2] && y < e.rect[1] + e.rect[3])
+        .min_by_key(|e| e.rect[2] as i64 * e.rect[3] as i64)
+}
+
+/// A spot in the view's picture as a point on the screen.
+pub fn spot(v: &View, x: i32, y: i32) -> Result<(i32, i32), String> {
+    let [pw, ph] = v.picture.ok_or("x and y are spots in a picture. Look with picture: true first.")?;
+    if x < 0 || y < 0 || x >= pw as i32 || y >= ph as i32 {
+        return Err(format!("That spot is outside the picture ({pw} by {ph})."));
+    }
+    let [l, t, w, h] = v.win.rect;
+    let on = |p: i32, pic: u32, from: i32, size: i32| from + ((p as f64 + 0.5) * size as f64 / pic.max(1) as f64) as i32;
+    Ok((on(x, pw, l, w), on(y, ph, t, h)))
+}
+
+pub fn inside(a: &[i32; 4], b: &[i32; 4]) -> bool {
+    a[0] >= b[0] && a[1] >= b[1] && a[0] + a[2] <= b[0] + b[2] && a[1] + a[3] <= b[1] + b[3]
+}
+
+/// Leaves out what only repeats something: text that says the name of the control it sits in
+/// ("Save" inside the Save button), a list row that only holds a link of the same name, and the
+/// name cell of a file in File Explorer (which would also rename the file). Anything inside a
+/// password field goes too.
+pub fn tidy(elems: Vec<Elem>) -> Vec<Elem> {
+    let secret: Vec<[i32; 4]> = elems.iter().filter(|e| e.password).map(|e| e.rect).collect();
+    let mut out: Vec<Elem> = Vec::with_capacity(elems.len());
+    for e in elems {
+        if !e.password && (secret.iter().any(|r| inside(&e.rect, r)) || e.auto_id == "System.ItemNameDisplay") {
+            continue;
+        }
+        if out.last().is_some_and(|p| p.kind == "item" && p.can == Can::default() && e.kind != "text" && p.name == e.name && inside(&e.rect, &p.rect)) {
+            out.pop();
+        }
+        if e.kind == "text" {
+            if e.name.trim().is_empty() {
+                continue;
+            }
+            let repeats = out.iter().rev().take(6).any(|p| (p.name == e.name || p.value.as_deref() == Some(e.name.as_str())) && inside(&e.rect, &p.rect));
+            if repeats {
+                continue;
+            }
+        }
+        out.push(e);
+    }
+    out
+}

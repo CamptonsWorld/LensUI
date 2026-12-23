@@ -618,6 +618,40 @@ fn a_connection_that_dropped_before_the_request_is_replaced_and_the_request_sent
     assert!(b.send(SLOW_CALL).is_none());
 }
 
+/// An agent using an app makes many small calls: they are counted apart from the rest.
+#[test]
+fn calls_that_use_an_app_have_their_own_limit() {
+    let mut s = Session::default();
+    let now = Instant::now();
+    for _ in 0..RATE_MAX_CALLS {
+        assert!(s.allow_call(now, "lens_get"));
+    }
+    assert!(!s.allow_call(now, "lens_get"));
+    for _ in 0..RATE_MAX_PC_CALLS {
+        assert!(s.allow_call(now, "lens_pc_do"));
+    }
+    assert!(!s.allow_call(now, "lens_pc_look"), "one count for both tools");
+    assert!(s.allow_call(now + RATE_WINDOW + Duration::from_secs(1), "lens_get"));
+}
+
+/// A picture goes out as a picture, and never as text in the structured part.
+#[test]
+fn a_picture_is_a_picture_in_the_reply() {
+    let r = text_result("Notepad (v1)", Some(json!({ "view": "v1", PICTURE_KEY: "QUJD" })), false);
+    assert_eq!(r["content"][1], json!({ "type": "image", "data": "QUJD", "mimeType": "image/jpeg" }));
+    assert_eq!(r["structuredContent"], json!({ "view": "v1" }));
+    assert_eq!(text_result("ok", None, false)["content"].as_array().unwrap().len(), 1);
+}
+
+/// The whole answer to an approved call is kept for the app that asked, and only for that app.
+#[test]
+fn an_approved_answer_is_only_for_the_app_that_asked() {
+    keep_output("t-out-1", "Claude Desktop", "a long page".into(), Some(json!({ "view": "v9" })));
+    assert_eq!(output_for("t-out-1", "Claude Desktop"), Some(("a long page".into(), Some(json!({ "view": "v9" })))));
+    assert_eq!(output_for("t-out-1", "Someone else"), None);
+    assert_eq!(output_for("t-out-2", "Claude Desktop"), None);
+}
+
 #[test]
 fn a_paused_app_can_neither_act_nor_read_and_its_cards_wait() {
     let h = Fake { log: Mutex::new(vec![]), confirm: false };

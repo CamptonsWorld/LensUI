@@ -521,6 +521,28 @@ impl Desktop for LensDesktop {
         crate::browser::agent_control::tab_info(tab)
     }
 
+    fn pc_window(&self, call: &crate::pc::PcCall) -> Result<crate::pc::model::Win, String> {
+        crate::pc::target(call)
+    }
+
+    fn pc(&self, client: &str, call: &crate::pc::PcCall) -> Result<crate::pc::Reply, String> {
+        let kind = crate::presence::Actor::from_client(client).kind;
+        // Read here: the steps run on another thread.
+        let origin = crate::presence::tool::current_origin();
+        let guard = crate::pc::Guard {
+            pages: self.external().then(|| self.memory_policy()),
+            go: Box::new(move || crate::presence::may_act(&kind, origin)),
+        };
+        crate::pc::run(call.clone(), guard)
+    }
+
+    fn undo_foreign(&self, what: &super::undo::Foreign) -> Result<String, String> {
+        match what.kind.as_str() {
+            crate::pc::UNDO_KIND => crate::pc::undo(&what.id),
+            _ => Err("Lens can't undo that.".into()),
+        }
+    }
+
     fn pets(&self) -> Result<Value, String> {
         let cfg = self.cfg().pet.sanitized();
         let pets: Vec<Value> = crate::pets::list_in(&crate::pets::pets_dir()).iter().map(crate::pets::summary).collect();
@@ -619,7 +641,11 @@ pub fn gate(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<G
     let decision = grants().lock().unwrap_or_else(|e| e.into_inner()).decide_at(client, &a.capabilities, a.risk, a.site.as_deref(), crate::win_mcp::now_ms());
     if let Decision::Block(m) = &decision {
         log(client, tool, &a.summary, "blocked", None);
-        return Ok(Gate::Block(m.clone()));
+        // Say why when the call knows (a password field, a banking page), so an agent doesn't retry.
+        return Ok(Gate::Block(match tools::why_not(&a.preview) {
+            Some(why) if a.risk == Risk::Blocked => format!("{m} {why}"),
+            _ => m.clone(),
+        }));
     }
     // The agent-safety gate: look-alike sites, steps planned from untrusted text, the
     // confused-deputy rule and the hard blocks. It can only make a call wait or refuse it.

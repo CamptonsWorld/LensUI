@@ -256,8 +256,9 @@ pub fn validate(name: &str, args: &Value) -> Result<Value, String> {
     };
     if risk_of(name) == Risk::Blocked {
         return Err(format!(
-            "Lens doesn't allow AI to run \"{}\". It can't delete files, send messages, spend money, read passwords or control the mouse and keyboard.",
-            clean(name, 40)
+            "Lens doesn't allow AI to run \"{}\". It can't delete files, send messages, spend money{}",
+            clean(name, 40),
+            if crate::pc::available() { " or read passwords. To use another app, call lens_pc_look and lens_pc_do." } else { ", read passwords or control the mouse and keyboard." }
         ));
     }
     if crate::control::tools::is_control_tool(name) {
