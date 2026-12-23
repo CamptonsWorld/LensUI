@@ -353,6 +353,13 @@ What the third and fourth runs taught about the reads themselves:
   row's colour is its most common colour, used when the strip beside agrees (within 12, and the
   colour covers at least 30% of the row) or, with nothing beside to agree, when it covers 60% of
   the row (`caption_track::row_colour`).
+- The strip beside isn't always title bar. VS Code opens panels over its own title bar but under its
+  window controls, so the strip showed the panel's shadow, edge and inside, and Lens drew them across
+  its buttons (and the test failed when it caught the panel fading in: "28 of 33 overlay rows
+  differ"). An edge between two neighbouring rows of the strip that the title bar under the buttons
+  doesn't have means a panel: the strip is then ignored and the colour under the buttons is used
+  (`caption_track::strip_covered`). The test sees the same edge and then asks for one even colour
+  across the buttons.
 - A title bar the app draws fades between its active and inactive colours on a focus change, and no
   read keeps up with a fade. Those buttons step aside on the focus change (every window whose
   active state changed) and come back once the colour has held still for 150 ms; some apps start

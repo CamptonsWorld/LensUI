@@ -227,6 +227,7 @@ pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -
     if w == 0 || h == 0 || block.len() < w * h {
         return None;
     }
+    let beside = if strip_covered(block, w, h, beside) { &[][..] } else { beside };
     let found: Vec<Option<u32>> = (0..h).map(|y| row_colour(&block[y * w..(y + 1) * w], beside.get(y).copied().flatten())).collect();
     // The very top and bottom rows may catch the window's edge (a border, a rounded corner, the
     // line under the title bar): up to `EDGE_ROWS` at each end take the nearest plain row.
@@ -237,6 +238,28 @@ pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -
     }
     Some((0..h).map(|y| found[y.clamp(first, last)].unwrap_or_default()).collect())
 }
+
+/// Whether something lies over the title bar beside the buttons, so the strip there says nothing
+/// about it. VS Code opens its panels (sign-in, the command list) over its own title bar but under
+/// its window controls: the strip then shows the panel's shadow, its edge and its inside, and Lens
+/// drew all three across its buttons. The sign is an edge: two neighbouring rows of the strip step
+/// apart where the title bar under the buttons doesn't. The top and bottom `EDGE_ROWS` don't count
+/// (borders live there).
+pub fn strip_covered(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -> bool {
+    if w == 0 || block.len() < w * h {
+        return false;
+    }
+    let under = |y: usize| row_mode(&block[y * w..(y + 1) * w]).map(|m| m.0);
+    (EDGE_ROWS + 1..h.saturating_sub(EDGE_ROWS)).any(|y| {
+        let (Some(Some(a)), Some(Some(b))) = (beside.get(y - 1), beside.get(y)) else { return false };
+        let plain = a.share >= BESIDE_PLAIN && b.share >= BESIDE_PLAIN;
+        plain && delta(a.colour, b.colour) > EDGE_STEP && matches!((under(y - 1), under(y)), (Some(c), Some(d)) if delta(c, d) <= PLAIN_TOLERANCE)
+    })
+}
+
+/// Neighbouring rows of the strip further apart than this (largest channel difference) are an edge;
+/// a shaded title bar changes far less from one row to the next.
+pub const EDGE_STEP: u32 = 6;
 
 /// The title bar beside the buttons on one row: its most common colour and the share of the strip
 /// it covers.
@@ -460,6 +483,39 @@ mod tests {
             bottom[(h - 1) * w + x] = 0;
         }
         assert_eq!(rows_under(&bottom, w, h).unwrap().len(), h);
+    }
+
+    #[test]
+    fn a_panel_over_the_title_bar_beside_the_buttons_is_not_the_title_bar() {
+        // VS Code on the CI runner (PR 206's full run): shadow, then the panel's edge at row 26, then
+        // its inside. The title bar under the buttons stays #191A1B.
+        let (w, h) = (138usize, 33usize);
+        let block = vec![0x191A1Bu32; w * h];
+        let panel: Vec<Option<Beside>> = (0..h)
+            .map(|y| match y {
+                0..=5 => 0x111112,
+                6..=25 => 0x141415,
+                26 => 0x2A2B2C,
+                27 => 0x1E1F1F,
+                _ => 0x121314,
+            })
+            .map(|colour| Some(Beside { colour, share: 1.0 }))
+            .collect();
+        assert!(strip_covered(&block, w, h, &panel));
+        assert_eq!(rows_from(&block, w, h, &panel).unwrap(), vec![0x191A1B; h]);
+        // One even strip of another shade is the title bar (Electron, Firefox): it names the colour.
+        let even = vec![Some(Beside { colour: 0x100D18, share: 1.0 }); h];
+        assert!(!strip_covered(&block, w, h, &even));
+        assert_eq!(rows_from(&block, w, h, &even).unwrap(), vec![0x100D18; h]);
+        // A line along the bottom of the title bar (Edge) is no panel.
+        let mut line = even.clone();
+        line[h - 1] = Some(Beside { colour: 0x2A2B2C, share: 1.0 });
+        assert!(!strip_covered(&block, w, h, &line));
+        // Neither is an edge the title bar has under the buttons too.
+        let mut two = block.clone();
+        two[20 * w..].fill(0x303030);
+        let both: Vec<Option<Beside>> = (0..h).map(|y| Some(Beside { colour: if y < 20 { 0x191A1B } else { 0x303030 }, share: 1.0 })).collect();
+        assert!(!strip_covered(&two, w, h, &both));
     }
 
     #[test]
