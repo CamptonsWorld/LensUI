@@ -1,7 +1,7 @@
 # Lens Live: brings new commits on the followed branch into this folder, once a minute, while
-# Lens Live runs. Vite shows interface changes at once; `tauri dev` rebuilds and restarts Lens
-# when Rust changed. Only fast-forwards: a folder with local commits or edits is left alone and
-# the reason goes in .dev\live-pull.log. Started by Lens-Live.bat (docs/plans/lens-live.md).
+# Lens Live runs. The dev server shows interface changes at once. When the program itself changed,
+# the commits wait until GitHub has built it (live-exe.ps1), then Lens restarts into it. Only
+# fast-forwards: a folder with local commits or edits is left alone and the reason goes in .dev\live-pull.log. Started by Lens-Live.bat (docs/plans/lens-live.md).
 param(
     [Parameter(Mandatory = $true)][string]$Repo,
     [Parameter(Mandatory = $true)][string]$Branch,
@@ -13,6 +13,7 @@ $dev = Join-Path $Repo '.dev'
 New-Item -ItemType Directory -Force -Path $dev | Out-Null
 $log = Join-Path $dev 'live-pull.log'
 $pidFile = Join-Path $dev 'live-pull.pid'
+$waiting = ''
 
 function Log([string]$m) { "$(Get-Date -Format s) $m" | Add-Content -LiteralPath $log }
 function DevServerUp { [bool](Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) }
@@ -29,8 +30,7 @@ $seen = $false
 $down = 0
 while ($true) {
     Start-Sleep -Seconds $Every
-    # Stop once Lens Live has been closed for five checks in a row (a Rust rebuild takes the dev
-    # server down for less than that).
+    # Stop once Lens Live has been closed for five checks in a row.
     if (DevServerUp) { $seen = $true; $down = 0 }
     elseif ($seen) {
         $down++
@@ -50,15 +50,36 @@ while ($true) {
     if (git status --porcelain --untracked-files=no) { Log 'Not pulling: this folder has local edits.'; continue }
 
     $lock = git diff --name-only $head $remote -- bun.lock
-    $rust = git diff --name-only $head $remote -- src-tauri
+    # Interface and program move together: an interface that calls what this program doesn't have yet
+    # would only show errors.
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'live-exe.ps1') -Repo $Repo -Commit $remote | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $why = if ($LASTEXITCODE -eq 2) { 'GitHub is still building its program (or that build failed)' } else { "its program couldn't be downloaded" }
+        if ($waiting -ne "$remote$why") { Log "$($remote.Substring(0, 8)) waits: $why."; $waiting = "$remote$why" }
+        continue
+    }
+    $program = Test-Path -LiteralPath (Join-Path $dev 'live-next\lens-ui.exe')
     git merge --ff-only --quiet "origin/$Branch"
     if ($LASTEXITCODE -ne 0) { Log 'The fast-forward failed; trying again in a minute.'; continue }
-    $note = if ($rust) { ' Rust changed: Lens Live rebuilds and restarts by itself.' } else { ' Interface only: shows up at once.' }
+    $note = if ($program) { ' New program: Lens restarts into it.' } else { ' Interface only: shows up at once.' }
     Log "Pulled $($head.Substring(0, 8))..$($remote.Substring(0, 8)).$note"
     if ($lock) {
         bun install 2>&1 | Out-Null
         Copy-Item -LiteralPath (Join-Path $Repo 'bun.lock') -Destination (Join-Path $dev 'bun.lock.installed') -Force
         Log 'Installed changed dependencies (bun.lock changed).'
+    }
+    if ($program) {
+        # live-run.ps1 sees this note when Lens has quit, puts the new program in place and starts it.
+        Set-Content -LiteralPath (Join-Path $dev 'live-swap') -Value $remote -Encoding ascii
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repo 'tools\dev\quit-lens.ps1') | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            # It didn't quit when asked: end only this folder's Lens window process, never the tools
+            # of other apps. The guardian puts Windows back.
+            $exe = Join-Path $Repo 'src-tauri\target\release\lens-ui.exe'
+            Get-CimInstance Win32_Process -Filter "Name='lens-ui.exe'" |
+                Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch '--mcp-stdio|--cli|--lens-guardian|--quit|--give-windows-back' } |
+                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        }
     }
 }
 Remove-Item -LiteralPath $pidFile -ErrorAction SilentlyContinue
