@@ -85,17 +85,28 @@ while ($true) {
         Log 'Installed changed dependencies (bun.lock changed).'
     }
     if ($program) {
-        # live-run.ps1 sees this note when Lens has quit, puts the new program in place and starts it.
+        # live-run.ps1 sees this note when Lens has quit, puts the new program in place and starts it
+        # within a second. So note which processes are the old Lens first: anything newer is the new
+        # one and must be left alone. Never the tools of other apps.
+        $exe = Join-Path $Repo 'src-tauri\target\release\lens-ui.exe'
+        $oldLens = @(Get-CimInstance Win32_Process -Filter "Name='lens-ui.exe'" |
+            Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch '--mcp-stdio|--cli|--lens-guardian|--quit|--give-windows-back' })
         Set-Content -LiteralPath (Join-Path $dev 'live-swap') -Value $remote -Encoding ascii
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repo 'tools\dev\quit-lens.ps1') | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            # It didn't quit when asked: end only this folder's Lens window process, never the tools
-            # of other apps. The guardian puts Windows back.
-            $exe = Join-Path $Repo 'src-tauri\target\release\lens-ui.exe'
-            Get-CimInstance Win32_Process -Filter "Name='lens-ui.exe'" |
-                Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch '--mcp-stdio|--cli|--lens-guardian|--quit|--give-windows-back' } |
-                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        foreach ($p in $oldLens) {
+            # It didn't quit when asked: end it. The guardian puts Windows back.
+            $still = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ProcessId)"
+            if ($still -and $still.CreationDate -eq $p.CreationDate) {
+                Log "Lens (process $($p.ProcessId)) didn't quit when asked; ending it."
+                Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+            }
         }
+    }
+    if (git diff --name-only $head $remote -- tools/live/live-pull.ps1) {
+        # This script itself changed: the new one takes over (it ends this one by its pid file).
+        Log 'The follower itself changed; starting the new one.'
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Repo', "`"$Repo`"", '-Branch', "`"$Branch`"", '-Every', $Every
+        exit 0
     }
 }
 Remove-Item -LiteralPath $pidFile -ErrorAction SilentlyContinue

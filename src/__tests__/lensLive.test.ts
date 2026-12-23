@@ -43,6 +43,14 @@ describe("Lens Live", () => {
     }
   });
 
+  test("a restart into a new program only ends the Lens that was running before it", () => {
+    // On 23 December 2026 the follower ended the new Lens five seconds after it started, and Lens Live
+    // went back to the old program.
+    const pull = read("tools/live/live-pull.ps1");
+    expect(pull.indexOf("$oldLens = @(")).toBeLessThan(pull.indexOf("'live-swap'"));
+    expect(pull).toContain("$still.CreationDate -eq $p.CreationDate");
+  });
+
   test("the PC only takes a program built from a push to this repository", () => {
     const get = read("tools/live/live-exe.ps1");
     expect(get).toContain("$r.event -eq 'push'");
