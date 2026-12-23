@@ -440,16 +440,121 @@
   display: flex;
   gap: 6px;
 }
+/* Save as routine: a name, the steps with a tick each, and what each one keeps. */
+.as-save {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(var(--lens-ink) / 0.08);
+  animation: as-keep-pop var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.as-save-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lens-fg);
+  overflow-wrap: anywhere;
+}
+.as-save-kicker,
+.as-save-note {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--lens-fg-secondary);
+}
+.as-save-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.as-save-name input {
+  font-weight: 600;
+}
+.as-save-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.as-save-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--lens-fg);
+  font: inherit;
+  text-align: left;
+}
+button.as-save-step {
+  cursor: pointer;
+}
+button.as-save-step:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.as-save-name input:focus-visible,
+.as-save-step:focus-visible {
+  outline: 2px solid var(--lens-accent);
+  outline-offset: 1px;
+}
+.as-save-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  color: var(--lens-fg-muted);
+}
+.as-save-step[aria-checked] .as-save-tick {
+  background: rgb(var(--lens-ink) / 0.1);
+  color: transparent;
+}
+.as-save-step[aria-checked="true"] .as-save-tick {
+  background: var(--lens-accent-fill, var(--lens-accent));
+  color: var(--lens-on-accent-fill, #fff);
+}
+.as-save-step[aria-checked="false"] .as-step-label,
+.as-save-step.is-left-out .as-step-label {
+  color: var(--lens-fg-secondary);
+}
+.as-save-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.as-save-detail {
+  max-height: 96px;
+  overflow-y: auto;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--lens-fg-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.as-save-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .as-extra-actions {
   display: flex;
   gap: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .as-keep {
+  .as-keep,
+  .as-save {
     animation: none;
   }
 }
-:root[data-motion="reduce"] .as-keep {
+:root[data-motion="reduce"] .as-keep,
+:root[data-motion="reduce"] .as-save {
   animation: none;
 }
 

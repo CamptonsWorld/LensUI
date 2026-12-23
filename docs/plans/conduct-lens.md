@@ -135,6 +135,9 @@ Untick what you don't want, then Save. **Try it** runs the routine from the same
 - Routines with tool steps, and every trigger, live under their own top-level keys in `magic.json`. If you go
   back to an older Lens, `keep.rs` keeps top-level keys it doesn't know, but it would drop new fields inside
   the `routines` list.
+- As built: `saved_runs` in `magic.json`, each step a tool and its details (`ai/saved_run.rs`). The sheet is
+  under a finished ask in the Lens Magic flyout (`agent/SaveRun.tsx`). Lens Command's own cards don't have it yet.
+- The list of tools a routine can keep is closed. A new tool is refused until someone adds it.
 - An outside app's run can be saved only if you start the save. It is a later addition, not part of Wave 3.
 
 ## 6. Routines that start themselves
@@ -173,7 +176,8 @@ step is, and a routine that runs unasked should come last, once Pause and Undo a
   Stop's two gaps. Docs: PRESENCE, MCP, MOBILE, LENS_FOR_AGENTS.
 - [x] **Wave 2: Undo a run.** Built, tests pass; the try on Campton's PC is open. Undo ids through to the Agent Space,
   "your later change wins". Docs: CLAUDE_CONTROL, VOICE, agent-space.
-- [ ] **Wave 3: Save this run.** Tool steps, the sheet, Try it. Docs: LENS_MAGIC.
+- [x] **Wave 3: Save this run.** Built, tests pass; the try on Campton's PC is open. Tool steps, the sheet, Try it,
+  and the list in Settings. Docs: LENS_MAGIC, AI.
 - [ ] **Wave 4: Routines that start themselves.** The three triggers, the guards, the note, the Starts row.
 - [ ] **Wave 5: Start a routine from your phone or Claude.** Phone: a list on the Chat tab. Connected
   apps: `lens_routine_list` and `lens_routine_run`, where each step passes that app's own permissions.
@@ -181,7 +185,8 @@ step is, and a routine that runs unasked should come last, once Pause and Undo a
 
 Waves 1 and 2 are one PR into `release/0.7.6`, on without a flag: they only add ways to stop and take back,
 and Campton's test build is where they get tried. 0.7.6 doesn't ship until they pass there. Each later wave is
-one PR with before and after screenshots, behind a build flag until it is tested on Campton's PC (CLAUDE.md rule 5). 0.7.6 goes into `main` when Campton says yes.
+one PR with before and after screenshots, behind a build flag until it is tested on Campton's PC (CLAUDE.md rule 5). Wave 3's flag is `LENS_SAVE_RUN`: on in
+Lens Live, where Campton tries it, and off in every build until that try passes. 0.7.6 goes into `main` when Campton says yes.
 
 ### Done means
 

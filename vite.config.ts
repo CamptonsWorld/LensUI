@@ -1,10 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { desktopEngine } from "./tools/dev/desktop-engine";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(({ command }) => ({
-  plugins: [react()],
+  plugins: [react(), desktopEngine()],
   clearScreen: false,
   define: {
     // Lens Mission Control (docs/MISSION_CONTROL.md) is compiled in only for the dev server that
@@ -19,6 +20,9 @@ export default defineConfig(({ command }) => ({
     // Lens Arcade is hidden for now (src/features.ts). LENS_ARCADE=1 shows it; src-tauri reads the
     // same variable.
     __LENS_ARCADE__: JSON.stringify(process.env.LENS_ARCADE === "1"),
+    // Save as routine is on in Lens Live (the dev server) and hidden in builds until it has been
+    // tried on a real PC (src/features.ts). LENS_SAVE_RUN=1 shows it in a build.
+    __LENS_SAVE_RUN__: JSON.stringify(command === "serve" || process.env.LENS_SAVE_RUN === "1"),
     // Lens Buddy is hidden until it is complete and tested (src/features.ts). LENS_BUDDY=1 compiles
     // its window in; without it the surface and its code are left out of the bundle.
     __LENS_BUDDY__: JSON.stringify(process.env.LENS_BUDDY === "1"),

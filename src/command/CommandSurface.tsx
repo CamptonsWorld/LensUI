@@ -32,7 +32,7 @@ import {
 } from "../clip/contract";
 import { DEFAULT_SHELF, approxTokens, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
 import { answersInText, runDo } from "./doMode";
-import { magicGet, magicRunRoutine, matchRoutine } from "../lensmagic/magicApi";
+import { magicGet, magicRunRoutine, matchRoutine, runnable } from "../lensmagic/magicApi";
 import { quiet } from "../failsafe/calls";
 import { isNewOpen, pendingOpen } from "./openSeq";
 import { whereItLives } from "./teach";
@@ -793,7 +793,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     // "focus", "run Wind down": one of the person's Lens Magic routines (Settings › Lens Magic ›
     // Make it yours). Each step still goes through the usual approvals.
     // No routines file yet (or it can't be read) just means no routine matches.
-    const routine = matchRoutine(typed, (await magicGet().catch(quiet))?.routines ?? []);
+    const routine = matchRoutine(typed, runnable((await magicGet().catch(quiet)) ?? null));
     if (routine) {
       try {
         const reqId = await magicRunRoutine(routine.id);

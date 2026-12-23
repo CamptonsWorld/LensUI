@@ -6,6 +6,9 @@
 //! * **Routines**: a name plus plain-language steps ("dark mode", "do not disturb for an hour",
 //!   "open Spotify"). Each step is parsed by the offline intent engine and runs through the same
 //!   tool registry and risk gating as everything else; nothing a routine does skips approval.
+//! * **Saved runs**: routines made from what Lens just did (Save as routine). Each step is a tool
+//!   and its details, checked on save and on every run (`saved_run.rs`). They have their own key in
+//!   the file, so an older Lens keeps them untouched.
 //! * **Skills**: named instructions the person turns on ("Write like me", "Release notes"). They
 //!   import and export as SKILL.md-style Markdown (a `name` / `description` front matter, then
 //!   the instructions), so they can be shared as files.
@@ -23,6 +26,10 @@ use std::sync::Mutex;
 pub const MAX_ROUTINES: usize = 30;
 pub const MAX_ROUTINE_STEPS: usize = 12;
 pub const MAX_STEP_CHARS: usize = 160;
+/// The most steps one saved run keeps.
+pub const MAX_SAVED_STEPS: usize = 24;
+/// The most one saved step's details can hold, as JSON (a Shelf note is up to 20,000 characters).
+pub const MAX_SAVED_ARGS: usize = 100_000;
 pub const MAX_SKILLS: usize = 30;
 pub const MAX_SKILL_CHARS: usize = 6000;
 /// The most skill text added to one request (characters).
@@ -36,6 +43,23 @@ pub struct Routine {
     pub name: String,
     /// Plain-language steps, each parsed by the offline intent engine when the routine runs.
     pub steps: Vec<String>,
+}
+
+/// One step Lens took: a tool and its details.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SavedStep {
+    pub tool: String,
+    pub args: serde_json::Value,
+}
+
+/// A routine made from a run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SavedRun {
+    pub id: String,
+    pub name: String,
+    pub steps: Vec<SavedStep>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -57,11 +81,12 @@ pub struct MagicStore {
     pub version: u32,
     pub routines: Vec<Routine>,
     pub skills: Vec<Skill>,
+    pub saved_runs: Vec<SavedRun>,
 }
 
 impl Default for MagicStore {
     fn default() -> Self {
-        MagicStore { version: 1, routines: Vec::new(), skills: Vec::new() }
+        MagicStore { version: 1, routines: Vec::new(), skills: Vec::new(), saved_runs: Vec::new() }
     }
 }
 
@@ -126,6 +151,23 @@ impl MagicStore {
             .collect();
         for (i, s) in self.skills.iter_mut().enumerate() {
             s.id = clean_id(&s.id, "s", i + 1, &mut seen);
+        }
+        self.saved_runs = self
+            .saved_runs
+            .into_iter()
+            .filter_map(|mut r| {
+                r.name = clean_line(&r.name, 60);
+                if r.name.is_empty() {
+                    r.name = "Saved routine".into(); // a cleared name must not cost the person the steps
+                }
+                r.steps.retain(|s| !s.tool.is_empty() && s.tool.len() <= 60 && s.args.to_string().len() <= MAX_SAVED_ARGS);
+                r.steps.truncate(MAX_SAVED_STEPS);
+                (!r.steps.is_empty()).then_some(r)
+            })
+            .take(MAX_ROUTINES)
+            .collect();
+        for (i, r) in self.saved_runs.iter_mut().enumerate() {
+            r.id = clean_id(&r.id, "run", i + 1, &mut seen);
         }
         self
     }
@@ -255,8 +297,47 @@ pub fn save(store: MagicStore) -> Result<MagicStore, String> {
 
 pub fn save_to(path: &std::path::Path, store: MagicStore) -> Result<MagicStore, String> {
     let store = store.sanitized();
+    // A saved step that isn't in the file yet has to pass the same check as Save as routine. One
+    // that is stays, even if this Lens can't run it: a newer Lens may have written it.
+    let known: Vec<SavedStep> = load_from(path).saved_runs.into_iter().flat_map(|r| r.steps).collect();
+    for step in store.saved_runs.iter().flat_map(|r| &r.steps).filter(|s| !known.contains(s)) {
+        super::saved_run::check(step)?;
+    }
     crate::keep::save(path, &store).map_err(|e| format!("Couldn't save Lens Magic's routines and skills: {}", e))?;
     Ok(store)
+}
+
+/// Save as routine: adds what Lens just did, as a routine. Refuses the lot if one step can't be
+/// kept, so what the person ticked is what they get.
+pub fn add_run(name: &str, steps: &[SavedStep]) -> Result<(SavedRun, MagicStore), String> {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    add_run_to(&store_path(), name, steps)
+}
+
+pub fn add_run_to(path: &std::path::Path, name: &str, steps: &[SavedStep]) -> Result<(SavedRun, MagicStore), String> {
+    let name = clean_line(name, 60);
+    if name.is_empty() {
+        return Err("Give the routine a name.".into());
+    }
+    if steps.is_empty() {
+        return Err("Pick at least one step to save.".into());
+    }
+    if steps.len() > MAX_SAVED_STEPS {
+        return Err(format!("A routine can hold {MAX_SAVED_STEPS} steps. Untick a few."));
+    }
+    let steps = steps.iter().map(super::saved_run::check).collect::<Result<Vec<_>, _>>()?;
+    let mut store = load_from(path);
+    if store.saved_runs.len() >= MAX_ROUTINES {
+        return Err(format!("You have {MAX_ROUTINES} saved routines. Delete one in Settings › Lens Magic first."));
+    }
+    let same = |n: &str| n.to_lowercase() == name.to_lowercase();
+    if store.routines.iter().any(|r| same(&r.name)) || store.saved_runs.iter().any(|r| same(&r.name)) {
+        return Err(format!("You already have a routine called {name}. Pick another name."));
+    }
+    store.saved_runs.push(SavedRun { id: String::new(), name, steps });
+    let store = save_to(path, store)?;
+    let run = store.saved_runs.last().cloned().ok_or("Couldn't save that routine.")?;
+    Ok((run, store))
 }
 
 /// "Reset": deletes the file.
@@ -360,6 +441,60 @@ mod tests {
         assert!(!path.exists());
         assert_eq!(load_from(&path), MagicStore::default());
         forget_at(&path).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn volume(level: i64) -> SavedStep {
+        SavedStep { tool: "set_volume".into(), args: serde_json::json!({ "level": level }) }
+    }
+
+    #[test]
+    fn a_run_is_saved_checked_and_survives_a_reload() {
+        let dir = std::env::temp_dir().join(format!("lens-magic-run-{}", std::process::id()));
+        let path = dir.join("magic.json");
+        let (run, _) = add_run_to(&path, "  Movie   night ", &[volume(30)]).unwrap();
+        assert_eq!((run.name.as_str(), run.steps.as_slice()), ("Movie night", &[volume(30)][..]));
+        assert_eq!(load_from(&path).saved_runs, vec![run.clone()]);
+
+        assert!(add_run_to(&path, "movie night", &[volume(1)]).unwrap_err().contains("already"));
+        assert!(add_run_to(&path, "", &[volume(1)]).is_err());
+        assert!(add_run_to(&path, "Empty", &[]).is_err());
+        let bad = SavedStep { tool: "run_shell".into(), args: serde_json::json!({}) };
+        assert!(add_run_to(&path, "Bad", &[volume(1), bad.clone()]).is_err());
+        // The plain save can't bring a bad step in either.
+        let mut store = load_from(&path);
+        store.saved_runs[0].steps.push(bad);
+        assert!(save_to(&path, store).is_err());
+        assert_eq!(load_from(&path).saved_runs, vec![run], "nothing refused was written");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Going back to an older Lens and forward again loses nothing, a step a newer Lens wrote
+    /// survives this one, and a file from before saved runs still loads.
+    #[test]
+    fn saved_runs_survive_other_versions_of_lens() {
+        #[derive(Default, Serialize, Deserialize)]
+        #[serde(default)]
+        struct OlderStore {
+            version: u32,
+            routines: Vec<Routine>,
+            skills: Vec<Skill>,
+        }
+        let dir = std::env::temp_dir().join(format!("lens-magic-older-{}", std::process::id()));
+        let path = dir.join("magic.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, br#"{"version":1,"routines":[{"id":"r-1","name":"Focus","steps":["volume 20"]}],"skills":[]}"#).unwrap();
+        assert_eq!(load_from(&path).routines.len(), 1);
+        let (run, _) = add_run_to(&path, "Movie night", &[volume(30)]).unwrap();
+
+        crate::keep::save(&path, &OlderStore { version: 1, ..Default::default() }).unwrap();
+        assert_eq!(load_from(&path).saved_runs, vec![run]);
+
+        let text = std::fs::read_to_string(&path).unwrap().replace("set_volume", "from_a_newer_lens");
+        std::fs::write(&path, text).unwrap();
+        let mut store = load_from(&path);
+        store.saved_runs[0].name = "Film night".into();
+        assert_eq!(save_to(&path, store).unwrap().saved_runs[0].steps[0].tool, "from_a_newer_lens");
         let _ = std::fs::remove_dir_all(dir);
     }
 

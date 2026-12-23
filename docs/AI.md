@@ -34,12 +34,14 @@ Payload fields are snake_case, exactly as written here. Command **arguments** fo
 | `ai_usage_log` *(extra)* | `{ limit?: number }` | the most recent usage-log lines (metadata only) |
 | `ai_cloud_presets` *(extra)* | – | `CloudPreset[] { id, label, default_model, key_url, has_key }`: the other cloud AIs and which keys are saved |
 | `claude_app_try` *(extra)* | `{ via: "app" \| "code" }` | `void`. Opens Claude for Windows (`claude://claude.ai/new?q=…`) or Claude Code (`claude-cli://open?q=…`) with a first question typed, to try the connection. Nothing is sent until the person presses Enter there |
-| `magic_get` / `magic_save` *(extra)* | – / `{ store }` | `MagicStore { version, routines, skills }` (sanitised; saving emits `lens://magic-updated`) |
+| `magic_get` / `magic_save` *(extra)* | – / `{ store }` | `MagicStore { version, routines, skills, saved_runs }` (sanitised; a saved step that isn't in the file yet has to pass `saved_run::check`; saving emits `lens://magic-updated`) |
 | `magic_reset` *(extra)* | – | `void`: deletes `%APPDATA%\LensUI\magic.json` |
 | `ai_living_get` / `ai_living_set` / `ai_living_reset` *(extra)* | – / `{ text }` / – | the person's living notes (`string`, `""` when none) / saves them and returns what was saved (over 8 KB is refused in plain words; empty deletes the file) / deletes `%APPDATA%\LensUI\living.md`. Only read into a request when `AiConfig.living_context` is on. See docs/LENS_MAGIC.md "Living notes" |
 | `magic_skill_parse` / `magic_skill_markdown` *(extra)* | `{ text }` / `{ skill }` | a `Skill` read from SKILL.md-style Markdown (not saved) / the Markdown for one |
 | `magic_preview_steps` *(extra)* | `{ steps }` | `StepPreview[] { text, summary, tool, ok }`: what each routine step would do (runs nothing) |
-| `magic_run_routine` *(extra)* | `{ id }` | request id. Runs each step through the intent engine and the **same tool registry and risk gating** as `ai_run_intent`; one `done` at the end. Needs `allow_tools`, not AI on |
+| `magic_preview_run` *(extra)* | `{ steps: SavedStep[] }` (`{ tool, args }`) | `SavedStepPreview[] { summary, detail, ok, reason }`: what each step of a finished run would keep, or why a routine can't keep it (runs nothing) |
+| `magic_save_run` *(extra)* | `{ name, steps }` | the new `SavedRun { id, name, steps }`. Refuses the lot if one step can't be kept, or the name is taken. Lens's own pages only: no agent tool saves a routine |
+| `magic_run_routine` *(extra)* | `{ id }` | request id. Runs each step of a routine through the intent engine, or a saved run's tools as they are (checked again first), and the **same tool registry and risk gating** as `ai_run_intent`; one `done` at the end. Needs `allow_tools`, not AI on |
 
 ```ts
 ProviderInfo { id, kind: "off"|"script"|"local"|"claude", label, available, model, is_local, needs_key, has_key }

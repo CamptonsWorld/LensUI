@@ -18,6 +18,7 @@ const SCENES = [
   { id: "settings-meet", q: "surface=settings&tab=ai%23meet&magic=claude", size: [1180, 900], expect: [".mm-hero", ".mm-promise", ".mm-place"], scrollTo: ".mm" },
   { id: "settings-proof", q: "surface=settings&tab=ai%23meet&magic=local", size: [1180, 900], expect: [".mm-proof"], scrollTo: ".mm", click: ".mm-proof-btn >> nth=3" },
   { id: "settings-make", q: "surface=settings&tab=ai%23make&magicstore=1&magic=claude", size: [1180, 1100], expect: [".ms-step-check.ok", ".ms-step-check.bad", ".ms-item"], scrollTo: '[data-guide-id="lensmagic.studio"]' },
+  { id: "settings-saved-run", q: "surface=settings&tab=ai%23make&magicstore=1&magic=claude", size: [1180, 900], expect: ['.ms-title:has-text("Saved routines")', ".ms-saved-detail"], scrollTo: "[data-ms-saved]" },
   { id: "settings-make-empty", q: "surface=settings&tab=ai%23make", size: [1180, 760], expect: [".ms-chip"], scrollTo: '[data-guide-id="lensmagic.studio"]' },
   { id: "settings-engine", q: "surface=settings&tab=ai%23engine&magic=cloud", size: [1180, 1100], expect: ['[data-guide-id="lensmagic.anymodel"]', '.tux-seg [role="radio"]'], scrollTo: '[data-guide-id="lensmagic.anymodel"]' },
   { id: "flyout-routines", q: "surface=lensmagic&magicapp=browser&magicstore=1&magic=claude", size: [420, 700], expect: [".lmg-chip-routine", ".lmg-engine"] },

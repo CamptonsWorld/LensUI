@@ -17,6 +17,7 @@ pub mod calc;
 pub mod intent;
 pub mod living;
 pub mod magic;
+pub mod saved_run;
 pub mod privacy;
 pub mod providers;
 pub mod secrets;
@@ -1146,6 +1147,29 @@ fn intent_tool(intent: &Intent) -> Option<(&'static str, Value)> {
 /// model, no network. One request id, one `done` at the end; a step that isn't understood or
 /// fails is reported and the rest still run.
 pub fn run_routine(id: &str, name: &str, steps: &[String], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
+    run_steps(id, name, steps, deps, |step, call_id, ran| {
+        let shown = privacy::cap(step, 80);
+        let Some(intent) = intent_for(step) else {
+            return (false, format!("Lens didn't understand \"{}\".", shown));
+        };
+        match intent_tool(&intent) {
+            Some((tool, args)) => run_tool_call(id, call_id, tool, &args, deps, &StepSafety::person(), ran),
+            None if matches!(intent.action.as_str(), "calculate" | "convert") => (true, privacy::cap(&intent.summary, 200)),
+            None => (false, format!("Lens can't run \"{}\".", shown)),
+        }
+    })
+}
+
+/// Runs a saved run (`saved_run.rs`): the same tools with the same details, each checked again
+/// first. The person pressed Run, so Pause doesn't hold it, and a step that asks still asks.
+pub fn run_saved(id: &str, name: &str, steps: &[magic::SavedStep], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
+    run_steps(id, name, steps, deps, |step, call_id, ran| match saved_run::check(step) {
+        Ok(step) => run_tool_call(id, call_id, &step.tool, &step.args, deps, &StepSafety::person(), ran),
+        Err(why) => (false, format!("Lens left a step out. {}", why)),
+    })
+}
+
+fn run_steps<S>(id: &str, name: &str, steps: &[S], deps: &RunDeps, run: impl Fn(&S, &str, &mut Vec<String>) -> (bool, String)) -> (DoneEvent, Vec<String>) {
     let mut ran = Vec::new();
     let mut failed = 0usize;
     let say = |t: String| deps.sink.delta(&DeltaEvent { id: id.into(), text: t });
@@ -1154,27 +1178,11 @@ pub fn run_routine(id: &str, name: &str, steps: &[String], deps: &RunDeps) -> (D
         if deps.cancel.load(Ordering::Relaxed) {
             break;
         }
-        let shown = privacy::cap(step, 80);
-        match intent_for(step) {
-            Some(intent) => match intent_tool(&intent) {
-                Some((tool, args)) => {
-                    let (ok, message) = run_tool_call(id, &format!("{}-r{}", id, i), tool, &args, deps, &StepSafety::person(), &mut ran);
-                    if !ok {
-                        failed += 1;
-                    }
-                    say(format!("{} {}\n", if ok { "✓" } else { "✗" }, message));
-                }
-                None if matches!(intent.action.as_str(), "calculate" | "convert") => say(format!("✓ {}\n", privacy::cap(&intent.summary, 200))),
-                None => {
-                    failed += 1;
-                    say(format!("✗ Lens can't run \"{}\".\n", shown));
-                }
-            },
-            None => {
-                failed += 1;
-                say(format!("✗ Lens didn't understand \"{}\".\n", shown));
-            }
+        let (ok, message) = run(step, &format!("{}-r{}", id, i), &mut ran);
+        if !ok {
+            failed += 1;
         }
+        say(format!("{} {}\n", if ok { "✓" } else { "✗" }, message));
     }
     let error = if deps.cancel.load(Ordering::Relaxed) {
         Some("Cancelled.".to_string())

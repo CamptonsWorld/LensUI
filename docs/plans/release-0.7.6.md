@@ -52,6 +52,7 @@ that same engine.
 2. **Pause agents**: a stop that lasts until the person lifts it, and reaches agents that went quiet.
    Built, [conduct-lens.md](conduct-lens.md) §3; needs a try on a real PC.
 3. **Undo** for what an agent changed. Built, same plan §4; needs a try on a real PC.
+   **Save as routine** keeps a finished run. Built, same plan §5, on in Lens Live; needs a try on a real PC.
 4. The flag comes off once all three pass a try on a real PC.
 
 ## Done when
