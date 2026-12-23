@@ -41,6 +41,11 @@ rem --- Room to build: under 30 GB free, clear idle and merged worktrees' build 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%CD%\tools\dev\rust-cleanup.ps1" -Apply -OnlyIfBelowGb 30
 if errorlevel 2 echo [Lens Live] The disk is nearly full; the build may fail. See the cleanup report above.
 
+rem --- Hidden features Campton develops with, on in Lens Live only (src/features.ts) ----------
+rem Set one to 0 before starting to leave it out. Released builds never read this file.
+if not defined LENS_BUDDY set "LENS_BUDDY=1"
+if not defined LENS_PC_CONTROL set "LENS_PC_CONTROL=1"
+
 rem --- Build first, while the current Lens keeps running, so the switch takes seconds ----------
 rem (tauri dev below reuses this build. If Lens Live is already running its exe is locked and
 rem this step fails; tauri dev then finishes the build after the switch.)

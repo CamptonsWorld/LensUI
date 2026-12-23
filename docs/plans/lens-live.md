@@ -56,6 +56,10 @@ the way back.
 `win_update.rs`: Lens Live never offers "Restart to update" or rebuilds main beside itself, and
 Settings › Updates says which branch it follows.
 
+Lens Live also turns on two features that released builds hide, so Campton can use them while they are
+being built: Lens Buddy (`LENS_BUDDY=1`) and fast PC control (`LENS_PC_CONTROL=1`), both set in
+Lens-Live.bat. Set one to 0 before starting to leave it out. Save as routine is on through the dev server.
+
 ## 6. Safety
 
 - Nothing changes the installed, signed Lens or its updates. Live has no updater key and never
