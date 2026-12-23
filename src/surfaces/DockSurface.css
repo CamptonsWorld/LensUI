@@ -1948,6 +1948,25 @@
   box-shadow: none;
 }
 
+/* The panel's own shadow, while joined. The panel token's shadow (26 px down, 68 px blur) reached
+ * ~94 px past the panel and was clipped 48 px out and at the joint, which drew a hard-edged grey box
+ * around the panel and a cut-off step beside the Dock ("fade marks", Dec 14). This one is cast away
+ * from the Dock and fades to nothing by the joint: its spread pulls it in by as much as its offset
+ * pushes it away, and the offset equals half the blur. So it never needs clipping except along the
+ * joint, and the clip-paths below sit far outside it (96 px; the shadow reaches 36 px). The
+ * direction is set per edge in --dsd-away-x/-y (-1, 0 or 1). */
+.dock-pill.is-expanded-launcher > .dock-launcher-drawer {
+  --dsd-away-x: 0;
+  --dsd-away-y: -1;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / calc(0.7 - 0.62 * var(--lens-shade-k))),
+    calc(var(--dsd-away-x) * 18px) calc(var(--dsd-away-y) * 18px) 36px -18px rgb(0 0 0 / calc(0.06 + 0.62 * var(--lens-shade-k))),
+    calc(var(--dsd-away-x) * 6px) calc(var(--dsd-away-y) * 6px) 12px -6px rgb(0 0 0 / calc(0.04 + 0.36 * var(--lens-shade-k)));
+}
+.dock-stage.dock-edge-top .dock-pill.is-expanded-launcher > .dock-launcher-drawer { --dsd-away-y: 1; }
+.dock-stage.dock-edge-left .dock-pill.is-expanded-launcher > .dock-launcher-drawer { --dsd-away-x: 1; --dsd-away-y: 0; }
+.dock-stage.dock-edge-right .dock-pill.is-expanded-launcher > .dock-launcher-drawer { --dsd-away-x: -1; --dsd-away-y: 0; }
+
 /* Bottom edge: the panel sits on the Dock's top. */
 .dock-stage:not(.dock-edge-top):not(.dock-edge-left):not(.dock-edge-right) .dock-pill.is-expanded-launcher {
   border-top-color: transparent;
@@ -1959,7 +1978,7 @@
   margin-bottom: 0;
   border-bottom-color: transparent;
   /* Its shadow must not fall across the Dock below it. */
-  clip-path: inset(-48px -48px 0 -48px);
+  clip-path: inset(-96px -96px 0 -96px);
 }
 /* data-join (set by the Dock after it opens): which of the two is wider along the joint. The
  * narrower one keeps its joined corners square; equal widths square both. */
@@ -1983,7 +2002,7 @@
   top: calc(100% - 1px);
   margin-top: 0;
   border-top-color: transparent;
-  clip-path: inset(2px -48px -48px -48px);
+  clip-path: inset(2px -96px -96px -96px);
 }
 .dock-stage.dock-edge-top .dock-pill.is-expanded-launcher:is([data-join="drawer-wider"], [data-join="flush"]) {
   border-bottom-left-radius: 0;
@@ -2002,7 +2021,7 @@
   left: calc(100% + 1px);
   margin-left: 0;
   border-left-color: transparent;
-  clip-path: inset(-48px -48px -48px 0);
+  clip-path: inset(-96px -96px -96px 0);
 }
 .dock-stage.dock-edge-right .dock-pill.is-expanded-launcher {
   border-left-color: transparent;
@@ -2011,7 +2030,7 @@
   right: calc(100% + 1px);
   margin-right: 0;
   border-right-color: transparent;
-  clip-path: inset(-48px 0 -48px -48px);
+  clip-path: inset(-96px 0 -96px -96px);
 }
 
 /* Text contrast in the search panel (axe, 4.5:1). The panel used to be a gradient, which axe can't

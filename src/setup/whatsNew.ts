@@ -43,18 +43,24 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "Ctrl+Alt+Pause now pauses agents, and resumes them when you press it again",
           "A frozen page no longer takes the Dock with it",
           "Approve with one press",
-          "\"Needs your OK\" waits in the corner"
+          "\"Needs your OK\" waits in the corner",
+          "Lens Snip's side panel reads top to bottom"
         ],
         "details": [
           "It used to stop them for ten seconds. Esc still stops whatever is running.",
           "The Dock, Top Bar and desktop tab now have an engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or crashes, your Dock keeps working. It uses more memory than…",
           "When Lens Magic, Lens Browser or a connected app needs your OK, one press is enough, payments included. A press in the card's first moment is ignored, so a card that appears under your pointer…",
-          "It slides in at the bottom right of the display you are on and leaves your keyboard where it was."
+          "It slides in at the bottom right of the display you are on and leaves your keyboard where it was.",
+          "Text comes first, with one Copy all, then Lens Magic, Private details and Frame. Panel buttons now look like buttons, and Select words on the image is one press."
         ]
       },
       {
         "title": "Fixed",
         "items": [
+          "Apps like Steam keep their own window buttons",
+          "No window buttons over full-screen videos",
+          "Videos in Lens Browser fill the whole screen",
+          "No grey marks around the Dock's search panel",
           "Stop reaches an app that has gone quiet",
           "Games open on the clicked screen",
           "A crash no longer leaves a dead page over your screen",
@@ -94,6 +100,10 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "The address bar stays open on a new tab"
         ],
         "details": [
+          "Lens's buttons sat over Steam's own ones and its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it can't tell where they are or can't match the title bar…",
+          "Lens's buttons go the moment a window goes full screen, on any display. Not yet checked on a real PC.",
+          "A video's full-screen button used to fill only the tab. Press Esc to come back. Not yet checked on a real PC.",
+          "Its shadow was cut off, which drew a pale box around it on light windows.",
           "A connected app that was thinking when you pressed Stop could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches connected apps too.",
           "Open a game, or Steam or Epic, from the Dock on one screen and the game's window goes there. Click a minimised game on another screen's Dock and it comes back on that screen. A game already running…",
           "When memory or CPU spikes take Lens's pages down, each dead window steps out of the way at once and comes back when its page does, including the Docks on your other screens, which used to sit there…",

@@ -37,11 +37,31 @@ pub fn clean_exclusions(raw: &[String]) -> Vec<String> {
 
 /// A window whose frame covers its whole monitor and that is not simply maximised. Maximised
 /// windows are left alone here on purpose: with the taskbar hidden (which Lens does) a maximised
-/// window also covers the monitor, and it still has a title bar to put buttons on.
-/// Rectangles are (left, top, right, bottom).
-pub fn is_fullscreen(window: (i32, i32, i32, i32), monitor: (i32, i32, i32, i32), maximised: bool) -> bool {
-    let covers = window.0 <= monitor.0 && window.1 <= monitor.1 && window.2 >= monitor.2 && window.3 >= monitor.3;
-    covers && !maximised
+/// window also covers the monitor, and it still has a title bar to put buttons on. But a
+/// maximised window with no frame (`framed`: `WS_CAPTION` or `WS_THICKFRAME` in its style) is
+/// full screen: a video player or game that went full screen by maximising and dropping its
+/// frame, or an app that went full screen from maximised. Rectangles are (left, top, right,
+/// bottom).
+pub fn is_fullscreen(window: (i32, i32, i32, i32), monitor: (i32, i32, i32, i32), maximised: bool, framed: bool) -> bool {
+    covers_monitor(window, monitor) && (!maximised || !framed)
+}
+
+/// Whether a window's frame reaches every edge of its monitor.
+pub fn covers_monitor(window: (i32, i32, i32, i32), monitor: (i32, i32, i32, i32)) -> bool {
+    window.0 <= monitor.0 && window.1 <= monitor.1 && window.2 >= monitor.2 && window.3 >= monitor.3
+}
+
+/// `WS_CAPTION` (both bits) or `WS_THICKFRAME` in a window style: the window keeps a frame.
+pub fn has_frame(style: u32) -> bool {
+    const WS_CAPTION: u32 = 0x00C0_0000;
+    const WS_THICKFRAME: u32 = 0x0004_0000;
+    (style & WS_CAPTION) == WS_CAPTION || (style & WS_THICKFRAME) != 0
+}
+
+/// Windows' own word that a full-screen app is in front (`SHQueryUserNotificationState`):
+/// `QUNS_RUNNING_D3D_FULL_SCREEN` (3) or `QUNS_PRESENTATION_MODE` (4).
+pub fn windows_says_fullscreen(quns: i32) -> bool {
+    matches!(quns, 3 | 4)
 }
 
 /// The one decision the engine asks per window. Strongest reason first: protected → the
@@ -143,15 +163,43 @@ mod tests {
     fn fullscreen_is_a_window_over_the_whole_monitor_that_is_not_maximised() {
         let mon = (0, 0, 1920, 1080);
         // Borderless fullscreen and exclusive fullscreen, with or without a caption style.
-        assert!(is_fullscreen((0, 0, 1920, 1080), mon, false));
-        assert!(is_fullscreen((-8, -8, 1928, 1088), mon, false));
+        assert!(is_fullscreen((0, 0, 1920, 1080), mon, false, false));
+        assert!(is_fullscreen((0, 0, 1920, 1080), mon, false, true));
+        assert!(is_fullscreen((-8, -8, 1928, 1088), mon, false, true));
         // A second monitor to the right.
-        assert!(is_fullscreen((1920, 0, 4480, 1440), (1920, 0, 4480, 1440), false));
-        // Maximised (taskbar hidden, so it covers the monitor): still a normal window.
-        assert!(!is_fullscreen((0, 0, 1920, 1080), mon, true));
+        assert!(is_fullscreen((1920, 0, 4480, 1440), (1920, 0, 4480, 1440), false, false));
+        // Maximised with its frame (taskbar hidden, so it covers the monitor): a normal window.
+        assert!(!is_fullscreen((0, 0, 1920, 1080), mon, true, true));
         // Maximised above a visible taskbar, a snapped half, an ordinary window.
-        assert!(!is_fullscreen((0, 0, 1920, 1040), mon, false));
-        assert!(!is_fullscreen((0, 0, 960, 1080), mon, false));
-        assert!(!is_fullscreen((200, 100, 1200, 800), mon, false));
+        assert!(!is_fullscreen((0, 0, 1920, 1040), mon, false, true));
+        assert!(!is_fullscreen((0, 0, 960, 1080), mon, false, true));
+        assert!(!is_fullscreen((200, 100, 1200, 800), mon, false, true));
+    }
+
+    /// A full-screen video must never wear Lens's buttons (2026-12-09: they showed over one).
+    /// Every way an app goes full screen counts, on any monitor; only a framed maximised window
+    /// and windows that don't cover their monitor keep them.
+    #[test]
+    fn a_full_screen_video_never_gets_buttons() {
+        let mons = [(0, 0, 1920, 1080), (1920, 0, 4480, 1440), (-2560, -200, 0, 1240)];
+        // Styles: a frameless popup (borderless video/game), Chrome's full screen (caption and
+        // thick frame dropped, may keep WS_MAXIMIZE), and a video player that keeps WS_CAPTION but
+        // isn't maximised.
+        let popup = 0x9400_0000u32;
+        let chrome_full = 0x1600_0000u32 | 0x0100_0000; // visible, clip, maximize bit
+        let captioned = 0x14CF_0000u32;
+        for m in mons {
+            for (style, zoomed) in [(popup, false), (popup, true), (chrome_full, true), (chrome_full, false), (captioned, false)] {
+                let full = is_fullscreen(m, m, zoomed, has_frame(style));
+                assert!(full, "style {style:#x} zoomed {zoomed} on {m:?}");
+                assert_eq!(skip_reason("chrome.exe", &[], false, full), Some(Skip::Fullscreen));
+            }
+            // Slightly larger than the monitor (an exclusive mode or an outer border) still counts.
+            assert!(is_fullscreen((m.0 - 8, m.1 - 8, m.2 + 8, m.3 + 8), m, false, true));
+        }
+        assert!(has_frame(0x14CF_0000));
+        assert!(!has_frame(0x9400_0000));
+        assert!(windows_says_fullscreen(3) && windows_says_fullscreen(4));
+        assert!(!windows_says_fullscreen(5) && !windows_says_fullscreen(2));
     }
 }

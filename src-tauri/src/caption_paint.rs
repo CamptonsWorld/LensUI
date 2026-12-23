@@ -696,6 +696,29 @@ pub fn pad_for(base_w: i32, probed_w: Option<i32>) -> i32 {
     }
 }
 
+/// The narrowest the overlay may shrink to, as a share of its standard width, to fit an app whose
+/// own buttons are narrower than the standard three. Narrower still, Lens's dots would be too
+/// small to hit, so the window keeps its own buttons.
+pub const MIN_FIT_SHARE: f32 = 0.7;
+
+/// The overlay's width and padding for a window whose own buttons measured `probed_w` wide.
+/// Buttons wider than the standard width get padding (`pad_for`); narrower ones shrink the
+/// overlay to their width, so it never covers what sits beside them (an account menu, a bell).
+/// `None` when they are too narrow for Lens's buttons to fit.
+///
+/// Shrinking is only for a title bar the app draws (`app_drawn`). On one Windows draws,
+/// `WM_NCHITTEST` still answers with the old, smaller button size (104 px for buttons drawn 138
+/// wide in Notepad and Registry Editor), so a narrow answer there says nothing about the buttons.
+pub fn fit_width(base_w: i32, probed_w: Option<i32>, app_drawn: bool) -> Option<(i32, i32)> {
+    match probed_w {
+        Some(pw) if app_drawn && pw < base_w => ((pw as f32) >= base_w as f32 * MIN_FIT_SHARE).then_some((pw, 0)),
+        _ => {
+            let pad = pad_for(base_w, probed_w);
+            Some((base_w + pad, pad))
+        }
+    }
+}
+
 /// Where a button's centre is (x inside the overlay) for a slot counted left to right.
 #[allow(dead_code)]
 pub fn centre_of_slot(w: i32, slot: usize, side: u8) -> f32 {
@@ -739,6 +762,24 @@ mod tests {
     use super::*;
 
     const DPIS: [u32; 6] = [96, 120, 144, 168, 192, 240];
+
+    #[test]
+    fn the_overlay_never_grows_past_narrow_buttons() {
+        assert_eq!(fit_width(138, None, true), Some((138, 0)));
+        assert_eq!(fit_width(138, Some(180), true), Some((180, 42)));
+        assert_eq!(fit_width(138, Some(120), true), Some((120, 0)), "shrinks to the app's own buttons");
+        assert_eq!(fit_width(138, Some(80), true), None, "too narrow for Lens's buttons");
+        assert_eq!(fit_width(173, Some(173), true), Some((173, 0)));
+    }
+
+    #[test]
+    fn a_title_bar_windows_draws_keeps_the_standard_width() {
+        // Notepad on the Windows runner: the hit test says 104 px, the buttons are drawn 138 wide.
+        assert_eq!(fit_width(138, Some(104), false), Some((138, 0)));
+        assert_eq!(fit_width(138, Some(80), false), Some((138, 0)));
+        assert_eq!(fit_width(138, Some(180), false), Some((180, 42)), "wider buttons still get padding");
+        assert_eq!(fit_width(138, None, false), Some((138, 0)));
+    }
     const ORDERS: [u8; 3] = [ORDER_YGR, ORDER_GYR, ORDER_RYG];
     // Title bars Lens has to match: dark, light, Lens obsidian, accent, mid grey, near-white, black.
     const BGS: [u32; 7] = [0x202020, 0xF3F3F3, 0x0C0C0F, 0x0078D4, 0x808080, 0xFFFFFF, 0x000000];
