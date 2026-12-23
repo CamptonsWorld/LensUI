@@ -138,6 +138,9 @@ describe("wiring", () => {
     expect(ui).toContain("Date.now() - retriedAt < RETRY_MS");
     expect(src("src-tauri/capabilities/browser.json")).toContain("core:webview:allow-set-webview-focus");
   });
+  test("a button with a tip shows one, not two", () => {
+    expect(src("src/browser/bolder.css")).toMatch(/\.lb-root \[data-tip\]:hover::after,\s*\.lb-root \[data-tip\]:focus-visible::after \{ content: none; \}/);
+  });
   test("full screen holds the pop-out until you leave it", () => {
     expect(src("src/browser/BrowserSurface.tsx")).toContain("on ? dlHeld.current.push(...done) : show(done)");
   });

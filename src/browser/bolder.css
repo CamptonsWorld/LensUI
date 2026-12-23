@@ -154,6 +154,9 @@
   opacity: 1;
   animation: lb-tip-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
 }
+/* HoverTips draws every tip in this frame, data-tip included: ui.css's own would be a second one. */
+.lb-root [data-tip]:hover::after,
+.lb-root [data-tip]:focus-visible::after { content: none; }
 .lb-hovertip.is-below { --lb-tip-from: translateY(-4px); }
 .lb-hovertip.is-above { --lb-tip-from: translateY(4px); }
 .lb-hovertip.is-right { --lb-tip-from: translateX(-4px); }
