@@ -144,7 +144,7 @@ you ask.
 | Category | Rule |
 |---|---|
 | Read, scroll, open a link, search, type into an ordinary field | Runs (shown in the timeline) |
-| Submit, book, send/post, delete/cancel, confirm in a form | **Ask first**: the "Needs your OK" card, hold to approve |
+| Submit, book, send/post, delete/cancel, confirm in a form | **Ask first**: the "Needs your OK" card, one press |
 | Pay, buy, subscribe, checkout, any form with card fields | **Never** |
 | Sign in, sign up, any form with a password field | **Never** |
 | Typing into password, card, CVC, one-time-code fields, or anything that passes a Luhn check | **Never** |
@@ -158,7 +158,7 @@ and Lens Core never lets a request do more (`Capabilities::within` in `browser_a
 step that is off is "Left for you" in the chat, naming Settings › AI. A step that needs your OK
 asks on the task's approval card, at that moment. The card shows the target element, the form's
 details (secrets masked), money/irreversibility lines found on the page ("$25 per person
-no-show fee"), Deny, and a hold-to-approve button (900 ms; Enter or Space held also works). The
+no-show fee"), Deny, and one button to approve. The
 tab gets an "approve" pill and the top bar an "Approve N actions" pill until you decide.
 
 ## Chat with your tabs
@@ -201,6 +201,17 @@ watching pops out: playing, not tiny, and not a muted loop or a silent autoplay 
 (`browser/auto_pip.js`, tested in `browserAutoPip.test.ts`). A video you put in picture in picture
 yourself stays there when you come back. The tab in the mini player never sleeps. Settings ›
 Browser › **Mini player when you switch tabs** (on by default).
+
+## A page's own full screen (videos)
+
+WebView2 only reports that a page asked for full screen (`ContainsFullScreenElementChanged`);
+filling the screen is the host's job, and before 2026-12-09 nothing did it, so a video's
+full-screen button filled only the tab with the bar and window buttons still round it.
+`src-tauri/src/browser/page_fullscreen.rs` now answers it: the tab's view takes the whole window
+(`full_placement`, used by `host::plan`), the window goes full screen, and both come back when the
+page leaves full screen (Esc, the video's button) or the tab leaves the screen (`host::layout`).
+A window that was already full screen (F11) stays so. Test:
+`page_fullscreen::tests::a_full_screen_page_takes_the_whole_window`.
 
 ## Right-click menu (in pages)
 
@@ -470,14 +481,14 @@ calendar** (downloads an `.ics`) and **Directions** (an OpenStreetMap link).
 `src/browser/approvalShape.ts` builds a card model in the same shape as the shared approval
 model on `feature/claude-control` (`ApprovalRequest` / `ApprovalPreview`, origin `browser`, kind
 `element`), with four layouts: **click/booking** (element replica, details, "I'll click this ·
-captured 3s ago"), **delete** (counts, "Review all N", Bin = undo, no hold), **payment**
-(amount in mono, card shown as last four only, warnings, always hold), **send** (TO recipient
+captured 3s ago"), **delete** (counts, "Review all N", Bin = undo), **payment**
+(amount in mono, card shown as last four only, warnings, always its own button), **send** (TO recipient
 and the exact words, "Don't send"). When both branches merge, import the types from
 `src/approval/model` and delete the local copies.
 
 **Payments** are blocked by default. In Settings › AI › Tasks on pages, *Pay or buy* can be
 switched to "Ask first" by holding "Hold to allow"; the agent then stops at the payment card and
-needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or
+waits for you to press Pay. Card numbers are never typed (field checks plus a Luhn check), with or
 without that switch, and sign-ins stay blocked.
 
 ## Delta items (docs/research/BROWSER_DELTA.md)

@@ -130,6 +130,7 @@ fn run(provider: &dyn Provider, req: &AiRequest, privacy: PrivacyMode, rec: &Rec
         system_extra: String::new(),
         living_notes: false,
         approval_timeout: Duration::from_millis(400),
+        paused: &|| false,
     };
     run_request("ai-test-1", req, &deps).0
 }
@@ -146,6 +147,7 @@ fn deps_for<'a>(rec: &'a Recorder, host: &'a Host, cancel: &'a AtomicBool) -> Ru
         system_extra: String::new(),
         living_notes: false,
         approval_timeout: Duration::from_millis(400),
+        paused: &|| false,
     }
 }
 
@@ -401,7 +403,7 @@ fn tool_loops_are_capped() {
 fn cancelling_stops_and_clears_approvals() {
     let rt = Runtime::default();
     let (id, flag) = rt.start();
-    let rx = rt.approvals.register(&id, "c1");
+    let rx = rt.approvals.register(&id, "c1", Origin::Agent);
     assert!(rt.cancel(&id));
     assert!(flag.load(Ordering::Relaxed));
     assert!(rx.recv().is_err(), "pending approvals of a cancelled request are dropped");
@@ -708,6 +710,7 @@ fn one_steps_token_cannot_approve_another_step_of_the_same_plan() {
         system_extra: String::new(),
         living_notes: false,
         approval_timeout: Duration::from_millis(400),
+        paused: &|| false,
     };
     run_request("ai-test-plan", &ask("quiet down and lock up", true), &deps);
     let ran: Vec<String> = host.calls.lock().unwrap().iter().map(|(t, _)| t.clone()).collect();
@@ -972,6 +975,37 @@ fn routines_run_each_step_through_the_same_gating() {
     assert!(d.error.unwrap().contains("None of"));
 }
 
+/// Save this run: the same calls again, no AI, and a step that asks still asks.
+#[test]
+fn a_saved_run_makes_the_same_calls_again() {
+    use super::magic::SavedStep;
+    let cancel = AtomicBool::new(false);
+    let step = |tool: &str, args: Value| SavedStep { tool: tool.into(), args };
+    let steps = vec![
+        step("set_volume", json!({ "level": 40 })),
+        step("close_app", json!({ "name": "Notepad" })),
+        // Hand-edited into the file: refused every time it runs.
+        step("run_shell", json!({ "command": "dir" })),
+        step("launch_app", json!({ "name": "C:\\evil.exe" })),
+        step("lens_window_action", json!({ "hwnd": 4128, "action": "minimize" })),
+    ];
+    let (rec, host) = (Recorder::with(Some(true)), Host::default());
+    let (d, ran) = run_saved("s1", "Movie night", &steps, &deps_for(&rec, &host, &cancel));
+    assert!(d.error.is_none());
+    assert_eq!(ran, vec!["set_volume".to_string(), "close_app".to_string()]);
+    assert_eq!(
+        *host.calls.lock().unwrap(),
+        vec![("set_volume".to_string(), json!({ "level": 40 })), ("close_app".to_string(), json!({ "name": "Notepad" }))]
+    );
+    assert_eq!(rec.all("proposal")[1]["risk"], "confirm");
+    assert_eq!(rec.text().matches('✗').count(), 3);
+
+    // Declined: the step that asked doesn't run.
+    let (rec, host) = (Recorder::with(Some(false)), Host::default());
+    run_saved("s2", "Movie night", &steps[..2], &deps_for(&rec, &host, &cancel));
+    assert_eq!(host.calls.lock().unwrap().len(), 1);
+}
+
 /// The starter routines offered in Settings (src/lensmagic/magicApi.ts) only use steps the
 /// offline engine understands.
 #[test]
@@ -1069,4 +1103,74 @@ fn system_prompt_carries_the_feature_map() {
     assert!(p.contains("- Lens Browser:"));
     assert!(!p.contains("GENERATED"), "the generated-file comment stays out of the prompt");
     assert!(system_prompt(true, "").contains("Lens tools"));
+}
+
+// --- Pause agents (docs/plans/conduct-lens.md §3) ---------------------------------------------
+
+/// Runs `req` with agents paused; resumes (or cancels) after 700 ms, longer than the approval
+/// timeout. Returns what ran before that moment, and how it ended.
+fn run_paused(provider: &dyn Provider, req: &AiRequest, rec: &Recorder, host: &Host, stop: bool) -> (usize, DoneEvent) {
+    let (paused, cancel) = (AtomicBool::new(true), AtomicBool::new(false));
+    let is_paused = || paused.load(Ordering::Relaxed);
+    let deps = RunDeps { provider, paused: &is_paused, ..deps_for(rec, host, &cancel) };
+    std::thread::scope(|s| {
+        let run = s.spawn(|| run_request("ai-pause", req, &deps).0);
+        std::thread::sleep(Duration::from_millis(700));
+        let before = host.calls.lock().unwrap().len();
+        if stop { cancel.store(true, Ordering::Relaxed) } else { paused.store(false, Ordering::Relaxed) }
+        (before, run.join().unwrap())
+    })
+}
+
+fn local_model_volume() -> FakeLocal {
+    FakeLocal(volume_then_done())
+}
+
+/// [`FakeCloud`] as a model on this PC, so no consent card comes first.
+struct FakeLocal(FakeCloud);
+impl Provider for FakeLocal {
+    fn id(&self) -> &'static str { "ollama" }
+    fn label(&self) -> String { "Local".into() }
+    fn model(&self) -> String { "local".into() }
+    fn is_local(&self) -> bool { true }
+    fn complete(&self, req: &ChatRequest, on_text: &mut dyn FnMut(&str), c: &AtomicBool) -> Result<Output, String> {
+        self.0.complete(req, on_text, c)
+    }
+}
+
+#[test]
+fn a_paused_run_waits_at_its_next_step_and_goes_on_after_resume() {
+    let (rec, host, model) = (Recorder::default(), Host::default(), local_model_volume());
+    let (before, done) = run_paused(&model, &ask("make it loud", true), &rec, &host, false);
+    assert_eq!(before, 0, "no step runs while paused");
+    assert_eq!(host.calls.lock().unwrap().len(), 1);
+    assert_eq!(model.0.seen.lock().unwrap().len(), 2);
+    assert!(done.error.is_none(), "{:?}", done.error);
+}
+
+#[test]
+fn stopping_a_paused_run_ends_it_without_running_the_step() {
+    let (rec, host, model) = (Recorder::default(), Host::default(), local_model_volume());
+    let (_, done) = run_paused(&model, &ask("make it loud", true), &rec, &host, true);
+    assert!(host.calls.lock().unwrap().is_empty());
+    assert_eq!(model.0.seen.lock().unwrap().len(), 1, "no further model turn");
+    assert!(done.error.is_some());
+}
+
+#[test]
+fn an_agents_card_does_not_time_out_while_paused() {
+    let model = FakeLocal(FakeCloud::new(vec![Output { tool_calls: vec![("t1".into(), "close_app".into(), json!({"name": "notepad"}))], stop: "tool_use".into(), ..Default::default() }]));
+    let (rec, host) = (Recorder::with(None), Host::default());
+    let start = std::time::Instant::now();
+    run_paused(&model, &ask("tidy up", true), &rec, &host, false);
+    // 700 ms paused, then the full 400 ms to answer.
+    assert!(start.elapsed() >= Duration::from_millis(1_050), "{:?}", start.elapsed());
+    assert!(host.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn what_the_person_typed_runs_while_agents_are_paused() {
+    let (rec, host) = (Recorder::default(), Host::default());
+    let (before, _) = run_paused(&ScriptProvider, &ask("set volume to 20", true), &rec, &host, false);
+    assert_eq!(before, 1);
 }

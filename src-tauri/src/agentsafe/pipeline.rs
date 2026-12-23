@@ -167,7 +167,7 @@ pub fn check(action: ActionKind, target: &Target, ctx: &CheckContext) -> CheckRe
     // 1. Hard blocks.
     match action {
         ActionKind::Pay if ctx.payments_ask_first && ctx.origin == Origin::User => {
-            ask.push(Reason::new("risk.payment", Severity::High, "Payments wait for you: check the amount and hold to pay"));
+            ask.push(Reason::new("risk.payment", Severity::High, "Payments wait for you: check the amount before you approve"));
             hold = true;
         }
         ActionKind::Pay => block.push(Reason::new("risk.payment_blocked", Severity::Critical, "Payments are blocked for agents unless you switch this task to \"Ask first\"")),

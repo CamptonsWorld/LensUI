@@ -534,6 +534,10 @@ const SCENARIOS = [
       await cmd.waitForSelector(".ct-approval .ap-card", { state: "detached", timeout: 8000 }).catch(() => {
         throw new Error("Command still shows the card after it was declined in the approval window");
       });
+      // The keyboard goes straight back to where the person was, not to a card that is leaving.
+      await cmd.waitForFunction(() => document.hasFocus(), null, { timeout: 3000 }).catch(() => {
+        throw new Error("Command did not get the keyboard back after the card was answered");
+      });
       const pill = await invoke(dock, "approval_hotkey");
       console.log(`note  approval window hotkey: ${pill || "none registered"}`);
     },
@@ -1241,7 +1245,7 @@ const SCENARIOS = [
   },
   {
     id: "selection-bar",
-    title: "selection bar: select in Notepad → bar without stealing focus → Copy → Esc; excluded app and password field get no bar; Magic Search opens",
+    title: "selection bar: select in Notepad → bar without stealing focus → Copy → Esc; not after typing, not again for old text, no flash on a triple click; excluded app and password field get no bar; Magic Search opens",
     async run(s) {
       // Like the other scenarios that build windows: start-up window building must be over first.
       await waitStartupBuilt(s);
@@ -1314,6 +1318,60 @@ const SCENARIOS = [
         esc();
         await waitBar(false, "after Esc");
         if (!/notepad/i.test(foreground())) throw new Error("Notepad lost the focus after Esc");
+        // 3a. Typing or moving the caret straight after selecting: the bar stays away.
+        const RIGHT = "[W.U]::keybd_event(0x27,0,0,[UIntPtr]::Zero); [W.U]::keybd_event(0x27,0,2,[UIntPtr]::Zero)";
+        const staysAway = async (what, wait = 1500) => {
+          const t0 = Date.now();
+          while (Date.now() - t0 < wait) {
+            if (await visible()) throw new Error(`the bar showed ${what}`);
+            await sleep(50);
+          }
+        };
+        ps(`${U32} [W.U]::SetCursorPos(${x1},${y + 22}); Start-Sleep -Milliseconds 80; [W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 60; for ($x=${x1}; $x -le ${x2}; $x+=20) { [W.U]::SetCursorPos($x,${y + 22}); Start-Sleep -Milliseconds 12 }; Start-Sleep -Milliseconds 120; [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 15; ${RIGHT}`);
+        await staysAway("after the person had already gone on to the keyboard");
+        // 3b. Text that is still selected doesn't bring the bar back when something else is dragged
+        // (here Notepad's own window, there and back).
+        drag(x1, y + 22, x2);
+        await waitBar(true, "before dragging the window");
+        esc();
+        await waitBar(false, "after Esc, before dragging the window");
+        const cap = Math.round((L + R) / 2) + 60;
+        drag(cap, T + 14, cap + 40);
+        await staysAway("for old text after the window was dragged");
+        ps(`${U32} [W.U]::SetCursorPos(${cap + 40},${T + 14}); [W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80; for ($x=${cap + 40}; $x -ge ${cap}; $x-=10) { [W.U]::SetCursorPos($x,${T + 14}); Start-Sleep -Milliseconds 12 }; [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero)`);
+        await staysAway("for old text after the window was dragged back");
+        // 3c. A double click on a word shows it, and it stays.
+        const CLICK = "[W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero)";
+        dblClick(x1 + 60, y + 22);
+        await waitBar(true, "after a double click on a word");
+        await sleep(900);
+        if (!(await visible())) throw new Error("the bar went away by itself after a double click");
+        esc();
+        await waitBar(false, "after the double click's Esc");
+        await sleep(700);
+        // 3d. A third click never flashes a bar for the second one. The page counts every time the bar
+        // is drawn, so one that comes and goes while the clicks run is caught too. (The third click
+        // selects the line in most apps; the classic Notepad on the test machine clears the selection,
+        // so there the right count is none.)
+        await bar.evaluate(() => {
+          window.__barsDrawn = 0;
+          let up = !!document.querySelector(".sbar");
+          window.__barWatch = new MutationObserver(() => {
+            const now = !!document.querySelector(".sbar");
+            if (now && !up) window.__barsDrawn++;
+            up = now;
+          });
+          window.__barWatch.observe(document.documentElement, { childList: true, subtree: true });
+        });
+        ps(`${U32} [W.U]::SetCursorPos(${x1 + 60},${y + 22}); Start-Sleep -Milliseconds 100; ${CLICK}; Start-Sleep -Milliseconds 90; ${CLICK}; Start-Sleep -Milliseconds 160; ${CLICK}`);
+        await sleep(1500);
+        const drawn = await bar.evaluate(() => { window.__barWatch.disconnect(); return window.__barsDrawn; });
+        const upNow = await visible();
+        if (drawn !== (upNow ? 1 : 0)) throw new Error(`a triple click drew the bar ${drawn} times and left it ${upNow ? "up" : "away"}: it flashed`);
+        if (upNow) {
+          esc();
+          await waitBar(false, "after the triple click's Esc");
+        }
         // 4. An excluded app gets no bar.
         const before = await invoke(dock, "selection_policy_get");
         await invoke(dock, "selection_policy_set", { policy: { ...before, mode: "deny", apps: [...before.apps, "notepad.exe"] } });
@@ -1400,7 +1458,7 @@ const SCENARIOS = [
         c.magicWaves = { ...(c.magicWaves || {}), mouse: true, mouseHoldMs: 400 };
       });
       // A target that is not Lens: Notepad, maximised, with the drag in the middle of it.
-      const W = `Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.UIntPtr e); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'; $cx=[int]([W.M]::GetSystemMetrics(0)/2); $cy=[int]([W.M]::GetSystemMetrics(1)/2); $z=[System.UIntPtr]::Zero;`;
+      const W = `Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.UIntPtr e); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); [DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(long p); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'; $cx=[int]([W.M]::GetSystemMetrics(0)/2); $cy=[int]([W.M]::GetSystemMetrics(1)/2); $z=[System.UIntPtr]::Zero;`;
       try {
         // The first apply renders and checks the pointer files (a debug build is slow at this).
         const on = await until("the pointer and the hook", (st) => st.pointerApplied && st.hookLive, 45000);
@@ -1412,9 +1470,11 @@ const SCENARIOS = [
         // Windows itself must accept the generated files (RIFF/ACON .ani, multi-size .cur).
         const loads = ps(`Add-Type -Namespace W -Name C -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadCursorFromFileW(string p);'; $k = Get-ItemProperty 'HKCU:\\Control Panel\\Cursors'; foreach ($n in 'Arrow','AppStarting','Wait','IBeam','SizeAll') { $p = $k.$n; '{0}={1}' -f $n, ([W.C]::LoadCursorFromFileW($p) -ne [System.IntPtr]::Zero) }`).trim();
         if (/=False/.test(loads)) throw new Error(`Windows could not load a Magic pointer file: ${loads.replace(/\s+/g, " ")}`);
+        // Waits for Notepad's window: without it the press lands on whatever is behind, and Magic
+        // Mouse leaves Lens's own windows alone.
         // Not maximised: on a runner without a taskbar a maximised window fills the screen,
         // which Lens rightly treats as fullscreen (Magic Mouse steps aside there).
-        ps(`$p = Start-Process notepad -PassThru; Start-Sleep -Milliseconds 1500; Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr h,int x,int y,int w,int ht,bool r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'; $cx=[int]([W.P]::GetSystemMetrics(0)/2); $cy=[int]([W.P]::GetSystemMetrics(1)/2); [W.P]::MoveWindow($p.MainWindowHandle, $cx-400, $cy-300, 800, 600, $true) | Out-Null`);
+        ps(`$p = Start-Process notepad -PassThru; for ($i = 0; $i -lt 40 -and $p.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }; Start-Sleep -Milliseconds 500; Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr h,int x,int y,int w,int ht,bool r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'; $cx=[int]([W.P]::GetSystemMetrics(0)/2); $cy=[int]([W.P]::GetSystemMetrics(1)/2); [W.P]::MoveWindow($p.MainWindowHandle, $cx-400, $cy-300, 800, 600, $true) | Out-Null`);
         let ready = null;
         try {
           ready = await until("the gestures to be live", (st) => st.hookLive && !st.steppedAside, 8000);
@@ -1424,8 +1484,8 @@ const SCENARIOS = [
           return;
         }
         // Hold-then-drag: press, hold past the hold time, drag 200×120, release.
-        ps(`${W} [W.M]::SetCursorPos($cx-100,$cy-60) | Out-Null; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(2,0,0,0,$z); Start-Sleep -Milliseconds 700; for($i=0;$i -lt 10;$i++){ [W.M]::mouse_event(1,20,12,0,$z); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(4,0,0,0,$z)`);
-        const grabbed = await until("the grab", (st) => st.grabs >= 1);
+        const under = ps(`${W} [W.M]::SetCursorPos($cx-100,$cy-60) | Out-Null; $o = 0; [W.M]::GetWindowThreadProcessId([W.M]::WindowFromPoint(([long]($cy-60) -shl 32) -bor ($cx-100)), [ref]$o) | Out-Null; (Get-Process -Id $o).ProcessName; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(2,0,0,0,$z); Start-Sleep -Milliseconds 700; for($i=0;$i -lt 10;$i++){ [W.M]::mouse_event(1,20,12,0,$z); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(4,0,0,0,$z)`).trim();
+        const grabbed = await until(`the grab (the press landed on ${under || "nothing"})`, (st) => st.grabs >= 1);
         if (!/^grab /.test(grabbed.last)) throw new Error(`last action was "${grabbed.last}", expected a grab`);
         const studio = await waitForSurface(s, "snip", 15000).catch(async (e) => {
           throw new Error(`${e.message}; Magic Mouse status ${JSON.stringify(await status())}`);

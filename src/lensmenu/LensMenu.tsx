@@ -6,14 +6,15 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Activity, Info, Lock, LogOut, Moon, Power, RotateCcw, Settings, ShoppingBag } from "lucide-react";
+import { Activity, Info, Lock, LogOut, Moon, Pause, Play, Power, RotateCcw, Settings, ShoppingBag } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { useLensState } from "../hooks/useLensState";
+import { setAgentsPaused, useAgentsPaused } from "../presence/paused";
 import { openCoreApp } from "../coreapps/registry";
 import { logFail, quiet } from "../failsafe/calls";
 import { openStoreInBrowser } from "../shell/openStore";
 import { failText } from "../ui/oops";
-import { ARM_MS, clickStep, LENS_MENU, LENS_MENU_ITEMS, nextIndex, POWER_OF, type LensMenuId, type LensMenuItem } from "./model";
+import { ARM_MS, clickStep, LENS_MENU, LENS_MENU_ITEMS, nextIndex, POWER_OF, RESUME_LABEL, type LensMenuId, type LensMenuItem } from "./model";
 import { confirmStep, isRepeatClick } from "../ui/powerArm";
 import "./lensMenu.css";
 
@@ -29,6 +30,7 @@ const ICONS: Record<LensMenuId, React.ReactNode> = {
       <LensCloud />
     </span>
   ),
+  pause: <Pause size={15} strokeWidth={2.4} />,
   forcequit: <Activity size={15} strokeWidth={2.4} />,
   sleep: <Moon size={15} strokeWidth={2.4} />,
   restart: <RotateCcw size={15} strokeWidth={2.4} />,
@@ -43,7 +45,7 @@ const openSettings = (tab?: string) =>
   invoke("open_surface", { label: "settings" }).then(() => (tab ? emit("lens://settings-tab", tab) : undefined));
 
 /** Runs a row. Resolves once Lens has taken the request; rejects with what went wrong. */
-export function runLensMenu(id: LensMenuId): Promise<unknown> {
+export function runLensMenu(id: LensMenuId, paused = false): Promise<unknown> {
   const power = POWER_OF[id];
   if (power) return invoke("power_action_cmd", { action: power });
   switch (id) {
@@ -55,6 +57,8 @@ export function runLensMenu(id: LensMenuId): Promise<unknown> {
       return openStoreInBrowser("overview");
     case "ask":
       return invoke("toggle_lens_magic", { anchorX: null });
+    case "pause":
+      return setAgentsPaused(!paused);
     case "forcequit":
       return openCoreApp("monitor");
     default:
@@ -66,6 +70,7 @@ export const LensMenu: React.FC<{ demoArmed?: LensMenuId }> = ({ demoArmed }) =>
   // Applies the theme and the Dock's finish to this window (src/shell/flyoutFinish.ts).
   useLensState();
   const ref = useRef<HTMLDivElement>(null);
+  const paused = useAgentsPaused();
   const [armed, setArmed] = useState<LensMenuId | null>(demoArmed ?? null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
@@ -107,7 +112,7 @@ export const LensMenu: React.FC<{ demoArmed?: LensMenuId }> = ({ demoArmed }) =>
     // A double-click, or a second click before "Click again to shut down" can be read, never confirms.
     if (item.confirm && (isRepeatClick(e) || confirmStep(item.id, armed, armedAt.current, performance.now()) === "wait")) return;
     setArmed(null);
-    runLensMenu(item.id)
+    runLensMenu(item.id, paused)
       .then(() => void hide())
       .catch((e) => {
         logFail("Lens menu", item.label)(e);
@@ -150,9 +155,9 @@ export const LensMenu: React.FC<{ demoArmed?: LensMenuId }> = ({ demoArmed }) =>
                   onClick={(e) => pick(item, e)}
                 >
                   <span className="lnm-icon" aria-hidden="true">
-                    {ICONS[item.id]}
+                    {item.id === "pause" && paused ? <Play size={15} strokeWidth={2.4} /> : ICONS[item.id]}
                   </span>
-                  <span className="lnm-label">{isArmed ? item.confirm : item.label}</span>
+                  <span className="lnm-label">{isArmed ? item.confirm : item.id === "pause" && paused ? RESUME_LABEL : item.label}</span>
                 </button>
               );
             })}

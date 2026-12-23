@@ -4,10 +4,14 @@
 //! Flow: the mouse hook sees a selection end (`clip::uia`), the worker reads it through the
 //! selection rules and calls [`on_found`]. That works out what the bar offers and sends it to the
 //! `bubble` window, which lays itself out invisibly and calls [`selection_bar_fit`] with its size.
-//! Only then is the window placed (8 px below the end of the selection, flipped above near the
-//! bottom, clamped to the work area, at the monitor's DPI) and shown **without activation**, so
-//! the app keeps its caret, its selection and the keyboard. What closes it is decided by
-//! `clip::bar::hide_for` from the hook; [`hide`] does the window work.
+//! Only then, and only if the person hasn't gone on to something else meanwhile, is the window
+//! placed (`bar::place_bar`: by the end they let go at, centred on the pointer, inside the work
+//! area, at the monitor's DPI) and shown **without activation**, so the app keeps its caret, its
+//! selection and the keyboard. What closes it is decided by `clip::bar::hide_for` from the hook;
+//! [`hide`] does the window work: the page fades out first, then the window goes.
+//!
+//! The window is larger than the pill by [`EDGE`] on every side, which is the room its shadow has.
+//! That edge is never felt: clicks go through the window unless the pointer is on the pill.
 //!
 //! The selection's text stays in the backend (one-shot, 60 s) until an action takes it.
 
@@ -30,6 +34,8 @@ pub(crate) const LABEL: &str = "bubble";
 pub(crate) const EVT_SHOW: &str = "lens://selection/bar";
 /// The bar went away (payload: the reason id).
 pub(crate) const EVT_HIDE: &str = "lens://selection/bar-hide";
+/// The pointer came within reach of the bar or left it (payload: bool).
+pub(crate) const EVT_NEAR: &str = "lens://selection/bar-near";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -69,21 +75,49 @@ pub struct BarShow {
 pub struct BarPlaced {
     pub shown: bool,
     pub above: bool,
+    /// More's list opens upwards (no room for it under the pill).
+    pub more_up: bool,
 }
+
+/// The bar is going (event payload): which offer, and why.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BarHide {
+    pub seq: u64,
+    pub reason: String,
+}
+
+/// See-through space around the pill (logical px), the same number as `--sbar-edge` in
+/// selectionBar.css. The pill's shadow ends inside it.
+pub(crate) const EDGE: f64 = 14.0;
+/// A page that hasn't said its fade is over by now (ms) has its window hidden anyway.
+const FADE_MAX_MS: u64 = 320;
 
 /// Everything the backend keeps about the current bar (no text: that is in `clip::uia`).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Session {
     pub show: BarShow,
+    pub down: (i32, i32),
     pub release: (i32, i32),
+    /// `uia::moved_on()` when the mouse was let go. `None`: never shown as a bar (a hotkey's read).
+    pub token: Option<u64>,
     pub lines: Option<(bar::Rect, bar::Rect)>,
     pub owner: isize,
-    /// The bar's own rectangle once placed (Magic Search grows from it).
+    /// The pill's own rectangle once placed (Magic Search grows from it).
     pub rect: Option<bar::Rect>,
+    /// More's list opens upwards.
+    pub more_up: bool,
 }
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+/// The offer whose bar the window last showed; its fade may still be running. Held while the
+/// window is shown or hidden, so the end of an old bar's fade can't hide a new bar. That only
+/// happens on the main thread ([`selection_bar_fit`], [`gone`]): another thread holding this while it
+/// waits for the window would wait for the main thread, which would be waiting for this.
+static SHOWN: Mutex<u64> = Mutex::new(0);
+/// The offer whose fade was started (one fade per bar, however many reasons arrive).
+static FADING: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn session() -> Option<Session> {
     SESSION.lock().ok().and_then(|s| s.clone())
@@ -175,7 +209,7 @@ pub(crate) fn on_found(app: &AppHandle, found: crate::clip::uia::BarFound) {
         backdrop: if cfg.tone == "auto" { backdrop_at(found.release).map(str::to_string) } else { None },
     };
     if let Ok(mut s) = SESSION.lock() {
-        *s = Some(Session { show: show.clone(), release: found.release, lines: f.lines, owner: f.owner, rect: None });
+        *s = Some(Session { show: show.clone(), down: found.down, release: found.release, token: Some(found.token), lines: f.lines, owner: f.owner, rect: None, more_up: false });
     }
     eprintln!(
         "[Lens UI] selection bar: offering #{seq} in {} (cut {}, paste {}, smart {})",
@@ -213,40 +247,99 @@ pub(crate) fn selection_bar_fit(app: AppHandle, seq: u64, width: f64, height: f6
         };
         if !(width.is_finite() && height.is_finite() && width >= 8.0 && height >= 8.0 && width <= 1200.0 && height <= 800.0) {
             eprintln!("[Lens UI] selection bar: fit for #{seq} refused ({width}×{height})");
+            crate::clip::uia::bar_dropped();
             return BarPlaced::default();
         }
         let Some(win) = app.get_webview_window(LABEL) else { return BarPlaced::default() };
+        let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(pill) = sess.rect {
+            // More opened or closed. Only for a bar that is still up: this can arrive after a
+            // click elsewhere closed it, and must not bring it back.
+            if *shown != seq || !crate::clip::uia::bar_visible() {
+                return BarPlaced::default();
+            }
+            let (_, scale) = work_area_at((pill.x + pill.w / 2, pill.y + pill.h / 2));
+            let size = ((width * scale).round() as i32, (height * scale).round() as i32);
+            let rect = bar::resized(pill, size, sess.more_up);
+            place(&win, rect, scale);
+            keep_rect(seq, rect, sess.more_up);
+            crate::clip::uia::bar_resized(rect);
+            return BarPlaced { shown: true, above: false, more_up: sess.more_up };
+        }
         let cfg = settings(&app);
         let (work, scale) = work_area_at(sess.release);
-        let p = bar::place(sess.lines, sess.release, (width, height), work, scale, bar::Placement::parse(&cfg.placement));
-        if !show_no_activate(&win, p.x, p.y, p.w, p.h) {
-            eprintln!("[Lens UI] selection bar: #{seq} couldn't be shown");
+        let away_px = (cfg.hide_distance_px as f64 * scale).round() as i32;
+        let at_release = bar::Rect::new(sess.release.0, sess.release.1, 1, 1);
+        let home = sess.lines.map(|(a, b)| a.hull(&b).hull(&at_release)).unwrap_or(at_release);
+        let pointer = crate::clip::uia::pointer().unwrap_or(sess.release);
+        let front = crate::clip::uia::front_window();
+        let late = if sess.token != Some(crate::clip::uia::moved_on()) {
+            Some("the person went on")
+        } else if front != 0 && front != sess.owner {
+            Some("another window is in front")
+        } else if bar::pointer_left(home, pointer, away_px) {
+            Some("the pointer had left")
+        } else {
+            None
+        };
+        if let Some(why) = late {
+            eprintln!("[Lens UI] selection bar: #{seq} not shown ({why} before it was ready)");
+            crate::clip::uia::bar_dropped();
             return BarPlaced::default();
         }
-        eprintln!("[Lens UI] selection bar: #{seq} shown at {},{} {}×{}{}", p.x, p.y, p.w, p.h, if p.above { " (above)" } else { "" });
+        let p = bar::place_bar(sess.lines, sess.down, sess.release, (width, height), work, scale, bar::Placement::parse(&cfg.placement));
         let rect = bar::Rect::new(p.x, p.y, p.w, p.h);
-        if let Ok(mut s) = SESSION.lock() {
-            if let Some(s) = s.as_mut() {
-                s.rect = Some(rect);
-            }
+        let over = rect.contains(pointer);
+        crate::app::place::set_click_through(&win, !over);
+        place(&win, rect, scale);
+        if !show_no_activate(&win) {
+            eprintln!("[Lens UI] selection bar: #{seq} couldn't be shown");
+            crate::clip::uia::bar_dropped();
+            return BarPlaced::default();
         }
+        *shown = seq;
+        eprintln!("[Lens UI] selection bar: #{seq} shown at {},{} {}×{}{}", p.x, p.y, p.w, p.h, if p.above { " (above)" } else { "" });
+        let more_up = bar::more_opens_up(rect, work, scale);
+        keep_rect(seq, rect, more_up);
         crate::clip::uia::bar_shown(bar::Live {
+            seq,
             rect,
+            home,
+            token: sess.token.unwrap_or_default(),
+            over,
+            near: true,
             owner: sess.owner,
             shown_ms: crate::clip::uia::now_ms(),
             hover_ms: 0,
             auto_hide_ms: cfg.auto_hide_ms,
-            away_px: (cfg.hide_distance_px as f64 * scale).round() as i32,
+            away_px,
             wandered: false,
             hotkeys: hotkey_keys(&cfg),
         });
-        BarPlaced { shown: true, above: p.above }
+        BarPlaced { shown: true, above: p.above, more_up }
     }
     #[cfg(not(windows))]
     {
         let _ = (app, seq, width, height);
         BarPlaced::default()
     }
+}
+
+fn keep_rect(seq: u64, rect: bar::Rect, more_up: bool) {
+    if let Ok(mut s) = SESSION.lock() {
+        if let Some(s) = s.as_mut().filter(|s| s.show.seq == seq) {
+            s.rect = Some(rect);
+            s.more_up = more_up;
+        }
+    }
+}
+
+/// Puts the window around the pill. Through `place_window`, which knows that a move to a display
+/// with other scaling is rescaled by Windows on the way.
+#[cfg(windows)]
+fn place(win: &tauri::WebviewWindow, pill: bar::Rect, scale: f64) {
+    let r = pill.grown((EDGE * scale).round() as i32);
+    crate::app::place::place_window(win, r.x, r.y, r.w.max(1) as u32, r.h.max(1) as u32);
 }
 
 /// The monitor work area (physical px) and scale at a point; the primary monitor otherwise.
@@ -260,13 +353,13 @@ fn work_area_at(p: (i32, i32)) -> (bar::Rect, f64) {
     }
 }
 
-/// Places and shows `win` in one call, topmost, without taking focus: the window gets
+/// Shows `win` where it is, topmost, without taking focus: the window gets
 /// `WS_EX_NOACTIVATE` (clicks on it don't activate it either) and `SWP_NOACTIVATE`.
 #[cfg(windows)]
-pub(crate) fn show_no_activate(win: &tauri::WebviewWindow, x: i32, y: i32, w: i32, h: i32) -> bool {
+fn show_no_activate(win: &tauri::WebviewWindow) -> bool {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_EX_NOACTIVATE,
+        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, WS_EX_NOACTIVATE,
         WS_EX_TOOLWINDOW,
     };
     let Ok(raw) = win.fast_hwnd() else { return false };
@@ -277,7 +370,7 @@ pub(crate) fn show_no_activate(win: &tauri::WebviewWindow, x: i32, y: i32, w: i3
         if want != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
         }
-        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW).is_ok()
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW).is_ok()
     }
 }
 
@@ -293,12 +386,51 @@ fn hide_native(win: &tauri::WebviewWindow) {
 }
 
 /// Hides the bar (any reason). The selection's text stays until an action takes it or it expires.
+///
+/// The page fades out first ([`EVT_HIDE`]) and then calls [`selection_bar_gone`]; clicks go through
+/// the window from now on, so nothing waits for the fade.
 pub(crate) fn hide(app: &AppHandle, reason: &str) {
+    let seq = *SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    hide_offer(app, reason, seq);
+}
+
+/// [`hide`] for the bar of offer `seq` only: a decision about an old bar never closes a new one.
+pub(crate) fn hide_offer(app: &AppHandle, reason: &str, seq: u64) {
+    if *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) != seq {
+        return;
+    }
     #[cfg(windows)]
     crate::clip::uia::bar_hidden();
+    let Some(w) = app.get_webview_window(LABEL) else { return };
+    if !w.fast_is_visible().unwrap_or(false) {
+        return;
+    }
+    if FADING.swap(seq, Ordering::SeqCst) == seq {
+        return;
+    }
+    eprintln!("[Lens UI] selection bar: hidden ({reason})");
+    crate::app::place::set_click_through(&w, true);
+    let _ = app.emit_to(LABEL, EVT_HIDE, BarHide { seq, reason: reason.to_string() });
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(FADE_MAX_MS));
+        let main = app.clone();
+        let _ = app.run_on_main_thread(move || gone(&main, seq));
+    });
+}
+
+/// The fade of offer `seq` is over: the window goes, unless a newer bar has taken it. Main thread only.
+fn gone(app: &AppHandle, seq: u64) {
+    let shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    #[cfg(windows)]
+    if *shown != seq || crate::clip::uia::bar_visible() {
+        return;
+    }
+    if *shown != seq {
+        return;
+    }
     if let Some(w) = app.get_webview_window(LABEL) {
         if w.fast_is_visible().unwrap_or(false) {
-            eprintln!("[Lens UI] selection bar: hidden ({reason})");
             // Shown natively (without activation), so it is hidden natively too: the window
             // library never saw it become visible and would treat its own hide as a no-op.
             #[cfg(windows)]
@@ -306,13 +438,42 @@ pub(crate) fn hide(app: &AppHandle, reason: &str) {
             let _ = crate::app::place::hide_window(&w);
         }
     }
-    let _ = app.emit_to(LABEL, EVT_HIDE, reason);
 }
 
-/// The bar the page should show now (it mounts after the first event when its window is new).
+/// The page's fade is over and it draws nothing any more.
+#[tauri::command]
+pub(crate) fn selection_bar_gone(app: AppHandle, seq: u64) {
+    gone(&app, seq);
+}
+
+/// The pointer moved onto or off the pill (it takes clicks only then), or in or out of reach.
+#[cfg(windows)]
+pub(crate) fn on_pointer(app: &AppHandle, over: bool, near: bool) {
+    if !crate::clip::uia::bar_visible() {
+        return; // closing: clicks already go through
+    }
+    if let Some(w) = app.get_webview_window(LABEL) {
+        crate::app::place::set_click_through(&w, !over);
+    }
+    let _ = app.emit_to(LABEL, EVT_NEAR, near);
+}
+
+/// The bar the page should lay out now (it mounts after the first event when its window is new).
+/// Nothing once that bar has been shown or is no longer wanted.
 #[tauri::command]
 pub(crate) fn selection_bar_state() -> Option<BarShow> {
-    session().map(|s| s.show)
+    session().filter(|s| s.rect.is_none() && wanted(s)).map(|s| s.show)
+}
+
+fn wanted(s: &Session) -> bool {
+    #[cfg(windows)]
+    {
+        s.token == Some(crate::clip::uia::moved_on())
+    }
+    #[cfg(not(windows))]
+    {
+        s.token.is_some()
+    }
 }
 
 #[tauri::command]
@@ -377,8 +538,16 @@ pub(crate) async fn selection_bar_run(app: AppHandle, action: String) -> Result<
         .map_err(|_| "That stopped unexpectedly.".to_string())?
 }
 
+/// Actions that only copy or save: the bar stays a moment to show that it worked (the page puts a
+/// tick on the button, then closes it). The rest change the text or open something, so it goes at once.
+pub(crate) fn confirms(what: BackendAction) -> bool {
+    matches!(what, BackendAction::Key(bar::ClipKey::Copy) | BackendAction::CopyValue | BackendAction::CopyText | BackendAction::Shelf { .. })
+}
+
 fn run_blocking(app: &AppHandle, sess: &Session, what: BackendAction) -> Result<String, String> {
-    hide(app, "action");
+    if !confirms(what) {
+        hide(app, "action");
+    }
     match what {
         BackendAction::Key(k) => {
             let allowed = match k {
@@ -612,10 +781,11 @@ fn run_hotkey(app: &AppHandle, action: &str) {
             smart: smart_for(&facts.text, &cfg, |p| std::path::Path::new(p).exists()),
             backdrop: None,
         };
-        let sess = Session { show, release, lines: facts.lines, owner: facts.owner, rect: None };
+        let sess = Session { show, down: release, release, token: None, lines: facts.lines, owner: facts.owner, rect: None, more_up: false };
         if let Ok(mut s) = SESSION.lock() {
             *s = Some(sess.clone());
         }
+        hide(app, "hotkey");
         if let Some(what) = backend_action(action) {
             if let Err(e) = run_blocking(app, &sess, what) {
                 let _ = app.emit("lens://shelf/notice", e);
@@ -686,5 +856,9 @@ mod tests {
         assert_eq!(backend_action("clip"), Some(BackendAction::Shelf { note: true }));
         assert_eq!(backend_action("translate"), None, "AI actions go to Magic Search");
         assert_eq!(backend_action("smart:open_url"), None, "the page opens Lens Browser");
+        // The page's CONFIRMS list (src/magic/selection/model.ts) mirrors this one.
+        for (id, stays) in [("copy", true), ("copy_md", true), ("shelf_add", true), ("clip", true), ("smart:copy_result", true), ("cut", false), ("paste", false), ("smart:email", false)] {
+            assert_eq!(confirms(backend_action(id).unwrap()), stays, "{id}");
+        }
     }
 }

@@ -144,4 +144,5 @@ Buttons without words show a short styled tooltip when you rest the pointer on t
 - "Magic" names the moves of one Lens Magic (the orb, Magic menu, Magic snip, Magic Search). A new
   AI feature joins Lens Magic; it doesn't get a brand of its own.
 - Engine: `src-tauri/src/ai/` (docs/AI.md). Other cloud AIs: `providers/cloud.rs`. Routines and
-  skills: `ai/magic.rs` (no network code; a test checks).
+  skills: `ai/magic.rs` (no network code; a test checks). Saved runs: `ai/saved_run.rs` decides which
+  steps can be kept, on save and on every run. A new tool is refused there until it is listed.

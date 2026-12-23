@@ -90,6 +90,40 @@ pub fn probe_caption_buttons(mut hit: impl FnMut(i32, i32) -> u32, right: i32, t
     (ok_w && ok_h).then_some((w, h))
 }
 
+/// `probe_caption_buttons` over a window that may be too busy to answer. `ask` gives `None` when
+/// the window didn't answer in time; one such question makes the whole measurement worthless (a
+/// missing answer looks like "no button here"), so the result is `None` and nothing more is asked.
+pub fn probe_window(mut ask: impl FnMut(i32, i32) -> Option<u32>, right: i32, top: i32, scale: f32) -> Option<Option<(i32, i32)>> {
+    let mut silent = false;
+    let r = probe_caption_buttons(
+        |x, y| {
+            if silent {
+                return 0;
+            }
+            ask(x, y).unwrap_or_else(|| {
+                silent = true;
+                0
+            })
+        },
+        right,
+        top,
+        scale,
+    );
+    (!silent).then_some(r)
+}
+
+/// While measuring, how long one question may take, and all of them together.
+pub const PROBE_ASK_MS: u32 = 100;
+pub const PROBE_BUDGET_MS: u32 = 300;
+
+/// How long to wait before measuring again after `tries` measurements in a row went unanswered:
+/// 100, 200, 300, then every 400 ms, so the buttons come soon after the app is ready (Firefox
+/// starting on a slow runner answered after 6 s). `None` after 30 (about 11 s of waiting): the
+/// window is taken as reporting no buttons.
+pub fn probe_retry_ms(tries: u32) -> Option<u64> {
+    (tries < 30).then(|| 100 * u64::from(tries.clamp(1, 4)))
+}
+
 /// Order codes shared with the engine and the config (`windowControls.order`).
 pub const ORDER_YGR: u8 = 0;
 pub const ORDER_GYR: u8 = 1;
@@ -696,6 +730,29 @@ pub fn pad_for(base_w: i32, probed_w: Option<i32>) -> i32 {
     }
 }
 
+/// The narrowest the overlay may shrink to, as a share of its standard width, to fit an app whose
+/// own buttons are narrower than the standard three. Narrower still, Lens's dots would be too
+/// small to hit, so the window keeps its own buttons.
+pub const MIN_FIT_SHARE: f32 = 0.7;
+
+/// The overlay's width and padding for a window whose own buttons measured `probed_w` wide.
+/// Buttons wider than the standard width get padding (`pad_for`); narrower ones shrink the
+/// overlay to their width, so it never covers what sits beside them (an account menu, a bell).
+/// `None` when they are too narrow for Lens's buttons to fit.
+///
+/// Shrinking is only for a title bar the app draws (`app_drawn`). On one Windows draws,
+/// `WM_NCHITTEST` still answers with the old, smaller button size (104 px for buttons drawn 138
+/// wide in Notepad and Registry Editor), so a narrow answer there says nothing about the buttons.
+pub fn fit_width(base_w: i32, probed_w: Option<i32>, app_drawn: bool) -> Option<(i32, i32)> {
+    match probed_w {
+        Some(pw) if app_drawn && pw < base_w => ((pw as f32) >= base_w as f32 * MIN_FIT_SHARE).then_some((pw, 0)),
+        _ => {
+            let pad = pad_for(base_w, probed_w);
+            Some((base_w + pad, pad))
+        }
+    }
+}
+
 /// Where a button's centre is (x inside the overlay) for a slot counted left to right.
 #[allow(dead_code)]
 pub fn centre_of_slot(w: i32, slot: usize, side: u8) -> f32 {
@@ -739,6 +796,24 @@ mod tests {
     use super::*;
 
     const DPIS: [u32; 6] = [96, 120, 144, 168, 192, 240];
+
+    #[test]
+    fn the_overlay_never_grows_past_narrow_buttons() {
+        assert_eq!(fit_width(138, None, true), Some((138, 0)));
+        assert_eq!(fit_width(138, Some(180), true), Some((180, 42)));
+        assert_eq!(fit_width(138, Some(120), true), Some((120, 0)), "shrinks to the app's own buttons");
+        assert_eq!(fit_width(138, Some(80), true), None, "too narrow for Lens's buttons");
+        assert_eq!(fit_width(173, Some(173), true), Some((173, 0)));
+    }
+
+    #[test]
+    fn a_title_bar_windows_draws_keeps_the_standard_width() {
+        // Notepad on the Windows runner: the hit test says 104 px, the buttons are drawn 138 wide.
+        assert_eq!(fit_width(138, Some(104), false), Some((138, 0)));
+        assert_eq!(fit_width(138, Some(80), false), Some((138, 0)));
+        assert_eq!(fit_width(138, Some(180), false), Some((180, 42)), "wider buttons still get padding");
+        assert_eq!(fit_width(138, None, false), Some((138, 0)));
+    }
     const ORDERS: [u8; 3] = [ORDER_YGR, ORDER_GYR, ORDER_RYG];
     // Title bars Lens has to match: dark, light, Lens obsidian, accent, mid grey, near-white, black.
     const BGS: [u32; 7] = [0x202020, 0xF3F3F3, 0x0C0C0F, 0x0078D4, 0x808080, 0xFFFFFF, 0x000000];
@@ -916,6 +991,32 @@ mod tests {
                 HT_MINBUTTON
             }
         }
+    }
+
+    /// Edge on a slow Windows runner (2026-12-23) didn't answer while it was starting. Lens took the
+    /// silence for "no buttons of its own" and left the window without Lens's until it was resized.
+    #[test]
+    fn a_busy_window_is_not_a_window_without_buttons() {
+        let buttons = |x: i32, y: i32| {
+            let inside = (862..1000).contains(&x) && (100..131).contains(&y);
+            Some(if !inside { 1 } else if x >= 954 { HT_CLOSE } else { 9 })
+        };
+        assert_eq!(probe_window(buttons, 1000, 100, 1.0), Some(Some((138, 31))));
+        assert_eq!(probe_window(|_, _| Some(1), 1000, 100, 1.0), Some(None), "it answered: no buttons");
+        let mut asked = 0;
+        let never = probe_window(|_, _| { asked += 1; None }, 1000, 100, 1.0);
+        assert_eq!((never, asked), (None, 1), "one missing answer ends it");
+        // Silent halfway: a part measured before that is not an answer either.
+        let mut n = 0;
+        let half = probe_window(|x, y| { n += 1; if n > 12 { None } else { buttons(x, y) } }, 1000, 100, 1.0);
+        assert_eq!(half, None);
+    }
+
+    #[test]
+    fn a_busy_window_is_asked_again_for_a_while() {
+        let waits: Vec<u64> = (1..).map_while(probe_retry_ms).collect();
+        assert_eq!(waits[..5], [100, 200, 300, 400, 400]);
+        assert!((10_000..13_000).contains(&waits.iter().sum::<u64>()), "about 11 s in all");
     }
 
     #[test]

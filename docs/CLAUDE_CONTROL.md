@@ -11,6 +11,7 @@ makes can be undone, and every request goes through the user's per-app permissio
 |---|---|---|
 | Settings catalogue | `src-tauri/src/control/catalogue.rs` | Every leaf of every settings store, with label, one-sentence description, example, JSON schema, category, capability, risk and reversibility |
 | Engine | `control/engine.rs` | Get/set by path; batches are atomic across stores (all or none); one undo record per batch; presets; look snapshots |
+| Undo | `control/undo.rs` | Looks at the desktop before and after a step, records what changed, and puts it back |
 | Grants | `control/grants.rs` | "This task can" per client: Allowed / Ask first / Blocked; session or saved |
 | Audit | `control/audit.rs` | `%APPDATA%\LensUI\control\audit.jsonl`: who, what, when, undo id |
 | Tools | `control/tools.rs` | `lens_*` tools: parsing (never panics), needs (capabilities, risk), approval preview, execution |
@@ -61,7 +62,7 @@ see "Not yet covered" below.
 | `lens_app` | launch apps | Open or switch to an installed app by name |
 | `lens_shelf` | use Shelf | List, add text, or get chosen items as context |
 | `lens_apply_preset` | change look | Presets: `classic-taskbar`, `mac-like`, `minimal-slim`, `focus`, `presenter`, or `pack:<id>` |
-| `lens_undo` | of the original change | Last change, or one by undo id |
+| `lens_undo` | of the original change | This app's own last change, or one by undo id |
 | `lens_snapshot_save` / `lens_snapshot_restore` | read / change look | Whole-desktop look snapshots |
 
 The pre-existing tools are covered by the same grants:
@@ -208,7 +209,7 @@ history, Shelf captures or AI memory.
 | Read your browser tabs, pages and transcripts | Ask first | Allowed |
 | Open pages and search in Lens Browser | Ask first | Ask first |
 | Delete or clear things (to the Bin) | Ask first, and always asks | Ask first, and always asks |
-| Pay with a saved method | **Blocked**; can be set to Ask first, never Allowed; always hold to confirm | Blocked |
+| Pay with a saved method | **Blocked**; can be set to Ask first, never Allowed; always needs its own button | Blocked |
 | Send messages in your name | Ask first, and always asks | Ask first, and always asks |
 | Delete permanently, use passwords or card numbers | Blocked (can't be changed) | Blocked |
 
@@ -246,7 +247,7 @@ screenshot. From top to bottom:
 6. **"This task can"** list: the capabilities this request uses come first, with Ask-first items marked.
 7. **Typed variants**, one shell:
    - `delete`: Includes / Keeping / Account / Recovery grid, plus "Review all N";
-   - `payment`: big monospace amount, masked method, red warning, always hold;
+   - `payment`: big monospace amount, masked method, red warning, always its own button;
    - `send`: "TO Name · App" and the exact message, plus "Don't send";
    - `element`: the site's form with the target outlined, "I'll click this · captured 3s ago", "Show tab ↗";
    - `look`: before/after;
@@ -255,11 +256,12 @@ screenshot. From top to bottom:
    Key chips: ⏎ on the primary, ⇧⏎ on deny.
 8. **Buttons:**
    - Deny;
-   - the primary verb, using hold-to-confirm for confirm-risk or irreversible items (`holdPref`: confirm/always/never);
-   - a keyboard chip, Enter or HOLD;
+   - the primary verb: one press. Paid, irreversible or confirm-risk items (except sends and deletes that can be undone) need the button itself (`needsButton`), so Enter elsewhere on the card does nothing. Presses in the card's first 0.4 s (`ARM_MS`) are ignored;
+   - a keyboard chip, Enter, while the card has the keyboard;
    - "Allow for this session".
 
-Esc denies. Reduced motion turns off the entrance animation and the pill pulse.
+The card slides into the bottom-right corner of the display you are on and never takes the keyboard by
+itself; the approval hotkey opens it with the keyboard ([plan](plans/notifications.md)). Esc denies. Reduced motion turns off the entrance animation and the pill pulse.
 
 Pending pill: `src/approval/PendingPill.tsx` ("Approve 1 action").
 
@@ -269,8 +271,8 @@ Pending pill: `src/approval/PendingPill.tsx` ("Approve 1 action").
 
 ```json
 { "label": "approval", "url": "index.html?surface=approval", "title": "Lens: Needs your OK",
-  "width": 520, "height": 720, "resizable": false, "decorations": false, "transparent": true,
-  "alwaysOnTop": true, "skipTaskbar": true, "visible": false, "center": true, "focus": true }
+  "width": 462, "height": 800, "resizable": false, "decorations": false, "transparent": true, "shadow": false,
+  "alwaysOnTop": true, "skipTaskbar": true, "visible": false, "focus": false }
 ```
 
 Add `"approval"` to the `windows` list in `src-tauri/capabilities/default.json`.
@@ -323,7 +325,7 @@ const pv = (await previewFor(proposal.tool, proposal.args, "internal")) ?? fallb
 
 ### 5. Voice HUD (feature/voice)
 
-Use `<ApprovalCard compact holdPref="never" …>` and map a spoken "yes / confirm" to `onApprove` and
+Use `<ApprovalCard compact …>` and map a spoken "yes / confirm" to `onApprove` and
 "no / cancel" to `onDeny`. Confirm-risk items still need a spoken confirmation; never auto-approve.
 
 ### 6. Browser element capture (browser agent)
@@ -376,4 +378,7 @@ should delete `control/` (grants revert to the defaults).
 - Typing text (`type_text`) has a capability and a default, but no tool: Lens never types for an AI yet.
 - Window thumbnails in the card need a capture command (`win_previews`); the card already accepts `window.thumbnail`.
 - The undo stack survives a restart: the last 50 settings changes (at most 512 KB) are kept in `%APPDATA%\LensUI\control\undo.jsonl` and read back when Lens starts. Window moves are undoable only until Lens closes (a window handle from before a restart may belong to another window). Damaged lines in the journal are skipped.
+- **What Undo covers.** Settings; the desktop tools for colour mode, theme, accent, Dock style, wallpaper, calm mode, volume, mute, brightness, night light, Do not disturb and focus mode; moving, snapping, tiling, minimising, maximising and pinning windows; and switching workspace. Not covered, and no Undo is offered: opening or closing an app, notes, timers, locking, web pages.
+- **The person's later change wins.** Undo puts a value back only if it is still what the step left. Otherwise it leaves it and says so ("Volume changed again after that, so Lens left it alone."). A window is moved back only if it is the same window: same handle, process and process start time.
+- **A run's steps go back newest first** (`control_undo_all`), and the answer counts what went back. Undo works while agents are paused, because it is the person's.
 - A theme-pack change is applied by the frontend (`lens://mcp-apply-pack`). Undoing a pack and custom tweaks in one batch restores the config first and the pack's tokens second.

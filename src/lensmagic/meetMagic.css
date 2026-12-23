@@ -122,6 +122,7 @@
 .ms-step-check.ok { color: #4ade80; }
 .ms-step-check.bad { color: #f87171; }
 .ms-step-sum { font-size: 11px; color: var(--lens-fg-secondary); padding-left: 26px; margin-top: -2px; }
+.ms-saved-detail { max-height: 96px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ms-step-sum.bad { color: #f87171; }
 .ms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ms-chip {

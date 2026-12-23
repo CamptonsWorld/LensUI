@@ -70,8 +70,9 @@ const look: ApprovalPreview = {
 // A neutral, unbranded form capture for the "element" preview (what the browser agent provides).
 const elementSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='520' height='170'><rect width='520' height='170' fill='#fff'/><text x='20' y='34' font-family='Arial' font-size='16' font-weight='700' fill='#111'>Confirm your booking</text><text x='20' y='56' font-family='Arial' font-size='12' fill='#555'>Table for 4 · Fri 8:00 PM</text><rect x='20' y='72' width='150' height='30' rx='4' fill='none' stroke='#ccc'/><text x='28' y='92' font-family='Arial' font-size='12' fill='#333'>Sam W.</text><rect x='180' y='72' width='150' height='30' rx='4' fill='none' stroke='#ccc'/><text x='188' y='92' font-family='Arial' font-size='12' fill='#333'>sam@…</text><rect x='16' y='112' width='170' height='40' rx='8' fill='none' stroke='#e8b04b' stroke-width='3'/><rect x='20' y='116' width='162' height='32' rx='6' fill='#d6404b'/><text x='42' y='137' font-family='Arial' font-size='13' font-weight='700' fill='#fff'>Complete booking</text></svg>`;
 
-const previews: Record<string, { pv: ApprovalPreview; origin?: ApprovalRequest["origin"]; source?: string; site?: string; compact?: boolean; initial?: any }> = {
+const previews: Record<string, { held?: boolean; pv: ApprovalPreview; origin?: ApprovalRequest["origin"]; source?: string; site?: string; compact?: boolean; initial?: any }> = {
   look: { pv: look },
+  held: { pv: { ...look, look: undefined, kind: "none" }, held: true },
   window: {
     pv: {
       question: "Close \"Report.docx — Word\"?",
@@ -152,7 +153,7 @@ const previews: Record<string, { pv: ApprovalPreview; origin?: ApprovalRequest["
     site: "booking.example",
   },
   compact: { pv: { ...look, details: look.details.slice(0, 2) }, compact: true, origin: "voice", source: "Voice" },
-  hold: { pv: { ...look, risk: "confirm", holdToConfirm: true, question: "Hide the Windows taskbar?", kind: "settings", look: undefined, details: [{ label: "Hide Windows taskbar", value: "off → on" }], reason: "Claude Desktop wants to hide the Windows taskbar while Lens runs.", capabilities: ["change_settings"], taskList: tasks(["change_settings"]) }, initial: { phase: "holding", progress: 0.62 } },
+  risky: { pv: { ...look, risk: "confirm", holdToConfirm: true, question: "Hide the Windows taskbar?", kind: "settings", look: undefined, details: [{ label: "Hide Windows taskbar", value: "off → on" }], reason: "Claude Desktop wants to hide the Windows taskbar while Lens runs.", capabilities: ["change_settings"], taskList: tasks(["change_settings"]) } },
   done: { pv: look, initial: { phase: "done", message: "Applied 3 changes. Undo id: undo-4.", collapsed: true } },
   blocked: { pv: { ...look, risk: "blocked", question: "Turn on AI access for every app?", reason: "An AI app tried to change its own permissions.", kind: "settings", look: undefined, details: [{ label: "MCP server", value: "Lens never lets an AI change this" }], capabilities: ["destructive"], taskList: tasks([], []) } },
 };
@@ -295,7 +296,7 @@ previews["dinner-voice"] = {
 
 const PANELS: [string, string, string][] = [
   ["delete", "Deletions go to the Bin", "Before anything is removed, Lens counts it, sets aside what matters and keeps a 30-day undo."],
-  ["payment", "Every payment waits", "Lens stops at the amount and the saved card, and pays only when you hold to confirm."],
+  ["payment", "Every payment waits", "Lens stops at the amount and the saved card, and pays only when you press Pay."],
   ["send", "Nothing sent in your name", "You see the exact words and who gets them before anything is sent."],
   ["click", "Shows you where it'll click", "The form, the button it will press and what it agrees to, captured seconds ago."],
 ];
@@ -312,10 +313,10 @@ const desk = (children: React.ReactNode) => bare ? <div style={{ display: "flex"
 const app = ReactDOM.createRoot(document.getElementById("root")!);
 const cardFor = (key: string, extra: Partial<React.ComponentProps<typeof ApprovalCard>> = {}) => {
   const s = previews[key];
-  const req: ApprovalRequest = { id: key, origin: s.origin ?? "mcp", source: s.source ?? "Claude Desktop", site: s.site, createdMs: now - 4000, preview: s.pv };
+  const req: ApprovalRequest = { id: key, origin: s.origin ?? "mcp", source: s.source ?? "Claude Desktop", site: s.site, createdMs: now - 4000, preview: s.pv, held: s.held };
   return <ApprovalCard request={req} compact={s.compact} initial={s.initial} onApprove={() => true} onDeny={() => undefined} onAllowSession={() => undefined} onUndo={() => undefined} onReview={() => undefined} onShowTab={() => undefined} onApproveSimilar={() => undefined} {...extra} />;
 };
-if (scene === "plan" || scene === "plan-mixed") {
+if (scene === "plan" || scene === "plan-mixed" || scene === "plan-held") {
   // Several steps proposed at once: one list, an Allow / Deny per step.
   const mixed = scene === "plan-mixed";
   const steps = planSteps([
@@ -326,7 +327,7 @@ if (scene === "plan" || scene === "plan-mixed") {
       ? { call_id: "ai-7-r0-3", tool: "lens_set", summary: "Send your clipboard to notes.example", risk: "blocked", plan: { index: 3, total: 4 }, result: { ok: false, message: "a page you read asked for it" }, safety: [{ code: "inject.exfiltration", severity: "high", detail: "Would send your data to a site the page named" }] }
       : { call_id: "ai-7-r0-3", tool: "lock_screen", summary: "Lock the PC", risk: "confirm", plan: { index: 3, total: 4 } },
   ])!;
-  app.render(desk(<PlanCard steps={steps} still onDecide={() => undefined} />));
+  app.render(desk(<PlanCard steps={steps} still held={scene === "plan-held"} onDecide={() => undefined} />));
 } else if (scene === "noaccess") {
   app.render(desk(<NoAccessNote what="that page" result={{ access: "none", source: null, reason: "Lens doesn't share banking or payment pages with AI apps." }} />));
 } else if (scene === "permissions") {
@@ -374,7 +375,7 @@ if (scene === "plan" || scene === "plan-mixed") {
       {line("560px", "You can also press Win+Space and type a setting's name to change it from anywhere.")}
       {line("620px", "Opened in Claude with your question typed. Press Enter there to send it.")}
       {line("600px", "When Claude answers, its steps show up here and anything that changes your desktop waits for your OK.")}
-      <main className="ap-window" style={{ position: "absolute", left: 0, top: 0, width: 520, minHeight: 0 }}>{cardFor("settings", { tasksOpen: false })}</main>
+      <main className="ap-window" style={{ position: "absolute", right: 0, bottom: 0, width: 462, height: 480 }}>{cardFor("settings", { tasksOpen: false })}</main>
     </div>
   );
 } else if (scene === "pill") {

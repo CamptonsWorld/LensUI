@@ -15,25 +15,62 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    "version": "0.7.5",
-    "date": "2026-12-22",
+    "version": "0.7.6",
+    "date": "2026-12-23",
     "sections": [
       {
         "title": "Added",
         "items": [
+          "Pause agents",
+          "Undo for what Lens Magic did",
+          "Restart Lens from the tray icon",
           "Skin kits",
           "Lens Mobile does more from your phone",
           "Claude mode on Lens Mobile"
         ],
         "details": [
+          "One switch stops Lens Magic and every connected app from using Lens until you resume. It's in the orb's right-click menu, on the \"is controlling Lens\" banner and on your phone, and it stays on…",
+          "Each step Lens can put back has its own Undo, and a finished run has Undo all. It covers the look, sound, brightness, windows and workspaces. Anything you changed since stays as you left it.",
+          "Right-click the Lens icon by the clock and choose Restart Lens. It works even when the Dock and Top Bar are gone: Lens puts Windows back, then starts fresh.",
           "Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue gives it a blue bar…",
           "A full gear with Simple and Advanced settings, a Light look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which player), and your PC's look changed from the…",
           "When the Claude app is in front on your PC, the phone shows it as an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards. It needs the Everything level."
         ]
       },
       {
+        "title": "Changed",
+        "items": [
+          "Ctrl+Alt+Pause now pauses agents, and resumes them when you press it again",
+          "A frozen page no longer takes the Dock with it",
+          "Approve with one press",
+          "\"Needs your OK\" waits in the corner",
+          "Lens Snip's side panel reads top to bottom"
+        ],
+        "details": [
+          "It used to stop them for ten seconds. Esc still stops whatever is running.",
+          "The Dock, Top Bar and desktop tab now have an engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or crashes, your Dock keeps working. It uses more memory than…",
+          "When Lens Magic, Lens Browser or a connected app needs your OK, one press is enough, payments included. A press in the card's first moment is ignored, so a card that appears under your pointer…",
+          "It slides in at the bottom right of the display you are on and leaves your keyboard where it was.",
+          "Text comes first, with one Copy all, then Lens Magic, Private details and Frame. Panel buttons now look like buttons, and Select words on the image is one press."
+        ]
+      },
+      {
         "title": "Fixed",
         "items": [
+          "Apps like Steam keep their own window buttons",
+          "No window buttons over full-screen videos",
+          "Videos in Lens Browser fill the whole screen",
+          "No grey marks around the Dock's search panel",
+          "Stop reaches an app that has gone quiet",
+          "Games open on the clicked screen",
+          "A crash no longer leaves a dead page over your screen",
+          "Lens recovers from a frozen engine by itself",
+          "Lens waits for memory after a crash",
+          "Notifications no longer show a faint box behind them, and the empty space around them lets your clicks through",
+          "Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps them all on screen",
+          "Clicking the green button no longer closes your app",
+          "A panel opened over VS Code's title bar no longer leaves a line across Lens's window buttons",
+          "The selection bar is readable, stays put and only shows when you select",
           "Lens waits for you on a new PC",
           "Quitting Lens always brings the taskbar back",
           "The source download is safer to open",
@@ -64,6 +101,20 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "The address bar stays open on a new tab"
         ],
         "details": [
+          "Lens's buttons sat over Steam's own ones and its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it can't tell where they are or can't match the title bar…",
+          "Lens's buttons go the moment a window goes full screen, on any display. Not yet checked on a real PC.",
+          "A video's full-screen button used to fill only the tab. Press Esc to come back. Not yet checked on a real PC.",
+          "Its shadow was cut off, which drew a pale box around it on light windows.",
+          "A connected app that was thinking when you pressed Stop could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches connected apps too.",
+          "Open a game, or Steam or Epic, from the Dock on one screen and the game's window goes there. Click a minimised game on another screen's Dock and it comes back on that screen. A game already running…",
+          "When memory or CPU spikes take Lens's pages down, each dead window steps out of the way at once and comes back when its page does, including the Docks on your other screens, which used to sit there…",
+          "If the engine behind the Dock and Top Bar freezes instead of crashing, its windows get out of your way within seconds. Lens ends a frozen engine and loads its pages fresh, instead of reloading into…",
+          "With under 1 GB left, it waits up to 3 minutes before opening again, instead of crashing again at once.",
+          "",
+          "",
+          "While an app like VS Code or Chrome repainted its title bar, a click on green or yellow could land on the app's own buttons underneath, including Close. Now that click does what Lens's button does.",
+          "",
+          "Over a dark page its words were near-black on near-black; they now stand out with every Dock material. It no longer comes back for text you selected earlier, or pops up after you have started…",
           "Window styling and Lens's shortcuts start only once you finish or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its guardian, the part that brings it back if…",
           "Quitting in the first seconds, while Lens was still starting, could leave the Windows taskbar hidden.",
           "On a PC without developer tools, Launch-Lens-UI.bat installs the ready-made release instead of trying to build. It never runs as administrator, and it only closes a Lens started from its own folder.",

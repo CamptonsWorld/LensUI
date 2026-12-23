@@ -11,8 +11,11 @@
 //! - Reduced motion: no travel; rings and captions fade in place.
 //! - Visuals lead the real action by at most [`queue::LEAD_MS`]; a backlog makes the overlay catch up
 //!   instead of slowing actions down.
-//! - Stop (orb click, banner Stop, the pause hotkey, or `presence_stop`) cancels the run, tells the
+//! - Stop (orb click, banner Stop, Esc, a phone, or `presence_stop`) cancels the run, tells the
 //!   actor's registered cancel hooks, and makes further steps from that actor fail for a short while.
+//!
+//! - Pause (`pause`, docs/plans/conduct-lens.md §3) holds every agent until the person resumes, also
+//!   after a restart. What the person does themself keeps working.
 //!
 //! Pure logic lives in `geom`, `mask`, `queue` and the functions below; the Windows window plumbing
 //! lives in `win`.
@@ -20,6 +23,7 @@
 pub mod esc;
 pub mod geom;
 pub mod mask;
+pub mod pause;
 pub mod queue;
 pub mod tool;
 #[cfg(windows)]
@@ -50,7 +54,7 @@ pub struct PresenceConfig {
     /// Always show when an outside app is in control. Locked on (see module docs); kept in the
     /// file so the UI can show it.
     pub external_always: bool,
-    /// Global hotkey that stops whatever is running.
+    /// Global hotkey that pauses every agent, and resumes them when pressed again.
     pub pause_hotkey: String,
     pub captions: bool,
 }
@@ -139,8 +143,13 @@ impl Actor {
 
     /// Outside apps (anything not Lens itself or the user's own voice) must always be visible.
     pub fn is_external(&self) -> bool {
-        matches!(self.kind.as_str(), "claude-desktop" | "claude-code" | "other")
+        is_external_kind(&self.kind)
     }
+}
+
+/// See [`Actor::is_external`]. An unverified app is an outside app too.
+pub fn is_external_kind(kind: &str) -> bool {
+    matches!(kind, "claude-desktop" | "claude-code" | "other" | crate::control::grants::UNVERIFIED)
 }
 
 // ------------------------------------------------------------------------------------------ step
@@ -365,6 +374,66 @@ pub fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// The one check every agent step passes, before it starts and between the steps of a batch:
+/// refused after Stop, and while agents are paused unless the person asked for exactly this step.
+/// The error is the text to show or send back. Read `origin` with [`tool::current_origin`] on the
+/// thread that was asked, before moving work to another one.
+pub fn may_act(kind: &str, origin: pause::Origin) -> Result<(), String> {
+    let now = now_ms();
+    {
+        let mut q = state().lock().unwrap_or_else(|e| e.into_inner());
+        q.touch(kind, now);
+        if q.is_stopped(kind, now) {
+            return Err(STOPPED_MESSAGE.into());
+        }
+    }
+    if pause::holds(pause::paused(), origin, is_external_kind(kind)) {
+        return Err(pause::PAUSED_MESSAGE.into());
+    }
+    Ok(())
+}
+
+/// The check for an outside app's call, made once when the call arrives. It also remembers that
+/// the app was here, so Stop still reaches it while it thinks.
+pub fn outside_call(client: &str) -> Result<(), String> {
+    let actor = Actor::from_client(client);
+    if pause::paused() {
+        return Err(pause::PAUSED_MESSAGE.into());
+    }
+    if state().lock().unwrap_or_else(|e| e.into_inner()).call_from(&actor.kind, now_ms()) {
+        return Err(STOPPED_MESSAGE.into());
+    }
+    Ok(())
+}
+
+/// Pauses or resumes every agent, on the person's word, and tells every Lens window.
+pub fn set_paused(app: &tauri::AppHandle, on: bool) -> Result<(), String> {
+    use tauri::Emitter;
+    let (changed, saved) = pause::set(on);
+    if changed {
+        let _ = app.emit(EVT_PAUSED, serde_json::json!({ "paused": on, "since": pause::since() }));
+        // The waiting cards change their button with it.
+        let _ = app.emit("lens://mcp-changed", ());
+        #[cfg(windows)]
+        if on {
+            win::stopped(app);
+        }
+    }
+    saved
+}
+
+/// The hotkey has no button that changes, so a small message says what it did.
+#[cfg(windows)]
+pub fn say_paused(app: &tauri::AppHandle, on: bool) {
+    let hotkey = config().pause_hotkey;
+    let (title, body) = if on {
+        ("Agents are paused", format!("They can't use Lens until you resume. Press {hotkey} again to resume."))
+    } else {
+        ("Agents resumed", "They can use Lens again.".to_string())
+    };
+    crate::push_notification_cmd(app.clone(), title.into(), body, Some("Lens".into()), Some("agent".into()));
+}
+
 /// Announces a step. Shows it (if allowed) and returns how long to wait before doing it.
 pub fn announce(app: &tauri::AppHandle, actor: &Actor, step: Step) -> Announce {
     let now = now_ms();
@@ -404,11 +473,14 @@ pub fn announce(app: &tauri::AppHandle, actor: &Actor, step: Step) -> Announce {
 
 /// Announces and sleeps the lead. Returns Err when the user stopped this actor.
 pub fn announce_and_wait(app: &tauri::AppHandle, actor: &Actor, step: Step) -> Result<(), String> {
+    may_act(&actor.kind, tool::current_origin())?;
     match announce(app, actor, step) {
         Announce::Stopped => Err(STOPPED_MESSAGE.into()),
         Announce::Go { wait_ms } => {
             if wait_ms > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(wait_ms.min(queue::LEAD_MS) as u64));
+                // Stop or Pause may have been pressed while the ring led the way.
+                may_act(&actor.kind, tool::current_origin())?;
             }
             Ok(())
         }
@@ -419,19 +491,34 @@ pub const STOPPED_MESSAGE: &str = "Stopped by you from Lens.";
 pub const EVT_STEP: &str = "lens://presence/step";
 pub const EVT_STOP: &str = "lens://presence/stop";
 pub const EVT_UI: &str = "lens://presence/ui";
+/// Agents were paused or resumed: `{ paused, since }`.
+pub const EVT_PAUSED: &str = "lens://presence/paused";
 pub const EVT_BANNER: &str = "lens://presence/banner";
 
-/// Stops whatever is running (orb click, banner Stop, hotkey). Returns the actor kinds stopped.
+/// Whether Lens's own assistant is at work: a step in the last moments, or a request still
+/// thinking after it took one. Esc is watched for as long as this holds.
+pub fn run_active() -> bool {
+    let now = now_ms();
+    let (stepping, stepped) = {
+        let q = state().lock().unwrap_or_else(|e| e.into_inner());
+        (!q.active_kinds(now).is_empty(), q.stepped_within("internal", now, queue::HEARD_MS))
+    };
+    stepping || (stepped && !crate::ai::runtime().live().is_empty())
+}
+
+/// Stops whatever is running (orb click, banner Stop, Esc, a phone), also what is thinking and
+/// has no step on screen. Returns the actor kinds stopped.
 pub fn stop(app: &tauri::AppHandle) -> Vec<String> {
     use tauri::Emitter;
-    let kinds = state().lock().unwrap_or_else(|e| e.into_inner()).stop_all(now_ms());
+    // Lens's own assistant (Command, the AI dock, voice): cancel the requests themselves, so a
+    // model round in flight ends now instead of at its next step.
+    let thinking = crate::ai::runtime().cancel_all() > 0;
+    let mut kinds = state().lock().unwrap_or_else(|e| e.into_inner()).stop_all(now_ms());
+    if thinking && !kinds.iter().any(|k| k == "internal") {
+        kinds.push("internal".into());
+    }
     for k in &kinds {
         run_cancellers(k);
-    }
-    // Lens's own assistant (Command, the AI dock, voice): also cancel the requests behind the
-    // run, so a model round in flight ends now instead of at its next step.
-    if kinds.iter().any(|k| k == "internal" || k == "voice") {
-        crate::ai::runtime().cancel_all();
     }
     let _ = app.emit(EVT_STOP, &kinds);
     #[cfg(windows)]
@@ -453,6 +540,14 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
     use crate::control::tools::{Call, WinAction};
     match call {
         Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) | Call::PetList | Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) | Call::StudioOpen(_) | Call::StudioDraft => None,
+        Call::Pc(c) => match crate::pc::place(c) {
+            None if matches!(c, crate::pc::PcCall::Look { .. }) => None,
+            r => {
+                let mut s = Step::new(StepKind::Click, summary);
+                s.target = r.map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });
+                Some(s)
+            }
+        },
         Call::PetStatus { .. } | Call::PetRelease | Call::PetCapabilities | Call::PetGet(_) | Call::PetValidate(_) => None,
         Call::Window { hwnd, action } => {
             let cur = window_rect(*hwnd).map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });
@@ -488,11 +583,8 @@ pub fn before_control(app: &tauri::AppHandle, client: &str, call: &crate::contro
     let monitors: Vec<ScreenArea> = Vec::new();
     let actor = Actor::from_client(client);
     let Some(mut step) = step_for_control(call, summary, window_rect, &monitors) else {
-        // Reads still respect Stop for outside apps.
-        if state().lock().unwrap_or_else(|e| e.into_inner()).is_stopped(&actor.kind, now_ms()) {
-            return Err(STOPPED_MESSAGE.into());
-        }
-        return Ok(());
+        // Nothing to show, but a read still respects Stop and Pause.
+        return may_act(&actor.kind, tool::current_origin());
     };
     if step.target.is_none() && matches!(step.kind(), StepKind::Setting | StepKind::Click) {
         #[cfg(windows)]
@@ -504,8 +596,23 @@ pub fn before_control(app: &tauri::AppHandle, client: &str, call: &crate::contro
         use tauri::Emitter;
         let _ = app.emit(EVT_UI, serde_json::json!({ "actor": actor, "settings": step.settings, "label": step.label }));
     }
+    // A batch in an app is announced once, with a short lead: the ring and the banner stay while
+    // its steps run, and [`may_act`] is asked before each of them (`pc::win`).
+    if matches!(call, crate::control::tools::Call::Pc(_)) {
+        may_act(&actor.kind, tool::current_origin())?;
+        return match announce(app, &actor, step) {
+            Announce::Stopped => Err(STOPPED_MESSAGE.into()),
+            Announce::Go { wait_ms } => {
+                std::thread::sleep(std::time::Duration::from_millis(wait_ms.min(PC_LEAD_MS) as u64));
+                Ok(())
+            }
+        };
+    }
     announce_and_wait(app, &actor, step)
 }
+
+/// How far the ring leads the first step of a batch in an app.
+const PC_LEAD_MS: u32 = 50;
 
 /// One-line hook for `ai::tools::lens::LensToolHost::run` (Lens assistant, voice, magic, MCP's
 /// legacy tools): announce the tool as the current thread's actor, wait the lead, or refuse when

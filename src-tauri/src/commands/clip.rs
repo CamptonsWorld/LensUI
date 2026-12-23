@@ -325,7 +325,9 @@ pub fn apply_policy(app: &AppHandle) {
             let found = app.clone();
             crate::clip::uia::set_on_found(move |f| crate::commands::selection_bar::on_found(&found, f));
             let hidden = app.clone();
-            crate::clip::uia::set_on_hide(move |h| crate::commands::selection_bar::hide(&hidden, h.id()));
+            crate::clip::uia::set_on_hide(move |h, seq| crate::commands::selection_bar::hide_offer(&hidden, h.id(), seq));
+            let pointer = app.clone();
+            crate::clip::uia::set_on_pointer(move |over, near| crate::commands::selection_bar::on_pointer(&pointer, over, near));
             crate::clip::uia::start_bubble(|| (load_policy(), service::with(|_, s| s.excluded_apps.clone())));
         } else {
             crate::clip::uia::stop_bubble();

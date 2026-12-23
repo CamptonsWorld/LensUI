@@ -3,17 +3,18 @@ import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock3, CornerDownLeft
 import { DockStylePreview } from "../dock/DockStylePreview";
 import { normalizeDockStyle } from "../dock/styles";
 import {
-  HOLD_MS,
   PRINCIPLES,
   TRUST_SPANS,
   canApproveSimilar,
   agoLabel,
+  armed,
   cardReducer,
   denyLabel,
+  enterApproves,
   initialCard,
   lookDiff,
   lookTokens,
-  needsHold,
+  needsButton,
   orderTaskList,
   primaryLabel,
   reversibilityLine,
@@ -22,10 +23,10 @@ import {
   type ApprovalPreview,
   type ApprovalRequest,
   type CardState,
-  type HoldPref,
   type LookState,
   type TrustSpan,
 } from "./model";
+import { setAgentsPaused } from "../presence/paused";
 import { ReasonChips } from "../agentsafe/ReasonChips";
 import "./ApprovalCard.css";
 
@@ -44,7 +45,8 @@ export interface ApprovalCardProps {
   onShowTab?: () => void;
   /** "Approve similar actions for this task": trust the scope for `span`, then approve. */
   onApproveSimilar?: (span: TrustSpan) => Promise<void> | void;
-  holdPref?: HoldPref;
+  /** Small text after the title ("1 of 3" while more requests wait). */
+  note?: string;
   /** Smaller layout for Mini, the Dock popover and the voice HUD. */
   compact?: boolean;
   /** Freeze in a state (screenshots, tests). */
@@ -58,86 +60,6 @@ function useReducedMotion(): boolean {
   const root = typeof document !== "undefined" ? document.documentElement.dataset.motion : "";
   return root === "reduce" || (root !== "full" && !!q?.matches);
 }
-
-/** Press-and-hold primary button (mouse, touch, Enter or Space). Plain press when no hold is needed. */
-export const HoldButton: React.FC<{
-  label: string;
-  hold: boolean;
-  progress: number;
-  disabled?: boolean;
-  onStart: () => void;
-  onProgress: (p: number) => void;
-  onCancel: () => void;
-  onDone: () => void;
-}> = ({ label, hold, progress, disabled, onStart, onProgress, onCancel, onDone }) => {
-  const t0 = useRef<number | null>(null);
-  const raf = useRef<number | null>(null);
-  const stop = useCallback(() => {
-    if (raf.current != null) cancelAnimationFrame(raf.current);
-    raf.current = null;
-    t0.current = null;
-  }, []);
-  useEffect(() => stop, [stop]);
-  const tick = useCallback(() => {
-    if (t0.current == null) return;
-    const p = (performance.now() - t0.current) / HOLD_MS;
-    if (p >= 1) {
-      stop();
-      onDone();
-      return;
-    }
-    onProgress(p);
-    raf.current = requestAnimationFrame(tick);
-  }, [onDone, onProgress, stop]);
-  const begin = () => {
-    if (disabled) return;
-    if (!hold) return onDone();
-    if (t0.current != null) return;
-    t0.current = performance.now();
-    onStart();
-    raf.current = requestAnimationFrame(tick);
-  };
-  const end = () => {
-    if (t0.current != null) {
-      stop();
-      onCancel();
-    }
-  };
-  return (
-    <button
-      type="button"
-      className={`ap-btn ap-primary lens-raised is-primary${hold ? " is-hold" : ""}`}
-      data-weight="heavy"
-      disabled={disabled}
-      aria-label={hold ? `Hold to ${label}` : label}
-      onPointerDown={(e) => {
-        if (e.button === 0) begin();
-      }}
-      onPointerUp={end}
-      onPointerLeave={end}
-      onKeyDown={(e) => {
-        if ((e.key === "Enter" || e.key === " ") && !e.shiftKey && !e.repeat) {
-          e.preventDefault();
-          e.stopPropagation();
-          begin();
-        }
-      }}
-      onKeyUp={(e) => {
-        if (e.key === "Enter" || e.key === " ") end();
-      }}
-      onClick={(e) => {
-        // Pointer and keys are handled above; a synthetic click (screen readers) counts as a press.
-        if (!hold && e.detail === 0) onDone();
-      }}
-    >
-      {hold ? <span className="ap-fill" style={{ transform: `scaleX(${progress})` }} aria-hidden /> : null}
-      <span className="ap-btn-label">{label}</span>
-      <kbd className="ap-kbd" aria-hidden>
-        {hold ? "Hold" : <CornerDownLeft size={12} strokeWidth={2.4} />}
-      </kbd>
-    </button>
-  );
-};
 
 /** One themed mini desktop: a window with the frame look and the Dock style. */
 const MiniLook: React.FC<{ state: LookState; label: string }> = ({ state, label }) => (
@@ -285,7 +207,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
   onReview,
   onShowTab,
   onApproveSimilar,
-  holdPref = "confirm",
+  note,
   compact = false,
   initial,
   tasksOpen = false,
@@ -293,7 +215,13 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
   const p = request.preview;
   const [s, dispatch] = useReducer(cardReducer, { ...initialCard(false), ...initial });
   const reduce = useReducedMotion();
-  const hold = needsHold(p, holdPref);
+  const onlyButton = needsButton(p);
+  const shownAt = useRef(performance.now());
+  const held = !!request.held;
+  // Allow comes back where Resume agents was: a double click on Resume never lands on it.
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, [held]);
   const tasks = orderTaskList(p.taskList);
   const grantable = p.kind === "payment" || p.kind === "send" || p.kind === "delete" ? [] : sessionGrantable(p.taskList);
   const blocked = p.risk === "blocked";
@@ -306,6 +234,8 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
   const safety = (p.safetyReasons ?? []).filter((r) => r && typeof r.detail === "string" && r.detail);
 
   const approve = useCallback(async () => {
+    // A second click meant for the card before this one never answers it.
+    if (held || !armed(shownAt.current, performance.now())) return;
     dispatch({ type: "approve" });
     try {
       const ok = await onApprove();
@@ -313,7 +243,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
     } catch (e) {
       dispatch({ type: "result", ok: false, message: String(e ?? "Lens couldn't do that.") });
     }
-  }, [onApprove]);
+  }, [onApprove, held]);
 
   const deny = useCallback(() => {
     dispatch({ type: "deny" });
@@ -332,7 +262,13 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
     await approve();
   }, [onAllowSession, grantable, approve]);
 
-  // Esc or Shift+Enter denies; Enter approves when no hold is needed.
+  // Agents are paused: the card stays as it was and offers the one press that comes first.
+  const [heldNote, setHeldNote] = useState("");
+  const resumeAgents = () => {
+    setAgentsPaused(false).catch((e) => setHeldNote(String(e)));
+  };
+
+  // Esc or Shift+Enter denies; Enter approves, unless only the button may (needsButton).
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (closed || busy || blocked) return;
     const tag = (e.target as HTMLElement).tagName;
@@ -340,7 +276,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
       e.preventDefault();
       e.stopPropagation();
       deny();
-    } else if (e.key === "Enter" && !hold && tag !== "BUTTON" && tag !== "SUMMARY") {
+    } else if (e.key === "Enter" && !e.repeat && enterApproves(request) && tag !== "BUTTON" && tag !== "SUMMARY") {
       e.preventDefault();
       approve();
     }
@@ -360,6 +296,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
       <header className="ap-head">
         <Sparkles size={13} className="ap-head-icon" aria-hidden />
         <span className="ap-head-title">{title}</span>
+        {note && !closed ? <span className="ap-head-note">{note}</span> : null}
         <span className="ap-source">
           <span className={`ap-dot tone-${tone}`} aria-hidden />
           <span className="ap-source-name">{site ?? request.source}</span>
@@ -425,7 +362,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
         </>
       ) : null}
 
-      {similar && !closed && !s.collapsed ? (
+      {similar && !held && !closed && !s.collapsed ? (
         <div className="ap-similar">
           <button type="button" className="ap-link ap-similar-btn" disabled={busy} onClick={approveSimilar}>
             Approve similar actions for this task
@@ -445,6 +382,12 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
 
       {s.message && closed ? <p className={`ap-message${s.phase === "failed" ? " is-bad" : ""}`}>{s.message}</p> : null}
 
+      {held && !closed ? (
+        <p className="ap-message" role="status">
+          {heldNote || "Agents are paused. Resume them, then answer this."}
+        </p>
+      ) : null}
+
       <footer className="ap-foot">
         {closed ? (
           s.phase === "done" && p.reversible && onUndo ? (
@@ -462,7 +405,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
               <button type="button" className="ap-link ap-review" onClick={onReview}>
                 <List size={13} aria-hidden /> {p.bulk.reviewLabel ?? `Review all ${p.bulk.count.toLocaleString("en-US")}`}
               </button>
-            ) : onAllowSession && grantable.length ? (
+            ) : onAllowSession && !held && grantable.length ? (
               <button
                 type="button"
                 className="ap-btn ap-session lens-raised"
@@ -481,16 +424,20 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
                 Esc
               </kbd>
             </button>
-            <HoldButton
-              label={busy ? "Working…" : primaryLabel(p)}
-              hold={hold}
-              progress={s.progress}
-              disabled={busy}
-              onStart={() => dispatch({ type: "hold-start" })}
-              onProgress={(x) => dispatch({ type: "hold-progress", p: x })}
-              onCancel={() => dispatch({ type: "hold-cancel" })}
-              onDone={approve}
-            />
+            {held ? (
+              <button type="button" className="ap-btn ap-primary lens-raised" data-weight="medium" onClick={resumeAgents}>
+                <span className="ap-btn-label">Resume agents</span>
+              </button>
+            ) : (
+              <button type="button" className="ap-btn ap-primary lens-raised is-primary" data-weight="heavy" disabled={busy} onClick={approve}>
+                <span className="ap-btn-label">{busy ? "Working…" : primaryLabel(p)}</span>
+                {onlyButton ? null : (
+                  <kbd className="ap-kbd" aria-hidden>
+                    <CornerDownLeft size={12} strokeWidth={2.4} />
+                  </kbd>
+                )}
+              </button>
+            )}
           </>
         )}
       </footer>

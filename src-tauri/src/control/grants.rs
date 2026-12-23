@@ -87,13 +87,14 @@ pub fn client_label(kind: &str) -> &'static str {
 }
 
 /// Defaults: reading is allowed; everything that changes things asks first; destructive actions
-/// are blocked. Lens's own assistant and voice may read and add to the Shelf without asking.
+/// are blocked. Lens's own assistant and voice may read (pages, app windows) and add to the Shelf
+/// without asking; their steps in an app wait on the assistant's own card.
 pub fn default_level(client: &str, cap: Capability) -> Level {
     match cap {
         Capability::Destructive | Capability::Payments => Level::Blocked,
         Capability::ReadSettings => Level::Allowed,
         Capability::QuickSettings => Level::Allowed,
-        Capability::UseShelf | Capability::ReadPages if matches!(client, "internal" | "voice") => Level::Allowed,
+        Capability::UseShelf | Capability::ReadPages | Capability::UseApps if matches!(client, "internal" | "voice") => Level::Allowed,
         _ => Level::Ask,
     }
 }
@@ -531,6 +532,7 @@ impl Grants {
         Value::Array(
             Capability::ALL
                 .iter()
+                .filter(|c| **c != Capability::UseApps || crate::pc::available())
                 .map(|c| {
                     json!({
                         "id": c.id(),

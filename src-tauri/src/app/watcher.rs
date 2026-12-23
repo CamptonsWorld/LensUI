@@ -193,13 +193,9 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             apply_win11_obsidian_backdrop(&qs, true);
         }
 
-        // Bottom-right Notification Overlay (non-activating, anchored cleanly above bottom edge)
+        // Notification toasts: bottom-right corner, above the approval card (app/notices.rs).
+        crate::app::notices::place_toasts(app);
         if let Some(notif) = app.get_webview_window("notifications") {
-            let n_w = (364.0 * scale) as u32;
-            let n_h = (420.0 * scale) as u32;
-            let x = pos.x + size.width as i32 - n_w as i32 - (14.0 * scale) as i32;
-            let y = bottom_edge - n_h as i32 - (14.0 * scale) as i32;
-            crate::app::place::place_window(&notif, x, y, n_w, n_h);
             let _ = notif.set_always_on_top(true);
         }
 
@@ -1699,8 +1695,13 @@ pub(crate) fn spawn_watcher(
                             busy = true;
                         }
 
-                        // Click-through everywhere except over the visible dock pill (or when context menu/search/hover card is open)
-                        let want_ignore = !menu_open && (!dock_visible || !cursor_over_pill);
+                        // Click-through everywhere except over the visible dock pill (or when context menu/search/hover card is open).
+                        // A Dock whose page is down (app/renderer.rs) takes no clicks, menu or not.
+                        let page_down = crate::app::renderer::is_down("dock");
+                        if page_down && menu_open {
+                            *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = false;
+                        }
+                        let want_ignore = page_down || (!menu_open && (!dock_visible || !cursor_over_pill));
                         // Applied every pass: `set_click_through` reads the window's real style
                         // and only writes when it differs, so a style something else rewrote (a
                         // show after a hide) is put right on the next pass instead of being

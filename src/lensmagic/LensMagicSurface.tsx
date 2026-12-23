@@ -24,6 +24,7 @@ import { loadProgress, updateProgress } from "../guide/progress";
 import { openGuide, showMe } from "../guide/coach";
 import type { GuideProgress } from "../guide/types";
 import { shortcutsFor } from "../keys/shortcuts";
+import { PAUSED_NOTE, PAUSED_TITLE, setAgentsPaused, useAgentsPaused } from "../presence/paused";
 import { logFail, quiet, retryOnce } from "../failsafe/calls";
 import {
   askText, commandsFor, commandText, contextLine, friendlyAppName, hasApp, NO_CONTEXT, QUICK_ACTIONS, startersFor,
@@ -39,13 +40,16 @@ import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
 import { fromSurface } from "./agent/harness";
+import { useRunUndo } from "./agent/useRunUndo";
 import { useWorkroomPet } from "./agent/workroomPet";
-import { PETS_ON } from "../features";
+import { PETS_ON, SAVE_RUN_ON } from "../features";
 import { KeepInMind } from "./agent/KeepInMind";
 import { noteFrom } from "./agent/notesSuggest";
+import { SaveRun } from "./agent/SaveRun";
+import { nameFrom, stepsToSave } from "./agent/stepsToSave";
 import { useAiRequest as useSurfaceRequest } from "../ai/surfaceApi";
 import { engineLabel } from "./engine";
-import { magicGet, matchRoutine, MAGIC_UPDATED, type MagicRoutine } from "./magicApi";
+import { magicGet, matchRoutine, runnable, MAGIC_UPDATED, type MagicRoutine, type MagicStore, type SavedRun } from "./magicApi";
 
 export const OPEN_EVENT = "lens://lensmagic-open";
 
@@ -127,8 +131,11 @@ export const LensMagicSurface: React.FC = () => {
   const [listening, setListening] = useState(false);
   const [openSeq, setOpenSeq] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [routines, setRoutines] = useState<MagicRoutine[]>([]);
+  const [routines, setRoutines] = useState<(MagicRoutine | SavedRun)[]>([]);
   const [runningRoutine, setRunningRoutine] = useState<string | null>(null);
+  // Try it, from the Save as routine sheet: the run shows where the sheet was, not further down.
+  const [routineOnTop, setRoutineOnTop] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [routineStartedAt, setRoutineStartedAt] = useState(0);
   const [teachSteps, setTeachSteps] = useState(false);
   const routineRun = useRoutineRun();
@@ -167,16 +174,18 @@ export const LensMagicSurface: React.FC = () => {
       .then((v) => setVoiceReady(!!v?.config?.enabled && !!v?.engine_ready))
       .catch(() => setVoiceReady(false));
     magicGet()
-      .then((m) => setRoutines(m.routines))
+      .then((m) => setRoutines(runnable(m)))
       .catch(quiet);
+    setSaving(false);
     setRunningRoutine(null);
+    setRoutineOnTop(false);
     routineRun.reset();
     window.setTimeout(() => inputRef.current?.focus(), 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    const un = listen<{ routines: MagicRoutine[] }>(MAGIC_UPDATED, (e) => setRoutines(e.payload.routines ?? []));
+    const un = listen<MagicStore>(MAGIC_UPDATED, (e) => setRoutines(runnable(e.payload)));
     return () => {
       void un.then((f) => f());
     };
@@ -196,6 +205,7 @@ export const LensMagicSurface: React.FC = () => {
       if (e.key === "Escape") {
         e.preventDefault();
         if (sheet) setSheet(false);
+        else if (saving) setSaving(false);
         else if (query) setQuery("");
         else if (asked && !askLiveRef.current) setAsked(null);
         else void hide("Esc");
@@ -203,8 +213,9 @@ export const LensMagicSurface: React.FC = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheet, query, asked]);
+  }, [sheet, saving, query, asked]);
 
+  const paused = useAgentsPaused();
   const appName = friendlyAppName(ctx);
   const commands = useMemo(() => commandsFor(ctx), [ctx]);
   const windowActions = useMemo(() => windowActionsFor(ctx), [ctx]);
@@ -220,8 +231,9 @@ export const LensMagicSurface: React.FC = () => {
   };
 
   /** Runs a routine here, so its steps (and any Allow it needs) show in the flyout. */
-  const runRoutine = (r: MagicRoutine) => {
+  const runRoutine = (r: MagicRoutine | SavedRun, onTop = false) => {
     setQuery("");
+    setRoutineOnTop(onTop);
     setRunningRoutine(r.name);
     setRoutineStartedAt(Date.now());
     void routineRun.run(r.id);
@@ -238,6 +250,8 @@ export const LensMagicSurface: React.FC = () => {
     }
     if (askLiveRef.current) void askRun.cancel();
     setQuery("");
+    setSaving(false);
+    setRoutineOnTop(false);
     setAsked({ goal: t, startedAt: Date.now() });
     const context = hasApp(ctx) ? { window_title: ctx.title, app_name: ctx.appName } : {};
     void askRun.ask({ prompt: t, context, allow_tools: !!config.ai.allow_tools, handoff: true });
@@ -292,6 +306,43 @@ export const LensMagicSurface: React.FC = () => {
     void hide("spoke to Lens");
   };
 
+  const askUndo = useRunUndo(fromSurface(asked?.goal ?? "", askRun.state, { startedAt: asked?.startedAt ?? 0, endedAt: asked?.endedAt, paused }));
+  // A routine is the person's own press, so Pause doesn't hold it.
+  const routineUndo = useRunUndo(fromSurface(runningRoutine ?? "", routineRun.state, { startedAt: routineStartedAt }));
+
+  // What Save as routine would offer: the steps that worked and weren't taken back.
+  const toSave = SAVE_RUN_ON && askEnded ? stepsToSave(askRun.state.tools, askUndo.run) : [];
+  const trySaved = (r: SavedRun) => {
+    setSaving(false);
+    setAsked(null);
+    runRoutine(r, true);
+  };
+
+  const resumeAgents = () => {
+    setAgentsPaused(false).catch((e) => setStatus(String(e)));
+  };
+
+  const routineSpace =
+    runningRoutine && routineRun.state.phase !== "idle" ? (
+      <div className="lmg-agent">
+        <AgentSpace
+          compact
+          broadcast
+          skin={agentSkin}
+          pet={workroomPet}
+          run={routineUndo.run}
+          onUndo={routineUndo.undo}
+          onUndoAll={routineUndo.undoAll}
+          undoNote={routineUndo.note}
+          teach={teachSteps}
+          onTeach={setTeachSteps}
+          onApprove={(id) => void routineRun.decide(id, true)}
+          onDeny={(id) => void routineRun.decide(id, false)}
+          onStop={() => void routineRun.cancel()}
+        />
+      </div>
+    ) : null;
+
   return (
     <div className="lmg-window" key={openSeq}>
       <div className="lmg" role="dialog" aria-label="Lens Magic">
@@ -325,6 +376,18 @@ export const LensMagicSurface: React.FC = () => {
           </button>
         </header>
 
+        {paused && (
+          <div className="lmg-paused" role="status">
+            <span className="lmg-row-text">
+              <span className="lmg-row-label">{PAUSED_TITLE}</span>
+              <span className="lmg-row-hint">{PAUSED_NOTE}</span>
+            </span>
+            <Button size="sm" variant="primary" onClick={resumeAgents}>
+              Resume agents
+            </Button>
+          </div>
+        )}
+
         <div className="lmg-ask">
           <Sparkles size={15} strokeWidth={2.4} className="lmg-ask-icon" aria-hidden />
           <input
@@ -354,6 +417,7 @@ export const LensMagicSurface: React.FC = () => {
         </div>
 
         <div className="lmg-body">
+          {routineOnTop && routineSpace}
           {asked && askRun.state.phase !== "idle" && (
             <div className="lmg-agent">
               <AgentSpace
@@ -361,17 +425,33 @@ export const LensMagicSurface: React.FC = () => {
                 broadcast
                 skin={agentSkin}
                 pet={workroomPet}
-                run={fromSurface(asked.goal, askRun.state, { startedAt: asked.startedAt, endedAt: asked.endedAt })}
+                run={askUndo.run}
+                onUndo={askUndo.undo}
+                onUndoAll={saving ? undefined : askUndo.undoAll}
+                undoNote={askUndo.note}
                 teach={teachSteps}
                 onTeach={setTeachSteps}
                 onApprove={(id) => void askRun.decide(id, true)}
                 onDeny={(id) => void askRun.decide(id, false)}
                 onStop={() => void askRun.cancel()}
+                onResume={resumeAgents}
                 onSteer={(more) => askHere(`${asked.goal}\n\nAlso: ${more}`)}
                 privacy={askPrivacy}
-                extra={keepLine ? <KeepInMind key={keepLine} line={keepLine} /> : null}
-                actions={
+                extra={
                   <>
+                    {keepLine ? <KeepInMind key={keepLine} line={keepLine} /> : null}
+                    {saving ? (
+                      <SaveRun key={asked.startedAt} steps={toSave} name={nameFrom(asked.goal)} onTry={trySaved} onClose={() => setSaving(false)} />
+                    ) : null}
+                  </>
+                }
+                actions={saving ? null : (
+                  <>
+                    {toSave.length > 0 ? (
+                      <Button size="sm" onClick={() => setSaving(true)}>
+                        Save as routine
+                      </Button>
+                    ) : null}
                     <Button size="sm" variant="ghost" onClick={() => runInCommand(asked.goal).catch(fail("open Command"))}>
                       Open in Command
                     </Button>
@@ -379,7 +459,7 @@ export const LensMagicSurface: React.FC = () => {
                       Clear
                     </Button>
                   </>
-                }
+                )}
               />
             </div>
           )}
@@ -466,7 +546,7 @@ export const LensMagicSurface: React.FC = () => {
                 )}
               </section>
 
-              {(routines.length > 0 || runningRoutine) && (
+              {(routines.length > 0 || (runningRoutine && !routineOnTop)) && (
                 <section className="lmg-section" aria-label="Your routines">
                   <div className="lmg-h">Your routines</div>
                   <div className="lmg-starters">
@@ -476,22 +556,7 @@ export const LensMagicSurface: React.FC = () => {
                       </button>
                     ))}
                   </div>
-                  {runningRoutine && routineRun.state.phase !== "idle" && (
-                    <div className="lmg-agent">
-                      <AgentSpace
-                        compact
-                        broadcast
-                        skin={agentSkin}
-                        pet={workroomPet}
-                        run={fromSurface(runningRoutine, routineRun.state, { startedAt: routineStartedAt })}
-                        teach={teachSteps}
-                        onTeach={setTeachSteps}
-                        onApprove={(id) => void routineRun.decide(id, true)}
-                        onDeny={(id) => void routineRun.decide(id, false)}
-                        onStop={() => void routineRun.cancel()}
-                      />
-                    </div>
-                  )}
+                  {!routineOnTop && routineSpace}
                 </section>
               )}
 

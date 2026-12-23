@@ -5,6 +5,8 @@ import { listen } from "@tauri-apps/api/event";
 import { useLensState } from "../hooks/useLensState";
 import { ORB_URL } from "./orb";
 import { status, stop } from "./api";
+import { setAgentsPaused } from "./paused";
+import { logFail } from "../failsafe/calls";
 import { EVT_BANNER, type BannerEvent } from "./types";
 import "./presence.css";
 
@@ -13,10 +15,12 @@ export interface PresenceBarProps {
   step?: string;
   hotkey?: string;
   onStop: () => void;
+  /** Pause agents: holds this app and every other until the person resumes. */
+  onPause?: () => void;
 }
 
 /** Pure banner (also used by the parity gallery). */
-export function PresenceBar({ label, step, hotkey, onStop }: PresenceBarProps) {
+export function PresenceBar({ label, step, hotkey, onStop, onPause }: PresenceBarProps) {
   return (
     <div className="pr-bar" role="status" aria-live="polite">
       <img className="pr-bar-orb" src={ORB_URL} alt="" draggable={false} />
@@ -24,6 +28,11 @@ export function PresenceBar({ label, step, hotkey, onStop }: PresenceBarProps) {
         <b>{label}</b> is controlling Lens{step ? <span className="pr-bar-step"> · {step}</span> : null}
       </span>
       {hotkey ? <span className="pr-key" aria-label={`Pause key ${hotkey}`}>{hotkey}</span> : null}
+      {onPause ? (
+        <button type="button" className="pr-pause" aria-label="Pause agents" onClick={onPause}>
+          Pause
+        </button>
+      ) : null}
       <button type="button" className="pr-stop" onClick={onStop}>
         Stop
       </button>
@@ -58,5 +67,5 @@ export function PresenceBarSurface() {
   }, []);
   if (!ev?.actor) return null;
   const label = ev.actor.label;
-  return <PresenceBar label={label} step={stepFromCaption(ev.caption, label)} hotkey={hotkey} onStop={() => void stop()} />;
+  return <PresenceBar label={label} step={stepFromCaption(ev.caption, label)} hotkey={hotkey} onStop={() => void stop()} onPause={() => void setAgentsPaused(true).catch(logFail("Lens at work", "pause agents"))} />;
 }

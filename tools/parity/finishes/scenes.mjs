@@ -9,6 +9,8 @@ const ts = readFileSync(join(here, "../../../src/dock/finishes.ts"), "utf8");
 const block = ts.slice(ts.indexOf("export const DOCK_FINISHES"), ts.indexOf("] as const;"));
 /** Every Dock finish id, in picker order (read from src/dock/finishes.ts). */
 export const DOCK_FINISH_IDS = [...block.matchAll(/\{ id: "([a-z-]+)"/g)].map((m) => m[1]);
+/** Each finish's ink: "dark" or "light" for a material that keeps its colour, "theme" for the rest. */
+export const FINISH_INK = Object.fromEntries([...block.matchAll(/\{ id: "([a-z-]+)".*? ink: "(\w+)"/g)].map((m) => [m[1], m[2]]));
 
 export const SCENES = [
   { id: "dock-menu", surface: "dock", size: [1366, 640], root: ".dock-ctx-menu", act: (p) => p.locator(".dock-item >> nth=3").click({ button: "right", force: true }) },
@@ -19,7 +21,7 @@ export const SCENES = [
   { id: "launcher", surface: "launcher", size: [780, 640], root: ".ln-shell" },
   { id: "palette", surface: "palette", size: [660, 460], root: ".pal-shell", act: (p) => p.evaluate(() => window.__lensEmit("lens://palette-query", "spo")) },
   { id: "widgets", surface: "widgets", size: [360, 680], root: ".lens-flyout-host" },
-  { id: "notifications", surface: "notifications", size: [364, 420], root: ".nt-toast", act: (p) => p.evaluate(() => window.__lensEmit("lens://notification", { id: "n1", title: "Build finished", body: "Lens 0.6 built in 4 min 12 s. Restart to update.", appName: "Lens", actions: [{ id: "restart", label: "Restart" }] })) },
+  { id: "notifications", surface: "notifications", size: [398, 480], root: ".nt-toast", act: (p) => p.evaluate(() => window.__lensEmit("lens://notification", { id: "n1", category: "timer", title: "Build finished", body: "Lens 0.6 built in 4 min 12 s. Restart to update.", appName: "Lens", actions: [{ id: "restart", label: "Restart" }] })) },
   { id: "desktop-tab", surface: "desktopfolder", size: [420, 640], params: "dfitems=1", root: ".df-tab" },
   { id: "desktop", surface: "desktopfolder", size: [420, 640], params: "dfitems=1", root: ".dfo-panel", act: (p) => p.locator(".df-tab").click(), wait: 900 },
   { id: "overview", surface: "overview", size: [1120, 700], root: ".ov-shell" },

@@ -13,6 +13,13 @@
 //! A page that loaded can still die later (its WebView2 renderer crashes or is killed). Each of
 //! these pages sends a heartbeat, and a page that misses it and does not answer a direct probe
 //! is reloaded the same way, visible or hidden (see "Liveness" below).
+//!
+//! Crash recovery (docs/plans/stability-pass.md, "Wave 2c"): a page that misses its probe while
+//! Lens's pages share one renderer means that renderer is stuck, and a reload would only go back
+//! into it; the renderer is ended first (app/renderer.rs). And when the guard has given up and the
+//! page still doesn't come back after [`RESTART_AFTER_TRIES`] quiet tries, Lens starts a fresh
+//! Lens (app/fresh_start.rs) instead of waiting for the person to restart it, at most once in
+//! [`PAGES_RESTART_GAP`] and never while Windows is out of memory or an update is being built.
 
 use crate::app::fastwin::FastWin as _;
 use std::collections::HashSet;
@@ -299,6 +306,28 @@ fn app_handle() -> &'static OnceLock<AppHandle> {
     &APP
 }
 
+/// The app, once the guard has started (the renderer watchdog uses it from its own threads).
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn app() -> Option<AppHandle> {
+    app_handle().get().cloned()
+}
+
+/// Whether the shared renderer behind `label` answers: a page that lives in the same engine
+/// (app/page_share.rs) is asked directly (the same probe as below), once the main thread is free,
+/// since every probe goes through it. For the Dock's engine that is any always-on page that
+/// loaded; for the other one it is the page itself. `None` when there is no such page to ask.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn shared_renderer_answers(app: &AppHandle, label: &str) -> Option<bool> {
+    let waited = Instant::now();
+    while main_thread_busy(app, Duration::from_secs(3)) && waited.elapsed() < Duration::from_secs(30) {
+        thread::sleep(Duration::from_secs(1));
+    }
+    let desktop = crate::app::page_share::engine_of(label) == crate::app::page_share::Engine::Desktop;
+    let label = if desktop { GUARDED.iter().copied().find(|l| is_ready(l) && app.get_webview_window(l).is_some())? } else { label };
+    app.get_webview_window(label)?;
+    Some(answers_probe(app, label, Duration::from_secs(3)))
+}
+
 /// Labels whose watch thread is running (it removes itself on any exit, see [`Running`]).
 fn running() -> &'static Mutex<HashSet<String>> {
     static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -557,6 +586,7 @@ const COME_BACK_FOR: Duration = Duration::from_secs(30 * 60);
 /// Windows taskbar again, instead of waiting for the person to restart Lens.
 fn come_back(app: &AppHandle, label: &'static str, original: Option<&tauri::Url>) {
     let started = Instant::now();
+    let mut tries = 0u32;
     while started.elapsed() < COME_BACK_FOR {
         tick(label, "coming back");
         thread::sleep(COME_BACK_EVERY);
@@ -577,6 +607,10 @@ fn come_back(app: &AppHandle, label: &'static str, original: Option<&tauri::Url>
                 }
             }
             if !wait_ready(label, READY_TIMEOUT) {
+                tries += 1;
+                if tries >= RESTART_AFTER_TRIES && restart_for_pages(app, label) {
+                    return;
+                }
                 continue;
             }
         }
@@ -596,6 +630,78 @@ fn come_back(app: &AppHandle, label: &'static str, original: Option<&tauri::Url>
         return;
     }
     eprintln!("[Lens UI] The {label} page did not come back; restart Lens to try again.");
+}
+
+/// Quiet tries [`come_back`] makes before Lens starts a fresh Lens (about two minutes).
+pub(crate) const RESTART_AFTER_TRIES: u32 = 2;
+/// Lens restarts itself for pages that don't come back at most once in this long, across runs: a
+/// PC that can't keep Lens's pages up gets the Windows taskbar, not a Lens restarting over and over.
+pub(crate) const PAGES_RESTART_GAP: Duration = Duration::from_secs(30 * 60);
+/// Under this much memory left (MB of commit), a fresh Lens would not come up: wait instead. On
+/// 2026-12-22 a Lens started into a PC with no memory left aborted eight seconds in.
+pub(crate) const RESTART_MIN_FREE_MB: u64 = 1024;
+
+/// Why a fresh Lens can't be started for pages that don't come back. Pure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PagesRestart {
+    Go,
+    /// Lens restarted itself for this less than [`PAGES_RESTART_GAP`] ago.
+    TooSoon,
+    /// An update is being built: a restart would end it, and the build is what holds the PC.
+    Building,
+    /// Windows is out of memory; the fresh Lens would not come up.
+    LowMemory,
+    /// Nothing would start Lens again (no guardian, not Lens Live).
+    NoWayBack,
+}
+
+/// Pure: `last`: when (Unix seconds) Lens last restarted itself for pages; `free_mb`: commit left.
+pub(crate) fn pages_restart(last: Option<u64>, now: u64, building: bool, free_mb: Option<u64>, way_back: bool) -> PagesRestart {
+    if !way_back {
+        PagesRestart::NoWayBack
+    } else if building {
+        PagesRestart::Building
+    } else if last.is_some_and(|t| now.saturating_sub(t) < PAGES_RESTART_GAP.as_secs()) {
+        PagesRestart::TooSoon
+    } else if free_mb.is_some_and(|mb| mb < RESTART_MIN_FREE_MB) {
+        PagesRestart::LowMemory
+    } else {
+        PagesRestart::Go
+    }
+}
+
+/// Where the last self-restart for pages is kept (Unix seconds), beside the guardian's notes.
+fn pages_restart_note() -> std::path::PathBuf {
+    crate::guardian::guardian_dir().join("pages-restart")
+}
+
+/// The page stayed gone after the guard gave up: start a fresh Lens, if that may be done now.
+/// True when the restart is under way.
+#[cfg_attr(test, allow(dead_code))]
+fn restart_for_pages(app: &AppHandle, label: &'static str) -> bool {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let last = std::fs::read_to_string(pages_restart_note()).ok().and_then(|t| t.trim().parse::<u64>().ok());
+    let dev = std::env::current_exe().is_ok_and(|exe| crate::guardian::relaunch::is_dev_build(&exe));
+    let way_back = dev || crate::guardian::watching();
+    match pages_restart(last, now, crate::source_update::compiling(), crate::backdrop_guard::commit_free_mb(), way_back) {
+        PagesRestart::Go => {
+            let _ = std::fs::create_dir_all(crate::guardian::guardian_dir());
+            if crate::win_backup::write_atomic(&pages_restart_note(), now.to_string().as_bytes()).is_err() {
+                // A limit that can't be kept must not turn into no limit.
+                eprintln!("[Lens UI] The {label} page didn't come back, and Lens can't note a restart; it keeps trying instead.");
+                return false;
+            }
+            crate::app::fresh_start::restart(app, &format!("The {label} page didn't come back"));
+            true
+        }
+        why => {
+            static TOLD: AtomicBool = AtomicBool::new(false);
+            if !TOLD.swap(true, Ordering::SeqCst) {
+                eprintln!("[Lens UI] The {label} page didn't come back; not restarting Lens for it now ({why:?}). It keeps trying.");
+            }
+            false
+        }
+    }
 }
 
 /// The page is not there (it never loaded, or it stopped answering): keep the window hidden and
@@ -699,10 +805,58 @@ fn heartbeats() -> &'static Mutex<std::collections::HashMap<String, Instant>> {
 
 /// The page behind `label` is running (called on ready and by its heartbeat).
 pub(crate) fn beat(label: &str) {
-    if !GUARDED.contains(&label) {
+    if !counts(label) {
         return;
     }
     heartbeats().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), Instant::now());
+    // Noted by Lens, not sent by the page: the page's own rhythm starts again from its next beat.
+    gaps().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+}
+
+/// A heartbeat the page sent itself (`surface_alive_cmd`, also its answer to a probe). Keeps how
+/// long it was since the one before, so a page that beats every 5 s and then goes quiet is asked at
+/// once ([`early_probe`]); and any page answering shows its engine's renderer is running.
+pub(crate) fn heard(label: &str) {
+    if counts(label) {
+        let gap = beat_age(label);
+        heartbeats().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), Instant::now());
+        let mut gaps = gaps().lock().unwrap_or_else(|e| e.into_inner());
+        match gap {
+            Some(g) => gaps.insert(label.to_string(), g),
+            None => gaps.remove(label),
+        };
+    }
+    crate::app::renderer::engine_answers(label);
+}
+
+/// Whether the heartbeat of `label` is kept: the guarded pages, and pages that were asked.
+fn counts(label: &str) -> bool {
+    GUARDED.contains(&label) || asked().lock().unwrap_or_else(|e| e.into_inner()).contains(label)
+}
+
+/// How long it was between the page's last two heartbeats of its own.
+fn gaps() -> &'static Mutex<std::collections::HashMap<String, Duration>> {
+    static MAP: OnceLock<Mutex<std::collections::HashMap<String, Duration>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+fn last_gap(label: &str) -> Option<Duration> {
+    gaps().lock().unwrap_or_else(|e| e.into_inner()).get(label).copied()
+}
+
+/// A page that beats on time (every 5 s, with some slack) ...
+const REGULAR_GAP: Duration = Duration::from_millis(6500);
+/// ... and then goes this long without a beat is asked at once, not at the next check.
+const QUIET_AFTER: Duration = Duration::from_secs(8);
+/// How long that first ask waits before the page's engine steps out of the way.
+const FIRST_PROBE_WAIT: Duration = Duration::from_secs(3);
+
+/// Pure: ask the page now, before its check is due. Only a page whose own heartbeats came on time
+/// (a visible page: a hidden one's timers are slowed, and the check covers it), quiet for
+/// [`QUIET_AFTER`]. CAMPTOP 2026-12-22: waiting for the 20 s check kept a frozen engine's windows
+/// on screen for 38 s.
+pub(crate) fn early_probe(age: Option<Duration>, last_gap: Option<Duration>) -> bool {
+    matches!((age, last_gap), (Some(a), Some(g)) if g <= REGULAR_GAP && a >= QUIET_AFTER)
 }
 
 fn beat_age(label: &str) -> Option<Duration> {
@@ -728,6 +882,12 @@ pub(crate) fn needs_probe(age: Option<Duration>, check: Duration, late: bool) ->
     !late && matches!(age, Some(a) if a > check.max(Duration::from_secs(6)))
 }
 
+/// Pages outside [`GUARDED`] that were asked for an answer: theirs count too.
+fn asked() -> &'static Mutex<HashSet<String>> {
+    static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
 /// True if `label` sent a heartbeat after `since`.
 fn beat_since(label: &str, since: Instant) -> bool {
     heartbeats().lock().unwrap_or_else(|e| e.into_inner()).get(label).is_some_and(|t| *t >= since)
@@ -736,7 +896,17 @@ fn beat_since(label: &str, since: Instant) -> bool {
 /// Asks the page behind `label` to send a heartbeat right now, twice if needed. False when the
 /// page answered neither probe: its renderer is gone or its main thread is stuck.
 fn answers_probe(app: &AppHandle, label: &str, wait: Duration) -> bool {
-    for _ in 0..2 {
+    answers_probe_then(app, label, wait, wait, || {})
+}
+
+/// [`answers_probe`], with the first ask waiting `first_wait` and `first_missed` run once if it
+/// goes unanswered, before the second ask.
+fn answers_probe_then(app: &AppHandle, label: &str, first_wait: Duration, wait: Duration, first_missed: impl FnOnce()) -> bool {
+    if !GUARDED.contains(&label) {
+        asked().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+    }
+    let mut first_missed = Some(first_missed);
+    for limit in [first_wait, wait] {
         let sent = Instant::now();
         let Some(win) = app.get_webview_window(label) else {
             return true;
@@ -744,11 +914,14 @@ fn answers_probe(app: &AppHandle, label: &str, wait: Duration) -> bool {
         let _ = win.eval(format!(
             "window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke('surface_alive_cmd', {{ label: '{label}' }}).catch(function () {{}})"
         ));
-        while sent.elapsed() < wait {
+        while sent.elapsed() < limit {
             if beat_since(label, sent) {
                 return true;
             }
             thread::sleep(Duration::from_millis(100));
+        }
+        if let Some(missed) = first_missed.take() {
+            missed();
         }
     }
     false
@@ -764,10 +937,16 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
         // Look every quarter second for a renderer that WebView2 reported as gone (app::renderer);
         // that is reloaded at once, whether the window is visible or not.
         let mut gone = None;
+        let mut early = false;
         while before.elapsed() < check {
             tick(label, "waiting");
             if crate::app::renderer::take_dead(label) {
                 gone = Some("stopped answering (its renderer exited)");
+                break;
+            }
+            // A page that was beating on time went quiet: ask it now (a frozen engine).
+            if early_probe(beat_age(label), last_gap(label)) {
+                early = true;
                 break;
             }
             thread::sleep(Duration::from_millis(250));
@@ -783,7 +962,19 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
             return;
         }
         tick(label, "probing");
-        if gone.is_none() && needs_probe(beat_age(label), check, false) && !answers_probe(app, label, probe_wait) {
+        let quiet = gone.is_none() && (early || needs_probe(beat_age(label), check, false));
+        let first_wait = if early { FIRST_PROBE_WAIT.min(probe_wait) } else { probe_wait };
+        if quiet
+            && !answers_probe_then(app, label, first_wait, probe_wait, || {
+                // The first ask went unanswered. Unless it is Lens's own main thread that is stuck
+                // (every page misses the ask then, and the hang cloak has the windows), every
+                // window of the Dock's engine steps aside while the second ask decides: a frozen
+                // engine stops covering the screen in seconds.
+                if !main_thread_busy(app, probe_wait * 2 + check) {
+                    crate::app::renderer::suspect(crate::app::page_share::Engine::Desktop, label);
+                }
+            })
+        {
             // A page's heartbeat and the probe both go through the main thread. When that thread
             // is (or just was) stuck, every page misses them at once: that is not a dead page,
             // and reloading the Dock, Top Bar and desktop tab then only loses their state.
@@ -795,6 +986,14 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
                 }
                 Liveness::Dead => gone = Some("stopped answering (no heartbeat, no answer to a direct probe)"),
                 Liveness::Alive => {}
+            }
+            // Lens's pages share one renderer, so it is that renderer that is stuck, and a reload
+            // would only go back into it (2026-12-18: seven hours of reloads). End it: WebView2
+            // then reports the page's renderer as exited, and the next look reloads it into a
+            // fresh one.
+            if gone.is_some() && crate::app::renderer::end_shared_renderer(app, crate::app::page_share::Engine::Desktop, &format!("stopped answering (the {label} page)")) {
+                beat(label);
+                continue;
             }
         }
         let Some(what) = gone else { continue };
@@ -868,7 +1067,9 @@ fn give_up() {
     crate::tester::log("error", "loadguard", "gave up; native taskbar restored");
     let message = "Lens could not load its dock or top bar, so it hid them and brought back the \
 Windows taskbar.\n\nLens keeps trying in the background and puts them back by itself once they load. \
-If they don't come back, restart Lens. If this keeps happening, run Fix-My-Desktop.bat in the Lens folder.";
+If they still don't load in a couple of minutes, Lens may restart itself. To restart Lens now, \
+right-click its icon by the clock and choose Restart Lens. If this keeps happening, run \
+Fix-My-Desktop.bat in the Lens folder.";
     thread::spawn(move || notify(message));
 }
 
@@ -1014,6 +1215,64 @@ mod tests {
         // Campton's log: Dock, Top Bar and desktop tab all "stopped answering" during one stall.
         assert_eq!(liveness(false, true), Liveness::MainThreadBusy);
         assert_eq!(liveness(false, false), Liveness::Dead);
+    }
+
+    #[test]
+    fn a_page_that_stays_gone_restarts_lens_once_in_a_while_and_never_into_no_memory() {
+        let gap = PAGES_RESTART_GAP.as_secs();
+        let now = 10 * gap;
+        assert_eq!(pages_restart(None, now, false, Some(4000), true), PagesRestart::Go);
+        assert_eq!(pages_restart(None, now, false, None, true), PagesRestart::Go, "unknown memory doesn't hold it");
+        assert_eq!(pages_restart(Some(now - gap + 60), now, false, Some(4000), true), PagesRestart::TooSoon);
+        assert_eq!(pages_restart(Some(now - gap - 1), now, false, Some(4000), true), PagesRestart::Go);
+        assert_eq!(pages_restart(None, now, true, Some(4000), true), PagesRestart::Building);
+        assert_eq!(pages_restart(None, now, false, Some(RESTART_MIN_FREE_MB - 1), true), PagesRestart::LowMemory);
+        assert_eq!(pages_restart(None, now, false, Some(4000), false), PagesRestart::NoWayBack);
+        // Wired into come_back, after the quiet tries.
+        let src = include_str!("loadguard.rs").replace("\r\n", "\n");
+        let body = &src[src.find("fn come_back(").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        assert!(body.contains("tries >= RESTART_AFTER_TRIES && restart_for_pages(app, label)"));
+    }
+
+    #[test]
+    fn a_stuck_shared_renderer_is_ended_before_the_page_is_reloaded() {
+        let src = include_str!("loadguard.rs").replace("\r\n", "\n");
+        let body = &src[src.find("fn keep_alive(").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        let ends = body.find("renderer::end_shared_renderer(app").expect("the probe path ends the shared renderer");
+        assert!(ends < body.find("recover_now(app, label, original, what)").unwrap(), "before any reload into it");
+    }
+
+    #[test]
+    fn a_page_that_went_quiet_is_asked_at_once() {
+        // CAMPTOP 2026-12-22: a frozen engine's windows stayed on screen for 38 s, waiting for the
+        // 20 s check and two 5 s probes.
+        let s = Duration::from_secs;
+        assert!(early_probe(Some(s(8)), Some(s(5))));
+        assert!(!early_probe(Some(s(7)), Some(s(5))), "one late beat is not a freeze");
+        assert!(!early_probe(Some(s(30)), Some(s(60))), "a hidden page's slowed timers: the regular check covers it");
+        assert!(!early_probe(Some(s(30)), None), "no rhythm yet, or Lens noted the beat itself");
+        assert!(!early_probe(None, Some(s(5))));
+        assert!(QUIET_AFTER + FIRST_PROBE_WAIT <= s(12), "a frozen engine is off screen in about ten seconds");
+        // A beat Lens notes itself (after a reload, after sleep) starts the rhythm again.
+        asked().lock().unwrap().insert("quiet-gap-test".into());
+        gaps().lock().unwrap().insert("quiet-gap-test".into(), s(5));
+        beat("quiet-gap-test");
+        assert_eq!(last_gap("quiet-gap-test"), None);
+        // The page's own heartbeat is the one that counts, and it vouches for its engine.
+        let cmds = include_str!("../commands/surfaces.rs").replace("\r\n", "\n");
+        let alive = &cmds[cmds.find("pub(crate) fn surface_alive_cmd(").unwrap()..];
+        assert!(alive[..alive.find("\n}\n").unwrap()].contains("loadguard::heard(&label)"));
+        let src = include_str!("loadguard.rs").replace("\r\n", "\n");
+        let heard = &src[src.find("pub(crate) fn heard(").unwrap()..];
+        assert!(heard[..heard.find("\n}\n").unwrap()].contains("renderer::engine_answers(label)"));
+        // The first missed ask steps the engine aside; only the second can end its renderer.
+        let body = &src[src.find("fn keep_alive(").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        let aside = body.find("renderer::suspect(").expect("the engine steps aside on the first missed ask");
+        assert!(aside < body.find("renderer::end_shared_renderer(app").unwrap());
+        assert!(body.contains("if !main_thread_busy(app"), "not when Lens's own main thread is what's stuck");
     }
 
     #[test]

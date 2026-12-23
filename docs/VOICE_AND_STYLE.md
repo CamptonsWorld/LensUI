@@ -146,7 +146,7 @@ Campton's rule: no line that sounds like it was written by an AI for any product
 
 ### 4.3 Avoid (the agent flags these; not linted because they have honest uses)
 
-simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs), agentic, context window, LLM, prompt (say "ask"), seamless in prose, "we're excited", "welcome to the future", "with your OK" in headlines, any second exclamation of the brand line.
+simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistant, agent (in UI copy; fine in developer docs, and in **Pause agents** / **Resume agents**, which hold connected apps as well as Lens), agentic, context window, LLM, prompt (say "ask"), seamless in prose, "we're excited", "welcome to the future", "with your OK" in headlines, any second exclamation of the brand line.
 
 ### 4.4 Our words
 
@@ -174,7 +174,7 @@ simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistan
 | **Settings row** | Label is a noun phrase; the line under it says what changes, in one line. | "Hide when a window touches it" / "The Dock slides away and comes back when you point at its edge." |
 | **Empty state** | What will be here, and the one action to fill it. | "No widgets yet. Add one from the gallery." |
 | **Error** | What happened, then what to do. No blame, no apology spiral. | "Couldn't reach Ollama. Start it, or pick another AI." |
-| **Approval card** | Exactly what will happen, with the real details (the site, the price, the file). The card's job is safety; it may say so plainly. | "Book the table ($25 no-show fee)" with Deny and hold to Book |
+| **Approval card** | Exactly what will happen, with the real details (the site, the price, the file). The card's job is safety; it may say so plainly. | "Book the table ($25 no-show fee)" with Deny and Book |
 | **Onboarding step** | Full screen, one idea, one main action, Skip always visible, a preview of the result before it applies (P7). The Done step lists what changed in plain words. | Setup's "Make your desktop" |
 | **Hint / first-time tip** | One line, once, dismissable, never blocks. | "Hold right-click on a page to grab part of it." |
 | **Release notes / What's new** | What you can do now, in the person's terms; one line each; no PR numbers in the app. | "Search puts your apps first." |
@@ -211,7 +211,7 @@ The look and motion have exact rules in DESIGN.md. These are the things Campton 
 
 **Nothing easy to hit by accident**
 - **No hover × bubbles on icons.** Close lives in one place: the small × at the top right of a pop-out, plus `Esc` and click outside (DESIGN.md §3.1). Campton removed the Dock's hover × because it was too easy to click.
-- **Destructive or outward actions need a deliberate move** (hold to confirm on the approval card), and everything can be undone (P7).
+- **Destructive or outward actions need a deliberate move** (their own button on the approval card, which ignores a press in its first moment), and everything can be undone (P7).
 
 **Simple first runs**
 - **Full-screen, simple onboarding.** One idea per screen, big and calm, the Lens orb at the start, Skip always there, nothing applied until you see it. Lens Browser's first run and "Make your desktop" are the reference.

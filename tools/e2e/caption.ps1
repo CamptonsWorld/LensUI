@@ -10,7 +10,8 @@
 #       every visible Lens window-button overlay, the window under it (by geometry: same top and
 #       right edge), and a pixel check: each overlay row's background (its most common colour)
 #       against the real title bar just left of the overlay on that row. `worst` is the largest
-#       channel difference over all rows, `badRows` how many rows differ by more than 2.
+#       channel difference over all rows, `badRows` how many rows differ by more than 2. `panel`:
+#       the app has a panel over its title bar there, so the rows are compared with each other.
 #   shot PATH X Y W H         -> PNG of a screen rectangle (for the failure report)
 #   state HWND                -> {"exists","visible","iconic","zoomed","dpi"}
 #   restore HWND              -> un-minimises / un-maximises the window
@@ -33,6 +34,18 @@
 #                                  found by WM_NCHITTEST); {"skipped":true} if none
 #   statewatch HWND max|restore|left|right -> maximise / restore (ShowWindow) or snap (Win+arrow)
 #   zwatch HWND OTHER           -> brings OTHER to the front, then HWND again
+#
+# While an app repaints its title bar, or just after a focus change, the engine keeps an unseen
+# overlay that only catches clicks (it has the `LensCaptionGuard` property). Nobody can see it, so
+# `scan` leaves it out and the watches don't count it as buttons being back; out of place, it is as
+# stale as a visible one.
+#
+#   gapclick HWND OTHER FROMRIGHT -> with OTHER in front and the pointer FROMRIGHT px in from the
+#       right edge of HWND's buttons, brings HWND to the front and clicks in the moment the buttons
+#       are not on show: {"gap": it caught such a moment,"after": ms after the focus change,
+#       "under": the class of the window that got the click}
+#   rows X Y W H              -> {"rows":[..]} the screen there, each row as runs of colours, rows
+#                                that repeat the one above counted (for the failure report)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
@@ -127,7 +140,7 @@ public static class Cap {
     EnumWindows((h, l) => {
       if (!IsWindowVisible(h)) return true;
       var c = Class(h);
-      if (c == "LensNativeCaptionOverlay") overlays.Add(h);
+      if (c == "LensNativeCaptionOverlay") { if (!Guard(h)) overlays.Add(h); }
       else if (Top(h)) targets.Add(h);
       return true;
     }, IntPtr.Zero);
@@ -143,7 +156,7 @@ public static class Cap {
       // The title bar just left of the overlay (40 px, starting 6 px out) on every row.
       int sx = r.L - 46, sw = 40;
       int worst = 0, bad = 0, rows = 0, wy = -1, wo = 0, ws = 0;
-      string runs = "";
+      string runs = ""; bool panel = false;
       using (var bmp = new Bitmap(w + 46, h, PixelFormat.Format32bppArgb)) {
         // While Lens reads the title bar through an overlay it hides that overlay from screen
         // captures for a few ms (people still see it): a capture then shows the native buttons
@@ -156,6 +169,20 @@ public static class Cap {
           if (a0 == 0 && a1 == 0) break;
           System.Threading.Thread.Sleep(15);
         }
+        // An app can open a panel over its own title bar, under its window controls (VS Code): the
+        // strip then shows the panel's shadow, edge and inside, not the title bar. The sign is an
+        // edge between two plain rows, away from the top and bottom two. The buttons must then be
+        // one even colour (none of the panel drawn across them), so their middle row is the
+        // reference, and `panel` says so.
+        var sm = new int[h]; var sp = new bool[h]; var om = new int[h];
+        for (int y = 0; y < h; y++) {
+          var s0 = new int[sw]; for (int x = 0; x < sw; x++) s0[x] = bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF;
+          var o0 = new int[w]; for (int x = 0; x < w; x++) o0[x] = bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF;
+          sm[y] = Mode(s0); om[y] = Mode(o0);
+          int n0 = 0; foreach (var c in s0) if (D(c, sm[y]) <= 4) n0++;
+          sp[y] = n0 * 100 >= sw * 85;
+        }
+        for (int y = 3; y < h - 2; y++) if (sp[y - 1] && sp[y] && D(sm[y - 1], sm[y]) > 6) panel = true;
         for (int y = 0; y < h; y++) {
           var strip = new List<int>();
           for (int x = 0; x < sw; x++) strip.Add(bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF);
@@ -165,7 +192,8 @@ public static class Cap {
           // A strip that isn't one colour (a gradient, a tab edge, an icon) is no reference: the
           // overlay can't match it and the row says nothing either way.
           int near = 0; foreach (var c in strip) if (D(c, me) <= 4) near++;
-          if (near * 10 < sw * 6) continue;
+          if (panel) me = om[h / 2];
+          else if (near * 10 < sw * 6) continue;
           int d = D(mo, me);
           if (d > worst) { worst = d; wy = y; wo = mo; ws = me; runs = Runs(strip); }
           if (d > 2) bad++; rows++;
@@ -173,7 +201,7 @@ public static class Cap {
       }
       if (!first) sb.Append(","); first = false;
       string tc = t == IntPtr.Zero ? "" : Class(t).Replace("\\", "\\\\").Replace("\"", "'");
-      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\",\"stripRuns\":\"" + runs + "\"}");
+      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"panel\":" + (panel ? "true" : "false") + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\",\"stripRuns\":\"" + runs + "\"}");
     }
     sb.Append("]}");
     return sb.ToString();
@@ -182,6 +210,48 @@ public static class Cap {
   [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
   [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint p);
   [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
+
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+  static bool Guard(IntPtr h) { return GetPropW(h, "LensCaptionGuard") != IntPtr.Zero; }
+  static bool OnShow(IntPtr h) { return h != IntPtr.Zero && IsWindowVisible(h) && !Guard(h); }
+  public static string GapClick(IntPtr t, IntPtr other, int fromRight) {
+    timeBeginPeriod(1);
+    Front(other); System.Threading.Thread.Sleep(1500);
+    var ov = OverlayOf(t);
+    if (!OnShow(ov)) return "{\"gap\":false,\"after\":-1,\"under\":\"\"}";
+    RECT r; GetWindowRect(ov, out r);
+    var p = new POINT(); p.X = r.R - fromRight; p.Y = (r.T + r.B) / 2;
+    SetCursorPos(p.X, p.Y); System.Threading.Thread.Sleep(150);
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    Front(t);
+    bool gap = false;
+    while (sw.ElapsedMilliseconds < 600) { if (!OnShow(ov)) { gap = true; break; } System.Threading.Thread.Sleep(1); }
+    if (!gap) return "{\"gap\":false,\"after\":-1,\"under\":\"\"}";
+    // The focus change raises the window over its own overlay, and Windows tells the engine a few ms
+    // later. The gap lasts 150 ms or more: click inside it, not on that first edge.
+    System.Threading.Thread.Sleep(30);
+    if (OnShow(ov)) return "{\"gap\":false,\"after\":-1,\"under\":\"\"}";
+    long after = sw.ElapsedMilliseconds;
+    string under = Class(GetAncestor(WindowFromPoint(p), 2));
+    mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(20); mouse_event(4, 0, 0, 0, IntPtr.Zero);
+    return "{\"gap\":true,\"after\":" + after + ",\"under\":\"" + under.Replace("\\", "\\\\").Replace("\"", "'") + "\"}";
+  }
+  public static string Rows(int x, int y, int w, int h) {
+    var sb = new StringBuilder("{\"rows\":[");
+    using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
+      using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(x, y, 0, 0, bmp.Size);
+      string last = null; int from = 0;
+      for (int j = 0; j <= h; j++) {
+        string s = null;
+        if (j < h) { var px = new List<int>(); for (int i = 0; i < w; i++) px.Add(bmp.GetPixel(i, j).ToArgb() & 0xFFFFFF); s = Runs(px); }
+        if (last != null && s != last) { sb.Append((from > 0 ? "," : "") + "\"" + from + (j - 1 > from ? "-" + (j - 1) : "") + ": " + last + "\""); from = j; }
+        last = s;
+      }
+    }
+    return sb.Append("]}").ToString();
+  }
 
   public static IntPtr OverlayOf(IntPtr target) {
     IntPtr found = IntPtr.Zero;
@@ -210,12 +280,14 @@ public static class Cap {
       double now = Sw.Elapsed.TotalMilliseconds;
       if (Ov == IntPtr.Zero || !IsWindow(Ov)) Ov = OverlayOf(T);
       bool gone = !IsWindow(T) || !IsWindowVisible(T) || IsIconic(T);
-      bool vis = Ov != IntPtr.Zero && IsWindowVisible(Ov);
+      // Unseen but still catching clicks (`LensCaptionGuard`): not "back", yet it must be in place.
+      bool on = Ov != IntPtr.Zero && IsWindowVisible(Ov);
+      bool vis = on && !Guard(Ov);
       RECT f = Frame(T), o = new RECT();
-      if (vis) GetWindowRect(Ov, out o);
-      bool aligned = vis && Math.Abs(o.R - f.R) <= 1 && Math.Abs(o.T - f.T) <= 1;
-      bool zok = vis && GetWindow(T, 3) == Ov;
-      bool stale = vis && (gone || !aligned || !zok);
+      if (on) GetWindowRect(Ov, out o);
+      bool aligned = on && Math.Abs(o.R - f.R) <= 1 && Math.Abs(o.T - f.T) <= 1;
+      bool zok = on && GetWindow(T, 3) == Ov;
+      bool stale = on && (gone || !aligned || !zok);
       Samples++;
       if (vis) Shown++;
       if (stale) {
@@ -325,6 +397,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       "dragwatch" { [Cap]::DragWatch([IntPtr][int64]$a[1], [int]$a[2], [int]$a[3], [int]$a[4]) }
       "statewatch" { [Cap]::StateWatch([IntPtr][int64]$a[1], $a[2]) }
       "zwatch" { [Cap]::ZWatch([IntPtr][int64]$a[1], [IntPtr][int64]$a[2]) }
+      "gapclick" { [Cap]::GapClick([IntPtr][int64]$a[1], [IntPtr][int64]$a[2], [int]$a[3]) }
+      "rows" { [Cap]::Rows([int]$a[1], [int]$a[2], [int]$a[3], [int]$a[4]) }
       "shot" { [Cap]::Shot($a[1], [int]$a[2], [int]$a[3], [int]$a[4], [int]$a[5]); "{""ok"":true}" }
       default { "{""error"":""unknown command""}" }
     }

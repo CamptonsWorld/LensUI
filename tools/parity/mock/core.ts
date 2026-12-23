@@ -15,6 +15,28 @@ import { version as LENS_VERSION } from "../../../package.json";
 const params = new URLSearchParams(location.search);
 const preset = params.get("preset") || "obsidian";
 const W = (globalThis as any);
+
+/** The steps ?ai=ran plays: three a routine can keep, and one that worked on a single window. */
+const SAVED_RUN_STEPS = [
+  { tool: "launch_app", args: { name: "Notepad" }, summary: "Open Notepad" },
+  { tool: "snap_window", args: { slot: "left" }, summary: "Snap the window: left" },
+  { tool: "lens_window_action", args: { hwnd: 4128, action: "minimize" }, summary: "Minimize window 4128" },
+  { tool: "set_dnd", args: { enabled: true, minutes: 60 }, summary: "Turn on Do Not Disturb for 60 min" },
+  { tool: "create_note", args: { title: "Draft", text: "Outline first, then one section at a time." }, summary: 'Save a note: "Outline first, then one section at a time."' },
+];
+/** Plays a finished run: every step worked and most can be undone. */
+function playRun(id: string, text: string, steps: typeof SAVED_RUN_STEPS): string {
+  setTimeout(() => {
+    steps.forEach((s, i) => {
+      const call_id = `${id}-${i}`;
+      emitLocal("lens://ai/tool-proposal", { id, call_id, ...s, risk: "low" });
+      emitLocal("lens://ai/tool-result", { id, call_id, ok: true, message: "Done.", ...(i ? { undo_id: `u-${i}` } : {}) });
+    });
+    emitLocal("lens://ai/delta", { id, text });
+    emitLocal("lens://ai/done", { id, provider: "local", model: "llama3.2:3b" });
+  }, 60);
+  return id;
+}
 const base = {
   theme: { preset: "obsidian", accentMode: "custom", customAccent: "#FAFAFA", glassOpacity: 0.96, blurPx: 20, borderRadius: 8, accentTintStrength: 0, customCss: "", fontFamily: "rounded-arial", uiScale: 100, surfaceHex: "" },
   dock: { groundedMarginBottom: 0, iconSize: 40, hoverScale: 1.24, hoverLift: 8, autoHide: "never",
@@ -160,6 +182,8 @@ const handlers: Record<string, (a: any) => any> = {
     };
   },
   list_crash_reports_cmd: () => [],
+  // ?paused=1: agents are paused (docs/PRESENCE.md).
+  agents_paused: () => params.get("paused") === "1",
   ai_status: () => ({
     providers: [
       { id: "script", kind: "script", label: "Offline helper", available: true, model: "", is_local: true, needs_key: false, has_key: false },
@@ -188,12 +212,23 @@ const handlers: Record<string, (a: any) => any> = {
             { id: "r-2", name: "Wind down", steps: ["night light on", "brightness 40", "make it cosy"] },
             { id: "r-3", name: "Present", steps: ["do not disturb for 2 hours", "show desktop"] },
           ],
+          saved_runs: [
+            {
+              id: "run-1",
+              name: "Set up for writing",
+              steps: [
+                { tool: "launch_app", args: { name: "Notepad" } },
+                { tool: "snap_window", args: { slot: "left" } },
+                { tool: "create_note", args: { title: "Draft", text: "Outline first, then one section at a time." } },
+              ],
+            },
+          ],
           skills: [
             { id: "s-1", name: "Short answers", description: "Any question", instructions: "Answer in three sentences or fewer unless I ask for more. Lead with the answer.", enabled: true, source: "you" },
             { id: "s-2", name: "Release notes", description: "Writing release notes or changelogs", instructions: "Group changes under New, Improved and Fixed.", enabled: false, source: "imported" },
           ],
         }
-      : { version: 1, routines: [], skills: [] },
+      : { version: 1, routines: [], skills: [], saved_runs: [] },
   magic_save: (a: any) => a.store,
   magic_reset: () => null,
   ai_living_get: () => (params.get("living") ? "I write in British English.\nKeep answers short." : ""),
@@ -212,7 +247,22 @@ const handlers: Record<string, (a: any) => any> = {
       const hit = known.find(([re]) => re.test(t));
       return hit ? { text: t, summary: t.replace(hit[0], hit[2]), tool: hit[1], ok: true } : { text: t, summary: "", tool: null, ok: false };
     }),
-  magic_run_routine: () => "ai-mock-routine",
+  // Which steps a routine could keep (src-tauri/src/ai/saved_run.rs), for the steps the scenes use.
+  magic_preview_run: (a: any) =>
+    (a.steps ?? []).map(({ tool, args }: { tool: string; args: any }) => {
+      const ok = (summary: string, detail = "") => ({ summary, detail, ok: true, reason: "" });
+      if (tool === "launch_app") return ok(`Open ${args.name}`);
+      if (tool === "snap_window") return ok(`Snap the window: ${args.slot}`);
+      if (tool === "set_dnd") return ok(`Turn on Do Not Disturb for ${args.minutes} min`);
+      if (tool === "create_note") return ok(`Save a note: "${String(args.text).slice(0, 60)}"`, [args.title, args.text].filter(Boolean).join("\n"));
+      if (tool === "lens_window_action") return { summary: "Change a window", detail: "", ok: false, reason: "It works on one particular window." };
+      return { summary: tool, detail: "", ok: false, reason: "Routines can't repeat this one yet." };
+    }),
+  magic_save_run: (a: any) => ({ id: "run-2", name: a.name, steps: a.steps }),
+  magic_run_routine: (a: any) => {
+    if (a.id !== "run-2") return "ai-mock-routine";
+    return playRun("ai-mock-saved", "Running Set up for writing.\n", SAVED_RUN_STEPS.filter((s) => s.tool !== "lens_window_action"));
+  },
   // The offline intent engine (ai/intent.rs) for a couple of common phrasings.
   ai_intent: (a: any) =>
     /dark mode/i.test(a.text ?? "")
@@ -224,7 +274,14 @@ const handlers: Record<string, (a: any) => any> = {
   selection_policy_get: () => ({ bubble: false, readOnRequest: true, mode: "deny", apps: ["windowsterminal.exe", "cmd.exe", "powershell.exe", "mstsc.exe", "vmconnect.exe"], maxChars: 20000, version: 2 }),
   // The Magic selection bar and Magic Search (docs/plans/SELECTION_BAR.md).
   selection_bar_state: () => ({ seq: 1, chars: 86, app: "C:\\Program Files\\Microsoft Office\\WINWORD.EXE", category: "office", cut: true, copy: true, paste: true, pastePreview: true, editable: true, smart: { kind: "quantity", preview: "≈ 7.77 mi", value: "12.5 km in mi", action: "smart:convert" } }),
-  selection_bar_fit: () => ({ shown: true, above: false }),
+  selection_bar_fit: (a) => {
+    // tools/robust/selection-bar.mjs plays Lens Core: it answers for the window and keeps a log.
+    const core = (globalThis as any).__selbar;
+    return core ? core.fit(a) : { shown: true, above: false, moreUp: false };
+  },
+  selection_bar_gone: (a) => (globalThis as any).__selbar?.gone(a) ?? null,
+  selection_bar_hide: (a) => (globalThis as any).__selbar?.hide(a) ?? null,
+  selection_bar_run: (a) => (globalThis as any).__selbar?.run(a) ?? "",
   selection_bar_paste_preview: () => "Ship it behind a setting",
   magic_search_last: () => ({ seq: 1, query: "calm technology", action: null, app: "C:\\x\\WINWORD.EXE", editable: true, origin: null, above: false, atMs: 0 }),
   magic_search_web: () => ({
@@ -249,7 +306,7 @@ const handlers: Record<string, (a: any) => any> = {
   claude_code_command: () => "claude mcp add lens -- \"C:\\Program Files\\Lens UI\\lens-ui.exe\" --mcp-stdio",
   transcribe_status: () => [],
   get_mcp_status_cmd: () => ({ running: false, port: 0, connections: 0, command: "C:\\Program Files\\Lens UI\\lens-ui.exe", args: ["--mcp-stdio"], claudeDesktopSnippet: "{}", endpointFile: "" }),
-  list_mcp_actions_cmd: () => [],
+  list_mcp_actions_cmd: () => W.__lensApprovals ?? [],
   get_mcp_audit_cmd: () => [],
   list_top_processes_cmd: () => [
     { pid: 4120, name: "chrome.exe", cpuUsage: 6.4, memoryMb: 812 },
@@ -926,6 +983,9 @@ if (params.get("music") === "1") {
     if (r) r.undone = true;
     return { restored: r?.moves.length ?? 0, skipped: [] };
   };
+  if (params.get("ai") === "ran") {
+    handlers.ai_ask = () => playRun("ai-mock-ran", "Notepad is on the left, notifications are quiet for an hour, and your outline is saved.", SAVED_RUN_STEPS);
+  }
   if (params.get("ai") === "on") {
     const base = handlers.ai_status;
     handlers.ai_status = () => ({ ...base(), active: "local" });

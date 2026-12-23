@@ -9,7 +9,7 @@
 //! `bar::retry_after_timeout`). Classic Win32 Edit controls, which have no TextPattern, are read
 //! with their own EM_GETSEL / WM_GETTEXT.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -171,6 +171,8 @@ pub struct SelectionFacts {
     pub fg: ForegroundInfo,
     /// The selection's first and last line rectangles (physical px), when UIA reports them.
     pub lines: Option<(bar::Rect, bar::Rect)>,
+    /// All of them, as reported (`bar::made_by` decides whether this gesture made the selection).
+    pub rects: Vec<bar::Rect>,
     pub value_writable: bool,
     pub text_edit: bool,
     /// The window that was in front when the selection was read (it owns the selection).
@@ -365,6 +367,7 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
             text,
             fg: ForegroundInfo::default(),
             lines: bar::usable_lines(&rects, release),
+            rects,
             value_writable: !read_only,
             text_edit: false,
             owner: fg.hwnd,
@@ -413,6 +416,7 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
         text,
         fg: ForegroundInfo::default(),
         lines: bar::usable_lines(&rects, release),
+        rects,
         value_writable,
         text_edit,
         owner: fg.hwnd,
@@ -547,7 +551,10 @@ unsafe fn read_win32_edit(h: HWND, max_chars: usize) -> Option<(String, Vec<bar:
 /// What the worker found, for the commands layer to show the bar.
 #[derive(Debug, Clone)]
 pub struct BarFound {
+    pub down: (i32, i32),
     pub release: (i32, i32),
+    /// [`moved_on`] when the mouse was let go.
+    pub token: u64,
     pub facts: SelectionFacts,
     pub at: Instant,
 }
@@ -568,7 +575,17 @@ impl Default for BarOptions {
 }
 
 type FoundFn = Box<dyn Fn(BarFound) + Send + Sync>;
-type HideFn = Box<dyn Fn(bar::Hide) + Send + Sync>;
+type HideFn = Box<dyn Fn(bar::Hide, u64) + Send + Sync>;
+type PointerFn = Box<dyn Fn(bool, bool) + Send + Sync>;
+
+/// What the hook tells the bar's own thread (all window work happens there).
+#[derive(Debug, Clone, Copy)]
+enum Msg {
+    /// Close offer `.1`.
+    Hide(bar::Hide, u64),
+    /// The pointer crossed the pill's edge or the "near" line.
+    Pointer { over: bool, near: bool },
+}
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The bar is on screen (the hook checks this before touching anything else).
@@ -577,8 +594,15 @@ static ON_FOUND: OnceLock<FoundFn> = OnceLock::new();
 static ON_HIDE: OnceLock<HideFn> = OnceLock::new();
 static OPTIONS: OnceLock<Mutex<BarOptions>> = OnceLock::new();
 static GESTURE: OnceLock<Mutex<GestureTrack>> = OnceLock::new();
-static WORK: OnceLock<Mutex<Option<mpsc::Sender<bar::Gesture>>>> = OnceLock::new();
-static HIDES: OnceLock<Mutex<Option<mpsc::Sender<bar::Hide>>>> = OnceLock::new();
+static ON_POINTER: OnceLock<PointerFn> = OnceLock::new();
+static WORK: OnceLock<Mutex<Option<mpsc::Sender<(bar::Gesture, u64)>>>> = OnceLock::new();
+static MSGS: OnceLock<Mutex<Option<mpsc::Sender<Msg>>>> = OnceLock::new();
+/// Counts what a person does after a selection (a press, a scroll, a key, anywhere but on the bar).
+/// A selection carries the count it was made at; once it differs, that bar is out of date and must
+/// not appear, however late its read or its page answers.
+static MOVED_ON: AtomicU64 = AtomicU64::new(0);
+/// A found selection's bar is on its way (`now_ms`, 0 = none): keys count as moving on too.
+static PENDING_SINCE: AtomicU64 = AtomicU64::new(0);
 static LIVE: OnceLock<Mutex<Option<bar::Live>>> = OnceLock::new();
 /// The last selection's text, kept in the backend until an action takes it (expires after 60 s).
 static PENDING_TEXT: OnceLock<Mutex<Option<(String, ForegroundInfo, Instant)>>> = OnceLock::new();
@@ -602,8 +626,28 @@ pub fn set_on_found(f: impl Fn(BarFound) + Send + Sync + 'static) {
     let _ = ON_FOUND.set(Box::new(f));
 }
 
-pub fn set_on_hide(f: impl Fn(bar::Hide) + Send + Sync + 'static) {
+pub fn set_on_hide(f: impl Fn(bar::Hide, u64) + Send + Sync + 'static) {
     let _ = ON_HIDE.set(Box::new(f));
+}
+
+/// `f(over, near)`: the pointer moved onto or off the pill, or in or out of reach.
+pub fn set_on_pointer(f: impl Fn(bool, bool) + Send + Sync + 'static) {
+    let _ = ON_POINTER.set(Box::new(f));
+}
+
+/// The current count of [`MOVED_ON`]; equal to a selection's token while it is still wanted.
+pub fn moved_on() -> u64 {
+    MOVED_ON.load(Ordering::SeqCst)
+}
+
+fn note_moved_on() {
+    MOVED_ON.fetch_add(1, Ordering::SeqCst);
+}
+
+pub fn pointer() -> Option<(i32, i32)> {
+    let mut p = windows::Win32::Foundation::POINT::default();
+    // SAFETY: `p` is a valid out pointer for the length of the call.
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) }.ok().map(|_| (p.x, p.y))
 }
 
 pub fn set_options(o: BarOptions) {
@@ -641,18 +685,52 @@ pub fn peek_pending() -> Option<(String, ForegroundInfo)> {
     }
 }
 
+/// A selection was found and its page is laying out: listen for keys from now, not from when the
+/// bar is on screen.
+fn bar_pending() {
+    PENDING_SINCE.store(now_ms().max(1), Ordering::SeqCst);
+    crate::input::claim_keyboard(crate::input::Feature::ClipBubble);
+}
+
+/// The bar that was on its way won't be shown.
+pub fn bar_dropped() {
+    if PENDING_SINCE.swap(0, Ordering::SeqCst) != 0 && !bar_visible() {
+        crate::input::release_keyboard(crate::input::Feature::ClipBubble);
+    }
+}
+
 /// The bar is now on screen at `live.rect`: the hook starts watching what closes it.
 pub fn bar_shown(live: bar::Live) {
+    let (seq, token) = (live.seq, live.token);
     if let Ok(mut l) = LIVE.get_or_init(Default::default).lock() {
         *l = Some(live);
     }
     VISIBLE.store(true, Ordering::SeqCst);
+    PENDING_SINCE.store(0, Ordering::SeqCst);
     crate::input::claim_keyboard(crate::input::Feature::ClipBubble);
+    // Something happened between the last check and the line above, when the hook had no bar to
+    // judge yet.
+    if moved_on() != token {
+        post(Msg::Hide(bar::Hide::ClickElsewhere, seq));
+    }
+}
+
+/// More opened or closed: same bar, new size.
+pub fn bar_resized(rect: bar::Rect) {
+    if let Ok(mut l) = LIVE.get_or_init(Default::default).lock() {
+        if let Some(l) = l.as_mut() {
+            l.rect = rect;
+        }
+    }
+    if let Some((x, y)) = pointer() {
+        track_pointer((x, y));
+    }
 }
 
 /// The bar went away (for any reason).
 pub fn bar_hidden() {
     VISIBLE.store(false, Ordering::SeqCst);
+    PENDING_SINCE.store(0, Ordering::SeqCst);
     if let Ok(mut l) = LIVE.get_or_init(Default::default).lock() {
         *l = None;
     }
@@ -666,37 +744,62 @@ pub fn bar_visible() -> bool {
 /// Marks keys and clicks Lens sends itself (SendInput `dwExtraInfo`), as in `win_keyhook`.
 pub const LENS_EXTRA_INFO: usize = 0x4C45_4E53;
 
-/// Called from a hook handler: decide and, when the bar should go, post it to the hide thread.
+/// Hands a message to the bar's thread. Never blocks (hook handlers call it).
+fn post(m: Msg) {
+    if let Some(tx) = MSGS.get_or_init(Default::default).try_lock().ok().and_then(|t| t.clone()) {
+        let _ = tx.send(m);
+    }
+}
+
+/// Called from a hook handler: decide and, when the bar should go, post it to the bar's thread.
 /// Never blocks.
 fn judge(input: bar::Input) -> Option<bar::Hide> {
-    let hide = decide(input)?;
-    if let Some(tx) = HIDES.get_or_init(Default::default).try_lock().ok().and_then(|t| t.clone()) {
-        let _ = tx.send(hide);
-    }
+    let (hide, seq) = decide(input)?;
+    post(Msg::Hide(hide, seq));
     Some(hide)
 }
 
 /// The decision itself: when the bar should go, it stops being live at once (so one gesture
 /// can't close it twice).
-fn decide(input: bar::Input) -> Option<bar::Hide> {
+fn decide(input: bar::Input) -> Option<(bar::Hide, u64)> {
     if !VISIBLE.load(Ordering::Relaxed) {
         return None;
     }
+    if let bar::Input::Move { x, y } = input {
+        track_pointer((x, y));
+    }
     let mut guard = LIVE.get_or_init(Default::default).try_lock().ok()?;
     let live = guard.as_mut()?;
-    if let bar::Input::Move { x, y } = input {
-        if bar::keeps_alive(live, (x, y)) {
-            live.hover_ms = now_ms();
-        } else if !live.wandered {
-            // Moving on starts the auto-hide count from now, not from when the bar showed.
-            live.hover_ms = now_ms();
-            live.wandered = true;
-        }
-    }
     let hide = bar::hide_for(live, input)?;
+    let seq = live.seq;
     *guard = None;
     VISIBLE.store(false, Ordering::Relaxed);
-    Some(hide)
+    Some((hide, seq))
+}
+
+/// Keeps the live bar's idea of the pointer current, and says so when it crosses an edge.
+fn track_pointer(p: (i32, i32)) {
+    let Ok(mut guard) = LIVE.get_or_init(Default::default).try_lock() else { return };
+    let Some(live) = guard.as_mut() else { return };
+    if bar::keeps_alive(live, p) {
+        live.hover_ms = now_ms();
+    } else if !live.wandered {
+        // Moving on starts the auto-hide count from now, not from when the bar showed.
+        live.hover_ms = now_ms();
+        live.wandered = true;
+    }
+    let (over, near) = (live.rect.contains(p), bar::is_near(live, p));
+    if (over, near) != (live.over, live.near) {
+        live.over = over;
+        live.near = near;
+        post(Msg::Pointer { over, near });
+    }
+}
+
+/// Is this point on the bar? (False when it isn't showing.)
+fn on_bar(p: (i32, i32)) -> bool {
+    VISIBLE.load(Ordering::Relaxed)
+        && LIVE.get_or_init(Default::default).try_lock().ok().is_some_and(|l| l.as_ref().is_some_and(|l| l.rect.contains(p)))
 }
 
 fn modifier_held() -> bool {
@@ -726,12 +829,26 @@ pub fn input_mouse(e: &crate::input::MouseEvent) -> bool {
             judge(bar::Input::Move { x: pt.0, y: pt.1 });
         }
         WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
-            judge(bar::Input::Wheel);
+            if !on_bar(pt) {
+                note_moved_on();
+            }
+            judge(bar::Input::Wheel { x: pt.0, y: pt.1 });
         }
         WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
+            if !on_bar(pt) {
+                note_moved_on();
+            }
             judge(bar::Input::Press { x: pt.0, y: pt.1 });
         }
         WM_LBUTTONDOWN => {
+            if on_bar(pt) {
+                // Pressing the bar's own buttons (twice, quickly, on More) is not a selection.
+                if let Ok(mut g) = GESTURE.get_or_init(Default::default).try_lock() {
+                    *g = GestureTrack::default();
+                }
+                return false;
+            }
+            note_moved_on();
             judge(bar::Input::Press { x: pt.0, y: pt.1 });
             if let Ok(mut g) = GESTURE.get_or_init(Default::default).try_lock() {
                 let dbl = unsafe { GetDoubleClickTime() };
@@ -760,7 +877,7 @@ pub fn input_mouse(e: &crate::input::MouseEvent) -> bool {
                 let o = options();
                 if bar::gesture_opens(&gesture, o.triggers, o.magic_mouse).is_ok() {
                     if let Some(tx) = WORK.get_or_init(Default::default).try_lock().ok().and_then(|w| w.clone()) {
-                        let _ = tx.send(gesture);
+                        let _ = tx.send((gesture, moved_on()));
                     }
                 }
             }
@@ -773,11 +890,67 @@ pub fn input_mouse(e: &crate::input::MouseEvent) -> bool {
 /// The keyboard handler (claimed only while the bar shows). Esc is swallowed (it hides the bar);
 /// any other key hides it and still reaches the app; modifiers and the bar's hotkeys don't.
 pub fn input_key(e: &crate::input::KeyEvent) -> bool {
-    if !e.down() || !VISIBLE.load(Ordering::Relaxed) || !(e.msg == WM_KEYDOWN || e.msg == WM_SYSKEYDOWN) {
+    if !e.down() || !(e.msg == WM_KEYDOWN || e.msg == WM_SYSKEYDOWN) {
+        return false;
+    }
+    if !VISIBLE.load(Ordering::Relaxed) {
+        // On its way: any real key means the person went on without it.
+        if PENDING_SINCE.load(Ordering::Relaxed) != 0 && e.extra != LENS_EXTRA_INFO && !bar::is_modifier_key(e.vk) {
+            note_moved_on();
+        }
         return false;
     }
     let mods = if bar::is_modifier_key(e.vk) { 0 } else { held_mods() };
     matches!(judge(bar::Input::Key { vk: e.vk, mods, injected: e.extra == LENS_EXTRA_INFO }), Some(h) if h.consumes())
+}
+
+/// A page that hasn't answered by now never will: stop listening for keys on its behalf.
+const PENDING_MAX_MS: u64 = 5000;
+
+/// One selection read, reduced to what tells it from the next (the text only as a hash).
+struct LastRead {
+    text: u64,
+    owner: isize,
+    down: (i32, i32),
+}
+
+impl LastRead {
+    fn of(f: &SelectionFacts, down: (i32, i32)) -> Self {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        f.text.hash(&mut h);
+        Self { text: h.finish(), owner: f.owner, down }
+    }
+}
+
+fn scale_at(p: (i32, i32)) -> f64 {
+    let ms = crate::win_monitors::list_monitors();
+    let inside = |m: &&crate::win_monitors::MonitorInfo| p.0 >= m.x && p.0 < m.x + m.width as i32 && p.1 >= m.y && p.1 < m.y + m.height as i32;
+    ms.iter().find(inside).or_else(|| ms.first()).map(|m| m.scale).unwrap_or(1.0)
+}
+
+/// The window in front, 0 while it is one of Lens's own (a click on the bar is not a change).
+pub fn front_window() -> isize {
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    let mut pid = 0u32;
+    if fg != 0 {
+        unsafe { GetWindowThreadProcessId(HWND(fg as *mut _), Some(&mut pid)) };
+    }
+    if pid == std::process::id() { 0 } else { fg }
+}
+
+fn tick() -> Option<(bar::Hide, u64)> {
+    if !VISIBLE.load(Ordering::Relaxed) {
+        return None;
+    }
+    // A press or scroll the hook couldn't judge at the time (its lock was taken).
+    let missed = LIVE.get_or_init(Default::default).lock().ok().and_then(|l| l.as_ref().filter(|l| l.token != moved_on()).map(|l| l.seq));
+    if let Some(seq) = missed {
+        return Some((bar::Hide::ClickElsewhere, seq));
+    }
+    decide(bar::Input::Foreground(front_window()))
+        .or_else(|| pointer().and_then(|(x, y)| decide(bar::Input::Move { x, y })))
+        .or_else(|| decide(bar::Input::Tick(now_ms())))
 }
 
 /// Starts the bar (idempotent): a worker, a hide thread and a mouse claim on the input service.
@@ -786,21 +959,26 @@ pub fn start_bubble(get_policy: impl Fn() -> (SelectionPolicy, Vec<String>) + Se
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    let (tx, rx) = mpsc::channel::<bar::Gesture>();
+    let (tx, rx) = mpsc::channel::<(bar::Gesture, u64)>();
     if let Ok(mut w) = WORK.get_or_init(Default::default).lock() {
         *w = Some(tx);
     }
     std::thread::spawn(move || {
-        while let Ok(mut g) = rx.recv() {
-            // Let the app finish updating its selection (the person's delay, at least 40 ms);
-            // collapse bursts (a triple click is three ups) into one read.
-            let wait = bar::clamp_delay(options().delay_ms).max(40);
-            std::thread::sleep(Duration::from_millis(wait as u64));
-            while let Ok(next) = rx.try_recv() {
-                g = next;
+        // The last selection read, to tell a new one from an old one that is still there.
+        let mut last: Option<LastRead> = None;
+        while let Ok((g, token)) = rx.recv() {
+            // Let the app finish updating its selection. Anything the person does meanwhile (a
+            // third click, typing, a scroll) ends this one; a newer gesture is next in the queue.
+            let wait = bar::settle_ms(g.clicks, options().delay_ms, unsafe { GetDoubleClickTime() }, options().triggers.triple_click);
+            let until = Instant::now() + Duration::from_millis(wait as u64);
+            while Instant::now() < until && moved_on() == token {
+                std::thread::sleep(until.saturating_duration_since(Instant::now()).min(Duration::from_millis(15)));
             }
             if !RUNNING.load(Ordering::SeqCst) {
                 break;
+            }
+            if moved_on() != token {
+                continue;
             }
             let (policy, excluded) = get_policy();
             // Diagnostics name the gesture and the refusal only; never the text.
@@ -815,39 +993,55 @@ pub fn start_bubble(get_policy: impl Fn() -> (SelectionPolicy, Vec<String>) + Se
                 eprintln!("[Lens UI] selection bar: not shown (selection shorter than the minimum)");
                 continue;
             }
+            let read = LastRead::of(&facts, g.down);
+            let same = last.as_ref().is_some_and(|l| l.text == read.text && l.owner == read.owner);
+            let again = last.as_ref().is_some_and(|l| (l.down.0 - g.down.0).abs() <= 24 && (l.down.1 - g.down.1).abs() <= 24);
+            last = Some(read);
+            if !bar::made_by(&facts.rects, &g, same, again, scale_at(g.up)) {
+                eprintln!("[Lens UI] selection bar: not shown (this {}-click gesture didn't make the selection)", g.clicks);
+                continue;
+            }
+            if moved_on() != token {
+                eprintln!("[Lens UI] selection bar: not shown (the person went on before it was ready)");
+                continue;
+            }
             set_pending(facts.text.clone(), facts.fg.clone());
             if let Some(f) = ON_FOUND.get() {
-                f(BarFound { release: g.up, facts, at: Instant::now() });
+                bar_pending();
+                f(BarFound { down: g.down, release: g.up, token, facts, at: Instant::now() });
             }
         }
     });
-    // Hide thread: hook decisions arrive here; every 200 ms it also checks focus and auto-hide.
-    let (htx, hrx) = mpsc::channel::<bar::Hide>();
-    if let Ok(mut h) = HIDES.get_or_init(Default::default).lock() {
-        *h = Some(htx);
+    // The bar's thread: hook decisions arrive here; every 200 ms it also checks what no event
+    // tells (focus, the clock, a pointer the hook missed).
+    let (mtx, mrx) = mpsc::channel::<Msg>();
+    if let Ok(mut h) = MSGS.get_or_init(Default::default).lock() {
+        *h = Some(mtx);
     }
     std::thread::spawn(move || loop {
-        let hide = match hrx.recv_timeout(Duration::from_millis(200)) {
-            Ok(h) => Some(h),
+        let hide = match mrx.recv_timeout(Duration::from_millis(200)) {
+            Ok(Msg::Hide(h, seq)) => Some((h, seq)),
+            Ok(Msg::Pointer { over, near }) => {
+                if let Some(f) = ON_POINTER.get() {
+                    f(over, near);
+                }
+                None
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 if !RUNNING.load(Ordering::SeqCst) {
                     break;
                 }
-                let fg = unsafe { GetForegroundWindow() }.0 as isize;
-                let own = fg != 0 && {
-                    let mut pid = 0u32;
-                    unsafe { GetWindowThreadProcessId(HWND(fg as *mut _), Some(&mut pid)) };
-                    pid == std::process::id()
-                };
-                // Lens's own windows taking focus for a moment (a click on the bar) is not a change.
-                decide(bar::Input::Foreground(if own { 0 } else { fg })).or_else(|| decide(bar::Input::Tick(now_ms())))
+                let since = PENDING_SINCE.load(Ordering::SeqCst);
+                if since != 0 && now_ms().saturating_sub(since) > PENDING_MAX_MS {
+                    bar_dropped();
+                }
+                tick()
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         };
-        if let Some(h) = hide {
-            bar_hidden();
+        if let Some((h, seq)) = hide {
             if let Some(f) = ON_HIDE.get() {
-                f(h);
+                f(h, seq);
             }
         }
     });
@@ -862,8 +1056,8 @@ pub fn stop_bubble() {
     if let Ok(mut w) = WORK.get_or_init(Default::default).lock() {
         *w = None; // ends the worker loop
     }
-    if let Ok(mut h) = HIDES.get_or_init(Default::default).lock() {
-        *h = None; // ends the hide loop
+    if let Ok(mut h) = MSGS.get_or_init(Default::default).lock() {
+        *h = None; // ends the bar's thread
     }
     bar_hidden();
     crate::input::release_mouse(crate::input::Feature::ClipBubble);

@@ -1,44 +1,35 @@
-/* Notification toasts. Motion comes from src/ui/motion (PresenceList): toasts glide in from the
-   right, glide out before they are removed, and the ones below slide up to close the gap. */
-.nt-stack { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 4px; }
-.nt-slot { will-change: transform, opacity; }
+/* Notification toasts (docs/plans/notifications.md). The window is see-through and taller than what
+   it shows (src-tauri/src/app/notices.rs): the padding is the room a toast's shadow has, so nothing
+   is cut at the window's edge. Motion comes from src/ui/motion (PresenceList): toasts glide in from
+   the right, the ones already there slide up to make room, and gaps close when one leaves. */
+.nt-window { height: 100vh; box-sizing: border-box; padding: 24px 18px 18px 24px; overflow: hidden; }
+.nt-stack { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+.nt-slot { flex: none; will-change: transform, opacity; }
 .nt-toast {
   border-radius: var(--lens-radius, 14px);
   background: var(--lens-bg-surface);
-  backdrop-filter: blur(var(--lens-blur, 20px)) saturate(1.3);
   border: 1px solid rgb(var(--lens-ink) / 0.14);
-  box-shadow: 0 14px 36px rgb(0 0 0 / calc(0.65 * var(--lens-shade-k, 1)));
-  padding: 12px 14px;
+  padding: 10px 12px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   cursor: pointer;
 }
+/* Every finish gives flyouts a wide shadow (flyoutFinish.css); here it would be cut off straight
+   by the window, which then shows as a box behind the toast. */
+.nt-window .nt-toast { box-shadow: var(--de-shadow, 0 0 #0000), var(--lens-shadow-notice) !important; }
+@media (forced-colors: active) { .nt-window .nt-toast { box-shadow: none !important; } }
 .nt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.nt-source { display: flex; align-items: center; gap: 7px; }
-.nt-icon { width: 24px; height: 24px; border-radius: 7px; background: rgb(var(--lens-ink) / 0.06); display: flex; align-items: center; justify-content: center; }
-.nt-app { font-size: 11px; font-weight: 700; color: var(--lens-fg-secondary); letter-spacing: 0.02em; }
-.nt-time { font-size: 10.5px; color: var(--lens-fg-muted); }
-.nt-close { color: var(--lens-fg-muted); padding: 3px; border-radius: 6px; cursor: pointer; }
+.nt-source { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.nt-icon { display: inline-flex; flex: none; color: var(--lens-fg-secondary); }
+.nt-app { font-size: 12px; font-weight: 600; color: var(--lens-fg-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-time { flex: none; font-size: 11px; color: var(--lens-fg-muted); }
+.nt-close { flex: none; width: 24px; height: 24px; margin: -2px -4px -2px 0; display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--lens-fg-muted); border-radius: 6px; cursor: pointer; }
+.nt-close:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
 .nt-close:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 2px; }
-.nt-title { font-size: 13px; font-weight: 700; color: var(--lens-fg); line-height: 1.25; }
-.nt-body { font-size: 11.5px; color: var(--lens-fg-secondary); line-height: 1.35; }
+.nt-title { font-size: 13px; font-weight: 700; color: var(--lens-fg); line-height: 18px; overflow-wrap: anywhere; }
+.nt-body { font-size: 12px; color: var(--lens-fg-secondary); line-height: 17px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 
-/* A question (the Spotify offer): two buttons under the text, the first one filled. */
-.nt-actions { display: flex; gap: 8px; margin-top: 4px; }
-.nt-action {
-  flex: 1;
-  height: 30px;
-  border-radius: calc(var(--lens-radius, 14px) * 0.6);
-  border: 1px solid rgb(var(--lens-ink) / 0.14);
-  background: rgb(var(--lens-ink) / 0.06);
-  color: var(--lens-fg);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.nt-action:hover { background: rgb(var(--lens-ink) / 0.12); }
-.nt-action.is-primary { background: var(--lens-fg); color: var(--lens-pack-base, #09090b); border-color: transparent; }
-.nt-action.is-primary:hover { opacity: 0.9; }
-.nt-action:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent)); outline-offset: 2px; }
+/* A question (the Spotify offer): two raised keys under the text, the first one filled. */
+.nt-actions { display: flex; gap: 8px; margin-top: 6px; }
+.nt-action.lens-raised { flex: 1; height: 32px; min-width: 0; }

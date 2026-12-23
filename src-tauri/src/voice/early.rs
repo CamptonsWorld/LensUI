@@ -38,6 +38,7 @@ pub fn intent_key(cmd: &VoiceCommand) -> Option<String> {
         VoiceCommand::Undo => Some("undo".into()),
         VoiceCommand::Help => Some("help".into()),
         VoiceCommand::StopListening => Some("stop_listening".into()),
+        VoiceCommand::PauseAgents => Some("pause_agents".into()),
         _ => None,
     }
 }
@@ -71,7 +72,7 @@ pub fn can_fire(latest: &Candidate, prev_key: Option<&str>, last_loud: usize, si
     match cmd {
         VoiceCommand::Intent(r) => risk_of(r) == Risk3::Low,
         VoiceCommand::Chain(list) => !list.is_empty() && list.iter().all(|r| risk_of(r) == Risk3::Low),
-        VoiceCommand::Undo | VoiceCommand::Help | VoiceCommand::StopListening => true,
+        VoiceCommand::Undo | VoiceCommand::Help | VoiceCommand::StopListening | VoiceCommand::PauseAgents => true,
         _ => false,
     }
 }

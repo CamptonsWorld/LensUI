@@ -34,6 +34,15 @@ impl Rect {
     pub fn is_empty(&self) -> bool {
         self.w <= 0 || self.h <= 0
     }
+    /// The same rectangle, `by` larger on every side.
+    pub fn grown(&self, by: i32) -> Rect {
+        Rect::new(self.x - by, self.y - by, self.w + 2 * by, self.h + 2 * by)
+    }
+    /// The smallest rectangle around both.
+    pub fn hull(&self, o: &Rect) -> Rect {
+        let (x, y) = (self.x.min(o.x), self.y.min(o.y));
+        Rect::new(x, y, self.right().max(o.right()) - x, self.bottom().max(o.bottom()) - y)
+    }
 }
 
 // ---- placement -----------------------------------------------------------------------------
@@ -50,7 +59,8 @@ pub const MAX_RECT_DISTANCE: i32 = 600;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
-    /// Below the end of the selection; above when there is no room (default).
+    /// By the end you let go at (default): below the last line, or above the first one after a
+    /// drag upwards. The other side when there is no room.
     Below,
     /// Above the start of the selection; below when there is no room.
     Above,
@@ -120,6 +130,71 @@ pub fn place(lines: Option<(Rect, Rect)>, release: (i32, i32), size_logical: (f6
         h,
         above: go_above,
     }
+}
+
+/// How far (logical px) the bar may sit from the pointer. Past it (a triple click in the middle of
+/// a long paragraph) it goes to the pointer instead of the far end of the text.
+pub const REACH: f64 = 140.0;
+/// Space kept between the bar and the edge of the screen (logical px).
+pub const EDGE: f64 = 6.0;
+
+/// Where the pill goes for a selection made from `down` to `release` (all physical px; `size` is
+/// logical). It is centred on the pointer, on the side the drag ended, so the hand never has to
+/// travel and the bar never lands under the pointer.
+pub fn place_bar(lines: Option<(Rect, Rect)>, down: (i32, i32), release: (i32, i32), size: (f64, f64), work: Rect, scale: f64, pref: Placement) -> Placed {
+    let scale = if scale.is_finite() && scale > 0.25 { scale.min(8.0) } else { 1.0 };
+    let px = |v: f64| (v * scale).round() as i32;
+    let w = px(size.0.max(1.0)).min(work.w.max(1));
+    let h = px(size.1.max(1.0)).min(work.h.max(1));
+    let gap = px(GAP);
+    let (px_below, px_above) = (release.1 + px(POINTER_CLEARANCE), release.1 - gap - h);
+    let lines = if pref == Placement::Pointer { None } else { lines };
+    let (below, above, upward) = match lines {
+        None => (px_below, px_above, false),
+        Some((first, last)) => {
+            // Let go in the margin past the text: clear the pointer as well as the line.
+            let below = (last.bottom() + gap).max(if release.1 >= last.bottom() { px_below } else { i32::MIN });
+            let above = (first.y - gap - h).min(if release.1 < first.y { px_above } else { i32::MAX });
+            let below = if below - release.1 > px(REACH) { px_below } else { below };
+            let above = if release.1 - (above + h) > px(REACH) { px_above } else { above };
+            (below, above, release.1 < down.1 - first.h.max(1) / 2 && first.y < last.y)
+        }
+    };
+    let fits_below = below + h <= work.bottom();
+    let fits_above = above >= work.y;
+    let go_above = if pref == Placement::Above || upward { fits_above || !fits_below } else { !fits_below && fits_above };
+    // Over the text of the line it sits by, as near the pointer as that allows.
+    let cx = match lines {
+        Some((first, last)) => {
+            let l = if go_above { first } else { last };
+            release.0.clamp(l.x, l.right().max(l.x))
+        }
+        None => release.0,
+    };
+    let clamp = |v: i32, lo: i32, hi: i32| if hi < lo { lo } else { v.clamp(lo, hi) };
+    let edge = px(EDGE).min((work.w - w).max(0) / 2);
+    Placed {
+        x: clamp(cx - w / 2, work.x + edge, work.right() - w - edge),
+        y: clamp(if go_above { above } else { below }, work.y, work.bottom() - h),
+        w,
+        h,
+        above: go_above,
+    }
+}
+
+/// Room More's list needs under the pill (logical px): its cap in selectionBar.css plus padding.
+pub const MORE_ROOM: f64 = 290.0;
+
+/// Should More open upwards for a pill at `pill`? Only when it doesn't fit below and does above.
+pub fn more_opens_up(pill: Rect, work: Rect, scale: f64) -> bool {
+    let room = (MORE_ROOM * scale).round() as i32;
+    pill.bottom() + room > work.bottom() && pill.y - room >= work.y
+}
+
+/// The pill's rectangle after More opened or closed (`size` physical): the row of buttons stays
+/// exactly where it is and only the far edge moves.
+pub fn resized(pill: Rect, size: (i32, i32), up: bool) -> Rect {
+    Rect::new(pill.x, if up { pill.bottom() - size.1 } else { pill.y }, size.0, size.1)
 }
 
 // ---- Cut / Copy / Paste ------------------------------------------------------------------------
@@ -274,6 +349,35 @@ pub fn gesture_opens(g: &Gesture, t: Triggers, mm: MagicMouse) -> Result<(), NoB
     Ok(())
 }
 
+/// How far (logical px) from the selected text the mouse may have gone down or up and still have
+/// made that selection.
+pub const TOUCH: f64 = 40.0;
+/// The same sideways, for a drag that starts or ends in the margin beside the text.
+pub const MARGIN: f64 = 600.0;
+
+/// Did this gesture make the selection that was read? Reading says what is selected now, not when
+/// it was selected: dragging a scroll bar, a window or a slider, or double-clicking a button, while
+/// some text is still selected finds that old text, and the bar used to pop up over it again.
+///
+/// `lines`: the selection's visible rectangles (empty when the app doesn't report them). `same`:
+/// it is the text the last read found in this window. `again`: this gesture started where that one did.
+pub fn made_by(lines: &[Rect], g: &Gesture, same: bool, again: bool, scale: f64) -> bool {
+    let real: Vec<&Rect> = lines.iter().filter(|r| !r.is_empty() && r.w < 20_000 && r.h < 4_000).collect();
+    let Some(first) = real.first() else {
+        return !same || again;
+    };
+    let hull = real.iter().fold(**first, |h, r| h.hull(r));
+    let s = if scale.is_finite() && scale > 0.25 { scale } else { 1.0 };
+    let (touch, margin) = ((TOUCH * s) as i32, (MARGIN * s) as i32);
+    let tight = |p| hull.distance(p) <= touch;
+    if same || g.clicks >= 2 {
+        // Selecting it again starts on it; so does every double or triple click.
+        return tight(g.down);
+    }
+    let beside = |p: (i32, i32)| hull.grown(touch).y <= p.1 && p.1 < hull.grown(touch).bottom() && hull.distance(p) <= margin;
+    (tight(g.down) && hull.distance(g.up) <= margin) || (beside(g.down) && beside(g.up))
+}
+
 /// Counts clicks: a press within the double-click time and 4 px of the last one adds one.
 pub fn next_click_count(prev: u32, since_last_ms: u32, double_click_ms: u32, moved: (i32, i32)) -> u32 {
     if since_last_ms <= double_click_ms && moved.0.abs() <= 4 && moved.1.abs() <= 4 {
@@ -286,6 +390,21 @@ pub fn next_click_count(prev: u32, since_last_ms: u32, double_click_ms: u32, mov
 /// The wait after release before the selection is read (Settings › delay, 0–600 ms).
 pub fn clamp_delay(ms: u32) -> u32 {
     ms.min(600)
+}
+
+/// After a double click, how long to wait for a third press before the bar shows (ms).
+pub const THIRD_CLICK_MS: u32 = 300;
+
+/// The whole wait between letting go and reading: the person's delay, at least 40 ms so the app
+/// can finish its own selection. After a double click it is long enough to see a third press
+/// coming, so a triple click opens the bar once instead of flashing it twice.
+pub fn settle_ms(clicks: u32, delay_ms: u32, double_click_ms: u32, triple_on: bool) -> u32 {
+    let base = clamp_delay(delay_ms).max(40);
+    if clicks == 2 && triple_on {
+        base.max(double_click_ms.min(THIRD_CLICK_MS))
+    } else {
+        base
+    }
 }
 
 /// How long the one retry after a timed-out selection read waits (see [`retry_after_timeout`]).
@@ -320,7 +439,17 @@ pub fn long_enough(chars: usize, min_chars: u32) -> bool {
 /// The live bar, as the hide rules see it.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Live {
+    /// Which offer this is (`BarShow::seq`), so a late "hide" can't close a newer bar.
+    pub seq: u64,
+    /// The pill as drawn (physical px), without the window's see-through edge.
     pub rect: Rect,
+    /// The selected text and where the mouse was let go: being there is not being away.
+    pub home: Rect,
+    /// `uia::moved_on()` when the mouse was let go; a different count now means the person went on.
+    pub token: u64,
+    /// The pointer is on the pill (it takes clicks) / within reach (it is drawn solid).
+    pub over: bool,
+    pub near: bool,
     /// The window that owned the selection (the app's top-level HWND).
     pub owner: isize,
     pub shown_ms: u64,
@@ -348,7 +477,8 @@ pub enum Input {
     Key { vk: u32, mods: u8, injected: bool },
     /// A mouse button went down at a point.
     Press { x: i32, y: i32 },
-    Wheel,
+    /// The wheel turned with the pointer at this point.
+    Wheel { x: i32, y: i32 },
     Move { x: i32, y: i32 },
     /// The foreground window is now this one.
     Foreground(isize),
@@ -411,14 +541,32 @@ pub fn hide_for(live: &Live, input: Input) -> Option<Hide> {
             Some(Hide::Key)
         }
         Input::Press { x, y } => (!live.rect.contains((x, y))).then_some(Hide::ClickElsewhere),
-        Input::Wheel => Some(Hide::Scroll),
-        Input::Move { x, y } => (live.away_px > 0 && live.rect.distance((x, y)) > live.away_px).then_some(Hide::Away),
+        // Over the bar the wheel scrolls More's list; anywhere else the text moves away under it.
+        Input::Wheel { x, y } => (!live.rect.contains((x, y))).then_some(Hide::Scroll),
+        Input::Move { x, y } => (live.away_px > 0 && away(live, (x, y)) > live.away_px).then_some(Hide::Away),
         Input::Foreground(h) => (h != 0 && h != live.owner).then_some(Hide::FocusChanged),
         Input::Tick(now) => {
             let since = live.shown_ms.max(live.hover_ms);
             (live.auto_hide_ms > 0 && live.wandered && now >= since + live.auto_hide_ms as u64).then_some(Hide::Timeout)
         }
     }
+}
+
+/// How far the pointer is from the bar or the text it belongs to, whichever is nearer.
+pub fn away(live: &Live, p: (i32, i32)) -> i32 {
+    let bar = live.rect.distance(p);
+    if live.home.is_empty() { bar } else { bar.min(live.home.distance(p)) }
+}
+
+/// Is the pointer close enough for the bar to be drawn solid? Past half the hide distance it
+/// fades back, so it leaves the way it came instead of vanishing at a line nobody can see.
+pub fn is_near(live: &Live, p: (i32, i32)) -> bool {
+    live.away_px <= 0 || away(live, p) * 2 <= live.away_px
+}
+
+/// Has the pointer already gone somewhere else before the bar could show?
+pub fn pointer_left(home: Rect, p: (i32, i32), away_px: i32) -> bool {
+    away_px > 0 && home.distance(p) > away_px
 }
 
 /// Does the pointer moving here count as "still using the bar" for the auto-hide timer? On the
@@ -636,7 +784,12 @@ mod tests {
 
     fn live() -> Live {
         Live {
+            seq: 1,
             rect: Rect::new(100, 100, 300, 40),
+            home: Rect::default(),
+            token: 0,
+            over: false,
+            near: true,
             owner: 42,
             shown_ms: 1_000,
             hover_ms: 0,
@@ -666,7 +819,8 @@ mod tests {
         let l = live();
         assert_eq!(hide_for(&l, Input::Press { x: 150, y: 120 }), None, "a click on the bar");
         assert_eq!(hide_for(&l, Input::Press { x: 10, y: 10 }), Some(Hide::ClickElsewhere));
-        assert_eq!(hide_for(&l, Input::Wheel), Some(Hide::Scroll));
+        assert_eq!(hide_for(&l, Input::Wheel { x: 10, y: 10 }), Some(Hide::Scroll));
+        assert_eq!(hide_for(&l, Input::Wheel { x: 150, y: 120 }), None, "scrolling More's list");
         assert_eq!(hide_for(&l, Input::Move { x: 450, y: 120 }), None, "50 px away");
         assert_eq!(hide_for(&l, Input::Move { x: 600, y: 120 }), Some(Hide::Away));
         assert_eq!(hide_for(&Live { away_px: 0, ..l.clone() }, Input::Move { x: 1900, y: 1000 }), None);
@@ -678,6 +832,110 @@ mod tests {
         assert_eq!(hide_for(&Live { hover_ms: 4_500, ..l.clone() }, Input::Tick(5_000)), None, "hovering keeps it");
         assert_eq!(hide_for(&Live { wandered: false, ..l.clone() }, Input::Tick(60_000)), None, "a still pointer: still reading it");
         assert_eq!(hide_for(&Live { auto_hide_ms: 0, ..l }, Input::Tick(u64::MAX)), None, "auto-hide off");
+    }
+
+    #[test]
+    fn the_selected_text_is_part_of_the_bar() {
+        // A tall selection: the bar is by its end, the pointer reads its start.
+        let l = Live { home: Rect::new(100, -900, 600, 990), ..live() };
+        assert_eq!(hide_for(&l, Input::Move { x: 300, y: -700 }), None, "over the text");
+        assert_eq!(hide_for(&l, Input::Move { x: 900, y: -700 }), Some(Hide::Away));
+        assert!(is_near(&l, (300, -700)) && is_near(&l, (750, -700)));
+        assert!(!is_near(&l, (780, -700)), "past half the distance it fades back");
+        assert!(is_near(&Live { away_px: 0, ..l }, (5000, 0)));
+        assert!(pointer_left(Rect::new(0, 0, 100, 20), (400, 10), 120));
+        assert!(!pointer_left(Rect::new(0, 0, 100, 20), (200, 10), 120));
+        assert!(!pointer_left(Rect::new(0, 0, 100, 20), (4000, 10), 0));
+    }
+
+    fn drag(down: (i32, i32), up: (i32, i32)) -> Gesture {
+        g(down, up, 300, 1)
+    }
+
+    #[test]
+    fn only_the_gesture_that_made_the_selection_opens_it() {
+        let text = [Rect::new(200, 300, 400, 20), Rect::new(200, 320, 180, 20)];
+        let fresh = |g: &Gesture| made_by(&text, g, false, false, 1.0);
+        assert!(fresh(&drag((205, 310), (378, 330))), "along the text");
+        assert!(fresh(&drag((378, 330), (205, 310))), "backwards");
+        assert!(fresh(&drag((205, 310), (700, 335))), "let go in the right margin");
+        assert!(fresh(&drag((60, 310), (378, 330))), "started in the left margin");
+        assert!(fresh(&drag((205, 310), (378, 560))), "let go well under the last line");
+        // The old text is still selected while the person does something else.
+        assert!(!fresh(&drag((900, 20), (1300, 60))), "moving a window by its title bar");
+        assert!(!fresh(&drag((1900, 100), (1900, 700))), "a scroll bar");
+        assert!(!fresh(&g((900, 30), (900, 30), 10, 2)), "a double click on a button");
+        assert!(!fresh(&g((620, 760), (620, 760), 10, 2)));
+        // Same text as last time: only when the gesture starts on it.
+        assert!(!made_by(&text, &drag((1100, 310), (1100, 330)), true, false, 1.0), "a slider beside it");
+        assert!(made_by(&text, &g((300, 310), (300, 310), 10, 2), true, false, 1.0), "the same word again");
+        // No rectangles from the app: new text, or the same place again.
+        assert!(made_by(&[], &drag((0, 0), (50, 0)), false, false, 1.0));
+        assert!(!made_by(&[], &drag((0, 0), (50, 0)), true, false, 1.0));
+        assert!(made_by(&[], &drag((0, 0), (50, 0)), true, true, 1.0));
+        assert!(!made_by(&[Rect::default()], &drag((0, 0), (50, 0)), true, false, f64::NAN));
+        // At 150 % the same distance on the desk is more pixels.
+        assert!(!fresh(&g((300, 392), (300, 392), 10, 2)));
+        assert!(made_by(&text, &g((300, 392), (300, 392), 10, 2), false, false, 1.5));
+    }
+
+    #[test]
+    fn a_double_click_waits_for_the_third() {
+        assert_eq!(settle_ms(1, 120, 500, true), 120);
+        assert_eq!(settle_ms(1, 0, 500, true), 40);
+        assert_eq!(settle_ms(2, 120, 500, true), 300);
+        assert_eq!(settle_ms(2, 120, 200, true), 200, "never longer than Windows' own double-click time");
+        assert_eq!(settle_ms(2, 120, 500, false), 120, "nothing to wait for");
+        assert_eq!(settle_ms(3, 120, 500, true), 120);
+        assert_eq!(settle_ms(2, 600, 500, true), 600);
+    }
+
+    #[test]
+    fn the_bar_goes_where_the_hand_is() {
+        let size = (300.0, 30.0);
+        let at = |lines, down, up| place_bar(lines, down, up, size, WORK, 1.0, Placement::Below);
+        let first = Rect::new(200, 300, 800, 20);
+        let last = Rect::new(200, 360, 500, 20);
+        // Forwards: under the last line, centred on the pointer.
+        let p = at(Some((first, last)), (210, 310), (650, 370));
+        assert_eq!((p.x, p.y, p.above), (650 - 150, 388, false));
+        // Upwards: over the first line, where the pointer is.
+        let p = at(Some((first, last)), (650, 370), (400, 310));
+        assert_eq!((p.x, p.y, p.above), (400 - 150, 300 - 8 - 30, true));
+        // One line, right to left: still below.
+        assert!(!at(Some((last, last)), (650, 372), (210, 368)).above);
+        // Let go past the end of the line: by the text, not out in the margin.
+        assert_eq!(at(Some((last, last)), (210, 370), (1200, 370)).x, 700 - 150);
+        // A triple click in a tall paragraph: by the pointer, not at its far end.
+        let tall = Rect::new(200, 900, 500, 20);
+        let p = at(Some((first, tall)), (300, 330), (300, 330));
+        assert_eq!((p.y, p.above), (330 + 22, false));
+        // Let go under the text: never under the pointer.
+        let p = at(Some((last, last)), (210, 370), (400, 400));
+        assert!(p.y >= 400 + 22, "{p:?}");
+        // No room below: over the text.
+        let low = Rect::new(200, 1005, 500, 20);
+        let p = at(Some((low, low)), (210, 1010), (400, 1010));
+        assert_eq!((p.y, p.above), (1005 - 8 - 30, true));
+        // By the edge of the screen: inside it, with a little air.
+        assert_eq!(at(Some((last, last)), (210, 370), (201, 370)).x, 201 - 150);
+        assert_eq!(at(None, (0, 500), (3, 500)).x, 6);
+        assert_eq!(at(None, (0, 500), (1919, 500)).x, 1920 - 300 - 6);
+        // A screen smaller than the bar, and a nonsense scale, still give a place.
+        let p = place_bar(None, (0, 0), (5, 5), size, Rect::new(0, 0, 200, 20), f64::NAN, Placement::Above);
+        assert_eq!((p.x, p.y, p.w, p.h), (0, 0, 200, 20));
+    }
+
+    #[test]
+    fn more_grows_without_moving_the_buttons() {
+        let pill = Rect::new(500, 400, 300, 30);
+        assert!(!more_opens_up(pill, WORK, 1.0));
+        assert_eq!(resized(pill, (300, 300), false), Rect::new(500, 400, 300, 300));
+        let low = Rect::new(500, 900, 300, 30);
+        assert!(more_opens_up(low, WORK, 1.0));
+        assert_eq!(resized(low, (300, 300), true), Rect::new(500, 630, 300, 300));
+        assert_eq!(resized(resized(low, (300, 300), true), (300, 30), true), low, "and back");
+        assert!(!more_opens_up(Rect::new(0, 150, 300, 30), Rect::new(0, 0, 1920, 300), 1.0), "no room either way");
     }
 
     #[test]

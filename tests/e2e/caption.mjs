@@ -17,6 +17,9 @@
 //      each such repaint, so a late app repaint isn't counted against Lens but a slow return is.
 //   3. Function: the real cursor clicks each dot: yellow minimises, green maximises and green
 //      again restores, red closes the window.
+//   4. The gap: a title bar the app draws fades when its window comes to the front, and Lens's
+//      buttons are out of sight for that moment. The app's own Close reaches under Lens's green, so
+//      a click on green right then must still be Lens's (it maximises) and never close the window.
 // Shared runners are noisy, so a failed motion check, click or app launch is tried once more and
 // only fails when the second try fails too (both are printed). A colour mismatch fails when it
 // outlasts the engine's own follow read (caption_track::follow_gap_ms) plus its reaction time.
@@ -123,6 +126,9 @@ try {
   s = await startLens();
   await page(s, "dock");
   await setConfig(s, (cfg) => {
+    // On a fresh profile (caption.yml runs this suite alone) Lens leaves other apps' windows alone
+    // until setup is done (app/first_setup.rs), window buttons included.
+    cfg.onboardingCompleted = true;
     cfg.windowControls = { ...cfg.windowControls, enabled: true, customTitleBars: true, position: "top-right", order: "yellow-green-red" };
   });
   await sleep(1500);
@@ -131,6 +137,9 @@ try {
   const anchorProc = spawn("notepad.exe", [], { detached: true, stdio: "ignore" });
   for (let i = 0; i < 40 && !anchor; i++) { anchor = (await h(`find ${anchorProc.pid}`)).hwnd || undefined; if (!anchor) await sleep(250); }
   if (anchor) await h(`place ${anchor} 120 470 620 220`);
+  // Without the engine every check below fails one by one for a quarter of an hour: say it once.
+  for (let i = 0; i < 60 && !traceLines().some((l) => l.includes("key=")); i++) await sleep(250);
+  if (!traceLines().some((l) => l.includes("key="))) throw new Error("the window-button engine never looked at a window (is setup finished?)");
 
   const overlayOf = async (win) => (await h("scan")).overlays.find((o) => o.target === win);
   const waitState = async (win, ok, ms) => {
@@ -185,11 +194,14 @@ try {
       let worst = 0;
       let bad = 0;
       let samples = 0;
+      let sawRows = false;
+      let panels = 0;
       while (Date.now() - t0 < APPEAR_MS + SAMPLE_MS) {
         const o = await overlayOf(win);
         samples++;
         if (o) {
           if (seenAt === null) seenAt = Date.now() - t0;
+          if (o.panel) panels++;
           // An app can repaint its title bar any time (a late theme or inactive colour); Lens then
           // hides its buttons within one follow read. A mismatch counts when it is still there once
           // that read and its reaction are due; a shorter one is printed as a note.
@@ -197,9 +209,17 @@ try {
           if (persists) {
             const lookedAt = Date.now();
             const due = lookedAt + followGap(lookedAt - t0) + REACT_MS;
+            // What was beside and under the buttons right then, so the log alone says what differed.
+            let seen = null;
+            if (!sawRows) { sawRows = true; seen = (await h(`rows ${o.x - 60} ${o.y - 2} ${o.w + 60} ${o.h + 14}`)).rows; }
             let again;
             do { await sleep(25); again = await overlayOf(win); } while (again && again.badRows > 0 && Date.now() < due);
             persists = !!again && again.badRows > 0;
+            if (seen) {
+              console.log(`       ${name} (${state}) from 60 px left of the buttons, 2 px above them:`);
+              for (const l of seen) console.log(`       row ${l}`);
+              if (again) console.log(`       last look: ${again.badRows} of ${again.rows} rows off by up to ${again.worst} (row ${again.worstRow}: overlay #${again.overlayRgb}, title bar #${again.titleRgb}; strip ${again.stripRuns})`);
+            }
             if (!persists) console.log(`note ${name} (${state}): a look had ${o.badRows} rows off by up to ${o.worst} (overlay #${o.overlayRgb}, title bar #${o.titleRgb}); ${Date.now() - lookedAt} ms later it was ${again ? "clean" : "without buttons"}`);
           }
           if (!persists) worst = Math.max(worst, o.badRows > 0 ? 0 : o.worst);
@@ -213,6 +233,8 @@ try {
         if (seenAt !== null && Date.now() - t0 - seenAt >= SAMPLE_MS) break;
         await sleep(120);
       }
+      // Every look through a panel would leave the colour itself unchecked.
+      if (panels) console.log(`note ${name} (${state}): in ${panels} of ${samples} looks the app had a panel over its title bar beside the buttons; there they had to be one even colour`);
       r.states[state] = { overlay: seenAt !== null, appearedMs: seenAt, worst, samples };
       if (seenAt === null) { fail(`${name} (${state}): Lens's buttons never appeared (${info.class})`); traceFor(win, traceFrom); }
       console.log(`${seenAt === null ? "FAIL" : "ok  "} ${name} ${state}: ${seenAt === null ? "no buttons" : `buttons in ${seenAt} ms, worst row difference ${worst}`}`);
@@ -339,6 +361,24 @@ try {
       await sleep(600);
       await click(1, "restore", (st) => !st.zoomed);
       await sleep(400);
+    }
+    // 4. The gap after a focus change, on title bars the app draws (Lens sets the others' colour,
+    // so those buttons never leave).
+    if (anchor && cls && cls !== "ConsoleWindowClass") {
+      const st0 = await h(`state ${win}`);
+      const g = await h(`gapclick ${win} ${anchor} ${Math.round(38 * ((st0.dpi || 96) / 96))}`);
+      if (!g.gap) {
+        console.log(`note ${name}: its buttons never left after the focus change, so there was no gap to click in`);
+        r.gap = "none";
+      } else {
+        const st = await waitState(win, (x) => !x.exists || !x.visible || x.zoomed, 2500);
+        r.gap = g.under !== "LensNativeCaptionOverlay" ? "reached the app" : st?.exists && st.visible && st.zoomed ? "ok" : "no effect";
+        if (r.gap !== "ok") {
+          fail(`${name}: a click on green ${g.after} ms after a focus change, while Lens's buttons were out of sight: ${r.gap} (under the pointer: ${g.under}; window ${st && !(st.exists && st.visible) ? "closed" : "still there"})`);
+          traceFor(win, traceFrom, 15);
+        } else console.log(`ok   ${name} gap: green clicked ${g.after} ms after the focus change, unseen, still maximised`);
+        if (st?.zoomed) { await h(`restore ${win}`); await waitState(win, (x) => !x.zoomed, 2000); await sleep(600); }
+      }
     }
     await click(2, "close", (st) => !st.exists || !st.visible, 5000);
     console.log(`     ${name} clicks: ${Object.entries(r.clicks).map(([k, v]) => `${k} ${v}`).join(", ")}`);

@@ -162,6 +162,34 @@ pub fn may_return(quiet_until_ms: u64, now_ms: u64, dragging: bool) -> bool {
     !dragging && now_ms >= quiet_until_ms
 }
 
+/// How long buttons that stepped aside over a still window keep catching clicks, unseen. The app's
+/// own Close reaches under Lens's green and red, so a click aimed at the buttons a moment ago must
+/// not land on it. Longer than a repaint or focus change usually keeps them away (125 to 450 ms on
+/// CI), and never so long that an app whose title bar Lens can't match has dead buttons. Under
+/// [`BURST_MS`], so the frame-rate check that ends it is still running.
+pub const GUARD_MS: u64 = 500;
+
+/// Whether an unseen guard started at `since_ms` still catches clicks: only for [`GUARD_MS`], and
+/// only while its window is exactly where it was.
+pub fn guard_holds(since_ms: u64, now_ms: u64, look: Verdict) -> bool {
+    look == Verdict::Keep && now_ms < since_ms.saturating_add(GUARD_MS)
+}
+
+/// The picture of an unseen guard (premultiplied BGRA, `w` pixels for each colour in `rows`): alpha
+/// 1 of 255, the least that still takes clicks. Each channel is 1 where the title bar is light and
+/// 0 where it is dark, so the blend rounds back to the title bar's own colour and a screen read
+/// that catches the guard is still true.
+pub fn guard_pixels(w: usize, rows: &[u32]) -> Vec<u8> {
+    let mut px = Vec::with_capacity(w * rows.len() * 4);
+    for &c in rows {
+        let ch = |s: u32| u8::from((c >> s) & 0xFF >= 128);
+        for _ in 0..w {
+            px.extend_from_slice(&[ch(0), ch(8), ch(16), 1]);
+        }
+    }
+    px
+}
+
 /// Stack check: the buttons must sit directly above their window. `above_window` is the window
 /// right above it in the stack, `above_cover` the one above the cover (when the buttons sit on the
 /// left, a cover hides the native ones on the right and sits between).
@@ -199,6 +227,7 @@ pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -
     if w == 0 || h == 0 || block.len() < w * h {
         return None;
     }
+    let beside = if strip_covered(block, w, h, beside) { &[][..] } else { beside };
     let found: Vec<Option<u32>> = (0..h).map(|y| row_colour(&block[y * w..(y + 1) * w], beside.get(y).copied().flatten())).collect();
     // The very top and bottom rows may catch the window's edge (a border, a rounded corner, the
     // line under the title bar): up to `EDGE_ROWS` at each end take the nearest plain row.
@@ -209,6 +238,28 @@ pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -
     }
     Some((0..h).map(|y| found[y.clamp(first, last)].unwrap_or_default()).collect())
 }
+
+/// Whether something lies over the title bar beside the buttons, so the strip there says nothing
+/// about it. VS Code opens its panels (sign-in, the command list) over its own title bar but under
+/// its window controls: the strip then shows the panel's shadow, its edge and its inside, and Lens
+/// drew all three across its buttons. The sign is an edge: two neighbouring rows of the strip step
+/// apart where the title bar under the buttons doesn't. The top and bottom `EDGE_ROWS` don't count
+/// (borders live there).
+pub fn strip_covered(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -> bool {
+    if w == 0 || block.len() < w * h {
+        return false;
+    }
+    let under = |y: usize| row_mode(&block[y * w..(y + 1) * w]).map(|m| m.0);
+    (EDGE_ROWS + 1..h.saturating_sub(EDGE_ROWS)).any(|y| {
+        let (Some(Some(a)), Some(Some(b))) = (beside.get(y - 1), beside.get(y)) else { return false };
+        let plain = a.share >= BESIDE_PLAIN && b.share >= BESIDE_PLAIN;
+        plain && delta(a.colour, b.colour) > EDGE_STEP && matches!((under(y - 1), under(y)), (Some(c), Some(d)) if delta(c, d) <= PLAIN_TOLERANCE)
+    })
+}
+
+/// Neighbouring rows of the strip further apart than this (largest channel difference) are an edge;
+/// a shaded title bar changes far less from one row to the next.
+pub const EDGE_STEP: u32 = 6;
 
 /// The title bar beside the buttons on one row: its most common colour and the share of the strip
 /// it covers.
@@ -221,10 +272,15 @@ pub struct Beside {
 /// One row's colour (see `rows_from`). Where the strip beside is almost all one colour, that is
 /// the colour the overlay must match to be seamless, whatever the area under the native buttons
 /// shows (Electron and Firefox give that area a shade of its own).
+///
+/// A plain strip beside never names a colour that isn't under the buttons at all: when it is
+/// neither a near shade of the row's own colour (`BESIDE_SHADE`) nor a fair share of the row, the
+/// strip caught something of the app's (Steam's green account button sits right beside its
+/// buttons), and the row fails, so the overlay stays away instead of painting a wrong colour.
 pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
     let (mode, share) = row_mode(row)?;
     match beside {
-        Some(b) if b.share >= BESIDE_PLAIN => Some(b.colour),
+        Some(b) if b.share >= BESIDE_PLAIN => (delta(b.colour, mode) <= BESIDE_SHADE || share_of(row, b.colour) >= BESIDE_SHARE).then_some(b.colour),
         Some(b) if delta(b.colour, mode) <= BESIDE_CLOSE && share >= BESIDE_SHARE => Some(b.colour),
         _ if share >= PLAIN_SHARE => Some(mode),
         _ => None,
@@ -233,6 +289,19 @@ pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
 
 /// A strip beside the buttons this plain names the row's colour on its own.
 pub const BESIDE_PLAIN: f32 = 0.85;
+
+/// How far (largest channel difference) a plain strip beside may be from the row's own colour
+/// under the buttons and still name it: Electron and Firefox give their button area a shade of
+/// its own (up to about 23 apart). Further apart, the strip beside is something else.
+pub const BESIDE_SHADE: u32 = 32;
+
+/// Share of `row` within `PLAIN_TOLERANCE` of `colour`.
+pub fn share_of(row: &[u32], colour: u32) -> f32 {
+    if row.is_empty() {
+        return 0.0;
+    }
+    row.iter().filter(|&&c| delta(c, colour) <= PLAIN_TOLERANCE).count() as f32 / row.len() as f32
+}
 
 /// With the strip beside agreeing, the row's colour must still cover at least this share of it.
 pub const BESIDE_SHARE: f32 = 0.3;
@@ -374,6 +443,21 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_strip_beside_that_is_not_under_the_buttons_fails_the_row() {
+        // Steam on CAMPTOP (2026-12-09): its green account button (#3A4E1A) sits right beside its
+        // own buttons on a #181D25 bar. Painting the green made a green bar round the dots.
+        let steam = [0x181D25u32; 40];
+        assert_eq!(row_colour(&steam, Some(Beside { colour: 0x3A4E1A, share: 1.0 })), None);
+        // A plain bar under the buttons with nothing plain beside still names itself.
+        assert_eq!(row_colour(&steam, None), Some(0x181D25));
+        // The colour beside that is a fair share of the row under the buttons still wins.
+        let mut mixed = vec![0x3A4E1Au32; 20];
+        mixed.extend([0x181D25u32; 20]);
+        assert_eq!(row_colour(&mixed, Some(Beside { colour: 0x3A4E1A, share: 1.0 })), Some(0x3A4E1A));
+        assert_eq!(share_of(&mixed, 0x3A4E1A), 0.5);
+    }
+
+    #[test]
     fn edge_rows_may_be_uneven_but_not_the_middle() {
         let (w, h) = (20, 8);
         let plain = vec![0x303030u32; w * h];
@@ -399,6 +483,39 @@ mod tests {
             bottom[(h - 1) * w + x] = 0;
         }
         assert_eq!(rows_under(&bottom, w, h).unwrap().len(), h);
+    }
+
+    #[test]
+    fn a_panel_over_the_title_bar_beside_the_buttons_is_not_the_title_bar() {
+        // VS Code on the CI runner (PR 206's full run): shadow, then the panel's edge at row 26, then
+        // its inside. The title bar under the buttons stays #191A1B.
+        let (w, h) = (138usize, 33usize);
+        let block = vec![0x191A1Bu32; w * h];
+        let panel: Vec<Option<Beside>> = (0..h)
+            .map(|y| match y {
+                0..=5 => 0x111112,
+                6..=25 => 0x141415,
+                26 => 0x2A2B2C,
+                27 => 0x1E1F1F,
+                _ => 0x121314,
+            })
+            .map(|colour| Some(Beside { colour, share: 1.0 }))
+            .collect();
+        assert!(strip_covered(&block, w, h, &panel));
+        assert_eq!(rows_from(&block, w, h, &panel).unwrap(), vec![0x191A1B; h]);
+        // One even strip of another shade is the title bar (Electron, Firefox): it names the colour.
+        let even = vec![Some(Beside { colour: 0x100D18, share: 1.0 }); h];
+        assert!(!strip_covered(&block, w, h, &even));
+        assert_eq!(rows_from(&block, w, h, &even).unwrap(), vec![0x100D18; h]);
+        // A line along the bottom of the title bar (Edge) is no panel.
+        let mut line = even.clone();
+        line[h - 1] = Some(Beside { colour: 0x2A2B2C, share: 1.0 });
+        assert!(!strip_covered(&block, w, h, &line));
+        // Neither is an edge the title bar has under the buttons too.
+        let mut two = block.clone();
+        two[20 * w..].fill(0x303030);
+        let both: Vec<Option<Beside>> = (0..h).map(|y| Some(Beside { colour: if y < 20 { 0x191A1B } else { 0x303030 }, share: 1.0 })).collect();
+        assert!(!strip_covered(&two, w, h, &both));
     }
 
     #[test]
@@ -462,6 +579,31 @@ mod tests {
         assert_eq!(read_backoff_ms(5), 960);
         assert_eq!(read_backoff_ms(200), 960);
         assert!((0..=255u8).all(|m| read_backoff_ms(m) <= 1_000));
+    }
+
+    #[test]
+    fn a_guard_ends_on_time_and_with_any_move() {
+        assert!(guard_holds(1_000, 1_000, Verdict::Keep));
+        assert!(guard_holds(1_000, 1_000 + GUARD_MS - 1, Verdict::Keep));
+        assert!(!guard_holds(1_000, 1_000 + GUARD_MS, Verdict::Keep));
+        for v in [Verdict::Move, Verdict::HideUntilStill, Verdict::Hide] {
+            assert!(!guard_holds(1_000, 1_000, v), "{v:?}");
+        }
+        const { assert!(GUARD_MS < BURST_MS, "the frame-rate check must outlast the guard") };
+    }
+
+    #[test]
+    fn a_guard_takes_clicks_and_never_changes_the_title_bar() {
+        for level in 0..=255u32 {
+            let px = guard_pixels(2, &[level * 0x01_01_01]);
+            assert_eq!(px.len(), 8);
+            assert_eq!(px[3], 1, "a pixel with alpha 0 lets clicks through");
+            assert!(px[0] <= px[3], "premultiplied");
+            let seen = px[0] as f32 + level as f32 * 254.0 / 255.0;
+            assert!((seen - level as f32).abs() <= 0.51, "{level} became {seen}");
+        }
+        // Blue, green, red, alpha.
+        assert_eq!(guard_pixels(1, &[0xFF0010]), vec![0, 0, 1, 1]);
     }
 
     #[test]

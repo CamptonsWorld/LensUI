@@ -188,9 +188,14 @@ reason first:
    Apps and window buttons). "Notepad.exe", "notepad" and a full path all mean the same app; whole
    names only, so excluding Notepad does not exclude Notepad++.
 3. **Left alone by a rule** — a per-app rule with `exclude`.
-4. **Fullscreen** — the window covers its whole monitor and is not maximised
-   (`caption_rules::is_fullscreen`), whether or not it kept a caption style. A maximised app is
-   never treated as fullscreen: with the taskbar hidden it covers the monitor too.
+4. **Fullscreen** — the window covers its whole monitor and is not a maximised window that keeps
+   its frame (`caption_rules::is_fullscreen`, `has_frame`: `WS_CAPTION` or `WS_THICKFRAME`). A
+   framed maximised app is not fullscreen (with the taskbar hidden it covers the monitor too); a
+   maximised one with no frame is (a video or game that went full screen that way). Windows' own
+   word counts as well: the foreground window covering its monitor while
+   `SHQueryUserNotificationState` says Direct3D full screen or presentation mode. Checked on every
+   sync and on every move event (`look`), so buttons go the moment a video goes full screen, on
+   any monitor. Test: `caption_rules::tests::a_full_screen_video_never_gets_buttons`.
 
 | Setting | What the engine does | Where it is drawn |
 |---|---|---|
@@ -254,6 +259,20 @@ before a drag), so it never appears in a colour the title bar is only passing th
 `PrintWindow` was tried first and dropped: Chromium and Electron hand back a black or stale picture,
 which is why Chrome, Edge and VS Code got no buttons (or dark ones) in the first CI run.
 
+### When an app's title bar can't take Lens's buttons, the app keeps its own
+
+Reported 2026-12-09 on Steam: the buttons were too big, covered some of Steam's own controls and
+came out in the wrong colour. Where Lens can tell the colour or the fit is off, it now leaves the
+window's own buttons alone. Four rules (pure parts unit-tested in `caption_track.rs` and
+`caption_paint.rs`; the engine in `win_caption_engine.rs`):
+
+| Rule | Why (what Steam showed, CAMPTOP, 96 DPI) |
+|---|---|
+| **The app must say where its buttons are.** An app-drawn title bar gets Lens's buttons only when `WM_NCHITTEST` answers min/max/close over its own buttons (`caption_paint::probe_caption_buttons` finds them). Chrome, Edge, Firefox and Electron's built-in buttons do. A window too busy to answer (an app still starting) hasn't said no: Lens asks again for about 11 s (`probe_window`, `probe_retry_ms`). | Steam (class `SDL_app`) draws its buttons and answers "client" over them. Lens fell back to the standard 138 px overlay and sat over Steam's buttons plus the strip beside them. |
+| **Never wider than the app's own buttons.** On a title bar the app draws, narrower buttons shrink the overlay to their width; under 70 % of the standard width (dots too small, or a window with fewer than three buttons) the window keeps its own (`caption_paint::fit_width`). Wider ones still get padding (`pad_for`). A title bar Windows draws keeps the standard width: `WM_NCHITTEST` answers there with an older, smaller size (104 px for buttons drawn 138 wide). | The old rule only ever grew the overlay. |
+| **The colour beside must be under the buttons too.** A plain strip beside the buttons names the row's colour only when it is a near shade of the colour under the buttons (`BESIDE_SHADE`, 32) or covers a fair share of that row (`BESIDE_SHARE`); otherwise the read fails and Windows' or the app's buttons show (`caption_track::row_colour`). | Steam's green account button (#3A4E1A) sits right beside its buttons on a #181D25 bar; Lens painted the green. |
+| **Keeps failing: give up.** For a guessed (sampled) colour, reads that find a title bar Lens can't match count like a known colour's mismatches (`caption_known::Check`): three in a row over 1.5 s and the window keeps its own buttons until it changes size or a setting changes (`SAMPLE_CHECKS`). | The dots no longer come and go in a wrong colour. |
+
 ### Window buttons never trail their window
 
 The buttons are Lens's own small window over another app's title bar, and Windows never moves two
@@ -271,8 +290,22 @@ maximised state, directly above it in the stack) or not on screen at all:
 | Size, scale (DPI) or maximised state changes (maximise, restore, snap, a move to another display) | Hide on the first event, back once it has been still for 260 ms and re-measured. |
 | Another window raised over it, or it is raised | Put back directly above their own window on the same event (`EVENT_OBJECT_REORDER`, focus), never above a window that covers it. Restacking never moves a background window's buttons to the top of the stack any more (the old sync did that whenever their window's size or colour changed). |
 | Minimised, hidden, closed, cloaked (another virtual desktop) | Hide on the event. |
-| A click on the dots | Acts only if the buttons are on screen exactly over their window; a click that lands where the window has just left does nothing. |
+| The app repaints its title bar, or focus changes and it fades, while the window stays put | Out of sight at once, but for up to half a second they go on catching clicks where they were ("The unseen moment" below). |
+| A click on the dots | Acts only if the buttons are on screen (seen, or in that unseen moment) exactly over their window; a click that lands where the window has just left does nothing. |
 | A hover repaint | Repaints in place; it can no longer pull the buttons back to the place the window has just left. |
+
+**The unseen moment.** When an app repaints its own title bar, the buttons step aside for about 125
+to 450 ms. They used to leave the screen for it, which put the app's own buttons under the pointer,
+and Windows' Close (46 px wide) reaches under Lens's green (38 px in from the edge). In a CI run a
+click on green landed in such a gap and closed VS Code: the engine's read from that moment shows the
+red hover of VS Code's own Close under the pointer. Now they turn unseen instead of leaving
+(`guard_slot`): every pixel has alpha 1 of 255, the least that still takes a click, so a click does
+what Lens's button there does. It ends when the buttons show again, when the window moves, changes
+size, is dragged or goes away, or after 500 ms (`caption_track::GUARD_MS`), so an app whose title bar
+Lens can't match gets its own buttons back. Colour reads leave it out, as they do shown buttons. If a
+read catches it anyway, its pixels still round back to the title bar's colour
+(`caption_track::guard_pixels`). The real-window test clicks green inside the gap after a focus
+change on every browser and VS Code.
 
 Every event for a tracked window runs one cheap look (`verify_slot`: frame, DPI, maximised, visible,
 the overlay's own rectangle and its place in the stack; no screen read). After any change, the same
@@ -320,6 +353,13 @@ What the third and fourth runs taught about the reads themselves:
   row's colour is its most common colour, used when the strip beside agrees (within 12, and the
   colour covers at least 30% of the row) or, with nothing beside to agree, when it covers 60% of
   the row (`caption_track::row_colour`).
+- The strip beside isn't always title bar. VS Code opens panels over its own title bar but under its
+  window controls, so the strip showed the panel's shadow, edge and inside, and Lens drew them across
+  its buttons (and the test failed when it caught the panel fading in: "28 of 33 overlay rows
+  differ"). An edge between two neighbouring rows of the strip that the title bar under the buttons
+  doesn't have means a panel: the strip is then ignored and the colour under the buttons is used
+  (`caption_track::strip_covered`). The test sees the same edge and then asks for one even colour
+  across the buttons.
 - A title bar the app draws fades between its active and inactive colours on a focus change, and no
   read keeps up with a fade. Those buttons step aside on the focus change (every window whose
   active state changed) and come back once the colour has held still for 150 ms; some apps start

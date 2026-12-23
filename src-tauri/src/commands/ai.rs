@@ -302,6 +302,7 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
                     system_extra: extra,
                     living_notes,
                     approval_timeout: APPROVAL_TIMEOUT,
+                    paused: &crate::presence::pause::paused,
                 };
                 ai::run_request(&request_id, &req, &deps)
             }
@@ -345,6 +346,7 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
             system_extra: String::new(),
             living_notes: false,
             approval_timeout: APPROVAL_TIMEOUT,
+            paused: &crate::presence::pause::paused,
         };
         let (done, tools_run) = ai::run_intent(&request_id, &intent, &deps);
         if cfg.usage_log {
@@ -362,6 +364,10 @@ pub(crate) fn ai_cancel(id: String) -> bool {
 
 #[tauri::command]
 pub(crate) fn ai_confirm_tool(call_id: String, approve: bool, token: Option<String>) -> Result<(), String> {
+    // The card stays: it can be allowed once the person resumes agents. Declining always works.
+    if approve && crate::presence::pause::paused() && ai::runtime().approvals.is_agents(&call_id) {
+        return Err(crate::presence::pause::PAUSED_FOR_YOU.into());
+    }
     // An approval carries the one-time token from the proposal; the runner refuses the step if
     // it isn't that step's own (agentsafe::step_token). Declining needs none.
     ai::runtime().approvals.resolve(&call_id, approve, token.as_deref())
@@ -461,7 +467,22 @@ pub(crate) fn magic_preview_steps(steps: Vec<String>) -> Vec<ai::StepPreview> {
     ai::preview_steps(&steps)
 }
 
-/// Runs a saved routine through the tool registry with the usual gating. Like `ai_run_intent`
+/// What each step of a finished run would keep as a routine, or why it can't. Runs nothing.
+#[tauri::command]
+pub(crate) fn magic_preview_run(steps: Vec<crate::ai::magic::SavedStep>) -> Vec<ai::saved_run::SavedStepPreview> {
+    ai::saved_run::preview(&steps[..steps.len().min(100)])
+}
+
+/// Save as routine: keeps the steps the person ticked. Only Lens's own pages can call this; no
+/// agent tool does (docs/plans/conduct-lens.md §2).
+#[tauri::command]
+pub(crate) async fn magic_save_run(app: AppHandle, name: String, steps: Vec<crate::ai::magic::SavedStep>) -> Result<crate::ai::magic::SavedRun, String> {
+    let (run, store) = tauri::async_runtime::spawn_blocking(move || crate::ai::magic::add_run(&name, &steps)).await.map_err(|e| e.to_string())??;
+    let _ = app.emit("lens://magic-updated", &store);
+    Ok(run)
+}
+
+/// Runs a routine, typed or saved from a run, through the tool registry with the usual gating. Like `ai_run_intent`
 /// it needs no model and works while AI answers are off, but not when AI actions are off.
 #[tauri::command]
 pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, String> {
@@ -470,8 +491,12 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
         return Err("AI actions are turned off in Lens settings › Lens Magic.".into());
     }
     let store = crate::ai::magic::load();
-    let routine = store.routines.iter().find(|r| r.id == id).cloned().ok_or_else(|| "That routine doesn't exist any more.".to_string())?;
-    if routine.steps.is_empty() {
+    let saved = store.saved_runs.iter().find(|r| r.id == id).cloned();
+    let routine = match &saved {
+        Some(_) => crate::ai::magic::Routine::default(),
+        None => store.routines.iter().find(|r| r.id == id).cloned().ok_or_else(|| "That routine doesn't exist any more.".to_string())?,
+    };
+    if saved.is_none() && routine.steps.is_empty() {
         return Err(format!("{} has no steps yet.", routine.name));
     }
     let (rid, cancel) = ai::runtime().start();
@@ -491,8 +516,12 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
             system_extra: String::new(),
             living_notes: false,
             approval_timeout: APPROVAL_TIMEOUT,
+            paused: &crate::presence::pause::paused,
         };
-        let (done, tools_run) = ai::run_routine(&request_id, &routine.name, &routine.steps, &deps);
+        let (done, tools_run) = match &saved {
+            Some(run) => ai::run_saved(&request_id, &run.name, &run.steps, &deps),
+            None => ai::run_routine(&request_id, &routine.name, &routine.steps, &deps),
+        };
         if cfg.usage_log {
             ai::append_usage(&ai::usage_line(&done, &[], &tools_run, started.elapsed().as_millis() as u64));
         }

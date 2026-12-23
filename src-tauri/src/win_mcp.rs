@@ -40,6 +40,11 @@ const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const MAX_LINE_BYTES: usize = 256 * 1024;
 const RATE_WINDOW: Duration = Duration::from_secs(60);
 const RATE_MAX_CALLS: usize = 40;
+/// Using an app is many small calls (look, do, look): they get a count of their own, so a person
+/// watching an agent work isn't left with "wait a minute" halfway through a form.
+const RATE_MAX_PC_CALLS: usize = 180;
+/// Where a tool puts a JPEG (base64) for the reply's picture; it never stays in the structured part.
+pub const PICTURE_KEY: &str = "_picture";
 const MAX_PENDING: usize = 5;
 const PENDING_TTL_MS: u64 = 10 * 60 * 1000;
 const MAX_CONNECTIONS: usize = 4;
@@ -63,13 +68,20 @@ first); it arrives as a preview the user keeps or discards. Talk to the user thr
 read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open). Show the user what you are doing with lens_pet_status \
 (waiting when you need them, done, error; it lapses after 30 seconds); lens_pet_capabilities lists what a pet understands.";
 
+/// Added to [`INSTRUCTIONS`] only while using other apps is offered (`crate::pc::available`).
+const PC_INSTRUCTIONS: &str = " Using another app: lens_pc_look lists a window's controls by number, lens_pc_do runs \
+several steps at once and answers with what changed; it's much faster than pictures and single clicks.";
+
 /// What an AI app reads first about this server.
 fn instructions() -> String {
-    if crate::pets::available() {
-        format!("{INSTRUCTIONS}{PET_INSTRUCTIONS}")
-    } else {
-        INSTRUCTIONS.to_string()
+    let mut s = INSTRUCTIONS.to_string();
+    if crate::pc::available() {
+        s.push_str(PC_INSTRUCTIONS);
     }
+    if crate::pets::available() {
+        s.push_str(PET_INSTRUCTIONS);
+    }
+    s
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -107,6 +119,11 @@ pub trait McpHost: Send + Sync {
         ControlGate::Block(OFFLINE.into())
     }
     /// Runs an allowed or approved `lens_*` call.
+    /// Arguments that mean one thing now and maybe another later ("the app in front"), made exact,
+    /// so what runs after a card is what the card showed.
+    fn settle_args(&self, _tool: &str, args: Value) -> Value {
+        args
+    }
     fn run_control(&self, _client: &str, _tool: &str, _args: &Value) -> Result<(String, Option<Value>), String> {
         Err(OFFLINE.into())
     }
@@ -129,6 +146,15 @@ pub trait McpHost: Send + Sync {
     fn set_night_light(&self, enabled: Option<bool>) -> Result<String, String>;
     fn switch_workspace(&self, target: &str) -> Result<String, String>;
     fn search(&self, query: &str, kind: &str, limit: usize) -> Result<Value, String>;
+    /// May this outside app use Lens right now? Refused while agents are paused and after Stop
+    /// (`presence::outside_call`); the error is what the app is told.
+    fn may_call(&self, _client: &str) -> Result<(), String> {
+        Ok(())
+    }
+    /// Why this waiting request can't be allowed right now (agents are paused), if it can't.
+    fn held(&self, _action: &PendingAction) -> Option<String> {
+        None
+    }
     /// "Ask me for every action" (McpConfig.confirm_all).
     fn confirm_all(&self) -> bool;
     /// A request was queued for approval or changed state (show it to the user).
@@ -567,7 +593,12 @@ pub fn parse_tool_call(name: &str, args: &Value) -> Result<ToolCall, Option<Stri
 
 fn text_result(text: &str, structured: Option<Value>, is_error: bool) -> Value {
     let mut r = json!({ "content": [{ "type": "text", "text": text }], "isError": is_error });
-    if let Some(s) = structured {
+    if let Some(mut s) = structured {
+        if let Some(Value::String(jpg)) = s.as_object_mut().and_then(|o| o.remove(PICTURE_KEY)) {
+            if let Some(c) = r["content"].as_array_mut() {
+                c.push(json!({ "type": "image", "data": jpg, "mimeType": "image/jpeg" }));
+            }
+        }
         r["structuredContent"] = s;
     }
     r
@@ -640,6 +671,10 @@ pub struct PendingAction {
     /// Lens card only: MCP clients are given the id and status, never this.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token: String,
+    /// Agents are paused, so this can't be allowed until the person resumes them. Worked out each
+    /// time the list is shown ([`list_for_person`]); never stored.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
 }
 
 /// A queued request as an AI app sees it: everything but the approval token, which is for the
@@ -693,9 +728,22 @@ pub fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// Agents were paused from `from` to `to`: cards that waited keep the time they had left.
+pub fn shift_waiting(from: u64, to: u64) {
+    let mut q = queue().lock().unwrap_or_else(|e| e.into_inner());
+    shift_created(&mut q, from, to);
+}
+
+fn shift_created(q: &mut [PendingAction], from: u64, to: u64) {
+    for a in q.iter_mut().filter(|a| a.status == "pending") {
+        a.created_ms += to.saturating_sub(a.created_ms.max(from));
+    }
+}
+
 fn expire_old(q: &mut Vec<PendingAction>, now: u64) {
+    let paused = crate::presence::pause::paused();
     for a in q.iter_mut() {
-        if a.status == "pending" && now.saturating_sub(a.created_ms) > PENDING_TTL_MS {
+        if !paused && a.status == "pending" && now.saturating_sub(a.created_ms) > PENDING_TTL_MS {
             a.status = "expired".into();
         }
     }
@@ -736,6 +784,7 @@ pub fn enqueue(call: &ToolCall, args: &Value, client: &str) -> Result<PendingAct
         reference: String::new(),
         preview: Value::Null,
         token: String::new(),
+        held: false,
     };
     issue_for(&mut a);
     q.push(a.clone());
@@ -777,6 +826,7 @@ pub fn enqueue_local_with(kind: &str, reference: &str, tool: &str, args: &Value,
         reference: clean_text(reference, 120),
         preview,
         token: String::new(),
+        held: false,
     };
     match owner_token {
         Some(t) if kind == "ai" => a.token = t,
@@ -816,6 +866,15 @@ pub fn list_actions() -> Vec<PendingAction> {
     v
 }
 
+/// [`list_actions`] for the person's cards, each marked when Pause agents holds it.
+pub fn list_for_person(host: &dyn McpHost) -> Vec<PendingAction> {
+    let mut v = list_actions();
+    for a in v.iter_mut().filter(|a| a.status == "pending") {
+        a.held = host.held(a).is_some();
+    }
+    v
+}
+
 fn set_status(id: &str, from: &[&str], status: &str, result: &str) -> Result<PendingAction, String> {
     let mut q = queue().lock().unwrap_or_else(|e| e.into_inner());
     expire_old(&mut q, now_ms());
@@ -844,6 +903,10 @@ pub fn approve_action(id: &str, token: Option<&str>, host: &dyn McpHost) -> Resu
     let current = find_action(id).ok_or("That request no longer exists.")?;
     if current.status != "pending" {
         return Err(format!("That request is already {}.", current.status));
+    }
+    // Before the token is used up: the card stays and can be allowed after Resume.
+    if let Some(why) = host.held(&current) {
+        return Err(why);
     }
     if queue_checks_token(&current.kind) {
         use crate::agentsafe::step_token;
@@ -887,12 +950,44 @@ pub fn approve_action(id: &str, token: Option<&str>, host: &dyn McpHost) -> Resu
         Err(_) => Err("The request is no longer valid.".into()),
     };
     let done = match out {
-        Ok((msg, _)) => set_status(id, &["approved"], "done", &msg)?,
+        Ok((msg, structured)) => {
+            let done = set_status(id, &["approved"], "done", &msg)?;
+            keep_output(id, &a.client, msg, structured);
+            done
+        }
         Err(e) => set_status(id, &["approved"], "failed", &e)?,
     };
     host.pending_changed(&done);
     append_audit(&audit_line(&a.client, &a.tool, "approved", true, &a.text, 0));
     Ok(done)
+}
+
+/// What an approved call answered, whole: the queue record keeps one short line for the person, but
+/// the app that asked needs the page or the outline it waited for. Kept in memory for a few
+/// requests, as long as a request lives, and only for the app that asked.
+struct Output {
+    id: String,
+    client: String,
+    at: u64,
+    text: String,
+    structured: Option<Value>,
+}
+
+static OUTPUTS: Mutex<Vec<Output>> = Mutex::new(Vec::new());
+
+fn keep_output(id: &str, client: &str, text: String, structured: Option<Value>) {
+    let mut o = OUTPUTS.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+    o.retain(|x| now.saturating_sub(x.at) <= PENDING_TTL_MS);
+    o.push(Output { id: id.into(), client: client.into(), at: now, text, structured });
+    let extra = o.len().saturating_sub(MAX_PENDING);
+    o.drain(..extra);
+}
+
+fn output_for(id: &str, client: &str) -> Option<(String, Option<Value>)> {
+    let now = now_ms();
+    let o = OUTPUTS.lock().unwrap_or_else(|e| e.into_inner());
+    o.iter().find(|x| x.id == id && x.client == client && now.saturating_sub(x.at) <= PENDING_TTL_MS).map(|x| (x.text.clone(), x.structured.clone()))
 }
 
 pub fn decline_action(id: &str, host: &dyn McpHost) -> Result<PendingAction, String> {
@@ -924,6 +1019,7 @@ pub struct Session {
     /// connection that showed no token Lens gave out, whatever name it uses.
     pub app: Option<(String, String)>,
     calls: VecDeque<Instant>,
+    pc_calls: VecDeque<Instant>,
 }
 
 impl Session {
@@ -951,18 +1047,19 @@ impl Session {
         }
     }
 
-    fn allow_call(&mut self, now: Instant) -> bool {
-        while let Some(t) = self.calls.front() {
+    fn allow_call(&mut self, now: Instant, tool: &str) -> bool {
+        let (calls, max) = if crate::pc::is_tool(tool) { (&mut self.pc_calls, RATE_MAX_PC_CALLS) } else { (&mut self.calls, RATE_MAX_CALLS) };
+        while let Some(t) = calls.front() {
             if now.duration_since(*t) > RATE_WINDOW {
-                self.calls.pop_front();
+                calls.pop_front();
             } else {
                 break;
             }
         }
-        if self.calls.len() >= RATE_MAX_CALLS {
+        if calls.len() >= max {
             return false;
         }
-        self.calls.push_back(now);
+        calls.push_back(now);
         true
     }
 }
@@ -1084,10 +1181,10 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
         "tools/list" => Some(rpc_result(id, json!({ "tools": tool_defs() }), modern)),
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+            let args = host.settle_args(name, params.get("arguments").cloned().unwrap_or(Value::Null));
             let started = Instant::now();
             let client = sess.name();
-            if !sess.allow_call(started) {
+            if !sess.allow_call(started, name) {
                 append_audit(&audit_line(&client, name, "rate-limited", false, "", 0));
                 return Some(rpc_result(
                     id,
@@ -1107,6 +1204,10 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             };
             if !host.available() {
                 return Some(rpc_result(id, text_result(OFFLINE, None, true), modern));
+            }
+            if let Err(m) = host.may_call(&client) {
+                append_audit(&audit_line(&client, call.name(), "held", false, &call.audit_args(), 0));
+                return Some(rpc_result(id, text_result(&m, None, true), modern));
             }
             let mut needs_approval = matches!(call, ToolCall::RunAction(_))
                 || matches!(&call, ToolCall::Ai { tool, .. } if crate::ai::tools::risk_of(tool) == crate::ai::tools::Risk::Confirm)
@@ -1159,7 +1260,21 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 let ms = started.elapsed().as_millis() as u64;
                 append_audit(&audit_line(&client, call.name(), "ran", out.is_ok(), &call.audit_args(), ms));
                 match out {
-                    Ok((text, structured)) => text_result(&text, structured, false),
+                    Ok((mut text, mut structured)) => {
+                        if let ToolCall::ActionStatus(id) = &call {
+                            if let Some((full, extra)) = output_for(id, &client) {
+                                text = format!("Request {id}: done.\n{full}");
+                                if let (Some(s), Some(x)) = (structured.as_mut(), extra) {
+                                    s["output"] = x;
+                                    // The picture goes out as a picture, not inside the status.
+                                    if let Some(p) = s["output"].as_object_mut().and_then(|o| o.remove(PICTURE_KEY)) {
+                                        s[PICTURE_KEY] = p;
+                                    }
+                                }
+                            }
+                        }
+                        text_result(&text, structured, false)
+                    }
                     Err(e) => text_result(&e, None, true),
                 }
             };
@@ -1172,10 +1287,10 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 return Some(rpc_error(id, -32602, "uri is required", None));
             }
             let client = sess.name();
-            if !sess.allow_call(Instant::now()) {
+            if !sess.allow_call(Instant::now(), "") {
                 return Some(rpc_error(id, -32000, "Too many requests; wait a minute.", None));
             }
-            match host.read_resource(&client, uri) {
+            match host.may_call(&client).and_then(|_| host.read_resource(&client, uri)) {
                 Ok(v) => Some(rpc_result(id, v, modern)),
                 Err(m) => Some(rpc_error(id, -32002, &clean_text(&m, 200), None)),
             }
@@ -1851,6 +1966,20 @@ pub mod lens_host {
             Ok(json!({ "apps": apps, "files": files }))
         }
 
+        fn may_call(&self, client: &str) -> Result<(), String> {
+            crate::presence::outside_call(client)
+        }
+
+        fn held(&self, action: &PendingAction) -> Option<String> {
+            let agents = match action.kind.as_str() {
+                "ai" => crate::ai::runtime().approvals.is_agents(&action.reference),
+                // Sent from the person's own browser, or by a Lens App they are using.
+                "bridge" | "app" => false,
+                _ => true,
+            };
+            (agents && crate::presence::pause::paused()).then(|| crate::presence::pause::PAUSED_FOR_YOU.to_string())
+        }
+
         fn confirm_all(&self) -> bool {
             self.cfg().mcp.confirm_all
         }
@@ -1859,7 +1988,10 @@ pub mod lens_host {
             use crate::ai::tools::ToolHost;
             // An outside AI app is driving: presence shows it (and its "is controlling Lens" banner).
             let actor = crate::presence::Actor { kind: "other".into(), label: "An AI app".into() };
-            crate::presence::tool::with_actor(actor, || crate::ai::tools::lens::LensToolHost { app: self.app.clone() }.run(tool, args))
+            crate::presence::tool::with_actor(actor, || crate::ai::tools::lens::LensToolHost { app: self.app.clone() }.run_undoable(tool, args)).map(|(text, undo)| match undo {
+                Some(id) => format!("{} Undo id: {}.", text, id),
+                None => text,
+            })
         }
 
         fn grant_decision(&self, client: &str, tool: &str) -> Option<crate::control::grants::Decision> {
@@ -1877,6 +2009,10 @@ pub mod lens_host {
 
         fn run_control(&self, client: &str, tool: &str, args: &Value) -> Result<(String, Option<Value>), String> {
             crate::control::lens::run(&self.app, client, tool, args, "ran").map(|o| (o.text, o.structured))
+        }
+
+        fn settle_args(&self, tool: &str, args: Value) -> Value {
+            crate::pc::settle(tool, args)
         }
 
         fn app_for_token(&self, token: &str) -> Option<(String, String)> {
@@ -1910,24 +2046,23 @@ pub mod lens_host {
                 return;
             }
             if action.status == "pending" {
-                // The standalone "Needs your OK" window (docs/CLAUDE_CONTROL.md), when configured.
-                // Built on first use: build it, then show it.
-                if let Some(w) = crate::app::setup::ensure_window(&self.app, "approval", |a| {
-                    if let Some(w) = a.get_webview_window("approval") {
-                        let _ = w.show();
-                    }
-                }) {
-                    let _ = w.show();
+                // "Needs your OK" slides into the corner without taking the keyboard from the app in
+                // front (docs/CLAUDE_CONTROL.md). Built on first use: build it, then show it.
+                if crate::app::setup::ensure_window(&self.app, "approval", |a| {
+                    crate::commands::surfaces::glide_show_surface(&a, "approval", false);
+                })
+                .is_some()
+                {
+                    crate::commands::surfaces::glide_show_surface(&self.app, "approval", false);
                 }
-            }
-            if action.status == "pending" {
-                crate::push_notification_cmd(
-                    self.app.clone(),
-                    "An AI app is asking Lens".into(),
-                    format!("{}. Approve or decline in Settings › Lens Magic › AI apps (MCP).", action.text.trim_end_matches('.')),
-                    Some(if action.client.is_empty() { "MCP".into() } else { action.client.clone() }),
-                    Some("agent".into()),
+                // The card is the notice. The Notification Center keeps a line; no second pop-up.
+                crate::win_notifications::record_notification(
+                    "An AI app is asking Lens",
+                    &format!("{}. Approve or deny it in Settings › Lens Magic › AI apps (MCP).", action.text.trim_end_matches('.')),
+                    if action.client.is_empty() { "MCP" } else { &action.client },
+                    "agent",
                 );
+                let _ = self.app.emit("lens://notifications-changed", ());
             }
         }
     }

@@ -183,7 +183,7 @@ export const ALL_PAGES: PageDef[] = [
       { id: "mcp", label: "AI apps (MCP)", keywords: ["claude code", "mcp"] },
       { id: "permissions", label: "Permissions", keywords: ["grants", "allowed", "ask first", "blocked", "audit log"] },
       { id: "safety", label: "Agent safety", keywords: ["scam", "phishing", "prompt injection", "sandbox"] },
-      { id: "presence", label: "Lens at work", keywords: ["orb", "show steps", "watch ai", "captions", "pause lens", "stop", "claude is controlling", "overlay"] },
+      { id: "presence", label: "Lens at work", keywords: ["orb", "show steps", "watch ai", "captions", "pause lens", "pause agents", "resume agents", "stop", "claude is controlling", "overlay"] },
       { id: "agents", label: "Agents", keywords: ["automations", "macros"] },
       { id: "packs", label: "Context packs & clipper", keywords: ["packs", "micro save", "obsidian", "clipper", "templates"] },
       { id: "rightclick", label: "Right-click menu", keywords: ["context menu", "actions", "custom actions", "explorer verbs"] },

@@ -590,10 +590,14 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
         }
         if alpha < 252 && (ours || may_layer(ex)) {
             if !ours {
-                SetWindowLongW(hwnd, GWL_EXSTYLE, (ex | WS_EX_LAYERED.0) as i32);
+                // In the set, and the guardian's journal told, before the window changes: a Lens
+                // killed a moment later still gets this window given back (nightly
+                // guardian-killed, 2026-12-21: the journal is otherwise written once a second).
                 if let Ok(mut set) = layered_set().lock() {
                     set.insert(key);
                 }
+                crate::guardian::poke();
+                SetWindowLongW(hwnd, GWL_EXSTYLE, (ex | WS_EX_LAYERED.0) as i32);
             }
             let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
         } else if ours {

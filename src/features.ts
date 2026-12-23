@@ -17,6 +17,13 @@ export const COMMUNITY_ON: boolean = typeof __LENS_COMMUNITY__ !== "undefined" &
 // (Vite sets __LENS_ARCADE__; Rust reads the same variable in src-tauri/src/commands/mobile.rs,
 // `arcade_available`). To ship it again, make both default to on.
 export const ARCADE_ON: boolean = typeof __LENS_ARCADE__ !== "undefined" && __LENS_ARCADE__ === true;
+
+// Save as routine (docs/plans/conduct-lens.md §5): on in Lens Live, hidden in builds until it has
+// been tried on a real PC. Build with LENS_SAVE_RUN=1 to see it (Vite sets __LENS_SAVE_RUN__). Lens
+// Core keeps and runs saved runs either way, so turning it off loses nothing. To ship it, make this
+// default to on.
+export const SAVE_RUN_ON: boolean = typeof __LENS_SAVE_RUN__ !== "undefined" && __LENS_SAVE_RUN__ === true;
+
 // Lens Buddy (docs/plans/lens-buddy.md, "Release gate"): the studio window and its page in
 // Settings. Hidden until the feature is complete and tested on a real PC, and stricter than Pets:
 // their code is only compiled when LENS_BUDDY=1 is set for the dev server or a build (Vite sets
@@ -24,3 +31,9 @@ export const ARCADE_ON: boolean = typeof __LENS_ARCADE__ !== "undefined" && __LE
 // reads the same variable (src-tauri/src/buddy.rs, `buddy::available`). To ship the Buddy, make
 // both default to on.
 export const BUDDY_ON: boolean = typeof __LENS_BUDDY__ !== "undefined" && __LENS_BUDDY__ === true;
+
+// Lens working in other apps (docs/plans/fast-pc-control.md, "Release gate"): hidden until Pause
+// agents and Undo work with it and it has been tried on a real PC. Build or run with
+// LENS_PC_CONTROL=1 to see it (Vite sets __LENS_PC_CONTROL__; Rust reads the same variable in
+// src-tauri/src/pc/mod.rs, `pc::available`). To ship it, make both default to on.
+export const PC_CONTROL_ON: boolean = typeof __LENS_PC_CONTROL__ !== "undefined" && __LENS_PC_CONTROL__ === true;

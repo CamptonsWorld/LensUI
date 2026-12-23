@@ -26,6 +26,7 @@ fn raw_hello(token: &str) -> String {
 const DESKTOP_TOKEN: &str = "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0";
 const OTHER_TOKEN: &str = "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e";
 
+/// "Paused" stands for Pause agents in the fake: a client by that name is refused, and so is allowing its cards.
 struct Fake { log: Mutex<Vec<String>>, confirm: bool }
 impl McpHost for Fake {
     fn app_for_token(&self, t: &str) -> Option<(String, String)> {
@@ -35,6 +36,8 @@ impl McpHost for Fake {
             _ => None,
         }
     }
+    fn may_call(&self, client: &str) -> Result<(), String> { if client == "Paused" { Err("Paused in Lens by the person.".into()) } else { Ok(()) } }
+    fn held(&self, a: &PendingAction) -> Option<String> { (a.client == "Paused").then(|| "Agents are paused.".to_string()) }
     fn list_windows(&self) -> Result<Value, String> { Ok(json!([{"hwnd": 101i64, "title": "Code", "app": "Code", "focused": true, "minimized": false, "maximized": false}])) }
     fn focus_window(&self, h: i64) -> Result<String, String> { self.log.lock().unwrap().push(format!("focus {}", h)); if h == 101 { Ok("Focused".into()) } else { Err("No open window with that id".into()) } }
     fn tile_windows(&self, l: &str) -> Result<String, String> { self.log.lock().unwrap().push(format!("tile {}", l)); Ok("tiled".into()) }
@@ -310,7 +313,7 @@ fn local_requests_become_pending_actions_on_the_shared_queue() {
     assert!(failed.result.contains("timed out"));
 
     // MCP records are unchanged on the wire: no reference, no preview.
-    let m = PendingAction { id: "x".into(), kind: "tool".into(), tool: "set_volume".into(), args: json!({}), text: "t".into(), client: "c".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new() };
+    let m = PendingAction { id: "x".into(), kind: "tool".into(), tool: "set_volume".into(), args: json!({}), text: "t".into(), client: "c".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new(), held: false };
     let wire = serde_json::to_value(&m).unwrap();
     assert!(wire.get("reference").is_none() && wire.get("preview").is_none() && wire.get("token").is_none());
     let back: PendingAction = serde_json::from_value(json!({ "id": "x", "kind": "tool", "tool": "set_volume", "args": {}, "text": "t", "client": "c", "createdMs": 1, "status": "pending", "result": "" })).unwrap();
@@ -342,7 +345,7 @@ fn an_approval_on_the_card_is_bound_to_its_own_request() {
     finish_local("app", "t-bind-b", true, "ok");
 
     // The binding covers the tool, the client, the wording and the arguments.
-    let base = PendingAction { id: "q1".into(), kind: "tool".into(), tool: "close_app".into(), args: json!({"name": "word"}), text: "Close Word".into(), client: "Claude".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new() };
+    let base = PendingAction { id: "q1".into(), kind: "tool".into(), tool: "close_app".into(), args: json!({"name": "word"}), text: "Close Word".into(), client: "Claude".into(), created_ms: 1, status: "pending".into(), result: String::new(), reference: String::new(), preview: Value::Null, token: String::new(), held: false };
     let d = record_binding(&base).digest();
     for other in [
         PendingAction { id: "q2".into(), ..base.clone() },
@@ -507,6 +510,14 @@ fn the_app_token_is_read_from_the_bridges_arguments() {
 /// A stand-in for Lens's endpoint. Each connection: hello, then every line goes to `on_line`
 /// with the connection's number; `None` closes the connection without an answer.
 fn fake_lens(on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
+    fake_lens_that_quits(on_line, |_| false)
+}
+
+/// [`fake_lens`] that closes connection `n` after its first answer when `quits(n)`.
+fn fake_lens_that_quits(
+    on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'static,
+    quits: fn(usize) -> bool,
+) -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -526,6 +537,9 @@ fn fake_lens(on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'st
                     match on_line(n, &line) {
                         Some(reply) => {
                             let _ = w.write_all(format!("{reply}\n").as_bytes());
+                            if quits(n) {
+                                return;
+                            }
                         }
                         None => return,
                     }
@@ -598,12 +612,17 @@ fn a_connection_that_dropped_before_the_request_is_replaced_and_the_request_sent
     assert!(log.contains(&format!("1: {INIT}")), "the new connection is told who the app is: {log:?}");
 
     // The same, with the link still held: the bridge sees it is closed before it sends.
-    let (port, seen) = fake_lens(|_, _| Some(r#"{"jsonrpc":"2.0","id":7,"result":{"ok":true}}"#.into()));
+    // Lens's end closes it, as a restart does: shutting down our own end can fail on Windows
+    // (NotConnected) and leave the connection open.
+    let (port, seen) = fake_lens_that_quits(|_, _| Some(r#"{"jsonrpc":"2.0","id":7,"result":{"ok":true}}"#.into()), |n| n == 0);
     let connect = move || connect_link(port, "t", None, Duration::from_secs(3));
     let mut b = Bridge { link: None, hello: None, connect: &connect };
     assert!(b.send(INIT).unwrap().contains("result"));
-    // Windows may already see the socket as closed (NotConnected); either way the link is gone.
-    let _ = b.link.as_ref().unwrap().writer.shutdown(std::net::Shutdown::Both);
+    let until = Instant::now() + Duration::from_secs(5);
+    while link_idle(b.link.as_ref().unwrap()) {
+        assert!(Instant::now() < until, "the closed connection was never noticed");
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert!(b.send(SLOW_CALL).unwrap().contains("\"ok\":true"));
     let log = seen.lock().unwrap().clone();
     assert_eq!(log.iter().filter(|l| l.contains("set_volume")).count(), 1, "{log:?}");
@@ -613,4 +632,60 @@ fn a_connection_that_dropped_before_the_request_is_replaced_and_the_request_sent
     let nowhere = || None;
     let mut b = Bridge { link: None, hello: None, connect: &nowhere };
     assert!(b.send(SLOW_CALL).is_none());
+}
+
+/// An agent using an app makes many small calls: they are counted apart from the rest.
+#[test]
+fn calls_that_use_an_app_have_their_own_limit() {
+    let mut s = Session::default();
+    let now = Instant::now();
+    for _ in 0..RATE_MAX_CALLS {
+        assert!(s.allow_call(now, "lens_get"));
+    }
+    assert!(!s.allow_call(now, "lens_get"));
+    for _ in 0..RATE_MAX_PC_CALLS {
+        assert!(s.allow_call(now, "lens_pc_do"));
+    }
+    assert!(!s.allow_call(now, "lens_pc_look"), "one count for both tools");
+    assert!(s.allow_call(now + RATE_WINDOW + Duration::from_secs(1), "lens_get"));
+}
+
+/// A picture goes out as a picture, and never as text in the structured part.
+#[test]
+fn a_picture_is_a_picture_in_the_reply() {
+    let r = text_result("Notepad (v1)", Some(json!({ "view": "v1", PICTURE_KEY: "QUJD" })), false);
+    assert_eq!(r["content"][1], json!({ "type": "image", "data": "QUJD", "mimeType": "image/jpeg" }));
+    assert_eq!(r["structuredContent"], json!({ "view": "v1" }));
+    assert_eq!(text_result("ok", None, false)["content"].as_array().unwrap().len(), 1);
+}
+
+/// The whole answer to an approved call is kept for the app that asked, and only for that app.
+#[test]
+fn an_approved_answer_is_only_for_the_app_that_asked() {
+    keep_output("t-out-1", "Claude Desktop", "a long page".into(), Some(json!({ "view": "v9" })));
+    assert_eq!(output_for("t-out-1", "Claude Desktop"), Some(("a long page".into(), Some(json!({ "view": "v9" })))));
+    assert_eq!(output_for("t-out-1", "Someone else"), None);
+    assert_eq!(output_for("t-out-2", "Claude Desktop"), None);
+}
+
+#[test]
+fn a_paused_app_can_neither_act_nor_read_and_its_cards_wait() {
+    let h = Fake { log: Mutex::new(vec![]), confirm: false };
+    let mut s = Session { app: Some(("app-p".into(), "claude-desktop".into())), client: "Paused".into(), ..Session::default() };
+    // Reads are held too, and nothing reaches the host.
+    for (tool, args) in [("set_volume", r#"{"level": 10}"#), ("list_windows", "{}")] {
+        let v = call(&mut s, &h, 1, tool, args);
+        assert!(is_err(&v), "{tool}");
+        assert!(text(&v).contains("Paused in Lens"), "{tool}: {}", text(&v));
+    }
+    assert!(h.log.lock().unwrap().is_empty());
+
+    // A card already on screen can't be allowed, and its token still works after Resume.
+    let e = enqueue_local("app", "t-paused", "apps_get", &json!({"id": "vlc"}), "Get VLC", "Paused", Value::Null).unwrap();
+    assert!(list_for_person(&h).iter().find(|a| a.id == e.id).unwrap().held);
+    assert_eq!(approve_action(&e.id, Some(&e.token), &h).unwrap_err(), "Agents are paused.");
+    let still = find_action(&e.id).unwrap();
+    assert_eq!((still.status.as_str(), &still.token), ("pending", &e.token));
+    // Saying no is always possible.
+    assert_eq!(decline_action(&e.id, &h).unwrap().status, "declined");
 }

@@ -7,12 +7,20 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
-## [0.7.5] - 2026-12-22
+## [0.7.6] - 2026-12-23
 
-Lens recovers from crashes, a full disk and low memory, five looks redraw a whole desktop era, and
-Lens Mobile adds Claude mode.
+Lens gets itself back after a crash, a freeze or low memory. Pause agents and Undo put you in charge of
+what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude mode.
 
 ### Added
+- **Pause agents.** One switch stops Lens Magic and every connected app from using Lens until you
+  resume. It's in the orb's right-click menu, on the "is controlling Lens" banner and on your phone,
+  and it stays on after a restart. Whatever you do yourself still works.
+- **Undo for what Lens Magic did.** Each step Lens can put back has its own Undo, and a finished run
+  has Undo all. It covers the look, sound, brightness, windows and workspaces. Anything you changed
+  since stays as you left it.
+- **Restart Lens from the tray icon.** Right-click the Lens icon by the clock and choose Restart
+  Lens. It works even when the Dock and Top Bar are gone: Lens puts Windows back, then starts fresh.
 - **Skin kits.** Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives
   the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue
   gives it a blue bar and a green start pill. Sky Glass gives it smoked glass, a round orb and a
@@ -27,7 +35,63 @@ Lens Mobile adds Claude mode.
   an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
   It needs the Everything level.
 
+### Changed
+- **`Ctrl+Alt+Pause` now pauses agents, and resumes them when you press it again.** It used to stop
+  them for ten seconds. `Esc` still stops whatever is running.
+- **A frozen page no longer takes the Dock with it.** The Dock, Top Bar and desktop tab now have an
+  engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or
+  crashes, your Dock keeps working. It uses more memory than one engine for everything.
+- **Approve with one press.** When Lens Magic, Lens Browser or a connected app needs your OK, one press is
+  enough, payments included. A press in the card's first moment is ignored, so a card that appears under your pointer can't be
+  approved by accident.
+- **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
+  on and leaves your keyboard where it was.
+- **Lens Snip's side panel reads top to bottom.** Text comes first, with one Copy all, then Lens Magic,
+  Private details and Frame. Panel buttons now look like buttons, and Select words on the image is
+  one press.
+
 ### Fixed
+- **Apps like Steam keep their own window buttons.** Lens's buttons sat over Steam's own ones and
+  its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it
+  can't tell where they are or can't match the title bar, and its own are never wider than the
+  app's. Apps that are slow to open still get Lens's buttons once they answer. Not yet checked on a
+  real PC.
+- **No window buttons over full-screen videos.** Lens's buttons go the moment a window goes full
+  screen, on any display. Not yet checked on a real PC.
+- **Videos in Lens Browser fill the whole screen.** A video's full-screen button used to fill only
+  the tab. Press Esc to come back. Not yet checked on a real PC.
+- **No grey marks around the Dock's search panel.** Its shadow was cut off, which drew a pale box
+  around it on light windows.
+- **Stop reaches an app that has gone quiet.** A connected app that was thinking when you pressed Stop
+  could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches
+  connected apps too.
+- **Games open on the clicked screen.** Open a game, or Steam or Epic, from the Dock on one screen
+  and the game's window goes there. Click a minimised game on another screen's Dock and it comes back
+  on that screen. A game already running in full screen (not Borderless) stays where it is. The
+  resolution is still the game's own setting: pick Borderless in its video settings to stop it
+  changing your screen's resolution. Not yet tried with a real game.
+- **A crash no longer leaves a dead page over your screen.** When memory or CPU spikes take Lens's
+  pages down, each dead window steps out of the way at once and comes back when its page does,
+  including the Docks on your other screens, which used to sit there showing an error page.
+- **Lens recovers from a frozen engine by itself.** If the engine behind the Dock and Top Bar
+  freezes instead of crashing, its windows get out of your way within seconds. Lens ends a frozen
+  engine and loads its pages fresh, instead of reloading into it for hours. If the Dock and Top Bar
+  still don't come back, Lens restarts itself after a couple of minutes, at most once in half an
+  hour.
+- **Lens waits for memory after a crash.** With under 1 GB left, it waits up to 3 minutes before
+  opening again, instead of crashing again at once.
+- Notifications no longer show a faint box behind them, and the empty space around them lets your
+  clicks through.
+- Notifications glide up to make room for a new one instead of jumping, and pointing at one keeps
+  them all on screen.
+- **Clicking the green button no longer closes your app.** While an app like VS Code or Chrome
+  repainted its title bar, a click on green or yellow could land on the app's own buttons
+  underneath, including Close. Now that click does what Lens's button does.
+- A panel opened over VS Code's title bar no longer leaves a line across Lens's window buttons.
+- **The selection bar is readable, stays put and only shows when you select.** Over a dark page its
+  words were near-black on near-black; they now stand out with every Dock material. It no longer comes
+  back for text you selected earlier, or pops up after you have started typing. It opens where you
+  let go, fades in and out, and shows a tick when Copy worked. The grey box around it is gone.
 - **Lens waits for you on a new PC.** Window styling and Lens's shortcuts start only once you finish
   or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its
   guardian, the part that brings it back if Lens crashes, is running.
@@ -49,7 +113,7 @@ Lens Mobile adds Claude mode.
 - **No more dead strip across the bottom of your screens.** When Windows' desktop compositor
   crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
   taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
-  by itself within a few seconds. The same happens when Lens's web engine stops.
+  by itself within a few seconds.
 - **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
   lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
   there is space.
@@ -1824,7 +1888,9 @@ Lens build on Windows yet:
 
 - Initial import of Lens UI.
 
-[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.4...v0.7.6
+[0.7.4]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...v0.7.1
