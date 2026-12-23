@@ -18,8 +18,8 @@ people get.
   without anyone seeing it (CLAUDE.md, rule 5).
 - When both lanes change the same file, the stability change merges first and the other lane updates.
 - The version ships when both lanes are done. There is no date.
-- The changelog's 0.7.5 section folds into 0.7.6's when the version is prepared, since nobody
-  outside got 0.7.5.
+- The changelog has one 0.7.6 section, with 0.7.5's in it, since nobody outside got 0.7.5. Its date
+  goes in on release day. New work adds to that section, not to Unreleased.
 - Merging into `main` and publishing each wait for Campton's yes.
 
 ## Why stability can't wait
@@ -57,6 +57,9 @@ that same engine.
 
 ## Done when
 
+- Each of these has been tried on Campton's PC: Pause agents across a restart, Undo all, a game opened
+  from a side screen's Dock (then drop "Not yet tried with a real game" from the changelog), the
+  selection bar in Chrome, Lens Browser and Word, and a freeze with two engines.
 - Seven nightly runs in a row pass on `main`.
 - Lens stays up for a week on Campton's PC with no blocked screen, or comes back by itself each time.
 

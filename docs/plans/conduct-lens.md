@@ -140,6 +140,16 @@ Untick what you don't want, then Save. **Try it** runs the routine from the same
 - The list of tools a routine can keep is closed. A new tool is refused until someone adds it.
 - An outside app's run can be saved only if you start the save. It is a later addition, not part of Wave 3.
 
+**For docs/LENS_MAGIC.md when it ships** (that page feeds the in-app Guide, so it waits here, and so does
+its changelog line):
+
+- **Saved routines.** When Lens finishes something for you, press **Save as routine** under it.
+  You see each step and everything it keeps, such as the full text of a note. Untick what you
+  don't want, then Save. **Try it** runs it on the spot. Lens repeats the same steps without asking
+  an AI. Steps that only made sense once are left out, and the list says why: a particular window,
+  a web page, a search. Steps you took back with Undo aren't offered. In Settings › Lens Magic you can
+  rename a saved routine, take a step out or delete it.
+
 ## 6. Routines that start themselves
 
 **What you get:** each routine has a **Starts** row: By hand (the default), At a time, When an app opens,
