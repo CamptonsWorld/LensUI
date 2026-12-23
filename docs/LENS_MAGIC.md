@@ -69,13 +69,6 @@ can see all of it, and **Reset** deletes it. It's kept in one file on this PC,
   from the orb, by typing its name in Lens Command (or "run focus"), or with **Run** in Settings.
   Routines use the offline engine, so they work with any AI or none. Steps that need your OK
   still ask first.
-- **Saved routines.** When Lens finishes something for you, press **Save as routine** under it.
-  You see each step and everything it keeps, such as the full text of a note. Untick what you
-  don't want, then Save. **Try it** runs it on the spot. Lens repeats the same steps without asking
-  an AI. Steps that only made sense once are left out, and the list says why: a particular window,
-  a web page, a search. Steps you took back with Undo aren't offered. In Settings › Lens Magic you can
-  rename a saved routine, take a step out or delete it. *On in Lens Live. Hidden in builds until it has been tried on a real PC
-  (`LENS_SAVE_RUN=1` shows it).*
 - **Skills.** Instructions Lens Magic follows while a skill is on, whatever AI you use. For
   example, *Short answers* or *Release notes*. They import and export as `SKILL.md` files (a
   `name` and `description` front matter, then the instructions), so you can share them.

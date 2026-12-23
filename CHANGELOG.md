@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.6]
+
+Lens gets itself back after a crash, a freeze or low memory. Pause agents and Undo put you in charge of
+what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude mode.
+
 ### Added
 - **Pause agents.** One switch stops Lens Magic and every connected app from using Lens until you
   resume. It's in the orb's right-click menu, on the "is controlling Lens" banner and on your phone,
@@ -14,11 +19,21 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Undo for what Lens Magic did.** Each step Lens can put back has its own Undo, and a finished run
   has Undo all. It covers the look, sound, brightness, windows and workspaces. Anything you changed
   since stays as you left it.
-- **Save as routine.** When Lens Magic finishes something, keep the steps as a routine and run them
-  again by name, with no AI. You see everything each step keeps before you save. On in Lens Live for
-  now, and hidden in builds until it has been tried on a real PC.
 - **Restart Lens from the tray icon.** Right-click the Lens icon by the clock and choose Restart
   Lens. It works even when the Dock and Top Bar are gone: Lens puts Windows back, then starts fresh.
+- **Skin kits.** Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives
+  the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue
+  gives it a blue bar and a green start pill. Sky Glass gives it smoked glass, a round orb and a
+  show-desktop strip. Gel Candy turns the Dock into a glass shelf with a pinstripe Top Bar. Quiet
+  Hills brings a black Top Bar and a flat dark Dock. The Launcher opens as each era's Start menu.
+  A kit only draws: your settings and layout stay yours, and high contrast turns it off.
+- **Lens Mobile does more from your phone.** A full gear with Simple and Advanced settings, a Light
+  look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which
+  player), and your PC's look changed from the phone with Undo. Pairing has its own short setup with
+  the QR code, and the old Lens Remote is now part of Lens Mobile.
+- **Claude mode on Lens Mobile.** When the Claude app is in front on your PC, the phone shows it as
+  an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
+  It needs the Everything level.
 
 ### Changed
 - **`Ctrl+Alt+Pause` now pauses agents, and resumes them when you press it again.** It used to stop
@@ -26,8 +41,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **A frozen page no longer takes the Dock with it.** The Dock, Top Bar and desktop tab now have an
   engine of their own, apart from Backdrop, Settings and the rest. If a page there freezes or
   crashes, your Dock keeps working. It uses more memory than one engine for everything.
-- **Approve with one press.** "Needs your OK" no longer asks you to hold a button, payments included.
-  A press in the card's first moment is ignored, so a card that appears under your pointer can't be
+- **Approve with one press.** When Lens Magic, Lens Browser or a connected app needs your OK, one press is
+  enough, payments included. A press in the card's first moment is ignored, so a card that appears under your pointer can't be
   approved by accident.
 - **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
   on and leaves your keyboard where it was.
@@ -62,28 +77,6 @@ up and migrates `%APPDATA%\LensUI` where it can.
   words were near-black on near-black; they now stand out with every Dock material. It no longer comes
   back for text you selected earlier, or pops up after you have started typing. It opens where you
   let go, fades in and out, and shows a tick when Copy worked. The grey box around it is gone.
-
-## [0.7.5] - 2026-12-22
-
-Lens recovers from crashes, a full disk and low memory, five looks redraw a whole desktop era, and
-Lens Mobile adds Claude mode.
-
-### Added
-- **Skin kits.** Five looks now redraw a whole desktop era, not just its colours. Bevel 95 gives
-  the taskbar a grey raised bar, a bevelled Start button and pressed-in app buttons. Meadow Blue
-  gives it a blue bar and a green start pill. Sky Glass gives it smoked glass, a round orb and a
-  show-desktop strip. Gel Candy turns the Dock into a glass shelf with a pinstripe Top Bar. Quiet
-  Hills brings a black Top Bar and a flat dark Dock. The Launcher opens as each era's Start menu.
-  A kit only draws: your settings and layout stay yours, and high contrast turns it off.
-- **Lens Mobile does more from your phone.** A full gear with Simple and Advanced settings, a Light
-  look, Lens Music on the Media tab (shuffle, repeat, lyrics, sleep timer, what you played, which
-  player), and your PC's look changed from the phone with Undo. Pairing has its own short setup with
-  the QR code, and the old Lens Remote is now part of Lens Mobile.
-- **Claude mode on Lens Mobile.** When the Claude app is in front on your PC, the phone shows it as
-  an app of its own: read the chat, send, stop, and answer Claude's questions and permission cards.
-  It needs the Everything level.
-
-### Fixed
 - **Lens waits for you on a new PC.** Window styling and Lens's shortcuts start only once you finish
   or skip the setup, and the Windows taskbar stays until then. Lens only hides it while its
   guardian, the part that brings it back if Lens crashes, is running.
@@ -105,7 +98,7 @@ Lens Mobile adds Claude mode.
 - **No more dead strip across the bottom of your screens.** When Windows' desktop compositor
   crashes and restarts (it can when the PC runs out of memory), Lens's Dock could stop drawing and
   taking clicks until you ended Lens in Task Manager. Lens now notices the restart and starts fresh
-  by itself within a few seconds. The same happens when Lens's web engine stops.
+  by itself within a few seconds.
 - **A full disk no longer crashes Lens.** When there is no room left to write Lens's log, those
   lines are skipped and Lens keeps running. The log picks up again, and notes what it missed, once
   there is space.
@@ -1880,7 +1873,9 @@ Lens build on Windows yet:
 
 - Initial import of Lens UI.
 
-[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.4...v0.7.6
+[0.7.4]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...v0.7.1
