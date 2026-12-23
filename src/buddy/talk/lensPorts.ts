@@ -1,5 +1,6 @@
 // Lens Buddy: a talk inside Lens. The brain is Lens Magic's own way of asking (src/ai/client.ts),
-// routed to the AI the person picked exactly as Lens Chat routes an agent's, with tools off. Claude
+// routed to the AI the person picked exactly as Lens Chat routes an agent's. Its tools are off unless
+// the person lets the Buddy do things on this PC (act.ts). Claude
 // on the person's Claude plan is one of them: Lens Core runs their own Claude Code headless for it
 // (brains.ts, planPort.ts). The voice is Lens Voice's (src/voice/contract.ts): it speaks through
 // Windows and reports each word.
@@ -8,10 +9,16 @@
 // has no way to hand one sentence to a window instead: that is a small addition to Lens Core that
 // needs a PC to build and test (docs/plans/lens-buddy.md, "Where the Buddy lives in Lens"). Until
 // then the Buddy takes typed words in Lens, and the microphone key is not shown.
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AI_EVENTS, aiAsk, aiCancel, type AiDeltaEvent, type AiDoneEvent } from "../../ai/client";
+import {
+  AI_EVENTS, aiAsk, aiCancel, aiIntent, aiPcIntent, aiRunIntent,
+  type AiDeltaEvent, type AiDoneEvent, type AiToolProposalEvent, type AiToolResultEvent, type Intent,
+} from "../../ai/client";
 import { logFail, quiet } from "../../failsafe/calls";
+import type { UndoneAll } from "../../types/generated";
 import { VOICE_EVENTS, voiceSay, voiceStopSpeaking, type VoiceSpeechEvent } from "../../voice/contract";
+import { asksForMore, type ActPort, type ActStep } from "./act";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
 import { wordMs, wordsOf } from "./machine";
@@ -21,16 +28,18 @@ import type { AskRequest, SpeakOptions, TalkPorts } from "./ports";
 /** How long to wait for Windows speech to report a word before showing the words by a guess. */
 export const SPEECH_WAIT_MS = 1500;
 
-/** One streamed answer from the brain the person picked. Stopping it cancels the request in Lens Core. */
-function ask({ prompt, brain }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> {
+/**
+ * Follows one of Lens Core's requests from start to end: its words, and its steps when `onStep` is
+ * given. `start` asks for it and gives back its id. Stopping it cancels the request in Lens Core.
+ */
+function follow(start: () => Promise<string>, onText: (soFar: string) => void, signal: AbortSignal, onStep?: (step: ActStep) => void): Promise<string> {
   let text = "";
   let id = "";
   // What arrives before Lens Core has said which request is this one. Other windows' requests are
-  // in here too, so all of it is kept until this one's id is known.
-  const early: { delta: AiDeltaEvent[]; done: AiDoneEvent[] } = { delta: [], done: [] };
+  // in here too, so all of it is kept until this one's id is known. The end is told last.
+  const early: { id: string; last: boolean; tell: () => void }[] = [];
   return new Promise<string>((resolve, reject) => {
-    let offDelta = () => {};
-    let offDone = () => {};
+    const offs: (() => void)[] = [];
     let over = false;
     // Stopped by the person. Once the answer is whole there is nothing left to stop, so a later
     // stop (of the voice saying it, say) asks Lens Core for nothing.
@@ -43,33 +52,37 @@ function ask({ prompt, brain }: AskRequest, onText: (soFar: string) => void, sig
       if (over) return;
       over = true;
       signal.removeEventListener("abort", stopped);
-      offDelta();
-      offDone();
+      offs.splice(0).forEach((off) => off());
       how();
-    };
-    const finish = (d: AiDoneEvent) => end(() => (d.error ? reject(new Error(d.error)) : resolve(text)));
-    const onDelta = (d: AiDeltaEvent) => {
-      if (over) return;
-      text += d.text;
-      onText(text);
     };
     if (signal.aborted) {
       end(() => reject(new Error("Stopped.")));
       return;
     }
     signal.addEventListener("abort", stopped, { once: true });
-    Promise.all([
-      listen<AiDeltaEvent>(AI_EVENTS.delta, (e) => (id ? e.payload.id === id && onDelta(e.payload) : early.delta.push(e.payload))).then((un) => {
-        offDelta = un;
+    const hear = <T extends { id: string }>(event: string, tell: (payload: T) => void, last = false) =>
+      listen<T>(event, ({ payload }) => {
+        if (!id) early.push({ id: payload.id, last, tell: () => tell(payload) });
+        else if (payload.id === id && !over) tell(payload);
+      }).then((un) => {
         if (over) un();
+        else offs.push(un);
+      });
+    const heard = [
+      hear<AiDeltaEvent>(AI_EVENTS.delta, (d) => {
+        text += d.text;
+        onText(text);
       }),
-      listen<AiDoneEvent>(AI_EVENTS.done, (e) => (id ? e.payload.id === id && finish(e.payload) : early.done.push(e.payload))).then((un) => {
-        offDone = un;
-        if (over) un();
-      }),
-    ])
-      // Tools off and no hand-off: the Buddy only talks, and the answer comes back here.
-      .then(() => (over ? null : aiAsk({ prompt, context: {}, ...BRAIN_ROUTE[brain], allow_tools: false, handoff: false })))
+      hear<AiDoneEvent>(AI_EVENTS.done, (d) => end(() => (d.error ? reject(new Error(d.error)) : resolve(text))), true),
+    ];
+    if (onStep) {
+      heard.push(
+        hear<AiToolProposalEvent>(AI_EVENTS.toolProposal, (p) => onStep({ line: p.summary, waits: p.risk === "confirm" })),
+        hear<AiToolResultEvent>(AI_EVENTS.toolResult, (r) => onStep({ line: "", waits: false, undo: r.undo_id })),
+      );
+    }
+    Promise.all(heard)
+      .then(() => (over ? null : start()))
       .then((rid) => {
         if (rid === null) return;
         id = rid;
@@ -77,13 +90,41 @@ function ask({ prompt, brain }: AskRequest, onText: (soFar: string) => void, sig
           aiCancel(id).catch(quiet);
           return;
         }
-        early.delta.filter((d) => d.id === id).forEach(onDelta);
-        const done = early.done.find((d) => d.id === id);
-        if (done) finish(done);
+        const mine = early.splice(0).filter((e) => e.id === id);
+        for (const last of [false, true]) for (const e of mine) if (e.last === last && !over) e.tell();
       })
       .catch((err: unknown) => end(() => reject(err instanceof Error ? err : new Error(String(err)))));
   });
 }
+
+/**
+ * One streamed answer from the brain the person picked. No hand-off: the answer comes back here.
+ * Lens's tools are offered only when the person lets the Buddy do things; each step then passes the
+ * same rules and approval cards as in Lens Magic.
+ */
+const ask = ({ prompt, brain, acts, onStep }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> =>
+  follow(() => aiAsk({ prompt, context: {}, ...BRAIN_ROUTE[brain], allow_tools: acts === true, handoff: false }), onText, signal, acts ? onStep : undefined);
+
+/** Below this Lens is guessing, and the brain gets the words instead. */
+const SURE = 0.8;
+const isSum = (i: Intent): boolean => i.action === "calculate" || i.action === "convert";
+
+/** Commands with no model: first for another app ("click Save"), then for Lens and Windows ("dark mode"). */
+const act: ActPort = {
+  read: async (say, acts) => {
+    let intent = acts ? await aiPcIntent(say) : null;
+    if (!intent) {
+      const i = await aiIntent(say);
+      if (i && i.confidence >= SURE && (isSum(i) || (acts && !asksForMore(say)))) intent = i;
+    }
+    if (!intent) return null;
+    const plan = intent;
+    return { summary: plan.summary, run: (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep) };
+  },
+  undo: async (ids) => {
+    return (await invoke<UndoneAll>("control_undo_all", { ids: [...ids] })).text;
+  },
+};
 
 /**
  * Says a line through Lens Voice. Lens Voice names each line it says and reports that line's words;
@@ -204,6 +245,7 @@ export function lensTalkPorts(): TalkPorts {
     brains: BUDDY_BRAINS,
     plan: lensPlanPort(),
     ask,
+    act,
     speak,
     voices: [],
     voiceLine: "Lens Voice is the voice chosen in Settings › Hands-free › Voice.",

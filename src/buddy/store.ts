@@ -46,6 +46,8 @@ export interface BuddySettings {
   speak: boolean;
   /** The voice it speaks in, where there is a choice. "" is the default voice. */
   voice: string;
+  /** Does what the person asks on this PC, through Lens Magic's tools and cards. Off, it only talks. */
+  acts: boolean;
   /** Buddies the person made and kept, newest first. */
   saved: SavedBuddy[];
 }
@@ -64,6 +66,7 @@ export function defaultSettings(): BuddySettings {
     brain: "lens",
     speak: true,
     voice: "",
+    acts: true,
     saved: [],
   };
 }
@@ -176,6 +179,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     brain: oneOf(BUDDY_BRAINS, got.brain, d.brain),
     speak: typeof got.speak === "boolean" ? got.speak : d.speak,
     voice: typeof got.voice === "string" ? got.voice.slice(0, 80) : d.voice,
+    acts: typeof got.acts === "boolean" ? got.acts : d.acts,
     saved,
   };
 }

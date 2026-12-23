@@ -548,12 +548,28 @@ pub fn tool_for_action(action: &str) -> Option<(&'static str, &'static [&'static
     })
 }
 
+/// Something the person asked for in another app, ready to run (`pc::instant`): Lens has looked at
+/// the window, so the card and the rules go by the controls that are really there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Direct {
+    /// For `lens_pc_do`.
+    pub args: Value,
+    /// What it will have done, in words: `Clicked "Save" in Notepad`.
+    pub did: String,
+    /// A step in it sends, deletes, installs or can't be told, or the person set this to ask.
+    pub ask: bool,
+}
+
 /// Runs a validated tool call. The app implements this with Lens's own command layer.
 pub trait ToolHost: Send + Sync {
     fn run(&self, tool: &str, args: &Value) -> Result<String, String>;
     /// [`ToolHost::run`], with the id that takes the step back when there is one.
     fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
         self.run(tool, args).map(|m| (m, None))
+    }
+    /// Looks at the window the person means and works out their command in it.
+    fn direct(&self, _say: &str) -> Result<Direct, String> {
+        Err(crate::pc::HIDDEN.into())
     }
 }
 
@@ -614,6 +630,20 @@ pub mod lens {
     ];
 
     impl ToolHost for LensToolHost {
+        fn direct(&self, say: &str) -> Result<Direct, String> {
+            use crate::pc::{instant, PcCall};
+            if !crate::pc::available() {
+                return Err(crate::pc::HIDDEN.into());
+            }
+            let asked = instant::read(say, &crate::pc::is_open).ok_or("Lens didn't understand that.")?;
+            let win = crate::pc::target(&PcCall::Look { window: asked.window.clone(), find: None, picture: false, since: None })?;
+            let look = crate::control::lens::run_internal(&self.app, "internal", "lens_pc_look", &json!({ "window": win.hwnd }))?;
+            let view = look.structured.as_ref().and_then(|s| s["view"].as_str()).ok_or("Lens couldn't read that window.")?;
+            let args = asked.args(view);
+            let ask = crate::control::lens::asks_first(&self.app, "internal", "lens_pc_do", &args)?;
+            Ok(Direct { args, did: format!("{} in {}", asked.did(), crate::pc::app_name(&win.exe)), ask })
+        }
+
         fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
             if crate::control::tools::is_control_tool(tool) {
                 return crate::control::lens::run_internal(&self.app, "internal", tool, args).map(|o| (o.text, o.undo_id));

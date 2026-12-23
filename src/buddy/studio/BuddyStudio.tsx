@@ -79,7 +79,7 @@ const SPIN = (Math.PI * 2) / 12;
 const ZOOM_STEP = 1.25;
 
 /** What the Buddy is hearing, thinking or saying, in a bubble over the stage. */
-const SpeechBubble: React.FC<{ bubble: Bubble; name: string; onHide: () => void; onAgain: (() => void) | null }> = ({ bubble, name, onHide, onAgain }) => {
+const SpeechBubble: React.FC<{ bubble: Bubble; name: string; onHide: () => void; onAgain: (() => void) | null; onUndo: (() => void) | null }> = ({ bubble, name, onHide, onAgain, onUndo }) => {
   const waiting = (bubble.kind === "heard" || bubble.kind === "thinking") && !bubble.text;
   const words = bubble.kind === "reply" ? wordsOf(bubble.text) : [];
   return (
@@ -108,6 +108,7 @@ const SpeechBubble: React.FC<{ bubble: Bubble; name: string; onHide: () => void;
       </p>
       {bubble.kind === "reply" || bubble.kind === "trouble" ? (
         <span className="bst-bubble-keys">
+          {onUndo ? <IconButton size="sm" label="Undo what it did" icon={<Undo2 size={13} strokeWidth={2.2} aria-hidden="true" />} onClick={onUndo} /> : null}
           {bubble.kind === "reply" && onAgain ? (
             <IconButton size="sm" label="Say it aloud" icon={<Volume2 size={13} strokeWidth={2.2} aria-hidden="true" />} onClick={onAgain} />
           ) : null}
@@ -132,6 +133,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const [reelOn, setReelOn] = useState(false);
   const [status, setStatus] = useState("Awake");
   const [typed, setTyped] = useState("");
+  const box = useRef<HTMLInputElement>(null);
   const [hidden, setHidden] = useState(-1);
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
   const [undo, setUndo] = useState<{ name: string; style: BuddyStyle } | null>(null);
@@ -164,13 +166,13 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Words the microphone heard before something else closed it wait in the box, to send or change.
   // Words that got no answer go back in the box, unless the person has typed something new there.
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useTalk(engine, ports, { name, brain: settings.brain, speak: settings.speak, voice: settings.voice, onKept: giveBack });
+  const talk = useTalk(engine, ports, { name, brain: settings.brain, speak: settings.speak, voice: settings.voice, acts: settings.acts, onKept: giveBack });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const phase = talk.state.phase;
   // A brain that runs outside Lens has to start up first: the Buddy shows it loading until the first
   // word of the answer comes, then searching while the rest does (src/buddy/states.ts).
-  const connecting = phase === "thinking" && !talk.state.reply && settings.brain !== "lens";
+  const connecting = phase === "thinking" && !talk.state.reply && !talk.state.doing && settings.brain !== "lens";
   useEffect(() => {
     engine.connecting = connecting;
   }, [engine, connecting]);
@@ -289,6 +291,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       if (listening) engine.hear(reactor.current.sample(listening.level(), dt));
       const next = statusOf({
         asleep: engine.asleep, magic: engine.magic, attention: glancing.current ? "idle" : engine.attention, level: engine.level, reel: reel.current !== null, talk: engine.talk,
+        doing: talkNow.current.state.doing, waits: talkNow.current.state.waits,
       });
       if (next !== statusNow.current) {
         statusNow.current = next;
@@ -442,6 +445,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
               name={name}
               onHide={() => setHidden(talk.state.ask)}
               onAgain={talk.canSpeak && phase === "idle" ? talk.again : null}
+              onUndo={phase === "idle" && talk.state.undo.length ? talk.undo : null}
             />
           ) : null}
           {hint && !bare ? <p className="bst-hint">{hint}</p> : null}
@@ -546,6 +550,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           />
         ) : null}
         <input
+          ref={box}
           className="lens-pill-input bst-talk-box"
           type="text"
           value={typed}
@@ -639,10 +644,16 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 brain={settings.brain}
                 speak={settings.speak}
                 voice={settings.voice}
+                acts={settings.acts}
                 turns={talk.state.turns}
                 onBrain={(brain) => patch({ brain })}
                 onSpeak={(speak) => patch({ speak })}
                 onVoice={(voice) => patch({ voice })}
+                onActs={(acts) => patch({ acts })}
+                onTry={(line) => {
+                  setTyped(line);
+                  box.current?.focus();
+                }}
                 onForget={talk.clear}
               />
             ) : null}

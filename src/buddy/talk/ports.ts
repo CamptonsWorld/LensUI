@@ -2,6 +2,7 @@
 // answer in, and a microphone that writes down what it hears. Inside Lens they are Lens Magic and
 // Lens Voice (lensPorts.ts). In the browser preview they are stand-ins (tools/parity/buddy). The
 // talk itself (machine.ts, useTalk.ts) is the same in both, so what is tested is what ships.
+import type { ActPort, ActStep } from "./act";
 import type { BuddyBrain } from "./brains";
 import type { PlanPort } from "./plan";
 
@@ -33,6 +34,10 @@ export interface AskRequest {
   /** What the Buddy is called. */
   name: string;
   brain: BuddyBrain;
+  /** The brain may use Lens's tools for this ask. Left out, it only talks. */
+  acts?: boolean;
+  /** Called as each step starts, waits or ends. */
+  onStep?: (step: ActStep) => void;
 }
 
 export interface TalkPorts {
@@ -45,6 +50,8 @@ export interface TalkPorts {
    * the way to its sign-in (plan.ts). Left out or null where Claude Code can't be run at all.
    */
   plan?: PlanPort | null;
+  /** Doing things on the PC (act.ts). Left out or null where there is no PC to do them on. */
+  act?: ActPort | null;
   /**
    * Asks a brain. `onText` gets the whole answer so far; the promise resolves with the whole answer,
    * or rejects with an Error whose message is one plain line the person can read.

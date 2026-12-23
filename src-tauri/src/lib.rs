@@ -961,6 +961,7 @@ pub fn run() {
             commands::ai::ai_confirm_tool,
             commands::ai::ai_intent,
             commands::ai::ai_run_intent,
+            commands::ai::ai_pc_intent,
             commands::ai::ai_usage_log,
             commands::ai::ai_cloud_presets,
             commands::ai::magic_get,

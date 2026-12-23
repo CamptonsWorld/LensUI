@@ -235,7 +235,11 @@ function App() {
   }, []);
   const [caps, dropCapability] = useCapabilities();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const ports = useMemo(() => (APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN)), [caps]);
+  const ports = useMemo(() => {
+    const base = APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN);
+    // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything.
+    return PREVIEW ? base : { ...base, act: { read: async () => null, undo: async () => "Put back." } };
+  }, [caps]);
   const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : "studio");
   const preset = config?.theme.preset ?? "obsidian";
   const buttons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;

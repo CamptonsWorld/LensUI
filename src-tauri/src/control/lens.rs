@@ -669,6 +669,16 @@ pub fn gate(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<G
     })
 }
 
+/// Whether a call waits for the person: its own steps need a card, or they set this to ask. `Err`
+/// with the reason when Lens won't do it at all.
+pub fn asks_first(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<bool, String> {
+    match gate(app, client, tool, args)? {
+        Gate::Run => Ok(false),
+        Gate::Ask(_) => Ok(true),
+        Gate::Block(why) => Err(why),
+    }
+}
+
 /// Runs a call (already approved or allowed) and records it in the audit log.
 pub fn run(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word: &str) -> Result<Outcome, String> {
     use crate::presence::{pause::Origin, tool};

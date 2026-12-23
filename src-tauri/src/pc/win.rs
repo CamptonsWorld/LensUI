@@ -12,7 +12,7 @@
 use super::keys::{self, Chord};
 use super::model::{self, Can, Elem, View, Win};
 use super::risk::{self, Risk};
-use super::{Guard, On, PcCall, Press, Reply, Step, Target, BATCH_MAX, PICTURE_MAX_W, VIEW_GONE};
+use super::{Guard, On, PcCall, Press, Reply, Step, Target, BATCH_MAX, NOT_OPEN, PICTURE_MAX_W, VIEW_GONE};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -131,7 +131,7 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
                     .find(|w| w.exe.trim_end_matches(".exe") == stem || super::app_name(&w.exe).to_lowercase() == q)
                     .or_else(|| all.iter().filter(|_| titles).find(|w| w.title.to_lowercase().contains(&q)))
                     .cloned()
-                    .ok_or_else(|| format!("No open window for \"{}\". Open it with lens_app, or pick one from lens_windows.", crate::win_mcp::clean_text(&w, 40)))?
+                    .ok_or_else(|| format!("{NOT_OPEN} \"{}\". Open it with lens_app, or pick one from lens_windows.", crate::win_mcp::clean_text(&w, 40)))?
             }
         },
     };

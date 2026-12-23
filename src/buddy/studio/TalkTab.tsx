@@ -8,9 +8,10 @@ import { BRAIN_COPY, brainFor, type BuddyBrain } from "../talk/brains";
 import type { TalkTurn } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
 import { voiceboxName } from "../talk/voicebox";
+import { ACTING_BRAINS } from "../talk/act";
 import type { BuddyWho } from "../types";
 import { Choices } from "./Choices";
-import { TALK_COPY } from "./model";
+import { TALK_COPY, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -21,12 +22,16 @@ export const TalkTab: React.FC<{
   brain: BuddyBrain;
   speak: boolean;
   voice: string;
+  acts: boolean;
   turns: readonly TalkTurn[];
   onBrain: (brain: BuddyBrain) => void;
   onSpeak: (speak: boolean) => void;
   onVoice: (voice: string) => void;
+  onActs: (acts: boolean) => void;
+  /** Puts something to say in the talk box. */
+  onTry: (say: string) => void;
   onForget: () => void;
-}> = ({ ports, name, brain, speak, voice, turns, onBrain, onSpeak, onVoice, onForget }) => {
+}> = ({ ports, name, brain, speak, voice, acts, turns, onBrain, onSpeak, onVoice, onActs, onTry, onForget }) => {
   const id = useId();
   const using = brainFor(brain, ports.brains);
   const line = (b: BuddyBrain): string => ports.brainLine?.(b) ?? BRAIN_COPY[b].line;
@@ -66,6 +71,31 @@ export const TalkTab: React.FC<{
         />
         {using === "claude-plan" && ports.plan ? <PlanSteps port={ports.plan} /> : null}
       </section>
+
+      {ports.act ? (
+        <section className="bst-sec" aria-labelledby={`${id}-do`}>
+          <h2 id={`${id}-do`}>Your PC</h2>
+          <div className="bst-row">
+            <span className="bst-row-words">
+              <b id={`${id}-acts`}>{TALK_COPY.acts}</b>
+              <span>{TALK_COPY.actsLine}</span>
+            </span>
+            <Toggle labelledBy={`${id}-acts`} checked={acts} onChange={onActs} />
+          </div>
+          {acts ? (
+            <>
+              <div className="bst-try" role="group" aria-label="Things to say">
+                {TRY_SAYING.map((say) => (
+                  <Button key={say} size="sm" onClick={() => onTry(say)}>
+                    {say}
+                  </Button>
+                ))}
+              </div>
+              <p className="bst-line">{ACTING_BRAINS.includes(using) || using === "lens" ? TALK_COPY.tryLine : TALK_COPY.actsPlan}</p>
+            </>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="bst-sec" aria-labelledby={`${id}-voice`}>
         <h2 id={`${id}-voice`}>Voice</h2>

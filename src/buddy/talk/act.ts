@@ -1,0 +1,40 @@
+// Lens Buddy: doing things on the PC. The Buddy is one more place to say something to Lens Magic: it
+// has no way of its own to click or change anything. What the person says goes to Lens Core, which
+// runs it through the same tools, rules, approval cards, Pause and Undo as everything Lens Magic
+// does (docs/plans/lens-buddy.md, "It does things"). A step that needs the person's OK shows on
+// Lens's own approval card; the Buddy only says that it is waiting.
+import type { BuddyBrain } from "./brains";
+
+/** One step, as it starts, waits or ends. */
+export interface ActStep {
+  /** What it does, in Lens's words: `Click "Save" in Notepad`. Empty when a step has just ended. */
+  line: string;
+  /** It waits for the person on the approval card. */
+  waits: boolean;
+  /** Takes the step back. Only once it has run, and only when there is something to put back. */
+  undo?: string;
+}
+
+/** Something Lens understood with no model. */
+export interface ActPlan {
+  /** What it will do, in words. */
+  summary: string;
+  /** Does it, and resolves with one line that says how it went. Rejects with why not. */
+  run: (onStep: (step: ActStep) => void, signal: AbortSignal) => Promise<string>;
+}
+
+export interface ActPort {
+  /**
+   * What was said, as something Lens can do at once. `null` when it isn't a command Lens knows, or
+   * when only sums and conversions are allowed (`acts` false) and it isn't one.
+   */
+  read: (say: string, acts: boolean) => Promise<ActPlan | null>;
+  /** Puts back what the last answer did. Resolves with one plain line. */
+  undo: (ids: readonly string[]) => Promise<string>;
+}
+
+/** The brains that can use Lens's tools. Claude on a Claude plan answers with every tool off. */
+export const ACTING_BRAINS: readonly BuddyBrain[] = ["claude", "chatgpt", "gemini", "local"];
+
+/** Whether a sentence asks for more than one thing: a model reads those better than one command does. */
+export const asksForMore = (say: string): boolean => /\b(and|then|after that)\b|[,;]/i.test(say);

@@ -98,7 +98,9 @@ On that day, add the two tools to `docs/CLAUDE_CONTROL.md` and `docs/MCP.md`, th
 ## Waves
 
 1. **This branch**: the engine, both tools over MCP and in Lens Magic, `lens computer look`, `press`, `type`, `keys` and `steps` in the terminal, docs and tests.
-2. **Instant commands**: "click Save" typed or spoken in Lens runs with no model at all.
+2. **Instant commands**: "click Save" typed or spoken in Lens runs with no model at all. Built for Lens Buddy (`pc/instant.rs`, `docs/plans/lens-buddy.md`, It does things), not yet run on a real PC. Next: the palette and Lens Voice.
+   - Lens Core reads the sentence itself and runs only what it read, so a window or a model can't pass steps off as the person's. Up to 8 steps joined with "then", and "in Notepad" only when Notepad is open. A question is never a command.
+   - The person's own low-risk steps run without a card. Everything on the risk list still shows one, and a model's steps ask as before.
 3. **Live**: a streaming voice and screen model of the person's choice driving the same engine.
 
 ## Testing

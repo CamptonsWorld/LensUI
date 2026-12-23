@@ -41,7 +41,8 @@ export function presenceFromEvent(event: string, payload: unknown, now: number):
     case AI_EVENT.delta:
       return { state: "thinking", at: now };
     case AI_EVENT.toolProposal:
-      return { state: "waiting", step: str(p.summary), at: now };
+      // Lens Core says which steps wait for the person. The rest run at once, so they are work, not a question.
+      return { state: p.risk === "low" ? "acting" : "waiting", step: str(p.summary), at: now };
     case AI_EVENT.toolResult:
       return p.ok === false ? { state: "error", at: now } : { state: "acting", at: now };
     case AI_EVENT.done: {

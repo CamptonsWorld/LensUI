@@ -8,10 +8,13 @@
 // going on first, so the Buddy can always be talked over.
 import { logFail } from "../../failsafe/calls";
 import type { TalkPhase } from "../types";
+import type { MoveId } from "../moves";
+import { ACTING_BRAINS, type ActStep } from "./act";
 import { brainFor, type BuddyBrain } from "./brains";
 import { INITIAL_TALK, reduceTalk, tidyReply, type TalkEvent, type TalkState } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
+import { moveAsked, quickReply } from "./quick";
 
 export interface TalkOptions {
   /** What the Buddy is called. */
@@ -20,6 +23,8 @@ export interface TalkOptions {
   /** Says answers aloud as well as showing them. */
   speak: boolean;
   voice: string;
+  /** May do things on this PC, where the place it runs in can (ports.act). */
+  acts?: boolean;
   /**
    * Called with words that were not answered, so they can go back in the box: what had been heard
    * when something other than the person closed the microphone or it failed part-way, and what was
@@ -32,6 +37,8 @@ export interface TalkOptions {
 export interface TalkBody {
   setTalk(phase: TalkPhase): void;
   word(): void;
+  /** Plays a move it was asked for by name. */
+  perform?(id: MoveId): void;
 }
 
 /** One plain line for an answer that never came. */
@@ -92,16 +99,50 @@ export class TalkRunner {
       this.dispatch({ kind: "word", index });
       this.body.word();
     };
+    const acts = this.options.acts === true && !!ports.act;
+    let steps = 0;
+    // An Undo is kept even when the person has just pressed Stop: that step has run.
+    const onStep = (step: ActStep) => {
+      if (step.undo) this.dispatch({ kind: "undoable", ask: this.state.ask, id: step.undo });
+      if (!live()) return;
+      if (step.line) steps++;
+      this.dispatch({ kind: "step", ask, line: step.line, waits: step.waits });
+    };
+    const askBrain = () =>
+      ports.ask(
+        { prompt: promptFor({ name, brain, turns: before, say, acts }), say, name, brain, ...(acts && ACTING_BRAINS.includes(brain) ? { acts, onStep } : {}) },
+        (soFar) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) }),
+        stopper.signal,
+      );
     let asked: Promise<string>;
     try {
-      asked = ports.ask({ prompt: promptFor({ name, brain, turns: before, say }), say, name, brain }, (soFar) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) }), stopper.signal);
+      const move = moveAsked(say);
+      if (move && this.body.perform) {
+        // One of its own moves: no brain is needed for that.
+        this.body.perform(move.move);
+        asked = Promise.resolve(move.line);
+      } else if (ports.act) {
+        // A plain command runs at once, with no model, whichever brain is chosen.
+        asked = ports.act
+          .read(say, acts)
+          .catch((e: unknown) => {
+            logFail("Lens Buddy", "read a command")(e);
+            return null;
+          })
+          .then((plan) => {
+            if (!live()) throw new Error("Stopped.");
+            if (plan) return plan.run(onStep, stopper.signal);
+            return brain === "lens" ? quickReply(say, name, acts) : askBrain();
+          });
+      } else asked = askBrain();
     } catch (e) {
       asked = Promise.reject(e);
     }
     asked
       .then(async (whole) => {
         if (!live()) return;
-        const reply = tidyReply(whole, name);
+        // A brain may do as it was asked and add nothing.
+        const reply = tidyReply(whole, name) || (steps ? "Done." : "");
         const aloud = speak && ports.speak !== null && reply !== "";
         this.dispatch({ kind: "answered", ask, text: reply, aloud });
         if (!aloud || !ports.speak) return;
@@ -211,6 +252,17 @@ export class TalkRunner {
     this.halt();
     this.tickets++;
     this.dispatch({ kind: "stop" });
+  };
+
+  /** Puts back what the last answer did. */
+  readonly undo = (): void => {
+    const act = this.ports.act;
+    const { undo: ids, phase } = this.state;
+    if (!act || !ids.length || phase !== "idle") return;
+    act.undo(ids).then(
+      (line) => this.dispatch({ kind: "undone", line }),
+      (e: unknown) => this.dispatch({ kind: "undone", line: troubleLine(e) }),
+    );
   };
 
   /** Forgets the talk. */

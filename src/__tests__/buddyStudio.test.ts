@@ -1741,6 +1741,7 @@ describe("what is remembered", () => {
     brain: "claude",
     speak: false,
     voice: "airy",
+    acts: false,
     saved: [{ id: "k1", name: "Kit", style: { ...DEFAULT_STYLE.ray, hair: "crop" } }],
   });
 
@@ -1748,7 +1749,7 @@ describe("what is remembered", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", shot: "full", follow: true, tab: "look", brain: "lens", speak: true, voice: "", saved: [],
+      level: "passive", shot: "full", follow: true, tab: "look", brain: "lens", speak: true, voice: "", acts: true, saved: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1833,7 +1834,7 @@ describe("what is remembered", () => {
   });
 
   test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["brain", "follow", "level", "name", "saved", "shot", "speak", "style", "tab", "voice"]);
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "level", "name", "saved", "shot", "speak", "style", "tab", "voice"]);
     const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
     for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);
@@ -2034,8 +2035,8 @@ describe("the studio's words", () => {
   });
 
   test("the talk says plainly what the brain can and cannot do, and that the talk is not kept", () => {
-    expect(TALK_COPY.brain).toContain("It only talks");
-    expect(TALK_COPY.brain).toContain("can't open, click or change anything");
+    expect(TALK_COPY.actsLine).toContain("Sending, deleting and installing wait for your OK");
+    expect(TALK_COPY.actsPlan).toContain("only talks");
     expect(TALK_COPY.kept).toContain("isn't saved");
     expect(TALK_COPY.noVoice).toContain("shown, not spoken");
     expect(sayPlaceholder("Juno")).toBe("Say something to Juno");

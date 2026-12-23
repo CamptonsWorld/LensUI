@@ -378,6 +378,13 @@ pub(crate) fn ai_intent(text: String) -> Option<Intent> {
     ai::intent_for(&text)
 }
 
+/// "click Save", "type hello in Notepad": what the person asks for in another app, read with no
+/// model. Nothing runs here; `ai_run_intent` runs it. `None` while using other apps is hidden.
+#[tauri::command(async)]
+pub(crate) fn ai_pc_intent(text: String) -> Option<Intent> {
+    crate::pc::available().then(|| ai::pc_intent_for(&text, &crate::pc::is_open)).flatten()
+}
+
 /// Extra (not in the fixed contract): the transparency log behind Lens settings › Lens Magic › Usage.
 #[tauri::command]
 pub(crate) fn ai_usage_log(limit: Option<u32>) -> Vec<serde_json::Value> {

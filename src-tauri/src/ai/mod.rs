@@ -421,12 +421,15 @@ pub struct StepSafety {
     pub granted: bool,
     /// What the scan of the attached content found.
     pub injection: Option<crate::agentsafe::gate::Injection>,
+    /// Lens looked at the window first and nothing in this exact step needs a card
+    /// (`tools::Direct`). Only ever set with `granted`: a step a model planned still asks.
+    pub cleared: bool,
 }
 
 impl StepSafety {
     /// A step the person asked for directly.
     pub fn person() -> Self {
-        StepSafety { untrusted: false, granted: true, injection: None }
+        StepSafety { untrusted: false, granted: true, injection: None, cleared: false }
     }
 
     /// Who decided on the step, for Pause: only a step the person asked for directly goes on.
@@ -479,7 +482,7 @@ pub fn scan_context(ctx: &AiContext) -> (AiContext, StepSafety, Vec<SafetyFlagEv
         scan(&mut joined, "file", "attached files", false);
         out.files = joined.map(|j| j.lines().map(str::to_string).collect());
     }
-    let safety = StepSafety { untrusted: content || !flags.is_empty(), granted: false, injection: (!total.is_clean()).then_some(total) };
+    let safety = StepSafety { untrusted: content || !flags.is_empty(), granted: false, injection: (!total.is_clean()).then_some(total), cleared: false };
     (out, safety, flags)
 }
 
@@ -583,6 +586,19 @@ pub fn intent_for(text: &str) -> Option<Intent> {
         args.insert("_tool".into(), Value::String(tool.into()));
     }
     Some(Intent { action: raw.action.to_string(), args: Value::Object(args), confidence: raw.confidence, summary: raw.summary })
+}
+
+/// The intent of something said about another app ("click Save"): `args.say` holds the sentence.
+pub const USE_APP: &str = "use_app";
+
+/// `ai_pc_intent`: a command for another app, read with no model (`pc::instant`), or `None`.
+pub fn pc_intent_for(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    let asked = crate::pc::instant::read(text, open)?;
+    let summary = match &asked.window {
+        Some(app) => format!("{} in {}", asked.words(), app),
+        None => asked.words(),
+    };
+    Some(Intent { action: USE_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -945,7 +961,10 @@ enum Prepared {
 /// a low-risk one wait for the person; it never lets anything through that the tool's own risk
 /// would have stopped.
 fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDeps, safety: &StepSafety, origin: Origin, plan: Option<PlanPos>) -> Prepared {
-    let risk = tools::risk_of(name);
+    let risk = match tools::risk_of(name) {
+        Risk::Confirm if safety.cleared && safety.granted => Risk::Low,
+        r => r,
+    };
     let args = match tools::validate(name, input) {
         Err(e) => {
             deps.sink.tool_proposal(&ToolProposalEvent {
@@ -1067,6 +1086,26 @@ pub fn run_intent(id: &str, intent: &Intent, deps: &RunDeps) -> (DoneEvent, Vec<
         deps.sink.done(&ev);
         (ev, ran)
     };
+    if intent.action == USE_APP {
+        // Only the person's sentence is taken from the client; the steps are read from it again here.
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        let direct = match with_origin(Origin::Person, || deps.host.direct(say)) {
+            Ok(d) => d,
+            Err(why) => {
+                deps.sink.delta(&DeltaEvent { id: id.into(), text: why.clone() });
+                return finish(Some(why), ran);
+            }
+        };
+        let safety = StepSafety { cleared: !direct.ask, ..StepSafety::person() };
+        let (ok, message) = run_tool_call(id, &format!("{}-i0", id), "lens_pc_do", &direct.args, deps, &safety, &mut ran);
+        let said = if ok { crate::pc::instant::outcome(&message, &direct.did) } else { Err(message) };
+        let (text, error) = match said {
+            Ok(t) => (t, None),
+            Err(why) => (why.clone(), Some(why)),
+        };
+        deps.sink.delta(&DeltaEvent { id: id.into(), text });
+        return finish(error, ran);
+    }
     // `_tool` (from ai_intent) wins if it names a registry tool; otherwise map the action.
     let name: Option<&'static str> = intent
         .args

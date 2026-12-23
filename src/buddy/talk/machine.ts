@@ -22,10 +22,17 @@ export interface TalkState {
   trouble: string | null;
   /** The ticket of the ask being answered, so an answer to an earlier one is never taken for it. */
   ask: number;
+  /** The step it is on now, in words. "" when it is only thinking. */
+  doing: string;
+  /** That step waits for the person on the approval card. */
+  waits: boolean;
+  /** What puts back the steps of the last answer, in the order they ran. */
+  undo: readonly string[];
 }
 
 export const INITIAL_TALK: TalkState = Object.freeze({
   phase: "idle", turns: Object.freeze([]) as readonly TalkTurn[], heard: "", reply: "", said: 0, trouble: null, ask: 0,
+  doing: "", waits: false, undo: Object.freeze([]) as readonly string[],
 });
 
 /** The talk keeps this many turns; older ones fall away. */
@@ -44,6 +51,12 @@ export type TalkEvent =
   | { kind: "say"; text: string; ask: number }
   /** The answer so far. */
   | { kind: "delta"; ask: number; text: string }
+  /** A step started, or waits for the person. An empty line: the step has ended. */
+  | { kind: "step"; ask: number; line: string; waits: boolean }
+  /** A step that ran can be put back. */
+  | { kind: "undoable"; ask: number; id: string }
+  /** The person put the last answer's steps back, or tried to. `line` says how it went. */
+  | { kind: "undone"; line: string }
   /** The whole answer. `aloud` when it is about to be spoken. */
   | { kind: "answered"; ask: number; text: string; aloud: boolean }
   | { kind: "failed"; ask: number; line: string }
@@ -64,10 +77,12 @@ export const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Bool
 const clip = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_SAY);
 const keep = (turns: readonly TalkTurn[], turn: TalkTurn): readonly TalkTurn[] => [...turns, turn].slice(-MAX_TURNS);
 
+const NOTHING_DONE = { doing: "", waits: false, undo: [] as readonly string[] };
+
 export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
   switch (e.kind) {
     case "listen":
-      return { ...s, phase: "listening", heard: "", reply: "", said: 0, trouble: null, ask: s.ask + 1 };
+      return { ...s, phase: "listening", heard: "", reply: "", said: 0, trouble: null, ask: s.ask + 1, ...NOTHING_DONE };
     case "heard":
       return s.phase === "listening" ? { ...s, heard: clip(e.text) } : s;
     case "unheard":
@@ -75,17 +90,24 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
     case "say": {
       const text = clip(e.text);
       if (!text) return s.phase === "listening" ? { ...s, phase: "idle", heard: "" } : s;
-      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask };
+      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask, ...NOTHING_DONE };
     }
     case "delta":
-      return e.ask === s.ask && s.phase === "thinking" ? { ...s, reply: e.text } : s;
+      return e.ask === s.ask && s.phase === "thinking" ? { ...s, reply: e.text, doing: "", waits: false } : s;
+    case "step":
+      return e.ask === s.ask && s.phase === "thinking" ? { ...s, doing: clip(e.line), waits: e.waits } : s;
+    case "undoable":
+      return e.ask === s.ask && !s.undo.includes(e.id) ? { ...s, undo: [...s.undo, e.id] } : s;
+    case "undone":
+      return s.phase === "idle" ? { ...s, reply: e.line, said: wordsOf(e.line).length, trouble: null, undo: [] } : s;
     case "answered": {
       if (e.ask !== s.ask || s.phase !== "thinking") return s;
       const text = e.text.trim();
-      if (!text) return { ...s, phase: "idle", reply: "", trouble: "It had nothing to say. Try asking another way." };
+      if (!text) return { ...s, phase: "idle", reply: "", doing: "", waits: false, trouble: "It had nothing to say. Try asking another way." };
       const turns = keep(s.turns, { from: "buddy", text });
       const all = wordsOf(text).length;
-      return e.aloud ? { ...s, phase: "speaking", turns, reply: text, said: 0 } : { ...s, phase: "idle", turns, reply: text, said: all };
+      const now = { ...s, turns, reply: text, doing: "", waits: false };
+      return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: all };
     }
     case "failed": {
       // Only an answer still being thought of can fail. One already on screen is never taken back.
@@ -93,7 +115,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       // The question got no answer, so it leaves the talk: the person gets it back to ask again
       // (runner.ts), and the brain never sees it twice.
       const unanswered = s.turns.length > 0 && s.turns[s.turns.length - 1].from === "you";
-      return { ...s, phase: "idle", turns: unanswered ? s.turns.slice(0, -1) : s.turns, reply: "", said: 0, trouble: e.line };
+      return { ...s, phase: "idle", turns: unanswered ? s.turns.slice(0, -1) : s.turns, reply: "", said: 0, doing: "", waits: false, trouble: e.line };
     }
     case "word": {
       // A voice counts words its own way: a count past the end, or one that is no number, changes nothing it shouldn't.
@@ -109,7 +131,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       if (s.phase === "idle") return s;
       // Stopped while thinking: the question stays, the half answer goes. Stopped while speaking:
       // the whole answer stays to read. Either way a late event for this ask is ignored.
-      return { ...s, phase: "idle", heard: "", reply: s.phase === "speaking" ? s.reply : "", said: s.phase === "speaking" ? wordsOf(s.reply).length : 0, ask: s.ask + 1 };
+      return { ...s, phase: "idle", heard: "", doing: "", waits: false, reply: s.phase === "speaking" ? s.reply : "", said: s.phase === "speaking" ? wordsOf(s.reply).length : 0, ask: s.ask + 1 };
     case "clear":
       return { ...INITIAL_TALK, ask: s.ask + 1 };
   }
@@ -126,7 +148,7 @@ export interface Bubble {
 /** What the speech bubble shows right now, or null for no bubble. */
 export function bubbleOf(s: TalkState): Bubble | null {
   if (s.phase === "listening") return { kind: "heard", text: s.heard };
-  if (s.phase === "thinking") return { kind: "thinking", text: s.reply };
+  if (s.phase === "thinking") return { kind: "thinking", text: s.waits ? `Needs your OK: ${s.doing}` : s.doing || s.reply };
   if (s.trouble) return { kind: "trouble", text: s.trouble };
   if (s.reply) return { kind: "reply", text: s.reply, said: s.said };
   return null;

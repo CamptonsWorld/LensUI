@@ -124,7 +124,7 @@ const PHASES: readonly TalkPhase[] = ["idle", "listening", "thinking", "speaking
 
 describe("a talk, step by step", () => {
   test("it starts with nobody talking and nothing to show", () => {
-    expect(INITIAL_TALK).toEqual({ phase: "idle", turns: [], heard: "", reply: "", said: 0, trouble: null, ask: 0 });
+    expect(INITIAL_TALK).toEqual({ phase: "idle", turns: [], heard: "", reply: "", said: 0, trouble: null, ask: 0, doing: "", waits: false, undo: [] });
     expect(Object.isFrozen(INITIAL_TALK)).toBe(true);
     expect(bubbleOf(INITIAL_TALK)).toBeNull();
   });
@@ -1133,7 +1133,7 @@ describe("inside Lens: asking the brain the person picked", () => {
     }
   });
 
-  test("every brain is asked with tools off, so none can click, type, open or change anything through the Buddy", async () => {
+  test("unless the person lets it do things, every brain is asked with tools off, so none can click, type, open or change anything through the Buddy", async () => {
     core.answer.ai_ask = () => "a";
     for (const brain of BUDDY_BRAINS) {
       core.calls.length = 0;
@@ -1145,6 +1145,114 @@ describe("inside Lens: asking the brain the person picked", () => {
       expect(await answer).toBe("");
     }
     expect(listeners()).toBe(0);
+  });
+
+  // ── Doing things on the PC (src/buddy/talk/act.ts) ──
+  const doer = (brain: BuddyBrain, acts = true) => {
+    const moves: string[] = [], kept: string[] = [];
+    const body = { setTalk: () => undefined, word: () => undefined, perform: (id: string) => void moves.push(id) };
+    const runner = new TalkRunner(body, lensTalkPorts(), { name: "Pip", brain, speak: false, voice: "", acts, onKept: (t) => void kept.push(t) });
+    return { runner, moves, kept };
+  };
+  const cmds = () => core.calls.map((c) => c.cmd);
+  const CLICK = { action: "use_app", args: { say: "click Save" }, confidence: 0.95, summary: 'Click "Save"' };
+
+  test("a plain command runs at once with no model, shows its step, and can be undone", async () => {
+    core.calls.length = 0;
+    core.answer.ai_pc_intent = () => CLICK;
+    core.answer.ai_run_intent = () => "r1";
+    core.answer.control_undo_all = () => ({ undone: ["u1"], text: "Undid it." });
+    const { runner } = doer("claude");
+    runner.send("click Save");
+    await settle();
+    expect(cmds()).toEqual(["ai_pc_intent", "ai_run_intent"]);
+    expect(core.calls[1].args).toEqual({ intent: CLICK });
+    fire(AI_EVENTS.toolProposal, { id: "r1", call_id: "c", tool: "lens_pc_do", args: {}, summary: "Do 1 step in Notepad", risk: "confirm" });
+    expect(bubbleOf(runner.now())).toEqual({ kind: "thinking", text: "Needs your OK: Do 1 step in Notepad" });
+    fire(AI_EVENTS.toolResult, { id: "r1", call_id: "c", ok: true, message: "Done", undo_id: "u1" });
+    expect(runner.now().waits).toBe(false);
+    fire(AI_EVENTS.delta, { id: "r1", text: 'Clicked "Save" in Notepad.' });
+    fire(AI_EVENTS.done, { id: "r1", provider: "script", model: "" });
+    await settle();
+    expect(bubbleOf(runner.now())?.text).toBe('Clicked "Save" in Notepad.');
+    expect(runner.now().undo).toEqual(["u1"]);
+    runner.undo();
+    await settle();
+    expect(core.calls.at(-1)).toEqual({ cmd: "control_undo_all", args: { ids: ["u1"] } });
+    expect(bubbleOf(runner.now())?.text).toBe("Undid it.");
+    expect(runner.now().undo).toEqual([]);
+    expect(listeners()).toBe(0);
+  });
+
+  test("a command that fails says why, hands the words back and is cancelled by Stop", async () => {
+    core.answer.ai_pc_intent = () => CLICK;
+    core.answer.ai_run_intent = () => "r2";
+    const a = doer("lens");
+    a.runner.send("click Save");
+    await settle();
+    fire(AI_EVENTS.done, { id: "r2", provider: "script", model: "", error: 'Nothing called "Save" is showing.' });
+    await settle();
+    expect(a.runner.now().trouble).toBe('Nothing called "Save" is showing.');
+    expect(a.kept).toEqual(["click Save"]);
+    core.calls.length = 0;
+    a.runner.send("click Save");
+    await settle();
+    a.runner.stop();
+    await settle();
+    expect(cmds()).toContain("ai_cancel");
+    expect(listeners()).toBe(0);
+  });
+
+  test("anything longer goes to the brain, with Lens's tools where it can use them", async () => {
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => ({ action: "open_app", args: { name: "Spotify" }, confidence: 0.88, summary: "Open Spotify" });
+    core.answer.ai_ask = () => "m1";
+    for (const [brain, tools] of [["claude", true], ["local", true], ["claude-plan", false]] as const) {
+      core.calls.length = 0;
+      const { runner } = doer(brain);
+      runner.send("open Spotify and find something calm");
+      await settle();
+      const sent = core.calls.find((c) => c.cmd === "ai_ask")!.args!.req as { allow_tools: boolean; prompt: string };
+      expect(sent.allow_tools).toBe(tools);
+      expect(sent.prompt.includes("You can do things on this PC")).toBe(tools);
+      fire(AI_EVENTS.toolProposal, { id: "m1", call_id: "c", tool: "launch_app", args: {}, summary: "Open Spotify", risk: "low" });
+      expect(runner.now().doing).toBe(tools ? "Open Spotify" : "");
+      fire(AI_EVENTS.done, { id: "m1", provider: "p", model: "m" });
+      await settle();
+      // It did as it was asked and added nothing: that is an answer, not a fault.
+      if (tools) expect(bubbleOf(runner.now())?.text).toBe("Done.");
+    }
+  });
+
+  test("switched off, it only talks and adds up, and never looks for a command in another app", async () => {
+    core.calls.length = 0;
+    core.answer.ai_pc_intent = () => CLICK;
+    core.answer.ai_intent = () => ({ action: "set_volume", args: { level: 30 }, confidence: 0.95, summary: "Volume 30" });
+    const { runner } = doer("lens", false);
+    runner.send("volume 30");
+    await settle();
+    expect(cmds()).toEqual(["ai_intent"]);
+    core.answer.ai_intent = () => ({ action: "calculate", args: { result: 4 }, confidence: 0.97, summary: "2+2 = 4" });
+    core.answer.ai_run_intent = () => "s1";
+    runner.send("2+2");
+    await settle();
+    expect(cmds()).toContain("ai_run_intent");
+    runner.stop();
+  });
+
+  test("its own moves need no brain, and the built-in brain answers a greeting instead of a help text", async () => {
+    core.calls.length = 0;
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => null;
+    const { runner, moves } = doer("lens");
+    runner.send("Can you dance for me?");
+    await settle();
+    expect(moves).toEqual(["dance"]);
+    expect(core.calls).toEqual([]);
+    runner.send("hello");
+    await settle();
+    expect(bubbleOf(runner.now())?.text).toBe("Hello. I'm Pip. Tell me what to do.");
+    expect(cmds()).not.toContain("ai_ask");
   });
 
   test("words that arrive before Lens Core has named the request are not lost, and other requests' are not taken", async () => {

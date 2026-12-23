@@ -54,6 +54,11 @@ export const aiIntent = (text: string) => invoke<Intent | null>("ai_intent", { t
  * aiAsk; resolves with a request id and reports through the usual lens://ai/* events.
  */
 export const aiRunIntent = (intent: Intent) => invoke<string>("ai_run_intent", { intent });
+/**
+ * "click Save", "type hello in Notepad": a command for another app, read with no model. Run it with
+ * aiRunIntent. null when it isn't one, or while using other apps is hidden (PC_CONTROL_ON).
+ */
+export const aiPcIntent = (text: string) => invoke<Intent | null>("ai_pc_intent", { text });
 /** Metadata-only usage log (provider, model, tokens, which context fields were sent). */
 export const aiCloudPresets = () => invoke<CloudPreset[]>("ai_cloud_presets");
 export const aiUsageLog = (limit = 50) => invoke<Record<string, unknown>[]>("ai_usage_log", { limit });

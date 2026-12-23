@@ -108,10 +108,12 @@ export const REEL_KEY = "0";
 /** The short line in the header: the one thing the Buddy is doing now. */
 export function statusOf(s: {
   asleep: boolean; magic: MagicState; attention: AttentionSource; level: BuddyLevel; reel: boolean; talk: TalkPhase;
+  /** The step the answer is on, if it is doing something. */
+  doing?: string; waits?: boolean;
 }): string {
   if (s.reel) return "Playing the reel";
   if (s.talk === "listening") return "Listening";
-  if (s.talk === "thinking") return "Thinking of an answer";
+  if (s.talk === "thinking") return s.waits ? "Needs your OK" : s.doing ? "Working on it" : "Thinking of an answer";
   if (s.talk === "speaking") return "Speaking";
   if (s.asleep) return "Asleep";
   switch (s.magic) {
@@ -154,7 +156,11 @@ export const BUBBLE_WAIT: Record<"heard" | "thinking", string> = { heard: "Liste
 
 /** The lines under the talk panel's headings. */
 export const TALK_COPY = {
-  brain: "Who answers when you talk to it. It only talks: it can't open, click or change anything.",
+  brain: "Who answers when you talk to it. Plain commands run at once, whichever you pick.",
+  acts: "Do things on this PC",
+  actsLine: "It opens apps, presses buttons, types and changes Lens for you. Sending, deleting and installing wait for your OK.",
+  actsPlan: "Claude plan only talks, so it does the plain commands and nothing longer.",
+  tryLine: "Try one. It goes in the box, and you press Send.",
   aloud: "Say answers aloud",
   aloudLine: "It speaks its answers as well as showing them.",
   noVoice: "There is no voice here, so answers are shown, not spoken.",
@@ -164,6 +170,9 @@ export const TALK_COPY = {
   empty: "Nothing has been said yet.",
   forget: "Forget this talk",
 } as const;
+
+/** Things to say, for a first try. They are plain commands, so they work with any brain. */
+export const TRY_SAYING: readonly string[] = ["open Notepad", "type hello in Notepad", "scroll down", "dark mode", "volume 30", "timer 10 minutes"];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);

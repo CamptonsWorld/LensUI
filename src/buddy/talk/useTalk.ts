@@ -21,6 +21,8 @@ export interface Talk {
   again: () => void;
   /** Stops whatever it is doing: listening, thinking or speaking. */
   stop: () => void;
+  /** Puts back what the last answer did. */
+  undo: () => void;
   /** Forgets the talk. */
   clear: () => void;
   /** This place has a microphone the Buddy can use. */
@@ -45,6 +47,7 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
     listenDone: runner.listenDone,
     again: runner.again,
     stop: runner.stop,
+    undo: runner.undo,
     clear: runner.clear,
     canListen: ports.listen !== null,
     canSpeak: ports.speak !== null,

@@ -32,6 +32,7 @@ const SCENES = [
   ["wear", "scene=still&tab=wear&shot=bust&on=cap,glasses,scarf,cape,mug", DESK],
   ["moves", "scene=wave&tab=moves", DESK],
   ["talk", "scene=thinking&tab=talk&shot=bust", DESK],
+  ["talk-tall", "scene=still&tab=talk&shot=bust", { width: 1280, height: 1500 }],
   ["more", "scene=still&tab=more", DESK],
   // Wave 3: the shape panel on a ready shape, things in colours of their own, sharing, a turned figure.
   ["shape", "scene=still&tab=shape&shape=sturdy", DESK],

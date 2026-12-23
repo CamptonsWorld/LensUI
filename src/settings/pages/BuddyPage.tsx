@@ -139,6 +139,9 @@ export const BuddyPage: React.FC<PageProps> = ({ section }) => {
             <PlanSteps port={plan} />
           </div>
         ) : null}
+        <Row label={TALK_COPY.acts} desc={TALK_COPY.actsLine}>
+          <Toggle label={TALK_COPY.acts} checked={settings.acts} onChange={(acts) => patch({ acts })} />
+        </Row>
         <Row label={TALK_COPY.aloud} desc={TALK_COPY.aloudLine}>
           <Toggle label={TALK_COPY.aloud} checked={settings.speak} onChange={(speak) => patch({ speak })} />
         </Row>

@@ -69,9 +69,14 @@ struct Host {
     calls: Mutex<Vec<(String, Value)>>,
     /// What a tool returns instead of its description: (tool, text).
     reply: Option<(&'static str, String)>,
+    /// What a command for another app turns into.
+    direct: Option<tools::Direct>,
 }
 
 impl ToolHost for Host {
+    fn direct(&self, _say: &str) -> Result<tools::Direct, String> {
+        self.direct.clone().ok_or_else(|| "No app window is open.".into())
+    }
     fn run(&self, tool: &str, args: &Value) -> Result<String, String> {
         self.calls.lock().unwrap().push((tool.into(), args.clone()));
         if let Some((_, text)) = self.reply.as_ref().filter(|(t, _)| *t == tool) {
@@ -602,6 +607,56 @@ fn run_intent_uses_the_same_gating() {
 }
 
 #[test]
+fn a_command_for_another_app_runs_as_said() {
+    let cancel = AtomicBool::new(false);
+    let args = json!({ "window": "notepad", "steps": [{ "do": "click", "on": "=Save" }], "look": false });
+    let host = |ask: bool, text: &str| Host {
+        direct: Some(tools::Direct { args: args.clone(), did: "Clicked \"Save\" in Notepad".into(), ask }),
+        reply: Some(("lens_pc_do", text.into())),
+        ..Default::default()
+    };
+    let intent = pc_intent_for("click Save", &|_| false).unwrap();
+    assert_eq!((intent.action.as_str(), &intent.args), (USE_APP, &json!({ "say": "click Save" })));
+    if !crate::pc::available() {
+        // Hidden, the tool itself is refused, whatever the client sends.
+        let (rec, h) = (Recorder::with(None), host(false, "Done: 1 step."));
+        assert!(run_intent("p0", &intent, &deps_for(&rec, &h, &cancel)).0.error.is_some());
+        assert!(h.calls.lock().unwrap().is_empty());
+        return;
+    }
+
+    // Nothing in it needs a card: it runs at once, and says so in one line.
+    let (rec, h) = (Recorder::with(None), host(false, "Done: 1 step.\nv4"));
+    let (d, ran) = run_intent("p1", &intent, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran), (None, vec!["lens_pc_do".to_string()]));
+    assert_eq!(rec.all("proposal")[0]["risk"], "low");
+    assert_eq!(rec.text(), "Clicked \"Save\" in Notepad.");
+
+    // One that sends waits for the person, and declining means nothing runs.
+    let (rec, h) = (Recorder::with(Some(false)), host(true, "Done: 1 step."));
+    let (d, _) = run_intent("p2", &intent, &deps_for(&rec, &h, &cancel));
+    assert!(d.error.unwrap().contains("declined"));
+    assert_eq!(rec.all("proposal")[0]["risk"], "confirm");
+    assert!(h.calls.lock().unwrap().is_empty());
+
+    // Stopped part-way or nothing to use: said as a failure, in plain words.
+    let (rec, h) = (Recorder::with(None), host(false, "Did 0 of 1 steps. Stopped at step 1: Nothing called \"Save\" is showing.\nv4"));
+    assert_eq!(run_intent("p3", &intent, &deps_for(&rec, &h, &cancel)).0.error.as_deref(), Some("Nothing called \"Save\" is showing."));
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("p4", &intent, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("No app window"));
+}
+
+/// A model's own plan for another app still waits for the person: only what they said themself is
+/// ever cleared.
+#[test]
+fn a_models_steps_are_never_cleared() {
+    assert!(!StepSafety::person().cleared && !StepSafety::default().cleared);
+    let (_, safety, _) = scan_context(&AiContext::default());
+    assert!(!safety.cleared);
+    assert_eq!(tools::risk_of("lens_pc_do"), Risk::Confirm);
+}
+
+#[test]
 fn shelf_text_is_a_gated_field() {
     let ctx = AiContext { shelf_text: Some("clip one\nclip two".into()), ..Default::default() };
     assert_eq!(ctx.fields(), vec!["shelf_text"]);
@@ -923,7 +978,7 @@ fn scan_context_leaves_clean_text_alone() {
     assert!(safety.untrusted && !safety.granted && safety.injection.is_none());
     let (_, safety, _) = scan_context(&AiContext { url: Some("https://example.com".into()), ..Default::default() });
     assert!(!safety.untrusted);
-    assert_eq!(StepSafety::person(), StepSafety { untrusted: false, granted: true, injection: None });
+    assert_eq!(StepSafety::person(), StepSafety { untrusted: false, granted: true, injection: None, cleared: false });
 }
 
 #[test]

@@ -355,6 +355,11 @@ html.lens-buddy-page body {
   font-weight: 700;
   color: var(--lens-fg-secondary);
 }
+.bst-try {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .bst-line.is-lead {
   margin-top: -3px;
 }

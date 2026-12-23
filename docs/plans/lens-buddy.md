@@ -184,7 +184,7 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 
 - **States.** Awake, asleep, arriving, leaving; five Lens states; four levels of liveliness; a graphics failure (a plain message in place of the Buddy, never a blank box).
 - **What Lens is doing.** Thinking: the Lens cloud shows in its eyes and it looks up and away. Working on it: its head goes down over the work, its eyes move across it, and the cloud brightens and billows faster. Needs your OK: it looks straight at you with wide eyes and stays there, and wakes if it was asleep. Done: a smile and a small nod, then back. Hit a snag: a small shake and a squint, no smile. A stuck "thinking" lets go after a minute, as the pet's does; "Needs your OK" never times out.
-- **Safety.** The Buddy shows; it does not act. It is not a door to Lens Magic (there are three, DESIGN §3.8), and an approval is still a press on the approval card.
+- **Safety.** (Wave 1; it acts since the twelfth ask.) The Buddy shows; it does not act. It is not a door to Lens Magic (there are three, DESIGN §3.8), and an approval is still a press on the approval card.
 - **Sensing.** The microphone is off until the person turns it on, is never remembered, and shows a chip while it is on. No camera.
 - **Reduced motion.** The cloud holds still, nothing loops, shots cut instead of gliding. It still blinks and still looks, because those are what it is.
 - **Power.** It draws only while it can be seen (a hidden window or a scrolled-away card stops the loop), caps sharpness at two device pixels per pixel, and has a frame cap for each level ready for the desktop (15, 30, 60, 60).
@@ -332,14 +332,14 @@ The plan for making Lens Buddy a working part of Lens, place by place.
 |---|---|---|
 | **Settings › Lens Buddy** | The everyday choices, and the way in to the studio. | Built, hidden behind the flag. |
 | **The studio**, a window of its own | Where it is dressed, moved and talked to. | Built, hidden. Opens from Settings. |
-| **Lens Magic** | Not a door. The Buddy mirrors what Lens is doing, and when asked to do something it says Lens Magic can. Suggestion 9 would add a key that opens Lens Magic with the ask typed in. | The mirror is built. The key is a decision. |
+| **Lens Magic** | The Buddy mirrors what Lens is doing, and does what it is asked through the same tools, checks and approval card ([It does things](#it-does-things-the-twelfth-ask)). | Built, not yet run on a real PC. |
 | **Lens Voice** | Its voice today. Its ears next (suggestions 1 to 4), then the face of the conversation panel (15). | Speaking is built. Listening needs Lens Core. |
 | **Lens Chat** | A body for an agent (16). The Buddy's brain already uses Lens Chat's picker and keys. | Planned. |
 | **The chat in Lens Browser** | Nothing of the Buddy's shows there. The two share one way onto a Claude plan (`claude_via: "plan"`) and one setup for it, so a person who has set Claude up in either has it in both. | Built. |
 | **The desktop** | Desk Buddy (17), with one body at a time (18) and the calm-down (21). | Planned, on the pet's window code. |
 | **Setup, Timers, Focus, Lens Mobile** | A hello, a glance, a nap, a face on the phone (24 to 26). | Later. |
 
-**How a talk runs inside Lens today.** The person types. The studio sends one request through Lens Magic's `ai_ask`, routed to the brain they picked (`src/buddy/talk/brains.ts`), with tools off and hand-off refused. For the Claude plan brain, Lens Core starts the person's own Claude Code for that one answer and ends it on Stop. The answer streams into the bubble. If "Say answers aloud" is on, Lens Voice says it and reports each word, and the Buddy moves on each one. Stop cancels the request in Lens Core or stops the voice. Nothing about the talk is stored.
+**How a talk runs inside Lens today.** The person types. The studio sends one request through Lens Magic's `ai_ask`, routed to the brain they picked (`src/buddy/talk/brains.ts`), with hand-off refused. A plain command runs before any of that, and the brains that can use tools have them while Do things on this PC is on. For the Claude plan brain, Lens Core starts the person's own Claude Code for that one answer and ends it on Stop. The answer streams into the bubble. If "Say answers aloud" is on, Lens Voice says it and reports each word, and the Buddy moves on each one. Stop cancels the request in Lens Core or stops the voice. Nothing about the talk is stored.
 
 **What listening needs.** Lens Voice turns what it hears into commands and has no way to give one sentence to a window as plain words. The addition is small and belongs in Lens Core, where it can be built and tested on a PC: a command (say `voice_dictate`) that opens the microphone for one utterance on behalf of a window, sends that window the words as they are heard and the final sentence, and runs no command. It goes through the same switch, the same chip and the same pauses (calls, games, the lock screen) as the rest of Lens Voice, and it shares Lens Voice's microphone instead of opening a second one. The studio's side is already written against that shape: `TalkPorts.listen` in `src/buddy/talk/ports.ts` is `null` in `lensPorts.ts` today, and the microphone key appears the moment it is not.
 
@@ -348,7 +348,7 @@ The plan for making Lens Buddy a working part of Lens, place by place.
 **Rules the integration keeps.**
 
 - Off until the person opens it. It never speaks first and never covers work.
-- Three doors to Lens Magic, not four. The Buddy talks; Lens Magic acts; the approval card decides.
+- One way to act. The Buddy uses Lens Magic's tools and rules and adds none of its own, and the approval card decides.
 - The microphone and the camera only when the person turns them on, each with its chip, neither remembered (§7.4).
 - One reading of what Lens is doing, shared with the pet.
 - Nothing about a talk or the person is kept unless they turn that on (10, 11).
@@ -456,6 +456,20 @@ Asked on 2026-12-10: "I miss being able to look at the colors on the first scree
 - **It notices being made.** It glances at the panel when one opens, smiles at a new look, colour, hair or thing to wear, spins once for Surprise me, shakes its head at Start over and nods at its name. Keys lift under the pointer and give when pressed. Reduced motion keeps it all still: Surprise me just says hello.
 - **On a phone** the panel is a sheet at the bottom with the icons across its top, and the view keys stand on the right.
 
+### It does things (the twelfth ask)
+
+Asked on 2026-12-23: round the Buddy out with the fast PC control (`docs/plans/fast-pc-control.md`), so it can be used while Lens is being developed.
+
+What was in the way: every talk went out with tools off, so the Buddy could only point at Lens Magic. The brain it starts with, Lens, answered every sentence with the same help text. And a step that ran at once still showed as "Needs your OK".
+
+- **A plain command runs at once, with no AI.** "open Notepad", "click Save", "type hello in Notepad", "scroll down", "dark mode", and several joined with "then". The order is: one of its own moves ("dance"), then a command Lens can read (`ai_pc_intent` and the commands Lens Magic already knew), then the brain. It works with every brain, the Claude plan too.
+- **Longer asks go to the brain, with Lens's tools.** Claude on a key, ChatGPT, Gemini and a model on this PC can use them. Claude on a Claude plan answers with its tools off, so it does the plain commands only.
+- **What waits.** Sending, deleting, installing and the rest of the risk list always show the approval card, whoever asked. A step a model thought of asks by the same rules as in Lens Magic. Only the person's own sentence, read again in Lens Core, runs without a card.
+- **The bubble says what is happening:** the step while it runs, "Needs your OK" only when it does, and an Undo key when something can go back.
+- **The switch** is Do things on this PC, in the studio under Voice and in Settings › Lens Buddy › Talk. It is on to begin with. Off, the Buddy only talks.
+- **Code.** `src/buddy/talk/act.ts` and `quick.ts`, `runner.ts`, `lensPorts.ts`; in Lens Core `pc/instant.rs`, `ToolHost::direct` in `ai/tools.rs` and `use_app` in `ai/mod.rs`.
+- **Not done.** It has not run on a real PC. Listening still needs `voice_dictate`. The settings are still in the window's own storage.
+
 ## Waves
 
 **Release gate.** Lens Buddy is not ready, so it is not shown (CLAUDE.md rule 5). `LENS_BUDDY=1` at build or dev-server time sets `__LENS_BUDDY__` (`src/features.ts`, `BUDDY_ON`) and is read by Rust too (`buddy::available`). Without it: `src/main.tsx` leaves the `buddy` surface out and `src/settings/pages/index.ts` leaves its page out, so neither chunk is in the bundle; the Lens Buddy page is not in Settings, its search or the Guide; the feature map Lens Magic reads does not mention it (`guide/features.json` lists the window and the page under `internal`, with the reason); and Lens Core refuses to build the window whatever asks for it (`buddy::shut`, checked in `ensure_window`). Tests hold each of those. Checked by building both ways: a plain `vite build` has no chunk of the Buddy's and none of its drawing code or styles (what is left is the page's row in the Settings registry and the broski credit in the Guide's index, both filtered out when Lens runs, as Pets' are), and a build with the flag adds three chunks: the Buddy and its drawing (129 KB of script), the studio window (36 KB) and the Settings page (8 KB), with 15 KB of styles. To try it on a PC: set `LENS_BUDDY=1` before building or before `Launch-Lens-UI.bat`, as for Pets (`docs/plans/pets.md` §7.3), rebuild, then open Settings › Lens Buddy and press Open the studio. To ship: the list under [Before it ships](#where-the-buddy-lives-in-lens), then default the flag to on in `src/features.ts` and `src-tauri/src/buddy.rs`.
@@ -487,7 +501,7 @@ Decided (2026-12-09, in the owner thread unless noted):
 - **A rewrite, not a port.** TypeScript and WebGL 2, no new dependency, no asset file.
 - **It mirrors Lens Magic through the pet's own reading.** One source of truth for what Lens is doing.
 - **Nebula is the default look.** The Lens cloud is the unique Lens look the ask wants.
-- **Not a door.** The Buddy never acts and never approves anything. It talks with tools off.
+- **It acts, and never approves.** It first only talked; since 2026-12-23 it does what the person asks, through Lens Magic's tools ([It does things](#it-does-things-the-twelfth-ask)). An approval is still a press on the card.
 - **The brain is Lens Chat's picker, and one more.** The same five AIs, the same map, the same keys, and Claude on a Claude plan, reached the way the chat in Lens Browser reaches it. Lens is the default, so a talk works with no setup.
 - **Headless Claude is the person's own Claude Code.** Decided upstream on 2026-12-09 for the chat in Lens Browser (`docs/plans/claude-plan-chat.md`: "Your Claude plan, via Claude Code") and followed here: the Claude plan brain asks with `claude_via: "plan"`, and Claude on a key (`"key"`) stays beside it. Both answer inside the Buddy, whatever Lens Magic is set to.
 - **Nothing about a talk is kept.** Not the words, not the microphone's state.

@@ -4,12 +4,14 @@
 //! * `model`: one look at a window as numbered controls, what changed, finding a control by name.
 //! * `risk`: what a step may do: run, wait for a card, or never.
 //! * `keys`: the key presses an AI may ask for.
+//! * `instant`: "click Save" as steps, with no model.
 //! * `win`: UI Automation, input and pictures on Windows.
 //!
 //! This file reads the arguments, works out what a call needs before anything happens
 //! ([`needs`]), and keeps the last looks so a card can say what a number stands for.
 //! Permissions, cards and Stop are Lens Control's (`control::lens`).
 
+pub mod instant;
 pub mod keys;
 pub mod model;
 pub mod risk;
@@ -461,6 +463,15 @@ pub fn settle(tool: &str, mut args: Value) -> Value {
     }
     args
 }
+
+/// Whether an app of this name has a window open, by its name only (never a title, which a page can
+/// set). An app Lens stays out of counts as open, so the person hears why.
+pub fn is_open(app: &str) -> bool {
+    !matches!(target(&PcCall::Do { target: Target::Window(Some(app.into())), steps: Vec::new(), look: false }), Err(e) if e.starts_with(NOT_OPEN) || cfg!(not(windows)))
+}
+
+/// How the engine says that no window fits an app's name.
+pub const NOT_OPEN: &str = "No open window for";
 
 /// The call in words without looking at the desktop (logs, before anything is known).
 pub fn describe(call: &PcCall) -> String {
