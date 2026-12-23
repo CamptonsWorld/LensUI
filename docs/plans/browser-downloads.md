@@ -67,6 +67,12 @@ Numbers are from Chromium's source (links below).
   pop-out, close the tab during a download, a link that opens a tab only to download, drag into
   Explorer, close the window during a download, 100 % and 150 % scaling.
 
+Tried on Windows 11 in a clean VM (4da9675): the ring, time left, pause, resume, cancel, try again, the
+pop-out over a playing video, the one that comes by itself, open, right-click, drag to the desktop,
+`Ctrl+J`, a download-only tab and closing a tab mid-download all worked. Two flaws came out of it and
+are fixed after that build: a hover tip covered the pop-out's title, and Try again closed the pop-out.
+Still to try: closing the window mid-download, and 150 % scaling.
+
 ## Sources
 
 - <https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/download/bubble/download_display_controller.cc>

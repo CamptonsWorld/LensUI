@@ -3,11 +3,16 @@
 // (Ctrl+J) with all of them. The pop-out shows through the page (holes.ts), which stays live.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, EllipsisVertical, ExternalLink, File as FileGlyph, Folder, Pause, Play, RotateCw, Search, SquareArrowOutUpRight, X } from "lucide-react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { FileIcon } from "../icons/fileIcons";
 import { downloadControl, downloadDrag, downloadOpen, downloadReveal, downloadsClear, downloadsFolder, downloadsMissing, type Download } from "./api";
 import { buttonLook, byDay, canRetry, extOf, fraction, GLIMPSE_MS, isRunning, mayAutoOpen, nameOf, nextChange, pageLine, recent, sourceOf, statusLine } from "./downloadModel";
 import { useHole } from "./holes";
 import { quiet } from "./oops";
+
+/** When Try again was last pressed, and how long its tab may take to come and go. */
+let retriedAt = 0;
+const RETRY_MS = 4000;
 
 const RADIUS = 12;
 
@@ -59,7 +64,11 @@ function actions(kit: DownloadsKit) {
     open: (d: Download) => run(downloadOpen(d.id)),
     reveal: (d: Download) => run(downloadReveal(d.id)),
     control: (d: Download, act: "pause" | "resume" | "cancel") => run(downloadControl(d.id, act)),
-    retry: (d: Download) => (d.resumable ? run(downloadControl(d.id, "resume")) : kit.onRetry(d)),
+    retry: (d: Download) => {
+      if (d.resumable) return run(downloadControl(d.id, "resume"));
+      retriedAt = Date.now();
+      kit.onRetry(d);
+    },
     remove: (d: Download) => (kit.live ? run(downloadsClear(d.id).then(kit.onChange)) : kit.onChange(kit.items.filter((x) => x.id !== d.id))),
   };
 }
@@ -229,6 +238,7 @@ function Row({ d, kit, now, missing, onMenu, onUsed }: { d: Download; kit: Downl
       <button
         data-weight="light"
         className="lb-dn-main"
+        data-no-tip
         aria-label={`${name}. ${line}${ready ? ". Open" : running && mayAutoOpen(d) ? ". Open when done" : canRetry(d) ? ". Try again" : ""}`}
         onClick={press}
         {...drag.props}
@@ -300,11 +310,20 @@ export function DownloadsPopout({ kit, anchor, glimpse, onClose, onAll }: { kit:
       onClose();
     };
     // A click on the page itself never reaches the frame; the frame losing the keyboard does.
-    const away = () => { if (!glimpse || kept) onClose(); };
+    // Try again opens a tab for a moment, which takes the keyboard: that isn't you leaving, so the
+    // pop-out stays and takes it back (then a click on the page still closes it).
+    let back = 0;
+    const away = () => {
+      if (Date.now() - retriedAt < RETRY_MS) {
+        window.clearTimeout(back);
+        back = window.setTimeout(() => void getCurrentWebview().setFocus().catch(quiet), 400);
+      } else if (!glimpse || kept) onClose();
+    };
     window.addEventListener("keydown", key, true);
     window.addEventListener("pointerdown", down, true);
     if (kit.live) window.addEventListener("blur", away);
     return () => {
+      window.clearTimeout(back);
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("blur", away);

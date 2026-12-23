@@ -132,6 +132,12 @@ describe("wiring", () => {
     expect(overlay).not.toContain("dlOpen");
     expect(src("src/browser/Downloads.tsx")).toContain("useHole(ref, kit.live && !!at");
   });
+  test("a row has no hover tip over the pop-out, and Try again keeps it open", () => {
+    const ui = src("src/browser/Downloads.tsx");
+    expect(ui).toMatch(/className="lb-dn-main"\s+data-no-tip/);
+    expect(ui).toContain("Date.now() - retriedAt < RETRY_MS");
+    expect(src("src-tauri/capabilities/browser.json")).toContain("core:webview:allow-set-webview-focus");
+  });
   test("full screen holds the pop-out until you leave it", () => {
     expect(src("src/browser/BrowserSurface.tsx")).toContain("on ? dlHeld.current.push(...done) : show(done)");
   });
