@@ -46,8 +46,21 @@ what AI does, five looks redraw a whole desktop era, and Lens Mobile adds Claude
   approved by accident.
 - **"Needs your OK" waits in the corner.** It slides in at the bottom right of the display you are
   on and leaves your keyboard where it was.
+- **Lens Snip's side panel reads top to bottom.** Text comes first, with one Copy all, then Lens Magic,
+  Private details and Frame. Panel buttons now look like buttons, and Select words on the image is
+  one press.
 
 ### Fixed
+- **Apps like Steam keep their own window buttons.** Lens's buttons sat over Steam's own ones and
+  its account menu, sometimes in the wrong colour. Lens now leaves an app's buttons alone when it
+  can't tell where they are or can't match the title bar, and its own are never wider than the
+  app's. Not yet checked on a real PC.
+- **No window buttons over full-screen videos.** Lens's buttons go the moment a window goes full
+  screen, on any display. Not yet checked on a real PC.
+- **Videos in Lens Browser fill the whole screen.** A video's full-screen button used to fill only
+  the tab. Press Esc to come back. Not yet checked on a real PC.
+- **No grey marks around the Dock's search panel.** Its shadow was cut off, which drew a pale box
+  around it on light windows.
 - **Stop reaches an app that has gone quiet.** A connected app that was thinking when you pressed Stop
   could carry on afterwards. Now its next step is refused, and Stop everything on your phone reaches
   connected apps too.
