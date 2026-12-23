@@ -17,7 +17,7 @@ people get.
   An agent that moves quickly needs a stop that lasts and a way back. Until then its code can land
   without anyone seeing it (CLAUDE.md, rule 5).
 - When both lanes change the same file, the stability change merges first and the other lane updates.
-- The version ships when both lanes are done. There is no date.
+- The version ships when all the lanes are done. There is no date.
 - The changelog has one 0.7.6 section, with 0.7.5's in it, since nobody outside got 0.7.5. Its date
   goes in on release day. New work adds to that section, not to Unreleased.
 - Merging into `main` and publishing each wait for Campton's yes.
@@ -45,6 +45,16 @@ that same engine.
 
 7. **Games on the clicked screen**: a game opens, and comes back, on the screen whose Dock was
    clicked ([plan](games-on-the-clicked-screen.md)). Needs a try with Rocket League on CAMPTOP.
+
+## Lane 3: fixes from the whole-app check
+
+Campton picked **All four, in order** on 2026-12-22. One pull request each, merged when its full
+Windows check is green:
+
+1. Privacy and lost files.
+2. Freezes and memory.
+3. Everyday glitches.
+4. Lighter when idle.
 
 ## Lane 2: fast PC control
 
