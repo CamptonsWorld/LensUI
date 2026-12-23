@@ -90,6 +90,35 @@ pub fn probe_caption_buttons(mut hit: impl FnMut(i32, i32) -> u32, right: i32, t
     (ok_w && ok_h).then_some((w, h))
 }
 
+/// `probe_caption_buttons` over a window that may be too busy to answer. `ask` gives `None` when
+/// the window didn't answer in time; one such question makes the whole measurement worthless (a
+/// missing answer looks like "no button here"), so the result is `None` and nothing more is asked.
+pub fn probe_window(mut ask: impl FnMut(i32, i32) -> Option<u32>, right: i32, top: i32, scale: f32) -> Option<Option<(i32, i32)>> {
+    let mut silent = false;
+    let r = probe_caption_buttons(
+        |x, y| {
+            if silent {
+                return 0;
+            }
+            ask(x, y).unwrap_or_else(|| {
+                silent = true;
+                0
+            })
+        },
+        right,
+        top,
+        scale,
+    );
+    (!silent).then_some(r)
+}
+
+/// How long to wait before measuring again after `tries` measurements in a row went unanswered:
+/// 100 ms, doubling up to 2 s. `None` after ten (about 11 s): the window is taken as reporting no
+/// buttons.
+pub fn probe_retry_ms(tries: u32) -> Option<u64> {
+    (tries < 10).then(|| (100u64 << tries.saturating_sub(1).min(5)).min(2_000))
+}
+
 /// Order codes shared with the engine and the config (`windowControls.order`).
 pub const ORDER_YGR: u8 = 0;
 pub const ORDER_GYR: u8 = 1;
@@ -957,6 +986,31 @@ mod tests {
                 HT_MINBUTTON
             }
         }
+    }
+
+    /// Edge on a slow Windows runner (2026-12-23) didn't answer while it was starting. Lens took the
+    /// silence for "no buttons of its own" and left the window without Lens's until it was resized.
+    #[test]
+    fn a_busy_window_is_not_a_window_without_buttons() {
+        let buttons = |x: i32, y: i32| {
+            let inside = (862..1000).contains(&x) && (100..131).contains(&y);
+            Some(if !inside { 1 } else if x >= 954 { HT_CLOSE } else { 9 })
+        };
+        assert_eq!(probe_window(buttons, 1000, 100, 1.0), Some(Some((138, 31))));
+        assert_eq!(probe_window(|_, _| Some(1), 1000, 100, 1.0), Some(None), "it answered: no buttons");
+        let mut asked = 0;
+        let never = probe_window(|_, _| { asked += 1; None }, 1000, 100, 1.0);
+        assert_eq!((never, asked), (None, 1), "one missing answer ends it");
+        // Silent halfway: a part measured before that is not an answer either.
+        let mut n = 0;
+        let half = probe_window(|x, y| { n += 1; if n > 12 { None } else { buttons(x, y) } }, 1000, 100, 1.0);
+        assert_eq!(half, None);
+    }
+
+    #[test]
+    fn a_busy_window_is_asked_again_for_a_while() {
+        let waits: Vec<u64> = (1..).map_while(probe_retry_ms).collect();
+        assert_eq!(waits, [100, 200, 400, 800, 1600, 2000, 2000, 2000, 2000]);
     }
 
     #[test]
