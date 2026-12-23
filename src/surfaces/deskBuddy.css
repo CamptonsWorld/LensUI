@@ -29,10 +29,12 @@ html.desk-buddy-page #root {
 .dbd-panel:empty {
   display: none;
 }
+/* The window is 300 px wide: 272 leaves room for the whole shadow on both sides. */
 .dbd .bst-bubble {
   position: static;
-  max-width: 284px;
+  max-width: 272px;
   border-radius: 16px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
 }
 .dbd .bst-bubble p {
   max-height: 128px;
@@ -42,12 +44,12 @@ html.desk-buddy-page #root {
   display: flex;
   align-items: center;
   gap: 4px;
-  width: 284px;
+  width: 272px;
   padding: 6px;
   border: 1px solid var(--lens-border);
   border-radius: 26px;
   background: var(--lens-bg-elevated, var(--lens-surface-solid));
-  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
+  box-shadow: 0 4px 14px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
 }
 .dbd-talk .bst-talk {
   flex: 1;
@@ -69,7 +71,7 @@ html.desk-buddy-page #root {
   border: 1px solid var(--lens-border);
   border-radius: 16px;
   background: var(--lens-bg-elevated, var(--lens-surface-solid));
-  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
+  box-shadow: 0 4px 14px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
 }
 .dbd-menu-row {
   display: flex;

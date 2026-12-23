@@ -7,14 +7,18 @@ import type { Dressing } from "./talk/dress";
 import type { TalkPorts } from "./talk/ports";
 import { useTalk, type Talk } from "./talk/useTalk";
 import type { BuddySettingsHandle } from "./useBuddySettings";
+import type { DeskSwitch } from "./useDesk";
 
-/** `onKept` gets words that were not answered. `onDress` is called just before its look changes. */
+/**
+ * `onKept` gets words that were not answered. `onDress` is called just before its look changes. With
+ * `desk`, it stands on the desktop or goes from it by saying so.
+ */
 export function useBuddyTalk(
   engine: BuddyEngine,
   ports: TalkPorts,
   { settings, patch }: Pick<BuddySettingsHandle, "settings" | "patch">,
   onKept: (text: string) => void,
-  onDress?: () => void,
+  { desk, onDress }: { desk?: DeskSwitch | null; onDress?: () => void } = {},
 ): Talk {
   const { brain, speak, voice, acts, followUp } = settings;
   const dress = ({ style, name }: Dressing) => {
@@ -25,7 +29,7 @@ export function useBuddyTalk(
     engine.perform("smile");
   };
   return useTalk(engine, ports, {
-    name: nameNow(settings), brain, speak, voice, acts, followUp, onKept,
+    name: nameNow(settings), brain, speak, voice, acts, followUp, onKept, desk,
     dress: { now: styleNow(settings), change: dress },
     memory: { now: settings.memory, change: (memory) => patch({ memory }) },
   });

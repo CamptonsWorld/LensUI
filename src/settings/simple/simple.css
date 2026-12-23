@@ -195,8 +195,8 @@
 .ss-autohide { position: relative; height: 46px; border-radius: 10px; background: rgb(var(--lens-ink) / 0.05); overflow: hidden; }
 .ss-ah-win { position: absolute; left: 14%; right: 14%; top: 6px; height: 30px; border-radius: 6px; background: rgb(var(--lens-ink) / 0.12); }
 .ss-ah-dock { position: absolute; left: 32%; right: 32%; bottom: 4px; height: 9px; border-radius: 5px; background: var(--lens-accent-ui); transition: transform var(--lens-dur-slow) var(--lens-ease-out), opacity var(--lens-dur-slow) var(--lens-ease-out); }
-.ah-overlap .ss-ah-dock, .ah-always .ss-ah-dock { transform: translateY(14px); opacity: 0.4; }
-.ah-overlap .ss-ah-win { bottom: 4px; height: auto; }
+.ah-smart .ss-ah-dock, .ah-always .ss-ah-dock { transform: translateY(14px); opacity: 0.4; }
+.ah-smart .ss-ah-win { bottom: 4px; height: auto; }
 
 .ss-edges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ss-edge { position: relative; height: 44px; border: 0; border-radius: 8px; background: rgb(var(--lens-ink) / 0.05); box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.08); cursor: pointer; }

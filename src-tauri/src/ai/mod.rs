@@ -581,11 +581,15 @@ pub fn intent_for(text: &str) -> Option<Intent> {
 /// One command for Lens or Windows.
 fn lens_intent(text: &str) -> Option<Intent> {
     let mut raw = intent::parse(text)?;
+    let here = names_something(&raw, &tools::lens::is_here);
     // "Open Notepad and write a poem": the half Lens knows isn't what was asked.
-    if several::half_read(text, &raw, &tools::lens::known_name) || !names_something(&raw, &tools::lens::is_here) {
+    if several::half_read(text, &raw, &tools::lens::known_name) || !here {
         raw.confidence = raw.confidence.min(GUESS);
     }
     let mut args = Map::new();
+    if !here {
+        args.insert(NOT_HERE.into(), Value::Bool(true));
+    }
     for (k, v) in &raw.args {
         let value = match v {
             intent::ArgV::S(s) => Value::String(s.clone()),
@@ -604,6 +608,10 @@ fn lens_intent(text: &str) -> Option<Intent> {
 /// How sure Lens is of a command it can't be sure of. Buddy asks a model instead, and Lens search
 /// wants Enter twice.
 const GUESS: f32 = 0.6;
+
+/// Set on a command that names something this PC hasn't got. Lens search leaves it out. A Buddy with
+/// no AI connected still tries it, because Lens then says what is missing.
+const NOT_HERE: &str = "_not_here";
 
 /// Whether a command about something by name names something there is. "Start over" isn't about an
 /// app called Over.

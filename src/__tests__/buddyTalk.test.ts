@@ -1274,7 +1274,8 @@ describe("inside Lens: asking the brain the person picked", () => {
 
   test("anything longer goes to the brain, with Lens's tools where it can use them", async () => {
     core.answer.ai_pc_intent = () => null;
-    core.answer.ai_intent = () => ({ action: "open_app", args: { name: "Spotify" }, confidence: 0.88, summary: "Open Spotify" });
+    // Lens Core read only half of it, so it is a guess (src-tauri/src/ai/mod.rs GUESS).
+    core.answer.ai_intent = () => ({ action: "open_app", args: { name: "Spotify" }, confidence: 0.6, summary: "Open Spotify" });
     core.answer.ai_ask = () => "m1";
     for (const [brain, tools] of [["claude", true], ["local", true], ["claude-plan", false]] as const) {
       core.calls.length = 0;
@@ -1291,6 +1292,50 @@ describe("inside Lens: asking the brain the person picked", () => {
       // It did as it was asked and added nothing: that is an answer, not a fault.
       if (tools) expect(bubbleOf(runner.now())?.text).toBe("Done.");
     }
+  });
+
+  test("several things Lens can do run at once, with no brain", async () => {
+    core.calls.length = 0;
+    const ROW = { action: "several", args: { say: "mute Spotify and hide the Dock", steps: ["app_volume", "change_setting"] }, confidence: 0.88, summary: "Mute Spotify, then hide the Dock" };
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => ROW;
+    core.answer.ai_run_intent = () => "r3";
+    const { runner } = doer("claude");
+    runner.send("mute Spotify and hide the Dock");
+    await settle();
+    expect(core.calls.at(-1)).toEqual({ cmd: "ai_run_intent", args: { intent: ROW } });
+    fire(AI_EVENTS.delta, { id: "r3", text: "Muted Spotify. The Dock hides itself now." });
+    fire(AI_EVENTS.done, { id: "r3", provider: "script", model: "" });
+    await settle();
+    expect(bubbleOf(runner.now())?.text).toBe("Muted Spotify. The Dock hides itself now.");
+  });
+
+  test("an app this PC hasn't got: a brain is asked, and with none Lens says it isn't there", async () => {
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => ({ action: "open_app", args: { name: "photoshop", _not_here: true }, confidence: 0.6, summary: "Open Photoshop" });
+    core.answer.ai_run_intent = () => "r4";
+    core.answer.ai_ask = () => "m2";
+    core.calls.length = 0;
+    const asks = doer("claude");
+    asks.runner.send("open Photoshop");
+    await settle();
+    expect(cmds()).toContain("ai_ask");
+    expect(cmds()).not.toContain("ai_run_intent");
+    asks.runner.stop();
+    core.calls.length = 0;
+    const alone = doer("lens");
+    alone.runner.send("open Photoshop");
+    await settle();
+    fire(AI_EVENTS.done, { id: "r4", provider: "script", model: "", error: 'No installed app called "photoshop".' });
+    await settle();
+    expect(alone.runner.now().trouble).toBe('No installed app called "photoshop".');
+    // Half of a sentence is never tried on its own.
+    core.answer.ai_intent = () => ({ action: "open_app", args: { name: "notepad" }, confidence: 0.6, summary: "Open Notepad" });
+    core.calls.length = 0;
+    alone.runner.send("open Notepad and write a poem");
+    await settle();
+    expect(cmds()).not.toContain("ai_run_intent");
+    expect(listeners()).toBe(0);
   });
 
   test("switched off, it only talks and adds up, and never looks for a command in another app", async () => {

@@ -9,6 +9,8 @@ import { oops } from "../ui/oops";
 export interface DeskSwitch {
   on: boolean;
   set: (on: boolean) => void;
+  /** Hides it for an hour. It comes back by itself. */
+  rest: () => void;
 }
 
 /** The switch, or null until Lens Core has said, and where there is no desktop to stand on. */
@@ -32,5 +34,6 @@ export function useDesk(): DeskSwitch | null {
       oops(next ? "put it on the desktop" : "put it away")(e);
     });
   }, []);
-  return on === null ? null : { on, set };
+  const rest = useCallback(() => void invoke("buddy_desk_rest").catch(oops("hide it for an hour")), []);
+  return on === null ? null : { on, set, rest };
 }

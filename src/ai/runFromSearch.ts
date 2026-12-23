@@ -12,8 +12,8 @@ import { voiceSay } from "../voice/contract";
 /** Where it was typed. */
 export type SearchPlace = "palette" | "dock" | "launcher";
 
-/** Commands that leave nothing on the screen to see, or that say how to go back. */
-const TELLS = ["set_alarm", "change_timer", "start_timer", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app"];
+/** Commands that leave nothing on the screen to see, that say how to go back, or that are several, of which one may not have worked. */
+const TELLS = ["set_alarm", "change_timer", "start_timer", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "several"];
 
 export const tells = (intent: Intent): boolean => TELLS.includes(intent.action);
 

@@ -128,8 +128,12 @@ export interface AiRequest {
 
 export interface Intent {
   action: string;
-  /** Flat arguments; `_tool` names the registry tool that would run it, when there is one. */
-  args: Record<string, string | number | boolean>;
+  /**
+   * Flat arguments; `_tool` names the registry tool that would run it, when there is one.
+   * `_not_here` is set when it names an app, a folder or a website this PC hasn't got. For several
+   * things asked in one sentence, `steps` lists the action of each.
+   */
+  args: Record<string, string | number | boolean | readonly string[]>;
   confidence: number;
   summary: string;
 }
@@ -238,6 +242,27 @@ export const AI_TOOLS: Record<string, Risk> = {
   set_calm_mode: "low",
   make_backdrop: "low",
   lock_screen: "confirm",
+};
+
+/** The tools only the person's own sentence runs, and their risk (mirrors src-tauri/src/ai/everyday.rs). No AI is given them. */
+export const SAID_TOOLS: Record<string, Risk> = {
+  change_setting: "low",
+  control_music: "low",
+  app_volume: "low",
+  switch_sound: "low",
+  set_radio: "low",
+  desktop_icons: "low",
+  show_taskbar: "low",
+  hide_taskbar: "confirm",
+  pin_app: "low",
+  take_screenshot: "low",
+  web_search: "low",
+  open_site: "low",
+  set_alarm: "low",
+  change_timer: "low",
+  virtual_desktop: "low",
+  desk_buddy: "low",
+  power: "confirm",
 };
 
 /** UI-layer actions the backend asks the frontend to perform via `lens://ai/apply`. */

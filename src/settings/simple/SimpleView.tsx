@@ -18,6 +18,7 @@ import { TopBarSimpleCard } from "../../topbar/TopBarCustomize";
 import { DEFAULT_AI_CONFIG } from "../../ai/contract";
 import { openConnectAi } from "../../lensmagic/ConnectAiHost";
 import { Segmented, Toggle } from "../../ui";
+import { AUTOHIDE_CHOICES, autoHideOf } from "../../dock/advanced";
 import { useStartupBlock } from "../../hooks/useStartupBlock";
 import type { PageId } from "../registry";
 import { openSettingsAt } from "../../update/useLensUpdate";
@@ -172,18 +173,14 @@ const Dock: React.FC<SimpleProps> = ({ config, accent, updateConfig }) => {
         </div>
       </Card>
       <Card title="Auto-hide" desc="Slides away so it never covers your windows.">
-        <div className={`ss-autohide ah-${dock.autoHide}`} aria-hidden>
+        <div className={`ss-autohide ah-${autoHideOf(config)}`} aria-hidden>
           <span className="ss-ah-win" />
           <span className="ss-ah-dock" />
         </div>
         <Segmented
           label="Dock auto-hide"
-          value={(dock.autoHide as "never" | "overlap" | "always") ?? "never"}
-          options={[
-            { id: "never", label: "Never" },
-            { id: "overlap", label: "When covered" },
-            { id: "always", label: "Always" },
-          ]}
+          value={autoHideOf(config)}
+          options={AUTOHIDE_CHOICES}
           onChange={(v) => setDock({ autoHide: v })}
         />
       </Card>

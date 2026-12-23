@@ -225,9 +225,10 @@ export const CommandPaletteSurface: React.FC = () => {
     }),
     []
   );
+  const acts = config?.ai?.allow_tools !== false;
   const ai = useAiPaletteItems(
     query,
-    { enabled: aiOn, commands: config?.ai?.allow_tools !== false, hasLocalPlan: parseNaturalLanguageActions(query).length > 0 },
+    { enabled: aiOn, commands: acts, hasLocalPlan: !acts && parseNaturalLanguageActions(query).length > 0 },
     aiHandlers
   );
   const filtered = useMemo(() => {

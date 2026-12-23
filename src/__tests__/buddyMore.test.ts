@@ -5,7 +5,7 @@ import { defaultSettings } from "../buddy/store";
 import { dressAsked } from "../buddy/talk/dress";
 import type { ActPlan, ActPort } from "../buddy/talk/act";
 import { MAX_SAY, bubbleOf } from "../buddy/talk/machine";
-import { keepAsked, wordFor } from "../buddy/talk/quick";
+import { deskAsked, keepAsked, withoutName, wordFor } from "../buddy/talk/quick";
 import type { ListenHandlers, ListenMore, TalkPorts } from "../buddy/talk/ports";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
 import { routineLine } from "../buddy/talk/lensPorts";
@@ -62,6 +62,8 @@ describe("words about the talk itself", () => {
     expect(bubbleOf(s.runner.now())?.text).toBe("Undid it.");
     await s.say("undo that");
     expect(s.undone).toHaveLength(1);
+    expect(bubbleOf(s.runner.now())?.text).toBe("There's nothing to put back.");
+    expect(s.asked).toEqual([]);
   });
 
   test("said again repeats the answer without asking the brain", async () => {
@@ -173,6 +175,65 @@ describe("a window read out", () => {
     await s.say("what do you think");
     expect(s.prompts[0]).toContain("Read this window to you.");
     expect(s.prompts[0]).not.toContain("Secret plans");
+  });
+});
+
+describe("called by its name", () => {
+  test("the name is not part of what was asked", () => {
+    for (const s of ["Pip, open Notepad", "hey Pip open Notepad", "Hey, pip: open Notepad", "open Notepad, Pip", "pip open Notepad"]) expect(withoutName(s, "Pip")).toBe("open Notepad");
+    // Only its name: that is a hello, and the words stay.
+    for (const s of ["Pip", "hey Pip", "Pip is my cat", "my cat is called Pip", "open Pipeline"]) expect(withoutName(s, "Pip")).toBe(s);
+    // A name can hold anything a person types.
+    expect(withoutName("Mr. (T), dance", "Mr. (T)")).toBe("dance");
+  });
+
+  test("the command runs, and the talk shows what was really said", async () => {
+    const s = stage({ "click Save": { says: "Clicked Save." } });
+    await s.say("hey Pip, click Save");
+    expect(bubbleOf(s.runner.now())?.text).toBe("Clicked Save.");
+    expect(s.runner.now().turns[0]).toMatchObject({ text: "hey Pip, click Save" });
+    expect(s.asked).toEqual([]);
+  });
+});
+
+describe("onto the desktop by saying so", () => {
+  function out(on: boolean) {
+    const said: string[] = [];
+    const desk = { on, set: (to: boolean) => void (said.push(to ? "out" : "away"), (desk.on = to)), rest: () => void (said.push("hour"), (desk.on = false)) };
+    const s = stage({}, { desk });
+    return { ...s, said, line: () => bubbleOf(s.runner.now())?.text };
+  }
+
+  test("the ways to say it", () => {
+    for (const s of ["come out", "Come out on the desktop.", "come here", "please come back", "stand on my desktop", "can you sit on the desktop"]) expect([s, deskAsked(s)]).toEqual([s, "out"]);
+    for (const s of ["go away", "hide", "put yourself away", "leave the desktop", "get off my desktop"]) expect([s, deskAsked(s)]).toEqual([s, "away"]);
+    for (const s of ["go away for an hour", "hide for an hour"]) expect([s, deskAsked(s)]).toEqual([s, "hour"]);
+    for (const s of ["hide the Dock", "come up with a name", "go to my downloads", "leave a note", "show desktop", "go away message for my email"]) expect([s, deskAsked(s)]).toEqual([s, null]);
+  });
+
+  test("it goes, it comes back, and Undo is there each time", async () => {
+    const s = out(false);
+    await s.say("come out");
+    expect(s.said).toEqual(["out"]);
+    expect(s.line()).toStartWith("I'm on your desktop now.");
+    s.runner.undo();
+    await settle();
+    expect(s.said).toEqual(["out", "away"]);
+    await s.say("come out");
+    await s.say("come out");
+    expect(s.line()).toBe("I'm on your desktop already.");
+    await s.say("hide for an hour");
+    expect(s.line()).toBe("See you in an hour.");
+    await s.say("go away");
+    expect(s.line()).toStartWith("I'm not on your desktop.");
+    expect(s.said).toEqual(["out", "away", "out", "hour"]);
+    expect(s.asked).toEqual([]);
+  });
+
+  test("where there is no desktop to stand on, it is a question like any other", async () => {
+    const s = stage();
+    await s.say("come out");
+    expect(s.asked).toEqual(["come out"]);
   });
 });
 

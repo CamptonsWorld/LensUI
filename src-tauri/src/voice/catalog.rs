@@ -92,9 +92,13 @@ pub const IN_APPS: &[CommandInfo] = &[
     CommandInfo { id: crate::ai::READ_APP, group: "Apps", title: "Read a window to you", examples: &["read this window to me"], risk: "low" },
 ];
 
+/// Lens Buddy on the desktop. Listed only where this Lens has one.
+pub const BUDDY: &[CommandInfo] =
+    &[CommandInfo { id: "desk_buddy", group: "Desktop", title: "Lens Buddy on your desktop", examples: &["show buddy", "hide buddy", "hide buddy for an hour"], risk: "low" }];
+
 /// Every command this Lens has.
 pub fn commands() -> impl Iterator<Item = &'static CommandInfo> {
-    COMMANDS.iter().chain(IN_APPS.iter().filter(|_| crate::pc::available()))
+    COMMANDS.iter().chain(IN_APPS.iter().filter(|_| crate::pc::available())).chain(BUDDY.iter().filter(|_| crate::buddy::available()))
 }
 
 /// The catalog id a parsed intent action belongs to (volume up/down share "set_volume", …).
@@ -119,7 +123,7 @@ mod tests {
 
     #[test]
     fn ids_unique_and_grouped() {
-        let every = || COMMANDS.iter().chain(IN_APPS);
+        let every = || COMMANDS.iter().chain(IN_APPS).chain(BUDDY);
         let mut ids: Vec<&str> = every().map(|c| c.id).collect();
         ids.sort();
         ids.dedup();
@@ -139,8 +143,11 @@ mod tests {
         use crate::ai::tools::{risk_of, tool_for_intent, Risk};
         use crate::voice::grammar::{interpret, Options, VoiceCommand};
         for t in crate::ai::everyday::TOOLS {
-            let c = COMMANDS.iter().find(|c| c.id == id_for_action(t.name)).unwrap_or_else(|| panic!("{} isn't in the list", t.name));
+            let c = COMMANDS.iter().chain(BUDDY).find(|c| c.id == id_for_action(t.name)).unwrap_or_else(|| panic!("{} isn't in the list", t.name));
             assert!(c.risk == "confirm" || risk_of(t.name) == Risk::Low, "{}", t.name);
+            if !commands().any(|listed| listed.id == c.id) {
+                continue; // a Lens without the Buddy
+            }
             for said in c.examples {
                 let Some(VoiceCommand::Intent(i)) = interpret(said, &Options::default()).command else { panic!("\"{said}\" doesn't work") };
                 assert_eq!(id_for_action(i.action), c.id, "\"{said}\"");
@@ -153,6 +160,7 @@ mod tests {
     fn commands_for_other_apps_are_listed_only_where_lens_has_them() {
         let listed = commands().any(|c| c.id == crate::ai::USE_APP);
         assert_eq!(listed, crate::pc::available());
+        assert_eq!(commands().any(|c| c.id == "desk_buddy"), crate::buddy::available());
         for c in IN_APPS {
             for said in c.examples {
                 let read = crate::pc::instant::reads(said, &|_| true).is_some() || crate::pc::instant::read(said, &|_| true).is_some();

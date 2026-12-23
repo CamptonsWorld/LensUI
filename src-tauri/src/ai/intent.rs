@@ -106,6 +106,7 @@ pub const ACTIONS: &[&str] = &[
     "open_site",
     "set_alarm",
     "change_timer",
+    "desk_buddy",
     "power",
 ];
 
@@ -388,18 +389,6 @@ fn parse_level(s: &str) -> Option<f64> {
     } else {
         None
     }
-}
-
-fn on_off(t: &str) -> Option<bool> {
-    let on = ["on", "enable", "enabled", "start", "activate", "turn on", "switch on", "begin"];
-    let off = ["off", "disable", "disabled", "stop", "deactivate", "turn off", "switch off", "end", "exit", "leave"];
-    if on.iter().any(|w| t == *w || t.starts_with(&format!("{} ", w)) || t.ends_with(&format!(" {}", w))) {
-        return Some(true);
-    }
-    if off.iter().any(|w| t == *w || t.starts_with(&format!("{} ", w)) || t.ends_with(&format!(" {}", w))) {
-        return Some(false);
-    }
-    None
 }
 
 /// Parts of Lens and Windows, which are never an app. Without this, "hide the wallpaper" minimised

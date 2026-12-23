@@ -652,7 +652,17 @@ pub mod lens {
         by(&|n: &str| n == q)
             .or_else(|| by(&|n: &str| n.starts_with(&q)))
             .or_else(|| by(&|n: &str| n.split_whitespace().any(|w| w.starts_with(&q))))
+            .or_else(|| by(&|n: &str| names_app(&q, n)))
             .or_else(|| by(&|n: &str| n.contains(&q)))
+    }
+
+    /// The other name to look an app up by: "Microsoft Word" is Word in the Start menu.
+    fn also(name: &str) -> Option<&str> {
+        match name {
+            "cmd" => Some("command prompt"),
+            "ppt" => Some("powerpoint"),
+            _ => ["microsoft ", "ms ", "windows ", "google ", "adobe ", "apple "].iter().find_map(|maker| name.strip_prefix(maker)),
+        }
     }
 
     /// Whether Lens knows an app, a folder, a website or one of its own windows by this name, so
@@ -667,20 +677,51 @@ pub mod lens {
     /// for a command about a window, one with the name in its title. `true` while Windows hasn't
     /// said which apps there are.
     pub fn is_here(action: &str, name: &str) -> bool {
-        if known_name(name) || crate::sys_telemetry::scan_start_menu_apps().is_empty() {
+        let apps = crate::sys_telemetry::scan_start_menu_apps();
+        if known_name(name) || apps.is_empty() {
             return true;
         }
-        matches!(action, "switch_app" | "close_app" | "window_action") && crate::win_windows::list_running_windows().iter().any(|w| names_app(name, &w.title))
+        match action {
+            "open_app" => apps.iter().any(|a| starts_app(name, &a.name)),
+            "switch_app" | "close_app" | "window_action" => crate::win_windows::list_running_windows().iter().any(|w| names_app(name, &w.title)),
+            _ => false,
+        }
     }
 
-    /// Whether a name is an app's, or some whole words of it: "chrome" for Google Chrome.
+    /// Whether a name is an app's or some whole words of it ("chrome" for Google Chrome), or its words
+    /// run together or cut to their first letters ("power point", "vs code", "gta").
     pub fn names_app(said: &str, app: &str) -> bool {
         let words = |s: &str| {
             let s = s.to_lowercase().replace('&', " and ");
             s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect::<Vec<_>>()
         };
-        let (said, app) = (words(said), words(app));
-        said.concat().chars().count() > 1 && app.windows(said.len().max(1)).any(|w| w == said)
+        let app = words(app);
+        let names = |said: &str| {
+            let said = words(said);
+            let whole = said.concat();
+            whole.chars().count() > 1 && (app.windows(said.len().max(1)).any(|w| w == said) || app.contains(&whole) || (0..app.len()).any(|i| spells(&whole, &app[i..], 0, false)))
+        };
+        let said = said.trim().to_lowercase();
+        names(&said) || also(&said).is_some_and(names)
+    }
+
+    /// Whether the first of these words spell it, each in full or by its first letter: two words with
+    /// one of them in full ("vscode"), or the first letters of three ("gta").
+    fn spells(said: &str, words: &[String], used: usize, full: bool) -> bool {
+        if said.is_empty() {
+            return used > if full { 1 } else { 2 };
+        }
+        let Some((word, rest)) = words.split_first() else {
+            return false;
+        };
+        said.strip_prefix(word.as_str()).is_some_and(|left| spells(left, rest, used + 1, true))
+            || word.chars().next().and_then(|c| said.strip_prefix(c)).is_some_and(|left| spells(left, rest, used + 1, full))
+    }
+
+    /// Whether an app's name has a word that starts with this one: "calc" for Calculator.
+    fn starts_app(said: &str, app: &str) -> bool {
+        let said = said.trim().to_lowercase();
+        said.chars().count() > 3 && app.to_lowercase().split_whitespace().any(|w| w.starts_with(&said))
     }
 
     const WINDOWS_PAGES: [(&str, &str); 10] = [
@@ -1067,7 +1108,20 @@ mod tests {
         for (said, app) in [("chrome", "Google Chrome"), ("command and conquer", "Command & Conquer™ Remastered"), ("visual studio code", "Visual Studio Code"), ("notepad++", "Notepad++")] {
             assert!(lens::names_app(said, app), "{said}");
         }
-        for (said, app) in [("rome", "Google Chrome"), ("chrome google", "Google Chrome"), ("a", "A Way Out"), ("", "Notepad"), ("pen and paper", "Paper")] {
+        for (said, app) in [
+            ("vs code", "Visual Studio Code"),
+            ("vscode", "Visual Studio Code"),
+            ("power point", "PowerPoint"),
+            ("ppt", "PowerPoint"),
+            ("Microsoft Word", "Word"),
+            ("ms paint", "Paint"),
+            ("cmd", "Command Prompt"),
+            ("gta", "Grand Theft Auto V"),
+            ("obs", "OBS Studio (64bit)"),
+        ] {
+            assert!(lens::names_app(said, app), "{said}");
+        }
+        for (said, app) in [("rome", "Google Chrome"), ("chrome google", "Google Chrome"), ("a", "A Way Out"), ("", "Notepad"), ("pen and paper", "Paper"), ("gc", "Google Chrome"), ("word", "WordPress"), ("gtx", "Grand Theft Auto V")] {
             assert!(!lens::names_app(said, app), "{said}");
         }
         assert!(lens::known_name("downloads") && lens::known_name("youtube") && !lens::known_name("the sea of holes"));
@@ -1086,6 +1140,8 @@ mod tests {
         assert!([1, 2].contains(&lens::best_match("visual", &c).unwrap().1));
         assert_eq!(lens::best_match("visual studio 2", &c).unwrap().1, 2);
         assert_eq!(lens::best_match("code", &c).unwrap().1, 5);
+        assert_eq!(lens::best_match("vs code", &c).unwrap().1, 1);
+        assert_eq!(lens::best_match("Microsoft Spotify", &c).unwrap().1, 3);
         assert!(lens::best_match("zzz", &c).is_none());
         assert!(lens::best_match("", &c).is_none());
     }

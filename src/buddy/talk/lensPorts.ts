@@ -20,7 +20,7 @@ import {
   VOICE_EVENTS, voiceDictate, voiceSay, voiceStopSpeaking, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
 } from "../../voice/contract";
 import { magicGet, magicRunRoutine, magicSave, matchRoutine, newId, runnable } from "../../lensmagic/magicApi";
-import { asksForMore, type ActPlan, type ActPort, type ActStep } from "./act";
+import type { ActPlan, ActPort, ActStep } from "./act";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
 import { lensGuide } from "./lensGuide";
 import { lensTell } from "./lensTell";
@@ -142,15 +142,13 @@ const act: ActPort = {
   read: async (say, acts) => {
     const routine = acts ? await routineAsked(say) : null;
     if (routine) return routine;
-    let intent = acts ? await aiPcIntent(say) : null;
-    if (!intent) {
-      const i = await aiIntent(say);
-      if (i && i.confidence >= SURE && (isSum(i) || (acts && !asksForMore(say)))) intent = i;
-    }
-    if (!intent) return null;
-    const plan = intent;
-    const reads = plan.action === "read_app";
-    return { summary: plan.summary, ...(reads ? { noted: `${plan.summary} to you.` } : { repeats: !isSum(plan) }), run: (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep) };
+    const plan = (acts ? await aiPcIntent(say) : null) ?? (await aiIntent(say));
+    if (!plan || !(acts || isSum(plan))) return null;
+    const guess = plan.confidence < SURE;
+    if (guess && plan.args._not_here !== true) return null;
+    const run: ActPlan["run"] = (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep);
+    if (plan.action === "read_app") return { summary: plan.summary, noted: `${plan.summary} to you.`, run };
+    return { summary: plan.summary, repeats: !guess && !isSum(plan), ...(guess ? { guess } : {}), run };
   },
   undo: async (ids) => {
     return (await invoke<UndoneAll>("control_undo_all", { ids: [...ids] })).text;

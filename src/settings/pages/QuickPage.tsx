@@ -201,7 +201,7 @@ export const QuickPage: React.FC<PageProps> = ({ config, updateConfig }) => {
         label="Dock auto-hide"
         sub={autoHideOn ? (config.dock.autoHide === "always" ? "Always" : "When windows overlap") : "Off"}
         active={autoHideOn}
-        onClick={() => updateConfig({ ...config, dock: { ...config.dock, autoHide: autoHideOn ? "never" : "overlap" } })}
+        onClick={() => updateConfig({ ...config, dock: { ...config.dock, autoHide: autoHideOn ? "never" : "smart" } })}
       />
     ),
     startup: (

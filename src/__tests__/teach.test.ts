@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SETTING_HOMES, whereItLives } from "../command/teach";
+import { SAID_HOMES, SETTING_HOMES, whereItLives } from "../command/teach";
 import { DO_EXAMPLES } from "../command/examples";
 import { resolveTarget } from "../settings/registry";
 
@@ -29,6 +29,27 @@ describe("Command › Teach me", () => {
     }
   });
 
+  test("every setting a sentence can change has a home, or is known to have none", () => {
+    const said = readFileSync(join(import.meta.dir, "../../src-tauri/src/ai/said.rs"), "utf8");
+    const table = said.slice(said.indexOf("const SAID:"), said.indexOf("\n    ];", said.indexOf("const SAID:")));
+    const settings = [...new Set([...table.matchAll(/^\s+\("[^"]*", "([a-zA-Z.]+)"/gm)].map((m) => m[1]))];
+    expect(settings.length).toBeGreaterThan(50);
+    for (const setting of settings) {
+      const home = Object.keys(SAID_HOMES).filter((start) => setting.startsWith(start)).sort((a, b) => b.length - a.length)[0];
+      expect(home, setting).toBeDefined();
+      const where = whereItLives("change_setting", { setting });
+      if (!SAID_HOMES[home]) expect(where, setting).toBeNull();
+      else expect(where?.target, setting).toBe(SAID_HOMES[home]);
+    }
+    for (const [start, target] of Object.entries(SAID_HOMES)) {
+      expect(settings.some((s) => s.startsWith(start)), start).toBe(true);
+      if (target) expect(resolveTarget(target)?.section, start).toBe(target.split("#")[1]);
+    }
+    expect(whereItLives("change_setting", { setting: "dock.iconSize" })?.path).toBe("Settings › Dock & Bar › Dock style");
+    expect(whereItLives("change_setting", { setting: "live.nightLightWarmth" })?.path).toBe("Settings › Display");
+    expect(whereItLives("change_setting")).toBeNull();
+  });
+
   test("names the place in plain words", () => {
     expect(whereItLives("set_dock_style")).toEqual({ target: "dock#style", path: "Settings › Dock & Bar › Dock style" });
     expect(whereItLives("set_color_mode")?.path).toBe("Settings › Appearance › Current theme");
@@ -48,7 +69,7 @@ describe("Command › Teach me", () => {
 
   test("the applied card carries the place and Command opens it", () => {
     const surface = readFileSync(join(import.meta.dir, "../command/CommandSurface.tsx"), "utf8");
-    expect(surface).toContain("where: whereItLives(out.intent.action) ?? undefined");
+    expect(surface).toContain("where: whereItLives(out.intent.action, out.intent.args) ?? undefined");
     expect(surface).toContain("onShowSetting: (target) =>");
     const cards = readFileSync(join(import.meta.dir, "../command/cards/Cards.tsx"), "utf8");
     expect(cards).toContain("item.ok && item.where");

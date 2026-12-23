@@ -312,9 +312,11 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
   }, [windows, config, updateConfig, appsCache, homeCache, scriptsCache]);
 
   // "mute Spotify", "hide the Dock": Lens's instant commands, in the Dock's search and the Launcher too.
-  // The Top Bar's search adds its own row, with "Ask AI" below it.
-  const plan = useMemo(() => parseNaturalLanguageActions(q), [q]);
-  const intent = useTypedIntent(q, surface === "palette" || !!category || plan.length > 0 || config?.ai?.allow_tools === false);
+  // The Top Bar's search adds its own row, with "Ask AI" below it. Where Lens may not act for the
+  // person (Settings › Lens Magic), the short local list is still there: volume, brightness and the like.
+  const acts = config?.ai?.allow_tools !== false;
+  const plan = useMemo(() => (acts ? [] : parseNaturalLanguageActions(q)), [q, acts]);
+  const intent = useTypedIntent(q, surface === "palette" || !!category || !acts);
   const command = useMemo(
     () =>
       aiPaletteItems(

@@ -2165,9 +2165,9 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // Its choices, handed over to be kept and read back; the desktop switch; and on the desktop,
     // where the pointer may touch it and when its talk box is open.
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
-    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_set"]);
+    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_rest", "buddy_desk_set"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
-      "buddy_desk_hit", "buddy_desk_rest", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
+      "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
     ]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.
     expect(called(read("src/buddy/phoneLink.ts"))).toEqual(["buddy_share"]);
@@ -2179,12 +2179,16 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // and open Claude Code's own sign-in. It never starts a program itself, and never sees a sign-in.
     const plan = read("src/buddy/talk/planPort.ts");
     expect(called(plan)).toEqual(["claude_plan_status", "claude_plan_sign_in"]);
+    // The one file that may name them is the one that turns them away (tested in buddyAnswers.test.ts).
+    const TURNS_AWAY = "src/buddy/talk/remember.ts";
     for (const f of sources()) {
       // What the code does, not what its notes say.
       const code = f.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      const hit = /(Command\.create|\.spawn\s*\(|plugin-shell|shell\.open|child_process|\btoken\b|\bpassword\b|apiKey|api_key|ai_set_secret)/i.exec(code);
+      const hit = /(Command\.create|\.spawn\s*\(|plugin-shell|shell\.open|child_process|apiKey|api_key|ai_set_secret)/i.exec(code)
+        ?? (f.rel === TURNS_AWAY ? null : /\b(token|password)\b/i.exec(code));
       if (hit) throw new Error(`${f.rel} has "${hit[0]}": the Buddy starts no program and holds no sign-in or key.`);
     }
+    expect(read(TURNS_AWAY)).toMatch(/if \(SECRET\.test\(text\)\) return \{ memory, line: "I won't keep passwords/);
     // The window listens to what Lens is doing and says nothing back.
     const surface = read("src/surfaces/BuddySurface.tsx");
     expect(surface).not.toMatch(CALLS);

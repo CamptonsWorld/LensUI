@@ -30,6 +30,7 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec { name: "set_alarm", risk: Risk::Low, description: "Sets an alarm in Lens Timer." },
     ToolSpec { name: "change_timer", risk: Risk::Low, description: "Pauses, resumes or cancels a timer or an alarm." },
     ToolSpec { name: "virtual_desktop", risk: Risk::Low, description: "Opens a new Windows desktop, or closes the one in front." },
+    ToolSpec { name: "desk_buddy", risk: Risk::Low, description: "Puts Lens Buddy on the desktop, or away." },
     ToolSpec { name: "power", risk: Risk::Confirm, description: "Puts the PC to sleep, restarts it, shuts it down or signs out." },
 ];
 
@@ -45,7 +46,7 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
     match tool {
         "change_setting" => &["setting", "to", "by"],
         "control_music" => &["do", "app"],
-        "power" | "virtual_desktop" => &["do"],
+        "power" | "virtual_desktop" | "desk_buddy" => &["do"],
         "app_volume" => &["name", "muted", "level", "delta"],
         "switch_sound" => &["name"],
         "set_radio" => &["kind", "on"],
@@ -54,7 +55,7 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
         "take_screenshot" => &["what"],
         "web_search" => &["query", "where"],
         "open_site" => &["site"],
-        "set_alarm" => &["hour", "minute", "either", "days", "label"],
+        "set_alarm" => &["hour", "minute", "either", "days", "day", "label"],
         "change_timer" => &["do", "what"],
         _ => &[],
     }
@@ -503,8 +504,31 @@ fn table() -> &'static Vec<Ask> {
     })
 }
 
+/// "hide Buddy", "bring Buddy back": Lens Buddy on the desktop, in a Lens that has one.
+fn buddy(t: &str) -> Option<RawIntent> {
+    static WAYS: OnceLock<Vec<Ask>> = OnceLock::new();
+    let ways = WAYS.get_or_init(|| {
+        let one = |says: &[&str], make: fn(&str) -> Option<RawIntent>| ask(&says.iter().map(|s| s.replace("{b}", "[my |the |lens |desk |]buddy")).collect::<Vec<_>>().iter().map(String::as_str).collect::<Vec<_>>(), make);
+        vec![
+            one(&["[hide|put away|dismiss] {b} for [an|one|1] hour", "[put|send] {b} away for [an|one|1] hour"], |_| Some(intent("desk_buddy", &[("do", say("hour"))], 0.95))),
+            one(&["[hide|put away|dismiss|send away] {b}", "[put|send] {b} away", "[take|get] {b} off {the}[desktop|screen]", "{b} go away", "make {b} go away"], |_| Some(intent("desk_buddy", &[("do", say("away"))], 0.95))),
+            one(
+                &["[show|show me|bring out|bring back|let out|unhide|get] {b}[ back|]", "[put|show|stand] {b} on {the}desktop", "[bring|let|call] {b} [out|back|over|here]", "{b} [come|come on] [out|back|over|here]"],
+                |_| Some(intent("desk_buddy", &[("do", say("out"))], 0.95)),
+            ),
+        ]
+    });
+    let said = plain(t);
+    ways.iter().find(|a| fits(&a.whole, &said)).and_then(|a| (a.make)(""))
+}
+
 /// Reads one sentence (already through `intent::normalize`).
 pub fn parse(t: &str) -> Option<RawIntent> {
+    if crate::buddy::available() {
+        if let Some(i) = buddy(t) {
+            return Some(i);
+        }
+    }
     if let Some(i) = alarm(t).or_else(|| quiet(t, crate::feeds::local_minutes() as i64)).or_else(|| search(t)).or_else(|| go_to(t)).or_else(|| show(t)).or_else(|| level(t)) {
         return Some(i);
     }
@@ -576,9 +600,16 @@ fn quiet(t: &str, now: i64) -> Option<RawIntent> {
     let (minutes, until) = match after(" for ") {
         Some(long) => ((super::calc::parse_duration_secs(long)? as f64 / 60.0).round() as i64, None),
         None => {
-            let (h, m, either) = time_of(after(" until ").or_else(|| after(" till ")).or_else(|| after(" til "))?)?;
-            let h = if either { next_half(h as i64, m as i64, now) } else { h as i64 };
-            ((h * 60 + m as i64 - now - 1).rem_euclid(1440) + 1, Some(clock(h, m as i64, false)))
+            let when = after(" until ").or_else(|| after(" till ")).or_else(|| after(" til "))?;
+            if let Some(early) = when.trim_end_matches(" morning").strip_suffix(" tomorrow") {
+                let (h, m, either) = time_of(early)?;
+                let (h, m) = (if either { h % 12 } else { h } as i64, m as i64);
+                (1440 - now + h * 60 + m, Some(format!("{} tomorrow", clock(h, m, false))))
+            } else {
+                let (h, m, either) = time_of(when)?;
+                let h = if either { next_half(h as i64, m as i64, now) } else { h as i64 };
+                ((h * 60 + m as i64 - now - 1).rem_euclid(1440) + 1, Some(clock(h, m as i64, false)))
+            }
         }
     };
     // Lens holds them back for 12 hours at the most.
@@ -710,14 +741,14 @@ fn time_of(text: &str) -> Option<(u8, u8, bool)> {
     // Which half of the day, when they say.
     let mut half = None;
     let ends: &[(&str, bool)] = &[
-        (" in the morning", false), (" this morning", false), (" tomorrow morning", false), (" in the afternoon", true), (" this afternoon", true), (" in the evening", true), (" this evening", true),
+        (" in the morning", false), (" this morning", false), (" in the afternoon", true), (" this afternoon", true), (" in the evening", true), (" this evening", true),
         (" tonight", true), (" at night", true), (" a.m", false), (" p.m", true), (" am", false), (" pm", true), ("am", false), ("pm", true),
     ];
     if let Some((rest, pm)) = ends.iter().find_map(|(e, pm)| t.trim_end_matches('.').strip_suffix(e).map(|r| (r.trim().to_string(), *pm))) {
         half = Some(pm);
         t = rest;
     }
-    let t = t.trim_end_matches(" tomorrow").trim_end_matches(" o'clock").trim_end_matches(" oclock").trim().to_string();
+    let t = t.trim_end_matches(" o'clock").trim_end_matches(" oclock").trim().to_string();
     let small = |w: &str| -> Option<i32> {
         match w {
             "half" => Some(30),
@@ -778,13 +809,54 @@ fn days_of(t: &str) -> (String, u8) {
     (t.to_string(), 0)
 }
 
-/// "set an alarm for 7:30", "wake me up at 6", "remind me to call mum at 5pm".
+/// The one day an alarm is for ("today", "tomorrow" or a weekday), and the half of it when they say.
+type OneDay = (&'static str, Option<bool>);
+
+/// Takes "tomorrow", "on friday" or "tomorrow evening" off a sentence: what is left, and the day.
+/// It has to stand by the time or right after the asking: "remind me at 9 to plan tomorrow" is
+/// about tomorrow, not for it.
+fn day_of(t: &str) -> (String, Option<OneDay>) {
+    const HALVES: [(&str, Option<bool>); 5] = [(" morning", Some(false)), (" afternoon", Some(true)), (" evening", Some(true)), (" night", Some(true)), ("", None)];
+    let asking = [" me", " me up", " alarm", " alarm for", " alarm to", " alarm on", " reminder", " reminder for"];
+    let spaced = format!(" {t} ");
+    for day in ["today", "tomorrow"].iter().chain(&DAYS) {
+        for lead in [" on ", " this ", " "] {
+            for (part, half) in HALVES {
+                let words = format!("{lead}{day}{part}");
+                let Some(i) = spaced.find(&format!("{words} ")) else {
+                    continue;
+                };
+                let (before, after) = (&spaced[..i], &spaced[i + words.len()..]);
+                let timed = [" at ", " for ", " alarm "].iter().any(|w| before.rsplit_once(w).is_some_and(|(_, time)| time_of(time).is_some()));
+                if timed || after.starts_with(" at ") || asking.iter().any(|w| before.ends_with(w)) {
+                    let left = format!("{before}{after}").split_whitespace().collect::<Vec<_>>().join(" ");
+                    return (left, Some((day, half)));
+                }
+            }
+        }
+    }
+    (t.to_string(), None)
+}
+
+/// "set an alarm for 7:30", "wake me up at 6 tomorrow", "remind me on friday at 5pm to pay the rent".
 fn alarm(t: &str) -> Option<RawIntent> {
+    let (t, day) = day_of(t);
     let make = |time: &str, days: u8, label: &str| {
-        let (h, m, either) = time_of(time)?;
+        let (mut h, m, mut either) = time_of(time)?;
+        if days != 0 && day.is_some() {
+            return None;
+        }
+        // On another day the next 7 o'clock to come doesn't say which half: 7 is the morning, 3 is not.
+        if let Some((_, half)) = day.filter(|(d, half)| either && (*d != "today" || half.is_some())) {
+            h = h % 12 + if half.unwrap_or(h < 7 || h == 12) { 12 } else { 0 };
+            either = false;
+        }
         let mut args = vec![("hour", ArgV::N(h as f64)), ("minute", ArgV::N(m as f64)), ("either", ArgV::B(either))];
         if days != 0 {
             args.push(("days", ArgV::N(days as f64)));
+        }
+        if let Some((day, _)) = day {
+            args.push(("day", say(day)));
         }
         let label = label.trim();
         if !label.is_empty() {
@@ -795,7 +867,7 @@ fn alarm(t: &str) -> Option<RawIntent> {
     if !(t.contains("alarm") || t.starts_with("wake me") || t.starts_with("remind me")) {
         return None;
     }
-    let (t, days) = days_of(t);
+    let (t, days) = days_of(&t);
     if let Some(rest) = ["wake me up at ", "wake me at ", "wake me up for ", "get me up at "].iter().find_map(|p| t.strip_prefix(p)) {
         // The morning, unless they say.
         let (h, m, either) = time_of(rest)?;
@@ -880,6 +952,11 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
             if days != 0 {
                 out["days"] = json!(days);
             }
+            if m.contains_key("day") {
+                let mut named = vec!["today", "tomorrow"];
+                named.extend(DAYS);
+                out["day"] = json!(one_of("day", &named)?);
+            }
             if !label.is_empty() {
                 out["label"] = json!(label);
             }
@@ -887,6 +964,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
         }
         "change_timer" => json!({ "do": one_of("do", &["cancel", "pause", "resume", "restart"])?, "what": one_of("what", &["timer", "alarm"])? }),
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
+        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour"])? }),
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
         _ => return Err("unknown tool".into()),
     })
@@ -931,6 +1009,15 @@ fn days_words(days: i64) -> String {
             let on: Vec<String> = DAYS.iter().enumerate().filter(|(i, _)| d & (1 << i) != 0).map(|(_, n)| format!("{}s", capital(n))).collect();
             format!(" on {}", on.join(" and "))
         }
+    }
+}
+
+/// " tomorrow", " on Friday", or nothing.
+fn day_words(day: &str) -> String {
+    match day {
+        "" => String::new(),
+        "today" | "tomorrow" => format!(" {day}"),
+        d => format!(" on {}", capital(d)),
     }
 }
 
@@ -993,7 +1080,7 @@ pub fn describe(tool: &str, args: &Value) -> String {
         "set_alarm" => {
             let (h, m) = (n("hour").unwrap_or(0), n("minute").unwrap_or(0));
             let at = if b("either") == Some(true) { format!("{h}:{m:02}") } else { clock(h, m, false) };
-            let when = format!("{at}{}", days_words(n("days").unwrap_or(0)));
+            let when = format!("{at}{}{}", days_words(n("days").unwrap_or(0)), day_words(&s("day")));
             if s("label").is_empty() { format!("Set an alarm for {when}") } else { format!("Set an alarm for {when}: {}", s("label")) }
         }
         "change_timer" => {
@@ -1001,6 +1088,12 @@ pub fn describe(tool: &str, args: &Value) -> String {
             format!("{} the {what}", capital(&s("do")))
         }
         "virtual_desktop" => if s("do") == "close" { "Close this desktop" } else { "Open a new desktop" }.into(),
+        "desk_buddy" => match s("do").as_str() {
+            "out" => "Put Buddy on your desktop",
+            "hour" => "Hide Buddy for an hour",
+            _ => "Put Buddy away",
+        }
+        .into(),
         "power" => match s("do").as_str() {
             "sleep" => "Put the PC to sleep",
             "restart" => "Restart the PC",
@@ -1031,6 +1124,18 @@ pub fn next_half(hour: i64, minute: i64, now_min: i64) -> i64 {
     let wait = |h: i64| (h * 60 + minute - now_min - 1).rem_euclid(1440);
     let (a, b) = (hour % 12, hour % 12 + 12);
     if wait(a) <= wait(b) { a } else { b }
+}
+
+/// How many days it is until the day somebody named. `today` counts Monday as 0; `ahead`: the time is
+/// still to come today, so on a Friday "on Friday" can mean now.
+pub fn days_until(day: &str, today: i64, ahead: bool) -> i64 {
+    match DAYS.iter().position(|d| *d == day) {
+        Some(i) => match (i as i64 - today).rem_euclid(7) {
+            0 if !ahead => 7,
+            days => days,
+        },
+        None => i64::from(day == "tomorrow"),
+    }
 }
 
 /// Which timer (or alarm) is meant: one that is ringing, else the next to ring. For Resume, one
@@ -1194,6 +1299,28 @@ pub mod host {
         Ok((line, undo))
     }
 
+    fn desk_buddy(app: &AppHandle, todo: &str) -> Result<String, String> {
+        use crate::buddy::desk;
+        let out = desk::buddy_desk().ok_or("This Lens has no Buddy.")?;
+        Ok(match (todo, out) {
+            ("out", true) => "Buddy is on your desktop already.",
+            ("out", false) => {
+                desk::buddy_desk_set(app.clone(), true);
+                "Buddy is on your desktop."
+            }
+            (_, false) => "Buddy isn't on your desktop.",
+            ("hour", true) => {
+                desk::buddy_desk_rest(app.clone());
+                "Buddy is hidden for an hour. Say \"show Buddy\" to have it back sooner."
+            }
+            (_, true) => {
+                desk::buddy_desk_set(app.clone(), false);
+                "Buddy is put away. Say \"show Buddy\" to have it back."
+            }
+        }
+        .into())
+    }
+
     fn act(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String> {
         let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let n = |k: &str| args.get(k).and_then(Value::as_i64);
@@ -1242,6 +1369,7 @@ pub mod host {
                 commands::workspaces::switch_virtual_desktop_cmd("new".into());
                 Ok("Here is a new desktop. Say \"close this desktop\" when you're done with it.".into())
             }
+            "desk_buddy" => desk_buddy(app, &s("do")),
             "power" => {
                 commands::power::power_action_cmd(s("do"))?;
                 Ok(match s("do").as_str() {
@@ -1367,9 +1495,16 @@ pub mod host {
         let (minute, days) = (int("minute"), int("days"));
         let hour = if args["either"] == json!(true) { next_half(int("hour"), minute, now) } else { int("hour") };
         let zone = crate::coreapps::local_offset_min().unwrap_or(0);
-        commands::coreapps::coreapp_alarm_add(app.clone(), capital(label), hour as u8, minute as u8, days as u8, zone)?;
         let at = clock(hour, minute, crate::config::snapshot().top_bar.clock_hours == "24");
-        let when = if days != 0 { days_words(days) } else { format!(", {} from now", describe_duration((hour * 60 + minute - now - 1).rem_euclid(1440) as u64 * 60 + 60)) };
+        let day = args.get("day").and_then(Value::as_str).unwrap_or("");
+        let when = if day.is_empty() {
+            commands::coreapps::coreapp_alarm_add(app.clone(), capital(label), hour as u8, minute as u8, days as u8, zone)?;
+            if days != 0 { days_words(days) } else { format!(", {} from now", describe_duration((hour * 60 + minute - now - 1).rem_euclid(1440) as u64 * 60 + 60)) }
+        } else {
+            let in_days = days_until(day, crate::coreapps::timers::weekday(crate::coreapps::now_ms(), zone), hour * 60 + minute > now);
+            commands::coreapps::alarm_on(app.clone(), capital(label), hour as u8, minute as u8, in_days, zone).map_err(|e| if day == "today" { format!("{at} has gone by today.") } else { e })?;
+            day_words(day)
+        };
         Ok(if label.is_empty() || label == "Wake up" { format!("Your alarm is set for {at}{when}.") } else { format!("Lens will remind you at {at}{when}: {label}.") })
     }
 
@@ -1599,7 +1734,13 @@ mod tests {
         ("set an alarm for 7 30", "set_alarm", "minute=30"),
         ("alarm at 18:45", "set_alarm", "hour=18"),
         ("wake me up at 6", "set_alarm", "hour=6"),
-        ("wake me up at half past 6 tomorrow", "set_alarm", "minute=30"),
+        ("wake me up at half past 6 tomorrow", "set_alarm", "day=tomorrow"),
+        ("wake me up at 7 on saturday", "set_alarm", "day=saturday"),
+        ("remind me tomorrow at 9 to call mum", "set_alarm", "label=call mum"),
+        ("set an alarm for tomorrow at 3", "set_alarm", "hour=15"),
+        ("remind me to pay rent on friday at 5pm", "set_alarm", "day=friday"),
+        ("remind me at 9 to plan tomorrow", "set_alarm", "label=plan tomorrow"),
+        ("remind me today at 5 to ring the vet", "set_alarm", "day=today"),
         ("set an alarm for quarter to 8 in the morning", "set_alarm", "minute=45"),
         ("set an alarm for 9am called gym", "set_alarm", "label=gym"),
         ("set an alarm for 7 on weekdays", "set_alarm", "days=31"),
@@ -1641,7 +1782,7 @@ mod tests {
             .map(|(text, tool, spec)| format!("{text:?}: wanted {tool} {spec}, got {:?}", said(text).map(|i| (i.action, i.args))))
             .collect();
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-        for t in TOOLS.iter().filter(|t| t.name != "change_setting") {
+        for t in TOOLS.iter().filter(|t| !["change_setting", "desk_buddy"].contains(&t.name)) {
             assert!(SAID.iter().any(|(_, tool, _)| *tool == t.name), "nothing in SAID asks for {}", t.name);
         }
     }
@@ -1712,10 +1853,31 @@ mod tests {
         // At 3 in the afternoon.
         assert_eq!(at("no notifications until 5", 15 * 60), Some((120, "Turn on Do Not Disturb until 5:00 pm".into())));
         assert_eq!(at("do not disturb till 9:30 tonight", 15 * 60).unwrap().0, 390);
+        assert_eq!(at("no notifications until 7 tomorrow", 22 * 60), Some((540, "Turn on Do Not Disturb until 7:00 am tomorrow".into())));
+        assert_eq!(at("no notifications until 7 tomorrow", 15 * 60), None);
         assert_eq!(at("do not disturb for 45 minutes", 0), Some((45, "Turn on Do Not Disturb for 45 min".into())));
         assert_eq!(at("do not disturb", 0).unwrap().0, 0);
         for no in ["do not disturb until tomorrow", "do not disturb until i say so", "mute notifications from slack", "do not disturb for a while", "do not disturb for 20 hours", "do not disturb until 4 am"] {
             assert_eq!(at(no, 15 * 60), None, "{no:?}");
+        }
+    }
+
+    #[test]
+    fn buddy_on_the_desktop_only_where_lens_has_one() {
+        let to = |t: &str| said(t).filter(|i| i.action == "desk_buddy").and_then(|i| i.arg_str("do").map(str::to_string)).unwrap_or_default();
+        for (text, want) in [
+            ("hide Buddy", "away"),
+            ("put my buddy away", "away"),
+            ("get buddy off my screen", "away"),
+            ("hide buddy for an hour", "hour"),
+            ("show Buddy", "out"),
+            ("bring buddy back", "out"),
+            ("put Lens Buddy on the desktop", "out"),
+        ] {
+            assert_eq!(to(text), if crate::buddy::available() { want } else { "" }, "{text:?}");
+        }
+        for other in ["hide my buddy list", "what is buddy", "open buddy", "show me the buddy movie"] {
+            assert_eq!(to(other), "", "{other:?}");
         }
     }
 
@@ -1748,6 +1910,22 @@ mod tests {
         for no in ["", "7:5", "7:60", "24:00", "13 pm", "seven", "7:30:15", "5 minutes", "2 times"] {
             assert_eq!(t(no), None, "{no:?}");
         }
+        // Said with a day, the half of it is the usual one, or the one they say.
+        let day = |s: &str| alarm(s).map(|i| (i.arg_num("hour").unwrap() as i64, i.arg_str("day").unwrap_or("").to_string(), i.arg_str("label").unwrap_or("").to_string()));
+        let is = |h: i64, d: &str, l: &str| Some((h, d.to_string(), l.to_string()));
+        assert_eq!(day("set an alarm for 7 tomorrow"), is(7, "tomorrow", ""));
+        assert_eq!(day("set an alarm for tomorrow at 7"), is(7, "tomorrow", ""));
+        assert_eq!(day("set an alarm for tomorrow morning at 5"), is(5, "tomorrow", ""));
+        assert_eq!(day("set an alarm for 8 tomorrow evening"), is(20, "tomorrow", ""));
+        assert_eq!(day("alarm friday 7am"), is(7, "friday", ""));
+        assert_eq!(day("set an alarm for 12 tomorrow"), is(12, "tomorrow", ""));
+        assert_eq!(day("remind me tomorrow to call mum at 5pm"), is(17, "tomorrow", "call mum"));
+        assert_eq!(day("remind me at 5pm to pack for tomorrow"), is(17, "", "pack for tomorrow"));
+        assert_eq!(day("set an alarm for 7 tomorrow every day"), None);
+        assert_eq!(days_until("tomorrow", 2, false), 1);
+        assert_eq!(days_until("today", 2, true), 0);
+        assert_eq!((days_until("friday", 0, true), days_until("monday", 4, false)), (4, 3));
+        assert_eq!((days_until("friday", 4, true), days_until("friday", 4, false)), (0, 7));
         // The next 7 to come: at 8 in the evening it is the morning, at 3 in the afternoon this evening.
         assert_eq!(next_half(7, 0, 20 * 60), 7);
         assert_eq!(next_half(7, 0, 15 * 60), 19);

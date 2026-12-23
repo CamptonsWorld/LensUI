@@ -140,7 +140,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, []);
 
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useBuddyTalk(engine, ports, choices, giveBack);
+  const talk = useBuddyTalk(engine, ports, choices, giveBack, { desk });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const { phase, ask } = talk.state;
@@ -295,7 +295,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     setMenu(false);
     if (id === "talk") toggle(true);
     else if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
-    else if (id === "hour") invoke("buddy_desk_rest").catch(oops("hide it for an hour"));
+    else if (id === "hour") desk?.rest();
     else desk?.set(false);
   };
 

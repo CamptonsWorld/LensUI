@@ -25,6 +25,8 @@ export interface ActPlan {
   noted?: string;
   /** A command that can be a step of a routine. */
   repeats?: boolean;
+  /** It names something this PC hasn't got. Worth trying only with no brain to ask, because Lens then says what is missing. */
+  guess?: boolean;
 }
 
 export interface ActPort {
@@ -41,6 +43,3 @@ export interface ActPort {
 
 /** The brains that can use Lens's tools. Claude on a Claude plan answers with every tool off. */
 export const ACTING_BRAINS: readonly BuddyBrain[] = ["claude", "chatgpt", "gemini", "local"];
-
-/** Whether a sentence asks for more than one thing: a model reads those better than one command does. */
-export const asksForMore = (say: string): boolean => /\b(and|then|after that)\b|[,;]/i.test(say);

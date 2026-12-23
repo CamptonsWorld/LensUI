@@ -48,8 +48,8 @@ for (const preset of PRESETS) {
     const empty = await page.evaluate(() => (document.getElementById("root")?.innerText ?? "").trim().length < 20);
     if (empty) errors.push("empty render");
     if (scene === "coach") {
-      const ring = await page.$(".guide-coach-ring");
-      if (!ring) errors.push("coach mark did not find its target");
+      const rings = await page.$$(".guide-coach-ring");
+      if (rings.length !== 1) errors.push(rings.length ? `${rings.length} rings are drawn, one over the other` : "coach mark did not find its target");
     }
     await page.screenshot({ path: join(shots, `${preset}-${scene}.png`) });
     if (errors.length) failed++;

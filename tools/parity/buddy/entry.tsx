@@ -2,7 +2,7 @@
 // with Lens Core mocked. Two ways to use it.
 //
 //   Stills   ?scene=<name>&preset=<pack>[&view=settings][&who=&wear=&material=&palette=&eyes=&hair=
-//            &lashes=&on=&shot=&level=&tab=&brain=&plan=&run=][&accent=RRGGBB]
+//            &lashes=&on=&shot=&level=&tab=&brain=&plan=&run=&memory=&desk=][&accent=RRGGBB]
 //            scenes: still thinking working waiting asleep smile wink turn wave dance cheer bow,
 //            or any move part way through, as move:<id>@<seconds> (move:point@1, move:jump@0.7).
 //            Time is held, so a screenshot is the same every run (tools/parity/buddy/shoot.mjs).
@@ -36,7 +36,9 @@ import { lookById } from "../../../src/buddy/looks";
 import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
 import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
+import { lensGuide } from "../../../src/buddy/talk/lensGuide";
 import { lensPlanPort } from "../../../src/buddy/talk/planPort";
+import { useDesk } from "../../../src/buddy/useDesk";
 import { SHAPE_PRESETS } from "../../../src/buddy/render/shape";
 import { readStyle, withLook } from "../../../src/buddy/style";
 import type { MagicState } from "../../../src/buddy/types";
@@ -104,7 +106,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["who", "wear", "material", "palette", "eyes", "hair", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn"].some((k) => q.has(k));
+  const asked = ["who", "wear", "material", "palette", "eyes", "hair", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -146,6 +148,8 @@ function seed(): void {
     JSON.stringify({
       ...next, edition: SETTINGS_EDITION,
       shot: q.get("shot") ?? next.shot, level: q.get("level") ?? next.level, tab: q.get("tab") ?? next.tab, brain: q.get("brain") ?? next.brain,
+      // memory=I like tea|My cat is called Pixel: what it was told to remember.
+      memory: q.get("memory")?.split("|") ?? next.memory,
     }),
   );
   saveSettings(next);
@@ -254,9 +258,11 @@ function App() {
     const base = APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN);
     // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything.
     if (PREVIEW) return base;
-    // And a stand-in microphone that hears one sentence, so its key can be pressed and held here.
+    // A stand-in microphone that hears one sentence, so its key can be pressed and held here. And
+    // Lens's own Guide, so a question about Lens gets its real answer and its keys.
     return {
       ...base,
+      guide: lensGuide,
       act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },
       listen: (on) => {
         on.partial("open Notepad");
@@ -265,6 +271,8 @@ function App() {
     };
   }, [caps]);
   const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : q.get("view") === "desk" ? "desk" : "studio");
+  // desk=0 or desk=1 shows the switch that puts it on the desktop (core.ts answers it).
+  const desk = useDesk();
   const preset = config?.theme.preset ?? "obsidian";
   const buttons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
 
@@ -291,7 +299,7 @@ function App() {
     ) : view === "settings" ? (
       <ControlCenterSurface />
     ) : (
-      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
+      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} desk={desk} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
     );
   if (!PREVIEW) return shown;
   return (

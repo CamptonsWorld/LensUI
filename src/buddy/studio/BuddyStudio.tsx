@@ -127,7 +127,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Words the microphone heard before something else closed it wait in the box, to send or change.
   // Words that got no answer go back in the box, unless the person has typed something new there.
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, () => setUndo({ name, style }));
+  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, { desk, onDress: () => setUndo({ name, style }) });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const phase = talk.state.phase;

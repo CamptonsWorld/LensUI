@@ -9,6 +9,7 @@
 import { logFail } from "../../failsafe/calls";
 import type { BuddyStyle, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
+import type { DeskSwitch } from "../useDesk";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { brainFor, type BuddyBrain } from "./brains";
 import { dressAsked, type Dressing } from "./dress";
@@ -16,7 +17,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
-import { keepAsked, moveAsked, quickReply, wordFor } from "./quick";
+import { deskAsked, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
 
@@ -33,6 +34,8 @@ export interface TalkOptions {
   dress?: { now: BuddyStyle; change: (to: Dressing) => void };
   /** What the person asked it to remember, and how to change that. */
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
+  /** The switch that puts it on the desktop, where there is one. */
+  desk?: DeskSwitch | null;
   /** May do things on this PC, where the place it runs in can (ports.act). */
   acts?: boolean;
   /**
@@ -142,9 +145,10 @@ export class TalkRunner {
   private take(text: string, spoken: boolean): void {
     const typed = text.replace(/\s+/g, " ").trim();
     if (!typed) return;
+    const asked = withoutName(typed, this.options.name);
     const was = this.last();
     this.halt();
-    let word = wordFor(typed);
+    let word = wordFor(asked);
     if (word === "stop" || (word === "forget" && !this.latest)) {
       this.stop();
       return;
@@ -157,10 +161,10 @@ export class TalkRunner {
     // "Do it" is what it has just offered to do, read again like anything else that is said.
     const offered = word === "do" ? was.offer : null;
     if (offered) word = null;
-    const say = offered?.say ?? typed;
+    const say = offered?.say ?? asked;
     const ask = ++this.tickets;
     const { turns: before } = this.state;
-    this.dispatch({ kind: "say", text: say, ask });
+    this.dispatch({ kind: "say", text: offered?.say ?? typed, ask });
     const stopper = new AbortController();
     this.running = stopper;
     const ports = this.ports;
@@ -207,7 +211,7 @@ export class TalkRunner {
         const unanswered = this.state.phase === "thinking" && this.state.ask === ask;
         this.dispatch({ kind: "failed", ask, line: troubleLine(e) });
         // The question got no answer: it goes back to the person, ready to be asked again.
-        if (unanswered) this.options.onKept?.(say);
+        if (unanswered) this.options.onKept?.(offered?.say ?? typed);
       })
       .finally(() => {
         if (this.running === stopper) this.running = null;
@@ -222,7 +226,7 @@ export class TalkRunner {
     const { say, word, was } = q;
     const ports = this.ports;
     const { act, guide } = ports;
-    const { name, dress, memory } = this.options;
+    const { name, dress, memory, desk } = this.options;
     const acts = this.options.acts === true && !!act;
     const brain = brainFor(this.options.brain, ports.brains);
 
@@ -232,8 +236,10 @@ export class TalkRunner {
       this.body.perform?.(move.move);
       return { text: move.line };
     }
+    const stand = desk ? deskAsked(say) : null;
+    if (desk && stand) return this.stand(desk, stand);
     if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer };
-    if (word === "undo" && was.undo.length) return { text: await this.putBack(was.undo) };
+    if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
     if (guide && was.show && (word === "show" || (word === "do" && brain === "lens"))) {
       await guide.show(was.show);
       return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };
@@ -273,7 +279,7 @@ export class TalkRunner {
     // "What's 12 times 8" is a question a command answers. "How do I hide the Dock" is never an order.
     const how = guide ? asksHow(say) : null;
     const plan: ActPlan | null = act && (!how || (how.kind === "what" && !how.show)) ? await act.read(say, acts).catch(unread) : null;
-    if (plan) {
+    if (plan && (!plan.guess || brain === "lens")) {
       if (!q.live()) throw new Error("Stopped.");
       const line = await plan.run(q.onStep, q.signal);
       if (plan.repeats) this.did = [...this.did, say].slice(-MAX_KEPT);
@@ -301,7 +307,8 @@ export class TalkRunner {
   private async guided(how: HowAsked, found: GuideFound, acts: boolean): Promise<Answer> {
     const { act, guide } = this.ports;
     // Asked how to do something that is a command as it stands: "how do I turn on dark mode".
-    const plan = acts && act && how.kind === "how" ? await act.read(how.about, true).catch(unread) : null;
+    const read = acts && act && how.kind === "how" ? await act.read(how.about, true).catch(unread) : null;
+    const plan = read?.guess ? null : read;
     if (how.show && found.show) await guide?.show(found.show);
     return {
       text: plan && found.command ? `Say "${how.about}" and I'll do it.` : found.text,
@@ -413,6 +420,21 @@ export class TalkRunner {
     this.tickets++;
     this.dispatch({ kind: "stop" });
   };
+
+  /** Onto the desktop, or off it. The way back is always there: said again, by Undo, or in Settings. */
+  private stand(desk: DeskSwitch, where: NonNullable<ReturnType<typeof deskAsked>>): Answer {
+    const back = (on: boolean, line: string) => () => (this.options.desk?.set(on), line);
+    if (where === "out" && desk.on) return { text: "I'm on your desktop already." };
+    if (where !== "out" && !desk.on) return { text: "I'm not on your desktop. Say \"come out\" and I will be." };
+    if (where === "hour") {
+      desk.rest();
+      return { text: "See you in an hour.", back: back(true, "Back already.") };
+    }
+    desk.set(where === "out");
+    return where === "out"
+      ? { text: "I'm on your desktop now. Click me there to talk.", back: back(false, "I'm off your desktop.") }
+      : { text: "I'm off your desktop. Say \"come out\" to have me back.", back: back(true, "Here I am.") };
+  }
 
   /** Puts back what the last answer did. */
   readonly undo = (): void => {

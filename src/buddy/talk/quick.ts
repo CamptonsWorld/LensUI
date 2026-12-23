@@ -33,6 +33,27 @@ export function moveAsked(say: string): { move: MoveId; line: string } | null {
   return hit ? { move: hit.move, line: hit.line } : null;
 }
 
+const DESKTOP = "(?:(?:out |over |up )?(?:on|onto|to) (?:my|the) desktop)";
+const OUT = new RegExp(`^(?:come (?:on )?(?:out|over|here|back)(?: here| now)?|(?:come|go|get|stand|sit|live|stay|walk|hop|jump) ${DESKTOP}|come out ${DESKTOP})$`);
+const AWAY = /^(?:(?:go|move|step) away|go home|hide(?: yourself)?|put yourself away|leave(?: (?:my|the) desktop)?|(?:get|go) off (?:my|the) (?:desktop|screen))$/;
+const HOUR = /^(?:go away|hide(?: yourself)?|leave|rest) for (?:an|one|1) hour$/;
+
+/** Asked to stand on the desktop, or to go from it: for good, or for an hour. */
+export function deskAsked(say: string): "out" | "away" | "hour" | null {
+  const s = bare(say);
+  return OUT.test(s) ? "out" : HOUR.test(s) ? "hour" : AWAY.test(s) ? "away" : null;
+}
+
+/** What was said to it, without calling it: "hey Pip, open Notepad" is "open Notepad". */
+export function withoutName(say: string, name: string): string {
+  const called = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rest = say
+    // "Pip is my cat" is about a Pip. "Pip open Notepad", heard with no comma, is said to it.
+    .replace(new RegExp(`^(?:(?:hey|hi|ok|okay|yo|hello)[, ]+)?${called}(?:[,.!:]+\\s*|\\s+(?!(?:is|was|has|had|and|or|are|were|will|would|isn't|hasn't)\\b))`, "i"), "")
+    .replace(new RegExp(`,\\s*${called}([.!?]*)$`, "i"), "$1");
+  return rest.trim() || say;
+}
+
 /** What the built-in brain says to anything that isn't a command. */
 export function quickReply(say: string, name: string, acts: boolean, person = ""): string {
   const s = bare(say);
@@ -57,7 +78,7 @@ export function wordFor(say: string): "undo" | "again" | "show" | "do" | "clear"
   if (/^(yes|yeah|yep|sure|go ahead|do (it|that)( for me)?|yes do (it|that)( for me)?)$/.test(s)) return "do";
   if (/^forget (this|our) (talk|chat|conversation)$/.test(s)) return "clear";
   if (/^forget (that|it)$/.test(s)) return "forget";
-  if (/^(stop|stop (it|talking|listening)|be quiet|never ?mind|that'?s (all|it)|that is all|nothing( else)?|bye|goodbye)$/.test(s)) return "stop";
+  if (/^(stop|stop (it|talking|listening)|(be )?quiet|silence|hush|shush|shut up|enough|never ?mind|that'?s (all|it|enough)|that is all|nothing( else)?|bye|goodbye)$/.test(s)) return "stop";
   return null;
 }
 
