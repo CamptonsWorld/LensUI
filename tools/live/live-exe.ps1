@@ -23,7 +23,8 @@ function Read-Key([string]$path) {
     if (Test-Path -LiteralPath $path) { "$(Get-Content -LiteralPath $path -TotalCount 1)".Trim() } else { '' }
 }
 
-$key = "$(bun tools/live/live-key.mjs $Commit)".Trim()
+# Some shells make bun print a line of its own first: the key is the last line.
+$key = "$(bun tools/live/live-key.mjs $Commit | Select-Object -Last 1)".Trim()
 if ($key -notmatch '^[0-9a-f]{16}$') { Write-Host "[Lens Live] Couldn't work out which program $Commit needs."; exit 1 }
 if ((Test-Path -LiteralPath $exe) -and (Read-Key (Join-Path $dev 'live-exe.key')) -eq $key) {
     # A newer one that was fetched but never started is not wanted any more.
