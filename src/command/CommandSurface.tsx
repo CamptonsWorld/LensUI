@@ -39,7 +39,7 @@ import { isNewOpen, pendingOpen } from "./openSeq";
 import { whereItLives } from "./teach";
 import { DO_EXAMPLES } from "./examples";
 import { Hint } from "../ui/Hint";
-import { openSettingsAt } from "../update/useLensUpdate";
+import { showSetting } from "../guide/showSetting";
 import "./Command.css";
 import { coreAppTemplates, isCoreAppStub, runCoreAppSlash } from "../coreapps/registry";
 import { backdropTemplate, isBackdropStub, runBackdropSlash } from "../studio/backdrop/command";
@@ -699,9 +699,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   };
 
   const handlers: CardHandlers = {
-    onShowSetting: (target) => {
+    onShowSetting: (where) => {
       void hide();
-      void openSettingsAt(target);
+      void showSetting(where);
     },
     onCopy: (t) => navigator.clipboard.writeText(t).then(() => flash("Copied")).catch(() => flash("Couldn't copy", false)),
     onPaste: (t) => clipPasteText(t).catch((e) => flash(String(e), false)),

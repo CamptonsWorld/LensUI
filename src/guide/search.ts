@@ -54,6 +54,11 @@ const SYNONYMS: Record<string, string> = {
   dictate: "voice",
   microphone: "voice",
   mic: "voice",
+  brighter: "brightness",
+  warmer: "warmth",
+  louder: "volume",
+  clean: "cleaner",
+  cleanup: "cleaner",
   chrome: "browser",
   edge: "browser",
   firefox: "browser",
@@ -112,9 +117,12 @@ function stem(w: string): string {
   return w;
 }
 
+/** Two words for one thing, written as the one word it also goes by. */
+const joined = (text: string) => text.replace(/\bwi[- ]fi\b/g, "wifi").replace(/\bset up\b/g, "setup");
+
 export function tokenize(text: string): string[] {
   const out: string[] = [];
-  for (const raw of text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/)) {
+  for (const raw of joined(text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "")).split(/[^a-z0-9]+/)) {
     if (!raw || STOP.has(raw) || raw.length < 2) continue;
     const syn = SYNONYMS[raw] ?? raw;
     out.push(stem(syn));
@@ -149,6 +157,9 @@ const KIND_BOOST: Record<GuideKind, number> = {
   // "What is the Dashboard?" answers with the feature card first (guide/features.json).
   feature: 1.2,
 };
+
+/** What Lens does itself comes before a link to where Windows does it. */
+const LINK_BOOST = 0.55;
 
 interface Doc {
   entry: GuideEntry;
@@ -231,7 +242,7 @@ export class GuideSearch {
         const hit = tt.filter((t) => terms.includes(t)).length;
         score *= 1 + 1.0 * (hit / tt.length);
       }
-      score *= KIND_BOOST[d.entry.kind] ?? 1;
+      score *= (KIND_BOOST[d.entry.kind] ?? 1) * (d.entry.link ? LINK_BOOST : 1);
       hits.push({ entry: d.entry, score });
     }
     hits.sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));

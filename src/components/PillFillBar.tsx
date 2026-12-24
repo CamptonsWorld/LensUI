@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { sliderKey } from "../ui/sliderKeys";
 
 interface PillFillBarProps {
   label: string;
@@ -70,20 +71,10 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
   const valueText = `${value}${unit}`;
   const onKey = (e: React.KeyboardEvent) => {
     if (disabled) return;
-    const big = Math.max(step, Math.round((max - min) / 10));
-    const map: Record<string, number> = {
-      ArrowRight: value + step,
-      ArrowUp: value + step,
-      ArrowLeft: value - step,
-      ArrowDown: value - step,
-      PageUp: value + big,
-      PageDown: value - big,
-      Home: min,
-      End: max,
-    };
-    if (!(e.key in map)) return;
+    const to = sliderKey(e.key, value, { min, max, step });
+    if (to === null) return;
     e.preventDefault();
-    const next = clampStep(map[e.key]);
+    const next = clampStep(to);
     if (next !== value) onChange(next);
   };
 

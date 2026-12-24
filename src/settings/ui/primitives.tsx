@@ -107,6 +107,7 @@ export const Section: React.FC<{
         <button data-weight="medium"
           type="button"
           className="tux-section-head"
+          data-cc-section={id}
           aria-expanded={open}
           aria-controls={`sh-sec-${id}`}
           onClick={() => setOpen((o) => !o)}

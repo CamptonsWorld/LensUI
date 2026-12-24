@@ -12,7 +12,7 @@ import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { brainFor, type BuddyBrain } from "./brains";
-import { dressAsked, type Dressing } from "./dress";
+import { dressAsked, type Dressing, type Itself } from "./dress";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
@@ -30,8 +30,8 @@ export interface TalkOptions {
   voice: string;
   /** After a spoken answer to something spoken, listens once more by itself. */
   followUp?: boolean;
-  /** How it looks now, and how to change that, so it can be dressed by saying so. */
-  dress?: { now: BuddyStyle; change: (to: Dressing) => void };
+  /** How it looks now, and how to change that, so it can be dressed by saying so. With `saved`, it can also be one of those. */
+  dress?: { now: BuddyStyle; saved?: Itself["saved"]; change: (to: Dressing) => void };
   /** What the person asked it to remember, and how to change that. */
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
@@ -226,7 +226,7 @@ export class TalkRunner {
     const { say, word, was } = q;
     const ports = this.ports;
     const { act, guide } = ports;
-    const { name, dress, memory, desk } = this.options;
+    const { name, voice, dress, memory, desk } = this.options;
     const acts = this.options.acts === true && !!act;
     const brain = brainFor(this.options.brain, ports.brains);
 
@@ -245,12 +245,14 @@ export class TalkRunner {
       return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };
     }
 
-    const dressing = dress ? dressAsked(say, dress.now) : null;
+    const dressing = dress ? dressAsked(say, dress.now, dress.saved && { name, voice, saved: dress.saved }) : null;
     if (dress && dressing) {
       const { to, line } = dressing;
-      const old: Dressing = { ...(to.style ? { style: dress.now } : {}), ...(to.name ? { name } : {}) };
+      const was: Dressing = { style: dress.now, name, voice, saved: dress.saved };
+      const old = Object.fromEntries(Object.keys(to).map((k) => [k, was[k as keyof Dressing]])) as Dressing;
+      if (!Object.keys(to).length) return { text: line };
       dress.change(to);
-      return { text: line, ...(to.style || to.name ? { back: () => (this.options.dress?.change(old), "Back to how I was.") } : {}) };
+      return { text: line, back: () => (this.options.dress?.change(old), to.saved ? "That one isn't kept any more." : "Back to how I was.") };
     }
 
     const keep = acts ? keepAsked(say) : null;
@@ -281,9 +283,11 @@ export class TalkRunner {
     const plan: ActPlan | null = act && (!how || (how.kind === "what" && !how.show)) ? await act.read(say, acts).catch(unread) : null;
     if (plan && (!plan.guess || brain === "lens")) {
       if (!q.live()) throw new Error("Stopped.");
+      // Looked up while it runs: the first time, the Guide has to be loaded.
+      const place = plan.place && guide ? guide.place(plan.place).catch(unread) : null;
       const line = await plan.run(q.onStep, q.signal);
       if (plan.repeats) this.did = [...this.did, say].slice(-MAX_KEPT);
-      return { text: line, noted: plan.noted };
+      return { text: line, noted: plan.noted, show: await place };
     }
     const got = guide && how ? await guide.look(how, acts).catch(unread) : null;
     if (how && got?.found?.sure) return this.guided(how, got.found, acts);

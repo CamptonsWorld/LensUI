@@ -22,6 +22,8 @@ export interface GuideTarget {
   label?: string;
   /** Collapsible section to open first (`data-cc-section` id). */
   section?: string;
+  /** Tab of the card itself to choose first (`data-cc-tab` id). */
+  inner?: string;
   /** Stable `data-guide-id` anchor. */
   anchor?: string;
   doc?: string;
@@ -37,6 +39,8 @@ export interface GuideEntry {
   path: string[];
   target?: GuideTarget;
   examples?: string[];
+  /** It only leads somewhere else: to a page of Windows Settings, or to a window of its own. */
+  link?: boolean;
   source: string;
 }
 

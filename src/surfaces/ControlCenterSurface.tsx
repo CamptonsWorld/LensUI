@@ -385,7 +385,7 @@ export const ControlCenterSurface: React.FC = () => {
           onWizard={openSetup}
         />
 
-        <main className="cc-content" ref={contentRef} onScroll={(e) => setStuck(e.currentTarget.scrollTop > 4)}>
+        <main className="cc-content" aria-busy={navTab !== tab || undefined} ref={contentRef} onScroll={(e) => setStuck(e.currentTarget.scrollTop > 4)}>
           <header className={`sh-pagehead ${stuck ? "stuck" : ""}`}>
             <span className="sh-pagehead-icon">
               <PageIcon id={tab} size={17} />

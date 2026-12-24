@@ -97,7 +97,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const box = useRef<HTMLInputElement>(null);
   const [hidden, setHidden] = useState(-1);
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
-  const [undo, setUndo] = useState<{ name: string; style: BuddyStyle } | null>(null);
+  const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice"> | null>(null);
   const [pop, setPop] = useState<"" | "share" | "gear">("");
   const popFor = (which: "share" | "gear") => (open: boolean) => setPop(open ? which : "");
   // The panel folded to its rail, and everything hidden but the Buddy. Neither is remembered.
@@ -127,7 +127,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Words the microphone heard before something else closed it wait in the box, to send or change.
   // Words that got no answer go back in the box, unless the person has typed something new there.
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, { desk, onDress: () => setUndo({ name, style }) });
+  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, { desk, onDress: () => keepForUndo() });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const phase = talk.state.phase;
@@ -299,7 +299,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
-  const keepForUndo = () => setUndo({ name, style });
+  const keepForUndo = () => setUndo({ name, style, voice: settings.voice });
   const surprise = () => {
     keepForUndo();
     patch({ style: rollStyle() });
@@ -323,8 +323,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   };
   const undoIt = () => {
     if (!undo) return;
-    setUndo({ name, style });
-    patch({ name: undo.name, style: undo.style });
+    keepForUndo();
+    patch(undo);
   };
   // A Buddy brought out of the kept ones, or brought in, can be put back the same way.
   const replace = (next: BuddySettings) => {

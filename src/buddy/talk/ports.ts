@@ -55,6 +55,8 @@ export interface AskRequest {
 export interface GuidePort {
   /** What it has on a question: an answer to say, and the entries a brain can answer from. */
   look: (asked: HowAsked, acts: boolean) => Promise<{ found: GuideFound | null; notes: GuideNotes | null }>;
+  /** The place of one of its entries, by its id. */
+  place: (id: string) => Promise<ShowPlace | null>;
   /** Opens the place and marks it. */
   show: (place: ShowPlace) => Promise<void>;
 }

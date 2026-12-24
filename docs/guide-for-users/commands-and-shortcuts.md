@@ -31,7 +31,7 @@ Type these in Lens Command, the palette (Alt+Space) or the dock's Ask field. The
 | Set dock style | `make the dock slim`, `switch the dock to taskbar`, `use the minimal dock` |
 | Focus mode | `focus mode on`, `turn off focus mode`, `help me focus` |
 | Mute | `mute`, `unmute` |
-| Night light | `night light on`, `turn off the night light` |
+| Night light | `night light on`, `night light`, `toggle night light`, `turn off the night light` |
 | Switch theme pack | `apply tokyo night`, `use the nord theme`, `switch theme to rose pine`, `dracula theme` |
 | Set volume | `volume`, `volume 40`, `set volume to 75%`, `turn the volume to max` |
 | Set wallpaper scene | `show the aurora scene`, `play the lagoon backdrop`, `moon sea` |

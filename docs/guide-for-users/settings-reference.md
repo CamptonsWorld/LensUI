@@ -4,35 +4,39 @@
 
 Every card and option in Lens Settings, grouped by tab. Each line is where to find it: open Settings (the gear in the dock or top bar), pick the tab, then the card.
 
+## Quick settings
+
+- Also here: Quick window, Side by side, Thirds, Grid, Organise, Minimise all, Keep on top, Overview, Dim others, Active border.
+
 ## Appearance
 
 - **Day & night themes** — Switch packs automatically. A pack you pick by hand stays until the next switch.
   Options: Day, Night, Switch at.
 - **Switcher** — Switcher. Settings › Appearance › Wallpaper: the Wallpaper
 - **Lens Wallpaper** — Image, looping video or HTML wallpaper drawn behind your desktop icons. Your Windows wallpaper is never changed and comes back as soon as this is off.
-  Options: Wallpapers, Fit, Pause when a window fills the screen, Pause on battery, Wallpaper accent, Follow wallpaper accent, Accent from my Windows wallpaper, Your live desktop moved to Backdrop Lab.
+  Options: Wallpapers, Fit, Pause when a window fills the screen, Pause on battery, Wallpaper accent, Follow wallpaper accent, Accent from my Windows wallpaper, Your live desktop moved to Backdrop Lab, Blur, Dim, Saturation.
 - **Mouse pointer** — Pointer sets, how the mouse behaves, and effects. Everything here can be undone in one click.
-  Options: Tone, Size, Magnifier, Colour, High visibility, Follow theme pack, Enhance pointer precision, Snap to default button, Swap left and right buttons, ClickLock, Show location when I press Ctrl, Hide while typing, Focus follows mouse, Bring it to the front, On battery, When Windows animations are off.
+  Options: Tone, Size, Magnifier, Colour, High visibility, Follow theme pack, Pointer speed, Enhance pointer precision, Pointer trails, Snap to default button, Swap left and right buttons, Double-click speed, ClickLock, Lines per notch, Characters per tilt, Show location when I press Ctrl, Hide while typing, Focus follows mouse, Delay, Bring it to the front, On battery, When Windows animations are off, Click ripples, Glow trail, Comet trail, Spotlight, Shake to find, Keys and clicks.
 - **Saved themes** — Save your current look as a .lenstheme file. Add a surface color to make it a pack of your own. To use someone else's theme, drop their file into the themes folder and press Refresh.
 - **Share Themes** — Export your current look to a .lenstheme file, or open one someone sent you.
-- **Accessibility & language** — Accessibility & language. Accessibility. motion, contrast and language. Applied by applyThemeToDocument (data-motion, data-contrast on <html>) and by the i18n module
-- Also here: Dock style and material, Choose a theme, Accessibility, Customise, Accent colour, Accent strength, In Windows, Shape of Lens, Text size and font, Dock and app icons, Wallpaper, Mouse pointer, Other apps' windows, Light and dark through the day, Save or share your look.
+- **Accessibility & language** — "Follow Windows" uses Settings > Accessibility > Visual effects > Animation effects.
+  Options: Motion, Contrast, Language.
+- Also here: Glass opacity, Roundness, Glass blur, Accent tint, Border, Button style, Button order, Tile behind each icon, Tile shape, File and folder icons, Dock folder colour, Shape of Lens, Font, Overall size, Text and panel scale, Dock style and material, Choose a theme, Accessibility, Customise, Accent colour, Accent strength, In Windows, Text size and font, Dock and app icons, Wallpaper, Mouse pointer, Other apps' windows, Light and dark through the day, Save or share your look.
 
 ## Dock & Bar
 
-- Also here: Dock style, Material and rim, Colours, Icon size for, Other styles with their own size, Dividers, Live window previews, Lock the Dock, Hide the Windows taskbar, Suggest apps you usually open now, Minimise pulse, Show app names, Scroll to switch windows, Drop files on apps, Middle-click opens a new window, Close pop-outs when the pointer leaves, Enable Top Bar, Auto-hide, Bar style, Media controls, Search, Tray key, Pointer halo.
+- Also here: Dock style, Material and rim, Colours, Icon size for this style, Other styles with their own size, Dividers, Screen edge, App alignment, System area, Icon size, Gap from edge, Icon spacing, Auto-hide, Hover zoom, Running app marks, Live window previews, Lock the Dock, Hide the Windows taskbar, Suggest apps you usually open now, Magnification, Magnification reach, Launch animation, Minimise pulse, Show app names, Scroll to switch windows, Drop files on apps, Middle-click opens a new window, Close pop-outs when the pointer leaves, Close after, On the bar, Clock, Hours, Clock place, Ring edge, Rim, Ring size, See-through, Reveal zone, Stay zone, Enable Top Bar, Bar style, Media controls, Search, Tray key, Pointer halo.
 
 ## Desktop
 
 - **Automatic tiling** — New windows snap into the layout by themselves. Maximised, minimised, fullscreen and game windows are left alone, and a window you move yourself starts floating.
-  Options: Default Layout, New windows open, Always float, Tiling shortcuts.
+  Options: Default Layout, New windows open, Always float, Tiling shortcuts, Gap, Master width.
 - **Workspaces** — Named spaces with their own tiling layout and apps. Switch from the Top Bar or Alt+Shift+1–3.
   Options: Built on, Follow apps to their workspace.
 - **Session restore** — A session remembers which apps were open and how they were arranged. Restore reopens the ones that are missing, then tiles them.
 - **Desktop groups** — Named sections in the Desktop drawer. They only change how items are shown: nothing on your desktop is moved, renamed or deleted.
   Options: Sort new items automatically, Show "Everything else".
 - **Plugins** — Small widgets for the Top Bar, Dock and Widget Drawer. Each runs in a sealed sandbox with no internet, files or system access, and can only use the permissions listed under it.
-  Options: wants to.
 - Also here: Choose a folder theme, Replace every default folder icon in File Explorer, Style all core user folders, Style a specific folder.
 
 ## Windows & Keys
@@ -45,8 +49,8 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 - **Monitor** — One display connected — the Dock and Top Bar are on it.
   Options: Top Bar on every monitor.
 - **Hot corners** — Push the pointer into a screen corner and rest it there to open something. Corners between two monitors are skipped, so moving across screens never sets one off.
-  Options: Every monitor.
-- **drag windows** — Hold and drag anywhere inside a window to move it. Drag with the right button to resize from the nearest edge or corner. Fullscreen apps, games and administrator windows are never touched.
+  Options: Every monitor, Rest time.
+- **Drag windows** — Hold and drag anywhere inside a window to move it. Drag with the right button to resize from the nearest edge or corner. Fullscreen apps, games and administrator windows are never touched.
   Options: Hold, Never move, Right-drag resizes, Bring to front, Drag maximised windows out.
 - **App hotkeys** — One shortcut per app: it brings the app forward, hides it again if it's already in front, and starts it if it isn't running. Great for a drop-down terminal.
 - **Per-app window rules** — Give one app its own opacity, frame and corners, or have Lens leave its windows alone. Browsers and apps built like them (Chrome, Edge, VS Code, Store apps) can't be made see-through.
@@ -69,7 +73,7 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 - **Selection bar** — After you select text anywhere, a small bar offers Copy, Search and your actions, with Paste and Cut where they'd work. It never takes the keyboard from the app.
   Options: Colours, Buttons show, Size, Copy button, Search button, Your actions, Paste button, Cut button, Name a button when I point at it, Actions before More, Apps, Per-app actions, Open after a drag, Open after a double click, Open after a triple click, Selection bar delay, Minimum characters, Bar placement, Hide on its own, Auto-hide, Hide distance, Smart actions, Learn from use, Web results, Results from my files, AI for Magic Search, Magic Search hotkey.
 - **Before you save** — Capture any part of the screen, then mark it up, hide private details, pin it, or send it on — before anything is saved.
-  Options: Saving and sharing, Recording, Lens Snip, Shortcut, Use the Print Screen key, One-key snip, Start in, After a capture, Include the pointer, Suggest what to hide, Text language, Frame, Save to, File name, Recent apps, Show recent apps, Pins, ffmpeg, Microphone, Show clicks, Format, Quality, Frames per second, Keep a history, Keep for.
+  Options: Saving and sharing, Recording, Lens Snip, Shortcut, Use the Print Screen key, One-key snip, Start in, Default capture mode, After a capture, Include the pointer, Suggest what to hide, Text language, Frame, Frame preset, Save to, File name, Recent apps, Show recent apps, Pins, ffmpeg, Microphone, Show clicks, Format, Recording format, Quality, Recording quality, Frames per second, Keep a history, Keep for.
 - **Clipboard history** — Keeps what you copy so you can paste it again from Lens Command. Stored encrypted on this PC only; never synced.
   Options: Keep clips for, At most, Record images and files, Paste as plain text by default, Never record from, Clear.
 - **Lens Browser** — Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in.
@@ -91,24 +95,52 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
   Options: Learn from use, New action.
 - **Transcription** — Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded.
   Options: Your tools, Save next to the original file, Download videos with yt-dlp, Live captions (experimental), Transcribe a file.
+- Also here: Meet Lens Magic, Connect Claude, AI engine, Make it yours, Lens at work, Agents, Context packs & clipper.
 
 ## Music
 
 - **Mini player** — Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up.
   Options: Now Playing window, Spotify, Spotify theme for Spicetify (optional), Music, Hidden for now, Visualizer, App name, Side of the Dock, Volume per notch, Sound glow, Level meter, Media controls in the Top Bar, Cover Spotify with Lens Music, Theme follows the music, Strength, Back to your accent after, Synced lyrics, Lyrics on the desktop, Recently played in Lens, Recently played, Fill in artist and album pages, Scrobble to Last.fm, Dither texture, Sources, Use LRCLIB, Your .lrc folder, Timing, Now Playing wallpaper moves to the music, Audio-reactive scene.
 
+## Lens Mobile
+
+- Also here: Setup, What phones can do.
+
 ## Hands-free
 
 - **Always listening** — First press starts listening, second press sends.
   Options: Voice control, Hold to talk, Press twice instead of holding, Require “Lens” first, Require Lens first, Mute key, Wake phrase, Sensitivity, Microphone, Language, Speech engine, Pause during calls, Pause in fullscreen, Answer by voice, Typing by voice, Sounds, Read answers aloud, Voice, Conversation view, Where the voice card appears.
+- Also here: Camera gestures, When the camera may be on, Camera, Where you sit, Always looking, Swipe direction, Show hints in the Top Bar.
 
 ## Lens Apps
 
 - **Apps**
+- Also here: Lens Apps settings.
+
+## Display
+
+- Also here: Brightness, Night light, Warmth, Monitors, Resolution & scale, Refresh rate, HDR & colour, HDR, Night light schedule, Graphics.
+
+## Sound
+
+- Also here: Volume, Playing now, Other apps, Output, Microphone, Input device, More sound settings, App volume & device preferences, Spatial sound, All sound devices.
+
+## Network & Bluetooth
+
+- Also here: Wi-Fi, Bluetooth, Airplane mode, Wi-Fi networks, Saved networks, VPN, Proxy, Who's using my internet, Bluetooth devices, Bluetooth & devices.
+
+## Power & Battery
+
+- Also here: Power mode, Battery, Battery saver, When plugged in and on battery, Screen & sleep, Battery usage by app, Battery health in Lens Power, Power actions.
+
+## Apps & Startup
+
+- Also here: Startup apps, Default apps, Installed apps, All startup apps, Startup impact in Lens, Manage apps, Uninstall with Lens, Optional features.
 
 ## Storage
 
 - **Cleaner**
+- Also here: Lens Cleaner, Storage Sense, Windows cleanup recommendations, Drives, Storage settings.
 
 ## Focus & Notifications
 
@@ -117,14 +149,29 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
   Options: Sources, Read from my own tabs, Mute words, Quiet hours, Refresh every, AI digest, OPML.
 - **Messages** — One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count.
   Options: Mirror notifications, Show previews, Badges on Dock icons, VIPs, Alert keywords, Beeper link, Matrix (advanced).
+- Also here: Do not disturb, Focus session, App notifications, Windows notifications, Notifications, Focus.
+
+## Privacy & Security
+
+- Also here: Recent use, Windows Security.
+
+## Update
+
+- Also here: Windows Update, Update history, Check for updates.
+
+## Time & Language
+
+- Also here: Time zone, Keyboard, Keyboard layout, Date & time, Clock format, Language & region, Keyboard layouts, Windows typing.
 
 ## Accessibility
 
 - **Controller**
+- Also here: Animation effects, Text size, Magnifier, Vision, Contrast themes, Narrator, Captions, Motion, Windows animation effects, Visual effects, Use a controller.
 
 ## Gaming
 
 - **Controller**
+- Also here: Game Mode, Pause Lens in games, Lens while gaming, Game Bar, Captures, Use a controller.
 
 ## System & Tasks
 
@@ -135,9 +182,10 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 - **Updates** — From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page.
 - **Crash reports** — Kept on this PC only (newest 10). User names and personal paths are removed. Nothing is uploaded.
 - **Safety** — What Lens changes on this PC, what it never touches, and the ways back to plain Windows.
-- **Safety net** — It stopped answering several times in a row. Last problem.
-  Options: is paused, Held off by features.json, Settings repaired at start-up, Errors contained.
+- **Safety net** — Remove them from features.json in the Lens data folder and restart Lens to use them again.
+  Options: Held off by features.json, Settings repaired at start-up, Errors contained.
 - **Back up & restore** — Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out.
   Options: Include workflow recordings and training data, Remove all Lens changes, Uninstall Lens completely.
 - **Tester hub**
+- Also here: Report a problem or share an idea, Troubleshoot, Updates & crash reports, Setup, Run setup again, Restore Windows settings changed here, Tester mode, About Lens, Open source, About this PC.
 

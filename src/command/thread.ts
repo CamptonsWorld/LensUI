@@ -1,6 +1,7 @@
 // The unified message thread: everything that happens in Lens Command is one card in one timeline.
 import type { AiDone, ToolProposal, ToolResult } from "./ai";
 import type { Destination } from "./parse";
+import type { SettingHome } from "./teach";
 
 export interface ContextChip {
   key: string;
@@ -56,7 +57,7 @@ export type ThreadItem =
       ok: boolean;
       ts: number;
       /** "Teach me": where the setting this action changed lives (src/command/teach.ts). */
-      where?: { target: string; path: string };
+      where?: SettingHome;
     }
   | { kind: "consent"; key: string; reqKey: string; dest: Destination; fields: string[]; state: "pending" | "allowed" | "declined"; ts: number }
   | { kind: "bridge"; key: string; request: BridgeRequest; state: "new" | "handled" | "dismissed"; ts: number };

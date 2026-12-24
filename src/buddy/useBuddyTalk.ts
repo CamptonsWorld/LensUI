@@ -21,16 +21,14 @@ export function useBuddyTalk(
   { desk, onDress }: { desk?: DeskSwitch | null; onDress?: () => void } = {},
 ): Talk {
   const { brain, speak, voice, acts, followUp } = settings;
-  const dress = ({ style, name }: Dressing) => {
-    if (name) patch({ name: tidyName(name) });
-    if (!style) return;
-    onDress?.();
-    patch({ style });
-    engine.perform("smile");
+  const dress = ({ name, ...to }: Dressing) => {
+    if (to.style) onDress?.();
+    patch({ ...to, ...(name ? { name: tidyName(name) } : {}) });
+    if (to.style) engine.perform("smile");
   };
   return useTalk(engine, ports, {
     name: nameNow(settings), brain, speak, voice, acts, followUp, onKept, desk,
-    dress: { now: styleNow(settings), change: dress },
+    dress: { now: styleNow(settings), saved: settings.saved, change: dress },
     memory: { now: settings.memory, change: (memory) => patch({ memory }) },
   });
 }

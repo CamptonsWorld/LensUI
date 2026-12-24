@@ -111,6 +111,39 @@ describe("dressing it by saying so", () => {
     for (const say of ["change to Obsidian", "switch to chrome", "open Chrome", "put on some music", "try again", "take off the filter", "wear a kilt", "hold the line", "drop the bass"]) expect(dressAsked(say, now)).toBeNull();
   });
 
+  test("being one the person kept, by name", () => {
+    const saved = [{ id: "a", name: "Pip", style: { ...now, hair: "bun" as const }, voice: "voicebox:Nova" }, { id: "b", name: "Old Max", style: now }];
+    const me = { name: "Kit", voice: "", saved };
+    const ask = (say: string) => dressAsked(say, now, me);
+    expect(ask("be Pip")).toEqual({ to: { name: "Pip", style: saved[0].style, voice: "voicebox:Nova" }, line: "Hello, I'm Pip." });
+    expect(ask("please switch to old max")?.to).toEqual({ name: "Old Max", style: now });
+    expect(ask("who else can you be?")?.line).toBe('I can also be Pip or Old Max. Say "be Pip".');
+    expect(dressAsked("who can you be", now, { ...me, saved: [] })?.line).toContain("keep yourself");
+    // Not kept, or no list to look in: it is about something else.
+    for (const say of ["be Zed", "switch to Chrome", "bring back the taskbar"]) expect(ask(say)).toBeNull();
+    expect(dressAsked("be Pip", now)).toBeNull();
+  });
+
+  test("keeping this one, under its name or another", () => {
+    const me = { name: "Kit", voice: "v", saved: [] };
+    const kept = (say: string) => dressAsked(say, now, me)?.to;
+    expect(kept("keep yourself")?.saved).toMatchObject([{ name: "Kit", style: now, voice: "v" }]);
+    expect(kept("keep yourself")).not.toHaveProperty("name");
+    expect(kept("save this look as Party Kit")).toMatchObject({ name: "Party Kit", saved: [{ name: "Party Kit" }] });
+    // "Save that as morning" is a routine.
+    for (const say of ["save that as morning", "keep this", "keep yourself busy"]) expect(dressAsked(say, now, me)).toBeNull();
+  });
+
+  test("undo puts back the name, the look and the voice it had", async () => {
+    const got: unknown[] = [];
+    const pip = { id: "a", name: "Pip", style: { ...now, hair: "bun" as const }, voice: "voicebox:Nova" };
+    const s = stage({}, { name: "Kit", voice: "", dress: { now, saved: [pip], change: (to) => void got.push(to) } });
+    await s.say("be Pip");
+    await s.say("undo");
+    expect(got).toEqual([{ name: "Pip", style: pip.style, voice: "voicebox:Nova" }, { name: "Kit", style: now, voice: "" }]);
+    expect(s.asked).toEqual([]);
+  });
+
   test("a talk changes it, with no brain", async () => {
     const got: unknown[] = [];
     const s = stage({}, { dress: { now, change: (to) => void got.push(to.style?.wear.head) } });

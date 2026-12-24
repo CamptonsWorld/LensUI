@@ -5,7 +5,7 @@ import React, { useId, useRef, useState } from "react";
 import { Bookmark, Camera, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Button, IconButton } from "../../ui";
 import { BUDDY_FILE_EXT, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, writeBuddyFile } from "../share";
-import { SAVED_MAX, nameNow, styleNow, withBuddy, withSaved, withoutSaved, type BuddySettings } from "../store";
+import { SAVED_MAX, nameNow, styleNow, withBuddy, withKept, withSaved, withoutSaved, type BuddySettings } from "../store";
 import { useLensLook } from "../useLensLook";
 import { portraitFor, useThumbs } from "./thumbs";
 
@@ -99,7 +99,7 @@ export const ShareTab: React.FC<{
                   className="lens-key bst-kept-key"
                   data-weight="medium"
                   aria-label={`Bring out ${b.name}`}
-                  onClick={() => change(withBuddy(settings, b.name, b.style), `${b.name} is out.`)}
+                  onClick={() => change(withKept(settings, b), `${b.name} is out.`)}
                 >
                   <span className="bst-thing-pic">{pictures[b.id] ? <img src={pictures[b.id]} alt="" draggable={false} /> : null}</span>
                   <span className="bst-look-name">{b.name}</span>
@@ -130,7 +130,10 @@ export const ShareTab: React.FC<{
             </Button>
           ) : null}
         </div>
-        <p className="bst-line">Up to {SAVED_MAX} are kept. Keeping one under a name you used before replaces it.</p>
+        <p className="bst-line">
+          Up to {SAVED_MAX} are kept, each with the voice it had. Keeping one under a name you used before replaces it.
+          {settings.saved.length ? ` To bring one out while you talk, say "be ${settings.saved[0].name}".` : null}
+        </p>
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-send`}>

@@ -3,7 +3,7 @@
 // the target is actually in its window.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { findTarget, GUIDE_EVENTS, openSection, sayShown, type HighlightRequest } from "./coach";
+import { findControl, findTarget, GUIDE_EVENTS, onScreen, openInner, openMore, openSection, pageDrawn, sayShown, unfold, type HighlightRequest } from "./coach";
 import "./guide.css";
 
 interface Box {
@@ -16,9 +16,15 @@ interface Box {
 const PAD = 6;
 const FIND_TRIES = 50;
 const FIND_EVERY_MS = 80;
+/** How often to look for the control itself, on a page that is up, before the nearest thing will do. */
+const EXACT_TRIES = 12;
 const SHOW_MS = 7000;
+/** Settings scrolls to the section it was sent to just after the page is up. The control comes after that. */
+const AFTER_SECTION_MS = 200;
 /** Scrolling to it has ended by now. */
-const SETTLE_MS = 450;
+const SETTLE_MS = 650;
+/** How often to go after a control that a page still filling up has pushed out of sight. */
+const CHASES = 3;
 
 const reducedMotion = () => {
   try {
@@ -68,8 +74,13 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
   useEffect(() => {
     if (!req) return;
     setMissing(false);
+    // Until it is found, nothing is marked: the last ring would have this one's words on it.
+    setBox(null);
+    elRef.current = null;
     let tries = 0;
+    let looks = 0;
     let timer = 0;
+    let again = 0;
     let settle = 0;
     let hide = 0;
     let raf = 0;
@@ -90,17 +101,37 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
       }
       raf = requestAnimationFrame(follow);
     };
+    // A page comes up after its name on the left does, and what hides a control is opened first.
+    const look = () => {
+      if (settings && !pageDrawn(document)) return null;
+      const el = findControl(document, req.target);
+      if (el || !settings) return el;
+      if (openSection(document, req.target.section) || openInner(document, req.target.inner) || openMore(document)) looks = 0;
+      return !req.target.label || ++looks > EXACT_TRIES ? findTarget(document, req.target) : null;
+    };
     const attempt = () => {
       if (stop) return;
       const away = elsewhere();
-      if (!away) openSection(document, req.target.section);
-      const el = away ? null : findTarget(document, req.target);
+      const el = away ? null : look();
       if (el) {
-        elRef.current = el;
-        el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+        const bring = (to: HTMLElement) => {
+          elRef.current = to;
+          unfold(to);
+          to.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+        };
+        bring(el);
+        // The card it is in can still be filling up: looked at once more, it may only fit in part.
+        if (settings) again = window.setTimeout(() => bring(findTarget(document, req.target) ?? el), AFTER_SECTION_MS);
         follow();
         if (!sticky) hide = window.setTimeout(dismiss, SHOW_MS);
-        settle = window.setTimeout(() => void sayShown(el), SETTLE_MS);
+        const settled = (left: number) => {
+          const at = elRef.current;
+          if (!at) return;
+          if (!left || onScreen(at)) return void sayShown(at);
+          bring(at);
+          settle = window.setTimeout(settled, SETTLE_MS, left - 1);
+        };
+        settle = window.setTimeout(settled, SETTLE_MS, CHASES);
         return;
       }
       if (++tries >= FIND_TRIES) {
@@ -115,6 +146,7 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
     return () => {
       stop = true;
       clearTimeout(timer);
+      clearTimeout(again);
       clearTimeout(settle);
       clearTimeout(hide);
       cancelAnimationFrame(raf);

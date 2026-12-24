@@ -18,7 +18,7 @@ export const GOLDEN: [string, string | string[]][] = [
   ["catppuccin", "pack.catppuccin-mocha"],
   ["day and night themes", "card.theme.themeschedulecard"],
   ["change the wallpaper", "card.theme.wallpapercard"],
-  ["make text bigger accessibility", ["card.theme.accessibilitycard", "setting.theme.themetab.accessibility", "setting.theme.customise.fonts"]],
+  ["make text bigger accessibility", ["setting.accessibility.accessibilitypage.text-size", "card.theme.accessibilitycard", "setting.theme.themetab.accessibility", "setting.theme.customise.fonts"]],
   ["save my theme", ["card.theme.savedthemescard", "setting.theme.customise.saved"]],
   ["turn on clipboard history", "card.ai.clipboardcard"],
   ["open lens command", "card.ai.commandcard"],

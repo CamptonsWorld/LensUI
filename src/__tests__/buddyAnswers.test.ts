@@ -24,7 +24,8 @@ mock.module("@tauri-apps/api/event", () => ({
 
 import { defaultSettings } from "../buddy/store";
 import type { ActPlan, ActPort } from "../buddy/talk/act";
-import { asksHow, cited, leadOf, lookUp, notesFor, withoutMarks, type GuideNotes, type ShowPlace } from "../buddy/talk/guide";
+import { asksHow, cited, lookUp, notesFor, placeNamed, withoutMarks, type GuideNotes, type ShowPlace } from "../buddy/talk/guide";
+import { leadOf } from "../guide/lead";
 import { lensGuide } from "../buddy/talk/lensGuide";
 import { lensTell } from "../buddy/talk/lensTell";
 import { HUSHED, bubbleOf, forVoice, wordsOf } from "../buddy/talk/machine";
@@ -100,8 +101,33 @@ describe("asking how something in Lens works", () => {
     expect(settings("where are hot corners")).toMatchObject({ label: "Hot corners" });
     expect(settings("how do I uninstall Lens")).toMatchObject({ label: "Uninstall Lens completely" });
     expect(found("what is Lens Magic")?.text).toStartWith("Lens Magic. Ask Lens anything");
-    expect(found("how do I set up my phone")).toMatchObject({ sure: true, show: { target: { surface: "lesson", lesson: "phone-and-gestures" } } });
+    expect(settings("how do I set up my phone")).toMatchObject({ label: "Setup", section: "phone" });
+    expect(found("how do I free up space")).toMatchObject({ sure: true, show: { target: { surface: "lesson", lesson: "free-up-space" } } });
     expect(found("take me on a tour of my desktop")).toMatchObject({ sure: true, show: { target: { surface: "lesson", lesson: "desktop-tour" } } });
+  });
+
+  test("what the PC's own pages hold is known too, in the words people use for it", () => {
+    const place = (say: string) => {
+      const f = found(say);
+      return f?.sure ? `${f.show?.target.tab}: ${f.show?.target.label}` : null;
+    };
+    expect(place("where is night light")).toBe("display: Night light");
+    expect(place("where is the wifi")).toBe("network: Wi-Fi");
+    expect(place("how do I turn off Wi-Fi")).toBe("network: Wi-Fi");
+    expect(place("how do I turn on Bluetooth")).toBe("network: Bluetooth");
+    expect(place("how do I change my time zone")).toBe("time: Time zone");
+    expect(place("how do I change the refresh rate")).toBe("display: Refresh rate");
+    expect(place("where are startup apps")).toBe("apps: Startup apps");
+    expect(place("how do I make the screen warmer")).toBe("display: Warmth");
+    // What Lens does itself comes before a link to where Windows does it.
+    expect(found("how do I check for updates")?.show?.target.card).toBe("UpdatesCard");
+  });
+
+  test("a setting that can be asked for in words is answered with the words, and shown where it is", () => {
+    expect(found("how do I turn on night light")).toMatchObject({ text: 'Say "night light on" and I\'ll do it.', command: true, show: { target: { tab: "display", label: "Night light" } } });
+    expect(found("how do I make the screen brighter", false)).toMatchObject({ text: 'Type "brightness 60" in Lens Command and Lens does it.', show: { target: { tab: "display", label: "Brightness" } } });
+    // Asked where it is, that is the answer.
+    expect(found("where is night light")?.text).toBe('"Night light" is in Settings › Display.');
   });
 
   test("asked where the Dock is, it is the Dock that is marked, not its page in Settings", () => {
@@ -119,6 +145,7 @@ describe("asking how something in Lens works", () => {
     for (const say of [
       "how do I boil an egg", "what is the capital of France", "what is a black hole", "where is my phone", "what is your name", "how do I look", "what is a mouse", "how do I fix a bike", "where is Paris",
       "how do I write a cover letter", "how do I dock a boat", "how do I open a bank account", "how do I pin a tweet", "what is this", "what is love", "how do I clean a mouse", "how do I set a table",
+      "how do I charge my phone", "how do I drive a car", "how do I focus better", "where is my battery", "how do I improve my vision",
     ])
       expect({ say, sure: found(say)?.sure ?? false }).toEqual({ say, sure: false });
   });
@@ -314,6 +341,7 @@ function stage(o: { options?: Partial<TalkOptions>; ports?: Partial<TalkPorts>; 
   };
   const guide: GuidePort = {
     look: async (asked, acts) => ({ found: lookUp(GUIDE_INDEX, asked, acts), notes: notesFor(GUIDE_INDEX, asked) }),
+    place: async (id) => placeNamed(GUIDE_INDEX, id),
     show: async (place) => void shown.push(place),
   };
   const ports: TalkPorts = {
@@ -377,6 +405,27 @@ describe("a talk that knows Lens", () => {
     s.runner.doIt();
     for (let i = 0; i < 4; i++) await settle();
     expect(bubbleOf(s.runner.now())?.text).toBe("Dark mode is on.");
+  });
+
+  test("a setting it changed can be shown where it is, and put back", async () => {
+    const plans = { "hide the dock": { says: "The Dock hides itself now.", place: "setting.dock.docktab.auto-hide" }, "volume 40": { says: "The volume is 40." } };
+    const s = stage({ plans });
+    expect(await s.say("hide the dock")).toBe("The Dock hides itself now.");
+    expect(s.shown).toEqual([]);
+    expect(s.runner.now()).toMatchObject({ show: { title: "Auto-hide", target: { tab: "dock", section: "behaviour" } }, undo: ["u-hide the dock"] });
+    expect(await s.say("show me")).toBe("Here it is.");
+    expect(s.shown.map((p) => p.target.label)).toEqual(["Auto-hide"]);
+    // Nothing to show for what has no place of its own.
+    await s.say("volume 40");
+    expect(s.runner.now().show).toBeNull();
+  });
+
+  test("a Guide that can't be read takes nothing away from what was done", async () => {
+    const guide: GuidePort = { look: async () => ({ found: null, notes: null }), place: async () => Promise.reject(new Error("gone")), show: async () => undefined };
+    const s = stage({ ports: { guide }, plans: { "hide the dock": { says: "The Dock hides itself now.", place: "setting.dock.docktab.auto-hide" } } });
+    expect(await s.say("hide the dock")).toBe("The Dock hides itself now.");
+    expect(s.runner.now()).toMatchObject({ show: null, trouble: null });
+    expect(logged.join(" ")).toContain("gone");
   });
 
   test("with doing things switched off nothing is offered", async () => {

@@ -5,6 +5,7 @@ import {
   Archive, ArrowUpRight, Check, ClipboardPaste, Copy, Globe, LoaderCircle, Lock, RotateCcw,
   ShieldCheck, Sparkles, Square, TriangleAlert, X, Zap,
 } from "lucide-react";
+import type { SettingHome } from "../teach";
 import type { ThreadItem, ContextChip } from "../thread";
 import { Markdown } from "./Markdown";
 import { ProposalApproval } from "../../approval/LocalApproval";
@@ -20,7 +21,7 @@ export interface CardHandlers {
   onTool: (callId: string, approve: boolean) => void;
   onBridge: (key: string, run: "summarise" | "ask-page" | "note" | "dismiss") => void;
   /** "Teach me": open Settings where the setting an action changed lives. */
-  onShowSetting?: (target: string) => void;
+  onShowSetting?: (where: SettingHome) => void;
 }
 
 const Btn = ({ icon: Icon, label, onClick, primary, kbd }: {
@@ -52,11 +53,11 @@ export function ChipRow({ chips }: { chips: ContextChip[] }) {
 }
 
 /** "Teach me": where the setting an applied action changed lives, with a link to it. */
-const TeachLine = ({ where, onShow }: { where: { target: string; path: string }; onShow?: (target: string) => void }) => (
+const TeachLine = ({ where, onShow }: { where: SettingHome; onShow?: (where: SettingHome) => void }) => (
   <p className="ct-where" data-teach>
     <span>You can change this in {where.path}</span>
     {onShow ? (
-      <button type="button" className="ct-where-link" onClick={() => onShow(where.target)}>
+      <button type="button" className="ct-where-link" onClick={() => onShow(where)}>
         Show me
       </button>
     ) : null}

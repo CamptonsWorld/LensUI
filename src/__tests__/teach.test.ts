@@ -51,7 +51,7 @@ describe("Command › Teach me", () => {
   });
 
   test("names the place in plain words", () => {
-    expect(whereItLives("set_dock_style")).toEqual({ target: "dock#style", path: "Settings › Dock & Bar › Dock style" });
+    expect(whereItLives("set_dock_style")).toEqual({ target: "dock#style", path: "Settings › Dock & Bar › Dock style", place: "setting.dock.docktab.dock-style" });
     expect(whereItLives("set_color_mode")?.path).toBe("Settings › Appearance › Current theme");
     expect(whereItLives("set_dnd")?.path).toBe("Settings › Focus & Notifications");
     expect(whereItLives("set_volume")?.path).toBe("Settings › Sound › Mixer");
@@ -70,7 +70,8 @@ describe("Command › Teach me", () => {
   test("the applied card carries the place and Command opens it", () => {
     const surface = readFileSync(join(import.meta.dir, "../command/CommandSurface.tsx"), "utf8");
     expect(surface).toContain("where: whereItLives(out.intent.action, out.intent.args) ?? undefined");
-    expect(surface).toContain("onShowSetting: (target) =>");
+    expect(surface).toContain("onShowSetting: (where) =>");
+    expect(surface).toContain("void showSetting(where);");
     const cards = readFileSync(join(import.meta.dir, "../command/cards/Cards.tsx"), "utf8");
     expect(cards).toContain("item.ok && item.where");
     expect(cards).toContain("Show me");

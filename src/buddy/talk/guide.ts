@@ -3,6 +3,7 @@
 // only when it is sure: every word that matters in the question is in the entry, and at least one is
 // in its name. Anything less goes to the brain, along with what the Guide has on it. Pure: a
 // question and the Guide's index in, words and a place out.
+import { leadOf } from "../../guide/lead";
 import { searchFor, tokenize } from "../../guide/search";
 import type { GuideEntry, GuideIndex, GuideKind, GuideTarget } from "../../guide/types";
 
@@ -70,35 +71,18 @@ export function asksHow(say: string): HowAsked | null {
 const KINDS: readonly GuideKind[] = ["feature", "setting", "card", "tab", "lesson", "command", "pack", "dock-style"];
 /** Surfaces "Show me" can open and mark. */
 const SHOWN: readonly GuideTarget["surface"][] = ["settings", "command", "palette", "guide", "topbar", "dock", "lesson"];
-const LINE_MAX = 230;
 
 /** Words that carry a question along without saying what it is about: "take a screenshot". */
-const LIGHT = new Set(["take", "find", "work", "old", "new", "own", "add", "something", "anything", "thing", "stuff"]);
+const LIGHT = new Set(["take", "find", "work", "old", "new", "own", "add", "something", "anything", "thing", "stuff", "pc", "computer", "off", "connect"]);
 
-/** Every word an entry answers to. One with no line of its own ("Icon size") goes by the page it is on. */
-const wordsIn = (e: GuideEntry): Set<string> => new Set(tokenize(`${e.title} ${e.text || e.path.join(" ")} ${(e.examples ?? []).join(" ")}`));
+/** Every word an entry answers to. One with no line of its own ("Icon size") goes by the page it is on, and so does a link. */
+const wordsIn = (e: GuideEntry): Set<string> => new Set(tokenize([e.title, e.text, ...(e.text && !e.link ? [] : e.path), ...(e.examples ?? [])].join(" ")));
 
 /** The words of a question that have to be answered. */
 function askedFor(about: string): string[] {
   const all = [...new Set(tokenize(about))];
   const heavy = all.filter((w) => !LIGHT.has(w));
   return heavy.length ? heavy : all;
-}
-
-/** What a sentence of an entry is for finding it by, not for reading: old names, and which list it is in. */
-const TAIL = /^(?:Called .+ before Lens|A dock style\.|Theme pack \()/;
-
-/** The first sentence or two of an entry, without the lists of labels some of them end with. */
-export function leadOf(e: Pick<GuideEntry, "text" | "kind" | "title">, max = LINE_MAX): string {
-  const out: string[] = [];
-  for (const part of e.text.replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+(?=[A-Z“"])/)) {
-    // A card's line runs on into its labels: "Keyboard shortcuts. Shortcuts."
-    const label = e.kind === "card" && (part.split(" ").length < 3 || part.replace(/\.$/, "") === e.title);
-    if (part.includes(" · ") || label || TAIL.test(part) || out.length === (e.kind === "lesson" ? 1 : 3)) break;
-    if (out.length && out.join(" ").length + part.length + 1 > max) break;
-    out.push(part);
-  }
-  return out.join(" ").trim();
 }
 
 /** The place without the thing itself at its end: "Settings › Appearance". */
@@ -148,6 +132,12 @@ function showFor(index: GuideIndex, e: GuideEntry, kind: HowAsked["kind"]): Show
   return target && e.kind !== "command" ? { target, title: e.title, note: leadOf(e, 140) } : null;
 }
 
+/** The place of one of the Guide's entries, by its id. */
+export function placeNamed(index: GuideIndex, id: string): ShowPlace | null {
+  const entry = index.entries.find((e) => e.id === id);
+  return entry ? showFor(index, entry, "how") : null;
+}
+
 /** What the Guide says about a question, or null when it has nothing close. */
 export function lookUp(index: GuideIndex, asked: HowAsked, acts: boolean): GuideFound | null {
   const words = askedFor(asked.about);
@@ -165,7 +155,8 @@ export function lookUp(index: GuideIndex, asked: HowAsked, acts: boolean): Guide
     const share = words.filter((w) => all.has(w)).length / words.length;
     const exact = named === words.length && name.size === words.length;
     const feature = entry.kind === "feature";
-    const byName = named === words.length && (words.length > 1 || (!general && (feature || (exact && entry.kind !== "setting"))));
+    // "Where is Bluetooth" is about the setting. "What is focus" may not be.
+    const byName = named === words.length && (words.length > 1 || (!general && (feature || (exact && (asked.kind === "where" || entry.kind !== "setting")))));
     // Three words that all fit are as good as one in the name; a feature's line is short enough for two.
     const byWords = share === 1 && (named > 0 || words.length > (feature ? 1 : 2));
     if (asked.kind === "how" ? byWords : byName) {
@@ -177,7 +168,13 @@ export function lookUp(index: GuideIndex, asked: HowAsked, acts: boolean): Guide
       best ??= entry;
     } else if (named > 0 && share > 0.5 && !general && !close) close = { entry, share };
   }
-  if (best) return { text: tell(best, acts), show: showFor(index, best, asked.kind), sure: true, command: best.kind === "command" };
+  if (best) {
+    // A setting that can be asked for in words is answered with the words, and shown where it is.
+    const names = tokenize(best.title);
+    const has = (words: string) => names.every((w) => tokenize(words).includes(w));
+    const said = asked.kind === "how" && best.kind === "setting" ? hits.find(({ entry: e }) => e.kind === "command" && has(e.title) && has(sayFor(e)))?.entry : undefined;
+    return { text: tell(said ?? best, acts), show: showFor(index, best, asked.kind), sure: true, command: (said ?? best).kind === "command" };
+  }
   if (!close) return null;
   const { entry } = close;
   return { text: `The closest thing I know of is "${entry.title}", in ${placeOf(entry)}.`, show: showFor(index, entry, asked.kind), sure: false, command: false };

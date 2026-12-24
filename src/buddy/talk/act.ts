@@ -25,6 +25,8 @@ export interface ActPlan {
   noted?: string;
   /** A command that can be a step of a routine. */
   repeats?: boolean;
+  /** What it changes, as the Guide's entry for it, so the answer can show where that is set (src/guide/settingPlaces.ts). */
+  place?: string;
   /** It names something this PC hasn't got. Worth trying only with no brain to ask, because Lens then says what is missing. */
   guess?: boolean;
 }

@@ -15,6 +15,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Several things in one sentence.** "Mute Spotify, hide the Dock and open Notepad" runs in that order.
 - **Apps by the names you call them.** "VS Code", "Word", "cmd" and "GTA" find the app.
 - **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent."
+- **Search finds every Lens setting.** Type "icon size" or "click ripples" and `Enter` opens its page
+  with a ring round it. Your apps and files still come first.
+- **The Guide knows the pages about your PC.** Ask it about Night light, Wi-Fi, your time zone or what
+  starts with Windows, and Show me takes you there. It had never heard of about 120 of them.
+- **Settings' dials take the arrow keys.** `Home` and `End` go to the ends, `Page Up` and `Page Down`
+  take bigger steps.
 
 ### Changed
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
@@ -24,8 +30,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.
 
 ### Fixed
-- **Show me points at the right thing.** In the Guide it now waits until Settings is open, opens the
-  section the control is in and draws one ring. It could draw two, or none the first time.
+- **Show me points at the setting itself.** It opens the section or tab the setting is in, scrolls to it
+  and draws one ring round it. Most of the time it had only ringed the page's name in the sidebar, and
+  it could draw two rings, or none the first time.
+- **Show me in Lens Command goes to the setting it changed.** It only opened the page, and after a
+  switch of workspace the wrong one.
 - **Auto-hide shows what is picked.** On a new PC, Settings showed nothing under Auto-hide.
 - **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
 

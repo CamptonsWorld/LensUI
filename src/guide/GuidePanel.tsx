@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Compass, Lightbulb, Play, Search, Sparkles, X } from "lucide-react";
 import { useAiRequest } from "../ai/client";
 import { answerOffline, buildGroundedPrompt, parseCitations, whereOf, type OfflineAnswer } from "./answer";
-import { GUIDE_EVENTS, guideEvent, showMe, type GuideAsk } from "./coach";
+import { GUIDE_EVENTS, guideEvent, showEntry, showMe, type GuideAsk } from "./coach";
 import { safeEvaluate } from "./conditions";
 import { oops } from "../ui/oops";
 import { currentStep, lessonPercent, loadProgress, markStep, resetLesson, skipStep, updateProgress } from "./progress";
@@ -343,7 +343,7 @@ const TipCard: React.FC<{ tip: Tip; index: GuideIndex; onDismiss: () => void }> 
         <div className="guide-tip-body">{tip.text}</div>
         <div className="guide-actions">
           {entry?.target && (
-            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showMe(entry.target!, entry.text.slice(0, 140), entry.title)}>
+            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showEntry(entry)}>
               Show me
             </button>
           )}
@@ -374,7 +374,7 @@ const ResultCard: React.FC<{ entry: GuideEntry; onLesson: (id: string) => void; 
       {(canShow || isLesson) && (
         <div className="guide-actions">
           {canShow && (
-            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showMe(entry.target!, note, entry.title)}>
+            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showEntry(entry)}>
               Show me
             </button>
           )}

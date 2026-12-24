@@ -22,11 +22,16 @@ export const STUDIO_TABS: readonly StudioTab[] = ["look", "body", "face", "outfi
 /** Where the studio's older panels went, so a person comes back to the same place. */
 const OLD_TABS: Record<string, StudioTab> = { colour: "look", shape: "body", wear: "outfit", talk: "voice", share: "look", more: "look" };
 
-/** A Buddy the person made and kept: a name and how it looks. Nothing about how it talks, or who made it. */
+/**
+ * A Buddy the person made and kept: its name, how it looks and the voice it had. It stays on this PC.
+ * Only the name and the look ever go to someone else (share.ts).
+ */
 export interface SavedBuddy {
   id: string;
   name: string;
   style: BuddyStyle;
+  /** "" is the default voice. Not there on one kept before voices were: it speaks in the voice in use. */
+  voice?: string;
 }
 /** No more than this many are kept. */
 export const SAVED_MAX = 12;
@@ -186,13 +191,15 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     tab: oneOf(STUDIO_TABS, typeof got.tab === "string" ? (OLD_TABS[got.tab] ?? got.tab) : got.tab, d.tab),
     brain: oneOf(BUDDY_BRAINS, got.brain, d.brain),
     speak: typeof got.speak === "boolean" ? got.speak : d.speak,
-    voice: typeof got.voice === "string" ? got.voice.slice(0, 80) : d.voice,
+    voice: readVoice(got.voice) ?? d.voice,
     followUp: typeof got.followUp === "boolean" ? got.followUp : d.followUp,
     acts: typeof got.acts === "boolean" ? got.acts : d.acts,
     memory: readMemory(got.memory),
     saved,
   };
 }
+
+const readVoice = (value: unknown): string | undefined => (typeof value === "string" ? value.slice(0, 80) : undefined);
 
 function readSaved(value: unknown): SavedBuddy[] {
   if (!Array.isArray(value)) return [];
@@ -203,7 +210,8 @@ function readSaved(value: unknown): SavedBuddy[] {
     const style = readStyle(v.style);
     const id = typeof v.id === "string" && /^[a-z0-9]{1,24}$/.test(v.id) ? v.id : "";
     if (!id || out.some((b) => b.id === id)) continue;
-    out.push({ id, name: tidyName(v.name), style });
+    const voice = readVoice(v.voice);
+    out.push({ id, name: tidyName(v.name), style, ...(voice === undefined ? {} : { voice }) });
   }
   return out;
 }
@@ -214,7 +222,7 @@ export function withSaved(s: BuddySettings, id: string): BuddySettings {
   const now = styleNow(s);
   const style: BuddyStyle = { ...now, wear: { ...now.wear }, wearColour: { ...now.wearColour }, shape: { ...now.shape } };
   const rest = s.saved.filter((b) => b.name.toLowerCase() !== name.toLowerCase() && b.id !== id);
-  return { ...s, saved: [{ id, name, style }, ...rest].slice(0, SAVED_MAX) };
+  return { ...s, saved: [{ id, name, style, voice: s.voice }, ...rest].slice(0, SAVED_MAX) };
 }
 
 /** Settings without one kept Buddy. */
@@ -225,6 +233,11 @@ export function withoutSaved(s: BuddySettings, id: string): BuddySettings {
 /** Settings with a kept or shared Buddy brought out, in place of the one that was out. */
 export function withBuddy(s: BuddySettings, name: string, style: BuddyStyle): BuddySettings {
   return { ...s, name: tidyName(name), style: { ...style, wear: { ...style.wear }, wearColour: { ...style.wearColour }, shape: { ...style.shape } } };
+}
+
+/** Settings with a kept Buddy brought out, speaking in the voice it was kept with. */
+export function withKept(s: BuddySettings, b: SavedBuddy): BuddySettings {
+  return { ...withBuddy(s, b.name, b.style), voice: b.voice ?? s.voice };
 }
 
 export const writeSettings = (s: BuddySettings): string => JSON.stringify({ ...s, edition: SETTINGS_EDITION });

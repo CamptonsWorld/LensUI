@@ -3,6 +3,7 @@
 // becomes the fastest way to learn Lens's settings. Pure; the names come from the Settings
 // registry, so a renamed page or section can't leave a stale label here (teach.test.ts).
 import type { Intent } from "../ai/contract";
+import { placeOf } from "../guide/settingPlaces";
 import { getPage, resolveTarget } from "../settings/registry";
 
 /** Offline intent action (src-tauri/src/ai/intent.rs ACTIONS) → its home in Settings
@@ -25,7 +26,7 @@ export const SETTING_HOMES: Record<string, string> = {
   set_brightness: "display",
   change_brightness: "display",
   set_night_light: "display",
-  switch_workspace: "keys#desktops",
+  switch_workspace: "desktop#sessions",
   virtual_desktop: "keys#desktops",
   snap_window: "keys#input",
   arrange_windows: "keys#input",
@@ -52,11 +53,12 @@ export const SAID_HOMES: Record<string, string> = {
   theme: "appearance#current",
   "theme.uiScale": "appearance#customise",
   "theme.fontFamily": "appearance#customise",
-  "theme.motion": "accessibility#motion",
-  "theme.contrast": "accessibility#vision",
-  "theme.locale": "accessibility",
+  "theme.motion": "appearance",
+  "theme.contrast": "appearance",
+  "theme.locale": "appearance",
   iconStyle: "appearance#customise",
   windowControls: "appearance#customise",
+  "windowControls.position": "keys#styling",
   windowStyling: "keys#styling",
   wallpaper: "appearance#customise",
   cursorFx: "appearance#pointer",
@@ -77,6 +79,8 @@ export interface SettingHome {
   target: string;
   /** "Settings › Dock & Bar › Dock style". */
   path: string;
+  /** The Guide's entry for the control itself, for the ring around it. */
+  place?: string;
 }
 
 /** The home of one of Lens's own settings, by its path. */
@@ -94,5 +98,5 @@ export function whereItLives(action: string | null | undefined, args?: Intent["a
   if (!hit) return null;
   const page = getPage(hit.page);
   const section = hit.section ? page.sections.find((s) => s.id === hit.section) : undefined;
-  return { target, path: ["Settings", page.label, section?.label].filter(Boolean).join(" › ") };
+  return { target, path: ["Settings", page.label, section?.label].filter(Boolean).join(" › "), place: action ? placeOf(action, args) : undefined };
 }

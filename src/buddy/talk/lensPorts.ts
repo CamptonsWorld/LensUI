@@ -15,6 +15,7 @@ import {
   type AiDeltaEvent, type AiDoneEvent, type AiToolProposalEvent, type AiToolResultEvent, type Intent,
 } from "../../ai/client";
 import { logFail, quiet } from "../../failsafe/calls";
+import { placeOf } from "../../guide/settingPlaces";
 import type { UndoneAll } from "../../types/generated";
 import {
   VOICE_EVENTS, voiceDictate, voiceSay, voiceStopSpeaking, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
@@ -137,6 +138,9 @@ async function routineAsked(say: string): Promise<ActPlan | null> {
 
 const MAX_ROUTINES = 30;
 
+/** Turned up and down all day: nobody needs the way to these. */
+const EVERYDAY = ["set_volume", "change_volume", "set_mute", "app_volume", "switch_sound", "set_brightness", "change_brightness", "switch_workspace"];
+
 /** Commands with no model: first for another app ("click Save"), then for Lens and Windows ("dark mode"). */
 const act: ActPort = {
   read: async (say, acts) => {
@@ -148,7 +152,8 @@ const act: ActPort = {
     if (guess && plan.args._not_here !== true) return null;
     const run: ActPlan["run"] = (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep);
     if (plan.action === "read_app") return { summary: plan.summary, noted: `${plan.summary} to you.`, run };
-    return { summary: plan.summary, repeats: !guess && !isSum(plan), ...(guess ? { guess } : {}), run };
+    const place = EVERYDAY.includes(plan.action) ? undefined : placeOf(plan.action, plan.args);
+    return { summary: plan.summary, repeats: !guess && !isSum(plan), ...(guess ? { guess } : {}), ...(place ? { place } : {}), run };
   },
   undo: async (ids) => {
     return (await invoke<UndoneAll>("control_undo_all", { ids: [...ids] })).text;

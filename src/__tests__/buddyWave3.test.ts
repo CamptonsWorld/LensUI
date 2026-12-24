@@ -11,7 +11,7 @@ import {
 import { BODY_UNIFORMS } from "../buddy/render/renderer";
 import { BODY_FRAGMENT } from "../buddy/render/shaders";
 import { BUDDY_CODE_START, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, rollStyle, writeBuddyFile } from "../buddy/share";
-import { SAVED_MAX, defaultSettings, nameNow, readSettings, styleNow, withBuddy, withSaved, withoutSaved, writeSettings } from "../buddy/store";
+import { SAVED_MAX, defaultSettings, nameNow, readSettings, styleNow, withBuddy, withKept, withSaved, withoutSaved, writeSettings } from "../buddy/store";
 import { DEFAULT_STYLE, readStyle, styleFor } from "../buddy/style";
 import { BUDDY_WHO, SHAPE_KEYS, WEAR_COLOURS, WEAR_SLOTS, type BuddyShape } from "../buddy/types";
 import { WEAR_COLOUR, WEAR_COLOUR_COPY, noWearColour, wearMain, wearable } from "../buddy/wear";
@@ -275,6 +275,16 @@ describe("keeping and sharing a Buddy", () => {
     expect(styleNow(s)).toEqual(made());
     expect(styleNow(s)).not.toBe(made());
     expect({ ...s, name: d.name, style: d.style }).toEqual(d);
+  });
+
+  test("a kept Buddy has its own voice, which stays on this PC", () => {
+    let s = withSaved({ ...defaultSettings(), name: "Juno", style: made(), voice: "voicebox:Nova" }, "a1");
+    s = readSettings(writeSettings({ ...s, name: "Kit", voice: "" }));
+    expect(withKept(s, s.saved[0])).toMatchObject({ name: "Juno", voice: "voicebox:Nova" });
+    // One kept before voices were speaks in the voice in use.
+    const { voice: _, ...older } = s.saved[0];
+    expect(withKept({ ...s, voice: "voicebox:Kit" }, older).voice).toBe("voicebox:Kit");
+    expect(writeBuddyFile(s.saved[0].name, s.saved[0].style)).not.toContain("Nova");
   });
 
   test("a rolled Buddy is always one Lens can draw, and the same roll gives the same Buddy", () => {
