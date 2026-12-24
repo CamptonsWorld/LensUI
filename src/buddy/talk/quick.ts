@@ -1,7 +1,7 @@
 // Lens Buddy: what it can answer with no AI at all. Two things: its own moves ("wave", "dance"), and
 // a few plain words when the built-in brain is the one chosen, which knows commands and sums and
 // can't hold a talk.
-import type { ClipPick } from "../clip";
+import type { ClipPick, ClipWish } from "../clip";
 import type { MoveId } from "../moves";
 
 const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
@@ -115,9 +115,14 @@ export function copyAsked(say: string): "talk" | "answer" | "save" | null {
 
 const MAKES = "(?:make|create|record|film|take|save|export)(?: me)? (?:a|another) (?:(?:short|little|quick) )?";
 const YOU = "(?:of|with) (?:you|yourself)";
-const CLIPS = new RegExp(`^${MAKES}clip(?: (${YOU}))?(?: (.+))?$`);
+/** The Buddies that are kept, too. "My friends" are people, so those are left alone. */
+const ALL = "(?:of|with) (?:you all|all of you|you lot|yourselves|everyone|everybody|(?:you and )?(?:all )?(?:your (?:friends|buddies)|(?:my|the) (?:other )?buddies|the others)|the (?:whole )?(?:group|gang|family))";
+const CLIPS = new RegExp(`^${MAKES}(?:(group) clip|clip(?: (${ALL})| (${YOU}))?)(?: (.+))?$`);
 /** "A video" alone could be one of the screen. Of the Buddy, it is a clip. */
-const FILMS = new RegExp(`^(?:${MAKES}(?:video|movie|film|gif|animation) (${YOU})|(?:film|record) (yourself))(?: (.+))?$`);
+const FILMS = new RegExp(`^(?:${MAKES}(?:(group )?(?:video|movie|film|gif|animation)) (?:(${ALL})|${YOU})|(?:film|record) (?:(yourselves|all of you)|yourself))(?: (.+))?$`);
+/** "A picture" alone could be one of the screen as well, or of anything. */
+const PICTURE = "(?:picture|photo|photograph|pic|portrait|snapshot|selfie)";
+const PICTURES = new RegExp(`^(?:(?:${MAKES})?(group) ${PICTURE}(?: (?:${ALL}|${YOU}))?|${MAKES}(?:selfie(?: (${ALL}))?|${PICTURE} (?:(${ALL})|${YOU})))(?: (.+))?$`);
 const DOING: readonly (readonly [RegExp, ClipPick])[] = [
   [/^(wav(e|ing)( hello)?|saying (hi|hello))$/, "hello"],
   [/^(danc(e|ing)|doing a dance)$/, "dance"],
@@ -129,16 +134,29 @@ const DOING: readonly (readonly [RegExp, ClipPick])[] = [
   [/^((turn|spin)(ning|ing)?( (a)?round)?|from (every|all) sides?)$/, "round"],
 ];
 
-/** "Make a clip of you dancing": what it does in it, or null where nothing was said about that. */
-export function clipAsked(say: string): { act: ClipPick | null } | null {
+/** "Make a clip of you dancing", "take a group picture": what was asked for, or null where it wasn't that. */
+export function clipAsked(say: string): ClipWish | null {
   const s = bare(say);
-  const m = CLIPS.exec(s), f = m ? null : FILMS.exec(s);
-  if (!m && !f) return null;
-  const doing = m ? m[2] : f![3];
-  const act = DOING.find(([said]) => doing && said.test(doing))?.[1] ?? null;
-  // "Make a clip of the match" is about something else.
-  if (doing && !act && m && !m[1] && !/^(to|for) /.test(doing)) return null;
-  return { act };
+  const actIn = (doing: string | undefined): ClipPick | null => DOING.find(([said]) => doing && said.test(doing))?.[1] ?? null;
+  const clip = CLIPS.exec(s);
+  if (clip) {
+    const [, group, all, you, doing] = clip, act = actIn(doing);
+    // "Make a clip of the match" is about something else.
+    return doing && !act && !(group || all || you) && !/^(to|for) /.test(doing) ? null : { act, picture: false, everyone: !!(group || all) };
+  }
+  const film = FILMS.exec(s);
+  if (film) return { act: actIn(film[4]), picture: false, everyone: !!(film[1] || film[2] || film[3]) };
+  const picture = PICTURES.exec(s);
+  // "Take a selfie with me" can't be done: it has no camera.
+  if (!picture || /^with me\b/.test(picture[4] ?? "")) return null;
+  return { act: actIn(picture[4]), picture: true, everyone: !!(picture[1] || picture[2] || picture[3]) };
+}
+
+/** What it says to that. `others`: there is someone else to be in it. `here`: the panel for it is open now. */
+export function clipLineFor({ picture, everyone }: ClipWish, others: boolean, here: boolean): string {
+  if (!here) return `Open my studio for that. It's under Your Buddies and sharing › ${everyone && others ? "Group picture" : picture ? "Save a picture" : "Make a clip"}.`;
+  if (everyone && !others) return "It's only me so far. Keep another Buddy, and we'll both be in it.";
+  return everyone ? "Here we all are. Pick what's behind us, then save it." : "Here it is. Pick what's behind me, then save it.";
 }
 
 /** "remember that as morning": the name to keep what was just done under. `last`: only the last thing. */

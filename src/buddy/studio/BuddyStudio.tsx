@@ -18,7 +18,7 @@ import { logFail } from "../../failsafe/calls";
 import { LensOrb } from "../../presence/LensOrb";
 import { Button, Chip, IconButton, KeyChip } from "../../ui";
 import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
-import type { ClipPick } from "../clip";
+import type { ClipWish } from "../clip";
 import { BuddyEngine } from "../engine";
 import { moveForKey, type MoveId } from "../moves";
 import { outfitOn } from "../outfits";
@@ -112,15 +112,15 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
   const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice" | "brain" | "temper"> | null>(null);
   const [pop, setPop] = useState<"" | "share" | "gear">("");
-  // Asked for a clip of itself, the Share popover opens on the panel that makes one.
-  const [clip, setClip] = useState<{ act: ClipPick | null } | null>(null);
+  // Asked for a clip or a picture of itself, the Share popover opens on the panel that makes one.
+  const [clip, setClip] = useState<ClipWish | null>(null);
   const popFor = (which: "share" | "gear") => (open: boolean) => {
     setPop(open ? which : "");
     setClip(null);
   };
-  const makeClipOf = (act: ClipPick | null) => {
+  const makeClipOf = (wish: ClipWish) => {
     setBare(false);
-    setClip({ act });
+    setClip(wish);
     setPop("share");
   };
   // The panel folded to its rail, and everything hidden but the Buddy. Neither is remembered.

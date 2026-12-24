@@ -1,7 +1,7 @@
 // Lens Buddy: the talk of a window the Buddy is in. Its choices (store.ts) go in, and what is said can
 // change them: dressed or named by saying so, or told something to remember. The studio and Desk Buddy
 // both talk through this.
-import type { ClipPick } from "./clip";
+import type { ClipWish } from "./clip";
 import { dateKey, dayNow } from "./days";
 import type { BuddyEngine } from "./engine";
 import { nameNow, styleNow, tidyName } from "./store";
@@ -26,7 +26,7 @@ export function useBuddyTalk(
   ports: TalkPorts,
   { settings, patch }: Pick<BuddySettingsHandle, "settings" | "patch">,
   onKept: (text: string) => void,
-  { desk, onDress, clip }: { desk?: DeskSwitch | null; onDress?: () => void; clip?: (act: ClipPick | null) => void } = {},
+  { desk, onDress, clip }: { desk?: DeskSwitch | null; onDress?: () => void; clip?: (wish: ClipWish) => void } = {},
 ): Talk {
   const { brain, speak, voice, acts, followUp, temper, level } = settings;
   const dress = ({ name, ...to }: Dressing) => {

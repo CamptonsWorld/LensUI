@@ -1,25 +1,28 @@
-// Lens Buddy studio: making a clip (src/buddy/clip.ts), opened from the Share panel. What it does, what
-// is behind it, the shape of the picture and words over it, with the clip itself playing beside them:
-// what plays here is what is saved. The words and the picture behind it stay in this window and in the
-// file the person saves.
+// Lens Buddy studio: making a clip or a picture (src/buddy/clip.ts), opened from the Share panel. Who is
+// in it, what they do, what is behind them, the shape of it and words over it, with the thing itself
+// beside them: what shows here is what is saved. The words and the picture behind it stay in this window
+// and in the file the person saves.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Clapperboard, Monitor, Square } from "lucide-react";
+import { ArrowLeft, Camera, Clapperboard, Monitor, Square } from "lucide-react";
 import { logFail } from "../../failsafe/calls";
 import { Button, IconButton, Segmented } from "../../ui";
 import { reducedMotion } from "../../ui/motion";
-import { CLIP_ACTS, CLIP_FPS, CLIP_SIZE, ClipBench, NoEncoder, Take, WORDS_MAX, makeClip, paintBehind, pictureAt, type ClipAsk, type ClipBehind, type ClipPick, type ClipPicture, type ClipShape } from "../clip";
+import {
+  CLIP_ACTS, CLIP_FPS, CLIP_SIZE, ClipBench, NoEncoder, Take, WORDS_MAX, makeClip, makePicture, paintBehind, pictureAt, pictureSize,
+  type ClipAsk, type ClipBehind, type ClipPick, type ClipPicture, type ClipShape, type ClipWish,
+} from "../clip";
 import { paintFor, type LookPaint } from "../looks";
 import { saveFile } from "../save";
+import type { SavedBuddy } from "../store";
 import type { BuddyStyle, BuddyTemper } from "../types";
 import { useLensLook } from "../useLensLook";
 import { Choices } from "./Choices";
-import { CLIP_COPY, actLabel, clipFileName, clipLine } from "./model";
+import { CLIP_COPY, actLabel, clipFileName, clipLine, clipName, pictureLine } from "./model";
+import { useThumbs } from "./thumbs";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
 /** The longest side the clip plays at here, in CSS px. */
 const VIEW = 300;
-/** Where in the move a still picture of it is taken. */
-const MIDDLE = 0.45;
 /** How often a picture that hasn't changed is drawn again. */
 const AGAIN_MS = 400;
 
@@ -45,19 +48,36 @@ const filled = (part: number): React.CSSProperties => ({ "--fill": part }) as Re
 /** What was chosen last, for the next one: people make a few in a row. Not kept when the window closes. */
 let last: { act: ClipPick; behind: ClipBehind; shape: ClipShape } = { act: "hello", behind: "colour", shape: "square" };
 
+const NOBODY: readonly SavedBuddy[] = [];
+
 export const ClipMaker: React.FC<{
   name: string;
   style: BuddyStyle;
   temper: BuddyTemper;
+  /** The others that are kept, who can be in it too. */
+  others?: readonly SavedBuddy[];
   /** Where the picture on the desktop can be opened. Left out where there is no desktop. */
   wallpaper?: (() => Promise<string | null>) | null;
-  /** The move that was asked for in words, each time it is. */
-  asked?: { act: ClipPick | null } | null;
+  /** What was asked for, by the key that opened this or in words, each time it is. */
+  asked?: ClipWish | null;
   onBack: () => void;
-}> = ({ name, style, temper, wallpaper = null, asked = null, onBack }) => {
+}> = ({ name, style, temper, others = NOBODY, wallpaper = null, asked = null, onBack }) => {
   const id = useId();
   const { light, accent } = useLensLook();
   const [act, setAct] = useState<ClipPick>(asked?.act ?? last.act);
+  const [still, setStill] = useState(asked?.picture ?? false);
+  /** The ids of the others who are in it. */
+  const [who, setWho] = useState<readonly string[]>(() => (asked?.everyone ? others.map((b) => b.id) : []));
+  const [heard, setHeard] = useState(asked);
+  if (asked !== heard) {
+    // Asked for something else while it is open.
+    setHeard(asked);
+    if (asked?.act) setAct(asked.act);
+    if (asked) {
+      setStill(asked.picture);
+      setWho(asked.everyone ? others.map((b) => b.id) : []);
+    }
+  }
   const [behind, setBehind] = useState<ClipBehind>(last.behind === "wallpaper" ? "colour" : last.behind);
   const [shape, setShape] = useState<ClipShape>(last.shape);
   const [words, setWords] = useState("");
@@ -73,8 +93,21 @@ export const ClipMaker: React.FC<{
   const began = useRef(0);
   const box = useRef<HTMLDivElement>(null);
 
-  const ask = useMemo<ClipAsk>(() => ({ style, temper, act, behind, accent, picture, words }), [style, temper, act, behind, accent, picture, words]);
-  const take = useMemo(() => new Take(ask), [ask]);
+  const inIt = useMemo(() => others.filter((b) => who.includes(b.id)), [others, who]);
+  const ask = useMemo<ClipAsk>(
+    () => ({ style, temper, others: inIt.map((b) => ({ style: b.style, temper: b.temper ?? temper })), act, behind, accent, picture, words }),
+    [style, temper, inIt, act, behind, accent, picture, words],
+  );
+  // With motion reduced a clip is one picture here too. The file moves.
+  const [calm, setCalm] = useState(false);
+  useEffect(() => setCalm(reducedMotion()), []);
+  const held = still || calm;
+  const take = useMemo(() => {
+    const it = new Take(ask);
+    if (held) it.pose();
+    return it;
+  }, [ask, held]);
+  const portraits = useThumbs(others.map((b) => ({ id: b.id, style: b.style, temper: b.temper })), light, accent);
   const [w, h] = viewSize(shape);
   const busy = done !== null;
 
@@ -99,32 +132,31 @@ export const ClipMaker: React.FC<{
   }, []);
 
   useEffect(() => void (last = { act, behind, shape }), [act, behind, shape]);
-  useEffect(() => void (asked?.act && setAct(asked.act)), [asked]);
   // The key that opened this is gone, so the keyboard carries on from what is chosen here.
   useEffect(() => box.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true }), []);
   // A new move plays from its start. Anything else changes while it plays.
   useEffect(() => void (began.current = performance.now()), [act]);
 
-  // The clip, playing. While a file is made this stands aside, and each of its pictures shows instead.
+  // It, playing or held still. While a file is made this stands aside, and each of its pictures shows instead.
   useEffect(() => {
     const g = busy ? null : view.current?.getContext("2d");
     if (!g) return;
-    // With motion reduced it is one picture, from the middle of the move.
-    const calm = reducedMotion();
-    let frame = 0, shown = -1, drew = 0;
+    let frame = 0, shown = -1, drew = 0, by: ClipBench | null = null;
     const show = (now: number) => {
       frame = requestAnimationFrame(show);
-      const at = calm ? Math.round(take.frames * MIDDLE) : Math.max(0, Math.floor(((now - began.current) / 1000) * CLIP_FPS)) % take.frames;
-      // The same picture again, now and then: the solid body may have arrived since.
-      if (!bench.current || (at === shown && now - drew < AGAIN_MS) || now - drew < 1000 / bench.current.mostFps - 3) return;
+      const on = bench.current;
+      const at = held ? 0 : Math.max(0, Math.floor(((now - began.current) / 1000) * CLIP_FPS)) % take.frames;
+      // The same picture again, now and then, until the solid body has arrived. `by` drew that one.
+      if (!on || (at === shown && (by === on || now - drew < AGAIN_MS)) || now - drew < 1000 / on.mostFps(take) - 3) return;
       shown = at;
       drew = now;
-      take.seek(at);
-      bench.current.draw(g, take);
+      by = on.whole ? on : null;
+      if (!held) take.seek(at);
+      on.draw(g, take, held ? 1 : 0);
     };
     frame = requestAnimationFrame(show);
     return () => cancelAnimationFrame(frame);
-  }, [take, busy, w, h]);
+  }, [take, held, busy, w, h]);
 
   const pickBehind = async (next: ClipBehind) => {
     setSaid("");
@@ -143,19 +175,19 @@ export const ClipMaker: React.FC<{
     setSaid("");
     setDone(0);
     try {
-      const file = await makeClip(bench.current, ask, CLIP_SIZE[shape], (far, frame) => {
+      const file = await (still ? makePicture : makeClip)(bench.current, ask, size, (far, frame) => {
         setDone(far);
         const c = view.current;
         c?.getContext("2d")?.drawImage(frame, 0, 0, c.width, c.height);
       }, stop.signal);
-      const called = clipFileName(name, act);
-      saveFile(called, file, "video/mp4");
+      const called = clipFileName(name, act, { picture: still, others: inIt.length > 0 });
+      saveFile(called, file, file.type);
       setSaid(CLIP_COPY.saved(called));
     } catch (e) {
       if (stop.signal.aborted) setSaid(CLIP_COPY.stopped);
       else {
-        logFail("Lens Buddy", "make a clip")(e);
-        setSaid(e instanceof NoEncoder ? CLIP_COPY.noEncoder : CLIP_COPY.failed);
+        logFail("Lens Buddy", still ? "make a picture" : "make a clip")(e);
+        setSaid(still ? CLIP_COPY.failedPicture : e instanceof NoEncoder ? CLIP_COPY.noEncoder : CLIP_COPY.failed);
       }
     } finally {
       making.current = null;
@@ -173,35 +205,78 @@ export const ClipMaker: React.FC<{
       })),
     [style, temper, accent, picture, paint, wallpaper],
   );
+  const size = still ? pictureSize(shape) : CLIP_SIZE[shape];
+  const everyone = who.length > 0 && inIt.length === others.length;
   const dpr = typeof devicePixelRatio === "number" ? Math.min(2, Math.max(1, devicePixelRatio)) : 1;
 
   return (
     <div className="bst-tab bst-clip" role="group" aria-labelledby={`${id}-title`} ref={box}>
       <div className="bst-clip-top">
         <IconButton size="sm" label={CLIP_COPY.back} icon={<ArrowLeft {...ICON} />} onClick={onBack} />
-        <h2 id={`${id}-title`}>{CLIP_COPY.make}</h2>
+        <h2 id={`${id}-title`}>{still ? CLIP_COPY.makePicture : CLIP_COPY.make}</h2>
+        <Segmented
+          className="bst-clip-kind"
+          value={still ? "picture" : "clip"}
+          label={CLIP_COPY.kind}
+          disabled={busy}
+          options={(["clip", "picture"] as const).map((k) => ({ id: k, label: CLIP_COPY.kinds[k] }))}
+          onChange={(k) => setStill(k === "picture")}
+        />
       </div>
       <div className="bst-clip-body">
-        <figure className="bst-clip-view">
-          <span className="bst-clip-stage">
-            <canvas ref={view} width={Math.round(w * dpr)} height={Math.round(h * dpr)} role="img" aria-label={`${name}: ${actLabel(act)}`} />
-          </span>
-          <figcaption className="bst-line">{clipLine(take.frames / CLIP_FPS, CLIP_SIZE[shape])}</figcaption>
-        </figure>
+        <div className="bst-clip-left">
+          <figure className="bst-clip-view">
+            <span className="bst-clip-stage">
+              <canvas ref={view} width={Math.round(w * dpr)} height={Math.round(h * dpr)} role="img" aria-label={clipName([name, ...inIt.map((b) => b.name)], act, still)} />
+            </span>
+            <figcaption className="bst-line">{still ? pictureLine(size, act) : clipLine(take.frames / CLIP_FPS, size)}</figcaption>
+          </figure>
+          {others.length ? (
+            <section className="bst-sec" aria-labelledby={`${id}-who`}>
+              <div className="bst-sec-top bst-clip-who-top">
+                <h3 id={`${id}-who`}>{CLIP_COPY.who}</h3>
+                <Button size="sm" disabled={busy} onClick={() => setWho(everyone ? [] : others.map((b) => b.id))}>
+                  {everyone ? CLIP_COPY.only(name) : CLIP_COPY.everyone}
+                </Button>
+              </div>
+              <div className="bst-clip-who" role="group" aria-labelledby={`${id}-who`}>
+                {others.map((b) => {
+                  const on = who.includes(b.id);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`lens-key bst-choice${on ? " is-on" : ""}`}
+                      data-weight="medium"
+                      data-choice={`who-${b.id}`}
+                      data-tip={b.name}
+                      aria-label={b.name}
+                      aria-pressed={on}
+                      disabled={busy}
+                      onClick={() => setWho(on ? who.filter((x) => x !== b.id) : [...who, b.id])}
+                    >
+                      <span className="bst-thing-pic">{portraits[b.id] ? <img src={portraits[b.id]} alt="" draggable={false} /> : null}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+        </div>
         <div className="bst-clip-set">
           <section className="bst-sec" aria-labelledby={`${id}-act`}>
-            <h3 id={`${id}-act`}>{CLIP_COPY.act}</h3>
+            <h3 id={`${id}-act`}>{CLIP_COPY.act(inIt.length > 0)}</h3>
             <Choices
               className="bst-opts is-four"
               labelledBy={`${id}-act`}
               value={act}
               options={CLIP_ACTS.map((a) => ({ id: a, disabled: busy }))}
               onChange={setAct}
-              render={(o) => <span className="bst-opt-name">{actLabel(o.id)}</span>}
+              render={(o) => <span className="bst-opt-name">{actLabel(o.id, still)}</span>}
             />
           </section>
           <section className="bst-sec" aria-labelledby={`${id}-behind`}>
-            <h3 id={`${id}-behind`}>{CLIP_COPY.behind}</h3>
+            <h3 id={`${id}-behind`}>{CLIP_COPY.behind(inIt.length > 0)}</h3>
             <Choices
               className="bst-opts is-four bst-clip-grounds"
               labelledBy={`${id}-behind`}
@@ -250,8 +325,8 @@ export const ClipMaker: React.FC<{
                 </Button>
               </>
             ) : (
-              <Button variant="primary" icon={<Clapperboard {...ICON} />} disabled={!drawn} onClick={() => void save()}>
-                {CLIP_COPY.save}
+              <Button variant="primary" icon={still ? <Camera {...ICON} /> : <Clapperboard {...ICON} />} disabled={!drawn} onClick={() => void save()}>
+                {still ? CLIP_COPY.savePicture : CLIP_COPY.save}
               </Button>
             )}
           </div>

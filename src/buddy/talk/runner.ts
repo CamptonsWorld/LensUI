@@ -7,7 +7,7 @@
 // One thing happens at a time. Saying something new, or opening the microphone, stops whatever was
 // going on first, so the Buddy can always be talked over.
 import { logFail } from "../../failsafe/calls";
-import type { ClipPick } from "../clip";
+import type { ClipWish } from "../clip";
 import { daysAsked } from "../days";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
@@ -22,7 +22,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
-import { clipAsked, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
+import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
@@ -44,8 +44,8 @@ export interface TalkOptions {
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
   desk?: DeskSwitch | null;
-  /** Opens the panel that makes a clip of it, on what it should do where that was said. Left out where there is no such panel. */
-  clip?: ((act: ClipPick | null) => void) | null;
+  /** Opens the panel that makes a clip or a picture of it, on what was asked for. Left out where there is no such panel. */
+  clip?: ((wish: ClipWish) => void) | null;
   /** May do things on this PC, where the place it runs in can (ports.act). */
   acts?: boolean;
   /**
@@ -302,8 +302,8 @@ export class TalkRunner {
     if (ports.copy && copying) return { text: await this.copied(ports.copy, copying, was.reply, q.before) };
     const clip = clipAsked(say);
     if (clip) {
-      this.options.clip?.(clip.act);
-      return { text: this.options.clip ? "Here it is. Pick what's behind me, then save it." : "Open my studio for that. It's under Your Buddies and sharing › Make a clip." };
+      this.options.clip?.(clip);
+      return { text: clipLineFor(clip, !!dress?.saved?.some((b) => b.name.toLowerCase() !== name.toLowerCase()), !!this.options.clip) };
     }
     if (word === "show" && was.walk?.here && this.walk) {
       const { found, at } = this.walk;

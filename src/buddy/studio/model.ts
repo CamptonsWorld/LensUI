@@ -318,35 +318,52 @@ export const backInBox = (typed: string, unanswered: string): string => (typed.t
 /** The words on the panel that makes one (ClipMaker.tsx). */
 export const CLIP_COPY = {
   make: "Make a clip",
+  makePicture: "Make a picture",
+  group: "Group picture",
   back: "Back to sharing",
-  act: "What it does",
-  behind: "Behind it",
+  kind: "What to make",
+  kinds: { clip: "Clip", picture: "Picture" },
+  who: "Who is in it",
+  everyone: "Everyone",
+  only: (name: string): string => `Only ${name}`,
+  act: (many: boolean): string => (many ? "What they do" : "What it does"),
+  behind: (many: boolean): string => (many ? "Behind them" : "Behind it"),
   grounds: { colour: "Colour", dark: "Dark", light: "Light", wallpaper: "Wallpaper" } satisfies Record<ClipBehind, string>,
   shape: "Shape",
   shapes: { square: "Square", tall: "Tall", wide: "Wide" } satisfies Record<ClipShape, string>,
   words: "Words over it",
   wordsLike: "Happy birthday, Sam",
   save: "Save the clip",
+  savePicture: "Save the picture",
   making: "Making it",
   stop: "Stop",
   stopped: "Stopped. Nothing was saved.",
   saved: (file: string): string => `Saved as ${file}.`,
   failed: "The clip couldn't be made this time. Try again, or save a picture instead.",
+  failedPicture: "The picture couldn't be made this time. Try again.",
   noEncoder: "This browser can't make an MP4. Save a picture instead.",
   noWallpaper: "Your wallpaper couldn't be opened. Pick another one.",
-  notDrawn: "The Buddy can't be drawn here, so there is no clip to make.",
+  notDrawn: "The Buddy can't be drawn here, so there is nothing to save.",
 } as const;
 
-/** What it does in a clip, on its key. */
-export const actLabel = (act: ClipAct): string => (act === "round" ? "Turn round" : moveById(act).label);
+/** What it does in a clip, on its key. In a picture, once round to show itself from every side is standing and looking at you. */
+export const actLabel = (act: ClipAct, picture = false): string => (act === "round" ? (picture ? "Stand still" : "Turn round") : moveById(act).label);
 
 /** What the file is: "3.6 seconds, 1080 × 1080, no sound. It goes round without a jump." */
 export const clipLine = (seconds: number, [w, h]: readonly [number, number]): string =>
   `${seconds.toFixed(1)} seconds, ${w} × ${h}, no sound. It goes round without a jump.`;
 
-/** "pip-wave-hello.mp4" */
-export const clipFileName = (name: string, act: ClipAct): string =>
-  buddyFileName(name).replace(BUDDY_FILE_EXT, `-${actLabel(act).toLowerCase().replace(/ /g, "-")}.mp4`);
+/** "2160 × 2160, at the best moment of the move." */
+export const pictureLine = ([w, h]: readonly [number, number], act: ClipAct): string =>
+  `${w} × ${h}${act === "round" ? "." : ", at the best moment of the move."}`;
+
+/** "pip-wave-hello.mp4", "pip-and-friends-cheer.png" */
+export const clipFileName = (name: string, act: ClipAct, { picture = false, others = false } = {}): string =>
+  buddyFileName(name).replace(BUDDY_FILE_EXT, `${others ? "-and-friends" : ""}-${actLabel(act, picture).toLowerCase().replace(/ /g, "-")}.${picture ? "png" : "mp4"}`);
+
+/** Who is in it, and what they do, for anyone who can't see it: "Pip and Nova: Wave hello". */
+export const clipName = (names: readonly string[], act: ClipAct, picture = false): string =>
+  `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}: ${actLabel(act, picture)}`;
 
 // ── The microphone that only measures loudness ─────────────────────────────────────────────────
 

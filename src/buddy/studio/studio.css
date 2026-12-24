@@ -1178,6 +1178,9 @@ html.lens-buddy-page body {
   align-items: center;
   gap: 8px;
 }
+.bst-clip-top .bst-clip-kind {
+  margin-left: auto;
+}
 .bst-clip-top h2 {
   font-size: 14px;
   letter-spacing: 0;
@@ -1200,13 +1203,35 @@ html.lens-buddy-page body {
   flex-wrap: wrap;
   gap: 16px;
 }
-.bst-clip-view {
+.bst-clip-left {
   flex: 0 0 300px;
   display: grid;
-  gap: 8px;
+  gap: 14px;
   align-content: start;
+}
+.bst-clip-view {
+  display: grid;
+  gap: 8px;
   margin: 0;
   text-align: center;
+}
+/* Who is in it: a small face for each of the others, pressed in while it is there. */
+.bst-clip-who-top {
+  align-items: center;
+}
+.bst-clip-who {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.bst-clip-who .bst-choice {
+  padding: 3px;
+}
+.bst-clip-who .bst-thing-pic {
+  border-radius: 8px;
+}
+.bst-clip-who .bst-choice:not(.is-on) .bst-thing-pic {
+  opacity: 0.55;
 }
 .bst-clip-stage {
   display: grid;
@@ -1611,7 +1636,7 @@ html.lens-buddy-page body {
     width: auto;
     max-height: calc(100vh - 82px);
   }
-  .bst-clip-view {
+  .bst-clip-left {
     flex-basis: 100%;
   }
   .bst-clip-stage {

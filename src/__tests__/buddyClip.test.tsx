@@ -5,7 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   CLIP_ACTS, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, deepest, inLines,
-  type ClipAct, type ClipAsk, type ClipShape,
+  type ClipAct, type ClipAsk, type ClipShape, type ClipWish,
 } from "../buddy/clip";
 import { paintFor, toHsl } from "../buddy/looks";
 import { MOVES } from "../buddy/moves";
@@ -18,7 +18,7 @@ import { CLIP_COPY, actLabel, clipFileName, clipLine } from "../buddy/studio/mod
 import { styleFor } from "../buddy/style";
 import { bubbleOf } from "../buddy/talk/machine";
 import type { TalkPorts } from "../buddy/talk/ports";
-import { clipAsked } from "../buddy/talk/quick";
+import { clipAsked, clipLineFor } from "../buddy/talk/quick";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
 import { BUDDY_TEMPERS, type BuddyPose, type BuddyStyle } from "../buddy/types";
 
@@ -249,11 +249,12 @@ describe("the panel", () => {
   });
 
   test("it takes the Share panel's place, from its key or because it was asked for in words", () => {
-    const share = (clip: { act: "dance" | null } | null) => renderToStaticMarkup(<ShareTab settings={defaultSettings()} onSettings={() => undefined} clip={clip} />);
+    const share = (clip: ClipWish | null) => renderToStaticMarkup(<ShareTab settings={defaultSettings()} onSettings={() => undefined} clip={clip} />);
     expect(share(null)).toContain(CLIP_COPY.make);
     expect(share(null)).not.toContain(CLIP_COPY.back);
-    expect(share({ act: "dance" })).toContain(CLIP_COPY.back);
-    expect(share({ act: "dance" })).toMatch(/aria-checked="true"[^>]*data-choice="dance"/);
+    const dancing: ClipWish = { act: "dance", picture: false, everyone: false };
+    expect(share(dancing)).toContain(CLIP_COPY.back);
+    expect(share(dancing)).toMatch(/aria-checked="true"[^>]*data-choice="dance"/);
   });
 
   test("it plays in the shape it is saved in", () => {
@@ -284,7 +285,7 @@ describe("asked for in words", () => {
       ["make a clip", null], ["Make a short clip of you.", null], ["make a clip of you dancing", "dance"], ["film yourself waving", "hello"], ["record yourself", null],
       ["can you make a video of yourself taking a bow", "bow"], ["create a gif of you jumping for me", "jump"], ["make me a clip of you turning round", "round"],
       ["make a clip to post", null], ["take a video of you reading", null], ["save a quick clip of you cheering", "cheer"],
-    ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { act } });
+    ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { act, picture: false, everyone: false } });
   });
 
   test("a clip of anything else is not for it", () => {
@@ -295,16 +296,18 @@ describe("asked for in words", () => {
 
   test("in the studio its panel opens on that move; on the desktop it says where that is", async () => {
     const ports: TalkPorts = { brains: ["lens"], ask: () => Promise.reject(new Error("Nothing should be asked.")), speak: null, voices: [], listen: null };
-    const opened: (string | null)[] = [];
+    const opened: ClipWish[] = [];
     const say = async (text: string, over: Partial<TalkOptions>) => {
       const runner = new TalkRunner({ setTalk: () => undefined, word: () => undefined }, ports, { name: "Pip", brain: "lens", speak: false, voice: "", ...over });
       runner.send(text);
       for (let i = 0; i < 30; i++) await Promise.resolve();
       return bubbleOf(runner.now())?.text;
     };
-    expect(await say("make a clip of you dancing", { clip: (act) => void opened.push(act) })).toBe("Here it is. Pick what's behind me, then save it.");
-    expect(opened).toEqual(["dance"]);
+    const dancing: ClipWish = { act: "dance", picture: false, everyone: false };
+    expect(await say("make a clip of you dancing", { clip: (wish) => void opened.push(wish) })).toBe("Here it is. Pick what's behind me, then save it.");
+    expect(opened).toEqual([dancing]);
     expect(await say("film yourself", {})).toContain("Your Buddies and sharing › Make a clip");
-    expect(opened).toEqual(["dance"]);
+    expect(opened).toEqual([dancing]);
+    expect(clipLineFor(dancing, false, true)).toBe("Here it is. Pick what's behind me, then save it.");
   });
 });

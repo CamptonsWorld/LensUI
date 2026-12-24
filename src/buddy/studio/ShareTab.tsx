@@ -1,10 +1,11 @@
-// Lens Buddy studio: the Share panel. Keep the Buddy you made, bring a kept one back out, send one
-// to someone as a small file or a line of text, save its picture or a clip of it, or start over.
+// Lens Buddy studio: the Share panel. Keep the Buddy you made, bring a kept one back out, take a picture
+// of them all, send one to someone as a small file or a line of text, save its picture or a clip of it,
+// or start over.
 // A shared Buddy is a name and a look, and nothing else (src/buddy/share.ts).
-import React, { useEffect, useId, useRef, useState } from "react";
-import { Bookmark, Camera, Clapperboard, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload } from "lucide-react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Bookmark, Camera, Clapperboard, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload, Users } from "lucide-react";
 import { Button, IconButton } from "../../ui";
-import type { ClipPick } from "../clip";
+import type { ClipWish } from "../clip";
 import { copyText, saveAs, saveFile } from "../save";
 import { BUDDY_FILE_EXT, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, writeBuddyFile } from "../share";
 import { SAVED_MAX, nameNow, styleNow, withBuddy, withKept, withSaved, withoutSaved, type BuddySettings, type SavedBuddy } from "../store";
@@ -29,8 +30,8 @@ export const ShareTab: React.FC<{
   onStartOver?: () => void;
   /** Where the picture on the desktop can be opened, to put behind a clip. */
   wallpaper?: (() => Promise<string | null>) | null;
-  /** Asked for a clip in words: it opens on that, with the move that was named. */
-  clip?: { act: ClipPick | null } | null;
+  /** Asked for a clip or a picture in words: it opens on that. */
+  clip?: ClipWish | null;
 }> = ({ settings, onSettings, onReplace = onSettings, onStartOver, wallpaper = null, clip = null }) => {
   const id = useId();
   const theme = useLensLook();
@@ -39,11 +40,17 @@ export const ShareTab: React.FC<{
   const [said, setSaid] = useState("");
   const [pasted, setPasted] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  // The panel that makes a clip takes this one's place, and hands the keyboard back to its key.
-  const [maker, setMaker] = useState<"" | "open" | "closed">(clip ? "open" : "");
+  // The panel that makes a clip or a picture takes this one's place, and hands the keyboard back to the key it came from.
+  const [wish, setWish] = useState<ClipWish | null>(clip);
   const clipKey = useRef<HTMLButtonElement>(null);
-  useEffect(() => void (maker === "closed" && clipKey.current?.focus()), [maker]);
-  useEffect(() => void (clip && setMaker("open")), [clip]);
+  const groupKey = useRef<HTMLButtonElement>(null);
+  const back = useRef<ClipWish | null>(null);
+  useEffect(() => {
+    if (wish) back.current = wish;
+    else if (back.current) ((back.current.everyone && groupKey.current) || clipKey.current)?.focus();
+  }, [wish]);
+  useEffect(() => void (clip && setWish(clip)), [clip]);
+  const others = useMemo(() => settings.saved.filter((b) => b.name.toLowerCase() !== name.toLowerCase()), [settings.saved, name]);
   const pictures = useThumbs(settings.saved.map((b) => ({ id: b.id, style: b.style, temper: b.temper })), theme.light, theme.accent);
 
   const change = (next: BuddySettings, words: string) => {
@@ -86,7 +93,7 @@ export const ShareTab: React.FC<{
     setSaid("Picture saved, with nothing behind it.");
   };
 
-  if (maker === "open") return <ClipMaker name={name} style={style} temper={settings.temper} wallpaper={wallpaper} asked={clip} onBack={() => setMaker("closed")} />;
+  if (wish) return <ClipMaker name={name} style={style} temper={settings.temper} others={others} wallpaper={wallpaper} asked={wish} onBack={() => setWish(null)} />;
 
   return (
     <div className="bst-tab">
@@ -127,6 +134,11 @@ export const ShareTab: React.FC<{
           <Button icon={<Bookmark {...ICON} />} onClick={keep}>
             Keep {name}
           </Button>
+          {others.length ? (
+            <Button ref={groupKey} icon={<Users {...ICON} />} onClick={() => setWish({ act: null, picture: true, everyone: true })}>
+              {CLIP_COPY.group}
+            </Button>
+          ) : null}
           {onStartOver ? (
             <Button icon={<RotateCcw {...ICON} />} onClick={onStartOver}>
               Start over
@@ -151,7 +163,7 @@ export const ShareTab: React.FC<{
           <Button icon={<Camera {...ICON} />} onClick={picture}>
             Save a picture
           </Button>
-          <Button ref={clipKey} icon={<Clapperboard {...ICON} />} onClick={() => setMaker("open")}>
+          <Button ref={clipKey} icon={<Clapperboard {...ICON} />} onClick={() => setWish({ act: null, picture: false, everyone: false })}>
             {CLIP_COPY.make}
           </Button>
         </div>
