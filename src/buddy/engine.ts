@@ -105,6 +105,11 @@ export const GLIDE_MOST = 0.45;
 const wholeTurns = (angle: number): number => Math.round(angle / (Math.PI * 2)) * Math.PI * 2;
 /** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
 const LIDS_LIFT = 0.65;
+/** A chest full of air is this much wider than one of its own breaths makes it. */
+const FULL = 4;
+
+/** Its pose while it does something together with the person, asked for in every step. `calm`: nothing loops. */
+export type Joined = (calm: boolean) => PoseDelta;
 
 /** One of its own moves, by its id, one that goes on for longer, or one the person taught it. */
 export type Playable = MoveId | LongMove | TaughtMove;
@@ -140,6 +145,8 @@ const isSame = (a: Playable, b: Playable): boolean => idOf(a) === idOf(b);
 const isBlink = (move: Playable): boolean => move === "blink" || move === "blinkTwice";
 /** Moves that need all of its body, so two of them are never played at once. */
 const isWhole = (move: Playable): boolean => isTaught(move) || ["body", "dances"].includes(moveById(isLong(move) ? move.move : move).group);
+/** Moves it can't make while it does something together with the person. */
+const takesAll = (move: Playable): boolean => move === "sleep" || isWhole(move);
 /** How far a layer moves an arm: its two joints added up, in radians. */
 const takes = (d: PoseDelta, side: "L" | "R"): number =>
   side === "L" ? Math.sqrt(d.armL ** 2 + d.armOnL ** 2) + Math.sqrt(d.foreL ** 2 + d.foreOnL ** 2) : Math.sqrt(d.armR ** 2 + d.armOnR ** 2) + Math.sqrt(d.foreR ** 2 + d.foreOnR ** 2);
@@ -212,6 +219,7 @@ export class BuddyEngine {
   private copied: PoseDelta | null = null;
   private copiesFace = false;
   private asked: PoseDelta | null = null;
+  private shared: { pose: Joined; left?: () => void } | null = null;
   /** A hand on its head: when it was last there, since when, and where on it (−1…1 across). */
   private petAt = -Infinity;
   private petSince = 0;
@@ -245,6 +253,8 @@ export class BuddyEngine {
     curlL: new Spring(), curlR: new Spring(), fingerL: new Spring(), fingerR: new Spring(), thumbL: new Spring(), thumbR: new Spring(),
     stepOutL: new Spring(), stepUpL: new Spring(), stepOnL: new Spring(), toeL: new Spring(), stepOutR: new Spring(), stepUpR: new Spring(), stepOnR: new Spring(), toeR: new Spring(),
     knees: new Spring(), sink: new Spring(), turned: new Spring(), over: new Spring(), glide: new Spring(),
+    // Its own breathing, and the air of the breath it takes together with someone.
+    own: new Spring(1), air: new Spring(),
     // Where the loose end of what hangs on it is.
     looseX: new Spring(), looseY: new Spring(), looseYaw: new Spring(), looseTurn: new Spring(), looseHandX: new Spring(), looseHandY: new Spring(),
   };
@@ -301,6 +311,10 @@ export class BuddyEngine {
   get prop(): string {
     return this._prop;
   }
+  /** It is doing something together with the person (`join`). */
+  get joined(): boolean {
+    return this.shared !== null;
+  }
   /** Which state shows now: loading, idle, searching or its entrance (states.ts). */
   get state(): BuddyState {
     return this._state;
@@ -316,7 +330,7 @@ export class BuddyEngine {
   /** Nothing is going on: it breathes, blinks and looks about. Fewer pictures of that look the same. */
   get resting(): boolean {
     const quiet = this._attention === "idle" && this._talk === "idle" && this._magic === "idle" && !this._prop && !this.petted;
-    const left = !this.heard && !this.copied && !this.asked && !this.spin;
+    const left = !this.heard && !this.copied && !this.asked && !this.shared && !this.spin;
     return quiet && left && this._pose.presence > 0.999 && this.clips.every((c) => isBlink(c.move));
   }
   isPlaying(move: Playable): boolean {
@@ -341,9 +355,11 @@ export class BuddyEngine {
 
   /**
    * Plays a move, and any others one after the other behind it. Sleep toggles, and at the end of a row
-   * it goes to sleep. Any other move wakes a sleeping Buddy instead of playing over it.
+   * it goes to sleep. Any other move wakes a sleeping Buddy instead of playing over it. One that needs
+   * the whole of it ends what it was doing together with the person. It can wave in the middle of that.
    */
   perform(move: Playable, ...then: readonly Playable[]): void {
+    if (this.shared && [move, ...then].some(takesAll)) this.leaves();
     if (move === "sleep") {
       if (this._asleep) this.wake();
       else this.sleep();
@@ -372,6 +388,14 @@ export class BuddyEngine {
     }
   }
 
+  /**
+   * A move of its own accord, to something that happens: a tap on its head, new clothes, a timer that
+   * rings. It never leaves the person for one, in the middle of something they do together.
+   */
+  react(move: Playable): void {
+    if (!this.shared || !takesAll(move)) this.perform(move);
+  }
+
   /** Stops what it is doing: what was still to come is dropped, and the move it is in eases out. One that is upside down lands first. */
   still(): void {
     this.clips = this.clips.filter((c) => c.start <= this.time);
@@ -386,6 +410,7 @@ export class BuddyEngine {
   holdUp(id: string): number {
     const up = propById(id);
     if (!up && !this._prop) return 0;
+    if (up) this.leaves();
     if (up && this._asleep) this.wake();
     this._prop = up?.id ?? "";
     this.propAt = this.time;
@@ -393,6 +418,34 @@ export class BuddyEngine {
     this.landsAt = this.time + air;
     this.changed();
     return air * 1000;
+  }
+
+  /**
+   * Its body goes along with the person: breathing together, or stretching (talk/together.ts). `pose` is
+   * asked for in every step, and nothing but a small move goes over that. What it holds is put away for
+   * as long, and it stays awake. Asked for a move that needs all of it, it is over, and `left` is
+   * called. Null: it is on its own again.
+   */
+  join(pose: Joined | null, left?: () => void): void {
+    if (!pose) {
+      if (!this.shared) return;
+      this.shared = null;
+      this.changed();
+      return;
+    }
+    this.leaves();
+    if (this._asleep) this.wake();
+    this.still();
+    this.shared = { pose, left };
+    this.changed();
+  }
+  /** It does something else from here on. */
+  private leaves(): void {
+    const { shared: was } = this;
+    if (!was) return;
+    this.shared = null;
+    this.changed();
+    was.left?.();
   }
 
   /**
@@ -455,7 +508,7 @@ export class BuddyEngine {
     this.partyLeft = PARTY_S;
     this.partyAt = this.clock();
     this.know({ party: true });
-    if (!still && LEVEL_FEEL[this._level].whim && !this.calm && !this._asleep && this._talk === "idle") this.perform("cheer");
+    if (!still && LEVEL_FEEL[this._level].whim && !this.calm && !this._asleep && this._talk === "idle") this.react("cheer");
   }
 
   /** What the voice asks for right now (src/buddy/voice.ts), or null when nobody is listening. */
@@ -496,9 +549,9 @@ export class BuddyEngine {
     return this.time - this.petAt < PET_LAPSE_S;
   }
 
-  /** Falls asleep, or wakes up. Doing either twice changes nothing. */
+  /** Falls asleep, or wakes up. Doing either twice changes nothing. With someone, it stays awake. */
   nap(on: boolean): void {
-    if (on === this._asleep) return;
+    if (on === this._asleep || (on && this.shared)) return;
     if (on) this.sleep();
     else this.wake();
   }
@@ -614,7 +667,8 @@ export class BuddyEngine {
       this.changed();
     }
     // While something it threw is in the air it watches that, and looks for nothing else.
-    const state = this.held ?? stateFor({ connecting: this.connecting, talk: flying ? "idle" : this._talk, magic: this._magic, entering });
+    const { shared: joined } = this;
+    const state = this.held ?? (joined ? "idle" : stateFor({ connecting: this.connecting, talk: flying ? "idle" : this._talk, magic: this._magic, entering }));
     if (state !== this._state) {
       this._state = state;
       this.stateAt = now;
@@ -624,7 +678,7 @@ export class BuddyEngine {
     // A hand on its head shows while nothing else is going on, and makes room for a move. After a
     // long while of it, its temper has an answer.
     const stroking = this.petted && this._talk === "idle" && (this._magic === "idle" || this._magic === "done");
-    if (stroking && !this._asleep && now - this.petSince > PET_LONG_S) {
+    if (stroking && !this._asleep && !joined && now - this.petSince > PET_LONG_S) {
       this.petSince = now;
       if (temper.petted === "sleep") this.sleep();
       else if (temper.petted) this.play(temper.petted);
@@ -649,6 +703,9 @@ export class BuddyEngine {
     const layer = (over: PoseDelta): PoseDelta => lay(d, over);
     if (this._asleep) {
       layer(sleeping(now - this.asleepAt));
+      layer(stroked(this.petSide, 0.5 * petted));
+    } else if (joined) {
+      layer(joined.pose(this.calm));
       layer(stroked(this.petSide, 0.5 * petted));
     } else {
       // A Resting Buddy keeps its hands down: its eyes and head still say what is going on.
@@ -684,9 +741,9 @@ export class BuddyEngine {
     }
     for (const row of new Set(rows.values())) layer(row);
 
-    // Where to look: what has its attention, or a slow wander of its own.
-    const wander = this.calm || this._asleep ? { x: 0, y: 0 } : this.wander(now * temper.pace, motion * temper.roam);
-    let look = this.target ?? wander;
+    // Where to look: what has its attention, or a slow wander of its own. With someone, at them.
+    const wander = this.calm || this._asleep || joined ? { x: 0, y: 0 } : this.wander(now * temper.pace, motion * temper.roam);
+    let look = (joined ? null : this.target) ?? wander;
     if (d.look) look = { x: mix(look.x, d.look.x, d.lookWeight), y: mix(look.y, d.look.y, d.lookWeight) };
     if (!this._asleep && !this.copiesFace && Math.hypot(look.x - this.lastLook.x, look.y - this.lastLook.y) > GAZE_JUMP) {
       this.play("blink");
@@ -697,22 +754,23 @@ export class BuddyEngine {
     const eyeX = clamp(0.9 * look.x + this.dart.x * darting, -1, 1);
     const eyeY = clamp(0.9 * look.y + this.dart.y * darting, -1, 1);
     this.breathing += (dt * Math.PI * 2) / (this._asleep ? 5.6 : temper.breath);
-    const breath = Math.sin(this.breathing) * (this.calm ? 0 : Math.max(motion, 0.5));
+    const breath = Math.sin(this.breathing) * (this.calm ? 0 : Math.max(motion, 0.5)) * this.s.own.step(1 - clamp(d.paced, 0, 1), dt, 5);
 
     // Eyes lead, the head follows, the shoulders trail: one target, three speeds.
     // Its temper makes all of it quicker or slower. What it copies from the person keeps their pace.
     const s = this.s;
     const p = this._pose;
     const beat = 1 + BRISK * clamp(d.brisk, 0, 1);
-    const quick = (this.copiesFace ? COPY_QUICK : this.copied ? 1 : temper.quick) * beat;
+    const quick = (this.copiesFace ? COPY_QUICK : this.copied || joined ? 1 : temper.quick) * beat;
     p.eyeX = s.eyeX.step(eyeX, dt, 17 * mix(1, quick, 0.5));
     p.eyeY = s.eyeY.step(eyeY, dt, 17 * mix(1, quick, 0.5));
     // A turn by hand is sprung by itself, so the figure follows the drag closely and still lands softly.
     // Across it turns all the way round; up and down only a little.
     if (this.spin) this.turn = { x: this.turn.x + this.spin * dt, y: this.turn.y };
     // A move that has turned it once round has it back where it began, and what hangs on it too.
-    // Turning round and going over are left out with motion reduced.
-    const round = this.calm ? 0 : d.turn, over = this.calm ? 0 : d.flip;
+    // Turning round and going over are left out with motion reduced. A stretch that shows from the side is
+    // still seen from there.
+    const round = this.calm && !joined ? 0 : d.turn, over = this.calm ? 0 : d.flip;
     const whole = wholeTurns(s.turned.value - round);
     if (whole) for (const one of [s.turned, s.looseTurn, s.looseYaw]) one.value -= whole;
     s.over.value -= wholeTurns(s.over.value - over);
@@ -723,7 +781,7 @@ export class BuddyEngine {
     p.yaw = s.yaw.step(look.x * GAZE_TURN.yaw + d.yaw, dt, 6 * quick) + turnX;
     p.pitch = s.pitch.step(look.y * GAZE_TURN.pitch + d.pitch, dt, 6 * quick) + turnY;
     // The head rocks a little by itself, slowly. Not under reduced motion: nothing loops there.
-    const rock = this.calm || this._asleep || this.copiesFace ? 0 : Math.sin(now * 0.47 * temper.pace) * temper.rock * DEG * motion;
+    const rock = this.calm || this._asleep || this.copiesFace || joined ? 0 : Math.sin(now * 0.47 * temper.pace) * temper.rock * DEG * motion;
     p.roll = s.roll.step(-look.x * GAZE_TURN.roll + d.roll + rock, dt, 5 * quick);
     p.lift = s.lift.step(d.lift + breath * 0.0055, dt, 7 * quick);
     p.lean = s.lean.step(d.lean, dt, 5.5 * quick);
@@ -731,7 +789,7 @@ export class BuddyEngine {
 
     // Lids are not sprung: a blink has to be as quick as it was written. How low they hang is, and
     // they lift for someone.
-    const wanted = this.target !== null || this._talk !== "idle" || this._magic === "waiting" || this.copied !== null;
+    const wanted = this.target !== null || this._talk !== "idle" || this._magic === "waiting" || this.copied !== null || joined !== null;
     const hang = s.lids.step(this._asleep ? 0 : temper.lids * (wanted ? 1 - LIDS_LIFT : 1), dt, 3.2);
     p.blinkL = clamp(d.blinkL + this.rig.leftEye + hang, 0, 1);
     p.blinkR = clamp(d.blinkR + this.rig.rightEye + hang, 0, 1);
@@ -750,8 +808,8 @@ export class BuddyEngine {
     const faceTo = state === "loading" && now - this.stateAt < 0.3 && !this.calm ? 1 : faceOf.face;
     p.face = clamp(s.face.step(faceTo, dt, faceTo < p.face ? 4 : 6), 0, 1);
     p.inner = clamp(s.inner.step(faceOf.inner, dt, 2.6), 0, 1);
-    p.mouth = clamp(s.mouth.step(Math.max(d.mouth, this._talk === "speaking" ? this.saying(now) : 0), dt, 28), 0, 1);
-    p.breath = breath;
+    p.mouth = clamp(s.mouth.step(Math.max(d.mouth, this._talk === "speaking" || joined ? this.saying(now) : 0), dt, 28), 0, 1);
+    p.breath = breath + s.air.step(FULL * clamp(d.air, 0, 1), dt, 10);
 
     // The body. Arms rest at the sides, or the left one holds what is in its hand; a slow shift of
     // weight keeps the figure from standing like a post.
@@ -797,7 +855,7 @@ export class BuddyEngine {
       this.standsTill = now + 7 + 9 * this.shifts();
     }
     // A nod or a wink leaves it there. What moves its arms or legs starts from both feet.
-    const steps = this.asked || this.copied || this.clips.some((c) => isWhole(c.move) || usesArms(c.move));
+    const steps = this.asked || this.copied || joined || this.clips.some((c) => isWhole(c.move) || usesArms(c.move));
     const stands = s.stands.step(steps ? 0 : this.stands * idle, dt, 2.4);
     p.hips = s.hips.step(clamp(d.hips, -HIPS_MAX, HIPS_MAX), dt, 12 * beat) + STANDS.hips * stands;
     for (const [part, side] of [["shrugL", -1], ["shrugR", 1]] as const) p[part] = s[part].step(clamp(d[part], SHRUGS[0], SHRUGS[1]), dt, 12 * limbs) - STANDS.shoulder * side * stands;
@@ -868,7 +926,7 @@ export class BuddyEngine {
       // Now and then a double blink, and once in a while a wink. A wink tips its head, so not under
       // reduced motion.
       const r = this.rand();
-      this.play(r < 0.12 ? "blinkTwice" : this.calm || r >= 0.18 ? "blink" : r < 0.15 ? "winkLeft" : "winkRight");
+      this.play(this.shared ? "blink" : r < 0.12 ? "blinkTwice" : this.calm || r >= 0.18 ? "blink" : r < 0.15 ? "winkLeft" : "winkRight");
       this.nextBlink = now + this.between(feel.blink[0], feel.blink[1]) * temper.blink;
     }
     if (now >= this.nextDart) {
@@ -879,7 +937,7 @@ export class BuddyEngine {
     }
     const whim = this.calm ? null : feel.whim;
     if (whim && now >= this.nextWhim) {
-      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0 && !this.petted && !this.copied;
+      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0 && !this.petted && !this.copied && !this.shared;
       if (free) {
         const pool = this._level === "showtime" ? temper.show : temper.whims;
         this.play(pool[Math.floor(this.rand() * pool.length)]);

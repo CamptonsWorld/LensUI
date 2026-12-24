@@ -71,5 +71,5 @@ when you share a Buddy (`share.ts`: a name and a look): it arrives with "Hello" 
 - [x] A clip, a picture and all three stickers
 - [x] In a contrast theme, and with the keyboard alone
 - [x] Nobody else's words come up on it: a Buddy that is shared takes none along and brings none
-- [ ] On GitHub's Windows PC
+- [x] On GitHub's Windows PC
 - [ ] On a real PC, from two metres away

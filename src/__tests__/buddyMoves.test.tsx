@@ -339,7 +339,7 @@ describe("asked for in words", () => {
   test("every big move has words of its own", () => {
     const words: Record<BigMoveId, string> = {
       sulk: "have a sulk", thumbsUp: "give me a thumbs up", shush: "shh", facepalm: "do a facepalm", heart: "make a heart", kiss: "blow me a kiss", flex: "show me your muscles", hug: "give me a hug",
-      backflip: "do a backflip", twirl: "spin around", kick: "do a karate kick", jacks: "do a star jump", squats: "do some squats", balance: "stand on one leg", run: "run on the spot",
+      backflip: "do a backflip", twirl: "spin around", kick: "do a karate kick", jacks: "do a star jump", squats: "do some squats", balance: "stand on one leg", float: "float in the air", run: "run on the spot",
       superhero: "strike a pose", moonwalk: "can you moonwalk?", robot: "do the robot", floss: "do the floss", dab: "dab", airGuitar: "play air guitar", disco: "do the disco",
       chicken: "do the chicken dance", twist: "do the twist",
     };

@@ -32,7 +32,7 @@ export const CLIP_ACTS = [
   "hello", "thumbsUp", "heart", "laugh", "clap", "cheer", "dance", "moonwalk", "backflip", "dab", "bow", "round",
   "kiss", "hug", "flex", "shrug", "shush", "facepalm", "salute", "point", "winkRight", "surprised", "think", "yawn",
   "sulk", "smile", "nod", "shake", "floss", "robot", "airGuitar", "disco", "chicken", "twist", "twirl", "kick",
-  "jump", "jacks", "squats", "balance", "run", "superhero",
+  "jump", "jacks", "squats", "balance", "float", "run", "superhero",
 ] as const satisfies readonly ClipAct[];
 export const CLIP_FIRST = 12;
 /** What is made: a clip, one picture, or a moving sticker with nothing behind it (sticker.ts). */

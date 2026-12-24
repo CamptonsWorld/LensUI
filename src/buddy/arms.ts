@@ -63,6 +63,10 @@ export const MIDDLE = handAt(0.05, 0.54, AHEAD, "in", [-1, 0.05, 0.1], [0, 0, -1
 export const WHO_KNOWS = handAt(0.62, 0.42, 0.12, [0.1, 1, -0.2], [0.92, 0.12, 0.3], [0.1, -0.75, 0.65]);
 export const APART = handAt(0.2, 0.34, AHEAD, "in", [-0.05, -0.8, 0.5], [-1, 0, 0]);
 export const TOGETHER = handAt(0.03, 0.34, AHEAD, "in", [0.03, -0.8, 0.5], [-1, 0, 0]);
+/** Up and over the head to the other side, for a bend that way. */
+export const OVER = withHand({ arm: 3.05, fore: 0.8 }, [-0.6, -0.8, 0], [-0.2, -0.35, 0.9]);
+/** On the hip, elbow out. */
+export const HIP = reach(0.27, 0.74, 0, "in");
 /** Held out in front, elbows at the sides: what two hands that meet go up and down by, so they don't go through each other. */
 const HELD_OUT = reach(0.42, 0.52, 0.32, "in");
 

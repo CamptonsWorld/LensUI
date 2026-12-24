@@ -25,8 +25,9 @@ import { TalkBox, useCalled, useVoiceKey } from "../buddy/studio/TalkBox";
 import { TalkNews } from "../buddy/studio/TalkNews";
 import { type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
-import { bubbleOf, type Bubble } from "../buddy/talk/machine";
+import { bubbleOf, isKept, makesRoom, type Bubble, type Offer } from "../buddy/talk/machine";
 import type { TalkPorts } from "../buddy/talk/ports";
+import { offerFor } from "../buddy/talk/together";
 import { useBuddySettings } from "../buddy/useBuddySettings";
 import { useBuddyTalk } from "../buddy/useBuddyTalk";
 import { peekFrom, useDesk } from "../buddy/useDesk";
@@ -50,6 +51,8 @@ import "./deskBuddy.css";
 const DRAG_PX = 5;
 /** An answer stays over its head this long once it has been said. */
 const BUBBLE_MS = 12_000;
+/** A line of its own over something that is back afterwards: long enough to read it, and nobody misses the next step. */
+const OVER_MS = 5_000;
 /** Asked to peek out from an edge, it says so there for this long, and then goes behind it. */
 const SENT_MS = 3500;
 /** Lens Core drops a place it hasn't heard of for three seconds. */
@@ -59,9 +62,21 @@ const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
 const SHOWN_S = 6;
 /** Something half awake (quiet hours, Battery saver) needs no more than this. */
 const QUIET_FPS = 15;
+/** Slow moves need this many to look slow, not halting: while it breathes or stretches with someone it has them. */
+const WITH_YOU_FPS = 30;
 /** Ctrl and the wheel change its size, one step in this long at most. */
 const WHEEL_MS = 350;
 const NOWHERE = { x: 0, y: 0 };
+
+/** One line of its own: a timer that rang, something they asked to be told, or something long that is done. */
+interface OwnLine {
+  text: string;
+  /** What it can do about that. */
+  offer: Offer | null;
+  /** The answer it comes over (`makesRoom`). */
+  over: number | null;
+}
+
 const same = (a: DeskPc, b: DeskPc): boolean =>
   a.shown === b.shown && a.away === b.away && a.quiet === b.quiet && (a.side ?? null) === (b.side ?? null) && a.big === b.big && !a.sizing === !b.sizing;
 
@@ -169,15 +184,14 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   /** In the person's hand, or with the pointer on it: it comes out from the edge it peeks from. */
   const [held, setHeld] = useState(false);
   const [near, setNear] = useState(false);
-  /** One line of its own, for a timer that rang, something they asked to be told, or something long that is done. */
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<OwnLine | null>(null);
   const [typed, setTyped] = useState("");
   const [hidden, setHidden] = useState(-1);
   useLensDoing(engine, {
     quiet: () => life.hushed,
     onLong: (kind) => {
       const line = life.done(kind);
-      if (line) setNote(line);
+      if (line) tell(line);
     },
   });
   useOutside(engine);
@@ -205,30 +219,39 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const talk = useBuddyTalk(engine, ports, choices, giveBack, { desk: desk && { ...desk, peek }, copying: "studio" });
   const talkNow = useRef(talk);
   talkNow.current = talk;
-  const { phase, ask } = talk.state;
+  const { phase, ask, together } = talk.state;
   const again = useCallback(() => setHidden(-1), []);
+  const tell = useCallback((text: string, offer: Offer | null = null) => {
+    const { state } = talkNow.current;
+    setNote({ text, offer, over: state.phase === "idle" ? state.ask : null });
+  }, []);
   useVoiceKey(ports, talkNow, again);
   useCalled(ports, talkNow, again);
 
   // A line for a birthday waits until someone is there to read it.
-  useWish(engine, choices, phase === "idle" && !still && pc.shown && !pc.away && !pc.quiet, setNote);
+  useWish(engine, choices, phase === "idle" && !together && !still && pc.shown && !pc.away && !pc.quiet, tell);
 
   const said = bubbleOf(talk.state);
-  const spoken = said && !(phase === "idle" && hidden === ask) ? said : null;
-  const bubble: Bubble | null = spoken ?? (note ? { kind: "reply", text: note } : null);
-  // Trouble waits for the person, and so does the step of a lesson. An answer leaves by itself once
-  // it has been read or heard.
-  const waits = !!talk.state.walk?.here;
+  const spoken = said && !(phase === "idle" && hidden === ask) && !(note && makesRoom(talk.state, note.over)) ? said : null;
+  const bubble: Bubble | null = spoken ?? (note ? { kind: "reply", text: note.text } : null);
+  const waits = isKept(talk.state);
   useEffect(() => {
-    if (phase !== "idle" || !said || said.kind === "trouble" || waits || still) return;
+    if (phase !== "idle" || !said || waits || still) return;
     const t = window.setTimeout(() => setHidden(ask), BUBBLE_MS);
     return () => window.clearTimeout(t);
   }, [phase, ask, said?.kind, said?.text, waits, still]);
+  const read = useRef<OwnLine | null>(null);
+  const noted = !!note && !spoken;
   useEffect(() => {
-    if (!note) return;
-    const t = window.setTimeout(() => setNote(""), BUBBLE_MS);
+    if (!noted) {
+      // They saw it, and have asked for something else since.
+      if (note && read.current === note) setNote(null);
+      return;
+    }
+    read.current = note;
+    const t = window.setTimeout(() => setNote(null), isKept(talkNow.current.state) ? OVER_MS : BUBBLE_MS);
     return () => window.clearTimeout(t);
-  }, [note]);
+  }, [note, noted]);
 
   // ── It takes the keyboard only while its talk box or its menu is open ──
   const menuNow = useRef(menu);
@@ -272,6 +295,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   // Hidden for a game or the locked screen, it comes back as just the Buddy.
   useEffect(() => {
     if (pc.shown) return;
+    talkNow.current.over();
     toggle(false);
     setNear(false);
   }, [pc.shown, toggle]);
@@ -291,7 +315,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (menuNow.current) setMenu(false);
-      else if (talkNow.current.state.phase !== "idle") talkNow.current.stop();
+      else if (talkNow.current.state.phase !== "idle" || talkNow.current.state.together) talkNow.current.stop();
       else toggle(false);
     };
     // Gone to another window with nothing half said: the box closes and only the Buddy stays.
@@ -330,15 +354,21 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const styled = useRef(style);
   styled.current = style;
   const { restyle } = choices;
+  // Someone who breathes along with their eyes closed touches nothing for a while, and has not gone away.
+  const [beside, setBeside] = useState(false);
+  useEffect(() => {
+    if (together) setBeside(true);
+    else if (!spoken) setBeside(false);
+  }, [together, spoken]);
   useEffect(() => {
     if (still) return;
-    const line = life.pc(pc), now = styled.current;
+    const line = life.pc(beside ? { ...pc, away: false } : pc), now = styled.current;
     // "Back in five" is over once they are.
     const over = life.back && holdsSign(now) && saysAway(now.sign);
     if (over) restyle(putDownSign(now));
     const says = line ?? (over && !pc.quiet ? SIGN_DOWN_LINE : null);
-    if (says) setNote(says);
-  }, [life, pc, still, restyle]);
+    if (says) tell(says);
+  }, [life, pc, beside, still, restyle, tell]);
   const { music } = engine.around;
   useEffect(() => life.music(music), [life, music]);
   useEffect(() => {
@@ -349,7 +379,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     };
     const timers = (all: DeskTimer[] | null) => {
       const line = life.timers(all ?? []);
-      if (line) setNote(line);
+      if (line) tell(line, offerFor(line));
     };
     const missed = logFail("Lens Buddy", "follow what the PC is doing");
     news().catch(missed);
@@ -367,17 +397,17 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       listen<DeskTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
       // "Tell me when the download is done", and it is.
       listen<{ title: string; said: string; soon: boolean; aloud: boolean }>("lens://told", ({ payload: news }) => {
-        const line = life.told(news.said || news.title, news.soon);
+        const line = life.told(news.said || news.title, news.soon), offer = line ? offerFor(line) : null;
         // Said aloud if it speaks its answers, unless Lens Voice was asked and says it, or it is to be quiet.
-        if (line && (news.aloud || life.hushed || !talkNow.current.announce(line))) setNote(line);
+        if (line && (news.aloud || life.hushed || !talkNow.current.announce(line, offer))) tell(line, offer);
       }),
       // Lens Voice listening somewhere else in Lens ("Hey Lens"): it looks up and listens too.
       listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
         if (talkNow.current.state.phase === "idle") engine.setTalk(voicePhase(e.payload));
       }),
       listen<VoiceResultEvent>(VOICE_EVENTS.result, ({ payload: r }) => {
-        if (r.status === "done") engine.perform("nod");
-        else if (r.status === "failed") engine.perform("shrug");
+        if (r.status === "done") engine.react("nod");
+        else if (r.status === "failed") engine.react("shrug");
       }),
       listen<PresenceEvent>(EVT_STEP, async ({ payload }) => {
         const way = wayTo(payload, await itsHead(figure.current));
@@ -435,7 +465,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     else if (id === "peek" && desk) {
       toggle(false);
       if (pc.side) void desk.peek(null);
-      else void peekFrom(desk, ["bottom", "left", "right"]).then((at) => at ?? setNote("There's no edge here to hide behind."));
+      else void peekFrom(desk, ["bottom", "left", "right"]).then((at) => at ?? tell("There's no edge here to hide behind."));
     }
     else if (id === "film") desk?.film(!desk.filmed);
     else if (id === "hour") desk?.rest();
@@ -443,7 +473,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   };
 
   const status = statusOf({
-    asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, doing: talk.state.doing, waits: talk.state.waits,
+    asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, together: together?.kind, doing: talk.state.doing, waits: talk.state.waits,
   });
   return (
     <div className="dbd" data-side={side ?? undefined} data-out={out ? "" : undefined} data-sizing={sizing ? "" : undefined}>
@@ -454,7 +484,13 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             bubble={bubble}
             name={name}
             talk={spoken ? talk : null}
-            onHide={() => (spoken ? setHidden(ask) : setNote(""))}
+            offer={note?.offer}
+            onOffer={(say) => {
+              setNote(null);
+              again();
+              talk.send(say);
+            }}
+            onHide={() => (spoken ? setHidden(ask) : setNote(null))}
             onLeave={() => box.current?.focus()}
           />
         ) : null}
@@ -487,7 +523,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             shot="full"
             follow={settings.follow}
             label={pictureLabel(name, worn, status)}
-            maxFps={pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level]}
+            maxFps={Math.max(engine.joined ? WITH_YOU_FPS : 0, pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level])}
             paused={still}
             onFrame={onFrame}
             ownColours={settings.ownColours}
@@ -496,7 +532,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         ) : null}
         <button type="button" className="dbd-open" data-weight="light" aria-expanded={open} aria-label={`Talk to ${name}`} onClick={(e) => e.detail === 0 && toggle(!open)} />
       </div>
-      <TalkNews state={talk.state} bubble={bubble} />
+      <TalkNews state={spoken ? talk.state : { ...talk.state, show: null, offer: note?.offer ?? null, choices: [], walk: null, together: null }} bubble={bubble} />
     </div>
   );
 };

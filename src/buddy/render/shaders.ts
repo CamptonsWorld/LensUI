@@ -689,6 +689,7 @@ export function bodyFragment(front: boolean): string {
 const ROUND_PARTS = /* glsl */ `
 uniform float uJz[16];    // how far each joint is towards the viewer
 uniform vec3 uAcross[2];  // the way across each hand to its thumb, left hand then right (render/body.ts thumbWay)
+uniform vec2 uFeet[2];    // which way each foot points: to the right, and towards the viewer
 uniform vec4 uSpin;       // the cosine and sine of the turn, the x it turns about, 1 to draw only the hands that have come in front
 uniform vec4 uDepth;      // half the depth of the chest, the waist, the hips and the slope to the shoulders
 float thinner = 0.0;      // how much of a line round it is inside its outline (0 where it has none)
@@ -768,7 +769,6 @@ vec3 roundAt(vec3 p, float lit, bool hands) {
   // The two sides in a loop, so each limb is compiled once (see uOne).
   for (int i = 0; i < 2 * uOne; i++) {
     int k = i * 3;
-    float side = i == 0 ? -1.0 : 1.0;
     // An arm that has come forward, and a hand that holds something, go over what is drawn already. What is
     // held in both hands has only the hands themselves in front of it (renderer.ts).
     bool on = !hands || (i == 0 ? uHands.x : uHands.y) > 0.004;
@@ -801,10 +801,10 @@ vec3 roundAt(vec3 p, float lit, bool hands) {
     if (!hands) {
       int m = 6 + i * 3;
       vec3 hip = jointAt(m), knee = jointAt(m + 1), ankle = jointAt(m + 2);
-      // The foot points forward and turns out (render/body.ts FOOT).
+      // The foot points forward and turns out, or in under the other leg (render/body.ts FOOT).
       float len = uEnds.y, t, s, r;
       vec2 toe = (i == 0 ? uToe.xy : uToe.zw) * len;
-      vec3 way = vec3(side * ${n(FOOT.way[0])}, 0.0, ${n(FOOT.way[1])}), out_ = way * toe.x - vec3(0.0, toe.y, 0.0), down = way * toe.y + vec3(0.0, toe.x, 0.0);
+      vec3 way = vec3(uFeet[i], 0.0).xzy, out_ = way * toe.x - vec3(0.0, toe.y, 0.0), down = way * toe.y + vec3(0.0, toe.x, 0.0);
       // The thigh, the shin with its calf and the heel, eased into each other at the knee and the ankle.
       vec3 u = off(p, hip, knee, t), v = off(p, knee, ankle, s), w = off(p, ankle, ankle + out_ * ${n(FOOT.heel[0])} + down * ${n(FOOT.heel[1])}, r);
       float thigh = length(u) - taper(uLeg.x, uLeg.y, t), shin = length(v) - shinWide(s), heel = length(w) - taper(uLeg.w, ${n(FOOT.heel[2])} * len, r);

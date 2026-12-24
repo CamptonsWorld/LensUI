@@ -2,7 +2,7 @@
 // (looking at you, idling, following the look pad), written as a pure function of time so it can be
 // tested without a canvas. Moods are the held poses that show what Lens is doing.
 import { BIG_MOVES, DISCO_S, foot, FLOSS_S, JACK_S, SQUAT_S, STRIDE_S, TWIST_S, type BigMoveId } from "./bigMoves";
-import { APART, BROW, CHIN, EAR, HANGING, HEART, KEYS, MIDDLE, MOUTH, TOGETHER, TURN, WHO_KNOWS, arm, armRound, between, handAt, through, tilt, withHand } from "./arms";
+import { APART, BROW, CHIN, EAR, HANGING, HEART, KEYS, MIDDLE, MOUTH, OVER, TOGETHER, TURN, WHO_KNOWS, arm, armRound, between, handAt, through, tilt, withHand } from "./arms";
 import { HOP_HIGH } from "./render/body";
 import { DEG, lid, mix, smooth, swell } from "./spring";
 import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./types";
@@ -83,6 +83,7 @@ export const MOVES: readonly Move[] = [
   { id: "jacks", label: "Jumping jacks", group: "body", seconds: 3.4, best: 0.45, each: JACK_S },
   { id: "squats", label: "Squats", group: "body", seconds: 3.4, best: 0.8, each: SQUAT_S },
   { id: "balance", label: "Balance", group: "body", seconds: 3.8, best: 1.9, holds: true },
+  { id: "float", label: "Float", group: "body", seconds: 5, best: 2.5, holds: true },
   { id: "run", label: "Run", group: "body", seconds: 3.2, best: 0.9, each: STRIDE_S },
   { id: "superhero", label: "Superhero", group: "body", seconds: 3.0, best: 1.2, holds: true },
   { id: "dance", label: "Dance", group: "dances", key: "D", seconds: 4.4, best: 1.5, each: 1 / 1.05 },
@@ -137,8 +138,8 @@ export function shorter({ move, seconds }: LongMove, most: number): LongMove {
 const REACHED = withHand({ arm: 2.78, fore: 0.12 }, [0.5, -0.85, 0], [-0.2, -0.35, 0.9]);
 /** A flat hand on the side of its thigh, and off it. */
 const ON_THIGH = handAt(0.25, 0.93, 0.1, "out", [-0.1, 1, 0.15], [-0.9, 0, -0.4]), OFF_THIGH = handAt(0.4, 0.82, 0.2, "out", [0.1, 1, 0.3], [-0.9, 0, -0.4]);
-/** The same arm going over the head, for a bend to the other side, and how long a bend to each side takes. */
-const BEND_S = 2.4, OVER = withHand({ arm: 3.05, fore: 0.8 }, [-0.6, -0.8, 0], [-0.2, -0.35, 0.9]);
+/** How long a bend to each side takes. */
+const BEND_S = 2.4;
 
 /**
  * What `id` adds to the pose `t` seconds after it began, in a clip `len` long. Nothing before it starts or
@@ -403,7 +404,7 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds, ha
       arm(d, "L", between(REACHED, OVER, Math.max(0, bend)), e);
       arm(d, "R", between(REACHED, OVER, Math.max(0, -bend)), e);
       d.pitch = 9 * DEG * e;
-      d.roll = 12 * DEG * bend;
+      d.roll = -12 * DEG * bend;
       d.hop = 0.025 * e;
       d.sway = 0.085 * bend;
       d.hips = -0.07 * bend;

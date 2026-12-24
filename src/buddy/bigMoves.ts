@@ -1,15 +1,15 @@
 // Lens Buddy: the moves with the whole body in them. Fists, a finger and thumbs, legs that step and
 // kick, a turn, a flip and the dances. Each is a pure function of time like the smaller ones in
 // moves.ts, which plays them: what it adds to the pose, `t` seconds into a clip `len` long.
-import { APART, HANGING, HEART, TOGETHER, TURN, arm, armRound, between, handAt, reach, through, tilt, withHand, type ArmTo } from "./arms";
-import { AHEAD, HOP_HIGH } from "./render/body";
+import { APART, HANGING, HEART, HIP, TOGETHER, TURN, arm, armRound, between, handAt, reach, through, tilt, withHand, type ArmTo } from "./arms";
+import { AHEAD, BUILDS, HOP_HIGH, restAnkleY } from "./render/body";
 import { DEG, mix, smooth, swell } from "./spring";
 import type { PoseDelta } from "./types";
 
 export type BigMoveId =
   | "sulk"
   | "thumbsUp" | "shush" | "facepalm" | "heart" | "kiss" | "flex" | "hug"
-  | "backflip" | "twirl" | "kick" | "jacks" | "squats" | "balance" | "run" | "superhero"
+  | "backflip" | "twirl" | "kick" | "jacks" | "squats" | "balance" | "float" | "run" | "superhero"
   | "moonwalk" | "robot" | "floss" | "dab" | "airGuitar" | "disco" | "chicken" | "twist";
 
 type Side = "L" | "R";
@@ -76,7 +76,7 @@ const WIDE = withHand({ arm: 1.24, armOn: 0.32, fore: 0.2, foreOn: 0.3 }, [1, -0
 /** Over the head like a roof: the fingertips meet above the crown, the elbows a little out. */
 const OVERHEAD = handAt(0.1, -0.42, 0, "out", [-0.87, 0.45, 0], [0.45, 0.87, 0.2]);
 /** A fist on the hip, elbow out, and one on a hip that has gone out to its side by this much, or in under it. */
-const HIP = reach(0.27, 0.74, 0, "in"), HIP_FAR = 0.08;
+const HIP_FAR = 0.08;
 const HIP_OUT = reach(0.27 + HIP_FAR, 0.74, 0, "in"), HIP_IN = reach(0.27 - HIP_FAR, 0.74, 0, "in");
 const onHip = (out: number): ArmTo => between(HIP, out > 0 ? HIP_OUT : HIP_IN, Math.min(1, Math.abs(out) / HIP_FAR));
 /** Guard: fists up in front of the chin, elbows down. */
@@ -100,6 +100,48 @@ const BEAK = withHand({ arm: 0.72, fore: 1.75 }, [0.95, 0.1, 0.2], [0, 0.35, -0.
 const RUNS: readonly (readonly [number, number, number])[] = [
   [0.16, 0, 0], [-0.02, 0, 0], [-0.2, 0.02, -0.6], [-0.36, 0.17, -0.9], [-0.31, 0.38, -0.8], [-0.04, 0.42, -0.5], [0.18, 0.33, -0.1], [0.27, 0.12, 0.25],
 ];
+
+// ── Floating with its legs crossed ───────────────────────────────────────────────────────────────
+
+/** How far its hips come down for that, and how much further out of breath than full of it. */
+const FLOAT = { sink: 0.36, rise: 0.24 } as const;
+/** One breath in and out, when nobody breathes along. */
+const FLOAT_S = 4;
+/**
+ * One leg over the other: how far each ankle is under its hip, how far in front of it, and how far its
+ * toes are up. The one on the left of the screen is in front, its foot on the other thigh.
+ */
+const CROSSED = { L: { down: 0.06, on: 0.26, toe: 1.1 }, R: { down: 0.02, on: 0.12, toe: 1.4 } } as const, PAST = 0.02;
+/** Its hands on its knees, and as far as they float up from there. */
+const ON_KNEE = handAt(0.41, 0.88, 0.2, [0.8, 0.4, -0.3], [0.5, 0.8, 0.4], [-0.4, 0.6, -0.7]);
+const OPENED = handAt(0.62, 0.52, 0.12, [0.25, 1, -0.25], [0.92, -0.05, 0.35], [0.1, -0.8, 0.6]);
+
+/**
+ * Floating with its legs crossed, `e` (0…1) of the way there from standing, with this much air in it
+ * (0 breathed out … 1 full). Full of air it is higher up, wider in the chest and brighter.
+ */
+export function floating(d: PoseDelta, e: number, air: number): void {
+  if (e <= 0) return;
+  const sink = mix(FLOAT.sink + FLOAT.rise / 2, FLOAT.sink - FLOAT.rise / 2, air) * e, b = BUILDS.ray;
+  d.sink += sink;
+  d.knees = Math.max(d.knees, smooth(0, 0.5, e));
+  for (const side of BOTH) {
+    const leg = CROSSED[side];
+    foot(d, side, -(b.stance + PAST) * e, (restAnkleY(b) - b.hip[1] - leg.down) * e - sink, leg.on * e, leg.toe * e);
+    arm(d, side, between(ON_KNEE, OPENED, air), e);
+  }
+  d.air = air * e;
+  d.paced = e;
+  d.shrugL += 0.022 * air * e;
+  d.shrugR += 0.022 * air * e;
+  d.lift += 0.016 * air * e;
+  d.pitch += mix(-3, 4, air) * DEG * e;
+  d.glow += mix(-0.1, 0.35, air) * e;
+  d.energy += mix(-0.35, 0.1, air) * e;
+  d.blinkL = Math.max(d.blinkL, smooth(0.55, 0.9, e));
+  d.blinkR = Math.max(d.blinkR, smooth(0.55, 0.9, e));
+  d.smile = Math.max(d.smile, 0.3 * e);
+}
 
 export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number, handFull: boolean) => void> = {
   sulk(d, t, len) {
@@ -357,6 +399,11 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number,
     d.smile = 0.4 * e;
     d.glow = 0.15 * e;
     d.energy = -0.3 * e;
+  },
+
+  float(d, t, len) {
+    // Up in the air with its legs crossed and its eyes shut, a little higher with each breath in.
+    floating(d, swell(t, len, 1.3, 1.1), 0.5 - 0.5 * Math.cos((TURN * (t - 0.5)) / FLOAT_S));
   },
 
   run(d, t, len) {

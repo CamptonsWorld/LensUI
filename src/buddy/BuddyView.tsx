@@ -347,12 +347,12 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     }
     const p = at(e);
     if (!p) return;
-    if (onHead(p.l, p.x, p.y, size())) engine.perform(HEAD_TAPS[taps.current++ % HEAD_TAPS.length]);
-    else engine.perform("blink");
+    if (onHead(p.l, p.x, p.y, size())) engine.react(HEAD_TAPS[taps.current++ % HEAD_TAPS.length]);
+    else engine.react("blink");
   };
   const onDouble = (e: React.MouseEvent) => {
     const p = at(e);
-    if (p && onHead(p.l, p.x, p.y, size())) engine.perform(p.x < p.l.headX ? "winkLeft" : "winkRight");
+    if (p && onHead(p.l, p.x, p.y, size())) engine.react(p.x < p.l.headX ? "winkLeft" : "winkRight");
     // Twice anywhere else puts a turned figure back to face you.
     else if (turnable) engine.turn = { x: 0, y: 0 };
   };

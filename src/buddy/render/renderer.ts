@@ -32,7 +32,7 @@ const FIGURE_UNIFORMS = [
 /** Every value each shader is handed. A test keeps these equal to what the shaders declare. */
 export const BODY_UNIFORMS = [...FIGURE_UNIFORMS, "uPalm", "uWay"] as const;
 /** The round body's (shaders.ts roundFragment): the figure's, how far it is towards the viewer, and how it is turned. */
-export const ROUND_UNIFORMS = [...FIGURE_UNIFORMS, "uJz", "uAcross", "uSpin", "uDepth"] as const;
+export const ROUND_UNIFORMS = [...FIGURE_UNIFORMS, "uJz", "uAcross", "uSpin", "uDepth", "uFeet"] as const;
 /**
  * One body at every angle. A view that can be turned by hand draws the round body facing you too, once
  * it has compiled; until then (and where it never compiles) the flat figure stands in, turned as well.
@@ -584,6 +584,7 @@ export class BuddyRenderer implements Drawer {
       const b = p.at;
       gl.uniform1fv(b.uJz, at.depths);
       gl.uniform3fv(b.uAcross, at.palms);
+      gl.uniform2fv(b.uFeet, at.feet);
       gl.uniform4f(b.uSpin, facing, aside, at.shoulderX, handsOnly ? 1 : 0);
       gl.uniform4f(b.uDepth, build.chest[1] * DEPTH.chest, build.waist[1] * DEPTH.waist, build.hips[1] * DEPTH.hips, build.chest[1] * DEPTH.chest * DEPTH.slope);
     };

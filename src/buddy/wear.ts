@@ -276,6 +276,8 @@ export interface Doing {
   readonly around: Around;
   /** What it holds up for a moment (`PROPS`), over whatever else its hand has in it. "" for nothing. */
   readonly prop?: string;
+  /** It is doing something together with the person, with empty hands. */
+  readonly joined?: boolean;
 }
 
 /** What each place that follows Lens has on now. The first that fits wins; nothing does, most of the time. */
@@ -315,7 +317,8 @@ export function wearNow<S extends Pick<BuddyStyle, "wear" | "wearColour" | "sign
   const on = style.wear.hand === SIGN && style.sign.shows === "timer" && !now.around.timer ? putOn(style, "hand", style.sign.was) : style;
   const wear = { ...on.wear };
   for (const slot of FOLLOW_SLOTS) if (wear[slot] === AUTO_WEAR) wear[slot] = FOLLOWS[slot](now);
-  const up = now.prop ? propById(now.prop) : null;
+  if (now.joined) wear.hand = NO_WEAR;
+  const up = now.prop && !now.joined ? propById(now.prop) : null;
   if (!up) return { ...on, wear };
   // It has a colour of its own. The one picked for the hand is for what is worn there.
   return { ...on, wear: { ...wear, hand: up.id }, wearColour: { ...on.wearColour, hand: up.own ?? "look" } };

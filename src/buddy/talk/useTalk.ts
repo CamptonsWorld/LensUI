@@ -3,10 +3,11 @@
 // screen, hands it the newest ports and choices, and tells React when the talk changes.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { BuddyEngine } from "../engine";
-import type { TalkState } from "./machine";
+import type { Offer, TalkState } from "./machine";
 import type { BuddySound } from "../sounds";
 import type { Called, TalkPorts } from "./ports";
 import { TalkRunner, type TalkOptions } from "./runner";
+import type { Where } from "./session";
 
 export type { TalkOptions } from "./runner";
 
@@ -26,8 +27,12 @@ export interface Talk {
   again: () => void;
   /** Says a line in a voice of its own, to hear how that sounds. It is no part of the talk. */
   sample: (line: string, sound: BuddySound) => void;
-  /** Stops whatever it is doing: listening, thinking or speaking. */
+  /** Stops whatever it is doing: listening, thinking or speaking. With none of those, what they do together. */
   stop: () => void;
+  /** Ends what they do together, without a word: nobody can see it any more. */
+  over: () => void;
+  /** How far they are with that this moment, or null. */
+  where: () => Where | null;
   /** Puts back what the last answer did. */
   undo: () => void;
   /** Opens the place the last answer is about, and marks it. */
@@ -38,8 +43,8 @@ export interface Talk {
   clear: () => void;
   /** Shows a line of its own, without a sound. */
   greet: (text: string) => void;
-  /** Says a line by itself, aloud. False: not now, so it has to be shown another way. */
-  announce: (text: string) => boolean;
+  /** Says a line by itself, aloud, with what it can do about that. False: not now, so it has to be shown another way. */
+  announce: (text: string, offer?: Offer | null) => boolean;
   /** This place has a microphone the Buddy can use. */
   canListen: boolean;
   /** This place has a voice the Buddy can use. */
@@ -65,6 +70,8 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
     again: runner.again,
     sample: runner.sample,
     stop: runner.stop,
+    over: runner.over,
+    where: runner.where,
     undo: runner.undo,
     show: runner.show,
     doIt: runner.doIt,

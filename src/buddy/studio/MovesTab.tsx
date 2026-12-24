@@ -2,18 +2,21 @@
 // (CopyMe.tsx). Then its personality (temper.ts): the manner all of its moves are made in, and its
 // answers given in. Then everything it can do, one part of it at a time, as the Outfit panel shows one
 // place at a time: each move a small picture of this Buddy in the middle of it, with the keyboard key
-// that plays it from anywhere in the window. What it shows while Lens works is the last part.
+// that plays it from anywhere in the window. What it shows while Lens works is the last part. What it
+// does together with the person (talk/together.ts) has three pictures of its own.
 import React, { useId, useState } from "react";
 import { ArrowLeftRight, ArrowUpDown, Hand, Music2, PersonStanding, Smile, Sparkles, UserRound } from "lucide-react";
 import type { Playable } from "../engine";
 import { MOVES } from "../moves";
 import type { TaughtMove } from "../taught";
+import { TOGETHER_OFFERS } from "../talk/together";
+import type { TogetherKind } from "../together";
 import { BUDDY_TEMPERS, type BuddyStyle, type BuddyTemper, type MagicState } from "../types";
 import { useLensLook } from "../useLensLook";
 import { Choices, tabWord } from "./Choices";
 import { CopyMe } from "./CopyMe";
 import { KeyPad, type PadKey } from "./KeyPad";
-import { LENS_STATES, MOVE_PARTS, MOVES_COPY, TEMPER_COPY, TRY_MOVING, type MovePart } from "./model";
+import { LENS_STATES, MOVE_PARTS, MOVES_COPY, TEMPER_COPY, TOGETHER_COPY, TRY_MOVING, type MovePart } from "./model";
 import { Sayings } from "./Sayings";
 import { useThumbs } from "./thumbs";
 import type { Sight } from "./useSight";
@@ -52,6 +55,26 @@ const Personality: React.FC<{ style: BuddyStyle; temper: BuddyTemper; onTemper: 
         )}
       />
       <p className="bst-line">{TEMPER_COPY[temper].line}</p>
+    </section>
+  );
+};
+
+const KINDS = Object.keys(TOGETHER_OFFERS) as TogetherKind[];
+
+/** Breathing, stretching and a rest for the eyes, together with the person. A press says so to it. */
+const Together: React.FC<{ style: BuddyStyle; onSay: (say: string) => void }> = ({ style, onSay }) => {
+  const id = useId();
+  const theme = useLensLook();
+  const pictures = useThumbs(KINDS.map((kind) => ({ id: kind, style, act: kind })), theme.light, theme.accent);
+  return (
+    <section className="bst-sec" aria-labelledby={id}>
+      <h2 id={id}>{TOGETHER_COPY.title}</h2>
+      <p className="bst-line is-lead">{TOGETHER_COPY.line}</p>
+      <KeyPad
+        labelledBy={id}
+        pictures={3}
+        keys={KINDS.map((kind) => ({ id: kind, label: TOGETHER_OFFERS[kind].label!, picture: pictures[kind], onPress: () => onSay(TOGETHER_OFFERS[kind].say) }))}
+      />
     </section>
   );
 };
@@ -100,10 +123,12 @@ export const MovesTab: React.FC<
     onTaught: (moves: readonly TaughtMove[]) => void;
     /** Puts something to say in the talk box. */
     onTry?: (say: string) => void;
+    /** Says to it what to do together. */
+    onTogether?: (say: string) => void;
     /** The part to open on. Left out, it is the one that was open last. */
     at?: MovePart;
   }
-> = ({ temper, onTemper, reel, sight, taught, onTaught, onTry, at, ...doing }) => {
+> = ({ temper, onTemper, reel, sight, taught, onTaught, onTry, onTogether, at, ...doing }) => {
   const panel = useId();
   const [part, setPart] = useState<MovePart>(at ?? lastPart);
   const go = (next: MovePart) => {
@@ -113,6 +138,7 @@ export const MovesTab: React.FC<
   return (
     <div className="bst-tab">
       <CopyMe sight={sight} taught={taught} onTaught={onTaught} onMove={doing.onMove} />
+      {onTogether ? <Together style={doing.style} onSay={onTogether} /> : null}
       <Personality style={doing.style} temper={temper} onTemper={onTemper} />
       <section className="bst-sec" aria-labelledby={`${panel}-all`}>
         <div className="bst-sec-top is-keyed">

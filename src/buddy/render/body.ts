@@ -136,6 +136,8 @@ export const FOOT = {
   sole: 1.01,
   /** A foot turns out: this much of it goes to the side, and this much forwards. */
   way: [0.78, 0.63],
+  /** Legs that are crossed have it under the other knee: it points that way, on from its shin. */
+  crossed: [-0.94, 0.34],
 } as const;
 
 /** How far the hips come down when the knees are fully bent. */
@@ -187,12 +189,14 @@ export interface BodyRig {
   ground: [number, number, number, number];
   /** How far the toes of each foot are up, left then right, in radians. */
   toes: [number, number];
+  /** Which way each foot points, left then right: to the right, and towards the viewer (one long). */
+  feet: Float32Array;
 }
 
 export function newBodyRig(): BodyRig {
   return {
     joints: new Float32Array(JOINTS * 2), depths: new Float32Array(JOINTS), torso: new Float32Array(12), shoulderX: 0, drop: 0, headX: 0, headY: 0,
-    raised: [0, 0], front: [0, 0], palms: new Float32Array(6), ground: [0, 0, 0, 0], toes: [0, 0],
+    raised: [0, 0], front: [0, 0], palms: new Float32Array(6), ground: [0, 0, 0, 0], toes: [0, 0], feet: new Float32Array(4),
   };
 }
 
@@ -479,7 +483,7 @@ export function seenFrom(b: Build, rig: BodyRig, turn: number, out: Seen): Seen 
   const slopes = slopeOf(b, rig);
   for (const i of [0, 1]) {
     out.slope[i] = ovalWide(slopes[c < 0 ? 1 - i : i], b.chest[1] * DEPTH.chest * DEPTH.slope, c, s);
-    out.ways[i] = (i ? 1 : -1) * FOOT.way[0] * c + FOOT.way[1] * s;
+    out.ways[i] = rig.feet[i * 2] * c + rig.feet[i * 2 + 1] * s;
   }
   return out;
 }
@@ -497,6 +501,14 @@ export type BodyPose = Pick<
 
 /** A foot this far off the floor carries no weight. */
 const LIFTED = 0.05;
+/** With both feet pulled up this far it floats, from the first of these on, and well off the floor at the second. */
+const FLOATS = [0.15, 0.5] as const;
+/** An ankle this near the middle and this far in front of it, on a leg with its knee turned out, is over it and under the other leg. */
+const CROSSED = { aside: [0.08, 0.02], on: [0.07, 0.11] } as const;
+/** The two ways a foot points, as angles from its own side round to the front, and how long the first of them is written. */
+const FOOT_WAY = [Math.atan2(FOOT.way[1], FOOT.way[0]), Math.atan2(FOOT.crossed[1], FOOT.crossed[0])] as const, FOOT_LONG = Math.hypot(...FOOT.way);
+/** How long the legs are that every move was written for. */
+const LEGS = BUILDS.ray.thigh + BUILDS.ray.shin;
 /** How far to its own side a knee bends, against forwards: on a leg that carries weight, and on one that is lifted. */
 const KNEE_OUT = [0.42, 0.22] as const;
 
@@ -508,7 +520,7 @@ const KNEE_OUT = [0.42, 0.22] as const;
 function kneeOf(dx: number, dy: number, dz: number, thigh: number, shin: number, side: number, open: number): [number, number, number] {
   const far = Math.hypot(dx, dy, dz) || 1e-6;
   const ux = dx / far, uy = dy / far, uz = dz / far, aside = Math.abs(ux);
-  let px = mix(side, Math.sign(side) * 1.6, open), py = -uz - 0.35 * aside, pz = uy * (1 - 0.6 * open) + 0.45 * aside;
+  let px = mix(side, Math.sign(side) * 1.6, open), py = mix(-uz - 0.35 * aside, 0.35, open), pz = uy * (1 - 0.6 * open) + 0.45 * aside;
   // Square to the leg.
   const along = px * ux + py * uy + pz * uz;
   px -= along * ux;
@@ -532,7 +544,8 @@ const ways = new Float64Array(6), across = new Float64Array(3), hand = new Float
  */
 export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): BodyRig {
   const sway = pose.sway, shift = pose.bodyShift, breath = pose.breath;
-  const sink = pose.sink ?? 0, open = clamp(pose.knees ?? 0, 0, 1), hipsOut = pose.hips ?? 0;
+  // A foot goes up, and the hips go down, by as much of a leg as they do on the body the moves were written for.
+  const legs = (b.thigh + b.shin) / LEGS, sink = (pose.sink ?? 0) * legs, open = clamp(pose.knees ?? 0, 0, 1), hipsOut = pose.hips ?? 0;
   const hipsX = sway * 0.6 + shift * 0.3 + hipsOut, reach = (b.thigh + b.shin) * STAND;
   // How much lower the hips have to be for both feet to stay on the floor: for a wide step, or a sway.
   let low = 0;
@@ -589,7 +602,7 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
     out.palms[i * 3 + 2] = hand[5];
 
     // A leg, from the foot up.
-    const hx = hipsX + side * b.hip[0], hy = b.hip[1] + drop, high = left ? pose.stepUpL ?? 0 : pose.stepUpR ?? 0;
+    const hx = hipsX + side * b.hip[0], hy = b.hip[1] + drop, high = (left ? pose.stepUpL ?? 0 : pose.stepUpR ?? 0) * legs;
     let dx = side * (b.stance + (left ? pose.stepOutL ?? 0 : pose.stepOutR ?? 0)) - hx, dy = restAnkleY(b) - pose.hop - high - hy, dz = left ? pose.stepOnL ?? 0 : pose.stepOnR ?? 0;
     // A foot goes no further than the leg is long.
     const k = Math.min(1, reach / Math.hypot(dx, dy, dz));
@@ -599,16 +612,22 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
     const [kx, ky, kz] = kneeOf(dx, dy, dz, b.thigh, b.shin, side * mix(KNEE_OUT[0], KNEE_OUT[1], smooth(0, 2 * LIFTED, high)), open);
     const toe = left ? pose.toeL ?? 0 : pose.toeR ?? 0, toes = FOOT.toes[0] * b.foot, under = (FOOT.sole - FOOT.toes[1]) * b.foot;
     out.toes[i] = toe;
+    // It goes round by the front as the leg crosses the other one.
+    const way = mix(FOOT_WAY[0], FOOT_WAY[1], open * smooth(...CROSSED.aside, side * (hx + dx)) * smooth(...CROSSED.on, dz));
+    const aside = side * Math.cos(way) * FOOT_LONG, on = Math.sin(way) * FOOT_LONG;
+    out.feet[i * 2] = aside;
+    out.feet[i * 2 + 1] = on;
     put(left ? J.hipL : J.hipR, hx, hy, 0);
     put(left ? J.kneeL : J.kneeR, hx + kx, hy + ky, kz);
     put(left ? J.ankleL : J.ankleR, hx + dx, hy + dy, dz);
     const ahead = toes * Math.cos(toe) + under * Math.sin(toe);
-    put(left ? J.footL : J.footR, hx + dx + side * FOOT.way[0] * ahead, hy + dy + under * Math.cos(toe) - toes * Math.sin(toe), dz + FOOT.way[1] * ahead);
+    put(left ? J.footL : J.footR, hx + dx + aside * ahead, hy + dy + under * Math.cos(toe) - toes * Math.sin(toe), dz + on * ahead);
   }
 
   out.ground[0] = 0;
   out.ground[1] = soleY(b);
   out.ground[2] = b.stance + (FOOT.toes[0] + FOOT.toes[1]) * b.foot + 0.14;
-  out.ground[3] = clamp(pose.hop / HOP_HIGH, 0, 1);
+  // Off the floor in a jump, or with both feet pulled up under it.
+  out.ground[3] = clamp(Math.max(pose.hop / HOP_HIGH, smooth(FLOATS[0], FLOATS[1], Math.min(pose.stepUpL ?? 0, pose.stepUpR ?? 0))), 0, 1);
   return out;
 }

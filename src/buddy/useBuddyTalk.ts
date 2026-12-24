@@ -35,8 +35,8 @@ export function useBuddyTalk(
     if (to.style) onDress?.();
     patch({ ...to, ...(name ? { name: tidyName(name) } : {}) });
     // Another Buddy says hello, a new manner shows itself, an outfit makes an entrance, and a new look gets a smile.
-    if (to.style) engine.perform(name ? "hello" : entrance(styleNow(settings), to.style));
-    else if (to.temper) engine.perform(TEMPER_HELLO[to.temper]);
+    if (to.style) engine.react(name ? "hello" : entrance(styleNow(settings), to.style));
+    else if (to.temper) engine.react(TEMPER_HELLO[to.temper]);
   };
   return useTalk(engine, ports, {
     name: nameNow(settings), brain, claude, speak, voice, speed, pitch, acts, followUp, temper, onKept, desk, clip, copying,

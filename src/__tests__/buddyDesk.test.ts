@@ -82,7 +82,7 @@ describe("its life on the desktop", () => {
     let asked: ReturnType<typeof grooving> | null = null;
     const body = {
       level, calm, asleep: false,
-      perform: (id: string) => void did.push(id),
+      react: (id: string) => void did.push(id),
       nap: (on: boolean) => {
         if (body.asleep !== on) did.push(on ? "asleep" : "awake");
         body.asleep = on;

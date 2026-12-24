@@ -19,7 +19,7 @@ export interface DeskBody {
   readonly level: BuddyLevel;
   readonly calm: boolean;
   readonly asleep: boolean;
-  perform(id: MoveId): void;
+  react(id: MoveId): void;
   nap(on: boolean): void;
   desk(delta: PoseDelta | null): void;
 }
@@ -231,7 +231,7 @@ export class DeskLife {
     this.missedLine = null;
     this.missedTold = [];
     const missed = this.time - this.awayAt >= MISSED_S;
-    if (missed && !next.quiet && this.body.level !== "resting") this.body.perform("hello");
+    if (missed && !next.quiet && this.body.level !== "resting") this.body.react("hello");
     return line;
   }
 
@@ -275,7 +275,7 @@ export class DeskLife {
 
   /** Look here: a jump, or two blinks when it is to keep still. */
   private up(move: MoveId = "jump"): void {
-    this.body.perform(this.body.level === "resting" || this.now.quiet ? "blinkTwice" : move);
+    this.body.react(this.body.level === "resting" || this.now.quiet ? "blinkTwice" : move);
   }
 
   /** The notifications as they are now, by id. A new one gets a glance towards where they show. */

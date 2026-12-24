@@ -361,6 +361,9 @@ export interface PoseDelta {
   brisk: number;
   /** How stiff its wrists are: 0 is a hand that swings after its arm, 1 one that is part of it. */
   stiff: number;
+  /** 0…1: how full of air it is, and how much of its own breathing makes way for that. */
+  air: number;
+  paced: number;
   /** 0…1: the mouth open. */
   mouth: number;
   /** How fast it is carried through the air, −1…1 across and up: what hangs loose on it streams the other way. */
@@ -379,7 +382,7 @@ export function noDelta(): PoseDelta {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
     energy: 0, iris: 0, armL: 0, armOnL: 0, foreL: 0, foreOnL: 0, armR: 0, armOnR: 0, foreR: 0, foreOnR: 0, wristL: 0, wristOnL: 0, twistL: 0, wristR: 0, wristOnR: 0, twistR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
     hop: 0, sway: 0, hips: 0, shrugL: 0, shrugR: 0, crouch: 0, stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0,
-    turn: 0, flip: 0, glide: 0, brisk: 0, stiff: 0, mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
+    turn: 0, flip: 0, glide: 0, brisk: 0, stiff: 0, air: 0, paced: 0, mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
   };
 }
 
@@ -438,6 +441,8 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.flip += b.flip;
   a.glide += b.glide;
   a.brisk = Math.max(a.brisk, b.brisk);
+  a.air = Math.max(a.air, b.air);
+  a.paced = Math.max(a.paced, b.paced);
   a.stiff = Math.max(a.stiff, b.stiff);
   a.mouth = Math.max(a.mouth, b.mouth);
   a.gustX += b.gustX;

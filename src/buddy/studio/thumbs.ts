@@ -18,6 +18,7 @@ import { riseOver } from "../render/wearMeshes";
 import type { ClipAct } from "../clip";
 import { moveById, type MoveGroup, type MoveId } from "../moves";
 import { holdsSign, signNow } from "../sign";
+import { STRETCHES, togetherPose, type Step, type TogetherKind } from "../together";
 import { type Around, type BuddyPose, type BuddyRig, type BuddyShot, type BuddyStyle, type BuddyTemper, type MagicState, type WearSlot } from "../types";
 import { inHand, wearNow, type Hold, type WearItem } from "../wear";
 
@@ -45,13 +46,16 @@ export function thumbKey(style: BuddyStyle, light: boolean, accent: RGB): string
 }
 
 /** What it does in a picture of a move: one of its own, what it shows for Lens, or standing there to be looked at from every side. */
-export type ThumbAct = ClipAct | MoveId | Exclude<MagicState, "idle">;
+export type ThumbAct = ClipAct | MoveId | Exclude<MagicState, "idle"> | TogetherKind;
 
 /** What shows a temper best in a still picture: a move, and how far into it. */
 const TEMPER_POSE: Record<BuddyTemper, [MoveId, number]> = { calm: ["blink", 1], curious: ["peek", 1], sleepy: ["doze", 1.15], playful: ["winkRight", 0.42] };
 /** The moment that shows what it does for Lens best, in seconds. */
 const LENS_BEST: Record<Exclude<MagicState, "idle">, number> = { thinking: 1.6, acting: 1.2, waiting: 1.4, done: 0.45, error: 0.4 };
 const forLens = (act: ThumbAct): act is Exclude<MagicState, "idle"> => act in LENS_BEST;
+/** What shows best what it does together with the person: half a breath in, one of the stretches, and a look out of the window. */
+const TOGETHER_BEST: Record<TogetherKind, Pick<Step, "pose" | "best" | "air">> = { breathe: { air: 0.5 }, stretch: STRETCHES.leanL, eyes: STRETCHES.away };
+const withYou = (act: ThumbAct): act is TogetherKind => act in TOGETHER_BEST;
 
 /** How the Buddy stands for a picture: at rest, with its arm holding something, in the manner of a temper, or in the middle of a move. */
 function poseFor(hold: Hold | null, temper?: BuddyTemper, act?: ThumbAct): { pose: BuddyPose; rig: BuddyRig } {
@@ -68,7 +72,11 @@ function poseFor(hold: Hold | null, temper?: BuddyTemper, act?: ThumbAct): { pos
     engine.perform(TEMPER_POSE[temper][0]);
     run(TEMPER_POSE[temper][1]);
   }
-  if (act && act !== "round") {
+  if (act && withYou(act)) {
+    const step: Step = { say: "", how: "", aloud: "", seconds: 5, ...TOGETHER_BEST[act] };
+    engine.join(() => togetherPose(act, [step], { step: 0, t: step.seconds, since: step.seconds, waits: null, over: null, from: null }, true));
+    run(1.5);
+  } else if (act && act !== "round") {
     if (forLens(act)) engine.setMagic(act);
     else engine.perform(act);
     run(forLens(act) ? LENS_BEST[act] : moveById(act).best);
@@ -117,7 +125,7 @@ const LEAST: Record<MoveGroup, number> = { eyes: 0.5, face: 0.7, head: 0.8, rest
 const RAISED = 0.72;
 /** What each is looked at as. A sulk is mostly its folded arms, and with a sign in its hands what is on that is to be read. */
 const groupOf = (act: ThumbAct, sign: boolean): MoveGroup => {
-  const group = act === "round" ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group;
+  const group = act === "round" || withYou(act) ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group;
   return sign && LEAST[group] < LEAST.hands ? "hands" : group;
 };
 

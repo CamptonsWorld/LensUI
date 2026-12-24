@@ -506,29 +506,45 @@ try {
     await until("it lets clicks through again", () => d(`style ${PAGE}`), (x) => x.transparent, 3000);
   });
 
-  await part("desk-talk", "a click opens its talk box, real keys go in, and the app gets the keyboard back", async () => {
-    const w = await d(`win ${PAGE}`);
-    const front = await fg();
-    const at = `${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * BODY)}`;
-    // A person's pointer gets there before they press. Its window takes the pointer within a sixth of a second.
+  /** Clicks a spot in Buddy's window. A person's pointer gets there before they press, and its window takes the pointer within a sixth of a second. */
+  const clickDesk = async (x, y) => {
+    const w = await d(`win ${PAGE}`), at = `${w.x + Math.round(x)} ${w.y + Math.round(y)}`;
     await d(`move ${at}`);
-    await until("the figure takes the pointer", () => d(`style ${PAGE}`), (x) => !x.transparent, 3000);
+    await until("it takes the pointer", () => d(`style ${PAGE}`), (s) => !s.transparent, 3000);
     await d(`click ${at}`);
+  };
+  /** A click on Buddy opens its talk box, and that has the keyboard. */
+  const openTalk = async () => {
+    const w = await d(`win ${PAGE}`);
+    await clickDesk(w.w / 2, w.h * BODY);
     await desk.locator(".bst-talk-box").waitFor({ timeout: 6000 });
     await until("it has the keyboard", fg, (t) => t === PAGE, 4000);
-    await d("type what time is it");
-    await until("the words are in its box", () => desk.locator(".bst-talk-box").inputValue(), (v) => v === "what time is it", 4000);
+  };
+  /** Says something there, with real keys. */
+  const typeDesk = async (say) => {
+    await d(`type ${say}`);
+    await until("the words are in its box", () => desk.locator(".bst-talk-box").inputValue(), (v) => v === say, 4000);
     await d("key 13");
-    const { last } = await until("its answer", () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent ?? ""), Boolean, 10000);
-    note(`it said: ${last}`);
-    await sleep(900);
-    await desktop("desk-talk");
+  };
+  /** Closes it, and gives back the title of the app that has the keyboard then. */
+  const closeTalk = async (front) => {
     await d("key 27");
     await sleep(500);
     if (await desk.locator(".bst-talk-box").count()) await d("key 27");
     await until("its box closes", () => desk.locator(".bst-talk-box").count(), (n) => n === 0, 5000);
     const after = await until("the app in front before has the keyboard again", fg, (t) => t === front, 5000).catch((e) => e);
     if (after instanceof Error) throw new Error(`${after.message}; before it was "${front}"`);
+  };
+
+  await part("desk-talk", "a click opens its talk box, real keys go in, and the app gets the keyboard back", async () => {
+    const front = await fg();
+    await openTalk();
+    await typeDesk("what time is it");
+    const { last } = await until("its answer", () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent ?? ""), Boolean, 10000);
+    note(`it said: ${last}`);
+    await sleep(900);
+    await desktop("desk-talk");
+    await closeTalk(front);
   });
 
   await part("desk-drag", "it can be dragged, and stays where it is put", async () => {
@@ -613,6 +629,90 @@ try {
       await until("its hand is as it was", hand, (h) => h.split(" ")[0] === before.split(" ")[0], 4000);
     } finally {
       for (const { id } of await mine().catch(() => [])) await invoke(dock, "coreapp_timer_action", { id, action: "remove" }).catch((e) => note(`the timer is still there: ${e?.message ?? e}`));
+    }
+  });
+
+  await part("together", "it breathes with you in time, answers in between and goes on, stretches with you when a reminder says so, and rests your eyes to the end", async () => {
+    const now = () => desk.evaluate(() => document.querySelector(".bst-now")?.textContent ?? "");
+    const line = () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent.trim() ?? "");
+    /** The real pointer on a key in its bubble. */
+    const press = async (key) => {
+      const spot = await desk.locator(`.bst-bubble [data-key="${key}"]`).evaluate((b) => ((r, px) => [(r.x + r.width / 2) * px, (r.y + r.height / 2) * px])(b.getBoundingClientRect(), devicePixelRatio));
+      await clickDesk(...spot);
+    };
+    const front = await fg();
+    const had = new Set((await invoke(dock, "coreapp_timers")).map((t) => t.id));
+    try {
+      await openTalk();
+      await typeDesk("breathe with me for a minute");
+      const { last: how } = await until("it says how", line, (t) => t.startsWith("Sit comfortably"), 4000);
+      note(how);
+      // When each next thing to do came up in its bubble, by its page's own clock.
+      const came = desk.evaluate(() => new Promise((done) => {
+        const all = [], tell = () => {
+          const say = document.querySelector(".bst-now")?.textContent;
+          if (say && say !== all.at(-1)?.say) all.push({ say, at: Math.round(performance.now()) });
+          if (all.length > 3) end();
+        };
+        const watch = new MutationObserver(tell), late = setTimeout(() => end(), 40000);
+        const end = () => (watch.disconnect(), clearTimeout(late), done(all));
+        watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+      }));
+      await until("it begins", now, (t) => t === "Breathe in", 12000);
+      const cost = d("cpu 8");
+      await sleep(4300);
+      const c = await cost;
+      note(`with someone it breathes with: Lens ${c.lens} %, its pages ${c.pages} % of one of ${c.cores} cores`);
+      const all = await came, after = all.map((s) => s.at - all[0].at);
+      note(all.map((s, i) => `${after[i]} ms ${s.say}`).join(", "));
+      if (all.map((s) => s.say).join() !== "Breathe in,Breathe out,Breathe in,Breathe out") throw new Error("that is no breathing");
+      if (after.some((ms, i) => Math.abs(ms - i * 5000) > 400)) throw new Error("it is not in time");
+      await until("the next breath in", now, (t) => t === "Breathe in", 6000);
+      await sleep(4000);
+      await desktop("together-in");
+      await until("the breath out", now, (t) => t === "Breathe out", 3000);
+      await sleep(4300);
+      await desktop("together-out");
+      await typeDesk("what time is it");
+      note(`in the middle of it: ${(await until("it answers", line, Boolean, 5000)).last}`);
+      note(`it went on by itself after ${(await until("it goes on", now, (t) => t === "Breathe in", 10000)).ms} ms`);
+      await d("key 27");
+      note(`Esc: ${(await until("it ends", line, (t) => t.startsWith("We'll leave it there"), 3000)).last}`);
+
+      await typeDesk("remind me to stretch in 3 seconds");
+      note(`the reminder: ${(await until("it takes that", line, (t) => t && !t.startsWith("We'll"), 8000)).last}`);
+      await until("the reminder comes, with a key", () => desk.locator('.bst-bubble [data-key="do"]').allInnerTexts(), (k) => k.join() === "Stretch with me", 15000);
+      await sleep(500);
+      await desktop("together-reminder");
+      await press("do");
+      await until("it says how", line, (t) => t.startsWith("Stand up, or stay in your chair"), 4000);
+      await press("pause"); // It says Start now, and Pause from then on.
+      await until("it begins", now, (t) => t === "Reach for the ceiling", 3000);
+      await sleep(2200);
+      await desktop("together-reach");
+      await press("next");
+      await until("the next one", now, (t) => t === "Lean to your left", 3000);
+      await sleep(2200);
+      await desktop("together-lean");
+      await press("out");
+      await until("it ends", line, (t) => t.startsWith("We'll leave it there"), 3000);
+
+      if (!(await desk.locator(".bst-talk-box").count())) await openTalk();
+      await typeDesk("rest my eyes with me");
+      await until("it says where to look", line, (t) => t.startsWith("Find something far away"), 4000);
+      await until("it begins", now, (t) => t === "Look far away", 12000);
+      const t0 = Date.now();
+      await sleep(3000);
+      await desktop("together-eyes");
+      const { last: over } = await until("it comes to its end", line, Boolean, 40000);
+      note(`after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${over}`);
+      if (over.split(" ")[0] !== "There." || Math.abs(Date.now() - t0 - 25000) > 1500) throw new Error("it didn't rest for as long as it said");
+      await sleep(900);
+      await desktop("together-over");
+      await closeTalk(front);
+    } finally {
+      if (await now().catch(() => "")) await d("key 27");
+      for (const t of await invoke(dock, "coreapp_timers").catch(() => [])) if (!had.has(t.id)) await invoke(dock, "coreapp_timer_action", { id: t.id, action: "remove" }).catch((e) => note(`the timer is still there: ${e?.message ?? e}`));
     }
   });
 

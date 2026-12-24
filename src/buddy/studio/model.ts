@@ -11,6 +11,7 @@ import { STICKERS, type StickerEdge, type StickerFor } from "../sticker";
 import type { StudioTab } from "../store";
 import type { Bubble, TalkState } from "../talk/machine";
 import { TAUGHT_MAX, TAUGHT_SECONDS, type TaughtMove } from "../taught";
+import type { TogetherKind } from "../together";
 import {
   DEFAULT_RIG,
   type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type SignShows, type TalkPhase, type WearColour, type WearSlot,
@@ -244,6 +245,8 @@ export function statusOf(s: {
   asleep: boolean; magic: MagicState; attention: AttentionSource; level: BuddyLevel; reel: boolean; talk: TalkPhase;
   /** It is copying the person. */
   copying?: boolean;
+  /** What it is doing together with them. */
+  together?: TogetherKind | null;
   /** The step the answer is on, if it is doing something. */
   doing?: string; waits?: boolean;
 }): string {
@@ -251,6 +254,7 @@ export function statusOf(s: {
   if (s.talk === "listening") return "Listening";
   if (s.talk === "thinking") return s.waits ? "Needs your OK" : s.doing ? "Working on it" : "Thinking of an answer";
   if (s.talk === "speaking") return "Speaking";
+  if (s.together) return TOGETHER_COPY.status[s.together];
   if (s.asleep) return "Asleep";
   switch (s.magic) {
     case "thinking": return "Thinking";
@@ -273,10 +277,10 @@ export const PROCESSOR_NOTE_MS = 14_000;
  * The one line at the foot of the stage: what the person can do with the Buddy right now. `slow` is for
  * the first moments on a PC whose graphics card can't draw it.
  */
-export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase; slow?: boolean }): string {
+export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase; slow?: boolean; together?: boolean }): string {
   if (s.reel) return `Showing what it can do. Press ${REEL_KEY} to stop.`;
   if (s.talk === "listening") return "Listening. Let go to send, or tap the microphone again.";
-  if (s.talk !== "idle") return "";
+  if (s.talk !== "idle" || s.together) return "";
   if (s.asleep) return "Asleep. Click it, or press Z, to wake it.";
   if (s.slow) return "Drawn without the graphics card, so it moves less smoothly. A driver update usually fixes that.";
   if (s.level === "resting") return "Resting. It keeps still until you call it. Click its head, or press a key.";
@@ -301,19 +305,43 @@ export const BUBBLE_WAIT: Record<"heard" | "thinking", string> = { heard: "Liste
 /** What the bubble's keys for an answer are called. */
 export const ANSWER_KEYS = { show: "Show me", offer: "Do it for me" } as const;
 
+/** What it does together with the person (TogetherNow.tsx, and the Moves panel). */
+export const TOGETHER_COPY = {
+  title: "Together",
+  line: "It goes along with you, and ends by itself.",
+  status: { breathe: "Breathing with you", stretch: "Stretching with you", eyes: "Looking away with you" } satisfies Record<TogetherKind, string>,
+  of: (at: number, of: number): string => `${at} of ${of}`,
+  left: " left",
+  aloud: "Say it aloud",
+  start: "Start",
+  stop: "Stop",
+  pause: "Pause",
+  go: "Go on",
+  next: "Next",
+} as const;
+
+/** Time left, as on a timer: "1:20". */
+export const clockLeft = (seconds: number): string => {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
 /**
  * What a screen reader is told about the talk, one whole line at a time. Nothing while the microphone is
  * open, because it would hear it. Nothing of an answer still being written. And nothing of one its own
- * voice says (`aloud`).
+ * voice says (`aloud`), or of what they do together where that is said aloud.
  */
-export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk">, aloud: boolean): string {
+export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk" | "together">, aloud: boolean): string {
   if (!bubble || bubble.kind === "heard" || (bubble.kind === "reply" && aloud)) return "";
+  const { together } = s;
+  if (bubble.kind === "together") return !together || (together.aloud && !together.paused) ? "" : together.kind === "breathe" && !together.paused ? `${together.say}.` : `${together.say}. ${together.how}`;
   if (bubble.kind === "thinking") return s.doing ? bubble.text : BUBBLE_WAIT.thinking;
   if (bubble.kind === "trouble") return bubble.text;
   const step = s.walk?.here ? s.walk : null;
   // The keys under it, which are the next thing before the talk box. In a lesson and in a game they stay
   // the same, so they are named the first time.
-  const keys = [step && step.at === 0 ? step.out : "", s.show ? ANSWER_KEYS.show : "", s.offer ? (s.offer.label ?? ANSWER_KEYS.offer) : "", ...(s.known ? [] : s.choices), step && step.at === 0 ? "Next" : ""].filter(Boolean);
+  const opens = together && together.at < 0;
+  const keys = [step && step.at === 0 ? step.out : "", opens ? TOGETHER_COPY.stop : "", opens ? TOGETHER_COPY.start : "", s.show ? ANSWER_KEYS.show : "", s.offer ? (s.offer.label ?? ANSWER_KEYS.offer) : "", ...(s.known ? [] : s.choices), step && step.at === 0 ? "Next" : ""].filter(Boolean);
   return [step ? `${step.at + 1} of ${step.of}.` : "", bubble.text, keys.length ? `Keys: ${keys.join(", ")}.` : ""].filter(Boolean).join(" ");
 }
 

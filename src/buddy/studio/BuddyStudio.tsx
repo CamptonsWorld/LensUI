@@ -103,6 +103,8 @@ const SPIN = (Math.PI * 2) / 12;
 const ZOOM_STEP = 1.25;
 /** While it copies the person they see it as they see themselves in a mirror: from the waist up. */
 const MIRROR_VIEW = { shot: "bust", zoom: 0.64 } as const;
+/** While it breathes or stretches with them they see all of it, up to its hands over its head. */
+const WHOLE_VIEW = { shot: "full", zoom: 0.8 } as const;
 
 export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, sky, micAllowed = true, sense, sight: openSight }) => {
   const own = useMemo(() => new BuddyEngine(), []);
@@ -172,13 +174,15 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const seeing = sight !== null && sight.phase !== "off";
   const sightNow = useRef(sight);
   sightNow.current = sight;
-  // The view goes to a mirror's by itself, and back when that is over. Moved by hand, it stays where it was put.
-  const [mirrored, setMirrored] = useState(false);
-  useEffect(() => setMirrored(seeing), [seeing]);
-  const view = mirrored ? MIRROR_VIEW : { shot: settings.shot, zoom };
+  // The view goes to a mirror's by itself, or back to where all of it can be seen, and home when that is
+  // over. Moved by hand, it stays where it was put.
+  const { joined } = engine;
+  const [led, setLed] = useState<{ shot: BuddyShot; zoom: number } | null>(null);
+  useEffect(() => setLed(joined ? WHOLE_VIEW : seeing ? MIRROR_VIEW : null), [joined, seeing]);
+  const view = led ?? { shot: settings.shot, zoom };
   const zoomTo = (next: number) => {
-    if (mirrored) patch({ shot: MIRROR_VIEW.shot });
-    setMirrored(false);
+    if (led) patch({ shot: led.shot });
+    setLed(null);
     setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)));
   };
 
@@ -190,7 +194,11 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   });
   const talkNow = useRef(talk);
   talkNow.current = talk;
-  const phase = talk.state.phase;
+  // It can't copy someone and breathe with them.
+  useEffect(() => {
+    if (seeing) talkNow.current.over();
+  }, [seeing]);
+  const { phase, together } = talk.state;
   // A brain that runs outside Lens has to start up first: the Buddy shows it loading until the first
   // word of the answer comes, then searching while the rest does (src/buddy/states.ts).
   const connecting = phase === "thinking" && !talk.state.reply && !talk.state.doing && settings.brain !== "lens";
@@ -199,7 +207,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   }, [engine, connecting]);
   const bubble = bubbleOf(talk.state);
   // Out on the desktop, that one says it.
-  useWish(engine, { settings, patch }, phase === "idle" && !still && !desk?.on, talk.greet);
+  useWish(engine, { settings, patch }, phase === "idle" && !together && !still && !desk?.on, talk.greet);
   const { guide } = ports;
   const weather: WeatherSwitch | undefined = sky === undefined ? undefined : {
     on: settings.weather, sky,
@@ -236,6 +244,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const onLens = useCallback(
     (id: Exclude<MagicState, "idle">) => {
       const holds = LENS_STATES.find((s) => s.id === id)?.holds;
+      // It can't show that and breathe with someone.
+      talkNow.current.over();
       engine.setMagic(holds && engine.magic === id ? "idle" : id);
     },
     [engine],
@@ -306,6 +316,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       stopReel();
       return;
     }
+    talkNow.current.over();
     // "Sleep" toggles, so this wakes a sleeping Buddy before the show.
     if (engine.asleep) engine.perform("sleep");
     reel.current = { t: -1, backTo: settingsNow.current.shot };
@@ -336,7 +347,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       if (listening) engine.hear(reactor.current.sample(listening.level(), dt));
       const next = statusOf({
         asleep: engine.asleep, magic: engine.magic, attention: glancing.current ? "idle" : engine.attention, level: engine.level, reel: reel.current !== null, talk: engine.talk,
-        copying: sightNow.current?.phase === "copying",
+        copying: sightNow.current?.phase === "copying", together: talkNow.current.state.together?.kind,
         doing: talkNow.current.state.doing, waits: talkNow.current.state.waits,
       });
       if (next !== statusNow.current) {
@@ -368,7 +379,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target instanceof HTMLElement ? e.target : null;
-      if (e.key === "Escape" && talkNow.current.state.phase !== "idle") {
+      if (e.key === "Escape" && (talkNow.current.state.phase !== "idle" || talkNow.current.state.together)) {
         talkNow.current.stop();
         return;
       }
@@ -398,7 +409,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const micOn = mic === "listening" || mic === "starting";
   const listening = phase === "listening";
   const busy = phase === "thinking" || phase === "speaking";
-  const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase, slow });
+  const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase, slow, together: together !== null });
   const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
@@ -409,7 +420,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     patch({ style: signAlong(rollStyle(), style) });
     // Once round, quickly, and back to the front: a new Buddy turns up. Still, it just says hello.
     if (stillWanted()) {
-      engine.perform("hello");
+      engine.react("hello");
       return;
     }
     engine.spin = (Math.PI * 2 * 1000) / SPIN_MS;
@@ -417,13 +428,13 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       engine.spin = 0;
       const round = Math.PI * 2;
       engine.turn = { x: Math.round(engine.turn.x / round) * round, y: 0 };
-      engine.perform("hello");
+      engine.react("hello");
     }, SPIN_MS);
   };
   const startOver = () => {
     keepForUndo();
     patch({ style: styleFor("ray"), temper: "calm" });
-    engine.perform("shake");
+    engine.react("shake");
   };
   const undoIt = () => {
     if (!undo) return;
@@ -434,12 +445,12 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const replace = (next: BuddySettings) => {
     keepForUndo();
     patch({ ...next, tab: settings.tab });
-    engine.perform("hello");
+    engine.react("hello");
   };
   // Dressing it: a new look or a new thing to wear gets a smile, and an outfit makes an entrance.
   const dress = (p: Partial<BuddyStyle>) => {
     restyle(p);
-    if (p.material || p.palette || p.wear || p.hair) engine.perform(entrance(style, { ...style, ...p }));
+    if (p.material || p.palette || p.wear || p.hair) engine.react(entrance(style, { ...style, ...p }));
   };
   // A whole outfit, or taking everything off, takes the place of all it had on, so Undo puts that
   // back. Going from one outfit to the next keeps the first Undo: what the person had chosen themselves.
@@ -453,11 +464,11 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const recolour = (own: OwnColours, whole: boolean) => {
     if (whole || style.palette !== "own") keepForUndo();
     restyle({ palette: "own", own });
-    if (whole) engine.perform("smile");
+    if (whole) engine.react("smile");
   };
   const rename = (next: string) => {
     patch({ name: next });
-    engine.perform("nod");
+    engine.react("nod");
   };
   // Choosing a panel: the Buddy glances over at it, then back.
   const glance = useRef(0);
@@ -572,7 +583,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           value={view.shot}
           options={BUDDY_SHOTS.map((s) => ({ id: s }))}
           onChange={(shot) => {
-            setMirrored(false);
+            setLed(null);
             patch({ shot });
           }}
           render={(o) => SHOT_COPY[o.id]}
@@ -681,7 +692,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 temper={settings.temper}
                 onTemper={(temper) => {
                   patch({ temper });
-                  engine.perform(TEMPER_HELLO[temper]);
+                  engine.react(TEMPER_HELLO[temper]);
                 }}
                 asleep={engine.asleep}
                 magic={engine.magic}
@@ -691,6 +702,10 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 taught={settings.taught}
                 onTaught={(taught) => patch({ taught })}
                 onTry={toSay}
+                onTogether={(say) => {
+                  showBubbleAgain();
+                  talk.send(say);
+                }}
                 reel={
                   <Button
                     className="bst-reel"

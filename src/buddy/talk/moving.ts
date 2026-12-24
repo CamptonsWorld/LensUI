@@ -63,6 +63,8 @@ const WAYS: readonly Way[] = [
   { move: "jacks", said: does("jumping ?jack|star jump"), line: "Count with me." },
   { move: "squats", said: does("(?:deep )?squat", "squat(?: down)?"), line: "Count with me." },
   { move: "balance", said: /^(?:(?:do|try) (?:a |the |your )?(?:tree pose|balance)|tree pose|(?:keep your )?balance|(?:stand|balance|hop) on (?:one|1) (?:leg|foot))$/, line: "Nobody breathe." },
+  { move: "float", said: does("float", "(?:float|hover|levitate|meditate)(?: up)?(?: in (?:the |mid ?-?)air)?|defy gravity"), line: "I feel lighter already." },
+  { move: ["float", "balance"], said: /^(?:(?:do|try|show (?:me|us)) )?(?:some |a bit of |your |a )?yoga(?: poses?)?$/, line: "I've been practising." },
   { move: "run", said: /^(?:(?:run|jog)(?: on the spot| in place)?|(?:go for|have) a (?:run|jog)|go (?:running|jogging))$/, line: "Off I go." },
   { move: "superhero", said: does("super ?hero pose|hero pose|power pose", "strike a pose|be (?:a |my )?super ?hero"), line: "To the rescue." },
   // Dances.

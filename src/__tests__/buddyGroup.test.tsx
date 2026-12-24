@@ -178,7 +178,7 @@ describe("a picture", () => {
       wink.pose();
       expect({ temper, shut: wink.cast[0].pose.blinkR > 0.9 }).toEqual({ temper, shut: true });
     }
-    expect(CLIP_ACTS.filter(shutsAnEye)).toEqual(["thumbsUp", "dab", "bow", "hug", "facepalm", "winkRight", "yawn", "sulk", "airGuitar", "balance"]);
+    expect(CLIP_ACTS.filter(shutsAnEye)).toEqual(["thumbsUp", "dab", "bow", "hug", "facepalm", "winkRight", "yawn", "sulk", "airGuitar", "balance", "float"]);
   });
 
   test("comes closer than a clip does, which has to leave room for the whole move", () => {

@@ -10,8 +10,11 @@ import { logFail } from "../../failsafe/calls";
 import type { ClipWish } from "../clip";
 import { daysAsked } from "../days";
 import { NOTHING_AROUND, type Around, type BuddyLevel, type BuddyStyle, type BuddyTemper, type TalkPhase } from "../types";
-import type { Playable } from "../engine";
+import type { Joined, Playable } from "../engine";
+import type { MoveId } from "../moves";
+import type { TogetherKind } from "../together";
 import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
+import { holdsSign } from "../sign";
 import { type DeskSwitch, peekFrom } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
 import type { Loudness } from "../../voice/loudness";
@@ -20,6 +23,7 @@ import { TAUGHT_MAX, withTaught } from "../taught";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { talkAsText } from "./asText";
 import { KEEPING_BRAINS, brainFor, type BuddyBrain, type ClaudeWhich } from "./brains";
+import { CARE, needsCare } from "./care";
 import { COPY_SAYS, copyingAsked, movesAsked, untaughtAsked, type CopyAsk, type CopyPort, type TaughtPort } from "./copying";
 import { dressAsked, plainAsk, type Dressing, type Itself } from "./dress";
 import { playAsked, type Game, type Played } from "./games";
@@ -31,9 +35,11 @@ import type { Called, SpeakOptions, TalkPorts } from "./ports";
 import { movingAsked, stillAsked } from "./moving";
 import { callsOff, clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
+import { Company, WINDOW_CLOCK, type Clock, type Where } from "./session";
 import { signAsked, type SignAnswer } from "./signs";
 import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
+import { TOGETHER_SAYS, couldHelp, togetherAsked, type CompanyWord, type TogetherAsk } from "./together";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
 
 export interface TalkOptions {
@@ -86,6 +92,8 @@ export interface TalkBody {
   still?(): void;
   /** Holds something up (wear.ts `PROPS`), or puts it away with "". Returns how long that is in the air first, in ms. */
   holdUp?(id: string): number;
+  /** Goes along with the person, breathing or stretching, until null. `left` is called when it does something else instead. Left out, it can't. */
+  join?(pose: Joined | null, left?: () => void): void;
   /** What is going on around it, as far as its sign can show that. */
   readonly around?: Pick<Around, "timer">;
 }
@@ -138,6 +146,12 @@ interface Question {
   word: ReturnType<typeof wordFor>;
   /** A word about the lesson under way. */
   step: ReturnType<typeof walkWord>;
+  /** Asked, in the middle of something they do together, to stop or how long it still takes. */
+  during: "stop" | "left" | null;
+  /** To do the last one of those again. */
+  anew: TogetherAsk | null;
+  /** The answer is said aloud. */
+  aloud: boolean;
   /** The answer before this one. */
   was: TalkState;
   before: readonly TalkTurn[];
@@ -182,6 +196,8 @@ interface Answer {
   walk?: WalkShown | null;
   /** The brain that said this remembers the talk, and knows it up to here. */
   thread?: Thread | null;
+  /** Up until the person puts it away. */
+  stays?: boolean;
 }
 
 /** What of a change is heard in the answer that makes it. */
@@ -189,6 +205,9 @@ const soundIn = ({ speak, voice, speed, pitch }: Dressing): Pick<Answer, "sound"
   sound: { ...(voice === undefined ? {} : { voice }), ...(speed ? { speed } : {}), ...(pitch ? { pitch } : {}) },
   ...(speak === undefined ? {} : { speak }),
 });
+
+/** What it does with its last line, at the end of something they did together. */
+const WELL_DONE: Record<TogetherKind, MoveId> = { breathe: "smile", stretch: "thumbsUp", eyes: "winkRight" };
 
 /** A brain that was asked to be ready is not asked again for this long, however much is typed. */
 const READY_AGAIN_MS = 60_000;
@@ -218,6 +237,9 @@ export class TalkRunner {
   private readied = -READY_AGAIN_MS;
   /** Takes away the ring of the step it is at, and stops waiting for that to be done. */
   private unmark: (() => void) | null = null;
+  /** The line it is saying in the middle of something they do together. */
+  private cue: AbortController | null = null;
+  private readonly company: Company;
   private readonly watchers = new Set<() => void>();
 
   /**
@@ -228,7 +250,22 @@ export class TalkRunner {
     private readonly body: TalkBody,
     public ports: TalkPorts,
     public options: TalkOptions,
-  ) {}
+    clock: Clock = WINDOW_CLOCK,
+  ) {
+    this.company = new Company(
+      {
+        join: (pose, left) => this.body.join?.(pose, left),
+        say: this.cued,
+        hush: () => this.cue?.abort(),
+        shown: (now) => this.dispatch({ kind: "together", now }),
+        ended: (kind, text, aloud) => {
+          this.tell(text, false, { aloud, choices: [TOGETHER_SAYS.again] });
+          this.body.perform?.(WELL_DONE[kind]);
+        },
+      },
+      clock,
+    );
+  }
 
   /** The talk as it stands. The same object until something changes. */
   readonly now = (): TalkState => this.state;
@@ -268,7 +305,7 @@ export class TalkRunner {
       return;
     }
     // "Stop" is to what Lens is about to do before it is to anything of the Buddy's own. Its voice stops either way.
-    this.stop();
+    this.quit();
     const turn = this.tickets;
     void callOff(asked)
       .catch(unread)
@@ -279,7 +316,16 @@ export class TalkRunner {
   private reply({ typed, asked, spoken, loud, was, quietly }: Heard, off: string | null = null): void {
     this.halt();
     let word = off ? null : wordFor(asked);
-    let step = !off && this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
+    let during = off ? null : this.company.hears(asked);
+    // "Yes" can be to what it has just offered.
+    if (during === "go" && word === "do" && was.offer) during = null;
+    if (during && during !== "stop" && during !== "left") {
+      // A word about what they do together is no part of the talk, and nothing is said about it.
+      this.quit();
+      this.company.does(during);
+      return;
+    }
+    let step = !off && !during && this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
     // "Yes" is to what it has just offered, and "stop" while it talks is to its voice. With neither, they are to the lesson.
     if (step === "next" && word === "do" && was.offer) step = null;
     if (this.walk?.on && word === "stop" && quietly) step = "end";
@@ -287,9 +333,9 @@ export class TalkRunner {
     const ends = quietly && word === "stop" && this.game !== null && this.game.kind !== "again";
     // While it copies the person, "stop" is to that.
     const { copying } = this.options;
-    const lets = quietly && word === "stop" && !ends && !step && typeof copying === "object" && copying.on;
-    if (!step && !ends && !lets && (word === "stop" || (word === "forget" && !this.latest))) {
-      this.stop();
+    const lets = quietly && word === "stop" && !during && !ends && !step && typeof copying === "object" && copying.on;
+    if (!during && !step && !ends && !lets && (word === "stop" || (word === "forget" && !this.latest))) {
+      this.quit();
       if (word === "stop") this.body.still?.();
       return;
     }
@@ -320,16 +366,20 @@ export class TalkRunner {
       this.dispatch({ kind: "step", ask, line: step.line, waits: step.waits });
     };
     const onText = (soFar: string) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) });
-    const answered: Promise<Answer> = off ? Promise.resolve({ text: off }) : this.answer({ say, spoken, word, step, was, before, live, onStep, onText, signal: stopper.signal });
+    const says = (speak: boolean = loud || this.options.speak): boolean => speak && ports.speak !== null;
+    const anew = word === "again" ? this.company.before(was.reply) : null;
+    const answered: Promise<Answer> = off
+      ? Promise.resolve({ text: off })
+      : this.answer({ say, spoken, word, step, during, anew, aloud: says(), was, before, live, onStep, onText, signal: stopper.signal });
     answered
       .then(async (a) => {
         if (!live()) return;
         // A brain may do as it was asked and add nothing.
         const reply = tidyReply(a.text, name, a.noted ? MAX_READ : MAX_SAY) || (steps ? "Done." : "");
-        const aloud = (a.speak ?? (loud || this.options.speak)) && ports.speak !== null && reply !== "";
+        const aloud = says(a.speak) && reply !== "";
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
-        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk });
+        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk, stays: a.stays });
         if (a.thread) a.thread.knows = this.state.turns[this.state.turns.length - 1] ?? null;
         // What has left the talk leaves the brain that remembers it too.
         if (a.hush) this.forgotten();
@@ -346,7 +396,7 @@ export class TalkRunner {
           if (live()) {
             this.dispatch({ kind: "spoken" });
             if (a.after) a.after();
-            else if (spoken && this.options.followUp) this.open(true);
+            else if (spoken && this.options.followUp && !this.company.on) this.open(true);
           }
         }
       })
@@ -375,15 +425,37 @@ export class TalkRunner {
     const brain = brainFor(this.options.brain, ports.brains);
 
     if (q.step) return this.stepped(q.step, q.spoken);
+    if (q.during) return { text: this.company.answer(q.during), ...(q.during === "stop" ? { choices: [TOGETHER_SAYS.again] } : {}) };
 
-    const played = playAsked(say, this.game, ports.chance, brain === "lens");
+    // The built-in brain is no one to talk to about that, and nothing else in here is to take it for an order.
+    if (brain === "lens" && needsCare(say)) {
+      this.company.end();
+      return { text: CARE.text, offer: acts ? CARE.offer : null, stays: true };
+    }
+
+    const played = q.anew ? null : playAsked(say, this.game, ports.chance, brain === "lens");
     this.game = played?.game ?? null;
-    if (played) return this.play(played, q);
+    if (played) {
+      this.company.end();
+      return this.play(played, q);
+    }
     this.body.holdUp?.("");
 
     // Its sign, before anything else: what is on it can be any words, and none of them are an order.
     const sign = dress ? signAsked(say, { now: dress.now, around: this.body.around ?? NOTHING_AROUND, name, person: calledFrom(memory?.now ?? []) }) : null;
     if (sign) return this.signed(sign, acts, q);
+
+    // Something to do together. A lesson under way waits for "go on".
+    const together = this.body.join ? (q.anew ?? togetherAsked(say)) : null;
+    if (together === "legs") return { text: TOGETHER_SAYS.legs };
+    if (together) {
+      this.unmark?.();
+      if (this.walk) this.walk.on = false;
+      // It can't copy someone meanwhile, so the camera goes off.
+      const { copying } = this.options;
+      if (typeof copying === "object" && copying.on) copying.copy(false);
+      return { text: this.company.begin(together, q.aloud), walk: null };
+    }
 
     // Its moves, one or a row of them. A name the person has given to one of theirs is that one.
     const { copying: camera, taught } = this.options;
@@ -507,6 +579,8 @@ export class TalkRunner {
     if (this.body.perform && goodNight(say)) return this.bed("Good night.");
     const got = guide && how ? await guide.look(how, acts).catch(unread) : null;
     if (how && got?.found?.sure) return this.guided(how, got.found, acts);
+    const help = brain === "lens" && this.body.join ? couldHelp(say) : null;
+    if (help) return help;
     if (brain === "lens" && act) return got?.found ? { text: got.found.text, show: got.found.show } : { text: quickReply(say, name, acts, calledFrom(memory?.now ?? [])) };
 
     if (!q.live()) throw new Error("Stopped.");
@@ -538,6 +612,8 @@ export class TalkRunner {
     }
     const { dress, desk } = this.options;
     if (!dress || !style) return { text: line };
+    // It takes both hands.
+    if (holdsSign(style)) this.company.end();
     const was = dress.now;
     dress.change({ style });
     // Only on the desktop can others read that nobody is there.
@@ -601,6 +677,7 @@ export class TalkRunner {
   /** Starts a lesson, where the person left it. */
   private begin(found: WalkFound, spoken: boolean): Answer {
     if (found.blocked) return { text: found.blocked };
+    this.company.end();
     this.walk = { found, at: found.at, on: true, did: false, spoken };
     return this.stepTo(found.at, true);
   }
@@ -664,24 +741,25 @@ export class TalkRunner {
 
   /** A line of its own for a day like a birthday. It waits for nothing, and is shown, not said aloud. */
   readonly greet = (text: string): void => {
-    if (this.state.phase === "idle") this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud: false });
+    if (this.state.phase === "idle" && !this.company.on) this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud: false });
   };
 
   /**
    * Says a line by itself, aloud: something the person asked to be told has happened. False when it is in
-   * the middle of something, or doesn't speak: the line has to be shown another way.
+   * the middle of something, or doesn't speak: the line has to be shown another way. `offer`: what it
+   * can do about that.
    */
-  readonly announce = (text: string): boolean => {
-    if (this.state.phase !== "idle" || this.state.walk?.here || !this.options.speak || !this.ports.speak) return false;
-    this.tell(text, false);
+  readonly announce = (text: string, offer: Offer | null = null): boolean => {
+    if (this.state.phase !== "idle" || this.state.walk?.here || this.company.on || !this.options.speak || !this.ports.speak) return false;
+    this.tell(text, false, { offer });
     return true;
   };
 
   /** Says something by itself. */
-  private tell(text: string, spoken: boolean): void {
+  private tell(text: string, spoken: boolean, { aloud = this.options.speak, ...more }: { aloud?: boolean; offer?: Offer | null; choices?: readonly string[] } = {}): void {
     this.halt();
-    const aloud = this.options.speak && this.ports.speak !== null;
-    this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud });
+    aloud &&= this.ports.speak !== null;
+    this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud, ...more });
     if (aloud) this.voice(text, () => spoken && this.options.followUp && this.open(true));
   }
 
@@ -784,9 +862,7 @@ export class TalkRunner {
   /** Says a line in another voice, to hear it before anything is asked. It is no part of the talk. */
   readonly sample = (line: string, sound: BuddySound): void => {
     if (!this.ports.speak) return;
-    this.halt();
-    this.tickets++;
-    this.dispatch({ kind: "stop" });
+    this.quit();
     this.dispatch({ kind: "undone", line });
     this.dispatch({ kind: "again" });
     this.voice(line, undefined, sound);
@@ -812,20 +888,45 @@ export class TalkRunner {
     };
   }
 
+  /** One line in its voice, with its words and its body along with that. */
+  private async speaks(text: string, signal: AbortSignal, live: () => boolean, sound?: BuddySound, begun?: () => void): Promise<void> {
+    const { onWord, onSound } = this.follow(live);
+    await this.ports.speak?.(forVoice(text), {
+      ...this.sound(),
+      ...sound,
+      signal,
+      onWord: (index) => (begun?.(), onWord(index)),
+      onSound: (loud) => (begun?.(), onSound?.(loud)),
+    });
+  }
+
+  /** Says a line in the middle of something they do together. It is no part of the talk. */
+  private readonly cued = (text: string, begun: () => void, failed: () => void): void => {
+    this.cue?.abort();
+    if (!this.ports.speak) {
+      failed();
+      return;
+    }
+    const stopper = new AbortController();
+    this.cue = stopper;
+    const live = () => this.cue === stopper && !stopper.signal.aborted;
+    this.speaks(text, stopper.signal, live, undefined, () => live() && begun())
+      .catch((e: unknown) => {
+        logFail("Lens Buddy", "say it aloud")(e);
+        if (live()) failed();
+      })
+      .finally(() => {
+        if (this.cue === stopper) this.cue = null;
+      });
+  };
+
   /** Says a line that is on screen already aloud. `then` runs when it has been said to the end. */
   private voice(text: string, then?: () => void, sound?: BuddySound): void {
-    const { speak } = this.ports;
-    if (!speak) return;
+    if (!this.ports.speak) return;
     const stopper = new AbortController();
     this.running = stopper;
     const live = () => this.running === stopper && !stopper.signal.aborted;
-    let said: Promise<void>;
-    try {
-      said = speak(forVoice(text), { ...this.sound(), ...sound, signal: stopper.signal, ...this.follow(live) });
-    } catch (e) {
-      said = Promise.reject(e);
-    }
-    said
+    this.speaks(text, stopper.signal, live, sound)
       // A voice that fails is logged; the words are still on screen, in full.
       .catch(logFail("Lens Buddy", "say it aloud"))
       .finally(() => {
@@ -837,12 +938,30 @@ export class TalkRunner {
       });
   }
 
-  /** Stops whatever it is doing: listening, thinking or speaking. */
+  /** Stops whatever it is doing: listening, thinking or speaking. With none of those, what they do together. */
   readonly stop = (): void => {
+    const ends = this.company.on && (this.state.phase === "idle" || this.company.opening);
+    this.quit();
+    if (!ends) return;
+    this.company.end();
+    this.dispatch({ kind: "told", ask: ++this.tickets, text: TOGETHER_SAYS.left, aloud: false, choices: [TOGETHER_SAYS.again] });
+  };
+
+  /** Ends what they do together, without a word: nobody can see it any more. */
+  readonly over = (): void => {
+    if (this.company.opening) this.quit();
+    this.company.end();
+  };
+
+  /** How far they are with that, for the bar in the bubble. Null where there is nothing. */
+  readonly where = (): Where | null => this.company.where();
+
+  /** Ends what is being heard, thought of or said. What they do together goes on after it. */
+  private quit(): void {
     this.halt();
     this.tickets++;
     this.dispatch({ kind: "stop" });
-  };
+  }
 
   /** Onto the desktop, or off it, or in recordings. The way back is always there: said again, by Undo, or in Settings. */
   private async stand(desk: DeskSwitch, where: NonNullable<ReturnType<typeof deskAsked>>): Promise<Answer> {
@@ -878,12 +997,14 @@ export class TalkRunner {
     if (port === "studio") return { text: COPY_SAYS.studio, offer: acts ? { say: "open Lens Buddy", line: COPY_SAYS.studioKey, label: COPY_SAYS.studioKey } : null };
     if (what.ask === "copy") {
       if (port.on) return { text: COPY_SAYS.already };
+      this.company.end();
       port.copy(true);
       return { text: COPY_SAYS.copy };
     }
     const kept = this.options.taught?.now ?? [];
     if (kept.length >= TAUGHT_MAX) return { text: COPY_SAYS.full(kept[kept.length - 1].name) };
     if (!what.sure) return { text: COPY_SAYS.maybe, offer: { say: `let me teach you a move${what.name && ` called ${what.name}`}`, line: COPY_SAYS.maybeLine, label: COPY_SAYS.maybeKey } };
+    this.company.end();
     port.teach(what.name);
     return { text: COPY_SAYS.teach };
   }
@@ -928,6 +1049,7 @@ export class TalkRunner {
 
   /** Forgets the talk. */
   readonly clear = (): void => {
+    this.company.end();
     this.halt();
     this.did = [];
     this.back = null;
@@ -942,7 +1064,8 @@ export class TalkRunner {
 
   /** The window is going: whatever is under way ends and the body rests. What was said is kept. */
   readonly close = (): void => {
-    this.stop();
+    this.company.close();
+    this.quit();
     this.unmark?.();
     this.forgotten();
     this.body.setTalk("idle");
@@ -953,8 +1076,11 @@ export class TalkRunner {
     const next = reduceTalk(before, e);
     if (next === before) return;
     this.state = next;
-    // The body follows the talk.
-    if (next.phase !== before.phase) this.body.setTalk(next.phase);
+    // The body follows the talk, and what they do together waits for it.
+    if (next.phase !== before.phase) {
+      this.body.setTalk(next.phase);
+      this.company.phase(next.phase, before.phase, next);
+    }
     for (const tell of [...this.watchers]) tell();
   }
 
