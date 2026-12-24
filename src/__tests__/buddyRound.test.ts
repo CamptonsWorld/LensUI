@@ -46,12 +46,22 @@ describe("the round body", () => {
     // The ray and the slope are walked in loops that count to uOne (see the flat figure's), so
     // Windows' shader compiler keeps them as loops.
     expect(src).toContain("for (int k = 0; k < 72 * uOne; k++) {");
-    // The slope's four samples, the point and just behind it share one loop: the figure is written out
-    // twice in all, which keeps the compile short.
-    expect(src).toContain("for (int k = 0; k < 6 * uOne; k++) {");
+    // The slope's four samples, the point and three places behind it share one loop: the figure is
+    // written out twice in all, which keeps the compile short.
+    expect(src).toContain("for (int k = 0; k < 8 * uOne; k++) {");
     expect(src.match(/roundAt\(/g)?.length).toBe(3);
     // Painted exactly as the flat figure and the head are.
     expect(src).toContain("vec4 c = paint(q, facing, nv, 0.0, 0.05 * facing * facing, through);");
+  });
+
+  test("a hand in front of the body has a clean edge and a soft shadow, and only a see-through look shows its outline", () => {
+    const src = roundFragment();
+    // What is behind an edge is looked for in the whole figure, also while only the hands are drawn.
+    expect(src).toContain("float solid = 1.0 - max(uMat.y, uMat.z);");
+    expect(src).toContain("hands && (k < 5 || solid < 0.5)");
+    expect(src).toContain("float inside = hit ? 1.0 - smoothstep(-0.01, 0.01, behind) : 0.0;");
+    // The shadow is on what is behind the arm, never on the arm, and the hands' own pass has none.
+    expect(src).toContain("float shadow = hands ? 0.0 : smoothstep(0.08, 0.0, beside) * smoothstep(0.04, 0.2, at - besideT) * smoothstep(0.02, 0.14, two.y);");
   });
 
   test("one body at every angle: the round body faces you too, and the flat figure only stands in until it compiles", () => {

@@ -675,9 +675,8 @@ float roundHand(vec3 p, int i) {
 }
 
 // The whole figure as a solid: how far p is from its surface (.x), and from its nearest arm (.y).
-// With uSpin.w set, only the forearms and hands that have come in front of the body.
-vec2 roundAt(vec3 p, float lit) {
-  bool hands = uSpin.w > 0.5;
+// Or only the forearms and hands that have come in front of the body.
+vec2 roundAt(vec3 p, float lit, bool hands) {
   float d = 1e5;
   if (!hands) {
     // The neck, from under the jaw to the middle of the shoulders, then the slope out to them. Its
@@ -752,13 +751,18 @@ void main() {
   vec3 ro = toBody(vec3(q.x - uSpin.z, q.y, FROM));
   ro.x += uSpin.z;
   vec3 rd = toBody(vec3(0.0, 0.0, -1.0));
-  float t = 0.0, near = 1e5, nearT = 0.0;
+  float t = 0.0, near = 1e5, nearT = 0.0, beside = 1e5, besideT = 0.0;
   bool hit = false;
   for (int k = 0; k < 72 * uOne; k++) {
-    float d = roundAt(ro + rd * t, 0.0).x;
+    vec2 f = roundAt(ro + rd * t, 0.0, hands);
+    float d = f.x;
     if (d < near) {
       near = d;
       nearT = t;
+    }
+    if (f.y < beside) {
+      beside = f.y;
+      besideT = t;
     }
     if (d < 0.2 * px) {
       hit = true;
@@ -777,28 +781,33 @@ void main() {
   if (hit || near < 1.5 * px) {
     float at = hit ? t : nearT;
     vec3 p = ro + rd * at;
-    // The surface's slope, from four samples round it, then the point itself and just behind it,
-    // all in one loop: each place the figure is written out is a whole copy of it for the shader
-    // compiler, so it is written out twice in all (here and the march), not five times.
+    // The surface's slope, from four samples round it, then the point itself and three places behind
+    // it, all in one loop: each place the figure is written out is a whole copy of it for the shader
+    // compiler, so it is written out twice in all (here and the march), not eight times.
     vec3 g = vec3(0.0);
     vec2 two = vec2(0.0);
-    float behind = 0.0;
-    for (int k = 0; k < 6 * uOne; k++) {
+    float behind = 1.0;
+    // A look that is only light or only a line is told by its edges: only what is close behind counts.
+    float solid = 1.0 - max(uMat.y, uMat.z);
+    for (int k = 0; k < 8 * uOne; k++) {
       vec3 e = vec3(k == 0 || k == 3 ? 1.0 : -1.0, k == 0 || k == 2 ? -1.0 : 1.0, k == 0 || k == 1 ? -1.0 : 1.0);
-      vec3 at_ = k < 4 ? p + e * 0.006 : k == 4 ? p : p + rd * 0.09;
-      vec2 f = roundAt(at_, k < 4 ? 1.0 : 0.0);
+      vec3 at_ = k < 4 ? p + e * 0.006 : k == 4 ? p : p + rd * (0.09 + 0.17 * solid * float(k - 5));
+      vec2 f = roundAt(at_, k < 4 ? 1.0 : 0.0, hands && (k < 5 || solid < 0.5));
       if (k < 4) g += e * f.x;
       else if (k == 4) two = f;
-      else behind = f.x;
+      else behind = min(behind, f.x);
     }
     vec3 v = toView(normalize(g + vec3(0.0, 0.0, 0.000001)));
     // paint() takes +y up, as the viewer sees it.
     vec3 nv = vec3(v.x, -v.y, v.z);
     // A soft slab, like the flat figure: it turns away from the viewer close to its outline.
     float facing = clamp(nv.z * 1.3, 0.0, 1.0);
-    // Where there is more of the body just behind (an arm against the chest seen from the side),
-    // this is an edge inside the figure, not its outline: it stays solid, and only a little darker,
-    // instead of fading to show the stage through as a ring.
+    // At the outline a thin limb turns away within less than a pixel: the light and the dark there
+    // are taken as the pixel sees them, all at once, or they break up into dots.
+    facing = min(sqrt(facing * facing + 10.0 * px * solid), 1.0);
+    // Where there is more of the body behind (an arm against the chest seen from the side, two hands
+    // that clap well in front of it), this is an edge inside the figure, not its outline: it stays
+    // solid, and only a little darker, instead of fading to show the stage through as a ring.
     float inside = hit ? 1.0 - smoothstep(-0.01, 0.01, behind) : 0.0;
     facing = max(facing, 0.75 * inside);
     // The top of the neck is behind the jaw: it fades there, unless an arm is the nearest part.
@@ -806,6 +815,10 @@ void main() {
     if (hands) tucked = 1.0;
     float through;
     vec4 c = paint(q, facing, nv, 0.0, 0.05 * facing * facing, through);
+    // An arm in front of the body has the body's own colour, place for place. A soft shadow on what
+    // is behind it shows where it is: a deeper colour first, and only a little darker.
+    float shadow = hands ? 0.0 : smoothstep(0.08, 0.0, beside) * smoothstep(0.04, 0.2, at - besideT) * smoothstep(0.02, 0.14, two.y);
+    c.rgb = pow(c.rgb, vec3(1.0 + 0.6 * shadow)) * (1.0 - 0.12 * shadow);
     float shape = mix(c.a, smoothstep(0.0, 0.75, uPresence), inside) * (hit ? 1.0 : cover(near)) * fade * tucked;
     // As soft() lays a part of the flat figure down: what is behind it goes first, so a see-through
     // look shows the page through the figure and never one part of the figure through another.
