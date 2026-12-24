@@ -15,7 +15,7 @@ import { ALL_CORE_APPS, CORE_APPS, coreAppMatches, coreAppSearchItems, coreAppTe
 import { friendlyError, loadReducer, type Load } from "../coreapps/models/load";
 import { cpuShare, push, slowHints, sortApps } from "../coreapps/models/monitor";
 import { sortPrograms, sortStartup, startupImpact, unusedFor } from "../coreapps/models/startup";
-import { STOPWATCH0, describeDays, elapsed, parseTime, progress, remainingOf, splits, stopwatch, toggleDay, tzOffsetMin } from "../coreapps/models/timer";
+import { STOPWATCH0, describeDays, elapsed, parseTime, progress, remainingOf, splits, stopwatch, toggleDay, tzOffsetMin, waitLine } from "../coreapps/models/timer";
 import { addHistory, convertCurrency, evalProgrammer, format, normalise, unitArg } from "../coreapps/models/calculator";
 import { addToPalette, contrast, formats, hslToRgb, nudgeToContrast, parseHex, rgbToHsl, toHex, verdict } from "../coreapps/models/color";
 import { inline, parse, searchNotes, titleOf, todoProgress, toggleTodo } from "../coreapps/models/notes";
@@ -178,6 +178,11 @@ describe("timer", () => {
     expect(parseTime("25:00")).toBeNull();
     expect(parseTime("13pm")).toBeNull();
     expect(parseTime("7:61")).toBeNull();
+    const now = new Date(2026, 11, 24, 15, 0).getTime(), w = { then: "", often: "", soon: false, askedAt: now - 60_000 };
+    expect(waitLine(w, now)).toMatch(/^Asked at /);
+    expect(waitLine({ ...w, then: "shut down the PC" }, now)).toMatch(/^Then shut down the PC · Asked at /);
+    expect(waitLine({ ...w, then: "shut down the PC", soon: true }, now)).toMatch(/^Asked at /);
+    expect(waitLine({ ...w, often: "every half hour" }, now)).toMatch(/^Every half hour · Asked at /);
     expect(describeDays(0)).toBe("Once");
     expect(describeDays(0x7f)).toBe("Every day");
     expect(describeDays(0b0011111)).toBe("Weekdays");

@@ -554,6 +554,21 @@ try {
     }
   });
 
+  await part("every", "it reminds you again and again, lists it, and stops when it is told to", async () => {
+    try {
+      const r = await ask(studio, "remind me to stretch every hour");
+      note(`${r.ms} ms: ${r.text}`);
+      if (!/stretch every hour/.test(r.text)) throw new Error("that was not taken as asked");
+      const [row] = await invoke(dock, "tellme_list");
+      if (row?.often !== "every hour" || !/stretch/.test(row.label)) throw new Error(`Lens Timer would list ${JSON.stringify(row)}`);
+      const stop = await ask(studio, "stop reminding me");
+      note(`"stop reminding me": ${stop.text}`);
+      await until("nothing is waited for", () => invoke(dock, "tellme_list"), (all) => !all.length, 3000);
+    } finally {
+      await ask(studio, "stop waiting").catch(() => {});
+    }
+  });
+
   await part("desk-quiet", "it costs little while nobody is looking, and Lens stays quick", async () => {
     await invoke(dock, "hide_surface", { label: "buddy" }).catch(() => {});
     await d("move 800 80");

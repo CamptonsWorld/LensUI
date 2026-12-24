@@ -6711,6 +6711,8 @@ export interface Waiting {
   label: string;
   /** What Lens does then: "shut down the PC". Nothing when it only tells. */
   then: string;
+  /** "every hour": it comes again and again. Nothing when it comes once. */
+  often: string;
   /** It has happened, and the minute's notice is up. */
   soon: boolean;
   /** Unix ms. */

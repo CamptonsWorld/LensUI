@@ -39,8 +39,8 @@ function runAction(id: string) {
     invoke("tellme_show", { file: id.slice("told.file:".length) }).catch(logFail("Lens Timer", "show the file"));
   } else if (id.startsWith("told.window:")) {
     invoke("tellme_front", { hwnd: Number(id.slice("told.window:".length)) }).catch(logFail("Lens Timer", "show the window"));
-  } else if (id.startsWith(STOP)) {
-    invoke("tellme_stop", { id: Number(id.slice(STOP.length)) }).catch(logFail("Lens Timer", "stop it"));
+  } else if (id.startsWith(STOP) || id.startsWith(ENOUGH)) {
+    invoke("tellme_stop", { id: Number(id.slice(id.indexOf(":") + 1)) }).catch(logFail("Lens Timer", "stop it"));
   } else if (id.startsWith("told.undo:")) {
     const ids = id.slice("told.undo:".length).split(",");
     // What went back can be seen. What didn't has to be said.
@@ -51,6 +51,8 @@ function runAction(id: string) {
 
 /** "Shutting down in a minute" has this button, with the number of what Lens waited for. */
 const STOP = "told.stop:";
+/** A reminder that comes every hour has this one: no more of them. */
+const ENOUGH = "told.enough:";
 /** Which one a toast is the notice of, if it is one. */
 export const noticeOf = (n: Pick<LensNotification, "actions">): number | null => {
   const stop = n.actions?.find((a) => a.id.startsWith(STOP));

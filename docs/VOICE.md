@@ -212,6 +212,7 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - timer for N minutes, pomodoro, cancel the timer
   - wake me at seven thirty, set an alarm for six on Friday
   - tell me when the download is done, tell me when Blender closes, let me know when the battery reaches eighty percent (told aloud too); what are you waiting for, stop waiting
+  - remind me to stretch every hour, stop reminding me, turn on dark mode every day at eight
   - pause the music in twenty minutes, turn on dark mode at eight, open Slack when I'm back, remind me to upload it when Blender closes
   - when the download is done shut down my PC, close Spotify when this song ends (each asks first, and gives a minute's notice: say "stop")
   - take a screenshot, record the screen

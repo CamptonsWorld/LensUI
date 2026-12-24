@@ -33,6 +33,7 @@ pub const OWN_WORDS: &[&str] = &["web_search", "search_files", "create_note", "m
 /// What Lens says to something it knows and won't do by itself later.
 pub const CANT: &str = "Lens can't put that off. Ask it to tell you instead, and do it then.";
 const NOT_AGREED: &str = "That one needs your OK when you ask for it.";
+const NOT_EVERY_DAY: &str = "Lens asks before it does that, so it can't do it every day by itself. Ask for one day at a time.";
 const MOST: usize = 6;
 
 impl Call {
@@ -127,6 +128,13 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
     // The card goes by the tool's name, so what needs one can't come in under the other.
     if tool != "when_ask" && asks(&checked) {
         return Err(NOT_AGREED.into());
+    }
+    if when["what"] == "every" {
+        return Err("Lens can do something at a time of day, or remind you every so often.".into());
+    }
+    // A yes covers one step (AGENTS.md section 5), not one for every evening to come.
+    if when.get("days").is_some() && asks(&checked) {
+        return Err(NOT_EVERY_DAY.into());
     }
     let shows = matches!(when["what"].as_str(), Some("download" | "done" | "opens" | "says"));
     if !shows && checked.iter().any(|c| c.tool == SHOW) {

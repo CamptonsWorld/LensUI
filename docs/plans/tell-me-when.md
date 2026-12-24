@@ -157,6 +157,26 @@ ends" is what people try first, shutting down closes every app anyway, and the a
 3. `src-tauri/src/tellme/`: a `Wait` has what follows, and how far its notice is. `mod.rs` decides (tested with a
    stand-in and a clock), `then.rs` does it, `watch.rs` keeps the list.
 
+## Again and again
+
+"Remind me to stretch every hour." "Turn on the night light every evening at 9." The two things people ask of a
+reminder that a timer can't do. Started 2026-12-24.
+
+| Say | Lens |
+| --- | --- |
+| remind me to stretch every hour, every 20 minutes remind me to look away | says it every time that long has passed at the PC |
+| turn on dark mode every day at 8, open Slack every weekday at 9 | does it then, each time |
+| remind me at 9 every morning to take my pills | an alarm in Lens Timer, as before |
+
+- **It counts the time you are at the PC.** Five minutes away is the break the reminder was for, so the hour starts
+  again when you are back. In a game or a film it waits until that is over, and then says it once.
+- **From 5 minutes to 12 hours.**
+- **The way back is on it.** Each one has **Stop**, "stop reminding me" ends it, and Lens Timer lists it.
+- **It outlasts a restart.** The hour then starts from there.
+- **At a time of day, only what needs no card.** A shutdown is agreed to once, for one evening. Asked for every
+  evening, Lens says that it can do tonight's. A time the PC slept through is left out without a word: the next one
+  comes.
+
 ## Checked
 
 - [x] Every row of the table with the stand-in, and the sentences people use for it (`tellme/tests.rs`, `ai/tell.rs`)
@@ -165,5 +185,6 @@ ends" is what people try first, shutting down closes every app anyway, and the a
 - [x] Do Not Disturb lets it, timers and alarms through, on the way out of Lens and on the page
 - [x] Buddy hands the whole sentence over, jumps, says it aloud or shows it, and keeps it for you while you are away
 - [x] What follows: read, put off, done, undone, stopped, held back by a game, left out after sleep
+- [x] Again and again: the time away, a game in between, a restart, the same time every day, "stop reminding me"
 - [ ] On GitHub's Windows PC: Notepad closing, a half file turning into a whole one, a busy program going quiet
 - [ ] On a real PC: a real download in three browsers, Steam, a real render, a laptop's charger

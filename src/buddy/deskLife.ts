@@ -132,6 +132,14 @@ export const toldLine = (said: string): string => {
   return end > 0 ? line.slice(0, end + 1) : line;
 };
 
+/** What it can do along with you, so a stretch isn't yours alone. */
+const ALONG: readonly (readonly [RegExp, MoveId])[] = [
+  [/\b(?:stretch|stand|get up|move|walk|exercise|posture|sit up|straight|break)\b/i, "stretch"],
+  [/\b(?:look away|look up|look out|eyes?|blink|screen)\b/i, "lookAround"],
+];
+/** The move that goes with a reminder ("Time to stretch."), or null. */
+export const alongWith = (line: string): MoveId | null => (/^time to /i.test(line) ? (ALONG.find(([says]) => says.test(line))?.[1] ?? null) : null);
+
 /** How many of those it keeps for someone who is away. The rest are behind the bell. */
 const TOLD_KEPT = 3;
 
@@ -215,13 +223,13 @@ export class DeskLife {
       if (!soon) this.missedTold = [...this.missedTold, line].slice(-TOLD_KEPT);
       return null;
     }
-    this.up();
+    this.up(alongWith(line) ?? "jump");
     return line;
   }
 
   /** Look here: a jump, or two blinks when it is to keep still. */
-  private up(): void {
-    this.body.perform(this.body.level === "resting" || this.now.quiet ? "blinkTwice" : "jump");
+  private up(move: MoveId = "jump"): void {
+    this.body.perform(this.body.level === "resting" || this.now.quiet ? "blinkTwice" : move);
   }
 
   /** The notifications as they are now, by id. A new one gets a glance towards where they show. */

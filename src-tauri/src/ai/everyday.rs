@@ -70,7 +70,7 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
         "open_site" => &["site"],
         "set_alarm" => &["hour", "minute", "either", "days", "day", "label"],
         "change_timer" => &["do", "what"],
-        "tell_when" => &["what", "name", "level", "way", "words", "label"],
+        "tell_when" => &["what", "name", "level", "way", "words", "secs", "label"],
         "when_do" | "when_ask" => &["when", "do"],
         "waiting" => &["do", "for"],
         _ => &[],
@@ -813,9 +813,9 @@ pub(super) fn time_of(text: &str) -> Option<(u8, u8, bool)> {
 
 const DAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-/// Takes "every day", "on weekdays" or "every monday" off a sentence: what is left, and the days as
-/// Lens Timer keeps them (bit 0 is Monday; 0 is once).
-fn days_of(t: &str) -> (String, u8) {
+/// Takes "every day", "on weekdays" or "every monday" off a sentence: what is left, the days as Lens
+/// Timer keeps them (bit 0 is Monday), and the half of the day in it: "evening" for "every evening".
+pub(super) fn take_days(t: &str) -> Option<(String, u8, &'static str)> {
     let mut named: Vec<(String, u8)> = vec![
         (" every weekday".into(), 0x1F), (" on weekdays".into(), 0x1F), (" on weekday mornings".into(), 0x1F), (" every weekend".into(), 0x60), (" on weekends".into(), 0x60), (" at weekends".into(), 0x60),
         (" at the weekend".into(), 0x60), (" every morning".into(), 0x7F), (" every evening".into(), 0x7F), (" every night".into(), 0x7F), (" every day".into(), 0x7F), (" daily".into(), 0x7F),
@@ -827,17 +827,19 @@ fn days_of(t: &str) -> (String, u8) {
     let spaced = format!(" {t} ");
     for (words, days) in named {
         if let Some(i) = spaced.find(&format!("{words} ")) {
-            let mut rest = format!("{}{}", &spaced[..i], &spaced[i + words.len()..]);
-            // "7 every morning" is 7 in the morning.
-            for (w, half) in [("morning", " in the morning"), ("evening", " in the evening"), ("night", " at night")] {
-                if words.ends_with(w) {
-                    rest = format!("{}{half}", rest.trim_end());
-                }
-            }
-            return (rest.split_whitespace().collect::<Vec<_>>().join(" "), days);
+            let rest = format!("{}{}", &spaced[..i], &spaced[i + words.len()..]);
+            let half = ["morning", "evening", "night"].into_iter().find(|w| words.contains(w)).unwrap_or("");
+            return Some((rest.split_whitespace().collect::<Vec<_>>().join(" "), days, half));
         }
     }
-    (t.to_string(), 0)
+    None
+}
+
+/// "every evening at 9" is 21, and "every night at 1" is after midnight.
+pub(super) fn in_half(hour: i64, half: &str) -> i64 {
+    let h = hour % 12;
+    let early = half == "morning" || h == 0 || half == "night" && h < 5;
+    if early { h } else { h + 12 }
 }
 
 /// The one day an alarm is for ("today", "tomorrow" or a weekday), and the half of it when they say.
@@ -874,10 +876,14 @@ fn alarm(t: &str) -> Option<RawIntent> {
     let (t, day) = day_of(t);
     // "An alarm for 6" gets somebody up; "remind me at 6" is after work.
     let dawn = if t.starts_with("remind me") { 7 } else { 5 };
-    let make = |time: &str, days: u8, label: &str| {
+    let (t, days, each) = take_days(&t).unwrap_or((t, 0, ""));
+    let make = |time: &str, label: &str| {
         let (mut h, m, mut either) = time_of(time)?;
         if days != 0 && day.is_some() {
             return None;
+        }
+        if either && !each.is_empty() {
+            (h, either) = (in_half(h as i64, each) as u8, false);
         }
         // On another day, or on every one, the next 7 o'clock to come doesn't say which half: 7 is
         // the morning, 3 is not.
@@ -902,25 +908,24 @@ fn alarm(t: &str) -> Option<RawIntent> {
     if !(t.contains("alarm") || t.starts_with("wake me") || t.starts_with("remind me")) {
         return None;
     }
-    let (t, days) = days_of(&t);
     if let Some(rest) = ["wake me up at ", "wake me at ", "wake me up for ", "get me up at "].iter().find_map(|p| t.strip_prefix(p)) {
         // The morning, unless they say.
         let (h, m, either) = time_of(rest)?;
-        return if either { make(&format!("{h}:{m:02} am"), days, "Wake up") } else { make(rest, days, "Wake up") };
+        return if either && each.is_empty() { make(&format!("{h}:{m:02} am"), "Wake up") } else { make(rest, "Wake up") };
     }
     if let Some(rest) = ["set an alarm for ", "set an alarm at ", "set the alarm for ", "set the alarm to ", "set my alarm for ", "set my alarm to ", "set alarm for ", "set alarm ", "set an alarm ", "alarm for ", "alarm at ", "alarm ", "add an alarm for ", "add an alarm at ", "make an alarm for ", "create an alarm for ", "new alarm for ", "new alarm at "].iter().find_map(|p| t.strip_prefix(p)) {
         let named = [" called ", " named ", " labelled ", " to ", " for "].iter().find_map(|w| rest.split_once(w).filter(|(time, _)| time_of(time).is_some()));
         return match named {
-            Some((time, label)) => make(time, days, label),
-            None => make(rest, days, ""),
+            Some((time, label)) => make(time, label),
+            None => make(rest, ""),
         };
     }
     let rest = t.strip_prefix("remind me ")?;
     if let Some((time, label)) = rest.strip_prefix("at ").and_then(|r| r.split_once(" to ").filter(|(time, _)| time_of(time).is_some())) {
-        return make(time, days, label);
+        return make(time, label);
     }
     let (label, time) = rest.strip_prefix("to ").unwrap_or(rest).rsplit_once(" at ")?;
-    make(time, days, label)
+    make(time, label)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1044,7 +1049,8 @@ pub fn clock(hour: i64, minute: i64, day24: bool) -> String {
     format!("{}:{minute:02} {}", if hour % 12 == 0 { 12 } else { hour % 12 }, if hour < 12 { "am" } else { "pm" })
 }
 
-fn days_words(days: i64) -> String {
+/// " every day", " on weekdays", or nothing.
+pub fn days_words(days: i64) -> String {
     match days {
         0 => String::new(),
         0x7F => " every day".into(),
@@ -2020,6 +2026,10 @@ mod tests {
         let each = |s: &str| alarm(s).map(|i| (i.arg_num("hour").unwrap() as i64, i.arg_num("days").unwrap_or(0.0) as i64, i.args.contains(&("either", ArgV::B(true)))));
         assert_eq!(each("set an alarm for 7 on weekdays"), Some((7, 0x1F, false)));
         assert_eq!(each("set an alarm for 6 every day"), Some((6, 0x7F, false)));
+        assert_eq!(each("remind me every evening at 9 to take my pills"), Some((21, 0x7F, false)));
+        assert_eq!(each("remind me at 9 every evening to take my pills"), Some((21, 0x7F, false)));
+        assert_eq!(each("remind me at 1 every night to go to bed"), Some((1, 0x7F, false)));
+        assert_eq!(alarm("remind me at 9 every evening to take my pills").unwrap().arg_str("label"), Some("take my pills"));
         assert_eq!(each("remind me at 5 on weekdays to stretch"), Some((17, 0x1F, false)));
         assert_eq!(each("set an alarm for 7"), Some((7, 0, true)));
         assert_eq!(days_until("tomorrow", 2, false), 1);

@@ -55,6 +55,9 @@ const AGAIN: &[&str] = &["open it", "open it again", "start it", "start it again
 
 /// Reads one sentence (already through `intent::normalize`).
 pub fn parse(t: &str) -> Option<RawIntent> {
+    if let Some(i) = every_so_often(t).or_else(|| on_days(t)) {
+        return Some(i);
+    }
     let eyed = watched(t);
     let t = eyed.as_deref().unwrap_or(t);
     let found = condition_first(t).or_else(|| command_first(t))?;
@@ -112,6 +115,83 @@ fn tidy(say: &str) -> &str {
             return s;
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Again and again
+// ---------------------------------------------------------------------------------------------
+
+/// "Remind me to stretch every hour", "every 20 minutes tell me to look away from the screen".
+fn every_so_often(t: &str) -> Option<RawIntent> {
+    const ASKING: &[(&str, &str)] = &[
+        ("set an hourly reminder ", "remind me every hour "),
+        ("set hourly reminders ", "remind me every hour "),
+        ("remind me hourly ", "remind me every hour "),
+        ("set a reminder ", "remind me "),
+        ("set reminders ", "remind me "),
+        ("set up a reminder ", "remind me "),
+        ("create a reminder ", "remind me "),
+        ("make a reminder ", "remind me "),
+        ("give me a reminder ", "remind me "),
+    ];
+    let t = ASKING.iter().find_map(|(said, plain)| t.strip_prefix(said).map(|rest| format!("{plain}{rest}"))).unwrap_or_else(|| t.to_string());
+    let t = t.strip_suffix(" hourly").map_or(t.clone(), |rest| format!("{rest} every hour"));
+    let spaced = format!(" {t}");
+    let i = spaced.find(" every ")?;
+    let (before, after) = (spaced[..i].trim(), &spaced[i + " every ".len()..]);
+    // The longest start of it that is a length of time.
+    let ends = after.match_indices(' ').take(5).map(|(i, _)| i).chain([after.len()]).collect::<Vec<_>>();
+    let (secs, rest) = ends.iter().rev().find_map(|end| Some((span(after[..*end].trim_end_matches(','))?, after[*end..].trim_matches([',', ' ']))))?;
+    let asks = |s: &str| ["remind me ", "tell me "].iter().find_map(|p| s.strip_prefix(p).map(str::to_string));
+    let what = match (before, rest) {
+        ("remind me" | "tell me", rest) => rest.to_string(),
+        ("", rest) => asks(tidy(rest))?,
+        // "every 10 minutes for the next hour": it would go on after that.
+        (before, "" | "from now on" | "while i work" | "while i'm working" | "today") => asks(before)?,
+        _ => return None,
+    };
+    let own = ["to ", "that ", "about "].iter().any(|p| what.strip_prefix(p).is_some_and(|w| !w.trim().is_empty()));
+    own.then(|| everyday::intent("tell_when", &[("what", ArgV::S("every".into())), ("secs", ArgV::N(secs as f64)), ("label", ArgV::S(what))], 0.93))
+}
+
+/// "hour", "20 minutes", "other hour", "hour and a half", in seconds.
+fn span(s: &str) -> Option<i64> {
+    let s = match s {
+        "half hour" | "half an hour" | "half-hour" => "30 minutes",
+        "other hour" | "couple of hours" | "couple hours" => "2 hours",
+        "quarter hour" | "quarter of an hour" => "15 minutes",
+        "hour or so" | "single hour" | "full hour" => "1 hour",
+        "few minutes" => "10 minutes",
+        "hour" => "1 hour",
+        "minute" => "1 minute",
+        "hour and a half" => "90 minutes",
+        s => s,
+    };
+    length(s)?["secs"].as_i64()
+}
+
+/// "Turn on dark mode every day at 8", "every weekday at 9 open Slack".
+fn on_days(t: &str) -> Option<RawIntent> {
+    let (rest, days, half) = everyday::take_days(t)?;
+    // "Every morning at 9 remind me to take my pills" is an alarm, and has its own sentence.
+    if let Some((time, what)) = rest.strip_prefix("at ").and_then(|r| r.split_once(" remind me ")) {
+        let time = time.trim_end_matches(',');
+        let (h, m, either) = time_of(time)?;
+        let h = if either && !half.is_empty() { everyday::in_half(h as i64, half) } else { h as i64 };
+        let time = if either && half.is_empty() { time.to_string() } else { format!("{h:02}:{m:02}") };
+        return intent::parse(&format!("remind me {what} at {time}{}", everyday::days_words(days as i64).to_lowercase()));
+    }
+    let found = condition_first(&rest).or_else(|| command_first(&rest))?;
+    let (_, mut args) = tools::tool_for_intent(&found)?;
+    let when = args.get_mut("when").filter(|w| w["what"] == "at" && w.get("day").is_none())?;
+    if when["either"] == json!(true) && !half.is_empty() {
+        when["hour"] = json!(everyday::in_half(when["hour"].as_i64()?, half));
+        when["either"] = json!(false);
+    }
+    when["days"] = json!(days);
+    let (when, calls) = (when.clone(), args["do"].clone());
+    let tool = if found.action == "when_ask" { "when_ask" } else { "when_do" };
+    Some(everyday::intent(tool, &[("when", ArgV::J(when)), ("do", ArgV::J(calls))], 0.93))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -257,6 +337,9 @@ mod tests {
         let Some(i) = intent::parse(text) else { return "nothing".into() };
         let get = |k: &str| i.args.iter().find(|(n, _)| *n == k).map(|(_, v)| v);
         if i.action == "tell_when" {
+            if i.arg_str("what") == Some("every") {
+                return format!("remind {} every {}", i.arg_str("label").unwrap_or(""), i.arg_num("secs").unwrap_or(0.0));
+            }
             let label = i.arg_str("label").map(|l| format!("remind {l} when ")).unwrap_or_default();
             return format!("{label}{} {}", i.arg_str("what").unwrap_or(""), i.arg_str("name").unwrap_or("")).trim().to_string();
         }
@@ -269,7 +352,10 @@ mod tests {
         let does: Vec<String> = calls.as_array().unwrap().iter().map(|c| format!("{} {}", c["tool"].as_str().unwrap(), all(&c["args"])).trim().to_string()).collect();
         let when = match when["what"].as_str().unwrap() {
             "in" => format!("in {}", when["secs"]),
-            "at" => format!("at {}:{}{}{}", when["hour"], when["minute"], if when["either"] == true { "?" } else { "" }, when["day"].as_str().map(|d| format!(" {d}")).unwrap_or_default()),
+            "at" => {
+                let days = when["days"].as_i64().map(everyday::days_words).unwrap_or_default();
+                format!("at {}:{}{}{}{days}", when["hour"], when["minute"], if when["either"] == true { "?" } else { "" }, when["day"].as_str().map(|d| format!(" {d}")).unwrap_or_default())
+            }
             what => format!("when {what} {}", when["name"].as_str().or(when["words"].as_str()).unwrap_or("")).trim().to_string(),
         };
         format!("{}{} {when}", if i.action == "when_ask" { "ask: " } else { "" }, does.join(", "))
@@ -351,6 +437,56 @@ mod tests {
             ("open bbc.com at 6 pm", "open_site bbc.com at 18:0"),
             ("open notepad and mute the sound at 5 pm", "launch_app notepad, set_mute true at 17:0"),
         ]);
+    }
+
+    #[test]
+    fn again_and_again() {
+        all(&[
+            ("Remind me to stretch every hour", "remind to stretch every 3600"),
+            ("remind me every hour to stretch", "remind to stretch every 3600"),
+            ("every hour, remind me to stretch", "remind to stretch every 3600"),
+            ("every 20 minutes tell me to look away from the screen", "remind to look away from the screen every 1200"),
+            ("remind me to drink water every half hour please", "remind to drink water every 1800"),
+            ("remind me every 2 hours that my tea is cold", "remind that my tea is cold every 7200"),
+            ("remind me every other hour to move", "remind to move every 7200"),
+            ("remind me hourly to stand up", "remind to stand up every 3600"),
+            ("remind me to stand up hourly", "remind to stand up every 3600"),
+            ("set an hourly reminder to stretch", "remind to stretch every 3600"),
+            ("set a reminder to stretch every 45 minutes", "remind to stretch every 2700"),
+            ("remind me to take a break every hour and a half", "remind to take a break every 5400"),
+            ("remind me to stretch every hour while i'm working", "remind to stretch every 3600"),
+            // It would go on after that, so it isn't half read.
+            ("remind me to check the oven every 10 minutes for the next hour", "nothing"),
+            // Not a length of time.
+            ("remind me to thank every customer", "nothing"),
+            ("how many people are born every minute", "nothing"),
+        ]);
+    }
+
+    #[test]
+    fn every_day_at_a_time() {
+        all(&[
+            ("turn on dark mode every day at 8 pm", "set_color_mode dark at 20:0 every day"),
+            ("every day at 8 pm turn on dark mode", "set_color_mode dark at 20:0 every day"),
+            ("turn on the night light every evening at 9", "set_night_light true at 21:0 every day"),
+            ("every evening at 9 turn on the night light", "set_night_light true at 21:0 every day"),
+            ("at 9 every evening turn on the night light", "set_night_light true at 21:0 every day"),
+            ("every night at 1 pause the music", "control_music pause at 1:0 every day"),
+            ("open slack every weekday at 9 am", "launch_app slack at 9:0 on weekdays"),
+            ("open slack on weekdays at 9:30 am", "launch_app slack at 9:30 on weekdays"),
+            ("every monday at 9 am, open slack and play music", "launch_app slack, control_music play at 9:0 on Mondays"),
+            ("turn on dark mode every day at 8", "set_color_mode dark at 8:0? every day"),
+            // Its card is for one evening, and Lens says so.
+            ("shut down the pc every night at 11", "ask: power shutdown at 23:0 every day"),
+        ]);
+        // An alarm is Lens Timer's, whichever way round it is said.
+        for said in ["remind me at 9 every morning to take my pills", "every morning at 9 remind me to take my pills"] {
+            let i = intent::parse(said).unwrap();
+            assert_eq!((i.action, i.arg_num("hour"), i.arg_num("days"), i.arg_str("label")), ("set_alarm", Some(9.0), Some(127.0), Some("take my pills")), "{said}");
+        }
+        for said in ["every day is a new day", "what happens every night at 11"] {
+            assert_eq!(read(said), "nothing", "{said}");
+        }
     }
 
     #[test]

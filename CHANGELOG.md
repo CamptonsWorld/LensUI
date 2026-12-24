@@ -32,6 +32,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   "turn on dark mode at 8", "open Slack when I'm back", "remind me to upload it when Blender closes". Shutting
   down, sleep and closing an app ask when you say it, and give a minute's notice with Stop when the time comes.
   Not over a game or a film, and never late. Not yet checked on a real PC.
+- **Reminders that come again.** "Remind me to stretch every hour" counts the time you are at the PC and waits
+  until a game or a film is over. "Turn on dark mode every day at 8 pm" and "open Slack every weekday at 9" work
+  too. "Stop reminding me" ends them. Not yet checked on a real PC.
 - **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
 - **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 

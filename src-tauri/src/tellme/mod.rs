@@ -34,6 +34,8 @@ const LATE_MS: i64 = 5 * 60_000;
 pub const NOTICE_MS: i64 = 60_000;
 /// A film in full screen that nobody has touched the PC during for this long is over.
 const FILM_MS: i64 = 15 * 60_000;
+/// How far apart something said again and again can be, in seconds: 5 minutes to 12 hours.
+const EVERY: std::ops::RangeInclusive<i64> = 300..=43_200;
 
 // ---------------------------------------------------------------------------------------------
 // What Lens can see of the PC
@@ -206,11 +208,25 @@ pub enum For {
     Song { title: String, over: u8 },
     /// `gone`: the words are there, and it is about them going away.
     Says { app: String, hwnd: i64, words: String, gone: bool, held: u8 },
-    /// A time, for something to do then. `shown`: "at 11:00 pm".
-    Time { at: i64, shown: String },
+    /// A time, for something to do then. `shown`: "at 11:00 pm". `days`: it comes again on these, as Lens
+    /// Timer keeps them (bit 0 is Monday), at this `minute` of the day.
+    Time {
+        at: i64,
+        shown: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        days: u8,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        minute: i64,
+    },
+    /// Again and again, for a reminder. It counts the time somebody is at the PC.
+    Every { every: i64, next: i64 },
     /// `back`: they come back, after having been `away`. `since`: when they asked, because nobody had to
     /// touch the keyboard to ask it aloud.
     Here { back: bool, away: bool, since: i64 },
+}
+
+fn is_zero<T: Default + PartialEq>(n: &T) -> bool {
+    *n == T::default()
 }
 
 /// One thing waited for.
@@ -305,7 +321,7 @@ pub enum Begun {
 
 /// Everything `what` can be.
 pub const WHAT: &[&str] = &[
-    "closes", "opens", "done", "pc_done", "download", "copy", "battery", "full", "plugged", "unplugged", "online", "offline", "song", "says", "says_no_more", "back", "away",
+    "closes", "opens", "done", "pc_done", "download", "copy", "battery", "full", "plugged", "unplugged", "online", "offline", "song", "says", "says_no_more", "back", "away", "every",
 ];
 /// And what something can be put off to besides (`when_do`). Being told at a time is an alarm.
 const TIMES: &[&str] = &["at", "in"];
@@ -324,6 +340,8 @@ pub fn validate(m: &Map<String, Value>) -> Result<Value, String> {
     let label: String = m.get("label").and_then(Value::as_str).unwrap_or("").chars().filter(|c| !c.is_control()).take(80).collect();
     if !label.trim().is_empty() {
         out["label"] = json!(label.trim());
+    } else if out["what"] == "every" {
+        return Err("Say what to remind you of.".into());
     }
     Ok(out)
 }
@@ -345,7 +363,14 @@ pub fn validate_when(m: &Map<String, Value>) -> Result<Value, String> {
                 d @ ("today" | "tomorrow") => out["day"] = json!(d),
                 _ => return Err("day must be today or tomorrow".into()),
             }
+            if m.contains_key("days") {
+                out["days"] = json!(int("days", 0x7F).filter(|d| *d > 0).ok_or("days must be 1 to 127")?);
+            }
             return Ok(out);
+        }
+        "every" => {
+            let secs = m.get("secs").and_then(Value::as_i64).filter(|s| EVERY.contains(s)).ok_or("Lens can remind you every 5 minutes at the most, and every 12 hours at the least.")?;
+            return Ok(json!({ "what": "every", "secs": secs }));
         }
         _ => {}
     }
@@ -419,7 +444,10 @@ pub fn when_words(args: &Value) -> String {
     }
     if s("what") == "at" {
         let at = if args["either"] == json!(true) { format!("{}:{:02}", n("hour"), n("minute")) } else { crate::ai::everyday::clock(n("hour"), n("minute"), false) };
-        return format!("at {at}{}", if s("day") == "tomorrow" { " tomorrow" } else { "" });
+        return format!("at {at}{}{}", if s("day") == "tomorrow" { " tomorrow" } else { "" }, crate::ai::everyday::days_words(n("days")));
+    }
+    if s("what") == "every" {
+        return every_words(n("secs") * 1000);
     }
     let app = match s("name") {
         "focused" => "this app".to_string(),
@@ -449,6 +477,16 @@ pub fn when_words(args: &Value) -> String {
         _ => format!("\"{}\" is gone", s("words")),
     };
     format!("when {when}")
+}
+
+/// "every hour", "every 20 min".
+fn every_words(ms: i64) -> String {
+    match ms / 60_000 {
+        60 => "every hour".into(),
+        30 => "every half hour".into(),
+        min if min % 60 == 0 => format!("every {} hours", min / 60),
+        min => format!("every {min} minutes"),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -633,12 +671,23 @@ pub fn begin(args: &Value, pc: &mut dyn Pc, now: i64) -> Result<Begun, String> {
         "in" => {
             let at = now + args["secs"].as_i64().unwrap_or(0) * 1000;
             let (zone, day24) = pc.clock();
-            waits(For::Time { at, shown: format!("at {}", time_words(at, zone, day24)) })
+            waits(For::Time { at, shown: format!("at {}", time_words(at, zone, day24)), days: 0, minute: 0 })
         }
         "at" => {
             let (zone, day24) = pc.clock();
             let at = time_ms(args, now, zone)?;
-            waits(For::Time { at, shown: format!("at {}{}", time_words(at, zone, day24), if day_of(at, zone) > day_of(now, zone) { " tomorrow" } else { "" }) })
+            let days = args["days"].as_u64().unwrap_or(0) as u8;
+            if days != 0 {
+                let minute = (at + zone as i64 * 60_000).rem_euclid(DAY_MS) / 60_000;
+                let shown = format!("at {}{}", time_words(at, zone, day24), crate::ai::everyday::days_words(days as i64));
+                return waits(For::Time { at: next_day(now, zone, minute, days), shown, days, minute });
+            }
+            let shown = format!("at {}{}", time_words(at, zone, day24), if day_of(at, zone) > day_of(now, zone) { " tomorrow" } else { "" });
+            waits(For::Time { at, shown, days: 0, minute: 0 })
+        }
+        "every" => {
+            let every = args["secs"].as_i64().unwrap_or(3600) * 1000;
+            waits(For::Every { every, next: now + every })
         }
         _ => Err("Lens can't wait for that.".into()),
     }
@@ -647,6 +696,15 @@ pub fn begin(args: &Value, pc: &mut dyn Pc, now: i64) -> Result<Begun, String> {
 /// Which day a moment is on, here.
 fn day_of(ms: i64, zone: i32) -> i64 {
     (ms + zone as i64 * 60_000).div_euclid(DAY_MS)
+}
+
+/// The next moment after `now` that is this minute of one of these days, here.
+fn next_day(now: i64, zone: i32, minute: i64, days: u8) -> i64 {
+    let today = day_of(now, zone);
+    let on = |day: i64| day * DAY_MS + minute * 60_000 - zone as i64 * 60_000;
+    // The first of January 1970 was a Thursday, and bit 0 is Monday.
+    let wanted = |day: i64| days & (1 << (day + 3).rem_euclid(7)) != 0;
+    (today..=today + 7).find(|d| wanted(*d) && on(*d) > now).map_or_else(|| on(today + 1), on)
 }
 
 /// "11:00 pm".
@@ -693,7 +751,7 @@ impl For {
             (Battery { at, up }, Battery { at: a, up: u }) => at == a && up == u,
             (Charger { on, .. }, Charger { on: n, .. }) | (Online { on, .. }, Online { on: n, .. }) => on == n,
             (Song { title, .. }, Song { title: t, .. }) => title == t,
-            (Time { at, .. }, Time { at: a, .. }) => (at - a).abs() < 60_000,
+            (Time { at, days, .. }, Time { at: a, days: d, .. }) => (at - a).abs() < 60_000 && days == d,
             (Here { back, .. }, Here { back: b, .. }) => back == b,
             (Says { hwnd, words, gone, .. }, Says { hwnd: h, words: w, gone: g, .. }) => hwnd == h && gone == g && words.eq_ignore_ascii_case(w),
             _ => std::mem::discriminant(self) == std::mem::discriminant(o),
@@ -725,6 +783,7 @@ impl For {
             For::Says { app, words, gone: false, .. } => format!("\"{words}\" in {app}"),
             For::Says { app, words, .. } => format!("\"{words}\" to go from {app}"),
             For::Time { shown, .. } => shown.trim_start_matches("at ").into(),
+            For::Every { every, .. } => every_words(*every),
             For::Here { back: true, .. } => "you to come back".into(),
             For::Here { .. } => "you to leave".into(),
         }
@@ -758,6 +817,7 @@ impl For {
             For::Says { app, words, gone: false, .. } => when(format!("{app} says \"{words}\"")),
             For::Says { app, words, .. } => when(format!("\"{words}\" is gone from {app}")),
             For::Time { shown, .. } => shown.clone(),
+            For::Every { every, .. } => every_words(*every),
             For::Here { back: true, .. } => when("you're back".into()),
             For::Here { .. } => when(format!("nobody has touched this PC for {} minutes", AWAY_MS / 60_000)),
         }
@@ -873,8 +933,21 @@ impl For {
                 }
             },
             // Nothing has happened but the time: what is done then is all there is to say.
-            For::Time { at, .. } if now >= *at => return over(String::new()),
+            For::Time { at, days, .. } if now >= *at => {
+                let asked = if *days == 0 { asked.to_string() } else { format!("You asked for this{}.", crate::ai::everyday::days_words(*days as i64)) };
+                return Look::Over(told(String::new(), asked));
+            }
             For::Time { .. } => {}
+            For::Every { every, next } => {
+                let covered = pc.covered().is_some();
+                if !covered && pc.still_ms() >= AWAY_MS || ms > AWAY_MS {
+                    // They have had their break, or the PC slept.
+                    *next = now + *every;
+                } else if now >= *next && !covered {
+                    *next = now + *every;
+                    return Look::News(told(String::new(), format!("You asked for this {}.", every_words(*every))));
+                }
+            }
             For::Here { back, away, since } => {
                 let still = pc.still_ms().min(now - *since);
                 if !*back {
@@ -1081,8 +1154,13 @@ impl Wait {
         if self.remind.is_empty() {
             return t;
         }
+        // Nothing has happened but the time: "Time to stretch".
+        if t.title.is_empty() && self.remind.starts_with("to ") {
+            return Told { title: format!("Time {}", to_you(&self.remind)), ..t };
+        }
         let words = ["to ", "that ", "about ", "of "].iter().find_map(|p| self.remind.strip_prefix(p)).unwrap_or(&self.remind);
-        Told { body: format!("{}. {}", t.title, t.body), title: capital(words), show: t.show }
+        let what = if t.title.is_empty() { String::new() } else { format!("{}. ", t.title) };
+        Told { body: format!("{what}{}", t.body), title: capital(words), show: t.show }
     }
 
     /// What Lens says when it is asked.
@@ -1165,7 +1243,8 @@ impl Waits {
         let said = by.trim().to_lowercase();
         let said = if said == NOTICE { said } else { ["the ", "my ", "that ", "this "].iter().find_map(|p| said.strip_prefix(p)).unwrap_or(&said).to_string() };
         let all = matches!(said.as_str(), "" | "it" | "all" | "everything" | "anything" | "me");
-        let meant = |w: &Wait| if said == NOTICE { w.soon() } else { all || w.what.goes_by(&said) || then::goes_by(&w.then, &said) };
+        let reminds = |w: &Wait| !w.remind.is_empty() && !said.is_empty() && names_app(&said, &w.remind);
+        let meant = |w: &Wait| if said == NOTICE { w.soon() } else { all || w.what.goes_by(&said) || then::goes_by(&w.then, &said) || reminds(w) };
         self.items.iter().filter(|w| meant(w)).map(|w| w.id).collect()
     }
 
@@ -1198,10 +1277,12 @@ impl Waits {
         }
         let (gone, left): (Vec<Wait>, Vec<Wait>) = std::mem::take(&mut self.items).into_iter().partition(|w| ids.contains(&w.id));
         self.items = left;
-        let plain: Vec<String> = gone.iter().filter(|w| w.then.is_empty()).map(|w| w.what.label()).collect();
+        let again = |w: &&Wait| matches!(w.what, For::Every { .. });
+        let plain: Vec<String> = gone.iter().filter(|w| w.then.is_empty() && !again(w)).map(|w| w.what.label()).collect();
         let first = (!plain.is_empty()).then(|| format!("Lens has stopped waiting for {}.", list(&plain)));
+        let reminders = gone.iter().filter(again).map(|w| format!("Lens won't remind you {} any more.", to_you(&w.remind)));
         let rest = gone.iter().filter(|w| !w.then.is_empty()).map(|w| format!("Lens won't {}.", then::at(&then::words(&w.then), &w.what.moment())));
-        first.into_iter().chain(rest).collect::<Vec<_>>().join(" ")
+        first.into_iter().chain(reminders).chain(rest).collect::<Vec<_>>().join(" ")
     }
 
     /// Lens has started again. Another sign-in to Windows ends all but a time of day: apps have closed by
@@ -1215,7 +1296,12 @@ impl Waits {
             self.session = session.to_string();
         }
         let (mut kept, left): (Vec<Wait>, Vec<Wait>) =
-            std::mem::take(&mut self.items).into_iter().partition(|w| matches!(w.what, For::Time { .. }) || !(fresh || long && !w.then.is_empty()));
+            std::mem::take(&mut self.items).into_iter().partition(|w| matches!(w.what, For::Time { .. } | For::Every { .. }) || !(fresh || long && !w.then.is_empty()));
+        for w in &mut kept {
+            if let For::Every { every, next } = &mut w.what {
+                *next = now + *every;
+            }
+        }
         // A notice that was up went with the Lens that showed it, so it comes again, from its start.
         kept.iter_mut().filter_map(|w| w.due.as_mut()).for_each(|d| d.at = None);
         self.items = kept;
@@ -1240,6 +1326,7 @@ impl For {
             For::Song { .. } => &["song", "music", "track", "video", "episode", "podcast"],
             For::PcDone { .. } => &["pc", "computer", "laptop"],
             For::Time { .. } => &["time"],
+            For::Every { .. } => &["reminder", "reminders", "reminding", "reminding me", "break", "breaks"],
             For::Here { .. } => &["me"],
             _ => &[],
         };
@@ -1257,7 +1344,7 @@ pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<Ne
             let t = match w.what.look(pc, now, ms, &asked) {
                 Look::Nothing => return true,
                 Look::News(t) => {
-                    news.push(News::Say(w.clone(), t));
+                    news.push(News::Say(w.clone(), w.reminding(t)));
                     return true;
                 }
                 Look::Over(t) => w.reminding(t),
@@ -1270,6 +1357,17 @@ pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<Ne
                 For::Time { at, .. } => now - at > LATE_MS,
                 _ => ms > LATE_MS,
             };
+            // One that comes again: this time's is done, or left out without a word, and the next is set.
+            if let For::Time { at, days, minute, .. } = &mut w.what {
+                if *days != 0 {
+                    let (zone, _) = pc.clock();
+                    *at = next_day(now, zone, *minute, *days);
+                    if !late {
+                        news.push(News::Do(w.clone(), t));
+                    }
+                    return true;
+                }
+            }
             if late {
                 news.push(News::Say(w.clone(), w.left_out(&t.title)));
                 return false;

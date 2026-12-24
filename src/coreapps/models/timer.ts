@@ -97,9 +97,10 @@ export function askedAt(at: number, now: number): string {
   return d.toDateString() === new Date(now).toDateString() ? `Asked at ${time}` : `Asked on ${d.toLocaleDateString([], { weekday: "long" })} at ${time}`;
 }
 
-/** What Lens waits for, in Lens Timer's list: "Then shut down the PC · Asked at 14:20". */
-export function waitLine(w: { then: string; soon: boolean; askedAt: number }, now: number): string {
+/** What Lens waits for, in Lens Timer's list: "Then shut down the PC · Asked at 14:20", "Every hour · Asked at 9:05". */
+export function waitLine(w: { then: string; often: string; soon: boolean; askedAt: number }, now: number): string {
   const asked = askedAt(w.askedAt, now);
+  if (w.often) return `${w.often[0].toUpperCase()}${w.often.slice(1)} · ${asked}`;
   return w.then && !w.soon ? `Then ${w.then} · ${asked}` : asked;
 }
 

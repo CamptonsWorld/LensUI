@@ -52,6 +52,8 @@ pub struct Waiting {
     pub label: String,
     /// What Lens does then: "shut down the PC". Nothing when it only tells.
     pub then: String,
+    /// "every hour": it comes again and again. Nothing when it comes once.
+    pub often: String,
     /// It has happened, and the minute's notice is up.
     pub soon: bool,
     /// Unix ms.
@@ -70,10 +72,13 @@ fn row(w: &Wait) -> Waiting {
         _ => String::new(),
     };
     let label = w.what.label();
+    if let For::Every { .. } = w.what {
+        return Waiting { id: w.id, label: capital(&then), then: String::new(), often: label, soon, asked_at: w.asked_at };
+    }
     // A file's name stays as it is.
     let named = label.split(' ').next().is_some_and(|word| word.contains('.'));
     let label = if soon { then::notice(&w.then).0 } else if named { label } else { capital(&label) };
-    Waiting { id: w.id, label, then, soon, asked_at: w.asked_at }
+    Waiting { id: w.id, label, then, often: String::new(), soon, asked_at: w.asked_at }
 }
 
 fn publish(app: &AppHandle) {
@@ -120,6 +125,7 @@ fn begin_waiting(app: &AppHandle, when: &Value, remind: &str, then: Vec<then::Ca
     };
     let new = Wait { aloud, remind: remind.into(), then, ..Wait::new(what, now) };
     let line = new.promise(&mut pc);
+    let back = if matches!(new.what, For::Every { .. }) { "\"stop reminding me\" to end it" } else { "\"stop waiting\" to call it off" };
     {
         let mut st = state();
         st.waits.add(new)?;
@@ -127,7 +133,7 @@ fn begin_waiting(app: &AppHandle, when: &Value, remind: &str, then: Vec<then::Ca
     }
     publish(app);
     start(app);
-    Ok(format!("{line} Say \"stop waiting\" to call it off."))
+    Ok(format!("{line} Say {back}."))
 }
 
 /// It is so already ("You're online already."). What needs no card is done at once.
@@ -138,7 +144,7 @@ fn already(app: &AppHandle, line: String, then: Vec<then::Call>, now: i64) -> St
     if then::asks(&then) {
         return format!("{line} Say \"{}\" if you want it now.", then::words(&then));
     }
-    let w = Wait { then, ..Wait::new(For::Time { at: now, shown: String::new() }, now) };
+    let w = Wait { then, ..Wait::new(For::Time { at: now, shown: String::new(), days: 0, minute: 0 }, now) };
     then::host::run(app, &w, &told(line.trim_end_matches('.'), "")).aloud
 }
 
@@ -249,7 +255,10 @@ fn tell(app: &AppHandle, w: &Wait, t: &Told, said: String, buttons: Vec<(String,
 
 fn handle(app: &AppHandle, news: News) {
     match news {
-        News::Say(w, t) => tell(app, &w, &t, format!("{}.", t.title), Vec::new()),
+        News::Say(w, t) => {
+            let enough = matches!(w.what, For::Every { .. }).then(|| (format!("told.enough:{}", w.id), "Stop reminding me".to_string()));
+            tell(app, &w, &t, format!("{}.", t.title), enough.into_iter().collect());
+        }
         News::Notice(w, t) => tell(app, &w, &t, format!("{}. {}", t.title, t.body), vec![(format!("told.stop:{}", w.id), "Stop".into())]),
         News::Do(w, t) => {
             // On its own thread: opening an app can take a moment, and there may be others to look at.
@@ -367,7 +376,8 @@ fn run(app: &AppHandle) {
         // Without the list held: reading a window or asking a player can take a moment.
         let news = look(&mut after, &mut pc, now, now - last);
         last = now;
-        let changed = after.len() < before.len() || news.iter().any(|n| matches!(n, News::Notice(..)));
+        // One that comes again is written down with its next time, or it could be done twice.
+        let changed = after.len() < before.len() || news.iter().any(|n| matches!(n, News::Notice(..) | News::Do(..)));
         let news = {
             let mut st = state();
             let news = still_wanted(&st.waits, news);

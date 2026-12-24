@@ -11,7 +11,7 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 
 const { HOLD_S, Pointer, pointing, wayTo } = await import("../buddy/pointing");
-const { DeskLife, GROOVE, carried, grooving, landing, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
+const { DeskLife, GROOVE, alongWith, carried, grooving, landing, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
@@ -193,6 +193,18 @@ describe("its life on the desktop", () => {
     expect(q.did).toEqual(["blinkTwice"]);
     expect(q.life.told("  ")).toBeNull();
     expect(toldLine("Is that it?")).toBe("Is that it?");
+  });
+
+  test("a reminder to stretch is stretched along with, and one to look away has it look about", () => {
+    const s = stand();
+    for (const line of ["Time to stretch", "Time to look away from the screen", "Time to take a break", "Time to drink water"]) expect(s.life.told(line)).toBe(`${line}.`);
+    expect(s.did).toEqual(["stretch", "lookAround", "stretch", "jump"]);
+    // Only a reminder: an app can be called anything.
+    expect(alongWith("Stretch has closed.")).toBeNull();
+    const q = stand();
+    q.life.pc({ ...CALM, quiet: true });
+    q.life.told("Time to stretch");
+    expect(q.did).toEqual(["blinkTwice"]);
   });
 
   test("a minute's notice isn't kept for later, and what was done is said in whole sentences", () => {

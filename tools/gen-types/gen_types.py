@@ -303,11 +303,11 @@ def scan(path: Path, module: str, types: list[TypeDef], commands: list[Command])
                     else:
                         for part in split_top(body):
                             vattrs, rest = take_attrs(part)
-                            rest = rest.split("=")[0].strip()  # discriminants
-                            vm = re.match(r"(\w+)\s*(.*)$", rest, re.S)
+                            # "Name = 3": a discriminant. An "=" inside the braces is a field's own attribute.
+                            vm = re.match(r"(\w+)\s*(?:=.*|(.*))$", rest.strip(), re.S)
                             if not vm:
                                 continue
-                            vname, payload = vm.group(1), vm.group(2).strip()
+                            vname, payload = vm.group(1), (vm.group(2) or "").strip()
                             if payload.startswith("("):
                                 inner = split_top(payload[1:match_close(payload, 0, "(", ")")])
                                 td.variants.append((vname, "tuple", [" ".join(t.split()) for t in inner], vattrs, doc_lines(vattrs)))

@@ -514,7 +514,7 @@ fn what_was_to_follow_ends_with_a_while_without_lens() {
     let shutdown = || vec![then::Call { tool: "power".into(), args: json!({ "do": "shutdown" }) }];
     let mut w = Waits { session: "1".into(), looked: T0, ..Default::default() };
     w.add(Wait { then: shutdown(), ..Wait::new(next_download(), T0) }).unwrap();
-    w.add(Wait { then: shutdown(), due: Some(Due { what: String::new(), at: Some(T0) }), ..Wait::new(For::Time { at: T0, shown: "at 11:00 pm".into() }, T0) }).unwrap();
+    w.add(Wait { then: shutdown(), due: Some(Due { what: String::new(), at: Some(T0) }), ..Wait::new(For::Time { at: T0, shown: "at 11:00 pm".into(), days: 0, minute: 0 }, T0) }).unwrap();
     w.add(Wait::new(For::Copy { gone: 0 }, T0)).unwrap();
     // An update takes a moment. A notice that was up begins again.
     assert_eq!(w.resume("1", T0 + 20_000), None);
@@ -809,4 +809,105 @@ mod files {
         ]);
         assert_eq!(between(&was, &now, 1_000), 100);
     }
+}
+
+/// Something without a card, to do at a time.
+fn dark() -> Value {
+    json!([{ "tool": "set_color_mode", "args": { "mode": "dark" } }])
+}
+
+#[test]
+fn a_reminder_comes_again_and_again() {
+    let hour = 3600;
+    let mut r = Run::new(Fake::default());
+    assert_eq!(r.ask(json!({ "what": "every", "secs": hour, "label": "to stretch my legs" })).unwrap(), "Lens will remind you to stretch your legs every hour.");
+    assert_eq!(r.wait(hour - 10), None);
+    let t = r.wait(20).unwrap();
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("Time to stretch your legs", "You asked for this every hour."));
+    assert_eq!(r.items.len(), 1, "and the next one comes");
+    assert_eq!(r.wait(hour - 10), None);
+    assert_eq!(r.title(20), "Time to stretch your legs");
+    // Five minutes away are the break it was for: the hour starts when they are back.
+    r.wait(hour - 60);
+    r.pc.still = AWAY_MS;
+    assert_eq!(r.wait(20 * 60), None);
+    r.pc.still = 0;
+    assert_eq!(r.wait(hour - 10), None);
+    assert_eq!(r.title(20), "Time to stretch your legs");
+    // Not over a game, and once when it is over, however long it took.
+    r.pc.cover = Some(Cover::Game);
+    assert_eq!(r.wait(3 * hour), None);
+    r.pc.cover = None;
+    assert_eq!(r.title(4), "Time to stretch your legs");
+    assert_eq!(r.wait(60), None);
+    // Nor over a film that nobody touches the PC during.
+    (r.pc.cover, r.pc.still) = (Some(Cover::Film), FILM_MS * 2);
+    assert_eq!(r.wait(2 * hour), None);
+    // After a night asleep it starts afresh.
+    (r.pc.cover, r.pc.still) = (None, 0);
+    assert_eq!(r.look(8 * 3_600_000), None);
+    assert_eq!(r.wait(hour - 10), None);
+    assert_eq!(r.title(20), "Time to stretch your legs");
+}
+
+#[test]
+fn how_often_and_of_what() {
+    let ask = |args: Value| validate(args.as_object().unwrap());
+    assert!(ask(json!({ "what": "every", "secs": 60, "label": "to blink" })).is_err());
+    assert!(ask(json!({ "what": "every", "secs": 90_000, "label": "to blink" })).is_err());
+    assert_eq!(ask(json!({ "what": "every", "secs": 3600 })).unwrap_err(), "Say what to remind you of.");
+    let words = |secs: i64| when_words(&json!({ "what": "every", "secs": secs }));
+    assert_eq!([1200, 1800, 3600, 5400, 7200].map(words), ["every 20 minutes", "every half hour", "every hour", "every 90 minutes", "every 2 hours"]);
+    let hourly = |label: &str| Wait { remind: label.into(), ..Wait::new(For::Every { every: 3_600_000, next: T0 }, T0) };
+    let mut w = Waits::default();
+    w.add(hourly("to stretch")).unwrap();
+    w.add(hourly("about the oven")).unwrap();
+    assert_eq!(w.words(), "Lens will remind you to stretch every hour. Lens will remind you about the oven every hour.");
+    assert_eq!(w.clone().stop("reminders"), "Lens won't remind you to stretch any more. Lens won't remind you about the oven any more.");
+    assert_eq!(w.stop("stretch"), "Lens won't remind you to stretch any more.");
+    assert_eq!(w.items.len(), 1);
+    let t = w.items[0].reminding(told("", "You asked for this every hour."));
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("The oven", "You asked for this every hour."));
+}
+
+#[test]
+fn the_same_time_every_day() {
+    // T0 is a Friday, 8 in the morning.
+    assert_eq!((day_of(T0, 0) + 3).rem_euclid(7), 4);
+    let mut r = Run::new(Fake::default());
+    let at = |hour: i64, days: i64| json!({ "what": "at", "hour": hour, "minute": 0, "either": false, "days": days });
+    assert_eq!(r.put_off(at(20, 127), dark()).unwrap(), "Lens will switch to dark mode at 8:00 pm every day.");
+    r.now = T0 + 12 * 3_600_000 - 1_000;
+    let Some(News::Do(w, t)) = r.look(2_000) else { panic!("at 8 in the evening") };
+    assert_eq!((w.id, t.title.as_str(), t.body.as_str()), (1, "", "You asked for this every day."));
+    assert_eq!(r.look(2_000), None, "once an evening");
+    // The PC slept through the next one. Nobody hears of it, and the one after that comes.
+    assert_eq!(r.look(25 * 3_600_000), None);
+    assert_eq!(r.items.len(), 1);
+    r.now = T0 + 60 * 3_600_000 - 1_000;
+    assert!(matches!(r.look(2_000), Some(News::Do(..))));
+    // On weekdays, a Friday's next is Monday.
+    let For::Time { at: monday, .. } = (match begin(&at(7, 0x1F), &mut Fake::default(), T0).unwrap() {
+        Begun::Waits(w) => w,
+        b => panic!("{b:?}"),
+    }) else {
+        panic!()
+    };
+    assert_eq!(monday, T0 + 3 * DAY_MS - 3_600_000);
+    // One yes isn't a yes for every evening to come.
+    let shutdown = json!([{ "tool": "power", "args": { "do": "shutdown" } }]);
+    assert!(r.put_off(at(23, 127), shutdown).unwrap_err().starts_with("Lens asks before it does that"));
+}
+
+#[test]
+fn what_comes_again_outlasts_a_restart() {
+    let mut w = Waits { session: "one".into(), looked: T0, ..Default::default() };
+    w.add(Wait { remind: "to stretch".into(), ..Wait::new(For::Every { every: 3_600_000, next: T0 + 5 }, T0) }).unwrap();
+    w.add(Wait { then: serde_json::from_value(dark()).unwrap(), ..Wait::new(For::Time { at: T0 + 9, shown: "at 8:00 pm every day".into(), days: 127, minute: 1200 }, T0) }).unwrap();
+    assert_eq!(w.resume("two", T0 + 10 * 3_600_000), None);
+    assert_eq!(w.items.len(), 2);
+    assert_eq!(w.items[0].what, For::Every { every: 3_600_000, next: T0 + 11 * 3_600_000 });
+    // One from a Lens that knew nothing of days reads as it was.
+    let old: For = serde_json::from_value(json!({ "kind": "time", "at": 5, "shown": "at 8:00 pm" })).unwrap();
+    assert_eq!(old, For::Time { at: 5, shown: "at 8:00 pm".into(), days: 0, minute: 0 });
 }

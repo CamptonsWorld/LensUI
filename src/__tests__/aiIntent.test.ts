@@ -44,7 +44,7 @@ describe("routeQuery", () => {
       expect(worthReading(routeQuery(q), q), q).toBe(true);
     }
     // These read as something to try already.
-    for (const q of ["pause the music in 20 minutes", "at 11 shut down my pc", "once photoshop opens, mute spotify", "let me know when it's done"]) {
+    for (const q of ["remind me to stretch every hour", "every 20 minutes, remind me to look away", "turn on dark mode every day at 8 pm", "every weekday at 9 am open slack", "stop reminding me", "no more reminders", "pause the music in 20 minutes", "at 11 shut down my pc", "once photoshop opens, mute spotify", "let me know when it's done"]) {
       expect(worthReading(routeQuery(q), q), q).toBe(true);
     }
     // What isn't a command is a question like any other: Lens has to be sure.

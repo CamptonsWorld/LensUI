@@ -21,6 +21,7 @@ const PARTS: &[(&str, &str)] = &[
     ("{net}", "{the}[internet|net|wifi|wi fi|connection|network|internet connection|wifi connection]"),
     ("{song}", "[this|the|that|the current|this current] [song|track|tune|video|episode|podcast|clip|film|movie|one]"),
     ("{me}", "[im|i am|we are|were|{the}pc is|{the}computer is|{the}laptop is]"),
+    ("{span}", "[hour|half hour|half an hour|few minutes|day|time]"),
 ];
 
 fn spell(text: &str) -> String {
@@ -227,6 +228,17 @@ fn table() -> &'static Table {
                 one(&["[dont|do not] [put {pc} to sleep|go to sleep|sleep {pc}][ after all|]", "keep {pc} awake after all"], |_| {
                     Some(intent("waiting", &[("do", say("stop")), ("for", say("sleep"))], 0.95))
                 }),
+                one(
+                    &[
+                        "[stop|quit|cancel] [reminding|telling|nagging|bugging] me[ all the time| every {span}| so often|]",
+                        "[no more |stop {the}|stop all |cancel {the}|cancel all |turn off {the}|turn off all ][hourly |][reminders|break reminders|breaks]",
+                        "[don't|do not|dont] remind me [any more|anymore|again|every {span}]",
+                    ],
+                    |_| Some(intent("waiting", &[("do", say("stop")), ("for", say("reminders"))], 0.95)),
+                ),
+                one(&["[stop|quit] [reminding|telling|nagging] me [to|about|that] *", "[don't|do not|dont] remind me [to|about] * [any more|anymore]", "[stop|cancel|turn off] {the}[hourly |]* reminders", "no more * reminders"], |n| {
+                    Some(intent("waiting", &[("do", say("stop")), ("for", say(n.trim()))], 0.95))
+                }),
                 one(&["[stop|quit|cancel] [waiting|watching|looking out|watching out] for *", "[stop|quit] watching *", "[never mind|nevermind] [about |]the *", "no need to wait for *"], |n| {
                     Some(intent("waiting", &[("do", say("stop")), ("for", say(n.trim()))], 0.95))
                 }),
@@ -246,7 +258,7 @@ fn table() -> &'static Table {
 /// Reads one sentence (already through `intent::normalize`).
 pub fn parse(t: &str) -> Option<RawIntent> {
     // Nothing else on earth is asked like this, so the rest of Lens isn't slowed down by the table.
-    if !["when", "once", "if", "soon as", "moment", "minute", "after", "wait", "watch", "never mind", "nevermind", "look out", "looking out", "going to tell", "cancel ", "abort ", "call off ", "don't ", "do not ", "dont ", "stop ", "keep "]
+    if !["when", "once", "if", "soon as", "moment", "minute", "after", "wait", "watch", "never mind", "nevermind", "look out", "looking out", "going to tell", "cancel ", "abort ", "call off ", "don't ", "do not ", "dont ", "stop ", "keep ", "reminders"]
         .iter()
         .any(|w| t.contains(w))
     {
@@ -593,6 +605,14 @@ mod tests {
         all(&[
             ("stop waiting", "waiting stop"),
             ("you can stop waiting", "waiting stop"),
+            ("stop reminding me", "waiting stop reminders"),
+            ("stop reminding me every hour", "waiting stop reminders"),
+            ("no more reminders", "waiting stop reminders"),
+            ("stop the hourly reminders", "waiting stop reminders"),
+            ("don't remind me anymore", "waiting stop reminders"),
+            ("stop reminding me to stretch", "waiting stop stretch"),
+            ("don't remind me to stretch anymore", "waiting stop stretch"),
+            ("no more stretch reminders", "waiting stop stretch"),
             ("stop waiting for blender", "waiting stop blender"),
             ("stop waiting for the download", "waiting stop the download"),
             ("never mind the download", "waiting stop download"),
