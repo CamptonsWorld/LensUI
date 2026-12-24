@@ -13,6 +13,7 @@ import type { CalcResult } from "./calc";
 import type * as Gen from "../types/generated";
 import { coreAppMatches, coreAppSearchItems } from "../coreapps/registry";
 import { lensFeatureItems } from "./lensFeatures";
+import { placeItems, useLensPlaces } from "./lensPlaces";
 import { oops } from "../ui/oops";
 
 export type FileHit = Gen.FileHit;
@@ -326,6 +327,8 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
     [q, plan, intent, surface],
   );
 
+  const places = useLensPlaces(q.length > 2);
+
   const { results, calc } = useMemo(() => {
     // A chip with nothing after it lists everything in that category (search-0.6.md C2).
     if (!q && category) return { results: browseCategory(baseItems, category).map((i) => ({ ...i, score: 0 })), calc: null };
@@ -350,6 +353,8 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
     }
 
     items.push(...baseItems);
+    // One setting of Lens's own. After "Settings:" that is what was asked for, so there are more of them.
+    items.push(...placeItems(q, places, category ? 20 : 4));
     if (fileHits.q && q.toLowerCase().startsWith(fileHits.q.toLowerCase().slice(0, 2))) {
       for (const h of fileHits.hits) {
         items.push({
@@ -369,7 +374,7 @@ export function useUnifiedSearch(query: string, opts: UnifiedSearchOptions): Uni
     }
     const ranked = rankItems(q, items.filter((i) => coreAppMatches(q, i) && inCategory(i, category)), { limit: limit ?? 40 });
     return { results: ranked, calc: category ? null : special.calc };
-  }, [q, category, baseItems, fileHits, handlers, config, updateConfig, surface, limit, plan, command]);
+  }, [q, category, baseItems, places, fileHits, handlers, config, updateConfig, surface, limit, plan, command]);
 
   const completion = useMemo(() => tabCompletion(query, results), [query, results]);
 

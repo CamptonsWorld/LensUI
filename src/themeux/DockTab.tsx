@@ -350,7 +350,7 @@ const DockAdvanced: React.FC<{ config: LensConfig; updateConfig: (next: LensConf
       <div className="cc-card">
         <div className="tux-row">
           <div className="tux-row-text">
-            <div className="cc-label">Icon size for {styleName}</div>
+            <div className="cc-label">Icon size for this style</div>
             <div className="cc-desc">
               {view.styleIconSizeIsCustom
                 ? `${styleName} keeps its own size. The other styles use the size above.`
