@@ -670,6 +670,24 @@ describe("a talk, run", () => {
     expect(s.kept).toEqual(["What can you do?"]);
   });
 
+  test("what you asked to be told is said aloud by itself, and never in the middle of something else", async () => {
+    const s = stage();
+    expect(s.runner.announce("Blender has closed.")).toBe(true);
+    expect(s.runner.now()).toMatchObject({ phase: "speaking", reply: "Blender has closed." });
+    // Two things at once: the second is shown another way.
+    expect(s.runner.announce("The download is done.")).toBe(false);
+    s.lines[0].resolve();
+    await settle();
+    expect(s.runner.now()).toMatchObject({ phase: "idle", reply: "Blender has closed." });
+    s.runner.send("Hello");
+    expect(s.runner.announce("The download is done.")).toBe(false);
+    expect(s.runner.now().phase).toBe("thinking");
+    // One that doesn't speak its answers doesn't start with this one.
+    const silent = stage({}, { speak: false });
+    expect(silent.runner.announce("Blender has closed.")).toBe(false);
+    expect(silent.runner.now()).toMatchObject({ phase: "idle", reply: "" });
+  });
+
   test("stopping an ask is not a failure: nothing is handed back, and the question stays in the talk", async () => {
     const s = stage({}, { speak: false });
     s.runner.send("Hello");
@@ -1336,8 +1354,10 @@ describe("inside Lens: asking the brain the person picked", () => {
     const { runner } = doer("claude-plan");
     const asked = () => core.calls.filter((c) => c.cmd === "ai_ask").map((c) => c.args!.req as { prompt: string; talk: { id: string; more: string; which: string } });
     const say = async (text: string, reply: string) => {
+      const before = asked().length;
       runner.send(text);
-      await settle();
+      // The first question loads the Guide, which takes as long as it takes.
+      for (let i = 0; i < 200 && asked().length === before; i++) await settle();
       fire(AI_EVENTS.delta, { id: "k1", text: reply });
       fire(AI_EVENTS.done, { id: "k1", provider: "claude", model: "claude-plan" });
       await settle();
@@ -1416,6 +1436,24 @@ describe("inside Lens: asking the brain the person picked", () => {
     await settle();
     expect(cmds()).toContain("ai_run_intent");
     runner.stop();
+  });
+
+  test("asked to say when something has happened, it hands the whole sentence to Lens", async () => {
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => null;
+    for (const say of [
+      "tell me when Blender closes", "Let me know when the download is done.", "tell me when it's finished", "when the battery is at 80%, tell me", "wait for Blender to finish and let me know",
+      "keep an eye on the render and tell me when it's done", "tell me when I'm back online", "tell me when this song is over", "what are you waiting for?", "stop waiting", "stop waiting for Blender", "never mind the download",
+      "don't tell me when Blender closes", "wake me when the download is done",
+    ]) {
+      core.calls.length = 0;
+      const { runner, moves } = doer("lens");
+      runner.send(say);
+      for (let i = 0; i < 200 && runner.now().phase === "thinking"; i++) await settle();
+      const read = core.calls.find((c) => c.cmd === "ai_intent" || c.cmd === "ai_pc_intent");
+      expect([say, read?.args]).toMatchObject([say, { text: say }]);
+      expect([say, moves]).toEqual([say, []]);
+    }
   });
 
   test("its own moves need no brain, and the built-in brain answers a greeting instead of a help text", async () => {

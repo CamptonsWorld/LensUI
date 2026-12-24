@@ -37,6 +37,7 @@ import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
 import type { Sky } from "../useOutside";
 import { useWish } from "../useWish";
+import type { BuddySound } from "../sounds";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
 import { followEmpty, wearNow } from "../wear";
 import { Choices, tabWord } from "./Choices";
@@ -49,7 +50,7 @@ import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab, type WeatherSwitch } from "./WearTab";
-import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
+import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
 import { TalkBox, useVoiceKey } from "./TalkBox";
 import { TalkNews } from "./TalkNews";
@@ -110,7 +111,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const panel = useId();
   const [hidden, setHidden] = useState(-1);
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
-  const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice" | "brain" | "temper"> | null>(null);
+  const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice" | "speed" | "pitch" | "brain" | "temper"> | null>(null);
   const [pop, setPop] = useState<"" | "share" | "gear">("");
   // Asked for a clip or a picture of itself, the Share popover opens on the panel that makes one.
   const [clip, setClip] = useState<ClipWish | null>(null);
@@ -344,7 +345,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
-  const keepForUndo = () => setUndo({ name, style, voice: settings.voice, brain: settings.brain, temper: settings.temper });
+  const sound: BuddySound = { voice: settings.voice, speed: settings.speed, pitch: settings.pitch };
+  const keepForUndo = () => setUndo({ name, style, ...sound, brain: settings.brain, temper: settings.temper });
   const surprise = () => {
     keepForUndo();
     patch({ style: rollStyle() });
@@ -620,7 +622,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 brain={settings.brain}
                 claude={settings.claude}
                 speak={settings.speak}
-                voice={settings.voice}
+                sound={sound}
                 acts={settings.acts}
                 followUp={settings.followUp}
                 memory={settings.memory}
@@ -628,7 +630,10 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 onBrain={(brain) => patch({ brain })}
                 onClaude={(claude) => patch({ claude })}
                 onSpeak={(speak) => patch({ speak })}
-                onVoice={(voice) => patch({ voice })}
+                onSound={(to) => {
+                  patch(to);
+                  talk.sample(SOUND_COPY.sample(name), to);
+                }}
                 onActs={(acts) => patch({ acts })}
                 onFollowUp={(followUp) => patch({ followUp })}
                 onMemory={(memory) => patch({ memory })}

@@ -7799,7 +7799,7 @@
    "id": "setting.handsfree.voicecard.voice",
    "kind": "setting",
    "title": "Voice",
-   "text": "",
+   "text": "For answers read aloud and in a talk. One in another language is read by a voice of that language, if this PC has one.",
    "path": [
     "Settings",
     "Hands-free",
@@ -7812,6 +7812,27 @@
     "tab": "handsfree",
     "card": "VoiceCard",
     "label": "Voice",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.speed",
+   "kind": "setting",
+   "title": "Speed",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Speed"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Speed",
     "section": "voice"
    },
    "source": "src/components/VoiceCard.tsx"

@@ -1189,7 +1189,7 @@ if (params.get("surface") === "featuresetup") {
     enabled: false, activation: "ptt", ptt_hotkey: "RightCtrl", ptt_style: "hold", mute_hotkey: "Ctrl+Alt+Shift+V", wake_phrase: "Hey Lens",
     require_prefix: false, sensitivity: 0.5, mic_id: "", language: "en", whisper_server_path: params.get("engine") === "set" ? "C:\\w\\whisper-server.exe" : "",
     whisper_model_path: params.get("engine") === "set" ? "C:\\w\\ggml-base.bin" : "", threads: 4, cloud_speech: false, pause_in_meetings: true, pause_in_fullscreen: true,
-    confirm_by_voice: true, allow_typing: true, tts_enabled: false, tts_voice: "", sounds: true, hud_position: "dock", conversation: "panel", disabled_commands: [], aliases: [],
+    confirm_by_voice: true, allow_typing: true, tts_enabled: false, tts_voice: "", tts_speed: 1, sounds: true, hud_position: "dock", conversation: "panel", disabled_commands: [], aliases: [],
   };
   handlers.voice_status = () => ({ config: voiceCfg, phase: "off", hotkey_error: null, mic_error: null });
   handlers.voice_set_config = (a: any) => ({ config: a?.config ?? voiceCfg, phase: "idle", hotkey_error: null, mic_error: null });

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { hideSurface, quiet } from "../failsafe/calls";
+import { hideSurface, logFail, quiet } from "../failsafe/calls";
 import { magicOpenFor } from "../magic/contract";
 import { emit, listen } from "@tauri-apps/api/event";
 import { Bell, Calendar, Music, Timer, Monitor, Sparkles, RotateCw, X } from "lucide-react";
@@ -10,6 +10,7 @@ import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
 import { useNoticeArea } from "./noticeWindow";
 import { dndBlocks, keepWindowFor } from "./surfaceRules";
+import { openCoreApp } from "../coreapps/registry";
 import type { DndStatus } from "../types/generated";
 
 interface LensNotification {
@@ -32,6 +33,10 @@ interface NotificationAction {
 function runAction(id: string) {
   if (id === "music.overlay.yes" || id === "music.overlay.no") {
     invoke("music_spotify_overlay_answer", { yes: id === "music.overlay.yes" }).catch(() => {});
+  } else if (id.startsWith("told.file:")) {
+    invoke("tellme_show", { file: id.slice("told.file:".length) }).catch(logFail("Lens Timer", "show the file"));
+  } else if (id.startsWith("told.window:")) {
+    invoke("tellme_front", { hwnd: Number(id.slice("told.window:".length)) }).catch(logFail("Lens Timer", "show the window"));
   }
 }
 
@@ -44,6 +49,8 @@ function CategoryIcon({ category }: { category: string }) {
     case "calendar":
       return <Calendar size={16} strokeWidth={2.3} />;
     case "timer":
+    case "alarm":
+    case "told":
       return <Timer size={16} strokeWidth={2.3} />;
     case "windows":
       return <Monitor size={16} strokeWidth={2.3} />;
@@ -191,6 +198,11 @@ export const NotificationOverlaySurface: React.FC = () => {
               invoke("open_windows_setting_cmd", { uri: "ms-settings:notifications" }).catch(() => {});
             } else if (n.category === "calendar" || n.category === "timer") {
               invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" }).catch(() => {});
+            } else if (n.category === "told" && n.actions?.length) {
+              // "blender.zip is in Downloads": the notification does what its button does.
+              runAction(n.actions[0].id);
+            } else if (n.category === "alarm" || n.category === "told") {
+              openCoreApp("timer").catch(logFail("Lens Timer", "open"));
             } else if (n.category === "update") {
               // "Lens 0.3.1 is ready": Settings › Help & Feedback › Updates has what's new and
               // Restart to update.

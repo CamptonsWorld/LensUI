@@ -57,7 +57,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Top Bar** | The Lens orb at the far left (click: Lens Browser; right-click: Lens menu with About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock, Sign out), clock, modules, notifications bell | Always on (can hide) | `src/surfaces/TopBarSurface.tsx`, `src/topbar/` |
 | **Quick settings** | Wi-Fi, Bluetooth, volume, brightness, night light | Top Bar (rest the pointer on Volume or the gear, or click), or the Dock | `src/quicksettings/` |
 | **Notifications, Do not disturb** | Lens's notification centre | Top Bar › bell | `NotificationOverlaySurface.tsx`, `win_notifications.rs` |
-| **Palette / search** | Apps first, files, settings, actions. Every single Lens setting by name ("icon size"): Enter opens its page with a ring round it | **Alt+Space** | `CommandPaletteSurface.tsx`, `src/search/` |
+| **Palette / search** | Apps first, files, settings, actions. Every single Lens setting by name ("icon size"): Enter opens its page with a ring round it. Plain sentences run with no AI ("mute Spotify", "wake me at 7", "tell me when the download is done"), here, by voice and in Lens Magic; docs/AI.md lists them | **Alt+Space** | `CommandPaletteSurface.tsx`, `src/search/` |
 | **Launcher, Overview** | Win-key launcher, Alt+Tab overview | Opt-in: Settings › Windows & Keys | `LauncherSurface.tsx`, `OverviewSurface.tsx`, `win_keyhook.rs` |
 | **Lens Command / Mini** | Type what you want done; `/report`, `/feedback`, `/backdrop`, `/wallpaper`, `/dashboard` | **Ctrl+Alt+Space** (off by default) | `src/command/`, `docs/COMMAND.md` |
 | **Lens Magic** | The AI flyout: ask, routines, skills, Make your desktop | Ask Lens in the Lens menu (right-click the Top Bar orb), its shortcut, or Lens Browser | `src/lensmagic/`, `src-tauri/src/ai/`, `docs/LENS_MAGIC.md` |
@@ -249,6 +249,7 @@ All under `%APPDATA%\LensUI\`:
 | `control/` | Grants and audit logs |
 | `mcp-endpoint.json`, `mcp-audit.jsonl` | MCP port/token, call log |
 | `ai-usage.jsonl` | AI usage counts (no prompt text) |
+| `coreapps-timers.json`, `tellme.json` | Timers and alarms; what Lens is waiting for |
 | `magic.json`, `presence.json` | Routines and skills; Lens at work |
 | `voice.json`, `voice/` | Voice settings and whisper models |
 | `window-rules.json`, `window-styling.json` | Window rules and styling |
@@ -293,6 +294,8 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-24 (0.7.7): "tell me when…" (No AI). Lens watches for an app closing, opening or going quiet, a download or a Steam game, a file copy, the battery, the charger, the internet or the end of a song, and says so once, also during Do Not Disturb. The person asks for it in Lens search, by voice or in Lens Magic; an agent can't start one and tells them what to say. Lens Timer › Waiting for lists them, each with a key to remove it. docs/plans/tell-me-when.md, `tellme/`, `ai/tell.rs`.
+- 2026-12-23 (0.7.7): plain sentences (No AI): music, one app's sound, alarms, about 50 of Lens's settings, websites and more, up to six at once, in Lens search, Lens Voice and Lens Magic. They run only from the person's own words: an agent that names one is refused. docs/AI.md, `ai/everyday.rs`, `ai/said.rs`.
 - 2026-12-22 (0.7.6, behind `LENS_SAVE_RUN=1`, on in Lens Live): Save as routine (No AI) under a finished Lens Magic run keeps the steps that worked as a routine the person can run again by name. Only the person can save, change or delete one; no tool does it. docs/LENS_MAGIC.md, `ai/saved_run.rs`.
 - 2026-12-22 (0.7.6): Pause agents (No AI) holds every agent until the person resumes; `Ctrl+Alt+Pause` now pauses and resumes, and Esc stays Stop. Undo (No AI) for what a Lens Magic run or a connected app's desktop tool changed, one step or all of it. docs/PRESENCE.md, docs/CLAUDE_CONTROL.md, `presence/pause.rs`, `control/undo.rs`.
 - 2026-12-22 (0.7.6): a game opened from a Dock, directly or through Steam or Epic, goes to the clicked screen, and a minimised one comes back there (No AI). A game in exclusive full screen stays put, and its resolution is its own setting. Not yet tried with a real game. `src-tauri/src/app/launch_screen.rs`.

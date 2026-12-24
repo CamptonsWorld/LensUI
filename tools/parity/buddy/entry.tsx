@@ -40,6 +40,8 @@ import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
 import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
 import { lensGuide } from "../../../src/buddy/talk/lensGuide";
+import { wordsOf } from "../../../src/buddy/talk/machine";
+import type { TalkPorts } from "../../../src/buddy/talk/ports";
 import { lensWalk } from "../../../src/buddy/talk/lensWalk";
 import { lensPlanPort } from "../../../src/buddy/talk/planPort";
 import { outsideFrom } from "../../../src/buddy/outside";
@@ -100,6 +102,19 @@ function SiteView() {
     </div>
   );
 }
+/** Says a line without a sound: a word at a time, with the loudness a voice would have. */
+const silent: TalkPorts["speak"] = (text, { onWord, onSound, signal }) =>
+  new Promise((over) => {
+    const words = wordsOf(text);
+    onSound?.({ step: 40, levels: words.flatMap(() => [40, 95, 80, 90, 55, 15, 5]) });
+    const next = (i: number) => {
+      if (signal.aborted || i >= words.length) return over();
+      onWord(i);
+      window.setTimeout(next, 280, i + 1);
+    };
+    next(0);
+  });
+
 /** The Claude plan brain's setup, asked of the mocked Lens Core (core.ts answers from `?plan=`). */
 const PLAN = lensPlanPort();
 
@@ -312,12 +327,14 @@ function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ports = useMemo(() => {
     const base = APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN);
-    // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything.
+    // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything, and
+    // its voice is the length of a line and makes no sound.
     if (PREVIEW) return base;
     // A stand-in microphone that hears one sentence, so its key can be pressed and held here. And
     // Lens's own Guide, so a question about Lens gets its real answer and its keys.
     return {
       ...base,
+      speak: silent,
       guide: lensGuide,
       walk: lensWalk,
       wallpaper: () => sixFromAddress(drawnWallpaper()),

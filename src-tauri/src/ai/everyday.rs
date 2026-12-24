@@ -29,6 +29,8 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec { name: "open_site", risk: Risk::Low, description: "Opens a website in the person's own browser." },
     ToolSpec { name: "set_alarm", risk: Risk::Low, description: "Sets an alarm in Lens Timer." },
     ToolSpec { name: "change_timer", risk: Risk::Low, description: "Pauses, resumes or cancels a timer or an alarm." },
+    ToolSpec { name: "tell_when", risk: Risk::Low, description: "Says once something has happened: an app closed, a download is done (tellme)." },
+    ToolSpec { name: "waiting", risk: Risk::Low, description: "Says what Lens is waiting for, or stops waiting for it." },
     ToolSpec { name: "virtual_desktop", risk: Risk::Low, description: "Opens a new Windows desktop, or closes the one in front." },
     ToolSpec { name: "desk_buddy", risk: Risk::Low, description: "Puts Lens Buddy on the desktop, or away." },
     ToolSpec { name: "power", risk: Risk::Confirm, description: "Puts the PC to sleep, restarts it, shuts it down or signs out." },
@@ -57,6 +59,8 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
         "open_site" => &["site"],
         "set_alarm" => &["hour", "minute", "either", "days", "day", "label"],
         "change_timer" => &["do", "what"],
+        "tell_when" => &["what", "name", "level", "way", "words"],
+        "waiting" => &["do", "for"],
         _ => &[],
     }
 }
@@ -242,10 +246,10 @@ pub fn names() -> impl Iterator<Item = &'static str> {
 // ---------------------------------------------------------------------------------------------
 
 /// A way of saying something with a name in it.
-struct Around(Way, Way);
+pub(super) struct Around(Way, Way);
 
 /// The name in `say`. The shortest that fits, so "pin the notepad app to the dock" is about Notepad.
-fn name_in<'a>(ways: &[Around], say: &'a str) -> Option<&'a str> {
+pub(super) fn name_in<'a>(ways: &[Around], say: &'a str) -> Option<&'a str> {
     ways.iter().find_map(|Around(head, tail)| {
         left(head, say).into_iter().find_map(|rest| {
             let ends = rest.char_indices().map(|(i, _)| i).skip(1).chain([rest.len()]);
@@ -256,13 +260,13 @@ fn name_in<'a>(ways: &[Around], say: &'a str) -> Option<&'a str> {
 
 /// One thing people ask for: the ways to say it, and what it comes to. A way without `*` is
 /// compared after `said::plain`; one with `*` as typed, so a name keeps its hyphens.
-struct Ask {
-    whole: Vec<Way>,
-    named: Vec<Around>,
-    make: fn(&str) -> Option<RawIntent>,
+pub(super) struct Ask {
+    pub(super) whole: Vec<Way>,
+    pub(super) named: Vec<Around>,
+    pub(super) make: fn(&str) -> Option<RawIntent>,
 }
 
-fn ask(says: &[&str], make: fn(&str) -> Option<RawIntent>) -> Ask {
+pub(super) fn ask(says: &[&str], make: fn(&str) -> Option<RawIntent>) -> Ask {
     let mut a = Ask { whole: Vec::new(), named: Vec::new(), make };
     for s in says {
         let s = s.replace("{pc}", "{the}[pc|computer|laptop|machine]").replace("{song}", "[song|track|tune|one|video|episode]").replace("{sound}", "{the}[sound|audio|output|sound output|audio output]");
@@ -274,7 +278,7 @@ fn ask(says: &[&str], make: fn(&str) -> Option<RawIntent>) -> Ask {
     a
 }
 
-fn intent(tool: &'static str, args: &[(&'static str, ArgV)], confidence: f32) -> RawIntent {
+pub(super) fn intent(tool: &'static str, args: &[(&'static str, ArgV)], confidence: f32) -> RawIntent {
     let shown: Map<String, Value> = args
         .iter()
         .map(|(k, v)| {
@@ -289,7 +293,7 @@ fn intent(tool: &'static str, args: &[(&'static str, ArgV)], confidence: f32) ->
     RawIntent { action: tool, args: args.to_vec(), confidence, summary: super::tools::describe(tool, &Value::Object(shown)) }
 }
 
-fn say(text: &str) -> ArgV {
+pub(super) fn say(text: &str) -> ArgV {
     ArgV::S(text.into())
 }
 
@@ -316,7 +320,7 @@ fn app_named(name: &str) -> Option<String> {
 }
 
 /// `None` for "this", which is the app in front.
-fn app_or_front(name: &str) -> Option<String> {
+pub(super) fn app_or_front(name: &str) -> Option<String> {
     if ["this", "it", "this app", "this window", "the app", "this one"].contains(&name) {
         return Some("focused".into());
     }
@@ -742,7 +746,7 @@ fn address(site: &str) -> Option<String> {
 // --- Times of day
 
 /// A time as people say it: hour, minute, and whether it could be either half of the day.
-fn time_of(text: &str) -> Option<(u8, u8, bool)> {
+pub(super) fn time_of(text: &str) -> Option<(u8, u8, bool)> {
     let mut t = text.trim().trim_start_matches("at ").trim_start_matches("for ").trim().to_string();
     for w in [" sharp", " o'clock", " oclock", " exactly"] {
         t = t.trim_end_matches(w).to_string();
@@ -981,6 +985,15 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
             out
         }
         "change_timer" => json!({ "do": one_of("do", &["cancel", "pause", "resume", "restart"])?, "what": one_of("what", &["timer", "alarm"])? }),
+        "tell_when" => crate::tellme::validate(m)?,
+        "waiting" => {
+            let mut out = json!({ "do": one_of("do", &["list", "stop"])? });
+            let by: String = text("for").chars().filter(|c| !c.is_control()).take(80).collect();
+            if !by.is_empty() {
+                out["for"] = json!(by);
+            }
+            out
+        }
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
         "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed"])? }),
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
@@ -1105,6 +1118,12 @@ pub fn describe(tool: &str, args: &Value) -> String {
             let what = if s("what") == "alarm" { "alarm" } else { "timer" };
             format!("{} the {what}", capital(&s("do")))
         }
+        "tell_when" => crate::tellme::describe(args),
+        "waiting" => match (s("do").as_str(), s("for").as_str()) {
+            ("list", _) => "Say what Lens is waiting for".into(),
+            (_, "") => "Stop waiting".into(),
+            (_, by) => format!("Stop waiting for {by}"),
+        },
         "virtual_desktop" => if s("do") == "close" { "Close this desktop" } else { "Open a new desktop" }.into(),
         "desk_buddy" => match s("do").as_str() {
             "out" => "Put Buddy on your desktop",
@@ -1391,6 +1410,9 @@ pub mod host {
             }
             "set_alarm" => set_alarm(app, args),
             "change_timer" => change_timer(app, &s("do"), &s("what")),
+            "tell_when" => crate::tellme::watch::ask(app, args),
+            "waiting" if s("do") == "list" => Ok(crate::tellme::watch::words()),
+            "waiting" => Ok(crate::tellme::watch::stop(app, &s("for"))),
             "virtual_desktop" if s("do") == "close" => {
                 let before = crate::win_workspaces::read_virtual_desktops().map_or(1, |d| d.ids.len());
                 if before < 2 {
@@ -1791,6 +1813,10 @@ mod tests {
         ("pause my timer", "change_timer", "do=pause"),
         ("resume the timer", "change_timer", "do=resume"),
         ("turn off the alarm", "change_timer", "what=alarm"),
+        // Tell me when (ai/tell.rs has the rest)
+        ("tell me when the download is done", "tell_when", "what=download"),
+        ("what are you waiting for", "waiting", "do=list"),
+        ("stop waiting", "waiting", "do=stop"),
         ("snooze", "start_timer", "seconds=600"),
         // Power
         ("put the computer to sleep", "power", "do=sleep"),

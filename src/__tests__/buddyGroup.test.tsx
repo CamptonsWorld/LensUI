@@ -208,9 +208,12 @@ describe("a picture", () => {
   });
 
   test("every face can be seen: no hand and no head is in front of one", () => {
-    const covered = (n: number, act: ClipAct, shape: ClipShape, near = 1) => {
+    const posed = (n: number, act: ClipAct) => {
       const take = new Take(ask(n, { act }));
       take.pose();
+      return take;
+    };
+    const covered = (take: Take, shape: ClipShape, near = 1) => {
       const all = inPicture(take, shape);
       return all.some((back, j) =>
         all.slice(0, j).some((front) =>
@@ -218,9 +221,14 @@ describe("a picture", () => {
         ),
       );
     };
-    for (const act of CLIP_ACTS) for (const shape of SHAPES) for (let n = 2; n <= MOST; n++) expect({ act, shape, n, covered: covered(n, act, shape) }).toEqual({ act, shape, n, covered: false });
+    // Posing them is what takes long, and is the same in every shape of picture.
+    for (const act of CLIP_ACTS)
+      for (let n = 2; n <= MOST; n++) {
+        const take = posed(n, act);
+        for (const shape of SHAPES) expect({ act, shape, n, covered: covered(take, shape) }).toEqual({ act, shape, n, covered: false });
+      }
     // The check itself notices: with faces twice as large, some would be.
-    expect(covered(5, "cheer", "square", 2.4)).toBe(true);
+    expect(covered(posed(5, "cheer"), "square", 2.4)).toBe(true);
   });
 
   test("is twice the size of a clip each way", () => {

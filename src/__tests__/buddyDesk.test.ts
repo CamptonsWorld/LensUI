@@ -11,7 +11,7 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 
 const { HOLD_S, Pointer, pointing, wayTo } = await import("../buddy/pointing");
-const { DeskLife, GROOVE, carried, grooving, landing, timerLine, voicePhase } = await import("../buddy/deskLife");
+const { DeskLife, GROOVE, carried, grooving, landing, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
@@ -172,6 +172,27 @@ describe("its life on the desktop", () => {
     expect(s.did).toEqual(["jump"]);
     expect(timerLine("Timer")).toBe("Time's up.");
     expect(timerLine("")).toBe("Time's up.");
+  });
+
+  test("what you asked to be told gets a jump and its line; away, it keeps the last three for you", () => {
+    const s = stand();
+    expect(s.life.told("Blender has closed")).toBe("Blender has closed.");
+    expect(s.did).toEqual(["jump"]);
+    s.life.pc({ ...CALM, away: true });
+    for (const title of ["You're back online", "The battery is full", "Edge says \"ready\"", "cat.zip is in Downloads"]) expect(s.life.told(title)).toBeNull();
+    // Yours stand before what is only news, and each is said once.
+    expect(s.life.done("download")).toBeNull();
+    expect(s.did).toEqual(["jump", "asleep"]);
+    expect(s.life.pc(CALM)).toBe('The battery is full. Edge says "ready". cat.zip is in Downloads.');
+    s.life.pc({ ...CALM, away: true });
+    expect(s.life.pc(CALM)).toBeNull();
+    // You asked for it, so quiet hours don't hold it back. Its body stays still.
+    const q = stand();
+    q.life.pc({ ...CALM, quiet: true });
+    expect(q.life.told("The PC looks done")).toBe("The PC looks done.");
+    expect(q.did).toEqual(["blinkTwice"]);
+    expect(q.life.told("  ")).toBeNull();
+    expect(toldLine("Is that it?")).toBe("Is that it?");
   });
 
   test("a new notification gets a glance that way, and nothing else does", () => {

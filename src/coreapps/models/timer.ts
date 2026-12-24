@@ -90,6 +90,13 @@ export const PRESETS = [
   { label: "1 h", secs: 3600 },
 ];
 
+/** "Asked at 14:20", with the day when that wasn't today. */
+export function askedAt(at: number, now: number): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return d.toDateString() === new Date(now).toDateString() ? `Asked at ${time}` : `Asked on ${d.toLocaleDateString([], { weekday: "long" })} at ${time}`;
+}
+
 /** Progress 0–1 of a countdown. */
 export function progress(durationMs: number, remainingMs: number): number {
   if (durationMs <= 0) return 0;

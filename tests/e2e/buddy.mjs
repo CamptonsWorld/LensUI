@@ -13,7 +13,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { createConnection } from "node:net";
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { serveClaude } from "../../tools/e2e/claude-api.mjs";
 
@@ -137,7 +137,8 @@ let seq = 0; // of its log
 async function said() {
   const lines = await invoke(surfaces(s).dock, "tester_log_get", { after: seq, limit: 2000 }).catch(() => []);
   if (lines.length) seq = lines[lines.length - 1].seq;
-  return lines.filter((l) => l.level === "error" || l.level === "warn" || l.area === "buddy" || l.area === "voice" || l.area === "ai").map((l) => `[${l.level} ${l.area}] ${l.message}`.slice(0, 300));
+  const told = ["buddy", "voice", "ai", "timers"];
+  return lines.filter((l) => l.level === "error" || l.level === "warn" || told.includes(l.area) || /^Settings is /.test(l.message)).map((l) => `[${l.level} ${l.area}] ${l.message}`.slice(0, 300));
 }
 async function part(id, title, run) {
   if (ONLY.length && !ONLY.includes(id)) return;
@@ -153,6 +154,19 @@ async function part(id, title, run) {
   results.push({ id, title, ok, detail, ms: Date.now() - t0 });
   console.log(`${ok ? "PASS" : "FAIL"} ${id}: ${title}${detail ? `\n      ${detail}` : ""}`);
   for (const l of await said().catch(() => [])) console.log(`      lens: ${l}`);
+}
+
+/** Keeps every `event` Lens sends from now on, as { at, payload }. Gives back how to read them, and how to stop. */
+async function hear(p, event) {
+  const off = await p.evaluate(async (event) => {
+    const T = window.__TAURI_INTERNALS__, t0 = performance.now(), all = ((window.__heard ??= {})[event] = []);
+    const handler = T.transformCallback((e) => all.push({ at: Math.round(performance.now() - t0), payload: e.payload }));
+    return T.invoke("plugin:event|listen", { event, target: { kind: "Any" }, handler });
+  }, event);
+  return {
+    read: () => p.evaluate((event) => window.__heard[event], event),
+    stop: () => p.evaluate(([event, eventId]) => window.__TAURI_INTERNALS__.invoke("plugin:event|unlisten", { event, eventId }), [event, off]).catch(() => {}),
+  };
 }
 
 // ---- talking to Buddy -----------------------------------------------------------------------------
@@ -185,9 +199,7 @@ function powershell(script, ms = 40000) {
     p.on("exit", () => (clearTimeout(t), res(out)));
   });
 }
-const SPEECH = {
-  "Windows' older voices": "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.GetInstalledVoices() | ForEach-Object { $_.VoiceInfo.Name + ' ' + $_.VoiceInfo.Culture }; try { $s.Speak('Hello'); 'spoke aloud' } catch { 'aloud: ' + $_.Exception.Message }; $s.SetOutputToNull(); Register-ObjectEvent $s SpeakProgress -SourceIdentifier p | Out-Null; $b = New-Object System.Speech.Synthesis.PromptBuilder; $s.SpeakSsml('<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><prosody pitch=\"+20%\">Hello there, it is seven.</prosody></speak>'); Start-Sleep -Milliseconds 300; Get-Event -SourceIdentifier p | ForEach-Object { 'word ' + $_.SourceEventArgs.CharacterPosition + ' ' + $_.SourceEventArgs.Text }",
-  "Windows' newer voices": "$T = [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType=WindowsRuntime]; $T::AllVoices | ForEach-Object { $_.DisplayName + ' ' + $_.Language }; 'usual: ' + $T::DefaultVoice.DisplayName",
+const THIS_PC = {
   "sound devices": "Get-CimInstance Win32_SoundDevice | ForEach-Object { $_.Name + ' ' + $_.Status }; (Get-Service Audiosrv).Status",
   "graphics": "Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + ' ' + $_.CurrentHorizontalResolution + 'x' + $_.CurrentVerticalResolution }; (Get-CimInstance Win32_OperatingSystem).Caption; (Get-CimInstance Win32_Processor).Name",
 };
@@ -222,7 +234,10 @@ try {
     await dock.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "lens://settings-tab", payload: "buddy" }));
     const st = await page(s, "settings", 60000);
     const open = st.getByRole("button", { name: /open the studio/i });
-    await open.waitFor({ timeout: 40000 });
+    await open.waitFor({ timeout: 40000 }).catch(async (e) => {
+      const on = await st.evaluate(() => [...document.querySelectorAll('[aria-current="page"], [aria-selected="true"], h1, h2')].map((x) => x.textContent.trim().slice(0, 40)).slice(0, 8).join(" | "));
+      throw new Error(`Settings shows: ${on}. ${e.message.split("\n")[0]}`);
+    });
     await sleep(2500);
     await shot(st, "settings-buddy");
     await open.evaluate((b) => b.click());
@@ -425,6 +440,60 @@ try {
     if (off.affinity !== 17 || on.affinity !== 0) throw new Error("its window isn't left out of screenshots, or can't be put in");
   });
 
+  await part("tell-when", "it says when something has happened: a window closed, a download, a busy program", async () => {
+    const promised = async (say, want) => {
+      const r = await ask(studio, say);
+      note(`${r.ms} ms  "${say}": ${r.text}`);
+      if (!want.test(r.text)) throw new Error(`"${say}" was not taken as asked`);
+    };
+    const told = await hear(dock, "lens://told");
+    const happened = (title, ms) => until(`"${title}"`, told.read, (all) => all.some((e) => title.test(e.payload.title)), ms, 200);
+    // Works on one core for a while, then does nothing: what a render looks like from outside.
+    const work = "$end = (Get-Date).AddSeconds(30); while ((Get-Date) -lt $end) {}; Start-Sleep 60";
+    const busy = Number((await powershell(`(Start-Process powershell -PassThru -ArgumentList '-NoProfile','-Command','${work}').Id`)).trim());
+    const half = join(process.env.USERPROFILE, "Downloads", "try-out.zip.crdownload");
+    try {
+      // An alarm comes through Do Not Disturb, and so does this.
+      await invoke(dock, "set_dnd_cmd", { enabled: true });
+      await until("a window for the busy program", () => d("win powershell"), (w) => w.w > 0, 8000, 200).catch((e) => note(e.message));
+      await promised("tell me when PowerShell is done", /^Lens will tell you when .*PowerShell/);
+      await d("notepad normal");
+      await promised("tell me when Notepad closes", /^Lens will tell you when Notepad closes/);
+      mkdirSync(join(half, ".."), { recursive: true });
+      writeFileSync(half, Buffer.alloc(200_000));
+      await promised("let me know when the download is done", /^Lens will tell you when try-out\.zip/);
+      await promised("what are you waiting for", /PowerShell .*Notepad to close.* try-out\.zip to download/);
+      note(`its list: ${JSON.stringify(await invoke(dock, "tellme_list"))}`);
+      for (let i = 2; i < 5; i++) {
+        await sleep(1000);
+        writeFileSync(half, Buffer.alloc(200_000 * i));
+      }
+      renameSync(half, half.replace(".crdownload", ""));
+      await happened(/^try-out\.zip has finished downloading$/, 12000);
+      const toast = await page(s, "notifications", 5000);
+      const { last } = await until("the notification", () => toast.locator(".nt-toast").allInnerTexts(), (all) => all.some((t) => /try-out\.zip/.test(t)), 5000);
+      note(`it says: ${last.join(" / ").replace(/\s+/g, " ")}`);
+      await sleep(400);
+      await desktop("told");
+      if (!last.some((t) => /Show it/.test(t))) throw new Error("the notification has no way to the file");
+      await d("notepad close");
+      await happened(/^Notepad has closed$/, 12000);
+      const bubble = await desk.evaluate(() => document.querySelector(".bst-bubble p")?.textContent ?? "");
+      note(`Buddy on the desktop says: ${bubble}`);
+      await happened(/PowerShell looks done$/, 60000);
+      for (const e of await told.read()) note(`${e.at} ms: ${e.payload.title}`);
+      await until("the list is empty", () => invoke(dock, "tellme_list"), (all) => !all.length, 5000);
+      await promised("tell me when the internet goes out", /^Lens will tell you when the internet goes out/);
+      await promised("stop waiting", /^Lens has stopped waiting for the internet to go out\.$/);
+      if (!/closed/.test(bubble)) throw new Error("Buddy on the desktop didn't say it");
+    } finally {
+      try { process.kill(busy); } catch {}
+      await told.stop();
+      await invoke(dock, "set_dnd_cmd", { enabled: false }).catch(() => {});
+      for (const f of [half, half.replace(".crdownload", "")]) rmSync(f, { force: true });
+    }
+  });
+
   await part("desk-quiet", "it costs little while nobody is looking, and Lens stays quick", async () => {
     await invoke(dock, "hide_surface", { label: "buddy" }).catch(() => {});
     await d("move 800 80");
@@ -451,27 +520,46 @@ try {
     await until("it comes back", () => d(`style ${PAGE}`), (w) => w.visible, 12000, 200);
   });
 
-  await part("voice", "Lens speaks, and says which word it is on", async () => {
-    // What this PC has to speak with, and how long each way takes to begin.
-    for (const [what, script] of Object.entries(SPEECH)) {
-      const t = Date.now();
+  await part("voice", "Lens makes its own voice, with every word's place in it, and says when nothing can play it", async () => {
+    for (const [what, script] of Object.entries(THIS_PC)) {
       const out = await powershell(script).catch((e) => String(e.message));
-      for (const l of `${what} (${Date.now() - t} ms): ${out}`.split(/\r?\n/).filter(Boolean).slice(0, 14)) note(l.slice(0, 260));
+      for (const l of `${what}: ${out}`.split(/\r?\n/).filter(Boolean).slice(0, 14)) note(l.slice(0, 260));
     }
-    const heard = await dock.evaluate(
-      async (text) => {
-        const T = window.__TAURI_INTERNALS__, t0 = performance.now(), all = [];
-        const cb = T.transformCallback((e) => all.push(`${Math.round(performance.now() - t0)} ${JSON.stringify(e.payload)}`));
-        const off = await T.invoke("plugin:event|listen", { event: "lens://voice/speech", target: { kind: "Any" }, handler: cb });
-        const id = await T.invoke("voice_say", { text }).catch((e) => `refused: ${e}`);
-        await new Promise((r) => setTimeout(r, 9000));
-        await T.invoke("plugin:event|unlisten", { event: "lens://voice/speech", eventId: off }).catch(() => {});
-        return { id, all: all.slice(0, 40) };
-      },
-      "It’s 7°C at the Café. That’s all.",
-    );
-    note(`voice_say gave ${JSON.stringify(heard.id)}; ${heard.all.length} events`);
-    for (const l of heard.all) note(l.slice(0, 200));
+    const timed = async (cmd, args) => {
+      const t = Date.now();
+      const v = await invoke(dock, cmd, args);
+      return { v, ms: Date.now() - t };
+    };
+    for (const older of [false, true]) {
+      const { v, ms } = await timed("voice_list_tts_voices", { older });
+      note(`${older ? "with the older ones" : "voices"} (${ms} ms): ${v.map((x) => `${x.name} ${x.language}`).join(", ")}`);
+      if (!v.length) throw new Error("no voice found on this PC");
+    }
+    // Eight words, and what an old code page would spoil.
+    const text = "It’s 7°C at the Café. That’s all. Bye.";
+    const seconds = (x) => (x.sound.length * 3) / 4 / 2 / x.rate;
+    const { v: made, ms } = await timed("voice_sound", { text });
+    note(`${seconds(made).toFixed(2)} s of sound by ${made.voice} made in ${ms} ms; words ${made.words.map(([at, i]) => `${i}@${at}`).join(" ")}; loudest ${Math.max(...made.levels)}`);
+    if (made.words.map(([, i]) => i).join() !== "0,1,2,3,4,5,6,7") throw new Error("a word has no place in the sound");
+    if (made.words.some(([at], i) => i && at <= made.words[i - 1][0])) throw new Error("the words are out of order");
+    if (Math.max(...made.levels) < 20 || Math.abs(made.levels.length * made.step - seconds(made) * 1000) > 200) throw new Error("how loud it is doesn't fit the sound");
+    const { v: fast } = await timed("voice_sound", { text, manner: { speed: 1.7, pitch: 1.2 } });
+    note(`faster and higher: ${seconds(fast).toFixed(2)} s`);
+    if (seconds(fast) > seconds(made) * 0.8) throw new Error("a faster voice takes as long");
+    const speech = await hear(dock, "lens://voice/speech");
+    const t = Date.now();
+    const id = await invoke(dock, "voice_say", { text }).catch((e) => e);
+    if (id instanceof Error) {
+      await speech.stop();
+      // GitHub's PC has no sound device.
+      if (!/nothing to play sound on/.test(id.message)) throw id;
+      return `nothing to play it on, and Lens says so after ${Date.now() - t} ms`;
+    }
+    await sleep(seconds(made) * 1000 + 1500);
+    const all = await speech.read();
+    await speech.stop();
+    for (const e of all.slice(0, 30)) note(`${e.at} ${JSON.stringify(e.payload)}`.slice(0, 200));
+    if (!all.length) throw new Error("it spoke, and said nothing about how far it was");
   });
 
   await part("quit", "Lens closes and leaves nothing running", async () => {

@@ -208,8 +208,8 @@ export function captionFrom(info: { tool?: string; summary?: string; source?: st
 }
 
 /** Bar heights (0..1) for the aurora: mic levels while listening, a speech-shaped envelope
- * while speaking, a calm low band otherwise. `t` is seconds. */
-export function auroraBars(n: number, status: ConvStatus, levels: number[], t: number, reducedMotion: boolean): number[] {
+ * while speaking (`voice`: how loud that is, where Lens knows), a calm low band otherwise. `t` is seconds. */
+export function auroraBars(n: number, status: ConvStatus, levels: number[], t: number, reducedMotion: boolean, voice: number | null = null): number[] {
   const out: number[] = [];
   for (let i = 0; i < n; i++) {
     const x = i / Math.max(1, n - 1);
@@ -219,6 +219,8 @@ export function auroraBars(n: number, status: ConvStatus, levels: number[], t: n
     else if (status === "listening") {
       const l = levels.length ? levels[Math.floor(x * (levels.length - 1))] : 0;
       v = 0.08 + centre * (0.15 + 0.85 * l) * (0.75 + 0.25 * Math.sin(i * 1.7 + t * 6));
+    } else if (status === "speaking" && voice !== null) {
+      v = 0.08 + centre * (0.15 + 0.85 * voice) * (0.75 + 0.25 * Math.sin(i * 1.7 + t * 6));
     } else if (status === "speaking") {
       const syll = 0.5 + 0.5 * Math.sin(t * 9 + i * 0.35) * Math.sin(t * 3.1 + i * 0.9);
       v = 0.1 + centre * (0.25 + 0.75 * syll);

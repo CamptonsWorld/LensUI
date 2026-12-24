@@ -97,6 +97,7 @@ mod pets;
 mod buddy;
 mod identity;
 mod coreapps;
+mod tellme;
 mod commands;
 mod control;
 mod icon_room;
@@ -459,6 +460,10 @@ pub fn run() {
             commands::coreapps::coreapp_alarm_add,
             commands::coreapps::coreapp_pomodoro_start,
             commands::coreapps::coreapp_timer_action,
+            tellme::watch::tellme_list,
+            tellme::watch::tellme_stop,
+            tellme::watch::tellme_show,
+            tellme::watch::tellme_front,
             commands::coreapps::coreapp_calc,
             commands::coreapps::coreapp_convert,
             commands::coreapps::coreapp_currency_rates,
@@ -945,6 +950,7 @@ pub fn run() {
             commands::plugins::open_plugins_folder_cmd,
             commands::theme::save_lenstheme_dialog_cmd,
             commands::surfaces::surface_ready_cmd,
+            commands::surfaces::settings_asked_cmd,
             commands::surfaces::surface_alive_cmd,
             commands::surfaces::place_surface_cmd,
             app::autostart_guard::startup_block_reason_cmd,
@@ -1003,7 +1009,7 @@ pub fn run() {
             commands::voice::voice_test_mic,
             commands::voice::voice_list_mics,
             commands::voice::voice_list_tts_voices,
-            commands::voice::voice_speak,
+            commands::voice::voice_sound,
             commands::voice::voice_converse,
             commands::voice::voice_say,
             commands::voice::voice_stop_speaking,

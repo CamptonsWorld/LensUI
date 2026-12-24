@@ -21,8 +21,9 @@ import {
   type VoiceSpeechEvent,
   type VoiceStateEvent,
 } from "./contract";
-import { INITIAL_CONV, captionFrom, endsAfter, estimateWordMs, onScreen, reduceConv, resultLine, shouldTick, words } from "./convoState";
+import { INITIAL_CONV, captionFrom, endsAfter, estimateWordMs, onScreen, reduceConv, resultLine, shouldTick, words, type ConvAction } from "./convoState";
 import { LEVEL_BARS } from "./hudState";
+import { loudAt, type Loudness } from "./loudness";
 import { logFail, quiet } from "../failsafe/calls";
 
 export function prefersReducedMotion(): boolean {
@@ -42,12 +43,17 @@ type View = "panel" | "fullscreen";
 const viewOf = (setting: string | undefined, was: View): View => (setting === "panel" || setting === "fullscreen" ? setting : was);
 
 export function useConversation() {
-  const [state, dispatch] = useReducer(reduceConv, INITIAL_CONV);
+  const [state, send] = useReducer(reduceConv, INITIAL_CONV);
   const [levels, setLevels] = useState<number[]>(Array(LEVEL_BARS).fill(0));
   const [view, setView] = useState<View>("panel");
   const [now, setNow] = useState(Date.now());
   const st = useRef(state);
   st.current = state;
+  /** What has just happened counts at once, also for what runs before the page is drawn again. */
+  const dispatch = useCallback((happened: ConvAction) => {
+    st.current = reduceConv(st.current, happened);
+    send(happened);
+  }, []);
   const estimateTimer = useRef<number | undefined>(undefined);
   // The answer and request id as they stream (state lags a render behind the events).
   const answerBuf = useRef("");
@@ -62,11 +68,18 @@ export function useConversation() {
   // a listener of its own each time and only removed it 1.5 s later, so every interruption inside
   // that window left one behind for good (B-120).
   const gotProgress = useRef(false);
+  /** How loud the part of the line being said is, and when that was told. */
+  const loud = useRef<{ sound: Loudness; at: number } | null>(null);
+  /** How loud Lens's voice is this moment, 0…1, or null when that isn't known. */
+  const voiceNow = useCallback(() => (loud.current && st.current.status === "speaking" ? loudAt(loud.current.sound, performance.now() - loud.current.at) : null), []);
+  /** Shows the words by a guess, from now on. */
+  const guess = useRef(() => {});
 
   /** Shows the words of `text` as they are said. */
   const follow = useCallback((text: string) => {
     window.clearTimeout(estimateTimer.current);
     line.current = null;
+    loud.current = null;
     gotProgress.current = false;
     // If Windows speech doesn't report words within 1.5 s (speech off, another OS), reveal by
     // an estimate so the answer still reads naturally.
@@ -82,17 +95,27 @@ export function useConversation() {
       }
       estimateTimer.current = window.setTimeout(step, estimateWordMs(list[i - 1].text));
     };
-    estimateTimer.current = window.setTimeout(() => {
+    guess.current = () => {
+      window.clearTimeout(estimateTimer.current);
       if (!gotProgress.current) step();
-    }, SPEECH_WAIT_MS);
-  }, []);
+    };
+    estimateTimer.current = window.setTimeout(guess.current, SPEECH_WAIT_MS);
+  }, [dispatch]);
 
   const speak = useCallback((text: string) => {
     if (!text.trim()) return;
     dispatch({ kind: "speaking" });
     follow(text);
-    voiceSay(text).then((id) => (line.current = id), logFail("Voice", "speak the answer"));
-  }, [follow]);
+    const showWords = guess.current;
+    voiceSay(text).then(
+      (id) => (line.current = id),
+      (e) => {
+        // Nothing to hear it on: the words come at a reading pace, at once.
+        logFail("Voice", "speak the answer")(e);
+        if (guess.current === showWords) showWords();
+      },
+    );
+  }, [dispatch, follow]);
 
   /** Lets go of the question being answered, if there is one. */
   const drop = useCallback(() => {
@@ -118,7 +141,7 @@ export function useConversation() {
       reqId.current = null;
       speak(answerBuf.current || ev.payload.error || "");
     }
-  }, [speak]);
+  }, [dispatch, speak]);
 
   const ask = useCallback(async ({ text = "", about, source }: VoiceApplyEvent["args"]) => {
     drop();
@@ -143,7 +166,7 @@ export function useConversation() {
       dispatch({ kind: "say", text: String(e) });
       speak(String(e));
     }
-  }, [drop, onAi, speak]);
+  }, [dispatch, drop, onAi, speak]);
 
   /** The talk is over in Lens Core: so is everything here. */
   const ended = useCallback(() => {
@@ -151,7 +174,7 @@ export function useConversation() {
     drop();
     line.current = null;
     dispatch({ kind: "close" });
-  }, [drop]);
+  }, [dispatch, drop]);
 
   // Closed here, and Lens Core may not know yet: what it still says of the old talk opens nothing.
   const leaving = useRef(false);
@@ -166,7 +189,7 @@ export function useConversation() {
     drop();
     voiceStopSpeaking().catch(logFail("Voice", "stop speaking"));
     dispatch({ kind: "spoken", interrupted: true });
-  }, [drop]);
+  }, [dispatch, drop]);
 
   const toggleMute = useCallback(() => {
     const m = !st.current.muted;
@@ -175,7 +198,7 @@ export function useConversation() {
       dispatch({ kind: "muted", muted: !m });
       logFail("Voice", m ? "mute the microphone" : "unmute the microphone")(e);
     });
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     const uns = [
@@ -226,6 +249,7 @@ export function useConversation() {
         const stopped = e.payload.done && e.payload.interrupted; // ends whichever line was being said
         if (!stopped && e.payload.id !== line.current) return;
         gotProgress.current = true;
+        if (e.payload.sound) loud.current = { sound: e.payload.sound, at: performance.now() };
         if (!st.current.open) return;
         if (e.payload.done) {
           line.current = null;
@@ -257,7 +281,7 @@ export function useConversation() {
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(estimateTimer.current);
     };
-  }, [ask, close, drop, ended, follow, onAi, speak]);
+  }, [ask, close, dispatch, drop, ended, follow, onAi, speak]);
 
   // A talk nobody goes on with ends by itself: while it is there, the microphone is open.
   const touched = useRef(0);
@@ -288,5 +312,5 @@ export function useConversation() {
     return () => window.clearInterval(tick);
   }, [state.open]);
 
-  return { state: onScreen(state), levels, view, elapsedMs: state.open ? now - state.startedAt : 0, reducedMotion: prefersReducedMotion(), toggleMute, stop, close };
+  return { state: onScreen(state), levels, voiceNow, view, elapsedMs: state.open ? now - state.startedAt : 0, reducedMotion: prefersReducedMotion(), toggleMute, stop, close };
 }

@@ -41,7 +41,8 @@ pub fn kind(said: &str, i: &RawIntent, known: &dyn Fn(&str) -> bool) -> Option<K
     if i.confidence < SURE || matches!(i.action, "calculate" | "convert") {
         return None;
     }
-    let own = matches!(i.action, "create_note" | "web_search" | "search_files" | "make_backdrop");
+    // "Tell me when the download is done and open the folder" isn't about opening it now.
+    let own = matches!(i.action, "create_note" | "web_search" | "search_files" | "make_backdrop" | "tell_when");
     // "remind me at 5 to call mum" ends in the label. "remind me to call mum at 5" is over at the 5.
     if own || i.arg_str("label").is_some_and(|l| !l.is_empty() && intent::normalize(said).ends_with(l)) {
         return Some(Kind::Words);

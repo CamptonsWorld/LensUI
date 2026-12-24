@@ -99,7 +99,10 @@ export function enterGrow(t: number): number {
   return 1 - x;
 }
 
-/** How much the mouth opens while it speaks, `since` seconds after a word began (0…1). */
+/** How far the mouth opens for a voice this loud (both 0…1). What is hardly heard is said with it shut. */
+export const mouthFor = (loud: number): number => (loud <= 0.12 ? 0 : 0.96 * ((Math.min(1, loud) - 0.12) / 0.88) ** 0.75);
+
+/** How much the mouth opens while it speaks, `since` seconds after a word began (0…1), where nobody says how loud it is. */
 export function mouthOpen(since: number): number {
   if (!(since >= 0) || since > 0.5) return 0.12;
   // Opens quickly on the word, closes over the rest of it.

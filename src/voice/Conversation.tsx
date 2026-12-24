@@ -13,6 +13,8 @@ export interface ConversationProps {
   view: "panel" | "fullscreen";
   /** Mic levels, oldest first (0..1). */
   levels: number[];
+  /** How loud Lens's own voice is this moment (0..1), or null when that isn't known. */
+  voiceNow?: () => number | null;
   /** ms since the conversation opened (passed in so tests and screenshots are stable). */
   elapsedMs: number;
   reducedMotion: boolean;
@@ -31,7 +33,7 @@ export interface ConversationProps {
 
 const BARS = 56;
 
-export function Aurora({ status, levels, reducedMotion, frozenT }: { status: ConvState["status"]; levels: number[]; reducedMotion: boolean; frozenT?: number }) {
+export function Aurora({ status, levels, voiceNow, reducedMotion, frozenT }: { status: ConvState["status"]; levels: number[]; voiceNow?: () => number | null; reducedMotion: boolean; frozenT?: number }) {
   const [t, setT] = useState(frozenT ?? 0);
   const raf = useRef(0);
   useEffect(() => {
@@ -48,7 +50,7 @@ export function Aurora({ status, levels, reducedMotion, frozenT }: { status: Con
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
   }, [reducedMotion, frozenT]);
-  const bars = auroraBars(BARS, status, levels, frozenT ?? t, reducedMotion);
+  const bars = auroraBars(BARS, status, levels, frozenT ?? t, reducedMotion, voiceNow?.() ?? null);
   return (
     <div className={`lc-aurora ${reducedMotion ? "still" : ""}`} aria-hidden="true">
       <div className="lc-aurora-glow" />
@@ -73,7 +75,7 @@ function useWordInView(word: number, reducedMotion: boolean) {
   return box;
 }
 
-export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT, figure, corner, glide }: ConversationProps) {
+export function Conversation({ state, view, levels, voiceNow, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT, figure, corner, glide }: ConversationProps) {
   const ws = words(state.answer);
   const answerRef = useWordInView(state.spokenWord, reducedMotion);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -113,7 +115,7 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
       </div>
 
       {figure}
-      <Aurora status={state.status} levels={levels} reducedMotion={reducedMotion} frozenT={frozenT} />
+      <Aurora status={state.status} levels={levels} voiceNow={voiceNow} reducedMotion={reducedMotion} frozenT={frozenT} />
 
       <div className="lc-controls">
         <button type="button" className={`lc-btn ${state.muted ? "on" : ""}`} aria-pressed={state.muted} aria-label={state.muted ? "Unmute mic" : "Mute mic"} onClick={onMute}>

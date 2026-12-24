@@ -70,6 +70,8 @@ function GroupIcon({ category, source }: { category: string; source: string }) {
     case "calendar":
       return <Calendar size={13} strokeWidth={2.4} color="#FBBF24" />;
     case "timer":
+    case "alarm":
+    case "told":
       return <Timer size={13} strokeWidth={2.4} color="#34D399" />;
     case "theme":
       return <Sparkles size={13} strokeWidth={2.4} color="#A78BFA" />;

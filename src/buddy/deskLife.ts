@@ -4,7 +4,8 @@
 // Battery saver keeps it still. Pure: no window, no events, so all of it is tested as it ships.
 //
 // Everything here is decoration. It never opens or changes anything by itself. The only lines it shows
-// are for a timer the person set, and for something long that is done (around.ts).
+// are for a timer the person set, for what they asked to be told ("tell me when the download is
+// done"), and for something long that is done (around.ts).
 import { DONE_LINE, type JobKind } from "./around";
 import type { MoveId } from "./moves";
 import { Pointer } from "./pointing";
@@ -119,6 +120,15 @@ export const timerLine = (label: string): string => {
   return name && !/^timer$/i.test(name) ? `${name}: time's up.` : "Time's up.";
 };
 
+/** One line for something the person asked to be told: the notification's title, as a sentence. */
+export const toldLine = (title: string): string => {
+  const line = title.replace(/\s+/g, " ").trim();
+  return !line || /[.!?…]$/.test(line) ? line : `${line}.`;
+};
+
+/** How many of those it keeps for someone who is away. The rest are behind the bell. */
+const TOLD_KEPT = 3;
+
 export class DeskLife {
   private now: DeskPc = { shown: true, away: false, quiet: false };
   private time = 0;
@@ -126,6 +136,8 @@ export class DeskLife {
   private playing = false;
   /** What was done while the person was away. */
   private missedLine: string | null = null;
+  /** What they asked to be told, and happened while they were away. */
+  private missedTold: string[] = [];
   private groove = 0;
   private readonly pointer = new Pointer();
   private glance: { way: Vec2; at: number } | null = null;
@@ -154,11 +166,13 @@ export class DeskLife {
       return null;
     }
     this.body.nap(false);
-    const line = this.missedLine;
+    // What was asked for is said in quiet hours too, and stands before anything else.
+    const line = this.missedTold.join(" ") || (next.quiet ? null : this.missedLine);
     this.missedLine = null;
+    this.missedTold = [];
     const missed = this.time - this.awayAt >= MISSED_S;
     if (missed && !next.quiet && this.body.level !== "resting") this.body.perform("hello");
-    return next.quiet ? null : line;
+    return line;
   }
 
   /** Something long is done. Gives back the line to say now, or null: in quiet hours it says nothing, and while you are away it keeps the last one for you. */
@@ -180,8 +194,25 @@ export class DeskLife {
     this.rung = new Set(done.map((t) => t.id));
     if (!fresh.length) return null;
     this.body.nap(false);
-    this.body.perform(this.body.level === "resting" || this.now.quiet ? "blinkTwice" : "jump");
+    this.up();
     return timerLine(fresh[0].label);
+  }
+
+  /** Something they asked to be told has happened. Gives back the line to say now, or null: while you are away it keeps it for you. */
+  told(title: string): string | null {
+    const line = toldLine(title);
+    if (!line) return null;
+    if (this.now.away) {
+      this.missedTold = [...this.missedTold, line].slice(-TOLD_KEPT);
+      return null;
+    }
+    this.up();
+    return line;
+  }
+
+  /** Look here: a jump, or two blinks when it is to keep still. */
+  private up(): void {
+    this.body.perform(this.body.level === "resting" || this.now.quiet ? "blinkTwice" : "jump");
   }
 
   /** The notifications as they are now, by id. A new one gets a glance towards where they show. */

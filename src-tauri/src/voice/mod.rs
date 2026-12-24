@@ -24,6 +24,7 @@ pub mod hold;
 pub mod keyhold;
 pub mod numbers;
 pub mod safety;
+pub mod say;
 pub mod state;
 pub mod whisper;
 pub mod winops;
@@ -32,10 +33,10 @@ use crate::ai::tools::{self, Risk, ToolHost};
 use crate::app::conversation;
 use config::VoiceConfig;
 use grammar::{Interpretation, VoiceCommand};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use state::{Activation, Effect, Input, Machine, Phase, PttStyle};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -92,6 +93,18 @@ pub struct SpeechEvent {
     pub done: bool,
     /// Stopped early (barge-in, Stop, Esc).
     pub interrupted: bool,
+    /// How loud the voice is from now on: a mouth moves with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sound: Option<Loudness>,
+}
+
+/// How loud a voice is, moment by moment. No sound can be made from it.
+#[derive(Debug, Clone, Serialize)]
+pub struct Loudness {
+    /// Milliseconds from one number to the next.
+    pub step: u32,
+    /// 0 (silent) to 100 (as loud as this voice gets).
+    pub levels: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -339,7 +352,7 @@ fn app() -> Option<AppHandle> {
 }
 
 fn result(mut ev: ResultEvent) {
-    let (app, speak, tts_voice) = {
+    let (app, speak) = {
         let mut v = voice();
         if matches!(ev.status, "done" | "confirm") && v.speech_end_at > 0 {
             ev.latency_ms = Some(now().saturating_sub(v.speech_end_at));
@@ -347,13 +360,17 @@ fn result(mut ev: ResultEvent) {
             v.speech_end_at = 0;
         }
         // In a talk its own page says the line; a second voice would talk over it.
-        (v.app.clone(), v.cfg.tts_enabled && !v.machine.in_conversation(), v.cfg.tts_voice.clone())
+        (v.app.clone(), v.cfg.tts_enabled && !v.machine.in_conversation())
     };
     // Read aloud only what the user needs to hear (questions, answers, refusals).
     if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || ev.command.as_deref() == Some("calculate")) {
         let text = if ev.status == "confirm" { format!("{} Say yes or no.", ev.label) } else { ev.message.clone() };
+        // "Read that back" is for answers: a question or a refusal doesn't take their place.
+        let answers = ev.command.as_deref() == Some("calculate");
         std::thread::spawn(move || {
-            let _ = winops::speak(&text, &tts_voice);
+            if let Err(e) = say_line(&text, &AskedManner::default(), answers) {
+                crate::tester::log("warn", "voice", &format!("Not read aloud: {e}"));
+            }
         });
     }
     emit(&app, EV_RESULT, ev);
@@ -1763,31 +1780,89 @@ fn end_talk() {
     talk(false, || apply_ui("conversation", json!({ "open": false })));
 }
 
+/// How a line is said where that isn't as in Settings: Lens Buddy has a voice of its own.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct AskedManner {
+    pub voice: Option<String>,
+    /// Times the speed in Settings, so whoever listens fast hears a slow talker fast too.
+    pub speed: Option<f64>,
+    pub pitch: Option<f64>,
+}
+
+impl AskedManner {
+    fn over(&self, cfg: &VoiceConfig) -> say::Manner {
+        say::Manner::new(self.voice.as_deref().unwrap_or(&cfg.tts_voice), cfg.tts_speed * self.speed.unwrap_or(1.0), self.pitch.unwrap_or(1.0))
+    }
+}
+
 /// Speaks an answer, emitting word progress for the conversation view.
-pub fn speak_answer(text: &str) -> Result<u64, String> {
-    let voice_name = {
+pub fn speak_answer(text: &str, how: &AskedManner) -> Result<u64, String> {
+    say_line(text, how, true)
+}
+
+/// Says something the person asked for aloud a while ago ("tell me when the download is done"), when
+/// Read answers aloud is on. In a spoken talk it stays quiet: a second voice would talk over it.
+pub fn tell_aloud(text: &str) {
+    let on = {
+        let v = voice();
+        v.cfg.enabled && v.cfg.tts_enabled && !v.machine.in_conversation()
+    };
+    if !on {
+        return;
+    }
+    let text = text.to_string();
+    std::thread::spawn(move || {
+        if let Err(e) = say_line(&text, &AskedManner::default(), true) {
+            crate::tester::log("warn", "voice", &format!("Not read aloud: {e}"));
+        }
+    });
+}
+
+/// `kept`: "read that back" says it again.
+fn say_line(text: &str, how: &AskedManner, kept: bool) -> Result<u64, String> {
+    let how = {
         let mut v = voice();
-        v.said = text.to_string();
-        v.cfg.tts_voice.clone()
+        if kept {
+            v.said = text.to_string();
+        }
+        how.over(&v.cfg)
     };
     let owned = text.to_string();
+    // The word it is on: loudness comes in between words.
+    let on = AtomicUsize::new(0);
     let cb: Arc<dyn Fn(u64, converse::Progress) + Send + Sync> = Arc::new(move |id, p| {
-        let ev = match p {
-            converse::Progress::Started => {
-                emit_state();
-                SpeechEvent { id, word: 0, done: false, interrupted: false }
+        let mut ev = SpeechEvent { id, word: on.load(Ordering::Relaxed), done: false, interrupted: false, sound: None };
+        match p {
+            converse::Progress::Started => emit_state(),
+            converse::Progress::Word(pos) => {
+                ev.word = converse::word_index(&owned, pos);
+                on.store(ev.word, Ordering::Relaxed);
             }
-            converse::Progress::Word(pos) => SpeechEvent { id, word: converse::word_index(&owned, pos), done: false, interrupted: false },
-            converse::Progress::Done => SpeechEvent { id, word: usize::MAX, done: true, interrupted: false },
-        };
+            converse::Progress::Sound(levels) => ev.sound = Some(Loudness { step: say::STEP_MS, levels }),
+            converse::Progress::Done => (ev.word, ev.done) = (usize::MAX, true),
+        }
         let finished = ev.done;
         emit(&app(), EV_SPEECH, ev);
         if finished {
             emit_state();
         }
     });
-    converse::speak(text, &voice_name, cb)
+    converse::speak(text, &how, cb)
 }
+
+/// A line made into sound and not played, for a clip Lens Buddy speaks in.
+pub fn sound_of(text: &str, how: &AskedManner) -> Result<say::SpokenSound, String> {
+    let text: String = text.chars().filter(|c| !c.is_control() || *c == '\n').take(LONGEST_CLIP).collect();
+    if text.trim().is_empty() {
+        return Err("Nothing to say.".into());
+    }
+    let how = how.over(&voice().cfg);
+    say::sound_of(&text, &how)
+}
+
+/// As much as fits a clip of half a minute.
+const LONGEST_CLIP: usize = 500;
 
 /// The line `read_out` is saying, by its number.
 static READING: AtomicU64 = AtomicU64::new(0);
@@ -1796,7 +1871,7 @@ static READING: AtomicU64 = AtomicU64::new(0);
 /// are. In a talk the words show in its window as they are said; otherwise the voice panel has a
 /// key that stops it, also with Voice turned off (Lens search can ask for a reading too).
 pub fn read_out(text: &str) -> Result<u64, String> {
-    let id = speak_answer(text)?;
+    let id = speak_answer(text, &AskedManner::default())?;
     READING.store(id, Ordering::Relaxed);
     if voice().machine.in_conversation() {
         apply_ui("read_back", json!({ "text": text, "id": id }));
@@ -1814,7 +1889,7 @@ pub fn read_out(text: &str) -> Result<u64, String> {
 /// Stops the spoken answer (Stop button, Esc, barge-in).
 pub fn stop_speaking() {
     if converse::stop() {
-        emit(&app(), EV_SPEECH, SpeechEvent { id: 0, word: 0, done: true, interrupted: true });
+        emit(&app(), EV_SPEECH, SpeechEvent { id: 0, word: 0, done: true, interrupted: true, sound: None });
         emit_state();
     }
 }

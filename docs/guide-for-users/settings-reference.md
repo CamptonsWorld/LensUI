@@ -109,7 +109,7 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 ## Hands-free
 
 - **Always listening** — First press starts listening, second press sends.
-  Options: Voice control, Hold to talk, Press twice instead of holding, Require “Lens” first, Require Lens first, Mute key, Wake phrase, Sensitivity, Microphone, Language, Speech engine, Pause during calls, Pause in fullscreen, Answer by voice, Typing by voice, Sounds, Read answers aloud, Voice, Conversation view, Where the voice card appears.
+  Options: Voice control, Hold to talk, Press twice instead of holding, Require “Lens” first, Require Lens first, Mute key, Wake phrase, Sensitivity, Microphone, Language, Speech engine, Pause during calls, Pause in fullscreen, Answer by voice, Typing by voice, Sounds, Read answers aloud, Voice, Speed, Conversation view, Where the voice card appears.
 - Also here: Camera gestures, When the camera may be on, Camera, Where you sit, Always looking, Swipe direction, Show hints in the Top Bar.
 
 ## Lens Apps

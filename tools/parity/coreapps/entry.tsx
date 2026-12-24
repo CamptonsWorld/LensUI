@@ -91,7 +91,24 @@ function Scene() {
         />
       );
     case "timer":
-      return <Timer {...props} initialView={scene} demo={{ items: timers, now: NOW }} />;
+      return (
+        <Timer
+          {...props}
+          initialView={scene}
+          demo={
+            scene === "empty"
+              ? { items: [], now: NOW }
+              : {
+                  items: timers,
+                  now: NOW,
+                  waits: [
+                    { id: 1, label: "Blender to close", askedAt: NOW - 25 * 60_000 },
+                    { id: 2, label: "The battery to reach 80%", askedAt: NOW - 26 * 3600_000 },
+                  ],
+                }
+          }
+        />
+      );
     case "calculator":
       return scene === "programmer" ? (
         <Calculator {...props} demo={{ view: "programmer" }} />

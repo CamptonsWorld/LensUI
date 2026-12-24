@@ -19,9 +19,11 @@ import { logFail, quiet } from "../../failsafe/calls";
 import { placeOf } from "../../guide/settingPlaces";
 import type { UndoneAll } from "../../types/generated";
 import {
-  VOICE_EVENTS, voiceDictate, voiceSay, voiceStopSpeaking, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
+  VOICE_EVENTS, voiceDictate, voiceListTtsVoices, voiceSay, voiceStopSpeaking, type SpokenVoice, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
 } from "../../voice/contract";
 import { magicGet, magicRunRoutine, magicSave, matchRoutine, newId, runnable } from "../../lensmagic/magicApi";
+import { languageLabel, sortedVoices, voiceLabel } from "../../voice/voices";
+import { mannerOf, windowsId } from "../sounds";
 import type { ActPlan, ActPort, ActStep } from "./act";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
 import { lensGuide } from "./lensGuide";
@@ -29,7 +31,7 @@ import { lensWalk } from "./lensWalk";
 import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, ListenHandlers, ListenMore, SpeakOptions, TalkPorts } from "./ports";
+import type { AskRequest, ListenHandlers, ListenMore, SpeakOptions, TalkPorts, VoiceChoice } from "./ports";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { copyText } from "../save";
 import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
@@ -188,7 +190,7 @@ const act: ActPort = {
  * only this line's are followed, so something else Lens says can't move the Buddy's mouth. Where
  * Windows speech reports no words, they are shown by a guess.
  */
-function lensVoiceSpeak(text: string, { onWord, signal }: SpeakOptions): Promise<void> {
+function lensVoiceSpeak(text: string, { onWord, onSound, signal, ...sound }: SpeakOptions): Promise<void> {
   return new Promise<void>((resolve) => {
     let off = () => {};
     let timer: number | undefined;
@@ -230,6 +232,7 @@ function lensVoiceSpeak(text: string, { onWord, signal }: SpeakOptions): Promise
       reported = true;
       window.clearTimeout(timer);
       if (e.done) end();
+      else if (e.sound) onSound?.(e.sound);
       else onWord(e.word);
     };
     // Stopped before it began: nothing is said, and nobody is left waiting.
@@ -250,7 +253,7 @@ function lensVoiceSpeak(text: string, { onWord, signal }: SpeakOptions): Promise
         if (over) un();
       })
       .catch(logFail("Lens Buddy", "follow the spoken words"));
-    voiceSay(text).then(
+    voiceSay(text, mannerOf(sound)).then(
       (id) => {
         line = id;
         early.splice(0).forEach(heard);
@@ -294,6 +297,21 @@ async function speak(text: string, opts: SpeakOptions): Promise<void> {
   if (name && (await voiceboxSay(text, name, opts.signal))) return paceWords(text, opts);
   if (opts.signal.aborted) return;
   return lensVoiceSpeak(text, opts);
+}
+
+/** A Windows voice as a choice, with its language where that isn't the person's own. */
+const windowsVoice = ({ name, language }: SpokenVoice): VoiceChoice => ({ id: windowsId(name), label: voiceLabel(name), line: languageLabel(language) });
+
+/** Every voice this PC has: Windows' newer ones and Voicebox's at once, and a moment later those only its older speech has. */
+async function findVoices(more?: (voices: readonly VoiceChoice[]) => void): Promise<readonly VoiceChoice[]> {
+  const windows = (older: boolean) =>
+    voiceListTtsVoices(older).then((all) => sortedVoices(all, navigator.languages).map(windowsVoice), (e: unknown) => {
+      logFail("Lens Buddy", "list the voices")(e);
+      return [];
+    });
+  const [newer, made] = await Promise.all([windows(false), voiceboxVoices()]);
+  if (more) void windows(true).then((all) => all.length > newer.length && more([...all, ...made]));
+  return [...newer, ...made];
 }
 
 let turns = 0;
@@ -388,7 +406,7 @@ export function lensTalkPorts(): TalkPorts {
     speak,
     voices: [],
     voiceLine: "Lens Voice is the voice chosen in Settings › Hands-free › Voice.",
-    findVoices: voiceboxVoices,
+    findVoices,
     listen: listenOnce,
     holdKey,
   };

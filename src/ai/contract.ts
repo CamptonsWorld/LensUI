@@ -273,6 +273,8 @@ export const SAID_TOOLS: Record<string, Risk> = {
   open_site: "low",
   set_alarm: "low",
   change_timer: "low",
+  tell_when: "low",
+  waiting: "low",
   virtual_desktop: "low",
   desk_buddy: "low",
   power: "confirm",

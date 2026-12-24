@@ -12,6 +12,7 @@ import { AUTO_WEAR, NO_WEAR } from "./wear";
 import type { BuddyBrain, ClaudeWhich } from "./talk/brains";
 import { BUDDY_BRAINS, CLAUDE_WHICH } from "./talk/brains";
 import { readMemory } from "./talk/remember";
+import { BUDDY_PITCHES, BUDDY_SPEEDS, type BuddyPitch, type BuddySound, type BuddySpeed } from "./sounds";
 import {
   BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_TEMPERS, BUDDY_WHO,
   type BuddyLevel, type BuddyShot, type BuddyStyle, type BuddyTemper,
@@ -34,6 +35,8 @@ export interface SavedBuddy {
   style: BuddyStyle;
   /** "" is the default voice. Not there on one kept before voices were: it speaks in the voice in use. */
   voice?: string;
+  speed?: BuddySpeed;
+  pitch?: BuddyPitch;
   /** Not there on one kept before they were: it answers, and is, the way the last one did. */
   brain?: BuddyBrain;
   temper?: BuddyTemper;
@@ -62,8 +65,11 @@ export interface BuddySettings {
   claude: ClaudeWhich;
   /** Says its answers aloud as well as showing them. */
   speak: boolean;
-  /** The voice it speaks in, where there is a choice. "" is the default voice. */
+  /** The voice it speaks in, where there is a choice (sounds.ts). "" is the default voice. */
   voice: string;
+  /** How quickly it speaks, and how high. */
+  speed: BuddySpeed;
+  pitch: BuddyPitch;
   /** After it answers something you said aloud, it listens once more, so a talk needs one press. */
   followUp: boolean;
   /** Does what the person asks on this PC, through Lens Magic's tools and cards. Off, it only talks. */
@@ -97,6 +103,8 @@ export function defaultSettings(): BuddySettings {
     claude: "balanced",
     speak: true,
     voice: "",
+    speed: "usual",
+    pitch: "usual",
     followUp: false,
     acts: true,
     memory: [],
@@ -228,6 +236,8 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     claude: oneOf(CLAUDE_WHICH, got.claude, d.claude),
     speak: typeof got.speak === "boolean" ? got.speak : d.speak,
     voice: readVoice(got.voice) ?? d.voice,
+    speed: oneOf(BUDDY_SPEEDS, got.speed, d.speed),
+    pitch: oneOf(BUDDY_PITCHES, got.pitch, d.pitch),
     followUp: typeof got.followUp === "boolean" ? got.followUp : d.followUp,
     acts: typeof got.acts === "boolean" ? got.acts : d.acts,
     memory: readMemory(got.memory),
@@ -252,7 +262,9 @@ function readSaved(value: unknown): SavedBuddy[] {
     const voice = readVoice(v.voice);
     const brain = BUDDY_BRAINS.find((b) => b === v.brain);
     const temper = BUDDY_TEMPERS.find((t) => t === v.temper);
-    out.push({ id, name: tidyName(v.name), style, ...(voice === undefined ? {} : { voice }), ...(brain ? { brain } : {}), ...(temper ? { temper } : {}) });
+    const speed = BUDDY_SPEEDS.find((t) => t === v.speed);
+    const pitch = BUDDY_PITCHES.find((t) => t === v.pitch);
+    out.push({ id, name: tidyName(v.name), style, ...(voice === undefined ? {} : { voice }), ...(speed ? { speed } : {}), ...(pitch ? { pitch } : {}), ...(brain ? { brain } : {}), ...(temper ? { temper } : {}) });
   }
   return out;
 }
@@ -263,7 +275,7 @@ export function withSaved(s: BuddySettings, id: string): BuddySettings {
   const now = styleNow(s);
   const style: BuddyStyle = { ...now, wear: { ...now.wear }, wearColour: { ...now.wearColour }, shape: { ...now.shape } };
   const rest = s.saved.filter((b) => b.name.toLowerCase() !== name.toLowerCase() && b.id !== id);
-  return { ...s, saved: [{ id, name, style, voice: s.voice, brain: s.brain, temper: s.temper }, ...rest].slice(0, SAVED_MAX) };
+  return { ...s, saved: [{ id, name, style, voice: s.voice, speed: s.speed, pitch: s.pitch, brain: s.brain, temper: s.temper }, ...rest].slice(0, SAVED_MAX) };
 }
 
 /** Settings without one kept Buddy. */
@@ -276,9 +288,13 @@ export function withBuddy(s: BuddySettings, name: string, style: BuddyStyle): Bu
   return { ...s, name: tidyName(name), style: { ...style, wear: { ...style.wear }, wearColour: { ...style.wearColour }, shape: { ...style.shape } } };
 }
 
+/** How a kept Buddy sounds: its own voice as it was, or, where it was kept without one, the one in use. */
+export const soundOf = (b: Partial<BuddySound>, now: BuddySound): BuddySound =>
+  b.voice === undefined ? { voice: now.voice, speed: now.speed, pitch: now.pitch } : { voice: b.voice, speed: b.speed ?? "usual", pitch: b.pitch ?? "usual" };
+
 /** Settings with a kept Buddy brought out: its voice, its AI and its temper come with it. */
 export function withKept(s: BuddySettings, b: SavedBuddy): BuddySettings {
-  return { ...withBuddy(s, b.name, b.style), voice: b.voice ?? s.voice, brain: b.brain ?? s.brain, temper: b.temper ?? s.temper };
+  return { ...withBuddy(s, b.name, b.style), ...soundOf(b, s), brain: b.brain ?? s.brain, temper: b.temper ?? s.temper };
 }
 
 export const writeSettings = (s: BuddySettings): string => JSON.stringify({ ...s, edition: SETTINGS_EDITION });

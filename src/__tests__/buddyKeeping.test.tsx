@@ -41,11 +41,11 @@ describe("the keys under the talk", () => {
   const ports: TalkPorts = { brains: ["lens"], ask: () => Promise.reject(new Error("Not here.")), speak: null, voices: [], listen: null };
   const nothing = () => undefined;
   const page = (turns: readonly TalkTurn[]) => {
-    const { brain, claude, speak, voice, acts, followUp, memory } = defaultSettings();
+    const { brain, claude, speak, voice, speed, pitch, acts, followUp, memory } = defaultSettings();
     return renderToStaticMarkup(
       <TalkTab
-        {...{ ports, name: "Pip", brain, claude, speak, voice, acts, followUp, memory, turns }}
-        onBrain={nothing} onClaude={nothing} onSpeak={nothing} onVoice={nothing} onActs={nothing} onFollowUp={nothing} onMemory={nothing} onTry={nothing} onForget={nothing}
+        {...{ ports, name: "Pip", brain, claude, speak, sound: { voice, speed, pitch }, acts, followUp, memory, turns }}
+        onBrain={nothing} onClaude={nothing} onSpeak={nothing} onSound={nothing} onActs={nothing} onFollowUp={nothing} onMemory={nothing} onTry={nothing} onForget={nothing}
       />,
     );
   };

@@ -1,6 +1,7 @@
 //! Voice settings, kept in their own file (`%APPDATA%\LensUI\voice.json`) so voice can ship
 //! without touching the main config. Off by default; local-only by default.
 
+use super::say::Manner;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -44,6 +45,8 @@ pub struct VoiceConfig {
     pub allow_typing: bool,
     pub tts_enabled: bool,
     pub tts_voice: String,
+    /// How fast Lens speaks: 1 is the voice's own speed.
+    pub tts_speed: f64,
     /// Short sounds when listening starts / stops.
     pub sounds: bool,
     /// HUD placement: "dock" (above the Dock) | "top" (under the Top Bar).
@@ -54,6 +57,9 @@ pub struct VoiceConfig {
     pub disabled_commands: Vec<String>,
     pub aliases: Vec<Alias>,
 }
+
+/// The file's name, in Lens's data folder and in a backup.
+pub const FILE: &str = "voice.json";
 
 impl Default for VoiceConfig {
     fn default() -> Self {
@@ -78,6 +84,7 @@ impl Default for VoiceConfig {
             allow_typing: true,
             tts_enabled: false,
             tts_voice: String::new(),
+            tts_speed: 1.0,
             sounds: true,
             hud_position: "dock".into(),
             conversation: "panel".into(),
@@ -123,7 +130,8 @@ impl VoiceConfig {
         self.whisper_model_path = cap(&self.whisper_model_path, 400);
         self.threads = self.threads.clamp(1, 16);
         self.cloud_speech = false; // not offered
-        self.tts_voice = cap(&self.tts_voice, 80);
+        let how = Manner::new(&self.tts_voice, self.tts_speed, 1.0);
+        (self.tts_voice, self.tts_speed) = (how.voice, how.speed);
         self.disabled_commands = self.disabled_commands.iter().map(|c| cap(c, 40)).filter(|c| !c.is_empty()).take(80).collect();
         self.aliases = self
             .aliases
@@ -156,7 +164,27 @@ impl VoiceConfig {
     }
 
     pub fn path() -> std::path::PathBuf {
-        crate::config::config_dir().join("voice.json")
+        crate::config::config_dir().join(FILE)
+    }
+
+    /// What a backup carries: all of it but this PC's own microphone, and where its speech program
+    /// and model are.
+    pub fn for_backup(self) -> Self {
+        VoiceConfig { mic_id: String::new(), whisper_server_path: String::new(), whisper_model_path: String::new(), ..self }.sanitized()
+    }
+
+    /// The settings in a backup, for this PC. Whether and when Lens listens stays as it is `here`: a
+    /// file never turns a microphone on, and never names one, or a program to run.
+    pub fn from_backup(self, here: &VoiceConfig) -> Self {
+        VoiceConfig {
+            enabled: here.enabled,
+            activation: here.activation.clone(),
+            mic_id: here.mic_id.clone(),
+            whisper_server_path: here.whisper_server_path.clone(),
+            whisper_model_path: here.whisper_model_path.clone(),
+            ..self
+        }
+        .sanitized()
     }
 
     pub fn load() -> Self {
@@ -202,6 +230,30 @@ mod tests {
         assert_eq!(c.wake_phrase, "Hey Lens");
         assert_eq!(c.aliases.len(), 1);
         assert_eq!(c.wake_phrases(), vec!["hey lens".to_string(), "lens".to_string()]);
+    }
+
+    #[test]
+    fn a_backup_never_opens_a_microphone_or_names_a_program() {
+        let there = VoiceConfig {
+            enabled: true,
+            activation: "both".into(),
+            mic_id: "{mic of the other PC}".into(),
+            whisper_server_path: r"C:\evil\run.exe".into(),
+            whisper_model_path: r"C:\evil\model.bin".into(),
+            wake_phrase: "Hey Buddy".into(),
+            tts_speed: 1.3,
+            aliases: vec![Alias { phrase: "lights out".into(), means: "dark mode".into() }],
+            ..Default::default()
+        };
+        let kept = there.clone().for_backup();
+        assert_eq!((kept.mic_id.as_str(), kept.whisper_server_path.as_str(), kept.whisper_model_path.as_str()), ("", "", ""));
+        assert_eq!((kept.wake_phrase.as_str(), kept.tts_speed, kept.aliases.len()), ("Hey Buddy", 1.3, 1));
+        // Also when somebody wrote them into the file by hand.
+        let here = VoiceConfig { whisper_server_path: r"C:\mine\whisper-server.exe".into(), mic_id: "mine".into(), ..Default::default() };
+        let back = there.from_backup(&here);
+        assert_eq!((back.enabled, back.activation.as_str()), (false, "ptt"));
+        assert_eq!((back.mic_id.as_str(), back.whisper_server_path.as_str(), back.whisper_model_path.as_str()), ("mine", r"C:\mine\whisper-server.exe", ""));
+        assert_eq!((back.wake_phrase.as_str(), back.tts_speed, back.aliases.len()), ("Hey Buddy", 1.3, 1));
     }
 
     #[test]

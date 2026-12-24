@@ -4,6 +4,8 @@
 // installs nothing: it only asks the copy the person already runs, on this PC, and nothing here
 // reaches the internet. With Voicebox closed, the Buddy speaks in Lens Voice as before.
 
+import type { VoiceChoice } from "./ports";
+
 /** Voicebox listens here, on this PC only. */
 export const VOICEBOX_URL = "http://127.0.0.1:17493";
 /** What Lens calls itself when it asks. */
@@ -15,11 +17,6 @@ const LIST_WAIT_MS = 1500;
 const SPEAK_WAIT_MS = 30_000;
 /** A line longer than this is cut at a sentence before it is said. */
 export const SPEAK_MAX = 600;
-
-export interface VoiceChoice {
-  id: string;
-  label: string;
-}
 
 /** Voice names out of whatever shape Voicebox's list has: a list, or a list under "profiles". Never throws. */
 export function profileNames(body: unknown): string[] {
@@ -41,7 +38,7 @@ export async function voiceboxVoices(fetcher: typeof fetch = fetch): Promise<Voi
   try {
     const res = await fetcher(`${VOICEBOX_URL}/profiles`, { headers: CLIENT, signal: AbortSignal.timeout(LIST_WAIT_MS) });
     if (!res.ok) return [];
-    return profileNames(await res.json()).map((name) => ({ id: voiceboxId(name), label: name }));
+    return profileNames(await res.json()).map((name) => ({ id: voiceboxId(name), label: name, line: "Voicebox" }));
   } catch {
     // Not running, or not answering: there are no Voicebox voices right now.
     return [];

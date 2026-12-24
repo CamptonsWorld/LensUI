@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type * as Gen from "../types/generated";
 import type { AiContext } from "../ai/contract";
+import type { Loudness } from "./loudness";
 
 export type VoiceConfig = Gen.VoiceConfig;
 export type VoiceStatus = Gen.VoiceStatus;
@@ -46,6 +47,17 @@ export interface VoiceSpeechEvent {
   word: number;
   done: boolean;
   interrupted: boolean;
+  /** How loud the voice is from now on (loudness.ts). Not with every word: with each part of the line. */
+  sound?: Loudness;
+}
+
+/** A voice this PC has: "Microsoft Zira", "en-US". */
+export type SpokenVoice = Gen.Voice;
+/** How a line is said, where that isn't as in Settings. `speed` is times the one there. */
+export interface VoiceManner {
+  voice?: string;
+  speed?: number;
+  pitch?: number;
 }
 
 export type VoiceResultStatus = "done" | "failed" | "confirm" | "suggest" | "refused" | "info" | "hint";
@@ -149,6 +161,7 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   allow_typing: true,
   tts_enabled: false,
   tts_voice: "",
+  tts_speed: 1,
   sounds: true,
   hud_position: "dock",
   conversation: "panel",
@@ -173,12 +186,14 @@ export const voiceRunText = (text: string) => invoke<void>("voice_run_text", { t
 export const voiceCommands = () => invoke<VoiceCommandInfo[]>("voice_commands");
 export const voiceTestMic = (on: boolean) => invoke<void>("voice_test_mic", { on });
 export const voiceListMics = () => invoke<VoiceMic[]>("voice_list_mics");
-export const voiceListTtsVoices = () => invoke<string[]>("voice_list_tts_voices");
-export const voiceSpeak = (text: string) => invoke<void>("voice_speak", { text });
+/** The voices this PC has. With `older`, also those only Windows' older speech has: that takes a second or two. */
+export const voiceListTtsVoices = (older = false) => invoke<SpokenVoice[]>("voice_list_tts_voices", { older });
 /** Conversation mode on/off. */
 export const voiceConverse = (on: boolean) => invoke<void>("voice_converse", { on });
-/** Speaks an answer with word progress (lens://voice/speech); resolves with the utterance id. */
-export const voiceSay = (text: string) => invoke<number>("voice_say", { text });
+/** Speaks an answer with word progress (lens://voice/speech); resolves with the line's number. Rejects when it can't be heard. */
+export const voiceSay = (text: string, manner?: VoiceManner) => invoke<number>("voice_say", manner ? { text, manner } : { text });
+/** A line as sound, for a clip. Nothing is played. */
+export const voiceSound = (text: string, manner?: VoiceManner) => invoke<Gen.SpokenSound>("voice_sound", { text, manner });
 /** Reads out what the person asked to hear. Esc stops it, whichever app they are in. */
 export const voiceReadOut = (text: string) => invoke<number>("voice_say", { text, stopOnEsc: true });
 export const voiceStopSpeaking = () => invoke<void>("voice_stop_speaking");

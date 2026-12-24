@@ -106,6 +106,7 @@ const FeedsCard = React.lazy(() => import("../components/FeedsCard").then((m) =>
 const MessagesCard = React.lazy(() => import("../components/MessagesCard").then((m) => ({ default: m.MessagesCard })));
 import { PageErrorBoundary } from "../settings/ui/ErrorBoundary";
 import { failText, markReported, oops, quiet } from "../ui/oops";
+import { logFail } from "../failsafe/calls";
 import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
 import { statsWanted } from "./surfaceRules";
@@ -273,6 +274,11 @@ export const ControlCenterSurface: React.FC = () => {
         setTab(e.payload);
       }
     });
+    // A page asked for before this one was listening (commands/surfaces.rs, `watch_settings_asks`).
+    unlistenTab
+      .then(() => invoke<string | null>("settings_asked_cmd"))
+      .then((asked) => asked && setTab(asked))
+      .catch(logFail("Settings", "go to the page asked for"));
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);

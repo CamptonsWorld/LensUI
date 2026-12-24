@@ -117,7 +117,10 @@ describe("dressing it by saying so", () => {
     const saved = [{ id: "a", name: "Pip", style: { ...now, hair: "bun" as const }, voice: "voicebox:Nova" }, { id: "b", name: "Old Max", style: now }];
     const me = { name: "Kit", voice: "", brain: "lens", temper: "calm", level: "passive", saved } as const;
     const ask = (say: string) => dressAsked(say, now, me);
-    expect(ask("be Pip")).toEqual({ to: { name: "Pip", style: saved[0].style, voice: "voicebox:Nova" }, line: "Hello, I'm Pip." });
+    // One kept before a voice had a speed and a pitch has the usual ones, not the last Buddy's.
+    const usual = { speed: "usual", pitch: "usual" };
+    expect(ask("be Pip")).toEqual({ to: { name: "Pip", style: saved[0].style, voice: "voicebox:Nova", ...usual }, line: "Hello, I'm Pip." });
+    // One kept with no voice of its own changes nothing about how it sounds.
     expect(ask("please switch to old max")?.to).toEqual({ name: "Old Max", style: now });
     expect(ask("who else can you be?")?.line).toBe('I can also be Pip or Old Max. Say "be Pip".');
     expect(dressAsked("who can you be", now, { ...me, saved: [] })?.line).toContain("keep yourself");
@@ -142,7 +145,8 @@ describe("dressing it by saying so", () => {
     const s = stage({}, { name: "Kit", voice: "", dress: { now, saved: [pip], change: (to) => void got.push(to) } });
     await s.say("be Pip");
     await s.say("undo");
-    expect(got).toEqual([{ name: "Pip", style: pip.style, voice: "voicebox:Nova" }, { name: "Kit", style: now, voice: "" }]);
+    const usual = { speed: "usual", pitch: "usual" };
+    expect(got).toEqual([{ name: "Pip", style: pip.style, voice: "voicebox:Nova", ...usual }, { name: "Kit", style: now, voice: "", ...usual }]);
     expect(s.asked).toEqual([]);
   });
 

@@ -363,6 +363,21 @@ pub fn spot(v: &View, x: i32, y: i32) -> Result<(i32, i32), String> {
     Ok((on(x, pw, l, w), on(y, ph, t, h)))
 }
 
+/// Whether a window shows some words, in one place or run on from one piece of text to the next. Big
+/// and small letters are the same, and a password never counts.
+pub fn shows(view: &View, words: &str) -> bool {
+    let even = |s: &str| s.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = even(words);
+    let mut all = String::new();
+    for e in view.elems.iter().filter(|e| !e.password) {
+        for text in [Some(e.name.as_str()), e.value.as_deref()].into_iter().flatten().filter(|t| !t.trim().is_empty()) {
+            all.push_str(&even(text));
+            all.push(' ');
+        }
+    }
+    !words.is_empty() && all.contains(&words)
+}
+
 /// The words a person would read in a window, in order: the document on its own when a text box
 /// takes up a good part of the window or holds a lot of text, otherwise the text on show. Buttons,
 /// menus and password fields are left out. A link counts only inside a line of text, so a page's

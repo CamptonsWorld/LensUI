@@ -563,6 +563,21 @@ Round five, the night into 2026-12-24. Lens Core changed with it, so it goes out
 
 **Not done.** None of it has run on a real PC or a real graphics card. What the drawing costs in battery is not measured (39).
 
+#### A voice of its own, and eyes
+
+Round six, begun on 2026-12-24. It starts with what the first runs on a Windows desktop showed (`tests/e2e/buddy.mjs`, [TESTING.md](../TESTING.md)).
+
+- **What those runs found.** The "Needs your OK" card waited out of sight until something else opened it. The Buddy on the desktop could not be clicked while a step waited. "Read Notepad to me" read the status bar too. The studio opened under the Dock. All four are fixed.
+- **Claude on your plan stays open through a talk, and can do things** (7, `docs/plans/claude-plan-chat.md`). One Claude Code for the length of a talk, ready before the first question is typed. It has Lens Magic's tools and nothing of its own, and each step stops where it would for any other AI.
+- **A voice of its own** (the rest of 5, [spoken-answers.md](spoken-answers.md)). Lens speaks by itself, so an answer is heard sooner and the mouth opens as far as the voice is loud. Each kept Buddy has its speed and its pitch, and the voices Windows has stand beside Voicebox's. "talk slower", "use a deeper voice".
+- **It looks at you, and copies you** (35, and further). A key on the stage opens the camera, which stays off until then and is off again when the studio closes or the key is pressed. A chip says that it is on the whole time. The figure in the picture is found on this PC by the model Lens's gestures use; no picture is kept, shown or sent. The Buddy's eyes and head follow the person, and its head, arms and lean copy theirs as a mirror does. "copy me", "stop copying me". **Teach it a move:** four seconds of copying are kept as a move of its own, as the angles of its joints and nothing else.
+- **A sign with your words.** A board it holds up, with a line on it in the person's words: "hold a sign that says back in five". On the desktop, in pictures and in clips.
+- **Stickers and moving emoji.** The clip panel makes them with a clear background, in the sizes chat apps take, and a clip can stand on plain green for a video editor.
+- **More moves, one after the other.** Moonwalk, air guitar, robot, backflip, heart hands, mic drop, facepalm, shush and flex. "do a backflip then bow". The Moves panel is one stop for the Tab key and the arrows go through it.
+- **Two minutes for you.** "breathe with me" and "stretch with me": it does it, says each step and stops at a word.
+- **What did I miss, and what is my day like.** Answered from this PC with no AI: notifications, what is on in the calendar, the weather where the person lets it look, timers.
+- **It follows Lens a little further.** The lantern in Night Mode, a nap while a Focus session runs, looking over the edge of the screen instead of standing in the way.
+
 **Not done, for the whole ask.** Nothing has been tried with a real microphone. Sentences are read in English only.
 
 ## Waves

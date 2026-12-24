@@ -11,7 +11,7 @@ const standIn = () => {
   const emit = (event, payload) => window.__lensEmit(event, payload);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const core = (window.core = {
-    talking: false, phase: "idle", speaking: null, lines: 0, said: [], asked: [], shown: false, fails: null, slow: null,
+    talking: false, phase: "idle", speaking: null, lines: 0, said: [], asked: [], shown: false, fails: null, slow: null, silent: false,
     state(phase = core.phase) {
       core.phase = phase;
       emit("lens://voice/state", {
@@ -59,7 +59,7 @@ const standIn = () => {
       core.speaking = ++core.lines;
       return core.speaking;
     },
-    word: (word, id = core.speaking) => emit("lens://voice/speech", { id, word, done: false, interrupted: false }),
+    word: (word, id = core.speaking, sound = null) => emit("lens://voice/speech", { id, word, done: false, interrupted: false, sound }),
     end() {
       const id = core.speaking;
       core.speaking = null;
@@ -70,7 +70,10 @@ const standIn = () => {
   });
   window.__lensAnswers = {
     voice_status: () => ({ config: { enabled: true, conversation: "panel" }, phase: "idle", muted: false, conversation: !!window.talkIsOn }),
-    voice_say: ({ text }) => core.say(text),
+    voice_say: async ({ text }) => {
+      if (core.silent) throw "Windows has nothing to play sound on.";
+      return core.say(text);
+    },
     voice_stop_speaking: () => core.stop(),
     voice_converse: async ({ on }) => {
       await wait(20);
@@ -104,6 +107,7 @@ const look = (p) =>
     answer: document.querySelector(".lc-answer")?.textContent ?? null,
     bright: document.querySelectorAll(".lc-w.said").length,
     caption: document.querySelector(".lc-caption")?.textContent ?? null,
+    light: Math.max(...[...document.querySelectorAll(".lc-aurora-bars i")].map((e) => e.getBoundingClientRect().height)) > (document.querySelector(".lc-aurora-bars")?.clientHeight ?? 0) * 0.55 ? "high" : "low",
     said: window.core.said,
     ended: window.core.calls("voice_converse").length,
     cancelled: window.core.calls("ai_cancel").length,
@@ -165,6 +169,24 @@ await Promise.all([
     await is({ ended: 1 }, "22 quiet seconds later");
     await after(1);
     await is({ there: false, said: [ANSWER] }, "faded out");
+  }),
+  check("its light and its voice", async ({ core, is, after }) => {
+    await core((c, q) => c.ask(q), QUESTION);
+    await core((c, a) => c.answer(a), ANSWER);
+    // Two loud seconds, then two quiet ones.
+    await core((c) => c.word(0, undefined, { step: 100, levels: [...Array(20).fill(100), ...Array(20).fill(0)] }));
+    await is({ light: "high" }, "while it is loud");
+    await after(2.3);
+    await is({ light: "low", status: "Lens is speaking" }, "between two words");
+  }),
+  check("a PC with nothing to play sound on", async ({ p, core, is, after }) => {
+    await core((c, q) => ((c.silent = true), c.ask(q)), QUESTION);
+    await core((c, a) => c.answer(a), ANSWER);
+    // A voice that says nothing is waited for a second and a half. No voice at all is not.
+    if (!(await look(p)).bright) failures.push("a PC with nothing to play sound on: the words wait for a voice that isn't there");
+    await is({ answer: ANSWER, said: [] }, "answered");
+    await after(4);
+    await is({ bright: 5, status: "Listening" }, "read to the end");
   }),
   check("the last talk while its window fades", async ({ p, core, is, after }) => {
     await answered({ core });

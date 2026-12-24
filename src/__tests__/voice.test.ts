@@ -371,6 +371,63 @@ describe("conversation mode", () => {
     const mid = auroraBars(9, "idle", [], 0, false);
     expect(mid[4]).toBeGreaterThan(mid[0]);
   });
+
+  test("the light follows Lens's voice where Lens knows how loud it is", () => {
+    const at = (voice: number | null, status: "speaking" | "thinking" = "speaking", still = false) => Math.max(...auroraBars(56, status, [], 1.3, still, voice));
+    expect(at(1)).toBeGreaterThan(at(0.4));
+    expect(at(0.4)).toBeGreaterThan(at(0));
+    // Quiet between two words: as low as the microphone's light when nobody speaks.
+    expect(at(0)).toBeLessThan(0.25);
+    // Only while it speaks, and never for someone who asked for less motion.
+    expect(at(1, "thinking")).toBe(at(0, "thinking"));
+    expect(at(1, "speaking", true)).toBe(at(0, "speaking", true));
+  });
+});
+
+import { loudAt } from "../voice/loudness";
+import { languageLabel, sortedVoices, voiceLabel, voiceNamed } from "../voice/voices";
+
+describe("how loud Lens's voice is", () => {
+  const sound = { step: 40, levels: [0, 50, 100] };
+
+  test("read by the clock, smoothly, and over when that part is", () => {
+    expect([0, 20, 40, 60, 80].map((ms) => loudAt(sound, ms))).toEqual([0, 0.25, 0.5, 0.75, 1]);
+    expect(loudAt(sound, 100)).toBeCloseTo(0.5, 5); // it ends in silence
+    for (const ms of [120, 5000, -1, Number.NaN]) expect([ms, loudAt(sound, ms)]).toEqual([ms, null]);
+    expect(loudAt({ step: 40, levels: [] }, 0)).toBeNull();
+    // Whatever comes in, what moves with it stays in range.
+    expect(loudAt({ step: 40, levels: [400, -90] }, 0)).toBe(1);
+    expect(loudAt({ step: 40, levels: [400, -90] }, 39)).toBe(0);
+  });
+});
+
+describe("the voices of a PC", () => {
+  test("a voice is called what people call it", () => {
+    expect(voiceLabel("Microsoft Zira Desktop")).toBe("Zira");
+    expect(voiceLabel("Microsoft Aria (Natural) - English (United States)")).toBe("Aria (Natural)");
+    expect(voiceLabel("Acapela Heather")).toBe("Acapela Heather");
+    expect(voiceLabel("Microsoft")).toBe("Microsoft");
+  });
+
+  test("its language in the person's own words", () => {
+    expect(languageLabel("en-US", "en")).toBe("English (US)");
+    expect(languageLabel("de-DE", "en")).toBe("German (Germany)");
+    expect(languageLabel("de-DE", "de")).toBe("Deutsch (Deutschland)");
+    expect(languageLabel("not a tag", "en")).toBe("not a tag");
+  });
+
+  test("the person's own languages come first, in their order, and nothing is lost", () => {
+    const all = [["Hedda", "de-DE"], ["David", "en-US"], ["Helena", "es-ES"], ["Hazel", "en-GB"], ["Zira", "en-US"], ["Hortense", "fr-FR"]].map(([name, language]) => ({ name, language }));
+    expect(sortedVoices(all, ["en-GB", "fr"]).map((v) => v.name)).toEqual(["David", "Hazel", "Zira", "Hortense", "Hedda", "Helena"]);
+    expect(sortedVoices(all, []).map((v) => v.language)).toEqual(["de-DE", "en-GB", "en-US", "en-US", "es-ES", "fr-FR"]);
+  });
+
+  test("a voice chosen before is found under the name Windows' newer voices give it", () => {
+    const voices = [{ name: "Microsoft Zira", language: "en-US" }];
+    expect(voiceNamed(voices, "Microsoft Zira Desktop")?.name).toBe("Microsoft Zira");
+    expect(voiceNamed(voices, "microsoft zira")?.name).toBe("Microsoft Zira");
+    expect(voiceNamed(voices, "")).toBeUndefined();
+  });
 });
 
 import { IDLE, reduceMorph, splitStable, usedLength, voiceDockLayout, type DockStyleId, type Edge, type MorphAction } from "../dock/voice/dockMorph";

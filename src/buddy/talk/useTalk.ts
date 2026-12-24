@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { BuddyEngine } from "../engine";
 import type { TalkState } from "./machine";
+import type { BuddySound } from "../sounds";
 import type { TalkPorts } from "./ports";
 import { TalkRunner, type TalkOptions } from "./runner";
 
@@ -21,6 +22,8 @@ export interface Talk {
   listenDone: () => void;
   /** Says the last answer aloud again. Call it straight from a click or a key press. */
   again: () => void;
+  /** Says a line in a voice of its own, to hear how that sounds. It is no part of the talk. */
+  sample: (line: string, sound: BuddySound) => void;
   /** Stops whatever it is doing: listening, thinking or speaking. */
   stop: () => void;
   /** Puts back what the last answer did. */
@@ -33,6 +36,8 @@ export interface Talk {
   clear: () => void;
   /** Shows a line of its own, without a sound. */
   greet: (text: string) => void;
+  /** Says a line by itself, aloud. False: not now, so it has to be shown another way. */
+  announce: (text: string) => boolean;
   /** This place has a microphone the Buddy can use. */
   canListen: boolean;
   /** This place has a voice the Buddy can use. */
@@ -55,12 +60,14 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
     listen: runner.listen,
     listenDone: runner.listenDone,
     again: runner.again,
+    sample: runner.sample,
     stop: runner.stop,
     undo: runner.undo,
     show: runner.show,
     doIt: runner.doIt,
     clear: runner.clear,
     greet: runner.greet,
+    announce: runner.announce,
     canListen: ports.listen !== null,
     canSpeak: ports.speak !== null,
   };

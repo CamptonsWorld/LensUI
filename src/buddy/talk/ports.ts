@@ -10,15 +10,26 @@ import type { Offer } from "./machine";
 import type { PlanPort } from "./plan";
 import type { Tell } from "./tell";
 import type { Walk, WalkFound, WalkStep } from "./walk";
+import type { Loudness } from "../../voice/loudness";
+import type { BuddySound } from "../sounds";
 import type { OwnColours } from "../types";
 
-export interface SpeakOptions {
-  /** The voice to use, where there is a choice. "" is the default. */
-  voice: string;
+/** The voice to use, where there is a choice ("" is the default), how quickly and how high. */
+export interface SpeakOptions extends BuddySound {
   /** Called as each word starts, counting from 0. */
   onWord: (index: number) => void;
+  /** Called with how loud the voice is from then on, where that is known. */
+  onSound?: (sound: Loudness) => void;
   /** Aborting stops the voice at once. */
   signal: AbortSignal;
+}
+
+/** A voice to choose. */
+export interface VoiceChoice {
+  id: string;
+  label: string;
+  /** What sets it apart, in a word or two: its language, or where it comes from. */
+  line?: string;
 }
 
 export interface ListenHandlers {
@@ -134,14 +145,15 @@ export interface TalkPorts {
   /** Says a line aloud. Resolves when it has been said or stopped. null where nothing can speak. */
   speak: ((text: string, opts: SpeakOptions) => Promise<void>) | null;
   /** The voices there are to choose from. Empty where the voice is chosen elsewhere. */
-  voices: readonly { id: string; label: string }[];
+  voices: readonly VoiceChoice[];
   /** Where the voice is chosen, when it is not here. */
   voiceLine?: string;
   /**
-   * Looks for more voices on this PC (Voicebox, when the person has it running). Called when the
-   * Talk panel opens. Left out where there is nowhere to look.
+   * Looks for more voices on this PC: the ones Windows has, and Voicebox's, when the person has it
+   * running. Called when the Talk panel opens, and when a voice is asked for. `more` is called with a
+   * longer list, should one turn up later. Left out where there is nowhere to look.
    */
-  findVoices?: () => Promise<readonly { id: string; label: string }[]>;
+  findVoices?: (more?: (voices: readonly VoiceChoice[]) => void) => Promise<readonly VoiceChoice[]>;
   /**
    * Opens the microphone. Must be called straight from the person's click or key press. `stop` closes
    * it and lets the last words arrive; `drop` closes it and throws them away. null where nothing can listen.

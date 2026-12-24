@@ -26,6 +26,7 @@ pub mod providers;
 pub mod secrets;
 pub mod several;
 pub mod sse;
+pub mod tell;
 pub mod tools;
 
 use crate::presence::pause::Origin;
@@ -652,7 +653,7 @@ const NOT_HERE: &str = "_not_here";
 /// Whether a command about something by name names something there is. "Start over" isn't about an
 /// app called Over.
 fn names_something(i: &intent::RawIntent, here: &dyn Fn(&str, &str) -> bool) -> bool {
-    let by_name = matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "app_volume" | "pin_app");
+    let by_name = matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "app_volume" | "pin_app" | "tell_when");
     i.arg_str("name").filter(|n| by_name && *n != "focused").is_none_or(|n| here(i.action, n))
 }
 

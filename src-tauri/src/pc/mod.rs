@@ -683,6 +683,18 @@ impl Drop for Acting {
     }
 }
 
+/// Whether some words show in a window now. For waiting until they do ("tell me when it says ready"):
+/// it keeps no look, so the control numbers an AI is working with stay good.
+#[cfg(windows)]
+pub fn shows(window: i64, words: &str) -> Result<bool, String> {
+    win::shows(window, words)
+}
+
+#[cfg(not(windows))]
+pub fn shows(_window: i64, _words: &str) -> Result<bool, String> {
+    Err("Using other apps needs Lens on Windows.".into())
+}
+
 #[cfg(not(windows))]
 pub fn front() -> Option<Win> {
     None

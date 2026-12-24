@@ -11,7 +11,9 @@ import { wordMs, wordsOf } from "../../../src/buddy/talk/machine";
 import type { BuddyBrain } from "../../../src/buddy/talk/brains";
 import type { PlanPort } from "../../../src/buddy/talk/plan";
 import type { AskRequest, SpeakOptions, TalkPorts } from "../../../src/buddy/talk/ports";
+import { mannerOf, windowsId } from "../../../src/buddy/sounds";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "../../../src/buddy/talk/voicebox";
+import { languageLabel, sortedVoices, voiceLabel } from "../../../src/voice/voices";
 import { NO_CAPABILITIES, previewTalkPorts, stockReply } from "./previewPorts";
 
 /** What each brain is in this app, under its name. */
@@ -78,12 +80,24 @@ function pace(text: string, { onWord, signal }: SpeakOptions, until?: Promise<un
   });
 }
 
+const synthesis = () => (typeof speechSynthesis === "undefined" ? null : speechSynthesis);
+
+/** The voices Windows gives the page. */
+const windowsVoices = () =>
+  sortedVoices((synthesis()?.getVoices() ?? []).filter((v) => v.localService).map((v) => ({ name: v.name, language: v.lang })), navigator.languages)
+    .map(({ name, language }) => ({ id: windowsId(name), label: voiceLabel(name), line: languageLabel(language) }));
+
 /** Windows' own voice, through the page's speech: what Lens Voice is inside Lens. */
-function sayWithWindows(text: string, signal: AbortSignal): Promise<void> {
-  const synth = typeof speechSynthesis === "undefined" ? null : speechSynthesis;
+function sayWithWindows(text: string, opts: SpeakOptions): Promise<void> {
+  const synth = synthesis();
   if (!synth) return Promise.resolve();
+  const { signal } = opts;
+  const { voice, speed = 1, pitch = 1 } = mannerOf(opts) ?? {};
   return new Promise<void>((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
+    u.voice = synth.getVoices().find((v) => v.name === voice) ?? null;
+    u.rate = speed;
+    u.pitch = pitch;
     u.onend = () => resolve();
     u.onerror = () => resolve();
     signal.addEventListener("abort", () => {
@@ -109,7 +123,7 @@ export async function speak(text: string, opts: SpeakOptions): Promise<void> {
     await words;
     if (opts.signal.aborted) return;
   }
-  return pace(text, opts, sayWithWindows(text, opts.signal));
+  return pace(text, opts, sayWithWindows(text, opts));
 }
 
 /** The talk ports for the Lens Buddy app. `plan`: the Claude plan brain's setup, shown and not run. */
@@ -122,7 +136,7 @@ export function appTalkPorts(plan: PlanPort | null): TalkPorts {
     speak,
     voices: [],
     voiceLine: "Here Lens Voice is Windows' own voice, as it is inside Lens.",
-    findVoices: () => voiceboxVoices(),
+    findVoices: async () => [...windowsVoices(), ...(await voiceboxVoices())],
     listen: null,
   };
 }

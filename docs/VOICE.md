@@ -113,7 +113,10 @@ An optional large panel or full-screen view for spoken Q&A (Settings › Hands-f
   - a monospace source line ("Reading …", the tool step, or "Answered on this PC · model");
   - bottom: an audio-reactive aurora in theme-accent colours with mute mic / stop / close.
 - **Speech:**
-  - `voice_say` speaks through Windows' voices and reports each word (`SpeakProgress`, read from a small PowerShell host via stdin/stdout, with nothing interpolated). `lens://voice/speech { id, word, done, interrupted }` drives the reveal.
+  - `voice_say` speaks by itself with Windows' newer voices (`voice/say.rs`, `Windows.Media.SpeechSynthesis`). It makes the sound sentence by sentence and plays it, so it knows to the sample which word it is on and how loud that is: `lens://voice/speech { id, word, done, interrupted, sound? }` drives the reveal and the light. [The plan](plans/spoken-answers.md) has the reasons.
+  - A voice only Windows' older speech has is spoken by a small PowerShell host (text via stdin, with nothing interpolated), as before.
+  - A line that is clearly in another language than the voice is read by a voice for that language, when the PC has one. Found out on the PC, by letters and a few common words.
+  - With nothing to play sound on, Lens knows at once: the words are shown at a reading pace, and the microphone opens again after them.
   - In a talk its own page says every line, questions and refusals too, so two voices never speak at once.
   - If no word progress arrives within 1.5 s (speech unavailable), the view reveals by an estimate of about 170 wpm.
 - **Follow-ups and barge-in:**
@@ -121,8 +124,8 @@ An optional large panel or full-screen view for spoken Q&A (Settings › Hands-f
   - Speaking over Lens stops the answer and starts listening. While Lens speaks, the VAD needs speech 8 dB louder, so Lens's own voice doesn't trigger it.
 - **Reduced motion:** the aurora is a still band and the whole answer shows at once (no word animation).
 - **What a question is about:** "summarise this page" and "summarise the selection" send those words along with the question. Words from a window or a page only ever get an answer: nothing they say can use a tool (`allow_tools: false`).
-- **Commands:** `voice_converse(on)`, `voice_say(text, stop_on_esc?) -> id`, `voice_stop_speaking()`. The state event has `conversation`, `conversation_view` and `speaking`; `lens://voice/apply` has `conversation { open }`, `ask` and `read_back` (table below).
-- **Not verified:** that `SpeakProgress` events reach PowerShell's event queue promptly on every Windows build (it's the documented pattern; the estimate covers the gap), and echo levels on laptop speakers (barge-in margin).
+- **Commands:** `voice_converse(on)`, `voice_say(text, stop_on_esc?, manner?) -> id`, `voice_stop_speaking()`. The state event has `conversation`, `conversation_view` and `speaking`; `lens://voice/apply` has `conversation { open }`, `ask` and `read_back` (table below).
+- **Not verified:** how it sounds on a real PC, and echo levels on laptop speakers (barge-in margin).
 
 ## The voice panel
 
@@ -154,10 +157,10 @@ Commands (camelCase arguments on the JS side):
 | `voice_commands` | — | Catalog `[{ id, group, title, examples, risk }]` |
 | `voice_test_mic` | `on: bool` | Opens the mic for 8 s and emits levels |
 | `voice_list_mics` | — | `[{ id, name }]` |
-| `voice_list_tts_voices` | — | `string[]` |
-| `voice_speak` | `text` | Reads aloud with a Windows voice |
+| `voice_list_tts_voices` | `older?: bool` | `[{ name, language }]`. `older` also looks for voices only Windows' older speech has, which takes a second or two |
+| `voice_sound` | `text, manner?` | A line as sound, with nothing played: samples, each word's time and how loud it is. For a feature that isn't shown yet |
 | `voice_converse` | `on: bool` | A talk begins or ends, and its window with it |
-| `voice_say` | `text, stop_on_esc?: bool` | Speaks with word progress and returns the line's number. With `stop_on_esc` it is something the person asked to hear: Esc in any app ends it, and the panel has its Stop key |
+| `voice_say` | `text, stop_on_esc?: bool, manner?: { voice?, speed?, pitch? }` | Speaks with word progress and returns the line's number, or says why it can't be heard. With `stop_on_esc` it is something the person asked to hear: Esc in any app ends it, and the panel has its Stop key. `manner` is for a voice that isn't the one in Settings |
 | `voice_stop_speaking` | — | Stops what is being said |
 
 Events:
@@ -168,7 +171,7 @@ Events:
 | `lens://voice/level` | `{ level }` (0..1, at most 20 per second, only while capturing an utterance or testing) |
 | `lens://voice/heard` | `{ text, partial, ms? }` |
 | `lens://voice/result` | `{ status: done/failed/confirm/suggest/refused/info/hint, heard, command, label, message, confidence, undo, suggestion, latency_ms, early, unspoken }`. `unspoken`: what was asked for speaks for itself (an answer, a window read out), so a talk leaves this line out |
-| `lens://voice/speech` | `{ id, word, done, interrupted }`, while Lens speaks |
+| `lens://voice/speech` | `{ id, word, done, interrupted, sound? }`, while Lens speaks. `sound: { step, levels }`: how loud the voice is from now on, 0 to 100, one number for each `step` milliseconds. No sound can be made from it |
 | `lens://voice/apply` | `help { open }` for the panel; `ask { text, about, source, unseen }`, `read_back { text, id }` and `conversation { open }` for the conversation. Everything else a command does is a call in Lens Core |
 
 UI-layer registry tools also emit the existing `lens://ai/apply`: `open_overview`, `set_dock_style`, `next_wallpaper`, `set_wallpaper_scene` and `set_calm_mode` were added to `AiApplyTool`.
@@ -208,6 +211,7 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - turn on Bluetooth, Wi-Fi off
   - timer for N minutes, pomodoro, cancel the timer
   - wake me at seven thirty, set an alarm for six on Friday
+  - tell me when the download is done, tell me when Blender closes, let me know when the battery reaches eighty percent (told aloud too); what are you waiting for, stop waiting
   - take a screenshot, record the screen
   - open *page* settings
   - lock the screen, put the PC to sleep, restart the PC, shut down, sign out (each asks first)

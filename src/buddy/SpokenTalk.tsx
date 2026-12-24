@@ -1,7 +1,7 @@
 // Lens Buddy: the one you talk to when you talk with Lens out loud. Lens Voice's conversation opens a
 // panel with the words and a light that moves with the voice (src/voice/Conversation.tsx). With this on,
 // your Buddy stands in that light: it leans in while you speak, thinks while Lens does, and moves with
-// each word of the answer.
+// each word of the answer, its mouth with the voice.
 //
 // It is a face and nothing else. Lens Voice hears you, answers and speaks, the way it does without it;
 // all that comes here is which of those is going on, the word being said and how loud you are.
@@ -16,6 +16,7 @@ import { nameNow, styleNow, type BuddySettings } from "./store";
 import { SPOKEN_COPY } from "./studio/model";
 import type { TalkPhase } from "./types";
 import { useBuddySettings } from "./useBuddySettings";
+import { useLensVoice } from "./useLensVoice";
 import { VoiceReactor } from "./voice";
 
 /** From the waist up, with room for its hands. */
@@ -29,6 +30,7 @@ export const spokenPhase = ({ status, muted }: Pick<ConvState, "status" | "muted
 
 const Figure: React.FC<{ state: ConvState; levels: readonly number[]; settings: BuddySettings }> = ({ state, levels, settings }) => {
   const engine = useMemo(() => new BuddyEngine(), []);
+  useLensVoice(engine);
   useEffect(() => {
     engine.level = settings.level;
     engine.temper = settings.temper;

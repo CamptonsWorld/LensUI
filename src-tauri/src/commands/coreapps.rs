@@ -851,7 +851,7 @@ pub(crate) fn init_timers(app: &AppHandle) {
                 (fired, st.store.sleep_ms(now, 5000))
             };
             for f in fired {
-                crate::commands::notifications::push_notification_cmd(app.clone(), f.title, f.body, Some("Lens Timer".into()), Some("system".into()));
+                crate::commands::notifications::push_notification_cmd(app.clone(), f.title, f.body, Some("Lens Timer".into()), Some("alarm".into()));
             }
             std::thread::sleep(Duration::from_millis(wait.max(50) as u64));
         }

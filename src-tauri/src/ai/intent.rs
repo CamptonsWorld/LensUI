@@ -106,6 +106,8 @@ pub const ACTIONS: &[&str] = &[
     "open_site",
     "set_alarm",
     "change_timer",
+    "tell_when",
+    "waiting",
     "desk_buddy",
     "power",
 ];
@@ -465,6 +467,11 @@ pub fn parse(text: &str) -> Option<RawIntent> {
 
     // --- Lens's own settings ("hide the Dock", "bigger text"): whole sentences only
     if let Some(i) = super::said::parse(t) {
+        return Some(i);
+    }
+
+    // --- "tell me when the download is done", "what are you waiting for"
+    if let Some(i) = super::tell::parse(t) {
         return Some(i);
     }
 

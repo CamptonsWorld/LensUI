@@ -100,9 +100,12 @@ interpolation and fallback.
 ## 3. Backup, restore and config migration
 
 `src-tauri/src/win_backup.rs`. One `.lensbackup` JSON file holds an allow-list: `config.json`,
-`window-rules.json`, `AGENTS.md`, `themes/*.lenstheme`, the Do Not Disturb flag, and only on request
-`training/macros.json` + `training/dpo_pairs.jsonl`. **Never included:** `agents.json` (MCP/agent registry,
-may hold API keys), notification history, clipboard, folder-icon backups. Every JSON value is scrubbed of
+`window-rules.json`, `voice.json`, `AGENTS.md`, `themes/*.lenstheme`, the Do Not Disturb flag, and only on
+request `training/macros.json` + `training/dpo_pairs.jsonl`. Lens Voice's settings travel without the PC's
+microphone and speech program, and a restore leaves whether Lens listens as it is on that PC: a file never
+turns a microphone on or names a program to run. **Never included:** `agents.json` (MCP/agent registry,
+may hold API keys), notification history, clipboard, folder-icon backups, what Lens is waiting for
+(`tellme.json`: it is about this PC, now). Every JSON value is scrubbed of
 keys containing apikey / token / secret / password / bearer / authorization / credential / cookie, both on
 export and on import. Restore validates everything first, copies the current files to
 `%APPDATA%\LensUI\backups\pre-restore-<ms>\`, writes atomically, accepts only allow-listed names (theme names

@@ -859,6 +859,7 @@ pub(crate) fn start_live(
     bridge::autostart(crate::commands::bridge::emitter(&handle));
     voice::init(&handle);
     crate::commands::coreapps::init_timers(&handle);
+    crate::tellme::watch::init(&handle);
     // Search lists apps before files, so have the installed apps ready before the first search.
     sys_telemetry::prewarm_installed_apps();
 

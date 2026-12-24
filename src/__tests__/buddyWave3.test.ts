@@ -457,7 +457,7 @@ describe("voices from Voicebox, on this PC only", () => {
     expect(VOICEBOX_URL).toBe("http://127.0.0.1:17493");
     const { calls, fetcher } = answering([{ name: "Aurora" }, { name: " Old  radio " }, { name: "Aurora" }, { id: 4 }, "Plain"]);
     expect(await voiceboxVoices(fetcher)).toEqual([
-      { id: "voicebox:Aurora", label: "Aurora" }, { id: "voicebox:Old radio", label: "Old radio" }, { id: "voicebox:Plain", label: "Plain" },
+      { id: "voicebox:Aurora", label: "Aurora", line: "Voicebox" }, { id: "voicebox:Old radio", label: "Old radio", line: "Voicebox" }, { id: "voicebox:Plain", label: "Plain", line: "Voicebox" },
     ]);
     expect(calls[0].url).toBe("http://127.0.0.1:17493/profiles");
     expect((calls[0].init.headers as Record<string, string>)["X-Voicebox-Client-Id"]).toBe("lens-buddy");

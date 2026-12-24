@@ -13,18 +13,21 @@ import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
+import type { Loudness } from "../../voice/loudness";
+import type { BuddyPitch, BuddySound, BuddySpeed } from "../sounds";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { talkAsText } from "./asText";
 import { KEEPING_BRAINS, brainFor, type BuddyBrain, type ClaudeWhich } from "./brains";
-import { dressAsked, type Dressing, type Itself } from "./dress";
+import { dressAsked, plainAsk, type Dressing, type Itself } from "./dress";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { moreFor, promptFor } from "./persona";
-import type { TalkPorts } from "./ports";
+import type { SpeakOptions, TalkPorts } from "./ports";
 import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
+import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
 
@@ -36,7 +39,10 @@ export interface TalkOptions {
   claude?: ClaudeWhich;
   /** Says answers aloud as well as showing them. */
   speak: boolean;
+  /** How it sounds (sounds.ts). */
   voice: string;
+  speed?: BuddySpeed;
+  pitch?: BuddyPitch;
   /** After a spoken answer to something spoken, listens once more by itself. */
   followUp?: boolean;
   /** How it is (temper.ts): the manner it answers in. */
@@ -63,6 +69,8 @@ export interface TalkOptions {
 export interface TalkBody {
   setTalk(phase: TalkPhase): void;
   word(): void;
+  /** How loud its voice is from now on. */
+  sound?(sound: Loudness): void;
   /** Plays a move it was asked for by name, and any others behind it. */
   perform?(id: MoveId, ...then: readonly MoveId[]): void;
   /** Holds something up (wear.ts `PROPS`), or puts it away with "". Returns how long that is in the air first, in ms. */
@@ -139,6 +147,9 @@ interface Answer {
   choices?: readonly string[];
   /** Puts back what it changed here, and says so. */
   back?: () => string;
+  /** Whether it is said aloud, and how, where the answer has just changed that. */
+  speak?: boolean;
+  sound?: Partial<BuddySound>;
   /** Done once the answer has been said. */
   after?: () => void;
   /** The step of a lesson this is, or null when the lesson is over. */
@@ -146,6 +157,12 @@ interface Answer {
   /** The brain that said this remembers the talk, and knows it up to here. */
   thread?: Thread | null;
 }
+
+/** What of a change is heard in the answer that makes it. */
+const soundIn = ({ speak, voice, speed, pitch }: Dressing): Pick<Answer, "sound" | "speak"> => ({
+  sound: { ...(voice === undefined ? {} : { voice }), ...(speed ? { speed } : {}), ...(pitch ? { pitch } : {}) },
+  ...(speak === undefined ? {} : { speak }),
+});
 
 /** A brain that was asked to be ready is not asked again for this long, however much is typed. */
 const READY_AGAIN_MS = 60_000;
@@ -234,13 +251,9 @@ export class TalkRunner {
     const stopper = new AbortController();
     this.running = stopper;
     const ports = this.ports;
-    const { name, speak, voice } = this.options;
+    const { name } = this.options;
+    const sound = this.sound();
     const live = () => this.running === stopper && !stopper.signal.aborted;
-    const onWord = (index: number) => {
-      if (!live()) return;
-      this.dispatch({ kind: "word", index });
-      this.body.word();
-    };
     let steps = 0;
     // An Undo is kept even when the person has just pressed Stop: that step has run.
     const onStep = (step: ActStep) => {
@@ -255,7 +268,7 @@ export class TalkRunner {
         if (!live()) return;
         // A brain may do as it was asked and add nothing.
         const reply = tidyReply(a.text, name, a.noted ? MAX_READ : MAX_SAY) || (steps ? "Done." : "");
-        const aloud = speak && ports.speak !== null && reply !== "";
+        const aloud = (a.speak ?? this.options.speak) && ports.speak !== null && reply !== "";
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
         this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk });
@@ -267,7 +280,7 @@ export class TalkRunner {
           return;
         }
         try {
-          await ports.speak(forVoice(reply), { voice, signal: stopper.signal, onWord });
+          await ports.speak(forVoice(reply), { ...sound, ...a.sound, signal: stopper.signal, ...this.follow(live) });
         } catch (e) {
           // A voice that fails is logged. The answer is not lost: it stays on screen, in full.
           logFail("Lens Buddy", "say the answer")(e);
@@ -351,15 +364,26 @@ export class TalkRunner {
       dress.change({ style: { ...style, palette: "own", own } });
       return { text: "Now we match.", back: () => (this.options.dress?.change({ style }), "Back to how I was.") };
     }
-    const me: Itself | undefined = dress?.saved && { name, voice, brain: this.options.brain, temper, level: dress.level ?? "passive", weather: dress.weather ?? false, saved: dress.saved };
+    const me: Itself | undefined = dress?.saved && {
+      name, ...this.sound(), speak: this.options.speak, brain: this.options.brain, temper, level: dress.level ?? "passive", weather: dress.weather ?? false, saved: dress.saved,
+    };
     const dressing = dress ? dressAsked(say, dress.now, me, new Date(), dress.shown?.()) : null;
     if (dress && dressing) {
       const { to, line } = dressing;
-      const was: Dressing = { ...me, style: dress.now, name, voice };
+      const was: Dressing = { ...me, style: dress.now, name };
       const old = Object.fromEntries(Object.keys(to).map((k) => [k, was[k as keyof Dressing]])) as Dressing;
       if (!Object.keys(to).length) return { text: line };
       dress.change(to);
-      return { text: line, back: () => (this.options.dress?.change(old), to.saved ? "That one isn't kept any more." : "Back to how I was.") };
+      return { text: line, ...soundIn(to), back: () => (this.options.dress?.change(old), to.saved ? "That one isn't kept any more." : "Back to how I was.") };
+    }
+    const voices = me && ports.speak ? voiceAsked(plainAsk(say).toLowerCase()) : null;
+    if (me && dress && voices) {
+      const other = voiceFor(voices, [{ id: "", label: "Lens Voice" }, ...((await ports.findVoices?.().catch(unread)) ?? ports.voices)], me);
+      if (other) {
+        const { voice } = me;
+        if (Object.keys(other.to).length) dress.change(other.to);
+        return { text: other.line, ...soundIn(other.to), ...(other.to.voice === undefined ? {} : { back: () => (this.options.dress?.change({ voice }), "Back to the voice I had.") }) };
+      }
     }
 
     const keep = acts ? keepAsked(say) : null;
@@ -547,6 +571,16 @@ export class TalkRunner {
     if (this.state.phase === "idle") this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud: false });
   };
 
+  /**
+   * Says a line by itself, aloud: something the person asked to be told has happened. False when it is in
+   * the middle of something, or doesn't speak: the line has to be shown another way.
+   */
+  readonly announce = (text: string): boolean => {
+    if (this.state.phase !== "idle" || this.state.walk?.here || !this.options.speak || !this.ports.speak) return false;
+    this.tell(text, false);
+    return true;
+  };
+
   /** Says something by itself. */
   private tell(text: string, spoken: boolean): void {
     this.halt();
@@ -650,8 +684,39 @@ export class TalkRunner {
     this.voice(reply);
   };
 
+  /** Says a line in another voice, to hear it before anything is asked. It is no part of the talk. */
+  readonly sample = (line: string, sound: BuddySound): void => {
+    if (!this.ports.speak) return;
+    this.halt();
+    this.tickets++;
+    this.dispatch({ kind: "stop" });
+    this.dispatch({ kind: "undone", line });
+    this.dispatch({ kind: "again" });
+    this.voice(line, undefined, sound);
+  };
+
+  /** How it sounds now. */
+  private sound(): BuddySound {
+    const { voice, speed = "usual", pitch = "usual" } = this.options;
+    return { voice, speed, pitch };
+  }
+
+  /** What moves with a voice: the words on screen, and the body. */
+  private follow(live: () => boolean): Pick<SpeakOptions, "onWord" | "onSound"> {
+    return {
+      onWord: (index) => {
+        if (!live()) return;
+        this.dispatch({ kind: "word", index });
+        this.body.word();
+      },
+      onSound: (sound) => {
+        if (live()) this.body.sound?.(sound);
+      },
+    };
+  }
+
   /** Says a line that is on screen already aloud. `then` runs when it has been said to the end. */
-  private voice(text: string, then?: () => void): void {
+  private voice(text: string, then?: () => void, sound?: BuddySound): void {
     const { speak } = this.ports;
     if (!speak) return;
     const stopper = new AbortController();
@@ -659,15 +724,7 @@ export class TalkRunner {
     const live = () => this.running === stopper && !stopper.signal.aborted;
     let said: Promise<void>;
     try {
-      said = speak(forVoice(text), {
-        voice: this.options.voice,
-        signal: stopper.signal,
-        onWord: (index) => {
-          if (!live()) return;
-          this.dispatch({ kind: "word", index });
-          this.body.word();
-        },
-      });
+      said = speak(forVoice(text), { ...this.sound(), ...sound, signal: stopper.signal, ...this.follow(live) });
     } catch (e) {
       said = Promise.reject(e);
     }

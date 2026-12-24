@@ -397,7 +397,10 @@ html.lens-buddy-page body {
 .bst-try {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 6px;
+}
+.bst-try > button {
+  min-height: 32px;
 }
 .bst-line.is-lead {
   margin-top: -3px;
@@ -449,6 +452,23 @@ html.lens-buddy-page body {
 }
 .bst-opt-name {
   overflow-wrap: anywhere;
+}
+.bst-opt-line {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--lens-fg-muted);
+}
+.bst-choice.is-on .bst-opt-line {
+  color: inherit;
+}
+/* Speed and pitch, each with its word before it. */
+.bst-sound {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Ready-made looks: the Buddy itself in each, four to a row. */

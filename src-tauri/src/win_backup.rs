@@ -1,8 +1,9 @@
 //! Settings backup / restore (`.lensbackup`) and versioned config migration.
 //!
 //! A backup is one JSON document holding an allow-list of files from %APPDATA%\LensUI:
-//!   config.json, window-rules.json, AGENTS.md, themes/*.lenstheme, the Do Not Disturb flag,
-//!   and (only when asked) training/macros.json + training/dpo_pairs.jsonl.
+//!   config.json, window-rules.json, voice.json (without this PC's microphone and speech program),
+//!   AGENTS.md, themes/*.lenstheme, the Do Not Disturb flag, and (only when asked)
+//!   training/macros.json + training/dpo_pairs.jsonl.
 //! Never included: agents.json (MCP/agent registry — may hold API keys), notification history,
 //! clipboard (memory only), folder-icon backups, logs. Every JSON value is also scrubbed of keys
 //! that look like secrets before it is written out or read back in.
@@ -10,6 +11,7 @@
 //! Everything here is plain std + serde_json and takes the data directory as an argument, so it can
 //! be unit-tested on any OS. The Tauri commands in lib.rs pass `config::config_dir()`.
 
+use crate::voice::config::{self as voice, VoiceConfig};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -259,6 +261,11 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
+/// Lens Voice's settings in this folder, if it has any that can be read.
+fn voice_in(path: &Path) -> Option<VoiceConfig> {
+    read_json(path).and_then(|v| serde_json::from_value(v).ok())
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupSummary {
@@ -293,6 +300,9 @@ pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, Backup
     if let Some(mut styling) = read_json(&dir.join("window-styling.json")) {
         secrets_removed += scrub_secrets(&mut styling);
         files.insert("window-styling.json".into(), styling);
+    }
+    if let Some(voice) = voice_in(&dir.join(voice::FILE)) {
+        files.insert(voice::FILE.into(), json!(voice.for_backup()));
     }
     if let Ok(md) = fs::read_to_string(dir.join("AGENTS.md")) {
         files.insert("AGENTS.md".into(), Value::String(md));
@@ -458,6 +468,14 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
                 scrub_secrets(&mut value);
                 plan.push((dir.join("window-styling.json"), pretty(&value)?, name.clone()));
             }
+            voice::FILE => match serde_json::from_value::<VoiceConfig>(value) {
+                Ok(saved) => {
+                    let path = dir.join(voice::FILE);
+                    let here = voice_in(&path).unwrap_or_default();
+                    plan.push((path, pretty(&json!(saved.from_backup(&here)))?, name.clone()));
+                }
+                Err(_) => skipped.push(format!("{} (not Lens Voice's settings)", name)),
+            },
             "cursors/backup.json" | "cursors/pointer-backup.json" | "cursors/state.json"
             | "cursors/fx.json" => match value.as_str() {
                 Some(s) => {

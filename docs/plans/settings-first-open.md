@@ -43,9 +43,12 @@ with `surface_ready_cmd` (main.tsx `ReadySignal`).
   Queue (replace the waiting press), WaitForBuild (start-up or first-run setup build: wait for it,
   then for its page, at most 4 s), WaitForClose (reaper closing it: wait until it is gone, then the
   press builds it again), Build.
-- `surfaces::watch_settings_asks` notes every `lens://settings-tab` and whether a listening
-  Settings page heard it. When the Settings page reports ready, an unheard ask from the last 30 s
-  is sent again. This covers every caller without changing them; the 700 ms patches are gone.
+- `surfaces::watch_settings_asks` notes every `lens://settings-tab`. As soon as a Settings page's own
+  listener is in place, it asks which page it missed (`settings_asked_cmd`: the last ask from the
+  last 30 s, given once). This covers every caller without changing them; the 700 ms patches are
+  gone. Until 0.7.7 the ask was sent again when the page reported ready instead. On a busy PC that
+  was still too early: the report could overtake the listener on its way to Lens Core, and Settings
+  opened on Quick settings (seen on GitHub's Windows PC, Dec 24).
 - The tray's Lens Control Center, Check for updates and Report a problem go through
   `open_surface`. `then` events (update check) wait for the page.
 - The reaper never closes a window that a press is waiting for.

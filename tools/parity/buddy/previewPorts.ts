@@ -21,7 +21,9 @@ import type { BuddyBrain } from "../../../src/buddy/talk/brains";
 import { wordAt, wordsOf } from "../../../src/buddy/talk/machine";
 import { stockReply } from "../../../src/buddy/talk/samples";
 import type { PlanPort } from "../../../src/buddy/talk/plan";
-import type { AskRequest, ListenHandlers, SpeakOptions, TalkPorts } from "../../../src/buddy/talk/ports";
+import type { AskRequest, ListenHandlers, SpeakOptions, TalkPorts, VoiceChoice } from "../../../src/buddy/talk/ports";
+import { voiceboxId } from "../../../src/buddy/talk/voicebox";
+import { windowsId } from "../../../src/buddy/sounds";
 
 // ── The capabilities, as much of each as this file uses ───────────────────────────────────────
 
@@ -115,6 +117,15 @@ export const PREVIEW_VOICES: readonly { id: string; label: string }[] = [
   { id: "airy", label: "Airy" },
   { id: "glassy", label: "Glassy" },
   { id: "rounded", label: "Rounded" },
+];
+
+/** Stand-ins for the voices of a PC, and the ones a person made in Voicebox, so the picker has something to show. */
+export const PREVIEW_FOUND: readonly VoiceChoice[] = [
+  ...(["Aria", "Guy", "Zira", "Mark"] as const).map((name) => ({ id: windowsId(`Microsoft ${name}`), label: name, line: "English (US)" })),
+  { id: windowsId("Microsoft Sonia"), label: "Sonia", line: "English (UK)" },
+  { id: windowsId("Microsoft Helena"), label: "Helena", line: "Spanish (Spain)" },
+  { id: windowsId("Microsoft Hedda"), label: "Hedda", line: "German (Germany)" },
+  ...["Aurora", "Old radio", "My own voice"].map((name) => ({ id: voiceboxId(name), label: name, line: "Voicebox" })),
 ];
 
 function speakWith(tts: Tts, onGone: () => void) {
@@ -247,8 +258,7 @@ export function previewTalkPorts(caps: Capabilities, onGone: (what: Capability) 
           : askStock(req, onText, signal),
     speak: caps.tts ? speakWith(caps.tts, () => onGone("tts")) : null,
     voices: caps.tts ? PREVIEW_VOICES : [],
-    // Stand-ins for the voices a person made in Voicebox, so the picker has something to show.
-    findVoices: async () => ["Aurora", "Old radio", "My own voice"].map((name) => ({ id: `voicebox:${name}`, label: name })),
+    findVoices: async () => PREVIEW_FOUND,
     copy: copyText,
     listen: caps.dictation ? listenWith(caps.dictation, () => onGone("dictation")) : null,
   };

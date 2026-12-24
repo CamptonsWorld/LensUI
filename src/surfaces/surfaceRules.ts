@@ -21,9 +21,12 @@ export function escapeIsForWindow(key: string, handled: boolean): boolean {
   return key === "Escape" && !handled;
 }
 
-/** Pure: Do not disturb holds back everything but a timer the person set. */
+/** What the person asked Lens to say when the time comes: a timer, an alarm, "tell me when…". */
+const ASKED_FOR = ["timer", "alarm", "told"];
+
+/** Pure: Do not disturb holds back everything but what the person asked for (as win_notifications::popup_allowed). */
 export function dndBlocks(dnd: boolean, category: string | undefined): boolean {
-  return dnd && category !== "timer";
+  return dnd && !ASKED_FOR.includes(category ?? "");
 }
 
 /** Pure: the overlay window stays while a toast is still on it. */

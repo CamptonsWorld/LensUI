@@ -393,6 +393,23 @@ pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
     Ok(r)
 }
 
+/// Whether some words show in a window ([`super::shows`]).
+pub fn shows(window: i64, words: &str) -> Result<bool, String> {
+    wait_turn()?;
+    let win = match target(&PcCall::Look { window: Some(window.to_string()), find: None, picture: false, since: None }) {
+        Ok(w) => w,
+        Err(e) => {
+            BUSY.store(false, Ordering::SeqCst);
+            return Err(e);
+        }
+    };
+    let words = words.to_string();
+    ask(move |engine, _| match engine {
+        Ok(e) => e.read(&win, None).map(|(v, _)| model::shows(&v, &words)),
+        Err(e) => Err(e.clone()),
+    })
+}
+
 struct Engine {
     auto: IUIAutomation,
     cache: IUIAutomationCacheRequest,

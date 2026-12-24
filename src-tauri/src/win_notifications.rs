@@ -31,7 +31,7 @@ pub struct NotificationItem {
     pub title: String,
     pub body: String,
     pub app_name: String,
-    /// "calendar" | "timer" | "windows" | "theme" | "system" | ...
+    /// "calendar" | "timer" | "alarm" | "told" | "windows" | "theme" | "system" | ...
     pub category: String,
     /// Unix time in milliseconds.
     #[serde(default)]
@@ -242,9 +242,10 @@ fn filetime_ticks_to_unix_ms(ticks: i64) -> u64 {
     }
 }
 
-/// While Do Not Disturb is on, only timers still pop up (same rule the overlay already used).
+/// What the person set to go off by itself comes through Do Not Disturb: a timer, an alarm, and
+/// something they asked to be told. The page has the same rule (`dndBlocks`, surfaceRules.ts).
 fn popup_allowed(dnd: bool, category: &str) -> bool {
-    !dnd || category == "timer"
+    !dnd || matches!(category, "timer" | "alarm" | "told")
 }
 
 fn now_unix_ms() -> u64 {

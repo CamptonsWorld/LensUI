@@ -683,7 +683,7 @@ pub mod lens {
         }
         match action {
             "open_app" => apps.iter().any(|a| starts_app(name, &a.name)),
-            "switch_app" | "close_app" | "window_action" => crate::win_windows::list_running_windows().iter().any(|w| names_app(name, &w.title)),
+            "switch_app" | "close_app" | "window_action" | "tell_when" => crate::win_windows::list_running_windows().iter().any(|w| names_app(name, &w.title)),
             _ => false,
         }
     }

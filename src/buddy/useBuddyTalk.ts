@@ -28,7 +28,7 @@ export function useBuddyTalk(
   onKept: (text: string) => void,
   { desk, onDress, clip }: { desk?: DeskSwitch | null; onDress?: () => void; clip?: (wish: ClipWish) => void } = {},
 ): Talk {
-  const { brain, claude, speak, voice, acts, followUp, temper, level } = settings;
+  const { brain, claude, speak, voice, speed, pitch, acts, followUp, temper, level } = settings;
   const dress = ({ name, ...to }: Dressing) => {
     if (to.style) onDress?.();
     patch({ ...to, ...(name ? { name: tidyName(name) } : {}) });
@@ -37,7 +37,7 @@ export function useBuddyTalk(
     else if (to.temper) engine.perform(TEMPER_HELLO[to.temper]);
   };
   return useTalk(engine, ports, {
-    name: nameNow(settings), brain, claude, speak, voice, acts, followUp, temper, onKept, desk, clip,
+    name: nameNow(settings), brain, claude, speak, voice, speed, pitch, acts, followUp, temper, onKept, desk, clip,
     dress: { now: styleNow(settings), saved: settings.saved, level, weather: settings.weather, shown: () => wearNow(styleNow(settings), engine), change: dress },
     // Told today that it is their birthday, it has just said so: it doesn't say it again by itself.
     memory: { now: settings.memory, change: (memory) => patch({ memory, ...(birthdayIsToday(memory) && !birthdayIsToday(settings.memory) ? { wished: dateKey(new Date()) } : {}) }) },

@@ -403,8 +403,8 @@ describe("what is kept with a Buddy", () => {
     await s.say("be Pip");
     await s.say("undo");
     expect(got).toEqual([
-      { name: "Pip", style: pip.style, voice: "airy", brain: "chatgpt", temper: "curious" },
-      { name: "Kit", style: styleFor("ray"), voice: "", brain: "claude", temper: "calm" },
+      { name: "Pip", style: pip.style, voice: "airy", speed: "usual", pitch: "usual", brain: "chatgpt", temper: "curious" },
+      { name: "Kit", style: styleFor("ray"), voice: "", speed: "usual", pitch: "usual", brain: "claude", temper: "calm" },
     ]);
   });
 

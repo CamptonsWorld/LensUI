@@ -24,10 +24,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Lens Voice without the Dock.** While no Dock is on screen, a small panel shows what Lens hears,
   what it did with Undo, and its questions.
 - **Stop what Lens reads out.** Press `Esc` in any app or the talk key, or click Stop.
+- **Tell me when.** Type or say "tell me when the download is done", "tell me when Blender closes" or "let
+  me know when the battery is at 80%", and get on with something else. It works for apps opening, closing or
+  going quiet, downloads and Steam games, copying files, the battery, the internet and the end of a song. Lens
+  Timer shows what Lens is waiting for. Not yet checked on a real PC.
+- **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
+- **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 
 ### Changed
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
   whole sentence that asks for something does anything.
+- **Lens speaks with Windows' newer voices.** It starts sooner, and in a talk the word lit up is the one
+  being said. Not yet checked on a real PC.
+- **Lens Voice's settings are in the backup.** A restore never turns the microphone on.
 - **Live wallpapers react on every screen.** Scenes that answer to your mouse, like Falling Sand, now do
   so on each of your screens, and Lens no longer hooks the mouse for it. Scrolling over the desktop no
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.
@@ -58,7 +67,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **"No" closes the question in the Dock.** It stayed up until the next command.
 - **"Hey Lens" waits for the whole sentence.** Said on its own, it stopped listening for you after 6
   seconds, also while you were talking. None of these six has been checked on a real PC yet.
-- **Links to a setting go to the setting.** The first time, Settings opened at the top of the page.
+- **Links to a setting go to the setting.** The first time, Settings opened at the top of the page, and on
+  a busy PC on Quick settings.
+- **Timers and alarms show during Do Not Disturb.** Lens Timer's were held back.
+- **Lens Voice with no speakers.** A talk could wait up to ten minutes for a voice nobody heard. Lens now
+  shows the words and listens again. Marks like ’ ° é are no longer misread.
 - **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
 - **Lessons in the Guide tick themselves off.** Four steps never did: opening search, running a command
   in it, and telling or asking Lens Voice something.

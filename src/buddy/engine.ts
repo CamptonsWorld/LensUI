@@ -3,11 +3,12 @@
 // asleep. `step(dt)` is a pure function of that state, a clock and a seeded generator, so the whole
 // behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
+import { loudAt, type Loudness } from "../voice/loudness";
 import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type MoveId } from "./moves";
 import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, bodyRig, newBodyRig } from "./render/body";
 import { TURN_UP } from "./render/shape";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
-import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
+import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthFor, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
 import { TEMPER_FEEL, type TemperFeel } from "./temper";
 import {
   DEFAULT_RIG, NOTHING_AROUND, addDelta, noDelta,
@@ -129,6 +130,8 @@ export class BuddyEngine {
   private _talk: TalkPhase = "idle";
   private talkAt = 0;
   private wordAt = -Infinity;
+  /** How loud its voice is, told ahead of time, and since when. */
+  private loud: (Loudness & { at: number }) | null = null;
   private _here = false;
   private _pose = startPose();
   /** The state someone is holding it in (the studio's tester), or null to follow what is going on. */
@@ -418,6 +421,7 @@ export class BuddyEngine {
     this._talk = phase;
     this.talkAt = this.time;
     this.wordAt = -Infinity;
+    if (phase !== "speaking") this.loud = null;
     if (phase !== "idle" && this._asleep) this.wake();
     this.changed();
   }
@@ -425,6 +429,11 @@ export class BuddyEngine {
   /** Lens's voice has started another word: the Buddy moves with it. */
   word(): void {
     this.wordAt = this.time;
+  }
+
+  /** How loud its voice is from now on (src/voice/loudness.ts). Its mouth opens with it, and not only with each word. */
+  sound(sound: Loudness): void {
+    this.loud = { ...sound, at: this.time };
   }
 
   /**
@@ -462,6 +471,12 @@ export class BuddyEngine {
     this.s.presence.set(1);
     this._pose.presence = 1;
     this.enterAt = -Infinity;
+  }
+
+  /** How far its mouth is open while it speaks. */
+  private saying(now: number): number {
+    const loud = this.loud && loudAt(this.loud, (now - this.loud.at) * 1000);
+    return loud === null ? mouthOpen(now - this.wordAt) : mouthFor(loud);
   }
 
   // ── One frame ────────────────────────────────────────────────────────────────────────────────
@@ -619,7 +634,7 @@ export class BuddyEngine {
     const faceTo = state === "loading" && now - this.stateAt < 0.3 && !this.calm ? 1 : faceOf.face;
     p.face = clamp(s.face.step(faceTo, dt, faceTo < p.face ? 4 : 6), 0, 1);
     p.inner = clamp(s.inner.step(faceOf.inner, dt, 2.6), 0, 1);
-    p.mouth = clamp(s.mouth.step(Math.max(d.mouth, this._talk === "speaking" ? mouthOpen(now - this.wordAt) : 0), dt, 28), 0, 1);
+    p.mouth = clamp(s.mouth.step(Math.max(d.mouth, this._talk === "speaking" ? this.saying(now) : 0), dt, 28), 0, 1);
     p.breath = breath;
 
     // The body. Arms rest at the sides, or the left one holds what is in its hand; a slow shift of

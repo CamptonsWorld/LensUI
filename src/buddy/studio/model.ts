@@ -270,6 +270,23 @@ export const TALK_COPY = {
   memoryClear: "Forget everything",
 } as const;
 
+/** How it sounds (SoundPick.tsx). */
+export const SOUND_COPY = {
+  own: "Lens Voice",
+  speed: "Speed",
+  pitch: "Pitch",
+  speeds: { slower: "Slower", usual: "Usual", quicker: "Quicker" },
+  pitches: { lower: "Lower", usual: "Usual", higher: "Higher" },
+  /** Said in the voice that was just picked. */
+  sample: (name: string): string => `I'm ${name}, and this is how I sound.`,
+  more: (n: number): string => `Show all ${n} voices`,
+  box: "The ones marked Voicebox are yours, made in Voicebox and running on this PC.",
+  boxHow: "Run Voicebox on this PC and the voices you made in it show here too.",
+  boxAway: "Voicebox isn't running, so Lens Voice speaks until it is.",
+  boxOwn: "A Voicebox voice has its own speed and pitch.",
+  gone: (name: string): string => `${name} isn't on this PC any more, so Lens Voice speaks.`,
+} as const;
+
 /** How much it remembers, for the closed section's one line. */
 export const memoryCount = (n: number): string => (n ? `${n} ${n === 1 ? "thing" : "things"}` : "Nothing yet");
 
@@ -308,8 +325,8 @@ export const deskMenu = (filmed: boolean): readonly { id: DeskMenuId; label: str
 
 /** Things to say, for a first try. Lens answers all of them itself, so they work with any brain. */
 export const TRY_SAYING: readonly string[] = [
-  "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "hide the Dock and mute Spotify", "timer 10 minutes", "remember that as morning",
-  "dress up as a wizard", "turn blue and pink",
+  "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "hide the Dock and mute Spotify", "tell me when the download is done",
+  "remember that as morning", "dress up as a wizard", "turn blue and pink",
 ];
 
 /** For a tour or a lesson. The Guide's own steps answer these, so they press nothing and need no switch. */

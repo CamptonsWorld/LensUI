@@ -7,17 +7,20 @@ import { LOOKS } from "../looks";
 import { OUTFITS, dressIn, outfitNamed, outfitOn, outfitsFor, type Outfit } from "../outfits";
 import { rollStyle } from "../share";
 import { withLook } from "../style";
-import { NAME_MAX, defaultSettings, withSaved, type SavedBuddy } from "../store";
+import type { BuddySound } from "../sounds";
+import { NAME_MAX, defaultSettings, soundOf, withSaved, type SavedBuddy } from "../store";
 import { WEAR_COLOURS, type BuddyLevel, type BuddyStyle, type BuddyTemper, type WearColour } from "../types";
 import { AUTO_WEAR, FOLLOWING_THINGS, FOLLOW_SLOTS, NO_WEAR, WEAR, followEmpty, noWearColour, putOn, startWear, wearById, wearingWords, type WearItem } from "../wear";
 import { brainAnswers, type BuddyBrain } from "./brains";
 import { mannerAsked } from "./manner";
 import { restyleAsked } from "./restyle";
+import { soundAsked } from "./sounding";
 
-export interface Dressing {
+export interface Dressing extends Partial<BuddySound> {
   style?: BuddyStyle;
   name?: string;
-  voice?: string;
+  /** Says its answers aloud as well. */
+  speak?: boolean;
   brain?: BuddyBrain;
   temper?: BuddyTemper;
   level?: BuddyLevel;
@@ -28,9 +31,9 @@ export interface Dressing {
 }
 
 /** What it is besides its look: its name and voice, who answers for it, how it is, and the Buddies the person keeps. */
-export interface Itself {
+export interface Itself extends BuddySound {
   name: string;
-  voice: string;
+  speak: boolean;
   brain: BuddyBrain;
   temper: BuddyTemper;
   level: BuddyLevel;
@@ -92,10 +95,11 @@ function whoAsked(plain: string, now: BuddyStyle, me: Itself): { to: Dressing; l
   const be = /^(?:be|become|bring out|bring back|switch to|change to|change into|turn into|let me talk to|i want to talk to) (.+)$/.exec(s);
   const one = be ? me.saved.find((b) => b.name.toLowerCase() === be[1]) : null;
   if (one) {
-    const { name, style, voice, brain, temper } = one;
+    const { name, style, brain, temper } = one;
+    const sound = one.voice === undefined ? {} : soundOf(one, me);
     // Another AI hears what is said from here on, so it says which.
     const other = brain && brain !== me.brain ? ` ${brainAnswers(brain)}` : "";
-    return { to: { name, style, ...(voice === undefined ? {} : { voice }), ...(brain ? { brain } : {}), ...(temper ? { temper } : {}) }, line: `Hello, I'm ${name}.${other}` };
+    return { to: { name, style, ...sound, ...(brain ? { brain } : {}), ...(temper ? { temper } : {}) }, line: `Hello, I'm ${name}.${other}` };
   }
   if (/^(who else (is there|can you be)|who can you be|(which|what) buddies (do i have|are there)|who are my buddies)$/.test(s)) {
     const others = me.saved.map((b) => b.name).filter((n) => n.toLowerCase() !== me.name.toLowerCase());
@@ -165,15 +169,19 @@ function tinted(s: string, now: BuddyStyle, shown: BuddyStyle): { to: Dressing; 
   return { to: { style: { ...now, wearColour: { ...now.wearColour, [on.slot]: colour } } }, line: `${on.many ? "They are" : "It is"} ${said[2]} now.` };
 }
 
+/** What was asked, without its full stop and what is only polite. */
+export const plainAsk = (say: string): string =>
+  say.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(?:please|can you|could you|now) /i, "").replace(/,? (?:please|for me)$/i, "");
+
 /**
  * What the person asked it to wear, look like or be, and what it says as it changes. `shown` is what is
  * on it this moment: a place that follows Lens may have something in it that nobody chose.
  */
 export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Date = new Date(), shown: BuddyStyle = now): { to: Dressing; line: string } | null {
-  const plain = say.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(?:please|can you|could you|now) /i, "").replace(/,? (?:please|for me)$/i, "");
+  const plain = plainAsk(say);
   const s = plain.toLowerCase();
 
-  const who = me ? (whoAsked(plain, now, me) ?? mannerAsked(s, me)) : null;
+  const who = me ? (whoAsked(plain, now, me) ?? soundAsked(s, me) ?? mannerAsked(s, me)) : null;
   if (who) return who;
 
   const called = /^(?:call yourself|your (?:new )?name is|i(?:'ll| will) call you) (.+)$/i.exec(plain);

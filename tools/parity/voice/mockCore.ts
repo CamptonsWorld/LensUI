@@ -24,6 +24,7 @@ const status = {
     allow_typing: true,
     tts_enabled: true,
     tts_voice: "",
+    tts_speed: 1,
     sounds: true,
     hud_position: "dock",
     conversation: "panel",
@@ -82,14 +83,19 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
         { id: "{0.0.1.00000000}.{b2}", name: "Headset Microphone (WH-1000XM5)" },
       ] as T;
     case "voice_list_tts_voices":
-      return ["Microsoft Aria", "Microsoft Guy", "Microsoft Zira Desktop"] as T;
+      return [
+        { name: "Microsoft David", language: "en-US" },
+        { name: "Microsoft Zira", language: "en-US" },
+        { name: "Microsoft Hedda", language: "de-DE" },
+      ] as T;
+    case "voice_say":
+      return 1 as T;
     case "voice_ptt":
     case "voice_mute":
     case "voice_cancel":
     case "voice_answer":
     case "voice_run_text":
     case "voice_test_mic":
-    case "voice_speak":
       return null as T;
     case "voice_undo":
       return "Undone: restore the window." as T;

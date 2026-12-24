@@ -450,13 +450,13 @@ describe("finding it", () => {
     else Reflect.deleteProperty(globalThis, "document");
   });
   const page = (walk?: WalkPort) => {
-    const { brain, claude, speak, voice, followUp, memory } = defaultSettings();
+    const { brain, claude, speak, voice, speed, pitch, followUp, memory } = defaultSettings();
     const ports: TalkPorts = { brains: ["lens"], ask: () => Promise.reject(new Error("Not here.")), speak: null, voices: [], listen: null, walk };
     const nothing = () => undefined;
     return renderToStaticMarkup(
       <TalkTab
-        {...{ ports, name: "Pip", brain, claude, speak, voice, acts: false, followUp, memory, turns: [] }}
-        onBrain={nothing} onClaude={nothing} onSpeak={nothing} onVoice={nothing} onActs={nothing} onFollowUp={nothing} onMemory={nothing} onTry={nothing} onForget={nothing}
+        {...{ ports, name: "Pip", brain, claude, speak, sound: { voice, speed, pitch }, acts: false, followUp, memory, turns: [] }}
+        onBrain={nothing} onClaude={nothing} onSpeak={nothing} onSound={nothing} onActs={nothing} onFollowUp={nothing} onMemory={nothing} onTry={nothing} onForget={nothing}
       />,
     );
   };

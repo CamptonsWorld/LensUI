@@ -28,6 +28,7 @@ export function ConversationSurface() {
           state: c.state,
           view: c.view,
           levels: c.levels,
+          voiceNow: c.voiceNow,
           elapsedMs: c.elapsedMs,
           reducedMotion: c.reducedMotion,
           onMute: c.toggleMute,

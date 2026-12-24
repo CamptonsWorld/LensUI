@@ -1,7 +1,8 @@
 //! Voice control commands. The contract (names, shapes, events) is in docs/VOICE.md and
 //! src/voice/contract.ts.
 
-use crate::voice::{self, config::VoiceConfig, VoiceStatus};
+use crate::voice::say::{SpokenSound, Voice};
+use crate::voice::{self, config::VoiceConfig, AskedManner, VoiceStatus};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
@@ -98,16 +99,11 @@ pub async fn voice_list_mics() -> Result<Vec<Mic>, String> {
     blocking(|| voice::winops::list_mics().into_iter().map(|(id, name)| Mic { id, name }).collect()).await
 }
 
+/// The voices this PC has. `older`: also those only Windows' older speech has, which takes a second
+/// or two to find out.
 #[tauri::command]
-pub async fn voice_list_tts_voices() -> Result<Vec<String>, String> {
-    blocking(voice::winops::list_voices).await
-}
-
-/// Reads text aloud with a Windows voice ("read that back").
-#[tauri::command]
-pub async fn voice_speak(text: String) -> Result<(), String> {
-    let v = voice::status().config.tts_voice;
-    blocking(move || voice::winops::speak(&text, &v)).await?
+pub async fn voice_list_tts_voices(older: Option<bool>) -> Result<Vec<Voice>, String> {
+    blocking(move || voice::say::all_voices(older.unwrap_or(false))).await
 }
 
 /// Conversation mode on/off (the conversation view's open/close).
@@ -119,10 +115,19 @@ pub fn voice_converse(app: AppHandle, on: bool) {
 
 /// Speaks an answer with word progress (`lens://voice/speech`); returns the utterance id.
 /// `stop_on_esc`: something the person asked to have read out, which Esc ends in any app.
+/// `manner`: how it is said, where that isn't as in Settings. Fails when it can't be heard.
 #[tauri::command]
-pub async fn voice_say(app: AppHandle, text: String, stop_on_esc: Option<bool>) -> Result<u64, String> {
+pub async fn voice_say(app: AppHandle, text: String, stop_on_esc: Option<bool>, manner: Option<AskedManner>) -> Result<u64, String> {
     voice::init(&app);
-    blocking(move || if stop_on_esc.unwrap_or(false) { voice::read_out(&text) } else { voice::speak_answer(&text) }).await?
+    let how = manner.unwrap_or_default();
+    blocking(move || if stop_on_esc.unwrap_or(false) { voice::read_out(&text) } else { voice::speak_answer(&text, &how) }).await?
+}
+
+/// A line as sound, for a clip Lens Buddy speaks in. Nothing is played.
+#[tauri::command]
+pub async fn voice_sound(app: AppHandle, text: String, manner: Option<AskedManner>) -> Result<SpokenSound, String> {
+    voice::init(&app);
+    blocking(move || voice::sound_of(&text, &manner.unwrap_or_default())).await?
 }
 
 #[tauri::command]

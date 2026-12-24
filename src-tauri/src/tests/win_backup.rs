@@ -1,7 +1,7 @@
 // Pure-logic tests for this module, moved in from the agents' standalone harnesses.
 #![allow(clippy::all, unused)]
 use super::*;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::fs;
 
 
@@ -77,6 +77,17 @@ fn migration_secret_scrub_and_backup_round_trip() {
     let t2 = fs::read_to_string(&p2).unwrap();
     let r_no = restore_backup(&dst, &t2, false).unwrap(); assert_eq!(r_no.skipped.len(), 2); assert!(!dst.join("training").exists());
     let r_yes = restore_backup(&dst, &t2, true).unwrap(); assert!(dst.join("training").join("dpo_pairs.jsonl").is_file()); assert!(r_yes.skipped.is_empty());
+    // Lens Voice's settings go along, without what belongs to one PC (voice/config.rs has the rest).
+    fs::write(src.join("voice.json"), r##"{"enabled":true,"wake_phrase":"Hey Buddy","whisper_server_path":"C:\\there\\server.exe","mic_id":"there"}"##).unwrap();
+    fs::write(dst.join("voice.json"), r##"{"enabled":false,"whisper_server_path":"C:\\here\\server.exe"}"##).unwrap();
+    let (p3, s3) = export_backup_to(&src, &root.join("out").join("v.lensbackup"), false).unwrap();
+    assert!(s3.files.contains(&"voice.json".to_string()));
+    let t3 = fs::read_to_string(&p3).unwrap();
+    assert!(!t3.contains("there"), "neither the program nor the microphone");
+    assert!(restore_backup(&dst, &t3, false).unwrap().restored.contains(&"voice.json".to_string()));
+    let voice: Value = serde_json::from_str(&fs::read_to_string(dst.join("voice.json")).unwrap()).unwrap();
+    assert_eq!((&voice["enabled"], &voice["wake_phrase"], &voice["whisper_server_path"]), (&json!(false), &json!("Hey Buddy"), &json!("C:\\here\\server.exe")));
+    assert_eq!(restore_backup(&dst, r##"{"lensbackup":1,"files":{"voice.json":[1]}}"##, false).unwrap().skipped, vec!["voice.json (not Lens Voice's settings)"]);
     // hostile backups
     let evil = r##"{"lensbackup":1,"files":{"../../evil.txt":"x","themes/../../x.lenstheme":{"a":1},"themes/ok.lenstheme":{"a":1},"config.json":{"configVersion":2,"theme":{},"apiKey":"leak"}}}"##;
     let r = restore_backup(&dst, evil, false).unwrap();

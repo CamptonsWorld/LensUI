@@ -19,7 +19,7 @@ pub const MIN_CONFIDENCE: f32 = 0.85;
 
 /// Commands that end in words of the person's own, or a time with more to come ("seven… thirty"):
 /// half of one is a different command, so these wait for the whole sentence.
-const OPEN_ENDED: &[&str] = &["web_search", "open_site", "set_alarm"];
+const OPEN_ENDED: &[&str] = &["web_search", "open_site", "set_alarm", "tell_when"];
 
 fn raw_key(i: &RawIntent) -> String {
     let mut s = i.action.to_string();

@@ -15,9 +15,11 @@ import {
   voiceListMics,
   voiceListTtsVoices,
   voiceRunText,
+  voiceSay,
   voiceSetConfig,
   voiceStatus,
   voiceTestMic,
+  type SpokenVoice,
   type VoiceCommandInfo,
   type VoiceConfig,
   type VoiceMic,
@@ -25,7 +27,9 @@ import {
   type VoiceStatus,
 } from "../voice/contract";
 import { filterCommands } from "../voice/hudState";
+import { languageLabel, sortedVoices, voiceLabel, voiceNamed } from "../voice/voices";
 import { openFeatureSetup } from "../mobile/api";
+import { logFail } from "../failsafe/calls";
 import { oops } from "../ui/oops";
 import "./VoiceCard.css";
 import { fillStyle } from "../ui/motion";
@@ -40,6 +44,15 @@ const LANGS: [string, string][] = [
   ["nl", "Nederlands"],
   ["auto", "Detect automatically"],
 ];
+
+/** How fast Lens speaks, against the voice's own speed. */
+const SPEEDS: [number, string][] = [
+  [0.8, "Slower"],
+  [1, "Usual"],
+  [1.3, "Faster"],
+  [1.7, "Fastest"],
+];
+const HEAR_LINE = "This is how Lens sounds.";
 
 const Toggle: React.FC<{ on: boolean; label: string; onChange: (v: boolean) => void }> = ({ on, label, onChange }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} className={`cc-toggle ${on ? "on" : ""}`} onClick={() => onChange(!on)} />
@@ -64,7 +77,7 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
   const [status, setStatus] = useState<VoiceStatus | null>(initialStatus ?? null);
   const [cfg, setCfg] = useState<VoiceConfig>(initialStatus?.config ?? DEFAULT_VOICE_CONFIG);
   const [mics, setMics] = useState<VoiceMic[]>([]);
-  const [voices, setVoices] = useState<string[]>([]);
+  const [voices, setVoices] = useState<SpokenVoice[]>([]);
   const [commands, setCommands] = useState<VoiceCommandInfo[]>([]);
   const [query, setQuery] = useState("");
   const [testing, setTesting] = useState(false);
@@ -118,12 +131,23 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A talk is spoken whether or not other answers are read aloud.
+  const speaks = cfg.tts_enabled || cfg.conversation !== "off";
   useEffect(() => {
-    if (cfg.tts_enabled && voices.length === 0)
-      voiceListTtsVoices()
-        .then((v) => setVoices(Array.isArray(v) ? v : []))
-        .catch(() => {});
-  }, [cfg.tts_enabled, voices.length]);
+    if (!speaks) return;
+    let alive = true;
+    const show = (v: SpokenVoice[]) => alive && Array.isArray(v) && setVoices(sortedVoices(v, navigator.languages));
+    // The newer voices are there at once. Asking Windows' older speech for its own takes a moment.
+    voiceListTtsVoices()
+      .then(show)
+      .then(() => voiceListTtsVoices(true))
+      .then(show)
+      .catch(logFail("Voice", "list the voices"));
+    return () => {
+      alive = false;
+    };
+  }, [speaks]);
+  const chosen = voiceNamed(voices, cfg.tts_voice);
 
   const save = (patch: Partial<VoiceConfig>) => {
     const next = { ...cfg, ...patch };
@@ -135,6 +159,16 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
         .then(setStatus)
         .catch(oops("save voice settings"));
     }, 250);
+  };
+
+  /** Says a line as it is set now, also when that was only just changed. */
+  const hear = () => {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = undefined;
+    voiceSetConfig(cfg)
+      .then(setStatus)
+      .then(() => voiceSay(HEAR_LINE))
+      .catch(oops("say a line"));
   };
 
   const setActivation = (a: string) => {
@@ -375,17 +409,34 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
         <Row label="Read answers aloud" desc="Questions, results and refusals, with a Windows voice.">
           <Toggle on={cfg.tts_enabled} label="Read answers aloud" onChange={(v) => save({ tts_enabled: v })} />
         </Row>
-        {cfg.tts_enabled && (
-          <Row label="Voice">
-            <select className="cc-input lvc-select" aria-label="Reading voice" value={cfg.tts_voice} onChange={(e) => save({ tts_voice: e.target.value })}>
-              <option value="">Windows default</option>
-              {voices.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </Row>
+        {speaks && (
+          <>
+            <Row label="Voice" desc="For answers read aloud and in a talk. One in another language is read by a voice of that language, if this PC has one.">
+              <div className="lvc-inline">
+                <select className="cc-input lvc-select" aria-label="Reading voice" value={chosen?.name ?? cfg.tts_voice} onChange={(e) => save({ tts_voice: e.target.value })}>
+                  <option value="">Windows default</option>
+                  {cfg.tts_voice && !chosen && <option value={cfg.tts_voice}>{voiceLabel(cfg.tts_voice)}</option>}
+                  {voices.map((v) => (
+                    <option key={v.name} value={v.name}>
+                      {`${voiceLabel(v.name)}, ${languageLabel(v.language)}`}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="cc-btn" onClick={hear}>
+                  Hear it
+                </button>
+              </div>
+            </Row>
+            <Row label="Speed">
+              <div className="cc-chip-grid" role="group" aria-label="Speed">
+                {SPEEDS.map(([speed, label]) => (
+                  <button key={label} type="button" aria-pressed={cfg.tts_speed === speed} className={`cc-chip ${cfg.tts_speed === speed ? "active" : ""}`} onClick={() => save({ tts_speed: speed })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </Row>
+          </>
         )}
         <Row label="Conversation view" desc="Questions you ask out loud open a spoken Q&A view. Say “let's talk” to start one, “that's all” or Esc to close.">
           <div className="cc-chip-grid">

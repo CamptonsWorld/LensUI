@@ -39,6 +39,7 @@ import { EVT_STEP, type PresenceEvent } from "../presence/types";
 import type { NotificationCenterState } from "../types/generated";
 import { IconButton } from "../ui";
 import { oops } from "../ui/oops";
+import { useLensVoice } from "../buddy/useLensVoice";
 import { VOICE_EVENTS, type VoiceResultEvent, type VoiceStateEvent } from "../voice/contract";
 import "../buddy/studio/studio.css";
 import "./deskBuddy.css";
@@ -125,7 +126,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const [open, setOpen] = useState(startOpen);
   const [menu, setMenu] = useState(startMenu);
   const [pc, setPc] = useState<DeskPc>({ shown: true, away: false, quiet: false });
-  /** One line of its own, for a timer that rang or something long that is done. */
+  /** One line of its own, for a timer that rang, something they asked to be told, or something long that is done. */
   const [note, setNote] = useState("");
   const [typed, setTyped] = useState("");
   const [hidden, setHidden] = useState(-1);
@@ -233,6 +234,8 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     return () => window.clearInterval(t);
   }, [report]);
 
+  useLensVoice(engine);
+
   // ── Its life there: what Lens is on, the PC, music, timers and notifications ──
   useEffect(() => {
     if (still) return;
@@ -259,6 +262,12 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       listen("lens://buddy/desk-dropped", () => life.drop()),
       listen("lens://notifications-changed", () => void news().catch(missed)),
       listen<DeskTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
+      // "Tell me when the download is done", and it is.
+      listen<{ title: string; aloud?: boolean }>("lens://told", ({ payload: news }) => {
+        const line = life.told(news.title);
+        // Said aloud if it speaks its answers, unless Lens Voice was asked and says it, or it is to be quiet.
+        if (line && (news.aloud || life.hushed || !talkNow.current.announce(line))) setNote(line);
+      }),
       // Lens Voice listening somewhere else in Lens ("Hey Lens"): it looks up and listens too.
       listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
         if (talkNow.current.state.phase === "idle") engine.setTalk(voicePhase(e.payload));
