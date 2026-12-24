@@ -490,7 +490,8 @@ describe("the panel", () => {
   const wish = (over: Partial<ClipWish> = {}): ClipWish => ({ kind: "sticker", act: null, everyone: false, ...over });
   const page = (asked: ClipWish, copyFile?: () => Promise<boolean>) =>
     renderToStaticMarkup(<ClipMaker name="Pip" style={styleFor("ray")} temper="calm" asked={asked} copyFile={copyFile} onBack={() => undefined} />);
-  const checked = (html: string) => [...html.matchAll(/<button[^>]*aria-checked="true"[^>]*>(?:<span[^>]*>)?([^<]+)</g)].map((m) => m[1]);
+  /** The name of what is chosen: what a screen reader says for it, or its word. */
+  const checked = (html: string) => [...html.matchAll(/<button([^>]*aria-checked="true"[^>]*)>(?:<span[^>]*>)?([^<]*)</g)].map(([, tag, word]) => /aria-label="([^"]+)"/.exec(tag)?.[1] ?? word);
 
   test("what it does, where it goes, its edge and its words", () => {
     const html = page(wish({ act: "bow", goes: "discord", words: "Thanks" }), async () => true);

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  CLIP_ACTS, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, deepest, inLines,
+  CLIP_ACTS, CLIP_FIRST, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, deepest, inLines, isWhole,
   type ClipAct, type ClipAsk, type ClipShape, type ClipWish,
 } from "../buddy/clip";
 import { paintFor, toHsl } from "../buddy/looks";
@@ -118,8 +118,8 @@ describe("a take", () => {
     for (const act of CLIP_ACTS) {
       const s = clipFrames(act, "calm") / CLIP_FPS;
       expect(s).toBeGreaterThan(2);
-      // What people watch to the end, and what a chat takes without asking.
-      expect(s).toBeLessThan(6);
+      // What people watch to the end, and what a chat takes without asking. The moonwalk is the longest.
+      expect(s).toBeLessThan(6.2);
       expect(clipFrames(act, "playful")).toBeLessThanOrEqual(clipFrames(act, "sleepy"));
       expect(act === "round" || MOVES.some((m) => m.id === act)).toBe(true);
     }
@@ -174,7 +174,7 @@ describe("a take", () => {
             expect({ ...where, top: top >= h * (text ? 0.2 : 0.07) - 1 }).toEqual({ ...where, top: true });
             // It stands on its feet, or is seen from the waist up: never cut at the ankles.
             const knees = l.y + 1.4 * l.unit;
-            expect({ ...where, cut: bottom <= h * 0.94 ? "none" : knees >= h ? "waist" : "ankles" }).toEqual({ ...where, cut: act === "laugh" && bottom > h ? "waist" : "none" });
+            expect({ ...where, cut: bottom <= h * 0.94 ? "none" : knees >= h ? "waist" : "ankles" }).toEqual({ ...where, cut: !isWhole(act) && bottom > h ? "waist" : "none" });
             expect({ ...where, left: l.x + take.reach.x0 * l.unit >= 0, right: l.x + take.reach.x1 * l.unit <= w }).toEqual({ ...where, left: true, right: true });
           }
         }
@@ -229,15 +229,31 @@ describe("the panel", () => {
   });
   const page = (wallpaper?: () => Promise<string | null>) =>
     renderToStaticMarkup(<ClipMaker name="Pip" style={styleFor("ray")} temper="calm" wallpaper={wallpaper} onBack={() => undefined} />);
+  /** The moves there are keys for. */
+  const acts = (html: string) => [...(/class="bst-choices bst-acts".*?<\/div>/.exec(html)?.[0] ?? "").matchAll(/data-choice="(\w+)"/g)].map((m) => m[1]);
 
   test("what it does, what is behind it, the shape and the words, and one key that saves it", () => {
     const html = page();
-    for (const act of CLIP_ACTS) expect(html).toContain(`data-choice="${act}"`);
+    // A few of its moves, and a key for all of them.
+    expect(acts(html)).toEqual(CLIP_ACTS.slice(0, CLIP_FIRST));
+    expect(html).toMatch(new RegExp(`aria-expanded="false"[^>]*>(<[^>]*>)*${CLIP_COPY.more}<`));
     for (const s of Object.values(CLIP_COPY.shapes)) expect(html).toContain(`>${s}</button>`);
     expect(html).toContain(`maxLength="${WORDS_MAX}"`);
     expect(html).toContain(CLIP_COPY.save);
     expect(html).toContain('aria-label="Pip: Wave hello"');
     expect(html).not.toContain(" title=");
+  });
+
+  test("a move that was asked for in words is there and chosen, also when it isn't one of the first", () => {
+    for (const act of ["facepalm", "stretch", "dance"] as const) {
+      const asked: ClipWish = { kind: "clip", act, everyone: false };
+      const html = renderToStaticMarkup(<ClipMaker name="Pip" style={styleFor("ray")} temper="calm" asked={asked} onBack={() => undefined} />);
+      expect(acts(html)).toHaveLength(CLIP_FIRST);
+      expect(html).toMatch(new RegExp(`aria-checked="true"[^>]*data-choice="${act}"`));
+      // The keys are pictures, so the chosen one's name is beside the heading too.
+      expect(html).toContain(`<span class="bst-sec-now">${actLabel(act)}</span>`);
+      expect(html).toContain(`data-tip="${actLabel(act)}"`);
+    }
   });
 
   test("a wallpaper only where there is a desktop", () => {
@@ -285,6 +301,9 @@ describe("asked for in words", () => {
       ["make a clip", null], ["Make a short clip of you.", null], ["make a clip of you dancing", "dance"], ["film yourself waving", "hello"], ["record yourself", null],
       ["can you make a video of yourself taking a bow", "bow"], ["create a movie of you jumping for me", "jump"], ["make me a clip of you turning round", "round"],
       ["make a clip to post", null], ["take a video of you reading", null], ["save a quick clip of you cheering", "cheer"],
+      // Any of its moves, not only the ones the panel starts with.
+      ["make a clip of you doing the robot", "robot"], ["film yourself moonwalking", "moonwalk"], ["make a clip of you doing a backflip", "backflip"], ["record yourself flossing", "floss"],
+      ["make a clip of you playing air guitar", "airGuitar"], ["make a clip of you spinning", "twirl"], ["make a clip of you from every side", "round"], ["film yourself sleeping", "doze"],
     ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { kind: "clip", act, everyone: false } });
   });
 

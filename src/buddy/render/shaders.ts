@@ -282,8 +282,10 @@ uniform vec4 uTorso[3];   // chest, waist, hips: middle x, y, half width, half h
 uniform vec2 uJ[16];      // the joints (render/body.ts)
 uniform vec4 uArm;        // an arm's radius at the shoulder, the elbow and the wrist; a hand's length
 uniform vec4 uLeg;        // a leg's radius at the hip, the knee, the calf and the ankle
-uniform vec4 uEnds;       // half the neck's width, a foot's length; how far the left hand is closed round what it holds (0…1), and whether it holds anything (0 or 1)
+uniform vec3 uEnds;       // half the neck's width, a foot's length; whether the left hand holds anything (0 or 1)
 uniform vec4 uHands;      // left hand in front (0…1), right hand in front; which edge each thumb is on (−1…1), left then right
+uniform vec4 uHand[6];    // the shape of each hand, left then right (render/body.ts handShape): the fingers' two far points, then the thumb's tip and its web
+uniform vec4 uToe;        // how far the toes are up, left foot then right: the cosine and sine
 uniform vec4 uFloor;      // the pool under the feet: colour, strength
 uniform vec4 uGround;     // its middle x, y and half width; how high the feet are (0…1)
 // Always 1 (renderer.ts). Loops count to it, so the compiler can't see how many times they run and
@@ -345,17 +347,11 @@ float handAt(vec2 q, int i) {
   vec2 lean = vec2(1.0, i == 0 ? uHands.z : uHands.w);
   vec2 p = vec2(dot(q - w, u), dot(q - w, vec2(-u.y, u.x)) * side) / uArm.w;
   float d = ell(p, ${v2(HAND.palm)} * lean, ${v2(HAND.palm.slice(2))});
-  // Only the left hand holds things. Closed round one, its fingers fold in and its thumb lies over them.
-  float g = i == 0 ? uEnds.z : 0.0;
-  vec2 f0 = ${v2(HAND.fingers[0])} * lean;
-  vec2 f1 = mix(${v2(HAND.fingers[1])}, ${v2(HAND.fist.fingers[0])}, g) * lean;
-  vec2 f2 = mix(${v2(HAND.fingers[2])}, ${v2(HAND.fist.fingers[1])}, g) * lean;
-  float r1 = mix(${n(HAND.fingers[1][2])}, ${n(HAND.fist.fingers[0][2])}, g), r2 = mix(${n(HAND.fingers[2][2])}, ${n(HAND.fist.fingers[1][2])}, g);
-  float fingers = min(seg(p, f0, f1, ${n(HAND.fingers[0][2])}, r1), seg(p, f1, f2, r1, r2));
+  vec4 f1 = uHand[k], f2 = uHand[k + 1], tip = uHand[k + 2];
+  float fingers = min(seg(p, ${v2(HAND.fingers[0])} * lean, f1.xy * lean, ${n(HAND.fingers[0][2])}, f1.z), seg(p, f1.xy * lean, f2.xy * lean, f1.z, f2.z));
   d = melt(d, fingers, 0.09);
   // The thumb joins with less of a web, so the gap between it and the fingers stays a gap.
-  vec2 tip = mix(${v2(HAND.thumb[1])}, ${v2(HAND.fist.thumb)}, g) * lean;
-  d = melt(d, seg(p, ${v2(HAND.thumb[0])} * lean, tip, ${n(HAND.thumb[0][2])}, mix(${n(HAND.thumb[1][2])}, ${n(HAND.fist.thumb[2])}, g)), mix(0.03, 0.08, g));
+  d = melt(d, seg(p, ${v2(HAND.thumb[0])} * lean, tip.xy * lean, ${n(HAND.thumb[0][2])}, tip.z), tip.w);
   return d * uArm.w;
 }
 // The forearm and hand of one arm: it keeps its width below the elbow, then thins to the wrist.
@@ -387,7 +383,8 @@ float legAt(vec2 q, int i) {
   // The foot, in foot lengths from the ankle: x out to the side, y down (render/body.ts FOOT). The
   // heel carries on from the shin; the front of the foot turns out, lies flat, and melts into both.
   float len = uEnds.y;
-  vec2 p = (q - uJ[k + 2]) * vec2(i == 0 ? -1.0 : 1.0, 1.0) / len;
+  vec2 toe = i == 0 ? uToe.xy : uToe.zw, p = (q - uJ[k + 2]) * vec2(i == 0 ? -1.0 : 1.0, 1.0) / len;
+  p = vec2(toe.x * p.x - toe.y * p.y, toe.y * p.x + toe.x * p.y);
   d = min(d, seg(p, vec2(0.0), ${v2(FOOT.heel)}, uLeg.w / len, ${n(FOOT.heel[2])}) * len);
   float front = seg(p, vec2(${n(FOOT.ball[0])}, ${n(FOOT.sole - FOOT.ball[1])}), vec2(${n(FOOT.toes[0])}, ${n(FOOT.sole - FOOT.toes[1])}), ${n(FOOT.ball[1])}, ${n(FOOT.toes[1])}) * len;
   return melt(d, front, 0.06);
@@ -600,7 +597,7 @@ void main() {
       for (int j = 0; j < 3 * uOne; j++) {
         int i = j == 2 ? 1 : 0;
         bool hand = j == 1;
-        float w = hand ? uEnds.w : i == 0 ? uHands.x : uHands.y;
+        float w = hand ? uEnds.z : i == 0 ? uHands.x : uHands.y;
         if (w > 0.004) shade = max(shade, w * exp(-max(lowerAt(qs, i, hand), 0.0) / 0.03));
       }
       outColour = vec4(0.0, 0.0, 0.0, 0.34 * shade * fade * here * uOpacity);
@@ -614,7 +611,7 @@ void main() {
       int i = j / 2;
       bool hand = j % 2 == 0;
       float w = i == 0 ? uHands.x : uHands.y;
-      if (hand ? !(i == 0 && uEnds.w > 0.5 && w < 0.996) : !(w > 0.004)) continue;
+      if (hand ? !(i == 0 && uEnds.z > 0.5 && w < 0.996) : !(w > 0.004)) continue;
       float d = lowerAt(q, i, hand);
       if (d < 2.0 / uBlock.z + lineOut(q)) {
         vec4 slopes = lowerSlopes(q, i, hand, E, W);
@@ -727,16 +724,11 @@ float roundHand(vec3 p, int i) {
   float lean = i == 0 ? uHands.z : uHands.w;
   // Thinner front to back than across: a mitten, not a ball.
   vec3 h = vec3(dot(p - w, u), dot(p - w, v) * side, dot(p - w, o) * 2.2) / uArm.w;
-  float g = i == 0 ? uEnds.z : 0.0;
-  vec3 l = vec3(1.0, lean, 1.0);
+  vec3 l = vec3(1.0, lean, 0.0);
   float d = egg(h - vec3(${v2(HAND.palm)}, 0.0) * l, vec3(${v2(HAND.palm.slice(2))}, 0.229));
-  vec3 f0 = vec3(${v2(HAND.fingers[0])}, 0.0) * l;
-  vec3 f1 = vec3(mix(${v2(HAND.fingers[1])}, ${v2(HAND.fist.fingers[0])}, g), 0.0) * l;
-  vec3 f2 = vec3(mix(${v2(HAND.fingers[2])}, ${v2(HAND.fist.fingers[1])}, g), 0.0) * l;
-  float r1 = mix(${n(HAND.fingers[1][2])}, ${n(HAND.fist.fingers[0][2])}, g), r2 = mix(${n(HAND.fingers[2][2])}, ${n(HAND.fist.fingers[1][2])}, g);
-  d = melt(d, min(limb(h, f0, f1, ${n(HAND.fingers[0][2])}, r1), limb(h, f1, f2, r1, r2)), 0.09);
-  vec3 tip = vec3(mix(${v2(HAND.thumb[1])}, ${v2(HAND.fist.thumb)}, g), 0.0) * l;
-  d = melt(d, limb(h, vec3(${v2(HAND.thumb[0])}, 0.0) * l, tip, ${n(HAND.thumb[0][2])}, mix(${n(HAND.thumb[1][2])}, ${n(HAND.fist.thumb[2])}, g)), mix(0.03, 0.08, g));
+  vec4 f1 = uHand[k], f2 = uHand[k + 1], tip = uHand[k + 2];
+  d = melt(d, min(limb(h, vec3(${v2(HAND.fingers[0])}, 0.0) * l, f1.xyz * l, ${n(HAND.fingers[0][2])}, f1.z), limb(h, f1.xyz * l, f2.xyz * l, f1.z, f2.z)), 0.09);
+  d = melt(d, limb(h, vec3(${v2(HAND.thumb[0])}, 0.0) * l, tip.xyz * l, ${n(HAND.thumb[0][2])}, tip.z), tip.w);
   // Squashed front to back, so a step this long can't pass through it. What a line takes of it stays whole.
   return (d * uArm.w + thinner) * 0.45 - thinner;
 }
@@ -763,7 +755,7 @@ vec3 roundAt(vec3 p, float lit, bool hands) {
     float side = i == 0 ? -1.0 : 1.0;
     float forward = i == 0 ? uHands.x : uHands.y;
     // An arm that has come forward, and the hand that holds something, go over what is drawn already.
-    if (!hands || forward > 0.004 || (i == 0 && uEnds.w > 0.5)) {
+    if (!hands || forward > 0.004 || (i == 0 && uEnds.z > 0.5)) {
       vec3 sh = jointAt(k), el = jointAt(k + 1), wr = jointAt(k + 2);
       float palm = roundHand(p, i), a = melt(taper(p, el, wr, hands ? uArm.y : uArm.y * 0.85, uArm.z), palm, 0.04);
       palms = min(palms, palm);
@@ -791,8 +783,8 @@ vec3 roundAt(vec3 p, float lit, bool hands) {
       float leg = melt(taper(p, hip, knee, uLeg.x, kr), swell(p, knee, ankle, kr, uLeg.z, uLeg.w, 0.4), uLeg.y * 0.6);
       // The foot points forward and turns out, as the flat figure's does to the side.
       float len = uEnds.y;
-      vec3 out_ = normalize(vec3(side * 0.7, 0.0, 0.72)) * len;
-      vec3 down = vec3(0.0, len, 0.0);
+      vec2 toe = (i == 0 ? uToe.xy : uToe.zw) * len;
+      vec3 way = normalize(vec3(side * ${n(FOOT.way[0])}, 0.0, ${n(FOOT.way[1])})), out_ = way * toe.x - vec3(0.0, toe.y, 0.0), down = way * toe.y + vec3(0.0, toe.x, 0.0);
       float heel = limb(p, ankle, ankle + out_ * ${n(FOOT.heel[0])} + down * ${n(FOOT.heel[1])}, uLeg.w, ${n(FOOT.heel[2])} * len);
       vec3 ball = ankle + out_ * ${n(FOOT.ball[0])} + down * ${n(FOOT.sole - FOOT.ball[1])};
       vec3 toes = ankle + out_ * ${n(FOOT.toes[0])} + down * ${n(FOOT.sole - FOOT.toes[1])};

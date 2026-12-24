@@ -8,7 +8,7 @@ import { MOVES, moveById, sampleMove, type MoveId } from "../buddy/moves";
 import { buddyCode, writeBuddyFile } from "../buddy/share";
 import { DEG } from "../buddy/spring";
 import { defaultSettings, readSettings, withKept, withSaved, writeSettings } from "../buddy/store";
-import { TEMPER_COPY } from "../buddy/studio/model";
+import { MOVES_COPY, TEMPER_COPY } from "../buddy/studio/model";
 import { MovesTab } from "../buddy/studio/MovesTab";
 import { ShareTab } from "../buddy/studio/ShareTab";
 import { styleFor } from "../buddy/style";
@@ -17,7 +17,8 @@ import { dressAsked } from "../buddy/talk/dress";
 import { mannerAsked } from "../buddy/talk/manner";
 import { personaFor, promptFor } from "../buddy/talk/persona";
 import type { TalkPorts } from "../buddy/talk/ports";
-import { goodNight, moveAsked } from "../buddy/talk/quick";
+import { moveAsked } from "../buddy/talk/moving";
+import { goodNight } from "../buddy/talk/quick";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
 import { TEMPER_FEEL, TEMPER_HELLO, TEMPER_TALK } from "../buddy/temper";
 import { BUDDY_LEVELS, BUDDY_TEMPERS, type BuddyLevel, type BuddyTemper, type TalkPhase } from "../buddy/types";
@@ -424,7 +425,8 @@ describe("the panels", () => {
     const html = renderToStaticMarkup(
       <MovesTab style={styleFor("ray")} temper="sleepy" onTemper={() => undefined} asleep={false} magic="idle" onMove={() => undefined} onLens={() => undefined} sight={null} taught={[]} onTaught={() => undefined} />,
     );
-    expect(html.indexOf("Personality")).toBeLessThan(html.indexOf("Wave hello"));
+    expect(html.indexOf("Personality")).toBeGreaterThan(-1);
+    expect(html.indexOf("Personality")).toBeLessThan(html.indexOf(MOVES_COPY.all));
     for (const t of BUDDY_TEMPERS) {
       expect(html).toContain(`>${TEMPER_COPY[t].label}<`);
       expect(html).toContain(`aria-label="${TEMPER_COPY[t].label}. ${TEMPER_COPY[t].line}"`);
@@ -434,8 +436,6 @@ describe("the panels", () => {
     const on = html.match(/aria-checked="true"[^>]*aria-label="([^"]+)"|aria-label="([^"]+)"[^>]*aria-checked="true"/);
     expect(on?.[1] ?? on?.[2]).toStartWith("Sleepy.");
     expect(html).toContain(`<p class="bst-line">${TEMPER_COPY.sleepy.line}</p>`);
-    // The six new moves have a key each.
-    for (const id of NEW_MOVES) expect(html).toContain(moveById(id).label);
   });
 
   test("Share names the AI that answers for each kept Buddy", () => {

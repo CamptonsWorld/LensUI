@@ -196,8 +196,35 @@ export interface BuddyPose {
   /** 0…1: the hand is in front of the body and the face, not beside them. */
   handL: number;
   handR: number;
+  /** 0…1 each: a hand that is closed, one finger of it out straight, and its thumb up (render/body.ts `handShape`). */
+  curlL: number;
+  curlR: number;
+  fingerL: number;
+  fingerR: number;
+  thumbL: number;
+  thumbR: number;
   /** The whole figure off the ground, in block units. */
   hop: number;
+  /**
+   * Where each foot is from its place on the floor, in block units: out to its own side, up, and
+   * forwards. `toe` tips it, in radians: + is toes up.
+   */
+  stepOutL: number;
+  stepUpL: number;
+  stepOnL: number;
+  toeL: number;
+  stepOutR: number;
+  stepUpR: number;
+  stepOnR: number;
+  toeR: number;
+  /** 0…1: how far the knees of legs that have left their place turn out to the sides. */
+  knees: number;
+  /** The hips this much lower, in block units, on knees that bend to fit. */
+  sink: number;
+  /** The whole picture gone over, in radians (+ is clockwise), round the middle of the figure. */
+  flip: number;
+  /** The whole figure across its picture, in block units (+ is right). */
+  glide: number;
   /** The upper body to one side (+ is right on screen), in block units. The feet stay put. */
   sway: number;
   /** 0…1: the knees bent. */
@@ -257,9 +284,31 @@ export interface PoseDelta {
   foreR: number;
   handL: number;
   handR: number;
+  curlL: number;
+  curlR: number;
+  fingerL: number;
+  fingerR: number;
+  thumbL: number;
+  thumbR: number;
   hop: number;
   sway: number;
   crouch: number;
+  stepOutL: number;
+  stepUpL: number;
+  stepOnL: number;
+  toeL: number;
+  stepOutR: number;
+  stepUpR: number;
+  stepOnR: number;
+  toeR: number;
+  knees: number;
+  sink: number;
+  /** The whole figure turned round, in radians (+ is to the right of the screen). A move that turns once round ends at a whole turn. */
+  turn: number;
+  flip: number;
+  glide: number;
+  /** 0…1: its arms, legs and head keep up with a quick beat. Without it they are soft. */
+  brisk: number;
   /** 0…1: the mouth open. */
   mouth: number;
   /** How fast it is carried through the air, −1…1 across and up: what hangs loose on it streams the other way. */
@@ -276,8 +325,9 @@ export const GAZE_TURN = { yaw: (25 * Math.PI) / 180, pitch: (17 * Math.PI) / 18
 export function noDelta(): PoseDelta {
   return {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
-    energy: 0, iris: 0, armL: 0, foreL: 0, armR: 0, foreR: 0, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
-    mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
+    energy: 0, iris: 0, armL: 0, foreL: 0, armR: 0, foreR: 0, handL: 0, handR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
+    hop: 0, sway: 0, crouch: 0, stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0,
+    turn: 0, flip: 0, glide: 0, brisk: 0, mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
   };
 }
 
@@ -302,9 +352,29 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.foreR += b.foreR;
   a.handL = Math.max(a.handL, b.handL);
   a.handR = Math.max(a.handR, b.handR);
+  a.curlL = Math.max(a.curlL, b.curlL);
+  a.curlR = Math.max(a.curlR, b.curlR);
+  a.fingerL = Math.max(a.fingerL, b.fingerL);
+  a.fingerR = Math.max(a.fingerR, b.fingerR);
+  a.thumbL = Math.max(a.thumbL, b.thumbL);
+  a.thumbR = Math.max(a.thumbR, b.thumbR);
   a.hop += b.hop;
   a.sway += b.sway;
   a.crouch = Math.max(a.crouch, b.crouch);
+  a.stepOutL += b.stepOutL;
+  a.stepUpL += b.stepUpL;
+  a.stepOnL += b.stepOnL;
+  a.toeL += b.toeL;
+  a.stepOutR += b.stepOutR;
+  a.stepUpR += b.stepUpR;
+  a.stepOnR += b.stepOnR;
+  a.toeR += b.toeR;
+  a.knees = Math.max(a.knees, b.knees);
+  a.sink += b.sink;
+  a.turn += b.turn;
+  a.flip += b.flip;
+  a.glide += b.glide;
+  a.brisk = Math.max(a.brisk, b.brisk);
   a.mouth = Math.max(a.mouth, b.mouth);
   a.gustX += b.gustX;
   a.gustY += b.gustY;

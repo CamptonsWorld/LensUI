@@ -75,7 +75,7 @@ export function grooving(t: number, k: number): PoseDelta {
   return d;
 }
 
-/** Hanging from the pointer: arms out for balance, eyes wide, trailing behind the way it is moved. */
+/** Hanging from the pointer: arms out for balance, eyes wide, its feet dangling and trailing behind the way it is moved. */
 export function carried(t: number, pull: Vec2, k: number): PoseDelta {
   const d = noDelta();
   if (k <= 0) return d;
@@ -83,6 +83,15 @@ export function carried(t: number, pull: Vec2, k: number): PoseDelta {
   d.armL = (1.45 + 0.18 * paddle - REST_ARM) * k;
   d.armR = (1.45 - 0.18 * paddle - REST_ARM) * k;
   d.hop = 0.055 * k;
+  // One foot and then the other, in no hurry, toes down.
+  const kick = Math.sin(t * 6.5);
+  d.stepOnL = 0.1 * kick * k;
+  d.stepOnR = -0.1 * kick * k;
+  d.stepUpL = (0.05 + 0.05 * Math.max(0, kick)) * k;
+  d.stepUpR = (0.05 + 0.05 * Math.max(0, -kick)) * k;
+  d.stepOutL = 0.17 * pull.x * k;
+  d.stepOutR = -0.17 * pull.x * k;
+  d.toeL = d.toeR = -0.8 * k;
   d.wide = 0.2 * k;
   d.sway = -0.07 * pull.x * k;
   d.roll = 9 * DEG * pull.x * k;

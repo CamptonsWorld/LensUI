@@ -544,6 +544,9 @@ html.lens-buddy-page body {
   justify-content: space-between;
   gap: 10px;
 }
+.bst-sec-top.is-keyed {
+  align-items: center;
+}
 .bst-sec-now {
   color: var(--lens-fg-secondary);
   font-size: 12px;
@@ -844,6 +847,34 @@ html.lens-buddy-page body {
 .bst-key:disabled {
   opacity: 0.45;
   cursor: default;
+}
+/* Moves as pictures of this Buddy in the middle of each, the key that plays it in the corner. */
+.bst-keys.is-pictures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+.bst-keys.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bst-keys.is-pictures .bst-key {
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  border-radius: 14px;
+  text-align: center;
+}
+.bst-thing-pic .bst-key-chip {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
+.bst-key-sign {
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  display: grid;
+  color: var(--lens-fg-secondary);
 }
 .bst-sec-head {
   display: flex;
@@ -1349,6 +1380,22 @@ html.lens-buddy-page body {
   gap: 14px;
   align-content: start;
 }
+/* What it does: small pictures of it at each, six across, the name of the chosen one beside the heading. */
+.bst-acts {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.bst-acts .bst-choice {
+  padding: 3px;
+  min-height: 0;
+  border-radius: 11px;
+}
+.bst-acts .bst-thing-pic {
+  border-radius: 8px;
+}
+.bst-clip .bst-sec-top .lens-btn {
+  margin-left: auto;
+}
 .bst-clip-ground {
   display: block;
   width: 100%;
@@ -1588,9 +1635,6 @@ html.lens-buddy-page body {
   padding: 10px 12px 12px;
   border-radius: 0;
   box-shadow: 0 -1px 0 var(--lens-border);
-}
-.bst-reel-row {
-  margin-bottom: 14px;
 }
 /* A move being taught. Whoever shows it stands back from the screen, so the count is large. */
 .bst-lesson {

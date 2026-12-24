@@ -7,7 +7,7 @@ import { MOVES, moveById, moveForKey, sampleMove, stroked } from "../buddy/moves
 import { Petting } from "../buddy/petting";
 import { SHOTS, headPoint, layoutFor, onHead } from "../buddy/render/layout";
 import { hintFor } from "../buddy/studio/model";
-import { moveAsked } from "../buddy/talk/quick";
+import { moveAsked } from "../buddy/talk/moving";
 import { BUDDY_TEMPERS, type BuddyTemper, type Vec2 } from "../buddy/types";
 
 /** The pointer along `path` for `seconds`, sixty times a second: when it is first taken for petting, or null. */

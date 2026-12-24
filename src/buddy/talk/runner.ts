@@ -20,7 +20,7 @@ import { TAUGHT_MAX, withTaught } from "../taught";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { talkAsText } from "./asText";
 import { KEEPING_BRAINS, brainFor, type BuddyBrain, type ClaudeWhich } from "./brains";
-import { COPY_SAYS, copyingAsked, movesAsked, taughtAsked, untaughtAsked, type CopyAsk, type CopyPort, type TaughtPort } from "./copying";
+import { COPY_SAYS, copyingAsked, movesAsked, untaughtAsked, type CopyAsk, type CopyPort, type TaughtPort } from "./copying";
 import { dressAsked, plainAsk, type Dressing, type Itself } from "./dress";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
@@ -28,7 +28,8 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { moreFor, promptFor } from "./persona";
 import type { Called, SpeakOptions, TalkPorts } from "./ports";
-import { callsOff, clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
+import { movingAsked, stillAsked } from "./moving";
+import { callsOff, clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
 import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
@@ -80,6 +81,8 @@ export interface TalkBody {
   sound?(sound: Loudness): void;
   /** Plays a move it was asked for by name, and any others behind it. */
   perform?(move: Playable, ...then: readonly Playable[]): void;
+  /** Stops moving: the move it is in, and any still to come. */
+  still?(): void;
   /** Holds something up (wear.ts `PROPS`), or puts it away with "". Returns how long that is in the air first, in ms. */
   holdUp?(id: string): number;
 }
@@ -284,6 +287,7 @@ export class TalkRunner {
     const lets = quietly && word === "stop" && !ends && !step && typeof copying === "object" && copying.on;
     if (!step && !ends && !lets && (word === "stop" || (word === "forget" && !this.latest))) {
       this.stop();
+      if (word === "stop") this.body.still?.();
       return;
     }
     if (word === "clear") {
@@ -374,18 +378,18 @@ export class TalkRunner {
     if (played) return this.play(played, q);
     this.body.holdUp?.("");
 
-    // One of its own moves.
-    const move = this.body.perform ? moveAsked(say) : null;
-    if (move?.move === "sleep") return this.bed(move.line);
-    if (move) {
-      this.body.perform?.(move.move);
-      return { text: move.line };
-    }
+    // Its moves, one or a row of them. A name the person has given to one of theirs is that one.
     const { copying: camera, taught } = this.options;
-    const own = this.body.perform && taught ? taughtAsked(say, taught.now) : null;
-    if (own) {
-      this.body.perform?.(own);
-      return { text: COPY_SAYS.yours };
+    const moving = this.body.perform ? movingAsked(say, taught?.now, ports.chance) : null;
+    if (moving) {
+      const [first, ...then] = moving.moves;
+      if (first === "sleep") return this.bed(moving.line);
+      this.body.perform?.(first, ...then);
+      return { text: moving.line, ...(moving.quiet ? { speak: false } : {}) };
+    }
+    if (this.body.still && stillAsked(say)) {
+      this.body.still();
+      return { text: "There." };
     }
     const lost = taught ? untaughtAsked(say, taught.now) : null;
     if (taught && lost) {

@@ -75,7 +75,7 @@ export class DrawnBuddy implements Drawer {
   }
 
   layout(scene: Pick<Scene, "frame" | "pose">): Layout {
-    return layoutFor(this.canvas.width, this.canvas.height, scene.frame, scene.pose.presence, scene.pose.grow);
+    return layoutFor(this.canvas.width, this.canvas.height, scene.frame, scene.pose.presence, scene.pose.grow, scene.pose.glide);
   }
 
   draw(scene: Scene, fine?: number): void {

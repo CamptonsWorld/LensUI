@@ -8,14 +8,16 @@ import { BuddyEngine } from "../engine";
 import { paintFor, type RGB } from "../looks";
 import { HEADS } from "../render/head";
 import { J, bodyRig, soleY } from "../render/body";
-import { SHOTS, fitFigure, frameAround, withHeadroom, type Frame } from "../render/layout";
+import { partsOf } from "../reach";
+import { SHOTS, fitFigure, frameAround, goneOver, layoutFor, withHeadroom, type Box, type Frame } from "../render/layout";
 import { benchFor, type Drawer } from "../render/drawer";
 import { afterFirstFigure, BuddyRenderError } from "../render/renderer";
 import { buildFor, headScale, shapeKey } from "../render/shape";
 import { heldBox, riseOver, wearScale } from "../render/wearMeshes";
-import type { MoveId } from "../moves";
-import type { BuddyPose, BuddyRig, BuddyShot, BuddyStyle, BuddyTemper, WearSlot } from "../types";
-import { inHand, wearById, type Hold } from "../wear";
+import type { ClipAct } from "../clip";
+import { moveById, type MoveGroup, type MoveId } from "../moves";
+import type { BuddyPose, BuddyRig, BuddyShot, BuddyStyle, BuddyTemper, MagicState, WearSlot } from "../types";
+import { inHand, type Hold } from "../wear";
 
 /** Head and shoulders, a touch wider than the bust shot, so the colours of the chest show too. */
 const THUMB_FRAME: Frame = { zoom: 1.12, aim: 0.0 };
@@ -36,23 +38,34 @@ export function thumbKey(style: BuddyStyle, light: boolean, accent: RGB): string
   return [style.who, style.material, style.palette, style.eyes, style.hair, style.hairColour, style.lashes ? 1 : 0, style.mouth ? 1 : 0, worn, tints, shapeKey(style.shape), light ? "L" : "D", tint].join("|");
 }
 
+/** What it does in a picture of a move: one of its own, what it shows for Lens, or standing there to be looked at from every side. */
+export type ThumbAct = ClipAct | MoveId | Exclude<MagicState, "idle">;
+
 /** What shows a temper best in a still picture: a move, and how far into it. */
 const TEMPER_POSE: Record<BuddyTemper, [MoveId, number]> = { calm: ["blink", 1], curious: ["peek", 1], sleepy: ["doze", 1.15], playful: ["winkRight", 0.42] };
+/** The moment that shows what it does for Lens best, in seconds. */
+const LENS_BEST: Record<Exclude<MagicState, "idle">, number> = { thinking: 1.6, acting: 1.2, waiting: 1.4, done: 0.45, error: 0.4 };
+const forLens = (act: ThumbAct): act is Exclude<MagicState, "idle"> => act in LENS_BEST;
 
-/** How the Buddy stands for a picture: at rest, with its arm holding something, or in the manner of a temper. */
-function poseFor(hold: Hold | null, temper?: BuddyTemper): { pose: BuddyPose; rig: BuddyRig } {
+/** How the Buddy stands for a picture: at rest, with its arm holding something, in the manner of a temper, or in the middle of a move. */
+function poseFor(hold: Hold | null, temper?: BuddyTemper, act?: ThumbAct): { pose: BuddyPose; rig: BuddyRig } {
   const engine = new BuddyEngine({ seed: 7 });
   engine.hold = hold;
   engine.settle();
-  const run = (frames: number) => {
-    for (let i = 0; i < frames; i++) engine.step(1 / 60);
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) engine.step(1 / 60);
   };
-  run(hold ? 120 : 36);
+  run(hold ? 2 : 0.6);
   if (temper) {
     engine.temper = temper;
-    run(60);
+    run(1);
     engine.perform(TEMPER_POSE[temper][0]);
-    run(Math.round(TEMPER_POSE[temper][1] * 60));
+    run(TEMPER_POSE[temper][1]);
+  }
+  if (act && act !== "round") {
+    if (forLens(act)) engine.setMagic(act);
+    else engine.perform(act);
+    run(forLens(act) ? LENS_BEST[act] : moveById(act).best);
   }
   return { pose: { ...engine.pose }, rig: { ...engine.rig } };
 }
@@ -96,32 +109,81 @@ export function heldFrame(id: string, pose: BuddyPose, style: Pick<BuddyStyle, "
   return frameAround({ x0: x + box.x0 * k, x1: x + box.x1 * k, y0: y + box.y0 * k, y1: y + box.y1 * k });
 }
 
-/** Ways of standing that have been worked out: for each thing it can hold, and each temper. */
+/** How near each kind of move is looked at: the least of it that is in the picture, in block units, from the crown down. */
+const LEAST: Record<MoveGroup, number> = { eyes: 0.5, face: 0.7, head: 0.8, rest: 0.8, hands: 1.15, body: 2.3, dances: 2.3 };
+/** A hand is in the picture of what is done with the hands, or by the face, once it is higher than this. */
+const RAISED = 0.72;
+/** What each is looked at as. A sulk is mostly its folded arms. */
+const groupOf = (act: ThumbAct): MoveGroup => (act === "round" ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group);
+
+/** Where the picture of a move looks: at all that it reaches, no nearer than the others of its kind. */
+export function actFrame(act: ThumbAct, pose: BuddyPose, style: BuddyStyle): Frame {
+  const { head, hands, held, legs } = partsOf(style, pose);
+  const group = groupOf(act), whole = group === "body" || group === "dances", up = group === "hands" || group === "face";
+  // Whole, all of it is in it, and the ground it stands on or is up in the air from. Closer, its hands are when they are up.
+  const all: Box[] = [head, ...[...hands, ...held].filter((box) => whole || (up && box.y0 < RAISED)), ...(whole ? legs : [])];
+  const x0 = Math.min(...all.map((b) => b.x0)), x1 = Math.max(...all.map((b) => b.x1)), y0 = Math.min(...all.map((b) => b.y0));
+  const y1 = Math.max(y0 + LEAST[group], ...(whole ? [soleY(buildFor(style.who, style.shape)), ...all.map((b) => b.y1)] : []));
+  const size = Math.max(x1 - x0, y1 - y0) * 1.08, unit = THUMB_PX / size;
+  return { zoom: unit / layoutFor(THUMB_PX, THUMB_PX, { zoom: 1, aim: 0 }).unit, aim: (y0 + y1) / 2, side: (x0 + x1) / 2, whole: whole || group === "hands" };
+}
+
+/** What a picture is of: a style, and one place looked at closely, a temper or a move. */
+export interface Thumb {
+  style: BuddyStyle;
+  item?: ThumbItem;
+  temper?: BuddyTemper;
+  act?: ThumbAct;
+}
+
+/** Ways of standing that have been worked out: for each thing it can hold, each temper and each move. */
 const standing = new Map<string, { pose: BuddyPose; rig: BuddyRig }>();
-function standFor(key: string, hold: Hold | null, temper?: BuddyTemper): { pose: BuddyPose; rig: BuddyRig } {
-  const stand = standing.get(key) ?? poseFor(hold, temper);
+function standFor(hold: string, held: Hold | null, { temper, act }: Pick<Thumb, "temper" | "act">): { pose: BuddyPose; rig: BuddyRig } {
+  const key = `${hold}|${temper ?? ""}|${act ?? ""}`, stand = standing.get(key) ?? poseFor(held, temper, act);
   standing.set(key, stand);
   return stand;
 }
 
-/** A picture of the Buddy in a style, as a data URL, or null where the Buddy can't be drawn. */
-export function thumbFor(style: BuddyStyle, light: boolean, accent: RGB, item: ThumbItem | null = null, temper?: BuddyTemper): string | null {
-  const key = `${item ?? ""}${temper ?? ""}#${thumbKey(style, light, accent)}`;
+/** What makes one picture a different one: what it is of, and how it is drawn. */
+const pictureKey = ({ style, item, temper, act }: Thumb, light: boolean, accent: RGB): string => `${item ?? ""}|${temper ?? ""}|${act ?? ""}#${thumbKey(style, light, accent)}`;
+
+/** A canvas a picture is turned on, for a move that goes over. */
+let table: HTMLCanvasElement | null = null;
+
+/** A picture of the Buddy, as a data URL, or null where the Buddy can't be drawn. */
+export function thumbFor(of: Thumb, light: boolean, accent: RGB): string | null {
+  const { style, item, act } = of, key = pictureKey(of, light, accent);
   const had = made.get(key);
   if (had) return had;
   const b = open();
   if (!b || !b.renderer.ready) return null;
   if (b.canvas.width !== THUMB_PX) b.canvas.width = b.canvas.height = THUMB_PX;
-  const held = item === "hand" || item === "whole" ? wearById(style.wear.hand) : null;
-  const stand = held?.hold ? standFor(held.id, held.hold) : temper ? standFor(temper, null, temper) : { pose: b.pose, rig: b.rig };
+  const held = item === "hand" || item === "whole" || act ? inHand(style) : null;
+  const stand = held?.hold || of.temper || act ? standFor(held?.hold ? held.id : "", held?.hold ?? null, of) : { pose: b.pose, rig: b.rig };
   // Room over the head for its hair and its hat, as on the stage. A picture of one thing looks straight at it.
-  const frame = item === "hand"
+  const frame = act
+    ? actFrame(act, stand.pose, style)
+    : item === "hand"
     ? held ? heldFrame(held.id, stand.pose, style) : ITEM_FRAMES.whole
     : item
     ? ITEM_FRAMES[item]
     : withHeadroom(THUMB_FRAME, riseOver(HEADS[style.who], style.hair, style.wear.head), THUMB_PX, THUMB_PX, b.rig.size * headScale(style.shape));
-  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held }, 2);
-  const url = b.canvas.toDataURL("image/png");
+  const paint = paintFor(style, light, accent);
+  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint, light, frame, held }, 2);
+  const over = goneOver(layoutFor(THUMB_PX, THUMB_PX, frame, 1, 1, stand.pose.glide), frame, stand.pose, paint.squares > 0);
+  let canvas = b.canvas;
+  if (over) {
+    table ??= document.createElement("canvas");
+    table.width = table.height = THUMB_PX;
+    const g = table.getContext("2d");
+    if (g) {
+      g.translate(over.x, over.y);
+      g.rotate(over.angle);
+      g.drawImage(canvas, -over.x, -over.y);
+      canvas = table;
+    }
+  }
+  const url = canvas.toDataURL("image/png");
   if (made.size >= KEEP) made.delete(made.keys().next().value as string);
   made.set(key, url);
   return url;
@@ -161,19 +223,19 @@ const quietly = (go: () => void): (() => void) => {
  * they arrive one by one, a quiet moment apart, so opening the panel never holds the window still.
  * Until one arrives its tile shows a plain swatch.
  */
-export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?: ThumbItem; temper?: BuddyTemper }[], light: boolean, accent: RGB): Record<string, string> {
+export function useThumbs(list: readonly ({ id: string } & Thumb)[], light: boolean, accent: RGB): Record<string, string> {
   const [pictures, setPictures] = useState<Record<string, string>>({});
   // After the first set, a change waits for the person to stop (a slider being dragged changes the
   // style many times a second); the pictures they have keep showing meanwhile.
   const started = useRef(false);
   // The list is rebuilt on every render; what matters is whether any picture would differ.
-  const want = list.map((l) => `${l.id}=${l.item ?? ""}${l.temper ?? ""}#${thumbKey(l.style, light, accent)}`).join(";");
+  const want = list.map((l) => `${l.id}=${pictureKey(l, light, accent)}`).join(";");
   useEffect(() => {
     let alive = true;
     let stop = () => {};
     const next = (i: number) => {
       if (!alive || i >= list.length) return;
-      const { id, style, item, temper } = list[i];
+      const { id, ...of } = list[i];
       // Its own shaders may still be compiling: it asks again in a moment.
       const b = open();
       if (b && !b.renderer.ready) {
@@ -181,7 +243,7 @@ export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?:
         stop = () => window.clearTimeout(t);
         return;
       }
-      const url = thumbFor(style, light, accent, item ?? null, temper);
+      const url = thumbFor(of, light, accent);
       if (url) setPictures((p) => (p[id] === url ? p : { ...p, [id]: url }));
       stop = quietly(() => next(i + 1));
     };

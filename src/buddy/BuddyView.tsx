@@ -13,7 +13,8 @@ import type { MoveId } from "./moves";
 import { Petting } from "./petting";
 import { HEADS } from "./render/head";
 import { soleY } from "./render/body";
-import { SHOTS, fitFigure, headPoint, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
+import { turnOver } from "./render/flip";
+import { SHOTS, fitFigure, goneOver, headPoint, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
 import { drawerFor, type Drawer } from "./render/drawer";
 import { drawing } from "./render/drawing";
 import { BuddyRenderError, figureShown } from "./render/renderer";
@@ -220,6 +221,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       }
       r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held: thing, sizes: wardrobe.size });
       figureShown();
+      turnOver(el, goneOver(r.layout({ frame: frameNow.current, pose }), frameNow.current, pose, paint.squares > 0));
       drawn++;
       if (now - told >= TELL_MS) {
         const { card, byProcessor, tookMs: ms, readyMs, roundMs } = r;
@@ -269,8 +271,9 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
   /** Where a pointer event is on the canvas, and where the Buddy is. */
   const at = (e: { clientX: number; clientY: number }): { l: Layout; x: number; y: number } | null => {
     const el = canvas.current, r = renderer.current;
-    if (!el || !r) return null;
-    const rect = el.getBoundingClientRect();
+    // The box it is in, not the canvas itself: that is turned while the Buddy flips.
+    const rect = box.current?.getBoundingClientRect();
+    if (!el || !r || !rect) return null;
     if (rect.width < 1 || rect.height < 1) return null;
     return {
       l: r.layout({ frame: frameNow.current, pose: engine.pose }),

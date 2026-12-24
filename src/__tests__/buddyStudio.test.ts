@@ -9,9 +9,9 @@ import {
   brightness, cloudAt, colourfulness, drawnByHand, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl,
   type PaintedFrom, type RGB,
 } from "../buddy/looks";
-import { MOOD_LABEL, MOVES, MOVE_GROUPS, moveById } from "../buddy/moves";
+import { MOOD_LABEL, MOVES, moveById } from "../buddy/moves";
 import { REEL, REEL_SECONDS, cuesBetween, type ReelCue } from "../buddy/reel";
-import { BUILDS, HAND, soleY } from "../buddy/render/body";
+import { BUILDS, HAND, handShape, soleY } from "../buddy/render/body";
 import { PRESSED, STANDS_UP, WAVES, buildHair, hairCover, lockAt, lockTip, waveEdge } from "../buddy/render/hair";
 import { EYE_SHAPES, HEAD, HEADS, LASHES, buildHead, headField, headNormal, headRadius } from "../buddy/render/head";
 import { HEAD_H, HEAD_Y, SHOTS, SHOT_COPY, blendFrame, fullness, layoutFor, lookAt, onHead, withHeadroom } from "../buddy/render/layout";
@@ -28,7 +28,7 @@ import {
   tidyName, watchSettings, withStyle, writeSettings, type BuddySettings,
 } from "../buddy/store";
 import {
-  BUBBLE_WAIT, EYES_COPY, HAIR_COPY, LENS_STATES, LEVEL_COPY, RAIL_GROUPS, REEL_KEY, RIG_BARS, RIG_KNOBS, TAB_COPY, TALK_COPY,
+  BUBBLE_WAIT, EYES_COPY, HAIR_COPY, LENS_STATES, LEVEL_COPY, MOVES_COPY, MOVE_PARTS, REEL_KEY, RIG_BARS, RIG_KNOBS, TAB_COPY, TALK_COPY,
   backInBox, hintFor, lensStateForKey, lookLine, lookName, micLine, padWords, pictureLabel, rigIsDefault, sayPlaceholder, statusOf, wearLine, wornCount,
 } from "../buddy/studio/model";
 import { thumbKey } from "../buddy/studio/thumbs";
@@ -562,18 +562,21 @@ describe("what it wears", () => {
     expect(Object.keys(grips).filter((id) => grips[id] === 0).sort()).toEqual([...open_].sort());
     expect(Object.values(grips).every((g) => g === 0 || g === 1)).toBe(true);
     // A fist is about three quarters of an open hand long: the fingers fold in, and the thumb lies over them.
-    const open = HAND.fingers[2][0] + HAND.fingers[2][2], shut = HAND.fist.fingers[1][0] + HAND.fist.fingers[1][2];
-    expect(shut / open).toBeGreaterThan(0.65);
-    expect(shut / open).toBeLessThan(0.85);
+    const open = HAND.fingers[2][0] + HAND.fingers[2][2], fist = HAND.fist.fingers[1][0] + HAND.fist.fingers[1][2];
+    expect(fist / open).toBeGreaterThan(0.65);
+    expect(fist / open).toBeLessThan(0.85);
     expect(HAND.fist.thumb[0]).toBeLessThan(HAND.thumb[1][0]);
     expect(HAND.fist.thumb[1]).toBeLessThan(HAND.thumb[1][1]);
     // What it holds is inside the fist: the place a hand grips is short of the folded fingers.
     expect(HAND.grip).toBeGreaterThan(HAND.palm[0]);
     expect(HAND.grip).toBeLessThan(HAND.fist.fingers[1][0]);
-    // The renderer tells the shader how far the hand is closed, and only the left hand, the one that holds, closes.
-    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform4f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0, held ? 1 : 0);");
-    expect(BODY_FRAGMENT).toMatch(/uniform vec4 uEnds;/);
-    expect(BODY_FRAGMENT).toContain("float g = i == 0 ? uEnds.z : 0.0;");
+    // Only the left hand holds, and one that holds something keeps hold of it whatever the move asks of a hand.
+    const shut = handShape({ curl: 1, finger: 0, thumb: 0 });
+    for (const [curl, finger, thumb] of [[0, 0, 0], [0.5, 0, 0], [1, 1, 0], [0, 0, 1]]) expect(handShape({ curl, finger, thumb }, 1)).toEqual(shut);
+    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbL }, held?.hold?.grip ?? 0, hands, 0);");
+    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbR }, 0, hands, 12);");
+    // Both ways of drawing the body go by that shape.
+    for (const drawn of [BODY_FRAGMENT, roundFragment()]) expect(drawn).toContain("uniform vec4 uHand[6];");
   });
 
   test("everything for the head and the face is a mesh that fits either head", () => {
@@ -2026,8 +2029,8 @@ describe("the studio's words", () => {
     expect(LEVEL_COPY.showtime.line).toContain("dances");
   });
 
-  test("every move, every Lens state and the reel has a key of its own", () => {
-    const keys = [...MOVES.map((m) => m.key), ...LENS_STATES.map((s) => s.key), REEL_KEY];
+  test("the reel, every Lens state and as many moves as there are keys left have one of their own", () => {
+    const keys = [...MOVES.flatMap((m) => m.key ?? []), ...LENS_STATES.map((s) => s.key), REEL_KEY];
     expect(new Set(keys).size).toBe(keys.length);
     for (const k of keys) expect(k).toMatch(/^[A-Z0-9]$/);
     expect(lensStateForKey("1")!.id).toBe("thinking");
@@ -2042,12 +2045,14 @@ describe("the studio's words", () => {
     expect(LENS_STATES.filter((s) => !s.holds).map((s) => s.id)).toEqual(["done", "error"]);
   });
 
-  test("the moves panel lists every group once, the body first, with Lens before rest", () => {
-    expect(RAIL_GROUPS.map((g) => g.id)).toEqual(["body", "face", "eyes", "head", "lens", "rest"]);
-    for (const g of RAIL_GROUPS) if (g.id !== "lens") expect(MOVES.some((m) => m.group === g.id)).toBe(true);
-    for (const m of MOVES) expect(RAIL_GROUPS.some((g) => g.id === m.group)).toBe(true);
-    expect(MOVE_GROUPS.map((g) => g.id).sort()).toEqual(RAIL_GROUPS.filter((g) => g.id !== "lens").map((g) => g.id).sort());
-    expect(MOVES.filter((m) => m.group === "body").length).toBeGreaterThanOrEqual(8);
+  test("every move is in one part of the moves panel, the whole body first and Lens last", () => {
+    expect(MOVE_PARTS.map((p) => p.id)).toEqual(["body", "dances", "hands", "face", "head", "lens"]);
+    for (const m of MOVES) expect([m.id, MOVE_PARTS.filter((p) => p.groups.includes(m.group)).length]).toEqual([m.id, 1]);
+    for (const p of MOVE_PARTS) {
+      const holds = p.id === "lens" ? LENS_STATES.length : MOVES.filter((m) => p.groups.includes(m.group)).length;
+      // Enough to be worth a part, and no more than fit without a second look.
+      expect([p.id, holds >= 5 && holds <= 13]).toEqual([p.id, true]);
+    }
   });
 
   test("the status line says the one thing that matters most", () => {
@@ -2199,7 +2204,8 @@ describe("the studio's words", () => {
       ...Object.values(PLAN_COPY),
       ...Object.values(BUBBLE_WAIT),
       sayPlaceholder("Buddy"),
-      ...RAIL_GROUPS.flatMap((g) => [g.label, g.line ?? ""]),
+      ...MOVE_PARTS.flatMap((p) => [p.label, p.line ?? ""]),
+      ...Object.values(MOVES_COPY),
       ...LENS_STATES.map((s) => s.label),
       ...MOVES.map((m) => m.label),
       ...RIG_BARS.map((b) => b.label),

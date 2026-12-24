@@ -14,21 +14,11 @@ import { Choices } from "./Choices";
 import { MemoryList } from "./MemoryList";
 import { TALK_COPY, TRY_LEARNING, TRY_PLAYING, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
+import { Sayings } from "./Sayings";
 import { SoundPick } from "./SoundPick";
 import { SwitchRow } from "./SwitchRow";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
-
-/** Things to say. A press puts one in the talk box, to send or to change first. */
-const Sayings: React.FC<{ label: string; list: readonly string[]; onTry: (say: string) => void }> = ({ label, list, onTry }) => (
-  <div className="bst-try" role="group" aria-label={label}>
-    {list.map((say) => (
-      <Button key={say} size="sm" onClick={() => onTry(say)}>
-        {say}
-      </Button>
-    ))}
-  </div>
-);
 
 export const TalkTab: React.FC<{
   ports: TalkPorts;

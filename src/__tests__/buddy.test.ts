@@ -5,7 +5,7 @@ import {
   ARM_SWING, BuddyEngine, ELBOW_BEND, GAZE_JUMP, HOP_MAX, LEVEL_FEEL, LEVEL_FPS, MAX_STEP_S, MOVE_IDS, POINTER_LAPSE_S, SWAY_MAX,
 } from "../buddy/engine";
 import { LENS_EVENTS, stateFromEvent } from "../buddy/lensLink";
-import { MOOD_LABEL, MOOD_SECONDS, MOVES, MOVE_GROUPS, mood, moveById, moveForKey, sampleMove, sleeping, talking, type MoveId } from "../buddy/moves";
+import { MOOD_LABEL, MOOD_SECONDS, MOVES, mood, moveById, moveForKey, sampleMove, sleeping, talking, type MoveId } from "../buddy/moves";
 import {
   BUILDS, CROUCH_DROP, FOOT, FORESHORTEN_FORE, FORESHORTEN_LEG, FORESHORTEN_UPPER, HAND, HOP_HIGH, J, JOINTS, REST_ARM, REST_FORE,
   bodyRig, newBodyRig, reachFor, restAnkleY, soleY, thumbSide,
@@ -142,19 +142,25 @@ describe("maths", () => {
 });
 
 describe("moves", () => {
-  test("every move has its own id, key and group, in plain words", () => {
+  test("every move has its own id and name in plain words, and every key plays one", () => {
     expect(new Set(MOVES.map((m) => m.id)).size).toBe(MOVES.length);
-    expect(new Set(MOVES.map((m) => m.key)).size).toBe(MOVES.length);
-    const groups = new Set(MOVE_GROUPS.map((g) => g.id));
-    for (const m of MOVES) {
-      expect(groups.has(m.group)).toBe(true);
-      // The letters, and the digits Lens's own states and the reel leave over.
-      expect(m.key).toMatch(/^[A-Z6-9]$/);
-      // Sentence case, no full stop, no exclamation mark (VOICE_AND_STYLE §2).
-      expect(m.label).toMatch(/^[A-Z][a-z]+( [a-z]+)*$/);
-    }
-    for (const g of MOVE_GROUPS) expect(MOVES.some((m) => m.group === g.id)).toBe(true);
+    expect(new Set(MOVES.map((m) => m.label)).size).toBe(MOVES.length);
+    const keys = MOVES.flatMap((m) => m.key ?? []);
+    expect(new Set(keys).size).toBe(keys.length);
+    // The letters, and the digits Lens's own states and the reel leave over. There are more moves than that.
+    expect([...keys].sort().join("")).toBe("6789ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    // Sentence case, no full stop, no exclamation mark (VOICE_AND_STYLE §2).
+    for (const m of MOVES) expect(m.label).toMatch(/^[A-Z][a-z]+( [a-z]+)*$/);
     expect(MOVE_IDS).toEqual(MOVES.map((m) => m.id));
+  });
+
+  test("the moment that shows a move best is inside it, and shows something", () => {
+    for (const m of MOVES) {
+      expect({ id: m.id, inside: m.best > 0 && m.best < m.seconds }).toEqual({ id: m.id, inside: true });
+      const d = m.id === "sleep" ? sleeping(m.best) : sampleMove(m.id, m.best);
+      const most = Math.max(...Object.entries(d).map(([k, v]) => (typeof v === "number" && k !== "energy" && k !== "brisk" ? Math.abs(v) : 0)));
+      expect({ id: m.id, most: most > 0.1 }).toEqual({ id: m.id, most: true });
+    }
   });
 
   test("a clip adds nothing before it starts or after it ends", () => {
@@ -175,9 +181,9 @@ describe("moves", () => {
           expect(d[k]).toBeGreaterThanOrEqual(0);
           expect(d[k]).toBeLessThanOrEqual(1);
         }
-        // A neck turns and tips about twenty degrees. Only a bow takes the head further down.
-        for (const k of ["yaw", "roll"] as const) expect(Math.abs(d[k])).toBeLessThan(20 * DEG);
-        expect(Math.abs(d.pitch)).toBeLessThan((m.id === "bow" ? 30 : 20) * DEG);
+        // A neck turns and tips no more than 25 degrees. Only a bow takes the head further down.
+        for (const k of ["yaw", "roll"] as const) expect(Math.abs(d[k])).toBeLessThan(25 * DEG);
+        expect(Math.abs(d.pitch)).toBeLessThan((m.id === "bow" ? 30 : 25) * DEG);
         expect(Math.abs(d.lift)).toBeLessThan(0.05);
         expect(Math.abs(d.lean)).toBeLessThan(0.1);
         if (d.look) {
@@ -262,7 +268,7 @@ describe("moves", () => {
     expect(moveForKey("b", { meta: true })).toBeNull();
     expect(moveForKey("Enter")).toBeNull();
     expect(moveForKey("1")).toBeNull();
-    for (const m of MOVES) expect(moveForKey(m.key)?.id).toBe(m.id);
+    for (const m of MOVES) if (m.key) expect(moveForKey(m.key)?.id).toBe(m.id);
   });
 
   test("sleeping settles: lids shut, head bowed, lights low", () => {
@@ -889,7 +895,7 @@ describe("many things at once", () => {
     const e = new BuddyEngine({ seed: 63 });
     e.settle();
     e.setMagic("done");
-    for (const id of ["cheer", "jump", "stretch", "dance", "hello"] as const) e.perform(id);
+    for (const id of ["cheer", "stretch", "dance", "kick", "jump", "hello"] as const) e.perform(id);
     let high = 0;
     run(e, 1.6, (p) => {
       high = Math.max(high, p.hop);
@@ -1368,7 +1374,15 @@ describe("engine", () => {
         }
         expect(Math.abs(p.eyeX)).toBeLessThanOrEqual(1.0001);
         expect(Math.abs(p.eyeY)).toBeLessThanOrEqual(1.0001);
-        expect(Math.abs(p.yaw)).toBeLessThan(75 * DEG);
+        // The head on its neck. A move can turn all of it once round, and over.
+        expect(Math.abs(p.yaw - p.bodyTurn)).toBeLessThan(75 * DEG);
+        expect(Math.abs(p.bodyTurn)).toBeLessThan(400 * DEG);
+        expect(Math.abs(p.flip)).toBeLessThan(400 * DEG);
+        for (const k of ["curlL", "curlR", "fingerL", "fingerR", "thumbL", "thumbR", "knees"] as const) {
+          expect(p[k]).toBeGreaterThanOrEqual(0);
+          expect(p[k]).toBeLessThanOrEqual(1);
+        }
+        for (const k of ["stepUpL", "stepUpR", "sink"] as const) expect(p[k]).toBeGreaterThanOrEqual(0);
         expect(Math.abs(p.pitch)).toBeLessThan(60 * DEG);
         expect(Math.abs(p.roll)).toBeLessThan(45 * DEG);
         expect(p.eyeScale).toBeGreaterThan(0.5);

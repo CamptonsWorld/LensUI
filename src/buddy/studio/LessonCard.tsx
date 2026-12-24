@@ -4,6 +4,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Play, RotateCcw, X } from "lucide-react";
 import { Button, IconButton } from "../../ui";
+import { moveNamed } from "../talk/moving";
 import { TAUGHT_NAME_MAX, tidyMoveName, type TaughtMove } from "../taught";
 import { SIGHT_COPY, freeMoveName, moveNameTaken, sightNews } from "./model";
 import type { Sight } from "./useSight";
@@ -23,15 +24,13 @@ const NameIt: React.FC<{
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => box.current?.focus(), []);
   const name = tidyMoveName(typed) || freeMoveName(taught);
-  const taken = moveNameTaken(name, []);
-  const replaces = taught.some((m) => m.name.toLowerCase() === name.toLowerCase());
   return (
     <form
       className="bst-lesson is-name"
       aria-labelledby={id}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!taken) onKeep({ ...move, name });
+        onKeep({ ...move, name });
       }}
     >
       <label id={id} htmlFor={`${id}-name`}>
@@ -48,17 +47,16 @@ const NameIt: React.FC<{
           maxLength={TAUGHT_NAME_MAX}
           autoComplete="off"
           spellCheck={false}
-          aria-invalid={taken || undefined}
           aria-describedby={`${id}-line`}
           onChange={(e) => setTyped(e.target.value)}
         />
         <IconButton label={SIGHT_COPY.watch} icon={<Play {...ICON} />} onClick={onPlay} />
       </div>
       <p className="bst-line" id={`${id}-line`} role="status">
-        {taken ? SIGHT_COPY.taken : replaces ? SIGHT_COPY.replaces : ""}
+        {moveNameTaken(name, taught) ? SIGHT_COPY.replaces : moveNamed(name) ? SIGHT_COPY.ours : ""}
       </p>
       <div className="bst-lesson-row">
-        <Button type="submit" variant="primary" disabled={taken}>
+        <Button type="submit" variant="primary">
           {SIGHT_COPY.keep}
         </Button>
         <Button icon={<RotateCcw {...ICON} />} onClick={onAgain}>

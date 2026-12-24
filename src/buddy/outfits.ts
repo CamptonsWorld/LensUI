@@ -1,6 +1,7 @@
 // Lens Buddy: ready-made outfits. An outfit is one thing for each place it uses, in colours that go
 // together, put on with one press. The rest of the Buddy (its look, its hair, its shape) stays as it
 // is, and nothing is ever put on by itself: the ones for this time of year are only shown first.
+import type { MoveId } from "./moves";
 import type { BuddyStyle, WearColour, WearSlot } from "./types";
 import { WEAR_SLOTS } from "./types";
 import { NO_WEAR, noWearColour, putOn, startWear, wearById } from "./wear";
@@ -11,6 +12,8 @@ export type OutfitTime = "winter" | "spring" | "summer" | "autumn" | readonly [f
 export interface Outfit {
   id: string;
   label: string;
+  /** How it makes its entrance in it. */
+  move: MoveId;
   /** One plain line: what is in it, or when to wear it. */
   line: string;
   wear: Partial<Record<WearSlot, string>>;
@@ -24,33 +27,33 @@ export interface Outfit {
 
 export const OUTFITS: readonly Outfit[] = [
   // For a time of year.
-  { id: "holidays", label: "Holidays", line: "A Santa hat, a bell and a present.", when: [[12, 1], [12, 26]], also: ["holiday", "christmas", "santa", "festive", "xmas"], wear: { head: "santa", neck: "bell", hand: "gift" } },
-  { id: "newyear", label: "New Year", line: "A party hat, star glasses and a sparkler.", when: [[12, 27], [1, 3]], also: ["new year's", "new years", "new year's eve"], wear: { head: "party", face: "stars", neck: "bowtie", hand: "sparkler" }, colour: { head: "gold", neck: "ink" } },
-  { id: "winter", label: "Winter", line: "Earmuffs, a scarf, skis and something hot.", when: "winter", also: ["snow", "ski", "skiing", "cold", "warm", "wintry"], wear: { head: "earmuffs", neck: "scarf", back: "skis", hand: "mug" } },
-  { id: "sweetheart", label: "Sweetheart", line: "Heart glasses and flowers.", when: [[2, 7], [2, 14]], also: ["valentine", "valentines", "valentine's", "romantic", "date"], wear: { face: "hearts", neck: "bowtie", hand: "flowers" }, colour: { neck: "red" } },
-  { id: "spring", label: "Spring", line: "A flower crown, butterfly wings and a bunch of flowers.", when: "spring", also: ["springtime", "flower", "flowers", "butterfly"], wear: { head: "blossoms", back: "butterfly", hand: "flowers" } },
-  { id: "graduation", label: "Graduation", line: "A mortarboard, a medal and a trophy.", when: [[5, 10], [7, 10]], also: ["graduate", "graduating", "school"], wear: { head: "graduate", neck: "medal", hand: "trophy" } },
-  { id: "summer", label: "Summer", line: "Everything for the beach.", when: "summer", also: ["beach", "surf", "surfing", "seaside", "sunny", "sun", "hot", "summery"], wear: { head: "straw", face: "shades", neck: "garland", back: "surfboard", hand: "coconut" } },
-  { id: "autumn", label: "Autumn", line: "Warm colours, and an umbrella in case.", when: "autumn", also: ["fall", "rain", "rainy", "rainy day"], wear: { head: "beret", neck: "scarf", back: "satchel", hand: "umbrella" }, colour: { head: "brown", neck: "orange", hand: "red" } },
-  { id: "spooky", label: "Spooky", line: "A pointed hat, a dark cape and a pumpkin.", when: [[10, 1], [10, 31]], also: ["halloween", "scary", "witch"], wear: { head: "wizard", back: "cape", hand: "pumpkin" }, colour: { head: "ink", back: "ink" } },
+  { id: "holidays", label: "Holidays", move: "cheer", line: "A Santa hat, a bell and a present.", when: [[12, 1], [12, 26]], also: ["holiday", "christmas", "santa", "festive", "xmas"], wear: { head: "santa", neck: "bell", hand: "gift" } },
+  { id: "newyear", label: "New Year", move: "disco", line: "A party hat, star glasses and a sparkler.", when: [[12, 27], [1, 3]], also: ["new year's", "new years", "new year's eve"], wear: { head: "party", face: "stars", neck: "bowtie", hand: "sparkler" }, colour: { head: "gold", neck: "ink" } },
+  { id: "winter", label: "Winter", move: "hug", line: "Earmuffs, a scarf, skis and something hot.", when: "winter", also: ["snow", "ski", "skiing", "cold", "warm", "wintry"], wear: { head: "earmuffs", neck: "scarf", back: "skis", hand: "mug" } },
+  { id: "sweetheart", label: "Sweetheart", move: "kiss", line: "Heart glasses and flowers.", when: [[2, 7], [2, 14]], also: ["valentine", "valentines", "valentine's", "romantic", "date"], wear: { face: "hearts", neck: "bowtie", hand: "flowers" }, colour: { neck: "red" } },
+  { id: "spring", label: "Spring", move: "twirl", line: "A flower crown, butterfly wings and a bunch of flowers.", when: "spring", also: ["springtime", "flower", "flowers", "butterfly"], wear: { head: "blossoms", back: "butterfly", hand: "flowers" } },
+  { id: "graduation", label: "Graduation", move: "jump", line: "A mortarboard, a medal and a trophy.", when: [[5, 10], [7, 10]], also: ["graduate", "graduating", "school"], wear: { head: "graduate", neck: "medal", hand: "trophy" } },
+  { id: "summer", label: "Summer", move: "dance", line: "Everything for the beach.", when: "summer", also: ["beach", "surf", "surfing", "seaside", "sunny", "sun", "hot", "summery"], wear: { head: "straw", face: "shades", neck: "garland", back: "surfboard", hand: "coconut" } },
+  { id: "autumn", label: "Autumn", move: "twirl", line: "Warm colours, and an umbrella in case.", when: "autumn", also: ["fall", "rain", "rainy", "rainy day"], wear: { head: "beret", neck: "scarf", back: "satchel", hand: "umbrella" }, colour: { head: "brown", neck: "orange", hand: "red" } },
+  { id: "spooky", label: "Spooky", move: "shush", line: "A pointed hat, a dark cape and a pumpkin.", when: [[10, 1], [10, 31]], also: ["halloween", "scary", "witch"], wear: { head: "wizard", back: "cape", hand: "pumpkin" }, colour: { head: "ink", back: "ink" } },
   // For any day.
-  { id: "showtime", label: "Showtime", line: "A top hat, a cape and a microphone.", also: ["show", "stage", "show time", "magician", "fancy", "smart"], wear: { head: "tophat", neck: "bowtie", back: "cape", hand: "microphone" }, colour: { neck: "red" } },
-  { id: "office", label: "Office", line: "For a day of meetings.", also: ["work", "business", "meeting", "working"], wear: { face: "square", neck: "tie", back: "satchel", hand: "mug" } },
-  { id: "party", label: "Party", line: "A party hat, a garland and a balloon.", also: ["birthday", "silly", "funny"], wear: { head: "party", neck: "garland", hand: "balloon" } },
-  { id: "bedtime", label: "Bedtime", line: "A nightcap and a teddy.", also: ["night", "bed", "sleep", "sleeping", "pyjamas", "night time", "cosy", "cozy", "comfy"], wear: { head: "nightcap", hand: "teddy" } },
-  { id: "explorer", label: "Explorer", line: "For finding things.", also: ["adventure", "adventurer", "hiking", "cowboy", "western"], wear: { head: "cowboy", neck: "bandana", back: "backpack", hand: "magnifier" }, colour: { back: "brown" } },
-  { id: "band", label: "Band", line: "Headphones, a guitar and a microphone.", also: ["music", "musician", "rock star", "rockstar", "concert", "singer"], wear: { head: "headphones", face: "shades", back: "guitar", hand: "microphone" } },
-  { id: "painter", label: "Painter", line: "A beret, a brush and a moustache.", also: ["artist", "painting", "art"], wear: { head: "beret", face: "moustache", hand: "brush" } },
-  { id: "astronaut", label: "Astronaut", line: "A helmet, a jetpack and a flag to leave there.", also: ["space", "spaceman", "rocket", "moon"], wear: { head: "helmet", back: "jetpack", hand: "flag" } },
-  { id: "hero", label: "Hero", line: "A mask, a cape and a star.", also: ["superhero", "super hero"], wear: { face: "mask", neck: "badge", back: "cape" }, colour: { face: "ink", back: "red" } },
-  { id: "wizard", label: "Wizard", line: "A pointed hat, a pendant, a cape and a wand.", also: ["magic", "sorcerer"], wear: { head: "wizard", neck: "pendant", back: "cape", hand: "wand" } },
-  { id: "builder", label: "Builder", line: "A hard hat, a pass and a pencil.", also: ["building", "construction", "engineer"], wear: { head: "hardhat", neck: "lanyard", hand: "pencil" } },
-  { id: "cat", label: "Cat", line: "Ears, whiskers, a bell and a tail.", also: ["kitty", "kitten"], wear: { head: "cat", face: "whiskers", neck: "bell", back: "tail" }, colour: { head: "orange" } },
-  { id: "player", label: "Player", line: "A headset, a visor and a controller.", also: ["gamer", "gaming", "game", "games"], wear: { head: "headphones", face: "visor", hand: "controller" } },
-  { id: "cook", label: "Cook", line: "A chef's hat, a red bandana and two scoops.", also: ["chef", "cooking", "kitchen", "baker"], wear: { head: "chef", neck: "bandana", hand: "icecream" } },
-  { id: "champion", label: "Champion", line: "A headband, a medal and first place.", also: ["winner", "sport", "sports", "athlete", "running"], wear: { head: "headband", neck: "medal", hand: "trophy" } },
-  { id: "tourist", label: "Tourist", line: "A cap, shades, a camera and a phone.", also: ["holidaymaker", "sightseeing", "travel", "traveller", "vacation"], wear: { head: "cap", face: "shades", neck: "camera", back: "backpack", hand: "phone" } },
-  { id: "royal", label: "Royal", line: "A crown, pearls and a red cape.", also: ["king", "queen", "prince", "princess", "royalty"], wear: { head: "crown", neck: "pearls", back: "cape" }, colour: { head: "gold", back: "red" } },
+  { id: "showtime", label: "Showtime", move: "bow", line: "A top hat, a cape and a microphone.", also: ["show", "stage", "show time", "magician", "fancy", "smart"], wear: { head: "tophat", neck: "bowtie", back: "cape", hand: "microphone" }, colour: { neck: "red" } },
+  { id: "office", label: "Office", move: "thumbsUp", line: "For a day of meetings.", also: ["work", "business", "meeting", "working"], wear: { face: "square", neck: "tie", back: "satchel", hand: "mug" } },
+  { id: "party", label: "Party", move: "dance", line: "A party hat, a garland and a balloon.", also: ["birthday", "silly", "funny"], wear: { head: "party", neck: "garland", hand: "balloon" } },
+  { id: "bedtime", label: "Bedtime", move: "yawn", line: "A nightcap and a teddy.", also: ["night", "bed", "sleep", "sleeping", "pyjamas", "night time", "cosy", "cozy", "comfy"], wear: { head: "nightcap", hand: "teddy" } },
+  { id: "explorer", label: "Explorer", move: "lookAround", line: "For finding things.", also: ["adventure", "adventurer", "hiking", "cowboy", "western"], wear: { head: "cowboy", neck: "bandana", back: "backpack", hand: "magnifier" }, colour: { back: "brown" } },
+  { id: "band", label: "Band", move: "airGuitar", line: "Headphones, a guitar and a microphone.", also: ["music", "musician", "rock star", "rockstar", "concert", "singer"], wear: { head: "headphones", face: "shades", back: "guitar", hand: "microphone" } },
+  { id: "painter", label: "Painter", move: "tilt", line: "A beret, a brush and a moustache.", also: ["artist", "painting", "art"], wear: { head: "beret", face: "moustache", hand: "brush" } },
+  { id: "astronaut", label: "Astronaut", move: "moonwalk", line: "A helmet, a jetpack and a flag to leave there.", also: ["space", "spaceman", "rocket", "moon"], wear: { head: "helmet", back: "jetpack", hand: "flag" } },
+  { id: "hero", label: "Hero", move: "superhero", line: "A mask, a cape and a star.", also: ["superhero", "super hero"], wear: { face: "mask", neck: "badge", back: "cape" }, colour: { face: "ink", back: "red" } },
+  { id: "wizard", label: "Wizard", move: "twirl", line: "A pointed hat, a pendant, a cape and a wand.", also: ["magic", "sorcerer"], wear: { head: "wizard", neck: "pendant", back: "cape", hand: "wand" } },
+  { id: "builder", label: "Builder", move: "thumbsUp", line: "A hard hat, a pass and a pencil.", also: ["building", "construction", "engineer"], wear: { head: "hardhat", neck: "lanyard", hand: "pencil" } },
+  { id: "cat", label: "Cat", move: "stretch", line: "Ears, whiskers, a bell and a tail.", also: ["kitty", "kitten"], wear: { head: "cat", face: "whiskers", neck: "bell", back: "tail" }, colour: { head: "orange" } },
+  { id: "player", label: "Player", move: "jump", line: "A headset, a visor and a controller.", also: ["gamer", "gaming", "game", "games"], wear: { head: "headphones", face: "visor", hand: "controller" } },
+  { id: "cook", label: "Cook", move: "kiss", line: "A chef's hat, a red bandana and two scoops.", also: ["chef", "cooking", "kitchen", "baker"], wear: { head: "chef", neck: "bandana", hand: "icecream" } },
+  { id: "champion", label: "Champion", move: "flex", line: "A headband, a medal and first place.", also: ["winner", "sport", "sports", "athlete", "running"], wear: { head: "headband", neck: "medal", hand: "trophy" } },
+  { id: "tourist", label: "Tourist", move: "lookAround", line: "A cap, shades, a camera and a phone.", also: ["holidaymaker", "sightseeing", "travel", "traveller", "vacation"], wear: { head: "cap", face: "shades", neck: "camera", back: "backpack", hand: "phone" } },
+  { id: "royal", label: "Royal", move: "hello", line: "A crown, pearls and a red cape.", also: ["king", "queen", "prince", "princess", "royalty"], wear: { head: "crown", neck: "pearls", back: "cape" }, colour: { head: "gold", back: "red" } },
 ];
 
 const BY_ID = new Map(OUTFITS.map((o) => [o.id, o]));
@@ -73,6 +76,12 @@ export function dressIn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style
 /** The outfit it has on, thing for thing, whatever colours it is in now. Null when it is a mix of the person's own. */
 export function outfitOn(style: Pick<BuddyStyle, "wear">): Outfit | null {
   return OUTFITS.find((o) => WEAR_SLOTS.every((slot) => (o.wear[slot] ? style.wear[slot] === o.wear[slot] : wearById(style.wear[slot]) === null))) ?? null;
+}
+
+/** What it does as it is dressed: a new outfit makes an entrance, and anything else gets a smile. */
+export function entrance(was: Pick<BuddyStyle, "wear">, now: Pick<BuddyStyle, "wear">): MoveId {
+  const on = outfitOn(now);
+  return on && on !== outfitOn(was) ? on.move : "smile";
 }
 
 // ── The time of year ───────────────────────────────────────────────────────────────────────────

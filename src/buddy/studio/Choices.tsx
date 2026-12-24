@@ -8,6 +8,8 @@ export interface Choice<T extends string> {
   id: T;
   /** What a screen reader says for it. Leave out when the key's own words say it all. */
   name?: string;
+  /** Shows its name to a pointer that rests on it, where the key itself is only a picture. */
+  tip?: boolean;
   disabled?: boolean;
 }
 
@@ -70,6 +72,7 @@ export function Choices<T extends string>({
             type="button"
             {...(panel ? { role: "tab", "aria-selected": on, "aria-controls": on ? panel : undefined } : { role: "radio", "aria-checked": on })}
             aria-label={o.name}
+            data-tip={o.tip ? o.name : undefined}
             tabIndex={o.id === landing ? 0 : -1}
             disabled={o.disabled}
             data-weight={weight}

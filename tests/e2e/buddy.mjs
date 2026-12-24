@@ -336,6 +336,26 @@ try {
     if (out.some((l) => /\((none|trouble)/.test(l))) throw new Error("a sentence went unanswered");
   });
 
+  await part("moves", "a row of moves is done one after the other, one of them upside down, and a dance ends when it is told to", async () => {
+    const tab = (id) => studio.locator(`.bst-rail [data-choice=${id}]`).evaluate((b) => b.click(), undefined, { timeout: 8000 });
+    await tab("moves");
+    await sleep(6000);
+    await shot(studio, "moves");
+    // It goes over by its picture turning on the page, which is done before its answer has been read.
+    const turned = () => studio.locator(".bst-stage canvas").first().evaluate((c) => Math.abs(parseFloat(/rotate\(([-\d.]+)rad/.exec(c.style.transform)?.[1] ?? "0")));
+    const over = until("it goes over", turned, (r) => r > 1.2 && r < 5.1, 20000, 10).then(async (got) => (await shot(studio, "moves-over"), got));
+    const [row, { last }] = await Promise.all([ask(studio, "do a backflip, then take a bow"), over]);
+    note(`${row.ms} ms: ${row.text} It was seen ${Math.round((last * 180) / Math.PI)} degrees over.`);
+    await until("it is the right way up again", turned, (r) => r === 0, 15000, 100);
+    const dance = await ask(studio, "dance for a minute");
+    await sleep(4000);
+    await shot(studio, "moves-dance");
+    const still = await ask(studio, "stand still");
+    note(`"${dance.text}" and then "${still.text}"`);
+    if (row.text !== "Here goes." || still.text !== "There.") throw new Error("it did not take that for its moves");
+    await tab("look");
+  });
+
   await part("sticker", "\"make a sticker\" opens its panel with your words on it, and Copy leaves a file on the clipboard that moves", async () => {
     const asked = await ask(studio, "make a sticker of you jumping that says Yes");
     note(`${asked.ms} ms: ${asked.text}`);

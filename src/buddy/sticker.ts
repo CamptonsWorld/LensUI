@@ -3,10 +3,11 @@
 // clip (clip.ts), seen from as close as it goes, in the kind of file and inside the limits each app has
 // (docs/plans/buddy-stickers.md).
 import { apng } from "./apng";
-import { CLIP_FPS, Take, armsOf, breathe, clipView, deepest, everyoneIn, flat, inLines, type Air, type ClipAct, type ClipAsk, type ClipBench } from "./clip";
+import { CLIP_FPS, Take, breathe, clipView, deepest, everyoneIn, flat, inLines, isWhole, type Air, type ClipAsk, type ClipBench } from "./clip";
 import { gif } from "./gif";
 import { hsl, paintFor, type HSL, type LookPaint } from "./looks";
 import { Colours, type Pixels } from "./palette";
+import { partsOf } from "./reach";
 import type { Box } from "./render/layout";
 
 /** Where it goes: pasted in a chat, or added as a Discord sticker or as an emoji. */
@@ -38,9 +39,8 @@ export const STICKERS: Record<StickerFor, Kind> = {
   emoji: { size: 128, file: "gif", most: 125_000, pictures: 50, edge: 3 },
 };
 
-/** What is seen whole. The rest is seen from the waist up, so that a face can be read in a thumbnail. */
-const WHOLE: ReadonlySet<ClipAct> = new Set(["dance", "jump", "bow", "round", "stretch"]);
-const fromClose = ({ act, others }: StickerAsk): boolean => !others?.length && !WHOLE.has(act);
+/** Seen from the waist up where its legs do nothing, so that a face can be read in a thumbnail. A cheer is arms. */
+const fromClose = ({ act, others }: StickerAsk): boolean => !others?.length && (act === "cheer" || !isWhole(act));
 /** From the waist up it ends somewhere between these two, in block units: its chest, and just under its hips. */
 const CHEST = 0.6;
 const HIPS = 1.04;
@@ -199,8 +199,8 @@ export async function measured(bench: ClipBench, ask: StickerAsk, signal: AbortS
   for (let i = 0; i < take.frames; i++) {
     take.seek(i);
     if (!take.others.length) {
-      const { hands, elbows, held } = armsOf(ask.style, take.cast[0].pose);
-      for (const { x0, x1, y0, y1 } of [...hands, ...elbows, ...held]) {
+      const { pose } = take.cast[0], { head, hands, elbows, held, legs } = partsOf(ask.style, pose);
+      for (const { x0, x1, y0, y1 } of [...hands, ...elbows, ...held, ...legs, ...(pose.flip ? [head] : [])]) {
         const end = Math.min(MEASURE - 1, Math.floor(half + (y1 - midY) * unit));
         for (let y = Math.max(0, Math.floor(half + (y0 - midY) * unit)); y <= end; y++) row(y, half + (x0 - midX) * unit, half + (x1 - midX) * unit);
       }

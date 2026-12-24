@@ -1511,9 +1511,9 @@ describe("inside Lens: asking the brain the person picked", () => {
     core.answer.ai_pc_intent = () => null;
     core.answer.ai_intent = () => null;
     const { runner, moves } = doer("lens");
-    runner.send("Can you dance for me?");
+    runner.send("Can you wave for me?");
     await settle();
-    expect(moves).toEqual(["dance"]);
+    expect(moves).toEqual(["hello"]);
     expect(core.calls).toEqual([]);
     runner.send("hello");
     await settle();

@@ -22,6 +22,7 @@ export function pointing(dir: Vec2, e: number): PoseDelta {
   const side = x < 0 ? "L" : "R";
   d[`arm${side}`] = (arm - REST_ARM) * e;
   d[`fore${side}`] = (0.02 - REST_FORE) * e;
+  d[`curl${side}`] = d[`finger${side}`] = e;
   d.look = { x: x * 0.95, y: -y * 0.8 };
   d.lookWeight = e;
   d.roll = (x < 0 ? 1 : -1) * 0.05 * e;

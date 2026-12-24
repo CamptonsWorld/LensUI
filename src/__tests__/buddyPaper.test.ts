@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { BuddyEngine } from "../buddy/engine";
 import { LOOKS, contrastPaint, paintFor } from "../buddy/looks";
 import type { MoveId } from "../buddy/moves";
-import { J, bodyRig, type BodyRig } from "../buddy/render/body";
+import { J, bodyRig, handShape, type BodyRig } from "../buddy/render/body";
 import { DRAWN_FPS, DrawnBuddy, FINENESS, PICTURE_MS, PROCESSOR_SHARE, fpsFor, nextFineness } from "../buddy/render/drawn";
 import { Figure } from "../buddy/render/figure";
 import { SHOTS, layoutFor } from "../buddy/render/layout";
@@ -199,11 +199,14 @@ describe("the figure's outline, for the processor", () => {
   const build = buildFor("ray", styleFor("ray").shape);
   const pose = sceneOf({}).pose;
   const rig: BodyRig = bodyRig(pose, build);
+  const hands = new Float32Array(24);
+  handShape({ curl: 0, finger: 0, thumb: 0 }, 0, hands, 0);
+  handShape({ curl: 0, finger: 0, thumb: 0 }, 0, hands, 12);
 
   test("at every turn its joints are inside it, and what is far away is far outside", () => {
     const f = new Figure();
     for (const turn of [0, 0.5, 1.1, 1.57, 2.2, 3.14, -0.9]) {
-      f.set(build, rig, turn, rig.shoulderX, 0.22, 0, 0, 0, 1);
+      f.set(build, rig, turn, rig.shoulderX, 0.22, 0, 0, hands, 1);
       // The two at the feet only say where the ground is.
       for (const k of Object.values(J).filter((k) => k < J.footL)) {
         f.at(f.x[k], f.y[k]);
@@ -219,7 +222,7 @@ describe("the figure's outline, for the processor", () => {
 
   test("an arm seen from the side is in front of the body further down, and grows out of it at the shoulder", () => {
     const f = new Figure();
-    f.set(build, rig, 1.4, rig.shoulderX, 0.22, 0, 0, 0, 1);
+    f.set(build, rig, 1.4, rig.shoulderX, 0.22, 0, 0, hands, 1);
     f.inFront(f.x[J.shoulderL], f.y[J.shoulderL], 0, true);
     expect(f.edge).toBeLessThan(0);
     expect(f.before).toBe(0);

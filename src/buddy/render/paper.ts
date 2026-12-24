@@ -229,7 +229,7 @@ export class Paper {
     this.haloReach = 0.006 + pose.glowWidth * 0.05 + this.blur;
     this.bright = mix(0.5, 1, clamp01(pose.glow / 0.45));
     this.solidity = 1 - Math.max(paint.holo, Math.min(paint.line, 1));
-    this.figure.set(a.build, a.at, pose.bodyTurn, a.neckX, a.neckY, pose.handL, pose.handR, held?.hold?.grip ?? 0, a.full);
+    this.figure.set(a.build, a.at, pose.bodyTurn, a.neckX, a.neckY, pose.handL, pose.handR, a.hands, a.full);
     // Past this far the eyes' light is too faint to see.
     // In big squares lashes would be specks.
     this.face.set(pose, this.sharp ? { ...style, lashes: false } : style, this.haloReach * Math.log(Math.max(this.halo, 0.004) / 0.003));
@@ -565,10 +565,10 @@ export class Paper {
 
   /** The pool of light (or shadow) under the feet. */
   private floor(): void {
-    const { paint } = this.s, { at: rig, full, l } = this.a;
-    if (paint.floorStrength <= 0 || full <= 0.01) return;
+    const { paint } = this.s, { at: rig, floor, full, l } = this.a;
+    if (floor <= 0 || full <= 0.01) return;
     const [gx, gy, half, high] = rig.ground, wide = half * (1 - 0.3 * high), tall = 0.055 * (1 - 0.3 * high);
-    const most = paint.floorStrength * full * (1 - 0.45 * high) * this.here;
+    const most = floor * full * (1 - 0.45 * high) * this.here;
     const x0 = Math.max(0, Math.floor(l.x + (gx - wide * 2) * l.unit)), x1 = Math.min(this.w, Math.ceil(l.x + (gx + wide * 2) * l.unit));
     const y0 = Math.max(0, Math.floor(l.y + (gy - tall * 2) * l.unit)), y1 = Math.min(this.h, Math.ceil(l.y + (gy + tall * 2) * l.unit));
     if (x1 <= x0 || y1 <= y0) return;

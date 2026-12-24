@@ -9,7 +9,8 @@ import type { MoveId } from "./moves";
 import { soleY } from "./render/body";
 import { Petting } from "./petting";
 import { HEADS } from "./render/head";
-import { SHOTS, fitFigure, headPoint, lookAt, onHead, withHeadroom, type Frame } from "./render/layout";
+import { turnOver } from "./render/flip";
+import { SHOTS, fitFigure, goneOver, headPoint, lookAt, onHead, withHeadroom, type Frame } from "./render/layout";
 import { BuddyRenderError, BuddyRenderer } from "./render/renderer";
 import { buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
@@ -123,6 +124,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
     const pose = engine.step(dt);
     frame = frameNow();
     renderer.draw({ pose, rig: engine.rig, style: wardrobe.shown, paint, light, frame, held, sizes: wardrobe.size });
+    turnOver(canvas, goneOver(renderer.layout({ frame, pose }), frame, pose, paint.squares > 0));
   };
   const run = (): void => {
     if (document.hidden || paused) {
@@ -136,8 +138,9 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   document.addEventListener("visibilitychange", run);
   run();
 
+  // The box it is in, not the canvas itself: that is turned while the Buddy flips.
   const at = (e: PointerEvent): { x: number; y: number } => {
-    const rect = canvas.getBoundingClientRect();
+    const rect = host.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width, y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height };
   };
   let drag: { x: number; y: number; turn: number; moved: boolean } | null = null;

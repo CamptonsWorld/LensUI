@@ -5,7 +5,8 @@
 // down. The head's centre is at y = −0.2 and it is 0.4 tall; the shoulders reach about ±0.32, the
 // hands hang near ±0.39 and the feet stand near y = 1.94 (render/body.ts). Close in, the body melts
 // away below the shoulders; from further back the whole figure shows.
-import type { BuddyShot, Vec2 } from "../types";
+import type { BuddyPose, BuddyShot, Vec2 } from "../types";
+import { CROUCH_DROP } from "./body";
 
 /** Head centre and height, in block units. */
 export const HEAD_Y = -0.2;
@@ -62,16 +63,34 @@ export interface Layout {
 /**
  * Lays the Buddy out in a canvas `w` × `h` (any unit, usually CSS px). `presence` (0…1) is the
  * entrance: at 0 it sits a little below its place and a touch smaller. `grow` is its size against
- * its size in place, while it makes its entrance (src/buddy/states.ts).
+ * its size in place, while it makes its entrance (src/buddy/states.ts). `glide` is how far it has moved
+ * across, in block units.
  */
-export function layoutFor(w: number, h: number, frame: Frame, presence = 1, grow = 1): Layout {
+export function layoutFor(w: number, h: number, frame: Frame, presence = 1, grow = 1, glide = 0): Layout {
   const base = Math.max(1, Math.min(h * 0.9, w * 1.2));
   const arrive = 1 - Math.min(1, Math.max(0, presence));
   const unit = base * frame.zoom * (1 - 0.08 * arrive) * (grow > 0 ? grow : 1);
-  const x = w / 2 - (frame.side ?? 0) * unit;
+  const x = w / 2 + (glide - (frame.side ?? 0)) * unit;
   const y = h / 2 - frame.aim * unit + arrive * 0.3 * unit;
   return { unit, x, y, headX: x, headY: y + HEAD_Y * unit };
 }
+
+/** What a flip goes round: the middle of a figure with its knees drawn up, in block units. */
+const FLIP_AT = 0.5;
+const QUARTER = Math.PI / 2;
+
+/**
+ * How far over the whole picture is while it flips: `angle` in radians (+ is clockwise), round the place
+ * `x`, `y` on the canvas. Null while it stands, and close in, where there is no room for it. In big
+ * squares it goes in quarter turns, so they stay square.
+ */
+export function goneOver(l: Layout, frame: Frame, pose: Pick<BuddyPose, "flip" | "hop" | "crouch" | "sink">, squares = false): { angle: number; x: number; y: number } | null {
+  if (Math.abs(pose.flip) < 0.002 || fullness(frame) < 0.5) return null;
+  const angle = squares ? Math.round(pose.flip / QUARTER) * QUARTER : pose.flip;
+  return angle ? { angle, x: l.x, y: l.y + (FLIP_AT + pose.crouch * CROUCH_DROP + pose.sink - pose.hop) * l.unit } : null;
+}
+/** How much of the light on the floor shows meanwhile: the floor doesn't go round, so none once the picture is seen to tip. */
+export const floorUnder = (flip: number): number => Math.max(0, 1 - 9 * Math.abs(Math.sin(flip / 2)));
 
 /** The air left between the top of whatever is on the head and the edge of the picture, block units. */
 const AIR = 0.03;

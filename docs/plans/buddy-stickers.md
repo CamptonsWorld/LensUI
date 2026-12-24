@@ -64,5 +64,6 @@ A clip and a picture get **Copy** as well, and a picture can have **Nothing** be
 - [x] The edge: no holes, no crumbs, flat where the figure is cut at the waist
 - [x] Nothing cut off: every move with wings, tall hats, balloons and surfboards stays inside the picture
 - [x] Pictures of it on a dark and a light chat, in a narrow window and with a contrast theme
-- [ ] On GitHub's Windows PC: Copy leaves a file on the clipboard
+- [x] On GitHub's Windows PC (2026-12-24): "make a sticker that says yes" opens the panel with the word on it, and Copy
+  leaves a GIF on the clipboard that moves
 - [ ] On a real PC: pasted in Discord, Slack and Teams, and added as a sticker and an emoji

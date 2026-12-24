@@ -7,11 +7,11 @@
 import { cloudAt, type CloudBlobNow, type LookPaint, type RGB } from "../looks";
 import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho, WearSlot } from "../types";
 import { wearMain, type WearItem } from "../wear";
-import { DEPTH, J, bodyRig, jointDepths, newBodyRig, type BodyRig, type Build } from "./body";
+import { DEPTH, J, JOINTS, bodyRig, handShape, jointDepths, newBodyRig, type BodyRig, type Build } from "./body";
 import { LIVELY } from "./bodyWear";
 import { STANDS_UP, buildHair } from "./hair";
 import { HEAD, HEADS, HEAD_RINGS, HEAD_SEGMENTS, buildHead } from "./head";
-import { HEAD_H, fullness, layoutFor, type Frame, type Layout } from "./layout";
+import { HEAD_H, floorUnder, fullness, layoutFor, type Frame, type Layout } from "./layout";
 import { WEAR_LOOSE, bendOf, trailOf, type Trail } from "./loose";
 import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
 import { TOSS_MIDDLE } from "./props";
@@ -74,6 +74,11 @@ export interface Arranged {
   /** The body this is: the whole of it for the round one, or the flat one narrowed as it turns. */
   build: Build;
   at: BodyRig;
+  /** The shape of each hand, left then right (body.ts `handShape`), and for each foot the cosine and sine of how far its toes are up. */
+  hands: Float32Array;
+  toes: readonly [number, number, number, number];
+  /** How strong the light on the floor is. */
+  floor: number;
   /** 0 a bust … 1 the whole figure. */
   full: number;
   /** The head: from its own space to the canvas, and to the viewer. */
@@ -166,11 +171,19 @@ export function arrange(
   const { pose, paint, frame, style, held } = scene;
   // The head's size is the live knob times the shape's own.
   const rig = { ...scene.rig, size: scene.rig.size * headScale(style.shape) };
-  const l = layoutFor(w, h, frame, pose.presence, pose.grow);
+  const l = layoutFor(w, h, frame, pose.presence, pose.grow, pose.glide);
   const facing = Math.cos(pose.bodyTurn);
   const whole = buildFor(style.who, style.shape);
   const build = round ? whole : turnedBuild(whole, pose.bodyTurn, TURN_SIDE);
   const at = bodyRig(pose, build, joints);
+  if (!round && Math.abs(pose.bodyTurn) > 0.004) {
+    // On the flat figure what is in front of the body is seen to the side it is turned to.
+    const z = jointDepths(build, at, depths), aside = Math.sin(pose.bodyTurn);
+    for (let k = 0; k < JOINTS; k++) at.joints[k * 2] += aside * z[k];
+  }
+  const hands = new Float32Array(24), [toeL, toeR] = [at.legs[3], at.legs[7]];
+  handShape({ curl: pose.curlL, finger: pose.fingerL, thumb: pose.thumbL }, held?.hold?.grip ?? 0, hands, 0);
+  handShape({ curl: pose.curlR, finger: pose.fingerR, thumb: pose.thumbR }, 0, hands, 12);
   const full = fullness(frame);
 
   // The head: turned about the neck, seen by a camera straight in front of it. Its chin stays on
@@ -259,7 +272,7 @@ export function arrange(
   const atNeck = onBody("neck", style.wear.neck);
   const neckAndBack = [atNeck, back].filter((t) => t !== null);
   return {
-    rig, l, facing, build, at, full, see, turn, trailing,
+    rig, l, facing, build, at, hands, toes: [Math.cos(toeL), Math.sin(toeL), Math.cos(toeR), Math.sin(toeR)], floor: paint.floorStrength * floorUnder(pose.flip), full, see, turn, trailing,
     neckX: ((neck[0] * 0.5 + 0.5) * w - l.x) / l.unit,
     neckY: ((0.5 - neck[1] * 0.5) * h - l.y) / l.unit,
     head: meshes.head(style.who),

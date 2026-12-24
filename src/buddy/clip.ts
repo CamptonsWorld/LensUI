@@ -10,31 +10,35 @@ import { quiet } from "../failsafe/calls";
 import { BuddyEngine } from "./engine";
 import { standing } from "./group";
 import { hsl, paintFor, type HSL, type LookPaint, type RGB } from "./looks";
-import { moveById, type MoveId } from "./moves";
+import { moveById, sampleMove, type MoveId } from "./moves";
 import { mp4, type Colours, type Sample } from "./mp4";
-import { J, bodyRig, newBodyRig, soleY } from "./render/body";
-import { HEADS } from "./render/head";
-import { HEAD_H, layoutFor, type Box, type Frame } from "./render/layout";
+import { soleY } from "./render/body";
+import { HEAD_H, goneOver, layoutFor, type Box, type Frame } from "./render/layout";
 import { benchFor, type Drawer } from "./render/drawer";
-import { buildFor, headScale } from "./render/shape";
-import { heldBox, riseOver, wearScale } from "./render/wearMeshes";
+import { STILL, crownOf, partsOf } from "./reach";
+import { buildFor } from "./render/shape";
 import { smooth } from "./spring";
 import type { StickerFor } from "./sticker";
 import { TEMPER_FEEL } from "./temper";
-import { NOTHING_AROUND, type BuddyPose, type BuddyRig, type BuddyStyle, type BuddyTemper } from "./types";
+import type { BuddyPose, BuddyRig, BuddyStyle, BuddyTemper } from "./types";
 import { inHand, wearNow } from "./wear";
 
-/** What it does in a clip: a move, or once round to show itself from every side. */
-export type ClipAct = MoveId | "round";
-export const CLIP_ACTS = ["hello", "dance", "cheer", "jump", "clap", "bow", "laugh", "round"] as const satisfies readonly ClipAct[];
-/** What there is to choose from when one is made. */
-export type ClipPick = (typeof CLIP_ACTS)[number];
+/** What it does in a clip: a move, or once round to show itself from every side. It never sleeps in one: that has no end. */
+export type ClipAct = Exclude<MoveId, "sleep"> | "round";
+/** What there is to choose from when one is made. The first CLIP_FIRST of them are there from the start, the others a press away. */
+export const CLIP_ACTS = [
+  "hello", "thumbsUp", "heart", "laugh", "clap", "cheer", "dance", "moonwalk", "backflip", "dab", "bow", "round",
+  "kiss", "hug", "flex", "shrug", "shush", "facepalm", "salute", "point", "winkRight", "surprised", "think", "yawn",
+  "sulk", "smile", "nod", "shake", "floss", "robot", "airGuitar", "disco", "chicken", "twist", "twirl", "kick",
+  "jump", "jacks", "squats", "balance", "run", "superhero",
+] as const satisfies readonly ClipAct[];
+export const CLIP_FIRST = 12;
 /** What is made: a clip, one picture, or a moving sticker with nothing behind it (sticker.ts). */
 export type ClipKind = "clip" | "picture" | "sticker";
 /** What was asked for, with everyone in it or only the one that is out, and what they do where that was said. */
 export interface ClipWish {
   kind: ClipKind;
-  act: ClipPick | null;
+  act: ClipAct | null;
   everyone: boolean;
   /** Where a sticker goes, and what is on it. */
   goes?: StickerFor;
@@ -104,12 +108,16 @@ const STOOD_S = 2;
 const LATE_S = 1 / 15;
 const LATE_MOST_S = 8 / 15;
 const lateBy = (i: number, fps = CLIP_FPS): number => Math.round(Math.min(LATE_MOST_S, i * LATE_S) * fps);
-/** The moment of each move that makes the best picture, in seconds. From every side, it is the first: its face. */
-const STILL_S: Record<ClipPick, number> = { hello: 1.1, dance: 1.5, cheer: 0.9, jump: 0.72, clap: 1.2, bow: 1.1, laugh: 0.9, round: 0 };
 
 /** A picture waits this many frames for a blink to be over: for its lids to hang no lower than this much under where they always do. */
 const WAITS = 14;
 const BLINKS = 0.2;
+/** Whether an eye is shut at the best moment of a move because the move shuts it: a wink, a yawn, the face in its hand. */
+export function shutsAnEye(act: ClipAct): boolean {
+  if (act === "round") return false;
+  const { blinkL, blinkR } = sampleMove(act, moveById(act).best);
+  return Math.max(blinkL, blinkR) > BLINKS;
+}
 
 /** How many frames a clip has. */
 export function clipFrames(act: ClipAct, temper: BuddyTemper, fps = CLIP_FPS): number {
@@ -117,9 +125,9 @@ export function clipFrames(act: ClipAct, temper: BuddyTemper, fps = CLIP_FPS): n
   return Math.round((BEFORE_S + long + AFTER_S) * fps);
 }
 
-/** The frame a picture of a move is taken at. */
+/** The frame a picture of a move is taken at. From every side, it is the first: its face. */
 export const stillFrame = ({ act, temper, fps = CLIP_FPS }: Pick<ClipAsk, "act" | "temper" | "fps">): number =>
-  act === "round" ? 0 : Math.round((BEFORE_S + (act in STILL_S ? STILL_S[act as ClipPick] : moveById(act).seconds / 2) / TEMPER_FEEL[temper].tempo) * fps);
+  act === "round" ? 0 : Math.round((BEFORE_S + moveById(act).best / TEMPER_FEEL[temper].tempo) * fps);
 
 /** A part in a clip with others: how long all of it is, how late this one starts, and what makes its blinks its own. */
 interface Part {
@@ -167,8 +175,7 @@ export class Take {
   readonly frames: number;
   /** The same moment of everyone else who is in it. */
   readonly others: readonly Take[];
-  /** All it reaches from the first frame to the last, so the view can hold still. In a picture, all it reaches there. */
-  reach: Reach;
+  private all: Reach | null = null;
   private actor: Actor;
   /** The one that is about to begin again, while the last one ends. */
   private next: Actor | null = null;
@@ -183,8 +190,12 @@ export class Take {
     this.part = part ?? { frames: this.frames, late: 0, seed: 7 };
     this.melt = Math.max(1, Math.round(MELT_S * fps));
     this.others = others.map((o, i) => new Take({ ...ask, ...o, others: undefined }, { frames: this.frames, late: lateBy(i + 1, fps), seed: 8 + i }));
-    this.reach = reachOf(ask, this.part);
     this.actor = new Actor(ask, 0, this.part);
+  }
+
+  /** All it reaches from the first frame to the last, so the view can hold still. In a picture, all it reaches there. */
+  get reach(): Reach {
+    return (this.all ??= reachOf(this.ask, this.part));
   }
 
   seek(frame: number, alone = false): void {
@@ -207,10 +218,11 @@ export class Take {
     let at = best;
     const shut = () => Math.max(this.actor.now.pose.blinkL, this.actor.now.pose.blinkR) > TEMPER_FEEL[this.ask.temper].lids + BLINKS;
     this.seek(best, true);
-    while (at < best + WAITS && shut()) this.seek(++at, true);
-    // Eyes that stay shut belong to the move.
-    if (shut()) this.seek(best, true);
-    this.reach = grow(null, this.ask, this.actor.now.pose);
+    if (!shutsAnEye(this.ask.act)) {
+      while (at < best + WAITS && shut()) this.seek(++at, true);
+      if (shut()) this.seek(best, true);
+    }
+    this.all = grow(null, this.ask, this.actor.now.pose);
     for (const other of this.others) other.pose();
   }
 
@@ -234,38 +246,20 @@ interface Reach extends Box {
 
 /** The same with what it reaches in this pose in it too. */
 function grow(was: Reach | null, ask: ClipAsk, pose: BuddyPose): Reach {
-  const style = wearNow(ask.style, STILL);
-  const build = buildFor(style.who, style.shape);
-  const crown = (1 + riseOver(HEADS[style.who], style.hair, style.wear.head)) * HEAD_H * headScale(style.shape);
-  const all: Reach = was ?? { x0: 0, x1: 0, y0: -crown, y1: soleY(build), hands: soleY(build) };
-  all.y0 = Math.min(all.y0, bodyRig(pose, build).headY - crown);
-  const { hands, held } = armsOf(ask.style, pose);
+  const style = wearNow(ask.style, STILL), sole = soleY(buildFor(style.who, style.shape));
+  const { head, hands, held, legs } = partsOf(ask.style, pose);
+  const all: Reach = was ?? { x0: 0, x1: 0, y0: -crownOf(style), y1: sole, hands: sole };
+  all.y0 = Math.min(all.y0, head.y0);
   all.hands = Math.min(all.hands, ...hands.map((hand) => hand.y0));
-  for (const { x0, x1, y0 } of [...hands, ...held]) {
+  // Standing, its head is no wider than what is under it.
+  for (const { x0, x1, y0, y1 } of [...hands, ...held, ...legs, ...(pose.flip ? [head] : [])]) {
     all.x0 = Math.min(all.x0, x0);
     all.x1 = Math.max(all.x1, x1);
     all.y0 = Math.min(all.y0, y0);
+    if (pose.flip) all.y1 = Math.max(all.y1, y1);
   }
   return all;
 }
-
-/** Where its hands and its elbows are in a pose, and what it holds, in block units. */
-export function armsOf(from: BuddyStyle, pose: BuddyPose): { hands: Box[]; elbows: Box[]; held: Box[] } {
-  const style = wearNow(from, STILL), build = buildFor(style.who, style.shape), thing = inHand(style);
-  const { joints } = bodyRig(pose, build);
-  const round = (joint: number, r: number): Box => {
-    const x = joints[joint * 2], y = joints[joint * 2 + 1];
-    return { x0: x - r, x1: x + r, y0: y - r, y1: y + r };
-  };
-  const at = round(J.handL, 0), box = thing ? heldBox(thing.id) : null, [k] = wearScale(build, "hand");
-  return {
-    hands: [round(J.handL, build.hand), round(J.handR, build.hand)],
-    elbows: [round(J.elbowL, ELBOW), round(J.elbowR, ELBOW)],
-    held: box ? [{ x0: at.x0 + box.x0 * k, x1: at.x0 + box.x1 * k, y0: at.y0 + box.y0 * k, y1: at.y0 + box.y1 * k }] : [],
-  };
-}
-/** Half as wide as an arm is at its elbow, sleeve and all. */
-const ELBOW = 0.075;
 
 /** Everything it reaches in a take. */
 function reachOf(ask: ClipAsk, part: Part): Reach {
@@ -275,11 +269,13 @@ function reachOf(ask: ClipAsk, part: Part): Reach {
   return all!;
 }
 
-/** Where a picture from the waist up ends, in block units: just under its hips. */
-const WAIST = HEAD_H * 2.6;
+/** Where a picture from the waist up ends, in block units: just under its hips. And one of its head and shoulders. */
+const WAIST = HEAD_H * 2.6, CHEST = HEAD_H * 1.75;
+/** Hands that are no higher than this in all of a clip are only hanging there. */
+const HANGING = 0.7;
 
-/** Whether a clip shows it from the waist up: what it does with its face is seen closer. */
-const closer = (act: ClipAct): boolean => act !== "round" && moveById(act).group !== "body";
+/** Whether all of it is in it for that: its legs, or what its whole body does. */
+export const isWhole = (act: ClipAct): boolean => act === "round" || moveById(act).group === "body" || moveById(act).group === "dances";
 
 /** What a clip leaves free: over the highest of it, more where there are words, under its feet, and to its sides. */
 const airOf = ({ words, others }: Pick<ClipAsk, "words" | "others">, w: number, h: number): Air => ({
@@ -307,9 +303,9 @@ function viewOf(box: Box, { over, under, side }: Air, w: number, h: number): Vie
 function viewOfOne({ ask, reach }: Pick<Take, "ask" | "reach">, w: number, h: number): View {
   const air = ask.air ?? airOf(ask, w, h), room = h * (1 - air.over);
   const wide = Math.max(-reach.x0, reach.x1, 0.5);
-  if (!ask.air && closer(ask.act)) {
-    // From the waist up it runs out of the picture below.
-    const unit = Math.min(room / (WAIST - reach.y0), (w * (1 - 2 * air.side)) / (2 * wide));
+  if (!ask.air && !isWhole(ask.act)) {
+    // From the waist up it runs out of the picture below. What it does with its face alone is seen closer.
+    const unit = Math.min(room / ((reach.hands > HANGING ? CHEST : WAIST) - reach.y0), (w * (1 - 2 * air.side)) / (2 * wide));
     // In a narrow picture there is so much of its legs that the rest of them may as well show.
     if (reach.y0 + room / unit <= reach.y1 - 0.6) return { unit, x: 0, y: reach.y0 + (h / 2 - air.over * h) / unit };
   }
@@ -569,7 +565,12 @@ export class ClipBench {
         // Two at once add up to one, so nothing thins out where they are the same.
         to.globalCompositeOperation = i ? "lighter" : "source-over";
         to.globalAlpha = share;
-        to.drawImage(this.glass, left, top, w, h);
+        const over = goneOver(layoutFor(w, h, frame, pose.presence, pose.grow, pose.glide), frame, pose, paint.squares > 0);
+        to.save();
+        to.translate(left + (over?.x ?? 0), top + (over?.y ?? 0));
+        if (over) to.rotate(over.angle);
+        to.drawImage(this.glass, -(over?.x ?? 0), -(over?.y ?? 0), w, h);
+        to.restore();
       });
     if (cast.length === 1) show(g, x, y);
     else {
@@ -587,7 +588,6 @@ export class ClipBench {
 }
 
 /** Nothing going on: what follows Lens stays off in a clip. */
-const STILL = { magic: "idle", asleep: false, around: NOTHING_AROUND } as const;
 
 // ── The file ───────────────────────────────────────────────────────────────────────────────────
 

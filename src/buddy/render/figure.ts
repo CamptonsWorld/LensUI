@@ -51,6 +51,7 @@ export class Figure {
   private readonly thick = new Float64Array(4);
   private readonly hang = new Float64Array(2);
   private readonly front = new Float64Array(2);
+  private hands!: Float32Array;
   private build!: Build;
   /** How far along its line the nearest place was, the last time `off` was asked. */
   private along = 0;
@@ -58,7 +59,6 @@ export class Figure {
   neckY = 0;
   private slope = 0;
   private bust = 0;
-  private web = 0.03;
   shoulderX = 0;
   drop = 0;
 
@@ -74,12 +74,12 @@ export class Figure {
 
   /**
    * Lays the figure out: the whole body as it is built, its joints, the turn (radians), where the neck
-   * leaves the head, how far each hand has come in front, how closed the left hand is, and how much of
-   * the whole figure shows.
+   * leaves the head, how far each hand has come in front, the shape of both hands (body.ts `handShape`),
+   * and how much of the whole figure shows.
    */
-  set(build: Build, rig: BodyRig, turn: number, neckX: number, neckY: number, handL: number, handR: number, grip: number, full: number): void {
+  set(build: Build, rig: BodyRig, turn: number, neckX: number, neckY: number, handL: number, handR: number, hands: Float32Array, full: number): void {
     const c = Math.cos(turn), s = Math.sin(turn), mid = rig.shoulderX;
-    Object.assign(this, { build, neckX, neckY, bust: 1 - full, shoulderX: mid, drop: rig.drop });
+    Object.assign(this, { build, neckX, neckY, hands, bust: 1 - full, shoulderX: mid, drop: rig.drop });
     this.front[0] = handL;
     this.front[1] = handR;
     const depth = jointDepths(build, rig, this.depths);
@@ -102,7 +102,7 @@ export class Figure {
     }
     this.thick[3] = Math.max(this.z[J.hipL], this.z[J.hipR]) + build.legThick[0];
     this.slope = wide(build.slope[1], build.chest[1] * DEPTH.chest * DEPTH.slope);
-    for (let i = 0; i < 2; i++) this.side(i, i === 0 ? grip : 0, rig, c, s);
+    for (let i = 0; i < 2; i++) this.side(i, rig, c, s);
   }
 
   private limb(k: number, ax: number, ay: number, bx: number, by: number, ra: number, rb: number): void {
@@ -116,8 +116,8 @@ export class Figure {
     l[at + 6] = rb - ra;
   }
 
-  /** One arm and one leg (0 is the left of the screen). `g` is how far that hand is closed. */
-  private side(i: number, g: number, rig: BodyRig, c: number, s: number): void {
+  /** One arm and one leg (0 is the left of the screen). */
+  private side(i: number, rig: BodyRig, c: number, s: number): void {
     const b = this.build, { x, y, depths } = this;
     const from = i * PARTS, out = i === 0 ? -1 : 1;
     const sh = i === 0 ? J.shoulderL : J.shoulderR, el = sh + 1, wr = sh + 2;
@@ -141,7 +141,7 @@ export class Figure {
     const lx = length(alongX, alongY) || 0.000001;
     const shows = Math.min(1, Math.abs(alongX * acrossY - alongY * acrossX) / (lx * len));
     const thin = Math.sqrt(shows * shows + (1 - shows * shows) / 4.84) * len;
-    const put = (k: number, p: readonly number[], q: readonly number[], ra: number, rb: number): void =>
+    const put = (k: number, p: ArrayLike<number>, q: ArrayLike<number>, ra: number, rb: number): void =>
       this.limb(
         from + k,
         x[wr] + alongX * p[0] + acrossX * p[1] * lean, y[wr] + alongY * p[0] + acrossY * p[1] * lean,
@@ -149,24 +149,20 @@ export class Figure {
       );
     const [px, py, pw, ph] = HAND.palm, half = pw - ph;
     put(PALM, [px - half, py], [px + half, py], ph, ph);
-    const fold = (open: readonly number[], shut: readonly number[]): number[] => open.map((v, k) => mix(v, shut[k], g));
-    const f0 = HAND.fingers[0], f1 = fold(HAND.fingers[1], HAND.fist.fingers[0]), f2 = fold(HAND.fingers[2], HAND.fist.fingers[1]);
+    const of = (k: number): Float32Array => this.hands.subarray(i * 12 + k * 4, i * 12 + k * 4 + 3);
+    const f0 = HAND.fingers[0], f1 = of(0), f2 = of(1), tip = of(2);
     put(FINGER, f0, f1, f0[2], f1[2]);
     put(TIP, f1, f2, f1[2], f2[2]);
-    const tip = fold(HAND.thumb[1], HAND.fist.thumb);
     put(THUMB, HAND.thumb[0], tip, HAND.thumb[0][2], tip[2]);
-    if (i === 0) this.web = mix(0.03, 0.08, g);
 
     const hip = i === 0 ? J.hipL : J.hipR, knee = hip + 1, ankle = hip + 2;
     this.limb(from + THIGH, x[hip], y[hip], x[knee], y[knee], b.legThick[0], b.legThick[1]);
     this.limb(from + SHIN, x[knee], y[knee], x[ankle], y[ankle], b.legThick[1], b.legThick[3]);
-    // A foot turns out to the side and points the way the body faces.
-    const foot = b.foot, way = (out * c + 0.72 * s) * foot;
-    this.limb(from + HEEL, x[ankle], y[ankle], x[ankle] + way * FOOT.heel[0], y[ankle] + foot * FOOT.heel[1], b.legThick[3], FOOT.heel[2] * foot);
-    this.limb(
-      from + TOES, x[ankle] + way * FOOT.ball[0], y[ankle] + foot * (FOOT.sole - FOOT.ball[1]),
-      x[ankle] + way * FOOT.toes[0], y[ankle] + foot * (FOOT.sole - FOOT.toes[1]), FOOT.ball[1] * foot, FOOT.toes[1] * foot,
-    );
+    // A foot turns out to the side and points the way the body faces. With its toes up it leans back.
+    const foot = b.foot, way = out * c + FOOT.way[1] * s, toe = rig.legs[i * 4 + 3], flat_ = Math.cos(toe) * foot, up = Math.sin(toe) * foot;
+    const spot = (along: number, under: number): [number, number] => [x[ankle] + way * (along * flat_ + under * up), y[ankle] + under * flat_ - along * up];
+    this.limb(from + HEEL, x[ankle], y[ankle], ...spot(FOOT.heel[0], FOOT.heel[1]), b.legThick[3], FOOT.heel[2] * foot);
+    this.limb(from + TOES, ...spot(FOOT.ball[0], FOOT.sole - FOOT.ball[1]), ...spot(FOOT.toes[0], FOOT.sole - FOOT.toes[1]), FOOT.ball[1] * foot, FOOT.toes[1] * foot);
   }
 
   /** How far a place is from the middle line of a limb. */
@@ -187,7 +183,7 @@ export class Figure {
   private hand(x: number, y: number, i: number): number {
     const from = i * PARTS, len = this.build.hand;
     const d = melt(this.even(from + PALM, x, y), Math.min(this.even(from + FINGER, x, y), this.even(from + TIP, x, y)), 0.09 * len);
-    return melt(d, this.even(from + THUMB, x, y), (i === 0 ? this.web : 0.03) * len);
+    return melt(d, this.even(from + THUMB, x, y), this.hands[i * 12 + 11] * len);
   }
   /** The forearm and hand of one arm. */
   private lower(x: number, y: number, i: number): number {

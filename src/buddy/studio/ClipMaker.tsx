@@ -3,13 +3,13 @@
 // over it, with the thing itself beside them: what shows here is what is saved or copied. The words and
 // the picture behind it stay in this window and in the file.
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Copy, Download, Monitor, Slash, Square } from "lucide-react";
+import { ArrowLeft, Copy, Download, Monitor, Rotate3d, Slash, Square } from "lucide-react";
 import { logFail } from "../../failsafe/calls";
 import { Button, IconButton, Segmented } from "../../ui";
 import { reducedMotion } from "../../ui/motion";
 import {
-  CLIP_ACTS, CLIP_FPS, CLIP_SIZE, ClipBench, NoEncoder, Take, WORDS_MAX, clipFrames, makeClip, makePicture, paintBehind, pictureAt, pictureSize,
-  type ClipAsk, type ClipBehind, type ClipKind, type ClipPick, type ClipPicture, type ClipShape, type ClipWish,
+  CLIP_ACTS, CLIP_FIRST, CLIP_FPS, CLIP_SIZE, ClipBench, NoEncoder, Take, WORDS_MAX, clipFrames, makeClip, makePicture, paintBehind, pictureAt, pictureSize,
+  type ClipAct, type ClipAsk, type ClipBehind, type ClipKind, type ClipPicture, type ClipShape, type ClipWish,
 } from "../clip";
 import { paintFor, type LookPaint } from "../looks";
 import type { Box } from "../render/layout";
@@ -50,7 +50,7 @@ const Ground: React.FC<{ ask: ClipAsk; paint: LookPaint }> = ({ ask, paint }) =>
 const filled = (part: number): React.CSSProperties => ({ "--fill": part }) as React.CSSProperties;
 
 /** What was chosen last, for the next one: people make a few in a row. Not kept when the window closes. */
-let last: { act: ClipPick; behind: ClipBehind; shape: ClipShape; goes: StickerFor; edge: StickerEdge } = { act: "hello", behind: "colour", shape: "square", goes: "chat", edge: "white" };
+let last: { act: ClipAct; behind: ClipBehind; shape: ClipShape; goes: StickerFor; edge: StickerEdge } = { act: "hello", behind: "colour", shape: "square", goes: "chat", edge: "white" };
 
 const NOBODY: readonly SavedBuddy[] = [];
 
@@ -78,7 +78,7 @@ export const ClipMaker: React.FC<{
 }> = ({ name, style, temper, others = NOBODY, wallpaper = null, copyFile = null, asked = null, onBack }) => {
   const id = useId();
   const { light, accent } = useLensLook();
-  const [act, setAct] = useState<ClipPick>(asked?.act ?? last.act);
+  const [act, setAct] = useState<ClipAct>(asked?.act ?? last.act);
   const [kind, setKind] = useState<ClipKind>(asked?.kind ?? "clip");
   /** The ids of the others who are in it. */
   const [who, setWho] = useState<readonly string[]>(() => (asked?.everyone ? others.map((b) => b.id) : []));
@@ -149,6 +149,11 @@ export const ClipMaker: React.FC<{
     return it;
   }, [kind, sticker, ask, held]);
   const portraits = useThumbs(others.map((b) => ({ id: b.id, style: b.style, temper: b.temper })), light, accent);
+  // A few moves, or all of them. The chosen one is there in any case.
+  const [all, setAll] = useState(false);
+  const first: readonly ClipAct[] = CLIP_ACTS.slice(0, CLIP_FIRST), every: readonly ClipAct[] = CLIP_ACTS;
+  const acts = all ? (every.includes(act) ? every : [...every, act]) : first.includes(act) ? first : [...first.slice(0, -1), act];
+  const doings = useThumbs(acts.map((a) => ({ id: a, style, act: a })), light, accent);
   const [w, h] = viewSize(shape);
 
   useEffect(() => {
@@ -359,14 +364,25 @@ export const ClipMaker: React.FC<{
         </div>
         <div className="bst-clip-set">
           <section className="bst-sec" aria-labelledby={`${id}-act`}>
-            <h3 id={`${id}-act`}>{CLIP_COPY.act(inIt.length > 0)}</h3>
+            <div className="bst-sec-top is-keyed">
+              <h3 id={`${id}-act`}>{CLIP_COPY.act(inIt.length > 0)}</h3>
+              <span className="bst-sec-now">{actLabel(act, still)}</span>
+              <Button size="sm" variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+                {all ? CLIP_COPY.fewer : CLIP_COPY.more}
+              </Button>
+            </div>
             <Choices
-              className="bst-opts is-four"
+              className="bst-acts"
               labelledBy={`${id}-act`}
               value={act}
-              options={CLIP_ACTS.map((a) => ({ id: a, disabled: busy }))}
+              options={acts.map((a) => ({ id: a, name: actLabel(a, still), tip: true, disabled: busy }))}
               onChange={setAct}
-              render={(o) => <span className="bst-opt-name">{actLabel(o.id, still)}</span>}
+              render={(o) => (
+                <span className="bst-thing-pic">
+                  {doings[o.id] ? <img src={doings[o.id]} alt="" draggable={false} /> : null}
+                  {o.id === "round" && !still ? <Rotate3d className="bst-key-sign" {...ICON} /> : null}
+                </span>
+              )}
             />
           </section>
           {sticks ? (

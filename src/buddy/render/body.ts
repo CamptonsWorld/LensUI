@@ -79,7 +79,43 @@ export const HAND = {
    * which folds over them. A fist is about three quarters of an open hand long.
    */
   fist: { fingers: [[0.6, 0.03, 0.176], [0.655, 0.15, 0.146]], thumb: [0.5, 0.3, 0.092] },
+  /** Closed but for one finger, straight on from the forearm. */
+  point: [[0.66, 0.075, 0.106], [1.16, 0.1, 0.066]],
+  /** Closed but for its thumb. */
+  thumbUp: [0.41, 0.67, 0.096],
+  /** How much of a web the thumb has, on an open hand and on one that is closed. */
+  web: [0.03, 0.08],
 } as const;
+
+/** What a hand does, 0…1 each: closed, one finger straight, the thumb up. */
+export interface HandPose {
+  curl: number;
+  finger: number;
+  thumb: number;
+}
+
+/**
+ * The shape of a hand as it is drawn: the fingers' two far points and the thumb's tip, each with how
+ * thick it is there, and the thumb's web. Four numbers each. One that has something in it (`grip`)
+ * keeps hold of it.
+ */
+export function handShape({ curl, finger, thumb }: HandPose, grip = 0, out: Float32Array = new Float32Array(12), at = 0): Float32Array {
+  const free = 1 - clamp(grip, 0, 1), point = clamp(finger, 0, 1) * free, up = clamp(thumb, 0, 1) * free;
+  const shut = Math.max(clamp(grip, 0, 1), clamp(curl, 0, 1) * free, point, up);
+  const bend = (open: number, closed: number): number => open + (closed - open) * shut;
+  for (let k = 0; k < 3; k++) {
+    for (let i = 0; i < 2; i++) {
+      const v = bend(HAND.fingers[i + 1][k], HAND.fist.fingers[i][k]);
+      out[at + i * 4 + k] = v + (HAND.point[i][k] - v) * point;
+    }
+    const v = bend(HAND.thumb[1][k], HAND.fist.thumb[k]);
+    out[at + 8 + k] = v + (HAND.thumbUp[k] - v) * up;
+  }
+  out[at + 3] = out[at + 7] = 0;
+  // A thumb that is up stands clear of the fist.
+  out[at + 11] = bend(HAND.web[0], HAND.web[1]) * (1 - 0.5 * up);
+  return out;
+}
 
 /**
  * A foot, in foot lengths from the ankle: the first number runs out to the side, the second down,
@@ -93,6 +129,8 @@ export const FOOT = {
   toes: [0.542, 0.177],
   /** How far below the ankle the ground is. */
   sole: 1.01,
+  /** A foot turns out: this much of it goes to the side, and this much forwards. */
+  way: [0.7, 0.72],
 } as const;
 
 /** How far the hips come down when the knees are fully bent. */
@@ -138,10 +176,12 @@ export interface BodyRig {
   thumbs: [number, number];
   /** The ground under the feet: its middle x and y, half the width of the pool of light there, and how high the feet are (0 on the ground … 1 well off it). */
   ground: [number, number, number, number];
+  /** For each leg, left then right: how much of it has left its place (0…1), how far its knee and its ankle are towards the viewer, and how far its toes are up, in radians. */
+  legs: Float32Array;
 }
 
 export function newBodyRig(): BodyRig {
-  return { joints: new Float32Array(JOINTS * 2), torso: new Float32Array(12), shoulderX: 0, drop: 0, headX: 0, headY: 0, thumbs: [1, 1], ground: [0, 0, 0, 0] };
+  return { joints: new Float32Array(JOINTS * 2), torso: new Float32Array(12), shoulderX: 0, drop: 0, headX: 0, headY: 0, thumbs: [1, 1], ground: [0, 0, 0, 0], legs: new Float32Array(8) };
 }
 
 /**
@@ -163,6 +203,11 @@ export function soleY(b: Build): number {
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const smooth = (from: number, to: number, v: number): number => {
+  const t = clamp((v - from) / (to - from), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 /** How far a free hand's forearm swings out from hanging before the thumb comes over the top, in radians. */
 const THUMB_TURNS_AT = 70 * (Math.PI / 180);
@@ -191,20 +236,61 @@ export function thumbSide(fore: number, front = 0): number {
 export type BodyPose = Pick<
   BuddyPose,
   "armL" | "foreL" | "armR" | "foreR" | "handL" | "handR" | "hop" | "sway" | "crouch" | "bodyShift" | "breath"
->;
+> &
+  Partial<Pick<BuddyPose, "stepOutL" | "stepUpL" | "stepOnL" | "toeL" | "stepOutR" | "stepUpR" | "stepOnR" | "toeR" | "knees" | "sink">>;
+
+/** A leg has left its place once its foot is this far from there (block units). */
+const LEFT_AT = 0.06;
+/** A foot this far off the floor carries no weight. */
+const LIFTED = 0.05;
+
+/**
+ * The knee between a hip and an ankle that is `dx`, `dy`, `dz` from it, in the hip's own space. A knee
+ * bends forwards on a leg that hangs and upwards on one held out in front, a little out to its own side
+ * (`side`), and all the way out where the knees turn out (`open`, 0…1).
+ */
+function kneeOf(dx: number, dy: number, dz: number, thigh: number, shin: number, side: number, open: number): [number, number, number] {
+  const far = Math.hypot(dx, dy, dz) || 1e-6;
+  const ux = dx / far, uy = dy / far, uz = dz / far, aside = Math.abs(ux);
+  let px = side * mix(0.22, 1.6, open), py = -uz - 0.35 * aside, pz = uy * (1 - 0.6 * open) + 0.45 * aside;
+  // Square to the leg.
+  const along = px * ux + py * uy + pz * uz;
+  px -= along * ux;
+  py -= along * uy;
+  pz -= along * uz;
+  const long = Math.hypot(px, py, pz) || 1e-6;
+  const down = (thigh * thigh - shin * shin + far * far) / (2 * far), off = Math.sqrt(Math.max(thigh * thigh - down * down, 0)) / long;
+  return [ux * down + px * off, uy * down + py * off, uz * down + pz * off];
+}
 
 /**
  * Every joint for a pose.
  *
  * The arms go by angles: the shoulder swings the upper arm, the elbow bends the forearm, and the
  * hand carries straight on from the forearm. The legs go the other way round: the feet stay where
- * they stand and the knees bend to fit, so a sway or a crouch never slides a foot. A hop lifts the
- * whole figure.
+ * they stand and the knees bend to fit, so a sway or a crouch never slides a foot. A foot that steps
+ * out of its place takes the leg with it, as far as the leg goes, and the hips come down for a wide
+ * stance. A hop lifts the whole figure.
  */
 export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): BodyRig {
   const sway = pose.sway, shift = pose.bodyShift, breath = pose.breath;
-  const crouch = clamp(pose.crouch, 0, 1);
-  const drop = pose.crouch * CROUCH_DROP - pose.hop;
+  const crouch = clamp(pose.crouch, 0, 1), sink = pose.sink ?? 0, open = clamp(pose.knees ?? 0, 0, 1);
+  const hipsX = sway * 0.6 + shift * 0.3, reach3 = (b.thigh + b.shin) * STAND, legs = out.legs;
+  // How far each foot is from its place, and how much lower the hips have to be for a wide step.
+  let low = 0;
+  for (const side of [-1, 1] as const) {
+    const left = side < 0, k = left ? 0 : 4;
+    const aside = left ? pose.stepOutL ?? 0 : pose.stepOutR ?? 0, up = left ? pose.stepUpL ?? 0 : pose.stepUpR ?? 0, on = left ? pose.stepOnL ?? 0 : pose.stepOnR ?? 0;
+    const moved = smooth(0, LEFT_AT, Math.abs(aside) + Math.abs(up) + Math.abs(on) + Math.abs(sink) + open * LEFT_AT);
+    legs[k] = moved;
+    legs[k + 2] = on;
+    legs[k + 3] = left ? pose.toeL ?? 0 : pose.toeR ?? 0;
+    if (!moved) continue;
+    const across = side * (b.stance + aside - b.hip[0]) - hipsX, tall = restAnkleY(b) - b.hip[1] - pose.crouch * CROUCH_DROP - sink;
+    const fits = Math.sqrt(Math.max(reach3 * reach3 - across * across - on * on, 0));
+    low = Math.max(low, (tall - fits) * moved * (1 - smooth(0, LIFTED, up)));
+  }
+  const drop = pose.crouch * CROUCH_DROP + sink + low - pose.hop;
   const sx = sway + shift;
   out.shoulderX = sx;
   out.drop = drop;
@@ -215,7 +301,6 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
   const t = out.torso;
   t.set([sway * 0.92 + shift, b.chest[0] + drop - breath * 0.003, b.chest[1] + breath * 0.003, b.chest[2] + breath * 0.004], 0);
   t.set([sway * 0.78 + shift * 0.6, b.waist[0] + drop, b.waist[1], b.waist[2]], 4);
-  const hipsX = sway * 0.6 + shift * 0.3;
   t.set([hipsX, b.hips[0] + drop, b.hips[1], b.hips[2]], 8);
 
   const j = out.joints;
@@ -247,8 +332,9 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
     out.thumbs[left ? 0 : 1] = thumbSide(f, front);
 
     // A leg, from the foot up.
+    const at = left ? 0 : 4, moved = legs[at];
     const hx = hipsX + side * b.hip[0], hy = b.hip[1] + drop;
-    const ax = side * b.stance, ay = restAnkleY(b) - pose.hop;
+    let ax = side * (b.stance + (left ? pose.stepOutL ?? 0 : pose.stepOutR ?? 0)), ay = restAnkleY(b) - pose.hop - (left ? pose.stepUpL ?? 0 : pose.stepUpR ?? 0);
     const dx = ax - hx, dy = ay - hy;
     const far = Math.hypot(dx, dy) || 1e-6;
     const ux = dx / far, uy = dy / far;
@@ -270,10 +356,24 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
       kx = hx + ux * along + px * off;
       ky = hy + uy * along + py * off;
     }
+    if (moved) {
+      // Out of its place: the knee as it is in three dimensions, and a foot no further than the leg is long.
+      let dz = legs[at + 2];
+      const all = Math.hypot(dx, dy, dz), k = all > reach3 ? reach3 / all : 1;
+      dz *= k;
+      const [x, y, z] = kneeOf(dx * k, dy * k, dz, b.thigh, b.shin, side, open);
+      kx = mix(kx, hx + x, moved);
+      ky = mix(ky, hy + y, moved);
+      ax = mix(ax, hx + dx * k, moved);
+      ay = mix(ay, hy + dy * k, moved);
+      legs[at + 1] = z;
+      legs[at + 2] = dz;
+    }
+    const toe = legs[at + 3], toes = FOOT.toes[0] * b.foot, under = (FOOT.sole - FOOT.toes[1]) * b.foot;
     put(left ? J.hipL : J.hipR, hx, hy);
     put(left ? J.kneeL : J.kneeR, kx, ky);
     put(left ? J.ankleL : J.ankleR, ax, ay);
-    put(left ? J.footL : J.footR, ax + side * FOOT.toes[0] * b.foot, ay + (FOOT.sole - FOOT.toes[1]) * b.foot);
+    put(left ? J.footL : J.footR, ax + side * (toes * Math.cos(toe) + under * Math.sin(toe)), ay + under * Math.cos(toe) - toes * Math.sin(toe));
   }
 
   out.ground[0] = 0;
@@ -314,7 +414,8 @@ export const DEPTH = { chest: 0.82, waist: 0.88, hips: 0.8, slope: 0.92 } as con
  * body that can be turned all the way round. The figure is drawn from the front, where a limb that
  * points at the viewer only looks shorter (FORESHORTEN_*): here it gets back the depth it lost, so
  * a hand held in front of the face is in front of it from the side as well, and bent knees come
- * forward. Shoulders, hips and feet stay in the plane. `out` holds one number for each of `J`.
+ * forward. Shoulders and hips stay in the plane, and so do feet that are in their place. `out` holds
+ * one number for each of `J`.
  */
 export function jointDepths(b: Build, rig: BodyRig, out: Float32Array = new Float32Array(JOINTS)): Float32Array {
   const j = rig.joints;
@@ -332,8 +433,10 @@ export function jointDepths(b: Build, rig: BodyRig, out: Float32Array = new Floa
     // The hand carries on the way the forearm points.
     const fore = Math.hypot(j[wr * 2] - j[el * 2], j[wr * 2 + 1] - j[el * 2 + 1]) || 1e-6;
     out[hd] = wz + ((wz - ez) / fore) * b.hand * HAND.grip;
-    const hp = left ? J.hipL : J.hipR, kn = left ? J.kneeL : J.kneeR;
-    out[kn] = gone(hp, kn, b.thigh);
+    const hp = left ? J.hipL : J.hipR, kn = left ? J.kneeL : J.kneeR, k = left ? 0 : 4;
+    const moved = rig.legs[k];
+    out[kn] = moved ? mix(gone(hp, kn, b.thigh), rig.legs[k + 1], moved) : gone(hp, kn, b.thigh);
+    out[left ? J.ankleL : J.ankleR] = out[left ? J.footL : J.footR] = moved * rig.legs[k + 2];
   }
   return out;
 }

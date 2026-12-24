@@ -2,7 +2,7 @@
 // (docs/plans/buddy-copies-you.md). "Copy me" opens a camera, so only a sentence that can mean nothing
 // else does it. "Let me teach you the alphabet" might, so that one is asked back.
 import { TAUGHT_MAX, tidyMoveName, type TaughtMove } from "../taught";
-import { bare } from "./quick";
+import { bare } from "./bare";
 
 /** The studio's camera, to a talk. "studio" where the talk is somewhere else, and only the studio has one. `sees`: someone is in view. */
 export type CopyPort = "studio" | { on: boolean; sees: boolean; copy: (on: boolean) => void; teach: (name: string) => void };

@@ -21,7 +21,7 @@ import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
 import type { ClipWish } from "../clip";
 import { BuddyEngine, type Playable } from "../engine";
 import { moveForKey } from "../moves";
-import { outfitOn } from "../outfits";
+import { entrance, outfitOn } from "../outfits";
 import { WIDGETS_PLACE } from "../outside";
 import { REEL_SECONDS, cuesBetween, type ReelCue } from "../reel";
 import { SHOT_COPY } from "../render/layout";
@@ -354,6 +354,11 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // ── Talking to it (TalkBox.tsx) ──
   const showBubbleAgain = useCallback(() => setHidden(-1), []);
   const toBox = useCallback(() => box.current?.focus(), []);
+  /** Something to say goes in the box, to send or to change first. */
+  const toSay = (line: string) => {
+    setTyped(line);
+    toBox();
+  };
   useVoiceKey(ports, talkNow, showBubbleAgain);
   useCalled(ports, talkNow, showBubbleAgain);
 
@@ -430,10 +435,10 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     patch({ ...next, tab: settings.tab });
     engine.perform("hello");
   };
-  // Dressing it: a new look or a new thing to wear gets a smile.
+  // Dressing it: a new look or a new thing to wear gets a smile, and an outfit makes an entrance.
   const dress = (p: Partial<BuddyStyle>) => {
     restyle(p);
-    if (p.material || p.palette || p.wear || p.hair) engine.perform("smile");
+    if (p.material || p.palette || p.wear || p.hair) engine.perform(entrance(style, { ...style, ...p }));
   };
   // A whole outfit, or taking everything off, takes the place of all it had on, so Undo puts that
   // back. Going from one outfit to the next keeps the first Undo: what the person had chosen themselves.
@@ -684,6 +689,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 sight={sight}
                 taught={settings.taught}
                 onTaught={(taught) => patch({ taught })}
+                onTry={toSay}
                 reel={
                   <Button
                     className="bst-reel"
@@ -721,10 +727,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 onActs={(acts) => patch({ acts })}
                 onFollowUp={(followUp) => patch({ followUp })}
                 onMemory={(memory) => patch({ memory })}
-                onTry={(line) => {
-                  setTyped(line);
-                  box.current?.focus();
-                }}
+                onTry={toSay}
                 onForget={talk.clear}
               />
             ) : null}

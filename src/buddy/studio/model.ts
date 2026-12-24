@@ -10,7 +10,6 @@ import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import { STICKERS, type StickerEdge, type StickerFor } from "../sticker";
 import type { StudioTab } from "../store";
 import type { Bubble, TalkState } from "../talk/machine";
-import { moveAsked } from "../talk/quick";
 import { TAUGHT_MAX, TAUGHT_SECONDS, type TaughtMove } from "../taught";
 import {
   DEFAULT_RIG,
@@ -29,7 +28,7 @@ export const TAB_COPY: Record<StudioTab, { label: string; line: string }> = {
   body: { label: "Body", line: "How it is built, from head to feet." },
   face: { label: "Face", line: "Its hair, eyes, lashes and mouth." },
   outfit: { label: "Outfit", line: "A whole outfit, or one thing in each place." },
-  moves: { label: "Moves", line: "Its personality, and everything it can do, each with a key." },
+  moves: { label: "Moves", line: "Its personality, and everything it can do." },
   voice: { label: "Voice", line: "Who answers, and how it sounds." },
 };
 
@@ -133,15 +132,22 @@ export const TEMPER_COPY: Record<BuddyTemper, { label: string; line: string }> =
 
 // ── The moves ──────────────────────────────────────────────────────────────────────────────────
 
-/** The moves panel's headings, in order. "Lens" is where the Buddy shows what Lens is doing. */
-export const RAIL_GROUPS: readonly { id: MoveGroup | "lens"; label: string; line?: string }[] = [
-  { id: "body", label: "Body" },
-  { id: "face", label: "Face" },
-  { id: "eyes", label: "Eyes" },
-  { id: "head", label: "Head" },
-  { id: "lens", label: "Lens", line: "What it shows while Lens works." },
-  { id: "rest", label: "Rest" },
+/** What it does its moves with, one shown at a time. "Lens" is where the Buddy shows what Lens is doing. */
+export type MovePart = "body" | "dances" | "hands" | "face" | "head" | "lens";
+export const MOVE_PARTS: readonly { id: MovePart; label: string; groups: readonly MoveGroup[]; across: 3 | 4; line?: string }[] = [
+  { id: "body", label: "Body", groups: ["body"], across: 3 },
+  { id: "dances", label: "Dances", groups: ["dances"], across: 3 },
+  { id: "hands", label: "Hands", groups: ["hands"], across: 4 },
+  { id: "face", label: "Face", groups: ["face", "eyes"], across: 4 },
+  { id: "head", label: "Head", groups: ["head", "rest"], across: 4 },
+  { id: "lens", label: "Lens", groups: [], across: 3, line: "What it shows while Lens works." },
 ];
+export const MOVES_COPY = {
+  all: "Everything it can do",
+  parts: "Its moves, one part of it at a time",
+  row: "One after the other",
+  rowLine: "Say several in a row, and how often or how long. \"Stand still\" ends them.",
+} as const;
 
 export interface LensStateButton {
   id: Exclude<MagicState, "idle">;
@@ -189,8 +195,8 @@ export const SIGHT_COPY = {
   keep: "Keep it",
   again: "Do it over",
   drop: "Don't keep it",
-  taken: "It has a move by that name already. Pick another name.",
   replaces: "This takes the place of the one you gave that name before.",
+  ours: "It has a move by that name. Say it, and it does yours.",
   kept: (name: string): string => `Kept. Press ${name} in Moves, or say "do ${name.toLowerCase()}".`,
 } as const;
 
@@ -211,9 +217,8 @@ export function sightNews({ phase, why, lesson }: Pick<Sight, "phase" | "why" | 
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** Whether a name is one of its own moves', or one of `others`. */
-export const moveNameTaken = (name: string, others: readonly TaughtMove[]): boolean =>
-  MOVES.some((m) => same(m.label, name)) || moveAsked(name) !== null || others.some((m) => same(m.name, name));
+/** Whether one of `others` has that name. One of its own moves can: said by that name, the one it was taught is played. */
+export const moveNameTaken = (name: string, others: readonly TaughtMove[]): boolean => others.some((m) => same(m.name, name));
 
 /** What a move is called when the person gives it no name: "My move", "My move 2". */
 export function freeMoveName(taught: readonly TaughtMove[]): string {
@@ -404,6 +409,9 @@ export const TRY_LEARNING: readonly string[] = ["show me around", "teach me voic
 /** For a break. It plays all of these by itself, with any brain. */
 export const TRY_PLAYING: readonly string[] = ["rock paper scissors", "Simon says", "guess the number", "flip a coin", "roll two dice", "pick between tea and coffee"];
 
+/** Moves in a row (talk/moving.ts), which no key can play. Offered in the Moves panel. */
+export const TRY_MOVING: readonly string[] = ["do a backflip, then take a bow", "do ten jumping jacks", "dance for a minute", "hug me for ten seconds"];
+
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);
 
@@ -420,6 +428,8 @@ export const CLIP_COPY = {
   everyone: "Everyone",
   only: (name: string): string => `Only ${name}`,
   act: (many: boolean): string => (many ? "What they do" : "What it does"),
+  more: "More",
+  fewer: "Fewer",
   behind: (many: boolean): string => (many ? "Behind them" : "Behind it"),
   grounds: { colour: "Colour", dark: "Dark", light: "Light", wallpaper: "Wallpaper", none: "Nothing" } satisfies Record<ClipBehind, string>,
   shape: "Shape",

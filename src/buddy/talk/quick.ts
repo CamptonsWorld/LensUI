@@ -1,51 +1,11 @@
-// Lens Buddy: what it can answer with no AI at all. Two things: its own moves ("wave", "dance"), and
-// a few plain words when the built-in brain is the one chosen, which knows commands and sums and
-// can't hold a talk.
-import type { ClipKind, ClipPick, ClipWish } from "../clip";
+// Lens Buddy: what it can answer with no AI at all, but for its moves (moving.ts): where to stand, how
+// big to be, a clip or a sticker of itself, words about the talk, and a few plain ones when the
+// built-in brain is the one chosen, which knows commands and sums and can't hold a talk.
+import type { ClipAct, ClipKind, ClipWish } from "../clip";
 import type { DeskSide } from "../deskLife";
 import { DESK_SIZES, type DeskSize, nextSize } from "../deskSize";
-import type { MoveId } from "../moves";
-
-const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
-  { said: /^(wave|say (hi|hello))( (to|at) me)?$/, move: "hello", line: "Hello." },
-  { said: /^(dance|do a dance)$/, move: "dance", line: "This is my favourite one." },
-  { said: /^(jump|do a jump)$/, move: "jump", line: "Up." },
-  { said: /^(take a bow|bow)$/, move: "bow", line: "Thank you." },
-  { said: /^cheer$/, move: "cheer", line: "Well done." },
-  { said: /^(clap|clap your hands|applaud|give (me |us )?a round of applause)$/, move: "clap", line: "Bravo." },
-  { said: /^(salute|stand to attention)$/, move: "salute", line: "At your service." },
-  { said: /^(laugh|have a laugh|giggle)$/, move: "laugh", line: "That's a good one." },
-  { said: /^yawn$/, move: "yawn", line: "Excuse me." },
-  { said: /^(peek|have a peek|take a peek)$/, move: "peek", line: "I see you." },
-  { said: /^(doze( off)?|nod off|have a nap|take a nap)$/, move: "doze", line: "I was only resting my eyes." },
-  { said: /^(sleep|(go to|get some) (sleep|bed|rest)|fall asleep|time for bed|(you can|you may) (go to )?sleep)( now)?$/, move: "sleep", line: "Good night. Talk to me when you want me." },
-  { said: /^(wake up|rise and shine|are you awake|get up)$/, move: "stretch", line: "I'm up." },
-  { said: /^((good|who'?s a good) (boy|girl|buddy)|(here'?s |have )?(a )?(head )?pat( pat)?( on the head)?|head pats|(can i |let me )?(pat|pet|stroke|rub) (you|your head)( on the head)?)$/, move: "pat", line: "That's nice." },
-  { said: /^((good|great|nice) (job|work|one)|(very )?well done|nicely done)$/, move: "smile", line: "Thank you." },
-  { said: /^nod$/, move: "nod", line: "Yes." },
-  { said: /^shake your head$/, move: "shake", line: "No." },
-  { said: /^shrug$/, move: "shrug", line: "Who knows." },
-  { said: /^stretch$/, move: "stretch", line: "That feels better." },
-  { said: /^smile$/, move: "smile", line: "Like this." },
-  { said: /^wink$/, move: "winkRight", line: "Between us." },
-  { said: /^look around$/, move: "lookAround", line: "All clear." },
-];
-
-/** A sentence without the words around it that say nothing: "please", "can you", "again". */
-export const bare = (say: string): string =>
-  say
-    .toLowerCase()
-    .replace(/[.!?]+$/, "")
-    .replace(/^(please|can you|could you|now)\s+/, "")
-    .replace(/,?\s+(for me|again|please)$/, "")
-    .trim();
-
-/** A move the person asked it for by name, and what it says as it does it. */
-export function moveAsked(say: string): { move: MoveId; line: string } | null {
-  const s = bare(say);
-  const hit = MOVES.find((m) => m.said.test(s));
-  return hit ? { move: hit.move, line: hit.line } : null;
-}
+import { bare } from "./bare";
+import { moveNamed } from "./moving";
 
 /** Said at the end of a day. Asked after the plain commands, so a routine of that name still runs. */
 export const goodNight = (say: string): boolean => /^(good ?night|night night|sleep (well|tight))$/.test(bare(say));
@@ -167,18 +127,15 @@ const FILMS = new RegExp(`^(?:${MAKES}(?:(group )?(?:video|movie|film|animation)
 /** "A picture" alone could be one of the screen as well, or of anything. */
 const PICTURE = "(?:picture|photo|photograph|pic|portrait|snapshot|selfie)";
 const PICTURES = new RegExp(`^(?:(?:${MAKES})?(group) ${PICTURE}(?: (?:${ALL}|${YOU}))?|${MAKES}(?:selfie(?: (${ALL}))?|${PICTURE} (?:(${ALL})|${YOU})))(?: (.+))?$`);
-const DOING: readonly (readonly [RegExp, ClipPick])[] = [
-  [/^(wav(e|ing)( hello)?|saying (hi|hello))$/, "hello"],
-  [/^(danc(e|ing)|doing a dance)$/, "dance"],
-  [/^cheer(ing)?$/, "cheer"],
-  [/^jump(ing)?$/, "jump"],
-  [/^clap(ping)?( your hands)?$/, "clap"],
-  [/^(bow(ing)?|taking a bow)$/, "bow"],
-  [/^laugh(ing)?$/, "laugh"],
-  [/^((turn|spin)(ning|ing)?( (a)?round)?|from (every|all) sides?)$/, "round"],
-];
-
-const actIn = (doing: string | undefined): ClipPick | null => DOING.find(([said]) => doing && said.test(doing))?.[1] ?? null;
+/** Which of its moves it is to do in one: any of them, or once round. It nods off in one, and doesn't sleep. */
+function actIn(words: string | undefined): ClipAct | null {
+  // "A sticker of a hug", "a clip of your moonwalk".
+  const doing = words?.replace(/^of (?=(?:an?|the|your) )/, "");
+  if (!doing) return null;
+  if (/^(turn(ing)?( (a)?round)?|from (every|all) sides?)$/.test(doing)) return "round";
+  const move = moveNamed(doing);
+  return move === "sleep" ? "doze" : move;
+}
 
 const STICKERS = new RegExp(`^(?:(?:make|create|save|export|copy)(?: me)? (?:(?:an?|another|some) )?(?:(.+) )?(stickers?|emojis?|emotes?|gifs?)(?: (?:(${ALL})|(${YOU})))?(?: (.+))?|turn (?:(yourselves|all of you)|yourself) into an? (?:(.+) )?(sticker|emoji|emote|gif))$`);
 /** What is on a sticker: everything after "that says". */
@@ -188,13 +145,32 @@ const GOES = /\b(?:for|on|in|to use in) (discord|slack|teams|(?:a|the|my) chat)\
 /** As many letters as fit on one: WORDS_MAX in clip.ts, which would bring all of the drawing along. */
 const WORDS = 60;
 /** What people put on one, said before the word itself: "a thank you sticker". */
-const GREETS = /^(?:thanks|thank you|sorry|welcome|congratulations|congrats|well done|good job|good luck|happy birthday|happy new year|merry christmas|good morning|good night|hello|hi|bye|goodbye|see you|lol|yes|no)$/;
-/** What it does with its words, where nobody said. */
-const FITS: readonly (readonly [RegExp, ClipPick])[] = [
-  [/\b(thanks?|sorry|you'?re welcome|no problem)\b/, "bow"],
-  [/\b(ha(ha)+|lol)\b/, "laugh"],
-  [/\b(congrat\w*|well done|good job|nice work|bravo)\b/, "clap"],
-  [/\b(happy|merry|yes|yay|hooray|did it|let'?s go|party|good luck)\b/, "cheer"],
+const GREETS =
+  /^(?:thanks|thank you|sorry|welcome|congratulations|congrats|well done|good job|good luck|happy birthday|happy new year|merry christmas|good morning|good night|hello|hi|bye|goodbye|see you|lol|yes|no|ok|okay|oops|wow|i love you|love you|miss you|get well soon|on my way|nailed it|no problem|sounds good|let'?s go)$/;
+/** What it does with its words, where nobody said. The first that fits. */
+const FITS: readonly (readonly [RegExp, ClipAct])[] = [
+  [/\b(thanks?|thank you|sorry|you'?re welcome|no problem)\b/, "bow"],
+  [/\b(ha(ha)+|he(he)+|lol|lmao)\b/, "laugh"],
+  [/\b(congrat\w*|well done|good job|(nice|great|good) work|bravo)\b/, "clap"],
+  [/\b(kiss(es)?|mwah|xx+)\b/, "kiss"],
+  [/\b(hugs?|(miss|thinking of) you|get well|feel better)\b/, "hug"],
+  [/\b(love|xoxo|valentine'?s?)\b/, "heart"],
+  [/\b(nailed it|too easy|gg|boom|mic drop)\b/, "dab"],
+  [/\b(happy|merry|yay|hooray|(did|made) it|we won|let'?s go|party|good luck)\b/, "cheer"],
+  [/\b(oops|oh no|ugh|doh|not again|my bad|seriously)\b/, "facepalm"],
+  [/\b(on my way|omw|(running )?late|brb|coming|hurry)\b/, "run"],
+  [/\b(shh+|secrets?|quiet|don'?t tell)\b/, "shush"],
+  [/\b((good ?)?night|sleepy|tired|zz+|coffee|mondays?)\b/, "yawn"],
+  [/\b(morning|rise and shine|wake up)\b/, "stretch"],
+  [/\b(no idea|who knows|idk|dunno|don'?t know|whatever|not sure|maybe)\b/, "shrug"],
+  [/\b(wow|omg|whoa|no way|wait what)\b|^(what|huh)\b[?!]*$/, "surprised"],
+  [/\b(hmm+|let me think)\b/, "think"],
+  [/\b((yes|aye|ok|okay) (boss|chef|sir|captain)|on it|roger)\b/, "salute"],
+  [/\b(strong|you can do it|(you'?ve )?got this|gym)\b/, "flex"],
+  [/\b(fridays?|weekend)\b/, "disco"],
+  [/\b(yes|yep|yup|ok|okay|sure|deal|got it|agreed|approved|will do|(sounds|looks) good|perfect|nice)\b/, "thumbsUp"],
+  [/\b(no|nope|never)\b/, "shake"],
+  [/\b(this way|over (here|there)|look here|see this)\b/, "point"],
 ];
 
 /** "Make a sticker of you clapping that says well done", "make an emoji", "turn yourself into a GIF". */

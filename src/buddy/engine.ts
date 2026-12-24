@@ -4,7 +4,7 @@
 // behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
 import { loudAt, type Loudness } from "../voice/loudness";
-import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type MoveId } from "./moves";
+import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type LongMove, type MoveId } from "./moves";
 import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, bodyRig, newBodyRig } from "./render/body";
 import { TURN_UP } from "./render/shape";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
@@ -52,13 +52,17 @@ const HOLDING_JOINS = 0.3;
 /**
  * What a body can do, whatever is asked of it. The arm's two angles cover every pose the moves use
  * (a hand under the chin swings the short, foreshortened upper arm well across the chest; a hand at
- * the ear takes it nearly straight up), an elbow bends but never folds flat, the upper body leans
- * only so far over feet that stay put, and nothing goes higher than a jump does.
+ * the ear takes it nearly straight up, and palms that meet over the head a little past that), an elbow
+ * bends but never folds flat, the upper body leans only so far over feet that stay put, and nothing
+ * goes higher than a jump does.
  */
-export const ARM_SWING: readonly [number, number] = [-2.1, 3.1];
+export const ARM_SWING: readonly [number, number] = [-2.1, 3.3];
 export const ELBOW_BEND = 2.7;
 export const SWAY_MAX = 0.09;
 export const HOP_MAX = HOP_HIGH;
+/** How far a foot tips, toes up or down, and how low the hips go: on the floor. */
+const TOE_BEND = 1.6;
+const SINK_MOST = 1;
 /** A layer that moves an arm this much (angles and reach, added up) has taken that arm for itself. */
 const ARM_TAKEN = 0.35;
 /** The party hat stays on for this long of being seen in it, and is not worth putting on after this long. */
@@ -84,21 +88,38 @@ export const TRAIL_MOST = { x: 0.16, y: 0.1, turn: 0.6 } as const;
 /** How much quicker its head is while it copies a face, and its arms. Slower than this and it is always a moment behind. */
 const COPY_QUICK = 2.2;
 const COPY_LIMBS = 1.25;
+/** How much quicker all of it is in a move with a quick beat (`brisk`). */
+const BRISK = 1.9;
+/** The furthest a foot goes from its place, and the whole figure from the middle, in block units. */
+const STEP_MOST = 1;
+export const GLIDE_MOST = 0.45;
+/** The whole turns in an angle, in radians: what of it can go without anyone seeing. */
+const wholeTurns = (angle: number): number => Math.round(angle / (Math.PI * 2)) * Math.PI * 2;
 /** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
 const LIDS_LIFT = 0.65;
 
-/** One of its own moves, by its id, or one the person taught it. */
-export type Playable = MoveId | TaughtMove;
+/** One of its own moves, by its id, one that goes on for longer, or one the person taught it. */
+export type Playable = MoveId | LongMove | TaughtMove;
+const isLong = (move: Playable): move is LongMove => typeof move !== "string" && "move" in move;
+const isTaught = (move: Playable): move is TaughtMove => typeof move !== "string" && !isLong(move);
 interface Clip {
   move: Playable;
   start: number;
   /** How quickly it plays: its temper's, when it began. One it was taught keeps the pace it was shown at. */
   tempo: number;
+  /** When it was told to stop: it eases out from there. */
+  ends?: number;
 }
-const secondsOf = (move: Playable): number => (typeof move === "string" ? moveById(move).seconds : TAUGHT_SECONDS);
-const sampleOf = (move: Playable, t: number): PoseDelta => (typeof move === "string" ? sampleMove(move, t) : sampleTaught(move, t));
-const isSame = (a: Playable, b: Playable): boolean => (typeof a === "string" || typeof b === "string" ? a === b : a.id === b.id);
+/** Told to stop, it is standing still this much later. */
+const STILL_S = 0.35;
+const secondsOf = (move: Playable): number => (typeof move === "string" ? moveById(move).seconds : isLong(move) ? move.seconds : TAUGHT_SECONDS);
+const sampleOf = (move: Playable, t: number): PoseDelta =>
+  typeof move === "string" ? sampleMove(move, t) : isLong(move) ? sampleMove(move.move, t, move.seconds) : sampleTaught(move, t);
+const idOf = (move: Playable): string => (typeof move === "string" ? move : isLong(move) ? move.move : `taught ${move.id}`);
+const isSame = (a: Playable, b: Playable): boolean => idOf(a) === idOf(b);
 const isBlink = (move: Playable): boolean => move === "blink" || move === "blinkTwice";
+/** Moves that need all of its body, so two of them are never played at once. */
+const isWhole = (move: Playable): boolean => isTaught(move) || ["body", "dances"].includes(moveById(isLong(move) ? move.move : move).group);
 
 /** Something it has thrown is in the air, 0…1 of the way: the hand sends it up and dips as it lands, and the eyes go with it. */
 const tossing = (k: number): PoseDelta => {
@@ -109,7 +130,9 @@ const tossing = (k: number): PoseDelta => {
 const startPose = (): BuddyPose => ({
   yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, eyeX: 0, eyeY: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0,
   eyeScale: 1, glow: DEFAULT_RIG.glow, glowWidth: DEFAULT_RIG.glowWidth, bodyShift: 0, bodyTurn: 0, breath: 0,
-  armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
+  armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0,
+  curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0, hop: 0, sway: 0, crouch: 0,
+  stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0, flip: 0, glide: 0,
   cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0,
   trailX: 0, trailY: 0, trailYaw: 0, trailTurn: 0, trailHandX: 0, trailHandY: 0, tossUp: 0, tossTurn: 0, time: 0,
 });
@@ -193,6 +216,9 @@ export class BuddyEngine {
     presence: new Spring(), turnX: new Spring(), turnY: new Spring(), face: new Spring(1), inner: new Spring(), mouth: new Spring(),
     armL: new Spring(REST_ARM), foreL: new Spring(REST_FORE), armR: new Spring(REST_ARM), foreR: new Spring(REST_FORE),
     handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(), pet: new Spring(),
+    curlL: new Spring(), curlR: new Spring(), fingerL: new Spring(), fingerR: new Spring(), thumbL: new Spring(), thumbR: new Spring(),
+    stepOutL: new Spring(), stepUpL: new Spring(), stepOnL: new Spring(), toeL: new Spring(), stepOutR: new Spring(), stepUpR: new Spring(), stepOnR: new Spring(), toeR: new Spring(),
+    knees: new Spring(), sink: new Spring(), turned: new Spring(), over: new Spring(), glide: new Spring(),
     // Where the loose end of what hangs on it is.
     looseX: new Spring(), looseY: new Spring(), looseYaw: new Spring(), looseTurn: new Spring(), looseHandX: new Spring(), looseHandY: new Spring(),
   };
@@ -276,8 +302,8 @@ export class BuddyEngine {
   }
 
   /**
-   * Plays a move, and any others one after the other behind it. Sleep toggles; any other move wakes a
-   * sleeping Buddy instead of playing over it.
+   * Plays a move, and any others one after the other behind it. Sleep toggles, and at the end of a row
+   * it goes to sleep. Any other move wakes a sleeping Buddy instead of playing over it.
    */
   perform(move: Playable, ...then: readonly Playable[]): void {
     if (move === "sleep") {
@@ -292,12 +318,25 @@ export class BuddyEngine {
     // Asking again for a move that is playing starts it over; it never stacks on itself. What was
     // still to come makes way.
     this.clips = this.clips.filter((c) => !isSame(c.move, move) && (c.start <= this.time || c.move === "blinkTwice"));
-    this.play(move);
+    // One that needs the whole body takes over from another. One that is upside down lands first.
     let after = 0, before: Playable = move;
+    if (isWhole(move)) {
+      for (const c of this.clips) {
+        if (idOf(c.move) === "backflip") after = Math.max(after, c.start + secondsOf(c.move) / c.tempo - this.time);
+        else if (isWhole(c.move)) c.ends ??= this.time + STILL_S;
+      }
+    }
+    this.play(move, after);
     for (const next of then) {
       after += secondsOf(before) / this.tempoOf(before);
       this.play((before = next), after);
     }
+  }
+
+  /** Stops what it is doing: what was still to come is dropped, and the move it is in eases out. One that is upside down lands first. */
+  still(): void {
+    this.clips = this.clips.filter((c) => c.start <= this.time);
+    for (const c of this.clips) if (!isBlink(c.move) && idOf(c.move) !== "backflip") c.ends ??= this.time + STILL_S;
   }
 
   /**
@@ -553,7 +592,7 @@ export class BuddyEngine {
     }
     const moving = this.clips.some((c) => !isBlink(c.move));
     // One it was taught is the whole of the person at that moment, so it takes the place of copying them now.
-    const taught = this.clips.some((c) => typeof c.move !== "string" && now >= c.start);
+    const taught = this.clips.some((c) => isTaught(c.move) && now >= c.start);
     const petted = this.s.pet.step(stroking ? (moving ? 0.25 : 1) : 0, dt, stroking ? 6 : 2.4);
 
     // Everything that is asking for something, layered from the quietest up: the voice, what Lens
@@ -561,7 +600,8 @@ export class BuddyEngine {
     // arm does not: a layer that uses an arm takes it from the layers under it, so a wave during
     // "thinking" is a wave, and the hand goes back to the chin when the wave is over.
     const into = (c: Clip): number => (now - c.start) * c.tempo;
-    this.clips = this.clips.filter((c) => into(c) < secondsOf(c.move));
+    if (this.clips.some((c) => c.move === "sleep" && now >= c.start)) this.sleep();
+    this.clips = this.clips.filter((c) => into(c) < secondsOf(c.move) && now < (c.ends ?? Infinity));
     const d = noDelta();
     const layer = (over: PoseDelta): void => {
       yieldArms(d, over);
@@ -590,7 +630,7 @@ export class BuddyEngine {
       layer(stroked(this.petSide, petted));
       if (flying) layer(tossing(air));
     }
-    for (const c of this.clips) layer(sampleOf(c.move, into(c)));
+    for (const c of this.clips) layer(c.ends ? eased(sampleOf(c.move, into(c)), smooth(0, STILL_S, c.ends - now)) : sampleOf(c.move, into(c)));
 
     // Where to look: what has its attention, or a slow wander of its own.
     const wander = this.calm || this._asleep ? { x: 0, y: 0 } : this.wander(now * temper.pace, motion * temper.roam);
@@ -611,13 +651,21 @@ export class BuddyEngine {
     // Its temper makes all of it quicker or slower. What it copies from the person keeps their pace.
     const s = this.s;
     const p = this._pose;
-    const quick = this.copiesFace ? COPY_QUICK : this.copied ? 1 : temper.quick;
+    const beat = 1 + BRISK * clamp(d.brisk, 0, 1);
+    const quick = (this.copiesFace ? COPY_QUICK : this.copied ? 1 : temper.quick) * beat;
     p.eyeX = s.eyeX.step(eyeX, dt, 17 * mix(1, quick, 0.5));
     p.eyeY = s.eyeY.step(eyeY, dt, 17 * mix(1, quick, 0.5));
     // A turn by hand is sprung by itself, so the figure follows the drag closely and still lands softly.
     // Across it turns all the way round; up and down only a little.
     if (this.spin) this.turn = { x: this.turn.x + this.spin * dt, y: this.turn.y };
-    const turnX = s.turnX.step(this.turn.x, dt, 14);
+    // A move that has turned it once round has it back where it began, and what hangs on it too.
+    // Turning round and going over are left out with motion reduced.
+    const round = this.calm ? 0 : d.turn, over = this.calm ? 0 : d.flip;
+    const whole = wholeTurns(s.turned.value - round);
+    if (whole) for (const one of [s.turned, s.looseTurn, s.looseYaw]) one.value -= whole;
+    s.over.value -= wholeTurns(s.over.value - over);
+    p.flip = s.over.step(over, dt, 30);
+    const turnX = s.turnX.step(this.turn.x, dt, 14) + s.turned.step(round, dt, 14);
     const turnY = s.turnY.step(clamp(this.turn.y, -TURN_UP, TURN_UP), dt, 14);
     p.bodyTurn = turnX;
     p.yaw = s.yaw.step(look.x * GAZE_TURN.yaw + d.yaw, dt, 6 * quick) + turnX;
@@ -662,13 +710,21 @@ export class BuddyEngine {
     const bend = (v: number): number => clamp(v, -ELBOW_BEND, ELBOW_BEND);
     // A slow Buddy is slow in its head. Its arms keep up with the move they are in.
     const limbs = this.copiesFace ? COPY_LIMBS : Math.max(0.85, quick);
+    const hands = 14 * beat, feet = 24 * Math.min(beat, 1.5);
     p.armL = s.armL.step(swing((hold ? hold.arm : REST_ARM) + d.armL * joins + breath * 0.012 * idle), dt, 9 * limbs);
     p.foreL = s.foreL.step(bend((hold ? hold.fore : REST_FORE) + d.foreL * joins), dt, 10 * limbs);
     p.armR = s.armR.step(swing(REST_ARM + d.armR + breath * 0.012 * idle), dt, 9 * limbs);
     p.foreR = s.foreR.step(bend(REST_FORE + d.foreR), dt, 10 * limbs);
     p.handL = clamp(s.handL.step(Math.max(d.handL * joins, hold ? hold.front : 0), dt, 11), 0, 1);
     p.handR = clamp(s.handR.step(d.handR, dt, 11), 0, 1);
-    p.sway = s.sway.step(clamp(d.sway + look.x * 0.012 + Math.sin(now * 0.23) * 0.01 * idle, -SWAY_MAX, SWAY_MAX), dt, 5);
+    for (const part of ["curlL", "curlR", "fingerL", "fingerR", "thumbL", "thumbR"] as const) p[part] = clamp(s[part].step(clamp(d[part], 0, 1), dt, hands), 0, 1);
+    for (const part of ["stepOutL", "stepOnL", "stepOutR", "stepOnR"] as const) p[part] = s[part].step(clamp(d[part], -STEP_MOST, STEP_MOST), dt, feet);
+    for (const part of ["stepUpL", "stepUpR"] as const) p[part] = Math.max(0, s[part].step(clamp(d[part], 0, STEP_MOST), dt, feet));
+    for (const part of ["toeL", "toeR"] as const) p[part] = s[part].step(clamp(d[part], -TOE_BEND, TOE_BEND), dt, feet);
+    p.knees = clamp(s.knees.step(clamp(d.knees, 0, 1), dt, 12), 0, 1);
+    p.sink = Math.max(0, s.sink.step(clamp(d.sink, 0, SINK_MOST), dt, 14));
+    p.glide = s.glide.step(clamp(d.glide, -GLIDE_MOST, GLIDE_MOST), dt, 10);
+    p.sway = s.sway.step(clamp(d.sway + look.x * 0.012 + Math.sin(now * 0.23) * 0.01 * idle, -SWAY_MAX, SWAY_MAX), dt, 5 * beat);
     p.crouch = clamp(s.crouch.step(clamp(d.crouch, 0, 1), dt, 16), 0, 1);
     // Feet are not sprung: a hop lands when it was written to.
     p.hop = clamp(d.hop, 0, HOP_MAX);
@@ -695,12 +751,12 @@ export class BuddyEngine {
       return this.calm ? 0 : most * Math.tanh(far / most);
     };
     const { x, y, turn } = TRAIL_MOST;
-    p.trailX = behind(s.looseX, p.sway + 0.5 * p.bodyShift, 7, x, gustX);
-    p.trailY = behind(s.looseY, p.hop - CROUCH_DROP * p.crouch, 11, y, gustY);
+    p.trailX = behind(s.looseX, p.sway + 0.5 * p.bodyShift + p.glide, 7, x, gustX);
+    p.trailY = behind(s.looseY, p.hop - CROUCH_DROP * p.crouch - p.sink, 11, y, gustY);
     p.trailYaw = behind(s.looseYaw, p.yaw, 6.5, turn);
     p.trailTurn = behind(s.looseTurn, p.bodyTurn, 5.5, turn);
     const { joints } = bodyRig(p, BUILDS.ray, this.body);
-    p.trailHandX = behind(s.looseHandX, joints[J.handL * 2], 6, x, gustX);
+    p.trailHandX = behind(s.looseHandX, joints[J.handL * 2] + p.glide, 6, x, gustX);
     p.trailHandY = behind(s.looseHandY, -joints[J.handL * 2 + 1], 9, y, gustY);
     this.hung = true;
   }
@@ -712,13 +768,13 @@ export class BuddyEngine {
     this.clips.push({ move, start: this.time + after, tempo: this.tempoOf(move) });
   }
   private tempoOf(move: Playable): number {
-    return typeof move === "string" ? TEMPER_FEEL[this.temper].tempo : 1;
+    return isTaught(move) ? 1 : TEMPER_FEEL[this.temper].tempo;
   }
 
   private idleLife(now: number, feel: LevelFeel, temper: TemperFeel, motion: number): void {
     if (this._asleep) return;
     // What the person does, now or in a move they taught it, has their own blinks in it.
-    if (this.copiesFace || this.clips.some((c) => typeof c.move !== "string")) this.nextBlink = Math.max(this.nextBlink, now + 1);
+    if (this.copiesFace || this.clips.some((c) => isTaught(c.move))) this.nextBlink = Math.max(this.nextBlink, now + 1);
     if (now >= this.nextBlink) {
       // Now and then a double blink, and once in a while a wink. A wink tips its head, so not under
       // reduced motion.
@@ -789,8 +845,18 @@ function scaled(d: PoseDelta, k: number, g: number): PoseDelta {
   return {
     ...d, yaw: d.yaw * k, pitch: d.pitch * k, roll: d.roll * k, lift: d.lift * k, lean: d.lean * k,
     armL: d.armL * g, foreL: d.foreL * g, armR: d.armR * g, foreR: d.foreR * g, handL: d.handL * g, handR: d.handR * g,
-    hop: d.hop * g, sway: d.sway * g, crouch: d.crouch * g,
+    curlL: d.curlL * g, curlR: d.curlR * g, fingerL: d.fingerL * g, fingerR: d.fingerR * g, thumbL: d.thumbL * g, thumbR: d.thumbR * g,
+    hop: d.hop * g, sway: d.sway * g, crouch: d.crouch * g, knees: d.knees * g, sink: d.sink * g, turn: d.turn * g, flip: d.flip * g, glide: d.glide * g,
+    stepOutL: d.stepOutL * g, stepUpL: d.stepUpL * g, stepOnL: d.stepOnL * g, toeL: d.toeL * g,
+    stepOutR: d.stepOutR * g, stepUpR: d.stepUpR * g, stepOnR: d.stepOnR * g, toeR: d.toeR * g,
   };
+}
+
+/** All of what a move adds, `k` (0…1) of it: where it looks is one place, and only how much it counts goes down. */
+function eased(d: PoseDelta, k: number): PoseDelta {
+  const out = { ...d };
+  for (const part of Object.keys(out) as (keyof PoseDelta)[]) if (part !== "look") out[part] = d[part] * k;
+  return out;
 }
 
 /**
@@ -801,12 +867,8 @@ function scaled(d: PoseDelta, k: number, g: number): PoseDelta {
 function yieldArms(under: PoseDelta, over: PoseDelta): void {
   const keepL = 1 - smooth(0, ARM_TAKEN, Math.abs(over.armL) + Math.abs(over.foreL) + over.handL);
   const keepR = 1 - smooth(0, ARM_TAKEN, Math.abs(over.armR) + Math.abs(over.foreR) + over.handR);
-  under.armL *= keepL;
-  under.foreL *= keepL;
-  under.handL *= keepL;
-  under.armR *= keepR;
-  under.foreR *= keepR;
-  under.handR *= keepR;
+  for (const part of ["armL", "foreL", "handL", "curlL", "fingerL", "thumbL"] as const) under[part] *= keepL;
+  for (const part of ["armR", "foreR", "handR", "curlR", "fingerR", "thumbR"] as const) under[part] *= keepR;
 }
 
 /** Every move's id, for menus and tests. */

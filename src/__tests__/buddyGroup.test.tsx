@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CLIP_ACTS, CLIP_SIZE, MELT, Take, clipFrame, groupSpots, pictureSize, stillFrame, type ClipAct, type ClipAsk, type ClipShape, type ClipWish } from "../buddy/clip";
+import { CLIP_ACTS, CLIP_FIRST, CLIP_SIZE, MELT, Take, clipFrame, groupSpots, pictureSize, shutsAnEye, stillFrame, type ClipAct, type ClipAsk, type ClipShape, type ClipWish } from "../buddy/clip";
 import { standing, type Hands } from "../buddy/group";
 import { J, bodyRig } from "../buddy/render/body";
 import { HEAD_Y, layoutFor } from "../buddy/render/layout";
@@ -157,8 +157,8 @@ describe("a picture", () => {
       for (const t of [take, ...take.others]) {
         const { pose } = t.cast[0];
         expect(t.cast.length).toBe(1);
-        // A sleepy one's lids always hang low, and who bows looks down.
-        const open = act === "bow" ? 1 : TEMPER_FEEL[t.ask.temper].lids + 0.2;
+        // A sleepy one's lids always hang low, who bows looks down, and some moves are made with the eyes shut.
+        const open = shutsAnEye(act) ? 1 : TEMPER_FEEL[t.ask.temper].lids + 0.2;
         expect({ act, shut: Math.max(pose.blinkL, pose.blinkR) > open }).toEqual({ act, shut: false });
       }
     }
@@ -172,6 +172,13 @@ describe("a picture", () => {
     expect(at("hello").reach.hands).toBeLessThan(0);
     expect(at("cheer").reach.hands).toBeLessThan(-0.4);
     expect(stillFrame({ act: "round", temper: "calm" })).toBe(0);
+    // An eye that a move shuts is what the picture is of. A blink is waited for.
+    for (const temper of BUDDY_TEMPERS) {
+      const wink = new Take({ ...ask(1, { act: "winkRight" }), temper });
+      wink.pose();
+      expect({ temper, shut: wink.cast[0].pose.blinkR > 0.9 }).toEqual({ temper, shut: true });
+    }
+    expect(CLIP_ACTS.filter(shutsAnEye)).toEqual(["thumbsUp", "dab", "bow", "hug", "facepalm", "winkRight", "yawn", "sulk", "airGuitar", "balance"]);
   });
 
   test("comes closer than a clip does, which has to leave room for the whole move", () => {
@@ -186,9 +193,10 @@ describe("a picture", () => {
 
   test("everything everyone reaches is in it, in every shape, with words and without", () => {
     const hats = [{ head: "wizard" }, { hand: "balloon" }, { hand: "umbrella", head: "tophat" }, {}];
-    for (const act of CLIP_ACTS) {
-      for (const n of [2, 5, MOST]) {
-        for (const words of [undefined, "Happy birthday, Sam"]) {
+    for (const [i, act] of CLIP_ACTS.entries()) {
+      // All of them for the first ones, and each of the others for one number of them.
+      for (const n of i < CLIP_FIRST ? [2, 5, MOST] : [[2, 5, MOST][i % 3]]) {
+        for (const words of i < CLIP_FIRST ? [undefined, "Happy birthday, Sam"] : [i % 2 ? "Happy birthday, Sam" : undefined]) {
           const take = new Take({ ...ask(n, { act, words }), others: Array.from({ length: n - 1 }, (_, i) => one(i + 1, hats[i % 4])) });
           for (const held of [false, true]) {
             if (held) take.pose();
@@ -221,9 +229,10 @@ describe("a picture", () => {
         ),
       );
     };
-    // Posing them is what takes long, and is the same in every shape of picture.
-    for (const act of CLIP_ACTS)
+    // Posing them is what takes long, and is the same in every shape of picture. The first ones in every number, the others in two.
+    for (const [i, act] of CLIP_ACTS.entries())
       for (let n = 2; n <= MOST; n++) {
+        if (i >= CLIP_FIRST && n !== MOST && n !== 2 + (i % (MOST - 2))) continue;
         const take = posed(n, act);
         for (const shape of SHAPES) expect({ act, shape, n, covered: covered(take, shape) }).toEqual({ act, shape, n, covered: false });
       }

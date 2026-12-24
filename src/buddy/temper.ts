@@ -41,12 +41,12 @@ export const TEMPER_FEEL: Record<BuddyTemper, TemperFeel> = {
   calm: {
     roam: 1, pace: 1, darts: [0.7, 2.6], dart: 1, blink: 1, lids: 0, smile: 0, wide: 0, rock: 1.1, quick: 1, tempo: 1, breath: 4.4,
     whims: ["tilt", "lookAround", "blinkTwice", "stretch"],
-    show: ["tilt", "lookAround", "blinkTwice", "smile", "nod", "hello", "stretch", "dance"],
+    show: ["tilt", "lookAround", "blinkTwice", "smile", "nod", "hello", "stretch", "dance", "balance"],
   },
   curious: {
     roam: 2.1, pace: 1.6, darts: [0.45, 1.5], dart: 1.35, blink: 1.15, lids: 0, smile: 0.06, wide: 0.1, rock: 4.2, quick: 1.2, tempo: 1.05, breath: 4,
     whims: ["peek", "tilt", "lookAround", "listen", "think"],
-    show: ["peek", "tilt", "lookAround", "listen", "think", "point", "nod", "hello"],
+    show: ["peek", "tilt", "lookAround", "listen", "think", "point", "nod", "hello", "robot"],
     // One eye opens, to see who it is.
     petted: "winkLeft",
   },
@@ -58,8 +58,8 @@ export const TEMPER_FEEL: Record<BuddyTemper, TemperFeel> = {
   },
   playful: {
     roam: 1.4, pace: 1.35, darts: [0.5, 1.8], dart: 1.2, blink: 0.9, lids: 0, smile: 0.32, wide: 0.03, rock: 2.6, quick: 1.35, tempo: 1.12, breath: 3.8,
-    whims: ["winkLeft", "winkRight", "peek", "smile", "laugh"],
-    show: ["dance", "jump", "clap", "laugh", "winkRight", "peek", "hello", "cheer"],
+    whims: ["winkLeft", "winkRight", "peek", "smile", "laugh", "thumbsUp"],
+    show: ["dance", "jump", "clap", "laugh", "winkRight", "peek", "hello", "cheer", "twirl", "dab", "disco", "kick"],
     // It is ticklish.
     petted: "laugh",
   },

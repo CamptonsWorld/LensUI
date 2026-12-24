@@ -469,10 +469,10 @@ describe("the studio's words about it", () => {
     }
   });
 
-  test("a move gets a name of its own when it is given none, and never one of the Buddy's", () => {
+  test("a move gets a name of its own when it is given none, and may have one of the Buddy's", () => {
     expect(freeMoveName([])).toBe("My move");
     expect(freeMoveName([move("my move"), move("My move 2")])).toBe("My move 3");
-    for (const taken of ["Dance", "wave", "Take a bow", "Cheer", "jump"]) expect([taken, moveNameTaken(taken, [])]).toEqual([taken, true]);
+    for (const its of ["Dance", "wave", "Take a bow", "Cheer", "jump"]) expect([its, moveNameTaken(its, [])]).toEqual([its, false]);
     expect(moveNameTaken("The floss", [])).toBe(false);
     expect(moveNameTaken("the floss", [move("The floss")])).toBe(true);
   });
@@ -527,7 +527,13 @@ describe("the person's corner of the Moves panel", () => {
     expect(card(sight({ phase: "copying", lesson: { at: "show", name: "", left: 4 } }))).toContain(inHtml(SIGHT_COPY.show));
     const name = card(sight({ phase: "copying", lesson: { at: "name", name: "The floss", move: move("The floss", "n") } }));
     for (const words of [SIGHT_COPY.name, SIGHT_COPY.keep, SIGHT_COPY.again, SIGHT_COPY.replaces]) expect(name).toContain(inHtml(words));
-    expect(card(sight({ phase: "copying", lesson: { at: "name", name: "Dance", move: move("Dance", "n") } }))).toContain(inHtml(SIGHT_COPY.taken));
+    // One of its own by that name stays: said by name, the person's is the one it does.
+    for (const its of ["Dance", "The robot"]) {
+      const at = card(sight({ phase: "copying", lesson: { at: "name", name: its, move: move(its, "n") } }));
+      expect(at).toContain(inHtml(SIGHT_COPY.ours));
+      expect(at).not.toContain("disabled");
+    }
+    expect(card(sight({ phase: "copying", lesson: { at: "name", name: "Zigzag", move: move("Zigzag", "n") } }))).not.toContain(inHtml(SIGHT_COPY.ours));
   });
 });
 

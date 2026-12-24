@@ -26,7 +26,7 @@ const COMMON_UNIFORMS = [
 ] as const;
 /** Every value each shader is handed. A test keeps these equal to what the shaders declare. */
 export const BODY_UNIFORMS = [
-  ...COMMON_UNIFORMS, "uBody", "uFrame", "uTorso", "uJ", "uArm", "uLeg", "uEnds", "uHands", "uFloor", "uGround", "uOne", "uOpacity",
+  ...COMMON_UNIFORMS, "uBody", "uFrame", "uTorso", "uJ", "uArm", "uLeg", "uEnds", "uHands", "uHand", "uToe", "uFloor", "uGround", "uOne", "uOpacity",
 ] as const;
 /** The round body's (shaders.ts roundFragment): the figure's, and how it is turned. */
 export const ROUND_UNIFORMS = [...BODY_UNIFORMS, "uJz", "uSpin", "uDepth"] as const;
@@ -200,7 +200,7 @@ export class BuddyRenderer implements Drawer {
 
   /** Where the Buddy is on the canvas for a scene, in canvas pixels: the view aims the pointer with it. */
   layout(scene: Pick<Scene, "frame" | "pose">): Layout {
-    return layoutFor(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, scene.frame, scene.pose.presence, scene.pose.grow);
+    return layoutFor(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, scene.frame, scene.pose.presence, scene.pose.grow, scene.pose.glide);
   }
 
   get tookMs(): number | null {
@@ -300,7 +300,7 @@ export class BuddyRenderer implements Drawer {
     // The round body at every angle; the flat figure only until it has compiled, or where it can't.
     const round = this.roundBody();
     const {
-      rig, l, facing, build, at, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, cloud,
+      rig, l, facing, build, at, hands, toes, floor, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, cloud,
     } = arrange(scene, w, h, round !== null, this.joints, this.depths);
     this.billow(cloud);
     // A look you can see through must never show one part of the Buddy through another, so each
@@ -487,9 +487,11 @@ export class BuddyRenderer implements Drawer {
       gl.uniform2fv(b.uJ, at.joints);
       gl.uniform4f(b.uArm, build.armThick[0], build.armThick[1], build.armThick[2], build.hand);
       gl.uniform4f(b.uLeg, build.legThick[0], build.legThick[1], build.legThick[2], build.legThick[3]);
-      gl.uniform4f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0, held ? 1 : 0);
+      gl.uniform3f(b.uEnds, build.neck, build.foot, held ? 1 : 0);
       gl.uniform4f(b.uHands, pose.handL, pose.handR, at.thumbs[0], at.thumbs[1]);
-      gl.uniform4f(b.uFloor, paint.floor[0], paint.floor[1], paint.floor[2], paint.floorStrength);
+      gl.uniform4fv(b.uHand, hands);
+      gl.uniform4f(b.uToe, ...toes);
+      gl.uniform4f(b.uFloor, paint.floor[0], paint.floor[1], paint.floor[2], floor);
       gl.uniform4f(b.uGround, at.ground[0], at.ground[1], at.ground[2], at.ground[3]);
       gl.uniform1f(b.uOpacity, 1);
     };
