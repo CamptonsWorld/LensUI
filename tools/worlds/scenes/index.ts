@@ -1,7 +1,10 @@
 /** Every world that comes with Lens, with the size of its grid cell (smaller means more and finer discs). */
 import type { Scene } from "../sculpt";
+import { alienGarden } from "./alien-garden";
 import { balloonRise } from "./balloon-rise";
+import { beeGarden } from "./bee-garden";
 import { blossomShrine } from "./blossom-shrine";
+import { bookshopRain } from "./bookshop-rain";
 import { bowling } from "./bowling";
 import { breakfast } from "./breakfast";
 import { buildingSite } from "./building-site";
@@ -10,6 +13,7 @@ import { chessNight } from "./chess-night";
 import { christmasEve } from "./christmas-eve";
 import { circus } from "./circus";
 import { clockTower } from "./clock-tower";
+import { cloudCastle } from "./cloud-castle";
 import { coralReef } from "./coral-reef";
 import { cornerCafe } from "./corner-cafe";
 import { crystalCave } from "./crystal-cave";
@@ -18,10 +22,13 @@ import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
 import { dragonKeep } from "./dragon-keep";
 import { fairground } from "./fairground";
+import { fireStation } from "./fire-station";
 import { fishTank } from "./fish-tank";
 import { fishingHarbour } from "./fishing-harbour";
 import { foodStall } from "./food-stall";
+import { gemMine } from "./gem-mine";
 import { greenhouse } from "./greenhouse";
+import { handheldGame } from "./handheld-game";
 import { hauntedHouse } from "./haunted-house";
 import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
@@ -29,6 +36,7 @@ import { jungleTemple } from "./jungle-temple";
 import { lighthouse } from "./lighthouse";
 import { marbleRun } from "./marble-run";
 import { marsRover } from "./mars-rover";
+import { metroStation } from "./metro-station";
 import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mushroomHollow } from "./mushroom-hollow";
@@ -43,14 +51,19 @@ import { onStage } from "./on-stage";
 import { penaltyKick } from "./penalty-kick";
 import { penguinBay } from "./penguin-bay";
 import { pinball } from "./pinball";
+import { pirateCove } from "./pirate-cove";
 import { planetDrive } from "./planet-drive";
 import { planetModel } from "./planet-model";
 import { poolDay } from "./pool-day";
+import { puppetTheatre } from "./puppet-theatre";
 import { raceTrack } from "./race-track";
 import { recordPlayer } from "./record-player";
+import { riceTerraces } from "./rice-terraces";
 import { robotWorkshop } from "./robot-workshop";
 import { rollerCoaster } from "./roller-coaster";
 import { rooftopCourt } from "./rooftop-court";
+import { savanna } from "./savanna";
+import { shipInBottle } from "./ship-in-bottle";
 import { skiSlope } from "./ski-slope";
 import { skyWhale } from "./sky-whale";
 import { snowCabin } from "./snow-cabin";
@@ -61,7 +74,9 @@ import { sushiBar } from "./sushi-bar";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
 import { volcano } from "./volcano";
+import { westernTown } from "./western-town";
 import { windmill } from "./windmill";
+import { witchHut } from "./witch-hut";
 import { wizardStudy } from "./wizard-study";
 import { zenGarden } from "./zen-garden";
 
@@ -130,4 +145,19 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   circus: { scene: circus, cell: 0.034 },
   "roller-coaster": { scene: rollerCoaster, cell: 0.034 },
   "sushi-bar": { scene: sushiBar, cell: 0.032 },
+  "fire-station": { scene: fireStation, cell: 0.033 },
+  "western-town": { scene: westernTown, cell: 0.034 },
+  "pirate-cove": { scene: pirateCove, cell: 0.034 },
+  savanna: { scene: savanna, cell: 0.033 },
+  "ship-in-bottle": { scene: shipInBottle, cell: 0.03 },
+  "rice-terraces": { scene: riceTerraces, cell: 0.032 },
+  "cloud-castle": { scene: cloudCastle, cell: 0.032 },
+  "bee-garden": { scene: beeGarden, cell: 0.031 },
+  "alien-garden": { scene: alienGarden, cell: 0.033 },
+  "gem-mine": { scene: gemMine, cell: 0.03 },
+  "puppet-theatre": { scene: puppetTheatre, cell: 0.03 },
+  "metro-station": { scene: metroStation, cell: 0.031 },
+  "bookshop-rain": { scene: bookshopRain, cell: 0.031 },
+  "witch-hut": { scene: witchHut, cell: 0.03 },
+  "handheld-game": { scene: handheldGame, cell: 0.027 },
 };

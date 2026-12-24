@@ -26,9 +26,9 @@ What the files here hold:
 
 Rules a world keeps:
 
-- **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for anything a second click turns back. One of them should be big enough to see from across the room.
+- **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for a lamp, and name both moves of a thing that stays where the click left it: "Open or close the shop door". One of them should be big enough to see from across the room.
 - **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
-- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps, 8 bursts, 12 touches and 20 acts in one touch.
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps with a halo, 8 bursts, 12 touches and 20 acts in one touch. The build says which limit a scene breaks.
 - **Nothing flashes** more than 3 times a second.
 - **It is original.** No characters, brands or readable words that belong to someone else.
 
@@ -46,3 +46,5 @@ Good to know:
 - Look at each touch at the size of a real screen before you call it done. What reads well up close can be 10 pixels wide.
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
+- A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.
+- Something that grows or stands up can wait inside the island and rise with `act.go`, as the legs in `witch-hut.ts` do.

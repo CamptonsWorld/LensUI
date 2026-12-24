@@ -682,7 +682,7 @@ export class Kit {
   }
 
   /** A standing bird: a gull, a robin, a crow, by its colours. */
-  bird(body: Stock, wing: Stock, beak: Stock = "brass", o: { flying?: boolean } = {}): Thing {
+  bird(body: Colour, wing: Colour, beak: Colour = "brass", o: { flying?: boolean } = {}): Thing {
     const t = new Thing().add(melted(0.03, ellipsoid(0, 0.09, 0, 0.045, 0.048, 0.08), sphere(0, 0.155, 0.055, 0.036)), this.mat(body)).add(cone(0, 0, 0, 0.012, 0.001, 0.02), this.mat(beak));
     t.solids[1].shape = tipped(placed(t.solids[1].shape, [0, 0.15, 0.105]), [0, 0.15, 0.1], [1, 0, 0], Math.PI / 2);
     if (o.flying) {

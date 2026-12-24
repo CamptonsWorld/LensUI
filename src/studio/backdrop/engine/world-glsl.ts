@@ -174,8 +174,9 @@ void main() {
   vWhat = vec4(0.0);
   vAt = vec2(0.0);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  // Flames, sparks and beams of light are gone when their lamps are off.
-  if (shine > 0.97 && uMat[m].x > 15.5 && uMat[m].w > -0.5 && (uMat[m].w < 0.5 ? uLamps.x : uLamps.y) < 0.08) return;
+  // Flames, sparks and beams of light are gone when their lamps are off. The red of a flame shines 0.8,
+  // everything else 1; a coloured bulb shines 0.9 and stays, dark.
+  if ((shine > 0.97 || abs(shine - 0.8) < 0.03) && uMat[m].x > 15.5 && uMat[m].w > -0.5 && (uMat[m].w < 0.5 ? uLamps.x : uLamps.y) < 0.08) return;
   if (r <= 0.0) return;
   vec4 mid = uView * vec4(p, 1.0);
   if (feels != 0.0 && uPointer.z > 0.0) {

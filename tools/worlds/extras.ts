@@ -171,6 +171,89 @@ export function wheel(kit: Kit, r: number, thick: number, tyre: Colour, hub: Col
   return new Thing().add(upright(0, r, 0, r, thick), (_x, y, z) => (flat(y - r, z) > r * 0.68 ? a : { mat: b, tone: flat(y - r, z) < r * 0.25 ? 0.7 : 1.1 }));
 }
 
+export interface ShipOptions {
+  hull?: Colour;
+  /** The band along her side. */
+  stripe?: Colour;
+  sail?: Colour;
+  /** Each mast as [how far ahead, how high its top is, how large its sails are]. */
+  masts?: [number, number, number][];
+  /** Sails rolled up on their yards. */
+  furled?: boolean;
+  /** How far the yards are turned from square. */
+  brace?: number;
+  /** Guns on each side, from this far back to this far ahead. */
+  guns?: number[];
+  /** Thicker poles for a ship that is set down small. */
+  thick?: number;
+  /** What her windows and her lantern shine with. */
+  lit?: Colour;
+}
+
+/**
+ * A sailing ship, 3 long without her bowsprit, floating at y = 0 with her bow at +z. Set her down with
+ * a `size`. `side` and `deck` say how wide she is and how high her deck lies, so a crew finds its place.
+ */
+export function ship(kit: Kit, o: ShipOptions = {}): { hull: Thing; rig: Thing; side: (z: number) => number; deck: (z: number) => number } {
+  const L = 1.5;
+  const { thick = 1, brace = 0.72 } = o;
+  const [wood, dark, sail, band, brass, iron, lit] = [kit.mat(o.hull ?? "wood"), kit.mat("dark"), kit.mat(o.sail ?? "wall"), kit.mat(o.stripe ?? "cloth"), kit.mat("brass"), kit.mat("iron"), kit.mat(o.lit ?? "lit")];
+  const side = (z: number) => (z > L ? 0.05 - 0.5 * (z - L) : 0.05 + 0.39 * (z > 0 ? 1 - (z / L) ** 2.6 : 1 - 0.22 * (z / L) ** 2));
+  const rail = (z: number) => 0.5 + 0.2 * Math.max(0, z / L) ** 2 + (z < -0.72 ? 0.34 : z < -0.62 ? 3.4 * (-0.62 - z) : 0) + (z > 0.86 ? 0.13 : 0);
+  const deck = (z: number) => rail(z) - 0.1;
+  const hull = new Thing().add(
+    shape(
+      (x, y, z) => {
+        const low = clamp((0.35 - y) / 0.8, 0, 1);
+        const wide = side(z / (1 - 0.12 * low)) * (1 - 0.62 * low ** 1.8);
+        const outer = Math.max((Math.abs(x) - wide) * 0.8, -0.42 - y, y - rail(z), -L - z);
+        // Solid at the very bow, where she is too narrow to stand in.
+        const inner = Math.max((Math.abs(x) - side(z) + 0.06 * thick) * 0.8, deck(z) - y, z - 1.12);
+        return Math.max(outer, -inner) * 0.85;
+      },
+      [0, 0.2, 0],
+      1.75
+    ),
+    (x, y, z, _nx, ny) => {
+      if (ny > 0.6 && y < rail(z) - 0.05) return { mat: wood, tone: fract(x / 0.1) < 0.14 ? 0.66 : 1.08 + 0.1 * noise(x * 4, 1, z * 2) };
+      const strake = rail(z) - y;
+      if (strake < 0.05) return brass;
+      if (strake > 0.15 && strake < 0.23) return band;
+      return { mat: strake > 0.42 ? dark : wood, tone: fract(y / 0.09) < 0.16 ? 0.66 : 0.92 + 0.08 * noise(x * 4, y * 14, z * 2) };
+    }
+  );
+  for (const z of o.guns ?? []) for (const s of [-1, 1]) hull.add(pole([s * 0.34, 0.24, z], [s * (side(z) + 0.1), 0.25, z], 0.035 * thick, 0.042 * thick), iron);
+  // Lit windows and a lantern at the stern.
+  for (const [y, w, h] of [[0.52, 0.27, 0.085], [0.3, 0.22, 0.06]]) hull.add(box(0, y, -1.51, w, h, 0.02, 0.005), (x) => (fract((x + 1) / 0.13) < 0.2 ? brass : lit), { shadow: false });
+  hull.add(pole([0, 0.8, -1.45], [0, 1.06, -1.52], 0.016 * thick), brass).add(sphere(0, 1.12, -1.52, 0.066 * thick), lit, { shadow: false });
+  hull.add(pole([0, 0.68, 1.2], [0, 1.0, 2.0], 0.036 * thick, 0.02 * thick), wood);
+
+  const rig = new Thing();
+  for (const [z, top, size] of o.masts ?? [[-0.95, 2.35, 0.75], [-0.05, 3, 1], [0.85, 2.6, 0.85]]) {
+    rig.add(pole([0, 0.2, z], [0, top, z], 0.044 * thick, 0.024 * thick), wood);
+    const yards = new Thing();
+    for (const [y, w, h] of [[0.95, 0.62, 0.58], [1.68, 0.5, 0.46], [2.28, 0.34, 0.32]]) {
+      const at = 0.35 + (y - 0.35) * (top / 3);
+      const [W, H] = [w * size, h * size];
+      if (at + H > top + 0.12) continue;
+      const yard = at + H * 0.98;
+      yards.add(pole([-W * 1.1, yard, 0.03], [W * 1.1, yard, 0.03], 0.02 * thick), wood);
+      if (o.furled) {
+        yards.add(uneven(capsule([-W * 0.94, yard - 0.05 * thick, 0.05], [W * 0.94, yard - 0.05 * thick, 0.05], 0.055 * thick), 0.02, 9, z), (x) => ({ mat: sail, tone: fract((x + 5) / 0.2) < 0.18 ? 0.62 : 1 }));
+        continue;
+      }
+      // Bellied forward, narrower at the top.
+      const belly = (x: number, Y: number) => 0.2 * size * (1 - (x / W) ** 2) * Math.sin(Math.PI * clamp((Y - at + H) / (2 * H), 0, 1)) ** 0.8;
+      yards.add(
+        shape((x, Y, Z) => Math.max(Math.abs(Z - 0.05 - belly(x, Y)) - 0.026 * thick, Math.abs(x) - W * (1.02 - 0.12 * ((Y - at + H) / (2 * H))), Math.abs(Y - at) - H + 0.05 * (1 - (x / W) ** 2) * (Y < at ? 1 : 0)) * 0.75, [0, at, 0.12], Math.hypot(W, H) + 0.2),
+        (x, Y) => ({ mat: sail, tone: (fract((x + 5) / 0.18) < 0.1 ? 0.84 : 0.98) + 0.05 * noise(x * 4, Y * 4, 1) })
+      );
+    }
+    rig.with(yards, [0, 0, z], brace);
+  }
+  return { hull, rig, side, deck };
+}
+
 /** Letters for signs, five rows high. */
 const LETTERS: Record<string, string[]> = {
   A: [".#.", "#.#", "###", "#.#", "#.#"],

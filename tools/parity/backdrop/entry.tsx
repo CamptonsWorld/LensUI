@@ -9,6 +9,7 @@
 //   flash      switches wallpaper looks and samples every frame for a blank / flash → window.result
 //              (&worlds=1 switches worlds too)
 //   worlds     every world on its own sky: loop seam, flicker, how much it covers → window.result
+//              (&only=<id>,<id> checks those alone)
 //   theme      "Make a theme from this": the generated pack applied to Settings and the Dock
 // &world=<id> puts a world in front (lab, frame, wallpaper), on its own sky unless &id= names a look.
 import React from "react";
@@ -208,7 +209,9 @@ async function run() {
       return r.readPixels();
     };
     const worlds: Record<string, { seam: number; flicker: number; covers: number; error: number }> = {};
+    const only = q.get("only")?.split(",");
     for (const { id } of WORLDS) {
+      if (only && !only.includes(id)) continue;
       await new Promise((res) => setTimeout(res, 0));
       const s = await worldState(id);
       const seam = diff(at(s, 0), at(s, s.loop));
