@@ -21,6 +21,7 @@ export const SpeechBubble: React.FC<{ bubble: Bubble; name: string; talk?: Talk 
   const show = bubble.kind === "reply" ? talk?.state.show : null;
   const offer = bubble.kind === "reply" ? talk?.state.offer : null;
   const walk = bubble.kind === "reply" ? talk?.state.walk : null;
+  const choices = bubble.kind === "reply" ? talk?.state.choices ?? [] : [];
   const waiting = (bubble.kind === "heard" || bubble.kind === "thinking") && !bubble.text;
   const words = bubble.kind === "reply" ? wordsOf(bubble.text) : [];
   const done = bubble.kind === "reply" || bubble.kind === "trouble";
@@ -83,7 +84,7 @@ export const SpeechBubble: React.FC<{ bubble: Bubble; name: string; talk?: Talk 
           />
         </span>
       ) : null}
-      {talk && (show || offer || walk) ? (
+      {talk && (show || offer || walk || choices.length) ? (
         <span className="bst-bubble-do">
           {walk?.here ? (
             <>
@@ -99,6 +100,11 @@ export const SpeechBubble: React.FC<{ bubble: Bubble; name: string; talk?: Talk 
               {offer.label ?? ANSWER_KEYS.offer}
             </Button>
           ) : null}
+          {choices.map((say, i) => (
+            <Button key={say} size="sm" data-key={`say-${i}`} onClick={() => talk.send(say)}>
+              {say}
+            </Button>
+          ))}
           {walk ? (
             <Button size="sm" data-key="next" variant={walk.here ? "primary" : "default"} onClick={() => talk.send("Next")}>
               {walk.here ? (walk.at + 1 < walk.of ? "Next" : "Done") : "Go on"}

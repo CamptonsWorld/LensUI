@@ -14,6 +14,7 @@ import { HEAD, HEADS, HEAD_RINGS, HEAD_SEGMENTS, buildHead } from "./head";
 import { HEAD_H, fullness, layoutFor, type Frame, type Layout } from "./layout";
 import { WEAR_LOOSE, bendOf, trailOf, type Trail } from "./loose";
 import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
+import { TOSS_MIDDLE } from "./props";
 import { TURN_SIDE, buildFor, headScale, turnedBuild } from "./shape";
 import { COVERS_CROWN, HEAD_WEAR, ROUND_NECK, buildBodyWear, buildWear, wearScale } from "./wearMeshes";
 
@@ -247,7 +248,10 @@ export function arrange(
       const [ax, ay, az] = life.at;
       own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
     }
-    const placed = sized(slot, chain(...own, scaling(...wearScale(whole, slot))));
+    own.push(scaling(...wearScale(whole, slot)));
+    // Thrown in the air, it goes round head over heels as it rises and falls, and lands as it was.
+    if (slot === "hand" && pose.tossTurn) own.push(translation(0, TOSS_MIDDLE + pose.tossUp, 0), rotationX(-pose.tossTurn), translation(0, -TOSS_MIDDLE, 0));
+    const placed = sized(slot, chain(...own));
     const bend = bendOf(WEAR_LOOSE[id], spun, slot === "hand" ? trailOf.hand(pose) : trailOf.body(pose));
     return { mesh, main: mainOf(slot), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full, bend };
   };

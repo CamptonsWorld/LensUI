@@ -13,7 +13,7 @@ import {
   DEFAULT_RIG, NOTHING_AROUND, addDelta, noDelta,
   type Around, type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type BuddyTemper, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
 } from "./types";
-import type { Hold } from "./wear";
+import { propById, type Hold } from "./wear";
 
 /** A pointer that stops moving is let go after this long, and the Buddy goes back to its own thoughts. */
 export const POINTER_LAPSE_S = 2.2;
@@ -66,6 +66,14 @@ export const PARTY_STALE_MS = 30 * 60_000;
 export const PET_LAPSE_S = 0.7;
 /** Stroked for this long without a break, something may come of it (temper.ts `petted`). */
 export const PET_LONG_S = 6;
+/** What it holds up to show something (`holdUp`) stays up for this long. */
+export const PROP_S = 12;
+/** A coin or a die leaves the hand after this long, and is in the air for this long. */
+export const WIND_UP_S = 0.14;
+export const TOSS_S = 0.8;
+/** How high it goes, in block units, and how many times round. */
+const TOSS_HIGH = 0.34;
+const TOSS_ROUND = 4;
 /**
  * How far what hangs loose falls behind at the very most: to the side, up or down, and round
  * (block units and radians). A cape is only so long, however hard it is swung.
@@ -81,12 +89,18 @@ interface Clip {
   tempo: number;
 }
 
+/** Something it has thrown is in the air, 0…1 of the way: the hand sends it up and dips as it lands, and the eyes go with it. */
+const tossing = (k: number): PoseDelta => {
+  const high = 4 * k * (1 - k), dip = 1 - smooth(0, 0.16, Math.min(k, 1 - k));
+  return { ...noDelta(), armL: 0.2 * high, foreL: -0.8 * dip, smile: 0.3, wide: 0.05, look: { x: -0.85, y: mix(-0.15, 0.95, high) }, lookWeight: 0.95 };
+};
+
 const startPose = (): BuddyPose => ({
   yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, eyeX: 0, eyeY: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0,
   eyeScale: 1, glow: DEFAULT_RIG.glow, glowWidth: DEFAULT_RIG.glowWidth, bodyShift: 0, bodyTurn: 0, breath: 0,
   armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
   cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0,
-  trailX: 0, trailY: 0, trailYaw: 0, trailTurn: 0, trailHandX: 0, trailHandY: 0, time: 0,
+  trailX: 0, trailY: 0, trailYaw: 0, trailTurn: 0, trailHandX: 0, trailHandY: 0, tossUp: 0, tossTurn: 0, time: 0,
 });
 
 export class BuddyEngine {
@@ -149,6 +163,10 @@ export class BuddyEngine {
   private partyAt = 0;
   /** Where it is in a breath, in radians: kept, so a breath never jumps when its length changes. */
   private breathing = 0;
+  /** What it is holding up, since when, and when what it threw is back in its hand. */
+  private _prop = "";
+  private propAt = 0;
+  private landsAt = -Infinity;
   private readonly rand: () => number;
   private readonly clock: () => number;
   private readonly listeners = new Set<() => void>();
@@ -201,6 +219,10 @@ export class BuddyEngine {
   get around(): Around {
     return this._around;
   }
+  /** What it holds up for a moment (wear.ts `PROPS`), or "". */
+  get prop(): string {
+    return this._prop;
+  }
   /** Which state shows now: loading, idle, searching or its entrance (states.ts). */
   get state(): BuddyState {
     return this._state;
@@ -233,8 +255,11 @@ export class BuddyEngine {
     this.changed();
   }
 
-  /** Plays a move. Sleep toggles; any other move wakes a sleeping Buddy instead of playing over it. */
-  perform(id: MoveId): void {
+  /**
+   * Plays a move, and any others one after the other behind it. Sleep toggles; any other move wakes a
+   * sleeping Buddy instead of playing over it.
+   */
+  perform(id: MoveId, ...then: readonly MoveId[]): void {
     if (id === "sleep") {
       if (this._asleep) this.wake();
       else this.sleep();
@@ -244,9 +269,32 @@ export class BuddyEngine {
       this.wake();
       return;
     }
-    // Asking again for a move that is playing starts it over; it never stacks on itself.
-    this.clips = this.clips.filter((c) => c.id !== id);
+    // Asking again for a move that is playing starts it over; it never stacks on itself. What was
+    // still to come makes way.
+    this.clips = this.clips.filter((c) => c.id !== id && (c.start <= this.time || c.id === "blinkTwice"));
     this.play(id);
+    let after = 0, before: MoveId = id;
+    for (const next of then) {
+      after += moveById(before).seconds / TEMPER_FEEL[this.temper].tempo;
+      this.play((before = next), after);
+    }
+  }
+
+  /**
+   * Holds something up for a while (wear.ts `PROPS`), or puts it away with "". A coin or a die is
+   * thrown in the air first: returns how long that takes, in ms, as nobody knows how it falls until
+   * then. With motion reduced it is simply there.
+   */
+  holdUp(id: string): number {
+    const up = propById(id);
+    if (!up && !this._prop) return 0;
+    if (up && this._asleep) this.wake();
+    this._prop = up?.id ?? "";
+    this.propAt = this.time;
+    const air = up?.toss && !this.calm ? WIND_UP_S + TOSS_S : 0;
+    this.landsAt = this.time + air;
+    this.changed();
+    return air * 1000;
   }
 
   /**
@@ -440,6 +488,10 @@ export class BuddyEngine {
       if (this.partyLeft <= 0 || this.clock() - this.partyAt > PARTY_STALE_MS) this.know({ party: false });
     }
 
+    if (this._prop && now - this.propAt > PROP_S) this.holdUp("");
+    const flying = now < this.landsAt;
+    const air = flying ? clamp((now - this.propAt - WIND_UP_S) / TOSS_S, 0, 1) : 0;
+
     this.idleLife(now, feel, temper, motion);
 
     // Which state shows. An entrance someone asked to see ends in idle.
@@ -448,7 +500,8 @@ export class BuddyEngine {
       this.held = "idle";
       this.changed();
     }
-    const state = this.held ?? stateFor({ connecting: this.connecting, talk: this._talk, magic: this._magic, entering });
+    // While something it threw is in the air it watches that, and looks for nothing else.
+    const state = this.held ?? stateFor({ connecting: this.connecting, talk: flying ? "idle" : this._talk, magic: this._magic, entering });
     if (state !== this._state) {
       this._state = state;
       this.stateAt = now;
@@ -489,7 +542,7 @@ export class BuddyEngine {
       // While it thinks of an answer it shows Lens's own thinking, unless Lens is already showing
       // something. Searching, it keeps the thinking in its eyes and leaves its hands down: a hand
       // can't stay on the chin while the head looks around.
-      const thinks = this._talk === "thinking" && this._magic === "idle";
+      const thinks = this._talk === "thinking" && this._magic === "idle" && !flying;
       const hands = state === "searching" && thinks ? 0 : gesture;
       layer(scaled(thinks ? mood("thinking", now - this.talkAt) : mood(this._magic, now - this.magicAt), 1, hands));
       if (this._talk === "listening" || this._talk === "speaking") {
@@ -498,6 +551,7 @@ export class BuddyEngine {
       layer(stateLayer(state, now - this.stateAt, this.calm));
       if (this.asked) layer(this.asked);
       layer(stroked(this.petSide, petted));
+      if (flying) layer(tossing(air));
     }
     for (const c of this.clips) layer(sampleMove(c.id, into(c)));
 
@@ -585,6 +639,8 @@ export class BuddyEngine {
     // makes the colours jump (the rule lens-cloud.css keeps for the orb). Still under reduced motion.
     if (!this.calm) p.cloud += dt * clamp(0.4 + p.energy, 0.3, 2);
     this.trail(p, d.gustX, d.gustY, dt);
+    p.tossUp = TOSS_HIGH * 4 * air * (1 - air);
+    p.tossTurn = Math.PI * 2 * TOSS_ROUND * air;
     p.time = now;
     return p;
   }
@@ -655,6 +711,8 @@ export class BuddyEngine {
 
   private sleep(): void {
     this.clips = [];
+    this._prop = "";
+    this.landsAt = -Infinity;
     this.target = null;
     this._attention = "idle";
     this._asleep = true;

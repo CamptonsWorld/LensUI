@@ -13,7 +13,7 @@ import { ACTING_BRAINS } from "../talk/act";
 import type { BuddyWho } from "../types";
 import { Choices } from "./Choices";
 import { MemoryList } from "./MemoryList";
-import { TALK_COPY, TRY_LEARNING, TRY_SAYING } from "./model";
+import { TALK_COPY, TRY_LEARNING, TRY_PLAYING, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
 import { SwitchRow } from "./SwitchRow";
 
@@ -119,6 +119,12 @@ export const TalkTab: React.FC<{
           <Sayings label="Things to say to learn Lens" list={TRY_LEARNING} onTry={onTry} />
         </section>
       ) : null}
+
+      <section className="bst-sec" aria-labelledby={`${id}-play`}>
+        <h2 id={`${id}-play`}>{TALK_COPY.play}</h2>
+        <p className="bst-line is-lead">{TALK_COPY.playLine}</p>
+        <Sayings label="Games to say" list={TRY_PLAYING} onTry={onTry} />
+      </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-voice`}>
         <h2 id={`${id}-voice`}>Voice</h2>

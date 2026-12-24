@@ -229,6 +229,9 @@ export interface BuddyPose {
   trailTurn: number;
   trailHandX: number;
   trailHandY: number;
+  /** What its hand holds, thrown in the air (a coin, a die): how high over the hand, in block units, and how far it has turned, in radians. */
+  tossUp: number;
+  tossTurn: number;
   time: number;
 }
 

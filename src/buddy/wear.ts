@@ -154,11 +154,36 @@ export const AUTO_COPY = {
 /** What "Follows Lens" says for a place, or null where a place can't follow it. */
 export const autoCopy = (slot: WearSlot): { label: string; line: string } | null => (slot in AUTO_COPY ? AUTO_COPY[slot as keyof typeof AUTO_COPY] : null);
 
+/** Something it holds up to show how a game went (talk/games.ts), for a few seconds. */
+export interface Prop extends WearItem {
+  /** It is thrown in the air first, and lands as this. */
+  toss?: true;
+}
+const prop = (id: string, label: string, more: Partial<Prop> = {}): Prop => ({ id, slot: "hand", label, line: "", hold: RAISED, ...more });
+const DICE = [1, 2, 3, 4, 5, 6];
+/** Nothing here can be worn: the Outfit panel never lists it, and nobody asks for it by name. */
+export const PROPS: readonly Prop[] = [
+  prop("heads", "Coin", { own: "gold", toss: true }),
+  prop("tails", "Coin", { own: "gold", toss: true }),
+  ...DICE.flatMap((n) => [prop(`dice${n}`, "Die", { toss: true }), ...DICE.filter((m) => m >= n).map((m) => prop(`dice${n}${m}`, "Dice", { many: true, toss: true }))]),
+  prop("rock", "Rock", { own: "silver" }),
+  prop("paper", "Paper"),
+  prop("scissors", "Scissors", { many: true }),
+];
+
 const BY_ID = new Map(WEAR.map((w) => [w.id, w]));
+const PROP_BY_ID = new Map(PROPS.map((p) => [p.id, p]));
 
 export function wearById(id: string): WearItem | null {
   return BY_ID.get(id) ?? null;
 }
+
+export function propById(id: string): Prop | null {
+  return PROP_BY_ID.get(id) ?? null;
+}
+
+/** Whether there is something to draw by this name: a thing it wears, or one it holds up. */
+export const isThing = (id: string): boolean => BY_ID.has(id) || PROP_BY_ID.has(id);
 
 export function wearFor(slot: WearSlot): readonly WearItem[] {
   return WEAR.filter((w) => w.slot === slot);
@@ -240,6 +265,8 @@ export interface Doing {
   readonly magic: MagicState;
   readonly asleep: boolean;
   readonly around: Around;
+  /** What it holds up for a moment (`PROPS`), over whatever else its hand has in it. "" for nothing. */
+  readonly prop?: string;
 }
 
 /** What each place that follows Lens has on now. The first that fits wins; nothing does, most of the time. */
@@ -271,14 +298,17 @@ export function followEmpty<S extends Pick<BuddyStyle, "wear">>(style: S): S {
 export const FOLLOWING_THINGS: readonly string[] = ["nightcap", "party", "headphones", "beanie", "straw", "shades", "scarf", "magnifier", "wand", "book", "mug", "balloon", "sparkler", "umbrella"];
 
 /** A style as it is on the stage right now: every place that follows Lens has in it what fits, or nothing. */
-export function wearNow<S extends Pick<BuddyStyle, "wear">>(style: S, now: Doing): S {
+export function wearNow<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: S, now: Doing): S {
   const wear = { ...style.wear };
   for (const slot of FOLLOW_SLOTS) if (wear[slot] === AUTO_WEAR) wear[slot] = FOLLOWS[slot](now);
-  return { ...style, wear };
+  const up = now.prop ? propById(now.prop) : null;
+  if (!up) return { ...style, wear };
+  // It has a colour of its own. The one picked for the hand is for what is worn there.
+  return { ...style, wear: { ...wear, hand: up.id }, wearColour: { ...style.wearColour, hand: up.own ?? "look" } };
 }
 
 /** What is in its hand, of a style as it is on the stage (`wearNow`). */
 export function inHand(style: Pick<BuddyStyle, "wear">): WearItem | null {
-  const item = BY_ID.get(style.wear.hand);
+  const item = BY_ID.get(style.wear.hand) ?? propById(style.wear.hand);
   return item && item.slot === "hand" ? item : null;
 }

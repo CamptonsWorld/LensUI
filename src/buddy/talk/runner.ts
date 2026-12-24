@@ -16,6 +16,7 @@ import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { talkAsText } from "./asText";
 import { brainFor, type BuddyBrain } from "./brains";
 import { dressAsked, type Dressing, type Itself } from "./dress";
+import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
@@ -59,8 +60,10 @@ export interface TalkOptions {
 export interface TalkBody {
   setTalk(phase: TalkPhase): void;
   word(): void;
-  /** Plays a move it was asked for by name. */
-  perform?(id: MoveId): void;
+  /** Plays a move it was asked for by name, and any others behind it. */
+  perform?(id: MoveId, ...then: readonly MoveId[]): void;
+  /** Holds something up (wear.ts `PROPS`), or puts it away with "". Returns how long that is in the air first, in ms. */
+  holdUp?(id: string): number;
 }
 
 /** One plain line for an answer that never came. */
@@ -120,6 +123,8 @@ interface Answer {
   hush?: boolean;
   show?: ShowPlace | null;
   offer?: Offer | null;
+  /** Things to say next, a key for each. */
+  choices?: readonly string[];
   /** Puts back what it changed here, and says so. */
   back?: () => string;
   /** Done once the answer has been said. */
@@ -146,6 +151,8 @@ export class TalkRunner {
   /** The line remembered last in this talk. "Forget that" means it, or, with none, never mind. */
   private latest = "";
   private walk: Walking | null = null;
+  /** The game under way, or the last one, to play again. Anything else that is said ends it. */
+  private game: Game | null = null;
   /** Takes away the ring of the step it is at, and stops waiting for that to be done. */
   private unmark: (() => void) | null = null;
   private readonly watchers = new Set<() => void>();
@@ -186,7 +193,9 @@ export class TalkRunner {
     // "Yes" is to what it has just offered, and "stop" while it talks is to its voice. With neither, they are to the lesson.
     if (step === "next" && word === "do" && was.offer) step = null;
     if (this.walk?.on && word === "stop" && quietly) step = "end";
-    if (!step && (word === "stop" || (word === "forget" && !this.latest))) {
+    // "Stop" in a game ends that, and says how it stood.
+    const ends = quietly && word === "stop" && this.game !== null && this.game.kind !== "again";
+    if (!step && !ends && (word === "stop" || (word === "forget" && !this.latest))) {
       this.stop();
       return;
     }
@@ -198,7 +207,7 @@ export class TalkRunner {
     // "Do it" is what it has just offered to do, read again like anything else that is said.
     const offered = word === "do" && !step ? was.offer : null;
     if (offered) word = null;
-    const say = offered?.say ?? asked;
+    const say = ends && !step ? "stop" : offered?.say ?? asked;
     const ask = ++this.tickets;
     const { turns: before } = this.state;
     this.dispatch({ kind: "say", text: offered?.say ?? typed, ask });
@@ -229,7 +238,7 @@ export class TalkRunner {
         const aloud = speak && ports.speak !== null && reply !== "";
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
-        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, walk: a.walk });
+        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk });
         if (!aloud || !ports.speak) {
           a.after?.();
           return;
@@ -272,6 +281,11 @@ export class TalkRunner {
     const brain = brainFor(this.options.brain, ports.brains);
 
     if (q.step) return this.stepped(q.step, q.spoken);
+
+    const played = playAsked(say, this.game, ports.chance, brain === "lens");
+    this.game = played?.game ?? null;
+    if (played) return this.play(played, q);
+    this.body.holdUp?.("");
 
     // One of its own moves.
     const move = this.body.perform ? moveAsked(say) : null;
@@ -382,6 +396,19 @@ export class TalkRunner {
     const { text, show } = cited(whole, notes);
     if (show && how?.show && q.live()) await guide?.show(show);
     return { text, show };
+  }
+
+  /** A turn of a game. Nobody knows how a coin or a die falls before it has landed. */
+  private async play({ text, prop = "", doing = "", moves, late, choices }: Played, q: Question): Promise<Answer> {
+    const air = this.body.holdUp?.(prop) ?? 0;
+    if (air) {
+      q.onStep({ line: doing, waits: false });
+      await new Promise((landed) => setTimeout(landed, air));
+      if (!q.live()) throw new Error("Stopped.");
+    }
+    const move = () => moves && this.body.perform?.(...moves);
+    if (!late) move();
+    return { text, choices, after: late && move };
   }
 
   /** Puts its last answer, or the whole talk, on the clipboard. What it says about it. */
@@ -656,6 +683,7 @@ export class TalkRunner {
     this.latest = "";
     this.unmark?.();
     this.walk = null;
+    this.game = null;
     this.tickets++;
     this.dispatch({ kind: "clear" });
   };

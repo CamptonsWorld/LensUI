@@ -54,13 +54,18 @@ export interface TalkState {
   show: ShowPlace | null;
   /** What it can do about the last answer, for "Do it for me". */
   offer: Offer | null;
+  /** Things to say next, a key for each (games.ts). */
+  choices: readonly string[];
+  /** Those keys were there after the last answer too: a game has the same ones every turn. */
+  known: boolean;
   /** The lesson under way, or null. */
   walk: WalkShown | null;
 }
 
+const NONE: readonly string[] = Object.freeze([]);
 export const INITIAL_TALK: TalkState = Object.freeze({
   phase: "idle", turns: Object.freeze([]) as readonly TalkTurn[], heard: "", reply: "", said: 0, trouble: null, ask: 0,
-  doing: "", waits: false, undo: Object.freeze([]) as readonly string[], show: null, offer: null, walk: null,
+  doing: "", waits: false, undo: NONE, show: null, offer: null, choices: NONE, known: false, walk: null,
 });
 
 /** The talk keeps this many turns; older ones fall away. */
@@ -92,7 +97,7 @@ export type TalkEvent =
    * for something that was only read out. `hush`: what the person said was private, and leaves the talk.
    * `walk`: the step of a lesson it is, or null when that is over. Left out, the lesson waits.
    */
-  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null; walk?: WalkShown | null }
+  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null; choices?: readonly string[]; known?: boolean; walk?: WalkShown | null }
   /** Something it says by itself, while nothing else is going on. */
   | { kind: "told"; ask: number; text: string; aloud: boolean }
   | { kind: "failed"; ask: number; line: string }
@@ -113,7 +118,7 @@ export const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Bool
 const clip = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_SAY);
 const keep = (turns: readonly TalkTurn[], turn: TalkTurn): readonly TalkTurn[] => [...turns, turn].slice(-MAX_TURNS);
 
-const NOTHING_DONE = { doing: "", waits: false, undo: [] as readonly string[], show: null, offer: null };
+const NOTHING_DONE = { doing: "", waits: false, undo: NONE, show: null, offer: null, choices: NONE };
 /** Something else is in the bubble: a lesson under way waits. */
 const aside = (walk: WalkShown | null): WalkShown | null => (walk?.here ? { ...walk, here: false } : walk);
 /** What stands in the talk for something private. */
@@ -141,7 +146,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
     case "undoable":
       return e.ask === s.ask && !s.undo.includes(e.id) ? { ...s, undo: [...s.undo, e.id] } : s;
     case "undone":
-      return s.phase === "idle" ? { ...s, reply: e.line, said: wordsOf(e.line).length, trouble: null, undo: [], show: null, offer: null, walk: aside(s.walk) } : s;
+      return s.phase === "idle" ? { ...s, reply: e.line, said: wordsOf(e.line).length, trouble: null, undo: NONE, show: null, offer: null, choices: NONE, walk: aside(s.walk) } : s;
     case "answered": {
       if (e.ask !== s.ask || s.phase !== "thinking") return s;
       const text = e.text.trim();
@@ -149,7 +154,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       const before = e.hush && s.turns.length ? [...s.turns.slice(0, -1), { from: "you" as const, text: HUSHED }] : s.turns;
       const turns = keep(before, { from: "buddy", text: e.noted ?? text });
       const all = wordsOf(text).length;
-      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null, walk: e.walk === undefined ? s.walk : e.walk };
+      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null, choices: e.choices ?? NONE, known: e.known ?? false, walk: e.walk === undefined ? s.walk : e.walk };
       return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: all };
     }
     case "told": {

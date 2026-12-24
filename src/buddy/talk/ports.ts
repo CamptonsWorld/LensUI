@@ -116,6 +116,8 @@ export interface TalkPorts {
   copy?: ((text: string) => Promise<boolean>) | null;
   /** The day and time in words, for a brain that can't know them. */
   now?: () => string;
+  /** 0…1, for a coin or a die (games.ts). The computer's own where it is left out. */
+  chance?: () => number;
   /**
    * Asks a brain. `onText` gets the whole answer so far; the promise resolves with the whole answer,
    * or rejects with an Error whose message is one plain line the person can read.

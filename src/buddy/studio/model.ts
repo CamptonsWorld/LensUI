@@ -227,14 +227,14 @@ export const ANSWER_KEYS = { show: "Show me", offer: "Do it for me" } as const;
  * open, because it would hear it. Nothing of an answer still being written. And nothing of one its own
  * voice says (`aloud`).
  */
-export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "walk">, aloud: boolean): string {
+export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk">, aloud: boolean): string {
   if (!bubble || bubble.kind === "heard" || (bubble.kind === "reply" && aloud)) return "";
   if (bubble.kind === "thinking") return s.doing ? bubble.text : BUBBLE_WAIT.thinking;
   if (bubble.kind === "trouble") return bubble.text;
   const step = s.walk?.here ? s.walk : null;
-  // The keys under it, which are the next thing before the talk box. In a lesson they stay the same, so
-  // the first step names them.
-  const keys = [step && step.at === 0 ? step.out : "", s.show ? ANSWER_KEYS.show : "", s.offer ? (s.offer.label ?? ANSWER_KEYS.offer) : "", step && step.at === 0 ? "Next" : ""].filter(Boolean);
+  // The keys under it, which are the next thing before the talk box. In a lesson and in a game they stay
+  // the same, so they are named the first time.
+  const keys = [step && step.at === 0 ? step.out : "", s.show ? ANSWER_KEYS.show : "", s.offer ? (s.offer.label ?? ANSWER_KEYS.offer) : "", ...(s.known ? [] : s.choices), step && step.at === 0 ? "Next" : ""].filter(Boolean);
   return [step ? `${step.at + 1} of ${step.of}.` : "", bubble.text, keys.length ? `Keys: ${keys.join(", ")}.` : ""].filter(Boolean).join(" ");
 }
 
@@ -262,6 +262,8 @@ export const TALK_COPY = {
   forget: "Forget this talk",
   learn: "Learn Lens",
   learnLine: "One step at a time. It points at each place, and waits while you try it.",
+  play: "Play",
+  playLine: "Short games and lucky picks. It plays them by itself, so they work offline.",
   memory: "What it remembers",
   memoryLine: "Only what you tell it to. Say \"remember that I like tea\" or \"call me Sam\", and \"forget that\" to take it back.",
   memoryKept: "Kept on this PC. When an AI brain answers, it gets these lines too. A Buddy you share never carries them.",
@@ -304,6 +306,9 @@ export const TRY_SAYING: readonly string[] = [
 
 /** For a tour or a lesson. The Guide's own steps answer these, so they press nothing and need no switch. */
 export const TRY_LEARNING: readonly string[] = ["show me around", "teach me voice control", "what can you teach me"];
+
+/** For a break. It plays all of these by itself, with any brain. */
+export const TRY_PLAYING: readonly string[] = ["rock paper scissors", "Simon says", "guess the number", "flip a coin", "roll two dice", "pick between tea and coffee"];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);

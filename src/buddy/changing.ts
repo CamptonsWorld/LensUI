@@ -3,7 +3,7 @@
 // themselves (wear.ts, `wearNow`), and nothing should blink into being on a desktop.
 import { clamp } from "./spring";
 import { WEAR_SLOTS, type BuddyStyle, type WearSlot } from "./types";
-import { wearById, wearNow, type Doing } from "./wear";
+import { isThing, wearNow, type Doing } from "./wear";
 
 /** Seconds for the old thing to go, and for the new one to come. */
 export const GO_S = 0.12;
@@ -34,7 +34,7 @@ export class Changing {
     }
     if (want !== was) {
       // Nothing takes no time to go.
-      this.size = wearById(was) ? Math.min(1, this.size) - dt / GO_S : 0;
+      this.size = isThing(was) ? Math.min(1, this.size) - dt / GO_S : 0;
       if (this.size > 0) return false;
       this.id = want;
       this.t = 0;

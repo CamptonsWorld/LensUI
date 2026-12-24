@@ -14,6 +14,7 @@ import { COVERS_CROWN, HATS, ROUND_NECK } from "./hats";
 import { HEAD, type HeadForms } from "./head";
 import type { Box } from "./layout";
 import { MeshBuilder, type Mesh } from "./mesh";
+import { HELD_UP, HELD_UP_SIZE } from "./props";
 
 export { COVERS_CROWN, ROUND_NECK };
 
@@ -51,15 +52,15 @@ export function buildWear(id: string, f: HeadForms, hair: BuddyHair = "none"): M
 
 const ON_BODY = new Map<string, Mesh>();
 
-/** What is worn at the neck or on the back, or held, as a mesh, or null when the id is not one of them. */
+/** What is worn at the neck or on the back, or held, or held up (props.ts), as a mesh, or null when the id is not one of them. */
 export function buildBodyWear(id: string): Mesh | null {
-  const make = NECKS[id] ?? BACKS[id] ?? HANDS[id];
+  const make = NECKS[id] ?? BACKS[id] ?? HANDS[id] ?? HELD_UP[id];
   if (!make) return null;
   let mesh = ON_BODY.get(id);
   if (!mesh) {
     const b = new MeshBuilder();
     make(b);
-    ON_BODY.set(id, (mesh = b.build(id in HANDS ? heldSize(id) : 1)));
+    ON_BODY.set(id, (mesh = b.build(id in HANDS ? heldSize(id) : id in HELD_UP ? HELD_UP_SIZE : 1)));
   }
   return mesh;
 }
