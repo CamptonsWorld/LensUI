@@ -5,6 +5,7 @@
 //  4. Inline style objects only ever go down per file (ratchet).
 //  5. No native title= tooltips on DOM elements (DESIGN.md / AGENTS.md).
 //  6. src/ui primitives are token-only.
+//  7. Lens draws its own scroll bars (src/styles/global.css), and nothing switches them off.
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -208,6 +209,19 @@ describe("ratchets and bans", () => {
           const m = t.tag.match(/\stitle=(\{[^}]*\}|"[^"]*")/);
           if (m && m[1] !== "{undefined}") bad.push(`${rel(f)}:${lineOf(s, t.start)}`);
         }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  // With any other value the engine draws its own bar: white with arrows in a dark window.
+  // Playwright hides every scroll bar, so no picture from a test ever showed it.
+  test("no scrollbar-width but none and auto", () => {
+    const bad: string[] = [];
+    for (const f of walk(SRC, /\.(css|tsx?)$/)) {
+      const s = readFileSync(f, "utf8");
+      for (const m of s.matchAll(/scrollbar-?width"?\s*:\s*"?([\w-]+)/gi)) {
+        if (!["none", "auto"].includes(m[1])) bad.push(`${rel(f)}:${lineOf(s, m.index)} ${m[1]}`);
       }
     }
     expect(bad).toEqual([]);

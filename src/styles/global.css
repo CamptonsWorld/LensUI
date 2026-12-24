@@ -60,7 +60,8 @@ button {
   height: 6px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
@@ -71,6 +72,13 @@ button {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgb(var(--lens-ink) / 0.25);
+}
+
+/* A contrast theme takes the see-through grey away and would leave no bar at all. */
+@media (forced-colors: active) {
+  ::-webkit-scrollbar-thumb {
+    background-color: ButtonText !important;
+  }
 }
 
 /* Shared Machined Obsidian Glass Surface (dense, weighted, zero flimsy feel) */
@@ -646,7 +654,8 @@ html:root .lens-glide-dock[data-shelf="right"]:not(.ov-shell):is(.is-pre-open, .
     forced-color-adjust: none;
     background: Highlight;
   }
-  :root .sh-fill-fill .sh-fill-content {
+  :root .sh-fill-fill .sh-fill-content,
+  :root .sh-hero-tile.active :is(.sh-hero-sub, .sh-hero-value) {
     color: HighlightText;
   }
 

@@ -362,7 +362,6 @@ html.lens-buddy-page body {
   /* Room for the keys' lips and focus rings inside the scroller. */
   padding: 2px 6px 6px 2px;
   overflow: auto;
-  scrollbar-width: thin;
   animation: bst-panel-in var(--lens-dur-pop) var(--lens-ease-open) both;
 }
 @keyframes bst-panel-in {
@@ -1153,7 +1152,6 @@ html.lens-buddy-page body {
   border-radius: calc(var(--lens-radius, 14px) + 4px);
   background: var(--lens-surface-solid, var(--lens-bg-base));
   box-shadow: 0 0 0 1px var(--lens-border-strong), 0 14px 40px rgb(0 0 0 / 0.45);
-  scrollbar-width: thin;
   animation: bst-panel-in var(--lens-dur-pop) var(--lens-ease-open) both;
 }
 .bst-pop.is-end {

@@ -214,6 +214,7 @@ Twelve rules. When a case isn't covered below, the principle decides it. Each on
 | **Rotary Knob** | `RotaryDial` | `88px` brushed-metal tactile dial with non-passive mouse-wheel, vertical drag, and double-click reset. |
 | **Color Wheel** | `ColorWheel` | Outer Hue Ring + inner `68×68` SV Square with a live `18px` zoomed color circle loupe (**never** a crosshair) and 8 curated swatches. |
 | **Toggle Switch** | Pill | `38×21px` capsule; active track `--lens-accent-ui` with a `--lens-on-accent-ui` knob (`#fafafa` / `#09090b` when the accent has no colour; `#FBBF24` with a dark knob for Night Mode), smooth `cubic-bezier(0.22, 1, 0.36, 1)` slide. |
+| **Scroll bar** | `src/styles/global.css` | A thin see-through bar with no track and no arrows. Never set `scrollbar-width` (but `none`, for a strip with another way to scroll) or `scrollbar-color`: with either, the engine draws its own white bar with arrows. Pictures from tests hide every scroll bar, so look at one on a PC. |
 | **Tooltips** | custom pills | `aria-label` for meaning; a custom Obsidian pill only where a label helps. **Never** a native `title="..."` tooltip. |
 
 ### 4.1 Accent tokens

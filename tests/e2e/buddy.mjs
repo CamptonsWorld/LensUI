@@ -184,6 +184,8 @@ const SPEECH = {
 
 // ---- the run --------------------------------------------------------------------------------------
 const PAGE = "Lens Buddy on the desktop";
+/** How far down its window Buddy's middle is. Lower down there is a gap between its legs. */
+const BODY = 0.66;
 let failed = 1;
 try {
   console.log(`dev server: ${await serve()}`);
@@ -192,8 +194,13 @@ try {
   s = await startLens();
   console.log(`DevTools answered after ${Date.now() - t0} ms`);
   const dock = await page(s, "dock", 90000);
-  while (!s.logs.join("").includes("Start-up windows") && Date.now() - t0 < 120000) await sleep(250);
-  console.log(`start-up windows built after ${Date.now() - t0} ms`);
+  // The windows Lens starts with: the Dock, the Top Bar and what they need. Its log says when they
+  // are done, but only its own file, so this waits until no new one has come for a while.
+  for (let last = 0, since = Date.now(); Date.now() - since < 4000 && Date.now() - t0 < 60000; await sleep(250)) {
+    const n = Object.keys(surfaces(s)).length;
+    if (n !== last) [last, since] = [n, Date.now()];
+  }
+  console.log(`${Object.keys(surfaces(s)).length} windows after ${Date.now() - t0} ms`);
   const { version } = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json"), "utf8"));
   await setConfig(s, (c) => { c.onboardingCompleted = true; c.setupSeenVersion = version; });
   for (const label of ["setup", "settings", "apps", "palette", "launcher"]) await invoke(dock, "hide_surface", { label }).catch(() => {});
@@ -244,14 +251,14 @@ try {
   });
 
   await part("settings-by-words", "a setting changes by saying so, and goes back", async () => {
-    const hidden = async () => (await invoke(dock, "get_config")).func;
-    const before = JSON.stringify(await hidden());
+    const all = async () => JSON.stringify(await invoke(dock, "get_config"));
+    const before = await all();
     const r = await ask(studio, "hide the Dock");
     note(`${r.ms} ms: ${r.text}`);
-    await until("the setting changes", hidden, (f) => JSON.stringify(f) !== before);
+    await until("the settings change", async () => (await all()) !== before, Boolean);
     const back = await ask(studio, "undo that");
     note(`${back.ms} ms: ${back.text}`);
-    await until("it goes back", hidden, (f) => JSON.stringify(f) === before);
+    await until("they go back", async () => (await all()) === before, Boolean);
   });
 
   await part("apps", "it opens Notepad, types in it and reads it out", async () => {
@@ -271,8 +278,18 @@ try {
 
   await part("card", "a step that needs an OK shows the card, and Not now stops it", async () => {
     const asking = ask(studio, "close Notepad", 40000).catch((e) => ({ kind: "none", text: e.message, ms: 0 }));
-    const card = await page(s, "approval", 20000);
-    await card.locator(".ap-card").first().waitFor({ timeout: 15000 });
+    let card;
+    try {
+      card = await page(s, "approval", 8000);
+      await card.locator(".ap-card").first().waitFor({ timeout: 8000 });
+      await until("it is on the screen", async () => (await d("style Lens: Needs your OK")).visible, Boolean, 5000);
+    } catch (e) {
+      // Nothing may wait behind the parts that follow.
+      await desktop("card-missing").catch(() => {});
+      await invoke(dock, "presence_stop");
+      await asking;
+      throw e;
+    }
     await sleep(900);
     await desktop("card");
     const text = await card.locator(".ap-card").first().innerText();
@@ -301,7 +318,7 @@ try {
     await d(`move ${w.x + 6} ${w.y + 6}`); // an empty corner of its window
     await sleep(700);
     if (!(await d(`style ${PAGE}`)).transparent) throw new Error("the empty corner of its window takes clicks");
-    await d(`move ${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * 0.8)}`); // the figure
+    await d(`move ${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * BODY)}`); // the figure
     await until("the figure takes the pointer", () => d(`style ${PAGE}`), (x) => !x.transparent, 3000);
     await d("move 800 80");
     await until("it lets clicks through again", () => d(`style ${PAGE}`), (x) => x.transparent, 3000);
@@ -310,7 +327,7 @@ try {
   await part("desk-talk", "a click opens its talk box, real keys go in, and the app gets the keyboard back", async () => {
     const w = await d(`win ${PAGE}`);
     const front = await fg();
-    await d(`click ${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * 0.8)}`);
+    await d(`click ${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * BODY)}`);
     await desk.locator(".bst-talk-box").waitFor({ timeout: 6000 });
     await until("it has the keyboard", fg, (t) => t === PAGE, 4000);
     await d("type what time is it");
@@ -330,7 +347,7 @@ try {
 
   await part("desk-drag", "it can be dragged, and stays where it is put", async () => {
     const a = await d(`win ${PAGE}`);
-    const x = a.x + Math.round(a.w / 2), y = a.y + Math.round(a.h * 0.8);
+    const x = a.x + Math.round(a.w / 2), y = a.y + Math.round(a.h * BODY);
     await d(`drag ${x} ${y} ${x + 420} ${y - 160} 40 12`);
     await sleep(1500);
     const b = await d(`win ${PAGE}`);

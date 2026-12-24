@@ -172,7 +172,6 @@ kbd {
   overflow-y: visible;
   padding: 2px 2px 8px;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
 }
 .la-rail:has(.la-card-hero) {
   grid-auto-columns: 300px;
@@ -609,7 +608,6 @@ kbd {
   gap: 4px;
   overflow-x: auto;
   padding-bottom: 2px;
-  scrollbar-width: thin;
 }
 .la-suite-app {
   flex: 0 0 76px;

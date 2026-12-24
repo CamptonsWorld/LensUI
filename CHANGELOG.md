@@ -65,6 +65,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Show me on the Dock and the Top Bar.** The words beside the ring no longer cover what it points at.
 - **Contrast themes in Windows.** Switches show their knob, sliders show how far they are, and keys have
   an edge. The step you are on shows in a tour with a light theme too.
+- **Scroll bars belong to the window.** Settings, Lens Command, Lens Magic, Lens Apps, Backdrop Lab and
+  others drew a white bar with arrows in a dark window. With a contrast theme the bar is there again.
 - **Settings with a screen reader.** A switch is read out with the line beside it, and a dial says its
   name and value once. The arrow keys take the focus along in a row of choices.
 

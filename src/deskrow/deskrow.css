@@ -154,7 +154,6 @@
   gap: 2px;
   overflow-y: auto;
   min-height: 0;
-  scrollbar-width: thin;
 }
 .drw-tile {
   display: flex;
