@@ -1,4 +1,3 @@
-/** Treehouse: a house in an old oak in autumn, with a rope bridge, a tyre swing and leaves that come down. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function treehouse(): Scene {
   const scene = new Scene("treehouse", "Treehouse", { rock: "#8A7F7A", grass: "#9A9A48", wall: "#F4DFB8", roof: "#D9622B", wood: "#8C5A3C", water: "#7FB0C8", light: "#FFD070", pine: "#5E6B3E", cloth: "#C8372D", bloom: "#F0A040", metal: "#8E8A96", snow: "#FFF4E0" });
+  scene.about = "A house in an old oak in autumn, with a rope bridge, a tyre swing and leaves that come down.";
+  scene.words = "fall forest woods tire kids children campfire";
   scene.view = { yaw: 0.42, pitch: 0.22, distance: 17, target: [0, 1.15, 0] };
   scene.light = "dusk";
   scene.key = [-0.55, 0.52, 0.65];

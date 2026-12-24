@@ -1,4 +1,3 @@
-/** A bamboo grove in the mist: pandas who eat, sleep and roll, a gong, and a stream under a stone bridge. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, p
 
 export function bambooGrove(): Scene {
   const scene = new Scene("bamboo-grove", "Bamboo grove", { rock: "#7E8C82", grass: "#A9D070", wall: "#F1EBD8", roof: "#35564A", wood: "#8E6A40", water: "#6FB7B4", light: "#FFCF6E", pine: "#74BE6E", cloth: "#D8503A", bloom: "#F2B7B2", metal: "#C79A45", snow: "#FBFDF6" });
+  scene.about = "Pandas who eat, sleep and roll in the mist, beside a stream with a stone bridge.";
+  scene.words = "china chinese japan forest green bird animals calm";
   scene.view = { yaw: -0.3, pitch: 0.28, distance: 17, target: [0, 1.0, 0] };
   scene.light = "day";
   scene.key = [0.42, 0.66, 0.6];

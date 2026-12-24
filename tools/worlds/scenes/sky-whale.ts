@@ -1,4 +1,3 @@
-/** Sky whale: an old whale swims through the evening clouds with a village on its back. */
 import { cloud, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, clamp, cone, ellipsoid, flat, fract, melted, noise, placed, pole, 
 
 export function skyWhale(): Scene {
   const scene = new Scene("sky-whale", "Sky whale", { rock: "#4F6AA8", grass: "#78BE6E", wall: "#FFF0DA", roof: "#E9705A", wood: "#96684C", water: "#74C6F2", light: "#FFD789", pine: "#3D8A7C", cloth: "#D9495A", bloom: "#F8A6C6", metal: "#93A0BE", snow: "#FFF6F1" });
+  scene.about = "An old whale swims through the evening clouds with a village on its back.";
+  scene.words = "flying dream sunset floating magic seagull";
   scene.view = { yaw: 0.4, pitch: 0.26, distance: 17, target: [0, 0.5, 0] };
   scene.light = "dusk";
   scene.key = [-0.35, 0.72, 0.6];

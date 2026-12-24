@@ -1,4 +1,3 @@
-/** Bee garden: hives, honey, somebody in a veil, and a bear who thinks nobody sees it. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function beeGarden(): Scene {
   const scene = new Scene("bee-garden", "Bee garden", { rock: "#9C86DA", grass: "#7FC74E", wall: "#FFF1CC", roof: "#E8A23C", wood: "#B27840", water: "#6CB9EA", light: "#FFC83A", pine: "#3F9258", cloth: "#F2625A", bloom: "#FF9CC2", metal: "#A9B6CC", snow: "#FFFDF4" });
+  scene.about = "Hives, honey, somebody in a veil, and a bear who thinks nobody sees it.";
+  scene.words = "bees beekeeper flowers spring summer lavender nature";
   scene.view = { yaw: 0.3, pitch: 0.36, distance: 17.4, target: [0, 0.5, 0] };
   scene.light = "day";
   scene.sky = skyLike("pattern-leaded-glass", { stops: ["#DC8C2A", "#EAA338", "#F4B94C", "#FACD6C", "#FFE2A0"], params: { a: 0.4, b: 0.05, c: 0.25 } });

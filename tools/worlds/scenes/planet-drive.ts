@@ -1,4 +1,3 @@
-/** Neon planet: a little car drives on and on around a planet the size of a car park. */
 import { crystal, leaning } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cylinder, flat, fract, length, melted, noise, pole
 
 export function planetDrive(): Scene {
   const scene = new Scene("planet-drive", "Neon planet", { rock: "#4A3E86", grass: "#2FB89A", wall: "#F6D9F0", roof: "#FF8A4C", wood: "#7A4A78", water: "#38D8F0", light: "#FFE07A", pine: "#2B2466", cloth: "#F23E8C", bloom: "#FF7AD0", metal: "#8A86C4", snow: "#FFF4FF" });
+  scene.about = "A little car drives on and on around a planet the size of a car park.";
+  scene.words = "synthwave retro eighties road palms diner doughnut beach space";
   scene.view = { yaw: 0.28, pitch: 0.34, distance: 19, target: [0, 0.05, 0] };
   scene.key = [-0.4, 0.75, 0.55];
   scene.sky = skyLike("look-sunset-grid", { loop: 40 });

@@ -1,4 +1,3 @@
-/** Airship dock: a striped airship behind a brass tower, a basket on a rope, a biplane, and somebody who came to jump. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { flag, lathe, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, noise, pole, rin
 
 export function airshipDock(): Scene {
   const scene = new Scene("airship-dock", "Airship dock", { rock: "#7D7C8C", grass: "#8FAE5A", wall: "#F3E4C4", roof: "#2F8F8C", wood: "#A5683F", water: "#58BCD0", light: "#FFD27A", pine: "#2F6A5C", cloth: "#D94F3C", bloom: "#F49AA8", metal: "#C2A878", snow: "#FFF9EC" });
+  scene.about = "A striped airship behind a brass tower, a basket on a rope, and somebody with a parachute.";
+  scene.words = "steampunk zeppelin blimp balloon flying sky plane";
   scene.view = { yaw: 0.26, pitch: 0.24, distance: 18, target: [0, 1.3, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("soft-tidal-bands", { stops: ["#17506A", "#3E9A9C", "#F6D29A", "#F8A57A", "#FBEBCB"] });

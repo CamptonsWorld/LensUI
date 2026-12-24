@@ -1,4 +1,3 @@
-/** Rooftop court: a hoop on top of a block of flats, under floodlights, with a water tower and pigeons. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function rooftopCourt(): Scene {
   const scene = new Scene("rooftop-court", "Rooftop court", { rock: "#5C5870", grass: "#4F9A78", wall: "#E8D8D0", roof: "#F07A3A", wood: "#8A5A48", water: "#2E9FB8", light: "#FFE08A", pine: "#2F4A6A", cloth: "#E0405A", bloom: "#F28AC0", metal: "#7E84A0", snow: "#FFF6F0" });
+  scene.about = "A hoop on top of a block of flats, under floodlights, with a water tower and pigeons.";
+  scene.words = "basketball city street sport hip-hop radio graffiti birds";
   scene.view = { yaw: 0.44, pitch: 0.42, distance: 17, target: [0, 0.25, 0] };
   scene.sky = skyLike("look-night-skyline", { handles: [{ x: 0.2, y: 0.3 }] });
   const kit = new Kit(scene, 1301);

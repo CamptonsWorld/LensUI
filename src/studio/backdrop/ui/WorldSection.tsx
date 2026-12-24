@@ -5,7 +5,7 @@ import { Button } from "../../../ui";
 import { WORLD_CAMERAS, WORLD_COLOURS, WORLD_LIGHTS, WORLD_PIXELS, WORLD_RANGES, WORLD_STEPS, defaultWorld, type WorldState } from "../engine";
 import { LabSlider, Section, Segmented, Toggle } from "./controls";
 import type { SetFn } from "./ControlsPanel";
-import { useWorld } from "./world";
+import { useWorld, useWorldCards } from "./world";
 import { vars } from "./vars";
 
 const DEGREES = 180 / Math.PI;
@@ -22,6 +22,7 @@ export const WorldSection: React.FC<{
   onRemove: () => void;
 }> = ({ place, set, advanced, open, onToggle, onPlay, onRemove }) => {
   const world = useWorld(place.id);
+  const about = useWorldCards()?.[place.id]?.about;
   const change = (patch: Partial<WorldState>, commit = false) => set((s) => (s.world ? { ...s, world: { ...s.world, ...patch } } : s), commit);
   const slider = (key: Slider, label: string) => {
     const [min, max, defaultValue, step] = WORLD_RANGES[key];
@@ -45,6 +46,7 @@ export const WorldSection: React.FC<{
   const lamp = place.lamp ?? world?.header.lamp ?? "#FFC46B";
   return (
     <Section id="world" title={world ? `World: ${world.header.name}` : "World"} open={open} onToggle={onToggle} onReset={reset}>
+      {about && <p className="bd-blurb">{about}</p>}
       {world && world.header.spots.length > 0 && (
         <>
           <div className="bd-field-label">Click here or in the scene</div>

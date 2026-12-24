@@ -66,6 +66,7 @@ import { LiveCanvas, type HandlesMode, type Readability } from "./LiveCanvas";
 import { ExportSheet } from "./ExportSheet";
 import { WorldSection } from "./WorldSection";
 import { behindWorld, withWorld, withoutWorld } from "./world";
+import { loadWorldCards, worldFor } from "./world-search";
 import { LabSlider, Segmented, Tip, Toggle } from "./controls";
 import "./lab.css";
 
@@ -225,7 +226,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
     say(`Saved to Mine as “${name}”`);
   };
 
-  const runPrompt = (text: string) => {
+  const runPrompt = async (text: string) => {
     const t = text.trim();
     if (!t) return;
     if (isAdjustment(t) && !/\b(make me|create|new)\b/i.test(t)) {
@@ -236,19 +237,24 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
         return;
       }
     }
-    const r = promptToState(t, s, Date.now());
-    replaceAll(behindWorld(s, r.state));
+    const world = WORLDS_ON && worldFor(t, await loadWorldCards());
+    if (world) {
+      setUnderstood(world.name);
+      return pickWorld(world.id);
+    }
+    const r = promptToState(t, latest.current, Date.now());
+    replaceAll(behindWorld(latest.current, r.state));
     setUnderstood(r.understood.join(" · ") || "a fresh look");
   };
 
   // A prompt handed over by Lens Command / voice ("Lens, make me a calm blue aurora backdrop").
   useEffect(() => {
     const p = takePendingPrompt();
-    if (p) runPrompt(p);
+    if (p) void runPrompt(p);
     const onStorage = (e: StorageEvent) => {
       if (e.key === "lens.backdrop.pendingPrompt") {
         const q = takePendingPrompt();
-        if (q) runPrompt(q);
+        if (q) void runPrompt(q);
       }
     };
     window.addEventListener("storage", onStorage);
@@ -447,7 +453,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
           className="bd-prompt"
           onSubmit={(e) => {
             e.preventDefault();
-            runPrompt(prompt);
+            void runPrompt(prompt);
           }}
         >
           <Wand2 size={13} aria-hidden />

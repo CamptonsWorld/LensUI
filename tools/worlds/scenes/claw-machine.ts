@@ -1,4 +1,3 @@
-/** One claw machine, as large as it looks when you are eight: a heap of soft toys, a claw that really wins one, and a teddy that already got out. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, po
 
 export function clawMachine(): Scene {
   const scene = new Scene("claw-machine", "Claw machine", { rock: "#7D6BE0", grass: "#56C96E", wall: "#FFF1D8", roof: "#FF8A34", wood: "#B46E42", water: "#33C2DC", light: "#FFDD48", pine: "#2A9C86", cloth: "#FF3B7C", bloom: "#FFA2CC", metal: "#98A4DC", snow: "#FFFFFF" });
+  scene.about = "One machine full of soft toys, as big as it looks when you are eight. The claw can win one.";
+  scene.words = "arcade crane game teddy bear plush prize gacha retro children";
   scene.view = { yaw: 0.36, pitch: 0.2, distance: 17.4, target: [0, 1.15, 0] };
   scene.light = "dusk";
   scene.headroom = 0.1;

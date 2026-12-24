@@ -1,4 +1,3 @@
-/** Western town at high noon: two in the street, a tumbleweed, and someone who cheated at cards. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, gable, melted, noise, p
 
 export function westernTown(): Scene {
   const scene = new Scene("western-town", "Western town", { rock: "#A56A50", grass: "#8FA05A", wall: "#F0C88E", roof: "#C8603C", wood: "#A9683F", water: "#4C9FC4", light: "#FFD06A", pine: "#3E5A4C", cloth: "#D6403A", bloom: "#F0A070", metal: "#9AA0B0", snow: "#FFF6E6" });
+  scene.about = "Two gunfighters in the street at high noon, a tumbleweed, and someone who cheated at cards.";
+  scene.words = "wild west cowboy cowboys desert sheriff duel cactus";
   scene.view = { yaw: 0.3, pitch: 0.36, distance: 17.4, target: [0, 0.62, 0] };
   scene.light = "day";
   scene.sky = skyLike("look-meadow", { stops: ["#3A1A2E", "#8C3A3E", "#D9723F", "#F6B05C", "#FFE4AE"] });

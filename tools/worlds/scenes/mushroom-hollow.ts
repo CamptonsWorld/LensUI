@@ -1,4 +1,3 @@
-/** Mushroom hollow: someone lives in the largest mushroom. The others glow, spores rise, and a stream runs over the edge. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { gnome, lathe } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, melted, noise, pole, shape, sp
 
 export function mushroomHollow(): Scene {
   const scene = new Scene("mushroom-hollow", "Mushroom hollow", { rock: "#4F5B78", grass: "#3E8A72", wall: "#E8DCCB", roof: "#D8505A", wood: "#6E4F4A", water: "#46D0D8", light: "#FFE08A", pine: "#2E6A62", cloth: "#E2455E", bloom: "#B47CF0", metal: "#7B84A0", snow: "#EEF6FF" });
+  scene.about = "Someone lives in the largest mushroom. The others glow, spores rise, and a stream runs over the edge.";
+  scene.words = "forest fairy magic moss nature flowers";
   scene.view = { yaw: 0.38, pitch: 0.32, distance: 17, target: [0, 0.6, 0] };
   scene.sky = skyLike("lens-nebula", { stops: ["#070A24", "#1A2358", "#3B3F9C", "#6C63C9", "#A8D8E8"] });
   scene.lampColour = "#FFC46B";

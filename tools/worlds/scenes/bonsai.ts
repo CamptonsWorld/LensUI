@@ -1,4 +1,3 @@
-/** Bonsai: a red maple in a blue pot, and the very small people who look after it. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaper } from "../animals";
 import { burstOf, lathe, person } from "../extras";
@@ -9,6 +8,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function bonsai(): Scene {
   const scene = new Scene("bonsai", "Bonsai", { rock: "#76706C", grass: "#7F9E4C", wall: "#F6E9D0", roof: "#D43B2C", wood: "#75492F", water: "#1F97A6", light: "#FFC95E", pine: "#2D5B49", cloth: "#F27A33", bloom: "#F4B0A2", metal: "#4C5160", snow: "#FFFCF2" });
+  scene.about = "A red maple in a blue pot, and the very small people who look after it.";
+  scene.words = "japan japanese garden pond calm autumn bridge";
   scene.view = { yaw: 0.32, pitch: 0.26, distance: 17, target: [0, 1.0, 0] };
   scene.light = "day";
   scene.key = [-0.55, 0.62, 0.58];

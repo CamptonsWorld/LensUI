@@ -1,4 +1,3 @@
-/** Fishing harbour: tall painted houses on a stone quay, boats that rock, gulls, a crane and a seal that comes up to look. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function fishingHarbour(): Scene {
   const scene = new Scene("fishing-harbour", "Fishing harbour", { rock: "#8C97A6", grass: "#7CC070", wall: "#FFF4E0", roof: "#F0764A", wood: "#9E6C48", water: "#2C9FD6", light: "#FFDC78", pine: "#2F7C86", cloth: "#E4384A", bloom: "#F7A79A", metal: "#8E9DB0", snow: "#FFFFFF" });
+  scene.about = "Tall painted houses on a stone quay, boats that rock, and a seal that comes up to look.";
+  scene.words = "harbor port ocean dock pier town village ships trawler seagull";
   scene.view = { yaw: 0.4, pitch: 0.38, distance: 17, target: [0, 0.45, 0] };
   scene.light = "day";
   scene.key = [-0.4, 0.66, 0.64];

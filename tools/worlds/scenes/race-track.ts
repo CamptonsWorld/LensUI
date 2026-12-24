@@ -1,4 +1,3 @@
-/** Toy race track: two cars on a ring, a loop for the brave one, a pit and a stand full of people. */
 import { pathOf, person, rails, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -8,6 +7,8 @@ import { box, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, spher
 
 export function raceTrack(): Scene {
   const scene = new Scene("race-track", "Toy race track", { rock: "#5E6478", grass: "#56B463", wall: "#F2DDB4", roof: "#FF8C32", wood: "#B07A4C", water: "#3C96F0", light: "#FFD54A", pine: "#2C7A5A", cloth: "#E83A3A", bloom: "#FF8FB8", metal: "#AAB4C8", snow: "#FBFCFF" });
+  scene.about = "Two cars on a ring, a loop for the brave one, a pit and a stand full of people.";
+  scene.words = "racing toys slot motorsport sports speed grass";
   scene.view = { yaw: 0.44, pitch: 0.56, distance: 16.6, target: [0.05, 0.16, 0] };
   scene.light = "night";
   scene.lampColour = "#FFF0D0";

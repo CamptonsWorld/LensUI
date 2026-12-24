@@ -1,4 +1,3 @@
-/** Zen garden: raked gravel around old stones, a tea house with paper doors, a pond where a bamboo spout fills and tips. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, noise, pol
 
 export function zenGarden(): Scene {
   const scene = new Scene("zen-garden", "Zen garden", { rock: "#6E7484", grass: "#7FA05A", wall: "#EFE4CB", roof: "#4C5F8C", wood: "#8E6246", water: "#4E9BC4", light: "#FFDB94", pine: "#2F6A5A", cloth: "#D8472F", bloom: "#F08A6A", metal: "#8E94A2", snow: "#FBF4E4" });
+  scene.about = "Raked gravel around old stones, a tea house with paper doors, and a bamboo spout that fills and tips.";
+  scene.words = "japan japanese calm peaceful meditation pond carp cat autumn";
   scene.view = { yaw: 0.46, pitch: 0.42, distance: 17, target: [0, 0.45, 0] };
   scene.light = "day";
   scene.key = [-0.5, 0.68, 0.55];

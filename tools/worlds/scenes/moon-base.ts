@@ -1,4 +1,3 @@
-/** Moon base: a lit dome on grey dust, with a planet behind it. A rover circles a crater, and the rocket leaves and comes back. */
 import { lathe, streak, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cylinder, facets, ellipsoid, flat, fract, length, 
 
 export function moonBase(): Scene {
   const scene = new Scene("moon-base", "Moon base", { rock: "#8C8FA8", wood: "#5D6078", wall: "#DCE2EE", roof: "#E5643F", metal: "#8996AF", water: "#3A7CD8", light: "#FFDB93", cloth: "#E5643F", snow: "#F4F7FD", bloom: "#7FE0FF" });
+  scene.about = "A lit dome on grey dust. A rover circles a crater, and the rocket leaves and comes back.";
+  scene.words = "lunar space astronauts colony earth sport";
   scene.view = { yaw: 0.4, pitch: 0.33, distance: 17, target: [0, 0.75, 0] };
   scene.key = [-0.62, 0.5, 0.6];
   scene.sky = skyLike("nature-orbit-dawn", { handles: [{ x: 0.76, y: 0.3 }], params: { a: 0.62, b: 0.75 }, stops: ["#02030B", "#0A1230", "#2F4FA6", "#7FC0F2", "#F3FBFF"] });

@@ -1,4 +1,3 @@
-/** A drive-in cinema: old cars in front of a monster film, popcorn, neon, and moths in the beam. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, leaning, person, wheel } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, clamp, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole,
 
 export function driveIn(): Scene {
   const scene = new Scene("drive-in", "Drive-in cinema", { rock: "#5B5470", grass: "#4E7A62", wall: "#F2E2CF", roof: "#D84B5E", wood: "#7A4A3C", water: "#3FA7B8", light: "#FFC25A", pine: "#24544E", cloth: "#EF6A8A", bloom: "#F7A8C8", metal: "#A8A4C0", snow: "#FFF6EC" });
+  scene.about = "Old cars in front of a monster film, popcorn, neon, and moths in the beam.";
+  scene.words = "movie theater fifties america american retro ufo";
   scene.view = { yaw: -0.42, pitch: 0.34, distance: 17, target: [0, 1.0, 0] };
   scene.light = "night";
   scene.lampColour = "#FFC890";

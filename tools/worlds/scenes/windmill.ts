@@ -1,4 +1,3 @@
-/** Windmill: rows of tulips beside a canal on a bright day. The sails turn, sheep graze, a barge waits at the bank. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, cloud, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, noise, pole, shape, sph
 
 export function windmill(): Scene {
   const scene = new Scene("windmill", "Windmill", { rock: "#8B8A86", grass: "#6FB04A", wall: "#F1E7D2", roof: "#C1553F", wood: "#8A5F40", water: "#4FA7DC", light: "#FFD24F", pine: "#4C8F3F", cloth: "#E43F4E", bloom: "#F27FB2", metal: "#6A7786", snow: "#FBFAF4" });
+  scene.about = "Rows of tulips beside a canal on a bright day. The sails turn, the sheep graze and a barge waits.";
+  scene.words = "mill holland dutch netherlands spring flowers farm bread";
   scene.view = { yaw: 0.42, pitch: 0.36, distance: 17, target: [0, 0.75, 0] };
   scene.light = "day";
   scene.key = [-0.5, 0.68, 0.54];

@@ -1,4 +1,3 @@
-/** Holiday market: a great tree on a snowy square, wooden stalls, and a toy train that goes round and round. */
 import { beast, person, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function holidayMarket(): Scene {
   const scene = new Scene("holiday-market", "Holiday market", { rock: "#7F86A2", grass: "#4E8A6A", wall: "#F2E3C9", roof: "#B9483E", wood: "#8C5A3E", water: "#6CB7E0", light: "#FFC861", pine: "#2A6B55", cloth: "#D93C48", bloom: "#F29AAE", metal: "#9AA6BE", snow: "#F6FAFF" });
+  scene.about = "A great tree on a snowy square, wooden stalls, and a toy train that goes round and round.";
+  scene.words = "christmas xmas winter santa ice skating singing town";
   scene.view = { yaw: 0.4, pitch: 0.34, distance: 17, target: [0, 1.05, 0] };
   scene.sky = skyLike("soft-lagoon", { stops: ["#0B1236", "#1B2A63", "#3C4C93", "#7E7CB8", "#E2C6D6"], brightness: 0.82 });
   const kit = new Kit(scene, 439);

@@ -1,4 +1,3 @@
-/** Music box: a dancer in front of a mirror, a band of mice, and a drawer that should have been locked. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, lathe } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function musicBox(): Scene {
   const scene = new Scene("music-box", "Music box", { rock: "#7D7396", grass: "#6F9C7A", wall: "#FBE6DC", roof: "#8E3B5C", wood: "#7C4232", water: "#86B8E0", light: "#FFCB74", pine: "#3E6E68", cloth: "#D9466C", bloom: "#F7A3BE", metal: "#A9A6C4", snow: "#FFF8F8" });
+  scene.about = "A dancer in front of a mirror, a band of mice, and a drawer that should have been locked.";
+  scene.words = "ballet ballerina jewellery jewelry love mouse";
   scene.view = { yaw: 0.32, pitch: 0.3, distance: 17, target: [0, 1.0, 0] };
   scene.light = "dusk";
   scene.lampColour = "#FFC98A";

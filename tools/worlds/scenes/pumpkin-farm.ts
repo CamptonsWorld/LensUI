@@ -1,4 +1,3 @@
-/** A pumpkin farm in October: a red barn, a scarecrow nobody fears, a catapult, and one pumpkin that has grown far too large. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, person, wheel } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, p
 
 export function pumpkinFarm(): Scene {
   const scene = new Scene("pumpkin-farm", "Pumpkin farm", { rock: "#8C7A78", grass: "#A8A24A", wall: "#F6E7C8", roof: "#A83A2C", wood: "#8F5E38", water: "#5E8E9E", light: "#FFC24A", pine: "#5E7A3A", cloth: "#F08024", bloom: "#D9546A", metal: "#8F93A0", snow: "#FFF7EA" });
+  scene.about = "A red barn, a scarecrow nobody fears, a catapult, and one pumpkin that has grown far too large.";
+  scene.words = "halloween autumn fall october harvest thanksgiving birds hay";
   scene.view = { yaw: -0.36, pitch: 0.34, distance: 17, target: [0, 0.75, 0] };
   scene.light = "dusk";
   scene.lampColour = "#FFB54E";

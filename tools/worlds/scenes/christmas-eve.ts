@@ -1,4 +1,3 @@
-/** Christmas Eve: a house under a big Moon, a sleigh in the air over its roof, and someone stuck in the chimney. */
 import { beast, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, ri
 
 export function christmasEve(): Scene {
   const scene = new Scene("christmas-eve", "Christmas Eve", { rock: "#7A86AC", grass: "#3F7A5E", wall: "#F2DDBE", roof: "#B0503E", wood: "#84513A", water: "#6FB2EA", light: "#FFD27A", pine: "#1F6250", cloth: "#DE3440", bloom: "#F4A8B8", metal: "#8E96B4", snow: "#EAF2FF" });
+  scene.about = "A house under a big Moon, a sleigh in the air over its roof, and someone stuck in the chimney.";
+  scene.words = "xmas winter holiday presents gifts elf decorations";
   scene.view = { yaw: 0.4, pitch: 0.24, distance: 17, target: [0, 1.34, 0] };
   scene.light = "night";
   scene.key = [-0.42, 0.62, 0.66];

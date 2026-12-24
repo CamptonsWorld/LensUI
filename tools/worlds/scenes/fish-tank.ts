@@ -1,4 +1,3 @@
-/** Fish tank: a lit aquarium with a sunken castle, a diver at a chest and a cat that has seen the fish. */
 import { lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function fishTank(): Scene {
   const scene = new Scene("fish-tank", "Fish tank", { rock: "#7D8A9C", grass: "#58B96A", wall: "#F3DDB2", roof: "#FF8A3D", wood: "#8A5A44", water: "#2C93D6", light: "#FFE08A", pine: "#1B6A6E", cloth: "#E2475C", bloom: "#FF8FB4", metal: "#A7B0C6", snow: "#F6FBFF" });
+  scene.about = "A lit aquarium with a sunken castle, a diver at a chest and a cat that has seen the fish.";
+  scene.words = "goldfish pet water underwater treasure";
   scene.view = { yaw: 0.42, pitch: 0.24, distance: 18, target: [0, 1.02, 0] };
   scene.light = "night";
   scene.lampColour = "#CFE9FF";

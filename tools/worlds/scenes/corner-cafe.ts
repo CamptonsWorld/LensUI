@@ -1,4 +1,3 @@
-/** Corner café: a sunny morning, tables outside, a bicycle against the wall and somebody watering the flowers. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, person, roundTrip, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, noise, pole, rin
 
 export function cornerCafe(): Scene {
   const scene = new Scene("corner-cafe", "Corner café", { rock: "#B4A79C", grass: "#6FAE5E", wall: "#F6E3C4", roof: "#5E7388", wood: "#9A6A48", water: "#74C6DC", light: "#FFC75A", pine: "#2E6F62", cloth: "#D9514E", bloom: "#F48FB1", metal: "#7E8CA0", snow: "#FFFCF4" });
+  scene.about = "A sunny morning, tables outside, a bicycle against the wall and somebody watering the flowers.";
+  scene.words = "coffee shop paris france french street restaurant dog music morning";
   scene.view = { yaw: 0.52, pitch: 0.34, distance: 17, target: [0, 0.95, 0] };
   scene.light = "day";
   scene.key = [-0.42, 0.55, 0.72];

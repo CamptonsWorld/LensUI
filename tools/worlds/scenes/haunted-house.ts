@@ -1,4 +1,3 @@
-/** Haunted house: crooked, lit in green, with pumpkins, graves and somebody who has not left. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaning, lightning, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, noise, pla
 
 export function hauntedHouse(): Scene {
   const scene = new Scene("haunted-house", "Haunted house", { rock: "#5A5C74", grass: "#4F6B52", wall: "#7E7594", roof: "#3E3A5C", wood: "#4C3A48", water: "#58A89C", light: "#D6F06A", pine: "#2D4A4A", cloth: "#F07A2B", bloom: "#B08AE0", metal: "#5C6480", snow: "#E4F0E8" });
+  scene.about = "A crooked house lit in green, with pumpkins, graves and somebody who has not left.";
+  scene.words = "halloween spooky ghost vampire october horror moon owl";
   scene.view = { yaw: 0.4, pitch: 0.28, distance: 17, target: [0, 1.0, 0] };
   scene.lampColour = "#C8F25A";
   scene.sky = skyLike("light-corona", { stops: ["#0A0A1E", "#1C1840", "#3C3070", "#7C6CB4", "#D8F2C0"], brightness: 0.8 });

@@ -1,4 +1,3 @@
-/** A castle in the clouds: a rainbow to slide down, a horse with wings, a harp, and rain for whoever is below. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, cloud, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, p
 
 export function cloudCastle(): Scene {
   const scene = new Scene("cloud-castle", "Castle in the clouds", { rock: "#A8A4D8", grass: "#8FD6A8", wall: "#FBE8F0", roof: "#6C7BE8", wood: "#B07A8C", water: "#7CC8F4", light: "#FFD36A", pine: "#58B8A0", cloth: "#FF7E9A", bloom: "#FFB08A", metal: "#B8C0E0", snow: "#FFFFFF" });
+  scene.about = "A rainbow to slide down, a horse with wings, a harp, and rain for whoever is below.";
+  scene.words = "sky pegasus dream fairy tale music fishing";
   scene.view = { yaw: 0.32, pitch: 0.28, distance: 18, target: [0, 0.82, 0] };
   scene.light = "day";
   scene.sky = skyLike("light-prism", { stops: ["#5A6AD8", "#8C7CE8", "#C88CE0", "#F4A8C8", "#FFD0B8", "#FFF0D0"] });

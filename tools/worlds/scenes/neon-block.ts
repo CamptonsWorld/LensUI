@@ -1,4 +1,3 @@
-/** Neon block: wet streets, signs in pink and blue, a train above the road and a taxi in the air. It always rains here. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person, roundTrip, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, noise, pole, shape, sph
 
 export function neonBlock(): Scene {
   const scene = new Scene("neon-block", "Neon block", { rock: "#34386A", grass: "#3FA888", wall: "#8F8AD8", roof: "#E8603C", wood: "#5E4452", water: "#38D6F0", light: "#FFD98C", pine: "#8A5CFF", cloth: "#E03A5C", bloom: "#FF5CC8", metal: "#5F78C8", snow: "#EAF0FF" });
+  scene.about = "Wet streets, signs in pink and blue, a train above the road and a taxi in the air. It always rains here.";
+  scene.words = "cyberpunk city future futuristic noodles ramen vending motorcycle";
   scene.view = { yaw: 0.44, pitch: 0.34, distance: 17, target: [0, 1.15, 0] };
   scene.lampColour = "#FF8CCB";
   scene.sky = skyLike("look-neon-haze", { stops: ["#07071C", "#17133F", "#3A2374", "#8C3C98", "#F07AB8"], brightness: 0.72 });

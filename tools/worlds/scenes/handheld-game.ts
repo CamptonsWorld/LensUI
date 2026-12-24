@@ -1,4 +1,3 @@
-/** A handheld game whose level stands up out of its screen: a hero with a scarf, coins, a slime, a treasure chest. */
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -6,6 +5,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, pole, shape, sphere, ti
 
 export function handheldGame(): Scene {
   const scene = new Scene("handheld-game", "Handheld game", { rock: "#8C86A8", grass: "#62D26F", wall: "#F6E4C6", roof: "#8658E8", wood: "#B0704A", water: "#38C6F0", light: "#FFD84A", pine: "#2FA38C", cloth: "#F0406A", bloom: "#FF86CC", metal: "#A8B4DC", snow: "#FFFFFF" });
+  scene.about = "A game level that pops up out of the screen, with a hero in a scarf, coins, a slime and treasure.";
+  scene.words = "retro gaming console platformer castle grass";
   scene.view = { yaw: 0.3, pitch: 0.46, distance: 17, target: [0, 0.35, 0] };
   scene.light = "day";
   scene.sky = skyLike("look-pixel-quest", { loop: 40 });

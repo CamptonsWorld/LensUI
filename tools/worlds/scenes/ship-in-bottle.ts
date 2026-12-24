@@ -1,4 +1,3 @@
-/** A ship in a bottle on somebody's desk: a sea of its own, a lighthouse, a whale, and a cork that pops. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { cloud, lathe, ship } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, mix, noi
 
 export function shipInBottle(): Scene {
   const scene = new Scene("ship-in-bottle", "Ship in a bottle", { rock: "#5E6E86", grass: "#5FA08A", wall: "#F6E6C4", roof: "#B4503C", wood: "#9A5C36", water: "#1E78B4", light: "#FFCB6E", pine: "#1F4E5E", cloth: "#CF3F44", bloom: "#F0A08C", metal: "#8FA6C0", snow: "#EAF7FF" });
+  scene.about = "A sea of its own on somebody's desk, with a lighthouse, a whale and a cork that pops.";
+  scene.words = "sailing ocean chart map waves weather telescope";
   scene.view = { yaw: 0.2, pitch: 0.24, distance: 17.6, target: [0.08, 1.0, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("glass-ice-flutes", { stops: ["#0A1430", "#17305E", "#2C5C8C", "#7FA8B8", "#F2D8A8"] });

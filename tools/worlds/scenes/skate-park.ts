@@ -1,4 +1,3 @@
-/** A skate park at sundown: a half-pipe, a rail, a wall that gets a new picture, and a dog with a board of its own. */
 import { burstOf, beast, person, roundTrip, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cylinder, flat, fract, noise, pole, ring, shape, sphere, 
 
 export function skatePark(): Scene {
   const scene = new Scene("skate-park", "Skate park", { rock: "#B9AEC4", grass: "#7CC08A", wall: "#F7E6D4", roof: "#E8502F", wood: "#D0935F", water: "#35B6CC", light: "#FFC94A", pine: "#4B4F8A", cloth: "#FF6A5E", bloom: "#FFB0CB", metal: "#A6A9CC", snow: "#FFFFFF" });
+  scene.about = "A half-pipe, a rail, a wall waiting for a new picture, and a dog with a board of its own.";
+  scene.words = "skateboard skateboarding graffiti sport city street bicycle basketball music sunset";
   scene.view = { yaw: 0.34, pitch: 0.36, distance: 17, target: [0, 0.62, 0] };
   scene.light = "dusk";
   scene.lampColour = "#FFD9A0";

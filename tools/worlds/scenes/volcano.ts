@@ -1,4 +1,3 @@
-/** Volcano: an island with a glowing crater, a hut on stilts and a stone head on the beach. It erupts when asked. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, person, roundTrip } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, ellipsoid, flat, noise, pole, shape, sphere, step,
 
 export function volcano(): Scene {
   const scene = new Scene("volcano", "Volcano", { rock: "#4E4250", grass: "#5E9A52", wall: "#EBCF9C", roof: "#C79A55", wood: "#7A4E38", water: "#2FA3B8", light: "#FFC24D", pine: "#3E7A4C", cloth: "#F0562E", bloom: "#F58A9A", metal: "#6D6478", snow: "#FFF0DC" });
+  scene.about = "An island with a glowing crater, a hut on stilts and a stone head on the beach. It erupts when asked.";
+  scene.words = "lava tropical palms jungle ocean tiki shark eruption";
   scene.view = { yaw: 0.4, pitch: 0.34, distance: 17, target: [0, 0.65, 0] };
   scene.headroom = 0.95;
   scene.light = "dusk";

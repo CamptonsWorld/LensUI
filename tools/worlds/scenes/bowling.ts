@@ -1,4 +1,3 @@
-/** Bowling: two lanes in seventies orange and teal. One ball strikes, the other finds the gutter. */
 import { lathe, person, spelt } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cylinder, flat, fract, melted, noise, pole, shape,
 
 export function bowling(): Scene {
   const scene = new Scene("bowling", "Bowling night", { rock: "#8A6A5C", grass: "#3FB2A0", wall: "#F8E9CB", roof: "#F0812E", wood: "#C98E52", water: "#2A98AC", light: "#FFD061", pine: "#3B2745", cloth: "#DC4030", bloom: "#F88FB0", metal: "#B9B3C4", snow: "#FFFBF2" });
+  scene.about = "Two lanes in seventies orange and teal. One ball strikes, the other finds the gutter.";
+  scene.words = "retro alley pins sport game seventies";
   scene.view = { yaw: 0.52, pitch: 0.5, distance: 17.4, target: [0.06, 0.72, -0.1] };
   scene.light = "night";
   scene.lampColour = "#FFC890";

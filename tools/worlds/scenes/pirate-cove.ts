@@ -1,4 +1,3 @@
-/** Pirate cove: a rock like a skull, gold under the sand, and a ship that fires into the bay. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaning, person, ship } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, sh
 
 export function pirateCove(): Scene {
   const scene = new Scene("pirate-cove", "Pirate cove", { rock: "#9088A0", grass: "#4FA35C", wall: "#F2DDAE", roof: "#C2503A", wood: "#9A6238", water: "#1C93A4", light: "#FFC45A", pine: "#2A6B5A", cloth: "#D23A3E", bloom: "#FF8A5C", metal: "#7C88A0", snow: "#F8F2DE" });
+  scene.about = "A rock like a skull, gold under the sand, and a ship that fires into the bay.";
+  scene.words = "pirates beach island ocean tropical palms chest adventure";
   scene.view = { yaw: 0.34, pitch: 0.34, distance: 18, target: [0, 0.6, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("lens-cloud", { stops: ["#120A2A", "#3A1A5C", "#8C3070", "#E8685C", "#FFC070"] });

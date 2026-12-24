@@ -1,4 +1,3 @@
-/** A city on the water at dusk: a gondola, a bell tower, washing between the houses, and a mask on a balcony. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, person, roundTrip } from "../extras";
 import { leaper } from "../animals";
@@ -9,6 +8,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, mel
 
 export function canalCity(): Scene {
   const scene = new Scene("canal-city", "Canal city", { rock: "#B9A9B4", grass: "#4FA06A", wall: "#FFEBCF", roof: "#D65C3C", wood: "#7C4A36", water: "#2B97AE", light: "#FFC95E", pine: "#2F7F70", cloth: "#E8433F", bloom: "#F2849C", metal: "#F2AE4A", snow: "#FFFFFF" });
+  scene.about = "A gondola, a bell tower, washing between the houses, and a mask on a balcony.";
+  scene.words = "venice italy italian carnival water boat bird";
   scene.view = { yaw: 0.5, pitch: 0.3, distance: 17.4, target: [0, 0.62, 0] };
   scene.light = "dusk";
   scene.headroom = 0.16;

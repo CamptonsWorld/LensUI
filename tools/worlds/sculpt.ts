@@ -192,6 +192,10 @@ const PLAIN_COLOURS: Record<Surface, string> = {
 };
 
 export class Scene {
+  /** What is in it, in a sentence or two that people read in the Lab. */
+  about = "";
+  /** More words it is found by: what else is in it, the season, the weather, other names for the same thing. */
+  words = "";
   materials: Material[] = [];
   solids: Solid[] = [];
   loose: LooseDisc[] = [];

@@ -1,4 +1,3 @@
-/** Jungle temple: a mossy step pyramid with gold behind its door, a monkey on a vine, parrots and a crocodile that isn't a log. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, ellipsoid, flat, fract, melted, noise, pole,
 
 export function jungleTemple(): Scene {
   const scene = new Scene("jungle-temple", "Jungle temple", { rock: "#8C8F78", grass: "#5FA84A", wall: "#E8D9A8", roof: "#F0793A", wood: "#7A5638", water: "#46B8B0", light: "#FFD060", pine: "#2E7A4E", cloth: "#E03A3A", bloom: "#F77FB0", metal: "#8A9690", snow: "#F8FFE8" });
+  scene.about = "A mossy step pyramid with gold behind its door, a monkey on a vine and a log that is really a crocodile.";
+  scene.words = "ruins maya aztec rainforest adventure explorer treasure birds";
   scene.view = { yaw: 0.44, pitch: 0.32, distance: 17, target: [0, 0.75, 0] };
   scene.light = "day";
   scene.key = [-0.52, 0.66, 0.58];

@@ -1,4 +1,3 @@
-/** Rice terraces in the morning: steps of still water, an ox, a kite, and a gate that lets the water down. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, ri
 
 export function riceTerraces(): Scene {
   const scene = new Scene("rice-terraces", "Rice terraces", { rock: "#7D8C7A", grass: "#7DBB4A", wall: "#F1E0B8", roof: "#C9A25A", wood: "#8E6240", water: "#7CC6CF", light: "#FFD98A", pine: "#2F7A58", cloth: "#DE4B3C", bloom: "#FFC04A", metal: "#8A8FA0", snow: "#FBF7EA" });
+  scene.about = "Steps of still water in the morning, an ox, a kite, and a gate that lets the water down.";
+  scene.words = "asia bali vietnam china farm fields paddy buffalo hills green";
   scene.view = { yaw: 0.38, pitch: 0.42, distance: 17.6, target: [0, 0.66, 0] };
   scene.light = "day";
   scene.sky = skyLike("soft-ink-drift", { loop: 40, stops: ["#8FBFC4", "#A9CFC8", "#C6DECB", "#E2E9CE", "#F6F0DA"] });

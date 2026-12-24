@@ -1,4 +1,3 @@
-/** A witch's hut that sleeps on its own chicken legs and stands up when somebody knocks. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function witchHut(): Scene {
   const scene = new Scene("witch-hut", "Hut on chicken legs", { rock: "#6E6584", grass: "#5C8E5E", wall: "#E6D2B0", roof: "#7A3E66", wood: "#8A5A48", water: "#6AE08C", light: "#FFC45C", pine: "#2C5A54", cloth: "#D84878", bloom: "#FF9A3C", metal: "#6F7694", snow: "#F2ECFF" });
+  scene.about = "A crooked house that sits down to sleep, and stands up when somebody knocks.";
+  scene.words = "witch baba yaga halloween forest spooky magic pumpkins skull";
   scene.view = { yaw: 0.36, pitch: 0.22, distance: 17, target: [0, 0.8, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("soft-rose-smoke", { stops: ["#120A20", "#221238", "#3E2354", "#6A3A72", "#A4628C"], brightness: 0.85 });

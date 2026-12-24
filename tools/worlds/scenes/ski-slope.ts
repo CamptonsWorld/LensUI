@@ -1,4 +1,3 @@
-/** Ski slope: a snowy mountain with a cable car, a lodge at the bottom, a skier and a snowman who gets hit by snowballs. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, fract, melted, mix, noise, pole, r
 
 export function skiSlope(): Scene {
   const scene = new Scene("ski-slope", "Ski slope", { rock: "#7C86A6", grass: "#5E8F7A", wall: "#F6E8D2", roof: "#D9603C", wood: "#96603F", water: "#5AB4E8", light: "#FFD988", pine: "#2C6B62", cloth: "#E23A4A", bloom: "#F59AC0", metal: "#8792B2", snow: "#F6FAFF" });
+  scene.about = "A snowy mountain with a cable car, a lodge at the bottom and a snowman who gets hit by snowballs.";
+  scene.words = "winter skiing snowboard alps gondola holiday vacation children";
   scene.view = { yaw: 0.42, pitch: 0.28, distance: 17, target: [0, 0.75, 0] };
   scene.light = "day";
   scene.key = [-0.35, 0.68, 0.64];

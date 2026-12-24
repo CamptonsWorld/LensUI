@@ -1,4 +1,3 @@
-/** Camp by the lake: a tent, a fire, marshmallows, and a bear who has noticed the marshmallows. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, person, tent } from "../extras";
 import { leaper } from "../animals";
@@ -9,6 +8,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, mix, noi
 
 export function lakeCamp(): Scene {
   const scene = new Scene("lake-camp", "Camp by the lake", { rock: "#5F6478", grass: "#4E7F52", wall: "#EADCC0", roof: "#E07A3C", wood: "#7E5238", water: "#2E6FA0", light: "#FFC55C", pine: "#235348", cloth: "#D2453C", bloom: "#B9D86A", metal: "#8D9AB4", snow: "#F0F4FF" });
+  scene.about = "A tent, a fire and marshmallows, and a bear who has noticed the marshmallows.";
+  scene.words = "camping campfire forest woods stars moon summer";
   scene.view = { yaw: 0.38, pitch: 0.34, distance: 17, target: [0, 0.42, 0] };
   scene.light = "night";
   scene.key = [-0.55, 0.55, 0.45];

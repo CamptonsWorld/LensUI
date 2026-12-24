@@ -414,6 +414,17 @@
 .bd-tile.on .bd-thumb {
   box-shadow: 0 0 0 2px var(--lens-fg);
 }
+/* What a search found. A line below the name says which touch has the words. */
+.bd-grid.is-found .bd-tile {
+  color: var(--lens-fg);
+}
+.bd-tile small {
+  margin-top: -3px;
+  color: var(--lens-fg-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
 .bd-tile-del {
   position: absolute;
   top: 4px;

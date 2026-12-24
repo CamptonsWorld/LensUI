@@ -1,4 +1,3 @@
-/** Old computer: a beige box from the eighties on a desk at night. Its green screen still plays a game. */
 import { lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -16,6 +15,8 @@ const SCREEN = [
 
 export function oldComputer(): Scene {
   const scene = new Scene("old-computer", "Old computer", { rock: "#7C7568", grass: "#4BE07C", wall: "#E6DABF", roof: "#E8873C", wood: "#7A4B34", water: "#4C8FD0", light: "#FFD071", pine: "#12241C", cloth: "#D8463C", bloom: "#F3A7A0", metal: "#9C98A2", snow: "#FFFBEF" });
+  scene.about = "A beige box from the eighties on a desk at night. Its green screen still plays a game.";
+  scene.words = "retro terminal vintage pc coding tennis coffee";
   scene.view = { yaw: 0.44, pitch: 0.36, distance: 17, target: [0, 0.62, 0.1] };
   scene.light = "night";
   scene.lampColour = "#FFC27A";

@@ -1,4 +1,3 @@
-/** Hot spring: monkeys and a capybara in warm water, snow all around and a bathhouse with lanterns. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function hotSpring(): Scene {
   const scene = new Scene("hot-spring", "Hot spring", { rock: "#64748E", grass: "#6FA884", wall: "#EAD8BC", roof: "#46506E", wood: "#8E5C42", water: "#6AD0D6", light: "#FFC468", pine: "#2E6058", cloth: "#D93F4B", bloom: "#F28E80", metal: "#98A4B8", snow: "#F0F7FF" });
+  scene.about = "Monkeys and a capybara in warm water, snow all around, and a bathhouse with lanterns.";
+  scene.words = "japan japanese onsen winter spa bath pool animals sake";
   scene.view = { yaw: 0.36, pitch: 0.42, distance: 17, target: [0, 0.4, 0] };
   scene.key = [-0.5, 0.62, 0.6];
   scene.sky = skyLike("nature-moon-sea", { handles: [{ x: 0.2, y: 0.6 }], params: { a: 0.22, b: 0.8, c: 0.7 }, stops: ["#070B1E", "#16244A", "#3F5C98", "#B4CCF0", "#FFFFFF"], brightness: 0.85 });

@@ -1,7 +1,3 @@
-/**
- * Observatory: a stargazer's tower and cottage on a floating island. The dome turns slowly with its
- * telescope, water falls off the edge, the chimney smokes and fireflies drift over the grass.
- */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person, streak } from "../extras";
 import { Kit } from "../kit";
@@ -20,6 +16,8 @@ export function observatory(): Scene {
     light: "#FFD27A",
     pine: "#2E6663",
   });
+  scene.about = "A stargazer's tower on a floating island. The dome turns with its telescope, and water falls off the edge.";
+  scene.words = "stars astronomy sky waterfall cottage milky way forest";
   scene.view = { yaw: 0.42, pitch: 0.33, distance: 17, target: [0, -0.15, 0] };
   scene.sky = skyLike("lens-nebula");
   const rnd = random(5);

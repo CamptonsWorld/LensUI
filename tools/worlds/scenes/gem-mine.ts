@@ -1,4 +1,3 @@
-/** A hill cut open: a gem mine with a lift, a cart, a blocked tunnel and a lake that shines. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { crystal, person, upright } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, p
 
 export function gemMine(): Scene {
   const scene = new Scene("gem-mine", "Gem mine", { rock: "#6A5A78", grass: "#5FAE62", wall: "#E8CFA8", roof: "#C2564A", wood: "#9C6438", water: "#38D0E0", light: "#FFC257", pine: "#2A6A5E", cloth: "#F0447E", bloom: "#B46CFF", metal: "#8894AC", snow: "#F2F0FF" });
+  scene.about = "A hill cut open, with a lift, a cart, a blocked tunnel and a lake that shines.";
+  scene.words = "mining miner gems cave underground gold elevator";
   scene.view = { yaw: 0.24, pitch: 0.17, distance: 19.6, target: [0, 0.34, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("glass-amethyst", { stops: ["#0C0A20", "#171238", "#241B52", "#3B2C74", "#6A4C9C"], brightness: 0.9 });

@@ -1,7 +1,3 @@
-/**
- * Food stall: a late-night noodle stall in the rain, on a square cut out of a street. Lanterns sway,
- * the pot steams, a vending machine hums at the side and a cat sits out of the wet.
- */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, person } from "../extras";
 import { Kit } from "../kit";
@@ -20,6 +16,8 @@ export function foodStall(): Scene {
     light: "#FFCB73",
     pine: "#2F6E66",
   });
+  scene.about = "A late-night noodle stall in the rain. The pot steams, the lanterns sway and a cat sits out of the wet.";
+  scene.words = "ramen japan japanese street restaurant vending umbrella";
   scene.view = { yaw: 0.5, pitch: 0.36, distance: 15, target: [0, 0.98, 0] };
   scene.key = [-0.5, 0.75, 0.35];
   scene.sky = skyLike("light-festival", { stops: ["#0B1030", "#1F2A5E", "#2E6E8E", "#F0884E", "#FFD58A"], brightness: 0.8 });

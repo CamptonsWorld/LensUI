@@ -1,4 +1,3 @@
-/** Blossom shrine: a red gate, stone steps and two trees in bloom over a pond. Petals fall all the time. */
 import { beast, burstOf, lathe, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cylinder, ellipsoid, flat, noise, pole, ring, shape, step
 
 export function blossomShrine(): Scene {
   const scene = new Scene("blossom-shrine", "Blossom shrine", { rock: "#6E7288", grass: "#7FA65A", wall: "#F0E4D6", roof: "#4C5674", wood: "#7A4A3A", water: "#5FA9C8", light: "#FFD08A", pine: "#5B7F4E", cloth: "#D93B3B", bloom: "#F9A8C6", metal: "#8C8FA0", snow: "#FFF1F6" });
+  scene.about = "A red gate, stone steps and two trees in bloom over a pond. Petals fall all the time.";
+  scene.words = "japan japanese cherry sakura spring temple torii pink carp fish";
   scene.view = { yaw: 0.4, pitch: 0.34, distance: 17, target: [0, 0.6, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("soft-peach-mist", { stops: ["#3B1F4A", "#8A4A84", "#EE8AA0", "#FFC0A6", "#FFE9DA"], brightness: 0.96 });

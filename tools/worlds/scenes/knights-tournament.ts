@@ -1,4 +1,3 @@
-/** Knights' tournament: two riders and one barrier, an archer, a jester, and a king who is not easy to please. */
 import { beast, flag, person, roundTrip, tent } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function knightsTournament(): Scene {
   const scene = new Scene("knights-tournament", "Knights' tournament", { rock: "#8E8A84", grass: "#76B04A", wall: "#F2E2BC", roof: "#2F62B8", wood: "#9C683E", water: "#4E8FD8", light: "#FFD25E", pine: "#2F6A44", cloth: "#D63A34", bloom: "#F2A0B8", metal: "#AEB8C8", snow: "#FFFDF4" });
+  scene.about = "Two riders and one barrier, an archer, a jester, and a king who is not easy to please.";
+  scene.words = "medieval jousting horses castle crown bird";
   scene.view = { yaw: 0.22, pitch: 0.34, distance: 17, target: [0, 0.64, 0] };
   scene.light = "day";
   scene.sky = skyLike("look-silk-bloom", { stops: ["#1E4FA8", "#3F7FD0", "#8FC0F0", "#F6E3A8", "#FFFBEA"], brightness: 1 });

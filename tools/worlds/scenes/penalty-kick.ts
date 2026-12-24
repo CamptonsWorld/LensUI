@@ -1,4 +1,3 @@
-/** Penalty kick: one ball, one keeper, a full stand and the floodlights on. */
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -10,6 +9,8 @@ const SCORE = ["###...#..", "..#.#.#..", "###...#..", "#...#.#..", "###...#.."];
 
 export function penaltyKick(): Scene {
   const scene = new Scene("penalty-kick", "Penalty kick", { rock: "#767A8C", grass: "#4FAE5E", wall: "#EBCFA6", roof: "#F28A2E", wood: "#8A6248", water: "#3E7FE0", light: "#FFE39A", pine: "#256048", cloth: "#E0353F", bloom: "#F7A8C0", metal: "#AEB6C8", snow: "#FFFFFF" });
+  scene.about = "One ball, one keeper, a full stand and the floodlights on.";
+  scene.words = "football soccer goal stadium sport match";
   scene.view = { yaw: 0.4, pitch: 0.42, distance: 17.6, target: [0, 0.62, -0.1] };
   scene.light = "night";
   scene.lampColour = "#FFF3DA";

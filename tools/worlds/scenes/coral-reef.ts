@@ -1,4 +1,3 @@
-/** Coral reef: the sea floor in sunlight, with a sunken chest among the corals. Two shoals circle, a turtle glides over them. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { crab } from "../animals";
 import { person } from "../extras";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, sh
 
 export function coralReef(): Scene {
   const scene = new Scene("coral-reef", "Coral reef", { rock: "#56698C", grass: "#4FAE74", wall: "#E3D2A2", roof: "#F0764A", wood: "#80553A", water: "#4CC0DC", light: "#FFD458", pine: "#7D5AC8", cloth: "#E4485F", bloom: "#F582B8", metal: "#6B8096", snow: "#F4F8FF" });
+  scene.about = "The sea floor in sunlight: fish in shoals, a turtle gliding over them, and a chest among the corals.";
+  scene.words = "ocean underwater diving scuba tropical summer clownfish starfish treasure gold";
   scene.view = { yaw: 0.4, pitch: 0.34, distance: 16, target: [0, 0.75, 0] };
   scene.key = [-0.32, 0.82, 0.47];
   scene.light = "day";

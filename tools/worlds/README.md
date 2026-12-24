@@ -4,13 +4,14 @@ A world is a small 3D scene for Backdrop Lab, sculpted from code ([the plan](../
 
 ```sh
 bun tools/worlds/build.ts lighthouse        # sculpt one world, or all of them without a name
+bun tools/worlds/build.ts --index           # only what the Lab's search knows, after changing words
 node tools/worlds/pictures.mjs lighthouse   # draw its tile (needs Playwright, see PARITY_PLAYWRIGHT)
 bun run dev                                 # see it: Lens Studio › Backdrop Lab › Worlds
 ```
 
 To add one:
 
-1. Write `scenes/<id>.ts`: a function that returns a `Scene`.
+1. Write `scenes/<id>.ts`: a function that returns a `Scene`. Give it an `about` and `words` (below).
 2. Add it to `scenes/index.ts` with the size of its grid cell. Smaller cells mean more and finer discs.
 3. Add its id, name and kind to `WORLDS` in `src/studio/backdrop/engine/world-file.ts`.
 4. Build it, look at it, and run `bun test src/__tests__/backdropWorlds.test.ts`.
@@ -27,6 +28,7 @@ What the files here hold:
 Rules a world keeps:
 
 - **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for a lamp, and name both moves of a thing that stays where the click left it: "Open or close the shop door". One of them should be big enough to see from across the room.
+- **It says what it is.** `about` is one or two sentences, at most 118 characters, that name what is in the scene. People read it under the world's name, so it doesn't repeat the name, doesn't open with "It", and makes sense without the picture. `words` are only for the search: what else is in it, the season, the weather, other names for the same thing ("subway" for a metro station).
 - **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
 - **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps with a halo, 8 bursts, 12 touches and 20 acts in one touch. The build says which limit a scene breaks.
 - **Nothing flashes** more than 3 times a second.

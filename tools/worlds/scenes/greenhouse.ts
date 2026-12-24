@@ -1,4 +1,3 @@
-/** Greenhouse: iron and glass in the rain, warm inside, with a lemon tree, a robot that waters and butterflies. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, gnome } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, shap
 
 export function greenhouse(): Scene {
   const scene = new Scene("greenhouse", "Greenhouse", { rock: "#7F8C8A", grass: "#5FA05A", wall: "#E8E2D0", roof: "#C9714A", wood: "#7E5A44", water: "#7CC9D8", light: "#FFD97A", pine: "#2F6F5E", cloth: "#E46A5E", bloom: "#F2A0C4", metal: "#5E7C78", snow: "#F4FBF6" });
+  scene.about = "Iron and glass in the rain, warm inside, with a lemon tree, a robot that waters and butterflies.";
+  scene.words = "plants garden flowers botanical vegetables nature green";
   scene.view = { yaw: 0.5, pitch: 0.34, distance: 17, target: [0, 0.95, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("soft-lagoon", { stops: ["#12302F", "#24534F", "#4C8A7C", "#A8C79A", "#F2E8B8"], brightness: 0.85 });

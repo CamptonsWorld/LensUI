@@ -1,4 +1,3 @@
-/** Circus: a striped tent cut open, with everyone in the ring at once. */
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, flat, fract, melted, noise, pole, ring, s
 
 export function circus(): Scene {
   const scene = new Scene("circus", "Circus", { rock: "#6B5F86", grass: "#46B88E", wall: "#F6E0B4", roof: "#F0872E", wood: "#A8683C", water: "#3E8CE0", light: "#FFD25A", pine: "#2E2352", cloth: "#DE2F3E", bloom: "#FF8FB4", metal: "#BDB6CC", snow: "#FFF9EE" });
+  scene.about = "A striped tent cut open, with everyone in the ring at once.";
+  scene.words = "acrobat clown show carnival ringmaster juggler";
   scene.view = { yaw: 0.3, pitch: 0.36, distance: 17, target: [0, 1.08, 0] };
   scene.light = "night";
   scene.lampColour = "#FFD9A0";

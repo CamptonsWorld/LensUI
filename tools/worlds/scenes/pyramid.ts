@@ -1,4 +1,3 @@
-/** Pyramid: one side is cut away, so you see the treasure, the tomb, and a stone ball with somebody in front of it. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, person, roundTrip } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -12,6 +11,8 @@ const sign = (which: number, u: number, v: number): boolean => u >= 0 && u < 5 &
 
 export function pyramid(): Scene {
   const scene = new Scene("pyramid", "Pyramid", { rock: "#A87A58", grass: "#5FA060", wall: "#F2CC80", roof: "#2B55A6", wood: "#8A5A36", water: "#2FB4BE", light: "#FFD25A", pine: "#3E7F54", cloth: "#DB5A3E", bloom: "#34C4B0", metal: "#8890A6", snow: "#FFF6E0" });
+  scene.about = "One side is cut away, so you see the treasure, the tomb and a stone ball with somebody in front of it.";
+  scene.words = "egypt egyptian desert pharaoh palms temple adventure explorer";
   scene.view = { yaw: 0.3, pitch: 0.26, distance: 17.4, target: [0, 0.86, 0] };
   scene.light = "dusk";
   scene.key = [-0.6, 0.5, 0.62];

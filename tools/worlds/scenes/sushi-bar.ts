@@ -1,4 +1,3 @@
-/** Sushi bar: a round counter where the plates come past by themselves, a chef in the middle and a cat that brings luck. */
 import { lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function sushiBar(): Scene {
   const scene = new Scene("sushi-bar", "Sushi bar", { rock: "#6E6A7E", grass: "#6DBB74", wall: "#EBD2A8", roof: "#FF8450", wood: "#9C623E", water: "#3478C0", light: "#FFC860", pine: "#24402F", cloth: "#D93A3E", bloom: "#FFA8A0", metal: "#A8A6BA", snow: "#FFFBF4" });
+  scene.about = "A round counter where the plates come past by themselves, a chef in the middle and a cat that brings luck.";
+  scene.words = "japan japanese food restaurant fish conveyor sake";
   scene.view = { yaw: 0.36, pitch: 0.46, distance: 17.7, target: [0, 0.62, -0.1] };
   scene.light = "dusk";
   scene.sky = skyLike("glass-fluted-dusk");

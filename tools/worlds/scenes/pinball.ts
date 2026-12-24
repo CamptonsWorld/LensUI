@@ -1,4 +1,3 @@
-/** Pinball: a table with a rocket on its glass, bumpers that light up and a ball that goes round when it is launched. */
 import { spelt, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cylinder, flat, fract, melted, noise, pole, ring, 
 
 export function pinball(): Scene {
   const scene = new Scene("pinball", "Pinball", { rock: "#544A78", grass: "#3BD59A", wall: "#F6E4C8", roof: "#FF7A3C", wood: "#5A3A66", water: "#3CC8F4", light: "#FFD24A", pine: "#231C4E", cloth: "#F03A5F", bloom: "#FF74C8", metal: "#AEB4D2", snow: "#FFF8F0" });
+  scene.about = "A table with a rocket on its glass, bumpers that light up and a ball that goes round when it is launched.";
+  scene.words = "arcade game retro space moon";
   scene.view = { yaw: 0.5, pitch: 0.62, distance: 15.6, target: [0, 1.16, -0.1] };
   scene.light = "night";
   scene.lampColour = "#FFC07A";

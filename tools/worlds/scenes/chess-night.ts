@@ -1,4 +1,3 @@
-/** Chess with the cat: a game by candlelight, with a cat on the other side of the board. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe, upright } from "../extras";
 import { Kit } from "../kit";
@@ -10,6 +9,8 @@ type Piece = "pawn" | "rook" | "knight" | "bishop" | "queen" | "king";
 
 export function chessNight(): Scene {
   const scene = new Scene("chess-night", "Chess with the cat", { rock: "#6C5A66", grass: "#4E9A78", wall: "#FFEBC8", roof: "#C9653C", wood: "#8A4F34", water: "#6FB6DC", light: "#FFC765", pine: "#3A2F4E", cloth: "#B02A44", bloom: "#F0A08C", metal: "#A89AA6", snow: "#FFF8EC" });
+  scene.about = "A game by candlelight, with a cat on the other side of the board.";
+  scene.words = "board game strategy queen books evening";
   scene.view = { yaw: 0.3, pitch: 0.44, distance: 17, target: [0, 0.75, -0.1] };
   scene.key = [-0.35, 0.62, 0.7];
   scene.lampColour = "#FFB25C";

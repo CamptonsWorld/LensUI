@@ -1,4 +1,3 @@
-/** A striped puppet theatre at night: curtains, a knight, a crocodile, a princess and a drum. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { flag, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function puppetTheatre(): Scene {
   const scene = new Scene("puppet-theatre", "Puppet theatre", { rock: "#7A7A92", grass: "#3E9E62", wall: "#F0D8B4", roof: "#D2384A", wood: "#A86A3C", water: "#3A9AE0", light: "#FFCB62", pine: "#2C7A52", cloth: "#E03A52", bloom: "#FF9AC8", metal: "#9AA6C0", snow: "#FFF6E8" });
+  scene.about = "Curtains, a knight, a crocodile, a princess and a drum.";
+  scene.words = "theater puppets show play punch children castle king";
   scene.view = { yaw: 0.3, pitch: 0.2, distance: 17, target: [0, 0.8, 0] };
   scene.light = "night";
   scene.sky = skyLike("pattern-midnight-tiles", { brightness: 0.8 });

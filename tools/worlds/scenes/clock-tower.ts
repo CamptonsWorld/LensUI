@@ -1,4 +1,3 @@
-/** Clock tower: a town square whose clock shows the real time. The bell rings, the pigeons fly up, the fountain plays. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, clamp, cylinder, ellipsoid, flat, fract, noise, pole, ring, shape,
 
 export function clockTower(): Scene {
   const scene = new Scene("clock-tower", "Clock tower", { rock: "#8A8496", grass: "#6E9A5A", wall: "#EBD9B8", roof: "#3F8C82", wood: "#7C5140", water: "#58B4DC", light: "#FFD27C", pine: "#4C7A50", cloth: "#D9564A", bloom: "#F49AB0", metal: "#6A7088", snow: "#FBF3E4" });
+  scene.about = "A town square whose clock shows the real time. The bell rings, the pigeons fly up, the fountain plays.";
+  scene.words = "watch hours village europe market birds bicycle evening";
   scene.view = { yaw: 0.44, pitch: 0.3, distance: 17, target: [0, 1.15, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("light-dawn-line", { stops: ["#1B1B4B", "#5A4A8E", "#C9739C", "#FFB07C", "#FFE9BE"], brightness: 1 });

@@ -1,4 +1,3 @@
-/** The sandcastle everyone meant to build: a ramp round the tower, a moat with a channel to the sea, a crab for a king, and a tide that comes for it. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { crab } from "../animals";
 import { burstOf, flag, roundTrip } from "../extras";
@@ -9,6 +8,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function sandcastle(): Scene {
   const scene = new Scene("sandcastle", "Sandcastle", { rock: "#8E7BE0", grass: "#5CCB70", wall: "#FFDD9C", roof: "#FF9838", wood: "#C48A56", water: "#25BEDC", light: "#FFE05A", pine: "#2C9E88", cloth: "#FF4A5C", bloom: "#FF9CC2", metal: "#94A6D2", snow: "#FFFFFF" });
+  scene.about = "The sandcastle everyone meant to build, with a moat, a crab for a king and a tide that comes for it.";
+  scene.words = "beach summer holiday vacation ocean seaside seagull shells letter";
   scene.view = { yaw: 0.5, pitch: 0.34, distance: 18.4, target: [0, 0.76, 0] };
   scene.light = "day";
   scene.key = [-0.5, 0.62, 0.6];

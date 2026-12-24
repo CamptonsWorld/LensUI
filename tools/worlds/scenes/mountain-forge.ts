@@ -1,4 +1,3 @@
-/** Mountain forge: a snowy peak with a fire inside. Dwarves strike, pour and cool what comes out of it. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, facets, flat, fract, me
 
 export function mountainForge(): Scene {
   const scene = new Scene("mountain-forge", "Mountain forge", { rock: "#5E667E", grass: "#5F7F6A", wall: "#D8C8B4", roof: "#4F6F9C", wood: "#8A5638", water: "#5FC0E0", light: "#FFC04A", pine: "#2A4F5C", cloth: "#F0592A", bloom: "#B45A3C", metal: "#A9B6CC", snow: "#F0F6FF" });
+  scene.about = "A snowy peak with a fire inside, where dwarves hammer, pour gold and cool a glowing sword.";
+  scene.words = "dwarf blacksmith smith lava snow winter";
   scene.view = { yaw: 0.2, pitch: 0.24, distance: 18, target: [0, 0.95, 0] };
   scene.lampColour = "#FF9A4A";
   scene.sky = skyLike("nature-polar-curtain", { stops: ["#050814", "#0C1A34", "#16446A", "#2F8FA0", "#BFEFE0"], brightness: 0.85 });

@@ -1,4 +1,3 @@
-/** Pool day: floats on blue water, a slide, a diving board and a bar with a straw roof. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function poolDay(): Scene {
   const scene = new Scene("pool-day", "Pool day", { rock: "#8FA0B0", grass: "#62C46A", wall: "#FFF0DC", roof: "#FF9A4A", wood: "#B07A50", water: "#2FC4E8", light: "#FFE27A", pine: "#2E8F7E", cloth: "#F2495F", bloom: "#FF8FBE", metal: "#9AB0C4", snow: "#FFFDF8" });
+  scene.about = "Floats on blue water, a slide, a diving board and a bar with a straw roof.";
+  scene.words = "summer swimming holiday vacation hotel resort palms sun";
   scene.view = { yaw: 0.46, pitch: 0.45, distance: 17, target: [0, 0.35, 0] };
   scene.light = "day";
   scene.key = [-0.4, 0.74, 0.54];

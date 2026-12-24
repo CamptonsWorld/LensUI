@@ -1,4 +1,3 @@
-/** A bookshop on a wet evening: a cat in the window, books that fly like birds, a paper boat in the gutter. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring
 
 export function bookshopRain(): Scene {
   const scene = new Scene("bookshop-rain", "Bookshop in the rain", { rock: "#59698C", grass: "#4FA070", wall: "#E8D8C0", roof: "#3E5478", wood: "#8E5634", water: "#4C9CD8", light: "#FFCF70", pine: "#1F6A5C", cloth: "#D8405A", bloom: "#F2A03C", metal: "#8C9CBC", snow: "#EEF4FF" });
+  scene.about = "A cat in the window, books that fly like birds, and a paper boat in the gutter.";
+  scene.words = "bookstore library reading rainy cosy cozy street";
   scene.view = { yaw: 0.34, pitch: 0.24, distance: 17, target: [0, 0.8, 0] };
   scene.light = "night";
   scene.air.rain = 4.4;

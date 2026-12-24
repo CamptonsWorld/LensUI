@@ -1,4 +1,3 @@
-/** Breakfast: a laid table in front of copper tiles, with very small people on it. */
 import { lathe, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function breakfast(): Scene {
   const scene = new Scene("breakfast", "Breakfast", { rock: "#9A8C82", grass: "#7DBB5A", wall: "#F6E2B8", roof: "#EE8A32", wood: "#B9743E", water: "#5A9BD8", light: "#FFCE4A", pine: "#4A2C20", cloth: "#DB3F36", bloom: "#F6A7A0", metal: "#C3C3CC", snow: "#FFFCF4" });
+  scene.about = "Pancakes, toast and an egg on a checked cloth, with someone very small rowing across the cereal.";
+  scene.words = "food morning kitchen pancakes honey bread egg milk";
   scene.view = { yaw: 0.4, pitch: 0.56, distance: 17, target: [0, 0.18, 0] };
   scene.light = "day";
   scene.key = [-0.5, 0.62, 0.6];

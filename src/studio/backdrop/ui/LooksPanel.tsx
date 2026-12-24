@@ -3,12 +3,14 @@
  * (family, mood, colour temperature, motion). Hover a tile to play it. Worlds have a tab of their own.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Search, Trash2 } from "lucide-react";
+import { Ban, Search, Shuffle, Trash2 } from "lucide-react";
 import { WORLDS_ON } from "../../../features";
 import { FAMILIES, MODES, WORLDS, WORLD_KINDS, allPresets, defaultState, modeById, srgbToOklch, hexToRgb, worldPicture, type BackdropState, type ModeId, type Preset, type ThumbnailService } from "../engine";
 import { MODE_ENERGY } from "../engine/inspire";
 import { decodeState } from "../engine";
 import type { MyPreset } from "../store";
+import { useWorldCards } from "./world";
+import { findWorlds, type FoundWorld } from "./world-search";
 
 type Tab = "looks" | "presets" | "worlds" | "mine";
 const TABS: Tab[] = WORLDS_ON ? ["looks", "presets", "worlds", "mine"] : ["looks", "presets", "mine"];
@@ -53,40 +55,57 @@ function warmthOf(s: BackdropState): number {
   return n > 0 ? 0.5 + 0.5 * (w / n) : 0.5;
 }
 
-/** For searching: small letters without accents, so "cafe" finds the corner café. */
-const plain = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** The worlds by kind, with "No world" first. */
+/** The worlds by kind, with "No world" and "Surprise me" first. A search gives one list, the best match first. */
 const WorldTiles: React.FC<{ needle: string; kind: string; current: string | null; onPick: (id: string | null) => void }> = ({ needle, kind, current, onPick }) => {
-  const words = plain(needle);
-  const list = WORLDS.filter((w) => (kind === "all" || w.kind === kind) && plain(`${w.name} ${w.kind}`).includes(words));
-  const tile = (id: string | null, name: string, picture: React.ReactNode) => (
-    <button data-weight="light" key={name} role="option" aria-selected={current === id} className={`bd-tile ${current === id ? "on" : ""}`} onClick={() => onPick(id)}>
-      {picture}
-      <span>{name}</span>
+  const cards = useWorldCards();
+  const found = useMemo(() => (needle ? findWorlds(needle, cards) : WORLDS), [needle, cards]);
+  const list: readonly FoundWorld[] = found.filter((w) => kind === "all" || w.kind === kind);
+  /** The surprises so far, so that none comes twice before all have been shown. */
+  const shown = useRef(new Set<string>());
+  const surprise = () => {
+    const others = list.filter((w) => w.id !== current);
+    let fresh = others.filter((w) => !shown.current.has(w.id));
+    if (!fresh.length) {
+      shown.current.clear();
+      fresh = others;
+    }
+    const next = fresh[Math.floor(Math.random() * fresh.length)];
+    if (!next) return;
+    shown.current.add(next.id);
+    onPick(next.id);
+  };
+  const tile = (w: FoundWorld) => (
+    <button data-weight="light" key={w.id} role="option" aria-selected={current === w.id} aria-description={cards?.[w.id]?.about} className={`bd-tile ${current === w.id ? "on" : ""}`} onClick={() => onPick(w.id)}>
+      <img className="bd-thumb is-art" src={worldPicture(w.id)} alt="" loading="lazy" draggable={false} />
+      <span>{w.name}</span>
+      {w.touch && <small>{w.touch}</small>}
     </button>
   );
   if (!list.length) return <p className="bd-empty">No worlds match.</p>;
+  if (needle) return <div className="bd-grid is-found">{list.map(tile)}</div>;
   return (
     <>
-      {!needle && kind === "all" && (
-        <div className="bd-grid">
-          {tile(
-            null,
-            "No world",
-            <span className="bd-thumb bd-thumb-none">
-              <Ban size={18} aria-hidden />
-            </span>
-          )}
-        </div>
-      )}
+      <div className="bd-grid">
+        <button data-weight="light" role="option" aria-selected={current === null} className={`bd-tile ${current === null ? "on" : ""}`} onClick={() => onPick(null)}>
+          <span className="bd-thumb bd-thumb-none">
+            <Ban size={18} aria-hidden />
+          </span>
+          <span>No world</span>
+        </button>
+        <button data-weight="light" role="option" aria-selected={false} className="bd-tile" onClick={surprise}>
+          <span className="bd-thumb bd-thumb-none">
+            <Shuffle size={18} aria-hidden />
+          </span>
+          <span>Surprise me</span>
+        </button>
+      </div>
       {WORLD_KINDS.map((k) => {
         const own = list.filter((w) => w.kind === k);
         return (
           own.length > 0 && (
             <div key={k} className="bd-group">
               <div className="bd-group-title">{k}</div>
-              <div className="bd-grid">{own.map((w) => tile(w.id, w.name, <img className="bd-thumb is-art" src={worldPicture(w.id)} alt="" loading="lazy" draggable={false} />))}</div>
+              <div className="bd-grid">{own.map(tile)}</div>
             </div>
           )
         );

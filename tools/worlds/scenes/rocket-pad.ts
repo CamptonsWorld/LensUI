@@ -1,4 +1,3 @@
-/** Launch day on the coast: a rocket that lifts off after a countdown and lands on its tail, a crowd, a fuel truck and an alligator. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, flag, lathe, leaning, person, wheel } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function rocketPad(): Scene {
   const scene = new Scene("rocket-pad", "Launch day", { rock: "#A9A6B8", grass: "#8DB255", wall: "#FFE6C2", roof: "#F06A35", wood: "#A0704A", water: "#3E9DB8", light: "#FFD166", pine: "#3C8A62", cloth: "#EF4056", bloom: "#FF9CA8", metal: "#8C97B8", snow: "#FFFFFF" });
+  scene.about = "A rocket that lifts off after a countdown and lands on its tail, a crowd, a fuel truck and an alligator.";
+  scene.words = "space spaceship astronaut florida coast crocodile palms";
   scene.view = { yaw: -0.4, pitch: 0.27, distance: 18, target: [0, 0.75, 0] };
   scene.light = "dusk";
   scene.headroom = 0.1;

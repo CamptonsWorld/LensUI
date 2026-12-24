@@ -1,4 +1,3 @@
-/** Night train: a small station in the hills. The train waits with its lights on, leaves through the tunnel, and comes back. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, person, roundTrip, upright } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, flat, fract, noise, pole, shape, sphere, step, 
 
 export function nightTrain(): Scene {
   const scene = new Scene("night-train", "Night train", { rock: "#565B74", grass: "#4B7C5E", wall: "#E9DCC3", roof: "#8C4A46", wood: "#6E4A3C", water: "#3E6FA8", light: "#FFD07A", pine: "#2C5E55", cloth: "#C93A44", bloom: "#E88AA0", metal: "#707C94", snow: "#F0F0F4" });
+  scene.about = "A small station in the hills. The train waits with its lights on, leaves through the tunnel and comes back.";
+  scene.words = "railway railroad steam locomotive moon countryside";
   scene.view = { yaw: 0.36, pitch: 0.32, distance: 17, target: [0, 0.6, 0] };
   scene.sky = skyLike("look-quiet-hills", { stops: ["#0A1026", "#1B2550", "#37427F", "#7A6FA8", "#F2C9A8"] });
   const kit = new Kit(scene, 83);

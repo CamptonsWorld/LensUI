@@ -1,4 +1,3 @@
-/** Visitors at the farm: a barn, a field of corn, and a light in the sky that is very interested in one cow. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, person, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, gable, melted, n
 
 export function ufoFarm(): Scene {
   const scene = new Scene("ufo-farm", "Visitors at the farm", { rock: "#6E6A80", grass: "#5F8F4F", wall: "#EDE3CF", roof: "#7A8199", wood: "#8E5F42", water: "#5AF0C0", light: "#FFD071", pine: "#C9A93F", cloth: "#B8403A", bloom: "#C08CF0", metal: "#93A0BC", snow: "#F4F8FF" });
+  scene.about = "A barn, a field of corn, and a light in the sky that is very interested in one cow.";
+  scene.words = "alien aliens ufo flying saucer abduction countryside chickens dog";
   scene.view = { yaw: 0.4, pitch: 0.28, distance: 17, target: [0, 1.15, 0] };
   scene.sky = skyLike("nature-violet-sea", { mode: "horizon", stops: ["#070B22", "#141B48", "#2F2F78", "#6A4C9E", "#D99AB0"], params: { a: 1.3, b: 0.35 }, brightness: 0.95 });
   const kit = new Kit(scene, 431);

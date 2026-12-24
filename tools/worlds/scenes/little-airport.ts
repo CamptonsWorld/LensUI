@@ -1,4 +1,3 @@
-/** Little airport: one runway, one tower, one hangar, and a heart in the sky for whoever is waiting. */
 import { burstOf, lathe, person, upright, wheel, written } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function littleAirport(): Scene {
   const scene = new Scene("little-airport", "Little airport", { rock: "#6C7386", grass: "#7DB04E", wall: "#F6E8CF", roof: "#E0573F", wood: "#A5704A", water: "#3E9FC9", light: "#FFD564", pine: "#2F7A62", cloth: "#F08A3C", bloom: "#F4A9B4", metal: "#A9B6C6", snow: "#FFFEF8" });
+  scene.about = "One runway, one tower, one hangar, and a heart you can draw in the sky.";
+  scene.words = "planes aeroplane airplane flying travel holiday vacation love";
   scene.view = { yaw: 0.3, pitch: 0.42, distance: 17.2, target: [0, 0.42, 0] };
   scene.headroom = 0.35;
   scene.light = "day";

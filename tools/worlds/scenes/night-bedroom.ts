@@ -1,4 +1,3 @@
-/** Night bedroom: one corner of a small room. A computer hums, a record waits, a cat owns the bed, and it is raining outside. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, ring
 
 export function nightBedroom(): Scene {
   const scene = new Scene("night-bedroom", "Night bedroom", { rock: "#5C5A86", grass: "#5F9E78", wall: "#8C80B8", roof: "#E07A5A", wood: "#A8714C", water: "#5AD0E8", light: "#FFD08A", pine: "#3D5B9A", cloth: "#E2607A", bloom: "#F49AC8", metal: "#8088AC", snow: "#F3EEFF" });
+  scene.about = "One corner of a small room. A computer hums, a record waits, a cat owns the bed, and it is raining outside.";
+  scene.words = "lofi lo-fi cosy cozy gaming desk music rainy window";
   scene.view = { yaw: 0.62, pitch: 0.5, distance: 17, target: [0, 1.0, 0] };
   scene.key = [0.25, 0.62, 0.74];
   scene.sky = skyLike("lens-obsidian-glow", { stops: ["#0A0920", "#1B1740", "#3A2C74", "#7A5BB8", "#F0B8E0"], brightness: 0.85 });

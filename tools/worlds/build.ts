@@ -3,6 +3,7 @@
  *
  *   bun tools/worlds/build.ts [id…]       public/worlds/<id>.lensworld, all of them without an id
  *   node tools/worlds/pictures.mjs [id…]  then their small pictures for the Lab's tiles
+ *   bun tools/worlds/build.ts --index     only public/worlds/index.json, what the Lab searches
  *
  * A world takes several seconds, so a few are built at the same time.
  */
@@ -12,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import { readWorld, WORLD_LIMITS, writeWorld } from "../../src/studio/backdrop/engine/world-file";
+import type { WorldCard } from "../../src/studio/backdrop/ui/world-search";
 import { SCENES } from "./scenes";
 import { type Scene, sculpt } from "./sculpt";
 
@@ -44,9 +46,26 @@ function build(id: string): void {
   console.log(`${id}: ${facts.discs} discs, ${world.header.still} of them still, ${Math.round(file.length / 1024)} KB (${packed} KB packed), ${Math.round((Date.now() - started) / 1000)} s`);
 }
 
+/** What each light is called when somebody looks for it. */
+const LIGHT_WORDS = { night: "night", dusk: "dusk evening sunset", day: "day daytime sunny" };
+
+/** Writes what is known about every world without opening its file, one world to a line. */
+function writeIndex(): void {
+  const lines = Object.keys(SCENES)
+    .sort()
+    .map((id) => {
+      const { about, words, light, spots } = SCENES[id].scene();
+      const card: WorldCard = { about, words: `${words} ${LIGHT_WORDS[light]}`, touches: spots.map((s) => s.name) };
+      return `${JSON.stringify(id)}: ${JSON.stringify(card)}`;
+    });
+  writeFileSync(join(out, "index.json"), `{\n${lines.join(",\n")}\n}\n`);
+}
+
 const [first, ...rest] = process.argv.slice(2);
 if (first === "--one") {
   build(rest[0]);
+} else if (first === "--index") {
+  writeIndex();
 } else {
   const wanted = first ? [first, ...rest] : Object.keys(SCENES);
   const unknown = wanted.filter((id) => !SCENES[id]);
@@ -60,4 +79,5 @@ if (first === "--one") {
     return next();
   };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 1) }, next));
+  writeIndex();
 }

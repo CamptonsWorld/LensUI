@@ -1,4 +1,3 @@
-/** A country loaf on a bread board, cut open: one mouse bakes, one sells, one sleeps in a matchbox, and one lives in the crust. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, leaning } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function mouseBakery(): Scene {
   const scene = new Scene("mouse-bakery", "Mouse bakery", { rock: "#D8744F", grass: "#8CCB72", wall: "#FFEBC6", roof: "#DE8F3E", wood: "#A5663C", water: "#6DB9E0", light: "#FFD05E", pine: "#5FBFA2", cloth: "#EC4455", bloom: "#FFAEC4", metal: "#AAB4C8", snow: "#FFFFFF" });
+  scene.about = "A loaf cut open on a bread board. One mouse bakes, one sells and one sleeps in a matchbox.";
+  scene.words = "mice kitchen food cosy cozy cute shop baker";
   scene.view = { yaw: 0.3, pitch: 0.24, distance: 17.4, target: [0, 0.9, 0] };
   scene.light = "dusk";
   scene.headroom = 0.12;

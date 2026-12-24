@@ -1,4 +1,3 @@
-/** Robot workshop: a big robot half finished, an arm that welds, a coil that throws sparks and a robot dog. */
 import { gear, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint, type Painter } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, placed, p
 
 export function robotWorkshop(): Scene {
   const scene = new Scene("robot-workshop", "Robot workshop", { rock: "#6B7C8C", grass: "#7BE08A", wall: "#F3EADA", roof: "#FF9238", wood: "#8A5A3C", water: "#4FD6F2", light: "#FFD27A", pine: "#1E5663", cloth: "#E8493C", bloom: "#FF8FA8", metal: "#8FA6B4", snow: "#F6FBFF" });
+  scene.about = "A big robot half finished, an arm that welds, a coil that throws sparks and a robot dog.";
+  scene.words = "robots engineer laboratory factory machine science tools";
   scene.view = { yaw: 0.56, pitch: 0.42, distance: 17, target: [-0.1, 0.85, 0] };
   scene.key = [0.25, 0.62, 0.75];
   scene.sky = skyLike("pattern-dot-sun", { stops: ["#04141C", "#0A3644", "#147A86", "#5FDCCB", "#F0FFF6"], brightness: 0.85 });

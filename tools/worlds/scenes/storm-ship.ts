@@ -1,4 +1,3 @@
-/** Ship in a storm: high waves, full sails, lightning somewhere behind, and a cannon that still works. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaper } from "../animals";
 import { cloud, lightning, person } from "../extras";
@@ -9,6 +8,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, p
 
 export function stormShip(): Scene {
   const scene = new Scene("storm-ship", "Ship in a storm", { rock: "#4A5468", grass: "#4F8C7A", wall: "#E9D9B6", roof: "#B5483A", wood: "#8A5634", water: "#1F6E86", light: "#FFC56A", pine: "#23465A", cloth: "#C43B3B", bloom: "#E89AA0", metal: "#6F7F92", snow: "#EAF6F6" });
+  scene.about = "High waves, full sails, lightning in the sky and a cannon that still works.";
+  scene.words = "ocean pirate pirates sailing galleon captain weather rain thunder kraken tentacles monster";
   scene.view = { yaw: 0.4, pitch: 0.26, distance: 17, target: [0, 1.05, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("light-edge-of-night", { stops: ["#0A1626", "#1A3A4E", "#3A7078", "#A8C098", "#F2EBC0"] });

@@ -1,4 +1,3 @@
-/** Hot-air balloons: early in the morning a whole field of them goes up over a valley of stone chimneys. */
 import { person, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, clamp, cone, ellipsoid, flat, fract, melted, noise, placed, pole, 
 
 export function balloonRise(): Scene {
   const scene = new Scene("balloon-rise", "Hot-air balloons", { rock: "#C08A6A", grass: "#8FA05A", wall: "#F8DDB8", roof: "#F2873A", wood: "#7E4F3E", water: "#3FA7B8", light: "#FFD98C", pine: "#3F5E8A", cloth: "#D93A4A", bloom: "#F48FB0", metal: "#8D8AA6", snow: "#FFF3E0" });
+  scene.about = "Early in the morning a whole field of balloons goes up over a valley of stone chimneys.";
+  scene.words = "sunrise dawn sky flying hills desert birds";
   scene.view = { yaw: 0.4, pitch: 0.2, distance: 18.5, target: [0, 1.95, 0] };
   scene.light = "dusk";
   scene.key = [-0.62, 0.42, 0.6];

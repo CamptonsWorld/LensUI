@@ -1,4 +1,3 @@
-/** Desert diner: a chrome diner by a long road at dusk, with a neon sign, an old car and a coyote on a rock. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, person, spelt, written } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, p
 
 export function desertDiner(): Scene {
   const scene = new Scene("desert-diner", "Desert diner", { rock: "#C06A4C", grass: "#8FA865", wall: "#F4E6CE", roof: "#E8603C", wood: "#8E5C44", water: "#46C4CE", light: "#FFD27C", pine: "#35466A", cloth: "#E43A50", bloom: "#FF7FB4", metal: "#A9B2CA", snow: "#FFF6EE" });
+  scene.about = "A chrome diner by a long road, with a neon sign, an old car and a coyote on a rock.";
+  scene.words = "america american route retro fifties restaurant cafe petrol gas cactus motorbike wolf cat";
   scene.view = { yaw: 0.34, pitch: 0.36, distance: 17, target: [0, 0.6, 0] };
   scene.light = "dusk";
   scene.key = [-0.72, 0.4, 0.57];

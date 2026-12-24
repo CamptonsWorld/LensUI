@@ -1,4 +1,3 @@
-/** Lighthouse: a striped tower on a rock in the sea at dusk. Its beam goes round, gulls circle, a boat rocks at the jetty, dolphins wait below. */
 import { dolphin, leaper } from "../animals";
 import { person } from "../extras";
 import { Kit } from "../kit";
@@ -7,6 +6,8 @@ import { box, cone, cylinder, ellipsoid, flat, fract, noise, pole, ring, shape, 
 
 export function lighthouse(): Scene {
   const scene = new Scene("lighthouse", "Lighthouse", { rock: "#5A6078", grass: "#6E9A66", wall: "#E4DCCB", roof: "#B4483C", wood: "#7F5B46", water: "#3F88B8", light: "#FFD583", cloth: "#D2483F", metal: "#6E7A8C", snow: "#F6F3EA" });
+  scene.about = "A striped tower on a rock in the sea. Its beam goes round, gulls circle and dolphins wait below.";
+  scene.words = "ocean coast shore beacon jetty cottage island waves seagull evening sunset";
   scene.view = { yaw: 0.46, pitch: 0.3, distance: 17, target: [0, 0.95, 0] };
   scene.sky = { mode: "sea", stops: ["#0C1636", "#31407A", "#85608F", "#F0936D", "#FFDCA6"], speed: 0.12, handles: [{ x: 0.24, y: 0.52 }] };
   scene.light = "dusk";

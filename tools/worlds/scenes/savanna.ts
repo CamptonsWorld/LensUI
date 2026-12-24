@@ -1,4 +1,3 @@
-/** A waterhole on the savanna at sundown: an elephant, a giraffe, a lion and everyone else who is thirsty. */
 import { beast } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cone, ellipsoid, flat, fract, melted, noise, pole, shape,
 
 export function savanna(): Scene {
   const scene = new Scene("savanna", "Savanna waterhole", { rock: "#B4785A", grass: "#F0B648", wall: "#F0D29A", roof: "#A85C34", wood: "#7A4E38", water: "#4FAFC4", light: "#FFD27A", pine: "#6E8A3E", cloth: "#D2563E", bloom: "#FF8CA6", metal: "#9A96A8", snow: "#FFF4E2" });
+  scene.about = "An elephant, a giraffe, a lion and everyone else who is thirsty.";
+  scene.words = "africa safari wildlife animals birds sunset meerkat water";
   scene.view = { yaw: 0.3, pitch: 0.33, distance: 17.8, target: [0, 0.72, 0] };
   scene.light = "day";
   scene.sky = skyLike("look-sunset-grid", { handles: [{ x: 0.74, y: 0.38 }, { x: 0.5, y: 0.93 }], params: { a: 8, b: 0.6, c: 0.4 }, stops: ["#5A1C3A", "#8C2E3E", "#C8482E", "#E8743A", "#F08A40", "#F8A24A", "#FFC060", "#FFF0A8"] });

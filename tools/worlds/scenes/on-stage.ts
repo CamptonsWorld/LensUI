@@ -1,4 +1,3 @@
-/** On stage: a band in the lights, a crowd in front of it, and buttons for confetti and fire. */
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -6,6 +5,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function onStage(): Scene {
   const scene = new Scene("on-stage", "On stage", { rock: "#4A3A58", grass: "#5AD08A", wall: "#F2D8D8", roof: "#F2903A", wood: "#7A4636", water: "#3FC0F0", light: "#FFD98A", pine: "#2A2A56", cloth: "#E22E5A", bloom: "#FF7FC4", metal: "#8A84A8", snow: "#FFF4FA" });
+  scene.about = "A band in the lights, a crowd in front of it, and buttons for confetti and fire.";
+  scene.words = "concert rock music festival gig singer show";
   scene.view = { yaw: 0.36, pitch: 0.34, distance: 17, target: [0, 0.75, 0] };
   scene.lampColour = "#FF9EC0";
   scene.sky = skyLike("nature-stage-curtain", { stops: ["#0E0212", "#3A0A30", "#8E1A56", "#E85A92", "#FFD6E4"], brightness: 0.8 });

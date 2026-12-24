@@ -1,4 +1,3 @@
-/** Fairground: a big wheel, a carousel and striped tents at night. Fireworks go up when the show tent is touched. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, leaning, person, upright } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, clamp, cone, cylinder, ellipsoid, flat, fract, noise, pole, shape,
 
 export function fairground(): Scene {
   const scene = new Scene("fairground", "Fairground", { rock: "#6A6886", grass: "#4E7F5C", wall: "#F3E6CF", roof: "#F2A03D", wood: "#7D5342", water: "#46B8E0", light: "#FFD676", pine: "#3E6E5E", cloth: "#E23E57", bloom: "#F58AC0", metal: "#8C93B4", snow: "#FFF8EE" });
+  scene.about = "A big wheel, a carousel, striped tents and fireworks you can set off.";
+  scene.words = "funfair carnival amusement park ferris merry-go-round festival";
   scene.view = { yaw: 0.36, pitch: 0.3, distance: 17, target: [0, 0.95, 0] };
   scene.sky = skyLike("light-festival", { stops: ["#0A0A26", "#1D1650", "#4B2A7E", "#C45C9A", "#FFD59A"], brightness: 0.82 });
   const kit = new Kit(scene, 127);

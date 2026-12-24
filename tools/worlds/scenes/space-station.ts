@@ -1,4 +1,3 @@
-/** Space station: solar wings, a turning ring, a garden under glass, a shuttle, and an astronaut out for a walk. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, length, me
 
 export function spaceStation(): Scene {
   const scene = new Scene("space-station", "Space station", { rock: "#5E6A86", grass: "#6FC47C", wall: "#E9E4DA", roof: "#F08A3C", wood: "#7A6656", water: "#3E7BE0", light: "#FFD67E", pine: "#2A3F7A", cloth: "#E2574C", bloom: "#F2A5C8", metal: "#A3AEC4", snow: "#FAFCFF" });
+  scene.about = "Solar wings, a turning ring, a garden under glass, and an astronaut out for a walk.";
+  scene.words = "orbit satellite spaceship spacecraft planet";
   scene.view = { yaw: 0.42, pitch: 0.3, distance: 17, target: [0, 0.6, 0] };
   scene.sky = skyLike("nature-orbit-dawn", { handles: [{ x: 0.22, y: 0.86 }], params: { a: 1.25, b: 0.85 }, stops: ["#02040E", "#0A1638", "#1D4C8C", "#5FB6E0", "#EAF8FF"] });
   const kit = new Kit(scene, 419);

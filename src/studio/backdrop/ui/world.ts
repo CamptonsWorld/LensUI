@@ -1,6 +1,7 @@
 /** Worlds in the Lab: putting one in front of a look, and keeping it there when the look changes. */
 import { useEffect, useState } from "react";
 import { defaultWorld, loadWorld, normaliseState, worldNow, type BackdropState, type World } from "../engine";
+import { loadWorldCards, type WorldCards } from "./world-search";
 
 /** The world a look shows: undefined while its file is on its way, null when there is none to show. */
 export function useWorld(id: string | undefined): World | null | undefined {
@@ -16,6 +17,21 @@ export function useWorld(id: string | undefined): World | null | undefined {
     };
   }, [id]);
   return id ? worldNow(id) : null;
+}
+
+/** What is known about every world: null until it has arrived. */
+export function useWorldCards(): WorldCards | null {
+  const [cards, setCards] = useState<WorldCards | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void loadWorldCards().then((c) => {
+      if (!gone) setCards(c);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return cards;
 }
 
 /** `s` with a world in front, before the sky it was made for or the look on show. It stands where the

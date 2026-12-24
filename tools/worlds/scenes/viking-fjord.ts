@@ -1,4 +1,3 @@
-/** A fjord with a longship going home: steep snow, a goat on a grass roof, and something long in the water. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, crystal, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { above, capsule, clamp, cylinder, ellipsoid, facets, flat, fract, melted
 
 export function vikingFjord(): Scene {
   const scene = new Scene("viking-fjord", "Longship fjord", { rock: "#6D7C94", grass: "#6B9A56", wall: "#E8DCC4", roof: "#5C7E46", wood: "#8A5A38", water: "#2E6E8E", light: "#FFC468", pine: "#2F6A5E", cloth: "#C8402E", bloom: "#EFA0B4", metal: "#A8B2C2", snow: "#F2F6FF" });
+  scene.about = "A longship on its way home, a goat on a grass roof, and something long in the water.";
+  scene.words = "vikings north nordic norway ocean winter mountains dragon monster waterfall longhouse";
   scene.view = { yaw: 0.34, pitch: 0.3, distance: 17, target: [0, 0.85, 0] };
   scene.light = "dusk";
   scene.lampColour = "#FFB45A";

@@ -1,4 +1,3 @@
-/** Snow globe: a music box with a tiny village under glass, on a table with cocoa, a present and a sleeping cat. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { both, box, capsule, clamp, cylinder, ellipsoid, flat, fract, length, me
 
 export function snowGlobe(): Scene {
   const scene = new Scene("snow-globe", "Snow globe", { rock: "#7C86A6", grass: "#6E9C86", wall: "#F1E2C8", roof: "#C2473F", wood: "#8C5536", water: "#4467B8", light: "#FFCB74", pine: "#2C6B5B", cloth: "#D6454C", bloom: "#F4A9B4", metal: "#A7B2C8", snow: "#F7FAFF" });
+  scene.about = "A tiny village under glass, on a table with cocoa, a present and a sleeping cat.";
+  scene.words = "christmas xmas winter church biscuits cosy cozy";
   scene.view = { yaw: 0.36, pitch: 0.3, distance: 17, target: [0, 1.1, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("light-festival", { stops: ["#1C0F1E", "#3F1D30", "#7E3B3E", "#D98A4E", "#FFE2A8"], brightness: 0.78 });

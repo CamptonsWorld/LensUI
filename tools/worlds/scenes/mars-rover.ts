@@ -1,4 +1,3 @@
-/** Mars rover: red dunes, a rover, a small helicopter, a rocket that lands again and a glass garden. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { flag, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function marsRover(): Scene {
   const scene = new Scene("mars-rover", "Mars rover", { rock: "#B4513A", grass: "#7CC46E", wall: "#F0C8A0", roof: "#EE7A40", wood: "#7E3E30", water: "#74CDEA", light: "#FFD98C", pine: "#34507E", cloth: "#DC3B3E", bloom: "#F6A184", metal: "#B9BECB", snow: "#FBF6F0" });
+  scene.about = "Red dunes, a rover, a small helicopter, a rocket that comes and goes, and a garden under glass.";
+  scene.words = "space red planet robot desert astronauts";
   scene.view = { yaw: 0.4, pitch: 0.38, distance: 17, target: [0, 0.55, 0] };
   scene.light = "dusk";
   scene.key = [-0.62, 0.5, 0.6];

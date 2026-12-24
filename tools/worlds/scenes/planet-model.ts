@@ -1,4 +1,3 @@
-/** Planet model: a brass clockwork of the Sun and its planets on a round table, with a cat that watches them go round. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { gear, lathe, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cylinder, flat, fract, noise, placed, pole, ring, shape, 
 
 export function planetModel(): Scene {
   const scene = new Scene("planet-model", "Planet model", { rock: "#8A7F92", grass: "#5FAE7E", wall: "#F0E2C4", roof: "#D87B45", wood: "#7A4B36", water: "#4C9BE0", light: "#FFC860", pine: "#2C4A6E", cloth: "#A93B48", bloom: "#E9A58C", metal: "#A79C8C", snow: "#FFF6E4" });
+  scene.about = "A brass clockwork of the Sun and its planets on a round table, with a cat that watches them go round.";
+  scene.words = "orrery solar system astronomy space science books";
   scene.view = { yaw: 0.4, pitch: 0.38, distance: 17, target: [0, 0.9, 0] };
   scene.key = [-0.55, 0.6, 0.6];
   scene.sky = skyLike("nature-blue-hour-wall", { handles: [{ x: 0.24, y: 0.4 }] });

@@ -1,4 +1,3 @@
-/** A garden on another planet: plants that snap, plants that stare, a pod about to open and the one who waters them. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaning } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, 
 
 export function alienGarden(): Scene {
   const scene = new Scene("alien-garden", "Alien garden", { rock: "#5D4C94", grass: "#2FBFA8", wall: "#E4D4FF", roof: "#C44CE8", wood: "#74408C", water: "#36E4DC", light: "#C6FF5E", pine: "#2C7C98", cloth: "#FF4E8E", bloom: "#FF9E58", metal: "#9CACE0", snow: "#F2F4FF" });
+  scene.about = "Plants that snap, plants that stare, a pod about to open and the one who waters them.";
+  scene.words = "aliens flowers space planet mushrooms monster";
   scene.view = { yaw: 0.34, pitch: 0.33, distance: 17.8, target: [0, 0.32, 0] };
   scene.light = "night";
   scene.lampColour = "#B8FF72";

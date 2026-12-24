@@ -1,4 +1,3 @@
-/** Deep sea: a yellow submarine in the dark, jellyfish that glow, a wreck with a chest and something with eight arms. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Painter } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function deepSea(): Scene {
   const scene = new Scene("deep-sea", "Deep sea", { rock: "#4A5C86", grass: "#46C2A0", wall: "#C9C2D2", roof: "#F2743A", wood: "#7A5A62", water: "#4ED4FF", light: "#FFD84E", pine: "#23407A", cloth: "#D8344E", bloom: "#E878F0", metal: "#7E9AC0", snow: "#E8F8FF" });
+  scene.about = "A yellow submarine in the dark, jellyfish that glow, and something with eight arms behind a rock.";
+  scene.words = "ocean underwater abyss wreck shipwreck diving gold tentacles anglerfish";
   scene.view = { yaw: 0.36, pitch: 0.3, distance: 17, target: [0, 0.55, 0] };
   scene.key = [-0.2, 0.86, 0.46];
   scene.lampColour = "#FFE9A6";

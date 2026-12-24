@@ -1,4 +1,3 @@
-/** Bath time: a claw-foot tub full of foam, with a duck, a boat, a submarine and somebody green at the bottom. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function bathtub(): Scene {
   const scene = new Scene("bathtub", "Bath time", { rock: "#8FA6A4", grass: "#5FAE6A", wall: "#F4F7F2", roof: "#E7674F", wood: "#B98058", water: "#59BFD2", light: "#FFC93C", pine: "#8CCFC0", cloth: "#F0785E", bloom: "#F9B4C6", metal: "#A6DCCF", snow: "#FFFFFF" });
+  scene.about = "A claw-foot tub full of foam, with a duck, a boat, a submarine and somebody green at the bottom.";
+  scene.words = "bathroom rubber toys water relax alligator";
   scene.view = { yaw: 0.36, pitch: 0.42, distance: 17, target: [0, 0.75, 0] };
   scene.light = "day";
   scene.key = [-0.1, 0.72, 0.62];

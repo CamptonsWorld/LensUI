@@ -1,5 +1,6 @@
 // Worlds in Backdrop Lab (docs/plans/splat-worlds.md): the files that come with Lens, what a look
-// keeps of one, touching it, where it stands, and the switch that hides it in builds.
+// keeps of one, touching it, finding it by what is in it, where it stands, and the switch that hides
+// it in builds.
 // How they are drawn is checked in tools/parity/backdrop (headless WebGL).
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -33,6 +34,7 @@ import {
 } from "../studio/backdrop/engine";
 import { repeats } from "../studio/backdrop/engine/world-touch";
 import { behindWorld, withWorld, withoutWorld } from "../studio/backdrop/ui/world";
+import { findWorlds, worldFor, type WorldCards } from "../studio/backdrop/ui/world-search";
 import { liveSettings } from "../studio/backdrop/apply";
 import { reactsToPointer } from "../studio/backdrop/scene";
 import { hiddenWorlds } from "../../tools/worlds/vite";
@@ -44,11 +46,12 @@ const file = (path: string) => join(root, "public", path);
 const worlds: World[] = WORLDS.map((w) => readWorld(Uint8Array.from(readFileSync(file(worldUrl(w.id)))).buffer));
 const world = (id: string) => worlds.find((w) => w.header.id === id)!;
 const lighthouse = world("lighthouse");
+const cards: WorldCards = JSON.parse(read("public/worlds/index.json"));
 
 describe("the worlds that come with Lens", () => {
   test("each has its file and its picture, and nothing else is in the folder", () => {
-    const names = WORLDS.flatMap((w) => [`${w.id}.lensworld`, `${w.id}.webp`]).sort();
-    expect(readdirSync(file("worlds")).sort()).toEqual(names);
+    const names = WORLDS.flatMap((w) => [`${w.id}.lensworld`, `${w.id}.webp`]);
+    expect(readdirSync(file("worlds")).sort()).toEqual(["index.json", ...names].sort());
     for (const w of WORLDS) {
       expect(world(w.id).header.name).toBe(w.name);
       expect(WORLD_KINDS).toContain(w.kind);
@@ -116,6 +119,60 @@ describe("the worlds that come with Lens", () => {
   test("ids are short and plain, since a share code can bring one from anywhere", () => {
     for (const w of WORLDS) expect(isWorldId(w.id)).toBe(true);
     for (const id of ["", "-a", "a-", "A", "a/b", "..", "a".repeat(41), 3, null]) expect(isWorldId(id)).toBe(false);
+  });
+});
+
+describe("finding a world by what is in it", () => {
+  const names = (typed: string, known: WorldCards | null = cards) => findWorlds(typed, known).map((w) => w.name);
+
+  test("the index says what every world holds, and the same touches as its file", () => {
+    expect(Object.keys(cards).sort()).toEqual(WORLDS.map((w) => w.id).sort());
+    for (const { header } of worlds) {
+      const { about, words, touches } = cards[header.id];
+      expect(about).toMatch(/^[A-Z].{20,118}\.$/);
+      expect(words.split(" ").length).toBeGreaterThan(4);
+      expect(touches).toEqual(header.spots.map((s) => s.name));
+    }
+  });
+
+  test("a search looks at names, touches and the scene, the best match first", () => {
+    expect(names("cat")[0]).toBe("Chess with the cat");
+    expect(findWorlds("cat", cards)).toContainEqual({ id: "food-stall", name: "Food stall", kind: "Town", touch: "Pet the cat" });
+    expect(names("cat in the rain")[0]).toBe("Bookshop in the rain");
+    expect(names("CAFE")[0]).toBe("Corner café");
+    expect(names("robot dog")).toEqual(["Robot workshop"]);
+    expect(names("dinosaurs")).toEqual(["Dinosaur valley"]);
+    expect(names("zzz")).toEqual([]);
+  });
+
+  test("a slip of the finger still finds it, and only when nothing else does", () => {
+    expect(names("ligthouse")[0]).toBe("Lighthouse");
+    expect(names("pengiun")).toEqual(["Penguin bay"]);
+    expect(names("boat")).not.toContain("Clock tower");
+  });
+
+  test("until the index has arrived, names are enough", () => {
+    expect(names("reef", null)).toEqual(["Coral reef"]);
+    expect(names("cat", null)).toEqual(["Chess with the cat"]);
+  });
+
+  test("a description brings a world when it asks for things, and a look when a look will do", () => {
+    const asked: Record<string, string | undefined> = {
+      "Lens, make me a lighthouse at night": "Lighthouse",
+      "a castle in the clouds": "Castle in the clouds",
+      "a cat in the rain": "Bookshop in the rain",
+      "a warm cosy cabin in the snow": "Snowed-in cabin",
+      "deep sea": "Deep sea",
+      "a wizard": "Wizard's study",
+      "a big red dragon": "Dragon keep",
+      "Lens, make me a calm blue aurora backdrop": undefined,
+      "ocean at night": undefined,
+      "northern lights": undefined,
+      "a blue ocean with clouds": undefined,
+      "purple waves": undefined,
+      "something nice": undefined,
+    };
+    for (const [text, name] of Object.entries(asked)) expect([text, worldFor(text, cards)?.name]).toEqual([text, name]);
   });
 });
 

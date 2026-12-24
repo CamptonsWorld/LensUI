@@ -1,4 +1,3 @@
-/** Penguin bay: a cold bright day on the ice. A slide, an igloo, a whale in front, and penguins everywhere. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { chick } from "../animals";
 import { cloud, flag } from "../extras";
@@ -9,6 +8,8 @@ import { capsule, clamp, cone, ellipsoid, facets, flat, fract, melted, noise, po
 
 export function penguinBay(): Scene {
   const scene = new Scene("penguin-bay", "Penguin bay", { rock: "#34435F", grass: "#5FA8A0", wall: "#D9E8F2", roof: "#E8743C", wood: "#8A5E48", water: "#2F93C4", light: "#FFB648", pine: "#2B5C7E", cloth: "#E5484D", bloom: "#F7B0B8", metal: "#8CC4E8", snow: "#F6FBFF" });
+  scene.about = "A cold bright day on the ice, with a slide, an igloo and penguins everywhere.";
+  scene.words = "winter snow ocean arctic antarctic polar iceberg fishing";
   scene.view = { yaw: 0.4, pitch: 0.36, distance: 17, target: [0, 0.45, 0] };
   scene.light = "day";
   scene.sky = skyLike("soft-lagoon", { stops: ["#1B6FA6", "#4FA9D6", "#A5DAEE", "#DDF2F9", "#FFFDF6"], brightness: 1 });

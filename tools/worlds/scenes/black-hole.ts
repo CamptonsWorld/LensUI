@@ -1,4 +1,3 @@
-/** Black hole: a ring of glowing gas around nothing at all, and a cottage whose owner came for the fishing. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, person, streak } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, ellipsoid, flat, fract, melted, mix, noise, pole, 
 
 export function blackHole(): Scene {
   const scene = new Scene("black-hole", "Black hole", { rock: "#6E6A8C", grass: "#5FA86E", wall: "#F0E4D0", roof: "#D2553F", wood: "#8F6148", water: "#5AA8F0", light: "#FFC23C", pine: "#5A4A00", cloth: "#F2703A", bloom: "#C86AF0", metal: "#A8B2CC", snow: "#FFFDF6" });
+  scene.about = "A ring of glowing gas around nothing at all, and a cottage whose owner fishes for stars.";
+  scene.words = "space gravity galaxy universe astronauts clock";
   scene.view = { yaw: 0.3, pitch: 0.24, distance: 17, target: [0, 1.05, 0] };
   scene.light = "night";
   scene.sky = skyLike("lens-nebula", { seed: 31, stops: ["#02020A", "#0B0A24", "#241A52", "#5B2F7A", "#E08A6A"], brightness: 0.62 });

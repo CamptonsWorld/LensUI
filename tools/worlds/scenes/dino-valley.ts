@@ -1,4 +1,3 @@
-/** Dinosaur valley: ferns, a waterfall, a long neck above the trees, and an egg about to hatch. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { capsule, cone, ellipsoid, facets, flat, fract, melted, noise, shape, sp
 
 export function dinoValley(): Scene {
   const scene = new Scene("dino-valley", "Dinosaur valley", { rock: "#8C7F73", grass: "#7DB04A", wall: "#EADFBE", roof: "#D9783C", wood: "#7C5A40", water: "#3EB6C9", light: "#FFD25E", pine: "#2F7D5C", cloth: "#D8574A", bloom: "#F2A0B4", metal: "#6F8FA8", snow: "#F6FAF0" });
+  scene.about = "Ferns, a waterfall, a long neck above the trees, and an egg about to hatch.";
+  scene.words = "dinosaurs prehistoric jurassic rex jungle animals";
   scene.view = { yaw: 0.4, pitch: 0.32, distance: 17, target: [0, 0.75, 0] };
   scene.light = "day";
   scene.sky = skyLike("soft-lagoon", { stops: ["#2E7F9E", "#62B7BE", "#B4DDC4", "#F3EBC2", "#FFF8E4"], brightness: 1 });

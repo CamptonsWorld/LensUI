@@ -1,4 +1,3 @@
-/** Old arcade: a room of glowing machines, a claw that grabs, an air hockey table and a carpet from another time. */
 import { person, written } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint, type Painter } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, pole, sh
 
 export function oldArcade(): Scene {
   const scene = new Scene("old-arcade", "Old arcade", { rock: "#4E4670", grass: "#52E07C", wall: "#F2E6FA", roof: "#FF8A3C", wood: "#74476A", water: "#3CD8FF", light: "#FFE066", pine: "#2A2460", cloth: "#F5345E", bloom: "#FF5CCB", metal: "#8C86B8", snow: "#FFFFFF" });
+  scene.about = "A room of glowing machines, a claw that grabs, an air hockey table and a carpet from another time.";
+  scene.words = "retro games gaming eighties video cat toys";
   scene.view = { yaw: 0.56, pitch: 0.42, distance: 17, target: [-0.1, 0.8, 0] };
   scene.key = [0.25, 0.7, 0.68];
   scene.lampColour = "#FF8FE0";

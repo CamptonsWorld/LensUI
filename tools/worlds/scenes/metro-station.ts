@@ -1,4 +1,3 @@
-/** A metro station under a street, seen where the ground is cut away: a train, an escalator, a saxophone, a rat. */
 import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function metroStation(): Scene {
   const scene = new Scene("metro-station", "Metro station", { rock: "#5C6484", grass: "#58B878", wall: "#EAF0EA", roof: "#E0503C", wood: "#A8743E", water: "#2C9CC8", light: "#FFE2A0", pine: "#1E7A6C", cloth: "#E83E62", bloom: "#FFB43C", metal: "#A4B0CA", snow: "#F6FAFF" });
+  scene.about = "The ground under a street, cut away, with a train, an escalator, a saxophone and a rat.";
+  scene.words = "subway underground tube city jazz music clock";
   scene.view = { yaw: 0.3, pitch: 0.24, distance: 17, target: [0, 0.5, 0] };
   scene.light = "night";
   scene.lampColour = "#FFF0D2";

@@ -1,4 +1,3 @@
-/** Building site: a crane with its crew at lunch on the beam, a digger, a wrecking ball and a mixer. */
 import { person, wheel } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function buildingSite(): Scene {
   const scene = new Scene("building-site", "Building site", { rock: "#A9A39B", grass: "#7A9A4E", wall: "#C98456", roof: "#F28A24", wood: "#A8744A", water: "#3F8FC8", light: "#FFC62E", pine: "#33404E", cloth: "#D9452F", bloom: "#F4A98A", metal: "#8D9AA8", snow: "#F6F1E6" });
+  scene.about = "A crane with its crew at lunch on the beam, a digger, a wrecking ball and a mixer.";
+  scene.words = "construction excavator workers city house machines";
   scene.view = { yaw: 0.46, pitch: 0.4, distance: 18, target: [0, 0.86, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("look-teal-desk");

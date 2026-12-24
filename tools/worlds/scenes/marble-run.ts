@@ -1,4 +1,3 @@
-/** Marble run: a wooden tower on a sunny table. Each marble has its own way down, and a lift back to the top. */
 import { pathOf, rails, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, flat, fract, noise, pole, ring, sh
 
 export function marbleRun(): Scene {
   const scene = new Scene("marble-run", "Marble run", { rock: "#9C9088", grass: "#46B27C", wall: "#F7E4C2", roof: "#F28A3A", wood: "#D6A467", water: "#3B8FD9", light: "#FFC93C", pine: "#2B3A5C", cloth: "#E2403C", bloom: "#F7A3B8", metal: "#AEB6C6", snow: "#FFFDF8" });
+  scene.about = "A wooden tower on a sunny table. Each marble has its own way down, and a lift back to the top.";
+  scene.words = "toy toys balls wood children stairs music";
   scene.view = { yaw: 0.5, pitch: 0.42, distance: 18.4, target: [0, 1.16, 0] };
   scene.key = [-0.5, 0.62, 0.6];
   scene.light = "day";

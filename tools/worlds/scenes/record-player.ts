@@ -1,4 +1,3 @@
-/** Record player: a sunny sideboard where small people dance on the record while it plays. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function recordPlayer(): Scene {
   const scene = new Scene("record-player", "Record player", { rock: "#A39084", grass: "#6FAF62", wall: "#F7E8CE", roof: "#EA7F45", wood: "#A96A42", water: "#4FA9C4", light: "#FFCB62", pine: "#38364C", cloth: "#DE4438", bloom: "#F4A59A", metal: "#B4B2BC", snow: "#FFFBF2" });
+  scene.about = "A sunny sideboard where small people dance on the record while it plays.";
+  scene.words = "vinyl turntable retro disco party seventies headphones";
   scene.view = { yaw: 0.36, pitch: 0.46, distance: 17, target: [0, 0.45, 0] };
   scene.light = "day";
   scene.key = [-0.5, 0.62, 0.6];

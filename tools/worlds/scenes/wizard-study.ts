@@ -1,4 +1,3 @@
-/** Wizard's study: the top room of a round tower, with a bubbling cauldron, books that fly and a circle that glows. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function wizardStudy(): Scene {
   const scene = new Scene("wizard-study", "Wizard's study", { rock: "#5A527E", grass: "#6FD06A", wall: "#E8D9BE", roof: "#B8583F", wood: "#8A5A40", water: "#5CC8E8", light: "#FFCF7A", pine: "#46407E", cloth: "#A8325A", bloom: "#C98AF0", metal: "#7C84A6", snow: "#F6EEFF" });
+  scene.about = "The top room of a round tower, with a bubbling cauldron, books that fly and a circle that glows.";
+  scene.words = "magic wizard library potion magician moon skull";
   scene.view = { yaw: 0.6, pitch: 0.5, distance: 17, target: [0, 1.0, 0] };
   scene.key = [0.3, 0.66, 0.68];
   scene.sky = skyLike("lens-aperture", { handles: [{ x: 0.5, y: 0.5 }], params: { a: 1.5, b: 0.7 }, stops: ["#04030A", "#0D0A1E", "#3B2F8F", "#9B7CF0", "#F4ECFF"] });

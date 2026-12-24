@@ -1,4 +1,3 @@
-/** Candy land: a cake with a chocolate river, a gingerbread house, a hill of ice cream and bears made of jelly. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { lathe, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function candyLand(): Scene {
   const scene = new Scene("candy-land", "Candy land", { rock: "#D99A62", grass: "#8CE4BC", wall: "#FFE7C8", roof: "#FF9FC6", wood: "#7A4328", water: "#74D2F7", light: "#FFDD5C", pine: "#A978EE", cloth: "#F0384F", bloom: "#FF7DBB", metal: "#C8B4E4", snow: "#FFFFFF" });
+  scene.about = "A cake with a chocolate river, a gingerbread house, a hill of ice cream and bears made of jelly.";
+  scene.words = "sweets dessert sugar pink birthday food";
   scene.view = { yaw: 0.44, pitch: 0.42, distance: 17, target: [0, 0.35, 0] };
   scene.light = "day";
   scene.key = [-0.3, 0.52, 0.8];

@@ -1,4 +1,3 @@
-/** Roller coaster: over a hill, through a loop, up a spike and all the way back. A drop tower and flying chairs beside it. */
 import { flag, pathOf, person, rails } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, fract, gable, melted, noise, p
 
 export function rollerCoaster(): Scene {
   const scene = new Scene("roller-coaster", "Roller coaster", { rock: "#8A7FA0", grass: "#54B878", wall: "#FBE6CE", roof: "#FF7A4A", wood: "#A9714E", water: "#4AA8F0", light: "#FFD45E", pine: "#2D6E66", cloth: "#EE3E62", bloom: "#FF9CCB", metal: "#C6C2DC", snow: "#FFFAF4" });
+  scene.about = "A coaster with a hill, a loop and a tall spike, beside a drop tower and flying chairs.";
+  scene.words = "theme amusement park rides rollercoaster carnival summer";
   scene.view = { yaw: 0.36, pitch: 0.34, distance: 18.4, target: [0, 1.0, 0] };
   scene.light = "day";
   scene.sky = skyLike("glass-rose-quartz", { stops: ["#1E0B22", "#571C4C", "#A83E80", "#E07FA6", "#FFC6B4"] });

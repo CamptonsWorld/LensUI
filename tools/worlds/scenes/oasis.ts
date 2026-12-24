@@ -1,4 +1,3 @@
-/** Oasis: a camp between the dunes, two camels, a pool with palms, and a brass lamp somebody should rub. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, lathe, person, tent } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, ellipsoid, flat, fract, melted, noise, pole, ring, shape,
 
 export function oasis(): Scene {
   const scene = new Scene("oasis", "Oasis", { rock: "#B07A5C", grass: "#6E9E4A", wall: "#F0C182", roof: "#D9824A", wood: "#8A5638", water: "#2FB0B4", light: "#FFCE5C", pine: "#3F7F5C", cloth: "#C93F56", bloom: "#B57BE8", metal: "#8792B0", snow: "#FFF3DE" });
+  scene.about = "A camp between the dunes, with two camels, a pool with palms and a brass lamp somebody should rub.";
+  scene.words = "desert arabian genie magic sunset carpet temple ruins";
   scene.view = { yaw: 0.42, pitch: 0.34, distance: 17, target: [0, 0.6, 0] };
   scene.light = "dusk";
   scene.key = [-0.55, 0.42, 0.55];

@@ -1,4 +1,3 @@
-/** Fire station: a pole to slide down, an engine that rolls out, and a shop that catches fire again and again. */
 import { beast, person, wheel } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, ri
 
 export function fireStation(): Scene {
   const scene = new Scene("fire-station", "Fire station", { rock: "#737A92", grass: "#5FB061", wall: "#F4DDB4", roof: "#A9483E", wood: "#7C4F3A", water: "#48A8EC", light: "#FFCB57", pine: "#27464F", cloth: "#E8322E", bloom: "#FF9A4A", metal: "#BCC2D6", snow: "#FFF9F0" });
+  scene.about = "A pole to slide down, an engine that rolls out, and a shop that catches fire again and again.";
+  scene.words = "firefighters truck hose water dalmatian emergency street";
   scene.view = { yaw: 0.36, pitch: 0.42, distance: 18.9, target: [0, 0.95, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("look-ember-coals", { stops: ["#160B1C", "#431629", "#8E2F2C", "#DB6A35", "#FFC36B"] });

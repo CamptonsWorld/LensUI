@@ -1,4 +1,3 @@
-/** Snowed-in cabin: logs, deep snow and a fire outside, under northern lights. A tree drops its snow when it is shaken. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, leaning, person } from "../extras";
 import { Kit } from "../kit";
@@ -8,6 +7,8 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, noise, placed, pole, rin
 
 export function snowCabin(): Scene {
   const scene = new Scene("snow-cabin", "Snowed-in cabin", { rock: "#5D6A86", snow: "#EEF4FF", wood: "#8A5B3E", roof: "#7A4A3C", pine: "#2D6A5C", water: "#6FB7DE", light: "#FFC978", cloth: "#D94B4B", wall: "#C9D3E6", metal: "#6B7790", grass: "#4F7D62" });
+  scene.about = "A log cabin in deep snow under the northern lights, with a fire outside and a snowman.";
+  scene.words = "winter aurora cosy cozy forest lodge log fishing camp";
   scene.view = { yaw: 0.44, pitch: 0.34, distance: 17, target: [0, 0.35, 0] };
   scene.sky = skyLike("nature-polar-curtain", { stops: ["#050A20", "#0D2350", "#14697A", "#4FD0A6", "#A9F0D2"], params: { a: 1.2, b: 0.55, c: 0.5 }, brightness: 0.9 });
   const kit = new Kit(scene, 17);

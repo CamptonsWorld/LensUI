@@ -1,4 +1,3 @@
-/** An ant hill under somebody's picnic, cut open: a queen, a nursery, a mushroom garden, a larder and a coin that was lost long ago. */
 import { burstOf, leaning } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -7,6 +6,8 @@ import { box, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole
 
 export function antHill(): Scene {
   const scene = new Scene("ant-hill", "Ant hill", { rock: "#7E4B33", grass: "#73C24A", wall: "#FFF0D2", roof: "#4A2A44", wood: "#A8683E", water: "#5C86E8", light: "#FFCF4E", pine: "#3F9A4C", cloth: "#EE3F3C", bloom: "#FF86B4", metal: "#F7D29A", snow: "#FFFFFF" });
+  scene.about = "An ant hill under somebody's picnic, cut open. It has a queen, a nursery and a coin that was lost long ago.";
+  scene.words = "ants insects bugs nature underground summer grass flowers";
   scene.view = { yaw: 0.26, pitch: 0.2, distance: 19.4, target: [0, 0.22, 0] };
   scene.light = "dusk";
   scene.headroom = 0.3;

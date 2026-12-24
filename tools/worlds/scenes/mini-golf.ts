@@ -1,4 +1,3 @@
-/** Mini golf: one lane round a pond. The ball has to pass under the windmill, the crocodile hopes that it doesn't. */
 import { awayFrom, pathOf, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -8,6 +7,8 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function miniGolf(): Scene {
   const scene = new Scene("mini-golf", "Mini golf", { rock: "#8B8796", grass: "#5CC25F", wall: "#FBE8C6", roof: "#F0563C", wood: "#B47A4A", water: "#38B6D8", light: "#FFD35C", pine: "#2F7D55", cloth: "#E5405A", bloom: "#FF93B8", metal: "#B4B8C8", snow: "#FFFDF6" });
+  scene.about = "One lane round a pond. The ball has to pass under the windmill, and the crocodile hopes it doesn't.";
+  scene.words = "minigolf crazy sport game summer alligator bird";
   scene.view = { yaw: 0.42, pitch: 0.52, distance: 17, target: [0, 0.12, 0] };
   scene.light = "dusk";
   scene.sky = skyLike("look-riso-bloom");
