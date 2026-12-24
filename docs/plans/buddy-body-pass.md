@@ -98,5 +98,5 @@ The shaders are no larger than they were: the solid still writes the figure out 
 - [x] On GitHub's Windows PC (`tests/e2e/buddy.mjs`), the outline, the arms and legs and the turned body: 23 of 23
 - [x] Hands: never through each other or the head in any move, turned over by the front, at rest where they are asked to be
 - [x] Two moves in a row keep the arms up between them, and hips go out with the feet where they were
-- [ ] Wrists, spine and flow on GitHub's Windows PC
+- [x] Wrists, spine and flow on GitHub's Windows PC: 23 of 23
 - [ ] On a real PC: how a twirl looks on its own graphics card

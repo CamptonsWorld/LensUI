@@ -496,7 +496,7 @@ describe("the panel", () => {
   test("what it does, where it goes, its edge and its words", () => {
     const html = page(wish({ act: "bow", goes: "discord", words: "Thanks" }), async () => true);
     expect(html).toContain(`>${CLIP_COPY.make.sticker}</h2>`);
-    expect(checked(html)).toEqual(["Sticker", "Bow", "Discord sticker", "White"]);
+    expect(checked(html)).toEqual(["Sticker", "Bow", "Discord sticker", "White", CLIP_COPY.wordsOver(true)]);
     expect(html).toContain('value="Thanks"');
     // A sticker has no shape and nothing behind it.
     expect(html).not.toContain(CLIP_COPY.shape);

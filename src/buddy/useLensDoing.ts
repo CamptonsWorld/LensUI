@@ -7,7 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { logFail, quiet } from "../failsafe/calls";
 import { GUIDE_EVENTS } from "../guide/coach";
 import type { MediaNowPlaying } from "../types/generated";
-import { FocusRounds, JOB_EVENTS, LongJobs, focusing, jobNews, type FocusTimer, type JobKind } from "./around";
+import { FocusRounds, JOB_EVENTS, LongJobs, NextTimer, RANG_MS, focusing, jobNews, type FocusTimer, type JobKind } from "./around";
 import type { BuddyEngine } from "./engine";
 import { LENS_EVENTS, stateFromEvent } from "./lensLink";
 
@@ -22,8 +22,8 @@ export function useLensDoing(engine: BuddyEngine, on: { onLong?: (kind: JobKind)
   const given = useRef(on);
   given.current = on;
   useEffect(() => {
-    const jobs = new LongJobs(), rounds = new FocusRounds();
-    let shut = 0;
+    const jobs = new LongJobs(), rounds = new FocusRounds(), next = new NextTimer();
+    let shut = 0, rung = 0;
     const party = (kind: JobKind | null) => {
       if (!kind) return;
       engine.celebrate(given.current.quiet?.());
@@ -32,6 +32,12 @@ export function useLensDoing(engine: BuddyEngine, on: { onLong?: (kind: JobKind)
     const media = (m: MediaNowPlaying | null) => engine.notice({ music: !!m?.isPlaying });
     const timers = (all: FocusTimer[] | null) => {
       const list = Array.isArray(all) ? all : [];
+      const count = () => {
+        window.clearTimeout(rung);
+        engine.notice({ timer: next.hear(list, Date.now()) });
+        if (next.rings) rung = window.setTimeout(count, RANG_MS + 100);
+      };
+      count();
       engine.notice({ focus: focusing(list) });
       party(rounds.hear(list) ? "focus" : null);
     };
@@ -61,6 +67,7 @@ export function useLensDoing(engine: BuddyEngine, on: { onLong?: (kind: JobKind)
     for (const off of offs) off.catch(logFail("Lens Buddy", "listen for what Lens is doing"));
     return () => {
       window.clearTimeout(shut);
+      window.clearTimeout(rung);
       // A listener that never attached has nothing to remove; that failure was logged above.
       for (const off of offs) void off.then((stop) => stop()).catch(quiet);
     };

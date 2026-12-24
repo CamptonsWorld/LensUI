@@ -29,6 +29,9 @@ const taper = (ra: number, rb: number, t: number): number => ra + (rb - ra) * t 
 const UPPER = 0, FORE = 1, PALM = 2, FINGER = 3, TIP = 4, THUMB = 5, THIGH = 6, SHIN = 7, HEEL = 8, TOES = 9;
 const PARTS = 10, SIZE = 7;
 
+/** How much of an arm: all of it, the forearm with its hand, or the hand alone. */
+export type ArmPart = "arm" | "lower" | "hand";
+
 export class Figure {
   /** The last place asked about: how far it is from the outline, as the light takes it, and from the nearest arm. */
   edge = 0;
@@ -220,12 +223,13 @@ export class Figure {
   }
 
   /**
-   * Asks about one arm (0 is the left of the screen) in front of the rest of the body: the `whole` of
-   * it, or its forearm and hand. The answer is in `edge`, `lit`, `behind` and `before`. Round the elbow
-   * `lit` goes by the whole arm all the same: it is still one with its upper arm there (shaders.ts armAt).
+   * Asks about so much of one arm (0 is the left of the screen) in front of the rest of the body. The
+   * answer is in `edge`, `lit`, `behind` and `before`. Round the elbow `lit` goes by the whole arm all the
+   * same: it is still one with its upper arm there (shaders.ts armAt).
    */
-  inFront(x: number, y: number, i: number, whole: boolean): void {
-    const lower = this.lower(x, y, i), upper = this.upper(x, y, i), one = melt(upper, lower, this.elbow(x, y, i));
+  inFront(x: number, y: number, i: number, part: ArmPart): void {
+    const whole = part === "arm", lower = part === "hand" ? this.hand(x, y, i) : this.lower(x, y, i), upper = this.upper(x, y, i);
+    const one = part === "hand" ? lower : melt(upper, lower, this.elbow(x, y, i));
     const beyond = smooth(1.1, 2.4, length(x - this.x[i * 3 + 1], y - this.y[i * 3 + 1]) / this.build.armThick[1]);
     this.edge = whole ? one : lower;
     this.lit = whole ? one : mix(one, lower, beyond);

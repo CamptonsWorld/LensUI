@@ -11,13 +11,14 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
-import { Clock, Ellipsis, Eye, EyeOff, Minus, Plus, Scaling, Sparkles, Video } from "lucide-react";
+import { ArrowDownToLine, Clock, Ellipsis, Eye, EyeOff, Minus, Plus, Scaling, Sparkles, Video } from "lucide-react";
 import { BuddyView } from "../buddy/BuddyView";
-import { DeskLife, voicePhase, type DeskPc, type DeskSide, type DeskTimer } from "../buddy/deskLife";
+import { DeskLife, SIGN_DOWN_LINE, voicePhase, type DeskPc, type DeskSide, type DeskTimer } from "../buddy/deskLife";
 import { nextSize, sizeOf } from "../buddy/deskSize";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
 import { useKeptNote } from "../buddy/keepNote";
 import { wayTo } from "../buddy/pointing";
+import { holdsSign, putDownSign, saysAway } from "../buddy/sign";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
 import { TalkBox, useCalled, useVoiceKey } from "../buddy/studio/TalkBox";
@@ -90,6 +91,7 @@ async function wayToNotices(figure: HTMLElement | null): Promise<{ x: number; y:
 
 const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
   studio: <Sparkles {...ICON} />,
+  sign: <ArrowDownToLine {...ICON} />,
   peek: <Eye {...ICON} />,
   size: <Scaling {...ICON} />,
   film: <Video {...ICON} />,
@@ -98,7 +100,7 @@ const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
 };
 
 /** What a right click on it offers. */
-const DeskMenu: React.FC<{ name: string; filmed: boolean; peeks: boolean; big: number; onPick: (id: DeskMenuId) => void; onSize: (up: boolean) => void }> = ({ name, filmed, peeks, big, onPick, onSize }) => {
+const DeskMenu: React.FC<{ name: string; filmed: boolean; peeks: boolean; signed: boolean; big: number; onPick: (id: DeskMenuId) => void; onSize: (up: boolean) => void }> = ({ name, filmed, peeks, signed, big, onPick, onSize }) => {
   const list = useRef<HTMLDivElement>(null);
   const keys = () => [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
   useEffect(() => keys()[0]?.focus({ preventScroll: true }), []);
@@ -112,7 +114,7 @@ const DeskMenu: React.FC<{ name: string; filmed: boolean; peeks: boolean; big: n
   };
   return (
     <div className="dbd-menu" role="menu" aria-label={name} ref={list} onKeyDown={onKeyDown}>
-      {deskMenu(filmed, peeks).map((m) =>
+      {deskMenu(filmed, peeks, signed).map((m) =>
         m.id === "size" ? (
           <div key={m.id} className="dbd-menu-row dbd-menu-size" role="none">
             {MENU_ICON.size}
@@ -154,6 +156,8 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const { settings } = choices;
   const style = styleNow(settings);
   const name = nameNow(settings);
+  /** What is really on it this moment. A sign it holds is up only while it has something to show (wear.ts). */
+  const worn = wearNow(style, engine), signed = holdsSign(worn);
   const desk = useDesk();
   useKeptNote();
   useDrawingLog("the desktop");
@@ -235,9 +239,9 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, []);
   const typing = open || menu;
   // Peeking out from an edge, it comes all the way out for a talk, for something to say, while Lens
-  // works, and for a hand that comes near.
+  // works, for a hand that comes near, and for as long as it holds up a sign.
   const side = held ? null : (pc.side ?? null);
-  const out = typing || near || bubble !== null || phase !== "idle" || engine.magic !== "idle";
+  const out = typing || near || signed || bubble !== null || phase !== "idle" || engine.magic !== "idle";
   useEffect(() => life.peek(side, out), [life, side, out]);
   // ── How big it is there. The window follows, or is that big already (src-tauri/src/buddy/desk.rs) ──
   const { big = 1, sizing = false } = pc;
@@ -323,11 +327,18 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   useLensVoice(engine);
 
   // ── Its life there: what Lens is on, the PC, music, timers and notifications ──
+  const styled = useRef(style);
+  styled.current = style;
+  const { restyle } = choices;
   useEffect(() => {
     if (still) return;
-    const line = life.pc(pc);
-    if (line) setNote(line);
-  }, [life, pc, still]);
+    const line = life.pc(pc), now = styled.current;
+    // "Back in five" is over once they are.
+    const over = life.back && holdsSign(now) && saysAway(now.sign);
+    if (over) restyle(putDownSign(now));
+    const says = line ?? (over && !pc.quiet ? SIGN_DOWN_LINE : null);
+    if (says) setNote(says);
+  }, [life, pc, still, restyle]);
   const { music } = engine.around;
   useEffect(() => life.music(music), [life, music]);
   useEffect(() => {
@@ -420,6 +431,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const pick = (id: DeskMenuId) => {
     setMenu(false);
     if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
+    else if (id === "sign") restyle(putDownSign(style));
     else if (id === "peek" && desk) {
       toggle(false);
       if (pc.side) void desk.peek(null);
@@ -436,7 +448,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   return (
     <div className="dbd" data-side={side ?? undefined} data-out={out ? "" : undefined} data-sizing={sizing ? "" : undefined}>
       <div className="dbd-panel" ref={panel}>
-        {menu ? <DeskMenu name={name} filmed={!!desk?.filmed} peeks={!!pc.side} big={desk?.big ?? 1} onPick={pick} onSize={onSize} /> : null}
+        {menu ? <DeskMenu name={name} filmed={!!desk?.filmed} peeks={!!pc.side} signed={signed} big={desk?.big ?? 1} onPick={pick} onSize={onSize} /> : null}
         {bubble && !menu ? (
           <SpeechBubble
             bubble={bubble}
@@ -474,7 +486,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             style={style}
             shot="full"
             follow={settings.follow}
-            label={pictureLabel(name, wearNow(style, engine), status)}
+            label={pictureLabel(name, worn, status)}
             maxFps={pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level]}
             paused={still}
             onFrame={onFrame}

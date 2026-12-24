@@ -7,17 +7,19 @@ import { useEffect, useRef, useState } from "react";
 import { BuddyEngine } from "../engine";
 import { paintFor, type RGB } from "../looks";
 import { HEADS } from "../render/head";
-import { J, bodyRig, soleY } from "../render/body";
-import { partsOf } from "../reach";
+import { bodyRig, soleY } from "../render/body";
+import { graspBox, graspOf } from "../render/grasp";
+import { STILL, partsOf } from "../reach";
 import { SHOTS, fitFigure, frameAround, goneOver, layoutFor, withHeadroom, type Box, type Frame } from "../render/layout";
 import { benchFor, type Drawer } from "../render/drawer";
 import { afterFirstFigure, BuddyRenderError } from "../render/renderer";
 import { buildFor, headScale, shapeKey } from "../render/shape";
-import { heldBox, riseOver, wearScale } from "../render/wearMeshes";
+import { riseOver } from "../render/wearMeshes";
 import type { ClipAct } from "../clip";
 import { moveById, type MoveGroup, type MoveId } from "../moves";
-import type { BuddyPose, BuddyRig, BuddyShot, BuddyStyle, BuddyTemper, MagicState, WearSlot } from "../types";
-import { inHand, type Hold } from "../wear";
+import { holdsSign, signNow } from "../sign";
+import { type Around, type BuddyPose, type BuddyRig, type BuddyShot, type BuddyStyle, type BuddyTemper, type MagicState, type WearSlot } from "../types";
+import { inHand, wearNow, type Hold, type WearItem } from "../wear";
 
 /** Head and shoulders, a touch wider than the bust shot, so the colours of the chest show too. */
 const THUMB_FRAME: Frame = { zoom: 1.12, aim: 0.0 };
@@ -30,12 +32,16 @@ let bench: { canvas: HTMLCanvasElement; renderer: Drawer; pose: BuddyPose; rig: 
 let cannot = false;
 const made = new Map<string, string>();
 
+/** On a sign in a small picture: ten past ten, as on a watch in a shop window, and five minutes left. These are kept, so a real clock would stand still. */
+const ON_SIGN: { around: Pick<Around, "timer">; at: Date } = { around: { timer: { endsAtMs: null, remainingMs: 300_000, done: false } }, at: new Date(2026, 0, 1, 10, 10) };
+
 /** What makes one picture different from another. */
 export function thumbKey(style: BuddyStyle, light: boolean, accent: RGB): string {
   const worn = Object.values(style.wear).join(",");
   const tint = style.palette === "accent" ? accent.map((v) => Math.round(v * 255)).join(".") : style.palette === "own" ? (style.own ?? []).join(".") : "";
   const tints = Object.values(style.wearColour).join(",");
-  return [style.who, style.material, style.palette, style.eyes, style.hair, style.hairColour, style.lashes ? 1 : 0, style.mouth ? 1 : 0, worn, tints, shapeKey(style.shape), light ? "L" : "D", tint].join("|");
+  const sign = holdsSign(style) ? signNow(style, ON_SIGN.around, ON_SIGN.at) : "";
+  return [style.who, style.material, style.palette, style.eyes, style.hair, style.hairColour, style.lashes ? 1 : 0, style.mouth ? 1 : 0, worn, tints, shapeKey(style.shape), light ? "L" : "D", tint, sign].join("|");
 }
 
 /** What it does in a picture of a move: one of its own, what it shows for Lens, or standing there to be looked at from every side. */
@@ -100,26 +106,25 @@ export const ITEM_FRAMES: Record<Exclude<ThumbItem, "hand">, Frame> = {
 };
 
 /** Where the picture of something in the hand looks: it hangs, stands or floats wherever the arm that holds it is. */
-export function heldFrame(id: string, pose: BuddyPose, style: Pick<BuddyStyle, "who" | "shape">): Frame {
+export function heldFrame({ id, hold }: Pick<WearItem, "id" | "hold">, pose: BuddyPose, style: Pick<BuddyStyle, "who" | "shape">): Frame {
   const build = buildFor(style.who, style.shape);
-  const at = bodyRig(pose, build).joints;
-  const x = at[J.handL * 2], y = at[J.handL * 2 + 1];
-  const [k] = wearScale(build, "hand");
-  const box = heldBox(id);
-  return frameAround({ x0: x + box.x0 * k, x1: x + box.x1 * k, y0: y + box.y0 * k, y1: y + box.y1 * k });
+  return frameAround(graspBox(id, graspOf(hold, build, bodyRig(pose, build))));
 }
 
 /** How near each kind of move is looked at: the least of it that is in the picture, in block units, from the crown down. */
 const LEAST: Record<MoveGroup, number> = { eyes: 0.5, face: 0.7, head: 0.8, rest: 0.8, hands: 1.15, body: 2.3, dances: 2.3 };
 /** A hand is in the picture of what is done with the hands, or by the face, once it is higher than this. */
 const RAISED = 0.72;
-/** What each is looked at as. A sulk is mostly its folded arms. */
-const groupOf = (act: ThumbAct): MoveGroup => (act === "round" ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group);
+/** What each is looked at as. A sulk is mostly its folded arms, and with a sign in its hands what is on that is to be read. */
+const groupOf = (act: ThumbAct, sign: boolean): MoveGroup => {
+  const group = act === "round" ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group;
+  return sign && LEAST[group] < LEAST.hands ? "hands" : group;
+};
 
 /** Where the picture of a move looks: at all that it reaches, no nearer than the others of its kind. */
 export function actFrame(act: ThumbAct, pose: BuddyPose, style: BuddyStyle): Frame {
   const { head, hands, held, legs } = partsOf(style, pose);
-  const group = groupOf(act), whole = group === "body" || group === "dances", up = group === "hands" || group === "face";
+  const group = groupOf(act, Boolean(inHand(style)?.hold?.both)), whole = group === "body" || group === "dances", up = group === "hands" || group === "face";
   // Whole, all of it is in it, and the ground it stands on or is up in the air from. Closer, its hands are when they are up.
   const all: Box[] = [head, ...[...hands, ...held].filter((box) => whole || (up && box.y0 < RAISED)), ...(whole ? legs : [])];
   const x0 = Math.min(...all.map((b) => b.x0)), x1 = Math.max(...all.map((b) => b.x1)), y0 = Math.min(...all.map((b) => b.y0));
@@ -164,12 +169,12 @@ export function thumbFor(of: Thumb, light: boolean, accent: RGB): string | null 
   const frame = act
     ? actFrame(act, stand.pose, style)
     : item === "hand"
-    ? held ? heldFrame(held.id, stand.pose, style) : ITEM_FRAMES.whole
+    ? held ? heldFrame(held, stand.pose, style) : ITEM_FRAMES.whole
     : item
     ? ITEM_FRAMES[item]
     : withHeadroom(THUMB_FRAME, riseOver(HEADS[style.who], style.hair, style.wear.head), THUMB_PX, THUMB_PX, b.rig.size * headScale(style.shape));
   const paint = paintFor(style, light, accent);
-  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint, light, frame, held }, 2);
+  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint, light, frame, held, words: held && signNow(style, ON_SIGN.around, ON_SIGN.at) }, 2);
   const over = goneOver(layoutFor(THUMB_PX, THUMB_PX, frame, 1, 1, stand.pose.glide), frame, stand.pose, paint.squares > 0);
   let canvas = b.canvas;
   if (over) {
@@ -193,16 +198,15 @@ export function thumbFor(of: Thumb, light: boolean, accent: RGB): string | null 
  * A large picture of the Buddy as it stands, for saving: `px` square, nothing behind it. Null where
  * the Buddy can't be drawn.
  */
-export function portraitFor(style: BuddyStyle, light: boolean, accent: RGB, shot: BuddyShot, px = 1024): string | null {
+export function portraitFor(of: BuddyStyle, light: boolean, accent: RGB, shot: BuddyShot, px = 1024): string | null {
   const b = open();
   if (!b || !b.renderer.ready) return null;
   b.canvas.width = b.canvas.height = px;
-  const size = b.rig.size * headScale(style.shape);
-  const fitted = fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
+  const style = wearNow(of, STILL), held = inHand(style), size = b.rig.size * headScale(style.shape);
+  const fitted = fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), held?.hold?.both);
   const frame = withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, style.wear.head), px, px, size);
-  const held = inHand(style);
   const stand = held?.hold ? poseFor(held.hold) : { pose: b.pose, rig: b.rig };
-  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held }, 1.5);
+  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held, words: signNow(style, STILL.around) }, 1.5);
   const url = b.canvas.toDataURL("image/png");
   b.canvas.width = b.canvas.height = THUMB_PX;
   return url;

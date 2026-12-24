@@ -4,7 +4,8 @@ import { J, bodyRig, newSeen, seenFrom } from "./render/body";
 import { HEADS } from "./render/head";
 import { HEAD_H, goneOver, type Box, type Frame } from "./render/layout";
 import { buildFor, headScale } from "./render/shape";
-import { heldBox, riseOver, wearScale } from "./render/wearMeshes";
+import { graspBox, graspOf } from "./render/grasp";
+import { riseOver } from "./render/wearMeshes";
 import { NOTHING_AROUND, type BuddyPose, type BuddyStyle } from "./types";
 import { inHand, wearNow } from "./wear";
 
@@ -30,12 +31,11 @@ export function partsOf(from: BuddyStyle, pose: BuddyPose): { head: Box; hands: 
     const x = joints[joint * 2], y = joints[joint * 2 + 1];
     return placed({ x0: x - r, x1: x + r, y0: y - r, y1: y + r });
   };
-  const handX = joints[J.handL * 2], handY = joints[J.handL * 2 + 1], box = thing ? heldBox(thing.id) : null, [k] = wearScale(build, "hand");
   return {
     head: placed({ x0: headX - HEAD_H / 2, x1: headX + HEAD_H / 2, y0: headY - crownOf(style), y1: headY }),
     hands: [round(J.handL, build.hand), round(J.handR, build.hand)],
     elbows: [round(J.elbowL, ELBOW), round(J.elbowR, ELBOW)],
-    held: box ? [placed({ x0: handX + box.x0 * k, x1: handX + box.x1 * k, y0: handY + box.y0 * k, y1: handY + box.y1 * k })] : [],
+    held: thing ? [placed(graspBox(thing.id, graspOf(thing.hold, build, rig)))] : [],
     legs: [round(J.kneeL, KNEE), round(J.kneeR, KNEE), round(J.footL, build.foot * 0.5), round(J.footR, build.foot * 0.5)],
   };
 }

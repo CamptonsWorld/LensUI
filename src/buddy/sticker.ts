@@ -3,9 +3,10 @@
 // clip (clip.ts), seen from as close as it goes, in the kind of file and inside the limits each app has
 // (docs/plans/buddy-stickers.md).
 import { apng } from "./apng";
-import { CLIP_FPS, Take, breathe, clipView, deepest, everyoneIn, flat, inLines, isWhole, type Air, type ClipAsk, type ClipBench } from "./clip";
+import { CLIP_FPS, Take, breathe, clipView, everyoneIn, flat, inLines, isWhole, type Air, type ClipAsk, type ClipBench } from "./clip";
+import { inkOver } from "./inks";
 import { gif } from "./gif";
-import { hsl, paintFor, type HSL, type LookPaint } from "./looks";
+import { paintFor, type LookPaint } from "./looks";
 import { Colours, type Pixels } from "./palette";
 import { partsOf } from "./reach";
 import type { Box } from "./render/layout";
@@ -117,19 +118,10 @@ export function cutOut(p: Pixels, width: number, { edge, ground, foot }: Cut, sh
 
 // ── Its words ──────────────────────────────────────────────────────────────────────────────────
 
-const lightness = ([r, g, b]: readonly number[]): number => {
-  const [R, G, B] = [r, g, b].map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
-};
-const against = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-
 /** The look's own hue for words on this edge, as deep or as light as it takes to read it. */
 export function inkOn(edge: StickerEdge, { hues }: Pick<LookPaint, "hues">): readonly [number, number, number] {
   if (edge === "none") return [255, 255, 255];
-  const [h, s] = edge === "white" ? deepest(hues)[0] : (deepest(hues).at(-1) as HSL);
-  let l = edge === "white" ? 42 : 72;
-  while (l > 4 && l < 96 && against(lightness(hsl(h, s, l)), edge === "white" ? 1 : 0) < 7) l += edge === "white" ? -2 : 2;
-  return hsl(h, s * 0.9, l).map((v) => Math.round(v * 255)) as [number, number, number];
+  return inkOver(edge === "white" ? [1, 1, 1] : [0, 0, 0], hues).map((v) => Math.round(v * 255)) as [number, number, number];
 }
 
 const GROUND: Record<StickerEdge, readonly [number, number, number]> = { white: [255, 255, 255], black: [16, 16, 20], none: [16, 16, 20] };

@@ -5,15 +5,16 @@
 // picks by what Lens is doing.
 import React, { useId, useMemo, useState } from "react";
 import { Backpack, Ban, CloudSun, Crown, Drama, Glasses, Hand, MapPin, Ribbon, Shirt, Sparkles } from "lucide-react";
-import { Button } from "../../ui";
+import { Button, Segmented } from "../../ui";
 import { dressIn, outfitById, outfitOn, outfitsFor, type Outfit } from "../outfits";
-import { WEAR_SLOTS, type BuddyStyle, type WearColour, type WearSlot } from "../types";
+import { SIGN_HELLO, SIGN_MAX, aSign, takeUpSign } from "../sign";
+import { WEAR_SLOTS, type BuddySign, type BuddyStyle, type SignShows, type WearColour, type WearSlot } from "../types";
 import { useLensLook } from "../useLensLook";
 import type { Sky } from "../useOutside";
-import { AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR_COLOUR_COPY, autoCopy, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearingWords } from "../wear";
+import { AUTO_WEAR, NO_WEAR, SIGN, SLOT_COPY, WEAR_COLOUR_COPY, autoCopy, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearingWords } from "../wear";
 import { Choices, tabWord } from "./Choices";
 import { Dots } from "./Dots";
-import { OUTFIT_COPY, PLACE_COPY, SKY_COPY, placeName, skyWords, wearLine, wornCount, type OutfitPlace } from "./model";
+import { OUTFIT_COPY, PLACE_COPY, SIGN_COPY, SKY_COPY, placeName, skyWords, wearLine, wornCount, type OutfitPlace } from "./model";
 import { SwitchRow } from "./SwitchRow";
 import { useThumbs } from "./thumbs";
 
@@ -124,7 +125,7 @@ const Outfits: React.FC<Required<Pick<WearTabProps, "style" | "onOutfit">> & Pic
       {wornCount(style) ? (
         <Tray
           name={on ? `${on.label}.` : OUTFIT_COPY.own}
-          line={on ? on.line : sentence(wearingWords(style))}
+          line={on ? on.line : sentence(wearingWords(style, aSign(style)))}
           end={
             <Button size="sm" icon={<Shirt {...ICON} />} onClick={() => onOutfit({ wear: startWear(), wearColour: noWearColour() })}>
               Take everything off
@@ -136,14 +137,43 @@ const Outfits: React.FC<Required<Pick<WearTabProps, "style" | "onOutfit">> & Pic
   );
 };
 
+/** What is on the sign it holds up: words to type, or one of the two that Lens keeps up to date. */
+const OnSign: React.FC<Pick<WearTabProps, "style" | "onStyle">> = ({ style: { sign }, onStyle }) => {
+  const set = (to: Partial<BuddySign>) => onStyle({ sign: { ...sign, ...to } });
+  return (
+    <>
+      <Segmented
+        value={sign.shows}
+        label={SIGN_COPY.on}
+        options={(Object.keys(SIGN_COPY.shows) as SignShows[]).map((s) => ({ id: s, label: SIGN_COPY.shows[s] }))}
+        onChange={(shows) => set({ shows })}
+      />
+      {sign.shows === "words" ? (
+        <input
+          className="lens-pill-input"
+          type="text"
+          aria-label={SIGN_COPY.words}
+          value={sign.words}
+          placeholder={SIGN_HELLO}
+          autoComplete="off"
+          maxLength={SIGN_MAX}
+          onChange={(e) => set({ words: e.target.value })}
+        />
+      ) : (
+        <p className="bst-line">{SIGN_COPY.lines[sign.shows]}</p>
+      )}
+    </>
+  );
+};
+
 /** Everything there is for one place. */
 const Things: React.FC<Pick<WearTabProps, "style" | "onStyle"> & { slot: WearSlot }> = ({ slot, style, onStyle }) => {
   const id = useId();
   const theme = useLensLook();
   const things = wearFor(slot);
   const put = (what: string) => {
-    const { wear, wearColour } = putOn(style, slot, what);
-    onStyle({ wear, wearColour });
+    const { wear, wearColour, sign } = what === SIGN ? takeUpSign(style) : putOn(style, slot, what);
+    onStyle({ wear, wearColour, sign });
   };
   const tint = (colour: WearColour) => onStyle({ wearColour: { ...style.wearColour, [slot]: colour } });
   // Each thing on this Buddy by itself, in the colour it would be if it were put on now, looking straight at it.
@@ -178,6 +208,7 @@ const Things: React.FC<Pick<WearTabProps, "style" | "onStyle"> & { slot: WearSlo
       />
       {worn ? (
         <Tray name={`${worn.label}.`} line={wearLine(style.wear[slot], auto?.line ?? "")}>
+          {worn.id === SIGN ? <OnSign style={style} onStyle={onStyle} /> : null}
           <Dots label={`${SLOT_COPY[slot].label}: colour`} value={style.wearColour[slot]} names={WEAR_COLOUR_COPY} onChange={tint} />
         </Tray>
       ) : null}

@@ -16,6 +16,8 @@ import { WEAR_LOOSE, bendOf, trailOf, type Trail } from "./loose";
 import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
 import { TOSS_MIDDLE } from "./props";
 import { buildFor, headScale } from "./shape";
+import { inkFor, type Written } from "./writing";
+import { graspOf } from "./grasp";
 import { COVERS_CROWN, HEAD_WEAR, ROUND_NECK, buildBodyWear, buildWear, wearScale } from "./wearMeshes";
 
 /** Everything one frame needs. */
@@ -32,6 +34,8 @@ export interface Scene {
   held: WearItem | null;
   /** How big what is in each place is drawn, while it comes or goes (changing.ts). Full size without it. */
   sizes?: Readonly<Record<WearSlot, number>>;
+  /** What is on the sign it holds, when it holds one (sign.ts `signNow`). */
+  words?: string | null;
 }
 
 export interface MeshData {
@@ -101,11 +105,17 @@ export interface Arranged {
   inHand: Worn | null;
   /** Whether the hand that holds it is on this side of the body: under 0 it is behind. */
   handSeen: number;
+  /** The words on the card it holds, while its face is seen: they go over the finished picture (writing.ts). */
+  written: Written | null;
   /** The Lens cloud: its colours, the lens it is seen through (block units), how bright it is, and how much of it dark glass keeps far from it. */
   cloud: { blobs: readonly CloudBlobNow[]; x: number; y: number; rx: number; ry: number; bright: number; kept: number };
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const smooth = (from: number, to: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
 
 /**
  * The lens the Lens cloud is seen through: its middle and radii in block units. The orb is a circle;
@@ -170,9 +180,9 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
   const facing = Math.cos(pose.bodyTurn);
   const build = buildFor(style.who, style.shape);
   const at = bodyRig(pose, build, joints);
-  const hands = new Float32Array(24), [toeL, toeR] = at.toes;
-  handShape({ curl: pose.curlL, finger: pose.fingerL, thumb: pose.thumbL }, held?.hold?.grip ?? 0, hands, 0);
-  handShape({ curl: pose.curlR, finger: pose.fingerR, thumb: pose.thumbR }, 0, hands, 12);
+  const hands = new Float32Array(24), [toeL, toeR] = at.toes, hold = held?.hold;
+  handShape({ curl: pose.curlL, finger: pose.fingerL, thumb: pose.thumbL }, hold?.grip ?? 0, hands, 0);
+  handShape({ curl: pose.curlR, finger: pose.fingerR, thumb: pose.thumbR }, hold?.both ? hold.grip : 0, hands, 12);
   const full = fullness(frame);
 
   // The head: turned about the neck, seen by a camera straight in front of it. Its chin stays on
@@ -226,8 +236,8 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
   flat[12] = (2 * (l.x + at.shoulderX * l.unit)) / w - 1;
   flat[13] = 1 - (2 * (l.y + at.drop * l.unit)) / h;
   const spun = rotationY(pose.bodyTurn);
-  const handX = at.joints[J.handL * 2] - at.shoulderX, handY = at.drop - at.joints[J.handL * 2 + 1];
-  const handZ = at.depths[J.handL], handSeen = facing * handZ - Math.sin(pose.bodyTurn) * handX;
+  const grasp = graspOf(hold, build, at), handX = grasp.x - at.shoulderX, handY = at.drop - grasp.y;
+  const handSeen = facing * grasp.z - Math.sin(pose.bodyTurn) * handX;
   // The body is wider than it is deep, so turned, its near half is not simply what is nearer the
   // viewer: it is what lies on the side of it that can be seen. That side ends where the outline
   // of an oval as wide and as deep as the chest is.
@@ -237,14 +247,17 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
     const mesh = meshes.onBody(id);
     if (!mesh) return null;
     const own: Mat4[] = [spun];
-    if (slot === "hand") own.push(translation(handX, handY, handZ));
+    if (slot === "hand") {
+      own.push(translation(handX, handY, grasp.z));
+      if (hold?.both) own.push(rotationZ(grasp.tip), rotationY(grasp.turn));
+    }
     const life = LIVELY[id];
     if (life) {
       const way = Math.sin(pose.cloud * life.pace) * life.far;
       const [ax, ay, az] = life.at;
       own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
     }
-    own.push(scaling(...wearScale(build, slot)));
+    own.push(slot === "hand" ? scaling(grasp.size) : scaling(...wearScale(build, slot)));
     // Thrown in the air, it goes round head over heels as it rises and falls, and lands as it was.
     if (slot === "hand" && pose.tossTurn) own.push(translation(0, TOSS_MIDDLE + pose.tossUp, 0), rotationX(-pose.tossTurn), translation(0, -TOSS_MIDDLE, 0));
     const placed = sized(slot, chain(...own));
@@ -254,6 +267,10 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
   const back = onBody("back", style.wear.back);
   const atNeck = onBody("neck", style.wear.neck);
   const neckAndBack = [atNeck, back].filter((t) => t !== null);
+  const inHand = held ? onBody("hand", held.id) : null;
+  // A card's face is seen while it is turned to the viewer. Close in it melts away with the body, and arrives with it.
+  const faces = inHand && scene.words ? inHand.turn[10] : 0, shown = smooth(0.4, 1, full) * smooth(0, 0.75, pose.presence);
+  const written = inHand && scene.words && faces > 0.02 && shown > 0.004 ? { words: scene.words, ink: inkFor(paint), paper: paint.pencil > 0 ? paint.natural[0] : null, see: inHand.see, shown } : null;
   return {
     rig, l, facing, build, at, hands, toes: [Math.cos(toeL), Math.sin(toeL), Math.cos(toeR), Math.sin(toeR)], floor: paint.floorStrength * floorUnder(pose.flip), full, see, turn, trailing,
     neckX: ((neck[0] * 0.5 + 0.5) * w - l.x) / l.unit,
@@ -267,8 +284,7 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
     back, atNeck, neckAndBack,
     // What hangs from the neck is gone before the body in front of it starts to melt, or it would show through.
     behindBody: neckAndBack.map((t) => (t === atNeck ? { ...t, melt: t.melt * 7 } : t)),
-    inHand: held ? onBody("hand", held.id) : null,
-    handSeen,
+    inHand, handSeen, written,
     cloud: {
       blobs: cloudAt(pose.cloud, paint.hues).map((b) => ({ ...b, reach: b.reach * lerp(CLOUD_LENS.reach, CLOUD_LENS_FULL.reach, full) })),
       x: CLOUD_LENS.x + pose.bodyShift * 0.5 + pose.sway * 0.6,

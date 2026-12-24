@@ -107,5 +107,5 @@ one is ready) puts a leg that is in front of the body to the side it is seen on.
       its hand. The end of a cape leaves the window for a moment in a backflip
 - [x] Reduced motion: no turn, no flip
 - [x] The panel with the keyboard alone, in a contrast theme, in a light theme and narrow
-- [ ] On GitHub's Windows PC: a row of moves by typing it, and a dance that stops when told (`tests/e2e/buddy.mjs`, "moves")
+- [x] On GitHub's Windows PC: a row of moves by typing it, and a dance that stops when told (`tests/e2e/buddy.mjs`, "moves")
 - [ ] On a real PC: how smooth a backflip is on its own graphics card

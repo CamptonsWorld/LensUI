@@ -1129,6 +1129,9 @@ html.lens-buddy-page body {
 .bst-tray-top .lens-btn {
   flex: none;
 }
+.bst-tray .lens-seg {
+  justify-self: start;
+}
 /* A colour for one thing: a row of small round keys. */
 .bst-dots-row {
   grid-template-columns: repeat(12, minmax(0, 28px));
@@ -1393,7 +1396,7 @@ html.lens-buddy-page body {
 .bst-acts .bst-thing-pic {
   border-radius: 8px;
 }
-.bst-clip .bst-sec-top .lens-btn {
+.bst-clip .bst-sec-top > :is(.lens-btn, .lens-seg) {
   margin-left: auto;
 }
 .bst-clip-ground {

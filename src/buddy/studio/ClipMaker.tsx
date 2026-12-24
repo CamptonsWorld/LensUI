@@ -15,6 +15,7 @@ import { paintFor, type LookPaint } from "../looks";
 import type { Box } from "../render/layout";
 import { copyPicture, saveFile } from "../save";
 import { STICKERS, STICKER_EDGES, Sticker, TooLarge, makeSticker, measured, type StickerAsk, type StickerEdge, type StickerFor } from "../sticker";
+import { holdsSign, putDownSign, takeUpSign } from "../sign";
 import type { SavedBuddy } from "../store";
 import type { BuddyStyle, BuddyTemper } from "../types";
 import { useLensLook } from "../useLensLook";
@@ -50,7 +51,7 @@ const Ground: React.FC<{ ask: ClipAsk; paint: LookPaint }> = ({ ask, paint }) =>
 const filled = (part: number): React.CSSProperties => ({ "--fill": part }) as React.CSSProperties;
 
 /** What was chosen last, for the next one: people make a few in a row. Not kept when the window closes. */
-let last: { act: ClipAct; behind: ClipBehind; shape: ClipShape; goes: StickerFor; edge: StickerEdge } = { act: "hello", behind: "colour", shape: "square", goes: "chat", edge: "white" };
+let last: { act: ClipAct; behind: ClipBehind; shape: ClipShape; goes: StickerFor; edge: StickerEdge; onSign: boolean } = { act: "hello", behind: "colour", shape: "square", goes: "chat", edge: "white", onSign: false };
 
 const NOBODY: readonly SavedBuddy[] = [];
 
@@ -84,7 +85,9 @@ export const ClipMaker: React.FC<{
   const [who, setWho] = useState<readonly string[]>(() => (asked?.everyone ? others.map((b) => b.id) : []));
   const [goes, setGoes] = useState<StickerFor>(asked?.goes ?? last.goes);
   const [edge, setEdge] = useState<StickerEdge>(last.edge);
-  const [words, setWords] = useState(asked?.words ?? "");
+  // One that holds a sign has it in whatever is made of it, unless words were asked for that go over it.
+  const [words, setWords] = useState(asked?.words ?? (holdsSign(style) ? style.sign.words : ""));
+  const [onSign, setOnSign] = useState(asked?.sign ?? (!asked?.words && (holdsSign(style) || last.onSign)));
   const [heard, setHeard] = useState(asked);
   if (asked !== heard) {
     // Asked for something else while it is open.
@@ -92,6 +95,7 @@ export const ClipMaker: React.FC<{
     if (asked?.act) setAct(asked.act);
     if (asked?.goes) setGoes(asked.goes);
     if (asked?.words) setWords(asked.words);
+    if (asked?.words || asked?.sign) setOnSign(!!asked.sign);
     if (asked) {
       setKind(asked.kind);
       setWho(asked.everyone ? others.map((b) => b.id) : []);
@@ -119,10 +123,13 @@ export const ClipMaker: React.FC<{
   const box = useRef<HTMLDivElement>(null);
 
   const inIt = useMemo(() => others.filter((b) => who.includes(b.id)), [others, who]);
+  const poser = useMemo(() => (onSign ? takeUpSign(style, { words: "" }) : putDownSign(style)), [style, onSign]);
   /** Who does what: all there is to know to see how far they reach. */
-  const doing = useMemo(() => ({ style, temper, others: inIt.map((b) => ({ style: b.style, temper: b.temper ?? temper })), act }), [style, temper, inIt, act]);
-  const ask = useMemo<ClipAsk>(() => ({ ...doing, behind, light, accent, picture, words }), [doing, behind, light, accent, picture, words]);
-  const stick = useMemo<StickerAsk>(() => ({ ...doing, accent, words, goes, edge }), [doing, accent, words, goes, edge]);
+  const doing = useMemo(() => ({ style: poser, temper, others: inIt.map((b) => ({ style: b.style, temper: b.temper ?? temper })), act }), [poser, temper, inIt, act]);
+  /** The same with the words on it: on its sign, or over the picture. */
+  const saying = useMemo(() => (onSign ? { ...doing, style: { ...poser, sign: { ...poser.sign, words } }, words: "" } : { ...doing, words }), [doing, poser, onSign, words]);
+  const ask = useMemo<ClipAsk>(() => ({ ...saying, behind, light, accent, picture }), [saying, behind, light, accent, picture]);
+  const stick = useMemo<StickerAsk>(() => ({ ...saying, accent, goes, edge }), [saying, accent, goes, edge]);
   const wanted = useMemo(() => ({ kind, ask: kind === "sticker" ? stick : ask, shape }), [kind, ask, stick, shape]);
   // With motion reduced a clip is one picture here too. The file moves.
   const [calm, setCalm] = useState(false);
@@ -153,7 +160,7 @@ export const ClipMaker: React.FC<{
   const [all, setAll] = useState(false);
   const first: readonly ClipAct[] = CLIP_ACTS.slice(0, CLIP_FIRST), every: readonly ClipAct[] = CLIP_ACTS;
   const acts = all ? (every.includes(act) ? every : [...every, act]) : first.includes(act) ? first : [...first.slice(0, -1), act];
-  const doings = useThumbs(acts.map((a) => ({ id: a, style, act: a })), light, accent);
+  const doings = useThumbs(acts.map((a) => ({ id: a, style: poser, act: a })), light, accent);
   const [w, h] = viewSize(shape);
 
   useEffect(() => {
@@ -177,7 +184,7 @@ export const ClipMaker: React.FC<{
     };
   }, []);
 
-  useEffect(() => void (last = { act, behind: ground, shape, goes, edge }), [act, ground, shape, goes, edge]);
+  useEffect(() => void (last = { act, behind: ground, shape, goes, edge, onSign }), [act, ground, shape, goes, edge, onSign]);
   // The key that opened this is gone, so the keyboard carries on from what is chosen here.
   useEffect(() => box.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true }), []);
   // A new move plays from its start. Anything else changes while it plays.
@@ -421,9 +428,19 @@ export const ClipMaker: React.FC<{
             </>
           )}
           <section className="bst-sec">
-            <label htmlFor={`${id}-words`}>
-              <h3>{sticks ? CLIP_COPY.wordsOn : CLIP_COPY.words}</h3>
-            </label>
+            <div className="bst-sec-top is-keyed">
+              <label htmlFor={`${id}-words`}>
+                <h3>{CLIP_COPY.words}</h3>
+              </label>
+              <Segmented
+                className="bst-clip-words"
+                value={onSign ? "sign" : "over"}
+                label={CLIP_COPY.wordsAt}
+                disabled={busy}
+                options={[{ id: "over", label: CLIP_COPY.wordsOver(sticks) }, { id: "sign", label: CLIP_COPY.wordsSign }]}
+                onChange={(at) => setOnSign(at === "sign")}
+              />
+            </div>
             <input
               id={`${id}-words`}
               className="lens-pill-input"

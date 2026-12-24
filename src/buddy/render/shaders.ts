@@ -292,7 +292,7 @@ uniform vec4 uTorso[3];   // chest, waist, hips: middle x, y, half width, half h
 uniform vec2 uJ[16];      // the joints (render/body.ts)
 uniform vec4 uArm;        // an arm's radius at the shoulder, the elbow and the wrist; a hand's length
 uniform vec4 uLeg;        // a leg's radius at the hip, the knee, the calf and the ankle
-uniform vec3 uEnds;       // half the neck's width, a foot's length; whether the left hand holds anything (0 or 1)
+uniform vec3 uEnds;       // half the neck's width, a foot's length; how many hands hold something (0, 1 for the left one, 2)
 uniform vec4 uHands;      // left hand in front (0…1), right hand in front; a hand's length for how thick each one looks (render/body.ts palmSeen)
 uniform vec4 uHand[6];    // the shape of each hand, left then right (render/body.ts handShape): the fingers' two far points, then the thumb's tip and its web
 uniform vec4 uToe;        // how far the toes are up, left foot then right: the cosine and sine
@@ -633,12 +633,12 @@ void main() {
       // The soft shadow a hand in front throws on what is behind it, down and away from the light.
       vec2 qs = q - vec2(0.012, 0.017);
       float shade = 0.0;
-      // The left forearm, the left hand when it holds something, then the right forearm: each that
-      // has come forward. One loop, so the arm is compiled once for all three (see uOne).
-      for (int j = 0; j < 3 * uOne; j++) {
-        int i = j == 2 ? 1 : 0;
-        bool hand = j == 1;
-        float w = hand ? uEnds.z : i == 0 ? uHands.x : uHands.y;
+      // For each arm the forearm, where it has come forward, and the hand on its own while it holds
+      // something. One loop, so the arm is compiled once for all four (see uOne).
+      for (int j = 0; j < 4 * uOne; j++) {
+        int i = j / 2;
+        bool hand = j % 2 == 1;
+        float w = hand ? step(float(i) + 0.5, uEnds.z) : i == 0 ? uHands.x : uHands.y;
         // None at the elbow, where the arm is not in front of anything yet.
         float t;
         off(qs, uJ[i * 3 + 1], uJ[i * 3 + 2], t);
@@ -647,15 +647,15 @@ void main() {
       outColour = vec4(0.0, 0.0, 0.0, ${n(THROWN.dark)} * shade * fade * here * uOpacity);
       return;
     }
-    // In front of the head, and of what the left hand holds. Each arm in turn: the hand on its own
-    // while it holds something and the arm is not yet forward (only the left hand holds things),
-    // then the forearm with its hand once it has come forward.
+    // In front of the head, and of what is held. Each arm in turn: the hand on its own while it
+    // holds something and the arm is not yet forward, then the forearm with its hand once it has
+    // come forward.
     // One loop and one soft(), so the arm and its light are compiled once for all of them.
     for (int j = 0; j < 4 * uOne; j++) {
       int i = j / 2;
       bool hand = j % 2 == 0;
       float w = i == 0 ? uHands.x : uHands.y;
-      if (hand ? !(i == 0 && uEnds.z > 0.5 && w < 0.996) : !(w > 0.004)) continue;
+      if (hand ? !(uEnds.z > float(i) + 0.5 && w < 0.996) : !(w > 0.004)) continue;
       vec2 at = armAt(q, i, hand);
       float d = at.x / clamp(growing(at.x), 0.4, 1.5);
       if (d < 2.0 / uBlock.z + lineOut(q)) {
@@ -769,13 +769,14 @@ vec3 roundAt(vec3 p, float lit, bool hands) {
   for (int i = 0; i < 2 * uOne; i++) {
     int k = i * 3;
     float side = i == 0 ? -1.0 : 1.0;
-    float forward = i == 0 ? uHands.x : uHands.y;
-    // An arm that has come forward, and the hand that holds something, go over what is drawn already.
-    if (!hands || forward > 0.004 || (i == 0 && uEnds.z > 0.5)) {
+    // An arm that has come forward, and a hand that holds something, go over what is drawn already. What is
+    // held in both hands has only the hands themselves in front of it (renderer.ts).
+    bool on = !hands || (i == 0 ? uHands.x : uHands.y) > 0.004;
+    if (on || uEnds.z > float(i) + 0.5) {
       vec3 sh = jointAt(k), el = jointAt(k + 1), wr = jointAt(k + 2);
       float t, s;
       vec3 v = off(p, el, wr, s);
-      float palm = roundHand(p, i), a = melt(length(v) - taper(uArm.y, uArm.z, s), palm, 0.04);
+      float palm = roundHand(p, i), a = on ? melt(length(v) - taper(uArm.y, uArm.z, s), palm, 0.04) : palm;
       palms = min(palms, palm);
       vec3 u = off(p, sh, el, t);
       // The elbow is one smooth turn, not two tubes meeting.
@@ -1230,6 +1231,28 @@ void main() {
   through = max(through, max(core * uEyeCol.a, min(halo * 0.8, 0.8)));
 
   outColour = vec4(col, 1.0) * (a * through);
+}
+`;
+
+/** The words on its card (writing.ts): a picture with four corners, laid over what is drawn. */
+export const WORDS_VERTEX = /* glsl */ `#version 300 es
+uniform vec4 uPlace;   // the upper left corner, in px from the top left of the canvas, and the canvas
+uniform vec4 uWay;     // from there to the upper right corner, and to the lower left one
+out vec2 vAt;
+void main() {
+  vAt = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vec2 p = (uPlace.xy + vAt.x * uWay.xy + vAt.y * uWay.zw) / uPlace.zw;
+  gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
+}
+`;
+export const WORDS_FRAGMENT = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D uPic;
+uniform float uShown;
+in vec2 vAt;
+out vec4 outColour;
+void main() {
+  outColour = texture(uPic, vAt) * uShown;
 }
 `;
 

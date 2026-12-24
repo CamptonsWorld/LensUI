@@ -241,10 +241,10 @@ describe("the figure's outline, for the processor", () => {
   test("an arm seen from the side is in front of the body further down, and grows out of it at the shoulder", () => {
     const f = new Figure();
     f.set(build, rig, 1.4, rig.shoulderX, 0.22, hands, 1);
-    f.inFront(f.x[J.shoulderL], f.y[J.shoulderL], 0, true);
+    f.inFront(f.x[J.shoulderL], f.y[J.shoulderL], 0, "arm");
     expect(f.edge).toBeLessThan(0);
     expect(f.before).toBe(0);
-    f.inFront(f.x[J.elbowL], f.y[J.elbowL] + 0.02, 0, true);
+    f.inFront(f.x[J.elbowL], f.y[J.elbowL] + 0.02, 0, "arm");
     expect(f.edge).toBeLessThan(0);
     expect(f.before).toBeGreaterThan(0.3);
   });

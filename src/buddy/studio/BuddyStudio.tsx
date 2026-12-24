@@ -27,6 +27,7 @@ import { REEL_SECONDS, cuesBetween, type ReelCue } from "../reel";
 import { SHOT_COPY } from "../render/layout";
 import { STUDIO_TABS, nameNow, styleNow, type BuddySettings, type StudioTab } from "../store";
 import { rollStyle } from "../share";
+import { signAlong } from "../sign";
 import { styleFor } from "../style";
 import { bubbleOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
@@ -405,7 +406,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const keepForUndo = () => setUndo({ name, style, ...sound, brain: settings.brain, temper: settings.temper });
   const surprise = () => {
     keepForUndo();
-    patch({ style: rollStyle() });
+    patch({ style: signAlong(rollStyle(), style) });
     // Once round, quickly, and back to the front: a new Buddy turns up. Still, it just says hello.
     if (stillWanted()) {
       engine.perform("hello");

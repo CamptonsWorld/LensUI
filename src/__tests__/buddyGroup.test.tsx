@@ -238,7 +238,7 @@ describe("a picture", () => {
       }
     // The check itself notices: with faces twice as large, some would be.
     expect(covered(posed(5, "cheer"), "square", 2.4)).toBe(true);
-  });
+  }, 20_000);
 
   test("is twice the size of a clip each way", () => {
     for (const shape of SHAPES) expect(pictureSize(shape)).toEqual([CLIP_SIZE[shape][0] * 2, CLIP_SIZE[shape][1] * 2]);

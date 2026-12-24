@@ -30,8 +30,9 @@ for the same thing.
 3. **Where it goes**: A chat, Discord sticker, Emoji. The line under the picture says what comes out, and its size once
    it is made. An emoji shows at 128 and at 32 pixels, the size it has in a line of text.
 4. **Edge**: White, Black or None. A sticker is cut out with an edge round it, as the ones on a laptop are.
-5. **Words on it**, cut out with it, in the look's own colour. "that says thanks" fills them in, and picks a move that goes
-   with them where none was said: a bow for thanks, a cheer for a birthday.
+5. **Words**: On it, cut out with it, in the look's own colour, or On a sign that it holds up
+   ([buddy-sign.md](buddy-sign.md)). "that says thanks" fills them in, and picks a move that goes with them where none was
+   said: a bow for thanks, a cheer for a birthday.
 6. It plays over a dark half and a light half, because a chat can be either.
 7. **Copy** puts the file on the clipboard. Paste it in a chat and it moves. **Save** keeps it, for the page where a
    sticker or an emoji is added. Copy comes first for a chat, Save for the other two.

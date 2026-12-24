@@ -13,10 +13,11 @@ import type { Bubble, TalkState } from "../talk/machine";
 import { TAUGHT_MAX, TAUGHT_SECONDS, type TaughtMove } from "../taught";
 import {
   DEFAULT_RIG,
-  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase, type WearColour, type WearSlot,
+  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type SignShows, type TalkPhase, type WearColour, type WearSlot,
 } from "../types";
 import type { Sky } from "../useOutside";
 import { WHY_OFF } from "../sense";
+import { aSign } from "../sign";
 import type { MicStatus } from "../voice";
 import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
 import type { Sight } from "./useSight";
@@ -77,6 +78,14 @@ export function wearLine(id: string, auto: string): string {
   if (id === NO_WEAR) return "";
   return wearById(id)?.line ?? auto;
 }
+
+/** What is on the sign it holds up (sign.ts), under the pictures of what goes in a hand. */
+export const SIGN_COPY = {
+  on: "What is on the sign",
+  shows: { words: "Your words", time: "The time", timer: "Your timer" } satisfies Record<SignShows, string>,
+  words: "Words on the sign",
+  lines: { time: "A clock, set by your PC.", timer: "It counts down your next timer in Lens, and it's up for as long as one runs." } satisfies Record<Exclude<SignShows, "words">, string>,
+} as const;
 
 /** What the Outfit panel shows one of at a time: whole outfits, or everything there is for one place. */
 export type OutfitPlace = "outfits" | WearSlot;
@@ -277,7 +286,7 @@ export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; 
 
 /** What a screen reader hears for the picture itself. */
 export function pictureLabel(name: string, style: BuddyStyle, status: string): string {
-  const worn = wearingWords(style);
+  const worn = wearingWords(style, aSign(style));
   return `${name}, a Lens Buddy: a soft figure with two bright eyes, in the ${lookName(style)} look${worn ? `, wearing ${worn}` : ""}. ${status}.`;
 }
 
@@ -385,10 +394,11 @@ export const SPOKEN_COPY = {
   key: (name: string, there: boolean): string => `${there ? "Hide" : "Show"} ${name}`,
 } as const;
 
-export type DeskMenuId = "studio" | "peek" | "size" | "film" | "hour" | "away";
-/** A right click on it there. A plain one opens its talk box. `peeks`: it peeks out from an edge of the screen now. Size has two keys of its own. */
-export const deskMenu = (filmed: boolean, peeks = false): readonly { id: DeskMenuId; label: string; line?: string }[] => [
+export type DeskMenuId = "studio" | "sign" | "peek" | "size" | "film" | "hour" | "away";
+/** A right click on it there. A plain one opens its talk box. `peeks`: it peeks out from an edge of the screen now. `signed`: it holds a sign. Size has two keys of its own. */
+export const deskMenu = (filmed: boolean, peeks = false, signed = false): readonly { id: DeskMenuId; label: string; line?: string }[] => [
   { id: "studio", label: "Open the studio" },
+  ...(signed ? [{ id: "sign" as const, label: "Put the sign down" }] : []),
   { id: "peek", label: peeks ? "Stand in the open" : "Peek over the Dock" },
   { id: "size", label: "Size" },
   { id: "film", label: filmed ? "Leave out of recordings" : "Show in recordings" },
@@ -400,7 +410,7 @@ export const deskMenu = (filmed: boolean, peeks = false): readonly { id: DeskMen
 export const TRY_SAYING: readonly string[] = [
   "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "hide the Dock and mute Spotify", "tell me when the download is done",
   "what did I miss", "what's my day like",
-  "remember that as morning", "dress up as a wizard", "turn blue and pink",
+  "remember that as morning", "dress up as a wizard", "turn blue and pink", "hold a sign that says back in five", "I'll be back in ten minutes",
 ];
 
 /** For a tour or a lesson. The Guide's own steps answer these, so they press nothing and need no switch. */
@@ -438,8 +448,10 @@ export const CLIP_COPY = {
   places: { chat: "A chat", discord: "Discord sticker", emoji: "Emoji" } satisfies Record<StickerFor, string>,
   edge: "Edge",
   edges: { white: "White", black: "Black", none: "None" } satisfies Record<StickerEdge, string>,
-  words: "Words over it",
-  wordsOn: "Words on it",
+  words: "Words",
+  wordsAt: "Where the words go",
+  wordsOver: (sticker: boolean): string => (sticker ? "On it" : "Over it"),
+  wordsSign: "On a sign",
   wordsLike: "Happy birthday, Sam",
   save: "Save",
   copy: "Copy",

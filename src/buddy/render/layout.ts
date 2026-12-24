@@ -21,6 +21,8 @@ export interface Frame {
   side?: number;
   /** The body is all there however close the view is, instead of melting away below the shoulders. */
   whole?: boolean;
+  /** So much of it is there at least, 0…1. */
+  body?: number;
 }
 
 /** A piece of the picture, in block units: +x to the right, +y down. */
@@ -44,6 +46,10 @@ export const SHOT_COPY: Record<BuddyShot, string> = { full: "Full body", bust: "
  * away below the shoulders, up to 1 at the full shot, where it stands on its feet.
  */
 export function fullness(frame: Frame): number {
+  return Math.max(fromAfar(frame), frame.body ?? 0);
+}
+/** The same by how close it is alone. */
+function fromAfar(frame: Frame): number {
   if (frame.whole) return 1;
   const t = Math.min(1, Math.max(0, (SHOTS.bust.zoom - frame.zoom) / (SHOTS.bust.zoom - SHOTS.full.zoom - 0.08)));
   return t * t * (3 - 2 * t);
@@ -85,7 +91,7 @@ const QUARTER = Math.PI / 2;
  * squares it goes in quarter turns, so they stay square.
  */
 export function goneOver(l: Layout, frame: Frame, pose: Pick<BuddyPose, "flip" | "hop" | "crouch" | "sink">, squares = false): { angle: number; x: number; y: number } | null {
-  if (Math.abs(pose.flip) < 0.002 || fullness(frame) < 0.5) return null;
+  if (Math.abs(pose.flip) < 0.002 || fromAfar(frame) < 0.5) return null;
   const angle = squares ? Math.round(pose.flip / QUARTER) * QUARTER : pose.flip;
   return angle ? { angle, x: l.x, y: l.y + (FLIP_AT + pose.crouch * CROUCH_DROP + pose.sink - pose.hop) * l.unit } : null;
 }
@@ -155,13 +161,17 @@ export function blendFrame(a: Frame, b: Frame, k: number): Frame {
 /** Where the feet of the figure the shots were framed for stand, block units. */
 const FRAMED_SOLE = 1.94;
 
+/** The bust of one that holds something up in both its hands: a step back, down to its hips. */
+const TO_THE_HIPS = { zoom: 0.76, aim: 0.2 };
+
 /**
  * A shot for a figure of another height. `sole` is where its feet stand (render/body.ts `soleY`).
  * The full shot keeps the whole figure in the picture: a taller one is seen from a step further
  * back, a shorter one stays the size it is and stands in the middle. The closer shots are about
- * the head and are left alone.
+ * the head and are left alone, but for the bust of one that holds something in `both` hands.
  */
-export function fitFigure(shot: BuddyShot, frame: Frame, sole: number): Frame {
+export function fitFigure(shot: BuddyShot, frame: Frame, sole: number, both?: object): Frame {
+  if (shot === "bust" && both) return { ...frame, zoom: frame.zoom * TO_THE_HIPS.zoom, aim: TO_THE_HIPS.aim, body: 1 };
   if (shot !== "full" || Math.abs(sole - FRAMED_SOLE) < 0.01) return frame;
   const tall = (FRAMED_SOLE + HEAD_H) / (sole + HEAD_H);
   return { zoom: frame.zoom * Math.min(1, tall), aim: frame.aim + (sole - FRAMED_SOLE) / 2 };

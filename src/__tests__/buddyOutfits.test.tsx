@@ -5,10 +5,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BuddyEngine } from "../buddy/engine";
 import { OUTFITS, dressIn, inSeason, isSouth, outfitById, outfitNamed, outfitOn, outfitsFor } from "../buddy/outfits";
-import { J, bodyRig } from "../buddy/render/body";
+import { bodyRig } from "../buddy/render/body";
+import { graspBox, graspOf } from "../buddy/render/grasp";
 import { frameAround, fullness, layoutFor, type Box } from "../buddy/render/layout";
 import { buildFor } from "../buddy/render/shape";
-import { heldBox, wearScale } from "../buddy/render/wearMeshes";
 import { styleFor } from "../buddy/style";
 import { OUTFIT_COPY, PLACE_COPY, placeName, type OutfitPlace } from "../buddy/studio/model";
 import { heldFrame } from "../buddy/studio/thumbs";
@@ -186,18 +186,13 @@ describe("the small pictures of what it holds", () => {
     for (const who of BUDDY_WHO) {
       const style = styleFor(who);
       const build = buildFor(who, style.shape);
-      for (const { id } of wearFor("hand")) {
-        const pose = holding(id);
-        const frame = heldFrame(id, pose, style);
+      for (const item of wearFor("hand")) {
+        const { id } = item, pose = holding(id);
+        const frame = heldFrame(item, pose, style);
         expect(fullness(frame)).toBe(1);
         const l = layoutFor(100, 100, frame);
-        const at = bodyRig(pose, build).joints;
-        const [k] = wearScale(build, "hand");
-        const box = heldBox(id);
-        const seen = [
-          l.x + (at[J.handL * 2] + box.x0 * k) * l.unit, l.x + (at[J.handL * 2] + box.x1 * k) * l.unit,
-          l.y + (at[J.handL * 2 + 1] + box.y0 * k) * l.unit, l.y + (at[J.handL * 2 + 1] + box.y1 * k) * l.unit,
-        ];
+        const box = graspBox(id, graspOf(item.hold, build, bodyRig(pose, build)));
+        const seen = [l.x + box.x0 * l.unit, l.x + box.x1 * l.unit, l.y + box.y0 * l.unit, l.y + box.y1 * l.unit];
         for (const px of seen) expect({ who, id, inside: px > 1 && px < 99 }).toEqual({ who, id, inside: true });
         // And it is large enough to tell what it is.
         expect(Math.max(seen[1] - seen[0], seen[3] - seen[2])).toBeGreaterThan(24);
@@ -248,7 +243,7 @@ describe("asking for an outfit in words", () => {
   });
 
   test("what it can wear and what it has on", () => {
-    expect(ask("what can you wear?")?.line).toBe('26 outfits and 91 things. Say "dress up", "wear the Holidays outfit" or "wear the Winter outfit".');
+    expect(ask("what can you wear?")?.line).toBe('26 outfits and 92 things. Say "dress up", "wear the Holidays outfit" or "wear the Winter outfit".');
     expect(ask("what are you wearing?")?.line).toBe('Nothing at all. Say "dress up" and I will.');
     expect(ask("what are you wearing", dressIn(bare, outfitById("cat")!))?.line).toBe("The Cat outfit: cat ears, whiskers, a bell and a tail.");
     expect(ask("what are you wearing", { ...bare, wear: { ...noWear(), head: "cap" } })?.line).toBe("I'm wearing a cap.");

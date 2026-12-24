@@ -9,7 +9,7 @@
 import { quiet } from "../failsafe/calls";
 import { BuddyEngine } from "./engine";
 import { standing } from "./group";
-import { hsl, paintFor, type HSL, type LookPaint, type RGB } from "./looks";
+import { paintFor, type HSL, type LookPaint, type RGB } from "./looks";
 import { moveById, sampleMove, type MoveId } from "./moves";
 import { mp4, type Colours, type Sample } from "./mp4";
 import { soleY } from "./render/body";
@@ -21,6 +21,8 @@ import { smooth } from "./spring";
 import type { StickerFor } from "./sticker";
 import { TEMPER_FEEL } from "./temper";
 import type { BuddyPose, BuddyRig, BuddyStyle, BuddyTemper } from "./types";
+import { deepest } from "./inks";
+import { signNow } from "./sign";
 import { inHand, wearNow } from "./wear";
 
 /** What it does in a clip: a move, or once round to show itself from every side. It never sleeps in one: that has no end. */
@@ -40,9 +42,11 @@ export interface ClipWish {
   kind: ClipKind;
   act: ClipAct | null;
   everyone: boolean;
-  /** Where a sticker goes, and what is on it. */
+  /** Where a sticker goes. */
   goes?: StickerFor;
+  /** What is written on it, and whether that is on a sign in its hands. */
   words?: string;
+  sign?: boolean;
 }
 /** What is behind it: next to black, next to white, the look's own colours, the person's wallpaper, out of focus, or nothing. */
 export type ClipBehind = "dark" | "light" | "colour" | "wallpaper" | "none";
@@ -381,15 +385,6 @@ export function cover(pw: number, ph: number, w: number, h: number): { x: number
 const tone = ([h, s]: HSL, light: number, clear = 1): string => `hsl(${h.toFixed(0)} ${(s * 0.9).toFixed(0)}% ${light}% / ${clear})`;
 const css = (c: RGB, clear: number): string => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")} / ${clear})`;
 
-/** The look's hues, the deepest first. A blue or a red stays rich in the dark; a yellow turns to mud there. */
-export function deepest(hues: readonly HSL[]): HSL[] {
-  const bright = ([h, s]: HSL): number => {
-    const [r, g, b] = hsl(h, s, 50);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  return [...hues].sort((a, b) => bright(a) - bright(b));
-}
-
 /** The person's words over it: as large as they fit in two lines, three in a tall picture. */
 function paintWords(g: CanvasRenderingContext2D, words: string, light: boolean): void {
   const { width: w, height: h } = g.canvas;
@@ -561,7 +556,7 @@ export class ClipBench {
     const usual = paintFor(style, light, ask.accent), paint = ask.air || ask.behind === "none" ? { ...usual, floorStrength: 0 } : usual;
     const show = (to: CanvasRenderingContext2D, left: number, top: number) =>
       cast.forEach(({ pose, rig, share }, i) => {
-        this.renderer.draw({ pose, rig, style, paint, light, frame, held: inHand(style) }, kept);
+        this.renderer.draw({ pose, rig, style, paint, light, frame, held: inHand(style), words: signNow(style, STILL.around) }, kept);
         // Two at once add up to one, so nothing thins out where they are the same.
         to.globalCompositeOperation = i ? "lighter" : "source-over";
         to.globalAlpha = share;

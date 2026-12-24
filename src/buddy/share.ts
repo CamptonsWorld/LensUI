@@ -7,6 +7,7 @@ import { LOOKS } from "./looks";
 import { OUTFITS, dressIn } from "./outfits";
 import { mixSix } from "./own";
 import { SHAPE_PRESETS } from "./render/shape";
+import { newSign } from "./sign";
 import { readStyle, styleFor, withLook } from "./style";
 import { tidyName } from "./store";
 import { BUDDY_EYES, BUDDY_HAIR, BUDDY_WHO, WEAR_COLOURS, WEAR_SLOTS, type BuddyStyle } from "./types";
@@ -44,8 +45,8 @@ export function readBuddyFile(text: string): SharedBuddy | null {
   if (!got || typeof got !== "object" || Array.isArray(got)) return null;
   const v = got as Record<string, unknown>;
   if (v.lensBuddy !== 1 || !v.style || typeof v.style !== "object") return null;
-  const style = readStyle(v.style);
-  return { name: tidyName(v.name), style };
+  // What was on its sign is not for whoever gets it, and a stranger's words never go up on their screen.
+  return { name: tidyName(v.name), style: { ...readStyle(v.style), sign: newSign() } };
 }
 
 const toB64 = (text: string): string => {

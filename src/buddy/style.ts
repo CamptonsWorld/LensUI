@@ -11,6 +11,7 @@ import {
   type BuddyStyle, type BuddyWho,
 } from "./types";
 import { noShape, readShape } from "./render/shape";
+import { newSign, readSign } from "./sign";
 import { readOwn } from "./own";
 import { noWearColour, startWear, wearable } from "./wear";
 
@@ -25,13 +26,13 @@ export const BODY_COPY: Record<BuddyWho, { name: string; line: string }> = {
 
 /** How each body starts out. Both begin in Nebula, the Lens look; the Buddy starts on the broad one. */
 export const DEFAULT_STYLE: Record<BuddyWho, BuddyStyle> = {
-  ray: { who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() },
-  iris: { who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() },
+  ray: { who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), sign: newSign(), shape: noShape() },
+  iris: { who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), sign: newSign(), shape: noShape() },
 };
 
 export function styleFor(who: BuddyWho): BuddyStyle {
   const d = DEFAULT_STYLE[who];
-  return { ...d, wear: { ...d.wear }, wearColour: { ...d.wearColour }, shape: { ...d.shape } };
+  return { ...d, wear: { ...d.wear }, wearColour: { ...d.wearColour }, sign: { ...d.sign }, shape: { ...d.shape } };
 }
 
 /** A style with a ready-made look put on: its material, its colours, and its eyes when it has a say. */
@@ -71,6 +72,7 @@ export function readStyle(value: unknown, fallback: BuddyWho = "ray"): BuddyStyl
     hairColour: pick(WEAR_COLOURS, v.hairColour, "look"),
     wear,
     wearColour,
+    sign: readSign(v.sign),
     shape: readShape(v.shape),
   };
 }

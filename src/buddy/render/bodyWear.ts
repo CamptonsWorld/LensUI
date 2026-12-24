@@ -551,10 +551,23 @@ const spread = (n: number): V3[] =>
  * How much larger than it was made each thing is held. The Buddy is mostly seen small, on a corner of
  * the desktop, and what is in its hand still has to be told apart there.
  */
-const HELD: Readonly<Record<string, number>> = { balloon: 1, umbrella: 1, flag: 1, magnifier: 1.15, wand: 1.15, lantern: 1.15, flowers: 1.15 };
+const HELD: Readonly<Record<string, number>> = { balloon: 1, umbrella: 1, flag: 1, sign: 1, magnifier: 1.15, wand: 1.15, lantern: 1.15, flowers: 1.15 };
 export const heldSize = (id: string): number => HELD[id] ?? 1.3;
 
+/** The card it holds up in both hands: how far it goes to each side of the middle between them, over them and under, and how wide its frame is. */
+const CARD = { wide: 0.44, over: 0.51, under: 0.08, round: 0.05, thick: 0.02, frame: 0.02 } as const;
+const CARD_FACE = CARD.thick / 2 + 0.002;
+/** Where on that card there is room for words, clear of the frame and of the hands at its lower corners. +y is up. */
+export const CARD_WORDS = { x0: -0.355, x1: 0.355, y0: 0.03, y1: CARD.over - CARD.frame - 0.03, z: CARD_FACE + 0.002 } as const;
+
 export const HANDS: Record<string, (b: MeshBuilder) => void> = {
+  sign(b) {
+    const { wide, over, under, round, thick, frame } = CARD, tall = (over + under) / 2, y = (over - under) / 2;
+    b.place([0, y, 0], [0, 0, 0], () => b.slab(boxOutline(wide, tall, round, 7), thick, SLOT.main, { round: 0.005 }));
+    // As white as paper is under a lamp: the light falls on it from above.
+    b.place([0, y, CARD_FACE], [0, 0, 0], () => b.pane(boxOutline(wide - frame, tall - frame, round - frame * 0.6, 7), SLOT.snow, [0, 0.64, 0.77]));
+  },
+
   magnifier(b) {
     // A lens of its own, with the cloud in the glass.
     b.tube([[0.01, -0.09, 0], [0.004, -0.02, 0], [-0.006, 0.09, 0], [-0.0105, 0.15, 0]], [0.0145, 0.0165, 0.0155, 0.012], SLOT.main, { segments: 14 });

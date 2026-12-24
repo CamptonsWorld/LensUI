@@ -587,6 +587,35 @@ try {
     }
   });
 
+  await part("sign", "a sign with your words goes up in both its hands, one counts down a timer that it starts, and it comes down again", async () => {
+    // How it looks is a note the studio and the desktop share, so this is what both of them show.
+    const hand = () => desk.evaluate(() => ((s) => `${s?.wear.hand} ${s?.sign?.shows} ${s?.sign?.words}`)(JSON.parse(localStorage.getItem("lens.buddy.v2") ?? "{}").style));
+    const timers = () => invoke(dock, "coreapp_timers");
+    const before = await hand(), had = new Set((await timers()).map((t) => t.id));
+    const mine = async () => (await timers()).filter((t) => !had.has(t.id));
+    try {
+      for (const [say, want, is, picture] of [
+        ["hold a sign that says back in five", /^My sign says "Back in five"\.$/, "sign words Back in five", "sign"],
+        ["hold up a ten minute timer", /^Starting now/, "sign timer Back in five", "sign-timer"],
+      ]) {
+        const r = await ask(studio, say);
+        note(`${r.ms} ms  "${say}": ${r.text}`);
+        if (!want.test(r.text)) throw new Error(`"${say}" was not taken as asked`);
+        await until("it is on the sign", hand, (h) => h === is, 4000);
+        await sleep(1800);
+        await desktop(picture);
+      }
+      const [timer] = await mine();
+      note(`the timer: ${JSON.stringify(timer)}`);
+      if (!timer) throw new Error("no timer was started");
+      const down = await ask(studio, "put the sign down");
+      note(`"put the sign down": ${down.text}`);
+      await until("its hand is as it was", hand, (h) => h.split(" ")[0] === before.split(" ")[0], 4000);
+    } finally {
+      for (const { id } of await mine().catch(() => [])) await invoke(dock, "coreapp_timer_action", { id, action: "remove" }).catch((e) => note(`the timer is still there: ${e?.message ?? e}`));
+    }
+  });
+
   await part("called", "said to it by name in Lens search, it answers where it is: on the desktop, or in the studio", async () => {
     const call = async (text, where, want) => {
       const intent = await invoke(dock, "ai_intent", { text });

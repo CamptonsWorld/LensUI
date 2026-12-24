@@ -16,7 +16,7 @@ import { newBodyRig } from "./body";
 import { INK_COPIES, STROKE, UNEVEN, WIRE, beatOf, lineOut, lineSoft, lineWide } from "./byHand";
 import { RIM_KEPT, RIM_LIGHTER, RIM_OWN, THROWN, rimAt } from "./rim";
 import { Face, innerLight } from "./face";
-import { Figure, clamp01, mix, smooth } from "./figure";
+import { Figure, clamp01, mix, smooth, type ArmPart } from "./figure";
 import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
 import type { Mat4 } from "./mat4";
 import { SLOT } from "./mesh";
@@ -203,6 +203,11 @@ export class Paper {
   /** How much of each arm's shadow is on the body already. */
   private readonly thrown = [0, 0];
   private solidity = 1;
+
+  /** The words on its card, which go over this picture once it is on the page (drawn.ts). */
+  get written(): Arranged["written"] {
+    return this.a.written;
+  }
 
   /** Draws a scene on a sheet this many pixels wide and high. */
   draw(scene: Scene, w: number, h: number): void {
@@ -595,7 +600,7 @@ export class Paper {
     // Turned, one arm lies in front of the body and would be lost against it: it is gone over again.
     const side = smooth(0.3, 0.75, Math.abs(Math.sin(bodyTurn)));
     this.thrown[0] = this.thrown[1] = 0;
-    if (side > 0.01) this.arm(Math.sin(bodyTurn) > 0 ? 0 : 1, true, side);
+    if (side > 0.01) this.arm(Math.sin(bodyTurn) > 0 ? 0 : 1, "arm", side);
   }
 
   /** Close in, the figure melts away below the shoulders (shaders.ts goneAt). */
@@ -670,13 +675,13 @@ export class Paper {
 
   /**
    * One arm, over what is drawn so far: the soft shadow it throws on the body behind it, then the
-   * `whole` of it, or its forearm and hand.
+   * `part` of it that is asked for.
    */
-  private arm(i: number, whole: boolean, show: number): void {
-    const f = this.figure, joints = whole ? [0, 1, 2] : [1, 2], room = 0.22;
+  private arm(i: number, part: ArmPart, show: number): void {
+    const f = this.figure, whole = part === "arm", joints = whole ? [0, 1, 2] : part === "hand" ? [2] : [1, 2], room = 0.22;
     const xs = [...joints.map((k) => f.x[i * 3 + k]), f.x[12 + i]], ys = [...joints.map((k) => f.y[i * 3 + k]), f.y[12 + i]];
     const x0 = Math.min(...xs) - room, x1 = Math.max(...xs) + room, y0 = Math.min(...ys) - room, y1 = Math.max(...ys) + room;
-    const ask = (x: number, y: number): void => f.inFront(x, y, i, whole);
+    const ask = (x: number, y: number): void => f.inFront(x, y, i, part);
     this.armWhole = whole;
     this.armShows = show * (1 - this.thrown[i]) * this.solidity;
     if (this.armShows > 0.01) this.field("shadow", x0, y0, x1, y1, ask, 3.5 * THROWN.far);
@@ -685,12 +690,16 @@ export class Paper {
     this.field("arm", x0, y0, x1, y1, ask);
   }
 
-  /** A hand that has come in front of the face, and the arm whose hand holds something: that is never in front of it. */
+  /** A hand that has come in front of the face, and the arm whose hand holds something: that is never in front of it. Of two that hold it, only the hands are. */
   private hands(after: boolean, holding: boolean): void {
     const [left, right] = this.a.at.front;
-    if (holding || left > 0.004) this.arm(0, false, holding ? 1 : left);
+    if (holding && this.s.held?.hold?.both) {
+      for (const i of [0, 1]) this.arm(i, "hand", 1);
+      return;
+    }
+    if (holding || left > 0.004) this.arm(0, "lower", holding ? 1 : left);
     // From the side only the hand that holds something: the other is beyond the head.
-    if (after && right > 0.004) this.arm(1, false, right);
+    if (after && right > 0.004) this.arm(1, "lower", right);
   }
 
   /**

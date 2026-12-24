@@ -4,7 +4,7 @@
 import type { ClipAct, ClipKind, ClipWish } from "../clip";
 import type { DeskSide } from "../deskLife";
 import { DESK_SIZES, type DeskSize, nextSize } from "../deskSize";
-import { bare } from "./bare";
+import { asWritten, bare } from "./bare";
 import { moveNamed } from "./moving";
 
 /** Said at the end of a day. Asked after the plain commands, so a routine of that name still runs. */
@@ -173,6 +173,8 @@ const FITS: readonly (readonly [RegExp, ClipAct])[] = [
   [/\b(this way|over (here|there)|look here|see this)\b/, "point"],
 ];
 
+const fitting = (words: string): ClipAct | null => FITS.find(([fits]) => fits.test(words.toLowerCase()))?.[1] ?? null;
+
 /** "Make a sticker of you clapping that says well done", "make an emoji", "turn yourself into a GIF". */
 function stickerAsked(say: string): ClipWish | null {
   const [, head = say, said = ""] = SAYS.exec(say.trim()) ?? [];
@@ -185,20 +187,34 @@ function stickerAsked(say: string): ClipWish | null {
   if ((how && !greets && !actIn(how)) || (m[5] && !actIn(m[5]) && !itself)) return null;
   // A GIF alone could be one of anything.
   if (/^gif/.test(what) && !itself && !act && !greets) return null;
-  const words = (said || greets).replace(/^["“'‘]|["”'’]$/g, "").trim().slice(0, WORDS);
+  const words = asWritten(said || greets).slice(0, WORDS);
   return {
     kind: "sticker",
-    act: act ?? FITS.find(([fits]) => fits.test(words.toLowerCase()))?.[1] ?? null,
+    act: act ?? fitting(words),
     everyone,
     goes: /^emo/.test(what) ? "emoji" : /^sticker/.test(what) && (where === "discord" || /\bdiscord\b/.test(m[1] ?? m[7] ?? "")) ? "discord" : "chat",
-    ...(words ? { words: words.charAt(0).toUpperCase() + words.slice(1) } : {}),
+    ...(words ? { words } : {}),
   };
+}
+
+/** "… of you holding a sign that says thanks": what it is of, and what is on the sign. */
+const HOLDS_SIGN = /^(.+?),? (?:(?:holding|carrying)(?: up)?|with) (?:an?|your|the) (?:sign|placard)(?:,? (?:(?:that|which) (?:says|reads)|saying|reading|with(?: the)? words?)[:,]? (.+))?$/i;
+/** "… that says thanks on a sign". */
+const ON_SIGN = /^(.+) (?:up )?on (?:an?|your|the) sign[.!?]*$/i;
+
+/** One in which it holds a sign, with the words on that. */
+function signedAsked(say: string): ClipWish | null {
+  const whole = say.trim(), [, of, said = ""] = HOLDS_SIGN.exec(whole) ?? [], on = of ? null : ON_SIGN.exec(whole);
+  const wish = of || on ? clipAsked(of ?? on![1]) : null;
+  if (!wish) return null;
+  const words = asWritten(said).slice(0, WORDS) || wish.words;
+  return { ...wish, act: wish.act ?? (words && wish.kind === "sticker" ? fitting(words) : null), sign: true, ...(words ? { words } : {}) };
 }
 
 /** "Make a clip of you dancing", "take a group picture", "make a sticker": what was asked for, or null where it wasn't that. */
 export function clipAsked(say: string): ClipWish | null {
-  const sticker = stickerAsked(say);
-  if (sticker) return sticker;
+  const signed = signedAsked(say) ?? stickerAsked(say);
+  if (signed) return signed;
   const s = bare(say);
   const clip = CLIPS.exec(s);
   if (clip) {

@@ -4,14 +4,16 @@
 //
 // Everything is a small mesh (render/wearMeshes.ts): what is on the head and the face turns with the
 // head, the rest turns with the body.
-import { solidArm } from "./arms";
-import type { ArmPose } from "./render/body";
+import { handAt, solidArm } from "./arms";
+import { AHEAD, type ArmPose, type WristPose } from "./render/body";
 import type { Around, BuddyStyle, MagicState, WearColour, WearSlot } from "./types";
 
 /** How the arm is held while the hand has something in it. */
-export interface Hold extends ArmPose {
+export interface Hold extends ArmPose, Partial<WristPose> {
   /** 0…1: how far the hand closes round it. A handle or a string is held in a fist; a mug sits on an open hand. */
   grip: number;
+  /** Held in both: the other arm does the same, and the thing is between the two hands. This is as high and as low as a move takes it. */
+  both?: { up: ArmPose & WristPose; down: ArmPose & WristPose };
 }
 /** The arm by its two angles as they look from the front, with the hand in front of the body (1) or beside it (0). */
 const held = (arm: number, fore: number, front: 0 | 1, grip: number): Hold => ({ ...solidArm(arm, fore, front), grip });
@@ -33,6 +35,12 @@ export interface WearItem {
 const RAISED: Hold = held(0.14, 2.5, 1, 1);
 /** On an open hand, in front of the chest. */
 const ON_HAND: Hold = held(0.34, -1.9, 1, 0);
+/** By its lower corners, in front of the chest, elbows at its sides: whatever is on it can be read. `y` is how high its hands are. */
+const byCorners = (y: number): ArmPose & WristPose => handAt(0.44, y, AHEAD, [1, 0.9, -0.3], [-1, 0.35, 0.1], [0, 0, -1]);
+const BY_CORNERS: Hold = { ...byCorners(0.74), grip: 1, both: { up: byCorners(0.56), down: byCorners(0.84) } };
+
+/** What its sign is called among the things in a hand (sign.ts). */
+export const SIGN = "sign";
 
 export const NO_WEAR = "none";
 /** "Follows Lens": whatever fits what is going on (`wearNow`). How every place but the back starts out. */
@@ -110,6 +118,7 @@ export const WEAR: readonly WearItem[] = [
   { id: "surfboard", slot: "back", label: "Surfboard", line: "For the first warm day." },
   { id: "skis", slot: "back", label: "Skis", line: "For the first snow.", many: true },
 
+  { id: SIGN, slot: "hand", label: "Sign", line: "Your words on a card, in both hands.", hold: BY_CORNERS },
   { id: "magnifier", slot: "hand", label: "Magnifier", line: "A lens of its own, for searching.", hold: held(0.14, 2.5, 1, 1) },
   { id: "mug", slot: "hand", label: "Mug", line: "For long work.", hold: held(0.34, -1.9, 1, 0) },
   { id: "balloon", slot: "hand", label: "Balloon", line: "It drifts a little.", hold: held(0.3, 0.34, 0, 1) },
@@ -253,9 +262,9 @@ export function aThing(w: WearItem): string {
   return w.many ? word : `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 }
 
-/** What it has on, in reading order: "a cap, glasses and a scarf". Empty with nothing on. */
-export function wearingWords(style: Pick<BuddyStyle, "wear">): string {
-  const worn = WEAR.filter((w) => style.wear[w.slot] === w.id).map(aThing);
+/** What it has on, in reading order: "a cap, glasses and a scarf". Empty with nothing on. `sign` says what is on its sign (sign.ts, `aSign`). */
+export function wearingWords(style: Pick<BuddyStyle, "wear">, sign?: string): string {
+  const worn = WEAR.filter((w) => style.wear[w.slot] === w.id).map((w) => (w.id === SIGN && sign) || aThing(w));
   if (!worn.length) return "";
   return worn.length === 1 ? worn[0] : `${worn.slice(0, -1).join(", ")} and ${worn[worn.length - 1]}`;
 }
@@ -297,14 +306,19 @@ export function followEmpty<S extends Pick<BuddyStyle, "wear">>(style: S): S {
 /** Everything a place that follows Lens may have in it at some time. */
 export const FOLLOWING_THINGS: readonly string[] = ["nightcap", "party", "headphones", "beanie", "straw", "shades", "scarf", "magnifier", "wand", "book", "mug", "balloon", "sparkler", "umbrella"];
 
-/** A style as it is on the stage right now: every place that follows Lens has in it what fits, or nothing. */
-export function wearNow<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: S, now: Doing): S {
-  const wear = { ...style.wear };
+/**
+ * A style as it is on the stage right now: every place that follows Lens has in it what fits, or
+ * nothing. A sign that counts down their timer is only up while one runs. In between, the hand has
+ * what it had before.
+ */
+export function wearNow<S extends Pick<BuddyStyle, "wear" | "wearColour" | "sign">>(style: S, now: Doing): S {
+  const on = style.wear.hand === SIGN && style.sign.shows === "timer" && !now.around.timer ? putOn(style, "hand", style.sign.was) : style;
+  const wear = { ...on.wear };
   for (const slot of FOLLOW_SLOTS) if (wear[slot] === AUTO_WEAR) wear[slot] = FOLLOWS[slot](now);
   const up = now.prop ? propById(now.prop) : null;
-  if (!up) return { ...style, wear };
+  if (!up) return { ...on, wear };
   // It has a colour of its own. The one picked for the hand is for what is worn there.
-  return { ...style, wear: { ...wear, hand: up.id }, wearColour: { ...style.wearColour, hand: up.own ?? "look" } };
+  return { ...on, wear: { ...wear, hand: up.id }, wearColour: { ...on.wearColour, hand: up.own ?? "look" } };
 }
 
 /** What is in its hand, of a style as it is on the stage (`wearNow`). */

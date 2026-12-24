@@ -15,6 +15,7 @@ import { BuddyRenderError, BuddyRenderer } from "./render/renderer";
 import { buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
 import type { BuddyLevel, BuddyShot, BuddyStyle, MagicState, TalkPhase } from "./types";
+import { signNow } from "./sign";
 import { inHand } from "./wear";
 
 export interface MountOptions {
@@ -103,7 +104,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   let raf = 0, last = 0, taps = 0, alive = true, paused = false;
   const frameNow = (): Frame => {
     const size = engine.rig.size * headScale(style.shape);
-    const fitted = opts.frame && shot === (opts.shot ?? "bust") ? opts.frame : fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
+    const fitted = opts.frame && shot === (opts.shot ?? "bust") ? opts.frame : fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), inHand(wardrobe.shown)?.hold?.both);
     return withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, wardrobe.shown.wear.head), canvas.width, canvas.height, size);
   };
   const tick = (now: number): void => {
@@ -123,7 +124,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
     engine.hold = held?.hold ?? null;
     const pose = engine.step(dt);
     frame = frameNow();
-    renderer.draw({ pose, rig: engine.rig, style: wardrobe.shown, paint, light, frame, held, sizes: wardrobe.size });
+    renderer.draw({ pose, rig: engine.rig, style: wardrobe.shown, paint, light, frame, held, sizes: wardrobe.size, words: signNow(wardrobe.shown, engine.around) });
     turnOver(canvas, goneOver(renderer.layout({ frame, pose }), frame, pose, paint.squares > 0));
   };
   const run = (): void => {

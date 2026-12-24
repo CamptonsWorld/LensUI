@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  CLIP_ACTS, CLIP_FIRST, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, deepest, inLines, isWhole,
+  CLIP_ACTS, CLIP_FIRST, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, inLines, isWhole,
   type ClipAct, type ClipAsk, type ClipShape, type ClipWish,
 } from "../buddy/clip";
+import { deepest } from "../buddy/inks";
 import { paintFor, toHsl } from "../buddy/looks";
 import { MOVES } from "../buddy/moves";
 import { mp4, type Sample } from "../buddy/mp4";

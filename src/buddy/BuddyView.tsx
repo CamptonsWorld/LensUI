@@ -23,6 +23,7 @@ import { riseOver } from "./render/wearMeshes";
 import { Spring } from "./spring";
 import type { BuddyShot, BuddyStyle } from "./types";
 import { useLensLook, type LensLook } from "./useLensLook";
+import { signNow } from "./sign";
 import { inHand } from "./wear";
 import "./buddy.css";
 
@@ -139,15 +140,15 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     // Each shot, with room over the head for the hair and the hat this Buddy has on.
     let rise = 0;
     let riseOf: { who: BuddyStyle["who"]; hair: BuddyStyle["hair"]; hat: string } | null = null;
-    const frameFor = (shot: BuddyShot, style: BuddyStyle): Frame => {
+    const frameFor = (shot: BuddyShot, style: BuddyStyle, both?: object): Frame => {
       if (!riseOf || riseOf.who !== style.who || riseOf.hair !== style.hair || riseOf.hat !== style.wear.head) {
         rise = riseOver(HEADS[style.who], style.hair, style.wear.head);
         riseOf = { who: style.who, hair: style.hair, hat: style.wear.head };
       }
       // A taller or shorter figure still stands whole in the full shot; the wheel then comes closer.
-      const fitted = live.current.ownFrame ?? fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
+      const fitted = live.current.ownFrame ?? fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), both);
       const by = live.current.zoomBy;
-      const near = by === 1 ? fitted : { zoom: fitted.zoom * by, aim: fitted.aim };
+      const near = by === 1 ? fitted : { ...fitted, zoom: fitted.zoom * by };
       return withHeadroom(near, rise, el.width, el.height, engine.rig.size * headScale(style.shape));
     };
     // The wheel brings the figure closer or sends it back. It must be able to stop the page scrolling.
@@ -162,6 +163,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     const first = frameFor(live.current.shot, wardrobe.shown);
     const zoom = new Spring(first.zoom);
     const aim = new Spring(first.aim);
+    const body = new Spring(first.body ?? 0);
     let paint: LookPaint | null = null;
     let paintOf: { style: BuddyStyle; theme: LensLook } | null = null;
     let raf = 0, last = 0, seen = true, gliding = false;
@@ -205,21 +207,23 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       engine.hold = thing?.hold ?? null;
       const pose = engine.step(step);
       // The view glides from one shot to the next. With motion reduced, it cuts.
-      const want = frameFor(shot, shown);
+      const want = frameFor(shot, shown, thing?.hold?.both), all = want.body ?? 0;
       if (calm || paused) {
         zoom.set(want.zoom);
         aim.set(want.aim);
+        body.set(all);
       } else {
         zoom.step(want.zoom, dt, SHOT_OMEGA);
         aim.step(want.aim, dt, SHOT_OMEGA);
+        body.step(all, dt, SHOT_OMEGA);
       }
-      gliding = Math.abs(zoom.value - want.zoom) + Math.abs(aim.value - want.aim) > 0.002;
-      frameNow.current = { zoom: zoom.value, aim: aim.value };
+      gliding = Math.abs(zoom.value - want.zoom) + Math.abs(aim.value - want.aim) + Math.abs(body.value - all) > 0.002;
+      frameNow.current = { zoom: zoom.value, aim: aim.value, body: Math.min(1, Math.max(0, body.value)) };
       if (!paint || !paintOf || paintOf.theme !== theme || !samePaint(paintOf.style, style)) {
         paint = theme.contrast ? contrastPaint(theme.contrast) : paintFor(style, theme.light, theme.accent);
         paintOf = { style, theme };
       }
-      r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held: thing, sizes: wardrobe.size });
+      r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held: thing, sizes: wardrobe.size, words: signNow(shown, engine.around) });
       figureShown();
       turnOver(el, goneOver(r.layout({ frame: frameNow.current, pose }), frameNow.current, pose, paint.squares > 0));
       drawn++;

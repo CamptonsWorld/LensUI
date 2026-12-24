@@ -297,13 +297,13 @@ export class MeshBuilder {
     return this;
   }
 
-  /** A flat shape with no thickness, facing +z: a pane of glass. */
-  pane(outline: Outline, slot: number): this {
-    return this.fan([0, 0, 0], outline.map(([x, y]): V3 => [x, y, 0]), slot);
+  /** A flat shape with no thickness, facing +z: a pane of glass. `lit` is which way the light takes it to face. */
+  pane(outline: Outline, slot: number, lit?: V3): this {
+    return this.fan([0, 0, 0], outline.map(([x, y]): V3 => [x, y, 0]), slot, lit);
   }
 
   /** A sheet stretched from a middle point to a closed edge round it: a lens that bulges, a drumhead. */
-  fan(middle: V3, edge: readonly V3[], slot: number): this {
+  fan(middle: V3, edge: readonly V3[], slot: number, lit?: V3): this {
     const n = edge.length;
     const first = this.count;
     // The middle faces the way the whole edge does on average, and each point of the edge halfway there.
@@ -314,8 +314,8 @@ export class MeshBuilder {
       return towards(cross(sub(edge[(i + 1) % n], edge[(i + n - 1) % n]), sub(middle, p)), [0, 0, 1]);
     });
     const facing = towards(all, [0, 0, 1]);
-    this.vertex(middle, facing, slot);
-    for (let i = 0; i <= n; i++) this.vertex(edge[i % n], towards(add(own[i % n], facing), facing), slot);
+    this.vertex(middle, lit ?? facing, slot);
+    for (let i = 0; i <= n; i++) this.vertex(edge[i % n], lit ?? towards(add(own[i % n], facing), facing), slot);
     for (let i = 0; i < n; i++) this.indices.push(first, first + 1 + i, first + 2 + i);
     return this;
   }

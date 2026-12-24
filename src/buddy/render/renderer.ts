@@ -17,7 +17,8 @@ import { HandOver, ROUND_MOST_MS, litAcross } from "./handOver";
 import { EYE_SHAPES, HEAD } from "./head";
 import { HEAD_H, layoutFor, type Layout } from "./layout";
 import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
-import { BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, SQUARES_FRAGMENT, WEAR_FRAGMENT, WEAR_VERTEX } from "./shaders";
+import { BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, SQUARES_FRAGMENT, WEAR_FRAGMENT, WEAR_VERTEX, WORDS_FRAGMENT, WORDS_VERTEX } from "./shaders";
+import { Writer, placeOf, type Written } from "./writing";
 
 /** The canvas cannot draw the Buddy: no WebGL 2, or the graphics driver refused the shaders. */
 export class BuddyRenderError extends Error {}
@@ -46,6 +47,7 @@ export const HEAD_UNIFORMS = [
 ] as const;
 export const WEAR_UNIFORMS = ["uSee", "uTurn", "uHang", "uTrail", "uInk", "uWire", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uLine", "uUnit", "uPresence", "uCloud"] as const;
 export const SQUARES_UNIFORMS = ["uPic", "uSquare", "uLine"] as const;
+export const WORDS_UNIFORMS = ["uPlace", "uWay", "uPic", "uShown"] as const;
 
 interface Program<N extends string> {
   program: WebGLProgram;
@@ -151,6 +153,9 @@ export class BuddyRenderer implements Drawer {
   private shapes: WebGLVertexArrayObject[] = [];
   /** For the pixel look: the small picture, and what lays it out in squares. Made the first time that look is drawn. */
   private squares: { program: Program<(typeof SQUARES_UNIFORMS)[number]>; frame: WebGLFramebuffer; picture: WebGLTexture; depth: WebGLRenderbuffer; w: number; h: number } | null = null;
+  /** For the words on a sign: made the first time there are any. */
+  private words: { program: Program<(typeof WORDS_UNIFORMS)[number]>; picture: WebGLTexture; painted: number } | null = null;
+  private readonly writer = new Writer();
   private lost = false;
   /** Programs the graphics driver is still compiling, away from the page (KHR_parallel_shader_compile). */
   private linking: Linking | null = null;
@@ -261,13 +266,13 @@ export class BuddyRenderer implements Drawer {
     const gl = this.gl;
     const square = squareOf(scene.paint, this.layout(scene).unit);
     if (square < 2) {
-      this.picture(scene, w, h);
+      this.write(this.picture(scene, w, h), w, h, w, h);
       return;
     }
     // In squares: drawn small, and laid out large.
     const sw = Math.max(2, Math.ceil(w / square)), sh = Math.max(2, Math.ceil(h / square)), s = this.small(sw, sh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.frame);
-    this.picture(scene, sw, sh);
+    const written = this.picture(scene, sw, sh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
@@ -282,6 +287,45 @@ export class BuddyRenderer implements Drawer {
     gl.uniform3f(at.uLine, r, g, b);
     gl.bindVertexArray(this.bodyShape);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    this.write(written, sw * square, sh * square, w, h);
+  }
+
+  /** The words on its card, over the finished picture of a canvas `w` × `h`. The picture they were laid out for covers `wide` × `high` of it. */
+  private write(written: Written | null, wide: number, high: number, w: number, h: number): void {
+    if (!written) return;
+    const gl = this.gl;
+    if (!this.words) {
+      const picture = gl.createTexture();
+      if (!picture) throw new BuddyRenderError("The graphics driver would not make room for the Buddy.");
+      this.words = { program: this.finish(this.start(WORDS_VERTEX, WORDS_FRAGMENT), WORDS_UNIFORMS), picture, painted: 0 };
+    }
+    const { words, writer } = this, { x, y, across, down } = placeOf(written.see, wide, high), { program, at } = words.program;
+    const painted = writer.write(written, Math.hypot(...across));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, words.picture);
+    if (words.painted !== writer.painted) {
+      words.painted = writer.painted;
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, painted);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(program);
+    gl.uniform4f(at.uPlace, x, y, w, h);
+    gl.uniform4f(at.uWay, ...across, ...down);
+    gl.uniform1i(at.uPic, 0);
+    gl.uniform1f(at.uShown, written.shown);
+    gl.bindVertexArray(this.bodyShape);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
@@ -314,18 +358,18 @@ export class BuddyRenderer implements Drawer {
     return s;
   }
 
-  /** One picture, this many pixels wide and high, on whatever is being drawn on. */
-  private picture(scene: Scene, w: number, h: number): void {
+  /** One picture, this many pixels wide and high, on whatever is being drawn on. The words on its card are still to come. */
+  private picture(scene: Scene, w: number, h: number): Written | null {
     const gl = this.gl;
-    if (!this.body || !this.front || !this.head || !this.wear) return;
-    const { pose, paint, style, held } = scene, aside = Math.sin(pose.bodyTurn);
+    if (!this.body || !this.front || !this.head || !this.wear) return null;
+    const { pose, paint, style, held } = scene, aside = Math.sin(pose.bodyTurn), both = held?.hold?.both !== undefined;
     // How much of the round body is wanted, and whether it is there: the flat figure stands in until it has compiled, or where it can't.
     const lit = !this.dear && litAcross(paint, scene.rig.shading), wanted = this.turning ? this.turning.at(pose.bodyTurn, lit, performance.now()) : 1;
     if (this.turning && (wanted > 0 || performance.now() - this.roundAt > ROUND_LATER_MS)) this.startRound();
     const round = wanted > 0 ? this.roundBody() : null;
     this.forLook = this.turning !== null && lit && round !== null;
     const {
-      rig, l, facing, build, at, hands, toes, floor, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, cloud,
+      rig, l, facing, build, at, hands, toes, floor, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, written, cloud,
     } = arrange(scene, w, h, this.joints);
     this.billow(cloud);
     // A look you can see through must never show one part of the Buddy through another, so each
@@ -521,7 +565,7 @@ export class BuddyRenderer implements Drawer {
       gl.uniform2fv(b.uJ, joints);
       gl.uniform4f(b.uArm, build.armThick[0], build.armThick[1], build.armThick[2], build.hand);
       gl.uniform4f(b.uLeg, build.legThick[0], build.legThick[1], build.legThick[2], build.legThick[3]);
-      gl.uniform3f(b.uEnds, build.neck, build.foot, held ? 1 : 0);
+      gl.uniform3f(b.uEnds, build.neck, build.foot, !held ? 0 : both ? 2 : 1);
       gl.uniform4f(b.uHands, at.front[0], at.front[1], palms[8], palms[9]);
       gl.uniform4fv(b.uHand, hands);
       gl.uniform4f(b.uToe, ...toes);
@@ -613,8 +657,9 @@ export class BuddyRenderer implements Drawer {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
       roundValues(round, true);
-      // From the side only the hand that holds something: the other is beyond the head.
-      if (!handsAfter) gl.uniform4f(round.at.uHands, at.front[0], 0, palms[8], palms[9]);
+      // From the side only the hand that holds something: the other is beyond the head. What is held in
+      // both has its forearms behind it.
+      if (both || !handsAfter) gl.uniform4f(round.at.uHands, both ? 0 : at.front[0], 0, palms[8], palms[9]);
       gl.bindVertexArray(this.bodyShape);
       if (seeThrough) {
         gl.uniform1f(round.at.uCut, 1);
@@ -632,6 +677,7 @@ export class BuddyRenderer implements Drawer {
       gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
       bodyValues(this.front);
       const b = this.front.at;
+      if (both) gl.uniform4f(b.uHands, 0, 0, palms[8], palms[9]);
       gl.bindVertexArray(this.bodyShape);
       if (!paint.cel) {
         // First its shadow: what is behind gets darker and no more solid.
@@ -652,6 +698,7 @@ export class BuddyRenderer implements Drawer {
       gl.disable(gl.SCISSOR_TEST);
     }
     gl.bindVertexArray(null);
+    return written;
   }
 
   /** Lets go of everything on the GPU. The canvas can be thrown away afterwards. */
@@ -868,7 +915,7 @@ export class BuddyRenderer implements Drawer {
     this.body = this.front = this.head = this.wear = this.round = null;
     this.linking = this.roundLinking = null;
     this.bodyShape = null;
-    this.squares = null;
+    this.squares = this.words = null;
     this.shapeFor.clear();
     this.buffers = [];
     this.shapes = [];
@@ -887,6 +934,10 @@ export class BuddyRenderer implements Drawer {
       gl.deleteFramebuffer(this.squares.frame);
       gl.deleteTexture(this.squares.picture);
       gl.deleteRenderbuffer(this.squares.depth);
+    }
+    if (this.words) {
+      gl.deleteProgram(this.words.program.program);
+      gl.deleteTexture(this.words.picture);
     }
     this.forget();
   }

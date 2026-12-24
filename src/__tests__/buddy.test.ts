@@ -977,7 +977,8 @@ describe("many things at once", () => {
 
 describe("holding something", () => {
   test("the left arm holds what is in its hand, and only half joins a move, so it keeps hold", () => {
-    for (const item of WEAR.filter((w) => w.slot === "hand")) {
+    // What it holds in both hands is in buddySign.test.tsx.
+    for (const item of WEAR.filter((w) => w.slot === "hand" && !w.hold?.both)) {
       const hold = item.hold!;
       const e = new BuddyEngine({ seed: 50 });
       e.settle();

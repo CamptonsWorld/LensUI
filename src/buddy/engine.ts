@@ -4,7 +4,7 @@
 // behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
 import { loudAt, type Loudness } from "../voice/loudness";
-import { HANGING } from "./arms";
+import { HANGING, between, type ArmTo } from "./arms";
 import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type LongMove, type MoveId } from "./moves";
 import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, armWays, bodyRig, newBodyRig, thumbOn } from "./render/body";
 import { TURN_UP } from "./render/shape";
@@ -51,6 +51,10 @@ export const LEVEL_FPS: Record<BuddyLevel, number> = { resting: 15, passive: 30,
 
 /** An arm that is holding something only joins in a move this much, so it keeps hold of it. */
 const HOLDING_JOINS = 0.3;
+/** What it holds in both hands is up as far as it goes (wear.ts `Hold.both`) in a move that lifts its arms this far, in radians. */
+const LIFTS_BOTH = 1.3;
+/** An arm with nothing in its hand. */
+const FREE: Holding = { from: HANGING, joins: 1, firm: 0 };
 /**
  * What a body can do, whatever is asked of it. A shoulder covers every pose the moves use (palms that
  * meet over the head take it a little past straight up), an elbow bends but never folds flat, the upper
@@ -106,6 +110,14 @@ const LIDS_LIFT = 0.65;
 export type Playable = MoveId | LongMove | TaughtMove;
 const isLong = (move: Playable): move is LongMove => typeof move !== "string" && "move" in move;
 const isTaught = (move: Playable): move is TaughtMove => typeof move !== "string" && !isLong(move);
+/** How an arm is held before a move has it. */
+interface Holding {
+  from: ArmTo;
+  /** How much of a move it joins in, and how firm its hand is on it (0…1). */
+  joins: number;
+  firm: number;
+}
+
 interface Clip {
   move: Playable;
   start: number;
@@ -743,16 +755,15 @@ export class BuddyEngine {
 
     // The body. Arms rest at the sides, or the left one holds what is in its hand; a slow shift of
     // weight keeps the figure from standing like a post.
-    const hold = this.hold;
-    const joins = hold ? HOLDING_JOINS : 1;
+    const holding = { L: this.holds("L", d), R: this.holds("R", d) };
     const idle = this.calm || this._asleep ? 0 : Math.min(motion, 1);
     // A slow Buddy is slow in its head. Its arms keep up with the move they are in.
     const limbs = this.copiesFace ? COPY_LIMBS : Math.max(0.85, quick);
     const hands = 14 * beat, feet = 24 * Math.min(beat, 1.5);
     for (const side of ["L", "R"] as const) {
-      const from = side === "L" && hold ? hold : HANGING, k = side === "L" ? joins : 1;
-      const arm = clamp(from.arm + d[`arm${side}`] * k + breath * 0.012 * idle, ARM_SWING[0], ARM_SWING[1]), armOn = from.armOn + d[`armOn${side}`] * k;
-      const fore = from.fore + d[`fore${side}`] * k, foreOn = from.foreOn + d[`foreOn${side}`] * k;
+      const { from, joins: k } = holding[side];
+      const arm = clamp(from.arm + d[`arm${side}`] * k + breath * 0.012 * idle, ARM_SWING[0], ARM_SWING[1]), armOn = (from.armOn ?? 0) + d[`armOn${side}`] * k;
+      const fore = from.fore + d[`fore${side}`] * k, foreOn = (from.foreOn ?? 0) + d[`foreOn${side}`] * k;
       const swung = Math.min(1, ARM_SWING[1] / Math.hypot(arm, armOn)), bent = Math.min(1, ELBOW_BEND / Math.hypot(fore, foreOn));
       // An arm that slows down on its way can go a hair past where it was going.
       const upper = s[`arm${side}`].step(arm * swung, dt, 9 * limbs), upperOn = s[`armOn${side}`].step(armOn * swung, dt, 9 * limbs), up = Math.min(1, ARM_SWING[1] / Math.hypot(upper, upperOn));
@@ -765,9 +776,10 @@ export class BuddyEngine {
     for (const part of ["curlL", "curlR", "fingerL", "fingerR", "thumbL", "thumbR"] as const) p[part] = clamp(s[part].step(clamp(d[part], 0, 1), dt, hands), 0, 1);
     for (const side of ["L", "R"] as const) {
       // A hand that is closed, points or holds something is firm on its arm, and so is every hand with motion reduced.
-      const firm = Math.max(d.stiff, 0.55 * p[`curl${side}`], 0.8 * p[`finger${side}`], 0.65 * p[`thumb${side}`], side === "L" && hold ? 0.7 : 0, this.copied ? 0.4 : 0), k = side === "L" ? joins : 1;
+      const { from, joins: k, firm: grips } = holding[side];
+      const firm = Math.max(d.stiff, 0.55 * p[`curl${side}`], 0.8 * p[`finger${side}`], 0.65 * p[`thumb${side}`], grips, this.copied ? 0.4 : 0);
       armWays({ arm: p[`arm${side}`], armOn: p[`armOn${side}`], fore: p[`fore${side}`], foreOn: p[`foreOn${side}`] }, this.bones);
-      const held = this.wrists[side].follow(this.forearm, thumbOn(BUILDS.ray, this.bones, this.thumb), { wrist: d[`wrist${side}`] * k, wristOn: d[`wristOn${side}`] * k, twist: d[`twist${side}`] * k }, dt, this.calm ? 0 : 1 - firm, beat);
+      const held = this.wrists[side].follow(this.forearm, thumbOn(BUILDS.ray, this.bones, this.thumb), { wrist: (from.wrist ?? 0) + d[`wrist${side}`] * k, wristOn: (from.wristOn ?? 0) + d[`wristOn${side}`] * k, twist: (from.twist ?? 0) + d[`twist${side}`] * k }, dt, this.calm ? 0 : 1 - firm, beat);
       p[`wrist${side}`] = held.wrist;
       p[`wristOn${side}`] = held.wristOn;
       p[`twist${side}`] = held.twist;
@@ -826,6 +838,17 @@ export class BuddyEngine {
   }
 
   // ── Inside ───────────────────────────────────────────────────────────────────────────────────
+
+  /** How the arm on this side is held before any move, and how much of the move it then joins in. */
+  private holds(side: "L" | "R", d: PoseDelta): Holding {
+    const { hold } = this, both = hold?.both;
+    if (!hold || (side === "R" && !both)) return FREE;
+    if (!both) return { from: hold, joins: HOLDING_JOINS, firm: 0.7 };
+    // What it holds in both hands goes up and down with them, and tips from one side to the other. They stay as far apart as it is wide.
+    const l = Math.hypot(REST_ARM + d.armL, d.armOnL) - REST_ARM, r = Math.hypot(REST_ARM + d.armR, d.armOnR) - REST_ARM;
+    const up = clamp((side === "L" ? 0.7 * l + 0.3 * r : 0.3 * l + 0.7 * r) / LIFTS_BOTH, -1, 1);
+    return { from: between(hold, up < 0 ? both.down : both.up, Math.abs(up)), joins: 0, firm: 1 };
+  }
 
   /** Starts a move `after` seconds from now, at its temper's pace. */
   private play(move: Playable, after = 0, from?: Clip): Clip {

@@ -6,6 +6,7 @@
 import { LOOKS } from "../looks";
 import { OUTFITS, dressIn, outfitNamed, outfitOn, outfitsFor, type Outfit } from "../outfits";
 import { rollStyle } from "../share";
+import { aSign, signAlong } from "../sign";
 import { withLook } from "../style";
 import type { BuddySound } from "../sounds";
 import { NAME_MAX, defaultSettings, soundOf, withSaved, type SavedBuddy } from "../store";
@@ -66,7 +67,8 @@ const ALSO: Record<string, string> = {
 };
 const COLOUR_ALSO: Record<string, WearColour> = { black: "ink", white: "snow", yellow: "gold", golden: "gold", purple: "violet", grey: "silver", gray: "silver" };
 
-const colourOf = (word: string): WearColour | null => COLOUR_ALSO[word] ?? WEAR_COLOURS.find((c) => c === word && c !== "look") ?? null;
+/** The colour a word is for something it wears. */
+export const colourOf = (word: string): WearColour | null => COLOUR_ALSO[word] ?? WEAR_COLOURS.find((c) => c === word && c !== "look") ?? null;
 const thing = (words: string): WearItem | null => WEAR.find((w) => w.label.toLowerCase() === words || w.id === words) ?? (Object.hasOwn(ALSO, words) ? wearById(ALSO[words]) : null);
 const named = (item: WearItem): string => item.label.toLowerCase();
 
@@ -143,7 +145,7 @@ function outfitAsked(s: string, now: BuddyStyle, today: Date, shown: BuddyStyle)
     return { to: {}, line: `${OUTFITS.length} outfits and ${WEAR.length} things. Say "dress up", "wear the ${one.label} outfit" or "wear the ${two.label} outfit".` };
   }
   if (/^what are you (?:wearing|dressed as)$/.test(s)) {
-    const worn = wearingWords(shown), on = outfitOn(now);
+    const worn = wearingWords(shown, aSign(shown)), on = outfitOn(now);
     return { to: {}, line: worn ? `${on ? `The ${on.label} outfit: ` : "I'm wearing "}${worn}.` : 'Nothing at all. Say "dress up" and I will.' };
   }
   // "Be a pirate" is only an outfit where there is one: a look and a size are asked for in the same words.
@@ -193,7 +195,7 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Dat
     const name = called[1].trim().slice(0, NAME_MAX).trim();
     return name ? { to: { name }, line: `${name} it is.` } : null;
   }
-  if (/^(surprise me|dress yourself|pick (a|your own) (new )?look)$/.test(s)) return { to: { style: rollStyle() }, line: "How is this?" };
+  if (/^(surprise me|dress yourself|pick (a|your own) (new )?look)$/.test(s)) return { to: { style: signAlong(rollStyle(), now) }, line: "How is this?" };
   if (/^(?:take (?:everything|it all) off|take off everything|wear nothing|take (?:the|your) (?:outfit|costume|clothes) off|take off (?:the|your) (?:outfit|costume|clothes))$/.test(s)) {
     return { to: { style: { ...now, wear: startWear(), wearColour: noWearColour() } }, line: "Back to plain me." };
   }

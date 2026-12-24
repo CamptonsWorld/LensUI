@@ -12,6 +12,7 @@ import type { Drawer } from "./drawer";
 import { layoutFor, type Layout } from "./layout";
 import { Paper } from "./paper";
 import { BuddyRenderError } from "./renderer";
+import { Writer, placeOf, type Written } from "./writing";
 
 /** How much finer than its canvas the figure can be drawn, from the least to the most. */
 export const FINENESS = [0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 2] as const;
@@ -57,6 +58,7 @@ export class DrawnBuddy implements Drawer {
   /** Holds the picture at the size it was drawn, on its way to the canvas. */
   private readonly sheet: CanvasRenderingContext2D;
   private image: ImageData | null = null;
+  private readonly writer = new Writer();
   /** The pixel look, laid out in squares: one pixel for each. */
   private squares = new Uint8ClampedArray(0);
   private fine = FINENESS.indexOf(1);
@@ -96,9 +98,22 @@ export class DrawnBuddy implements Drawer {
     page.clearRect(0, 0, width, height);
     page.imageSmoothingEnabled = !large;
     page.imageSmoothingQuality = by > 1 ? "high" : "medium";
-    if (large) page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, w * square, h * square);
-    else page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, width, height);
+    const wide = large ? w * square : width, high = large ? h * square : height;
+    page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, wide, high);
+    if (paper.written) this.write(paper.written, wide, high);
     if (fine === undefined) this.time(performance.now() - since);
+  }
+
+  /** The words on its card, over the picture, which covers this much of the canvas. */
+  private write(written: Written, wide: number, high: number): void {
+    const { page } = this, { x, y, across, down } = placeOf(written.see, wide, high), words = this.writer.write(written, Math.hypot(...across));
+    page.save();
+    page.imageSmoothingEnabled = true;
+    page.imageSmoothingQuality = "high";
+    page.globalAlpha = written.shown;
+    page.setTransform(across[0] / words.width, across[1] / words.width, down[0] / words.height, down[1] / words.height, x, y);
+    page.drawImage(words, 0, 0);
+    page.restore();
   }
 
   private time(ms: number): void {

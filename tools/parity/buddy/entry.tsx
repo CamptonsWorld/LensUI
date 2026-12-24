@@ -133,7 +133,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["sky", "taught", "view", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
+  const asked = ["sky", "taught", "view", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "says", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -167,6 +167,8 @@ function seed(): void {
       hairColour: q.get("haircolour") ?? style.hairColour,
       lashes: q.has("lashes") ? q.get("lashes") === "1" : style.lashes,
       wear: { ...style.wear, ...wornFrom(q.get("on")) },
+      // on=sign&says=Back in five (or says=time, says=timer): what is on the sign in its hands.
+      sign: q.has("says") ? (["time", "timer"].includes(q.get("says")!) ? { shows: q.get("says") } : { words: q.get("says") }) : style.sign,
       // shape=sturdy puts a ready shape on; tint=head:blue,neck:gold colours what is worn.
       shape: SHAPE_PRESETS.find((p) => p.id === q.get("shape"))?.shape ?? style.shape,
       wearColour: { ...style.wearColour, ...Object.fromEntries((q.get("tint") ?? "").split(",").filter(Boolean).map((t) => t.split(":"))) },

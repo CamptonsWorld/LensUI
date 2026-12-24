@@ -5,6 +5,7 @@
 // Pure: events in, news out. The listening is in useLensDoing.ts. What a job is about is never said or
 // kept: a file on the move is told from the others by its path, and that is let go when the job is over.
 import { AI_EVENT } from "../pets/life/magicLink";
+import type { TimerNow } from "./types";
 
 /** What kind of long thing is done. */
 export type JobKind = "answer" | "transcript" | "app" | "download" | "move" | "focus";
@@ -96,12 +97,14 @@ export const jobNews = (event: string, payload: unknown): JobNews[] => (Object.h
 
 // ── Focus sessions (Lens Timer) ────────────────────────────────────────────────────────────────
 
-/** A Lens Timer, as far as a Focus session goes. */
+/** A Lens Timer, as far as a Focus session and a sign go. */
 export interface FocusTimer {
   id: number;
   kind?: string;
   label?: string;
   endsAtMs?: number | null;
+  /** How long a paused one has left. */
+  remainingMs?: number;
   paused?: boolean;
   done?: boolean;
   phase?: string | null;
@@ -123,5 +126,40 @@ export class FocusRounds {
     this.seen = new Map(all.filter((t) => t.kind === "pomodoro").map((t) => [t.id, t.round ?? 0]));
     if (!was) return false;
     return [...this.seen].some(([one, round]) => was.has(one) && round > was.get(one)!);
+  }
+}
+
+/** "Time's up" stays on its sign this long after a timer has rung, unless the person is done with it sooner. */
+export const RANG_MS = 60_000;
+
+/** Which timer a sign counts down (sign.ts): one that has just rung, or else the next that will. */
+export class NextTimer {
+  private last: TimerNow | null = null;
+  private going = new Set<number>();
+  private rang: { id: number; at: number } | null = null;
+
+  /** One has just rung, so there is news again in `RANG_MS`, whatever the list does. */
+  get rings(): boolean {
+    return this.last?.done === true;
+  }
+
+  /** The same object for as long as nothing has changed about it. */
+  hear(all: readonly FocusTimer[], now: number): TimerNow | null {
+    const mine = all.filter((t) => t.kind !== "alarm");
+    // One that had rung before anyone listened is old news.
+    const fresh = mine.find((t) => t.done && this.going.has(t.id));
+    if (fresh) this.rang = { id: fresh.id, at: now };
+    this.going = new Set(mine.filter((t) => !t.done).map((t) => t.id));
+    const { rang } = this;
+    if (rang && (now - rang.at >= RANG_MS || !mine.some((t) => t.done && t.id === rang.id))) this.rang = null;
+    // One that is paused comes after all that run.
+    const left = (t: FocusTimer): number => (t.paused || !t.endsAtMs ? Number.MAX_SAFE_INTEGER : t.endsAtMs);
+    const [next] = mine.filter((t) => !t.done && (t.endsAtMs || t.remainingMs)).sort((a, b) => left(a) - left(b));
+    const want: TimerNow | null = this.rang
+      ? { endsAtMs: null, remainingMs: 0, done: true }
+      : next ? { endsAtMs: next.paused ? null : (next.endsAtMs ?? null), remainingMs: next.remainingMs ?? 0, done: false } : null;
+    const was = this.last;
+    const same = want && was && want.endsAtMs === was.endsAtMs && want.remainingMs === was.remainingMs && want.done === was.done;
+    return same ? was : (this.last = want);
   }
 }

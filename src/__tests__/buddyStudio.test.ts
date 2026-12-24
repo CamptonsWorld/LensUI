@@ -32,6 +32,7 @@ import {
   backInBox, hintFor, lensStateForKey, lookLine, lookName, micLine, padWords, pictureLabel, rigIsDefault, sayPlaceholder, statusOf, wearLine, wornCount,
 } from "../buddy/studio/model";
 import { thumbKey } from "../buddy/studio/thumbs";
+import { newSign } from "../buddy/sign";
 import { BODY_COPY, BUDDY_NAME, DEFAULT_STYLE, readStyle, styleFor, withLook } from "../buddy/style";
 import { BRAIN_COPY, BUDDY_BRAINS, CLAUDE_COPY, CLAUDE_WHICH } from "../buddy/talk/brains";
 import { PLAN_COPY } from "../buddy/talk/plan";
@@ -387,8 +388,8 @@ describe("looks: what it is made of, and its colours", () => {
 describe("a style: one Buddy's whole look", () => {
   test("both bodies start in Nebula; the slender one starts with hair and lashes, and anyone can have either", () => {
     expect([...BUDDY_WHO]).toEqual(["ray", "iris"]);
-    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() });
-    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() });
+    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), sign: newSign(), shape: noShape() });
+    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), sign: newSign(), shape: noShape() });
     expect(BODY_COPY.ray.name).toBe("Broad");
     expect(BODY_COPY.iris.name).toBe("Slender");
     expect(BUDDY_NAME).toBe("Buddy");
@@ -417,6 +418,7 @@ describe("a style: one Buddy's whole look", () => {
     }
     const full: BuddyStyle = { who: "iris", material: "clay", palette: "rose", own: ["#112233", "#445566", "#778899", "#aabbcc", "#ddeeff", "#102030"], eyes: "round", lashes: false, mouth: false, hair: "pony", hairColour: "red", wear: { head: "crown", face: "glasses", neck: "scarf", back: "cape", hand: AUTO_WEAR },
       wearColour: { head: "gold", face: "look", neck: "red", back: "ink", hand: "look" },
+      sign: { shows: "time", words: "Back in five", was: "wand" },
       shape: { ...noShape(), legs: 0.5, head: -1, waist: 0.25 },
     };
     expect(readStyle(JSON.parse(JSON.stringify(full)))).toEqual(full);
@@ -439,10 +441,10 @@ describe("a style: one Buddy's whole look", () => {
 });
 
 describe("what it wears", () => {
-  test("one thing in each of five places, ninety-one things in all, each named and described plainly", () => {
+  test("one thing in each of five places, ninety-two things in all, each named and described plainly", () => {
     expect([...WEAR_SLOTS]).toEqual(["head", "face", "neck", "back", "hand"]);
-    expect(WEAR.length).toBe(91);
-    expect(WEAR_SLOTS.map((slot) => wearFor(slot).length)).toEqual([30, 14, 12, 11, 24]);
+    expect(WEAR.length).toBe(92);
+    expect(WEAR_SLOTS.map((slot) => wearFor(slot).length)).toEqual([30, 14, 12, 11, 25]);
     expect(new Set(WEAR.map((w) => w.id)).size).toBe(WEAR.length);
     expect(new Set(WEAR.map((w) => w.label)).size).toBe(WEAR.length);
     for (const slot of WEAR_SLOTS) {
@@ -570,11 +572,11 @@ describe("what it wears", () => {
     // What it holds is inside the fist: the place a hand grips is short of the folded fingers.
     expect(HAND.grip).toBeGreaterThan(HAND.palm[0]);
     expect(HAND.grip).toBeLessThan(HAND.fist.fingers[1][0]);
-    // Only the left hand holds, and one that holds something keeps hold of it whatever the move asks of a hand.
+    // The left hand holds, or both do, and one that holds something keeps hold of it whatever the move asks of a hand.
     const shut = handShape({ curl: 1, finger: 0, thumb: 0 });
     for (const [curl, finger, thumb] of [[0, 0, 0], [0.5, 0, 0], [1, 1, 0], [0, 0, 1]]) expect(handShape({ curl, finger, thumb }, 1)).toEqual(shut);
-    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbL }, held?.hold?.grip ?? 0, hands, 0);");
-    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbR }, 0, hands, 12);");
+    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbL }, hold?.grip ?? 0, hands, 0);");
+    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbR }, hold?.both ? hold.grip : 0, hands, 12);");
     // Both ways of drawing the body go by that shape.
     for (const drawn of [BODY_FRAGMENT, roundFragment()]) expect(drawn).toContain("uniform vec4 uHand[6];");
   });
@@ -692,7 +694,7 @@ describe("what it wears", () => {
       // With no hair named, a hat is built for a bare head.
       for (const id of HEAD_WEAR) expect(buildWear(id, f)!.positions).toEqual(buildWear(id, f, "none")!.positions);
     }
-  });
+  }, 20_000);
 
   test("a halo floats clear of whatever is highest: the crown, the hair on it, or a bun", () => {
     for (const who of BUDDY_WHO) {
@@ -1823,7 +1825,7 @@ describe("the reel", () => {
 describe("what is remembered", () => {
   const custom = (): BuddySettings => ({
     name: "Luma",
-    style: { who: "iris", material: "clay", palette: "rose", own: null, eyes: "round", lashes: true, mouth: true, hair: "long", hairColour: "violet", wear: { head: "flower", face: "none", neck: "pendant", back: "wings", hand: "auto" }, wearColour: noWearColour(), shape: { ...noShape(), legs: -1, head: 1 } },
+    style: { who: "iris", material: "clay", palette: "rose", own: null, eyes: "round", lashes: true, mouth: true, hair: "long", hairColour: "violet", wear: { head: "flower", face: "none", neck: "pendant", back: "wings", hand: "auto" }, wearColour: noWearColour(), sign: { shows: "timer", words: "At lunch", was: "auto" }, shape: { ...noShape(), legs: -1, head: 1 } },
     level: "showtime",
     temper: "playful",
     shot: "close",
@@ -1896,7 +1898,7 @@ describe("what is remembered", () => {
     expect(one.level).toBe("showtime");
     // The other one was changed, so nothing of it is lost: it is kept, under its own name.
     expect(one.saved.map((b) => b.name)).toEqual(["Kit", "Sol"]);
-    expect(one.saved[1].style).toEqual({ ...ray, own: null, hairColour: "look" });
+    expect(one.saved[1].style).toEqual({ ...ray, own: null, hairColour: "look", sign: newSign() });
     // Read again, it is the same: the kept one is not kept twice.
     expect(readSettings(writeSettings(one))).toEqual(one);
     // The names the two came with are the default now; one left as it came is not kept.

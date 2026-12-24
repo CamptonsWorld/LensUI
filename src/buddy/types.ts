@@ -66,6 +66,15 @@ export const SHAPE_KEYS: readonly (keyof BuddyShape)[] = ["head", "shoulders", "
 export type WearColour = "look" | "ink" | "silver" | "snow" | "brown" | "red" | "orange" | "gold" | "green" | "blue" | "violet" | "pink";
 export const WEAR_COLOURS: readonly WearColour[] = ["look", "ink", "silver", "snow", "brown", "red", "orange", "gold", "green", "blue", "violet", "pink"];
 
+/** What is on the sign it can hold up: the person's own words, the time, or how long their next timer has left (src/buddy/sign.ts). */
+export type SignShows = "words" | "time" | "timer";
+export interface BuddySign {
+  shows: SignShows;
+  words: string;
+  /** What was in its hand before it took the sign, to have back when it puts it down. */
+  was: string;
+}
+
 /** Everything about how one Buddy looks. A look never changes how it moves or what it does (IDENTITY §3.1). */
 export interface BuddyStyle {
   who: BuddyWho;
@@ -84,6 +93,8 @@ export interface BuddyStyle {
   wear: Record<WearSlot, string>;
   /** The colour of the thing in each place. */
   wearColour: Record<WearSlot, WearColour>;
+  /** What is on its sign, also while it holds none. */
+  sign: BuddySign;
   shape: BuddyShape;
 }
 
@@ -105,8 +116,18 @@ export interface Around {
   air: "cold" | "hot" | null;
   /** The person's birthday, or the turn of the year. */
   day: "birthday" | "newyear" | null;
+  /** The Lens Timer that rings next, or is ringing. */
+  timer: TimerNow | null;
 }
-export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false, falling: null, air: null, day: null };
+/** A timer, as far as a sign that counts it down goes (around.ts, `NextTimer`). */
+export interface TimerNow {
+  /** When it rings, Unix ms, or null where it is paused with so much left. */
+  endsAtMs: number | null;
+  remainingMs: number;
+  /** It is ringing. */
+  done: boolean;
+}
+export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false, falling: null, air: null, day: null, timer: null };
 
 /** How it carries itself, whatever its look and however lively it is (src/buddy/temper.ts). */
 export type BuddyTemper = "calm" | "curious" | "sleepy" | "playful";

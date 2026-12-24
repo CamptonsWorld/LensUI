@@ -155,6 +155,9 @@ export const timerLine = (label: string): string => {
   return name && !/^timer$/i.test(name) ? `${name}: time's up.` : "Time's up.";
 };
 
+/** Its sign said that they were away, and they are back. */
+export const SIGN_DOWN_LINE = "Welcome back. I put the sign down.";
+
 /** The most of it that goes into the bubble. */
 const TOLD_LONG = 160;
 
@@ -175,11 +178,16 @@ const ALONG: readonly (readonly [RegExp, MoveId])[] = [
 /** The move that goes with a reminder ("Time to stretch."), or null. */
 export const alongWith = (line: string): MoveId | null => (/^time to /i.test(line) ? (ALONG.find(([says]) => says.test(line))?.[1] ?? null) : null);
 
+/** Nobody is there to see it: no touch for a while, or the screen is locked, or full of something else. */
+const alone = (pc: DeskPc): boolean => pc.away || !pc.shown;
+
 /** How many of those it keeps for someone who is away. The rest are behind the bell. */
 const TOLD_KEPT = 3;
 
 export class DeskLife {
   private now: DeskPc = { shown: true, away: false, quiet: false };
+  /** As of the last `pc`, the person has just come back. */
+  back = false;
   private time = 0;
   private awayAt = 0;
   private playing = false;
@@ -210,6 +218,7 @@ export class DeskLife {
   pc(next: DeskPc): string | null {
     const was = this.now;
     this.now = next;
+    this.back = alone(was) && !alone(next);
     if (next.away === was.away) return null;
     if (next.away) {
       this.awayAt = this.time;

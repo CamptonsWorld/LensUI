@@ -9,7 +9,7 @@
 import { logFail } from "../../failsafe/calls";
 import type { ClipWish } from "../clip";
 import { daysAsked } from "../days";
-import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
+import { NOTHING_AROUND, type Around, type BuddyLevel, type BuddyStyle, type BuddyTemper, type TalkPhase } from "../types";
 import type { Playable } from "../engine";
 import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
 import { type DeskSwitch, peekFrom } from "../useDesk";
@@ -31,6 +31,7 @@ import type { Called, SpeakOptions, TalkPorts } from "./ports";
 import { movingAsked, stillAsked } from "./moving";
 import { callsOff, clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
+import { signAsked, type SignAnswer } from "./signs";
 import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
@@ -85,6 +86,8 @@ export interface TalkBody {
   still?(): void;
   /** Holds something up (wear.ts `PROPS`), or puts it away with "". Returns how long that is in the air first, in ms. */
   holdUp?(id: string): number;
+  /** What is going on around it, as far as its sign can show that. */
+  readonly around?: Pick<Around, "timer">;
 }
 
 /** One plain line for an answer that never came. */
@@ -378,6 +381,10 @@ export class TalkRunner {
     if (played) return this.play(played, q);
     this.body.holdUp?.("");
 
+    // Its sign, before anything else: what is on it can be any words, and none of them are an order.
+    const sign = dress ? signAsked(say, { now: dress.now, around: this.body.around ?? NOTHING_AROUND, name, person: calledFrom(memory?.now ?? []) }) : null;
+    if (sign) return this.signed(sign, acts, q);
+
     // Its moves, one or a row of them. A name the person has given to one of theirs is that one.
     const { copying: camera, taught } = this.options;
     const moving = this.body.perform ? movingAsked(say, taught?.now, ports.chance) : null;
@@ -518,6 +525,24 @@ export class TalkRunner {
     const { text, show } = cited(whole, notes);
     if (show && how?.show && q.live()) await guide?.show(show);
     return { text, show, thread };
+  }
+
+  /** Its sign goes up, has other words on it, or comes down. One with a new timer on it starts that first. */
+  private async signed({ line, style, timer, away }: SignAnswer, acts: boolean, q: Question): Promise<Answer> {
+    const { act } = this.ports;
+    if (timer) {
+      const plan = act && acts ? await act.read(`timer ${timer} seconds`, acts).catch(unread) : null;
+      if (!plan) return { text: 'I can hold up a timer, but not start one yet. Turn on "Do things on this PC" in the Voice panel, and I can do both.' };
+      if (!q.live()) throw new Error("Stopped.");
+      await plan.run(q.onStep, q.signal);
+    }
+    const { dress, desk } = this.options;
+    if (!dress || !style) return { text: line };
+    const was = dress.now;
+    dress.change({ style });
+    // Only on the desktop can others read that nobody is there.
+    const offer = away && desk && !desk.on ? { say: "come out on my desktop", line: "Stand on your desktop with it", label: "Come out" } : null;
+    return { text: offer ? `${line} On your desktop, others can read it.` : line, offer, back: () => (this.options.dress?.change({ style: was }), "Back to how I was.") };
   }
 
   /** The talk a brain that remembers is in, or null for one that doesn't. */
@@ -682,10 +707,11 @@ export class TalkRunner {
 
   /** Puts back what an answer did: on the PC through Lens Core, or here, in the Buddy's own choices. */
   private async putBack(ids: readonly string[]): Promise<string> {
-    if (!ids.includes(HERE)) return this.ports.act ? this.ports.act.undo(ids) : "There's nothing to put back.";
-    const back = this.back;
-    this.back = null;
-    return back?.() ?? "There's nothing to put back.";
+    const onPc = ids.filter((id) => id !== HERE);
+    const line = onPc.length && this.ports.act ? await this.ports.act.undo(onPc) : null;
+    const back = ids.includes(HERE) ? this.back : null;
+    if (back) this.back = null;
+    return back?.() ?? line ?? "There's nothing to put back.";
   }
 
   /** The last answer, and what can still be done with it. Opening the microphone clears the bubble, not this. */
