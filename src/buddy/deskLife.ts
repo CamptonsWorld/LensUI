@@ -7,7 +7,7 @@
 // are for a timer the person set, for what they asked to be told ("tell me when the download is
 // done"), and for something long that is done (around.ts).
 import { DONE_LINE, type JobKind } from "./around";
-import type { MoveId } from "./moves";
+import { arm, reach, type MoveId } from "./moves";
 import { Pointer } from "./pointing";
 import { REST_ARM } from "./render/body";
 import { DEG, clamp, smooth, swell } from "./spring";
@@ -23,11 +23,16 @@ export interface DeskBody {
   desk(delta: PoseDelta | null): void;
 }
 
+/** An edge of the screen it stands behind (src-tauri/src/buddy/edge.rs). The bottom one can be the Dock's. */
+export type DeskSide = "left" | "right" | "bottom";
+
 /** How the PC is (src-tauri/src/buddy/desk.rs DeskPc). */
 export interface DeskPc {
   shown: boolean;
   away: boolean;
   quiet: boolean;
+  /** The edge it peeks out from. */
+  side?: DeskSide | null;
 }
 
 /** A Lens Timer, as far as the Buddy cares. */
@@ -82,6 +87,38 @@ export function carried(t: number, pull: Vec2, k: number): PoseDelta {
   d.gustY = -pull.y * k;
   d.look = { x: 0.7 * pull.x, y: -0.35 };
   d.lookWeight = k;
+  return d;
+}
+
+/** Seconds from one duck out of sight to the next, and how long one takes. */
+const DUCK_EVERY_S = 14, DUCK_S = 1.5;
+/** Its hands on the rim it looks over, either side of its chin. */
+const RIM = reach(0.27, 0.045, 1, "in");
+
+/**
+ * Peeking out from an edge, `t` seconds in and `k` (0…1) of the way: over the Dock with both hands on
+ * its rim, or from the side with its head round the corner. Now and then it ducks and comes back up.
+ */
+export function peeking(side: DeskSide, t: number, k: number): PoseDelta {
+  const d = noDelta();
+  if (k <= 0) return d;
+  const duck = swell((t % DUCK_EVERY_S) - (DUCK_EVERY_S - DUCK_S), DUCK_S, 0.3, 0.45);
+  d.smile = 0.35 * k;
+  d.wide = 0.1 * k;
+  d.crouch = duck * k;
+  if (side === "bottom") {
+    arm(d, "L", RIM, k);
+    arm(d, "R", RIM, k);
+    d.look = { x: 0, y: 0.25 };
+    d.lookWeight = 0.3 * k;
+    return d;
+  }
+  // It looks and leans into the screen: to the right from the left edge.
+  const way = side === "left" ? 1 : -1;
+  d.roll = -7 * DEG * way * k;
+  d.sway = 0.03 * way * (1 - 2 * duck) * k;
+  d.look = { x: 0.6 * way, y: 0 };
+  d.lookWeight = 0.6 * k;
   return d;
 }
 
@@ -158,6 +195,8 @@ export class DeskLife {
   private hand: { at: number; movedAt: number; pull: Vec2 } | null = null;
   private lift = 0;
   private landedAt = -Infinity;
+  private edge: { side: DeskSide; at: number; out: boolean } | null = null;
+  private behind = 0;
   /** The timers that have rung already, or null before the first list: those rang before it was looking. */
   private rung: Set<number> | null = null;
   private seen: Set<string> | null = null;
@@ -244,6 +283,12 @@ export class DeskLife {
     this.pointer.at(way, hold);
   }
 
+  /** It stands behind that edge now, or `out` in front of it for a moment. Null: nowhere near one. */
+  peek(side: DeskSide | null, out = false): void {
+    if (side) this.edge = { side, out, at: this.edge?.side === side ? this.edge.at : this.time };
+    else if (this.edge) this.edge.out = true;
+  }
+
   /** Picked up. */
   pickUp(): void {
     this.hand = { at: this.time, movedAt: this.time, pull: { x: 0, y: 0 } };
@@ -278,6 +323,8 @@ export class DeskLife {
       }
     }
     this.lift = clamp(this.lift + (this.hand ? dt / 0.16 : -dt / 0.14), 0, 1);
+    const hidden = this.edge !== null && !this.edge.out;
+    this.behind = clamp(this.behind + (hidden ? dt / 0.35 : -dt / 0.2), 0, 1);
     const point = this.pointer.sample(dt);
     if (this.glance && this.time - this.glance.at > GLANCE_S) this.glance = null;
 
@@ -290,6 +337,8 @@ export class DeskLife {
     // One thing for its body at a time: in the air, then pointing, then the music.
     if (this.lift > 0) add(carried(this.time, this.hand?.pull ?? { x: 0, y: 0 }, smooth(0, 1, this.lift)));
     else {
+      const looks = smooth(0, 1, this.behind) * (1 - (point?.lookWeight ?? 0));
+      if (looks > 0 && this.edge && !asleep) add(peeking(this.edge.side, calm || this.hushed ? 0 : this.time - this.edge.at, looks));
       if (point) add(point);
       if (this.groove > 0) add(grooving(this.time, point ? this.groove * 0.4 : this.groove));
       if (this.glance && !point) add(glancing(this.glance.way, this.time - this.glance.at));

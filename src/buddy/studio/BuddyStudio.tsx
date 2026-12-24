@@ -36,6 +36,7 @@ import { useBuddySettings } from "../useBuddySettings";
 import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
 import type { Sky } from "../useOutside";
+import { SenseError, type SensePort } from "../sense";
 import { useWish } from "../useWish";
 import type { BuddySound } from "../sounds";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
@@ -71,6 +72,8 @@ export interface BuddyStudioProps {
   sky?: Sky;
   /** False where a microphone can't be opened just to measure loudness (a browser preview): that row is left out. */
   micAllowed?: boolean;
+  /** Who says yes to the microphone. Left out where the browser itself asks. */
+  sense?: SensePort;
 }
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -92,7 +95,7 @@ const TURN_STEP = Math.PI / 4;
 const SPIN = (Math.PI * 2) / 12;
 const ZOOM_STEP = 1.25;
 
-export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, sky, micAllowed = true }) => {
+export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, sky, micAllowed = true, sense }) => {
   const own = useMemo(() => new BuddyEngine(), []);
   const engine = given ?? own;
   // Asleep, the mood, the level and the talk change rarely; the studio redraws its chrome only when they do.
@@ -180,6 +183,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
 
   const reel = useRef<{ t: number; backTo: BuddyShot } | null>(null);
   const openedMic = useRef<OpenMic | null>(null);
+  const micAsked = useRef(false);
   const micTicket = useRef(0);
   const reactor = useRef(new VoiceReactor());
   const statusNow = useRef(status);
@@ -217,7 +221,9 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     openedMic.current?.stop();
     openedMic.current = null;
     engine.hear(null);
-  }, [engine]);
+    if (micAsked.current) sense?.off("microphone");
+    micAsked.current = false;
+  }, [engine, sense]);
   const onMic = useCallback(
     (on: boolean) => {
       stopMic();
@@ -227,7 +233,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       }
       setMic("starting");
       const ticket = micTicket.current;
-      void openMic().then(
+      micAsked.current = true;
+      void (sense?.on("microphone") ?? Promise.resolve()).then(() => openMic()).then(
         (opened) => {
           // Turned off again while Windows was still asking.
           if (ticket !== micTicket.current) {
@@ -239,13 +246,24 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           setMic("listening");
         },
         (e: unknown) => {
-          if (ticket === micTicket.current) setMic(e instanceof MicError ? e.status : "unavailable");
+          if (ticket !== micTicket.current) return;
+          stopMic();
+          setMic(e instanceof MicError ? e.status : ((e instanceof SenseError && e.why) || "unavailable"));
         },
       );
     },
-    [stopMic],
+    [stopMic, sense],
   );
   useEffect(() => stopMic, [stopMic]);
+  // Out of sight, in a call or a game, Lens ends it, and the row says why.
+  useEffect(
+    () =>
+      sense?.ended((why) => {
+        if (micAsked.current) setMic(why);
+        stopMic();
+      }),
+    [sense, stopMic],
+  );
 
   // ── The reel ──
   const stopReel = useCallback(() => {

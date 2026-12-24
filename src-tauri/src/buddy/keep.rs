@@ -13,6 +13,8 @@ pub struct BuddyKeep {
     pub desk: bool,
     /// The window's corner in physical px.
     pub place: Option<[i32; 2]>,
+    /// The edge of the screen it peeks out from.
+    pub side: Option<super::edge::Side>,
     /// Screenshots, recordings and screen sharing show it on the desktop.
     pub filmed: bool,
     pub note: String,

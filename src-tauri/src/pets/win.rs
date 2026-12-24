@@ -147,6 +147,11 @@ fn displays(app: &AppHandle) -> (Vec<super::Display>, usize) {
     (out, main)
 }
 
+/// The Dock pill on screen, when the Dock is showing.
+pub fn dock_pill(app: &AppHandle) -> Option<super::ScreenRect> {
+    bars(app).0
+}
+
 /// The Dock pill and the Top Bar on screen, when they are showing.
 fn bars(app: &AppHandle) -> (Option<super::ScreenRect>, Option<super::ScreenRect>) {
     let dock = app.get_webview_window("dock").filter(|w| w.fast_is_visible().unwrap_or(false)).and_then(|w| {

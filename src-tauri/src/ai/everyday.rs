@@ -531,8 +531,8 @@ fn table() -> &'static Vec<Ask> {
     })
 }
 
-/// "hide Buddy", "bring Buddy back", "show Buddy in recordings": Lens Buddy on the desktop, in a
-/// Lens that has one.
+/// "hide Buddy", "bring Buddy back", "show Buddy in recordings", "make Buddy peek over the Dock": Lens
+/// Buddy on the desktop, in a Lens that has one.
 fn buddy(t: &str) -> Option<RawIntent> {
     static WAYS: OnceLock<Vec<Ask>> = OnceLock::new();
     let ways = WAYS.get_or_init(|| {
@@ -542,12 +542,24 @@ fn buddy(t: &str) -> Option<RawIntent> {
         };
         let one = |says: &[&str], make: fn(&str) -> Option<RawIntent>| ask(&says.iter().map(words).collect::<Vec<_>>().iter().map(String::as_str).collect::<Vec<_>>(), make);
         vec![
+            one(
+                &["[let |make |get |]{b}[ to|] [peek|peep|hide|peek out|peep out] [over|behind|under|from behind] {the}dock", "[hide|put|send|move] {b} [behind|under] {the}dock"],
+                |_| Some(intent("desk_buddy", &[("do", say("dock"))], 0.95)),
+            ),
+            one(
+                &["[let |make |get |]{b}[ to|] [peek|peep|hide|peek out|peep out] [from|at|on|behind|in from] {the}left[ side| edge| corner|][ of the screen| of my screen|]", "hide {b} [on|at|behind] {the}left[ side| edge|][ of the screen| of my screen|]"],
+                |_| Some(intent("desk_buddy", &[("do", say("left"))], 0.95)),
+            ),
+            one(
+                &["[let |make |get |]{b}[ to|] [peek|peep|hide|peek out|peep out] [from|at|on|behind|in from] {the}right[ side| edge| corner|][ of the screen| of my screen|]", "hide {b} [on|at|behind] {the}right[ side| edge|][ of the screen| of my screen|]"],
+                |_| Some(intent("desk_buddy", &[("do", say("right"))], 0.95)),
+            ),
             one(&["[hide|put away|dismiss] {b} for [an|one|1] hour", "[put|send] {b} away for [an|one|1] hour"], |_| Some(intent("desk_buddy", &[("do", say("hour"))], 0.95))),
             one(&["[show|include|put|have] {b} in {film}", "let {film} [show|see|include] {b}", "let {b} [be|show] in {film}"], |_| Some(intent("desk_buddy", &[("do", say("filmed"))], 0.95))),
             one(&["[hide|keep|leave|take] {b} [from|in|out of] {film}", "[dont|do not] [show|include|put] {b} in {film}", "[dont|do not] [record|film] {b}"], |_| Some(intent("desk_buddy", &[("do", say("unfilmed"))], 0.95))),
             one(&["[hide|put away|dismiss|send away] {b}", "[put|send] {b} away", "[take|get] {b} off {the}[desktop|screen]", "{b} go away", "make {b} go away"], |_| Some(intent("desk_buddy", &[("do", say("away"))], 0.95))),
             one(
-                &["[show|show me|bring out|bring back|let out|unhide|get] {b}[ back|]", "[put|show|stand] {b} on {the}desktop", "[bring|let|call] {b} [out|back|over|here]", "{b} [come|come on] [out|back|over|here]"],
+                &["[show|show me|bring out|bring back|let out|unhide|get] {b}[ back|]", "[put|show|stand] {b} on {the}desktop", "[bring|let|call] {b} [out|back|over|here]", "{b} [come|come on] [out|back|over|here]", "[tell |]{b}[ to|] stop [peeking|peeping|hiding]"],
                 |_| Some(intent("desk_buddy", &[("do", say("out"))], 0.95)),
             ),
         ]
@@ -1017,7 +1029,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
         }
         "catch_up" => json!({ "what": one_of("what", &["missed", "today", "tomorrow"])? }),
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
-        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed"])? }),
+        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed", "dock", "left", "right"])? }),
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
         _ => return Err("unknown tool".into()),
     })
@@ -1158,6 +1170,9 @@ pub fn describe(tool: &str, args: &Value) -> String {
             "hour" => "Hide Buddy for an hour",
             "filmed" => "Show Buddy in screenshots and recordings",
             "unfilmed" => "Keep Buddy out of screenshots and recordings",
+            "dock" => "Have Buddy peek over the Dock",
+            "left" => "Have Buddy peek out from the left",
+            "right" => "Have Buddy peek out from the right",
             _ => "Put Buddy away",
         }
         .into(),
@@ -1373,8 +1388,18 @@ pub mod host {
     }
 
     fn desk_buddy(app: &AppHandle, todo: &str) -> Result<String, String> {
-        use crate::buddy::desk;
+        use crate::buddy::{desk, edge::Side};
         let now = desk::buddy_desk().ok_or("This Lens has no Buddy.")?;
+        let side = match todo {
+            "dock" => Some(Side::Bottom),
+            "left" => Some(Side::Left),
+            "right" => Some(Side::Right),
+            _ => None,
+        };
+        if side.is_some() {
+            let went = desk::buddy_desk_peek(app.clone(), side);
+            return if went { Ok("Buddy is peeking out from there.".into()) } else { Err("There's nothing there for Buddy to hide behind.".into()) };
+        }
         Ok(match (todo, now.on) {
             ("filmed", _) => {
                 desk::buddy_desk_film(app.clone(), true);
@@ -1384,6 +1409,7 @@ pub mod host {
                 desk::buddy_desk_film(app.clone(), false);
                 "Buddy is left out of screenshots and recordings now."
             }
+            ("out", true) if desk::buddy_desk_peek(app.clone(), None) => "Buddy is out in the open.",
             ("out", true) => "Buddy is on your desktop already.",
             ("out", false) => {
                 desk::buddy_desk_set(app.clone(), true);
@@ -1983,6 +2009,11 @@ mod tests {
             ("keep Buddy out of my screenshots", "unfilmed"),
             ("hide buddy from recordings", "unfilmed"),
             ("don't record Buddy", "unfilmed"),
+            ("make Buddy peek over the Dock", "dock"),
+            ("hide buddy behind the dock", "dock"),
+            ("Buddy, peek out from the left", "left"),
+            ("let my buddy hide on the right side of the screen", "right"),
+            ("tell Buddy to stop hiding", "out"),
         ] {
             assert_eq!(to(text), if crate::buddy::available() { want } else { "" }, "{text:?}");
         }

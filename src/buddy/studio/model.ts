@@ -14,6 +14,7 @@ import {
   type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase, type WearColour, type WearSlot,
 } from "../types";
 import type { Sky } from "../useOutside";
+import { WHY_OFF } from "../sense";
 import type { MicStatus } from "../voice";
 import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
 
@@ -300,7 +301,7 @@ export const CONTRAST_COPY = {
 export const DESK_COPY = {
   title: "On the desktop",
   out: "Stand on my desktop",
-  line: "Small, in a corner. Click it to talk, drag it to move it. It points at what Lens is pressing, and hides for games and full screen.",
+  line: "Click it to talk, drag it to move it, or drag it behind the Dock and it peeks out. It hides for games and full screen.",
   film: "Show it in recordings",
   filmLine: "In screenshots and screen sharing too. Off, only you can see it.",
 } as const;
@@ -313,11 +314,12 @@ export const SPOKEN_COPY = {
   key: (name: string, there: boolean): string => `${there ? "Hide" : "Show"} ${name}`,
 } as const;
 
-export type DeskMenuId = "talk" | "studio" | "film" | "hour" | "away";
-/** A right click on it there. */
-export const deskMenu = (filmed: boolean): readonly { id: DeskMenuId; label: string; line?: string }[] => [
+export type DeskMenuId = "talk" | "studio" | "peek" | "film" | "hour" | "away";
+/** A right click on it there. `peeks`: it peeks out from an edge of the screen now. */
+export const deskMenu = (filmed: boolean, peeks = false): readonly { id: DeskMenuId; label: string; line?: string }[] => [
   { id: "talk", label: "Talk" },
   { id: "studio", label: "Open the studio" },
+  peeks ? { id: "peek", label: "Stand in the open" } : { id: "peek", label: "Peek over the Dock", line: "Or drag it behind there, or off the side." },
   { id: "film", label: filmed ? "Leave out of recordings" : "Show in recordings", line: "Screenshots and screen sharing too." },
   { id: "hour", label: "Hide for an hour" },
   { id: "away", label: "Put away", line: "Bring it back in Settings › Lens Buddy." },
@@ -412,6 +414,7 @@ export function micLine(status: MicStatus): string {
     case "denied": return "Windows didn't allow the microphone. Allow it in Windows Settings › Privacy › Microphone, then try again.";
     case "unavailable": return "No microphone was found.";
     case "off": return "It leans in when you speak and nods when you finish. Only loudness is measured.";
+    default: return WHY_OFF[status];
   }
 }
 

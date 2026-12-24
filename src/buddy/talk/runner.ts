@@ -11,7 +11,7 @@ import type { ClipWish } from "../clip";
 import { daysAsked } from "../days";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
-import type { DeskSwitch } from "../useDesk";
+import { type DeskSwitch, peekFrom } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
 import type { Loudness } from "../../voice/loudness";
 import type { BuddyPitch, BuddySound, BuddySpeed } from "../sounds";
@@ -25,7 +25,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { moreFor, promptFor } from "./persona";
 import type { SpeakOptions, TalkPorts } from "./ports";
-import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
+import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, peekAsked, quickReply, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
 import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
@@ -332,6 +332,8 @@ export class TalkRunner {
     }
     const stand = desk ? deskAsked(say) : null;
     if (desk && stand) return this.stand(desk, stand);
+    const peek = desk ? peekAsked(say) : null;
+    if (desk && peek) return this.peeks(desk, peek);
     if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer, ...(was.walk?.here ? { walk: was.walk } : {}) };
     if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
     const copying = ports.copy ? copyAsked(say) : null;
@@ -748,7 +750,7 @@ export class TalkRunner {
   };
 
   /** Onto the desktop, or off it, or in recordings. The way back is always there: said again, by Undo, or in Settings. */
-  private stand(desk: DeskSwitch, where: NonNullable<ReturnType<typeof deskAsked>>): Answer {
+  private async stand(desk: DeskSwitch, where: NonNullable<ReturnType<typeof deskAsked>>): Promise<Answer> {
     if (where === "filmed" || where === "unfilmed") {
       const filmed = where === "filmed";
       const line = (on: boolean) => (on ? "Recordings and screenshots show me on your desktop now." : "Recordings and screenshots leave me out now.");
@@ -757,7 +759,7 @@ export class TalkRunner {
       return { text: line(filmed), back: () => (this.options.desk?.film(!filmed), line(!filmed)) };
     }
     const back = (on: boolean, line: string) => () => (this.options.desk?.set(on), line);
-    if (where === "out" && desk.on) return { text: "I'm on your desktop already." };
+    if (where === "out" && desk.on) return { text: (await desk.peek(null)) ? "Here I am." : "I'm on your desktop already." };
     if (where !== "out" && !desk.on) return { text: "I'm not on your desktop. Say \"come out\" and I will be." };
     if (where === "hour") {
       desk.rest();
@@ -767,6 +769,14 @@ export class TalkRunner {
     return where === "out"
       ? { text: "I'm on your desktop now. Click me there to talk.", back: back(false, "I'm off your desktop.") }
       : { text: "I'm off your desktop. Say \"come out\" to have me back.", back: back(true, "Here I am.") };
+  }
+
+  /** Behind an edge of the screen to peek out from there, or back out into the open. */
+  private async peeks(desk: DeskSwitch, sides: Parameters<typeof peekFrom>[1]): Promise<Answer> {
+    if (!sides.length) return { text: !desk.on ? "I'm not on your desktop. Say \"come out\" and I will be." : (await desk.peek(null)) ? "Here I am." : "I'm out in the open already." };
+    const was = desk.on;
+    if (!(await peekFrom(desk, sides))) return { text: sides[0] === "bottom" ? "The Dock doesn't hide me there. Try \"peek from the left\"." : "There's nothing on that side to hide behind." };
+    return { text: "Peekaboo. Say \"come out\" and I will.", back: () => (was ? void this.options.desk?.peek(null) : this.options.desk?.set(false), was ? "Here I am." : "I'm off your desktop.") };
   }
 
   /** Puts back what the last answer did. */

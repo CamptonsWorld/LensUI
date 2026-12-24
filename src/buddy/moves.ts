@@ -86,7 +86,7 @@ interface Arm {
   fore: number;
   front: number;
 }
-const reach = (x: number, y: number, front: number, elbow: "out" | "in"): Arm => {
+export const reach = (x: number, y: number, front: number, elbow: "out" | "in"): Arm => {
   // Worked out on Ray; Iris's arms are a touch shorter, so her hand lands a touch nearer her middle.
   const b = BUILDS.ray;
   // A place a little too far is brought in towards the shoulder until the hand gets there.
@@ -114,7 +114,7 @@ const APART = reach(0.2, 0.34, 1, "in");
 const TOGETHER = reach(0.03, 0.34, 1, "in");
 
 /** Moves an arm from rest towards a pose by `e` (0…1). Deltas are measured from the resting arm. */
-function arm(d: PoseDelta, side: "L" | "R", to: Arm | { arm: number; fore: number; front?: number }, e: number): void {
+export function arm(d: PoseDelta, side: "L" | "R", to: Arm | { arm: number; fore: number; front?: number }, e: number): void {
   const a = (to.arm - REST_ARM) * e, f = (to.fore - REST_FORE) * e, h = (to.front ?? 0) * e;
   if (side === "L") {
     d.armL += a;

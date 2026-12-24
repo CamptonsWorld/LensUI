@@ -8,7 +8,10 @@
 use std::sync::Mutex;
 
 pub mod desk;
+pub mod edge;
 pub mod keep;
+pub mod sense;
+pub mod sticker;
 
 /// The studio window's label (src-tauri/tauri.conf.json).
 pub const LABEL: &str = "buddy";

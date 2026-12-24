@@ -11,7 +11,7 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 
 const { HOLD_S, Pointer, pointing, wayTo } = await import("../buddy/pointing");
-const { DeskLife, GROOVE, alongWith, carried, grooving, landing, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
+const { DeskLife, GROOVE, alongWith, carried, grooving, landing, peeking, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
@@ -254,6 +254,49 @@ describe("its life on the desktop", () => {
     expect(landing(5).crouch).toBe(0);
   });
 
+  test("behind the Dock both hands are on its rim, and from the side it looks and leans into the screen", () => {
+    const over = peeking("bottom", 0, 1), left = peeking("left", 0, 1), right = peeking("right", 0, 1);
+    expect(over.armL).toBeCloseTo(over.armR, 6);
+    expect(over.armL).toBeGreaterThan(0.3);
+    expect(over.foreL).toBeCloseTo(over.foreR, 6);
+    expect(left.look!.x).toBeGreaterThan(0.3);
+    expect([left.look!.x + right.look!.x, left.sway + right.sway, left.roll + right.roll].map((n) => Math.abs(n))).toEqual([0, 0, 0]);
+    expect([left.armL, left.armR]).toEqual([0, 0]);
+    expect(peeking("bottom", 3, 0).armL).toBe(0);
+  });
+
+  test("it ducks out of sight now and then, comes out with no jump, and keeps still when it should", () => {
+    const s = stand();
+    s.life.pc(CALM);
+    s.life.peek("bottom");
+    const crouch = s.run(20).map((d) => d.crouch);
+    expect(Math.max(...crouch)).toBeGreaterThan(0.95);
+    expect(crouch.filter((c) => c > 0.05).length / crouch.length).toBeLessThan(0.15);
+    // Out for a talk or a hand near it, and gone from the edge: its arms come down over a few frames.
+    for (const away of [() => s.life.peek("bottom", true), () => s.life.peek(null)]) {
+      s.life.peek("bottom");
+      const up = s.run(1).at(-1)!.armL;
+      away();
+      const arms = s.run(0.5).map((d) => d.armL);
+      expect(arms.length).toBeGreaterThan(3);
+      let last = up;
+      for (const a of arms) expect(last - a).toBeLessThan(up * 0.35), (last = a);
+      expect(s.asks()).toBeNull();
+    }
+    // One hand points, and lets go of the rim for it.
+    s.life.peek("bottom");
+    s.run(1);
+    s.life.at({ x: 1, y: 0 });
+    const d = s.run(1).at(-1)!;
+    expect(d.armL).toBe(0);
+    expect(d.armR).toBeGreaterThan(1);
+    for (const still of [stand("lively", true), stand()]) {
+      if (!still.body.calm) still.life.pc({ ...CALM, quiet: true });
+      still.life.peek("left");
+      expect(Math.max(...still.run(20).map((d) => d.crouch))).toBe(0);
+    }
+  });
+
   test("pointing keeps the arm steady while music plays", () => {
     const s = stand("showtime");
     s.life.music(true);
@@ -357,6 +400,21 @@ describe("the window it stands in", () => {
     expect(read("src-tauri/src/buddy/desk.rs")).toContain(`const SIZE: (f64, f64) = (${win.width}.0, ${win.height}.0);`);
   });
 
+  test("at an edge the window and the figure in it move as one", () => {
+    const desk = read("src-tauri/src/buddy/desk.rs"), css = read("src/surfaces/deskBuddy.css");
+    const [, ms] = /const GLIDE: Duration = Duration::from_millis\((\d+)\);/.exec(desk)!;
+    expect(css).toContain(`transition: transform ${ms}ms cubic-bezier(0.33, 1, 0.68, 1);`);
+    // The same curve in Lens Core: what is left of the way, cubed.
+    expect(desk).toContain(".clamp(0.0, 1.0).powi(3)");
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.dbd-figure \{\s*transition: none;/);
+    // Mirrored, and further out for a talk than for a look.
+    const at = (side: string, out = "") => Number(new RegExp(`\\[data-side="${side}"\\]${out} \\.dbd-figure \\{\\s*transform: translate[XY]\\((-?\\d+)px\\)`).exec(css)![1]);
+    const out = "\\[data-out\\]";
+    expect([at("left"), at("left", out)]).toEqual([-at("right"), -at("right", out)]);
+    expect(at("right", out)).toBeLessThan(at("right") / 2);
+    expect(at("bottom", out)).toBeLessThan(at("bottom") / 2);
+  });
+
   test("compiled in only behind the flag, and it asks for no microphone of its own", () => {
     const main = read("src/main.tsx");
     const at = main.indexOf("deskbuddy: lazy(");
@@ -367,9 +425,10 @@ describe("the window it stands in", () => {
 
   test("putting it away names the way back, and the way back is there", () => {
     expect(deskMenu(false).find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
-    expect(deskMenu(false).map((m) => m.id)).toEqual(["talk", "studio", "film", "hour", "away"]);
-    // The one about recordings says what a press does.
-    expect([false, true].map((filmed) => deskMenu(filmed)[2].label)).toEqual(["Show in recordings", "Leave out of recordings"]);
+    expect(deskMenu(false).map((m) => m.id)).toEqual(["talk", "studio", "peek", "film", "hour", "away"]);
+    // The ones that turn something on or off say what a press does.
+    expect([false, true].map((filmed) => deskMenu(filmed)[3].label)).toEqual(["Show in recordings", "Leave out of recordings"]);
+    expect([false, true].map((peeks) => deskMenu(false, peeks)[2].label)).toEqual(["Peek over the Dock", "Stand in the open"]);
     for (const place of ["src/settings/pages/BuddyPage.tsx", "src/buddy/studio/MoreTab.tsx"]) expect(read(place)).toContain("DESK_COPY");
     expect(DESK_COPY.out).toBe("Stand on my desktop");
   });

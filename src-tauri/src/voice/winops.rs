@@ -354,10 +354,10 @@ pub fn paste() -> Result<(), String> {
     Err("Pasting needs Windows.".into())
 }
 
-/// Microphone consent store entries: (subkey, LastUsedTimeStart, LastUsedTimeStop).
+/// Windows' consent store for the "microphone" or the "webcam": (subkey, LastUsedTimeStart, LastUsedTimeStop).
 #[cfg(windows)]
-fn mic_entries() -> Vec<(String, u64, u64)> {
-    const BASE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+fn sensor_entries(sensor: &str) -> Vec<(String, u64, u64)> {
+    const STORE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
     unsafe fn read_qword(key: isize, name: &str) -> u64 {
         let n = wide(name);
         let mut v: u64 = 0;
@@ -408,21 +408,27 @@ fn mic_entries() -> Vec<(String, u64, u64)> {
     }
     let mut out = Vec::new();
     unsafe {
-        walk(BASE, &mut out);
-        walk(&format!(r"{}\NonPackaged", BASE), &mut out);
+        walk(&format!(r"{STORE}\{sensor}"), &mut out);
+        walk(&format!(r"{STORE}\{sensor}\NonPackaged"), &mut out);
     }
     out
 }
 
+/// The apps using the "microphone" or the "webcam" right now, apart from Lens.
+#[cfg(windows)]
+pub fn others_using(sensor: &str) -> Vec<String> {
+    let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    super::safety::using(&sensor_entries(sensor), &own)
+}
+
+#[cfg(not(windows))]
+pub fn others_using(_sensor: &str) -> Vec<String> {
+    Vec::new()
+}
+
 /// The "should always-listening pause" inputs.
 pub fn env() -> Env {
-    #[cfg(windows)]
-    {
-        let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-        Env { mic_in_use_by_other: super::safety::mic_busy(&mic_entries(), &own), ..front() }
-    }
-    #[cfg(not(windows))]
-    Env::default()
+    Env { mic_in_use_by_other: !others_using("microphone").is_empty(), ..front() }
 }
 
 /// The app in front, without the look at who uses the microphone.

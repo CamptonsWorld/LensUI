@@ -110,6 +110,35 @@ html.desk-buddy-page #root {
   cursor: pointer;
   touch-action: none;
 }
+/* Behind an edge of the screen or the Dock: its window stands flush with that edge, which cuts the
+   figure. The way in and out keeps time with Lens Core moving the window (buddy/desk.rs, GLIDE). */
+.dbd-figure {
+  transition: transform 220ms cubic-bezier(0.33, 1, 0.68, 1);
+  transform-origin: 50% 100%;
+}
+.dbd[data-side="left"] .dbd-figure {
+  transform: translateX(-181px) rotate(14deg);
+}
+.dbd[data-side="right"] .dbd-figure {
+  transform: translateX(181px) rotate(-14deg);
+}
+.dbd[data-side="bottom"] .dbd-figure {
+  transform: translateY(153px);
+}
+.dbd[data-side="left"][data-out] .dbd-figure {
+  transform: translateX(-75px);
+}
+.dbd[data-side="right"][data-out] .dbd-figure {
+  transform: translateX(75px);
+}
+.dbd[data-side="bottom"][data-out] .dbd-figure {
+  transform: translateY(8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dbd-figure {
+    transition: none;
+  }
+}
 .dbd-figure .buddy-view {
   width: 100%;
   height: 100%;

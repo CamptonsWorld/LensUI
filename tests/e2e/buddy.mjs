@@ -22,17 +22,19 @@ const outDir = join(root, "tests/e2e/out");
 mkdirSync(outDir, { recursive: true });
 const ONLY = (process.env.E2E_ONLY || "").split(",").filter(Boolean);
 const PICTURES = process.env.PICTURES === "1";
-const PORT = Number(process.env.E2E_CDP_PORT || 9222);
+// Three digits, so that the camera's switch below has room next to it.
+const PORT = Number((process.env.E2E_CDP_PORT ||= "922"));
 
 /**
- * A copy of the program whose windows open a DevTools port. It is compiled without one, and what
- * WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS says never reaches Lens's windows (docs/TESTING.md). wry's
- * default arguments are one string in the program, so in this copy that string says something else
- * of the same length. The program Lens Live runs is never touched.
+ * A copy of the program whose windows open a DevTools port, with Chromium's own test picture and
+ * sound for a camera and a microphone, because this PC has neither. It is compiled without them, and
+ * what WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS says never reaches Lens's windows (docs/TESTING.md).
+ * wry's default arguments are one string in the program, so in this copy that string says something
+ * else of the same length. The program Lens Live runs is never touched.
  */
 function withPort(exe) {
   const was = Buffer.from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
-  const is = Buffer.from(`--remote-debugging-port=${PORT} --disable-features=msWebOOUI`.padEnd(was.length));
+  const is = Buffer.from(`--remote-debugging-port=${PORT} --use-fake-device-for-media-stream`.padEnd(was.length));
   const bytes = readFileSync(exe);
   let n = 0;
   for (let i = bytes.indexOf(was); i >= 0; i = bytes.indexOf(was, i + is.length)) n += is.copy(bytes, i) ? 1 : 0;
@@ -266,6 +268,32 @@ try {
     return JSON.stringify(line);
   });
 
+  await part("studio-hears", "its microphone opens when it is turned on, shows that it is on, and closes when nobody can see the studio", async () => {
+    await studio.getByRole("button", { name: /^Studio settings/ }).evaluate((b) => b.click());
+    const row = studio.locator(".bst-row", { hasText: "React to my voice" });
+    const line = () => row.locator("[role=status]").innerText();
+    const chip = () => studio.locator(".bst-mic").count();
+    const turnOn = async () => {
+      await row.getByRole("switch").evaluate((b) => b.click());
+      const { last, ms } = await until("the microphone answers", line, (t) => !/^(Asking|It )/.test(t), 15000);
+      note(`${ms} ms: ${last}`);
+      if (!last.startsWith("Listening") || !(await chip())) throw new Error(`the microphone did not open: ${last}`);
+    };
+    await turnOn();
+    await shot(studio, "studio-hears");
+    await row.getByRole("switch").evaluate((b) => b.click());
+    await until("its chip goes", chip, (n) => n === 0, 3000);
+    await turnOn();
+    await invoke(dock, "hide_surface", { label: "buddy" });
+    const { last, ms } = await until("Lens ends it", line, (t) => /out of sight/.test(t), 8000);
+    note(`hidden, ${ms} ms: ${last}`);
+    if (await chip()) throw new Error("its chip still says that it is on");
+    await invoke(dock, "open_surface", { label: "buddy" });
+    await sleep(6000);
+    if (!(await d("style Lens Buddy")).visible) throw new Error("Lens closed the studio's window, or it did not come back");
+    await studio.locator("body").press("Escape");
+  });
+
   await part("words", "typed sentences are answered with no AI", async () => {
     const out = [];
     for (const say of ["what time is it", "look like a cartoon", "wear a top hat", "flip a coin", "how much disk space do I have", "what is slowing my PC", "how do I hide the Dock", "wave"]) {
@@ -303,8 +331,9 @@ try {
     if (words instanceof Error) throw words;
   });
 
-  await part("card", "a step that needs an OK shows the card, and Not now stops it", async () => {
-    const asking = ask(studio, "close Notepad", 40000).catch((e) => ({ kind: "none", text: e.message, ms: 0 }));
+  /** Says something that needs an OK, looks at its card, and presses No. Nothing in here ever says yes. */
+  const turnDown = async (say, picture) => {
+    const asking = ask(studio, say, 40000).catch((e) => ({ kind: "none", text: e.message, ms: 0 }));
     let card;
     try {
       card = await page(s, "approval", 8000);
@@ -318,16 +347,24 @@ try {
       throw e;
     }
     await sleep(900);
-    await desktop("card");
-    const text = await card.locator(".ap-card").first().innerText();
-    note(`the card: ${text.replace(/\s+/g, " ").slice(0, 300)}`);
-    const keys = await card.locator(".ap-card button").allInnerTexts();
-    note(`its keys: ${keys.map((k) => k.replace(/\s+/g, " ").trim()).join(" | ")}`);
+    if (picture) await desktop(picture);
+    const text = (await card.locator(".ap-card").first().innerText()).replace(/\s+/g, " ");
+    const keys = (await card.locator(".ap-card button").allInnerTexts()).map((k) => k.replace(/\s+/g, " ").trim());
+    note(`the card for "${say}": ${text.slice(0, 300)}`);
+    note(`its keys: ${keys.join(" | ")}`);
     const no = card.locator(".ap-card button").filter({ hasText: /deny|not now|don't|no\b/i }).first();
     await no.evaluate((b) => b.click());
     const r = await asking;
     note(`answer after ${r.ms} ms: ${r.text}`);
+    await until("the card is gone", () => card.locator(".ap-card").count(), (n) => n === 0, 6000);
+    if (!keys.some((k) => /^allow/i.test(k))) throw new Error(`the card for "${say}" has no way to say yes`);
+  };
+
+  await part("card", "a step that needs an OK shows the card, and Not now stops it", async () => {
+    await turnDown("close Notepad", "card");
     if (!/Notepad/i.test(JSON.stringify(await d("notepadtext"))) && (await d("notepadtext")).text === null) throw new Error("Notepad closed anyway");
+    // Lens's own steps, which no other app may ask for.
+    for (const say of ["restart my PC", "lock my PC", "hide the taskbar"]) await turnDown(say);
   });
 
   await part("plan", "Claude on a Claude plan: one Claude Code for the whole talk, Lens's own tools, and a card for what needs one", async () => {
@@ -428,6 +465,35 @@ try {
     if (Math.abs(b.x - a.x - 420) > 12 || Math.abs(b.y - a.y + 160) > 12) throw new Error(`it went ${b.x - a.x}, ${b.y - a.y} instead of 420, -160`);
     await sleep(1500);
     await desktop("desk-dragged");
+  });
+
+  await part("peek", "dragged off the side, or asked to, it peeks out from there, and comes out again", async () => {
+    const side = async () => (await invoke(dock, "buddy_desk_hit", { rects: [] })).side;
+    const out = () => desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-out"));
+    const a = await d(`win ${PAGE}`);
+    const y = a.y + Math.round(a.h * BODY);
+    await d(`drag ${a.x + Math.round(a.w / 2)} ${y} 0 ${y} 60 12`);
+    await until("it is behind the left edge", side, (x) => x === "left", 4000);
+    await d("move 800 80");
+    await until("it goes behind it when the pointer leaves", out, (o) => !o, 4000);
+    await sleep(1200);
+    const l = await d(`win ${PAGE}`);
+    note(`its window: ${l.x}, ${l.y}`);
+    await desktop("peek-left");
+    if (l.x !== 0) throw new Error(`its window stands at ${l.x}, not at the edge`);
+    await d(`move ${l.x + 12} ${l.y + 272}`); // its head
+    await until("it comes out for the pointer", out, Boolean, 4000);
+    await sleep(700);
+    await desktop("peek-left-out");
+    await d("move 800 80");
+    await until("it goes back", out, (o) => !o, 4000);
+    for (const [say, want, picture] of [["peek over the Dock", "bottom", "peek-dock"], ["come out", null, "peek-over"]]) {
+      const r = await ask(studio, say);
+      note(`${r.ms} ms  "${say}": ${r.text}`);
+      await until(`"${say}" is done`, side, (x) => (x ?? null) === want, 4000);
+      await sleep(1500);
+      await desktop(picture);
+    }
   });
 
   await part("desk-film", "a screenshot leaves it out until the person asks for it", async () => {

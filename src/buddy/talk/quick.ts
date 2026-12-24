@@ -2,6 +2,7 @@
 // a few plain words when the built-in brain is the one chosen, which knows commands and sums and
 // can't hold a talk.
 import type { ClipPick, ClipWish } from "../clip";
+import type { DeskSide } from "../deskLife";
 import type { MoveId } from "../moves";
 
 const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
@@ -61,6 +62,25 @@ export function deskAsked(say: string): "out" | "away" | "hour" | "filmed" | "un
   if (FILMED.test(s)) return "filmed";
   if (UNFILMED.test(s)) return "unfilmed";
   return OUT.test(s) ? "out" : HOUR.test(s) ? "hour" : AWAY.test(s) ? "away" : null;
+}
+
+const GO = "(?:go (?:and )?|come )?";
+const SEEN = `${GO}(?:peek|peep|pop up|lean)(?: out| up| in)?`;
+const UNSEEN = `${GO}(?:hide|duck|crouch|get|stand|sit|wait|be|go)(?: yourself)?(?: down| out)?`;
+const SCREEN = "(?: of (?:my|the) screen)?";
+const OVER_DOCK = new RegExp(`^(?:${SEEN} (?:over|(?:from )?(?:behind|under|above)|from) (?:my|the) (?:dock|bottom${SCREEN})|${UNSEEN} (?:behind|under) (?:my|the) dock)$`);
+const FROM_SIDE = new RegExp(`^(?:${SEEN}|${GO}(?:hide|duck)(?: yourself)?|come in) (?:(?:from |in from |at |to |on |behind |(?:a)?round )?(?:my|the) )(left|right)(?:[- ]hand)?(?: (?:side|edge|corner))?${SCREEN}$`);
+const ROUND_A_CORNER = new RegExp(`^(?:${SEEN}|${GO}(?:hide|duck)(?: yourself)?) (?:from|behind|(?:a)?round) (?:the|a|an) (?:side|edge|corner)${SCREEN}$`);
+const IN_THE_OPEN = /^(?:(?:come|get|step) (?:on )?out (?:from (?:there|(?:behind|under) (?:my|the) dock|(?:my|the) (?:side|edge|corner))|of (?:there|hiding)|in(?:to)? the open)|stop (?:peeking|peeping|hiding|ducking)|stand up(?: straight)?)$/;
+
+/** Asked to peek out from an edge of the screen: from which, in the order to try them. None of them is back out into the open. */
+export function peekAsked(say: string): readonly DeskSide[] | null {
+  const s = bare(say);
+  if (IN_THE_OPEN.test(s)) return [];
+  if (OVER_DOCK.test(s)) return ["bottom"];
+  const side = FROM_SIDE.exec(s)?.[1];
+  if (side) return [side as DeskSide];
+  return ROUND_A_CORNER.test(s) ? ["left", "right"] : null;
 }
 
 /** What was said to it, without calling it: "hey Pip, open Notepad" is "open Notepad". */

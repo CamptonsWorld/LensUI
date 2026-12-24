@@ -2245,13 +2245,13 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(sources().filter((f) => f.text.includes("localStorage")).map((f) => f.rel)).toEqual(["src/buddy/store.ts"]);
   });
 
-  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the desktop's picture, the kept choices, the desktop and the log", () => {
+  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the desktop's picture, the kept choices, the desktop, what the studio senses and the log", () => {
     // A call may name what it expects back (`invoke<T>(`), so that spelling counts too.
     const CALLS = /\b(invoke|aiAsk|aiCancel|voiceSay|voiceStopSpeaking|emit)\s*(?:<[^<>()]*>)?\s*\(/;
     const called = (text: string) => [...text.matchAll(/\binvoke\s*(?:<[^<>()]*>)?\s*\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
     expect(reaches).toEqual([
-      "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/lensWalk.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
+      "src/buddy/keepNote.ts", "src/buddy/lensSense.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/lensWalk.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
       "src/buddy/useDrawingLog.ts", "src/buddy/useLensDoing.ts", "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
     ]);
     // Small questions about right now: each of these only reads.
@@ -2263,7 +2263,9 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // Its choices, handed over to be kept and read back; the desktop switches; and on the desktop,
     // where the pointer may touch it, where it is held to drag it, and when its talk box is open.
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
-    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_rest", "buddy_desk_set"]);
+    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_peek", "buddy_desk_rest", "buddy_desk_set"]);
+    // The studio's camera and microphone: whether Lens says yes to them.
+    expect(called(read("src/buddy/lensSense.ts"))).toEqual(["buddy_sense"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
       "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_notification_center_cmd", "open_surface",
     ]);

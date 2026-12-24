@@ -61,6 +61,7 @@ pub fn leftover_dirs(local: Option<&Path>, roaming: Option<&Path>, temp: &Path, 
     }
     out.push(temp.join("LensUI-apps"));
     out.push(temp.join("LensUI-battery"));
+    out.push(temp.join(crate::buddy::sticker::FOLDER));
     if let Some(dir) = exe_dir {
         // yt-dlp and friends, fetched by Lens after install, so the uninstaller doesn't know them.
         out.push(dir.join("tools"));

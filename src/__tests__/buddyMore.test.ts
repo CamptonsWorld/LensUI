@@ -5,7 +5,7 @@ import { defaultSettings } from "../buddy/store";
 import { dressAsked } from "../buddy/talk/dress";
 import type { ActPlan, ActPort } from "../buddy/talk/act";
 import { MAX_SAY, bubbleOf } from "../buddy/talk/machine";
-import { deskAsked, keepAsked, withoutName, wordFor } from "../buddy/talk/quick";
+import { deskAsked, keepAsked, peekAsked, withoutName, wordFor } from "../buddy/talk/quick";
 import type { ListenHandlers, ListenMore, TalkPorts } from "../buddy/talk/ports";
 import { startWear } from "../buddy/wear";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
@@ -236,10 +236,15 @@ describe("called by its name", () => {
 });
 
 describe("onto the desktop by saying so", () => {
-  function out(on: boolean) {
+  function out(on: boolean, edges: readonly string[] = ["left", "right", "bottom"]) {
     const said: string[] = [];
     const desk = {
-      on, filmed: false,
+      on, filmed: false, side: null as string | null,
+      peek: async (to: string | null) => {
+        const goes = to ? edges.includes(to) : desk.side !== null;
+        if (goes) said.push(to ?? "open"), (desk.side = to), (desk.on ||= to !== null);
+        return goes;
+      },
       set: (to: boolean) => void (said.push(to ? "out" : "away"), (desk.on = to)),
       rest: () => void (said.push("hour"), (desk.on = false)),
       film: (to: boolean) => void (said.push(to ? "filmed" : "unfilmed"), (desk.filmed = to)),
@@ -274,6 +279,41 @@ describe("onto the desktop by saying so", () => {
     expect(s.line()).toStartWith("I'm not on your desktop.");
     expect(s.said).toEqual(["out", "away", "out", "hour"]);
     expect(s.asked).toEqual([]);
+  });
+
+  test("the ways to have it peek out, and to come out of hiding", () => {
+    for (const s of ["peek over the Dock", "Hide behind the dock.", "go and peek over my dock", "duck down behind the dock", "peek up from the bottom of the screen", "pop up from behind the dock"]) expect([s, peekAsked(s)]).toEqual([s, ["bottom"]]);
+    for (const s of ["peek from the left", "peek out from the left side of my screen", "hide on the left", "come in from the left", "lean in from the left-hand side"]) expect([s, peekAsked(s)]).toEqual([s, ["left"]]);
+    for (const s of ["peep out from the right edge", "hide behind the right side"]) expect([s, peekAsked(s)]).toEqual([s, ["right"]]);
+    for (const s of ["peek round the corner", "peek around the edge of the screen", "hide behind the corner"]) expect([s, peekAsked(s)]).toEqual([s, ["left", "right"]]);
+    for (const s of ["come out from behind the dock", "come out of hiding", "stop peeking", "step out into the open"]) expect([s, peekAsked(s)]).toEqual([s, []]);
+    for (const s of ["hide the dock", "peek", "put the dock on the left", "look left", "go to the right window", "hide", "stand up desk prices", "move Notepad to the left"]) expect([s, peekAsked(s)]).toEqual([s, null]);
+  });
+
+  test("it peeks out from where it can, comes out by the same words as ever, and Undo puts it back", async () => {
+    const s = out(false);
+    await s.say("peek over the dock");
+    expect([s.line(), s.said]).toEqual(["Peekaboo. Say \"come out\" and I will.", ["bottom"]]);
+    await s.say("come out");
+    expect([s.line(), s.said]).toEqual(["Here I am.", ["bottom", "open"]]);
+    await s.say("come out");
+    expect(s.line()).toBe("I'm on your desktop already.");
+    await s.say("peek from the left");
+    s.runner.undo();
+    await settle();
+    expect(s.said).toEqual(["bottom", "open", "left", "open"]);
+
+    // Another screen begins on the left: round the corner is the right one then.
+    const wide = out(true, ["right"]);
+    await wide.say("peek round the corner");
+    expect(wide.said).toEqual(["right"]);
+    await wide.say("peek from the left");
+    expect(wide.line()).toBe("There's nothing on that side to hide behind.");
+    await wide.say("hide behind the dock");
+    expect(wide.line()).toStartWith("The Dock doesn't hide me there.");
+    await wide.say("stop peeking");
+    expect(wide.line()).toBe("Here I am.");
+    expect(wide.asked).toEqual([]);
   });
 
   test("into recordings and out of them, with Undo", async () => {

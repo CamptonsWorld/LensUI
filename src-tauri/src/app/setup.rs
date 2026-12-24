@@ -256,6 +256,9 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
                 0
             };
             crate::app::watcher::set_own_app_window(own_app, true);
+            if label == crate::buddy::LABEL {
+                crate::buddy::sense::answer_for(&win);
+            }
             let l = label.to_string();
             win.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Destroyed) {
