@@ -2356,7 +2356,7 @@ describe("the release gate", () => {
     expect(PAGES.some((p) => p.id === "buddy")).toBe(false);
     const page = ALL_PAGES.find((p) => p.id === "buddy")!;
     expect(page.label).toBe("Lens Buddy");
-    expect(page.sections!.map((s) => s.id)).toEqual(["buddy", "look", "level", "talk"]);
+    expect(page.sections!.map((s) => s.id)).toEqual(["buddy", "look", "level", "talk", "memory"]);
     const registry = read("src/settings/registry.ts");
     expect(registry).toContain("buddy: !BUDDY_ON");
     // Every section the registry names is a section on the page.
