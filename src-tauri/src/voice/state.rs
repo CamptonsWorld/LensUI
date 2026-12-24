@@ -257,6 +257,8 @@ impl Machine {
                     fx.push(Deny);
                     self.confirm_pending = false;
                 }
+                // Turned on again, Voice waits for the key or the wake phrase like any other day.
+                self.conversation = false;
                 self.ptt_down_at = None;
                 self.go(Phase::Off, now);
             }
@@ -746,6 +748,17 @@ mod tests {
         m.step(Input::Converse(true), 1800);
         m.step(Input::Mute, 1900);
         assert_eq!(m.step(Input::SpeechStart, 2000), vec![]);
+    }
+
+    #[test]
+    fn turning_voice_off_ends_the_conversation_for_good() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Converse(true), 0);
+        m.step(Input::Disable, 100);
+        assert!(!m.in_conversation());
+        // Turned on again, the microphone waits for the key: it used to open at the first sound.
+        m.step(Input::Enable, 200);
+        assert_eq!(m.step(Input::SpeechStart, 300), vec![]);
     }
 
     #[test]

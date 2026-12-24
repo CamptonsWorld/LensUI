@@ -118,10 +118,11 @@ pub fn voice_converse(app: AppHandle, on: bool) {
 }
 
 /// Speaks an answer with word progress (`lens://voice/speech`); returns the utterance id.
+/// `stop_on_esc`: something the person asked to have read out, which Esc ends in any app.
 #[tauri::command]
-pub async fn voice_say(app: AppHandle, text: String) -> Result<u64, String> {
+pub async fn voice_say(app: AppHandle, text: String, stop_on_esc: Option<bool>) -> Result<u64, String> {
     voice::init(&app);
-    blocking(move || voice::speak_answer(&text)).await?
+    blocking(move || if stop_on_esc.unwrap_or(false) { voice::read_out(&text) } else { voice::speak_answer(&text) }).await?
 }
 
 #[tauri::command]

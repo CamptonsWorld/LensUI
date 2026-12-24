@@ -181,6 +181,10 @@ pub enum LensWindow {
     Browser,
     Snip,
     BackdropLab,
+    /// What the person kept, in Lens Command.
+    Shelf,
+    /// Lens Home, which used to be the Dashboard: Lens Browser's new tab.
+    Home,
 }
 
 const LENS_WINDOWS: &[(&[&str], LensWindow, &str)] = &[
@@ -196,6 +200,8 @@ const LENS_WINDOWS: &[(&[&str], LensWindow, &str)] = &[
     (&["lens magic"], LensWindow::Magic, "Lens Magic"),
     (&["lens browser"], LensWindow::Browser, "Lens Browser"),
     (&["lens snip"], LensWindow::Snip, "Lens Snip"),
+    (&["shelf", "lens shelf"], LensWindow::Shelf, "the Shelf"),
+    (&["dashboard", "lens dashboard", "lens home"], LensWindow::Home, "Lens Home"),
     (&["quick settings", "action centre", "action center"], LensWindow::Panel("quick"), "Quick Settings"),
     (&["notifications", "notification centre", "notification center"], LensWindow::Panel("notifications"), "your notifications"),
     (&["calendar", "calendar and clock"], LensWindow::Panel("calendar"), "the calendar"),
@@ -1586,10 +1592,12 @@ pub mod host {
                 let h = app.clone();
                 app.run_on_main_thread(move || commands::surfaces::search_key(h)).map_err(|e| e.to_string())
             }
-            LensWindow::Command => {
+            LensWindow::Command | LensWindow::Shelf => {
                 let h = app.clone();
-                app.run_on_main_thread(move || crate::app::integration::show_command(&h, json!({ "layout": "full" }))).map_err(|e| e.to_string())
+                let open = if w == LensWindow::Shelf { json!({ "layout": "full", "mode": "shelf" }) } else { json!({ "layout": "full" }) };
+                app.run_on_main_thread(move || crate::app::integration::show_command(&h, open)).map_err(|e| e.to_string())
             }
+            LensWindow::Home => commands::dashboard::open_dashboard(app.clone()),
             LensWindow::Magic => commands::lens_magic::open_lens_magic(app),
             LensWindow::Browser => {
                 let h = app.clone();
@@ -2007,6 +2015,9 @@ mod tests {
     fn names_people_use() {
         assert_eq!(lens_window("the notification centre").map(|(w, _)| w), Some(LensWindow::Panel("notifications")));
         assert_eq!(lens_window("Lens Music").map(|(w, _)| w), Some(LensWindow::Surface("nowplaying")));
+        assert_eq!(lens_window("the Shelf"), Some((LensWindow::Shelf, "the Shelf")));
+        assert_eq!(lens_window("the dashboard"), Some((LensWindow::Home, "Lens Home")), "its name before 0.7.5");
+        assert_eq!(lens_window("lens home"), lens_window("dashboard"));
         assert_eq!(lens_window("spotify"), None);
         assert_eq!(lens_window("lens buddy").is_some(), crate::buddy::available());
         assert_eq!(place("my downloads folder").map(|(t, _)| t), Some("folder:downloads"));

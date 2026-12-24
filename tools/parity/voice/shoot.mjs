@@ -28,7 +28,7 @@ const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").sp
 const SCENES = [
   ["sheet", 1040, 1900],
   ["card", 760, 2700],
-  ...["listening", "partial", "thinking", "recognised", "undo", "confirm", "suggest", "error", "refused", "muted", "help"].map((s) => [s, 512, s === "help" ? 660 : 172]),
+  ...["listening", "partial", "thinking", "recognised", "undo", "confirm", "suggest", "error", "refused", "muted", "short", "long", "reading", "help"].map((s) => [s, 512, s === "help" ? 660 : 172]),
   ["conv-panel-speaking", 520, 820],
   ["conv-panel-listening", 520, 820],
   ["conv-panel-thinking", 520, 820],

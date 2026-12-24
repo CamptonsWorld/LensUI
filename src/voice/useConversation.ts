@@ -1,15 +1,19 @@
 // Drives conversation mode: voice events (heard, ask, state, levels, speech progress) and the
 // AI answer stream, then speaks the answer with word progress. Esc closes; talking over Lens
-// stops it (barge-in is handled by the backend, which then reports `interrupted`).
+// stops it (barge-in is handled by the backend, which then reports `interrupted`). Lens Core shows
+// and hides the window (src-tauri/src/app/conversation.rs); a talk that a question opened ends by
+// itself once it has been quiet for a while (`endsAfter`).
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { aiAsk, aiCancel, listenAiEvents } from "../ai/client";
+import { aiAsk, aiCancel, listenAiEvents, type AiEvent } from "../ai/client";
+import { EarlyEvents } from "../command/thread";
 import {
   VOICE_EVENTS,
   voiceConverse,
   voiceMute,
   voiceSay,
+  voiceStatus,
   voiceStopSpeaking,
   type VoiceApplyEvent,
   type VoiceHeardEvent,
@@ -17,7 +21,7 @@ import {
   type VoiceSpeechEvent,
   type VoiceStateEvent,
 } from "./contract";
-import { INITIAL_CONV, captionFrom, estimateWordMs, reduceConv, shouldTick, words } from "./convoState";
+import { INITIAL_CONV, captionFrom, endsAfter, estimateWordMs, onScreen, reduceConv, resultLine, shouldTick, words } from "./convoState";
 import { LEVEL_BARS } from "./hudState";
 import { logFail, quiet } from "../failsafe/calls";
 
@@ -30,11 +34,17 @@ export function prefersReducedMotion(): boolean {
 
 /** How long to wait for Windows speech to report a word before revealing by estimate. */
 export const SPEECH_WAIT_MS = 1500;
+/** A quiet talk stays this long after they last pointed at it or pressed a key in it. */
+const TOUCHED_MS = 5_000;
+const TOUCHES = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
 
-export function useConversation(onHide?: () => void) {
+type View = "panel" | "fullscreen";
+const viewOf = (setting: string | undefined, was: View): View => (setting === "panel" || setting === "fullscreen" ? setting : was);
+
+export function useConversation() {
   const [state, dispatch] = useReducer(reduceConv, INITIAL_CONV);
   const [levels, setLevels] = useState<number[]>(Array(LEVEL_BARS).fill(0));
-  const [view, setView] = useState<"panel" | "fullscreen">("panel");
+  const [view, setView] = useState<View>("panel");
   const [now, setNow] = useState(Date.now());
   const st = useRef(state);
   st.current = state;
@@ -42,17 +52,22 @@ export function useConversation(onHide?: () => void) {
   // The answer and request id as they stream (state lags a render behind the events).
   const answerBuf = useRef("");
   const reqId = useRef<string | null>(null);
+  // An answer worked out on this PC can be finished before its number is known.
+  const early = useRef<EarlyEvents<AiEvent> | null>(null);
+  // "Reading the selection…", which is over when the answer is there.
+  const reading = useRef("");
+  // The line being said, by the number Lens Voice gave it: others may be speaking too.
+  const line = useRef<number | null>(null);
   // Set by the one speech listener below when Windows reports a spoken word. `speak` used to add
   // a listener of its own each time and only removed it 1.5 s later, so every interruption inside
   // that window left one behind for good (B-120).
   const gotProgress = useRef(false);
 
-  const speak = useCallback(async (text: string) => {
+  /** Shows the words of `text` as they are said. */
+  const follow = useCallback((text: string) => {
     window.clearTimeout(estimateTimer.current);
-    if (!text.trim()) return;
-    dispatch({ kind: "speaking" });
+    line.current = null;
     gotProgress.current = false;
-    voiceSay(text).catch(logFail("Voice", "speak the answer"));
     // If Windows speech doesn't report words within 1.5 s (speech off, another OS), reveal by
     // an estimate so the answer still reads naturally.
     const list = words(text);
@@ -72,35 +87,86 @@ export function useConversation(onHide?: () => void) {
     }, SPEECH_WAIT_MS);
   }, []);
 
-  const ask = useCallback(async (text: string, source?: string) => {
-    answerBuf.current = "";
+  const speak = useCallback((text: string) => {
+    if (!text.trim()) return;
+    dispatch({ kind: "speaking" });
+    follow(text);
+    voiceSay(text).then((id) => (line.current = id), logFail("Voice", "speak the answer"));
+  }, [follow]);
+
+  /** Lets go of the question being answered, if there is one. */
+  const drop = useCallback(() => {
+    if (reqId.current) aiCancel(reqId.current).catch(logFail("Voice", "stop the answer"));
     reqId.current = null;
-    dispatch({ kind: "question", text });
-    if (source) dispatch({ kind: "caption", text: captionFrom({ source }) });
-    try {
-      const id = await aiAsk({ prompt: text, context: {}, allow_tools: true });
-      reqId.current = id;
-      dispatch({ kind: "request", id });
-    } catch (e) {
-      dispatch({ kind: "say", text: String(e) });
-    }
+    early.current = null;
   }, []);
 
-  const close = useCallback(() => {
+  const onAi = useCallback((ev: AiEvent) => {
+    const id = ev.payload.id;
+    if (id !== reqId.current) {
+      early.current?.hold(id, ev);
+      return;
+    }
+    if (ev.kind === "delta") {
+      answerBuf.current += ev.payload.text;
+      dispatch({ kind: "delta", id, text: ev.payload.text });
+    } else if (ev.kind === "tool-proposal" || ev.kind === "tool-result") {
+      dispatch({ kind: "caption", text: captionFrom({ summary: "summary" in ev.payload ? ev.payload.summary : ev.payload.message }) });
+    } else {
+      if (!st.current.caption || st.current.caption === reading.current) dispatch({ kind: "caption", text: captionFrom({ provider: ev.payload.provider, model: ev.payload.model }) });
+      dispatch({ kind: "answered", id, error: ev.payload.error });
+      reqId.current = null;
+      speak(answerBuf.current || ev.payload.error || "");
+    }
+  }, [speak]);
+
+  const ask = useCallback(async ({ text = "", about, source }: VoiceApplyEvent["args"]) => {
+    drop();
+    answerBuf.current = "";
+    reading.current = captionFrom({ source: source ?? undefined });
+    const waiting = new EarlyEvents<AiEvent>();
+    early.current = waiting;
+    dispatch({ kind: "question", text });
+    dispatch({ kind: "caption", text: reading.current });
+    const context = about ?? {};
+    try {
+      // Words from a window or a page only get an answer: nothing they say can use a tool.
+      const id = await aiAsk({ prompt: text, context, allow_tools: Object.keys(context).length === 0 });
+      if (early.current !== waiting) return void aiCancel(id).catch(quiet); // another question came
+      early.current = null;
+      reqId.current = id;
+      dispatch({ kind: "request", id });
+      waiting.take(id).forEach(onAi);
+    } catch (e) {
+      if (early.current !== waiting) return;
+      early.current = null;
+      dispatch({ kind: "say", text: String(e) });
+      speak(String(e));
+    }
+  }, [drop, onAi, speak]);
+
+  /** The talk is over in Lens Core: so is everything here. */
+  const ended = useCallback(() => {
     window.clearTimeout(estimateTimer.current);
-    if (st.current.aiRequest) aiCancel(st.current.aiRequest).catch(logFail("Voice", "stop the answer"));
-    voiceStopSpeaking().catch(logFail("Voice", "stop speaking"));
-    voiceConverse(false).catch(logFail("Voice", "end the conversation"));
+    drop();
+    line.current = null;
     dispatch({ kind: "close" });
-    onHide?.();
-  }, [onHide]);
+  }, [drop]);
+
+  // Closed here, and Lens Core may not know yet: what it still says of the old talk opens nothing.
+  const leaving = useRef(false);
+  const close = useCallback(() => {
+    leaving.current = !st.current.unseen;
+    if (leaving.current) voiceConverse(false).catch(logFail("Voice", "end the conversation"));
+    ended();
+  }, [ended]);
 
   const stop = useCallback(() => {
     window.clearTimeout(estimateTimer.current);
-    if (st.current.aiRequest && st.current.status === "thinking") aiCancel(st.current.aiRequest).catch(logFail("Voice", "stop the answer"));
+    drop();
     voiceStopSpeaking().catch(logFail("Voice", "stop speaking"));
     dispatch({ kind: "spoken", interrupted: true });
-  }, []);
+  }, [drop]);
 
   const toggleMute = useCallback(() => {
     const m = !st.current.muted;
@@ -115,59 +181,69 @@ export function useConversation(onHide?: () => void) {
     const uns = [
       listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
         const p = e.payload;
-        if (p.conversation_view === "fullscreen" || p.conversation_view === "panel") setView(p.conversation_view);
-        if (p.conversation && !st.current.open) dispatch({ kind: "open", at: Date.now() });
+        setView((v) => viewOf(p.conversation_view, v));
+        if (!p.conversation) {
+          leaving.current = false;
+          if (st.current.open && !st.current.unseen) ended();
+        } else if (!leaving.current) {
+          if (!st.current.open) dispatch({ kind: "open", at: Date.now() });
+          dispatch({ kind: "unseen", unseen: false });
+        }
         if (p.muted !== st.current.muted) dispatch({ kind: "muted", muted: p.muted });
-        if (p.phase === "listening" && !p.by_ptt) dispatch({ kind: "listening" });
-        if (p.phase === "listening" && p.by_ptt) dispatch({ kind: "listening" });
+        dispatch({ kind: "voice", phase: p.phase, mic: p.listening });
       }),
       listen<{ level: number }>(VOICE_EVENTS.level, (e) => setLevels((l) => [...l.slice(1), Math.max(0, Math.min(1, e.payload.level || 0))])),
       listen<VoiceHeardEvent>(VOICE_EVENTS.heard, (e) => {
-        if (st.current.open && !e.payload.partial && e.payload.text.trim()) dispatch({ kind: "question", text: e.payload.text.trim() });
+        const text = e.payload.text.trim();
+        if (st.current.open && !st.current.unseen && !e.payload.partial && text) dispatch({ kind: "heard", text });
       }),
-      listen<VoiceApplyEvent>(VOICE_EVENTS.apply, (e) => {
-        const a = e.payload;
-        if (a.action === "conversation") {
-          if (a.args.open) dispatch({ kind: "open", at: Date.now() });
-          else close();
-        } else if (a.action === "ask" && a.args.conversation && a.args.text) {
+      listen<VoiceApplyEvent>(VOICE_EVENTS.apply, ({ payload: { action, args } }) => {
+        if (action === "conversation") {
+          leaving.current = false;
+          if (args.open) dispatch({ kind: "open", at: Date.now(), kept: true });
+          else ended();
+        } else if (action === "ask" && args.conversation && args.text) {
+          leaving.current = false;
           if (!st.current.open) dispatch({ kind: "open", at: Date.now() });
-          ask(a.args.text);
+          dispatch({ kind: "unseen", unseen: !!args.unseen });
+          void ask(args);
+        } else if (action === "read_back" && args.text) {
+          drop();
+          dispatch({ kind: "say", text: args.text });
+          follow(args.text);
+          line.current = args.id ?? null;
         }
       }),
       listen<VoiceResultEvent>(VOICE_EVENTS.result, (e) => {
         // In a conversation, command results are spoken back briefly ("Minimised Chrome.").
-        const r = e.payload;
-        if (!st.current.open || r.command === "ask" || r.command === "converse") return;
-        if (r.status === "done" || r.status === "refused" || r.status === "failed" || r.status === "confirm") {
-          const line = r.status === "confirm" ? `${r.label} Say yes or no.` : r.message || r.label;
-          dispatch({ kind: "say", text: line });
-          speak(line);
-        }
+        const said = e.payload.unspoken || !st.current.open || st.current.unseen ? "" : resultLine(e.payload);
+        if (!said) return;
+        drop();
+        dispatch({ kind: "say", text: said });
+        speak(said);
       }),
       listen<VoiceSpeechEvent>(VOICE_EVENTS.speech, (e) => {
+        const stopped = e.payload.done && e.payload.interrupted; // ends whichever line was being said
+        if (!stopped && e.payload.id !== line.current) return;
         gotProgress.current = true;
         if (!st.current.open) return;
-        if (e.payload.done) dispatch({ kind: "spoken", interrupted: e.payload.interrupted });
-        else dispatch({ kind: "word", word: e.payload.word, synced: true });
+        if (e.payload.done) {
+          line.current = null;
+          dispatch({ kind: "spoken", interrupted: e.payload.interrupted });
+        } else dispatch({ kind: "word", word: e.payload.word, synced: true });
       }),
     ];
     let unAi: (() => void) | undefined;
-    listenAiEvents((ev) => {
-      if (ev.kind === "delta") {
-        if (ev.payload.id === reqId.current) answerBuf.current += ev.payload.text;
-        dispatch({ kind: "delta", id: ev.payload.id, text: ev.payload.text });
-      }
-      else if (ev.kind === "tool-proposal" || ev.kind === "tool-result") {
-        if (ev.payload.id === reqId.current) dispatch({ kind: "caption", text: captionFrom({ summary: "summary" in ev.payload ? ev.payload.summary : ev.payload.message }) });
-      } else if (ev.kind === "done" && ev.payload.id === reqId.current) {
-        if (!st.current.caption) dispatch({ kind: "caption", text: captionFrom({ provider: ev.payload.provider, model: ev.payload.model }) });
-        dispatch({ kind: "answered", id: ev.payload.id, error: ev.payload.error });
-        speak(answerBuf.current || ev.payload.error || "");
-      }
-    })
+    listenAiEvents(onAi)
       .then((u) => (unAi = u))
       .catch(logFail("Voice", "listen for answers"));
+    // A page that starts over while a talk is on picks it up again.
+    voiceStatus()
+      .then((s) => {
+        setView((v) => viewOf(s.config.conversation, v));
+        if (s.conversation && !st.current.open) dispatch({ kind: "open", at: Date.now() });
+      })
+      .catch(quiet);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && st.current.open) {
         e.preventDefault();
@@ -181,7 +257,27 @@ export function useConversation(onHide?: () => void) {
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(estimateTimer.current);
     };
-  }, [ask, close, speak]);
+  }, [ask, close, drop, ended, follow, onAi, speak]);
+
+  // A talk nobody goes on with ends by itself: while it is there, the microphone is open.
+  const touched = useRef(0);
+  useEffect(() => {
+    const touch = () => void (touched.current = Date.now());
+    TOUCHES.forEach((t) => window.addEventListener(t, touch, { passive: true }));
+    return () => TOUCHES.forEach((t) => window.removeEventListener(t, touch));
+  }, []);
+  useEffect(() => {
+    const quietFor = endsAfter(state);
+    if (quietFor === null) return;
+    let timer = 0;
+    const leave = () => {
+      const held = st.current.unseen ? 0 : touched.current + TOUCHED_MS - Date.now();
+      if (held > 0) timer = window.setTimeout(leave, held);
+      else close();
+    };
+    timer = window.setTimeout(leave, quietFor);
+    return () => window.clearTimeout(timer);
+  }, [state, close]);
 
   // The elapsed-time clock runs only while a conversation is open; a closed (hidden) window
   // does not re-render once a second.
@@ -192,5 +288,5 @@ export function useConversation(onHide?: () => void) {
     return () => window.clearInterval(tick);
   }, [state.open]);
 
-  return { state, levels, view, elapsedMs: state.open ? now - state.startedAt : 0, reducedMotion: prefersReducedMotion(), toggleMute, stop, close };
+  return { state: onScreen(state), levels, view, elapsedMs: state.open ? now - state.startedAt : 0, reducedMotion: prefersReducedMotion(), toggleMute, stop, close };
 }

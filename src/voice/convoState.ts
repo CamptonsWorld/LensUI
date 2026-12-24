@@ -1,5 +1,6 @@
 // Conversation mode: spoken Q&A in a large panel or full screen. Pure state and helpers, so
 // the word-by-word reveal, timers and captions are unit-tested.
+import type { VoiceResultEvent } from "./contract";
 
 export type ConvStatus = "idle" | "listening" | "thinking" | "speaking";
 
@@ -8,6 +9,16 @@ export interface ConvState {
   status: ConvStatus;
   /** When the conversation opened (ms, from the caller's clock). */
   startedAt: number;
+  /** Asked for with "let's talk", so it stays until the person ends it. */
+  kept: boolean;
+  /** Nothing of it is on screen: a question asked over a game. */
+  unseen: boolean;
+  /** Lens Voice is taking in what they say, or working out what it means. */
+  hearing: boolean;
+  /** The microphone is open: what they say next is heard without the key or the wake phrase. */
+  mic: boolean;
+  /** Words just heard, until something comes of them (`onScreen`). */
+  heard: string | null;
   question: string;
   answer: string;
   /** Index of the word being spoken; -1 before speech; Infinity when the whole answer is out. */
@@ -23,6 +34,11 @@ export const INITIAL_CONV: ConvState = {
   open: false,
   status: "idle",
   startedAt: 0,
+  kept: false,
+  unseen: false,
+  hearing: false,
+  mic: false,
+  heard: null,
   question: "",
   answer: "",
   spokenWord: -1,
@@ -33,10 +49,12 @@ export const INITIAL_CONV: ConvState = {
 };
 
 export type ConvAction =
-  | { kind: "open"; at: number }
+  | { kind: "open"; at: number; kept?: boolean }
   | { kind: "close" }
-  | { kind: "listening" }
+  | { kind: "unseen"; unseen: boolean }
+  | { kind: "voice"; phase: string; mic: boolean }
   | { kind: "muted"; muted: boolean }
+  | { kind: "heard"; text: string }
   | { kind: "question"; text: string }
   | { kind: "request"; id: string }
   | { kind: "delta"; id: string; text: string }
@@ -47,18 +65,37 @@ export type ConvAction =
   | { kind: "spoken"; interrupted: boolean }
   | { kind: "say"; text: string };
 
+/** What Lens Voice is doing while it takes something in (`VoicePhase`). */
+const HEARING = ["listening", "thinking", "confirming"];
+
 export function reduceConv(s: ConvState, a: ConvAction): ConvState {
   switch (a.kind) {
     case "open":
-      return s.open ? s : { ...INITIAL_CONV, open: true, startedAt: a.at, status: "listening", muted: s.muted };
+      if (s.open) return a.kept ? { ...s, kept: true } : s;
+      return { ...INITIAL_CONV, open: true, startedAt: a.at, status: "listening", muted: s.muted, mic: s.mic, hearing: s.hearing, kept: !!a.kept };
     case "close":
       return { ...INITIAL_CONV, muted: s.muted };
-    case "listening":
-      return { ...s, status: s.status === "speaking" ? "listening" : s.status === "thinking" ? s.status : "listening" };
+    case "unseen":
+      return s.unseen === a.unseen ? s : { ...s, unseen: a.unseen };
+    case "voice": {
+      const hearing = HEARING.includes(a.phase);
+      const next: ConvState = {
+        ...s,
+        hearing,
+        mic: a.mic,
+        // Lens Voice is done with the words, and nothing came of them ("stop", or a noise).
+        heard: hearing ? s.heard : null,
+        status: a.phase === "listening" && s.status !== "thinking" ? "listening" : s.status,
+      };
+      const same = next.hearing === s.hearing && next.mic === s.mic && next.heard === s.heard && next.status === s.status;
+      return same ? s : next;
+    }
     case "muted":
       return { ...s, muted: a.muted };
+    case "heard":
+      return { ...s, heard: a.text };
     case "question":
-      return { ...s, question: a.text, answer: "", caption: "", spokenWord: -1, synced: false, status: "thinking", aiRequest: null };
+      return { ...s, heard: null, question: a.text, answer: "", caption: "", spokenWord: -1, synced: false, status: "thinking", aiRequest: null };
     case "request":
       return { ...s, aiRequest: a.id, status: "thinking" };
     case "delta":
@@ -69,8 +106,8 @@ export function reduceConv(s: ConvState, a: ConvAction): ConvState {
       if (a.id !== s.aiRequest) return s;
       return a.error && !s.answer ? { ...s, answer: a.error, status: "speaking", spokenWord: -1 } : { ...s, status: s.answer ? "speaking" : "idle", spokenWord: -1 };
     case "say":
-      // A spoken line that isn't an AI answer (a command result, "I'm listening").
-      return { ...s, answer: a.text, status: "speaking", spokenWord: -1, synced: false };
+      // A spoken line that isn't an AI answer (a command result, "I'm listening"), under the words that asked for it.
+      return { ...s, heard: null, question: s.heard ?? s.question, answer: a.text, caption: s.heard ? "" : s.caption, status: "speaking", spokenWord: -1, synced: false, aiRequest: null };
     case "speaking":
       return { ...s, status: "speaking" };
     case "word":
@@ -78,6 +115,39 @@ export function reduceConv(s: ConvState, a: ConvAction): ConvState {
     case "spoken":
       // Finished: everything is "said". Interrupted (barge-in): keep what was heard, listen.
       return { ...s, spokenWord: a.interrupted ? s.spokenWord : Number.POSITIVE_INFINITY, status: a.interrupted ? "listening" : "idle" };
+  }
+}
+
+/** What there is to see: the words just heard, until something comes of them. If nothing does, the talk is as it was. */
+export const onScreen = (s: ConvState): ConvState => (s.heard === null ? s : { ...s, question: s.heard, answer: "", caption: "", status: "thinking" });
+
+/** While a talk is on the microphone hears everything, so one that a question opened ends after this long without a word. */
+export const QUIET_MS = 20_000;
+/** An answer with more in it stays longer, for whoever is still reading. */
+const READ_MS = 150;
+const READ_WORDS = 200;
+
+/** How long until the talk ends by itself if nothing more happens (ms). Null: it doesn't. */
+export function endsAfter(s: ConvState): number | null {
+  if (!s.open || s.hearing || s.heard !== null || s.status === "speaking" || s.status === "thinking") return null;
+  // Nobody sees it, so it ends with its answer.
+  if (s.unseen && s.question) return 0;
+  return s.kept || s.muted ? null : QUIET_MS + READ_MS * Math.min(READ_WORDS, words(s.answer).length);
+}
+
+/** The microphone is open and somebody is listened to. */
+export const isLive = (s: ConvState): boolean => !s.muted && (s.status === "listening" || (s.status === "idle" && s.mic));
+
+/** What a talk says out loud about a command that was spoken in it ("" for nothing). */
+export function resultLine(r: Pick<VoiceResultEvent, "status" | "label" | "message">): string {
+  switch (r.status) {
+    case "hint":
+      return ""; // about the key ("Hold it a little longer"), not about the talk
+    case "confirm":
+    case "suggest":
+      return `${r.label || r.message} Say yes or no.`;
+    default:
+      return r.message || r.label;
   }
 }
 
@@ -123,7 +193,7 @@ export function statusLabel(s: ConvState): string {
     case "listening":
       return "Listening";
     default:
-      return "Ready";
+      return isLive(s) ? "Listening" : "Ready";
   }
 }
 

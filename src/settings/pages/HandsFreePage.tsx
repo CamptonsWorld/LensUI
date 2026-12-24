@@ -58,6 +58,7 @@ export const HandsFreePage: React.FC<PageProps> = ({ section, config, updateConf
     if (on && !g.setupDone) openFeatureSetup("gestures").catch(oops("open the camera gestures setup"));
     else setGestures({ enabled: on });
   };
+  const toVoiceCard = section === "voice" || section === "voice-commands";
   const toVoice = () => document.querySelector('[data-section="voice"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
@@ -184,7 +185,7 @@ export const HandsFreePage: React.FC<PageProps> = ({ section, config, updateConf
         <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} cost={gs.cost} level={gs.level} />
       </Section>
 
-      <Section id="voice" title="Voice" summary="Hold to talk, “Lens…” commands, conversation mode" defaultOpen={section === "voice"} forceOpen={section === "voice"}>
+      <Section id="voice" title="Voice" summary="Hold to talk, “Lens…” commands, conversation mode" defaultOpen={toVoiceCard} forceOpen={toVoiceCard}>
         <div data-guide-id="handsfree.voice">
           <VoiceCard />
         </div>

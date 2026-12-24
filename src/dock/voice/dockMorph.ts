@@ -18,9 +18,11 @@ export interface MorphState {
   error: string | null;
   latencyMs: number | null;
   early: boolean;
+  /** Listening with no key held: the key sends when it is pressed again. */
+  handsFree: boolean;
 }
 
-export const IDLE: MorphState = { stage: "idle", confirmed: "", partial: "", chip: null, undo: null, until: 0, confirm: null, error: null, latencyMs: null, early: false };
+export const IDLE: MorphState = { stage: "idle", confirmed: "", partial: "", chip: null, undo: null, until: 0, confirm: null, error: null, latencyMs: null, early: false, handsFree: false };
 
 /** How long a recognised chip shows: 1.5 s with an undo key, 1.1 s without. */
 export const CHIP_MS = 1500;
@@ -50,11 +52,14 @@ export function reduceMorph(s: MorphState, a: MorphAction): MorphState {
       // Speech that isn't for Lens (wake mode, no "Lens") never morphs the Dock.
       if (p.phase === "listening") {
         if (!p.armed) return s.stage === "listening" || s.stage === "partial" ? IDLE : s;
-        if (s.stage === "idle" || s.stage === "recognised" || s.stage === "error") return { ...IDLE, stage: "listening" };
-        return s;
+        const handsFree = !!p.hands_free;
+        if (s.stage === "idle" || s.stage === "recognised" || s.stage === "error") return { ...IDLE, stage: "listening", handsFree };
+        return s.handsFree === handsFree ? s : { ...s, handsFree };
       }
       if (p.phase === "thinking") return s.stage === "idle" && p.armed ? { ...IDLE, stage: "listening" } : s;
-      if ((p.phase === "idle" || p.phase === "muted" || p.phase === "paused" || p.phase === "off") && (s.stage === "listening" || s.stage === "partial")) return IDLE; // cancelled
+      // At rest again with no result: the words were dropped, or the question was answered "no" or
+      // waited too long. It used to stay up until the next command.
+      if ((p.phase === "idle" || p.phase === "muted" || p.phase === "paused" || p.phase === "off") && (s.stage === "listening" || s.stage === "partial" || s.stage === "confirm")) return IDLE;
       if (p.phase === "off") return IDLE;
       return s;
     }

@@ -26,7 +26,19 @@
   height: min(760px, calc(100vh - 32px));
   border-radius: 28px;
   border: 1px solid var(--lens-border);
-  box-shadow: var(--lens-shadow-panel, 0 24px 64px rgb(0 0 0 / 0.45));
+  /* Its window leaves 20 px around it (app/conversation.rs), and this shadow ends inside them. */
+  box-shadow: var(--lens-shadow-notice, 0 4px 12px rgb(0 0 0 / 0.34));
+}
+
+/* A whole display fades in and out where it is. */
+.lc.lc-fullscreen {
+  --lens-glide-from: none;
+}
+
+.lc-grip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48px;
 }
 
 .lc-inner {
@@ -67,7 +79,7 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--lc-accent) 22%, transparent);
 }
 
-.lc[data-status="listening"] .lc-dot {
+.lc-dot.is-live {
   background: var(--lens-danger, #ef4444);
 }
 
@@ -353,7 +365,7 @@
   color: var(--lens-danger, #ef4444);
 }
 
-.lc-close {
+.lc-btn.lc-close {
   width: 64px;
   height: 64px;
   background: var(--lens-fg);
@@ -361,7 +373,7 @@
   border-color: transparent;
 }
 
-.lc-close:hover:not(:disabled) {
+.lc-btn.lc-close:hover:not(:disabled) {
   background: var(--lens-fg);
   transform: scale(1.04);
 }

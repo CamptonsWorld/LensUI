@@ -620,7 +620,8 @@ export const callLog: { cmd: string; args: any }[] = [];
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   calls.push(cmd);
   callLog.push({ cmd, args: args ?? {} });
-  const h = handlers[cmd];
+  // A check can answer a command itself: window.__lensAnswers = { voice_say: ({ text }) => 7 }.
+  const h = (W as any).__lensAnswers?.[cmd] ?? handlers[cmd];
   // Commands with no mock answer null; the QA crawl (tools/qa/crawl.mjs) lists them so an error
   // they cause reads as a harness gap, not an app bug.
   if (!h) ((W as any).__lensUnmocked ??= []).push(cmd);

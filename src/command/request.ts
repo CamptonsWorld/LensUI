@@ -2,6 +2,7 @@
 import type { AiContext, AiRequest, ProviderInfo } from "./ai";
 import { chipBlocked, destinationOf, expandTemplate, type CommandTemplate, type Destination, type SlashParse } from "./parse";
 import type { CommandProvider } from "./settings";
+import { approxTokens, formatTokens } from "../shelf/contract";
 import type { ContextChip } from "./thread";
 
 export interface BuiltRequest {
@@ -30,6 +31,28 @@ export function resolveProvider(
   const byKind = providers.find((p) => p.kind === want && p.available) ?? providers.find((p) => p.kind === want);
   return { id: byKind?.id ?? want, kind: want };
 }
+
+/** A chip that holds words. */
+export function textChip(source: ContextChip["source"], label: string, value: string, extra: Partial<ContextChip> = {}): ContextChip {
+  const tokens = approxTokens(value);
+  return {
+    key: `${source}-${extra.ids?.join(",") ?? label}`,
+    source,
+    label,
+    detail: extra.detail ?? `${value.length.toLocaleString()} chars · ${formatTokens(tokens)}`,
+    chars: value.length,
+    tokens,
+    localOnly: false,
+    value,
+    ...extra,
+  };
+}
+
+/** What a question that Lens Voice passes on is about (`ask_in_command` in src-tauri/src/voice/elsewhere.rs). */
+export const aboutChips = (about?: AiContext | null): ContextChip[] => [
+  ...(about?.selection ? [textChip("selection", "Selection", about.selection)] : []),
+  ...(about?.page_text ? [textChip("page", "The window in front", about.page_text)] : []),
+];
 
 const joinText = (chips: ContextChip[]) =>
   chips

@@ -263,7 +263,7 @@ fn finish_hide(app: &AppHandle, label: &str, generation: u64) {
 
 /// Surfaces whose page plays the shared glide and reports when its exit is done.
 pub(crate) fn has_glide_page(label: &str) -> bool {
-    matches!(label, "settings" | "quicksettings" | "palette" | "widgets" | "launcher" | "overview" | "approval")
+    matches!(label, "settings" | "quicksettings" | "palette" | "widgets" | "launcher" | "overview" | "approval" | "conversation")
 }
 
 /// How long to wait for a closing surface before hiding it anyway. A glide page normally answers
@@ -1264,7 +1264,7 @@ mod glide_tests {
 
     #[test]
     fn glide_pages_get_time_to_finish_their_exit() {
-        for label in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview", "approval"] {
+        for label in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview", "approval", "conversation"] {
             assert!(has_glide_page(label));
             assert!(exit_fallback_ms(label) >= 300, "{label} must outlast a slow exit");
         }

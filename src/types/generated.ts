@@ -6634,6 +6634,8 @@ export interface VoiceStatus {
   engine_error: string | null;
   hotkey_error: string | null;
   mic_error: string | null;
+  /** A talk out loud is going on, in its window or without one. */
+  conversation: boolean;
 }
 
 /** Rust: `win_wallpaper::WallpaperFile` */
@@ -8037,7 +8039,7 @@ export interface LensCommands {
   voice_mute: { args: { muted: boolean }; returns: null };
   voice_ptt: { args: { down: boolean }; returns: null };
   voice_run_text: { args: { text: string }; returns: null };
-  voice_say: { args: { text: string }; returns: number };
+  voice_say: { args: { text: string; stopOnEsc: boolean | null }; returns: number };
   voice_set_config: { args: { config: VoiceConfig }; returns: VoiceStatus };
   voice_set_dock_ui: { args: { active: boolean }; returns: null };
   voice_setup_find: { args: Record<string, never>; returns: VoiceSetupFound };

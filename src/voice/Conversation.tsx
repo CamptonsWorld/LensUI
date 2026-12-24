@@ -1,10 +1,10 @@
 // Conversation mode view: "Lens is speaking · 1:01", the question, the answer revealed word by
 // word in sync with speech, a monospace source line, and an audio-reactive aurora with
-// mute / stop / close. Presentational; state comes from conversation.ts.
+// mute / stop / close. Presentational; state comes from useConversation.ts.
 
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Square, X } from "lucide-react";
-import { auroraBars, formatElapsed, isSpoken, statusLabel, words, type ConvState } from "./convoState";
+import { auroraBars, formatElapsed, isLive, isSpoken, statusLabel, words, type ConvState } from "./convoState";
 import "./Conversation.css";
 import { fillStyle } from "../ui/motion";
 
@@ -25,6 +25,8 @@ export interface ConversationProps {
   figure?: React.ReactNode;
   /** One more key, in the top corner. */
   corner?: React.ReactNode;
+  /** Where its window is in coming and going (`useSurfaceGlide`). */
+  glide?: string;
 }
 
 const BARS = 56;
@@ -71,7 +73,7 @@ function useWordInView(word: number, reducedMotion: boolean) {
   return box;
 }
 
-export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT, figure, corner }: ConversationProps) {
+export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT, figure, corner, glide }: ConversationProps) {
   const ws = words(state.answer);
   const answerRef = useWordInView(state.spokenWord, reducedMotion);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -79,11 +81,13 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
     closeRef.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className={`lc lc-${view} ${figure ? "has-figure" : ""}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+    <div className={`lc lc-${view} ${figure ? "has-figure" : ""} ${glide ? `lens-glide-dock ${glide}` : ""}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+      {/* The panel is moved by its top edge. A whole display isn't. */}
+      {view === "panel" && <div className="lc-grip" data-tauri-drag-region aria-hidden="true" />}
       {corner}
       <div className="lc-inner">
         <div className="lc-status" role="status">
-          <span className="lc-dot" aria-hidden="true" />
+          <span className={`lc-dot ${isLive(state) ? "is-live" : ""}`} aria-hidden="true" />
           <span>{statusLabel(state)}</span>
           <span className="lc-time">{formatElapsed(elapsedMs)}</span>
         </div>

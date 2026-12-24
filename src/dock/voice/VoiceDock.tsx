@@ -74,7 +74,7 @@ export function VoiceDockView({ style, edge, width, height, morph, levels, icons
                       <code>{morph.partial}</code>
                     </span>
                   ) : (
-                    <span className="vdk-hint">Listening…</span>
+                    <span className="vdk-hint">{morph.handsFree ? "Press the key again to send" : "Listening…"}</span>
                   )}
                 </span>
               )}
@@ -128,7 +128,7 @@ export function VoiceDockView({ style, edge, width, height, morph, levels, icons
               <b>{morph.confirmed}</b> <code>{morph.partial}</code>
             </>
           ) : (
-            <span className="vdk-hint">Listening…</span>
+            <span className="vdk-hint">{morph.handsFree ? "Press the key again to send" : "Listening…"}</span>
           )}
         </div>
       )}

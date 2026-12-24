@@ -82,6 +82,31 @@ mod imp {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
 
     static WATCHING: AtomicBool = AtomicBool::new(false);
+
+    /// Reads Esc straight from Windows and says whether it is a fresh press: down now after being
+    /// up, or (low bit) pressed and released since the last look.
+    fn polled_press(polled: &mut super::Watch) -> bool {
+        // SAFETY: a plain read of one key's state.
+        let state = unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } as u16;
+        let down = state & 0x8000 != 0;
+        polled.key(down) || (!down && state & 0x0001 != 0)
+    }
+
+    /// Waits for Esc in whichever app is in front, for as long as `going` says so. True when it was
+    /// pressed. It only looks at that one key, and the app in front gets the press as well.
+    pub fn pressed_while(going: impl Fn() -> bool) -> bool {
+        // SAFETY: as above. A key held since before counts once it was let go (`Watch::starting`),
+        // and this first read clears an older tap.
+        let held = (unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } as u16 & 0x8000) != 0;
+        let mut polled = super::Watch::starting(held);
+        while going() {
+            if polled_press(&mut polled) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(WAIT_MS));
+        }
+        false
+    }
     /// The registered hotkey as shown on the pill.
     static APPROVAL: OnceLock<Mutex<Option<String>>> = OnceLock::new();
     /// How to unregister it. Kept behind a boxed closure so `undo` (which the change registry
@@ -107,10 +132,7 @@ mod imp {
             // on the CI desktop), Esc still stops the run. Same rule as the hook (`Watch`).
             let mut polled = super::Watch::starting(down_now);
             while run_active() {
-                let state = unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } as u16;
-                let down = state & 0x8000 != 0;
-                // Down now after being up, or (low bit) pressed and released between two ticks.
-                let fresh = polled.key(down) || (!down && state & 0x0001 != 0);
+                let fresh = polled_press(&mut polled);
                 if take_press() || fresh {
                     let _ = crate::presence::stop(&app);
                 }
@@ -196,10 +218,14 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{approval_hotkey, arm, register_approval_hotkey, undo};
+pub use imp::{approval_hotkey, arm, pressed_while, register_approval_hotkey, undo};
 
 #[cfg(not(windows))]
 pub fn arm(_app: &tauri::AppHandle) {}
+#[cfg(not(windows))]
+pub fn pressed_while(_going: impl Fn() -> bool) -> bool {
+    false
+}
 #[cfg(not(windows))]
 pub fn register_approval_hotkey(_app: &tauri::AppHandle) -> Option<String> {
     None

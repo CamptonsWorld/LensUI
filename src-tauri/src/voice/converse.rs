@@ -85,7 +85,22 @@ fn next_id() -> u64 {
 }
 
 pub fn is_speaking() -> bool {
-    current().lock().map(|c| c.is_some()).unwrap_or(false)
+    speaking().is_some()
+}
+
+/// The answer being spoken now.
+pub fn speaking() -> Option<u64> {
+    current().lock().ok().and_then(|c| c.as_ref().map(|s| s.id))
+}
+
+/// The answer `id`, if it is still the current one: from here on nothing is being spoken.
+fn over(id: u64) -> Option<Speaking> {
+    let mut c = current().lock().ok()?;
+    if c.as_ref().is_some_and(|s| s.id == id) {
+        c.take()
+    } else {
+        None
+    }
 }
 
 /// Stops the current answer, if any. Returns true when something was speaking.
@@ -132,19 +147,21 @@ pub fn speak(text: &str, voice: &str, on_progress: Arc<dyn Fn(u64, Progress) + S
     }
     std::thread::spawn(move || {
         let mut done = false;
+        let mut ended = None;
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             if let Some(p) = parse_line(&line) {
-                done |= p == Progress::Done;
+                if p == Progress::Done {
+                    // Before anyone hears of it: the state sent with "done" must not say that Lens
+                    // is still speaking. Its process takes a moment longer to go.
+                    done = true;
+                    ended = over(id);
+                }
                 on_progress(id, p);
             }
         }
         // The process ended (finished, killed or failed): clear it if it's still ours.
-        if let Ok(mut c) = current().lock() {
-            if c.as_ref().map(|s| s.id == id).unwrap_or(false) {
-                if let Some(mut s) = c.take() {
-                    let _ = s.child.wait();
-                }
-            }
+        if let Some(mut s) = ended.or_else(|| over(id)) {
+            let _ = s.child.wait();
         }
         if !done {
             on_progress(id, Progress::Done);

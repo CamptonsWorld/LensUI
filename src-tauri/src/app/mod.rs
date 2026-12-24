@@ -9,6 +9,7 @@ pub(crate) mod renderer;
 pub(crate) mod autostart_guard;
 pub(crate) mod theme_apply;
 pub(crate) mod command_link;
+pub(crate) mod conversation;
 pub(crate) mod place;
 pub(crate) mod keyboard;
 pub(crate) mod frame_guard;

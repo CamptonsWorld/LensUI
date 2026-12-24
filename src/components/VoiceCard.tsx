@@ -433,7 +433,7 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
         {tryResult && <div className="cc-desc lvc-try-result">{tryResult}</div>}
       </div>
 
-      <div className="lvc-section">
+      <div className="lvc-section" id="sec-voice-commands">
         <div className="lvc-section-title">Commands</div>
         <input className="cc-input lvc-grow" aria-label="Search voice commands" placeholder="Search commands" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="lvc-commands">

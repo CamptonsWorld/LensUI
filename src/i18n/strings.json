@@ -168,6 +168,7 @@
   "Vision": "settings/registry",
   "Visual effects": "settings/registry",
   "Voice": "settings/registry",
+  "Voice commands": "settings/registry",
   "Volume mixer": "settings/registry",
   "Volume, output and input devices, and per-app volume.": "settings/registry",
   "VPN": "settings/registry",

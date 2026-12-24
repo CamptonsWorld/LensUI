@@ -417,6 +417,17 @@ fn mic_entries() -> Vec<(String, u64, u64)> {
 pub fn env() -> Env {
     #[cfg(windows)]
     {
+        let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        Env { mic_in_use_by_other: super::safety::mic_busy(&mic_entries(), &own), ..front() }
+    }
+    #[cfg(not(windows))]
+    Env::default()
+}
+
+/// The app in front, without the look at who uses the microphone.
+pub fn front() -> Env {
+    #[cfg(windows)]
+    {
         let hwnd = unsafe { ffi::GetForegroundWindow() };
         let mut pid = 0u32;
         if hwnd != 0 {
@@ -425,8 +436,7 @@ pub fn env() -> Env {
         let fg = if pid != 0 { process_name(pid) } else { String::new() };
         let locked = hwnd == 0 || fg.eq_ignore_ascii_case("LockApp.exe") || fg.eq_ignore_ascii_case("LogonUI.exe");
         let fullscreen = crate::win_traffic::get_foreground_target(&[]).map(|t| t.is_fullscreen && pid != std::process::id()).unwrap_or(false);
-        let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-        Env { locked, fullscreen, foreground_process: fg, mic_in_use_by_other: super::safety::mic_busy(&mic_entries(), &own) }
+        Env { locked, fullscreen, foreground_process: fg, mic_in_use_by_other: false }
     }
     #[cfg(not(windows))]
     Env::default()

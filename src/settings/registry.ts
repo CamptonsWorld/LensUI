@@ -227,6 +227,7 @@ export const ALL_PAGES: PageDef[] = [
     sections: [
       { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap", "always looking", "calibrate", "recalibrate", "where you sit", "sensitivity", "swipe direction", "practice", "usb webcam"] },
       { id: "voice", label: "Voice", keywords: ["voice", "speech", "hold to talk", "wake word", "lens", "dictation", "conversation", "microphone", "read aloud"] },
+      { id: "voice-commands", label: "Voice commands", keywords: ["voice commands", "spoken commands", "what can I say", "turn a command off", "your phrases"] },
     ],
   },
   {

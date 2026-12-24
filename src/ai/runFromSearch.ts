@@ -7,7 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { AI_EVENTS, aiRunIntent, type AiDeltaEvent, type AiDoneEvent, type Intent } from "./client";
 import { quiet } from "../failsafe/calls";
 import { toast } from "../ui/toastBus";
-import { voiceSay } from "../voice/contract";
+import { voiceReadOut } from "../voice/contract";
 
 /** Where it was typed. */
 export type SearchPlace = "palette" | "dock" | "launcher";
@@ -37,7 +37,7 @@ export async function runFromSearch(intent: Intent, from: SearchPlace): Promise<
     offs.splice(0).forEach((off) => off());
     const text = said.get(d.id)?.trim() ?? "";
     if (d.error) void comeBack(d.error);
-    else if (intent.action === "read_app" && text) voiceSay(text).catch((e: unknown) => comeBack(String(e)));
+    else if (intent.action === "read_app" && text) voiceReadOut(text).catch((e: unknown) => comeBack(String(e)));
     else if (text && tells(intent)) void notice(text);
   };
   try {

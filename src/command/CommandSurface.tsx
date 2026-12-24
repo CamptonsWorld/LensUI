@@ -11,13 +11,13 @@ import {
 import { useLensState } from "../hooks/useLensState";
 import type { RunningWindow } from "../types/lens";
 import {
-  aiAsk, aiCancel, aiConfirmTool, aiCommand, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
+  aiAsk, aiCancel, aiConfirmTool, aiCommand, aiRunIntent, aiStatus, useAiEvents, type AiContext, type AiDelta, type AiDone, type AiStatus, type Intent,
 } from "./ai";
 import {
   MODE_LABEL, MODES, cycleMode, destinationOf, mentionAtCaret, mentionSuggestions, parseMentions, parseSlash,
   slashSuggestions, type CommandTemplate, type Mode, type MentionSource,
 } from "./parse";
-import { buildRequest, resolveProvider } from "./request";
+import { aboutChips, buildRequest, resolveProvider, textChip } from "./request";
 import { useCommandSettings } from "./settings";
 import { EarlyEvents, newKey, threadReducer, type BridgeRequest, type ContextChip, type ThreadItem } from "./thread";
 import { ThreadCard, type CardHandlers } from "./cards/Cards";
@@ -30,7 +30,7 @@ import {
   clipCopy, clipDelete, clipGetText, clipPaste, clipPasteText, clipPin, clipSetSettings, clipToShelf,
   DEFAULT_CLIP_SETTINGS, sourceAppName, type ClipKind, type ClipView,
 } from "../clip/contract";
-import { DEFAULT_SHELF, approxTokens, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
+import { DEFAULT_SHELF, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
 import { useReading } from "../ai/paletteAi";
 import { answersInText, isGuess, runDo } from "./doMode";
 import { magicGet, magicRunRoutine, matchRoutine, runnable } from "../lensmagic/magicApi";
@@ -80,28 +80,13 @@ const SOURCE_ICON: Record<ContextChip["source"], React.ComponentType<{ size?: nu
 
 const STARTERS = ["summarise", "explain", "translate", "rewrite", "fix", "todo"];
 
-function textChip(source: ContextChip["source"], label: string, value: string, extra: Partial<ContextChip> = {}): ContextChip {
-  const tokens = approxTokens(value);
-  return {
-    key: `${source}-${extra.ids?.join(",") ?? label}`,
-    source,
-    label,
-    detail: extra.detail ?? `${value.length.toLocaleString()} chars · ${formatTokens(tokens)}`,
-    chars: value.length,
-    tokens,
-    localOnly: false,
-    value,
-    ...extra,
-  };
-}
-
-/** Starting state, for tests and the parity harness. */
 /** Counts an event on <html data-*> so tests and the Tester Hub can see what the surface did. */
 const bump = (key: string) => {
   const d = document.documentElement.dataset;
   d[key] = String((Number(d[key]) || 0) + 1);
 };
 
+/** Starting state, for tests and the parity harness. */
 export interface CommandInitial {
   mode?: Mode;
   text?: string;
@@ -266,7 +251,8 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   // through a ref, and each open carries a `seq` from the backend so a replay is applied only once.
   // `run` (Lens Magic's commands and Ask box): run `text` as if Enter were pressed, once the
   // context chips are offered, through the same path (AI client, safety check, approvals).
-  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean } | null;
+  // `about` (a spoken question, with the conversation view off): the words the person asked about.
+  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean; about?: AiContext } | null;
   const [runRequest, setRunRequest] = useState(0);
   const onOpenRef = useRef<(p: OpenPayload) => void>(() => {});
   const lastOpenSeq = useRef<number | null>(null);
@@ -302,7 +288,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     // Lens Magic may have been turned on or off since the last open.
     aiStatus().then(setAi).catch(() => setAi(null));
     if (!settings.keepThread) dispatch({ type: "clear" });
-    const offered = offerContext();
+    const about = aboutChips(payload?.about);
+    if (about.length) setChips(about);
+    const offered = about.length ? Promise.resolve() : offerContext();
     if (payload?.run && typeof payload.text === "string" && payload.text.trim()) {
       void offered.finally(() => setRunRequest((n) => n + 1));
     }

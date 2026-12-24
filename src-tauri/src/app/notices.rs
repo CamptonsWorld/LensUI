@@ -1,26 +1,34 @@
 //! The two windows that put a notification on screen: the toasts (`notifications`) and "Needs your
-//! OK" (`approval`). Plan: docs/plans/notifications.md.
+//! OK" (`approval`). Plan: docs/plans/notifications.md. And Lens Voice's floating panel
+//! (`voicehud`): what it hears and asks while no Dock shows it, and the list of what to say.
 //!
-//! Both are see-through windows larger than what they draw, so a card can slide, grow and make
+//! All are see-through windows larger than what they draw, so a card can slide, grow and make
 //! room without the window itself being resized (a resized see-through window tears for a frame).
 //! The empty part must never be felt: the page reports the box its cards fill
 //! (`notice_area_cmd`), and while a notice is up a small loop lets every click outside that box
-//! through to the app underneath. Both sit in the bottom-right corner, the toasts above the card.
+//! through to the app underneath. The notifications sit in the bottom-right corner, the toasts
+//! above the card. The voice panel sits in the middle, above the Dock or under the Top Bar, and is
+//! there for as long as its page draws something.
 
+use crate::app::conversation;
 use crate::app::fastwin::FastWin as _;
 use crate::app::keyboard::Borrowed;
+use crate::app::open_place::Rect;
 use crate::*;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const TOASTS: &str = "notifications";
 const APPROVAL: &str = "approval";
-const LABELS: [&str; 2] = [TOASTS, APPROVAL];
+pub(crate) const VOICE: &str = "voicehud";
+const LABELS: [&str; 3] = [TOASTS, APPROVAL, VOICE];
 
 /// Window sizes in logical px. The page pads its cards by 18 px on the right and
 /// bottom (`--notice-pad`), which is also the room their shadow has.
 const TOASTS_SIZE: (f64, f64) = (398.0, 480.0);
 const APPROVAL_SIZE: (f64, f64) = (462.0, 800.0);
+/// Its cards are 440 px wide, with 20 px for their shadow all around (`VoiceHud.css`).
+const VOICE_SIZE: (f64, f64) = (480.0, 560.0);
 /// Space between a toast and the approval card under it.
 const GAP: f64 = 10.0;
 /// How often the pointer is checked while a notice is on screen.
@@ -41,6 +49,20 @@ fn corner_rect(pos: (i32, i32), width: i32, bottom: i32, scale: f64, size: (f64,
     let end = bottom - lift;
     let h = ((size.1 * scale) as i32).min(end - pos.1).max(1);
     (pos.0 + width - w, end - h, w as u32, h as u32)
+}
+
+/// Pure (tested): the voice panel's window in the middle of the free space of a display, at its top
+/// or its bottom edge. Beside `talk`, the window of a talk that is going on, when there is one: on
+/// the side with more room.
+fn voice_rect(area: Rect, scale: f64, top: bool, talk: Option<Rect>) -> (i32, i32, u32, u32) {
+    let (ax, ay, aw, ah) = area;
+    let (w, h) = (((VOICE_SIZE.0 * scale) as i32).min(aw).max(1), ((VOICE_SIZE.1 * scale) as i32).min(ah).max(1));
+    let x = match talk {
+        Some((tx, _, tw, _)) if ax + aw - (tx + tw) >= tx - ax => (tx + tw).min(ax + aw - w),
+        Some((tx, ..)) => (tx - w).max(ax),
+        None => ax + (aw - w) / 2,
+    };
+    (x, if top { ay } else { ay + ah - h }, w as u32, h as u32)
 }
 
 /// Pure (tested): is the pointer (physical px) on what the page draws? `None` (nothing reported):
@@ -114,12 +136,16 @@ pub(crate) fn return_keyboard(app: &AppHandle) {
 /// Shows the toast window without taking the focus. Goes through the shared state machine, so a
 /// toast that arrives while the last one is closing keeps the window.
 pub(crate) fn show_toasts(app: &AppHandle) {
+    show(app, TOASTS, place_toasts);
+}
+
+fn show(app: &AppHandle, label: &str, place: fn(&AppHandle)) {
     use crate::app::surface_state::{self, Step};
-    let Some(win) = app.get_webview_window(TOASTS) else { return };
-    let Step::Show(generation) = surface_state::request_show(TOASTS) else { return };
-    if !visible(app, TOASTS) {
+    let Some(win) = app.get_webview_window(label) else { return };
+    let Step::Show(generation) = surface_state::request_show(label) else { return };
+    if !visible(app, label) {
         crate::app::place::set_click_through(&win, true);
-        place_toasts(app);
+        place(app);
     }
     #[cfg(windows)]
     if let Ok(raw) = win.fast_hwnd() {
@@ -134,8 +160,65 @@ pub(crate) fn show_toasts(app: &AppHandle) {
     }
     #[cfg(not(windows))]
     let _ = win.show();
-    surface_state::mark_shown(TOASTS, generation);
+    surface_state::mark_shown(label, generation);
     watch(app);
+}
+
+/// Puts the voice panel on the display the person is on, where the Voice setting has it.
+fn place_voice(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(VOICE) else { return };
+    let pref = crate::config::snapshot().func.target_monitor.clone();
+    let talk = conversation::panel_now(app);
+    let mon = match talk {
+        Some(_) => crate::app::invoker::surface_monitor(app, conversation::LABEL, &pref),
+        None => crate::app::invoker::open_on_invoker(app, VOICE, &pref),
+    };
+    let Some(mon) = mon else { return };
+    let (area, scale) = crate::app::open_place::free_area_on(&mon);
+    let (x, y, w, h) = voice_rect(area, scale, crate::voice::panel_is_on_top(), talk);
+    crate::app::place::place_window(&win, x, y, w, h);
+}
+
+/// Who had the keyboard before a click on the voice panel took it.
+static VOICE_KEYBOARD: Borrowed = Borrowed::new();
+
+/// The voice panel's page draws something, or nothing: its window is there, or gone. Never over a
+/// game or a full-screen app.
+fn follow_voice(app: &AppHandle) {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    if area(VOICE).is_none() {
+        if let Some(win) = app.get_webview_window(VOICE) {
+            VOICE_KEYBOARD.give_back(&win);
+        }
+        crate::commands::surfaces::glide_hide_surface(app, VOICE);
+    } else if !voice_is_up(app) && !conversation::in_the_way(&crate::voice::winops::front()) {
+        show(app, VOICE, place_voice);
+    }
+}
+
+pub(crate) fn voice_is_up(app: &AppHandle) -> bool {
+    visible(app, VOICE) && crate::app::surface_state::is_settled(VOICE)
+}
+
+/// Waits a moment for the voice panel, which its page brings up by drawing something in it.
+pub(crate) fn voice_shows(app: &AppHandle) -> bool {
+    for _ in 0..30 {
+        if voice_is_up(app) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
+/// Takes the voice panel away, whatever is in it. False when it wasn't there.
+pub(crate) fn hide_voice(app: &AppHandle) -> bool {
+    let up = voice_is_up(app);
+    if up {
+        crate::commands::surfaces::glide_hide_surface(app, VOICE);
+    }
+    up
 }
 
 #[cfg(windows)]
@@ -167,8 +250,10 @@ pub(crate) fn watch(app: &AppHandle) {
                     continue;
                 }
                 up = true;
-                if label == APPROVAL {
-                    remember_keyboard(&win); // a click on the card takes the keyboard too
+                match label {
+                    APPROVAL => remember_keyboard(&win), // a click on the card takes the keyboard too
+                    VOICE => VOICE_KEYBOARD.note(&win),
+                    _ => {}
                 }
                 let (Some(at), Ok(origin)) = (cursor(), win.fast_outer_position()) else { continue };
                 let scale = win.fast_scale_factor().unwrap_or(1.0);
@@ -208,6 +293,10 @@ pub(crate) fn notice_area_cmd(app: AppHandle, label: String, area: Option<[f64; 
     if label == APPROVAL && visible(&app, TOASTS) {
         place_toasts(&app);
     }
+    if label == VOICE {
+        // On a thread of its own: it looks at the app in front first.
+        thread::spawn(move || follow_voice(&app));
+    }
 }
 
 #[cfg(test)]
@@ -227,6 +316,28 @@ mod tests {
         assert_eq!((y, h), (0, 768));
         let (_, y, _, h) = corner_rect((0, 0), 1920, 1080, 1.0, TOASTS_SIZE, 260);
         assert_eq!(y + h as i32, 820);
+    }
+
+    #[test]
+    fn the_voice_panel_sits_above_the_dock_or_under_the_top_bar() {
+        // 1920x1080 with a 34 px Top Bar and a 92 px Dock.
+        let area = (0, 34, 1920, 954);
+        assert_eq!(voice_rect(area, 1.0, false, None), (720, 428, 480, 560));
+        assert_eq!(voice_rect(area, 1.0, true, None), (720, 34, 480, 560));
+        // A small display at 150 %: as large as the space there is.
+        assert_eq!(voice_rect((0, 51, 1366, 580), 1.5, false, None), (323, 51, 720, 580));
+        // The list of what to say, asked for in a talk: beside it, on the side with more room.
+        assert_eq!(voice_rect(area, 1.0, false, Some((720, 111, 480, 800))).0, 1200);
+        assert_eq!(voice_rect(area, 1.0, false, Some((1300, 111, 480, 800))).0, 820);
+        assert_eq!(voice_rect((0, 34, 1000, 700), 1.0, false, Some((260, 34, 480, 700))).0, 520, "no room: it stays on the display");
+    }
+
+    #[test]
+    fn its_window_is_as_large_as_it_is_placed_from_the_start() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let w = conf["app"]["windows"].as_array().unwrap().iter().find(|w| w["label"] == VOICE).unwrap();
+        assert_eq!((w["width"].as_f64(), w["height"].as_f64()), (Some(VOICE_SIZE.0), Some(VOICE_SIZE.1)));
+        assert_eq!((&w["shadow"], &w["resizable"], &w["transparent"], &w["focus"]), (&false.into(), &false.into(), &true.into(), &false.into()));
     }
 
     #[test]

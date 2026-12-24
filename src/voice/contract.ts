@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type * as Gen from "../types/generated";
+import type { AiContext } from "../ai/contract";
 
 export type VoiceConfig = Gen.VoiceConfig;
 export type VoiceStatus = Gen.VoiceStatus;
@@ -31,6 +32,12 @@ export interface VoiceStateEvent {
   armed?: boolean;
   /** A Dock is showing the voice UI, so the floating HUD stays hidden. */
   dock_ui?: boolean;
+  /** The words go to a window of Lens that asked for them and shows them itself. */
+  for_window?: boolean;
+  /** Listening with no key held: the key sends when it is pressed again. */
+  hands_free?: boolean;
+  /** Lens reads out something the person asked to hear, and Esc stops it. */
+  reading?: boolean;
 }
 
 /** Word progress of a spoken answer. `word` indexes whitespace-separated words. */
@@ -56,6 +63,8 @@ export interface VoiceResultEvent {
   latency_ms?: number | null;
   /** Ran from the partial transcript, before the final pass. */
   early?: boolean;
+  /** What they asked for is shown and spoken by itself (an answer, a window read out): a talk leaves this line out. */
+  unspoken?: boolean;
 }
 
 export interface VoiceHeardEvent {
@@ -76,12 +85,24 @@ export interface VoiceDictationEvent {
 
 export type VoiceKeyAct = "start" | "send" | "cancel" | "latched";
 
-/** UI-layer actions voice asks other surfaces to do. */
-export type VoiceApplyAction = "help" | "shelf_open" | "shelf_add_selection" | "shelf_clear" | "summarize" | "ask" | "read_back" | "conversation";
+/** What voice asks its own pages to do (`apply_ui` in src-tauri/src/voice/mod.rs). */
+export type VoiceApplyAction = "help" | "ask" | "read_back" | "conversation";
 
 export interface VoiceApplyEvent {
   action: VoiceApplyAction;
-  args: { target?: "page" | "selection" | "auto"; text?: string; conversation?: boolean; open?: boolean };
+  args: {
+    /** `conversation`: the talk begins or is over. `help`: the list of what to say opens or goes. */
+    open?: boolean;
+    /** `ask`: the question. `read_back`: the words being read out, by the line's number (`id`). */
+    text?: string;
+    id?: number;
+    conversation?: boolean;
+    /** Words the question is about, as the person asked for them, and what they are ("the selection"). */
+    about?: AiContext;
+    source?: string | null;
+    /** Nothing of the talk is on screen (a game is), so it ends with the answer. */
+    unseen?: boolean;
+  };
 }
 
 export interface VoiceCommandInfo {
@@ -158,6 +179,8 @@ export const voiceSpeak = (text: string) => invoke<void>("voice_speak", { text }
 export const voiceConverse = (on: boolean) => invoke<void>("voice_converse", { on });
 /** Speaks an answer with word progress (lens://voice/speech); resolves with the utterance id. */
 export const voiceSay = (text: string) => invoke<number>("voice_say", { text });
+/** Reads out what the person asked to hear. Esc stops it, whichever app they are in. */
+export const voiceReadOut = (text: string) => invoke<number>("voice_say", { text, stopOnEsc: true });
 export const voiceStopSpeaking = () => invoke<void>("voice_stop_speaking");
 /** Tell Lens the Dock is (or isn't) showing the voice UI. */
 export const voiceSetDockUi = (active: boolean) => invoke<void>("voice_set_dock_ui", { active });

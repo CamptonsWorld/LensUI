@@ -106,26 +106,30 @@ const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
 /// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
 /// shows them without building them), and windows that a loop of their own keeps (desktop
 /// widgets, the lyrics line, the gestures camera).
-const REAPABLE: [&str; 15] = [
+const REAPABLE: [&str; 16] = [
     "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab", "buddy",
     "approval", "nowplaying", "apps", "tour", "arcade",
-    // Only while the Edge Shelf is off (turning it on builds it again).
-    "edgeshelf",
+    // Only while the feature is off (turning it on builds them again): the Edge Shelf, and the voice
+    // panel, which with Voice off is built for a window that is read out.
+    "edgeshelf", "voicehud",
 ];
 
 /// How long `label` may sit hidden before it is closed, or None when it is never closed now.
 fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
-    let shelf_on = label == "edgeshelf"
-        && app
+    let feature_on = match label {
+        "edgeshelf" => app
             .try_state::<AppState>()
             .map(|_| crate::config::snapshot().edge_shelf_enabled())
-            .unwrap_or(true);
-    reap_wait(label, shelf_on).or_else(|| kept_page_wait(label, crate::app::perf_tier::current().closes_kept_pages_after()))
+            .unwrap_or(true),
+        "voicehud" => crate::voice::is_on(),
+        _ => false,
+    };
+    reap_wait(label, feature_on).or_else(|| kept_page_wait(label, crate::app::perf_tier::current().closes_kept_pages_after()))
 }
 
 /// [`reap_after`] without the app: pure (tested).
-pub(crate) fn reap_wait(label: &str, edge_shelf_on: bool) -> Option<Duration> {
-    (REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on)).then_some(REAP_AFTER)
+pub(crate) fn reap_wait(label: &str, feature_on: bool) -> Option<Duration> {
+    (REAPABLE.contains(&label) && !feature_on).then_some(REAP_AFTER)
 }
 
 /// The pages kept built and suspended (Settings, Search, the widgets, Quick settings, the
@@ -394,6 +398,14 @@ fn run_queued_press(app: &AppHandle, label: &str) {
     let press = queued_presses().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     if let Some(press) = press {
         press(app.clone());
+    }
+}
+
+/// Runs `then` once the page of `label` hears what is sent to it: now, or when it is built.
+pub(crate) fn when_page_ready(app: &AppHandle, label: &str, then: impl Fn() + Clone + Send + 'static) {
+    let later = then.clone();
+    if ensure_window(app, label, move |_| later()).is_some() {
+        then();
     }
 }
 
@@ -1239,13 +1251,15 @@ mod tests {
         assert_eq!(reap_wait("cleaner", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("approval", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("buddy", false), Some(REAP_AFTER));
-        // The Edge Shelf only while it is off.
-        assert_eq!(reap_wait("edgeshelf", false), Some(REAP_AFTER));
-        assert_eq!(reap_wait("edgeshelf", true), None);
+        // The Edge Shelf and the voice panel only while their feature is off.
+        for label in ["edgeshelf", "voicehud"] {
+            assert_eq!(reap_wait(label, false), Some(REAP_AFTER));
+            assert_eq!(reap_wait(label, true), None);
+        }
         // Kept: always-on pages, the suspended ones, and windows whose state or loop needs them.
         for label in [
             "dock", "topbar", "notifications", "desktopfolder", "wallpaper", "cursorfx", "settings", "palette",
-            "widgets", "quicksettings", "launcher", "overview", "command", "lensmagic", "voicehud", "conversation",
+            "widgets", "quicksettings", "launcher", "overview", "command", "lensmagic", "conversation",
             "deskwidgets", "gestures", "lyricsline", "snip-pin-1", "playground-idle",
             // Their open has to be instant: never rebuilt.
             "lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip",
