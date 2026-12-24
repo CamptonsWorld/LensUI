@@ -496,6 +496,20 @@ try {
     }
   });
 
+  await part("size", "it grows and shrinks from its feet when it is asked to", async () => {
+    const at = async () => ((w) => ({ w: w.w, h: w.h, feet: w.y + w.h, middle: w.x + w.w / 2 }))(await d(`win ${PAGE}`));
+    const usual = await at();
+    for (const [say, h, picture] of [["be huge", 624, "desk-huge"], ["go back to your usual size", 440, "desk-usual"]]) {
+      const r = await ask(studio, say);
+      const { last: is } = await until(`"${say}" is done`, at, (w) => w.h === h, 4000);
+      note(`${r.ms} ms  "${say}": ${r.text} ${JSON.stringify(is)}`);
+      await sleep(1200);
+      await desktop(picture);
+      if (Math.abs(is.feet - usual.feet) > 2 || Math.abs(is.middle - usual.middle) > 2) throw new Error(`its feet went from ${usual.middle}, ${usual.feet} to ${is.middle}, ${is.feet}`);
+      if (await desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-sizing"))) throw new Error("it is still faded out");
+    }
+  });
+
   await part("desk-film", "a screenshot leaves it out until the person asks for it", async () => {
     await invoke(dock, "buddy_desk_film", { on: false });
     await sleep(900);

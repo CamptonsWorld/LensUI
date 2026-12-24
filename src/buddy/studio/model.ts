@@ -302,6 +302,7 @@ export const DESK_COPY = {
   title: "On the desktop",
   out: "Stand on my desktop",
   line: "Click it to talk, drag it to move it, or drag it behind the Dock and it peeks out. It hides for games and full screen.",
+  size: "Size",
   film: "Show it in recordings",
   filmLine: "In screenshots and screen sharing too. Off, only you can see it.",
 } as const;
@@ -314,13 +315,13 @@ export const SPOKEN_COPY = {
   key: (name: string, there: boolean): string => `${there ? "Hide" : "Show"} ${name}`,
 } as const;
 
-export type DeskMenuId = "talk" | "studio" | "peek" | "film" | "hour" | "away";
-/** A right click on it there. `peeks`: it peeks out from an edge of the screen now. */
+export type DeskMenuId = "studio" | "peek" | "size" | "film" | "hour" | "away";
+/** A right click on it there. A plain one opens its talk box. `peeks`: it peeks out from an edge of the screen now. Size has two keys of its own. */
 export const deskMenu = (filmed: boolean, peeks = false): readonly { id: DeskMenuId; label: string; line?: string }[] => [
-  { id: "talk", label: "Talk" },
   { id: "studio", label: "Open the studio" },
-  peeks ? { id: "peek", label: "Stand in the open" } : { id: "peek", label: "Peek over the Dock", line: "Or drag it behind there, or off the side." },
-  { id: "film", label: filmed ? "Leave out of recordings" : "Show in recordings", line: "Screenshots and screen sharing too." },
+  { id: "peek", label: peeks ? "Stand in the open" : "Peek over the Dock" },
+  { id: "size", label: "Size" },
+  { id: "film", label: filmed ? "Leave out of recordings" : "Show in recordings" },
   { id: "hour", label: "Hide for an hour" },
   { id: "away", label: "Put away", line: "Bring it back in Settings › Lens Buddy." },
 ];

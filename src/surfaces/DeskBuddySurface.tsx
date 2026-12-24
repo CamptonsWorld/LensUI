@@ -7,13 +7,14 @@
 // the rest of its life there (music, timers, being picked up) is src/buddy/deskLife.ts.
 //
 // Not shown yet: only registered when Lens is built with LENS_BUDDY=1 (src/features.ts).
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
-import { Clock, Ellipsis, Eye, EyeOff, MessageCircle, Sparkles, Video } from "lucide-react";
+import { Clock, Ellipsis, Eye, EyeOff, Minus, Plus, Scaling, Sparkles, Video } from "lucide-react";
 import { BuddyView } from "../buddy/BuddyView";
 import { DeskLife, voicePhase, type DeskPc, type DeskSide, type DeskTimer } from "../buddy/deskLife";
+import { nextSize, sizeOf } from "../buddy/deskSize";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
 import { useKeptNote } from "../buddy/keepNote";
 import { wayTo } from "../buddy/pointing";
@@ -57,8 +58,11 @@ const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
 const SHOWN_S = 6;
 /** Something half awake (quiet hours, Battery saver) needs no more than this. */
 const QUIET_FPS = 15;
+/** Ctrl and the wheel change its size, one step in this long at most. */
+const WHEEL_MS = 350;
 const NOWHERE = { x: 0, y: 0 };
-const same = (a: DeskPc, b: DeskPc): boolean => a.shown === b.shown && a.away === b.away && a.quiet === b.quiet && (a.side ?? null) === (b.side ?? null);
+const same = (a: DeskPc, b: DeskPc): boolean =>
+  a.shown === b.shown && a.away === b.away && a.quiet === b.quiet && (a.side ?? null) === (b.side ?? null) && a.big === b.big && !a.sizing === !b.sizing;
 
 /** Where its head is on the desktop, in physical px: a little above the middle of the figure. */
 async function itsHead(figure: HTMLElement | null): Promise<{ x: number; y: number }> {
@@ -85,16 +89,16 @@ async function wayToNotices(figure: HTMLElement | null): Promise<{ x: number; y:
 }
 
 const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
-  talk: <MessageCircle {...ICON} />,
   studio: <Sparkles {...ICON} />,
   peek: <Eye {...ICON} />,
+  size: <Scaling {...ICON} />,
   film: <Video {...ICON} />,
   hour: <Clock {...ICON} />,
   away: <EyeOff {...ICON} />,
 };
 
 /** What a right click on it offers. */
-const DeskMenu: React.FC<{ name: string; open: boolean; filmed: boolean; peeks: boolean; onPick: (id: DeskMenuId) => void }> = ({ name, open, filmed, peeks, onPick }) => {
+const DeskMenu: React.FC<{ name: string; filmed: boolean; peeks: boolean; big: number; onPick: (id: DeskMenuId) => void; onSize: (up: boolean) => void }> = ({ name, filmed, peeks, big, onPick, onSize }) => {
   const list = useRef<HTMLDivElement>(null);
   const keys = () => [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
   useEffect(() => keys()[0]?.focus({ preventScroll: true }), []);
@@ -108,15 +112,35 @@ const DeskMenu: React.FC<{ name: string; open: boolean; filmed: boolean; peeks: 
   };
   return (
     <div className="dbd-menu" role="menu" aria-label={name} ref={list} onKeyDown={onKeyDown}>
-      {deskMenu(filmed, peeks).filter((m) => m.id !== "talk" || !open).map((m) => (
-        <button key={m.id} type="button" role="menuitem" className="dbd-menu-row" onClick={() => onPick(m.id)}>
-          {MENU_ICON[m.id]}
-          <span>
-            {m.label}
-            {m.line ? <small>{m.line}</small> : null}
-          </span>
-        </button>
-      ))}
+      {deskMenu(filmed, peeks).map((m) =>
+        m.id === "size" ? (
+          <div key={m.id} className="dbd-menu-row dbd-menu-size" role="none">
+            {MENU_ICON.size}
+            <span>{m.label}</span>
+            {[false, true].map((up) => (
+              <button
+                key={String(up)}
+                type="button"
+                role="menuitem"
+                className="dbd-menu-step"
+                aria-label={up ? "Bigger" : "Smaller"}
+                aria-disabled={nextSize(big, up) === sizeOf(big) || undefined}
+                onClick={() => onSize(up)}
+              >
+                {up ? <Plus {...ICON} /> : <Minus {...ICON} />}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button key={m.id} type="button" role="menuitem" className="dbd-menu-row" onClick={() => onPick(m.id)}>
+            {MENU_ICON[m.id]}
+            <span>
+              {m.label}
+              {m.line ? <small>{m.line}</small> : null}
+            </span>
+          </button>
+        ),
+      )}
     </div>
   );
 };
@@ -214,6 +238,29 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const side = held ? null : (pc.side ?? null);
   const out = typing || near || bubble !== null || phase !== "idle" || engine.magic !== "idle";
   useEffect(() => life.peek(side, out), [life, side, out]);
+  // ── How big it is there. The window follows, or is that big already (src-tauri/src/buddy/desk.rs) ──
+  const { big = 1, sizing = false } = pc;
+  useLayoutEffect(() => document.documentElement.style.setProperty("--dbd-size", String(big)), [big]);
+  const deskNow = useRef(desk);
+  deskNow.current = desk;
+  const onSize = useCallback((up: boolean) => {
+    const now = deskNow.current;
+    const next = now && nextSize(now.big, up);
+    if (next && next !== sizeOf(now.big)) now.grow(next.big);
+  }, []);
+  useEffect(() => {
+    const el = figure.current;
+    let last = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      if (e.timeStamp - last < WHEEL_MS) return;
+      last = e.timeStamp;
+      onSize(e.deltaY < 0);
+    };
+    el?.addEventListener("wheel", onWheel, { passive: false });
+    return () => el?.removeEventListener("wheel", onWheel);
+  }, [onSize]);
   useEffect(() => {
     invoke("buddy_desk_typing", { on: typing }).catch(logFail("Lens Buddy", "take the keyboard"));
   }, [typing]);
@@ -266,7 +313,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     // The answer is how the PC is, for the moment before the first event about it.
     invoke<DeskPc | null>("buddy_desk_hit", { rects }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
   }, []);
-  useEffect(report, [report, open, menu, bubble?.text, side, out]);
+  useEffect(report, [report, open, menu, bubble?.text, side, out, big]);
   useEffect(() => {
     const t = window.setInterval(report, REPORT_MS);
     return () => window.clearInterval(t);
@@ -370,8 +417,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
 
   const pick = (id: DeskMenuId) => {
     setMenu(false);
-    if (id === "talk") toggle(true);
-    else if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
+    if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
     else if (id === "peek" && desk) {
       toggle(false);
       if (pc.side) void desk.peek(null);
@@ -386,9 +432,9 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, doing: talk.state.doing, waits: talk.state.waits,
   });
   return (
-    <div className="dbd" data-side={side ?? undefined} data-out={out ? "" : undefined}>
+    <div className="dbd" data-side={side ?? undefined} data-out={out ? "" : undefined} data-sizing={sizing ? "" : undefined}>
       <div className="dbd-panel" ref={panel}>
-        {menu ? <DeskMenu name={name} open={open} filmed={!!desk?.filmed} peeks={!!pc.side} onPick={pick} /> : null}
+        {menu ? <DeskMenu name={name} filmed={!!desk?.filmed} peeks={!!pc.side} big={desk?.big ?? 1} onPick={pick} onSize={onSize} /> : null}
         {bubble && !menu ? (
           <SpeechBubble
             bubble={bubble}

@@ -33,6 +33,10 @@ export interface DeskPc {
   quiet: boolean;
   /** The edge it peeks out from. */
   side?: DeskSide | null;
+  /** How big its window has room for (deskSize.ts). */
+  big?: number;
+  /** Its window is about to be another size: it is out of sight until then. */
+  sizing?: boolean;
 }
 
 /** A Lens Timer, as far as the Buddy cares. */

@@ -15,6 +15,7 @@ const { DeskLife, GROOVE, alongWith, carried, grooving, landing, peeking, timerL
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
+const { DESK_SIZES, nextSize, sizeOf } = await import("../buddy/deskSize");
 const { DESK_COPY, deskMenu } = await import("../buddy/studio/model");
 import type { PresenceEvent } from "../presence/types";
 
@@ -397,22 +398,59 @@ describe("the window it stands in", () => {
     expect({ url: win.url, create: win.create, visible: win.visible, focus: win.focus }).toEqual({ url: "index.html?surface=deskbuddy", create: false, visible: false, focus: false });
     expect({ clear: win.transparent, top: win.alwaysOnTop, off: win.skipTaskbar, frame: win.decorations }).toEqual({ clear: true, top: true, off: true, frame: false });
     // Lens Core places it by the size the page was drawn for.
-    expect(read("src-tauri/src/buddy/desk.rs")).toContain(`const SIZE: (f64, f64) = (${win.width}.0, ${win.height}.0);`);
+    expect(read("src-tauri/src/buddy/edge.rs")).toContain(`pub const WINDOW: (f64, f64) = (${win.width}.0, ${win.height}.0);`);
+  });
+
+  test("Lens Core and the page mean the same sizes, and the figure in the window is as big as Lens Core thinks", () => {
+    const edge = read("src-tauri/src/buddy/edge.rs");
+    const steps = [...edge.matchAll(/\("(\w+)", ([\d.]+)\)/g)].map(([, id, big]) => ({ id, big: Number(big) }));
+    expect(steps).toEqual(DESK_SIZES.map(({ id, big }) => ({ id, big })));
+    const [, w, h] = /const FIGURE: \(f64, f64\) = \(([\d.]+), ([\d.]+)\);/.exec(edge)!;
+    const css = read("src/surfaces/deskBuddy.css");
+    expect(css).toContain(`width: calc(${Number(w)}px * var(--dbd-size, 1));`);
+    expect(css).toContain(`height: calc(${Number(h)}px * var(--dbd-size, 1));`);
+    // It is out of sight before its window changes size, however late the page hears of it.
+    const [, fade] = /const FADE: Duration = Duration::from_millis\((\d+)\);/.exec(read("src-tauri/src/buddy/desk.rs"))!;
+    const [, gone] = /opacity (\d+)ms linear;/.exec(css)!;
+    expect(Number(fade)).toBeGreaterThan(Number(gone));
+    expect(css).toMatch(/\.dbd\[data-sizing\] \.dbd-figure \{\s*opacity: 0;/);
+  });
+
+  test("one size up, one down, and no further than the last", () => {
+    const names = (from: number, up: boolean) => {
+      const all = [sizeOf(from)];
+      for (let i = 0; i < 5; i++) all.push(nextSize(all.at(-1)!.big, up));
+      return all.map((s) => s.id);
+    };
+    expect(names(0.75, true)).toEqual(["small", "usual", "large", "huge", "giant", "giant"]);
+    expect(names(2.5, false)).toEqual(["giant", "huge", "large", "usual", "small", "small"]);
+    expect(sizeOf(1.5).id).toBe("large");
   });
 
   test("at an edge the window and the figure in it move as one", () => {
     const desk = read("src-tauri/src/buddy/desk.rs"), css = read("src/surfaces/deskBuddy.css");
     const [, ms] = /const GLIDE: Duration = Duration::from_millis\((\d+)\);/.exec(desk)!;
-    expect(css).toContain(`transition: transform ${ms}ms cubic-bezier(0.33, 1, 0.68, 1);`);
+    expect(css).toContain(`transition: transform ${ms}ms cubic-bezier(0.33, 1, 0.68, 1), `);
     // The same curve in Lens Core: what is left of the way, cubed.
     expect(desk).toContain(".clamp(0.0, 1.0).powi(3)");
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.dbd-figure \{\s*transition: none;/);
     // Mirrored, and further out for a talk than for a look.
-    const at = (side: string, out = "") => Number(new RegExp(`\\[data-side="${side}"\\]${out} \\.dbd-figure \\{\\s*transform: translate[XY]\\((-?\\d+)px\\)`).exec(css)![1]);
-    const out = "\\[data-out\\]";
-    expect([at("left"), at("left", out)]).toEqual([-at("right"), -at("right", out)]);
-    expect(at("right", out)).toBeLessThan(at("right") / 2);
-    expect(at("bottom", out)).toBeLessThan(at("bottom") / 2);
+    // How far the figure's middle goes, in px at each size: the numbers of the stylesheet, worked out.
+    const at = (side: string, out: boolean, size: number) => {
+      const rule = new RegExp(`\\[data-side="${side}"\\]${out ? "\\[data-out\\]" : ""} \\.dbd-figure \\{\\s*transform: translate[XY]\\((.+?)\\)(?: rotate\\([^)]*\\))?;`).exec(css)![1];
+      const sum = rule.replace(/var\(--edge\)/g, String(Math.max(300, 150 * size + 16) / 2)).replace(/var\(--dbd-size, 1\)/g, String(size)).replace(/calc|px/g, "");
+      return new Function(`return ${sum}`)() as number;
+    };
+    for (const { big } of DESK_SIZES) {
+      const [behind, out] = [at("right", false, big), at("right", true, big)];
+      expect([at("left", false, big), at("left", true, big)]).toEqual([-behind, -out]);
+      // Its middle is past the edge, and out for a talk all of it is on the screen.
+      const edge = Math.max(300, 150 * big + 16) / 2;
+      expect(behind).toBeCloseTo(edge + 31 * big, 6);
+      expect(out).toBeCloseTo(edge - 75 * big, 6);
+      expect(at("bottom", false, big)).toBeGreaterThan(204 * big * 0.7);
+      expect(at("bottom", true, big)).toBe(8);
+    }
   });
 
   test("compiled in only behind the flag, and it asks for no microphone of its own", () => {
@@ -425,10 +463,10 @@ describe("the window it stands in", () => {
 
   test("putting it away names the way back, and the way back is there", () => {
     expect(deskMenu(false).find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
-    expect(deskMenu(false).map((m) => m.id)).toEqual(["talk", "studio", "peek", "film", "hour", "away"]);
+    expect(deskMenu(false).map((m) => m.id)).toEqual(["studio", "peek", "size", "film", "hour", "away"]);
     // The ones that turn something on or off say what a press does.
     expect([false, true].map((filmed) => deskMenu(filmed)[3].label)).toEqual(["Show in recordings", "Leave out of recordings"]);
-    expect([false, true].map((peeks) => deskMenu(false, peeks)[2].label)).toEqual(["Peek over the Dock", "Stand in the open"]);
+    expect([false, true].map((peeks) => deskMenu(false, peeks)[1].label)).toEqual(["Peek over the Dock", "Stand in the open"]);
     for (const place of ["src/settings/pages/BuddyPage.tsx", "src/buddy/studio/MoreTab.tsx"]) expect(read(place)).toContain("DESK_COPY");
     expect(DESK_COPY.out).toBe("Stand on my desktop");
   });

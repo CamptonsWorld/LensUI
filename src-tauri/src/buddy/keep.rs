@@ -15,9 +15,17 @@ pub struct BuddyKeep {
     pub place: Option<[i32; 2]>,
     /// The edge of the screen it peeks out from.
     pub side: Option<super::edge::Side>,
+    /// How many times its first size it is on the desktop. 0 until the person changes it.
+    pub size: f64,
     /// Screenshots, recordings and screen sharing show it on the desktop.
     pub filmed: bool,
     pub note: String,
+}
+
+impl BuddyKeep {
+    pub fn big(&self) -> f64 {
+        if self.size > 0.0 { self.size.clamp(super::edge::SIZES.0, super::edge::SIZES.1) } else { 1.0 }
+    }
 }
 
 /// Twelve kept Buddies and the one that is out fit many times over.
@@ -103,5 +111,7 @@ mod tests {
         assert_eq!(k, BuddyKeep { desk: true, ..Default::default() });
         assert!(!BuddyKeep::default().desk, "it stays away until it is asked out");
         assert!(!BuddyKeep::default().filmed, "nobody it is shared with sees it until it is asked for there");
+        let big = |size| BuddyKeep { size, ..Default::default() }.big();
+        assert_eq!([big(0.0), big(1.4), big(90.0), big(f64::NAN), big(-3.0)], [1.0, 1.4, 2.5, 1.0, 1.0]);
     }
 }

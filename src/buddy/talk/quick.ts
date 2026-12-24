@@ -3,6 +3,7 @@
 // can't hold a talk.
 import type { ClipPick, ClipWish } from "../clip";
 import type { DeskSide } from "../deskLife";
+import { DESK_SIZES, type DeskSize, nextSize } from "../deskSize";
 import type { MoveId } from "../moves";
 
 const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
@@ -81,6 +82,24 @@ export function peekAsked(say: string): readonly DeskSide[] | null {
   const side = FROM_SIDE.exec(s)?.[1];
   if (side) return [side as DeskSide];
   return ROUND_A_CORNER.test(s) ? ["left", "right"] : null;
+}
+
+const ON_DESKTOP = / on (?:my|the) desktop$/;
+const STEP = /^(?:(?:(?:be|get|grow|become|make yourself) )?(?:a (?:bit|little|lot|touch) |much |even |way )?(?:(bigger|larger)|smaller|tinier)|(grow)(?: (?:up|a bit|a little|a lot))?|shrink(?: (?:down|a bit|a little|a lot))?)$/;
+const SIZED: Record<string, DeskSize["id"]> = { big: "large", large: "large", huge: "huge", massive: "huge", enormous: "giant", giant: "giant", gigantic: "giant", "as big as you can": "giant" };
+/** On the stage these are a build of its own (restyle.ts), so here they need the desktop named. */
+const SMALL = /^(?:small|little|tiny|as small as you can)$/;
+const OWN_SIZE = /^(?:(?:be|go back to|get back to) your|back to your) (?:usual|normal|own|first) size$|^(?:usual|normal) size$/;
+
+/** Asked to be another size on the desktop, where it is `big` now: that size, which can be the same at the end of them. */
+export function sizeAsked(say: string, big: number): DeskSize | null {
+  const all = bare(say), s = all.replace(ON_DESKTOP, "");
+  const step = STEP.exec(s);
+  if (step) return nextSize(big, !!(step[1] || step[2]));
+  if (OWN_SIZE.test(s)) return big === 1 ? null : DESK_SIZES[1];
+  const [, to = ""] = /^(?:be|get|become|make yourself|grow) (?:a |really |very )?(.+)$/.exec(s) ?? [];
+  const id = Object.hasOwn(SIZED, to) ? SIZED[to] : s !== all && SMALL.test(to) ? "small" : null;
+  return DESK_SIZES.find((d) => d.id === id) ?? null;
 }
 
 /** What was said to it, without calling it: "hey Pip, open Notepad" is "open Notepad". */

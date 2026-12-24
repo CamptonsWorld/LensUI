@@ -7,6 +7,7 @@ import { PillFillBar } from "../../components/PillFillBar";
 import { RotaryDial } from "../../components/RotaryDial";
 import { Button, Segmented } from "../../ui";
 import { drawing } from "../render/drawing";
+import { DESK_SIZES, sizeOf } from "../deskSize";
 import { BUDDY_LEVELS, DEFAULT_RIG, type BuddyLevel, type BuddyRig } from "../types";
 import type { DeskSwitch } from "../useDesk";
 import type { MicStatus } from "../voice";
@@ -63,7 +64,18 @@ export const MoreTab: React.FC<{
         <section className="bst-sec" aria-labelledby={`${id}-desk`}>
           <h2 id={`${id}-desk`}>{DESK_COPY.title}</h2>
           <SwitchRow icon={<PersonStanding {...ICON} />} title={DESK_COPY.out} line={DESK_COPY.line} checked={desk.on} onChange={desk.set} />
-          {desk.on ? <SwitchRow icon={<Video {...ICON} />} title={DESK_COPY.film} line={DESK_COPY.filmLine} checked={desk.filmed} onChange={desk.film} /> : null}
+          {desk.on ? (
+            <>
+              <Segmented
+                label={DESK_COPY.size}
+                className="bst-level"
+                value={sizeOf(desk.big).id}
+                options={DESK_SIZES.map(({ id, label }) => ({ id, label }))}
+                onChange={(id) => desk.grow(DESK_SIZES.find((s) => s.id === id)!.big)}
+              />
+              <SwitchRow icon={<Video {...ICON} />} title={DESK_COPY.film} line={DESK_COPY.filmLine} checked={desk.filmed} onChange={desk.film} />
+            </>
+          ) : null}
         </section>
       ) : null}
 

@@ -413,6 +413,7 @@ pub fn run() {
             buddy::desk::buddy_desk_rest,
             buddy::desk::buddy_desk_typing,
             buddy::desk::buddy_desk_peek,
+            buddy::desk::buddy_desk_size,
             buddy::sense::buddy_sense,
             buddy::sticker::buddy_copy_file,
             commands::studio::studio_report_draft,

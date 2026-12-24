@@ -531,8 +531,24 @@ fn table() -> &'static Vec<Ask> {
     })
 }
 
-/// "hide Buddy", "bring Buddy back", "show Buddy in recordings", "make Buddy peek over the Dock": Lens
-/// Buddy on the desktop, in a Lens that has one.
+/// How big Buddy is to be on the desktop, from what follows "make Buddy".
+fn buddy_size(to: &str) -> Option<&'static str> {
+    let bare = |s: &str, all: &[&str]| all.iter().find_map(|p| s.strip_prefix(p)).unwrap_or(s).to_string();
+    let to = bare(&bare(to, &["be ", "get ", "go back to "]), &["a bit ", "a little ", "a lot ", "much ", "even ", "its ", "the ", "your "]);
+    Some(match to.as_str() {
+        "bigger" | "larger" | "grow" => "bigger",
+        "smaller" | "tinier" | "shrink" => "smaller",
+        "small" | "little" | "tiny" => "small",
+        "usual size" | "normal size" | "own size" => "usual",
+        "big" | "large" => "large",
+        "huge" | "massive" => "huge",
+        "giant" | "gigantic" | "enormous" => "giant",
+        _ => return None,
+    })
+}
+
+/// "hide Buddy", "bring Buddy back", "show Buddy in recordings", "make Buddy peek over the Dock", "make
+/// Buddy bigger": Lens Buddy on the desktop, in a Lens that has one.
 fn buddy(t: &str) -> Option<RawIntent> {
     static WAYS: OnceLock<Vec<Ask>> = OnceLock::new();
     let ways = WAYS.get_or_init(|| {
@@ -554,6 +570,7 @@ fn buddy(t: &str) -> Option<RawIntent> {
                 &["[let |make |get |]{b}[ to|] [peek|peep|hide|peek out|peep out] [from|at|on|behind|in from] {the}right[ side| edge| corner|][ of the screen| of my screen|]", "hide {b} [on|at|behind] {the}right[ side| edge|][ of the screen| of my screen|]"],
                 |_| Some(intent("desk_buddy", &[("do", say("right"))], 0.95)),
             ),
+            one(&["[make|let] {b} *", "{b} [be|get|go back to] *"], |to| buddy_size(to).map(|size| intent("desk_buddy", &[("do", say(size))], 0.95))),
             one(&["[hide|put away|dismiss] {b} for [an|one|1] hour", "[put|send] {b} away for [an|one|1] hour"], |_| Some(intent("desk_buddy", &[("do", say("hour"))], 0.95))),
             one(&["[show|include|put|have] {b} in {film}", "let {film} [show|see|include] {b}", "let {b} [be|show] in {film}"], |_| Some(intent("desk_buddy", &[("do", say("filmed"))], 0.95))),
             one(&["[hide|keep|leave|take] {b} [from|in|out of] {film}", "[dont|do not] [show|include|put] {b} in {film}", "[dont|do not] [record|film] {b}"], |_| Some(intent("desk_buddy", &[("do", say("unfilmed"))], 0.95))),
@@ -565,7 +582,7 @@ fn buddy(t: &str) -> Option<RawIntent> {
         ]
     });
     let said = plain(t);
-    ways.iter().find(|a| fits(&a.whole, &said)).and_then(|a| (a.make)(""))
+    ways.iter().find_map(|a| if fits(&a.whole, &said) { (a.make)("") } else { name_in(&a.named, &said).and_then(a.make) })
 }
 
 /// Reads one sentence (already through `intent::normalize`).
@@ -1029,7 +1046,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
         }
         "catch_up" => json!({ "what": one_of("what", &["missed", "today", "tomorrow"])? }),
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
-        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed", "dock", "left", "right"])? }),
+        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed", "dock", "left", "right", "bigger", "smaller", "small", "usual", "large", "huge", "giant"])? }),
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
         _ => return Err("unknown tool".into()),
     })
@@ -1173,6 +1190,10 @@ pub fn describe(tool: &str, args: &Value) -> String {
             "dock" => "Have Buddy peek over the Dock",
             "left" => "Have Buddy peek out from the left",
             "right" => "Have Buddy peek out from the right",
+            "bigger" => "Make Buddy bigger",
+            "smaller" => "Make Buddy smaller",
+            "usual" => "Put Buddy back to its usual size",
+            size @ ("small" | "large" | "huge" | "giant") => return format!("Make Buddy {size}"),
             _ => "Put Buddy away",
         }
         .into(),
@@ -1388,7 +1409,8 @@ pub mod host {
     }
 
     fn desk_buddy(app: &AppHandle, todo: &str) -> Result<String, String> {
-        use crate::buddy::{desk, edge::Side};
+        use crate::buddy::desk;
+        use crate::buddy::edge::{step, Side, STEPS};
         let now = desk::buddy_desk().ok_or("This Lens has no Buddy.")?;
         let side = match todo {
             "dock" => Some(Side::Bottom),
@@ -1408,6 +1430,19 @@ pub mod host {
             ("unfilmed", _) => {
                 desk::buddy_desk_film(app.clone(), false);
                 "Buddy is left out of screenshots and recordings now."
+            }
+            ("bigger" | "smaller" | "small" | "usual" | "large" | "huge" | "giant", true) => {
+                let size = STEPS.iter().find(|(name, _)| *name == todo).map_or_else(|| step(now.big, todo == "bigger"), |(_, big)| *big);
+                if (size - now.big).abs() < 0.01 {
+                    match todo {
+                        "bigger" | "giant" => "That's as big as Buddy gets.",
+                        "smaller" | "small" => "That's as small as Buddy gets.",
+                        _ => "Buddy is that size already.",
+                    }
+                } else {
+                    desk::buddy_desk_size(app.clone(), size);
+                    if size > now.big { "Buddy is bigger now." } else { "Buddy is smaller now." }
+                }
             }
             ("out", true) if desk::buddy_desk_peek(app.clone(), None) => "Buddy is out in the open.",
             ("out", true) => "Buddy is on your desktop already.",
@@ -2014,10 +2049,15 @@ mod tests {
             ("Buddy, peek out from the left", "left"),
             ("let my buddy hide on the right side of the screen", "right"),
             ("tell Buddy to stop hiding", "out"),
+            ("make Buddy bigger", "bigger"),
+            ("make my buddy a bit smaller", "smaller"),
+            ("Buddy, be huge", "huge"),
+            ("Buddy, go back to your normal size", "usual"),
+            ("make buddy tiny", "small"),
         ] {
             assert_eq!(to(text), if crate::buddy::available() { want } else { "" }, "{text:?}");
         }
-        for other in ["hide my buddy list", "what is buddy", "open buddy", "show me the buddy movie"] {
+        for other in ["hide my buddy list", "what is buddy", "open buddy", "show me the buddy movie", "make buddy a sandwich", "make the buddy list bigger", "make the text bigger"] {
             assert_eq!(to(other), "", "{other:?}");
         }
     }

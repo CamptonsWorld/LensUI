@@ -48,6 +48,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Lens speaks with Windows' newer voices.** It starts sooner, and in a talk the word lit up is the one
   being said. Not yet checked on a real PC.
 - **Lens Voice's settings are in the backup.** A restore never turns the microphone on.
+- **The card that asks first says "Lens wants to"**, not "Lens assistant".
 - **Live wallpapers react on every screen.** Scenes that answer to your mouse, like Falling Sand, now do
   so on each of your screens, and Lens no longer hooks the mouse for it. Scrolling over the desktop no
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.

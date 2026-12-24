@@ -5,7 +5,7 @@ import { defaultSettings } from "../buddy/store";
 import { dressAsked } from "../buddy/talk/dress";
 import type { ActPlan, ActPort } from "../buddy/talk/act";
 import { MAX_SAY, bubbleOf } from "../buddy/talk/machine";
-import { deskAsked, keepAsked, peekAsked, withoutName, wordFor } from "../buddy/talk/quick";
+import { deskAsked, keepAsked, peekAsked, sizeAsked, withoutName, wordFor } from "../buddy/talk/quick";
 import type { ListenHandlers, ListenMore, TalkPorts } from "../buddy/talk/ports";
 import { startWear } from "../buddy/wear";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
@@ -239,7 +239,8 @@ describe("onto the desktop by saying so", () => {
   function out(on: boolean, edges: readonly string[] = ["left", "right", "bottom"]) {
     const said: string[] = [];
     const desk = {
-      on, filmed: false, side: null as string | null,
+      on, filmed: false, big: 1, side: null as string | null,
+      grow: (to: number) => void (said.push(`size ${to}`), (desk.big = to)),
       peek: async (to: string | null) => {
         const goes = to ? edges.includes(to) : desk.side !== null;
         if (goes) said.push(to ?? "open"), (desk.side = to), (desk.on ||= to !== null);
@@ -314,6 +315,30 @@ describe("onto the desktop by saying so", () => {
     await wide.say("stop peeking");
     expect(wide.line()).toBe("Here I am.");
     expect(wide.asked).toEqual([]);
+  });
+
+  test("the ways to ask for another size there", () => {
+    for (const s of ["bigger", "Be bigger.", "get a bit bigger", "grow", "make yourself a lot larger", "can you be bigger on my desktop"]) expect([s, sizeAsked(s, 1)?.id]).toEqual([s, "large"]);
+    for (const s of ["smaller", "shrink", "be a little smaller", "shrink a bit"]) expect([s, sizeAsked(s, 1)?.id]).toEqual([s, "small"]);
+    for (const [s, id] of [["be huge", "huge"], ["be a giant", "giant"], ["be as big as you can", "giant"], ["be really big", "large"], ["be tiny on my desktop", "small"], ["bigger", "giant"]] as const) expect([s, sizeAsked(s, 1.9)?.id]).toEqual([s, id]);
+    expect(sizeAsked("go back to your usual size", 1.9)?.id).toBe("usual");
+    // Its build, its parts and everything else stay what they were (restyle.ts).
+    for (const s of ["go back to your usual size", "be small", "be tiny", "make your head bigger", "have bigger hands", "grow your hair", "grow a beard", "make the text bigger", "be a wizard"]) expect([s, sizeAsked(s, 1)]).toEqual([s, null]);
+  });
+
+  test("it grows and shrinks by saying so, says when that is all, and Undo puts it back", async () => {
+    const s = out(true);
+    await s.say("bigger");
+    expect([s.line(), s.said]).toEqual(["I'm large now.", ["size 1.4"]]);
+    s.runner.undo();
+    await settle();
+    expect(s.said).toEqual(["size 1.4", "size 1"]);
+    await s.say("be a giant");
+    await s.say("bigger");
+    expect(s.line()).toBe("This is as big as I get.");
+    await s.say("go back to your usual size");
+    expect(s.line()).toBe("Back to my usual size.");
+    expect(s.asked).toEqual([]);
   });
 
   test("into recordings and out of them, with Undo", async () => {

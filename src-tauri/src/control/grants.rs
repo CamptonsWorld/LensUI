@@ -79,7 +79,7 @@ pub fn client_label(kind: &str) -> &'static str {
     match kind {
         "claude-desktop" => "Claude Desktop",
         "claude-code" => "Claude Code",
-        "internal" => "Lens assistant",
+        "internal" => "Lens",
         "voice" => "Voice",
         UNVERIFIED => "An unverified app",
         _ => "Other AI apps",

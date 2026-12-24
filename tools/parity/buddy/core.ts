@@ -31,6 +31,8 @@ export function planFrom(asked: string | null): { installed: boolean; npmOnly: b
   }
 }
 
+const bigNow = (): number => Number(new URLSearchParams(location.search).get("big") ?? 1);
+
 export async function invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (cmd === "open_surface" && args?.label === "buddy") {
     window.dispatchEvent(new CustomEvent(OPEN_EVENT));
@@ -39,12 +41,12 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
   // The switch that puts it on the desktop: there is no desktop here, so only where a picture asks.
   if (cmd === "buddy_desk") {
     const desk = new URLSearchParams(location.search).get("desk");
-    return (desk === null ? null : { on: desk === "1", filmed: false }) as T;
+    return (desk === null ? null : { on: desk === "1", filmed: false, big: bigNow() }) as T;
   }
-  // Which edge of the screen it peeks out from, where a picture asks.
+  // Which edge of the screen it peeks out from and how big it is, where a picture asks.
   if (cmd === "buddy_desk_hit") {
     const side = new URLSearchParams(location.search).get("side");
-    return (side ? { shown: true, away: false, quiet: false, side } : null) as T;
+    return (side || bigNow() !== 1 ? { shown: true, away: false, quiet: false, side, big: bigNow() } : null) as T;
   }
   if (cmd === "claude_plan_status") return planFrom(new URLSearchParams(location.search).get("plan")) as T;
   // Claude Code's sign-in is a window of its own on a PC. Here there is nothing to open.

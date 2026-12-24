@@ -2263,7 +2263,7 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // Its choices, handed over to be kept and read back; the desktop switches; and on the desktop,
     // where the pointer may touch it, where it is held to drag it, and when its talk box is open.
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
-    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_peek", "buddy_desk_rest", "buddy_desk_set"]);
+    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_peek", "buddy_desk_rest", "buddy_desk_set", "buddy_desk_size"]);
     // The studio's camera and microphone: whether Lens says yes to them.
     expect(called(read("src/buddy/lensSense.ts"))).toEqual(["buddy_sense"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([

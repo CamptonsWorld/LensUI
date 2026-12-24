@@ -11,6 +11,7 @@ import type { ClipWish } from "../clip";
 import { daysAsked } from "../days";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
+import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
 import { type DeskSwitch, peekFrom } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
 import type { Loudness } from "../../voice/loudness";
@@ -25,7 +26,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { moreFor, promptFor } from "./persona";
 import type { SpeakOptions, TalkPorts } from "./ports";
-import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, peekAsked, quickReply, withoutName, wordFor } from "./quick";
+import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
 import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
@@ -334,6 +335,8 @@ export class TalkRunner {
     if (desk && stand) return this.stand(desk, stand);
     const peek = desk ? peekAsked(say) : null;
     if (desk && peek) return this.peeks(desk, peek);
+    const size = desk?.on ? sizeAsked(say, desk.big) : null;
+    if (desk && size) return this.sized(desk, size);
     if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer, ...(was.walk?.here ? { walk: was.walk } : {}) };
     if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
     const copying = ports.copy ? copyAsked(say) : null;
@@ -769,6 +772,14 @@ export class TalkRunner {
     return where === "out"
       ? { text: "I'm on your desktop now. Click me there to talk.", back: back(false, "I'm off your desktop.") }
       : { text: "I'm off your desktop. Say \"come out\" to have me back.", back: back(true, "Here I am.") };
+  }
+
+  /** Bigger or smaller on the desktop. */
+  private sized(desk: DeskSwitch, to: DeskSize): Answer {
+    const { big } = desk;
+    if (to === sizeOf(big)) return { text: to === DESK_SIZES[0] ? "This is as small as I get." : to === DESK_SIZES.at(-1) ? "This is as big as I get." : "I'm that size already." };
+    desk.grow(to.big);
+    return { text: to.id === "usual" ? "Back to my usual size." : `I'm ${to.label.toLowerCase()} now.`, back: () => (this.options.desk?.grow(big), "Back to the size I was.") };
   }
 
   /** Behind an edge of the screen to peek out from there, or back out into the open. */

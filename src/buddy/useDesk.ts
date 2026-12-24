@@ -14,6 +14,8 @@ export interface DeskSwitch extends DeskNow {
   rest: () => void;
   /** Shows it in screenshots, recordings and screen sharing, or keeps it out of them. */
   film: (filmed: boolean) => void;
+  /** Makes it bigger or smaller, as many times its first size (deskSize.ts). */
+  grow: (big: number) => void;
   /** Sends it behind an edge of its screen to peek out from there, or back out into the open (null). False when it can't, or was out already. */
   peek: (side: DeskSide | null) => Promise<boolean>;
 }
@@ -49,7 +51,8 @@ export function useDesk(): DeskSwitch | null {
   }, []);
   const set = useCallback((on: boolean) => change({ on }, invoke("buddy_desk_set", { on }), on ? "put it on the desktop" : "put it away"), [change]);
   const film = useCallback((filmed: boolean) => change({ filmed }, invoke("buddy_desk_film", { on: filmed }), "change what recordings show"), [change]);
+  const grow = useCallback((big: number) => change({ big }, invoke("buddy_desk_size", { big }), "change its size"), [change]);
   const rest = useCallback(() => void invoke("buddy_desk_rest").catch(oops("hide it for an hour")), []);
   const peek = useCallback((side: DeskSide | null) => invoke<boolean>("buddy_desk_peek", { side }).catch((e: unknown) => (oops("move it there")(e), false)), []);
-  return now && { ...now, set, rest, film, peek };
+  return now && { ...now, set, rest, film, grow, peek };
 }

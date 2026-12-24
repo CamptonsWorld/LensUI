@@ -45,6 +45,11 @@ describe("what did I miss", () => {
     const line = missedLine({ ...facts, notices: [...mine, ...["A", "B", "C", "D", "E", "F"].map((app, i) => note(i + 1, "x", "", app))] });
     expect(line).toBe("App 2 has closed. App 1 has closed. App 0 has closed. 3 more of yours before that. 6 notifications: 1 from A, 1 from B, 1 from C, 1 from D and 2 from others. The newest, from A: x.");
   });
+  test("what came again is said once, with how often", () => {
+    const again = (minutes: number, title: string, category = "told") => note(minutes, title, "", "Lens Timer", category);
+    const notices = [again(2, "Stretch"), again(3, "Notepad has closed"), again(4, "Notepad has closed"), again(62, "Stretch"), again(122, "Stretch"), again(130, "Tea", "timer")];
+    expect(missedLine({ ...facts, notices })).toBe("Tea: time's up. Notepad has closed, twice. Stretch, 3 times.");
+  });
   test("it says what it can't see, and where to change that", () => {
     expect(missedLine({ ...facts, others: false })).toBe("Nothing new in the last 24 hours. Lens can't see other apps' notifications yet. Open the bell in the Top Bar and choose Request access.");
   });

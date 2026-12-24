@@ -65,6 +65,13 @@ function yours(n: Notice): string {
   return `${title}: ${n.category === "alarm" || /^alarm\b/i.test(n.body) ? "the alarm rang" : "time's up"}.`;
 }
 
+/** Each of them once, however often it came: "Stretch, 5 times". In the order they were given. */
+function each(own: readonly Notice[]): string[] {
+  const many = new Map<string, number>();
+  for (const line of own.map(yours)) many.set(line, (many.get(line) ?? 0) + 1);
+  return [...many].map(([line, n]) => (n === 1 ? line : `${line.replace(/[.!?…]$/, "")}, ${n === 2 ? "twice" : `${n} times`}.`));
+}
+
 /** "3 from Slack, 1 from Outlook and 2 from Edge", the busiest first. */
 function byApp(items: readonly Notice[]): string {
   const many = new Map<string, number>();
@@ -86,13 +93,13 @@ export function missedLine({ now, away, notices, others }: MissedFacts): string 
   const fresh = notices
     .filter((n) => n.tsMs >= since && n.tsMs <= now && n.title.trim() && !seen.has(n.id) && seen.add(n.id))
     .sort((a, b) => b.tsMs - a.tsMs);
-  const own = fresh.filter((n) => YOURS.includes(n.category)), rest = fresh.filter((n) => !YOURS.includes(n.category));
+  const own = each(fresh.filter((n) => YOURS.includes(n.category))), rest = fresh.filter((n) => !YOURS.includes(n.category));
   const line: string[] = [];
   const away_ = gone ? `You were away for ${lengthOf(gone.to - gone.from)}` : "";
   if (!fresh.length) line.push(away_ ? `${away_}, and nothing came in.` : "Nothing new in the last 24 hours.");
   else if (away_) line.push(`${away_}.`);
   // In the order they happened, the last ones if there are many.
-  line.push(...own.slice(0, MOST_YOURS).reverse().map(yours));
+  line.push(...own.slice(0, MOST_YOURS).reverse());
   if (own.length > MOST_YOURS) line.push(`${own.length - MOST_YOURS} more of yours before that.`);
   if (rest.length === 1) line.push(`One notification, from ${clean(rest[0].appName, 30) || "Windows"}: ${words(rest[0])}`);
   else if (rest.length) line.push(`${rest.length} notifications: ${byApp(rest)}. The newest, from ${clean(rest[0].appName, 30) || "Windows"}: ${words(rest[0])}`);

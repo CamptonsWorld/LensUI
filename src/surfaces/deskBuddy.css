@@ -78,8 +78,8 @@ html.desk-buddy-page #root {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 34px;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 5px 10px;
   border: 0;
   border-radius: 11px;
   background: none;
@@ -102,37 +102,74 @@ html.desk-buddy-page #root {
   font-size: 11px;
   color: var(--lens-fg-secondary);
 }
+.dbd-menu-size {
+  box-sizing: border-box;
+  padding-right: 4px;
+}
+.dbd-menu-size span {
+  flex: 1;
+}
+.dbd-menu-step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -5px 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.dbd-menu-step + .dbd-menu-step {
+  margin-left: -4px;
+}
+.dbd-menu-step:is(:hover, :focus-visible) {
+  outline: none;
+  background: rgb(var(--lens-ink) / 0.18);
+}
+.dbd-menu-step[aria-disabled] {
+  opacity: 0.4;
+}
+.dbd-menu-step svg {
+  color: inherit;
+}
+/* --dbd-size is how big it is here (src/buddy/deskSize.ts). */
 .dbd-figure {
   position: relative;
   flex: none;
-  width: 150px;
-  height: 204px;
+  width: calc(150px * var(--dbd-size, 1));
+  height: calc(204px * var(--dbd-size, 1));
   cursor: pointer;
   touch-action: none;
 }
 /* Behind an edge of the screen or the Dock: its window stands flush with that edge, which cuts the
    figure. The way in and out keeps time with Lens Core moving the window (buddy/desk.rs, GLIDE). */
 .dbd-figure {
-  transition: transform 220ms cubic-bezier(0.33, 1, 0.68, 1);
+  --edge: calc(max(300px, 150px * var(--dbd-size, 1) + 16px) / 2);
+  transition: transform 220ms cubic-bezier(0.33, 1, 0.68, 1), opacity 100ms linear;
   transform-origin: 50% 100%;
 }
 .dbd[data-side="left"] .dbd-figure {
-  transform: translateX(-181px) rotate(14deg);
+  transform: translateX(calc(-1 * var(--edge) - 31px * var(--dbd-size, 1))) rotate(14deg);
 }
 .dbd[data-side="right"] .dbd-figure {
-  transform: translateX(181px) rotate(-14deg);
+  transform: translateX(calc(var(--edge) + 31px * var(--dbd-size, 1))) rotate(-14deg);
 }
 .dbd[data-side="bottom"] .dbd-figure {
-  transform: translateY(153px);
+  transform: translateY(calc(8px + 145px * var(--dbd-size, 1)));
 }
 .dbd[data-side="left"][data-out] .dbd-figure {
-  transform: translateX(-75px);
+  transform: translateX(calc(-1 * var(--edge) + 75px * var(--dbd-size, 1)));
 }
 .dbd[data-side="right"][data-out] .dbd-figure {
-  transform: translateX(75px);
+  transform: translateX(calc(var(--edge) - 75px * var(--dbd-size, 1)));
 }
 .dbd[data-side="bottom"][data-out] .dbd-figure {
   transform: translateY(8px);
+}
+/* Out of sight while its window becomes another size, so the window never does that round a moving figure. */
+.dbd[data-sizing] .dbd-figure {
+  opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .dbd-figure {
