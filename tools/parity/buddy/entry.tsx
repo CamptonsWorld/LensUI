@@ -39,7 +39,10 @@ import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
 import { lensGuide } from "../../../src/buddy/talk/lensGuide";
 import { lensWalk } from "../../../src/buddy/talk/lensWalk";
 import { lensPlanPort } from "../../../src/buddy/talk/planPort";
+import { outsideFrom } from "../../../src/buddy/outside";
 import { useDesk } from "../../../src/buddy/useDesk";
+import type { Sky } from "../../../src/buddy/useOutside";
+import type { PlaceWeather } from "../../../src/widgets/weather";
 import { SHAPE_PRESETS } from "../../../src/buddy/render/shape";
 import { readStyle, withLook } from "../../../src/buddy/style";
 import type { MagicState } from "../../../src/buddy/types";
@@ -108,7 +111,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
+  const asked = ["sky", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -154,6 +157,7 @@ function seed(): void {
       ...next, edition: SETTINGS_EDITION,
       shot: q.get("shot") ?? next.shot, level: q.get("level") ?? next.level, tab: q.get("tab") ?? next.tab, brain: q.get("brain") ?? next.brain,
       temper: q.get("temper") ?? next.temper,
+      weather: q.has("sky") ? q.get("sky")! in SKIES : next.weather,
       // memory=I like tea|My cat is called Pixel: what it was told to remember.
       memory: q.get("memory")?.split("|") ?? next.memory,
       // kept=Pip:rose:claude:playful|Max:chrome:local:sleepy: the Buddies it keeps, by name, look, AI and personality.
@@ -166,9 +170,21 @@ function seed(): void {
   saveSettings(next);
 }
 
+const place = (code: number, temp: number, lo: number, hi: number): PlaceWeather => ({ code, temp, lo, hi, wind: 9, unit: "°C", place: "Oslo" });
+/** sky=rain (snow, cold, hot, or none for no Weather widget): what it is like outside, with the switch for it on. Any other word leaves it off. */
+const SKIES: Record<string, Sky> = { rain: place(61, 12, 8, 14), snow: place(73, -1, -6, 1), cold: place(0, 3, -4, 6), hot: place(0, 33, 24, 36), none: "none" };
+const sky: Sky | undefined = q.has("sky") ? SKIES[q.get("sky")!] ?? null : undefined;
+/** The weather and the day (day=birthday or newyear), as useOutside.ts tells them in Lens. */
+function outside(engine: BuddyEngine): void {
+  const noon = new Date();
+  noon.setHours(12);
+  engine.notice({ ...outsideFrom(sky && typeof sky === "object" ? sky : null, noon), day: (["birthday", "newyear"] as const).find((d) => d === q.get("day")) ?? null });
+}
+
 /** A Buddy stepped to a moment worth a picture. */
 function posed(name: string): BuddyEngine {
   const engine = new BuddyEngine({ seed: 7 });
+  outside(engine);
   engine.level = "lively";
   engine.temper = loadSettings().temper;
   engine.settle();
@@ -279,6 +295,7 @@ function App() {
   const engine = useMemo(() => {
     if (scene !== "live") return posed(scene);
     const live = new BuddyEngine();
+    outside(live);
     // turn=3.14 opens it turned that far round (radians), for pictures of it from every side.
     if (q.has("turn")) live.turn = { x: Number(q.get("turn")) || 0, y: 0 };
     // For the sweeps in tools/parity/buddy: they drive moves, states and turns from outside.
@@ -335,7 +352,7 @@ function App() {
     ) : view === "settings" ? (
       <ControlCenterSurface />
     ) : (
-      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} desk={desk} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
+      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} desk={desk} sky={sky} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
     );
   if (!PREVIEW) return shown;
   return (

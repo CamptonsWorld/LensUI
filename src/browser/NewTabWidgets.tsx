@@ -2,16 +2,13 @@
 // docs/plans/browser-layouts.md. The Dashboard's widgets show on the same page in their own section.
 import React, { useEffect, useState } from "react";
 import { clockSuffix, clockText, greeting, handAngles, weatherEmoji, type NewTabPrefs } from "./newTabPrefs";
-import { widgetsApi } from "../widgets/api";
 import { quiet } from "./oops";
-import { galleryDef, weatherWords } from "../widgets/gallery";
-import { weatherFrom, type WeatherNow } from "../deskwidgets/model";
+import { weatherWords } from "../widgets/gallery";
+import { dashboardWeather, type PlaceWeather } from "../widgets/weather";
 
 /** The weather shown by the clock: the Dashboard's own Weather widget (its place, its approved
  *  site, Open-Meteo), never a request of the new tab's own. Nothing until it's added there. */
-export interface TabWeather extends WeatherNow {
-  place: string;
-}
+export type TabWeather = PlaceWeather;
 
 export function useTabWeather(on: boolean, seed?: TabWeather | null): TabWeather | null {
   const [w, setW] = useState<TabWeather | null>(seed ?? null);
@@ -19,14 +16,8 @@ export function useTabWeather(on: boolean, seed?: TabWeather | null): TabWeather
     if (!on || seed !== undefined) return;
     let gone = false;
     const load = async () => {
-      const store = await widgetsApi.state();
-      const inst = store.widgets.find((x) => x.galleryId === "weather");
-      const def = galleryDef("weather");
-      const url = inst && def ? def.url(inst.params) : null;
-      if (!inst || !def || !url || store.fetchOff) return setW(null);
-      const f = await widgetsApi.fetch(inst.id, url, def.refreshMinutes ?? 30);
-      const v = weatherFrom(f.body, inst.params.units);
-      if (!gone) setW(v ? { ...v, place: inst.params.place || "" } : null);
+      const now = await dashboardWeather();
+      if (!gone) setW(typeof now === "string" ? null : now);
     };
     // The weather is a nicety: if the site can't be reached the clock just shows no weather.
     void load().catch(quiet);

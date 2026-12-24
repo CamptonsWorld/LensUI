@@ -29,6 +29,8 @@ import { useBuddySettings } from "../buddy/useBuddySettings";
 import { useBuddyTalk } from "../buddy/useBuddyTalk";
 import { useDesk } from "../buddy/useDesk";
 import { useLensDoing } from "../buddy/useLensDoing";
+import { useOutside } from "../buddy/useOutside";
+import { useWish } from "../buddy/useWish";
 import { wearNow } from "../buddy/wear";
 import { logFail, quiet } from "../failsafe/calls";
 import { GUIDE_EVENTS, type PlaceShown } from "../guide/coach";
@@ -132,6 +134,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       if (line) setNote(line);
     },
   });
+  useOutside(engine);
   const box = useRef<HTMLInputElement>(null);
   const figure = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -152,6 +155,9 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const { phase, ask } = talk.state;
   const again = useCallback(() => setHidden(-1), []);
   useVoiceKey(ports, talkNow, again);
+
+  // A line for a birthday waits until someone is there to read it.
+  useWish(engine, choices, phase === "idle" && !still && pc.shown && !pc.away && !pc.quiet, setNote);
 
   const said = bubbleOf(talk.state);
   const spoken = said && !(phase === "idle" && hidden === ask) ? said : null;

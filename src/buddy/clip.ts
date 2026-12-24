@@ -18,7 +18,7 @@ import { buildFor, headScale } from "./render/shape";
 import { heldBox, riseOver, wearScale } from "./render/wearMeshes";
 import { smooth } from "./spring";
 import { TEMPER_FEEL } from "./temper";
-import type { BuddyPose, BuddyRig, BuddyStyle, BuddyTemper } from "./types";
+import { NOTHING_AROUND, type BuddyPose, type BuddyRig, type BuddyStyle, type BuddyTemper } from "./types";
 import { inHand, wearNow } from "./wear";
 
 /** What it does in a clip: a move, or once round to show itself from every side. */
@@ -379,7 +379,7 @@ export class ClipBench {
 }
 
 /** Nothing going on: what follows Lens stays off in a clip. */
-const STILL = { magic: "idle", asleep: false, around: { music: false, guide: false, focus: false, party: false } } as const;
+const STILL = { magic: "idle", asleep: false, around: NOTHING_AROUND } as const;
 
 // ── The file ───────────────────────────────────────────────────────────────────────────────────
 

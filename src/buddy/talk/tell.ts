@@ -1,15 +1,22 @@
-// Lens Buddy: small questions about right now, answered with no AI: the time, what is playing, the
-// timers, the notifications, the battery, and what is using the memory. Only a whole sentence that is
+// Lens Buddy: small questions about right now, answered with no AI: the time, the weather, what is
+// playing, the timers, the notifications, the battery, and what is using the memory. Only a whole sentence that is
 // one of these counts; anything longer goes to the brain. Pure: what was said in, what to ask Lens
 // for out, and the answer in words.
 import { slowHints } from "../../coreapps/models/monitor";
 import { remainingOf } from "../../coreapps/models/timer";
 import { todayOpen, type CalEvent } from "../../deskwidgets/model";
+import type { SkyAsk } from "../outside";
 import type { BatteryStatus, CoreMonitorSample, DriveInfo, MediaNowPlaying, NotificationItem, TimerItem } from "../../types/generated";
 
-export type Tell = "time" | "date" | "today" | "playing" | "timers" | "notices" | "battery" | "memory" | "slow" | "disk";
+export type Tell = "time" | "date" | "today" | "playing" | "timers" | "notices" | "battery" | "memory" | "slow" | "disk" | SkyAsk;
 
+const OUT = "(?: (?:outside|out(?: there)?|here|today))?(?: today)?";
+const COAT = "(?:coat|jacket|jumper|sweater|scarf|hat|gloves)";
 const ASKS: readonly [Tell, RegExp][] = [
+  ["sky", new RegExp(`^(?:(?:what(?:'s| is)|how(?:'s| is)|tell me|check) the (?:weather|temperature)(?: like)?${OUT}|(?:the )?(?:weather|temperature)${OUT}|what(?:'s| is) it like (?:outside|out)(?: there)?(?: today)?|how (?:hot|cold|warm) is it${OUT})$`)],
+  ["wet", new RegExp(`^(?:is it (?:raining|snowing|wet)${OUT}|(?:do|will) i need (?:an|my) umbrella${OUT}|(?:should i|do i need to) (?:take|bring) (?:an|my) umbrella${OUT}|will it (?:rain|snow)${OUT}|is it going to (?:rain|snow)${OUT})$`)],
+  ["cold", new RegExp(`^(?:is it (?:cold|chilly|freezing)${OUT}|(?:do|will) i need (?:a |my |some )?${COAT}${OUT}|(?:should i|do i need to) (?:wear|take|bring) (?:a |my |some )?${COAT}${OUT})$`)],
+  ["hot", new RegExp(`^(?:is it (?:hot|warm|sunny|nice)${OUT}|do i need (?:(?:my|some) )?(?:sunscreen|sun cream|sunglasses|shades)${OUT})$`)],
   ["time", /^(?:what time is it|what(?:'s| is) the time|the time|time)$/],
   ["date", /^(?:what day is (?:it|today)|what(?:'s| is) (?:the date|today'?s date|the date today|today)|the date|what date is it)$/],
   ["today", /^(?:what(?:'s| is) (?:on|next)(?: (?:today|on my calendar|on my calendar today|for today))?|what do i have (?:on )?today|(?:show |read )?my (?:calendar|day|reminders)(?: today)?|what(?:'s| is) (?:on )?my (?:calendar|day|schedule)(?: today)?|do i have anything (?:on )?today)$/],

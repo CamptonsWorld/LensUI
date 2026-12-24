@@ -8,6 +8,7 @@
 // going on first, so the Buddy can always be talked over.
 import { logFail } from "../../failsafe/calls";
 import type { ClipPick } from "../clip";
+import { daysAsked } from "../days";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
@@ -21,7 +22,7 @@ import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type 
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
 import { clipAsked, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
-import { calledFrom, memoryFor, rememberAsked } from "./remember";
+import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
 
@@ -36,8 +37,8 @@ export interface TalkOptions {
   followUp?: boolean;
   /** How it is (temper.ts): the manner it answers in. */
   temper?: BuddyTemper;
-  /** How it looks now, and how to change that, so it can be dressed by saying so. `shown` is how it is on the stage this moment. With `saved`, it can also be one of those, and be told to be calmer or livelier. */
-  dress?: { now: BuddyStyle; saved?: Itself["saved"]; level?: BuddyLevel; shown?: () => BuddyStyle; change: (to: Dressing) => void };
+  /** How it looks now, and how to change that, so it can be dressed by saying so. `shown` is how it is on the stage this moment. With `saved`, it can also be one of those, be told to be calmer or livelier, and to dress for the weather. */
+  dress?: { now: BuddyStyle; saved?: Itself["saved"]; level?: BuddyLevel; weather?: boolean; shown?: () => BuddyStyle; change: (to: Dressing) => void };
   /** What the person asked it to remember, and how to change that. */
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
@@ -313,7 +314,7 @@ export class TalkRunner {
       dress.change({ style: { ...style, palette: "own", own } });
       return { text: "Now we match.", back: () => (this.options.dress?.change({ style }), "Back to how I was.") };
     }
-    const me: Itself | undefined = dress?.saved && { name, voice, brain: this.options.brain, temper, level: dress.level ?? "passive", saved: dress.saved };
+    const me: Itself | undefined = dress?.saved && { name, voice, brain: this.options.brain, temper, level: dress.level ?? "passive", weather: dress.weather ?? false, saved: dress.saved };
     const dressing = dress ? dressAsked(say, dress.now, me, new Date(), dress.shown?.()) : null;
     if (dress && dressing) {
       const { to, line } = dressing;
@@ -335,16 +336,20 @@ export class TalkRunner {
     const told = memory ? rememberAsked(say, memory.now, this.latest) : null;
     if (memory && told) {
       const old = memory.now;
+      if (told.glad) this.body.perform?.("cheer");
       if (told.memory === old) return { text: told.line, hush: told.hush };
       this.latest = told.memory.find((line) => !old.includes(line)) ?? "";
       memory.change(told.memory);
       return { text: told.line, hush: told.hush, noted: told.hush ? "Forgotten." : undefined, back: () => (this.options.memory?.change(old), "Put back.") };
     }
 
+    const days = daysAsked(say, birthdayFrom(memory?.now ?? []), new Date());
+    if (days) return { text: days };
+
     const what = ports.tell ? tellAsked(say) : null;
     if (what && ports.tell) {
-      const { line, noted, offer } = await ports.tell(what);
-      return { text: line, noted, offer: acts ? offer : null };
+      const { line, noted, offer, show } = await ports.tell(what);
+      return { text: line, noted, show, offer: acts ? offer : null };
     }
 
     // "What's 12 times 8" is a question a command answers. "How do I hide the Dock" is never an order.
@@ -451,6 +456,11 @@ export class TalkRunner {
     this.body.perform?.("nod");
     this.tell(didLine(going.found.walk.steps[at]), going.spoken);
   }
+
+  /** A line of its own for a day like a birthday. It waits for nothing, and is shown, not said aloud. */
+  readonly greet = (text: string): void => {
+    if (this.state.phase === "idle") this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud: false });
+  };
 
   /** Says something by itself. */
   private tell(text: string, spoken: boolean): void {

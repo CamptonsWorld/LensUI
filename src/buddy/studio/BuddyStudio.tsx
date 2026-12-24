@@ -14,6 +14,7 @@
 // (tools/parity/buddy): each hands it the talk ports for where it is.
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimize2, Minus, Palette, PanelRightClose, PanelRightOpen, PersonStanding, Play, Plus, RotateCcw, Rotate3d, Settings2, Share2, Shirt, Smile, Square, Undo2, Zap } from "lucide-react";
+import { logFail } from "../../failsafe/calls";
 import { LensOrb } from "../../presence/LensOrb";
 import { Button, Chip, IconButton, KeyChip } from "../../ui";
 import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
@@ -21,6 +22,7 @@ import type { ClipPick } from "../clip";
 import { BuddyEngine } from "../engine";
 import { moveForKey, type MoveId } from "../moves";
 import { outfitOn } from "../outfits";
+import { WIDGETS_PLACE } from "../outside";
 import { REEL_SECONDS, cuesBetween, type ReelCue } from "../reel";
 import { SHOT_COPY } from "../render/layout";
 import { STUDIO_TABS, nameNow, styleNow, type BuddySettings, type StudioTab } from "../store";
@@ -33,8 +35,10 @@ import { BUDDY_SHOTS, type BuddyRig, type BuddyShot, type BuddyStyle, type Magic
 import { useBuddySettings } from "../useBuddySettings";
 import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
+import type { Sky } from "../useOutside";
+import { useWish } from "../useWish";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
-import { wearNow } from "../wear";
+import { followEmpty, wearNow } from "../wear";
 import { Choices, tabWord } from "./Choices";
 import { NameField } from "./NameField";
 import { ColourTab, FaceTab } from "./LookTab";
@@ -44,7 +48,7 @@ import { MovesTab } from "./MovesTab";
 import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
-import { WearTab } from "./WearTab";
+import { WearTab, type WeatherSwitch } from "./WearTab";
 import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
 import { TalkBox, useVoiceKey } from "./TalkBox";
@@ -62,6 +66,8 @@ export interface BuddyStudioProps {
   still?: boolean;
   /** The switch that puts it on the desktop. Left out where there is none (the website, the preview). */
   desk?: DeskSwitch | null;
+  /** What it knows of the weather. Left out where it can't know any. */
+  sky?: Sky;
   /** False where a microphone can't be opened just to measure loudness (a browser preview): that row is left out. */
   micAllowed?: boolean;
 }
@@ -85,7 +91,7 @@ const TURN_STEP = Math.PI / 4;
 const SPIN = (Math.PI * 2) / 12;
 const ZOOM_STEP = 1.25;
 
-export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, micAllowed = true }) => {
+export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, sky, micAllowed = true }) => {
   const own = useMemo(() => new BuddyEngine(), []);
   const engine = given ?? own;
   // Asleep, the mood, the level and the talk change rarely; the studio redraws its chrome only when they do.
@@ -162,6 +168,14 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     engine.connecting = connecting;
   }, [engine, connecting]);
   const bubble = bubbleOf(talk.state);
+  // Out on the desktop, that one says it.
+  useWish(engine, { settings, patch }, phase === "idle" && !still && !desk?.on, talk.greet);
+  const { guide } = ports;
+  const weather: WeatherSwitch | undefined = sky === undefined ? undefined : {
+    on: settings.weather, sky,
+    onChange: (on) => patch({ weather: on, ...(on ? { style: followEmpty(style) } : {}) }),
+    ...(guide ? { onShow: () => void guide.show(WIDGETS_PLACE).catch(logFail("Lens Buddy", "show where it is")) } : {}),
+  };
 
   const reel = useRef<{ t: number; backTo: BuddyShot } | null>(null);
   const openedMic = useRef<OpenMic | null>(null);
@@ -571,7 +585,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             ) : null}
             {settings.tab === "body" ? <ShapeTab style={style} onStyle={restyle} /> : null}
             {settings.tab === "face" ? <FaceTab style={style} onStyle={dress} /> : null}
-            {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} onOutfit={dressWhole} /> : null}
+            {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} onOutfit={dressWhole} weather={weather} /> : null}
             {settings.tab === "moves" ? (
               <MovesTab
                 style={style}

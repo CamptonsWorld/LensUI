@@ -131,8 +131,8 @@ describe("the Outfit panel", () => {
     const hats = ids(wearFor("head"));
     expect(head.slice(6, 8 + hats.length)).toEqual([NO_WEAR, AUTO_WEAR, ...hats]);
     // Only a place that can follow Lens offers it.
-    expect(keys(page(bare, "hand")).slice(6, 8)).toEqual([NO_WEAR, AUTO_WEAR]);
-    for (const slot of ["face", "neck", "back"] as const) expect(keys(page(bare, slot)).slice(6)).toEqual([NO_WEAR, ...ids(wearFor(slot))]);
+    for (const slot of ["face", "neck", "hand"] as const) expect(keys(page(bare, slot)).slice(6, 8 + wearFor(slot).length)).toEqual([NO_WEAR, AUTO_WEAR, ...ids(wearFor(slot))]);
+    expect(keys(page(bare, "back")).slice(6)).toEqual([NO_WEAR, ...ids(wearFor("back"))]);
   });
 
   test("each place says what is on there", () => {
@@ -274,7 +274,7 @@ describe("asking for an outfit in words", () => {
     const shades = ask("wear shades")!.to.style!;
     expect(ask("take off your glasses", shades)?.line).toBe("The shades are off.");
     expect(ask("take off your glasses")?.line).toBe("I'm not wearing any.");
-    expect(ask("put away the balloon")?.line).toBe("I'm not holding one.");
+    expect(ask("put away the teddy")?.line).toBe("I'm not holding one.");
   });
 
   test("every name people use for a thing leads to one that is there", async () => {

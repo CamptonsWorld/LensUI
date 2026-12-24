@@ -86,6 +86,8 @@ export interface Told {
   noted?: string;
   /** What the Buddy can do about it. */
   offer?: Offer;
+  /** Where it can be changed, for "Show me". */
+  show?: ShowPlace;
 }
 
 export interface TalkPorts {

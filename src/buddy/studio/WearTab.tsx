@@ -4,15 +4,17 @@
 // stays in sight at the foot of the panel, with its colours or the way to take it off. "Follows Lens"
 // picks by what Lens is doing.
 import React, { useId, useMemo, useState } from "react";
-import { Backpack, Ban, Crown, Drama, Glasses, Hand, Ribbon, Shirt, Sparkles } from "lucide-react";
+import { Backpack, Ban, CloudSun, Crown, Drama, Glasses, Hand, MapPin, Ribbon, Shirt, Sparkles } from "lucide-react";
 import { Button } from "../../ui";
 import { dressIn, outfitById, outfitOn, outfitsFor, type Outfit } from "../outfits";
 import { WEAR_SLOTS, type BuddyStyle, type WearColour, type WearSlot } from "../types";
 import { useLensLook } from "../useLensLook";
+import type { Sky } from "../useOutside";
 import { AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR_COLOUR_COPY, autoCopy, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearingWords } from "../wear";
 import { Choices, tabWord } from "./Choices";
 import { Dots } from "./Dots";
-import { OUTFIT_COPY, PLACE_COPY, placeName, wearLine, wornCount, type OutfitPlace } from "./model";
+import { OUTFIT_COPY, PLACE_COPY, SKY_COPY, placeName, skyWords, wearLine, wornCount, type OutfitPlace } from "./model";
+import { SwitchRow } from "./SwitchRow";
 import { useThumbs } from "./thumbs";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -42,7 +44,30 @@ interface WearTabProps {
   today?: Date;
   /** The place to open on. Left out, it is the one that was open last. */
   at?: OutfitPlace;
+  /** Whether it dresses for the weather, and what that is. Left out where there is no Dashboard to read it from. */
+  weather?: WeatherSwitch;
 }
+
+export interface WeatherSwitch {
+  on: boolean;
+  sky: Sky;
+  onChange: (on: boolean) => void;
+  /** Shows where the Weather widget is added. */
+  onShow?: () => void;
+}
+
+const WeatherRow: React.FC<WeatherSwitch> = ({ on, sky, onChange, onShow }) => (
+  <section className="bst-sec">
+    <SwitchRow icon={<CloudSun {...PLACE} />} title={SKY_COPY.title} line={skyWords(on, sky)} live checked={on} onChange={onChange} />
+    {on && typeof sky === "string" && onShow ? (
+      <div>
+        <Button size="sm" icon={<MapPin {...ICON} />} onClick={onShow}>
+          {SKY_COPY.show}
+        </Button>
+      </div>
+    ) : null}
+  </section>
+);
 
 /** What is on, at the foot of the panel while the pictures scroll above it: its name, one line about it, and what to do with it. */
 const Tray: React.FC<React.PropsWithChildren<{ name: string; line: string; end?: React.ReactNode }>> = ({ name, line, end, children }) => (
@@ -58,7 +83,7 @@ const Tray: React.FC<React.PropsWithChildren<{ name: string; line: string; end?:
 );
 
 /** Whole outfits: the ones for this time of year, then the rest. */
-const Outfits: React.FC<Required<Pick<WearTabProps, "style" | "onOutfit">> & Pick<WearTabProps, "today">> = ({ style, onOutfit, today }) => {
+const Outfits: React.FC<Required<Pick<WearTabProps, "style" | "onOutfit">> & Pick<WearTabProps, "today" | "weather">> = ({ style, onOutfit, today, weather }) => {
   const id = useId();
   const theme = useLensLook();
   const { now, rest } = useMemo(() => outfitsFor(today), [today]);
@@ -93,6 +118,7 @@ const Outfits: React.FC<Required<Pick<WearTabProps, "style" | "onOutfit">> & Pic
   );
   return (
     <>
+      {weather ? <WeatherRow {...weather} /> : null}
       {now.length ? group("now", OUTFIT_COPY.now, now) : null}
       {group("rest", OUTFIT_COPY.rest, rest)}
       {wornCount(style) ? (
@@ -159,7 +185,7 @@ const Things: React.FC<Pick<WearTabProps, "style" | "onStyle"> & { slot: WearSlo
   );
 };
 
-export const WearTab: React.FC<WearTabProps> = ({ style, onStyle, onOutfit = onStyle, today, at }) => {
+export const WearTab: React.FC<WearTabProps> = ({ style, onStyle, onOutfit = onStyle, today, at, weather }) => {
   const panel = useId();
   const [place, setPlace] = useState<OutfitPlace>(at ?? lastPlace);
   const go = (next: OutfitPlace) => {
@@ -186,7 +212,7 @@ export const WearTab: React.FC<WearTabProps> = ({ style, onStyle, onOutfit = onS
         )}
       />
       <div className="bst-tab" role="tabpanel" id={panel} aria-labelledby={tabWord(panel, place)}>
-        {place === "outfits" ? <Outfits style={style} onOutfit={onOutfit} today={today} /> : <Things key={place} slot={place} style={style} onStyle={onStyle} />}
+        {place === "outfits" ? <Outfits style={style} onOutfit={onOutfit} today={today} weather={weather} /> : <Things key={place} slot={place} style={style} onStyle={onStyle} />}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 // is, and nothing is ever put on by itself: the ones for this time of year are only shown first.
 import type { BuddyStyle, WearColour, WearSlot } from "./types";
 import { WEAR_SLOTS } from "./types";
-import { noWearColour, putOn, startWear, wearById } from "./wear";
+import { NO_WEAR, noWearColour, putOn, startWear, wearById } from "./wear";
 
 /** A season, or two dates it runs between: month and day, both counted from 1, and both days in it. */
 export type OutfitTime = "winter" | "spring" | "summer" | "autumn" | readonly [from: readonly [number, number], to: readonly [number, number]];
@@ -56,9 +56,13 @@ export const OUTFITS: readonly Outfit[] = [
 const BY_ID = new Map(OUTFITS.map((o) => [o.id, o]));
 export const outfitById = (id: string): Outfit | null => BY_ID.get(id) ?? null;
 
-/** The Buddy in an outfit. It takes the place of everything that was on. A place it leaves empty is as it came: the head and the hand follow Lens. */
+/**
+ * The Buddy in an outfit. It takes the place of everything that was on. Where it has nothing for the
+ * head or the hand they follow Lens, for what comes and goes there. Its face and neck stay as the
+ * outfit has them: a scarf all winter would make it another one.
+ */
 export function dressIn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: S, outfit: Outfit): S {
-  let next: S = { ...style, wear: startWear(), wearColour: noWearColour() };
+  let next: S = { ...style, wear: { ...startWear(), face: NO_WEAR, neck: NO_WEAR }, wearColour: noWearColour() };
   for (const slot of WEAR_SLOTS) {
     const id = outfit.wear[slot];
     if (id) next = putOn(next, slot, id);

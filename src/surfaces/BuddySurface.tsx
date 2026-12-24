@@ -15,6 +15,7 @@ import { useLensState } from "../hooks/useLensState";
 import { usePhoneLink } from "../buddy/phoneLink";
 import { useDesk } from "../buddy/useDesk";
 import { useLensDoing } from "../buddy/useLensDoing";
+import { useOutside } from "../buddy/useOutside";
 
 export const BuddySurface: React.FC = () => {
   const { config } = useLensState();
@@ -24,6 +25,7 @@ export const BuddySurface: React.FC = () => {
   usePhoneLink();
   useKeptNote();
   useLensDoing(engine);
+  const sky = useOutside(engine);
 
   useEffect(() => {
     document.documentElement.classList.add("lens-buddy-page");
@@ -37,6 +39,7 @@ export const BuddySurface: React.FC = () => {
       ports={ports}
       engine={engine}
       desk={desk}
+      sky={sky}
       windowButtons={<WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />}
     />
   );

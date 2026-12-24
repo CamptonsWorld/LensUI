@@ -4,6 +4,7 @@ import type { ClipAct, ClipBehind, ClipShape } from "../clip";
 import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
 import { moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
+import { skyLine } from "../outside";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import type { StudioTab } from "../store";
 import type { Bubble, TalkState } from "../talk/machine";
@@ -11,6 +12,7 @@ import {
   DEFAULT_RIG,
   type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase, type WearColour, type WearSlot,
 } from "../types";
+import type { Sky } from "../useOutside";
 import type { MicStatus } from "../voice";
 import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
 
@@ -79,6 +81,18 @@ export const PLACE_COPY: Record<OutfitPlace, string> = { outfits: "Outfits", hea
 
 /** The Outfit panel's headings. */
 export const OUTFIT_COPY = { places: "Outfits, or one place at a time", now: "For this time of year", rest: "For any day", own: "Your own mix." } as const;
+
+/** The switch over the outfits. */
+export const SKY_COPY = {
+  title: "Dress for the weather",
+  line: "An umbrella in the rain, a scarf in the cold. It looks at your Dashboard's Weather widget every half hour.",
+  waits: "Looking it up. It wears what fits once it knows.",
+  none: "There's no Weather widget on your Dashboard yet. Add one with your place, and it goes by that.",
+  show: "Show me",
+} as const;
+
+/** The line under it: what it does, and once it is on, what the weather is. */
+export const skyWords = (on: boolean, sky: Sky): string => (!on ? SKY_COPY.line : sky === "none" ? SKY_COPY.none : sky === null ? SKY_COPY.waits : skyLine("sky", sky));
 
 /** What a screen reader says for a place: its word, and what is on there now ("Head. Wearing a cap."). */
 export function placeName(place: OutfitPlace, style: Pick<BuddyStyle, "wear">): string {

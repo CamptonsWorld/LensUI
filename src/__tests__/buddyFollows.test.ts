@@ -52,14 +52,15 @@ describe("what follows Lens", () => {
   });
 
   test("the lines in the Outfit panel name everything that can come, and nothing else", () => {
-    const said = `${AUTO_COPY.head.line} ${AUTO_COPY.hand.line}`.toLowerCase();
     const wordOf = (id: string) => wearById(id)!.label.toLowerCase();
-    for (const id of FOLLOWING_THINGS) expect(said).toContain(wordOf(id));
+    // A birthday and New Year are a surprise: the panel doesn't tell of what is in its hand then.
+    for (const id of FOLLOWING_THINGS) if (id !== "balloon" && id !== "sparkler") expect(AUTO_COPY[wearById(id)!.slot as keyof typeof AUTO_COPY].line.toLowerCase()).toContain(wordOf(id));
     // Everything there is, tried in every mix.
     const seen = new Set<string>();
+    const outside = [{}, { falling: "rain" }, { falling: "snow" }, { air: "cold" }, { air: "hot" }, { day: "birthday" }, { day: "newyear" }] as const;
     for (const magic of ["idle", "thinking", "acting", "waiting", "done", "error"] as const)
-      for (let bits = 0; bits < 32; bits++) {
-        const now = doing({ magic, music: !!(bits & 1), guide: !!(bits & 2), focus: !!(bits & 4), party: !!(bits & 8), asleep: !!(bits & 16) });
+      for (let bits = 0; bits < 32 * outside.length; bits++) {
+        const now = doing({ magic, music: !!(bits & 1), guide: !!(bits & 2), focus: !!(bits & 4), party: !!(bits & 8), asleep: !!(bits & 16), ...outside[bits >> 5] });
         const { wear } = wearNow(bare, now);
         for (const slot of WEAR_SLOTS) {
           expect(wear[slot]).not.toBe(AUTO_WEAR);
@@ -84,13 +85,13 @@ describe("what follows Lens", () => {
   });
 
   test("an outfit is still that outfit while the places it leaves empty follow Lens", () => {
-    // Sherlock and the like leave the hand or the head free: those go on following.
+    // Some leave the hand or the head free: those go on following. The face and the neck are as the outfit has them.
     for (const id of ["wizard", "cat", "holidays"]) {
       const on = dressIn(bare, outfitById(id)!);
       expect(outfitOn(on)?.id).toBe(id);
       for (const slot of WEAR_SLOTS) {
         const its = outfitById(id)!.wear[slot];
-        expect(on.wear[slot]).toBe(its ?? startWear()[slot]);
+        expect(on.wear[slot]).toBe(its ?? (slot === "head" || slot === "hand" ? AUTO_WEAR : NO_WEAR));
       }
     }
   });
@@ -389,8 +390,8 @@ describe("turning it on, and off", () => {
     const old = (wear: Record<string, string>, edition = 3) =>
       readSettings(JSON.stringify({ edition, name: "Pip", style: { ...bare, wear }, saved: [{ id: "k", name: "Max", style: { ...bare, wear } }] }));
     const was = old({ ...noWear(), neck: "scarf" });
-    expect(was.style.wear).toEqual({ ...startWear(), neck: "scarf" });
-    expect(was.saved[0].style.wear).toEqual({ ...startWear(), neck: "scarf" });
+    expect(was.style.wear).toEqual({ ...noWear(), head: AUTO_WEAR, neck: "scarf", hand: AUTO_WEAR });
+    expect(was.saved[0].style.wear).toEqual(was.style.wear);
     expect(old({ ...noWear(), head: "cap", hand: "mug" }).style.wear).toEqual({ ...noWear(), head: "cap", hand: "mug" });
     // Nothing, picked since, is what the person wants.
     expect(old(noWear(), SETTINGS_EDITION).style.wear).toEqual(noWear());

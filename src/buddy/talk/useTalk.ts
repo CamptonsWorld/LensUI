@@ -29,6 +29,8 @@ export interface Talk {
   doIt: () => void;
   /** Forgets the talk. */
   clear: () => void;
+  /** Shows a line of its own, without a sound. */
+  greet: (text: string) => void;
   /** This place has a microphone the Buddy can use. */
   canListen: boolean;
   /** This place has a voice the Buddy can use. */
@@ -55,6 +57,7 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
     show: runner.show,
     doIt: runner.doIt,
     clear: runner.clear,
+    greet: runner.greet,
     canListen: ports.listen !== null,
     canSpeak: ports.speak !== null,
   };

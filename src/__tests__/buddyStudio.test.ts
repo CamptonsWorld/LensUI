@@ -428,11 +428,11 @@ describe("a style: one Buddy's whole look", () => {
   });
 
   test("it can only wear a thing in the place that thing goes", () => {
-    const worn = readStyle({ wear: { head: "glasses", face: "cap", neck: "auto", back: "wand", hand: "cape", feet: "boots" } }).wear;
+    const worn = readStyle({ wear: { head: "glasses", face: "cap", neck: "wand", back: "auto", hand: "cape", feet: "boots" } }).wear;
     expect(worn).toEqual(startWear());
     expect(readStyle({ wear: { hand: "auto" } }).wear.hand).toBe(AUTO_WEAR);
     // Nothing is a choice too, and stays one.
-    expect(readStyle({ wear: { head: "none", hand: "none" } }).wear).toEqual(noWear());
+    expect(readStyle({ wear: { head: "none", face: "none", neck: "none", hand: "none" } }).wear).toEqual(noWear());
     expect(readStyle({ wear: "everything" }).wear).toEqual(startWear());
   });
 });
@@ -482,16 +482,16 @@ describe("what it wears", () => {
     expect(bare.wearColour).toEqual(noWearColour());
   });
 
-  test("every place can go bare; the head and the hand can follow Lens, and start that way", () => {
+  test("every place can go bare; every one but its back can follow Lens, and starts that way", () => {
     for (const slot of WEAR_SLOTS) {
       expect(wearable(slot, NO_WEAR)).toBe(true);
-      expect(wearable(slot, AUTO_WEAR)).toBe(slot === "head" || slot === "hand");
-      expect(autoCopy(slot) !== null).toBe(slot === "head" || slot === "hand");
+      expect(wearable(slot, AUTO_WEAR)).toBe(slot !== "back");
+      expect(autoCopy(slot) !== null).toBe(slot !== "back");
       expect(wearable(slot, "boots")).toBe(false);
     }
     expect(wearable("head", "glasses")).toBe(false);
     expect(Object.values(noWear())).toEqual(["none", "none", "none", "none", "none"]);
-    expect(startWear()).toEqual({ ...noWear(), head: AUTO_WEAR, hand: AUTO_WEAR });
+    expect(startWear()).toEqual({ head: AUTO_WEAR, face: AUTO_WEAR, neck: AUTO_WEAR, back: NO_WEAR, hand: AUTO_WEAR });
   });
 
   test("what is in its hand is a thing for the hand, or nothing", () => {
@@ -1828,6 +1828,8 @@ describe("what is remembered", () => {
     speak: false,
     voice: "airy",
     acts: false,
+    weather: true,
+    wished: "2026-03-05",
     followUp: true,
     memory: ["Call me Sam", "I like tea"],
     saved: [{ id: "k1", name: "Kit", style: { ...DEFAULT_STYLE.ray, hair: "crop" } }],
@@ -1837,7 +1839,7 @@ describe("what is remembered", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], saved: [],
+      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], weather: false, wished: "", saved: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1922,7 +1924,7 @@ describe("what is remembered", () => {
   });
 
   test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "style", "tab", "temper", "voice"]);
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "style", "tab", "temper", "voice", "weather", "wished"]);
     const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
     for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);

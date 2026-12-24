@@ -6,6 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { logFail } from "../../failsafe/calls";
 import type { BatteryStatus, CoreMonitorSample, DriveInfo, MediaNowPlaying, NotificationCenterState, TimerItem } from "../../types/generated";
 import { savedCalendar } from "../../utils/calendarAlarms";
+import { dashboardWeather } from "../../widgets/weather";
+import { WIDGETS_PLACE, skyLine, type SkyAsk } from "../outside";
 import type { Told } from "./ports";
 import {
   batteryLine, dateLine, diskLine, memoryLine, noticesLine, playingLine, slowLine, timeLine, timersLine, todayLine, type Tell,
@@ -21,7 +23,17 @@ async function busy(): Promise<CoreMonitorSample> {
   return invoke<CoreMonitorSample>("coreapp_monitor_sample");
 }
 
+/** From the Dashboard's Weather widget. With none there, or nothing fetched for it, it can show where that is. */
+const sky = (ask: SkyAsk) => async (): Promise<Told> => {
+  const now = await dashboardWeather();
+  return { line: skyLine(ask, now), ...(typeof now === "string" ? { show: WIDGETS_PLACE } : {}) };
+};
+
 const READ: Record<Tell, () => Promise<Told>> = {
+  sky: sky("sky"),
+  wet: sky("wet"),
+  cold: sky("cold"),
+  hot: sky("hot"),
   time: async () => ({ line: timeLine(new Date()) }),
   date: async () => ({ line: dateLine(new Date()) }),
   today: async () => ({ line: todayLine(savedCalendar(), new Date()), noted: "I read out today's calendar." }),

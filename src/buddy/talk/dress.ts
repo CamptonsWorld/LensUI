@@ -9,7 +9,7 @@ import { rollStyle } from "../share";
 import { withLook } from "../style";
 import { NAME_MAX, defaultSettings, withSaved, type SavedBuddy } from "../store";
 import { WEAR_COLOURS, type BuddyLevel, type BuddyStyle, type BuddyTemper, type WearColour } from "../types";
-import { AUTO_WEAR, FOLLOWING_THINGS, NO_WEAR, WEAR, noWearColour, putOn, startWear, wearById, wearingWords, type WearItem } from "../wear";
+import { AUTO_WEAR, FOLLOWING_THINGS, FOLLOW_SLOTS, NO_WEAR, WEAR, followEmpty, noWearColour, putOn, startWear, wearById, wearingWords, type WearItem } from "../wear";
 import { brainAnswers, type BuddyBrain } from "./brains";
 import { mannerAsked } from "./manner";
 import { restyleAsked } from "./restyle";
@@ -21,6 +21,8 @@ export interface Dressing {
   brain?: BuddyBrain;
   temper?: BuddyTemper;
   level?: BuddyLevel;
+  /** Whether it dresses for the weather. */
+  weather?: boolean;
   /** The Buddies the person keeps. */
   saved?: SavedBuddy[];
 }
@@ -32,6 +34,7 @@ export interface Itself {
   brain: BuddyBrain;
   temper: BuddyTemper;
   level: BuddyLevel;
+  weather: boolean;
   saved: SavedBuddy[];
 }
 
@@ -147,7 +150,7 @@ function outfitAsked(s: string, now: BuddyStyle, today: Date, shown: BuddyStyle)
   // One thing, or only a colour: "dress up as a cloud" is a cloud on its head, "something red" a red scarf.
   const item = thing(asked[1]);
   if (item) return dressAsked(`wear ${item.label}`, now);
-  if (colourOf(asked[1])) return dressAsked(`wear a ${asked[1]} ${now.wear.neck === NO_WEAR ? "scarf" : "cap"}`, now);
+  if (colourOf(asked[1])) return dressAsked(`wear a ${asked[1]} ${wearById(now.wear.neck) ? "cap" : "scarf"}`, now);
   return { to: {}, line: 'I have no outfit for that. Try "dress up as a wizard" or "dress up as an astronaut".' };
 }
 
@@ -182,15 +185,24 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Dat
   if (/^(?:take (?:everything|it all) off|take off everything|wear nothing|take (?:the|your) (?:outfit|costume|clothes) off|take off (?:the|your) (?:outfit|costume|clothes))$/.test(s)) {
     return { to: { style: { ...now, wear: startWear(), wearColour: noWearColour() } }, line: "Back to plain me." };
   }
-  // Its head and its hand can go by what Lens is doing, or not.
+  // Every place but its back can go by what Lens is doing, or not.
   if (/^(?:stop following|don't follow|do not follow) lens$/.test(s)) {
-    const plain = (["head", "hand"] as const).reduce((style, slot) => (style.wear[slot] === AUTO_WEAR ? putOn(style, slot, NO_WEAR) : style), now);
+    const plain = FOLLOW_SLOTS.reduce((style, slot) => (style.wear[slot] === AUTO_WEAR ? putOn(style, slot, NO_WEAR) : style), now);
     return plain === now ? { to: {}, line: "I don't, as it is." } : { to: { style: plain }, line: "I won't. I only wear what you give me." };
   }
   if (/^(?:follow (?:along with )?lens|follow what lens (?:is doing|does)|dress for what lens is doing)$/.test(s)) {
-    const both = now.wear.head === AUTO_WEAR && now.wear.hand === AUTO_WEAR;
-    if (both) return { to: {}, line: "I do. Headphones with music, a wand while Lens works." };
-    return { to: { style: putOn(putOn(now, "head", AUTO_WEAR), "hand", AUTO_WEAR) }, line: "I will. Headphones with music, a wand while Lens works." };
+    const line = "Headphones with music, a wand while Lens works.";
+    if (FOLLOW_SLOTS.every((slot) => now.wear[slot] === AUTO_WEAR)) return { to: {}, line: `I do. ${line}` };
+    return { to: { style: FOLLOW_SLOTS.reduce((style, slot) => putOn(style, slot, AUTO_WEAR), now) }, line: `I will. ${line}` };
+  }
+  if (me && /^(?:dress|dress up|get dressed|wear something) for the weather$|^(?:go by|follow) the weather$/.test(s)) {
+    const style = followEmpty(now);
+    const line = "An umbrella in the rain, a scarf in the cold, shades in the heat.";
+    if (me.weather && FOLLOW_SLOTS.every((slot) => now.wear[slot] !== NO_WEAR)) return { to: {}, line: `I do. ${line}` };
+    return { to: { style, weather: true }, line: `I will. ${line} I look at your Dashboard's Weather widget every half hour.` };
+  }
+  if (me && /^(?:(?:stop dressing|don't dress|do not dress) for|stop (?:following|going by)|don't (?:follow|go by)|ignore|forget) the weather$/.test(s)) {
+    return me.weather ? { to: { weather: false }, line: "I won't look at the weather any more." } : { to: {}, line: "I don't, as it is." };
   }
   const outfit = outfitAsked(s, now, today, shown) ?? tinted(s, now, shown);
   if (outfit) return outfit;

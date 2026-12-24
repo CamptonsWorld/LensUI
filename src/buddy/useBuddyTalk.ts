@@ -2,15 +2,19 @@
 // change them: dressed or named by saying so, or told something to remember. The studio and Desk Buddy
 // both talk through this.
 import type { ClipPick } from "./clip";
+import { dateKey, dayNow } from "./days";
 import type { BuddyEngine } from "./engine";
 import { nameNow, styleNow, tidyName } from "./store";
 import type { Dressing } from "./talk/dress";
 import type { TalkPorts } from "./talk/ports";
+import { birthdayFrom } from "./talk/remember";
 import { TEMPER_HELLO } from "./temper";
 import { useTalk, type Talk } from "./talk/useTalk";
 import type { BuddySettingsHandle } from "./useBuddySettings";
 import { wearNow } from "./wear";
 import type { DeskSwitch } from "./useDesk";
+
+const birthdayIsToday = (memory: readonly string[]): boolean => dayNow(birthdayFrom(memory)?.at ?? null, new Date()) === "birthday";
 
 /**
  * `onKept` gets words that were not answered. `onDress` is called just before its look changes. With
@@ -34,7 +38,8 @@ export function useBuddyTalk(
   };
   return useTalk(engine, ports, {
     name: nameNow(settings), brain, speak, voice, acts, followUp, temper, onKept, desk, clip,
-    dress: { now: styleNow(settings), saved: settings.saved, level, shown: () => wearNow(styleNow(settings), engine), change: dress },
-    memory: { now: settings.memory, change: (memory) => patch({ memory }) },
+    dress: { now: styleNow(settings), saved: settings.saved, level, weather: settings.weather, shown: () => wearNow(styleNow(settings), engine), change: dress },
+    // Told today that it is their birthday, it has just said so: it doesn't say it again by itself.
+    memory: { now: settings.memory, change: (memory) => patch({ memory, ...(birthdayIsToday(memory) && !birthdayIsToday(settings.memory) ? { wished: dateKey(new Date()) } : {}) }) },
   });
 }

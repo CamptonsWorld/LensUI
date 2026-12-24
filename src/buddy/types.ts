@@ -100,8 +100,13 @@ export interface Around {
   focus: boolean;
   /** Something long has just gone well. */
   party: boolean;
+  /** What is falling outside, and whether it is cold or hot there (outside.ts). */
+  falling: "rain" | "snow" | null;
+  air: "cold" | "hot" | null;
+  /** The person's birthday, or the turn of the year. */
+  day: "birthday" | "newyear" | null;
 }
-export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false };
+export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false, falling: null, air: null, day: null };
 
 /** How it carries itself, whatever its look and however lively it is (src/buddy/temper.ts). */
 export type BuddyTemper = "calm" | "curious" | "sleepy" | "playful";
