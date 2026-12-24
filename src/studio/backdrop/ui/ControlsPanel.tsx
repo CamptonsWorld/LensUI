@@ -103,9 +103,11 @@ export const ControlsPanel: React.FC<{
   onPaletteFromTheme: () => void;
   imageName: string | null;
   onClearImage: () => void;
+  /** The section of the world in front of the look, when there is one. */
+  world: React.ReactNode;
   living: React.ReactNode;
   share: React.ReactNode;
-}> = ({ state: s, set, advanced, onAdvanced, locks, onLock, onRandomPalette, onImage, onPaletteFromTheme, imageName, onClearImage, living, share }) => {
+}> = ({ state: s, set, advanced, onAdvanced, locks, onLock, onRandomPalette, onImage, onPaletteFromTheme, imageName, onClearImage, world, living, share }) => {
   const [open, setOpen] = useState<Record<string, boolean>>({ look: true, colors: true, shape: false, motion: true, grade: false, effects: true, layer: false, living: false, share: false });
   const [sel, setSel] = useState(0);
   const [paste, setPaste] = useState("");
@@ -135,6 +137,8 @@ export const ControlsPanel: React.FC<{
       <div className="bd-right-head">
         <Segmented label="Detail" small value={advanced ? "adv" : "basic"} options={[{ id: "basic", label: "Basic" }, { id: "adv", label: "Advanced" }]} onChange={(v) => onAdvanced(v === "adv")} />
       </div>
+
+      {world}
 
       <Section id="look" title="Look" open={open.look} onToggle={() => toggle("look")} extra={lockBtn("mode", "look")} onReset={() => set({ params: d.params, handles: d.handles }, true)}>
         <select className="bd-select" aria-label="Look" value={s.mode} onChange={(e) => {

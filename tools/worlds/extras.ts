@@ -1,0 +1,144 @@
+/** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
+import type { Colour, Kit } from "./kit";
+import { Thing, type Paint } from "./sculpt";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, uneven, type Shape, type Vec3 } from "./shapes";
+
+/** A shape turned on a lathe: its radius at each height, from the bottom up. */
+export function lathe(at: Vec3, profile: [number, number][]): Shape {
+  const [y0, y1] = [profile[0][0], profile[profile.length - 1][0]];
+  const radius = (y: number) => {
+    const i = Math.max(1, profile.findIndex(([up]) => up >= y));
+    const [a, b] = [profile[i - 1], profile[i]];
+    return mix(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0]), 0, 1));
+  };
+  const wide = Math.max(...profile.map(([, r]) => r));
+  return shape((x, y, z) => Math.max((flat(x - at[0], z - at[2]) - radius(clamp(y - at[1], y0, y1))) * 0.8, y - at[1] - y1, at[1] + y0 - y), [at[0], at[1] + (y0 + y1) / 2, at[2]], Math.hypot(wide, (y1 - y0) / 2));
+}
+
+/** A disc standing upright, turning around x: a wheel, a clock face, a coin. */
+export const upright = (x: number, y: number, z: number, r: number, h: number): Shape => tipped(cylinder(x, y, z, r, h, Math.min(0.01, h / 2)), [x, y, z], [0, 0, 1], Math.PI / 2);
+
+/** Someone small, about 0.44 tall. */
+export function person(kit: Kit, o: { coat?: Colour; legs?: Colour; skin?: Colour; hat?: "cap" | "straw" | "hood" | "none"; hatMat?: Colour; wave?: boolean; sits?: boolean } = {}): Thing {
+  const t = new Thing();
+  const [coat, legs, skin, hat] = [kit.mat(o.coat ?? "cloth"), kit.mat(o.legs ?? "dark"), kit.mat(o.skin ?? "sand"), kit.mat(o.hatMat ?? o.coat ?? "cloth")];
+  const up = o.sits ? -0.13 : 0;
+  if (o.sits) t.add(together(capsule([-0.035, 0.06, 0], [-0.04, 0.06, 0.12], 0.028), capsule([0.035, 0.06, 0], [0.04, 0.06, 0.12], 0.028)), legs);
+  else t.add(together(capsule([-0.035, 0.02, 0], [-0.03, 0.15, 0], 0.028), capsule([0.035, 0.02, 0], [0.03, 0.15, 0], 0.028)), legs);
+  t.add(melted(0.03, cone(0, 0.215 + up, 0, 0.082, 0.045, 0.085), sphere(0, 0.29 + up, 0, 0.045)), coat);
+  t.add(capsule([-0.06, 0.275 + up, 0.005], [-0.1, 0.17 + up, 0.03], 0.022), coat);
+  t.add(o.wave ? capsule([0.06, 0.28 + up, 0], [0.13, 0.4 + up, 0.02], 0.022) : capsule([0.06, 0.275 + up, 0.005], [0.1, 0.17 + up, 0.03], 0.022), coat);
+  t.add(sphere(0, 0.37 + up, 0.005, 0.058), skin);
+  if (o.hat === "straw") t.add(together(cylinder(0, 0.4 + up, 0, 0.11, 0.01, 0.008), cone(0, 0.43 + up, 0, 0.055, 0.03, 0.03)), hat);
+  else if (o.hat === "hood") t.add(melted(0.03, sphere(0, 0.385 + up, -0.015, 0.064), cone(0, 0.45 + up, -0.02, 0.045, 0.005, 0.05)), hat);
+  else if (o.hat !== "none") t.add(melted(0.02, ellipsoid(0, 0.405 + up, -0.004, 0.061, 0.035, 0.061), box(0, 0.398 + up, 0.055, 0.04, 0.007, 0.03, 0.006)), hat);
+  return t;
+}
+
+export interface BeastOptions {
+  coat: Colour;
+  /** Half its length, half its width, half its body's height, and how high its belly is. */
+  long: number;
+  wide?: number;
+  deep?: number;
+  legs: number;
+  /** How far its head is forward and up from its shoulders. */
+  neck?: [number, number];
+  head?: number;
+  snout?: Colour;
+  tail?: "short" | "long" | "bushy" | "none";
+  ears?: "up" | "side" | "none";
+  thick?: number;
+  /** A fleece, or a smooth coat with a painter of its own. */
+  wool?: boolean;
+  paint?: (x: number, y: number, z: number) => Paint;
+}
+
+/** Any four-legged animal, by its measures: a sheep, a cow, a fox, a camel. */
+export function beast(kit: Kit, o: BeastOptions): Thing {
+  const { long, legs, thick = 0.03 } = o;
+  const wide = o.wide ?? long * 0.45;
+  const deep = o.deep ?? long * 0.45;
+  const mat = kit.mat(o.coat);
+  const face = kit.mat(o.snout ?? o.coat);
+  const back = legs + deep;
+  const [ahead, up] = o.neck ?? [0.1, 0.1];
+  const head = o.head ?? long * 0.32;
+  const nose: Vec3 = [0, back + deep * 0.4 + up, long * 0.8 + ahead];
+  const t = new Thing();
+  const paint = o.paint ?? mat;
+  const body = ellipsoid(0, back, 0, wide, deep, long);
+  const feet = [-1, 1].flatMap((x) => [-1, 1].map((z) => capsule([x * wide * 0.55, back - deep * 0.3, z * long * 0.62], [x * wide * 0.6, thick * 0.5, z * long * 0.64], thick)));
+  t.add(together(...feet), o.wool ? face : paint);
+  t.add(o.wool ? uneven(body, 0.05, 9, 3) : melted(0.05, body, capsule([0, back + deep * 0.2, long * 0.7], [0, nose[1] - head * 0.2, nose[2] - head * 0.6], thick * 1.6)), paint);
+  t.add(ellipsoid(nose[0], nose[1], nose[2], head * 0.62, head * 0.66, head), o.wool ? face : paint);
+  if (o.snout) t.add(ellipsoid(nose[0], nose[1] - head * 0.15, nose[2] + head * 0.72, head * 0.42, head * 0.36, head * 0.42), face);
+  for (const side of [-1, 1]) {
+    const at: Vec3 = [side * head * 0.42, nose[1] + head * 0.55, nose[2] - head * 0.35];
+    if (o.ears === "up") t.add(cone(at[0], at[1] + head * 0.25, at[2], head * 0.26, 0.004, head * 0.38), paint);
+    else if (o.ears !== "none") t.add(ellipsoid(side * head * 0.8, nose[1] + head * 0.3, at[2], head * 0.4, head * 0.14, head * 0.2), o.wool ? face : paint);
+    t.add(sphere(side * head * 0.5, nose[1] + head * 0.16, nose[2] + head * 0.42, Math.max(0.012, head * 0.12)), kit.mat("black"), { shadow: false });
+  }
+  const rump: Vec3 = [0, back + deep * 0.35, -long * 0.92];
+  if (o.tail === "bushy") t.add(uneven(capsule(rump, [0.03, back + deep * 0.9, -long * 1.75], thick * 2.1), 0.02, 12, 2), paint);
+  else if (o.tail === "long") t.add(capsule(rump, [0.02, back - deep * 0.8, -long * 1.12], thick * 0.5), paint);
+  else if (o.tail !== "none") t.add(sphere(rump[0], rump[1], rump[2] - thick * 0.5, thick * 1.2), paint);
+  return t;
+}
+
+/** A pointed crystal with six sides. */
+export function crystal(kit: Kit, h: number, r: number, mat: Colour, o: { lean?: [number, number]; glow?: number; group?: 0 | 1 } = {}): Thing {
+  const m = kit.mat(mat);
+  const side = (x: number, z: number) => Math.max(...[0, 1, 2].map((i) => Math.abs(x * Math.cos(i * 1.0472) + z * Math.sin(i * 1.0472))));
+  const [lx, lz] = o.lean ?? [0, 0];
+  const s = shape((x, y, z) => {
+    const across = side(x - lx * y, z - lz * y);
+    return Math.max(across - r, across - (h - y) * 0.62, -0.08 - y) * 0.75;
+  }, [lx * h * 0.5, h / 2, lz * h * 0.5], h * 0.62 + r);
+  const t = new Thing().add(s, (x, y, z, nx) => ({ mat: m, tone: 0.72 + 0.34 * (y / h) + 0.16 * Math.sign(nx) + 0.12 * noise(x * 6, y * 3, z * 6) }));
+  if (o.glow) t.lamp([lx * h, h * 0.7, lz * h], { reach: h * 1.7, power: o.glow, group: o.group ?? 0, halo: 0.4 });
+  return t;
+}
+
+/** A cloud, `w` wide. It has no outline. */
+export function cloud(kit: Kit, w: number, seed = 1): Thing {
+  const mat = kit.mat("cloud", { surface: "snow", gain: 1.15, grain: 0.05, soft: true });
+  const puffs = Array.from({ length: 6 }, (_, i) => {
+    const x = (i / 5 - 0.5) * w * 0.8;
+    const r = w * (0.13 + 0.13 * Math.sin(Math.PI * (i / 5) + 0.2) * (0.7 + 0.5 * fract(Math.sin(i * 7 + seed) * 91)));
+    return ellipsoid(x, r * 0.55, (fract(Math.sin(i * 3 + seed) * 47) - 0.5) * w * 0.18, r, r * 0.8, r * 0.85);
+  });
+  return new Thing().add(uneven(melted(0.08, ...puffs), 0.03, 6, seed), (_x, y, _z, _nx, ny) => ({ mat, tone: 0.82 + 0.2 * ny + 0.1 * clamp(y / (w * 0.3), 0, 1) }), { shadow: false });
+}
+
+/** A flag on a pole, blowing to +x. */
+export function flag(kit: Kit, h: number, mats: Colour[], o: { w?: number; tall?: number } = {}): Thing {
+  const t = new Thing().add(pole([0, -0.05, 0], [0, h, 0], 0.018, 0.012), kit.mat("metal")).add(sphere(0, h + 0.015, 0, 0.022), kit.mat("brass"));
+  const [w, tall] = [o.w ?? 0.4, o.tall ?? 0.24];
+  const step = 0.032;
+  for (let x = 0; x < w; x += step)
+    for (let y = 0; y < tall; y += step) {
+      const u = x / w;
+      const mat = kit.mat(mats[Math.min(mats.length - 1, Math.floor((y / tall) * mats.length))]);
+      for (const face of [-1, 1]) t.disc({ at: [0.02 + x, h - 0.03 - y, 0.05 * Math.sin(u * 7) * u], faces: [-0.35 * Math.cos(u * 7), 0.15, face], r: 0.024, mat, moves: 1, start: u, tone: 1 + 0.16 * Math.cos(u * 7) * face });
+    }
+  return t;
+}
+
+/** A tent: two slopes and an open front. */
+export function tent(kit: Kit, w: number, d: number, h: number, cloth: Colour, o: { stripe?: Colour; lit?: number } = {}): Thing {
+  const [m, stripe, dark] = [kit.mat(cloth), kit.mat(o.stripe ?? cloth), kit.mat("dark")];
+  const slope = (x: number, y: number) => (Math.abs(x) * h + (y - h) * w) / Math.hypot(h, w);
+  const t = new Thing()
+    .add(shape((x, y, z) => Math.max(Math.abs(slope(x, y)) - 0.018, Math.abs(z) - d, -y, y - h - 0.02), [0, h / 2, 0], Math.hypot(w, h / 2, d) + 0.05), (x, y, z) => ({ mat: fract(z / 0.24) < 0.5 ? stripe : m, tone: 1 + 0.08 * noise(x * 6, y * 6, z * 3) }))
+    .add(shape((x, y, z) => Math.max(slope(x, y), Math.abs(z + d - 0.03) - 0.015, -y), [0, h / 2, -d], Math.hypot(w, h / 2) + 0.05), { mat: m, tone: 0.8 })
+    .add(together(pole([0, 0, d - 0.02], [0, h + 0.08, d - 0.02], 0.02), pole([0, 0, -d + 0.02], [0, h + 0.08, -d + 0.02], 0.02)), dark);
+  if (o.lit) t.lamp([0, h * 0.4, 0], { reach: d * 1.6, power: o.lit });
+  return t;
+}
+
+/** A wheel with spokes, standing upright and turning around x. */
+export function wheel(kit: Kit, r: number, thick: number, tyre: Colour, hub: Colour): Thing {
+  const [a, b] = [kit.mat(tyre), kit.mat(hub)];
+  return new Thing().add(upright(0, r, 0, r, thick), (_x, y, z) => (flat(y - r, z) > r * 0.68 ? a : { mat: b, tone: flat(y - r, z) < r * 0.25 ? 0.7 : 1.1 }));
+}

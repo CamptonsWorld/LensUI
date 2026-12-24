@@ -12,3 +12,7 @@ export * from "./inspire";
 export * from "./living";
 export * from "./theme";
 export * from "./thumbs";
+export * from "./world-colours";
+export * from "./world-file";
+export * from "./world-touch";
+export * from "./world-view";

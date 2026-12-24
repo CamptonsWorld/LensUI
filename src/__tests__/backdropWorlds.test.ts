@@ -1,0 +1,303 @@
+// Worlds in Backdrop Lab (docs/plans/splat-worlds.md): the files that come with Lens, what a look
+// keeps of one, touching it, where it stands, and the switch that hides it in builds.
+// How they are drawn is checked in tools/parity/backdrop (headless WebGL).
+import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  WORLDS,
+  WORLD_KINDS,
+  WORLD_LIMITS,
+  artCanvas,
+  artPixel,
+  daylightFor,
+  decodeState,
+  defaultState,
+  defaultWorld,
+  encodeState,
+  isWorldId,
+  keepWorld,
+  loadWorld,
+  normaliseState,
+  onPicture,
+  readWorld,
+  viewWorld,
+  worldBox,
+  worldNow,
+  worldPicture,
+  worldUrl,
+  writeWorld,
+  WorldTouch,
+  type World,
+} from "../studio/backdrop/engine";
+import { behindWorld, withWorld, withoutWorld } from "../studio/backdrop/ui/world";
+import { liveSettings } from "../studio/backdrop/apply";
+import { reactsToPointer } from "../studio/backdrop/scene";
+import { hiddenWorlds } from "../../tools/worlds/vite";
+import type { WallpaperSettings } from "../surfaces/wallpaperTypes";
+
+const root = join(import.meta.dir, "../..");
+const read = (f: string) => readFileSync(join(root, f), "utf8");
+const file = (path: string) => join(root, "public", path);
+const worlds: World[] = WORLDS.map((w) => readWorld(Uint8Array.from(readFileSync(file(worldUrl(w.id)))).buffer));
+const world = (id: string) => worlds.find((w) => w.header.id === id)!;
+const lighthouse = world("lighthouse");
+
+describe("the worlds that come with Lens", () => {
+  test("each has its file and its picture, and nothing else is in the folder", () => {
+    const names = WORLDS.flatMap((w) => [`${w.id}.lensworld`, `${w.id}.webp`]).sort();
+    expect(readdirSync(file("worlds")).sort()).toEqual(names);
+    for (const w of WORLDS) {
+      expect(world(w.id).header.name).toBe(w.name);
+      expect(WORLD_KINDS).toContain(w.kind);
+      expect(statSync(file(worldPicture(w.id))).size).toBeLessThan(60 * 1024);
+    }
+  });
+
+  test("each is light enough for a wallpaper that runs all day", () => {
+    for (const { header, discs } of worlds) {
+      expect(discs.length).toBe(header.count * 16);
+      expect(header.count).toBeLessThanOrEqual(110_000);
+      expect(statSync(file(worldUrl(header.id))).size).toBeLessThan(2 * 1024 * 1024);
+      // The loose ones cost more: each is moved again for every picture.
+      expect(header.count - header.still).toBeLessThanOrEqual(60_000);
+    }
+  });
+
+  test("each has things to touch, named as what they do", () => {
+    for (const { header } of worlds) {
+      expect(header.spots.length).toBeGreaterThanOrEqual(3);
+      const names = header.spots.map((s) => s.name);
+      expect(new Set(names).size).toBe(names.length);
+      for (const n of names) expect(n).toMatch(/^[A-Z][^.!]*$/);
+    }
+  });
+
+  test("each has a sky of its own that a look can hold as it is", () => {
+    for (const { header } of worlds) {
+      const { mode, stops } = normaliseState(header.sky);
+      expect(mode).toBe((header.sky as { mode: string }).mode as never);
+      expect(stops.length).toBeGreaterThanOrEqual(2);
+      // A look's brightness would darken the world in front of it as well.
+      expect(normaliseState(header.sky).brightness).toBe(1);
+    }
+  });
+
+  test("writing a world and reading it again gives the same world", () => {
+    const again = readWorld(writeWorld(lighthouse));
+    expect(again.header).toEqual(lighthouse.header);
+    expect(Buffer.compare(again.discs, lighthouse.discs)).toBe(0);
+  });
+
+  test("a file that isn't a world, or holds something Lens can't draw, is refused with the reason", () => {
+    const changed = (change: (h: Record<string, unknown>) => void) => {
+      const header = structuredClone(lighthouse.header) as unknown as Record<string, unknown>;
+      change(header);
+      return () => readWorld(writeWorld({ header: header as never, discs: lighthouse.discs }));
+    };
+    expect(() => readWorld(new TextEncoder().encode("<!doctype html><html></html>").buffer as ArrayBuffer)).toThrow("isn't a world");
+    expect(() => readWorld(new ArrayBuffer(WORLD_LIMITS.bytes + 1))).toThrow("too large");
+    expect(() => readWorld(writeWorld(lighthouse).slice(0, 50_000))).toThrow();
+    expect(changed((h) => (h.v = 2))).toThrow("another version");
+    expect(changed((h) => (h.id = "../x"))).toThrow("name, credit or licence");
+    expect(changed((h) => (h.materials = (h.materials as unknown[]).slice(0, 1)))).toThrow("material");
+    expect(changed((h) => (h.parts = []))).toThrow();
+    expect(changed((h) => ((h.view as { distance: number }).distance = Number.NaN))).toThrow("view");
+    expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "run", after: 0 }]))).toThrow("touch");
+  });
+
+  test("ids are short and plain, since a share code can bring one from anywhere", () => {
+    for (const w of WORLDS) expect(isWorldId(w.id)).toBe(true);
+    for (const id of ["", "-a", "a-", "A", "a/b", "..", "a".repeat(41), 3, null]) expect(isWorldId(id)).toBe(false);
+  });
+});
+
+describe("a look with a world", () => {
+  const look = defaultState("mesh");
+
+  test("travels in the share code; a look without one keeps the code it always had", () => {
+    const s = normaliseState({ ...look, world: { ...defaultWorld("windmill"), x: 0.31, yaw: -0.2, light: "dusk", lamp: "#ffaa00", touch: false } });
+    expect(decodeState(encodeState(s))).toEqual(s);
+    expect("world" in normaliseState(look)).toBe(false);
+    expect(encodeState(normaliseState({ ...look, world: null }))).toBe(encodeState(look));
+  });
+
+  test("takes only what makes sense", () => {
+    const w = normaliseState({ ...look, world: { id: "windmill", x: 9, y: "low", size: -1, yaw: 40, light: "noon", steps: 60, pixels: "huge", lamp: "red" } }).world!;
+    expect(w).toEqual({ ...defaultWorld("windmill"), x: 1.25, size: 0.2, yaw: 0.6 });
+    expect(normaliseState({ ...look, world: { id: "https://example.com" } }).world).toBeUndefined();
+  });
+
+  test("a world takes the place of the last one, on its own sky or in front of the look", () => {
+    keepWorld(lighthouse);
+    const first = withWorld(look, lighthouse, true);
+    expect(first.mode).toBe("sea");
+    expect(first.name).toBe("Lighthouse");
+    expect(first.world).toMatchObject({ id: "lighthouse", light: lighthouse.header.light, x: 0.6 });
+    const placed = { ...first, world: { ...first.world!, x: 0.2, size: 1.1, yaw: 0.3, pixels: "large" as const } };
+    const next = withWorld(placed, world("windmill"), false);
+    expect(next.mode).toBe("sea");
+    expect(next.world).toMatchObject({ id: "windmill", x: 0.2, size: 1.1, yaw: 0, pixels: "large", light: "auto" });
+  });
+
+  test("a new look keeps the world, and the sky says how light it is", () => {
+    const s = withWorld(look, lighthouse, true);
+    const next = behindWorld(s, defaultState("rays"));
+    expect(next.mode).toBe("rays");
+    expect(next.world).toEqual({ ...s.world!, light: "auto" });
+    const chosen = { ...s, world: { ...s.world!, light: "night" as const } };
+    expect(behindWorld(chosen, defaultState("rays")).world!.light).toBe("night");
+    expect(behindWorld(look, defaultState("rays"))).toEqual(defaultState("rays"));
+  });
+
+  test("taking it away leaves the look, with a name only if it had one of its own", () => {
+    const s = withWorld(look, lighthouse, true);
+    expect(withoutWorld(s)).toEqual(normaliseState(lighthouse.header.sky));
+    expect(withoutWorld({ ...s, name: "Harbour" }).name).toBe("Harbour");
+  });
+});
+
+describe("where a world stands", () => {
+  test("every pixel of the art covers the same whole number of the screen's, at any Windows scale", () => {
+    for (const [w, h, dpr] of [[1920, 1080, 1], [1536, 864, 1.25], [1463, 914, 1.75], [2560, 1440, 1.5], [1097, 617, 3.5]] as const) {
+      for (const pixels of ["small", "medium", "large"] as const) {
+        const art = artCanvas(w, h, pixels, dpr);
+        const [sw, sh] = [Math.round(w * dpr), Math.round(h * dpr)];
+        const pixel = artPixel(sw, sh, pixels);
+        expect((art.css.w * dpr) / art.w).toBeCloseTo(pixel, 6);
+        expect((art.css.h * dpr) / art.h).toBeCloseTo(pixel, 6);
+        // It covers the screen, by less than one pixel of the art too much.
+        expect(art.w * pixel - sw).toBeWithin(0, pixel);
+        expect(art.h * pixel - sh).toBeWithin(0, pixel);
+      }
+    }
+  });
+
+  test("the frame in the Lab lies around what is drawn", () => {
+    const place = { ...defaultWorld("lighthouse"), x: 0.4, y: 0.55, size: 0.8 };
+    const [W, H] = [1600, 900];
+    const box = worldBox(lighthouse.header, place, W, H);
+    const view = viewWorld(lighthouse.header, place, W, H);
+    const { low, size, view: seen } = lighthouse.header;
+    const at = onPicture(view, seen.target);
+    expect(Math.abs(((at.x + 1) / 2) * W - box.x)).toBeLessThan(box.w * 0.25);
+    expect(Math.abs(((1 - at.y) / 2) * H - box.y)).toBeLessThan(box.h * 0.25);
+    // Turning it as far as it goes still shows it from the front half.
+    const turned = viewWorld(lighthouse.header, { ...place, yaw: 9 }, W, H);
+    expect(onPicture(turned, seen.target).far).toBeGreaterThan(0);
+    expect(turned.near).toBeGreaterThan(0);
+    expect(turned.far).toBeGreaterThan(turned.near + Math.min(...size));
+    expect(low).toHaveLength(3);
+  });
+
+  test("a bright sky is day, a dark one night", () => {
+    expect([0.05, 0.4, 0.9].map(daylightFor)).toEqual(["night", "dusk", "day"]);
+  });
+});
+
+describe("touching a world", () => {
+  const place = defaultWorld("lighthouse");
+  const start = (w = lighthouse) => {
+    const touch = new WorldTouch(w);
+    const { eye } = viewWorld(w.header, place, 1600, 900);
+    const view = viewWorld(w.header, place, 1600, 900);
+    const pose = (now: number) => touch.pose({ eye, now, phase: 0, loop: 20, lamps: [1, 1] });
+    /** Puts the pointer on a spot. */
+    const over = (i: number) => {
+      const p = onPicture(view, w.header.spots[i].at);
+      touch.point([(p.x + 1) / 2, (1 - p.y) / 2]);
+    };
+    return { touch, pose, over };
+  };
+  const lamp = lighthouse.header.spots.findIndex((s) => s.acts.some((a) => a.do === "lamps"));
+
+  test("the spot under the pointer is found, and says what a click does", () => {
+    const { touch, pose, over } = start();
+    pose(0);
+    expect(touch.over).toBeNull();
+    over(lamp);
+    pose(0.1);
+    expect(touch.over?.name).toBe(lighthouse.header.spots[lamp].name);
+    touch.point(null);
+    expect(touch.over).toBeNull();
+  });
+
+  test("a click switches a lamp, and clicking fast can't make it flash", () => {
+    const { touch, pose, over } = start();
+    over(lamp);
+    pose(0);
+    const group = lighthouse.header.spots[lamp].acts.find((a) => a.do === "lamps")!.group;
+    // Ten clicks in one second change it three times at most.
+    let changes = 0;
+    let was = 1;
+    for (let i = 0; i < 60; i++) {
+      const now = 0.1 + i / 60;
+      if (i % 6 === 0) expect(touch.press(now)).toBe(true);
+      const is = pose(now).lamps[group] > 0.5 ? 1 : 0;
+      if (is !== was) changes++;
+      was = is;
+    }
+    expect(changes).toBeWithin(1, 4);
+  });
+
+  test("once everything has settled it asks for no more pictures", () => {
+    for (const w of worlds) {
+      const { touch, pose } = start(w);
+      pose(0);
+      w.header.spots.forEach((s) => touch.play(s, 0));
+      expect(touch.busy).toBe(true);
+      for (let t = 0; t < 40; t += 0.25) pose(t);
+      expect([w.header.id, touch.busy]).toEqual([w.header.id, false]);
+    }
+  });
+
+  test("a click beside the world does nothing", () => {
+    const { touch, pose } = start();
+    touch.point([0.01, 0.02]);
+    pose(0);
+    expect(touch.press(0.1)).toBe(false);
+  });
+});
+
+describe("the wallpaper and the pointer", () => {
+  const code = (touch: boolean) => encodeState(normaliseState({ ...defaultState("mesh"), world: { ...defaultWorld("lighthouse"), touch } }));
+  const custom = (c: string) => ({ preset: "custom", code: c, followTheme: false });
+
+  test("Lens follows the pointer over the desktop only for a world that answers", () => {
+    expect(reactsToPointer(custom(code(true)), true)).toBe(true);
+    expect(reactsToPointer(custom(code(false)), true)).toBe(false);
+    expect(reactsToPointer(custom(encodeState(defaultState("mesh"))), true)).toBe(false);
+    // One of the time-of-day looks has it.
+    expect(reactsToPointer({ ...custom(encodeState(defaultState("mesh"))), keys: JSON.stringify({ night: code(true) }) }, true)).toBe(true);
+    // Hidden in this build: never.
+    expect(reactsToPointer(custom(code(true)))).toBe(false);
+  });
+
+  test("setting a look keeps what another workspace's scene needs", () => {
+    const settings = { sceneOptions: {}, workspaceScenes: {}, interactive: true } as unknown as WallpaperSettings;
+    expect(liveSettings(settings, defaultState("mesh")).interactive).toBe(false);
+    expect(liveSettings({ ...settings, workspaceScenes: { "ws-2": "constellation" } }, defaultState("mesh")).interactive).toBe(true);
+  });
+});
+
+describe("the switch", () => {
+  test("Lens Live shows worlds; builds hide them and leave their files out", () => {
+    expect(read("vite.config.ts")).toContain('__LENS_WORLDS__: JSON.stringify(command === "serve" || process.env.LENS_WORLDS === "1")');
+    for (const shown of [false, true]) {
+      const outDir = mkdtempSync(join(tmpdir(), "lens-worlds-"));
+      mkdirSync(join(outDir, "worlds"));
+      const plugin = hiddenWorlds(shown) as unknown as { configResolved(c: object): void; closeBundle(): void };
+      plugin.configResolved({ root, build: { outDir } });
+      plugin.closeBundle();
+      expect(existsSync(join(outDir, "worlds"))).toBe(shown);
+      rmSync(outDir, { recursive: true });
+    }
+  });
+
+  test("with it off, a look that carries a world is drawn without it", async () => {
+    // Not one of the worlds put in place above.
+    expect(await loadWorld("moon-base")).toBeNull();
+    expect(worldNow("moon-base")).toBeNull();
+  });
+});

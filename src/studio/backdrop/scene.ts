@@ -13,13 +13,15 @@ import { sunPosition } from "../../playground/living/astro";
 import { previewTime, readLiving, resolveLocation } from "../../playground/living/settings";
 import { currentWeather } from "../../playground/living/weather";
 import { listen } from "@tauri-apps/api/event";
-import type { Palette, SceneInstance, SceneModule, SceneOptions } from "../../playground/types";
+import { WORLDS_ON } from "../../features";
+import type { InputState, Palette, PointerSample, SceneInstance, SceneModule, SceneOptions } from "../../playground/types";
 import { normaliseOptions } from "../../playground/types";
 import {
   BackdropRenderer,
   LoopClock,
   allPresets,
   applyReactions,
+  artCanvas,
   cssGradient,
   decodeState,
   evenStops,
@@ -33,6 +35,7 @@ import {
   type BackdropState,
   type Keyframes,
   type Reactions,
+  type WorldPixels,
 } from "./engine";
 
 export const BACKDROP_SCENE_ID = "backdrop";
@@ -82,16 +85,26 @@ function parseKeyframes(text: unknown): Keyframes | null {
   }
 }
 
+/** True when a look these options ask for has a world that answers to the pointer. */
+export function reactsToPointer(o: SceneOptions, worlds = WORLDS_ON): boolean {
+  return worlds && [resolveBackdrop(o, null), ...Object.values(parseKeyframes(o.keys) ?? {})].some((s) => !!s.world?.touch);
+}
+
 /** Lowest wallpaper resolution scale the adaptive step goes to (a weak GPU or software GL). */
 const MIN_QUALITY = 0.25;
 /** How often the kept frame (shown if the GPU context is lost) is refreshed. */
 export const KEEP_EVERY_MS = 3000;
+/** How soon to ask again for a frame that couldn't be drawn yet. */
+const RETRY_MS = 100;
+/** A press that moved further than this, in CSS pixels, is a drag over the desktop and no click. */
+const CLICK_PX = 6;
 
 export const backdropScene: SceneModule = {
   id: BACKDROP_SCENE_ID,
   name: "Backdrop Lab",
   blurb: "Your Backdrop Lab looks as a living wallpaper: gradients, light and glass, on a seamless loop.",
   interactive: false,
+  reacts: (o) => reactsToPointer(o),
   calm: true,
   maxFps: 30,
   warmup: 1,
@@ -149,6 +162,14 @@ export const backdropScene: SceneModule = {
     let lastStep = 0;
     let halfRate = false;
     let frameNo = 0;
+    // While a world is on show: the size of its pixels. The canvas is then only as large as the art,
+    // so none of the resolution steps above are needed.
+    let pixels: WorldPixels | null = null;
+    /** The size the canvas is shown at, in CSS pixels: a little over the screen's for a world. */
+    let shown = { w: width, h: height };
+    let retry = 0;
+    /** Where the left button went down, while it is held. */
+    let downAt: PointerSample | null = null;
     const react = { cpu: 0, focus: false, album: null as string[] | null };
 
     // The last good frame, kept small, shown if the GPU context is lost (driver reset, sleep, RDP).
@@ -162,23 +183,44 @@ export const backdropScene: SceneModule = {
         keep.setAttribute("aria-hidden", "true");
         keep.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none";
       }
-      // Setting a canvas's size clears and reallocates it, so only when it changed.
-      const kw = Math.max(1, Math.round(ctx.canvas.width / 4));
-      const kh = Math.max(1, Math.round(ctx.canvas.height / 4));
+      // Setting a canvas's size clears and reallocates it, so only when it changed. Pixel art is
+      // small already, and is kept as it is.
+      const share = pixels ? 1 : 4;
+      const kw = Math.max(1, Math.round(ctx.canvas.width / share));
+      const kh = Math.max(1, Math.round(ctx.canvas.height / share));
       if (keep.width !== kw) keep.width = kw;
       if (keep.height !== kh) keep.height = kh;
+      showAs(keep, "100%");
       keep.getContext("2d")?.drawImage(ctx.canvas, 0, 0, kw, kh);
     };
     let lastKeep = -Infinity;
+    let keepOn = false;
     const showKeep = (on: boolean) => {
       if (!keep || !parent) return;
+      keepOn = on;
       if (on && !keep.isConnected) parent.append(keep);
       keep.style.display = on ? "block" : "none";
     };
 
+    /** Shows a canvas over the whole screen: pixel by pixel for a world, at its `usual` size for a look. */
+    const showAs = ({ style }: HTMLCanvasElement, usual: string) => {
+      style.width = pixels ? `${shown.w}px` : usual;
+      style.height = pixels ? `${shown.h}px` : usual;
+      style.imageRendering = pixels ? "pixelated" : "";
+    };
     const sizeCanvas = () => {
-      ctx.canvas.width = Math.max(1, Math.round(width * dpr * quality));
-      ctx.canvas.height = Math.max(1, Math.round(height * dpr * quality));
+      const { canvas } = ctx;
+      if (pixels) {
+        const art = artCanvas(width, height, pixels, window.devicePixelRatio || 1);
+        shown = art.css;
+        if (canvas.width !== art.w) canvas.width = art.w;
+        if (canvas.height !== art.h) canvas.height = art.h;
+      } else {
+        shown = { w: width, h: height };
+        canvas.width = Math.max(1, Math.round(width * dpr * quality));
+        canvas.height = Math.max(1, Math.round(height * dpr * quality));
+      }
+      showAs(canvas, "");
     };
     sizeCanvas();
 
@@ -188,10 +230,12 @@ export const backdropScene: SceneModule = {
         preserve: false,
         onLost: () => showKeep(true),
         onRestored: () => {
-          if (!renderer) return;
-          renderer.replace(target());
-          renderer.render(clock.time);
-          showKeep(false);
+          renderer?.replace(target());
+          draw();
+        },
+        onPixels: (next) => {
+          pixels = next;
+          sizeCanvas();
         },
       });
     } catch {
@@ -300,11 +344,45 @@ export const backdropScene: SceneModule = {
       }, 5000);
     }
 
+    /** Hands the pointer to the world. A press that stays in place is a click; dragging a selection
+     *  over the desktop is none. */
+    const touch = (input: InputState) => {
+      renderer?.pointAt(input.inside ? [input.x / shown.w, input.y / shown.h] : null);
+      for (const e of input.events) {
+        if (e.button !== 0) continue;
+        if (e.kind === "up" && downAt && Math.hypot(e.x - downAt.x, e.y - downAt.y) < CLICK_PX) renderer?.press();
+        downAt = e.kind === "down" ? e : null;
+      }
+    };
+
+    /** Draws the next frame, unless it would look like the one on show. */
+    const draw = () => {
+      if (disposed || !renderer || !renderer.needsDraw(clock.time)) return;
+      if (!renderer.render(clock.time)) {
+        // The look is still being built, or the world's file is on its way. A wallpaper that stands
+        // still gets no other frame, so this one is asked for again.
+        if (!retry && !renderer.isLost) {
+          retry = window.setTimeout(() => {
+            retry = 0;
+            draw();
+          }, RETRY_MS);
+        }
+        return;
+      }
+      if (keepOn) showKeep(false);
+      if (ctx.preview) return;
+      // One kept frame every few seconds (it used to be copied on every frame of every third second).
+      const now = performance.now();
+      if (now - lastKeep >= KEEP_EVERY_MS) {
+        lastKeep = now;
+        snapshot();
+      }
+    };
 
     const instance: SceneInstance = {
       step(_dt, input) {
         const now = performance.now();
-        if (lastStep && !ctx.preview) {
+        if (lastStep && !ctx.preview && !pixels) {
           // Adaptive resolution and rate from the cadence the runner actually achieves. A weak GPU
           // (or software rendering) steps down fast: 6 very slow frames drop a quarter of the
           // resolution, down to 0.25; still slow at the floor, it draws every other frame (≈15 fps).
@@ -338,19 +416,14 @@ export const backdropScene: SceneModule = {
         if (renderer) {
           renderer.setPulse(pulse);
           renderer.setCursor(input.x / Math.max(1, width), input.y / Math.max(1, height), 0);
+          touch(input);
         }
       },
       render() {
         if (disposed) return;
         if (!renderer) return drawFallback();
-        if (halfRate && frameNo++ % 2 === 1) return;
-        if (!renderer.render(clock.time) || ctx.preview) return;
-        // One kept frame every few seconds (it used to be copied on every frame of every third second).
-        const now = performance.now();
-        if (now - lastKeep >= KEEP_EVERY_MS) {
-          lastKeep = now;
-          snapshot();
-        }
+        if (halfRate && !pixels && frameNo++ % 2 === 1) return;
+        draw();
       },
       resize(w, h, d) {
         width = w;
@@ -375,6 +448,7 @@ export const backdropScene: SceneModule = {
       dispose() {
         disposed = true;
         clearInterval(poll);
+        clearTimeout(retry);
         unsubs.forEach((u) => u.then((f) => f()));
         keep?.remove();
         renderer?.dispose();

@@ -160,36 +160,11 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-/**
- * Finishing pass: crossfade snapshot, layer blend + mask, chromatic edge, bloom, grade, filmic
- * tone, vignette, grain and dither. Runs at canvas resolution on the look textures.
- */
-export const FINISH_FS = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-uniform sampler2D uA;
-uniform sampler2D uB;
-uniform sampler2D uS;
-uniform vec2 uRes;
-uniform float uFade;
+/** A second look blended over the first, through its mask. Expects `uRes`. */
+export const LAYER_GLSL = /* glsl */ `
 uniform int uLayer;
 uniform int uMask;
 uniform float uAmt;
-uniform float uBright;
-uniform float uContrast;
-uniform float uSat;
-uniform float uExpo;
-uniform int uTone;
-uniform float uGrain;
-uniform int uGrainStyle;
-uniform float uVig;
-uniform int uDither;
-uniform float uAberr;
-uniform float uBloom;
-uniform float uFrame;
-uniform int uDebug;
-out vec4 outColor;
-
 float h12(vec2 p) {
   uvec2 v = uvec2(ivec2(p) + 65536);
   v = v * 1664525u + 1013904223u;
@@ -210,7 +185,48 @@ vec3 blendOp(vec3 a, vec3 b, int mode) {
   if (mode == 4) return mix(2.0 * a * b + a * a * (1.0 - 2.0 * b), sqrt(max(a, 0.0)) * (2.0 * b - 1.0) + 2.0 * a * (1.0 - b), step(0.5, b));
   return b;
 }
-vec3 filmic(vec3 x) {
+vec3 withLayer(vec3 col, vec3 b, vec2 uv) {
+  float m = 1.0;
+  if (uMask == 1) m = 1.0 - smoothstep(0.12, 0.78, length((uv - 0.5) * vec2(uRes.x / uRes.y, 1.0)));
+  else if (uMask == 2) m = smoothstep(0.0, 1.0, uv.y);
+  else if (uMask == 3) {
+    vec2 q = uv * 3.0;
+    vec2 i = floor(q); vec2 f = fract(q); f = f * f * (3.0 - 2.0 * f);
+    float n = mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y);
+    m = smoothstep(0.3, 0.7, n);
+  }
+  return mix(col, blendOp(col, b, uLayer), uAmt * m);
+}
+`;
+
+/**
+ * Finishing pass: crossfade snapshot, layer blend + mask, chromatic edge, bloom, grade, filmic
+ * tone, vignette, grain and dither. Runs at canvas resolution on the look textures.
+ */
+export const FINISH_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uA;
+uniform sampler2D uB;
+uniform sampler2D uS;
+uniform vec2 uRes;
+uniform float uFade;
+uniform float uBright;
+uniform float uContrast;
+uniform float uSat;
+uniform float uExpo;
+uniform int uTone;
+uniform float uGrain;
+uniform int uGrainStyle;
+uniform float uVig;
+uniform int uDither;
+uniform float uAberr;
+uniform float uBloom;
+uniform float uFrame;
+uniform int uDebug;
+out vec4 outColor;
+
+${LAYER_GLSL}vec3 filmic(vec3 x) {
   // ACES filmic approximation (Narkowicz 2015, a public rational fit).
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
@@ -230,19 +246,7 @@ void main() {
     outColor = vec4((any(isnan(raw)) || any(isinf(raw))) ? 1.0 : 0.0, 0.0, 0.0, 1.0);
     return;
   }
-  if (uLayer > 0) {
-    vec3 b = texture(uB, uv).rgb;
-    float m = 1.0;
-    if (uMask == 1) m = 1.0 - smoothstep(0.12, 0.78, length((uv - 0.5) * vec2(uRes.x / uRes.y, 1.0)));
-    else if (uMask == 2) m = smoothstep(0.0, 1.0, uv.y);
-    else if (uMask == 3) {
-      vec2 q = uv * 3.0;
-      vec2 i = floor(q); vec2 f = fract(q); f = f * f * (3.0 - 2.0 * f);
-      float n = mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y);
-      m = smoothstep(0.3, 0.7, n);
-    }
-    col = mix(col, blendOp(col, b, uLayer), uAmt * m);
-  }
+  if (uLayer > 0) col = withLayer(col, texture(uB, uv).rgb, uv);
   if (uBloom > 0.0) {
     vec3 acc = vec3(0.0);
     float r = 0.018 * (0.5 + uBloom);

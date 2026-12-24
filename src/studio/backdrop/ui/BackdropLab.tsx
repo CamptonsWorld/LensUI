@@ -23,12 +23,14 @@ import {
 } from "lucide-react";
 import { useLensState } from "../../../hooks/useLensState";
 import { packById } from "../../../themes/packs";
+import { WORLDS_ON } from "../../../features";
 import {
   DAY_PARTS,
   DEFAULT_MOOD,
   HERO_PRESET_ID,
   LOCKS,
   ThumbnailService,
+  WORLDS,
   adjustState,
   backdropToPack,
   decodeState,
@@ -37,6 +39,7 @@ import {
   extractPalette,
   inspire,
   isAdjustment,
+  loadWorld,
   modeById,
   moodPalette,
   normaliseState,
@@ -45,6 +48,7 @@ import {
   promptToState,
   rng,
   shareLink,
+  worldPicture,
   type BackdropState,
   type DayPart,
   type Keyframes,
@@ -60,6 +64,8 @@ import { ControlsPanel, type SetFn } from "./ControlsPanel";
 import { LooksPanel } from "./LooksPanel";
 import { LiveCanvas, type HandlesMode, type Readability } from "./LiveCanvas";
 import { ExportSheet } from "./ExportSheet";
+import { WorldSection } from "./WorldSection";
+import { behindWorld, withWorld, withoutWorld } from "./world";
 import { LabSlider, Segmented, Tip, Toggle } from "./controls";
 import "./lab.css";
 
@@ -175,8 +181,26 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   );
 
   const doInspire = useCallback(() => {
-    replaceAll(inspire(s, mood, locks, Date.now()));
+    replaceAll(behindWorld(s, inspire(s, mood, locks, Date.now())));
   }, [s, mood, locks, replaceAll]);
+
+  // ── worlds ──
+  const [ownSky, setOwnSky] = useState(true);
+  const [worldOpen, setWorldOpen] = useState(true);
+  /** Sets off one of the world's spots on the canvas (LiveCanvas fills it). */
+  const playSpot = useRef<((spot: number) => void) | null>(null);
+  /** The world picked last: a file that comes in late never replaces a newer pick. */
+  const picked = useRef<string | null>(null);
+  const latest = useRef(s);
+  latest.current = s;
+  const pickWorld = async (id: string | null) => {
+    picked.current = id;
+    if (!id) return replaceAll(withoutWorld(s));
+    const world = await loadWorld(id);
+    if (picked.current !== id) return;
+    if (world) replaceAll(withWorld(latest.current, world, ownSky));
+    else say("Couldn't open that world. Try again.");
+  };
 
   const undo = () => {
     const p = hist.current.undo(s);
@@ -213,7 +237,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
       }
     }
     const r = promptToState(t, s, Date.now());
-    replaceAll(r.state);
+    replaceAll(behindWorld(s, r.state));
     setUnderstood(r.understood.join(" · ") || "a fresh look");
   };
 
@@ -492,9 +516,13 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
         mine={mine}
         onPickMode={(id: ModeId) => {
           const m = modeById(id)!;
-          set({ mode: id, params: Object.fromEntries(m.params.map((p) => [p.key, p.default])), handles: m.handles.map((h) => ({ ...h.default })) }, true);
+          set((x) => behindWorld(x, { ...x, mode: id, params: Object.fromEntries(m.params.map((p) => [p.key, p.default])), handles: m.handles.map((h) => ({ ...h.default })) }), true);
         }}
-        onPickState={(st, name) => replaceAll(st, name)}
+        onPickState={(st, name) => replaceAll(behindWorld(s, st), name)}
+        onPickMine={replaceAll}
+        onPickWorld={pickWorld}
+        ownSky={ownSky}
+        onOwnSky={setOwnSky}
         onRemoveMine={(id) => setMine(removeMine(id))}
       />
 
@@ -508,7 +536,9 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
             paused={paused}
             handles={handles}
             onHandles={(h, soft) => set((x) => ({ ...x, handles: h, ...(soft !== undefined ? { softness: soft } : {}) }))}
+            onWorld={(change) => set((x) => (x.world ? { ...x, world: change(x.world) } : x))}
             onHandlesEnd={() => set({}, true)}
+            play={playSpot}
             context={context}
             onReadability={context ? setRead : undefined}
             image={image}
@@ -571,16 +601,19 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
             {history.slice(0, 30).map((code, i) => {
               const st = decodeState(code);
               if (!st) return null;
+              const world = WORLDS_ON && WORLDS.find((w) => w.id === st.world?.id);
               return (
                 <button data-weight="medium"
                   key={code.slice(-24) + i}
                   type="button"
                   role="listitem"
                   className="bd-hist bd-v-bg"
-                  aria-label={`Go back to look ${i + 1}: ${modeById(st.mode)?.name}`}
+                  aria-label={`Go back to look ${i + 1}: ${world ? `${world.name}, ` : ""}${modeById(st.mode)?.name}`}
                   ref={vars({ "--bd-bg": `linear-gradient(135deg, ${st.stops.map((x) => x.color).join(",")})` })}
                   onClick={() => replaceAll(st)}
-                />
+                >
+                  {world && <img src={worldPicture(world.id)} alt="" loading="lazy" draggable={false} />}
+                </button>
               );
             })}
           </div>
@@ -609,6 +642,19 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
           setImage(null);
           setImageName(null);
         }}
+        world={
+          s.world && (
+            <WorldSection
+              place={s.world}
+              set={set}
+              advanced={advanced}
+              open={worldOpen}
+              onToggle={() => setWorldOpen((o) => !o)}
+              onPlay={(spot) => playSpot.current?.(spot)}
+              onRemove={() => pickWorld(null)}
+            />
+          )
+        }
         living={livingUI}
         share={shareUI}
       />

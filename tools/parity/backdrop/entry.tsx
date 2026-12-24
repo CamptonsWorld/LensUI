@@ -7,7 +7,10 @@
 //   perf       ms per frame at 1080p per look → window.result
 //   wallpaper  the real wallpaper surface running the "backdrop" scene (&wp=<preset>)
 //   flash      switches wallpaper looks and samples every frame for a blank / flash → window.result
+//              (&worlds=1 switches worlds too)
+//   worlds     every world on its own sky: loop seam, flicker, how much it covers → window.result
 //   theme      "Make a theme from this": the generated pack applied to Settings and the Dock
+// &world=<id> puts a world in front (lab, frame, wallpaper), on its own sky unless &id= names a look.
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -16,10 +19,15 @@ import "../../../src/surfaces/ControlCenterSurface.css";
 import {
   BackdropRenderer,
   MODES,
+  WORLDS,
   allPresets,
   defaultState,
   presetById,
   backdropToPack,
+  defaultWorld,
+  encodeState,
+  loadWorld,
+  normaliseState,
   type BackdropState,
 } from "../../../src/studio/backdrop/engine";
 
@@ -28,11 +36,17 @@ const scene = q.get("scene") || "lab";
 const root = document.getElementById("root")!;
 const W = window as any;
 
-function stateFromQuery(): BackdropState {
+/** A world as its tile puts it up: on its own sky, or in front of `look`. */
+async function worldState(id: string, look?: BackdropState): Promise<BackdropState> {
+  const { sky, light } = (await loadWorld(id))!.header;
+  return normaliseState({ ...(look ?? sky), world: look ? defaultWorld(id) : { ...defaultWorld(id), light } });
+}
+
+async function stateFromQuery(): Promise<BackdropState> {
   const id = q.get("id");
-  const mode = q.get("mode");
-  if (id) return presetById(id)!.state;
-  return defaultState((mode as any) || "mesh");
+  const world = q.get("world");
+  const look = id ? presetById(id)!.state : undefined;
+  return world ? worldState(world, look) : (look ?? defaultState((q.get("mode") as any) || "mesh"));
 }
 
 function canvas(w: number, h: number): HTMLCanvasElement {
@@ -46,6 +60,13 @@ function diff(a: Uint8Array, b: Uint8Array): number {
   let s = 0;
   for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
   return s / (a.length / 4) / 3;
+}
+
+/** The share of the picture that changed enough to be seen. */
+function changed(a: Uint8Array, b: Uint8Array): number {
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++;
+  return n / (a.length / 4);
 }
 
 function badMask(px: Uint8Array): number {
@@ -62,7 +83,7 @@ async function run() {
       localStorage.setItem("lens.backdrop.handleHint", "1");
       // The Studio window opens on the Lens Studio editor now; this scene is Backdrop Lab.
       localStorage.setItem("lens.studio.view", "backdrop");
-      if (q.get("id")) localStorage.setItem("lens.backdrop.current", JSON.stringify((await import("../../../src/studio/backdrop/engine")).encodeState(presetById(q.get("id")!)!.state)));
+      if (q.get("id") || q.get("world")) localStorage.setItem("lens.backdrop.current", JSON.stringify(encodeState(await stateFromQuery())));
     } catch {}
     document.body.style.background = "#000";
     root.style.cssText = "width:100vw;height:100vh";
@@ -117,7 +138,7 @@ async function run() {
     c.style.cssText = "display:block;width:100vw;height:100vh";
     root.append(c);
     const r = new BackdropRenderer(c, { preserve: true });
-    r.replace(stateFromQuery());
+    r.replace(await stateFromQuery());
     r.render(Number(q.get("t") || 4));
     W.result = { ok: true };
     return;
@@ -177,6 +198,28 @@ async function run() {
     W.result = out;
     return;
   }
+  if (scene === "worlds") {
+    const c = canvas(480, 270);
+    const r = new BackdropRenderer(c, { preserve: true });
+    const gl = c.getContext("webgl2")!;
+    const at = (s: BackdropState, time: number) => {
+      r.replace(s);
+      r.render(time);
+      return r.readPixels();
+    };
+    const worlds: Record<string, { seam: number; flicker: number; covers: number; error: number }> = {};
+    for (const { id } of WORLDS) {
+      await new Promise((res) => setTimeout(res, 0));
+      const s = await worldState(id);
+      const seam = diff(at(s, 0), at(s, s.loop));
+      // What one step of the desktop's 12 a second changes. A world that crawls would tire the eye.
+      const flicker = changed(at(s, 5), at(s, 5 + 1 / 12));
+      const covers = changed(at(s, 5), at({ ...s, world: null }, 5));
+      worlds[id] = { seam, flicker, covers, error: gl.getError() };
+    }
+    W.result = { worlds };
+    return;
+  }
   if (scene === "perf") {
     // Software WebGL in CI is ~100× slower than a GPU: time a 640×360 frame and scale to 1080p.
     const c = canvas(640, 360);
@@ -210,6 +253,7 @@ async function run() {
       };
     }
     const { WallpaperSurface } = await import("../../../src/surfaces/WallpaperSurface");
+    if (q.get("world")) W.__setWallpaper({ enabled: true, interactive: true, scene: "backdrop", sceneOptions: { backdrop: { preset: "custom", code: encodeState(await stateFromQuery()) } } });
     document.body.style.margin = "0";
     root.style.cssText = "width:100vw;height:100vh";
     ReactDOM.createRoot(root).render(<WallpaperSurface />);
@@ -246,6 +290,10 @@ async function run() {
         ["preset → other scene", { scene: "aurora" }],
         ["other scene → preset", { scene: "backdrop", sceneOptions: { backdrop: { preset: "light-gallery-beam" } } }],
       ];
+      if (q.get("worlds")) {
+        const put = async (id: string) => ({ scene: "backdrop", sceneOptions: { backdrop: { preset: "custom", code: encodeState(await worldState(id)) } } });
+        steps.push(["preset → world", await put("lighthouse")], ["world → world", await put("snow-cabin")], ["world → other scene", { scene: "aurora" }], ["other scene → world", await put("windmill")]);
+      }
       const marks: { step: string; from: number; to: number }[] = [];
       for (const [name, patch] of steps) {
         const from = lums.length;

@@ -1,11 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { desktopEngine } from "./tools/dev/desktop-engine";
+import { hiddenWorlds } from "./tools/worlds/vite";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), desktopEngine()],
+  plugins: [react(), desktopEngine(), hiddenWorlds()],
   clearScreen: false,
   define: {
     // Lens Mission Control (docs/MISSION_CONTROL.md) is compiled in only for the dev server that
@@ -23,6 +24,9 @@ export default defineConfig(({ command }) => ({
     // Save as routine is on in Lens Live (the dev server) and hidden in builds until it has been
     // tried on a real PC (src/features.ts). LENS_SAVE_RUN=1 shows it in a build.
     __LENS_SAVE_RUN__: JSON.stringify(command === "serve" || process.env.LENS_SAVE_RUN === "1"),
+    // Backdrop Lab's worlds are on in Lens Live (the dev server) and hidden in builds until they are
+    // finished (src/features.ts). LENS_WORLDS=1 shows them in a build.
+    __LENS_WORLDS__: JSON.stringify(command === "serve" || process.env.LENS_WORLDS === "1"),
     // Lens working in other apps is hidden until Pause and Undo work with it (src/features.ts).
     __LENS_PC_CONTROL__: JSON.stringify(process.env.LENS_PC_CONTROL === "1"),
     // Lens Buddy is hidden until it is complete and tested (src/features.ts). LENS_BUDDY=1 compiles

@@ -1,0 +1,141 @@
+# Splat worlds in Backdrop Lab: study plan
+
+Status: **step 1 built, hidden in released builds, on in Lens Live; not yet tried for a day on a person's PC** · Asked for by Campton, 2026-12-23
+
+## The ask
+
+Campton, 2026-12-23: study the Gaussian splat scenes in two other apps, "add this concept to the backdrop lab, plan and research this suggest missing features and expand it in the plan before building".
+
+After reading the plan, the same day: "scenes should be diverse and interactable in some way, continue to upgrade and expand, create as many as possible".
+
+## What it's for
+
+A person who likes their backdrop but wants a place in it: a lighthouse at dusk, a food stall in the rain, a room with the lamp on. It is pixel art, it stands in front of any look they already use, and it answers when they touch it. It costs the PC no more than today's backdrops.
+
+## Research
+
+**What a splat scene is.** A cloud of dots, each with a place, a size, a direction and a colour. There are two kinds:
+
+| Kind | Dots | Drawing | For Lens |
+|---|---|---|---|
+| Photo-real | up to millions, soft and see-through | sorted back to front as the camera moves | later, turned into pixel worlds (step 5) |
+| Pixel art | around 60,000, hard and opaque | any order, a depth buffer decides | this plan |
+
+**Who does it today** (read 2026-12-23):
+
+- [Ink Studio](https://github.com/siliconjungle/shapeshift-labs-ink-studio) (MIT): shapes sculpted from code, sampled into discs, drawn with a small palette and dark outlines. This is where the look comes from. [One article](https://www.seeles.ai/resources/blogs/ink-studio-3d-pixel-art-gaussian-splats) warns that small details shimmer when the camera moves.
+- [Backdrop 3](https://cindori.com/news/backdrop-3-0) for Mac: wallpapers that answer the cursor, clicks and music, with clocks in the art and light from morning to night. The pages read don't mention Gaussian splats. It sets the bar for feeling alive.
+- [pixelart-gaussiansplat](https://github.com/cobanov/pixelart-gaussiansplat) (MIT code, not its converted creatures), [SyntaxSplat](https://github.com/iamvillain/SyntaxSplat) (MIT) and [bitsplat](https://github.com/stefanwebb/bitsplat) (no licence stated): smaller takes, read for ideas.
+- Three searches found no Windows wallpaper app with splat scenes.
+
+**Licences.** Lens takes ideas, not code. Every world is original and sculpted from code in this repo. Ink Studio is credited by name for the look.
+
+**What a test showed** before building, on CAMPTOP (RTX 3070 Laptop, the card's own timer, a stand-in world of 86,925 discs):
+
+| Backdrop | One frame at 1080p | Frames a second | One 1080p screen | Three screens |
+|---|---|---|---|---|
+| Lens Nebula | 0.71 ms | 30 | 2.1% | 8.8% |
+| Moon Sea | 0.27 ms | 30 | 0.8% | 3.4% |
+| World, slow drift | 0.20 ms | 12 | 0.2% | 0.7% |
+
+Drawing memory, worked out from the code: about 45 MB for the three screens, against about 198 MB for a look today.
+
+## How it works
+
+### In the Lab
+
+1. The left side (`ui/LooksPanel.tsx`) has a fourth tab, **Worlds**, with saved pictures as tiles, by kind: Sea, Country, Town, Home, Fantasy, Space. "No world" is always first.
+2. A world comes with the sky it was made for, or stands in front of the look on show (**Its own sky** / **Keep my look**).
+3. On the stage: drag moves it, scrolling resizes it, the handle under it turns it. Pointing at something that answers shows what it does; a click does it.
+4. The right side has a **World** section: what can be touched, whether it reacts, light, size and turn. Under Advanced: place, pixels, colours, outline, dots between tones, pictures a second, camera, lamps, and how bright and flat the sky behind it is.
+
+### Touch
+
+Every world has at least three things that answer: a lamp goes on, a train leaves and comes back, a whale jumps. The pointer also carries a little light, bends the grass, stirs the water and scares the butterflies.
+
+- **On the desktop too, without a mouse hook.** The 0.6 rule stands (`docs/plans/backdrops-0.6.md`). One thread looks where the pointer is while a world is on show (`win_desktop_input.rs`, `docs/PLAYGROUND.md`). Lens never keeps a click from Windows, a click on an icon stays the icon's, and Lens doesn't look at all during a game, a full-screen video or a presentation.
+- **Nothing flashes.** A spot answers again after 0.4 s at the earliest, so a lamp can't flash, and nothing larger than a lamp changes brightness more than 3 times a second.
+
+### The saved backdrop
+
+One optional field, `world`, on `BackdropState` (`engine/state.ts`): the world's id, never its discs, with its place, size, turn, light, colours, pixels, outline, camera and touch. Everything is clamped in `normaliseState`. A look without a world keeps the code it had. An older Lens skips the field and shows the sky.
+
+### The world file
+
+A `.lensworld` file (`engine/world-file.ts`) is a list of discs, never code: a header (name, box, materials, lamps, moving parts, what can be touched, camera, colours, its sky, credit, licence), then 16 bytes a disc: place, direction, size, material, soft light, light from the Moon or Sun with its shadow, light from two groups of lamps, and how it moves. Lens checks a file before anything reaches the graphics card. The bytes are stored column by column, so a world packs to about 200 KB.
+
+### Drawing it
+
+12 times a second, on a small canvas (480 × 270 on a 1080p screen):
+
+1. **Sky.** The look is drawn at the small size and flattened to a few steps of light.
+2. **Discs.** Hard and flat, with a depth buffer, so nothing is ever sorted. What stands still is drawn once and kept until the camera, the light or the size changes.
+3. **Pixel art.** Each pixel takes one material out of four samples, one of 8 tones, ordered dots between tones and a dark outline. Lamp light has colours of its own, and halos are flat bands.
+4. The browser enlarges the canvas in whole screen pixels (`image-rendering: pixelated`), checked at 100, 125 and 175%.
+
+With reduced motion it is one still picture. While the wallpaper is paused (covered, a game, on battery if you choose so), nothing is drawn.
+
+### Limits every world must pass
+
+`src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
+
+| Limit | Value | The 28 worlds today |
+|---|---|---|
+| Discs | 110,000 (a file may hold 150,000) | 23,530 to 102,799 |
+| File | 2 MB, about 350 KB packed | at most 1.6 MB, 347 KB packed |
+| Changes in one step | 6% of the picture | at most 4.4% (Coral reef) |
+| Loop | the last frame meets the first | no difference |
+| Things to touch | at least 3 | 4 to 6, 129 in all |
+
+### Where it is
+
+- `src/studio/backdrop/engine/world*.ts`: the file, the shaders, the palette, the camera, touch and drawing. `src/studio/backdrop/ui/world.ts`, `WorldSection.tsx`.
+- `tools/worlds/`: the sculpting tool, its kit and one file for each world ([how to make one](../../tools/worlds/README.md)). What they make is in `public/worlds/`.
+- `src-tauri/src/win_desktop_input.rs`: the pointer over the desktop.
+
+## The worlds
+
+| Kind | Worlds |
+|---|---|
+| Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano |
+| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis |
+| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market |
+| Home | Night bedroom, Greenhouse, Snow globe |
+| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley |
+| Space | Observatory, Moon base, Space station, Visitors at the farm |
+
+Ideas for more: a zen garden, a jungle temple, a balloon morning, an old computer desk, a record player, a night drive, a wizard's study, a robot factory, an autumn treehouse, a basketball court, a beach, an airship dock, an orrery, a fishing harbour, a bonsai.
+
+## Release gate
+
+Worlds are not ready, so they are not shown (CLAUDE.md rule 5). They are on in the dev server, which Lens Live runs, and in a build made with `LENS_WORLDS=1` (`vite.config.ts` sets `__LENS_WORLDS__`; `src/features.ts`, `WORLDS_ON`). In every other build the Lab has no Worlds tab, a look that carries a world keeps it and is drawn without it, and `public/worlds/` is left out (`tools/worlds/vite.ts`).
+
+The switch comes off when all of these are true:
+
+1. A full day in Lens Live on three screens uses no more of the card and memory than Moon Sea.
+2. The real worlds were timed on a real card, on battery, and on a PC with no graphics card.
+3. Campton leaves one on for a week because they like it.
+
+On that day: a section in `docs/BACKDROP_LAB.md`, the row in `LENS_FOR_AGENTS.md` loses its "hidden" note, the line about hand-marked scenes on the Playground card (`PlaygroundCard.tsx`) names worlds too, an entry in `CHANGELOG.md`, and pictures for the site.
+
+0.8 freezes features. If the gate isn't met by then, worlds stay hidden until after 1.0 and nothing waits for them.
+
+## Steps
+
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 28 worlds.
+- [ ] **Step 2: at home in the Lab.** Light from the real Sun, weather and seasons in the scene, a world's name in the prompt box, Inspire with worlds.
+- [ ] **Step 3: shared.** A world for each screen or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
+- [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
+- [ ] **Step 5: make your own.** Ask Lens for a world; import a 3D model or a phone scan. The AI answers with a list of shapes, colours and moving parts in a fixed format, never code. Lens checks it and sculpts it on this PC. Nothing is uploaded.
+
+## Decisions
+
+- 2026-12-23, Campton: build step 1, hidden in released builds and on in Lens Live.
+- 2026-12-23, Campton: many different scenes, each one interactive.
+- 2026-12-23: touch works on the desktop as well, by looking at the pointer and not with a hook. The first plan kept it to the Lab.
+- 2026-12-23: a Worlds tab beside Looks and Presets, and not a switch inside a look, because a world with its own sky is what most people want first.
+- Open: photo-real scans stay for step 5, as pixel worlds.
+
+## Not checked yet
+
+The real worlds on a real graphics card, battery use, a PC with no graphics card, a day of use, and the pointer thread on a real desktop (its rules have unit tests; the Windows calls have only been compiled).

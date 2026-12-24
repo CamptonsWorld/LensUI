@@ -128,9 +128,8 @@ export class ThumbnailService {
     } catch {
       return false;
     }
-    this.renderer.render(time);
     const ctx = target.getContext("2d");
-    if (!ctx) return false;
+    if (!this.renderer.render(time) || !ctx) return false;
     ctx.drawImage(this.gl, 0, 0, target.width, target.height);
     return true;
   }
@@ -167,8 +166,9 @@ export class ThumbnailService {
       if (!this.renderer.readyFor(t.state)) {
         if (this.renderer.compilesInBackground || compiles-- <= 0) continue;
       }
-      this.drawInto(t.canvas, t.state, t.hot ? secs : 3 + t.phase + (this.reduced ? 0 : secs * 0.15));
-      t.drawnAt = now;
+      const drawn = this.drawInto(t.canvas, t.state, t.hot ? secs : 3 + t.phase + (this.reduced ? 0 : secs * 0.15));
+      // A tile whose world is still on its way is drawn on a later tick.
+      if (drawn || this.renderer.readyFor(t.state)) t.drawnAt = now;
       budget--;
     }
   }

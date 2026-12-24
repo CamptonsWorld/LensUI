@@ -3,7 +3,7 @@
  * WebView supports it) and the share card. Frames are rendered at exact loop times, so a loop
  * export of `loop` seconds plays seamlessly on repeat.
  */
-import { BackdropRenderer, exportFrameTimes, shareLink, type BackdropState } from "./engine";
+import { BackdropRenderer, exportFrameTimes, shareLink, worldReady, type BackdropState } from "./engine";
 
 export interface Size {
   id: string;
@@ -36,7 +36,8 @@ function offscreen(w: number, h: number): HTMLCanvasElement {
 }
 
 /** One still frame as a PNG data URL. */
-export function renderPng(s: BackdropState, w: number, h: number, time = 4): string {
+export async function renderPng(s: BackdropState, w: number, h: number, time = 4): Promise<string> {
+  await worldReady(s);
   const c = offscreen(w, h);
   const r = new BackdropRenderer(c, { preserve: true });
   try {
@@ -77,6 +78,7 @@ export async function recordVideo(
 ): Promise<Blob> {
   const mime = videoMime(opts.format);
   if (!mime) throw new Error(opts.format === "mp4" ? "MP4 recording isn't available in this version of Windows' web view. Choose WebM." : "Video recording isn't available here.");
+  await worldReady(s);
   const c = offscreen(opts.w, opts.h);
   const r = new BackdropRenderer(c, { preserve: true });
   try {
@@ -134,7 +136,7 @@ export async function shareCard(s: BackdropState): Promise<string> {
   const W = 1200;
   const H = 630;
   const img = new Image();
-  img.src = renderPng(s, W, H);
+  img.src = await renderPng(s, W, H);
   await img.decode().catch(() => {});
   const c = offscreen(W, H);
   const g = c.getContext("2d")!;

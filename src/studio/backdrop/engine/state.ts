@@ -4,6 +4,7 @@
  */
 import { BLEND_SPACES, clamp, evenStops, isHex, normHex, tidyStops, type BlendSpace, type Stop } from "./color";
 import { MODES, modeById, type ModeId } from "./modes";
+import { isWorldId } from "./world-file";
 
 export type Tone = "none" | "aces";
 export type GrainStyle = "fine" | "film" | "paper";
@@ -36,6 +37,38 @@ export interface LookState {
   handles: Handle[];
 }
 
+export type WorldLight = "auto" | "night" | "dusk" | "day";
+export type WorldPixels = "small" | "medium" | "large";
+export type WorldColours = "own" | "sky";
+export type WorldCamera = "still" | "drift";
+
+/** A world in front of the look: which one, where it stands and how it is drawn. */
+export interface WorldState {
+  id: string;
+  /** Its middle, 0..1 of the canvas with y down, and its height as a share of the canvas's. */
+  x: number;
+  y: number;
+  size: number;
+  /** How far it is turned from its own side, in radians. */
+  yaw: number;
+  light: WorldLight;
+  colours: WorldColours;
+  pixels: WorldPixels;
+  ink: number;
+  dither: number;
+  /** Pictures a second. */
+  steps: number;
+  camera: WorldCamera;
+  /** The sky behind it: how bright, and how few steps of light it is drawn with. */
+  skyLight: number;
+  skyCalm: number;
+  /** The colour of its lamps, or null for the one it was made with. */
+  lamp: string | null;
+  lampPower: number;
+  /** It answers the pointer. */
+  touch: boolean;
+}
+
 export interface BackdropState extends LookState {
   v: 1;
   name?: string;
@@ -56,6 +89,8 @@ export interface BackdropState extends LookState {
   bloom: number;
   /** Optional second look blended on top (Layers v1). */
   layer?: { look: LookState; blend: LayerBlend; mask: LayerMask; amount: number } | null;
+  /** Only there when a world is chosen, so every code made before worlds stays the same. */
+  world?: WorldState;
 }
 
 export const TONES: { id: Tone; label: string }[] = [
@@ -84,6 +119,39 @@ export const LAYER_MASKS: { id: LayerMask; label: string }[] = [
   { id: "linear", label: "Linear" },
   { id: "noise", label: "Noise" },
 ];
+export const WORLD_LIGHTS: { id: WorldLight; label: string }[] = [
+  { id: "auto", label: "From the sky" },
+  { id: "night", label: "Night" },
+  { id: "dusk", label: "Dusk" },
+  { id: "day", label: "Day" },
+];
+export const WORLD_PIXELS: { id: WorldPixels; label: string }[] = [
+  { id: "small", label: "Small" },
+  { id: "medium", label: "Medium" },
+  { id: "large", label: "Large" },
+];
+export const WORLD_COLOURS: { id: WorldColours; label: string }[] = [
+  { id: "own", label: "Its own" },
+  { id: "sky", label: "From the sky" },
+];
+export const WORLD_CAMERAS: { id: WorldCamera; label: string }[] = [
+  { id: "still", label: "Still" },
+  { id: "drift", label: "Slow drift" },
+];
+export const WORLD_STEPS = [8, 12, 15] as const;
+
+/** Numeric ranges for a world's controls: [min, max, default, step]. */
+export const WORLD_RANGES = {
+  x: [-0.25, 1.25, 0.6, 0.005],
+  y: [-0.25, 1.25, 0.52, 0.005],
+  size: [0.2, 1.8, 0.78, 0.01],
+  yaw: [-0.6, 0.6, 0, 0.01],
+  ink: [0, 1, 1, 0.05],
+  dither: [0, 1, 0.45, 0.05],
+  skyLight: [0.3, 1, 1, 0.01],
+  skyCalm: [0, 1, 0.6, 0.05],
+  lampPower: [0, 1.6, 1, 0.05],
+} as const satisfies Record<string, readonly [number, number, number, number]>;
 
 /** Numeric ranges for every global control: [min, max, default, step]. */
 export const RANGES = {
@@ -197,6 +265,40 @@ function normaliseLook(r: Record<string, unknown>): LookState {
   };
 }
 
+/** A world as it stands when it is first chosen. */
+export function defaultWorld(id: string): WorldState {
+  return normaliseWorld({ id })!;
+}
+
+function normaliseWorld(raw: unknown): WorldState | null {
+  const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  if (!r || !isWorldId(r.id)) return null;
+  const within = (k: keyof typeof WORLD_RANGES) => {
+    const [lo, hi, def] = WORLD_RANGES[k];
+    const v = r[k];
+    return typeof v === "number" && Number.isFinite(v) ? clamp(v, lo, hi) : def;
+  };
+  return {
+    id: r.id,
+    x: within("x"),
+    y: within("y"),
+    size: within("size"),
+    yaw: within("yaw"),
+    light: pick(r.light, WORLD_LIGHTS, "auto"),
+    colours: pick(r.colours, WORLD_COLOURS, "own"),
+    pixels: pick(r.pixels, WORLD_PIXELS, "medium"),
+    ink: within("ink"),
+    dither: within("dither"),
+    steps: WORLD_STEPS.find((n) => n === r.steps) ?? 12,
+    camera: pick(r.camera, WORLD_CAMERAS, "still"),
+    skyLight: within("skyLight"),
+    skyCalm: within("skyCalm"),
+    lamp: isHex(r.lamp) ? normHex(String(r.lamp)) : null,
+    lampPower: within("lampPower"),
+    touch: r.touch !== false,
+  };
+}
+
 /** Never trusts its input: unknown keys dropped, numbers clamped, enums checked. */
 export function normaliseState(raw: unknown): BackdropState {
   const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -212,6 +314,7 @@ export function normaliseState(raw: unknown): BackdropState {
       amount: typeof rl.amount === "number" && Number.isFinite(rl.amount) ? clamp(rl.amount, 0, 1) : 0.6,
     };
   }
+  const world = normaliseWorld(r.world);
   const name = typeof r.name === "string" ? r.name.replace(/[^\p{L}\p{N} .,'&()-]/gu, "").slice(0, 48).trim() : "";
   return {
     ...d,
@@ -230,6 +333,7 @@ export function normaliseState(raw: unknown): BackdropState {
     aberration: num(r.aberration, "aberration"),
     bloom: num(r.bloom, "bloom"),
     layer,
+    ...(world ? { world } : {}),
   };
 }
 

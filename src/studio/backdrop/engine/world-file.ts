@@ -1,0 +1,396 @@
+/**
+ * Worlds: small 3D scenes made of flat discs, drawn as pixel art in front of a look
+ * (docs/plans/splat-worlds.md). This file says what a world file holds, checks one before anything
+ * is drawn from it, and loads one by its id.
+ *
+ * A `.lensworld` file is "LWLD", the length of its header, the header as JSON, then the discs. They
+ * are stored column by column, and places as the step from the disc before, which packs to less than
+ * half the size of disc by disc.
+ *
+ * One disc is 16 bytes: place (3 × 16 bits inside the header's box), the way it faces (2), size,
+ * material, soft light, light from the Moon or Sun with its shadow, light from the two groups of
+ * lamps (2), how it moves (see DISC) and where in that movement it starts.
+ */
+import { WORLDS_ON } from "../../../features";
+import { isHex, type Vec3 } from "./color";
+
+/** What a surface is made of, so a world can also take its colours from the look behind it. */
+export const SURFACES = ["rock", "grass", "wall", "roof", "wood", "water", "light", "pine", "cloth", "bloom", "metal", "snow"] as const;
+export type Surface = (typeof SURFACES)[number];
+
+/**
+ * How a disc moves (world-glsl.ts draws each of these). `part` and up are the world's moving parts,
+ * `burst` and up are discs that only show for a moment after something is touched.
+ */
+export const DISC = {
+  still: 0,
+  /** Bends in the wind, and away from the pointer. */
+  sway: 1,
+  /** Water going over an edge, along the way the disc faces. */
+  fall: 2,
+  smoke: 3,
+  /** Drifts and blinks, and comes to the pointer. */
+  firefly: 4,
+  /** Water that catches the light. */
+  glint: 5,
+  rain: 6,
+  /** Where rain lands. */
+  ripple: 7,
+  steam: 8,
+  /** Snow, petals, leaves or ash, coming down through the whole world. */
+  drift: 9,
+  bubble: 10,
+  spark: 11,
+  flame: 12,
+  /** Butterflies, bees and moths, which keep away from the pointer. */
+  flutter: 13,
+  /** Lights that take turns. */
+  twinkle: 14,
+  /** The sea. */
+  wave: 15,
+  part: 32,
+  burst: 64,
+} as const;
+const LAST_PLAIN_MOVE = DISC.wave;
+export const DISC_BYTES = 16;
+
+export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 16, lamps: 8, bursts: 8, spots: 12, acts: 8 } as const;
+
+export interface WorldMaterial {
+  surface: Surface;
+  /** How bright it is under the same light: 1 is plain. */
+  gain: number;
+  /** How much it shines by itself, 0..1. */
+  glow: number;
+  /** The group of lamps it belongs to, or -1 when it always shines. */
+  group: -1 | 0 | 1;
+  /** Smoke, foam and rain have no ink outline. */
+  soft: boolean;
+}
+
+/** A lamp with a halo. Its light on the scene is already in the discs. */
+export interface WorldLamp {
+  at: Vec3;
+  reach: number;
+  group: 0 | 1;
+  halo: number;
+}
+
+/** A piece that moves as one: it turns around a line, swings to and fro, or travels a little. */
+export interface WorldPart {
+  /** A point on the line it turns around, and the way that line runs. */
+  pivot: Vec3;
+  axis: Vec3;
+  /** Whole turns in 20 seconds; below 0 the other way around. */
+  turns: number;
+  /** How far it swings (radians) and travels each way, and how often in 20 seconds. */
+  swing: number;
+  move: Vec3;
+  beats: number;
+  /** Where in its swing it starts, in radians. */
+  start: number;
+  /** A clock's hand shows the real time: the hour hand or the minute hand. */
+  hand: "hour" | "minute" | null;
+}
+
+/** Discs thrown from one place when it is touched: a splash, sparks, petals, a puff of snow. */
+export interface WorldBurst {
+  /** How fast they leave along the way they face, how hard they fall (below 0 they rise), and for how long. */
+  speed: number;
+  gravity: number;
+  seconds: number;
+}
+
+/** One thing that happens after a touch, `after` seconds later. */
+export type WorldAct = { after: number } & (
+  | { do: "swing" | "hop" | "spin" | "go" | "flip"; part: number; turn: number; move: Vec3; seconds: number }
+  | { do: "lamps"; group: 0 | 1 }
+  | { do: "burst"; burst: number }
+);
+
+/** Something in the world a person can touch. */
+export interface WorldSpot {
+  /** What a touch does, as a person would say it: "Ring the bell". */
+  name: string;
+  at: Vec3;
+  /** How near a touch has to land. */
+  reach: number;
+  acts: WorldAct[];
+}
+
+/** How the loose discs of a world move: how high they go, and how often in 20 seconds. */
+export interface WorldAir {
+  /** Falling water: how far it runs out, how far it drops, falls. */
+  fall: Vec3;
+  /** Snow, petals, leaves: how far they come down (below 0 they rise), how far they sway, how far the wind takes them, times. */
+  drift: [number, number, number, number];
+  /** How high smoke, steam, bubbles and sparks rise. */
+  rise: [number, number, number, number];
+  /** How high rain starts, and how high the sea's waves stand. */
+  rain: number;
+  wave: number;
+}
+
+export interface WorldHeader {
+  v: 1;
+  id: string;
+  name: string;
+  credit: string;
+  licence: string;
+  count: number;
+  /** The first `still` discs never move. */
+  still: number;
+  /** The box places are measured in: its lowest corner and its size. */
+  low: Vec3;
+  size: Vec3;
+  /** How many bits the file gives to a place along each side of that box. */
+  bits: number;
+  /** Radius of the largest disc a size byte can hold. */
+  disc: number;
+  materials: WorldMaterial[];
+  lamps: WorldLamp[];
+  parts: WorldPart[];
+  bursts: WorldBurst[];
+  spots: WorldSpot[];
+  air: WorldAir;
+  /** Where the Moon or the Sun stands. */
+  key: Vec3;
+  /** The side it was made to be seen from, and how far it may turn each way (radians). */
+  view: { yaw: number; pitch: number; distance: number; target: Vec3; turn: number };
+  /** What shows from there, one unit from the eye: left, bottom, right, top. */
+  frame: [number, number, number, number];
+  colours: Record<Surface, string>;
+  /** The colour of its lamps. */
+  lamp: string;
+  /** The look it was made in front of, as a share code's state holds one (state.ts checks it), and the light that goes with it. */
+  sky: Record<string, unknown> | null;
+  light: "night" | "dusk" | "day";
+}
+
+export interface World {
+  header: WorldHeader;
+  /** Disc by disc, ready for the graphics card. */
+  discs: Uint8Array;
+}
+
+// ── reading and writing ─────────────────────────────────────────────────────────────────────
+
+const MAGIC = [0x4c, 0x57, 0x4c, 0x44]; // "LWLD"
+
+const isNum = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+const isVec = (v: unknown, n: number, max = 100): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => isNum(x, -max, max));
+const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
+const isCount = (v: unknown, max: number): v is number => isNum(v, 0, max) && Number.isInteger(v);
+const isList = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
+
+function isAct(a: WorldAct, h: WorldHeader): boolean {
+  if (!a || !isNum(a.after, 0, 20)) return false;
+  if (a.do === "lamps") return a.group === 0 || a.group === 1;
+  if (a.do === "burst") return isCount(a.burst, h.bursts.length - 1);
+  return ["swing", "hop", "spin", "go", "flip"].includes(a.do) && isCount(a.part, h.parts.length - 1) && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
+}
+
+/** World ids are short and plain, because a share code can carry one from anywhere. */
+export const isWorldId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(v);
+
+/** What is wrong with a header, or null when it can be drawn. */
+function headerFault(h: WorldHeader): string | null {
+  if (!h || typeof h !== "object" || h.v !== 1) return "made for another version of Lens";
+  if (!isWorldId(h.id) || !isText(h.name, 48) || !isText(h.credit, 120) || !isText(h.licence, 60)) return "its name, credit or licence is missing";
+  if (!isCount(h.count, WORLD_LIMITS.discs) || h.count < 1) return `it has more than ${WORLD_LIMITS.discs} discs, or none`;
+  if (!isCount(h.still, h.count)) return "its count of still discs is wrong";
+  if (!isVec(h.low, 3) || !isVec(h.size, 3) || h.size.some((v) => v <= 0) || !isNum(h.disc, 0.001, 2)) return "its box is wrong";
+  if (!isCount(h.bits, 16) || h.bits < 6) return "its places are stored in a way Lens doesn't know";
+  if (!isList(h.materials, WORLD_LIMITS.materials) || h.materials.length < 1) return "its materials are wrong";
+  for (const m of h.materials) {
+    if (!m || !SURFACES.includes(m.surface) || !isNum(m.gain, 0, 4) || !isNum(m.glow, 0, 1) || ![-1, 0, 1].includes(m.group) || typeof m.soft !== "boolean") return "a material is wrong";
+  }
+  if (!isList(h.lamps, WORLD_LIMITS.lamps)) return "its lamps are wrong";
+  for (const l of h.lamps) if (!l || !isVec(l.at, 3) || !isNum(l.reach, 0, 20) || ![0, 1].includes(l.group) || !isNum(l.halo, 0, 2)) return "a lamp is wrong";
+  if (!isList(h.parts, WORLD_LIMITS.parts)) return "its moving parts are wrong";
+  for (const p of h.parts) {
+    if (!p || !isVec(p.pivot, 3) || !isVec(p.axis, 3, 1.001) || !isVec(p.move, 3) || !isNum(p.swing, -7, 7) || !isNum(p.start, -10, 10)) return "a moving part is wrong";
+    if (!isNum(p.turns, -40, 40) || !Number.isInteger(p.turns) || !isCount(p.beats, 40) || ![null, "hour", "minute"].includes(p.hand)) return "a moving part is wrong";
+  }
+  if (!isList(h.bursts, WORLD_LIMITS.bursts)) return "its bursts are wrong";
+  for (const b of h.bursts) if (!b || !isNum(b.speed, 0, 40) || !isNum(b.gravity, -40, 40) || !isNum(b.seconds, 0.1, 10)) return "a burst is wrong";
+  if (!isList(h.spots, WORLD_LIMITS.spots)) return "the things to touch are wrong";
+  for (const s of h.spots) {
+    if (!s || !isText(s.name, 40) || !isVec(s.at, 3) || !isNum(s.reach, 0.01, 20) || !isList(s.acts, WORLD_LIMITS.acts) || !s.acts.length) return "something to touch is wrong";
+    if (s.acts.some((a) => !isAct(a, h))) return "what a touch does is wrong";
+  }
+  const air = h.air;
+  if (!air || !isVec(air.fall, 3) || !isVec(air.drift, 4) || !isVec(air.rise, 4) || !isNum(air.rain, 0, 40) || !isNum(air.wave, 0, 2)) return "its air or water is wrong";
+  if (!isVec(h.key, 3, 1.001)) return "its light is wrong";
+  const v = h.view;
+  if (!v || !isNum(v.yaw, -7, 7) || !isNum(v.pitch, -1.5, 1.5) || !isNum(v.distance, 1, 200) || !isVec(v.target, 3) || !isNum(v.turn, 0, Math.PI)) return "its view is wrong";
+  if (!isVec(h.frame, 4, 10) || h.frame[2] - h.frame[0] < 0.01 || h.frame[3] - h.frame[1] < 0.01) return "its frame is wrong";
+  if (!h.colours || SURFACES.some((s) => !isHex(h.colours[s]))) return "its colours are wrong";
+  if (!isHex(h.lamp) || !["night", "dusk", "day"].includes(h.light)) return "its lamps or its light are wrong";
+  if (h.sky !== null && (typeof h.sky !== "object" || Array.isArray(h.sky))) return "its sky is wrong";
+  return null;
+}
+
+/** Reads a world file. Throws, saying why, when it can't be drawn safely. */
+export function readWorld(file: ArrayBuffer): World {
+  const refuse: (why: string) => never = (why) => {
+    throw new Error(`Not a world Lens can draw: ${why}.`);
+  };
+  if (file.byteLength > WORLD_LIMITS.bytes) refuse("the file is too large");
+  const bytes = new Uint8Array(file);
+  // Lens Live's page server answers a missing file with a web page, so the first four bytes matter.
+  if (file.byteLength < 8 || MAGIC.some((b, i) => bytes[i] !== b)) refuse("the file isn't a world");
+  const headerBytes = new DataView(file).getUint32(4, true);
+  if (headerBytes > WORLD_LIMITS.header || 8 + headerBytes > file.byteLength) refuse("its header is cut off");
+  let header: WorldHeader;
+  try {
+    header = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + headerBytes))) as WorldHeader;
+  } catch {
+    return refuse("its header can't be read");
+  }
+  const fault = headerFault(header);
+  if (fault) refuse(fault);
+  const { count, still, materials, parts, bursts } = header;
+  if (8 + headerBytes + count * DISC_BYTES !== file.byteLength) refuse("its length doesn't match its header");
+
+  const columns = bytes.subarray(8 + headerBytes);
+  const material = columns.subarray(9 * count, 10 * count);
+  const moves = columns.subarray(14 * count, 15 * count);
+  for (let i = 0; i < count; i++) {
+    if (material[i] >= materials.length) refuse("a disc has a material it doesn't list");
+    const m = moves[i];
+    const listed = i < still ? m === DISC.still : m <= LAST_PLAIN_MOVE || (m >= DISC.part && m < DISC.part + parts.length) || (m >= DISC.burst && m < DISC.burst + bursts.length);
+    if (!listed) refuse("a disc moves in a way it doesn't list");
+  }
+  const discs = new Uint8Array(count * DISC_BYTES);
+  const places = new DataView(discs.buffer);
+  const step = 65535 / (2 ** header.bits - 1);
+  for (let k = 0; k < 6; k += 2) {
+    for (let i = 0, v = 0; i < count; i++) {
+      const moved = columns[k * count + i] | (columns[(k + 1) * count + i] << 8);
+      v += (moved >> 1) ^ -(moved & 1);
+      places.setUint16(i * DISC_BYTES + k, Math.round(v * step), true);
+    }
+  }
+  for (let k = 6; k < DISC_BYTES; k++) for (let i = 0; i < count; i++) discs[i * DISC_BYTES + k] = columns[k * count + i];
+  return { header, discs };
+}
+
+/** The file for a world. `readWorld` gives the same world back. */
+export function writeWorld({ header, discs }: World): ArrayBuffer {
+  const count = discs.length / DISC_BYTES;
+  const text = new TextEncoder().encode(JSON.stringify({ ...header, count }));
+  const from = 8 + text.length;
+  const out = new Uint8Array(from + discs.length);
+  out.set(MAGIC);
+  new DataView(out.buffer).setUint32(4, text.length, true);
+  out.set(text, 8);
+  const places = new DataView(discs.buffer, discs.byteOffset, discs.byteLength);
+  const step = 65535 / (2 ** header.bits - 1);
+  for (let k = 0; k < 6; k += 2) {
+    for (let i = 0, last = 0; i < count; i++) {
+      const v = Math.round(places.getUint16(i * DISC_BYTES + k, true) / step);
+      // The sign goes into the lowest bit, so a small step either way is a small number.
+      const moved = ((v - last) << 1) ^ ((v - last) >> 31);
+      last = v;
+      out[from + k * count + i] = moved & 255;
+      out[from + (k + 1) * count + i] = moved >> 8;
+    }
+  }
+  for (let k = 6; k < DISC_BYTES; k++) for (let i = 0; i < count; i++) out[from + k * count + i] = discs[i * DISC_BYTES + k];
+  return out.buffer;
+}
+
+// ── loading ─────────────────────────────────────────────────────────────────────────────────
+
+/** The worlds that come with Lens, in the order the Lab shows them. */
+export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = [
+  { id: "lighthouse", name: "Lighthouse", kind: "Sea" },
+  { id: "coral-reef", name: "Coral reef", kind: "Sea" },
+  { id: "storm-ship", name: "Ship in a storm", kind: "Sea" },
+  { id: "penguin-bay", name: "Penguin bay", kind: "Sea" },
+  { id: "volcano", name: "Volcano", kind: "Sea" },
+  { id: "windmill", name: "Windmill", kind: "Country" },
+  { id: "snow-cabin", name: "Snowed-in cabin", kind: "Country" },
+  { id: "blossom-shrine", name: "Blossom shrine", kind: "Country" },
+  { id: "night-train", name: "Night train", kind: "Country" },
+  { id: "oasis", name: "Oasis", kind: "Country" },
+  { id: "food-stall", name: "Food stall", kind: "Town" },
+  { id: "clock-tower", name: "Clock tower", kind: "Town" },
+  { id: "corner-cafe", name: "Corner café", kind: "Town" },
+  { id: "neon-block", name: "Neon block", kind: "Town" },
+  { id: "fairground", name: "Fairground", kind: "Town" },
+  { id: "holiday-market", name: "Holiday market", kind: "Town" },
+  { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
+  { id: "greenhouse", name: "Greenhouse", kind: "Home" },
+  { id: "snow-globe", name: "Snow globe", kind: "Home" },
+  { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy" },
+  { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy" },
+  { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },
+  { id: "haunted-house", name: "Haunted house", kind: "Fantasy" },
+  { id: "dino-valley", name: "Dinosaur valley", kind: "Fantasy" },
+  { id: "observatory", name: "Observatory", kind: "Space" },
+  { id: "moon-base", name: "Moon base", kind: "Space" },
+  { id: "space-station", name: "Space station", kind: "Space" },
+  { id: "ufo-farm", name: "Visitors at the farm", kind: "Space" },
+];
+export const WORLD_KINDS = ["Sea", "Country", "Town", "Home", "Fantasy", "Space"] as const;
+export type WorldKind = (typeof WORLD_KINDS)[number];
+
+export const worldUrl = (id: string) => `/worlds/${id}.lensworld`;
+/** A small picture of a world on its own sky, for the Lab's tiles. */
+export const worldPicture = (id: string) => `/worlds/${id}.webp`;
+
+/** How long a file may take, and how long after a failure it is tried again. */
+const GIVE_UP_MS = 10_000;
+const RETRY_MS = 30_000;
+
+/** A world, null when it can't be had, and nothing while its file is on the way. */
+type Known = { world: World | null | undefined; asked: Promise<World | null>; failedAt: number };
+const known = new Map<string, Known>();
+
+/** What is known about a world now: the world, null when this Lens doesn't have it, undefined while it loads or was never asked for. */
+export function worldNow(id: string): World | null | undefined {
+  return known.get(id)?.world;
+}
+
+/**
+ * Loads a world once and keeps it. Never fails: a file that is missing or broken gives null, and the
+ * look is then drawn without a world. Worlds are off in builds until they are finished
+ * (src/features.ts, WORLDS_ON), and every world is then one this Lens doesn't have.
+ */
+export function loadWorld(id: string): Promise<World | null> {
+  const had = known.get(id);
+  if (had && (had.world !== null || !had.failedAt || Date.now() - had.failedAt < RETRY_MS)) return had.asked;
+  const entry: Known = { world: had?.world, asked: Promise.resolve(null), failedAt: 0 };
+  known.set(id, entry);
+  if (!WORLDS_ON || !WORLDS.some((w) => w.id === id)) {
+    entry.world = null;
+    return entry.asked;
+  }
+  entry.asked = (async () => {
+    try {
+      const res = await fetch(worldUrl(id), { signal: AbortSignal.timeout(GIVE_UP_MS) });
+      if (!res.ok) throw new Error(`The file for "${id}" isn't there (${res.status}).`);
+      const world = readWorld(await res.arrayBuffer());
+      if (world.header.id !== id) throw new Error(`The file for "${id}" holds "${world.header.id}".`);
+      entry.world = world;
+    } catch (e) {
+      entry.world = null;
+      entry.failedAt = Date.now();
+      console.warn("[backdrop] world:", e);
+    }
+    return entry.world;
+  })();
+  return entry.asked;
+}
+
+/** Puts a world in place without a file (tests, and the tool that makes them). */
+export function keepWorld(world: World): void {
+  known.set(world.header.id, { world, asked: Promise.resolve(world), failedAt: 0 });
+}
+
+/** Waits until a state's world can be drawn, or is known not to be there. For exports, which draw once. */
+export async function worldReady(s: { world?: { id: string } | null }): Promise<void> {
+  if (s.world) await loadWorld(s.world.id);
+}

@@ -354,6 +354,15 @@
   background: #0b0b0e;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
+.bd-thumb.is-art {
+  object-fit: cover;
+}
+.bd-thumb-none {
+  display: grid;
+  place-items: center;
+  color: var(--lens-fg-3);
+  background: rgb(var(--lens-ink) / 0.05);
+}
 .bd-group-title {
   margin: 10px 2px 6px;
   font-size: 10.5px;
@@ -467,6 +476,12 @@
   height: 100%;
   display: block;
 }
+/* A world is drawn at the size of its pixels, and the page enlarges it by whole ones. */
+.bd-canvas-gl.is-art {
+  width: var(--bd-cw);
+  height: var(--bd-ch);
+  image-rendering: pixelated;
+}
 .bd-canvas-fallback {
   position: absolute;
   inset: 0;
@@ -481,6 +496,13 @@
   position: absolute;
   inset: 0;
   overflow: visible;
+  /* One set of handles lies over another: only what can be dragged takes the pointer. */
+  pointer-events: none;
+}
+.bd-h-dot,
+.bd-w-box,
+.bd-w-turn {
+  pointer-events: auto;
 }
 .bd-h-dot {
   fill: rgb(255 255 255 / 0.92);
@@ -527,6 +549,65 @@
   50% {
     opacity: 0.45;
   }
+}
+/* A world on the canvas: drag it, turn it, touch what answers. */
+.bd-w-box {
+  fill: transparent;
+  cursor: grab;
+}
+.bd-w-box.answers {
+  cursor: pointer;
+}
+.bd-w-box:active {
+  cursor: grabbing;
+}
+.bd-w-corners {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.7);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+}
+.bd-w-turn {
+  cursor: ew-resize;
+}
+.bd-w-turn circle {
+  fill: rgb(255 255 255 / 0.92);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5));
+}
+.bd-w-turn path {
+  fill: none;
+  stroke: #09090b;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.bd-w-turn:hover circle,
+.bd-w-turn:focus-visible circle {
+  fill: #fff;
+}
+.bd-answer {
+  position: absolute;
+  left: var(--bd-left, 50%);
+  top: var(--bd-top, 50%);
+  translate: 16px 18px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgb(9 9 11 / 0.82);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  color: #fafafa;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.bd-answer.on {
+  opacity: 1;
 }
 .bd-divider {
   position: absolute;
@@ -606,6 +687,13 @@
 }
 .bd-hist:hover {
   transform: translateY(-2px);
+}
+.bd-hist img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
 }
 .bd-trial,
 .bd-warn {
@@ -951,6 +1039,9 @@ input.bd-num {
 }
 .bd-swatch.on {
   box-shadow: 0 0 0 2px var(--lens-fg);
+}
+.bd-swatch.bd-lamp {
+  width: 34px;
 }
 .bd-swatch.add {
   background: rgb(var(--lens-ink) / 0.05);

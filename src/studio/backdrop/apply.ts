@@ -9,7 +9,7 @@ import type { LensConfig } from "../../types/lens";
 import type { WallpaperSettings, WallpaperState } from "../../surfaces/wallpaperTypes";
 import { applyThemePack } from "../../themes/packs";
 import { exportLensThemeAsCustomPack } from "../../themes/lenstheme";
-import { BACKDROP_SCENE_ID } from "./scene";
+import { BACKDROP_SCENE_ID, reactsToPointer } from "./scene";
 import { backdropToPack, decodeState, encodeState, type BackdropState, type Keyframes } from "./engine";
 import { renderPng } from "./exporter";
 
@@ -24,12 +24,17 @@ async function save(next: WallpaperSettings): Promise<void> {
 
 export function liveSettings(prev: WallpaperSettings, s: BackdropState, extra: Record<string, string | number | boolean> = {}): WallpaperSettings {
   const old = (prev.sceneOptions?.[BACKDROP_SCENE_ID] ?? {}) as Record<string, string | number | boolean>;
+  const options = { ...old, preset: "custom", code: encodeState(s), ...extra };
+  // Lens follows the pointer over the desktop only while something there answers to it: a world in
+  // this look, or a workspace's own scene.
+  const others = Object.values(prev.workspaceScenes ?? {}).some((id) => id !== BACKDROP_SCENE_ID);
   return {
     ...prev,
     enabled: true,
     scene: BACKDROP_SCENE_ID,
     calm: false,
-    sceneOptions: { ...(prev.sceneOptions ?? {}), [BACKDROP_SCENE_ID]: { ...old, preset: "custom", code: encodeState(s), ...extra } },
+    interactive: reactsToPointer(options) || (others && prev.interactive),
+    sceneOptions: { ...(prev.sceneOptions ?? {}), [BACKDROP_SCENE_ID]: options },
   };
 }
 
@@ -75,7 +80,7 @@ export function tryOnDesktop(s: BackdropState, ms = 10_000): { keep: () => void;
 
 /** Saves a still PNG into the Lens wallpapers folder and shows it. */
 export async function setStillWallpaper(s: BackdropState, w = screen.width * (devicePixelRatio || 1), h = screen.height * (devicePixelRatio || 1)): Promise<WallpaperSettings> {
-  const png = renderPng(s, Math.round(Math.min(3840, w)), Math.round(Math.min(2160, h)));
+  const png = await renderPng(s, Math.round(Math.min(3840, w)), Math.round(Math.min(2160, h)));
   const file = await invoke<string>("studio_save_still_wallpaper", { name: s.name || "Backdrop", data: png });
   const prev = await current();
   await save({ ...prev, enabled: true, scene: "", file });

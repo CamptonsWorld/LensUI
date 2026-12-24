@@ -1,0 +1,39 @@
+# Making a world
+
+A world is a small 3D scene for Backdrop Lab, sculpted from code ([the plan](../../docs/plans/splat-worlds.md)). Each one is a file in `scenes/`, and the tool turns it into `public/worlds/<id>.lensworld` and a tile picture.
+
+```sh
+bun tools/worlds/build.ts lighthouse        # sculpt one world, or all of them without a name
+node tools/worlds/pictures.mjs lighthouse   # draw its tile (needs Playwright, see PARITY_PLAYWRIGHT)
+bun run dev                                 # see it: Lens Studio › Backdrop Lab › Worlds
+```
+
+To add one:
+
+1. Write `scenes/<id>.ts`: a function that returns a `Scene`.
+2. Add it to `scenes/index.ts` with the size of its grid cell. Smaller cells mean more and finer discs.
+3. Add its id, name and kind to `WORLDS` in `src/studio/backdrop/engine/world-file.ts`.
+4. Build it, look at it, and run `bun test src/__tests__/backdropWorlds.test.ts`.
+
+What the files here hold:
+
+| File | What |
+|---|---|
+| `shapes.ts` | Shapes as distances: boxes, spheres, poles, and ways to join, cut, melt and tip them |
+| `sculpt.ts` | The scene, its moving parts, its touches, and the tool that covers shapes in discs and bakes the light |
+| `kit.ts`, `extras.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
+| `skies.ts` | The look a world belongs in front of |
+
+Rules a world keeps:
+
+- **At least three things to touch**, each named with a verb and a thing, up to five words: "Ring the bell". Use "Switch" for anything a second click turns back. One of them should be big enough to see from across the room.
+- **It loops.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first.
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps, 8 bursts and 12 touches.
+- **Nothing flashes** more than 3 times a second.
+- **It is original.** No characters, brands or readable words that belong to someone else.
+
+Good to know:
+
+- A shape thinner than half a cell gets holes.
+- A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
+- `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
