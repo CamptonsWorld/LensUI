@@ -1192,6 +1192,9 @@ html.lens-buddy-page body {
 }
 .bst-clip-stage canvas {
   display: block;
+  /* Twice as sharp on a sharp screen, and no larger. */
+  max-width: min(100%, 300px);
+  max-height: 300px;
   border-radius: 14px;
   box-shadow: 0 0 0 1px var(--lens-border);
 }

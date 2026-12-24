@@ -69,7 +69,7 @@ How this thread reads it:
 
 - **"A better default hairstyle."** A seventh hairstyle drawn from the picture, called Waves, and the slender body starts with it in place of the bob. The bob stays in the list, and the broad body can wear Waves too.
 - **"3 eyelashes atop each eye."** Three lashes on the top edge of each eye, fanned towards its outer corner. Wave 2 drew two, at the corner, under a line in the studio that already said three.
-- **The colour is the look's.** The Buddy's hair takes its colour from the look it wears, as all its hair does, so Waves is not brown. Hair with a colour of its own, and streaks, is suggestion 42.
+- **The colour is the look's.** The Buddy's hair takes its colour from the look it wears, as all its hair does, so Waves is not brown. Hair with a colour of its own, and streaks, was suggestion 42, and is built since ([Made yours](#made-yours)).
 - **A Buddy that is already set up.** The remembered note cannot say whether the slender body's bob was chosen or was only how it came. A note written before this change that still has it in the bob gets Waves, once. Any other hair in it is left alone, and a bob picked from now on is kept.
 - **This picture is not kept in the repository either,** for the same reason.
 
@@ -226,7 +226,7 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 
 Rewritten around what this wave tried: a whole figure that is dressed, lives in Settings and a studio, and talks. Numbered so they can be picked by number. The waves they fall into are under [Waves](#waves).
 
-**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask).
+**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask). In round three of the same ask ([Made yours](#made-yours)): 6, 11, 28, 30, 32 and 42 as written; the rest of 19 but for the lantern and the locked PC; and the short loop from 33, as a clip.
 
 Talking, which this wave started:
 
@@ -290,7 +290,7 @@ Checked against DESIGN.md §1, §2, §4 and §5 and VOICE_AND_STYLE §2 to §6.
 
 **The body, measured.** The body is the third ask's picture, measured. The head is the ruler: the picture's outline was read row by row in heads, which gave where each part sits and how wide it is (the neck, the slope of the shoulders, the chest, the waist, the hips, an arm at the shoulder, the elbow and the wrist, a leg at the hip, the knee, the calf and the ankle, a hand and a foot). Those are the numbers in `BUILDS.ray` (`src/buddy/render/body.ts`). The broad body's standing outline was then drawn at the picture's size and laid over it, and the numbers were adjusted until the two matched: see [Proof](#proof) for how closely. The slender body's numbers are the broad body's with narrower shoulders, more of a waist, finer limbs and smaller hands and feet. Her legs are as long as his, so she is as tall but for her feet.
 
-**Hair.** Seven choices: none, Crop, Bob, Waves, Ponytail, Bun and Long. Each is a soft shape round the head, cut where the hair ends and opened for the face. Waves is the one that leaves the head: below the ears it is a curtain of locks that widens as it falls, swings in and out in slow waves, and ends in tips of differing lengths that turn out and in on the shoulders. Hair is drawn in the body's own material with the look's hair colour over it, so glass hair is darker glass and clay hair is clay.
+**Hair.** Seven choices: none, Crop, Bob, Waves, Ponytail, Bun and Long, each in the look's own colour or in one of ten. Each is a soft shape round the head, cut where the hair ends and opened for the face. Waves is the one that leaves the head: below the ears it is a curtain of locks that widens as it falls, swings in and out in slow waves, and ends in tips of differing lengths that turn out and in on the shoulders. Hair is drawn in the body's own material with the look's hair colour over it, so glass hair is darker glass and clay hair is clay.
 
 **The looks.** A look changes colour and material only. It never moves or reshapes anything (IDENTITY §3.1).
 
@@ -303,9 +303,9 @@ Checked against DESIGN.md §1, §2, §4 and §5 and VOICE_AND_STYLE §2 to §6.
 | **Hologram** | A projection in fine lines that drift. |
 | **Line** | Drawn in one glowing line, with nothing inside. |
 
-**Nebula** (Glass with the Lens colour set) is the default: the Lens cloud in the shape of a body, Lens's one colour moment worn by its figure, and the reason the studio around it is monochrome. Whether sixteen looks sit well with "colour is earned" is an open decision; every one of them stays inside the Buddy's outline and none colours the window.
+**Nebula** (Glass with the Lens colour set) is the default: the Lens cloud in the shape of a body, Lens's one colour moment worn by its figure, and the reason the studio around it is monochrome. Whether twenty looks sit well with "colour is earned" is an open decision; every one of them stays inside the Buddy's outline and none colours the window.
 
-**Things to wear** are drawn in the look's own colours and materials. A thing never changes how the Buddy moves, except that a hand holding something keeps hold of it.
+**Things to wear** are small models, drawn in the look's own colours until a colour is picked for one. A thing never changes how the Buddy moves, except that a hand holding something keeps hold of it.
 
 **Motion.** Every value is a spring that settles and never rings (DESIGN §5: settle, don't bounce). The eyes move first, the head follows, the shoulders trail. A gaze that jumps gets a blink, as eyes do. It arrives by rising into focus and leaves by sinking out. The shot changes by gliding. In the studio's chrome, only transform and opacity move, on the motion tokens.
 
@@ -512,7 +512,25 @@ Asked on 2026-12-23: "build everything you suggest and plenty more".
 - **Out of the way.** Clicks pass through everywhere but the figure and its box. It hides over full screen apps, games, presentations and the locked screen, and never takes the keyboard except while its box is open. It is drawn at up to 30 frames a second when Passive, and 15 when it is keeping still.
 - **Code.** `src/surfaces/DeskBuddySurface.tsx`, `src/buddy/deskLife.ts`, `src/buddy/pointing.ts`, `src/buddy/useDesk.ts`; `src-tauri/src/buddy/desk.rs`, on the pets' window code.
 
-**Not done.** None of this has run on a real PC, with a real microphone or on a real graphics card. Sentences are read in English only.
+#### Made yours
+
+Round three, the evening of the same day. All of it is in the window itself, so it needs no new Lens Core.
+
+- **91 things to wear, and 26 outfits.** Hats, glasses, things for the back, the neck and the hand, each a small model (`render/hats.ts`, `faceWear.ts`, `bodyWear.ts`). An outfit fills several places at once, and the ones for the time of year come first (`outfits.ts`). The Outfit panel shows one place at a time, with what is on kept at its foot and a colour for each thing. "dress up", "wear the winter outfit", "make your hat red".
+- **Colours of its own.** Up to six, changed on the Color Wheel, taken from a picture or the wallpaper (a Backdrop Lab scene too), or mixed by chance (`own.ts`). "turn blue and pink", "match my wallpaper".
+- **Hair in eleven colours**, the look's own among them, with lighter streaks through it. "dye your hair red".
+- **A personality.** Calm, Curious, Sleepy or Playful (`temper.ts`): how far its eyes roam, how quickly it moves, which small things it does by itself, and the manner an AI answers in. The facts and the rules stay the same for all four. It is the person's, like the voice, and never goes out with a Buddy they share.
+- **Each kept Buddy has its own AI**, and says who answers when that changes. It never changes brains without saying so.
+- **Seven new moves.** Yawn, laugh, clap, salute, peek, doze off and Head pat.
+- **It follows Lens further.** A book while the Guide is open, a mug in a Focus session, headphones with music, a nightcap asleep, and a party hat for a while once something long is done. Each place on it follows Lens until the person puts something there (`around.ts`, `wear.ts` `wearNow`). One thing shrinks away before the next grows in (`changing.ts`). Notes from before this (edition 3 and older) had the head and the hand empty because nothing was picked, so those two follow Lens from now on (edition 4 in `store.ts`).
+- **Keep a talk.** Copy and Save as text under This talk, or "copy this talk" and "copy your answer". Only when asked, and only the words: nothing is kept by itself.
+- **A clip to post** (`clip.ts`, `mp4.ts`, `studio/ClipMaker.tsx`). Share › Make a clip, or "make a clip of you dancing": eight acts, on its colours, dark, light or the wallpaper out of focus, square, tall or wide, with up to 60 letters over it. It plays beside the choices, and what plays is what is saved. An H.264 MP4 with no sound, made in the window with WebCodecs; the end melts into the beginning, so it loops without a jump. Nothing leaves the PC.
+- **Stroke its head** (`petting.ts`). A pointer that goes back and forth over the head is a hand on it: it closes its eyes, smiles and leans into the hand. For a long while, a playful one laughs, a curious one opens an eye, a sleepy one falls asleep. Head pat does the same from a key.
+- **Hands in front of the body** have a clean edge and a soft shadow. The outline of an arm was taken for the figure's own, so the stage showed through it as a dotted line (`render/shaders.ts`).
+
+**Not done.** None of round three has been looked at on a real graphics card or timed on one. The clip needs an H.264 encoder in WebView2, which Windows has; where there is none, the panel says so. The page Lens Mobile shows and the small figure on the site still run the bundle from before this round; `node tools/buddy/build.mjs` goes with the next push that changes the program.
+
+**Not done, for the whole ask.** Nothing has been tried with a real microphone. Sentences are read in English only.
 
 ## Waves
 
@@ -532,10 +550,10 @@ Asked on 2026-12-23: "build everything you suggest and plenty more".
   - Hair and lashes: `render/hair.ts` (Waves, and how it lies under a hat), `render/head.ts` (three lashes), `types.ts`, `style.ts` and `studio/model.ts` (the seventh style, what the slender body starts with), `store.ts` (an older note), `studio/LookTab.tsx` (the Lashes line).
   - `tools/parity/buddy/`: Waves on the hair sheet, one more sheet of every hat over Waves, and two new URL options: any move part way through (`scene=move:jump@0.7`) and `run`, which lets the cloud drift on before the picture.
   - Tests: `src/__tests__/buddy.test.ts` (80) and `buddyStudio.test.ts` (133); `buddyTalk.test.ts` is as it was (114).
-- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 8 and 14 are built; 3, 5 and 6 are left, with 36 and 40. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
-- [ ] **Wave 4: around Lens.** Suggestion 20 is built, with parts of 19, 22 and 25; 15, 16 and 24 are left.
+- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 6, 8, 14 and 36 are built, and 5 but for speed and pitch; 3 is left, with 40. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
+- [ ] **Wave 4: around Lens.** Suggestion 20 is built, with most of 19 and parts of 22 and 25; 15, 16 and 24 are left.
 - [ ] **Wave 5: Desk Buddy.** Suggestions 17, 21 and 23 are built; 18 is open, with 39. Done when it stands on a real desktop for a working day without getting in the way, inside the frame budget.
-- [ ] **Wave 6: make it yours.** Suggestions 10, 12, 27, 29, 31 and 34 are built, with part of 33; 11, 13, 28, 30, 32 and 35 are left, with 37, 38, 41 and 42.
+- [ ] **Wave 6: make it yours.** Suggestions 10, 11, 12, 27, 28, 29, 30, 31, 32, 34 and 42 are built, with part of 33; 13 and 35 are left, with 37, 38 and 41.
 - Suggestion 7 rides with the Claude plan route's own plan (`docs/plans/claude-plan-chat.md`) and is not in any wave here.
 
 ## Decisions
@@ -548,15 +566,15 @@ Decided (2026-12-09, in the owner thread unless noted):
 - **It acts, and never approves.** It first only talked; since 2026-12-23 it does what the person asks, through Lens Magic's tools ([It does things](#it-does-things-the-twelfth-ask)). An approval is still a press on the card.
 - **The brain is Lens Chat's picker, and one more.** The same five AIs, the same map, the same keys, and Claude on a Claude plan, reached the way the chat in Lens Browser reaches it. Lens is the default, so a talk works with no setup.
 - **Headless Claude is the person's own Claude Code.** Decided upstream on 2026-12-09 for the chat in Lens Browser (`docs/plans/claude-plan-chat.md`: "Your Claude plan, via Claude Code") and followed here: the Claude plan brain asks with `claude_via: "plan"`, and Claude on a key (`"key"`) stays beside it. Both answer inside the Buddy, whatever Lens Magic is set to.
-- **Nothing about a talk is kept.** Not the words, not the microphone's state. Since 2026-12-23, with one exception the person makes each time: a line they ask it to remember.
+- **Nothing about a talk is kept.** Not the words, not the microphone's state. Since 2026-12-23, with two exceptions the person makes each time: a line they ask it to remember, and a talk they copy or save as text.
 - **Two bodies, one out at a time,** each with its own look and name.
-- **Things to wear take the look's colours.** Nothing clashes with a theme and no thing brings a colour of its own.
+- **Things to wear take the look's colours** until a colour is picked for one, so nothing clashes by itself.
 - **Hidden until it is ready.** The flag covers the window, the Settings page, the Guide and Lens Core.
 - **Microphone: only when the person turns it on, never remembered, always a chip.** No camera yet.
 - **Left and right mean the screen's.** "Wink left" shuts the eye on the left of the screen.
 - **The body is the picture's** (the third ask). Its proportions are measured from it; the picture is not in the repository.
 - **The slender body starts with Waves** (the fourth ask). An older note's bob becomes Waves once; nothing else in a note is touched.
-- **Hair takes the look's colour.** So Waves is not the brown of its picture. A hair colour of its own is suggestion 42.
+- **Hair takes the look's colour** until one of its own is picked. So Waves is not the brown of its picture unless the person makes it so.
 - **Lashes are three, on top of the eye.** One switch, on for the slender body and off for the broad body to start with; either can change it.
 - **Canonical repo.** `CamptonsWorld/LensUI`, as CLAUDE.md says. The asker confirmed it on 2026-12-09.
 
@@ -569,7 +587,7 @@ Decided (2026-12-09, in the owner thread unless noted):
 - **The studio's name.** "Lens Studio" now names the editor for Lens's whole look. The Buddy's window is called its studio because the ask called it that; say if it should be called something else (the Buddy room, the dressing room) so the two are never mixed up.
 - **Where it sits in Settings.** Its own page (built), or a section of a page shared with Pets, since both are bodies for Lens.
 - **Pet and Buddy together?** Suggested: one body at a time.
-- **How much colour.** Sixteen looks and ten colour sets stretch "colour is earned". Keep them all, or ship Nebula, Obsidian and a few.
+- **How much colour.** Twenty looks, ten colour sets and colours of one's own stretch "colour is earned". Keep them all, or ship Nebula, Obsidian and a few.
 - **"A female version."** The slender body is built as a second body with its own outline, hair and lashes, and either body can wear anything. Say if that is the idea, or if the two should differ more or less.
 - **The two pictures.** The figure and the hairstyle each came as a picture with no word on where it is from. Only measurements and a description were taken from them, and neither is in the repository. Say if either is someone's work that should be credited or asked about, as with broski's artist.
 - **An older note's bob.** A Buddy set up before Waves that still has the slender body's bob gets Waves once, because the note cannot say whether the bob was chosen. Lens Buddy has not shipped, so the only such notes are in previews. Say if a bob should have been kept.
@@ -606,7 +624,7 @@ Not checked:
 
 ## Where it stands
 
-2026-12-23. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags. Lens Live is built with both flags on, so Campton uses it while it is made. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
+2026-12-24. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags, and the program that has them runs on Campton's PC as Lens Live. Round three ([Made yours](#made-yours)) went on top as an interface-only change. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
 
 2026-12-10. The 0.7.2 work above is on one branch for release 0.7.2, on top of waves 1 and 2 carried onto 0.7.1. Not merged. The paragraphs below are the state before it.
 

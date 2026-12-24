@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  CLIP_ACTS, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, deepest, groundOf, inLines,
+  CLIP_ACTS, CLIP_FPS, CLIP_SIZE, MELT, Take, WORDS_MAX, clipFrame, clipFrames, clipLight, coloursOf, cover, deepest, inLines,
   type ClipAct, type ClipAsk, type ClipShape,
 } from "../buddy/clip";
 import { paintFor, toHsl } from "../buddy/looks";
@@ -207,7 +207,6 @@ describe("what is behind it", () => {
     expect(hues[0]).toBeLessThan(290);
     expect(hues[hues.length - 1]).toBeGreaterThan(40);
     expect(hues[hues.length - 1]).toBeLessThan(190);
-    expect(groundOf("colour", paintFor(styleFor("ray"), false, ACCENT))).toStartWith("linear-gradient(");
     expect(toHsl([1, 1, 0])[0]).toBe(60);
   });
 

@@ -5,6 +5,7 @@
 //
 // Everything is made in this window (WebCodecs, mp4.ts). There is no sound: the only thing the
 // encoder is ever given is the canvas here.
+import { quiet } from "../failsafe/calls";
 import { BuddyEngine } from "./engine";
 import { hsl, paintFor, type HSL, type LookPaint, type RGB } from "./looks";
 import { moveById, type MoveId } from "./moves";
@@ -246,14 +247,6 @@ export function inLines(words: string, wide: number, widthOf: (s: string) => num
   return lines;
 }
 
-/** What is behind it as a style sheet would write it, for the key that chooses it. */
-export function groundOf(behind: Exclude<ClipBehind, "wallpaper">, paint: Pick<LookPaint, "hues">): string {
-  if (behind === "dark") return "#08080b";
-  if (behind === "light") return "#f1f1f4";
-  const [first, second, third] = deepest(paint.hues);
-  return `linear-gradient(135deg, ${tone(first, 42)}, ${tone(second, 40)} 60%, ${tone(third, 36)})`;
-}
-
 /** Paints what is behind it, words and all. */
 export function paintBehind(g: CanvasRenderingContext2D, ask: ClipAsk, paint: LookPaint): void {
   paintGround(g, ask, paint);
@@ -407,7 +400,7 @@ async function encoderFor(width: number, height: number): Promise<VideoEncoderCo
     const config: VideoEncoderConfig = {
       codec, width, height, framerate: CLIP_FPS, bitrate: Math.round(width * height * CLIP_FPS * BITS), avc: { format: "avc" }, latencyMode: "quality",
     };
-    const can = await VideoEncoder.isConfigSupported(config).catch(() => null);
+    const can = await VideoEncoder.isConfigSupported(config).catch(quiet);
     if (can?.supported) return config;
   }
   return null;

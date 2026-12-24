@@ -19,8 +19,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   with a ring round it. Your apps and files still come first.
 - **The Guide knows the pages about your PC.** Ask it about Night light, Wi-Fi, your time zone or what
   starts with Windows, and Show me takes you there. It had never heard of about 120 of them.
-- **Settings' dials take the arrow keys.** `Home` and `End` go to the ends, `Page Up` and `Page Down`
-  take bigger steps.
+- **Settings' dials and the Color Wheel take the arrow keys.** `Home` and `End` go to the ends,
+  `Page Up` and `Page Down` take bigger steps.
 
 ### Changed
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a

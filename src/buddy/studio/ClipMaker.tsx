@@ -7,8 +7,8 @@ import { ArrowLeft, Clapperboard, Monitor, Square } from "lucide-react";
 import { logFail } from "../../failsafe/calls";
 import { Button, IconButton, Segmented } from "../../ui";
 import { reducedMotion } from "../../ui/motion";
-import { CLIP_ACTS, CLIP_FPS, CLIP_SIZE, ClipBench, NoEncoder, Take, WORDS_MAX, groundOf, makeClip, pictureAt, type ClipAsk, type ClipBehind, type ClipPick, type ClipPicture, type ClipShape } from "../clip";
-import { paintFor } from "../looks";
+import { CLIP_ACTS, CLIP_FPS, CLIP_SIZE, ClipBench, NoEncoder, Take, WORDS_MAX, makeClip, paintBehind, pictureAt, type ClipAsk, type ClipBehind, type ClipPick, type ClipPicture, type ClipShape } from "../clip";
+import { paintFor, type LookPaint } from "../looks";
 import { saveFile } from "../save";
 import type { BuddyStyle, BuddyTemper } from "../types";
 import { useLensLook } from "../useLensLook";
@@ -29,6 +29,18 @@ export function viewSize(shape: ClipShape): [number, number] {
   const k = VIEW / Math.max(w, h);
   return [Math.round(w * k), Math.round(h * k)];
 }
+
+/** What is behind the clip, painted small, for the key that chooses it. */
+const Ground: React.FC<{ ask: ClipAsk; paint: LookPaint }> = ({ ask, paint }) => {
+  const at = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = at.current?.getContext("2d");
+    if (g) paintBehind(g, ask, paint);
+  }, [ask, paint]);
+  return <canvas ref={at} className="bst-clip-ground" width={136} height={36} aria-hidden="true" />;
+};
+
+const filled = (part: number): React.CSSProperties => ({ "--fill": part }) as React.CSSProperties;
 
 /** What was chosen last, for the next one: people make a few in a row. Not kept when the window closes. */
 let last: { act: ClipPick; behind: ClipBehind; shape: ClipShape } = { act: "hello", behind: "colour", shape: "square" };
@@ -146,10 +158,15 @@ export const ClipMaker: React.FC<{
   };
 
   const paint = useMemo(() => paintFor(style, light, accent), [style, light, accent]);
-  const grounds: { id: ClipBehind; pic: React.ReactNode }[] = [
-    ...(["colour", "dark", "light"] as const).map((b) => ({ id: b, pic: <i className="bst-clip-ground" style={{ background: groundOf(b, paint) }} aria-hidden="true" /> })),
-    ...(wallpaper ? [{ id: "wallpaper" as const, pic: <Monitor {...ICON} size={18} /> }] : []),
-  ];
+  // The wallpaper is only opened once it is picked. Until then its key has an icon.
+  const grounds = useMemo(
+    () =>
+      (["colour", "dark", "light", ...(wallpaper ? ["wallpaper" as const] : [])] as const).map((id) => ({
+        id,
+        pic: id === "wallpaper" && !picture ? <Monitor {...ICON} size={18} /> : <Ground ask={{ style, temper, act: "hello", behind: id, accent, picture }} paint={paint} />,
+      })),
+    [style, temper, accent, picture, paint, wallpaper],
+  );
   const dpr = typeof devicePixelRatio === "number" ? Math.min(2, Math.max(1, devicePixelRatio)) : 1;
 
   return (
@@ -161,7 +178,7 @@ export const ClipMaker: React.FC<{
       <div className="bst-clip-body">
         <figure className="bst-clip-view">
           <span className="bst-clip-stage">
-            <canvas ref={view} width={Math.round(w * dpr)} height={Math.round(h * dpr)} style={{ width: w, height: h }} role="img" aria-label={`${name}: ${actLabel(act)}`} />
+            <canvas ref={view} width={Math.round(w * dpr)} height={Math.round(h * dpr)} role="img" aria-label={`${name}: ${actLabel(act)}`} />
           </span>
           <figcaption className="bst-line">{clipLine(take.frames / CLIP_FPS, CLIP_SIZE[shape])}</figcaption>
         </figure>
@@ -218,7 +235,7 @@ export const ClipMaker: React.FC<{
               <>
                 <div className="bst-clip-bar" role="progressbar" aria-label={CLIP_COPY.making} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)}>
                   <span className="lens-meter">
-                    <i className="lens-meter-fill" style={{ "--fill": done } as React.CSSProperties} />
+                    <i className="lens-meter-fill" style={filled(done)} />
                   </span>
                   <b>{CLIP_COPY.making}</b>
                 </div>
