@@ -13,8 +13,15 @@ import type { LookPaint } from "../looks";
  */
 export const INK_COPIES = 12;
 
+/** How wide a line is before a look makes it bolder: in block units, and never thinner than so many canvas pixels. */
+export const LINE = [0.007, 1.25] as const;
+/** How much thinner and thicker a pencil's gets on its way. */
+export const UNEVEN = 0.4;
+
 /** How wide the line round a look is, in canvas pixels (shaders.ts lineWide). */
-export const lineWide = (paint: Pick<LookPaint, "line">, unit: number): number => (paint.line > 0 ? Math.max(0.0095 * unit, 1.7) * Math.max(paint.line, 1) : 0);
+export const lineWide = (paint: Pick<LookPaint, "line">, unit: number): number => (paint.line > 0 ? Math.max(LINE[0] * unit, LINE[1]) * Math.max(paint.line, 1) : 0);
+/** Over how much its inner edge is soft, in block units (shaders.ts lineSoft). */
+export const lineSoft = (unit: number): number => Math.max(0.004, 1.3 / unit);
 
 /** How much of that line is outside the figure's outline: half of it round a solid one, or a finger would be all line (shaders.ts lineOut). */
 export const lineOut = (paint: Pick<LookPaint, "line">): number => (paint.line > 1 ? 0.5 : 0);

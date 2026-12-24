@@ -7,9 +7,9 @@ import {
 import { LENS_EVENTS, stateFromEvent } from "../buddy/lensLink";
 import { MOOD_LABEL, MOOD_SECONDS, MOVES, mood, moveById, moveForKey, sampleMove, sleeping, talking, type MoveId } from "../buddy/moves";
 import {
-  BUILDS, CROUCH_DROP, FOOT, FORESHORTEN_FORE, FORESHORTEN_LEG, FORESHORTEN_UPPER, HAND, HOP_HIGH, J, JOINTS, REST_ARM, REST_FORE,
-  bodyRig, newBodyRig, reachFor, restAnkleY, soleY, thumbSide,
-  type BodyPose, type Build,
+  AHEAD, BUILDS, CROUCH_DROP, FOOT, HAND, HOP_HIGH, J, JOINTS, REST_ARM, REST_FORE,
+  armPoseFor, armWays, bodyRig, newBodyRig, reachFor, restAnkleY, soleY, thumbWay,
+  type ArmPose, type BodyPose, type BodyRig, type Build,
 } from "../buddy/render/body";
 import { HEAD_H } from "../buddy/render/layout";
 import { DEG, Spring, lid, seeded, smooth, swell } from "../buddy/spring";
@@ -36,16 +36,22 @@ const plain = <T,>(d: T): T => JSON.parse(JSON.stringify(d));
 
 /** A body standing at rest: arms at the sides, feet on the ground. */
 const standing = (): BodyPose => ({
-  armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0, bodyShift: 0, breath: 0,
+  armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, hop: 0, sway: 0, crouch: 0, bodyShift: 0, breath: 0,
 });
 /** The body a delta makes, on top of standing. */
 const posed = (d: PoseDelta): BodyPose => ({
-  ...standing(),
-  armL: REST_ARM + d.armL, foreL: REST_FORE + d.foreL, armR: REST_ARM + d.armR, foreR: REST_FORE + d.foreR,
-  handL: d.handL, handR: d.handR, hop: Math.max(0, d.hop), sway: d.sway, crouch: d.crouch,
+  ...d, bodyShift: 0, breath: 0,
+  armL: REST_ARM + d.armL, foreL: REST_FORE + d.foreL, armR: REST_ARM + d.armR, foreR: REST_FORE + d.foreR, hop: Math.max(0, d.hop),
 });
+/** The same body with one arm held like this. */
+const armed = (side: "L" | "R", a: ArmPose): BodyPose => ({ ...standing(), [`arm${side}`]: a.arm, [`armOn${side}`]: a.armOn, [`fore${side}`]: a.fore, [`foreOn${side}`]: a.foreOn });
 /** One joint of a rig, as [x, y]. */
 const at = (rig: { joints: Float32Array }, joint: number): [number, number] => [rig.joints[joint * 2], rig.joints[joint * 2 + 1]];
+/** How far apart two joints are, and how far apart they look. */
+const long = (r: BodyRig, a: number, c: number): number => Math.hypot(at(r, a)[0] - at(r, c)[0], at(r, a)[1] - at(r, c)[1], r.depths[a] - r.depths[c]);
+const looks = (r: BodyRig, a: number, c: number): number => Math.hypot(at(r, a)[0] - at(r, c)[0], at(r, a)[1] - at(r, c)[1]);
+/** Which way a hand's thumb is: out to its own side, down, and towards the viewer. */
+const thumb = (r: BodyRig, side: "L" | "R"): [number, number, number] => (side === "L" ? [-r.palms[0], r.palms[1], r.palms[2]] : [r.palms[3], r.palms[4], r.palms[5]]);
 /** Where a hand's fingertips are: it carries straight on from the forearm, and it grips part way along. */
 const tips = (rig: { joints: Float32Array }, side: "L" | "R"): [number, number] => {
   const wrist = at(rig, side === "L" ? J.wristL : J.wristR), grip = at(rig, side === "L" ? J.handL : J.handR);
@@ -177,7 +183,7 @@ describe("moves", () => {
       if (!Number.isFinite(m.seconds)) continue;
       for (let t = 0; t <= m.seconds; t += 1 / 120) {
         const d = sampleMove(m.id, t);
-        for (const k of ["blinkL", "blinkR", "smile", "squint", "iris", "lookWeight", "handL", "handR", "crouch"] as const) {
+        for (const k of ["blinkL", "blinkR", "smile", "squint", "iris", "lookWeight", "crouch"] as const) {
           expect(d[k]).toBeGreaterThanOrEqual(0);
           expect(d[k]).toBeLessThanOrEqual(1);
         }
@@ -198,8 +204,8 @@ describe("moves", () => {
         for (const side of ["L", "R"] as const) {
           const arm = REST_ARM + d[`arm${side}`], fore = REST_FORE + d[`fore${side}`];
           expect(arm).toBeGreaterThan(ARM_SWING[0]);
-          expect(arm).toBeLessThan(ARM_SWING[1]);
-          expect(Math.abs(fore)).toBeLessThan(ELBOW_BEND);
+          expect(Math.hypot(arm, d[`armOn${side}`])).toBeLessThan(ARM_SWING[1]);
+          expect(Math.hypot(fore, d[`foreOn${side}`])).toBeLessThan(ELBOW_BEND);
         }
         // Every joint stays a number whichever body wears the move.
         for (const who of BUDDY_WHO) expect(bodyRig(posed(d), BUILDS[who]).joints.every((v) => Number.isFinite(v))).toBe(true);
@@ -218,9 +224,9 @@ describe("moves", () => {
       for (const side of ["L", "R"] as const) {
         const arm = REST_ARM + d[`arm${side}`], fore = REST_FORE + d[`fore${side}`];
         expect(arm).toBeGreaterThan(ARM_SWING[0]);
-        expect(arm).toBeLessThan(ARM_SWING[1]);
+        expect(Math.hypot(arm, d[`armOn${side}`])).toBeLessThan(ARM_SWING[1]);
         // What is asked is what is shown: the engine never has to stop an elbow short of a pose.
-        expect(Math.abs(fore)).toBeLessThan(ELBOW_BEND);
+        expect(Math.hypot(fore, d[`foreOn${side}`])).toBeLessThan(ELBOW_BEND);
       }
       expect(d.hop).toBeGreaterThanOrEqual(0);
       expect(d.hop).toBeLessThanOrEqual(HOP_MAX);
@@ -315,7 +321,7 @@ describe("the body", () => {
       expect(down).toBeLessThan(0.55);
       // Each hand mirrors the other, thumbs towards the body.
       expect(tips(r, "L")[0]).toBeCloseTo(-tips(r, "R")[0], 6);
-      expect(r.thumbs).toEqual([1, 1]);
+      for (const side of ["L", "R"] as const) expect(thumb(r, side)[0]).toBeLessThan(-0.95);
       expect(r.joints.length).toBe(JOINTS * 2);
     });
   });
@@ -372,24 +378,22 @@ describe("the body", () => {
     each((b) => {
       const rand = seeded(31);
       for (let i = 0; i < 200; i++) {
+        const some = (most: number): number => (rand() * 2 - 1) * most;
         const pose: BodyPose = {
-          armL: rand() * 3 - 0.2, foreL: rand() * 4 - 2, armR: rand() * 3 - 0.2, foreR: rand() * 4 - 2, handL: 0, handR: 0,
-          hop: rand() * 0.2, sway: rand() * 0.1 - 0.05, crouch: rand(), bodyShift: rand() * 0.04 - 0.02, breath: rand() * 2 - 1,
+          armL: rand() * 3 - 0.2, armOnL: some(1.5), foreL: some(2), foreOnL: some(2), armR: rand() * 3 - 0.2, armOnR: some(1.5), foreR: some(2), foreOnR: some(2),
+          hop: rand() * 0.2, sway: some(0.05), crouch: rand(), bodyShift: some(0.02), breath: some(1),
+          stepOutL: some(0.3), stepUpL: rand() * 0.5, stepOnL: some(0.5), stepOutR: some(0.3), stepOnR: some(0.4), knees: rand(), sink: rand() * 0.2,
         };
         const r = bodyRig(pose, b);
-        const len = (a: number, c: number) => Math.hypot(at(r, a)[0] - at(r, c)[0], at(r, a)[1] - at(r, c)[1]);
-        for (const [sh, el, wr] of [[J.shoulderL, J.elbowL, J.wristL], [J.shoulderR, J.elbowR, J.wristR]]) {
-          expect(len(sh, el)).toBeCloseTo(b.upperArm, 5);
-          expect(len(el, wr)).toBeCloseTo(b.foreArm, 5);
+        // Whichever way they point, towards you too.
+        for (const [sh, el, wr, hand] of [[J.shoulderL, J.elbowL, J.wristL, J.handL], [J.shoulderR, J.elbowR, J.wristR, J.handR]]) {
+          expect(long(r, sh, el)).toBeCloseTo(b.upperArm, 5);
+          expect(long(r, el, wr)).toBeCloseTo(b.foreArm, 5);
+          expect(long(r, wr, hand)).toBeCloseTo(b.hand * HAND.grip, 5);
         }
-        // Knees that bend come towards the viewer, so a crouching leg is seen shorter, and by no more than that.
-        const seen = 1 - FORESHORTEN_LEG * pose.crouch;
         for (const [hip, knee, ankle] of [[J.hipL, J.kneeL, J.ankleL], [J.hipR, J.kneeR, J.ankleR]]) {
-          // A leg bends to fit, and gives only a hair when a sway pulls it past straight.
-          expect(len(hip, knee)).toBeLessThan(b.thigh * seen * 1.04);
-          expect(len(knee, ankle)).toBeLessThan(b.shin * seen * 1.04);
-          expect(len(hip, knee)).toBeGreaterThan(b.thigh * seen * 0.96);
-          expect(len(knee, ankle)).toBeGreaterThan(b.shin * seen * 0.96);
+          expect(long(r, hip, knee)).toBeCloseTo(b.thigh, 5);
+          expect(long(r, knee, ankle)).toBeCloseTo(b.shin, 5);
         }
       }
     });
@@ -423,12 +427,11 @@ describe("the body", () => {
 
   test("bent knees come towards you: a crouching leg is seen shorter, so the knees part only a little", () => {
     each((b) => {
-      const still = bodyRig(standing(), b), low = bodyRig({ ...standing(), crouch: 1 }, b), half = bodyRig({ ...standing(), crouch: 0.5 }, b);
-      const len = (r: typeof still, a: number, c: number) => Math.hypot(at(r, a)[0] - at(r, c)[0], at(r, a)[1] - at(r, c)[1]);
-      expect(len(still, J.hipR, J.kneeR)).toBeCloseTo(b.thigh, 3);
-      expect(len(low, J.hipR, J.kneeR)).toBeCloseTo(b.thigh * (1 - FORESHORTEN_LEG), 5);
-      expect(len(low, J.kneeR, J.ankleR)).toBeCloseTo(b.shin * (1 - FORESHORTEN_LEG), 5);
-      expect(len(half, J.hipR, J.kneeR)).toBeCloseTo(b.thigh * (1 - FORESHORTEN_LEG / 2), 5);
+      const still = bodyRig(standing(), b), low = bodyRig({ ...standing(), crouch: 1 }, b);
+      expect(looks(still, J.hipR, J.kneeR)).toBeCloseTo(b.thigh, 3);
+      expect(low.depths[J.kneeR]).toBeGreaterThan(0.2);
+      expect(looks(low, J.hipR, J.kneeR)).toBeLessThan(b.thigh * 0.9);
+      expect(looks(low, J.kneeR, J.ankleR)).toBeLessThan(b.shin * 0.95);
       // Legs of their full length would have to bow out more than twice as far to drop the hips this much.
       const far = Math.hypot(at(low, J.ankleR)[0] - at(low, J.hipR)[0], at(low, J.ankleR)[1] - at(low, J.hipR)[1]);
       const along = (b.thigh * b.thigh - b.shin * b.shin + far * far) / (2 * far);
@@ -458,8 +461,9 @@ describe("the body", () => {
     each((b) => {
       const r = bodyRig(standing(), b);
       for (const [ankle, foot, side] of [[J.ankleL, J.footL, -1], [J.ankleR, J.footR, 1]] as const) {
-        // A foot's point is its toes: out from the ankle on its own side, resting on the ground.
-        expect((at(r, foot)[0] - at(r, ankle)[0]) * side).toBeCloseTo(FOOT.toes[0] * b.foot, 6);
+        // A foot's point is its toes: out from the ankle to its own side and forwards, resting on the ground.
+        expect((at(r, foot)[0] - at(r, ankle)[0]) * side).toBeCloseTo(FOOT.toes[0] * b.foot * FOOT.way[0], 6);
+        expect(r.depths[foot] - r.depths[ankle]).toBeCloseTo(FOOT.toes[0] * b.foot * FOOT.way[1], 6);
         expect(at(r, foot)[1] + FOOT.toes[1] * b.foot).toBeCloseTo(soleY(b), 6);
       }
       // The pool of light under the feet is wide enough for both, toes and all.
@@ -504,54 +508,94 @@ describe("the body", () => {
     });
   });
 
-  test("a hand turns as a person's does: thumb towards the body while the arm hangs, uppermost when it is held up or out in front", () => {
+  test("a hand turns as a person's does: thumb towards the body while the arm hangs, towards the head when it is up, uppermost in front", () => {
+    /** The thumb of a forearm that lifts out to its side by `f`, beside the body. */
+    const beside = (f: number): Float64Array => thumbWay([Math.sin(f), Math.cos(f), 0], 0);
     // Hanging, and anywhere near it, the thumb is on the edge that faces the body.
-    expect(thumbSide(REST_ARM + REST_FORE)).toBe(1);
-    expect(thumbSide(0)).toBe(1);
-    expect(thumbSide(-0.6)).toBe(1);
-    // Out to the side and up, the hand has turned over: palm to the viewer, thumb towards the head.
-    expect(thumbSide(Math.PI / 2)).toBe(-1);
-    expect(thumbSide(2.8)).toBe(-1);
-    // On the way it passes through edge on once, and never jumps.
-    let last = thumbSide(0), turns = 0;
-    for (let f = 0.01; f <= Math.PI; f += 0.01) {
-      const now = thumbSide(f);
-      expect(Math.abs(now - last)).toBeLessThan(0.05);
+    for (const f of [REST_ARM + REST_FORE, 0, -0.4]) expect(beside(f)[0]).toBeLessThan(-0.9);
+    // Straight out it is on top, and up beside the head it is towards the head: palm to the viewer.
+    expect(beside(Math.PI / 2)[1]).toBeLessThan(-0.9);
+    expect(beside(2.8)[0]).toBeLessThan(-0.9);
+    // On the way the hand turns over once and never back: which side of the forearm the thumb is on, as it
+    // is seen. It is quick about it, so nobody looks at its edge.
+    const seen = (f: number): number => {
+      const t = beside(f);
+      return Math.sin(f) * t[1] - Math.cos(f) * t[0];
+    };
+    let last = seen(0), turns = 0, edgeOn = 0;
+    for (let f = 0.001; f <= Math.PI; f += 0.001) {
+      const now = seen(f);
       if (last > 0 && now <= 0) turns++;
-      expect(now).toBeLessThanOrEqual(last);
+      if (last <= 0) expect(now).toBeLessThan(0.001);
+      if (Math.abs(now) < 0.9) edgeOn += 0.001;
       last = now;
     }
-    expect(turns).toBe(1);
-    // In front of the body the thumb is on whichever edge is uppermost: one edge for a forearm that
-    // points in across the chest (a hand to the chin, a mug), the other for one that points up and out
-    // (a magnifier held up).
-    expect(thumbSide(-2.4, 1)).toBe(1);
-    expect(thumbSide(-1.2, 1)).toBe(1);
-    expect(thumbSide(1.2, 1)).toBe(-1);
-    // How far in front is held to 0…1, and every answer is inside −1…1.
-    expect(thumbSide(1, 7)).toBe(thumbSide(1, 1));
-    expect(thumbSide(1, -3)).toBe(thumbSide(1, 0));
-    for (let f = -4; f <= 4; f += 0.1) for (const front of [0, 0.3, 0.7, 1]) expect(Math.abs(thumbSide(f, front))).toBeLessThanOrEqual(1);
-    // The rig hands each hand's to the shader.
+    expect([seen(0) > 0.9, turns, last < -0.9]).toEqual([true, 1, true]);
+    expect(edgeOn).toBeLessThan(0.1);
+    // In front of the body it is uppermost, whichever way the forearm points across it.
+    for (const way of [[-1, 0, 0], [-0.8, -0.6, 0], [-0.8, 0.6, 0], [0.8, -0.6, 0], [0, 0, 1]]) expect(thumbWay(way, 1)[1]).toBeLessThan(-0.55);
+    // How far in front is held to 0…1. It is always one long, and square to the forearm.
+    expect([...thumbWay([1, 0, 0], 7)]).toEqual([...thumbWay([1, 0, 0], 1)]);
+    expect([...thumbWay([1, 0, 0], -3)]).toEqual([...thumbWay([1, 0, 0], 0)]);
+    const rand = seeded(5);
+    for (let i = 0; i < 400; i++) {
+      const w = [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1], l = Math.hypot(...w), way = w.map((v) => v / l), t = thumbWay(way, rand());
+      expect(Math.hypot(...t)).toBeCloseTo(1, 6);
+      expect(t[0] * way[0] + t[1] * way[1] + t[2] * way[2]).toBeCloseTo(0, 1);
+    }
+    // The rig hands both hands to the drawing, each the other's mirror.
     each((b) => {
-      expect(bodyRig(standing(), b).thumbs).toEqual([1, 1]);
-      expect(bodyRig({ ...standing(), armR: 2.6, foreR: 0.2 }, b).thumbs).toEqual([1, -1]);
-      expect(bodyRig({ ...standing(), armL: 2.6, foreL: 0.2 }, b).thumbs).toEqual([-1, 1]);
+      const up = bodyRig({ ...standing(), armR: 2.6, foreR: 0.2, armL: 2.6, foreL: 0.2 }, b);
+      for (let k = 0; k < 3; k++) expect(thumb(up, "L")[k]).toBeCloseTo(thumb(up, "R")[k], 6);
+      expect(thumb(up, "R")[0]).toBeLessThan(-0.7);
     });
   });
 
-  test("a hand in front of the body shortens the arm, as an arm pointing at you does", () => {
+  test("an arm that comes forwards looks shorter and keeps its length, and says how far in front its hand is", () => {
     each((b) => {
-      const pose = { ...standing(), armR: 0.6, foreR: 1.4 };
-      const side = bodyRig(pose, b), front = bodyRig({ ...pose, handR: 1 }, b);
-      const len = (r: typeof side, a: number, c: number) => Math.hypot(at(r, a)[0] - at(r, c)[0], at(r, a)[1] - at(r, c)[1]);
-      expect(len(front, J.shoulderR, J.elbowR)).toBeCloseTo(b.upperArm * (1 - FORESHORTEN_UPPER), 5);
-      expect(len(front, J.elbowR, J.wristR)).toBeCloseTo(b.foreArm * (1 - FORESHORTEN_FORE), 5);
-      expect(len(side, J.shoulderR, J.elbowR)).toBeCloseTo(b.upperArm, 5);
-      // Out-of-range values are held at the ends.
-      const over = bodyRig({ ...pose, handR: 7 }, b);
-      expect(len(over, J.shoulderR, J.elbowR)).toBeCloseTo(len(front, J.shoulderR, J.elbowR), 6);
+      const ahead = reachFor(b, 1, b.shoulder[0], b.shoulder[1] + 0.1, 0.5, "in")!, r = bodyRig(armed("R", ahead), b);
+      expect(long(r, J.shoulderR, J.elbowR)).toBeCloseTo(b.upperArm, 5);
+      expect(looks(r, J.shoulderR, J.wristR)).toBeLessThan(0.2);
+      expect(r.depths[J.handR]).toBeCloseTo(0.5, 4);
+      expect([r.front[0], r.front[1]]).toEqual([0, 1]);
+      // Beside the body it is not in front of anything, and behind it neither.
+      expect(bodyRig({ ...standing(), armR: 0.6, foreR: 1.4 }, b).front).toEqual([0, 0]);
+      expect(bodyRig({ ...standing(), armOnR: -0.8 }, b).front).toEqual([0, 0]);
     });
+  });
+
+  test("the four turns of an arm say which way its two bones point, and the other way about", () => {
+    // Straight down, straight out, and bent up at the elbow: a flat figure's arm.
+    const near = (got: ArrayLike<number>, want: number[]) => want.forEach((v, i) => expect(got[i]).toBeCloseTo(v, 6));
+    near(armWays({ arm: 0, armOn: 0, fore: 0, foreOn: 0 }), [0, 1, 0, 0, 1, 0]);
+    near(armWays({ arm: Math.PI / 2, armOn: 0, fore: 0, foreOn: 0 }), [1, 0, 0, 1, 0, 0]);
+    near(armWays({ arm: Math.PI / 2, armOn: 0, fore: Math.PI / 2, foreOn: 0 }), [1, 0, 0, 0, -1, 0]);
+    // Straight forwards, and an elbow at the side that bends forwards.
+    near(armWays({ arm: 0, armOn: Math.PI / 2, fore: 0, foreOn: 0 }), [0, 0, 1, 0, 0, 1]);
+    near(armWays({ arm: 0, armOn: 0, fore: 0, foreOn: Math.PI / 2 }), [0, 1, 0, 0, 0, 1]);
+    const rand = seeded(9);
+    for (let i = 0; i < 400; i++) {
+      const a = { arm: rand() * 3 - 0.2, armOn: rand() * 2 - 1, fore: rand() * 3 - 1.5, foreOn: rand() * 3 - 1.5 }, w = armWays(a);
+      expect(Math.hypot(w[0], w[1], w[2])).toBeCloseTo(1, 6);
+      expect(Math.hypot(w[3], w[4], w[5])).toBeCloseTo(1, 6);
+      near(armWays(armPoseFor(w)), [...w]);
+    }
+  });
+
+  test("halfway between two poses is a pose a person passes through: an arm never folds away on its way", () => {
+    // From hanging to the chin, and from there up over the head: the elbow stays on its own side, and both bones move together.
+    const chin = reachFor(BUILDS.ray, 1, 0.07, 0.11, AHEAD, "in")!, up: ArmPose = { arm: 2.7, armOn: 0.2, fore: 0.2, foreOn: 0 }, rest: ArmPose = { arm: REST_ARM, armOn: 0, fore: REST_FORE, foreOn: 0 };
+    for (const [a, c] of [[rest, chin], [chin, up], [up, rest]] as const) {
+      let last = armWays(a);
+      for (let k = 0.02; k <= 1.0001; k += 0.02) {
+        const mix = (p: number, q: number) => p + (q - p) * k;
+        const now = armWays({ arm: mix(a.arm, c.arm), armOn: mix(a.armOn, c.armOn), fore: mix(a.fore, c.fore), foreOn: mix(a.foreOn, c.foreOn) });
+        // No bone turns more than six degrees in a fiftieth of the way.
+        for (const i of [0, 3]) expect(now[i] * last[i] + now[i + 1] * last[i + 1] + now[i + 2] * last[i + 2]).toBeGreaterThan(Math.cos(6 * DEG));
+        expect(now[0]).toBeGreaterThan(-0.1);
+        last = now;
+      }
+    }
   });
 
   test("reaching: the angles it gives put the hand, where it grips, at the place asked for, on either side, elbow in or out", () => {
@@ -560,18 +604,17 @@ describe("the body", () => {
       let reached = 0;
       for (let i = 0; i < 300; i++) {
         const side = rand() < 0.5 ? -1 : 1;
-        const x = side * (rand() * 0.6 - 0.05), y = rand() * 0.9 - 0.25, front = rand() < 0.5 ? 0 : rand();
+        const x = side * (rand() * 0.6 - 0.05), y = rand() * 0.9 - 0.25, z = rand() < 0.5 ? 0 : rand() * 0.4;
         const elbow = rand() < 0.5 ? "out" : "in";
-        const got = reachFor(b, side, x, y, front, elbow);
+        const got = reachFor(b, side, x, y, z, elbow);
         if (!got) continue;
         reached++;
-        const pose = side < 0 ? { ...standing(), armL: got.arm, foreL: got.fore, handL: front } : { ...standing(), armR: got.arm, foreR: got.fore, handR: front };
-        const rig = bodyRig(pose, b);
-        const hand = at(rig, side < 0 ? J.handL : J.handR), wrist = at(rig, side < 0 ? J.wristL : J.wristR);
-        expect(hand[0]).toBeCloseTo(x, 4);
-        expect(hand[1]).toBeCloseTo(y, 4);
+        const rig = bodyRig(armed(side < 0 ? "L" : "R", got), b), grip = side < 0 ? J.handL : J.handR, hand = at(rig, grip);
+        expect(hand[0]).toBeCloseTo(x, 3);
+        expect(hand[1]).toBeCloseTo(y, 3);
+        expect(rig.depths[grip]).toBeCloseTo(z, 3);
         // The wrist is short of it by where a hand grips: part way along the palm.
-        expect(Math.hypot(hand[0] - wrist[0], hand[1] - wrist[1])).toBeCloseTo(b.hand * HAND.grip, 5);
+        expect(long(rig, grip, side < 0 ? J.wristL : J.wristR)).toBeCloseTo(b.hand * HAND.grip, 5);
       }
       expect(reached).toBeGreaterThan(100);
       // Too far, and too close to the shoulder, are both out of reach.
@@ -602,7 +645,7 @@ describe("moves of the whole body", () => {
       expect(at(r, J.elbowR)[0]).toBeGreaterThan(at(r, J.shoulderR)[0] + 0.25);
       expect(Math.abs(at(r, J.elbowR)[1] - at(r, J.shoulderR)[1])).toBeLessThan(0.12);
       expect(tips(r, "R")[1]).toBeLessThan(0);
-      expect(r.thumbs[1]).toBe(-1);
+      expect(thumb(r, "R")[0]).toBeLessThan(-0.7);
       xs.push(at(r, J.wristR)[0]);
     }
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.05);
@@ -639,8 +682,8 @@ describe("moves of the whole body", () => {
     const bow = sampleMove("bow", 1.2);
     expect(bow.pitch).toBeLessThan(-20 * DEG);
     expect(bow.crouch).toBeGreaterThan(0.1);
-    expect(bow.handR).toBeGreaterThan(0.9);
     const chest = bodyRig(posed(bow), ray);
+    expect(chest.front[1]).toBeGreaterThan(0.9);
     expect(Math.abs(at(chest, J.wristR)[0])).toBeLessThan(0.12);
     expect(at(chest, J.wristR)[1]).toBeGreaterThan(at(chest, J.shoulderR)[1]);
     const sway = peak("dance", (d) => d.sway);
@@ -667,7 +710,7 @@ describe("moves of the whole body", () => {
       expect(Math.abs(at(shrug, wrist)[1] - at(shrug, elbow)[1])).toBeLessThan(0.06);
       expect(at(shrug, wrist)[1]).toBeLessThan(at(shrug, hip)[1]);
     }
-    expect(shrug.thumbs).toEqual([-1, -1]);
+    for (const side of ["L", "R"] as const) expect(thumb(shrug, side)[1]).toBeLessThan(-0.7);
   });
 
   test("thinking brings a hand to the chin, listening to the ear, and both go in front of or beside the head", () => {
@@ -677,7 +720,7 @@ describe("moves of the whole body", () => {
     expect(chin[1]).toBeGreaterThan(-0.05);
     expect(chin[1]).toBeLessThan(0.2);
     expect(Math.abs(chin[0])).toBeLessThan(0.2);
-    expect(think.handR).toBeGreaterThan(0.9);
+    expect(bodyRig(posed(think), ray).front[1]).toBeGreaterThan(0.9);
     for (const who of BUDDY_WHO) {
       const r = bodyRig(posed(think), BUILDS[who]);
       // The fingertips come up to the chin, with the rest of the hand below it.
@@ -687,11 +730,11 @@ describe("moves of the whole body", () => {
       expect(at(r, J.elbowR)[0]).toBeLessThan(at(r, J.shoulderR)[0]);
       expect(at(r, J.elbowR)[1]).toBeGreaterThan(at(r, J.shoulderR)[1] + 0.1);
     }
-    expect(Math.abs(REST_FORE + think.foreR)).toBeLessThan(ELBOW_BEND - 0.15);
+    expect(Math.hypot(REST_FORE + think.foreR, think.foreOnR)).toBeLessThan(ELBOW_BEND - 0.15);
     // A hand at the ear is beside the head, level with it.
     expect(ear[1]).toBeLessThan(0);
     expect(ear[0]).toBeGreaterThan(0.12);
-    expect(listen.handR).toBe(0);
+    expect(bodyRig(posed(listen), ray).front[1]).toBe(0);
   });
 
   test("what Lens is doing shows on the body too: a hand at the chin, two at work, one raised, both up", () => {
@@ -699,7 +742,7 @@ describe("moves of the whole body", () => {
     const thinking = body("thinking", 3);
     expect(at(thinking, J.wristR)[1]).toBeLessThan(0.2);
     expect(Math.hypot(...tips(thinking, "R"))).toBeLessThan(0.05);
-    expect(mood("thinking", 3).handR).toBeGreaterThan(0.9);
+    expect(thinking.front[1]).toBeGreaterThan(0.9);
     const acting = body("acting", 3);
     // Both hands in front of the belly, a hand's width either side of the middle, as over a keyboard.
     for (const [hand, side] of [[J.handL, -1], [J.handR, 1]] as const) {
@@ -708,7 +751,7 @@ describe("moves of the whole body", () => {
       expect(at(acting, hand)[0] * side).toBeGreaterThan(0.1);
       expect(at(acting, hand)[0] * side).toBeLessThan(0.28);
     }
-    expect(mood("acting", 3).handL).toBeGreaterThan(0.9);
+    expect(acting.front[0]).toBeGreaterThan(0.9);
     // The hands keep moving while it works.
     expect(Math.abs(mood("acting", 3).foreL - mood("acting", 3.17).foreL)).toBeGreaterThan(0.01);
     const waiting = body("waiting", 3);
@@ -812,7 +855,7 @@ describe("a talk, on the body", () => {
     e.setMagic("thinking");
     e.setTalk("listening");
     let moved = 0;
-    run(e, 3, (p) => (moved = Math.max(moved, Math.abs(p.armR - REST_ARM), Math.abs(p.foreR - REST_FORE), p.handR, p.hop, p.crouch)));
+    run(e, 3, (p) => (moved = Math.max(moved, Math.abs(p.armR - REST_ARM), Math.abs(p.foreR - REST_FORE), Math.abs(p.armOnR), Math.abs(p.foreOnR), p.hop, p.crouch)));
     expect(moved).toBeLessThan(0.02);
     expect(e.pose.iris).toBeGreaterThan(0.9);
     // A move the person asks for is still played in full.
@@ -868,7 +911,7 @@ describe("many things at once", () => {
     expect(e.pose.armR).toBeGreaterThan(1.1);
     expect(e.pose.foreR).toBeGreaterThan(1);
     expect(e.pose.foreL).toBeCloseTo(leftBefore, 0);
-    expect(e.pose.handL).toBeGreaterThan(0.9);
+    expect(bodyRig(e.pose, ray).front[0]).toBeGreaterThan(0.9);
   });
 
   test("the talk takes the arm from the mood, and the newest move from the one before it", () => {
@@ -899,11 +942,11 @@ describe("many things at once", () => {
     let high = 0;
     run(e, 1.6, (p) => {
       high = Math.max(high, p.hop);
-      for (const k of ["armL", "armR"] as const) {
-        expect(p[k]).toBeGreaterThanOrEqual(ARM_SWING[0] - 1e-6);
-        expect(p[k]).toBeLessThanOrEqual(ARM_SWING[1] + 1e-6);
+      for (const s of ["L", "R"] as const) {
+        expect(p[`arm${s}`]).toBeGreaterThanOrEqual(ARM_SWING[0] - 1e-6);
+        expect(Math.hypot(p[`arm${s}`], p[`armOn${s}`])).toBeLessThanOrEqual(ARM_SWING[1] + 1e-6);
+        expect(Math.hypot(p[`fore${s}`], p[`foreOn${s}`])).toBeLessThanOrEqual(ELBOW_BEND + 1e-6);
       }
-      for (const k of ["foreL", "foreR"] as const) expect(Math.abs(p[k])).toBeLessThanOrEqual(ELBOW_BEND + 1e-6);
       expect(Math.abs(p.sway)).toBeLessThanOrEqual(SWAY_MAX + 1e-6);
     });
     expect(high).toBeGreaterThan(0.1);
@@ -921,7 +964,8 @@ describe("holding something", () => {
       run(e, 2);
       expect(e.pose.armL).toBeCloseTo(hold.arm, 1);
       expect(e.pose.foreL).toBeCloseTo(hold.fore, 1);
-      expect(e.pose.handL).toBeCloseTo(hold.front, 1);
+      expect(e.pose.armOnL).toBeCloseTo(hold.armOn, 1);
+      expect(e.pose.foreOnL).toBeCloseTo(hold.foreOn, 1);
       // The right arm is free.
       expect(e.pose.armR).toBeCloseTo(REST_ARM, 1);
       e.perform("cheer");
@@ -937,23 +981,24 @@ describe("holding something", () => {
       e.hold = null;
       run(e, 3);
       expect(e.pose.armL).toBeCloseTo(REST_ARM, 1);
-      expect(e.pose.handL).toBeLessThan(0.05);
+      expect(Math.hypot(e.pose.armOnL, e.pose.foreOnL)).toBeLessThan(0.05);
     }
   });
 
   test("every way of holding is a pose an arm can make", () => {
     for (const item of WEAR.filter((w) => w.slot === "hand")) {
       const h = item.hold!;
-      expect(h.arm).toBeGreaterThan(0);
-      expect(h.arm).toBeLessThan(1);
-      // Inside what the engine lets an elbow do, so the thing is held where it was drawn to be.
-      expect(Math.abs(h.fore)).toBeLessThan(ELBOW_BEND);
-      expect(h.front === 0 || h.front === 1).toBe(true);
+      // Inside what the engine lets a shoulder and an elbow do, so the thing is held where it was drawn to be.
+      expect(h.arm).toBeGreaterThan(ARM_SWING[0]);
+      expect(Math.hypot(h.arm, h.armOn)).toBeLessThan(1.7);
+      expect(Math.hypot(h.fore, h.foreOn)).toBeLessThan(ELBOW_BEND);
       // A handle or a string is held in a fist; a mug or a book rests on an open hand (which is which: buddyStudio.test.ts).
       expect(h.grip === 0 || h.grip === 1).toBe(true);
-      if (h.grip === 0) expect(h.front).toBe(1);
       for (const who of BUDDY_WHO) {
-        const hand = at(bodyRig({ ...standing(), armL: h.arm, foreL: h.fore, handL: h.front }, BUILDS[who]), J.handL);
+        const rig = bodyRig(armed("L", h), BUILDS[who]), hand = at(rig, J.handL);
+        // All of it is beside the body or all of it in front, and what rests on an open hand is in front.
+        expect(rig.front[0] === 0 || rig.front[0] === 1).toBe(true);
+        if (h.grip === 0) expect(rig.front[0]).toBe(1);
         // In the hand means somewhere between the face and the hips, on the Buddy's own side or in front of it.
         expect(hand[1]).toBeGreaterThan(-0.3);
         expect(hand[1]).toBeLessThan(1);
@@ -1363,12 +1408,12 @@ describe("engine", () => {
         expect(p.hop).toBeGreaterThanOrEqual(0);
         expect(p.hop).toBeLessThanOrEqual(HOP_MAX);
         expect(Math.abs(p.sway)).toBeLessThanOrEqual(SWAY_MAX + 1e-6);
-        for (const k of ["armL", "armR"] as const) {
-          expect(p[k]).toBeGreaterThanOrEqual(ARM_SWING[0] - 1e-6);
-          expect(p[k]).toBeLessThanOrEqual(ARM_SWING[1] + 1e-6);
+        for (const s of ["L", "R"] as const) {
+          expect(p[`arm${s}`]).toBeGreaterThanOrEqual(ARM_SWING[0] - 1e-6);
+          expect(Math.hypot(p[`arm${s}`], p[`armOn${s}`])).toBeLessThanOrEqual(ARM_SWING[1] + 1e-6);
+          expect(Math.hypot(p[`fore${s}`], p[`foreOn${s}`])).toBeLessThanOrEqual(ELBOW_BEND + 1e-6);
         }
-        for (const k of ["foreL", "foreR"] as const) expect(Math.abs(p[k])).toBeLessThanOrEqual(ELBOW_BEND + 1e-6);
-        for (const k of ["blinkL", "blinkR", "iris", "presence", "handL", "handR", "crouch"] as const) {
+        for (const k of ["blinkL", "blinkR", "iris", "presence", "crouch"] as const) {
           expect(p[k]).toBeGreaterThanOrEqual(0);
           expect(p[k]).toBeLessThanOrEqual(1);
         }

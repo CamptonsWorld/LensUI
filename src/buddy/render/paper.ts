@@ -13,7 +13,8 @@
 import { LENS_BLACK, type RGB } from "../looks";
 import { FAR_OFF, arrange, plainHead, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
 import { newBodyRig } from "./body";
-import { INK_COPIES, STROKE, WIRE, beatOf, lineOut, lineWide } from "./byHand";
+import { INK_COPIES, STROKE, UNEVEN, WIRE, beatOf, lineOut, lineSoft, lineWide } from "./byHand";
+import { RIM_KEPT, RIM_LIGHTER, RIM_OWN, THROWN, rimAt } from "./rim";
 import { Face, innerLight } from "./face";
 import { Figure, clamp01, mix, smooth } from "./figure";
 import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
@@ -123,7 +124,6 @@ export class Paper {
   private readonly figure = new Figure();
   private readonly face = new Face();
   private readonly joints = newBodyRig();
-  private readonly depths = new Float32Array(16);
 
   // One frame's values, as the shaders are handed them.
   private s!: Scene;
@@ -207,7 +207,7 @@ export class Paper {
   /** Draws a scene on a sheet this many pixels wide and high. */
   draw(scene: Scene, w: number, h: number): void {
     this.sheet(w, h);
-    const a = arrange(scene, w, h, true, this.joints, this.depths);
+    const a = arrange(scene, w, h, this.joints);
     const { pose, paint, held, style } = scene;
     this.s = scene;
     this.a = a;
@@ -229,7 +229,7 @@ export class Paper {
     this.haloReach = 0.006 + pose.glowWidth * 0.05 + this.blur;
     this.bright = mix(0.5, 1, clamp01(pose.glow / 0.45));
     this.solidity = 1 - Math.max(paint.holo, Math.min(paint.line, 1));
-    this.figure.set(a.build, a.at, pose.bodyTurn, a.neckX, a.neckY, pose.handL, pose.handR, a.hands, a.full);
+    this.figure.set(a.build, a.at, pose.bodyTurn, a.neckX, a.neckY, a.hands, a.full);
     // Past this far the eyes' light is too faint to see.
     // In big squares lashes would be specks.
     this.face.set(pose, this.sharp ? { ...style, lashes: false } : style, this.haloReach * Math.log(Math.max(this.halo, 0.004) / 0.003));
@@ -243,7 +243,7 @@ export class Paper {
       if (paint.inked) this.inkHair(hair.back, hangs?.back);
       for (const side of ["inside", "outside"] as const) this.solid(hair.back, true, side, hangs?.back);
     };
-    const handsAfter = (held !== null || pose.handL > 0.004 || pose.handR > 0.004) && facing > 0.15;
+    const handsAfter = (held !== null || a.at.front[0] > 0.004 || a.at.front[1] > 0.004) && facing > 0.15;
     const fromFront = facing >= 0;
     // The order is renderer.ts's: what is behind the body, the figure, what goes round it, the head with
     // its hair and what it wears, then what a hand holds and the hands that have come in front.
@@ -463,6 +463,8 @@ export class Paper {
     const { paint, light } = this.s, { tints } = this, t = row * 6 + (head ? 0 : 3);
     const facing = at[FACING], nx = at[NX], ny = at[NY], nz = at[NZ];
     let r = tints[t], g = tints[t + 1], b = tints[t + 2];
+    // Its own colour there, before any light or shade.
+    let skin0 = r, skin1 = g, skin2 = b;
     if (paint.nebula > 0) {
       let inner = facing >= 0.62 ? 1 : smooth(0, 0.62, facing);
       if (head && ny < 0.1) inner = mix(inner, 1, 0.55 * smooth(0.1, -0.7, ny));
@@ -478,12 +480,15 @@ export class Paper {
       if (light) {
         // Frosted glass: the cloud tints the white, it never darkens it.
         const k = c[p + 3] * k0 + c[p + 7] * k1 + c[q + 3] * k2 + c[q + 7] * k3;
-        r = mix(r, c0, k);
-        g = mix(g, c1, k);
-        b = mix(b, c2, k);
+        skin0 = r = mix(r, c0, k);
+        skin1 = g = mix(g, c1, k);
+        skin2 = b = mix(b, c2, k);
       } else {
         // Dark glass: the cloud floats inside and dims towards the skin.
         const well = mix(0.14, 1, inner), star = this.starsW > 0 ? this.starAt() : 0;
+        skin0 = 1 - (1 - r) * (1 - clamp01(c0));
+        skin1 = 1 - (1 - g) * (1 - clamp01(c1));
+        skin2 = 1 - (1 - b) * (1 - clamp01(c2));
         r = 1 - (1 - r) * (1 - clamp01((c0 + star) * well));
         g = 1 - (1 - g) * (1 - clamp01((c1 + star) * well));
         b = 1 - (1 - b) * (1 - clamp01((c2 + star) * well));
@@ -524,14 +529,14 @@ export class Paper {
         b += k;
       }
     }
-    // The rim: the edge catches the light, most on the side the light comes from.
-    const { rim } = paint;
-    if (facing < 0.9) {
-      const e = 1 - facing, flat = Math.sqrt(nx * nx + ny * ny) || 1;
-      const k = clamp01(e * e * e * (0.36 + 0.64 * smooth(-0.4, 0.9, (nx * LX + ny * LY) / (flat * LIT_SIDE))) * paint.rimStrength);
-      r = mix(r, rim[0], k);
-      g = mix(g, rim[1], k);
-      b = mix(b, rim[2], k);
+    // The rim: the edge catches the light, most on the side the light comes from (rim.ts).
+    const { rim } = paint, edge = rimAt(at[INSIDE], this.unit) * paint.rimStrength;
+    if (edge > 0.004) {
+      const flat = Math.sqrt(nx * nx + ny * ny) || 1, dim = 1 - RIM_LIGHTER;
+      const k = clamp01(edge * (0.36 + 0.64 * smooth(-0.4, 0.9, (nx * LX + ny * LY) / (flat * LIT_SIDE))) * RIM_KEPT);
+      r = mix(r, mix(rim[0], 1 - (1 - skin0) * dim, RIM_OWN), k);
+      g = mix(g, mix(rim[1], 1 - (1 - skin1) * dim, RIM_OWN), k);
+      b = mix(b, mix(rim[2], 1 - (1 - skin2) * dim, RIM_OWN), k);
     }
     let keeps = 1;
     if (paint.holo > 0) {
@@ -542,7 +547,7 @@ export class Paper {
       keeps = mix(1, clamp01(0.3 + 0.7 * Math.pow(1 - facing, 1.6) + 0.1 * scan + 0.2 * band), paint.holo);
     }
     if (paint.line > 0) {
-      const drawn = Math.min(paint.line, 1), stroke = 1 - smooth(this.lineHere, this.lineHere + Math.max(0.004, 1.3 * this.px), at[INSIDE]);
+      const drawn = Math.min(paint.line, 1), stroke = 1 - smooth(-0.5, 0.5, (at[INSIDE] - this.lineHere) / lineSoft(this.unit));
       r = mix(r, rim[0], stroke * drawn);
       g = mix(g, rim[1], stroke * drawn);
       b = mix(b, rim[2], stroke * drawn);
@@ -558,7 +563,7 @@ export class Paper {
   /** How wide the line is at the place being painted (shaders.ts lineWide). */
   private ruled(): void {
     const { beat } = this;
-    if (this.pencil) this.lineHere = this.line * (1 + 0.5 * wave(at[X] * 27 + beat * 3.1) * wave(at[Y] * 33 - beat * 1.3));
+    if (this.pencil) this.lineHere = this.line * (1 + UNEVEN * wave(at[X] * 27 + beat * 3.1) * wave(at[Y] * 33 - beat * 1.3));
   }
 
   // ── The figure ────────────────────────────────────────────────────────────────────────────────
@@ -626,8 +631,8 @@ export class Paper {
     let nx = 0, ny = 0, nz = 1;
     if (facing < 1) {
       const sx = at[DX], sy = at[DY], len = Math.sqrt(sx * sx + sy * sy) || 0.000001;
-      // Along the middle of a thin part its two sides meet: a mirror would show a crease there, so its slope fades out.
-      const rounded = chrome > 0 ? mix(1, Math.min(len, 1), chrome) : 1;
+      // Along the middle of a thin part its two sides meet: a mirror would show a crease there and flat colour a row of dots, so its slope fades out.
+      const rounded = chrome > 0 ? mix(1, Math.min(len, 1), chrome) : cel ? Math.min(1.4 * len, 1) : 1;
       const lean = (Math.sqrt(1 - facing * facing) * rounded * (0.55 + 0.25 * deep)) / len;
       nx = sx * lean;
       ny = -sy * lean;
@@ -645,26 +650,22 @@ export class Paper {
     if (this.line > 0) {
       this.ruled();
       // 1 on the line round the figure, or round an arm well in front of it, and 0 on what it goes round (shaders.ts ROUND_PARTS).
-      const on = clamp01((this.lineHere + at[EDGE]) * this.unit) * (1 - within);
-      at[INSIDE] = this.lineHere + (1 - on) * Math.max(0.004, 1.3 * this.px);
-    }
+      const on = clamp01((this.lineHere + (arm ? at[LIT] - this.lineOut : at[EDGE])) * this.unit) * (1 - within);
+      at[INSIDE] = this.lineHere + (0.5 - on) * lineSoft(this.unit);
+    } else at[INSIDE] = mix(Math.max(arm ? -at[LIT] : -at[EDGE], 0), 1, within);
     this.paint(row, false);
     this.lay(row * this.w + col, at[SOLID] * shape);
   }
 
-  /** The shadow an arm throws on the body behind it: a deeper colour, only a little darker, and no more solid. */
+  /** The shadow an arm throws on the body behind it (rim.ts): darker, and no more solid. */
   private darken(pixel: number): void {
     const { ink } = this, k = pixel * 4, a = ink[k + 3];
     if (a <= 0.002) return;
-    let dark = smooth(0.08, 0, at[EDGE]) * smooth(0.01, -0.01, at[BEHIND]) * at[BEFORE] * this.armShows * this.shows();
+    let dark = Math.exp(-Math.max(at[EDGE], 0) / THROWN.far) * smooth(0.01, -0.01, at[BEHIND]) * at[BEFORE] * this.armShows * this.shows();
     // In flat colour it is flat as well.
     if (this.cel) dark = dark >= 0.5 ? 1.5 : 0;
     if (dark <= 0.004) return;
-    for (let n = k; n < k + 3; n++) {
-      const c = Math.min(ink[n] / a, 1);
-      // The shaders' pow(c, 1.6), near enough to the eye.
-      ink[n] *= mix(1, Math.sqrt(c) * (0.87 + 0.13 * c) * 0.88, dark);
-    }
+    for (let n = k; n < k + 3; n++) ink[n] *= 1 - THROWN.dark * dark;
   }
 
   /**
@@ -678,7 +679,7 @@ export class Paper {
     const ask = (x: number, y: number): void => f.inFront(x, y, i, whole);
     this.armWhole = whole;
     this.armShows = show * (1 - this.thrown[i]) * this.solidity;
-    if (this.armShows > 0.01) this.field("shadow", x0, y0, x1, y1, ask, 0.08);
+    if (this.armShows > 0.01) this.field("shadow", x0, y0, x1, y1, ask, 3.5 * THROWN.far);
     if (whole) this.thrown[i] = show;
     this.armShows = show;
     this.field("arm", x0, y0, x1, y1, ask);
@@ -686,10 +687,10 @@ export class Paper {
 
   /** A hand that has come in front of the face, and the arm whose hand holds something: that is never in front of it. */
   private hands(after: boolean, holding: boolean): void {
-    const { handL, handR } = this.s.pose;
-    if (holding || handL > 0.004) this.arm(0, false, holding ? 1 : handL);
+    const [left, right] = this.a.at.front;
+    if (holding || left > 0.004) this.arm(0, false, holding ? 1 : left);
     // From the side only the hand that holds something: the other is beyond the head.
-    if (after && handR > 0.004) this.arm(1, false, handR);
+    if (after && right > 0.004) this.arm(1, false, right);
   }
 
   /**
@@ -772,12 +773,14 @@ export class Paper {
     const a0 = far[n], a1 = far[n + 1], a2 = far[m], a3 = far[m + 1], b0 = gBefore[n], b1 = gBefore[n + 1], b2 = gBefore[m], b3 = gBefore[m + 1];
     const x0 = gSlopeX[n], x1 = gSlopeX[n + 1], x2 = gSlopeX[m], x3 = gSlopeX[m + 1], y0 = gSlopeY[n], y1 = gSlopeY[n + 1], y2 = gSlopeY[m], y3 = gSlopeY[m + 1];
     const last = Math.min(row0 + g, bottom), end = Math.min(col0 + g, right);
+    // How fast the distance grows there: where parts melt it is less than it says it is (shaders.ts growing).
+    const grows = Math.min(Math.max((Math.hypot(e1 - e0 + e3 - e2, e2 - e0 + e3 - e1) * 0.5) / (g * px), 0.4), 1.5);
     for (let row = row0; row < last; row++) {
       const fv = (row - row0 + 0.5) / g;
       at[Y] = (row + 0.5 - l.y) * px;
       for (let col = col0; col < end; col++) {
         const fu = (col - col0 + 0.5) / g, k3 = fu * fv, k1 = fu - k3, k2 = fv - k3, k0 = 1 - fu - k2;
-        const edge = e0 * k0 + e1 * k1 + e2 * k2 + e3 * k3 - lineOut;
+        const edge = (e0 * k0 + e1 * k1 + e2 * k2 + e3 * k3) / grows - lineOut;
         if (edge > most) continue;
         at[X] = (col + 0.5 - l.x) * px;
         at[EDGE] = edge;

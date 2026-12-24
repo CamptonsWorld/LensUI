@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { BuddyEngine } from "../buddy/engine";
 import { LOOKS, brightness, drawnByHand, paintFor, type LookPaint, type RGB } from "../buddy/looks";
 import { ownParts, rgbOf, sixOf } from "../buddy/own";
-import { INK_COPIES, SOFT_STEPS, STROKE, inSquares, lineOut, lineWide, squareOf } from "../buddy/render/byHand";
+import { INK_COPIES, LINE, SOFT_STEPS, STROKE, inSquares, lineOut, lineWide, squareOf } from "../buddy/render/byHand";
 import { SHOTS } from "../buddy/render/layout";
 import { Paper } from "../buddy/render/paper";
 import { BODY_FRAGMENT, HEAD_FRAGMENT, SQUARES_FRAGMENT, WEAR_FRAGMENT } from "../buddy/render/shaders";
@@ -93,12 +93,12 @@ describe("the looks that are drawn by hand", () => {
 
   test("a line is a couple of pixels at any size, and half of it is outside a solid figure", () => {
     const cartoon = paintFor({ material: "cartoon", palette: "tide" }, false), line = paintFor({ material: "line", palette: "tide" }, false);
-    expect(lineWide(cartoon, 60)).toBeCloseTo(1.7 * cartoon.line, 6);
-    expect(lineWide(cartoon, 1000)).toBeCloseTo(9.5 * cartoon.line, 6);
+    expect(lineWide(cartoon, 60)).toBeCloseTo(LINE[1] * cartoon.line, 6);
+    expect(lineWide(cartoon, 1000)).toBeCloseTo(1000 * LINE[0] * cartoon.line, 6);
     expect(lineWide({ line: 0 }, 400)).toBe(0);
     expect([lineOut(cartoon), lineOut(line), lineOut({ line: 0 })]).toEqual([0.5, 0, 0]);
     // The graphics card's line is the same one.
-    expect(BODY_FRAGMENT).toContain("return max(0.0095, 1.7 / uBlock.z) * max(uMat.z, 1.0)");
+    expect(BODY_FRAGMENT).toContain(`return max(${LINE[0].toFixed(4)}, ${LINE[1].toFixed(4)} / uBlock.z) * max(uMat.z, 1.0)`);
     expect(BODY_FRAGMENT).toContain("return uMat.z > 1.0 ? 0.5 * lineWide(q) : 0.0;");
     // And so are the pencil's strokes, on the body, on hair and on what it wears.
     const stroke = `max(${STROKE[0].toFixed(4)}, ${STROKE[1].toFixed(4)} / `;

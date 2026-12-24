@@ -75,7 +75,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   const noop = (): void => {};
   let renderer: BuddyRenderer;
   try {
-    renderer = new BuddyRenderer(canvas, noop, { round: opts.turnable === true });
+    renderer = new BuddyRenderer(canvas, noop, { round: opts.turnable || "turning" });
   } catch (e) {
     if (!(e instanceof BuddyRenderError)) throw e;
     canvas.remove();

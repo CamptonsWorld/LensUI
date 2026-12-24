@@ -1513,14 +1513,16 @@ describe("the shaders", () => {
     // The nearest arm, upper or lower, either side: figureArmsAt hands it back with the figure.
     expect(BODY_FRAGMENT).toContain("min(min(u0, f0), min(u1, f1))");
     expect(BODY_FRAGMENT).toMatch(/float arms = at\.z;/);
-    expect(BODY_FRAGMENT).toMatch(/float tucked = max\(smoothstep\(uBody\.y \+ 0\.02, uBody\.y \+ 0\.1, q\.y\), 1\.0 - smoothstep\(0\.0, 0\.03, arms - d\)\);/);
+    expect(BODY_FRAGMENT).toMatch(/float tucked = max\(smoothstep\(uBody\.y \+ 0\.02, uBody\.y \+ 0\.1, q\.y\), 1\.0 - smoothstep\(0\.0, 0\.03, arms - at\.x\)\);/);
   });
 
   test("only chrome rounds a limb by its own width: a mirror creased down an arm draws a line that is not there", () => {
-    const rounded = [...BODY_FRAGMENT.matchAll(/rounded = mix\(1\.0, clamp\(length\(wide\) \/ \(2\.0 \* W\), 0\.0, 1\.0\), uMat\.x\);/g)];
+    const rounded = BODY_FRAGMENT.slice(BODY_FRAGMENT.indexOf("float roundedBy("), BODY_FRAGMENT.indexOf("void main()"));
+    expect(rounded).toContain("return uMat.x > 0.0 ? mix(r, clamp(length(slopes.zw) / (2.0 * w), 0.0, 1.0), uMat.x) : r;");
+    // Flat colour is a flat fill all the same: along the middle of a part, where its slope turns over, it is told so.
+    expect(rounded).toContain("float r = mix(1.0, clamp(0.7 * length(slopes.xy) / e, 0.0, 1.0), uNebula.w);");
     // The figure, and a hand or forearm in front of the body (one loop draws those).
-    expect(rounded.length).toBe(2);
-    expect([...BODY_FRAGMENT.matchAll(/if \(uMat\.x > 0\.0\) \{\s+vec2 wide = slopes\.zw;/g)].length).toBe(2);
+    expect([...BODY_FRAGMENT.matchAll(/roundedBy\(slopes, e, W\)/g)].length).toBe(2);
     // The wide slope is only measured for chrome.
     expect([...BODY_FRAGMENT.matchAll(/int n = uMat\.x > 0\.0 \? 8 : 4;/g)].length).toBe(2);
     expect(BODY_FRAGMENT).toContain("float lean = sqrt(max(1.0 - facing * facing, 0.0)) * rounded;");

@@ -1,40 +1,47 @@
 // Lens Buddy: the round body, so it can be turned all the way round (render/shaders.ts roundFragment).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { BUILDS, DEPTH, J, JOINTS, bodyRig, jointDepths } from "../buddy/render/body";
+import { CHIN, HANGING } from "../buddy/arms";
+import { AHEAD, BUILDS, DEPTH, J, JOINTS, bodyRig } from "../buddy/render/body";
 import { ROUND_FADE_MS, ROUND_UNIFORMS } from "../buddy/render/renderer";
+import { THROWN } from "../buddy/render/rim";
 import { HEAD_FRAGMENT, roundFragment } from "../buddy/render/shaders";
 
-const rest = { armL: 0.17, foreL: -0.05, armR: 0.17, foreR: -0.05, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0, bodyShift: 0, breath: 0 };
+const rest = {
+  armL: HANGING.arm, armOnL: HANGING.armOn, foreL: HANGING.fore, foreOnL: HANGING.foreOn, armR: HANGING.arm, armOnR: HANGING.armOn, foreR: HANGING.fore, foreOnR: HANGING.foreOn,
+  hop: 0, sway: 0, crouch: 0, bodyShift: 0, breath: 0,
+};
 
 describe("the round body", () => {
   test("standing at rest, every joint is in the plane the figure stands in", () => {
     const b = BUILDS.ray;
-    const z = jointDepths(b, bodyRig(rest, b));
+    const z = bodyRig(rest, b).depths;
     expect(z.length).toBe(JOINTS);
-    for (const v of z) expect(Math.abs(v)).toBeLessThan(0.02);
+    // Its arms hang a touch forwards, as a person's do, and its feet point forwards as well as out.
+    for (let k = 0; k < JOINTS; k++) {
+      if (k === J.footL || k === J.footR) expect(z[k]).toBeGreaterThan(0.03);
+      else expect(Math.abs(z[k])).toBeLessThan(0.1);
+    }
   });
 
-  test("a hand brought in front gets back the depth it lost, so it is in front from the side too", () => {
+  test("a hand brought in front is in front from the side too, on an arm as long as ever", () => {
     const b = BUILDS.ray;
-    // How the mug is held (wear.ts): the forearm across the chest, the hand come forward.
-    const rig = bodyRig({ ...rest, armL: 0.34, foreL: -1.9, handL: 1 }, b);
-    const z = jointDepths(b, rig);
-    // The arm is its true length in three dimensions.
+    // A hand at its chin: the elbow down by its side, the hand come forward.
+    const rig = bodyRig({ ...rest, armL: CHIN.arm, armOnL: CHIN.armOn, foreL: CHIN.fore, foreOnL: CHIN.foreOn }, b), z = rig.depths;
     const at = (k: number) => [rig.joints[k * 2], rig.joints[k * 2 + 1], z[k]];
     const len = (a: number[], c: number[]) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
     expect(len(at(J.shoulderL), at(J.elbowL))).toBeCloseTo(b.upperArm, 3);
     expect(len(at(J.elbowL), at(J.wristL))).toBeCloseTo(b.foreArm, 3);
     // And it is out in front of the chest.
-    expect(z[J.wristL]).toBeGreaterThan(b.chest[1] * DEPTH.chest);
-    expect(z[J.handL]).toBeGreaterThan(z[J.wristL]);
+    expect(z[J.handL]).toBeGreaterThan(b.chest[1] * DEPTH.chest);
+    expect(z[J.handL]).toBeCloseTo(AHEAD, 1);
     // The other arm hangs as it did.
-    expect(z[J.wristR]).toBeLessThan(0.02);
+    expect(Math.abs(z[J.wristR])).toBeLessThan(0.1);
   });
 
   test("bent knees come forward, and the feet stay where they stand", () => {
     const b = BUILDS.iris;
-    const z = jointDepths(b, bodyRig({ ...rest, crouch: 1 }, b));
+    const z = bodyRig({ ...rest, crouch: 1 }, b).depths;
     expect(z[J.kneeL]).toBeGreaterThan(0.1);
     expect(z[J.kneeR]).toBeGreaterThan(0.1);
     expect(z[J.ankleL]).toBe(0);
@@ -61,19 +68,22 @@ describe("the round body", () => {
     expect(src).toContain("hands && (k < 5 || solid < 0.5)");
     expect(src).toContain("float inside = hit ? 1.0 - smoothstep(-0.01, 0.01, behind) : 0.0;");
     // The shadow is on what is behind the arm, never on the arm. The hands' own pass has none, and a body that is only a line has none to throw.
-    expect(src).toContain("float shadow = hands || lined ? 0.0 : smoothstep(0.08, 0.0, beside) * smoothstep(0.04, 0.2, at - besideT) * smoothstep(0.02, 0.14, two.y);");
+    // It is as wide and as dark as the flat figure's and the processor's (render/rim.ts THROWN).
+    const [far, dark] = [THROWN.far, THROWN.dark].map((v) => v.toFixed(4));
+    expect(src).toContain(`float shadow = hands || lined ? 0.0 : exp(-max(beside, 0.0) / ${far}) * smoothstep(0.03, 0.12, at - besideT) * smoothstep(0.01, 0.05, two.y);`);
+    expect(src).toContain(`c.rgb *= 1.0 - ${dark} * shadow;`);
   });
 
-  test("one body at every angle: the round body faces you too, and the flat figure only stands in until it compiles", () => {
+  test("in the studio the round body faces you too, and the flat figure only stands in until it compiles", () => {
     const r = readFileSync("src/buddy/render/renderer.ts", "utf8");
-    expect(r).toContain("const round = this.roundBody();");
-    expect(r).not.toContain("ROUND_FROM");
     // It fades in once, and only if the flat figure was seen first.
     expect(ROUND_FADE_MS).toBeGreaterThan(0);
     expect(ROUND_FADE_MS).toBeLessThanOrEqual(400);
-    expect(r).toContain("over = this.flatSeen ? Math.min(1, (now - this.roundSince) / ROUND_FADE_MS) : 1;");
+    expect(r).toContain("this.flatSeen ? Math.min(1, (now - this.roundSince) / ROUND_FADE_MS) : 1");
     // The small pictures never turn: their bench never builds it.
     expect(readFileSync("src/buddy/studio/thumbs.ts", "utf8")).toContain("{ keep: true, round: false }");
+    // Everywhere else it is drawn when the body turns (render/handOver.ts).
+    for (const file of ["src/buddy/BuddyView.tsx", "src/buddy/embed.ts"]) expect(readFileSync(file, "utf8")).toMatch(/round: (opts\.)?turnable \|\| "turning"/);
   });
 
   test("seen from behind there is no face: the eyes, the lashes and the mouth are only on the front", () => {
@@ -90,8 +100,9 @@ describe("the round body", () => {
 describe("the head stays on the neck", () => {
   test("both bodies' necks rise to the head's own neck point, and the round one turns it into its own space", () => {
     const src = readFileSync(new URL("../buddy/render/renderer.ts", import.meta.url), "utf8");
-    // The flat body and the round body are both given the head's projected neck point.
-    expect(src.match(/gl\.uniform4f\(b\.uBody, neckX, neckY, at\.shoulderX, at\.drop\)/g)?.length).toBe(2);
+    // The flat body and the round body are both given the head's projected neck point, in the one place their values are set.
+    expect(src.match(/gl\.uniform4f\(b\.uBody, neckX, neckY, at\.shoulderX, at\.drop\)/g)?.length).toBe(1);
+    expect(src.match(/figureValues\(p, /g)?.length).toBe(2);
     expect(src).not.toContain("gl.uniform4f(b.uBody, at.headX");
     const round = roundFragment();
     expect(round).toContain("vec3 top = vec3(uSpin.z + uSpin.x * seen, uBody.y, uSpin.y * seen);");
@@ -113,12 +124,12 @@ describe("one smooth surface", () => {
     expect(round).toContain("float trunk(vec3 p)");
     expect(round).toContain("d = melt(d, trunk(p), 0.09);");
     expect(round).not.toContain("slab(");
-    // Thigh and shin, upper arm and forearm: eased, flat at the joints.
-    expect(round).toContain("taper(p, hip, knee, uLeg.x, kr)");
+    // Thigh and shin, upper arm and forearm: eased, flat at the joints, and one smooth turn where they meet.
+    expect(round).toContain("float thigh = length(u) - taper(uLeg.x, uLeg.y, t), shin = length(v) - shinWide(s)");
+    expect(round).toContain("a = melt(a, upper, own);");
     // The melt is cubic: smooth to the second order, so a mirror shows no line where it starts.
     expect(round).toContain("h * h * h * k");
-    expect(round).toContain("swell(p, knee, ankle, kr, uLeg.z, uLeg.w, 0.4)");
-    expect(round).toContain("taper(p, el, wr, hands ? uArm.y : uArm.y * 0.85, uArm.z)");
+    expect(round).toContain("length(v) - taper(uArm.y, uArm.z, s)");
   });
 });
 
@@ -126,9 +137,9 @@ describe("the shoulders and the hand-over", () => {
   test("a raised arm gets no web in the pit; the round shoulder is one cap, lit as one with the chest", () => {
     const flat = readFileSync(new URL("../buddy/render/shaders.ts", import.meta.url), "utf8");
     expect(flat).toContain("float hangs(int i)");
-    expect(flat).toContain("0.16, bust * hang.x");
+    expect(flat).toContain("vec2(0.16), bust * hang)");
     const round = roundFragment();
-    expect(round).toContain("float upper = taper(p, sh, el, uArm.x, uArm.y * 0.85);");
+    expect(round).toContain("float cap = 1.0 - smoothstep(0.05, mix(0.18, 0.3, lit), length(p - sh));");
     expect(round).toContain("if (k < 4) g += e * f.x;");
     expect(round).toContain("float inside = hit ?");
   });

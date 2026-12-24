@@ -1,8 +1,8 @@
 // Lens Buddy: the moves with the whole body in them. Fists, a finger and thumbs, legs that step and
 // kick, a turn, a flip and the dances. Each is a pure function of time like the smaller ones in
 // moves.ts, which plays them: what it adds to the pose, `t` seconds into a clip `len` long.
-import { APART, TOGETHER, TURN, arm, reach } from "./arms";
-import { HOP_HIGH } from "./render/body";
+import { APART, HANGING, TOGETHER, TURN, arm, between, reach, through, type ArmTo } from "./arms";
+import { AHEAD, HOP_HIGH } from "./render/body";
 import { DEG, mix, smooth, swell } from "./spring";
 import type { PoseDelta } from "./types";
 
@@ -36,6 +36,14 @@ const fist = (d: PoseDelta, side: Side, e: number): void => {
   if (side === "L") d.curlL = Math.max(d.curlL, e);
   else d.curlR = Math.max(d.curlR, e);
 };
+/**
+ * Something that takes turns, `each` seconds long: which turn it is, and how much of the way over to it
+ * from the last one (0…1), which takes `over` seconds round the moment they change.
+ */
+export const turnOver = (t: number, each: number, over: number): [number, number] => {
+  const n = Math.round(t / each);
+  return [n, n > 0 ? smooth(-over, over, t - n * each) : 1];
+};
 /** A beat that goes from pose to pose and stands still in between: `at` counts the poses, `still` is the share of each it stands. */
 const snap = (at: number, still: number): number => Math.floor(at) + smooth(0, 1 - still, at - Math.floor(at));
 
@@ -50,23 +58,39 @@ export function round(points: readonly (readonly number[])[], u: number, part: n
   return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - e + k * (3 * (b - c) + e - a)));
 }
 
-/** One finger at the lips, the whole hand over the eyes, and on the crown. */
-const LIPS = reach(0.045, 0.075, 1, "in");
-const FACE = reach(0.045, -0.13, 1, "out");
+/** One finger at the lips, the whole hand over the eyes with the elbow in front of the chest, and on the crown. */
+const LIPS = reach(0.045, 0.075, AHEAD, "in");
+const FACE = reach(0.045, -0.13, AHEAD, [0.8, 0.9, 0]);
 const CROWN = reach(0.1, -0.4, 0, "out");
-/** The two arms folded on the chest, one over the other, and round itself: a hand on each shoulder. */
-const FOLDED = { L: reach(-0.05, 0.36, 1, "in"), R: reach(-0.05, 0.43, 1, "in") } as const;
-const ROUND = { L: reach(-0.17, 0.3, 1, "in"), R: reach(-0.17, 0.32, 1, "in") } as const;
-/** The hand of an arm bent across the face, elbow up: the face goes into its crook. */
-const CROOK = { arm: 2.45, fore: 1.72, front: 1 } as const;
-/** The mouth with the elbow up, and from there out to you. */
-const LOVE = reach(0.05, -0.05, 1, "out"), OUT = { arm: 1.42, fore: 0.72 } as const;
+/** The two arms folded on the chest, one over the other, and round itself: a hand on each shoulder. Both lie on the chest, elbows and all. */
+const FOLDED = { L: reach(-0.12, 0.41, 0.24, [0.7, 0.9, 0.4]), R: reach(-0.12, 0.45, 0.28, [0.7, 0.9, 0.4]) } as const;
+const ROUND = { L: reach(-0.16, 0.31, 0.25, [0.2, 0.8, 0.6]), R: reach(-0.16, 0.34, 0.28, [0.2, 0.8, 0.6]) } as const;
+/** An arm bent across the face, elbow up in front of it: the face goes into its crook. */
+const CROOK = reach(-0.16, -0.17, 0.25, [1, -0.6, 0.6]);
+/** The mouth with the elbow out, and from there out to you. */
+const LOVE = reach(0.05, -0.05, AHEAD, [0.8, 0.7, 0]), OUT = { arm: 1.3, armOn: 0.4, fore: 0.6, foreOn: 0.3 } as const;
+/** Open wide, a little towards you, and round someone who is there. */
+const WIDE = { arm: 1.24, armOn: 0.32, fore: 0.2, foreOn: 0.3 } as const, SOMEONE = reach(0.35, 0.05, 0.6, [1, 0.1, 0]);
 /** Palms together over the head, the elbows a little out. */
 const OVERHEAD = reach(0.03, -0.53, 0, "out");
 /** A fist on the hip, elbow out. */
 const HIP = reach(0.27, 0.74, 0, "in");
-/** Guard: fists up in front of the chin. */
-const GUARD = { arm: 0.12, fore: -2.6, front: 1 } as const;
+/** Guard: fists up in front of the chin, elbows down. */
+const GUARD = reach(0.1, 0.1, AHEAD, "in");
+/** Both arms swung back for a jump, thrown up over the head from there, and round the knees. */
+const BACK = { arm: 0.24, armOn: -0.9, fore: 0, foreOn: 0.2 } as const, THROWN = { arm: 0.35, armOn: 2.7, fore: 0, foreOn: 0.1 } as const;
+const KNEES = { arm: 0.3, armOn: 0.95, fore: -0.2, foreOn: 0.75 } as const;
+/** Out in front for balance, and up in the air when it worked. */
+const STEADY = { arm: 0.75, armOn: 0.8, fore: 0.1, foreOn: 0.3 } as const, THERE = { arm: 2.35, fore: 0.25 } as const;
+/** Where a guitar's neck is, and a finger that has come down from the ceiling across the body. */
+const FRETS = reach(0.66, 0.32, 0.18, [0.1, 1, -0.2]);
+const ACROSS = reach(-0.05, 0.7, 0.27, [1, 0.3, 0.5]);
+/** Hands tucked in at the front of the shoulders: the elbows are wings, down and up. */
+const WINGS = [reach(0.17, 0.33, 0.19, [1, 1, -0.2]), reach(0.17, 0.33, 0.19, [1, -0.35, 0])] as const;
+/** Elbows at the sides and forearms out in front, swung out and swung in. */
+const SWUNG = [reach(0.5, 0.5, 0.16, [0.4, 1, -0.4]), reach(0.28, 0.5, 0.3, [0.6, 1, -0.3])] as const;
+/** At the brim of a hat. */
+const BRIM = reach(0.15, -0.26, AHEAD, "out");
 /** One foot, once round while it runs: forwards, up, and the toes. It lands ahead, goes back under it, kicks up behind and comes through. */
 const RUNS: readonly (readonly [number, number, number])[] = [
   [0.16, 0, 0], [-0.02, 0, 0], [-0.2, 0.02, -0.6], [-0.36, 0.17, -0.9], [-0.31, 0.38, -0.8], [-0.04, 0.42, -0.5], [0.18, 0.33, -0.1], [0.27, 0.12, 0.25],
@@ -156,7 +180,7 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     const e = swell(t, len, 0.2, 0.45);
     // A hand to the mouth, and out to you with the head after it.
     const off = smooth(0.74, 1.06, t);
-    arm(d, "R", { arm: mix(LOVE.arm, OUT.arm, off), fore: mix(LOVE.fore, OUT.fore, off), front: 1 - off }, swell(t, len, 0.3, 0.5));
+    arm(d, "R", between(LOVE, OUT, off), swell(t, len, 0.3, 0.5));
     d.blinkL = d.blinkR = 0.9 * swell(t - 0.3, 0.55, 0.14, 0.2);
     d.lean = (0.05 - 0.05 * swell(t, 0.8, 0.3, 0.2) + 0.045 * off) * e;
     d.pitch = (-5 + 10 * off) * DEG * e;
@@ -190,10 +214,7 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     const e = swell(t, len, 0.25, 0.5);
     // Arms wide open for you first, then round itself, a squeeze, and a slow rock.
     const open = swell(t, 1.0, 0.3, 0.3), close = swell(t - 0.72, len - 0.72, 0.4, 0.5);
-    for (const side of BOTH) {
-      arm(d, side, { arm: 1.28, fore: 0.28 }, open);
-      arm(d, side, ROUND[side], close);
-    }
+    for (const side of BOTH) through(d, side, t, [[0.34, WIDE], [0.68, WIDE], [1.2, ROUND[side], SOMEONE], [len - 0.55, ROUND[side]], [len, HANGING]]);
     const s = Math.sin(TURN * 0.62 * (t - 0.9));
     d.sway = 0.03 * s * close;
     d.roll = (5 + 5 * s) * DEG * close;
@@ -218,11 +239,8 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     const tuck = swell(t - off - 0.02, 0.62, 0.17, 0.2);
     for (const side of BOTH) {
       foot(d, side, 0, 0.6 * tuck, 0.26 * tuck, -0.35 * tuck);
-      arm(d, side, { arm: 0.2, fore: -0.35, front: 1 }, down * (1 - tuck));
-      arm(d, side, { arm: 2.75, fore: 0.1 }, swell(t - 0.4, 0.3, 0.1, 0.14));
-      arm(d, side, { arm: 0.35, fore: 0.35, front: 1 }, tuck);
-      // And there you are.
-      arm(d, side, { arm: 2.35, fore: 0.25 }, swell(t - 1.5, len - 1.5, 0.3, 0.4));
+      // Back, thrown up, round the knees, out for the landing, and there you are.
+      through(d, side, t, [[0.34, BACK], [0.56, THROWN], [0.74, KNEES], [1.02, KNEES], [1.28, STEADY], [1.42, STEADY], [1.8, THERE], [len - 0.42, THERE], [len, HANGING]]);
       fist(d, side, 0.6 * tuck);
     }
     d.brisk = 0.8 * swell(t, 1.5, 0.2, 0.2);
@@ -237,16 +255,16 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     // It winds up, goes once round on the toes of one foot, and opens its arms to you.
     const wind = swell(t, 0.5, 0.22, 0.2), round = smooth(0.32, 1.42, t), high = swell(t - 0.3, 1.2, 0.24, 0.26);
     d.turn = -0.35 * wind + TURN * round;
-    for (const side of BOTH) arm(d, side, { arm: 2.45, fore: 0.62 }, high);
-    arm(d, "L", { arm: 1.1, fore: 0.3 }, wind * (1 - high));
-    arm(d, "R", reach(0.08, 0.5, 1, "in"), wind * (1 - high));
+    const over: ArmTo = { arm: 2.45, fore: 0.62 }, out: ArmTo = { arm: 1.15, fore: 0.3 };
+    for (const [side, first] of [["L", out], ["R", reach(0.08, 0.5, AHEAD, "in")]] as const) {
+      through(d, side, t, [[0.24, first], [0.58, over], [1.24, over], [1.66, out], [len - 0.4, out], [len, HANGING]]);
+    }
     // The other foot at the knee, knee out to the side.
     foot(d, "R", -0.1 * high, 0.44 * high, 0.05 * high, -0.95 * high);
     d.knees = high;
     tiptoe(d, "L", high);
     d.crouch = 0.35 * swell(t, 0.42, 0.2, 0.18);
     const open = swell(t - 1.4, len - 1.4, 0.26, 0.4);
-    for (const side of BOTH) arm(d, side, { arm: 1.15, fore: 0.3 }, open);
     d.smile = Math.max(0.5 * high, open);
     d.pitch = 5 * DEG * high - 6 * DEG * swell(t - 1.45, 0.7, 0.24, 0.3);
     d.lift = 0.015 * high;
@@ -256,11 +274,10 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     // Fists up, the knee comes up, the leg goes out to the side and back the way it came.
     const guard = swell(t, len, 0.2, 0.4), up = swell(t - 0.34, 0.98, 0.22, 0.3), out = swell(t - 0.52, 0.5, 0.12, 0.2);
     for (const side of BOTH) {
-      arm(d, side, GUARD, guard);
+      // The arm on the side of the leg drops back for balance.
+      arm(d, side, side === "R" ? between(GUARD, { arm: 0.75, armOn: -0.45, fore: 0.2, foreOn: 0.5 }, 0.85 * out) : GUARD, guard);
       fist(d, side, swell(t, len, 0.12, 0.35));
     }
-    // The arm on the side of the leg drops back for balance.
-    arm(d, "R", { arm: 0.75, fore: 0.35 }, 0.9 * out);
     foot(d, "R", mix(0.05, 0.72, out) * up, mix(0.5, 0.78, out) * up, 0.12 * up * (1 - out), mix(-0.3, 1.0, out) * up);
     d.sway = -0.08 * up;
     d.roll = 7 * DEG * up;
@@ -327,8 +344,9 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     const u = t / STRIDE_S;
     for (const [side, at] of [["L", u], ["R", u + 0.5]] as const) {
       foot(d, side, -0.05 * e, Math.max(0, round(RUNS, at, 1)) * e, round(RUNS, at, 0) * e, round(RUNS, at, 2) * e);
-      const swing = 0.5 - 0.5 * Math.cos(TURN * (at - 0.92));
-      arm(d, side, { arm: mix(0.3, 0.05, swing), fore: mix(-0.2, -2.35, swing), front: mix(0.1, 1, swing) }, e);
+      // Elbows bent, one ahead as the other goes back.
+      const swing = -Math.cos(TURN * (at - 0.92));
+      arm(d, side, { arm: 0.16, armOn: 0.05 + 0.7 * swing, fore: -0.1, foreOn: 1.55 + 0.2 * swing }, e);
       fist(d, side, 0.9 * e);
     }
     // Both feet are off the floor twice in each round.
@@ -374,17 +392,17 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
       const heel = flat ? 1 - smooth(0, 0.22, u) : smooth(0, 0.25, u - 1);
       foot(d, side, -0.03 * walks, 0.085 * heel * walks, 0.13 * on * walks, -0.8 * heel * walks);
     }
-    // Loose arms, one in front, and a head that goes with the beat.
+    // Loose arms that swing against the steps, and a head that goes with the beat.
     const beat = Math.sin(Math.PI * walked);
-    arm(d, "R", { arm: 0.22 + 0.1 * beat, fore: 0.5 }, walks);
-    arm(d, "L", { arm: 0.25, fore: 0.75 - 0.1 * beat, front: 0.7 }, walks);
+    arm(d, "R", { arm: 0.2, armOn: 0.1 + 0.34 * beat, fore: 0, foreOn: 0.55 }, walks);
+    arm(d, "L", { arm: 0.2, armOn: 0.1 - 0.34 * beat, fore: 0, foreOn: 0.55 }, walks);
     d.pitch = (-7 + 4 * beat) * DEG * walks;
     d.lean = 0.03 * walks;
     d.crouch = 0.18 * walks;
     // The end of it.
     const end = swell(t - back - 0.25, len - back - 0.25, 0.4, 0.45);
     for (const side of BOTH) tiptoe(d, side, end);
-    arm(d, "R", reach(0.15, -0.26, 1, "out"), end);
+    arm(d, "R", BRIM, end);
     arm(d, "L", { arm: 0.95, fore: 0.1 }, end);
     d.look = { x: 0, y: -0.1 };
     d.lookWeight = 0.7 * end;
@@ -415,11 +433,13 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
   floss(d, t, len) {
     const e = swell(t, len, 0.25, 0.4);
     // Both fists to one side and the hips to the other, and again, and again.
-    const s = Math.sin((TURN * t) / FLOSS_S), l = Math.max(0, -s), r = Math.max(0, s);
+    const s = Math.sin((TURN * t) / FLOSS_S);
     // s > 0: to the right of the screen. The arm that crosses goes in front.
-    arm(d, "R", { arm: 0.1 + 0.78 * s, fore: 0.05, front: 0.6 * smooth(0.02, 0.4, l) }, e);
-    arm(d, "L", { arm: 0.1 - 0.78 * s, fore: 0.05, front: 0.6 * smooth(0.02, 0.4, r) }, e);
-    for (const side of BOTH) fist(d, side, swell(t, len, 0.15, 0.3));
+    for (const side of BOTH) {
+      const out = 0.1 + 0.74 * (side === "L" ? -s : s);
+      arm(d, side, { arm: out, armOn: 0.6 * smooth(0.14, -0.4, out), fore: 0.05 }, e);
+      fist(d, side, swell(t, len, 0.15, 0.3));
+    }
     d.sway = -0.085 * s * e;
     d.roll = 3 * DEG * s * e;
     d.crouch = (0.16 + 0.16 * Math.abs(s)) * e;
@@ -452,10 +472,11 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     const e = swell(t, len, 0.28, 0.4);
     // One hand on the neck, the other over the strings, the head on the beat; it ends on a windmill.
     const beat = TURN * 1.7 * t, strum = Math.sin(2 * beat), wind = swell(t - (len - 1.25), 0.85, 0.2, 0.25);
-    arm(d, "L", { arm: 0.86 + 0.06 * Math.sin(0.5 * beat), fore: 1.05 + 0.12 * Math.sin(beat), front: 0.35 }, e);
+    arm(d, "L", { ...FRETS, arm: FRETS.arm + 0.06 * Math.sin(0.5 * beat), fore: FRETS.fore + 0.12 * Math.sin(beat) }, e);
     d.curlL = 0.75 * swell(t, len, 0.2, 0.3);
-    arm(d, "R", reach(0.12, 0.68 + 0.09 * strum * (1 - wind), 1, "in"), e * (1 - wind));
-    arm(d, "R", { arm: 2.7 - 2.3 * smooth(0.42, 0.72, t - (len - 1.25)), fore: 0.1, front: smooth(0.45, 0.7, t - (len - 1.25)) }, wind);
+    // The forearm goes over the strings; at the end the whole arm goes up and comes round and down on them.
+    const strings = reach(0.12, 0.68 + 0.08 * strum * (1 - wind), AHEAD, [1, 0.3, -0.3]), round = smooth(0.4, 0.76, t - (len - 1.25));
+    arm(d, "R", between(strings, between({ arm: 2.7, fore: 0.1 }, { arm: 0.5, armOn: 0.45, fore: -0.3 }, round), wind), e);
     fist(d, "R", 0.8 * e);
     for (const side of BOTH) foot(d, side, 0.17 * e, 0);
     d.knees = 0.35 * e;
@@ -474,22 +495,22 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
 
   disco(d, t, len) {
     const e = swell(t, len, 0.25, 0.4);
-    // A finger to the ceiling and down across the body, twice on one side and twice on the other.
-    const half = Math.min(2.4, len), first = Math.floor(t / half) % 2 === 0, u = t % half, own = swell(u, Math.min(half, len - t + u), 0.2, 0.2);
-    const [up, other]: [Side, Side] = first ? ["R", "L"] : ["L", "R"], way = first ? 1 : -1;
-    const high = smooth(0.15, 0.85, 0.5 + 0.5 * Math.cos((TURN * (u - 0.36)) / DISCO_S));
-    arm(d, up, { arm: 2.28, fore: 0.08 }, own * high);
-    arm(d, up, reach(-0.1, 0.72, 1, "in"), own * (1 - high));
-    arm(d, other, HIP, own);
-    fist(d, other, own);
-    if (up === "R") d.curlR = d.fingerR = own;
-    else d.curlL = d.fingerL = own;
-    d.sway = -0.075 * way * mix(-0.6, 1, high) * own;
-    d.roll = way * mix(5, -7, high) * DEG * own;
+    // A finger to the ceiling and down across the body, twice on one side and twice on the other. As
+    // one arm goes to the hip the other goes up from there.
+    const [n, k] = turnOver(t, 2 * DISCO_S, 0.2), right = n % 2 ? 1 - k : k, way = 2 * right - 1;
+    const high = smooth(0.15, 0.85, 0.5 + 0.5 * Math.cos((TURN * (t - 0.36)) / DISCO_S)), dances = between(ACROSS, { arm: 2.28, fore: 0.08 }, high);
+    for (const [side, own] of [["R", right], ["L", 1 - right]] as const) {
+      arm(d, side, between(HIP, dances, own), e);
+      fist(d, side, e);
+      foot(d, side, 0.16 * own * e, 0, 0, -0.5 * high * own * e);
+    }
+    d.fingerR = right * e;
+    d.fingerL = (1 - right) * e;
+    d.sway = -0.075 * way * mix(-0.6, 1, high) * e;
+    d.roll = way * mix(5, -7, high) * DEG * e;
     d.look = { x: way * mix(-0.25, 0.55, high), y: mix(-0.25, 0.6, high) };
-    d.lookWeight = 0.8 * own;
-    foot(d, up, 0.16 * own, 0, 0, -0.5 * high * own);
-    d.crouch = 0.2 * (1 - high) * own;
+    d.lookWeight = 0.8 * e;
+    d.crouch = 0.2 * (1 - high) * e;
     d.smile = 0.8 * e;
     d.energy = 0.6 * e;
     d.glow = 0.2 * e;
@@ -497,29 +518,26 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
   },
 
   chicken(d, t, len) {
-    const e = swell(t, len, 0.2, 0.35), part = 1.1, i = Math.floor(t / part) % 4, u = t % part, own = swell(u, Math.min(part, len - t + u), 0.16, 0.14);
-    // Beaks, wings, tail feathers, and four claps: four of each.
-    const beat = 0.5 - 0.5 * Math.cos((TURN * 4 * u) / part);
-    if (i === 0) {
-      for (const side of BOTH) {
-        arm(d, side, { arm: 0.72, fore: 1.75 }, own);
-        fist(d, side, 0.75 * beat * own);
-      }
-    } else if (i === 1) {
-      // Hands tucked into its sides: the elbows are the wings.
-      for (const side of BOTH) arm(d, side, { arm: mix(0.62, 1.5, beat), fore: mix(-2.0, -2.45, beat) }, own);
-      for (const side of BOTH) fist(d, side, 0.8 * own);
-    } else if (i === 2) {
-      for (const side of BOTH) arm(d, side, HIP, own);
-      d.sway = 0.085 * Math.sin((TURN * 4 * u) / part) * own;
-      d.sink = 0.2 * own;
-      d.knees = 0.7 * own;
-    } else {
-      const hands = { arm: mix(APART.arm, TOGETHER.arm, 1.25 * beat), fore: mix(APART.fore, TOGETHER.fore, beat), front: 1 };
-      for (const side of BOTH) arm(d, side, hands, own);
+    const e = swell(t, len, 0.2, 0.35), part = 1.1;
+    // Beaks, wings, tail feathers, and four claps: four of each, and straight from one to the next.
+    const [n, k] = turnOver(t, part, 0.12), beat = 0.5 - 0.5 * Math.cos((TURN * 4 * t) / part);
+    const hands: readonly (readonly [ArmTo, closed: number])[] = [
+      [{ arm: 0.72, fore: 1.75 }, 0.75 * beat],
+      [between(WINGS[0], WINGS[1], beat), 0.8],
+      [HIP, 0],
+      [between(APART, TOGETHER, 1.15 * beat), 0],
+    ];
+    const [was, now] = [hands[(n + 3) % 4], hands[n % 4]];
+    for (const side of BOTH) {
+      arm(d, side, between(was[0], now[0], k), e);
+      fist(d, side, mix(was[1], now[1], k) * e);
     }
+    const tail = (n % 4 === 2 ? k : n % 4 === 3 ? 1 - k : 0) * e;
+    d.sway = 0.085 * Math.sin((TURN * 4 * t) / part) * tail;
+    d.sink = 0.2 * tail;
+    d.knees = 0.7 * tail;
     d.crouch = 0.14 * beat * e;
-    d.roll = 5 * DEG * Math.sin((TURN * 2 * u) / part) * e;
+    d.roll = 5 * DEG * Math.sin((TURN * 2 * t) / part) * e;
     d.smile = 0.9 * e;
     d.energy = 0.6 * e;
     d.brisk = e;
@@ -533,7 +551,7 @@ export const BIG_MOVES: Record<BigMoveId, (d: PoseDelta, t: number, len: number)
     d.yaw = -0.42 * s * e;
     for (const side of BOTH) {
       const way = side === "L" ? -1 : 1;
-      arm(d, side, { arm: 0.62 + 0.25 * way * s, fore: 1.15 - 0.45 * way * s, front: 0.35 + 0.3 * way * s }, e);
+      arm(d, side, between(SWUNG[0], SWUNG[1], 0.5 + 0.5 * way * s), e);
       fist(d, side, 0.85 * e);
       foot(d, side, 0.05 * e, 0.05 * Math.max(0, way * s) * e, 0, -0.45 * Math.max(0, way * s) * e);
     }
@@ -551,7 +569,7 @@ export const JACK_S = 0.8;
 export const SQUAT_S = 1.6;
 export const STRIDE_S = 0.6;
 export const FLOSS_S = 0.72;
-const DISCO_S = 1.12;
+export const DISCO_S = 1.12;
 export const TWIST_S = 0.72;
 /** The moonwalk's steps: when they begin, how many, how long each is, and how far to each side they go. */
 const WALK_AT = 0.7, WALK_STEPS = 4, WALK_S = 0.62, WALK_WIDE = 0.4;

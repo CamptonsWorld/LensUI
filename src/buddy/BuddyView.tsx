@@ -110,7 +110,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     if (!el || !host) return;
     let r: Drawer;
     try {
-      r = drawerFor(el, () => setSpent((n) => n + 1), { round: turnable });
+      r = drawerFor(el, () => setSpent((n) => n + 1), { round: turnable || "turning" });
     } catch (e) {
       // Anything that is not a drawing problem is a real bug.
       if (!(e instanceof BuddyRenderError)) throw e;

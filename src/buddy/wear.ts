@@ -4,17 +4,17 @@
 //
 // Everything is a small mesh (render/wearMeshes.ts): what is on the head and the face turns with the
 // head, the rest turns with the body.
+import { solidArm } from "./arms";
+import type { ArmPose } from "./render/body";
 import type { Around, BuddyStyle, MagicState, WearColour, WearSlot } from "./types";
 
-/** How the arm is held while the hand has something in it. Angles as BuddyPose has them. */
-export interface Hold {
-  arm: number;
-  fore: number;
-  /** 0…1: the hand is in front of the body. */
-  front: number;
+/** How the arm is held while the hand has something in it. */
+export interface Hold extends ArmPose {
   /** 0…1: how far the hand closes round it. A handle or a string is held in a fist; a mug sits on an open hand. */
   grip: number;
 }
+/** The arm by its two angles as they look from the front, with the hand in front of the body (1) or beside it (0). */
+const held = (arm: number, fore: number, front: 0 | 1, grip: number): Hold => ({ ...solidArm(arm, fore, front), grip });
 
 export interface WearItem {
   id: string;
@@ -30,9 +30,9 @@ export interface WearItem {
 }
 
 /** Up beside the face, in a fist. */
-const RAISED: Hold = { arm: 0.14, fore: 2.5, front: 1, grip: 1 };
+const RAISED: Hold = held(0.14, 2.5, 1, 1);
 /** On an open hand, in front of the chest. */
-const ON_HAND: Hold = { arm: 0.34, fore: -1.9, front: 1, grip: 0 };
+const ON_HAND: Hold = held(0.34, -1.9, 1, 0);
 
 export const NO_WEAR = "none";
 /** "Follows Lens": whatever fits what is going on (`wearNow`). How every place but the back starts out. */
@@ -110,26 +110,26 @@ export const WEAR: readonly WearItem[] = [
   { id: "surfboard", slot: "back", label: "Surfboard", line: "For the first warm day." },
   { id: "skis", slot: "back", label: "Skis", line: "For the first snow.", many: true },
 
-  { id: "magnifier", slot: "hand", label: "Magnifier", line: "A lens of its own, for searching.", hold: { arm: 0.14, fore: 2.5, front: 1, grip: 1 } },
-  { id: "mug", slot: "hand", label: "Mug", line: "For long work.", hold: { arm: 0.34, fore: -1.9, front: 1, grip: 0 } },
-  { id: "balloon", slot: "hand", label: "Balloon", line: "It drifts a little.", hold: { arm: 0.3, fore: 0.34, front: 0, grip: 1 } },
-  { id: "wand", slot: "hand", label: "Wand", line: "For Lens Magic.", hold: { arm: 0.15, fore: 2.3, front: 1, grip: 1 } },
-  { id: "lantern", slot: "hand", label: "Lantern", line: "A little light for dark themes.", hold: { arm: 0.34, fore: 0.5, front: 0, grip: 1 } },
-  { id: "book", slot: "hand", label: "Book", line: "For the Guide.", hold: { arm: 0.22, fore: -0.86, front: 1, grip: 0 } },
-  { id: "phone", slot: "hand", label: "Phone", line: "For Lens Mobile.", hold: { arm: 0.5, fore: 2.5, front: 1, grip: 1 } },
-  { id: "microphone", slot: "hand", label: "Microphone", line: "For Voice.", hold: { arm: 0.95, fore: 2.68, front: 1, grip: 1 } },
+  { id: "magnifier", slot: "hand", label: "Magnifier", line: "A lens of its own, for searching.", hold: held(0.14, 2.5, 1, 1) },
+  { id: "mug", slot: "hand", label: "Mug", line: "For long work.", hold: held(0.34, -1.9, 1, 0) },
+  { id: "balloon", slot: "hand", label: "Balloon", line: "It drifts a little.", hold: held(0.3, 0.34, 0, 1) },
+  { id: "wand", slot: "hand", label: "Wand", line: "For Lens Magic.", hold: held(0.15, 2.3, 1, 1) },
+  { id: "lantern", slot: "hand", label: "Lantern", line: "A little light for dark themes.", hold: held(0.34, 0.5, 0, 1) },
+  { id: "book", slot: "hand", label: "Book", line: "For the Guide.", hold: held(0.22, -0.86, 1, 0) },
+  { id: "phone", slot: "hand", label: "Phone", line: "For Lens Mobile.", hold: held(0.5, 2.5, 1, 1) },
+  { id: "microphone", slot: "hand", label: "Microphone", line: "For Voice.", hold: held(0.95, 2.68, 1, 1) },
   { id: "brush", slot: "hand", label: "Paintbrush", line: "For Backdrop Lab.", hold: RAISED },
   { id: "pencil", slot: "hand", label: "Pencil", line: "For notes.", own: "gold", hold: RAISED },
   { id: "controller", slot: "hand", label: "Controller", line: "For games.", hold: ON_HAND },
   { id: "popcorn", slot: "hand", label: "Popcorn", line: "For a film.", own: "red", hold: ON_HAND },
   { id: "trophy", slot: "hand", label: "Trophy", line: "First place.", own: "gold", hold: RAISED },
-  { id: "flag", slot: "hand", label: "Flag", line: "It waves.", hold: { arm: 0.6, fore: 2.2, front: 0, grip: 1 } },
-  { id: "flowers", slot: "hand", label: "Flowers", line: "Picked for you.", many: true, hold: { arm: 0.3, fore: -2.14, front: 1, grip: 1 } },
+  { id: "flag", slot: "hand", label: "Flag", line: "It waves.", hold: held(0.6, 2.2, 0, 1) },
+  { id: "flowers", slot: "hand", label: "Flowers", line: "Picked for you.", many: true, hold: held(0.3, -2.14, 1, 1) },
   { id: "teddy", slot: "hand", label: "Teddy", line: "A small bear with a bow.", own: "brown", hold: ON_HAND },
   { id: "icecream", slot: "hand", label: "Ice cream", line: "Two scoops.", own: "pink", hold: RAISED },
   { id: "coconut", slot: "hand", label: "Coconut", line: "With a straw and an umbrella.", hold: ON_HAND },
-  { id: "umbrella", slot: "hand", label: "Umbrella", line: "For rain on the Top Bar.", hold: { arm: 0.2, fore: 2.65, front: 1, grip: 1 } },
-  { id: "pumpkin", slot: "hand", label: "Pumpkin", line: "A bucket for sweets, lit inside.", own: "orange", hold: { arm: 0.34, fore: 0.5, front: 0, grip: 1 } },
+  { id: "umbrella", slot: "hand", label: "Umbrella", line: "For rain on the Top Bar.", hold: held(0.2, 2.65, 1, 1) },
+  { id: "pumpkin", slot: "hand", label: "Pumpkin", line: "A bucket for sweets, lit inside.", own: "orange", hold: held(0.34, 0.5, 0, 1) },
   { id: "gift", slot: "hand", label: "Present", line: "For whoever is nearest.", own: "red", hold: ON_HAND },
   { id: "cane", slot: "hand", label: "Candy cane", line: "Peppermint.", own: "red", hold: RAISED },
   { id: "globe", slot: "hand", label: "Snow globe", line: "One tree, always snowing.", own: "red", hold: ON_HAND },

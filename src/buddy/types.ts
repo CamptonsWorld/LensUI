@@ -185,17 +185,20 @@ export interface BuddyPose {
   /** −1…1, one slow breath. */
   breath: number;
   /**
-   * The arms. `arm` swings the upper arm out from the side (0 hangs straight down, a quarter turn is
-   * straight out, a half turn is straight up). `fore` bends the elbow: + folds the forearm up and
-   * out, − folds it in across the body. "L" is the arm on the left of the screen.
+   * The arms, by the turns of their joints (render/body.ts `ArmPose`). `arm` swings the upper arm out
+   * from the side (0 hangs straight down, a quarter turn is straight out, a half turn is straight up),
+   * and `armOn` swings it forwards, or back under 0. `fore` bends the elbow: + folds the forearm up
+   * and out, − folds it in across the body, and `foreOn` folds it forwards. "L" is the arm on the left
+   * of the screen.
    */
   armL: number;
+  armOnL: number;
   foreL: number;
+  foreOnL: number;
   armR: number;
+  armOnR: number;
   foreR: number;
-  /** 0…1: the hand is in front of the body and the face, not beside them. */
-  handL: number;
-  handR: number;
+  foreOnR: number;
   /** 0…1 each: a hand that is closed, one finger of it out straight, and its thumb up (render/body.ts `handShape`). */
   curlL: number;
   curlR: number;
@@ -279,11 +282,13 @@ export interface PoseDelta {
   energy: number;
   iris: number;
   armL: number;
+  armOnL: number;
   foreL: number;
+  foreOnL: number;
   armR: number;
+  armOnR: number;
   foreR: number;
-  handL: number;
-  handR: number;
+  foreOnR: number;
   curlL: number;
   curlR: number;
   fingerL: number;
@@ -325,7 +330,7 @@ export const GAZE_TURN = { yaw: (25 * Math.PI) / 180, pitch: (17 * Math.PI) / 18
 export function noDelta(): PoseDelta {
   return {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
-    energy: 0, iris: 0, armL: 0, foreL: 0, armR: 0, foreR: 0, handL: 0, handR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
+    energy: 0, iris: 0, armL: 0, armOnL: 0, foreL: 0, foreOnL: 0, armR: 0, armOnR: 0, foreR: 0, foreOnR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
     hop: 0, sway: 0, crouch: 0, stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0,
     turn: 0, flip: 0, glide: 0, brisk: 0, mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
   };
@@ -347,11 +352,13 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.energy += b.energy;
   a.iris = Math.max(a.iris, b.iris);
   a.armL += b.armL;
+  a.armOnL += b.armOnL;
   a.foreL += b.foreL;
+  a.foreOnL += b.foreOnL;
   a.armR += b.armR;
+  a.armOnR += b.armOnR;
   a.foreR += b.foreR;
-  a.handL = Math.max(a.handL, b.handL);
-  a.handR = Math.max(a.handR, b.handR);
+  a.foreOnR += b.foreOnR;
   a.curlL = Math.max(a.curlL, b.curlL);
   a.curlR = Math.max(a.curlR, b.curlR);
   a.fingerL = Math.max(a.fingerL, b.fingerL);

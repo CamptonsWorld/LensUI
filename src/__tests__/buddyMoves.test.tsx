@@ -10,7 +10,7 @@ import { BuddyEngine } from "../buddy/engine";
 import { MOVES, lasting, moveById, sampleMove, times, type LongMove, type MoveId } from "../buddy/moves";
 import { OUTFITS, entrance } from "../buddy/outfits";
 import { partsOf } from "../buddy/reach";
-import { BUILDS, FOOT, HAND, J, bodyRig, handShape, jointDepths, newBodyRig, restAnkleY, soleY } from "../buddy/render/body";
+import { BUILDS, FOOT, HAND, J, REST_ARM, bodyRig, handShape, newBodyRig, restAnkleY, soleY } from "../buddy/render/body";
 import { goneOver, layoutFor } from "../buddy/render/layout";
 import { MovesTab } from "../buddy/studio/MovesTab";
 import { LENS_STATES, MOVES_COPY, MOVE_PARTS, TRY_MOVING } from "../buddy/studio/model";
@@ -94,7 +94,7 @@ describe("hands", () => {
 
 describe("legs", () => {
   test("a thigh and a shin are as long in every move as they are standing still, and no foot goes through the floor", () => {
-    const rig = newBodyRig(), deep = new Float32Array(16);
+    const rig = newBodyRig(), deep = rig.depths;
     for (const who of BUDDY_WHO) {
       const b = BUILDS[who];
       for (const { id, seconds } of TIMED) {
@@ -103,7 +103,6 @@ describe("legs", () => {
         let stretch = 0, under = -9;
         run(e, seconds + 0.4, (p) => {
           bodyRig(p, b, rig);
-          jointDepths(b, rig, deep);
           const far = (i: number, k: number) => Math.hypot(rig.joints[i * 2] - rig.joints[k * 2], rig.joints[i * 2 + 1] - rig.joints[k * 2 + 1], deep[i] - deep[k]);
           for (const [hip, knee, ankle] of [[J.hipL, J.kneeL, J.ankleL], [J.hipR, J.kneeR, J.ankleR]]) {
             stretch = Math.max(stretch, far(hip, knee) / b.thigh - 1, far(knee, ankle) / b.shin - 1);
@@ -187,7 +186,7 @@ describe("turning round and going over", () => {
       run(e, moveById(id).seconds, (p) => {
         expect(p.bodyTurn).toBe(0);
         expect(p.flip).toBe(0);
-        arms = Math.max(arms, Math.abs(p.armR - 0.174));
+        arms = Math.max(arms, Math.hypot(p.armR - REST_ARM, p.armOnR));
       });
       expect({ id, arms: arms > 0.1 }).toEqual({ id, arms: true });
     }
@@ -242,7 +241,7 @@ describe("as often and as long as it is asked to", () => {
       expect(lasting(id, 30)).toEqual([{ move: id, seconds: 30 }]);
       const own = sampleMove(id, best), long = sampleMove(id, 15, 30), last = sampleMove(id, 29.99, 30);
       // Whichever arm it is up with is up as far. What rocks or shakes is somewhere else in that.
-      for (const k of ["armL", "armR", "handL", "handR"] as const) {
+      for (const k of ["armL", "armR", "armOnL", "armOnR"] as const) {
         expect({ id, k, near: Math.abs(own[k] - long[k]) < 0.45 }).toEqual({ id, k, near: true });
         expect({ id, k, gone: Math.abs(last[k]) < 0.05 }).toEqual({ id, k, gone: true });
       }
@@ -574,8 +573,8 @@ test("a foot on its toes is still on the floor", () => {
   // As the heel comes up, the toes stay where they were.
   const b = BUILDS.ray, r = newBodyRig(), base = standing().pose;
   for (let e = 0; e <= 1; e += 0.1) {
-    const { joints, legs } = bodyRig({ ...base, stepUpL: 0.075 * e, toeL: -0.75 * e }, b, r);
-    const down = Math.sin(-legs[3]) * FOOT.toes[0] * b.foot + (FOOT.sole - FOOT.toes[1]) * b.foot;
+    const { joints, toes } = bodyRig({ ...base, stepUpL: 0.075 * e, toeL: -0.75 * e }, b, r);
+    const down = Math.sin(-toes[0]) * FOOT.toes[0] * b.foot + (FOOT.sole - FOOT.toes[1]) * b.foot;
     expect(Math.abs(joints[J.ankleL * 2 + 1] + down + FOOT.toes[1] * b.foot - soleY(b))).toBeLessThan(0.03);
   }
 });

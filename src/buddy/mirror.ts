@@ -2,8 +2,8 @@
 // hand's 21, and the numbers of a face) into what the Buddy adds to its pose, so it moves its arms,
 // its head and its face the way you move yours, as a mirror would. Pure: nothing here opens a
 // camera, and no picture ever reaches it, only the points and the numbers.
-import { arm as holdArm, reach } from "./moves";
-import { BUILDS, HOP_HIGH, REST_ARM, REST_FORE } from "./render/body";
+import { arm as holdArm, reach, solidArm } from "./arms";
+import { AHEAD, BUILDS, HOP_HIGH, REST_ARM, REST_FORE, type ElbowWay } from "./render/body";
 import { clamp, smooth } from "./spring";
 import { GAZE_TURN, noDelta, type PoseDelta } from "./types";
 
@@ -22,6 +22,8 @@ export const MIRROR_ROLL = 0.42;
 export const HAND_UP = { arm: 1.1, fore: 1.7 } as const;
 /** A person's arm to the wrist, in widths of their shoulders, and the Buddy's, in block units. */
 const ARM_LONG = 1.55;
+/** Where an elbow is that the camera can't see: it hangs, a little out and back. */
+const UNSEEN_ELBOW: ElbowWay = [0.3, 1, -0.35];
 const ITS_ARM = BUILDS.ray.upperArm + BUILDS.ray.foreArm;
 
 /** An angle brought back to −π…π. */
@@ -61,16 +63,13 @@ export function mirrorDelta(body: BodyPoints | null | undefined, hand?: HandPoin
     if (!sure(el)) {
       if (!sure(wr)) continue;
       const [x, y] = BUILDS.ray.shoulder, k = ITS_ARM / ARM_LONG;
-      holdArm(d, side < 0 ? "L" : "R", reach(x + out * k, y + down * k, front, "out"), 1);
+      holdArm(d, side < 0 ? "L" : "R", reach(x + out * k, y + down * k, AHEAD * front, UNSEEN_ELBOW), 1);
       continue;
     }
     // Angles as the pose has them: from straight down, opening outwards from the body.
     const arm = Math.atan2(side * (b[el][0] - b[sh][0]) * wide, b[el][1] - b[sh][1]);
-    d[side < 0 ? "armL" : "armR"] = arm - REST_ARM;
-    if (!sure(wr)) continue;
-    const fore = wrap(Math.atan2(side * (b[wr][0] - b[el][0]) * wide, b[wr][1] - b[el][1]) - arm);
-    d[side < 0 ? "foreL" : "foreR"] = fore - REST_FORE;
-    d[side < 0 ? "handL" : "handR"] = front;
+    const fore = sure(wr) ? wrap(Math.atan2(side * (b[wr][0] - b[el][0]) * wide, b[wr][1] - b[el][1]) - arm) : REST_FORE;
+    holdArm(d, side < 0 ? "L" : "R", solidArm(arm, fore, front), 1);
   }
   if (sure(EAR_A) && sure(EAR_B)) {
     const [l, r] = b[EAR_A][0] <= b[EAR_B][0] ? [b[EAR_A], b[EAR_B]] : [b[EAR_B], b[EAR_A]];

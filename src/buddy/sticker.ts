@@ -32,11 +32,11 @@ interface Kind {
   edge: number;
 }
 export const STICKERS: Record<StickerFor, Kind> = {
-  chat: { size: 320, file: "gif", most: 8_000_000, pictures: Infinity, edge: 6 },
+  chat: { size: 320, file: "gif", most: 8_000_000, pictures: Infinity, edge: 4 },
   // Discord: 512 KB, exactly 320 × 320.
-  discord: { size: 320, file: "png", most: 500_000, pictures: Infinity, edge: 6 },
+  discord: { size: 320, file: "png", most: 500_000, pictures: Infinity, edge: 4 },
   // Slack is the strictest: 128 KB and 50 pictures.
-  emoji: { size: 128, file: "gif", most: 125_000, pictures: 50, edge: 3 },
+  emoji: { size: 128, file: "gif", most: 125_000, pictures: 50, edge: 2 },
 };
 
 /** Seen from the waist up where its legs do nothing, so that a face can be read in a thumbnail. A cheer is arms. */

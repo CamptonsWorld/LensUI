@@ -194,9 +194,9 @@ describe("its newest moves", () => {
     expect(yawn.armR !== 0 && yawn.armL === 0).toBe(true);
     // A clap is both hands alike; a salute is one.
     const clap = sampleMove("clap", 1);
-    expect([clap.armL, clap.foreL, clap.handL]).toEqual([clap.armR, clap.foreR, clap.handR]);
+    expect([clap.armL, clap.armOnL, clap.foreL, clap.foreOnL]).toEqual([clap.armR, clap.armOnR, clap.foreR, clap.foreOnR]);
     const salute = sampleMove("salute", 0.9);
-    expect(salute.handR).toBeGreaterThan(0.9);
+    expect(Math.hypot(salute.armR, salute.armOnR)).toBeGreaterThan(1);
     expect(salute.armL).toBe(0);
     // Dozing off, its eyes go before its head does, and it is awake again by itself.
     for (let t = 0.1; t < 1.7; t += 0.1) {

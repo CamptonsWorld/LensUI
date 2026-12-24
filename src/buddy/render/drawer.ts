@@ -35,8 +35,8 @@ export interface Drawer {
 export interface DrawerOptions {
   /** Each picture is copied out of the canvas after it is drawn: a small picture, a file. */
   keep?: boolean;
-  /** The figure can be turned all the way round. */
-  round?: boolean;
+  /** The figure can be turned all the way round by hand, or turns only as it moves. */
+  round?: boolean | "turning";
 }
 
 /** Once the graphics card has let one view down, the others don't wait to find out for themselves. */

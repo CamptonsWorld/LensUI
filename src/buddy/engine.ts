@@ -4,6 +4,7 @@
 // behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
 import { loudAt, type Loudness } from "../voice/loudness";
+import { HANGING } from "./arms";
 import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type LongMove, type MoveId } from "./moves";
 import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, bodyRig, newBodyRig } from "./render/body";
 import { TURN_UP } from "./render/shape";
@@ -50,11 +51,9 @@ export const LEVEL_FPS: Record<BuddyLevel, number> = { resting: 15, passive: 30,
 /** An arm that is holding something only joins in a move this much, so it keeps hold of it. */
 const HOLDING_JOINS = 0.3;
 /**
- * What a body can do, whatever is asked of it. The arm's two angles cover every pose the moves use
- * (a hand under the chin swings the short, foreshortened upper arm well across the chest; a hand at
- * the ear takes it nearly straight up, and palms that meet over the head a little past that), an elbow
- * bends but never folds flat, the upper body leans only so far over feet that stay put, and nothing
- * goes higher than a jump does.
+ * What a body can do, whatever is asked of it. A shoulder covers every pose the moves use (palms that
+ * meet over the head take it a little past straight up), an elbow bends but never folds flat, the upper
+ * body leans only so far over feet that stay put, and nothing goes higher than a jump does.
  */
 export const ARM_SWING: readonly [number, number] = [-2.1, 3.3];
 export const ELBOW_BEND = 2.7;
@@ -63,7 +62,7 @@ export const HOP_MAX = HOP_HIGH;
 /** How far a foot tips, toes up or down, and how low the hips go: on the floor. */
 const TOE_BEND = 1.6;
 const SINK_MOST = 1;
-/** A layer that moves an arm this much (angles and reach, added up) has taken that arm for itself. */
+/** A layer that moves an arm this much (its two joints added up, in radians) has taken that arm for itself. */
 const ARM_TAKEN = 0.35;
 /** The party hat stays on for this long of being seen in it, and is not worth putting on after this long. */
 export const PARTY_S = 25;
@@ -130,7 +129,7 @@ const tossing = (k: number): PoseDelta => {
 const startPose = (): BuddyPose => ({
   yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, eyeX: 0, eyeY: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0,
   eyeScale: 1, glow: DEFAULT_RIG.glow, glowWidth: DEFAULT_RIG.glowWidth, bodyShift: 0, bodyTurn: 0, breath: 0,
-  armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0,
+  armL: REST_ARM, armOnL: 0, foreL: REST_FORE, foreOnL: 0, armR: REST_ARM, armOnR: 0, foreR: REST_FORE, foreOnR: 0,
   curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0, hop: 0, sway: 0, crouch: 0,
   stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0, flip: 0, glide: 0,
   cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0,
@@ -215,7 +214,7 @@ export class BuddyEngine {
     eyeScale: new Spring(1), glow: new Spring(DEFAULT_RIG.glow), energy: new Spring(0.6), iris: new Spring(),
     presence: new Spring(), turnX: new Spring(), turnY: new Spring(), face: new Spring(1), inner: new Spring(), mouth: new Spring(),
     armL: new Spring(REST_ARM), foreL: new Spring(REST_FORE), armR: new Spring(REST_ARM), foreR: new Spring(REST_FORE),
-    handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(), pet: new Spring(),
+    armOnL: new Spring(), foreOnL: new Spring(), armOnR: new Spring(), foreOnR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(), pet: new Spring(),
     curlL: new Spring(), curlR: new Spring(), fingerL: new Spring(), fingerR: new Spring(), thumbL: new Spring(), thumbR: new Spring(),
     stepOutL: new Spring(), stepUpL: new Spring(), stepOnL: new Spring(), toeL: new Spring(), stepOutR: new Spring(), stepUpR: new Spring(), stepOnR: new Spring(), toeR: new Spring(),
     knees: new Spring(), sink: new Spring(), turned: new Spring(), over: new Spring(), glide: new Spring(),
@@ -706,17 +705,19 @@ export class BuddyEngine {
     const hold = this.hold;
     const joins = hold ? HOLDING_JOINS : 1;
     const idle = this.calm || this._asleep ? 0 : Math.min(motion, 1);
-    const swing = (v: number): number => clamp(v, ARM_SWING[0], ARM_SWING[1]);
-    const bend = (v: number): number => clamp(v, -ELBOW_BEND, ELBOW_BEND);
     // A slow Buddy is slow in its head. Its arms keep up with the move they are in.
     const limbs = this.copiesFace ? COPY_LIMBS : Math.max(0.85, quick);
     const hands = 14 * beat, feet = 24 * Math.min(beat, 1.5);
-    p.armL = s.armL.step(swing((hold ? hold.arm : REST_ARM) + d.armL * joins + breath * 0.012 * idle), dt, 9 * limbs);
-    p.foreL = s.foreL.step(bend((hold ? hold.fore : REST_FORE) + d.foreL * joins), dt, 10 * limbs);
-    p.armR = s.armR.step(swing(REST_ARM + d.armR + breath * 0.012 * idle), dt, 9 * limbs);
-    p.foreR = s.foreR.step(bend(REST_FORE + d.foreR), dt, 10 * limbs);
-    p.handL = clamp(s.handL.step(Math.max(d.handL * joins, hold ? hold.front : 0), dt, 11), 0, 1);
-    p.handR = clamp(s.handR.step(d.handR, dt, 11), 0, 1);
+    for (const side of ["L", "R"] as const) {
+      const from = side === "L" && hold ? hold : HANGING, k = side === "L" ? joins : 1;
+      const arm = clamp(from.arm + d[`arm${side}`] * k + breath * 0.012 * idle, ARM_SWING[0], ARM_SWING[1]), armOn = from.armOn + d[`armOn${side}`] * k;
+      const fore = from.fore + d[`fore${side}`] * k, foreOn = from.foreOn + d[`foreOn${side}`] * k;
+      const swung = Math.min(1, ARM_SWING[1] / Math.hypot(arm, armOn)), bent = Math.min(1, ELBOW_BEND / Math.hypot(fore, foreOn));
+      p[`arm${side}`] = s[`arm${side}`].step(arm * swung, dt, 9 * limbs);
+      p[`armOn${side}`] = s[`armOn${side}`].step(armOn * swung, dt, 9 * limbs);
+      p[`fore${side}`] = s[`fore${side}`].step(fore * bent, dt, 10 * limbs);
+      p[`foreOn${side}`] = s[`foreOn${side}`].step(foreOn * bent, dt, 10 * limbs);
+    }
     for (const part of ["curlL", "curlR", "fingerL", "fingerR", "thumbL", "thumbR"] as const) p[part] = clamp(s[part].step(clamp(d[part], 0, 1), dt, hands), 0, 1);
     for (const part of ["stepOutL", "stepOnL", "stepOutR", "stepOnR"] as const) p[part] = s[part].step(clamp(d[part], -STEP_MOST, STEP_MOST), dt, feet);
     for (const part of ["stepUpL", "stepUpR"] as const) p[part] = Math.max(0, s[part].step(clamp(d[part], 0, STEP_MOST), dt, feet));
@@ -844,7 +845,7 @@ export class BuddyEngine {
 function scaled(d: PoseDelta, k: number, g: number): PoseDelta {
   return {
     ...d, yaw: d.yaw * k, pitch: d.pitch * k, roll: d.roll * k, lift: d.lift * k, lean: d.lean * k,
-    armL: d.armL * g, foreL: d.foreL * g, armR: d.armR * g, foreR: d.foreR * g, handL: d.handL * g, handR: d.handR * g,
+    armL: d.armL * g, armOnL: d.armOnL * g, foreL: d.foreL * g, foreOnL: d.foreOnL * g, armR: d.armR * g, armOnR: d.armOnR * g, foreR: d.foreR * g, foreOnR: d.foreOnR * g,
     curlL: d.curlL * g, curlR: d.curlR * g, fingerL: d.fingerL * g, fingerR: d.fingerR * g, thumbL: d.thumbL * g, thumbR: d.thumbR * g,
     hop: d.hop * g, sway: d.sway * g, crouch: d.crouch * g, knees: d.knees * g, sink: d.sink * g, turn: d.turn * g, flip: d.flip * g, glide: d.glide * g,
     stepOutL: d.stepOutL * g, stepUpL: d.stepUpL * g, stepOnL: d.stepOnL * g, toeL: d.toeL * g,
@@ -865,10 +866,10 @@ function eased(d: PoseDelta, k: number): PoseDelta {
  * smoothly, because a move eases in and out.
  */
 function yieldArms(under: PoseDelta, over: PoseDelta): void {
-  const keepL = 1 - smooth(0, ARM_TAKEN, Math.abs(over.armL) + Math.abs(over.foreL) + over.handL);
-  const keepR = 1 - smooth(0, ARM_TAKEN, Math.abs(over.armR) + Math.abs(over.foreR) + over.handR);
-  for (const part of ["armL", "foreL", "handL", "curlL", "fingerL", "thumbL"] as const) under[part] *= keepL;
-  for (const part of ["armR", "foreR", "handR", "curlR", "fingerR", "thumbR"] as const) under[part] *= keepR;
+  for (const side of ["L", "R"] as const) {
+    const taken = Math.hypot(over[`arm${side}`], over[`armOn${side}`]) + Math.hypot(over[`fore${side}`], over[`foreOn${side}`]), keep = 1 - smooth(0, ARM_TAKEN, taken);
+    for (const part of ["arm", "armOn", "fore", "foreOn", "curl", "finger", "thumb"] as const) under[`${part}${side}`] *= keep;
+  }
 }
 
 /** Every move's id, for menus and tests. */

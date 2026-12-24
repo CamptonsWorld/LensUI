@@ -182,9 +182,10 @@ describe("the picture the processor makes", () => {
       }
       rows.push(more);
     }
-    const first = rows.indexOf(true), last = rows.lastIndexOf(true);
-    expect(last - first).toBeGreaterThan(50);
-    expect(rows.slice(first, last).filter((r) => !r).length).toBe(0);
+    const build = buildFor("ray", scene.style.shape), l = layoutFor(160, 190, scene.frame, scene.pose.presence, scene.pose.grow);
+    const first = rows.indexOf(true), hand = Math.floor(l.y + (bodyRig(scene.pose, build).joints[J.handL * 2 + 1] - 0.4 * build.hand) * l.unit);
+    expect(hand - first).toBeGreaterThan(50);
+    expect(rows.slice(first, hand).filter((r) => !r).length).toBe(0);
   });
 
   test("a tube knows how thick it is, and nothing else claims to be one", () => {
@@ -206,7 +207,7 @@ describe("the figure's outline, for the processor", () => {
   test("at every turn its joints are inside it, and what is far away is far outside", () => {
     const f = new Figure();
     for (const turn of [0, 0.5, 1.1, 1.57, 2.2, 3.14, -0.9]) {
-      f.set(build, rig, turn, rig.shoulderX, 0.22, 0, 0, hands, 1);
+      f.set(build, rig, turn, rig.shoulderX, 0.22, hands, 1);
       // The two at the feet only say where the ground is.
       for (const k of Object.values(J).filter((k) => k < J.footL)) {
         f.at(f.x[k], f.y[k]);
@@ -222,7 +223,7 @@ describe("the figure's outline, for the processor", () => {
 
   test("an arm seen from the side is in front of the body further down, and grows out of it at the shoulder", () => {
     const f = new Figure();
-    f.set(build, rig, 1.4, rig.shoulderX, 0.22, 0, 0, hands, 1);
+    f.set(build, rig, 1.4, rig.shoulderX, 0.22, hands, 1);
     f.inFront(f.x[J.shoulderL], f.y[J.shoulderL], 0, true);
     expect(f.edge).toBeLessThan(0);
     expect(f.before).toBe(0);

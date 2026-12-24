@@ -2,11 +2,10 @@
 // keeping and sharing a Buddy (docs/plans/lens-buddy.md).
 import { describe, expect, test } from "bun:test";
 import { BuddyEngine } from "../buddy/engine";
-import { BUILDS, J, bodyRig, soleY } from "../buddy/render/body";
+import { BUILDS, DEPTH, J, bodyRig, newSeen, seenFrom, soleY } from "../buddy/render/body";
 import { SHOTS, fitFigure } from "../buddy/render/layout";
 import {
-  SHAPE_COPY, SHAPE_PRESETS, SHAPE_REACH, TURN_SIDE, TURN_UP, TURNED_WIDTH, buildFor, headScale, noShape, presetFor, readShape, shapedBuild, shapeIsDrawn,
-  shapeKey, turnedBuild,
+  SHAPE_COPY, SHAPE_PRESETS, SHAPE_REACH, TURN_UP, buildFor, headScale, noShape, presetFor, readShape, shapedBuild, shapeIsDrawn, shapeKey,
 } from "../buddy/render/shape";
 import { BODY_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
 import { WEAR_FRAGMENT } from "../buddy/render/shaders";
@@ -151,17 +150,29 @@ describe("turning the figure by hand", () => {
     expect(e.turn.x).toBe(at);
   });
 
-  test("a turned body is narrower across, the same height, and facing front is the body itself", () => {
-    const b = BUILDS.iris;
-    expect(turnedBuild(b, 0, TURN_SIDE)).toBe(b);
-    const half = turnedBuild(b, TURN_SIDE / 2, TURN_SIDE), full = turnedBuild(b, -TURN_SIDE, TURN_SIDE);
-    expect(half.shoulder[0]).toBeLessThan(b.shoulder[0]);
-    expect(full.shoulder[0]).toBeLessThan(half.shoulder[0]);
-    expect(full.shoulder[0]).toBeCloseTo(b.shoulder[0] * TURNED_WIDTH, 6);
-    expect(turnedBuild(b, 5, TURN_SIDE).shoulder[0]).toBeCloseTo(full.shoulder[0], 6);
-    expect(soleY(full)).toBeGreaterThan(soleY(b) - 0.02);
-    expect(full.thigh).toBe(b.thigh);
-    expect(bodyRig(standing(), full).joints.every((v) => Number.isFinite(v))).toBe(true);
+  test("the flat figure turns as a solid does: a chest seen side on is as wide as it is deep, and an arm held out in front reaches to the side", () => {
+    for (const who of BUDDY_WHO) {
+      const b = BUILDS[who], rig = bodyRig({ ...standing(), armOnR: 1.5 }, b), front = seenFrom(b, rig, 0, newSeen()), side = seenFrom(b, rig, Math.PI / 2, newSeen()), back = seenFrom(b, rig, Math.PI, newSeen());
+      // Facing you it is the figure itself.
+      for (let k = 0; k < rig.joints.length; k++) expect(front.joints[k]).toBeCloseTo(rig.joints[k], 6);
+      for (let k = 0; k < 12; k++) expect(front.torso[k]).toBeCloseTo(rig.torso[k], 6);
+      // Side on: chest, waist and hips, each as wide as it is deep, and as high up and as tall as before.
+      const deep = [b.chest[1] * DEPTH.chest, b.waist[1] * DEPTH.waist, b.hips[1] * DEPTH.hips];
+      deep.forEach((d, k) => {
+        expect(side.torso[k * 4 + 2]).toBeCloseTo(d, 6);
+        expect([side.torso[k * 4 + 1], side.torso[k * 4 + 3]]).toEqual([rig.torso[k * 4 + 1], rig.torso[k * 4 + 3]]);
+      });
+      // What was in front is at the side now, and what was at the side is behind or in front.
+      expect(side.joints[J.handR * 2] - rig.shoulderX).toBeCloseTo(rig.depths[J.handR], 5);
+      expect(side.near[J.shoulderR]).toBeCloseTo(-b.shoulder[0], 2);
+      // From behind left and right have changed places, and it is as wide as ever.
+      expect(back.joints[J.shoulderL * 2]).toBeCloseTo(2 * rig.shoulderX - rig.joints[J.shoulderL * 2], 5);
+      expect(back.torso[2]).toBeCloseTo(rig.torso[2], 6);
+      // The feet point the way the body faces: both to the same side, seen side on.
+      expect(front.ways[0]).toBeCloseTo(-front.ways[1], 6);
+      expect(side.ways[0]).toBeCloseTo(side.ways[1], 6);
+      expect(side.ways[0]).toBeGreaterThan(0.5);
+    }
   });
 });
 

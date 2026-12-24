@@ -27,7 +27,8 @@
 //            PC (tools/buddy/play).
 import { DeskBuddySurface } from "../../../src/surfaces/DeskBuddySurface";
 import { pointing } from "../../../src/buddy/pointing";
-import { carried, grooving } from "../../../src/buddy/deskLife";
+import { carried } from "../../../src/buddy/deskLife";
+import { grooving } from "../../../src/buddy/groove";
 import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";

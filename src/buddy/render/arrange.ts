@@ -7,7 +7,7 @@
 import { cloudAt, type CloudBlobNow, type LookPaint, type RGB } from "../looks";
 import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho, WearSlot } from "../types";
 import { wearMain, type WearItem } from "../wear";
-import { DEPTH, J, JOINTS, bodyRig, handShape, jointDepths, newBodyRig, type BodyRig, type Build } from "./body";
+import { DEPTH, J, bodyRig, handShape, newBodyRig, type BodyRig, type Build } from "./body";
 import { LIVELY } from "./bodyWear";
 import { STANDS_UP, buildHair } from "./hair";
 import { HEAD, HEADS, HEAD_RINGS, HEAD_SEGMENTS, buildHead } from "./head";
@@ -15,7 +15,7 @@ import { HEAD_H, floorUnder, fullness, layoutFor, type Frame, type Layout } from
 import { WEAR_LOOSE, bendOf, trailOf, type Trail } from "./loose";
 import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
 import { TOSS_MIDDLE } from "./props";
-import { TURN_SIDE, buildFor, headScale, turnedBuild } from "./shape";
+import { buildFor, headScale } from "./shape";
 import { COVERS_CROWN, HEAD_WEAR, ROUND_NECK, buildBodyWear, buildWear, wearScale } from "./wearMeshes";
 
 /** Everything one frame needs. */
@@ -71,7 +71,7 @@ export interface Arranged {
   l: Layout;
   /** 1 facing the viewer … -1 facing away. */
   facing: number;
-  /** The body this is: the whole of it for the round one, or the flat one narrowed as it turns. */
+  /** The body this is, and its joints in its own space: whoever draws it turns them. */
   build: Build;
   at: BodyRig;
   /** The shape of each hand, left then right (body.ts `handShape`), and for each foot the cosine and sine of how far its toes are up. */
@@ -161,27 +161,16 @@ const meshes = {
   onBody: (id: string): MeshData | null => (id === "none" ? null : bodyWearMesh(id)),
 };
 
-/**
- * `round`: the body has a depth of its own and is turned in space. Without it the figure is flat, and
- * is narrowed as it turns. `joints` and `depths` are written over, so a view can use the same each frame.
- */
-export function arrange(
-  scene: Scene, w: number, h: number, round: boolean, joints: BodyRig = newBodyRig(), depths: Float32Array = new Float32Array(16),
-): Arranged {
+/** `joints` is written over, so a view can use the same each frame. */
+export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = newBodyRig()): Arranged {
   const { pose, paint, frame, style, held } = scene;
   // The head's size is the live knob times the shape's own.
   const rig = { ...scene.rig, size: scene.rig.size * headScale(style.shape) };
   const l = layoutFor(w, h, frame, pose.presence, pose.grow, pose.glide);
   const facing = Math.cos(pose.bodyTurn);
-  const whole = buildFor(style.who, style.shape);
-  const build = round ? whole : turnedBuild(whole, pose.bodyTurn, TURN_SIDE);
+  const build = buildFor(style.who, style.shape);
   const at = bodyRig(pose, build, joints);
-  if (!round && Math.abs(pose.bodyTurn) > 0.004) {
-    // On the flat figure what is in front of the body is seen to the side it is turned to.
-    const z = jointDepths(build, at, depths), aside = Math.sin(pose.bodyTurn);
-    for (let k = 0; k < JOINTS; k++) at.joints[k * 2] += aside * z[k];
-  }
-  const hands = new Float32Array(24), [toeL, toeR] = [at.legs[3], at.legs[7]];
+  const hands = new Float32Array(24), [toeL, toeR] = at.toes;
   handShape({ curl: pose.curlL, finger: pose.fingerL, thumb: pose.thumbL }, held?.hold?.grip ?? 0, hands, 0);
   handShape({ curl: pose.curlR, finger: pose.fingerR, thumb: pose.thumbR }, 0, hands, 12);
   const full = fullness(frame);
@@ -238,30 +227,24 @@ export function arrange(
   flat[13] = 1 - (2 * (l.y + at.drop * l.unit)) / h;
   const spun = rotationY(pose.bodyTurn);
   const handX = at.joints[J.handL * 2] - at.shoulderX, handY = at.drop - at.joints[J.handL * 2 + 1];
-  // The flat figure's joints are already where the viewer sees them; the round one's turn with it.
-  const handZ = round ? jointDepths(build, at, depths)[J.handL] : 0;
-  const handSeen = round ? facing * handZ - Math.sin(pose.bodyTurn) * handX : 0;
+  const handZ = at.depths[J.handL], handSeen = facing * handZ - Math.sin(pose.bodyTurn) * handX;
   // The body is wider than it is deep, so turned, its near half is not simply what is nearer the
   // viewer: it is what lies on the side of it that can be seen. That side ends where the outline
   // of an oval as wide and as deep as the chest is.
-  const across = Math.sin(pose.bodyTurn), wide = 1 / whole.slope[1] ** 2, deep = 1 / (whole.chest[1] * DEPTH.chest) ** 2;
+  const across = Math.sin(pose.bodyTurn), wide = 1 / build.slope[1] ** 2, deep = 1 / (build.chest[1] * DEPTH.chest) ** 2;
   const part = [across * facing * (deep - wide), across * across * wide + facing * facing * deep] as const;
   const onBody = (slot: "neck" | "back" | "hand", id: string): Worn | null => {
     const mesh = meshes.onBody(id);
     if (!mesh) return null;
     const own: Mat4[] = [spun];
-    if (slot === "hand") {
-      const hand = translation(handX, handY, handZ);
-      if (round) own.push(hand);
-      else own.unshift(hand);
-    }
+    if (slot === "hand") own.push(translation(handX, handY, handZ));
     const life = LIVELY[id];
     if (life) {
       const way = Math.sin(pose.cloud * life.pace) * life.far;
       const [ax, ay, az] = life.at;
       own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
     }
-    own.push(scaling(...wearScale(whole, slot)));
+    own.push(scaling(...wearScale(build, slot)));
     // Thrown in the air, it goes round head over heels as it rises and falls, and lands as it was.
     if (slot === "hand" && pose.tossTurn) own.push(translation(0, TOSS_MIDDLE + pose.tossUp, 0), rotationX(-pose.tossTurn), translation(0, -TOSS_MIDDLE, 0));
     const placed = sized(slot, chain(...own));

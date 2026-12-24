@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { BuddyEngine } from "../buddy/engine";
 import { MOVES } from "../buddy/moves";
-import { BUILDS, DEPTH, J, bodyRig, jointDepths } from "../buddy/render/body";
+import { BUILDS, DEPTH, J, bodyRig } from "../buddy/render/body";
 import { SHAPE_PRESETS, buildFor } from "../buddy/render/shape";
 import type { BuddyWho } from "../buddy/types";
 
@@ -37,8 +37,7 @@ describe("the rig in three dimensions", () => {
         for (const m of ["idle", ...MOVES.map((x) => x.id)]) {
           for (const pose of posesOf(m)) {
             const rig = bodyRig(pose, b);
-            const z = jointDepths(b, rig);
-            const j = rig.joints;
+            const { joints: j, depths: z } = rig;
             for (const [sh, el, wr, name] of [[J.shoulderL, J.elbowL, J.wristL, "left"], [J.shoulderR, J.elbowR, J.wristR, "right"]] as const) {
               // Seen from the front an arm can only look shorter; in 3D it is always its full length.
               const upper = dist(at(j, z, sh), at(j, z, el)), fore = dist(at(j, z, el), at(j, z, wr));

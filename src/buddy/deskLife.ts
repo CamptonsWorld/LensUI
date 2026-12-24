@@ -7,9 +7,10 @@
 // are for a timer the person set, for what they asked to be told ("tell me when the download is
 // done"), and for something long that is done (around.ts).
 import { DONE_LINE, type JobKind } from "./around";
+import { grooving } from "./groove";
 import { arm, reach, type MoveId } from "./moves";
 import { Pointer } from "./pointing";
-import { REST_ARM } from "./render/body";
+import { AHEAD } from "./render/body";
 import { DEG, clamp, smooth, swell } from "./spring";
 import { addDelta, noDelta, type BuddyLevel, type PoseDelta, type TalkPhase, type Vec2 } from "./types";
 
@@ -48,8 +49,6 @@ export interface DeskTimer {
 
 /** How much it moves to music at each step of the ladder. */
 export const GROOVE: Record<BuddyLevel, number> = { resting: 0, passive: 0.45, lively: 0.8, showtime: 1 };
-/** Beats a second. Lens can't hear the music, so this is a pace that suits most of it. */
-const BEAT = 1.6;
 const EASE_S = 0.7;
 const GLANCE_S = 1.5;
 const LAND_S = 0.55;
@@ -58,30 +57,15 @@ const HELD_S = 1.6;
 /** A wave for someone who has been away at least this long. */
 const MISSED_S = 10 * 60;
 
-/** Moving to music, `t` seconds in and `k` (0…1) of the way: a nod on the beat, a sway on every other. */
-export function grooving(t: number, k: number): PoseDelta {
-  const d = noDelta();
-  if (k <= 0) return d;
-  const beat = Math.PI * 2 * BEAT * t;
-  const sway = Math.sin(beat / 2);
-  d.pitch = -4 * DEG * (0.5 + 0.5 * Math.sin(beat)) * k;
-  d.roll = -4 * DEG * sway * k;
-  d.sway = 0.034 * sway * k;
-  d.crouch = 0.2 * (0.5 - 0.5 * Math.cos(beat)) * k;
-  d.armL = (0.12 + 0.12 * sway) * k;
-  d.armR = (0.12 - 0.12 * sway) * k;
-  d.smile = 0.4 * k;
-  d.energy = 0.3 * k;
-  return d;
-}
-
 /** Hanging from the pointer: arms out for balance, eyes wide, its feet dangling and trailing behind the way it is moved. */
 export function carried(t: number, pull: Vec2, k: number): PoseDelta {
   const d = noDelta();
   if (k <= 0) return d;
-  const paddle = Math.sin(t * 11);
-  d.armL = (1.45 + 0.18 * paddle - REST_ARM) * k;
-  d.armR = (1.45 - 0.18 * paddle - REST_ARM) * k;
+  // It paddles, elbows and all, and the forearms come after. The arm it is pulled away from is flung higher.
+  for (const [side, way] of [["L", -1], ["R", 1]] as const) {
+    const paddle = way * Math.sin(t * 9), after = way * Math.sin(t * 9 - 1);
+    arm(d, side, { arm: 1.02 + 0.2 * paddle - 0.4 * way * pull.x, armOn: 0.42, fore: 0.62 + 0.3 * after, foreOn: 0.4 }, k);
+  }
   d.hop = 0.055 * k;
   // One foot and then the other, in no hurry, toes down.
   const kick = Math.sin(t * 6.5);
@@ -106,7 +90,7 @@ export function carried(t: number, pull: Vec2, k: number): PoseDelta {
 /** Seconds from one duck out of sight to the next, and how long one takes. */
 const DUCK_EVERY_S = 14, DUCK_S = 1.5;
 /** Its hands on the rim it looks over, either side of its chin. */
-const RIM = reach(0.27, 0.045, 1, "in");
+const RIM = reach(0.27, 0.045, AHEAD, "in");
 
 /**
  * Peeking out from an edge, `t` seconds in and `k` (0…1) of the way: over the Dock with both hands on
@@ -140,6 +124,7 @@ export function landing(t: number): PoseDelta {
   const d = noDelta();
   const e = swell(t, LAND_S, 0.07, 0.4);
   d.crouch = 0.6 * e;
+  for (const side of ["L", "R"] as const) arm(d, side, { arm: 0.62, armOn: 0.3, fore: 0.35, foreOn: 0.35 }, e);
   d.blinkL = d.blinkR = swell(t, 0.26, 0.08, 0.16);
   d.smile = 0.5 * e;
   return d;

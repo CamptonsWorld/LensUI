@@ -1,6 +1,6 @@
 // Lens Buddy: how far it reaches in a pose. Where its head, its hands, what it holds and its feet are,
 // for whatever has to keep all of it in a picture: a clip, a sticker, a small picture of a move.
-import { J, bodyRig } from "./render/body";
+import { J, bodyRig, newSeen, seenFrom } from "./render/body";
 import { HEADS } from "./render/head";
 import { HEAD_H, goneOver, type Box, type Frame } from "./render/layout";
 import { buildFor, headScale } from "./render/shape";
@@ -17,7 +17,7 @@ export const crownOf = (style: BuddyStyle): number => (1 + riseOver(HEADS[style.
 /** Where the parts of it that reach out are in a pose, in block units: its head, its hands and elbows, what it holds, and its knees and feet. */
 export function partsOf(from: BuddyStyle, pose: BuddyPose): { head: Box; hands: Box[]; elbows: Box[]; held: Box[]; legs: Box[] } {
   const style = wearNow(from, STILL), build = buildFor(style.who, style.shape), thing = inHand(style);
-  const { joints, headX, headY } = bodyRig(pose, build);
+  const rig = bodyRig(pose, build), { headX, headY } = rig, { joints } = seenFrom(build, rig, pose.bodyTurn, newSeen());
   // Where it is once it has glided and gone over. A box that is turned takes up a little more room than what is in it.
   const over = goneOver(UNIT, WHOLE_FRAME, pose), c = Math.cos(over?.angle ?? 0), s = Math.sin(over?.angle ?? 0);
   const placed = ({ x0, x1, y0, y1 }: Box): Box => {

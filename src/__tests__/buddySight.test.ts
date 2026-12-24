@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BuddyEngine } from "../buddy/engine";
 import { Mirror, faceOf, mirrorDelta, type FaceSeen } from "../buddy/mirror";
-import { HOP_HIGH } from "../buddy/render/body";
+import { BUILDS, HOP_HIGH, REST_ARM, REST_FORE, bodyRig } from "../buddy/render/body";
 import { NO_SIGHT, SightError, WHY_OFF } from "../buddy/sense";
 import { openSight, type Look } from "../buddy/sight";
 import { defaultSettings, readSettings, writeSettings } from "../buddy/store";
@@ -146,8 +146,18 @@ describe("the arms, at a desk", () => {
   });
 
   test("a hand in front of the body comes in front of the Buddy's", () => {
-    expect(mirrorDelta(body({ 13: [0.33, 0.95], 15: [0.55, 0.8] }), null, 4 / 3)!.handL).toBeGreaterThan(0.9);
-    expect(mirrorDelta(body({ 13: [0.3, 0.95], 15: [0.25, 0.7] }), null, 4 / 3)!.handL).toBe(0);
+    /** How far in front of its body the Buddy's hand on the left of the screen is, 0…1. */
+    const ahead = (put: Record<number, [number, number]>): number => {
+      const e = new BuddyEngine({ seed: 1 });
+      e.settle();
+      for (let i = 0; i < 90; i++) {
+        e.mirror(mirrorDelta(body(put), null, 4 / 3), true);
+        e.step(1 / 60);
+      }
+      return bodyRig(e.pose, BUILDS.ray).front[0];
+    };
+    expect(ahead({ 13: [0.33, 0.95], 15: [0.55, 0.8] })).toBeGreaterThan(0.8);
+    expect(ahead({ 13: [0.3, 0.95], 15: [0.25, 0.7] })).toBeLessThan(0.1);
   });
 });
 
@@ -180,12 +190,34 @@ describe("a move it was taught", () => {
     expect(sampleTaught(gap, 1.6).armL).toBeCloseTo(1.5, 1);
   });
 
-  test("it is joints and nothing else: 21 bytes, fifteen times a second", () => {
+  test("it is joints and nothing else: 23 bytes, fifteen times a second", () => {
     const { frames } = move("x");
     expect(atob(frames).length).toBe((TAUGHT_PARTS.length + 2) * TAUGHT_RATE * TAUGHT_SECONDS);
-    expect(TAUGHT_PARTS.length + 2).toBe(21);
+    expect(TAUGHT_PARTS.length + 2).toBe(23);
     // Eight of them are a small part of the 64 KB the note may be.
-    expect(JSON.stringify(Array.from({ length: TAUGHT_MAX }, (_, i) => move(`Move ${i}`))).length).toBeLessThan(15_000);
+    expect(JSON.stringify(Array.from({ length: TAUGHT_MAX }, (_, i) => move(`Move ${i}`))).length).toBeLessThan(16_000);
+  });
+
+  test("one kept when its arms were flat still plays, with the same arms and with elbows that bend", () => {
+    // 21 bytes a frame: the same first parts, both bones of each arm as they looked from the front, how far
+    // in front each hand was, and where it looked.
+    const arms = TAUGHT_PARTS.findIndex(([part]) => part === "armL"), wide = arms + 8, count = TAUGHT_RATE * TAUGHT_SECONDS;
+    const byte = (v: number, most = 1) => 128 + Math.round((v / most) * 127);
+    const old = new Uint8Array(count * wide).fill(128);
+    for (let i = 0; i < count; i++) {
+      const at = i * wide;
+      old[at] = byte(0.5, 1.4); // yaw
+      old.set([byte(1.2, 3.6), byte(0.4, 3.6), byte(0.5, 3.6), byte(-1.9, 3.6), byte(0), byte(1), byte(0.6), byte(-0.4)], at + arms);
+    }
+    const kept: TaughtMove = { id: "old", name: "An old one", frames: btoa(String.fromCharCode(...old)) };
+    expect(readTaught([kept])).toEqual([kept]);
+    const d = sampleTaught(kept, 2), rig = bodyRig({ ...new BuddyEngine({ seed: 1 }).pose, armL: REST_ARM + d.armL, armOnL: d.armOnL, foreL: REST_FORE + d.foreL, foreOnL: d.foreOnL, armR: REST_ARM + d.armR, armOnR: d.armOnR, foreR: REST_FORE + d.foreR, foreOnR: d.foreOnR }, BUILDS.ray);
+    expect(d.yaw).toBeCloseTo(0.5, 1);
+    expect([d.look!.x, d.look!.y].map((v) => Number(v.toFixed(1)))).toEqual([0.6, -0.4]);
+    // The left arm is out to the side as it was, and the right hand is in front of the chest.
+    expect(rig.raised[0]).toBeGreaterThan(rig.raised[1]);
+    expect(rig.front[0]).toBeLessThan(0.1);
+    expect(rig.front[1]).toBeGreaterThan(0.8);
   });
 
   test("kept in the note, read back, and a damaged one is left out", () => {

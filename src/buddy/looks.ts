@@ -188,6 +188,8 @@ const PALETTE_HUES: Record<Exclude<BuddyPalette, "lens" | "accent" | "own">, rea
 
 /** An accent with less spread than this between its channels is a grey: it has no hue to build on. */
 const ACCENT_GREY = 0.08;
+/** How much of its light the grey cloud keeps in dark glass. */
+const MIST = 0.64;
 
 /**
  * The person's own six as the cloud's blobs wear them. They are kept with the main colour first, and
@@ -373,6 +375,8 @@ export function paintFor(look: PaintedFrom, light: boolean, accent: RGB = grey(0
         }
       : {
           ...base, nebula: 1, stars: 1,
+          // Grey light on grey light is white, and so are the eyes. A darker mist leaves them to be seen, also in the middle of a dance.
+          ...(mono ? { hues: hues.map(([h, s, l]) => [h, s, l * MIST] as const) } : null),
           tint: [LENS_BLACK, LENS_BLACK, LENS_BLACK, LENS_BLACK],
           rim: LENS_SILVER, rimStrength: 0.85,
           ...(pale ? { eye: INK, halo: BLACK, haloStrength: 0 } : { eye: WHITE, halo: [0.9, 0.93, 1] as RGB, haloStrength: 0.62 }),
@@ -460,8 +464,8 @@ export function paintFor(look: PaintedFrom, light: boolean, accent: RGB = grey(0
     // Paint and pencils are not lit from behind: the sets' colours, a little quieter.
     const quiet = ([h, s, l]: HSL): RGB => hsl(h, s * 0.86, l + 3);
     const set = palette === "accent" || theirs ? null : { body: quiet(hues[5]), other: quiet(hues[SECOND[palette === "own" ? "lens" : palette]]) };
-    const body = mono ? grey(chalk ? 0.72 : pencil ? 0.5 : 0.95) : lerp(set?.body ?? stops[1], WHITE, chalk ? 0.16 : pencil || theirs ? 0 : 0.08);
-    const ink: RGB = mono ? grey(chalk ? 0.9 : pencil ? 0.2 : 0.07) : chalk ? lerp(body, WHITE, 0.45) : lerp(body, BLACK, pencil ? 0.5 : light ? 0.84 : 0.7);
+    const body = mono ? grey(chalk ? 0.72 : pencil ? 0.5 : 0.95) : lerp(set?.body ?? stops[1], WHITE, chalk ? 0.04 : pencil || theirs ? 0 : 0.08);
+    const ink: RGB = mono ? grey(chalk ? 0.86 : pencil ? 0.2 : 0.07) : chalk ? lerp(body, WHITE, 0.4) : lerp(body, BLACK, pencil ? 0.5 : light ? 0.84 : 0.7);
     const other: RGB = mono ? grey(chalk ? 0.97 : 0.26) : set?.other ?? (theirs ? stops[2] : lerp(accent, WHITE, 0.72));
     return {
       ...base, nebula: 0, cel: 1, pencil: pencil ? 1 : 0, inked: material !== "pixel",

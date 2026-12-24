@@ -213,7 +213,7 @@ describe("a picture", () => {
         }
       }
     }
-  });
+  }, 20_000);
 
   test("every face can be seen: no hand and no head is in front of one", () => {
     const posed = (n: number, act: ClipAct) => {

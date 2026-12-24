@@ -11,7 +11,8 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 
 const { HOLD_S, Pointer, pointing, wayTo } = await import("../buddy/pointing");
-const { DeskLife, GROOVE, alongWith, carried, grooving, landing, peeking, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
+const { DeskLife, GROOVE, alongWith, carried, landing, peeking, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
+const { grooving } = await import("../buddy/groove");
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
@@ -241,8 +242,10 @@ describe("its life on the desktop", () => {
     }
     const up = s.asks()!;
     expect(up.hop).toBeGreaterThan(0.03);
-    expect(up.armL).toBeGreaterThan(0.8);
-    expect(up.armR).toBeGreaterThan(0.8);
+    // Both arms are out, elbows bent, and the one it is pulled away from is flung the higher.
+    expect(up.armR).toBeGreaterThan(0.2);
+    expect(up.armL).toBeGreaterThan(up.armR + 0.4);
+    expect(Math.min(up.foreL, up.foreR)).toBeGreaterThan(0.2);
     s.life.drop();
     const down = s.run(1);
     expect(Math.max(...down.map((d) => d.crouch))).toBeGreaterThan(0.3);
@@ -328,7 +331,7 @@ describe("its life on the desktop", () => {
     e.desk(carried(0.1, { x: 0, y: 0 }, 1));
     for (let i = 0; i < 60; i++) e.step(1 / 60);
     expect(e.pose.hop).toBeGreaterThan(0.03);
-    expect(e.pose.armL).toBeGreaterThan(1);
+    expect(Math.min(e.pose.armL, e.pose.armR)).toBeGreaterThan(0.7);
     e.desk(null);
     for (let i = 0; i < 90; i++) e.step(1 / 60);
     expect(e.pose.hop).toBeLessThan(0.01);

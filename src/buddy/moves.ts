@@ -1,10 +1,10 @@
 // Lens Buddy: the moves. Each is a short clip layered on top of whatever the Buddy is already doing
 // (looking at you, idling, following the look pad), written as a pure function of time so it can be
 // tested without a canvas. Moods are the held poses that show what Lens is doing.
-import { BIG_MOVES, foot, FLOSS_S, JACK_S, SQUAT_S, STRIDE_S, TWIST_S, type BigMoveId } from "./bigMoves";
-import { APART, BROW, CHIN, EAR, HEART, KEYS, MIDDLE, MOUTH, TOGETHER, TURN, arm } from "./arms";
+import { BIG_MOVES, DISCO_S, foot, FLOSS_S, JACK_S, SQUAT_S, STRIDE_S, TWIST_S, type BigMoveId } from "./bigMoves";
+import { APART, BROW, CHIN, EAR, HANGING, HEART, KEYS, MIDDLE, MOUTH, TOGETHER, TURN, arm, between, through } from "./arms";
 import { HOP_HIGH } from "./render/body";
-import { DEG, clamp, lid, mix, smooth, swell } from "./spring";
+import { DEG, lid, smooth, swell } from "./spring";
 import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./types";
 
 export { arm, reach } from "./arms";
@@ -91,7 +91,7 @@ export const MOVES: readonly Move[] = [
   { id: "floss", label: "Floss", group: "dances", seconds: 3.8, best: 0.6, each: FLOSS_S },
   { id: "dab", label: "Dab", group: "dances", seconds: 1.7, best: 0.8 },
   { id: "airGuitar", label: "Air guitar", group: "dances", seconds: 4.4, best: 1.2, each: 1 / 1.7 },
-  { id: "disco", label: "Disco", group: "dances", seconds: 4.8, best: 0.5, each: 4.8 },
+  { id: "disco", label: "Disco", group: "dances", seconds: 4.8, best: 0.5, each: 4 * DISCO_S },
   { id: "chicken", label: "Chicken dance", group: "dances", seconds: 4.4, best: 1.8, each: 4.4 },
   { id: "twist", label: "Twist", group: "dances", seconds: 4.0, best: 1.6, each: TWIST_S },
   { id: "doze", label: "Doze off", group: "rest", key: "7", seconds: 4.6, best: 2.0 },
@@ -303,11 +303,9 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
     case "clap": {
       const e = swell(t, len, 0.22, 0.4);
       // Two hands in front, together and apart. They are sprung (engine.ts), which rounds off a beat
-      // this quick, so they are asked to go further than they get. An elbow still only bends so far.
+      // this quick, so they are asked to go further than they get.
       const beat = Math.cos(TURN * 2.3 * t);
-      const open = 0.3 + 1.05 * beat;
-      const hands = { arm: mix(TOGETHER.arm, APART.arm, open), fore: clamp(mix(TOGETHER.fore, APART.fore, open), -2.65, 2.65), front: 1 };
-      for (const side of ["L", "R"] as const) arm(d, side, hands, e);
+      for (const side of ["L", "R"] as const) arm(d, side, between(TOGETHER, APART, 0.3 + 1.05 * beat), e);
       d.smile = e;
       d.pitch = 3 * DEG * e;
       d.lift = -0.008 * beat * e;
@@ -365,7 +363,9 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       d.crouch = Math.max(0.85 * down, 0.6 * land);
       d.hop = HOP_HIGH * air;
       const up = smooth(0.25, 0.5, t) * (1 - smooth(0.95, 1.3, t));
-      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.3, fore: 0.3 }, up);
+      // The arms swing back as it goes down, up with the jump, and out for the landing.
+      const back = { arm: 0.26, armOn: -0.75, fore: 0, foreOn: 0.25 }, high = { arm: 2.2, armOn: 0.5, fore: 0.3 }, out = { arm: 0.8, armOn: 0.35, fore: 0.3, foreOn: 0.3 };
+      for (const side of ["L", "R"] as const) through(d, side, t, [[0.24, back], [0.52, high], [0.82, high], [1.08, out], [len, HANGING]]);
       d.wide = 0.15 * air;
       d.smile = 0.6 * up;
       d.lift = 0.01 * air;
@@ -431,7 +431,7 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       d.lift = -0.01 * e;
       d.crouch = 0.3 * e;
       // An arm out behind it, for balance.
-      arm(d, "L", { arm: 0.62, fore: 0.3 }, e);
+      arm(d, "L", { arm: 0.62, armOn: -0.2, fore: 0.3, foreOn: 0.2 }, e);
       d.look = { x: 0, y: 0.08 };
       d.lookWeight = 0.8 * e;
       d.wide = 0.16 * e;
@@ -633,7 +633,7 @@ export function talking(phase: TalkPhase, t: number, beat = Infinity): PoseDelta
     d.smile = 0.22 * e;
     d.glow = (0.12 + 0.28 * word) * e;
     d.energy = 0.35 * e;
-    arm(d, "R", { arm: 0.42 + 0.08 * Math.sin(1.7 * t), fore: 1.35 + 0.22 * Math.sin(2.9 * t) + 0.12 * word }, e);
+    arm(d, "R", { arm: 0.42 + 0.08 * Math.sin(1.7 * t), armOn: 0.1, fore: 1.1 + 0.22 * Math.sin(2.9 * t) + 0.12 * word, foreOn: 0.7 + 0.12 * Math.sin(2.3 * t) }, e);
   }
   return d;
 }

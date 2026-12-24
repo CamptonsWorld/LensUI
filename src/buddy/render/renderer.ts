@@ -9,10 +9,11 @@
 // drawn by the processor, in the same order (paper.ts).
 import type { RGB } from "../looks";
 import { FAR_OFF, arrange, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
-import { DEPTH, jointDepths, newBodyRig } from "./body";
+import { DEPTH, J, newBodyRig, newSeen, palmSeen, seenFrom, slopeOf } from "./body";
 import { INK_COPIES, WIRE, arrived, beatOf, lineWide, squareOf } from "./byHand";
 import { CardClock, SHARPNESS, TIMED, cardName, isStandIn, nextSharpness, tidyCard, typical } from "./card";
 import type { Drawer } from "./drawer";
+import { HandOver, ROUND_MOST_MS, litAcross } from "./handOver";
 import { EYE_SHAPES, HEAD } from "./head";
 import { HEAD_H, layoutFor, type Layout } from "./layout";
 import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
@@ -24,18 +25,21 @@ export class BuddyRenderError extends Error {}
 const COMMON_UNIFORMS = [
   "uRes", "uBlock", "uTint", "uOrb", "uOrbCol", "uNebMap", "uNebula", "uRim", "uFeel", "uMat", "uPresence", "uCloud", "uSharp", "uCut",
 ] as const;
-/** Every value each shader is handed. A test keeps these equal to what the shaders declare. */
-export const BODY_UNIFORMS = [
-  ...COMMON_UNIFORMS, "uBody", "uFrame", "uTorso", "uJ", "uArm", "uLeg", "uEnds", "uHands", "uHand", "uToe", "uFloor", "uGround", "uOne", "uOpacity",
+const FIGURE_UNIFORMS = [
+  ...COMMON_UNIFORMS, "uBody", "uFrame", "uSlope", "uTorso", "uJ", "uArm", "uLeg", "uEnds", "uHands", "uHand", "uToe", "uFloor", "uGround", "uOne", "uOpacity",
 ] as const;
-/** The round body's (shaders.ts roundFragment): the figure's, and how it is turned. */
-export const ROUND_UNIFORMS = [...BODY_UNIFORMS, "uJz", "uSpin", "uDepth"] as const;
+/** Every value each shader is handed. A test keeps these equal to what the shaders declare. */
+export const BODY_UNIFORMS = [...FIGURE_UNIFORMS, "uPalm", "uWay"] as const;
+/** The round body's (shaders.ts roundFragment): the figure's, how far it is towards the viewer, and how it is turned. */
+export const ROUND_UNIFORMS = [...FIGURE_UNIFORMS, "uJz", "uAcross", "uSpin", "uDepth"] as const;
 /**
- * One body at every angle. A view that can be turned draws the round body facing you too, once it
- * has compiled; until then (and where it never compiles) the flat figure stands in. When the round
- * body arrives after the flat one has been seen, it fades in over this long, once.
+ * One body at every angle. A view that can be turned by hand draws the round body facing you too, once
+ * it has compiled; until then (and where it never compiles) the flat figure stands in, turned as well.
+ * When the round body arrives after the flat one has been seen, it fades in over this long, once.
  */
 export const ROUND_FADE_MS = 300;
+/** Where the figure turns only as it moves (handOver.ts), the round body is compiled when it is first wanted, or once the view has been there this long. */
+const ROUND_LATER_MS = 5000;
 
 export const HEAD_UNIFORMS = [
   ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace", "uHang", "uTrail", "uInk",
@@ -124,7 +128,7 @@ export class BuddyRenderer implements Drawer {
   /**
    * The round body, for a figure turned away from the viewer. It is compiled once the rest is
    * ready, away from the page, so it never holds up the first picture. Until then, or on a graphics
-   * driver that will not build it, the flat figure is drawn, turned as far as it can be.
+   * driver that will not build it, the flat figure is drawn, turned.
    */
   private round: Program<(typeof ROUND_UNIFORMS)[number]> | null = null;
   private roundLinking: Started | null = null;
@@ -132,7 +136,14 @@ export class BuddyRenderer implements Drawer {
   /** When the round body was first drawn, and whether the flat figure had been seen before it. */
   private roundSince = 0;
   private flatSeen = false;
-  private readonly depths = new Float32Array(16);
+  /** Set where the figure turns only as it moves: which of its two bodies it shows. */
+  private readonly turning: HandOver | null;
+  /** The round body is drawn facing the viewer, for the look it has; and that took the graphics card too long. */
+  private forLook = false;
+  private dear = false;
+  private readonly seen = newSeen();
+  private readonly palms = new Float32Array(10);
+  private readonly palm = new Float32Array(5);
   private bodyShape: WebGLVertexArrayObject | null = null;
   /** The meshes that are on the GPU so far. */
   private readonly shapeFor = new Map<MeshData, Shape>();
@@ -155,13 +166,14 @@ export class BuddyRenderer implements Drawer {
    * graphics driver and could not be set up again. A canvas without WebGL 2 throws from the
    * constructor instead. `keep` holds each picture after it is shown, so it can be copied out of the
    * canvas (the studio's small pictures); a canvas that is only looked at goes without, which is
-   * cheaper every frame. `real` turns down a program that stands in for a graphics card (card.ts), and
-   * keeps an eye on how long the real one takes.
+   * cheaper every frame. `round` is for a view that can be turned by hand, or "turning" for one that
+   * turns only as it moves. `real` turns down a program that stands in for a graphics card (card.ts),
+   * and keeps an eye on how long the real one takes.
    */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onTrouble?: (why: BuddyRenderError) => void,
-    { keep = false, round = true, real = false }: { keep?: boolean; round?: boolean; real?: boolean } = {},
+    { keep = false, round = true, real = false }: { keep?: boolean; round?: boolean | "turning"; real?: boolean } = {},
   ) {
     const gl = canvas.getContext("webgl2", {
       alpha: true,
@@ -180,9 +192,11 @@ export class BuddyRenderer implements Drawer {
     this.card = tidyCard(name);
     // Pictures that are kept are not hurried, so they are not timed either.
     this.clock = keep || !real ? null : new CardClock(gl);
-    // Only a view that can be turned needs the round body (the small pictures never are).
-    this.roundFailed = !round;
     this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+    // Only a figure that turns needs the round body (the small pictures never do). In the middle of a move
+    // is no time to wait for it, so where it can't be compiled away from the page the flat one stays.
+    this.turning = round === "turning" ? new HandOver() : null;
+    this.roundFailed = !round || (this.turning !== null && !this.parallel);
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onRestored);
     this.build();
@@ -226,9 +240,17 @@ export class BuddyRenderer implements Drawer {
     if (!clock) return;
     timed.push(...clock.answers());
     if (timed.length < TIMED) return;
-    const took = typical(timed), next = nextSharpness(this.sharpness, took, this.before, this.everyMs), same = next === this.sharpness;
+    const took = typical(timed);
     timed.length = 0;
     this.took = took;
+    // Too much for something that stands there all day: from here on the flat figure faces the viewer, as fine as before.
+    if (this.forLook && this.before !== null && Math.min(took, this.before) > ROUND_MOST_MS) {
+      this.dear = true;
+      this.before = null;
+      clock.forget();
+      return;
+    }
+    const next = nextSharpness(this.sharpness, took, this.before, this.everyMs), same = next === this.sharpness;
     this.before = same ? took : null;
     this.sharpness = next;
     // What is still being timed was drawn the old way.
@@ -296,12 +318,15 @@ export class BuddyRenderer implements Drawer {
   private picture(scene: Scene, w: number, h: number): void {
     const gl = this.gl;
     if (!this.body || !this.front || !this.head || !this.wear) return;
-    const { pose, paint, style, held } = scene;
-    // The round body at every angle; the flat figure only until it has compiled, or where it can't.
-    const round = this.roundBody();
+    const { pose, paint, style, held } = scene, aside = Math.sin(pose.bodyTurn);
+    // How much of the round body is wanted, and whether it is there: the flat figure stands in until it has compiled, or where it can't.
+    const lit = !this.dear && litAcross(paint, scene.rig.shading), wanted = this.turning ? this.turning.at(pose.bodyTurn, lit, performance.now()) : 1;
+    if (this.turning && (wanted > 0 || performance.now() - this.roundAt > ROUND_LATER_MS)) this.startRound();
+    const round = wanted > 0 ? this.roundBody() : null;
+    this.forLook = this.turning !== null && lit && round !== null;
     const {
       rig, l, facing, build, at, hands, toes, floor, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, cloud,
-    } = arrange(scene, w, h, round !== null, this.joints, this.depths);
+    } = arrange(scene, w, h, this.joints);
     this.billow(cloud);
     // A look you can see through must never show one part of the Buddy through another, so each
     // part first clears what is behind it.
@@ -402,7 +427,7 @@ export class BuddyRenderer implements Drawer {
     const reach = x1 > x0 && y1 > y0;
     // A hand in front of the face, and what the left hand holds, are drawn after the head while the
     // figure is facing the viewer at all. Turned away, the head is in front of them.
-    const handsAfter = reach && (held !== null || pose.handL > 0.004 || pose.handR > 0.004) && (!round || facing > 0.15);
+    const handsAfter = reach && (held !== null || at.front[0] > 0.004 || at.front[1] > 0.004) && facing > 0.15;
 
     const wearProgram = this.wear;
     /**
@@ -476,42 +501,54 @@ export class BuddyRenderer implements Drawer {
     // 2. The figure. Only the part of the canvas it can reach is shaded.
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
+    // Where the flat figure's parts are seen, and each hand: where the forearm points on the canvas, and the way across it.
+    const { palms } = this, seen = seenFrom(build, at, pose.bodyTurn, this.seen);
+    for (const i of [0, 1]) {
+      const el = i ? J.elbowR : J.elbowL, wr = i ? J.wristR : J.wristL, j = seen.joints;
+      palmSeen(build, at, i, j[wr * 2] - j[el * 2], j[wr * 2 + 1] - j[el * 2 + 1], facing, aside, this.palm);
+      palms.set(this.palm.subarray(0, 4), i * 4);
+      palms[8 + i] = this.palm[4];
+    }
     // The figure's values. The hands in front are drawn by a program of their own, handed the same.
-    const bodyValues = (p: Program<(typeof BODY_UNIFORMS)[number]>) => {
+    const figureValues = (p: Program<(typeof FIGURE_UNIFORMS)[number]>, joints: Float32Array, torso: Float32Array, slope: ArrayLike<number>) => {
       const b = p.at;
       gl.useProgram(p.program);
       this.common(b, scene, l, w, h, cloud);
       gl.uniform4f(b.uBody, neckX, neckY, at.shoulderX, at.drop);
-      gl.uniform4f(b.uFrame, build.slope[0], build.slope[1], build.slope[2], full);
-      gl.uniform4fv(b.uTorso, at.torso);
-      gl.uniform2fv(b.uJ, at.joints);
+      gl.uniform3f(b.uFrame, build.slope[0], build.slope[2], full);
+      gl.uniform4f(b.uSlope, slope[0], slope[1], at.raised[0], at.raised[1]);
+      gl.uniform4fv(b.uTorso, torso);
+      gl.uniform2fv(b.uJ, joints);
       gl.uniform4f(b.uArm, build.armThick[0], build.armThick[1], build.armThick[2], build.hand);
       gl.uniform4f(b.uLeg, build.legThick[0], build.legThick[1], build.legThick[2], build.legThick[3]);
       gl.uniform3f(b.uEnds, build.neck, build.foot, held ? 1 : 0);
-      gl.uniform4f(b.uHands, pose.handL, pose.handR, at.thumbs[0], at.thumbs[1]);
+      gl.uniform4f(b.uHands, at.front[0], at.front[1], palms[8], palms[9]);
       gl.uniform4fv(b.uHand, hands);
       gl.uniform4f(b.uToe, ...toes);
       gl.uniform4f(b.uFloor, paint.floor[0], paint.floor[1], paint.floor[2], floor);
       gl.uniform4f(b.uGround, at.ground[0], at.ground[1], at.ground[2], at.ground[3]);
       gl.uniform1f(b.uOpacity, 1);
     };
+    const bodyValues = (p: Program<(typeof BODY_UNIFORMS)[number]>) => {
+      figureValues(p, seen.joints, seen.torso, seen.slope);
+      gl.uniform4fv(p.at.uPalm, palms.subarray(0, 8));
+      gl.uniform2fv(p.at.uWay, seen.ways);
+    };
     // The round body is handed the same, and how it is turned.
     const roundValues = (p: Program<(typeof ROUND_UNIFORMS)[number]>, handsOnly: boolean) => {
-      bodyValues(p);
+      figureValues(p, at.joints, at.torso, slopeOf(build, at));
       const b = p.at;
-      // Its neck rises to where the head's own neck is, as the flat body's does (the shader turns
-      // that into the body's space).
-      gl.uniform4f(b.uBody, neckX, neckY, at.shoulderX, at.drop);
-      gl.uniform1fv(b.uJz, jointDepths(build, at, this.depths));
-      gl.uniform4f(b.uSpin, facing, Math.sin(pose.bodyTurn), at.shoulderX, handsOnly ? 1 : 0);
+      gl.uniform1fv(b.uJz, at.depths);
+      gl.uniform3fv(b.uAcross, at.palms);
+      gl.uniform4f(b.uSpin, facing, aside, at.shoulderX, handsOnly ? 1 : 0);
       gl.uniform4f(b.uDepth, build.chest[1] * DEPTH.chest, build.waist[1] * DEPTH.waist, build.hips[1] * DEPTH.hips, build.chest[1] * DEPTH.chest * DEPTH.slope);
     };
-    // 0 all flat … 1 all round: the round body fades in once, if the flat figure was seen first.
+    // 0 all flat … 1 all round: it takes over as the figure turns, and fades in once if the flat figure was seen before it had compiled.
     let over = 0;
     if (round) {
       const now = performance.now();
       if (!this.roundSince) this.roundSince = now;
-      over = this.flatSeen ? Math.min(1, (now - this.roundSince) / ROUND_FADE_MS) : 1;
+      over = Math.min(wanted, this.flatSeen ? Math.min(1, (now - this.roundSince) / ROUND_FADE_MS) : 1);
     } else if (reach) this.flatSeen = true;
     const figure = (isRound: boolean, opacity: number): void => {
       const p = isRound && round ? round : this.body!;
@@ -570,14 +607,14 @@ export class BuddyRenderer implements Drawer {
     if (holding) wear([inHand], 0, true);
 
     // 5. A hand that has come in front of the face, and the hand that is closed round something.
-    if (round && (handsAfter || holding)) {
+    if (round && over >= 0.5 && (handsAfter || holding)) {
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
       roundValues(round, true);
       // From the side only the hand that holds something: the other is beyond the head.
-      if (!handsAfter) gl.uniform4f(round.at.uHands, pose.handL, 0, at.thumbs[0], at.thumbs[1]);
+      if (!handsAfter) gl.uniform4f(round.at.uHands, at.front[0], 0, palms[8], palms[9]);
       gl.bindVertexArray(this.bodyShape);
       if (seeThrough) {
         gl.uniform1f(round.at.uCut, 1);
@@ -746,17 +783,21 @@ export class BuddyRenderer implements Drawer {
     this.roundAt = performance.now();
     this.readyMs = this.roundAt - this.handedAt;
     // The round body next, away from the page: it is only needed once the figure is turned.
-    if (!this.roundFailed) {
-      try {
-        this.roundLinking = this.start(BODY_VERTEX, roundFragment());
-      } catch {
-        this.roundFailed = true;
-      }
-    }
+    if (!this.turning) this.startRound();
     // The body shader's loops count to this (shaders.ts uOne). It keeps its value from here on.
     for (const p of [this.body, this.front]) {
       this.gl.useProgram(p.program);
       this.gl.uniform1i(p.at.uOne, 1);
+    }
+  }
+
+  private startRound(): void {
+    if (this.round || this.roundLinking || this.roundFailed) return;
+    this.roundAt = performance.now();
+    try {
+      this.roundLinking = this.start(BODY_VERTEX, roundFragment());
+    } catch {
+      this.roundFailed = true;
     }
   }
 
