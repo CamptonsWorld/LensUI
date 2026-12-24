@@ -1,12 +1,10 @@
 // Lens Buddy: small games with no AI (src/buddy/talk/games.ts), what it holds up to show how they went
 // (wear.ts PROPS, render/props.ts), and the throw of a coin or a die (engine.ts holdUp).
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-(globalThis as unknown as { document?: unknown }).document ??= { documentElement: { dataset: { scheme: "dark" } } };
-
-const { BuddyEngine, PROP_S, TOSS_S, WIND_UP_S } = await import("../buddy/engine");
+import { BuddyEngine, PROP_S, TOSS_S, WIND_UP_S } from "../buddy/engine";
 import { MOVES, type MoveId } from "../buddy/moves";
 import { SLOT, meshProblems, spin } from "../buddy/render/mesh";
 import { HELD_UP } from "../buddy/render/props";
@@ -21,6 +19,14 @@ import { TalkRunner, type TalkBody, type TalkOptions } from "../buddy/talk/runne
 import type { Talk } from "../buddy/talk/useTalk";
 import { NOTHING_AROUND } from "../buddy/types";
 import { PROPS, WEAR, inHand, isThing, noWear, noWearColour, propById, wearById, wearNow, wearable } from "../buddy/wear";
+
+// The panels ask the page whether it is dark. Taken away again: other tests share this process.
+const had = Object.getOwnPropertyDescriptor(globalThis, "document");
+beforeAll(() => void Object.defineProperty(globalThis, "document", { value: { documentElement: { dataset: { scheme: "dark" } } }, configurable: true, writable: true }));
+afterAll(() => {
+  if (had) Object.defineProperty(globalThis, "document", had);
+  else Reflect.deleteProperty(globalThis, "document");
+});
 
 /** The same chances every time. */
 const chances = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
