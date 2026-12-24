@@ -528,6 +528,7 @@ pub fn tool_for_intent(i: &RawIntent) -> Option<(&'static str, Value)> {
                 ArgV::S(s) => Value::String(s.clone()),
                 ArgV::N(n) => json!(*n as i64),
                 ArgV::B(b) => Value::Bool(*b),
+                ArgV::J(j) => j.clone(),
             },
         );
     }

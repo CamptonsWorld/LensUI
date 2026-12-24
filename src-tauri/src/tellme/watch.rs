@@ -36,7 +36,8 @@ fn state() -> MutexGuard<'static, State> {
     S.get_or_init(|| Mutex::new(State { waits: crate::keep::load(&path()), running: false })).lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn keep(waits: &Waits) {
+fn keep(waits: &mut Waits) {
+    waits.looked = now_ms();
     if let Err(e) = crate::keep::save(&path(), waits) {
         crate::tester::log("warn", "timers", &format!("What Lens is waiting for wasn't saved: {e}"));
     }
@@ -47,60 +48,98 @@ fn keep(waits: &Waits) {
 #[serde(rename_all = "camelCase")]
 pub struct Waiting {
     pub id: u64,
-    /// "Blender to close".
+    /// "Blender to close", or "Shutting down in a minute" once it is so far.
     pub label: String,
+    /// What Lens does then: "shut down the PC". Nothing when it only tells.
+    pub then: String,
+    /// It has happened, and the minute's notice is up.
+    pub soon: bool,
     /// Unix ms.
     pub asked_at: i64,
 }
 
 fn rows(waits: &Waits) -> Vec<Waiting> {
-    waits.items.iter().map(|w| Waiting { id: w.id, label: capital(&w.what.label()), asked_at: w.asked_at }).collect()
+    waits.items.iter().map(row).collect()
+}
+
+fn row(w: &Wait) -> Waiting {
+    let soon = w.soon();
+    let then = match (w.then.is_empty(), w.remind.is_empty()) {
+        (false, _) => then::words(&w.then),
+        (_, false) => format!("remind you {}", to_you(&w.remind)),
+        _ => String::new(),
+    };
+    let label = w.what.label();
+    // A file's name stays as it is.
+    let named = label.split(' ').next().is_some_and(|word| word.contains('.'));
+    let label = if soon { then::notice(&w.then).0 } else if named { label } else { capital(&label) };
+    Waiting { id: w.id, label, then, soon, asked_at: w.asked_at }
 }
 
 fn publish(app: &AppHandle) {
     let _ = app.emit(EV_LIST, rows(&state().waits));
 }
 
-/// Lens has started. Goes on waiting for what was asked before an update or a restart of Lens; a new
-/// sign-in to Windows ends all of it, and Lens says so once.
+/// Lens has started. Goes on waiting for what was asked before an update or a restart of Lens, says
+/// what is over ([`Waits::resume`]), and says what Lens did last if that ended Windows.
 pub fn init(app: &AppHandle) {
     let session = pc::session();
-    let gone = {
+    let say: Vec<Told> = {
         let mut st = state();
-        if session.is_empty() {
-            None
-        } else {
-            let gone = st.waits.new_session(&session);
-            if gone.is_some() {
-                keep(&st.waits);
-            }
-            gone
+        let ended = !session.is_empty() && st.waits.session != session;
+        let did = st.waits.did.take().filter(|_| ended).map(|d| told(d.title, d.body));
+        let over = st.waits.resume(&session, now_ms());
+        if ended || over.is_some() {
+            keep(&mut st.waits);
         }
+        did.into_iter().chain(over).collect()
     };
-    if let Some(t) = gone {
-        notify(app, &t);
+    for t in &say {
+        notify(app, t, Vec::new());
     }
     start(app);
 }
 
 /// `tell_when`: begins to wait. Gives back what to say.
 pub fn ask(app: &AppHandle, args: &Value) -> Result<String, String> {
+    begin_waiting(app, args, args["label"].as_str().unwrap_or(""), Vec::new())
+}
+
+/// `when_do` and `when_ask`: the same, with something to do then.
+pub fn put_off(app: &AppHandle, args: &Value) -> Result<String, String> {
+    begin_waiting(app, &args["when"], "", then::calls_in(args).ok_or(then::CANT)?)
+}
+
+fn begin_waiting(app: &AppHandle, when: &Value, remind: &str, then: Vec<then::Call>) -> Result<String, String> {
     let mut pc = pc::Real::default();
     let now = now_ms();
-    let what = match begin(args, &mut pc, now)? {
-        Begun::Already(line) => return Ok(line),
+    let aloud = crate::presence::tool::current_actor().kind == "voice";
+    let what = match begin(when, &mut pc, now)? {
+        Begun::Already(line) => return Ok(already(app, line, then, now)),
         Begun::Waits(what) => what,
     };
-    let line = what.promise(&mut pc);
-    let aloud = crate::presence::tool::current_actor().kind == "voice";
+    let new = Wait { aloud, remind: remind.into(), then, ..Wait::new(what, now) };
+    let line = new.promise(&mut pc);
     {
         let mut st = state();
-        st.waits.add(what, aloud, now)?;
-        keep(&st.waits);
+        st.waits.add(new)?;
+        keep(&mut st.waits);
     }
     publish(app);
     start(app);
     Ok(format!("{line} Say \"stop waiting\" to call it off."))
+}
+
+/// It is so already ("You're online already."). What needs no card is done at once.
+fn already(app: &AppHandle, line: String, then: Vec<then::Call>, now: i64) -> String {
+    if then.is_empty() {
+        return line;
+    }
+    if then::asks(&then) {
+        return format!("{line} Say \"{}\" if you want it now.", then::words(&then));
+    }
+    let w = Wait { then, ..Wait::new(For::Time { at: now, shown: String::new() }, now) };
+    then::host::run(app, &w, &told(line.trim_end_matches('.'), "")).aloud
 }
 
 /// What Lens is waiting for, in a sentence.
@@ -112,20 +151,30 @@ pub fn words() -> String {
 pub fn stop(app: &AppHandle, by: &str) -> String {
     let line = {
         let mut st = state();
-        if st.waits.items.is_empty() {
-            return "Lens isn't waiting for anything.".into();
-        }
-        let ids = st.waits.meant(by);
-        if ids.is_empty() {
-            return format!("Lens isn't waiting for that. {}", st.waits.words().replace("Lens is", "It is"));
-        }
-        let was: Vec<String> = st.waits.items.iter().filter(|w| ids.contains(&w.id)).map(|w| w.what.label()).collect();
-        st.waits.items.retain(|w| !ids.contains(&w.id));
-        keep(&st.waits);
-        format!("Lens has stopped waiting for {}.", list(&was))
+        let line = st.waits.stop(by);
+        keep(&mut st.waits);
+        line
     };
     publish(app);
     line
+}
+
+/// "Stop", said while a minute's notice is up. Gives back what to say, when there was one.
+pub fn stop_notice(app: &AppHandle) -> Option<String> {
+    let up = state().waits.stop_words().is_some();
+    up.then(|| stop(app, NOTICE))
+}
+
+/// The same, typed: the command it comes to, and `None` while no notice is up.
+pub fn stop_typed(t: &str) -> Option<crate::ai::intent::RawIntent> {
+    const STOP: &[&str] = &["stop", "stop it", "stop that", "cancel", "cancel it", "cancel that", "no", "no don't", "don't", "don't do it", "do not", "wait", "not now", "never mind", "nevermind", "abort"];
+    if !STOP.contains(&t) {
+        return None;
+    }
+    let summary = state().waits.stop_words()?;
+    use crate::ai::intent::ArgV;
+    let stop = crate::ai::everyday::intent("waiting", &[("do", ArgV::S("stop".into())), ("for", ArgV::S(NOTICE.into()))], 1.0);
+    Some(crate::ai::intent::RawIntent { summary, ..stop })
 }
 
 #[tauri::command]
@@ -139,7 +188,7 @@ pub(crate) fn tellme_stop(app: AppHandle, id: u64) -> Vec<Waiting> {
     let left = {
         let mut st = state();
         st.waits.items.retain(|w| w.id != id);
-        keep(&st.waits);
+        keep(&mut st.waits);
         rows(&st.waits)
     };
     publish(&app);
@@ -167,30 +216,81 @@ pub(crate) fn tellme_front(hwnd: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn notify(app: &AppHandle, t: &Told) {
+/// `more`: buttons besides Show it.
+fn notify(app: &AppHandle, t: &Told, more: Vec<(String, String)>) {
     let show = t.show.as_ref().map(|s| match s {
         Show::File(f) => (format!("told.file:{f}"), "Show it".to_string()),
         Show::Window(h) => (format!("told.window:{h}"), "Show it".to_string()),
     });
-    crate::commands::notifications::push_with(app, &t.title, &t.body, "Lens Timer", "told", show.into_iter().collect());
+    crate::commands::notifications::push_with(app, &t.title, &t.body, "Lens Timer", "told", show.into_iter().chain(more).collect());
 }
 
 /// What other windows hear when something has happened (Lens Buddy, on the desktop).
 #[derive(Clone, Serialize)]
-struct News {
+struct Heard {
     title: String,
+    /// All of it, as it is said aloud: what happened and what Lens did then.
+    said: String,
+    /// A minute's notice, so it is of no use later.
+    soon: bool,
     /// Lens Voice was asked, and says it.
     aloud: bool,
 }
 
-fn tell(app: &AppHandle, w: &Wait, t: &Told) {
+/// `said`: what is said aloud, for somebody who asked aloud.
+fn tell(app: &AppHandle, w: &Wait, t: &Told, said: String, buttons: Vec<(String, String)>) {
     crate::tester::log("info", "timers", &format!("Told after {} s: {}", (now_ms() - w.asked_at) / 1000, w.what.kind()));
-    notify(app, t);
-    let _ = app.emit(EV_TOLD, News { title: t.title.clone(), aloud: w.aloud });
+    notify(app, t, buttons);
     if w.aloud {
-        crate::voice::tell_aloud(&format!("{}.", t.title));
+        crate::voice::tell_aloud(&said);
+    }
+    let _ = app.emit(EV_TOLD, Heard { title: t.title.clone(), said, soon: w.soon(), aloud: w.aloud });
+}
+
+fn handle(app: &AppHandle, news: News) {
+    match news {
+        News::Say(w, t) => tell(app, &w, &t, format!("{}.", t.title), Vec::new()),
+        News::Notice(w, t) => tell(app, &w, &t, format!("{}. {}", t.title, t.body), vec![(format!("told.stop:{}", w.id), "Stop".into())]),
+        News::Do(w, t) => {
+            // On its own thread: opening an app can take a moment, and there may be others to look at.
+            let app = app.clone();
+            let begun = std::thread::Builder::new().name("lens-then".into()).spawn(move || follow_up(&app, &w, &t));
+            if let Err(e) = begun {
+                crate::tester::log("error", "timers", &format!("Lens couldn't do what was to follow: {e}"));
+            }
+        }
     }
 }
+
+/// Does what follows, and says so.
+fn follow_up(app: &AppHandle, w: &Wait, t: &Told) {
+    let (zone, day24) = pc::Real::default().clock();
+    let ends = then::did(&w.then, &t.title, &time_words(now_ms(), zone, day24));
+    let leaving = ends.is_some();
+    if leaving {
+        // Lens won't be there to say it.
+        let mut st = state();
+        st.waits.did = ends;
+        keep(&mut st.waits);
+    }
+    let done = then::host::run(app, w, t);
+    if leaving && done.ok {
+        // An app with unsaved work can hold Windows back, and the person can change their mind.
+        std::thread::sleep(STAYED);
+    } else {
+        let undo = (!done.undo.is_empty()).then(|| (format!("told.undo:{}", done.undo.join(",")), "Undo".to_string()));
+        // Its notice is over.
+        tell(app, &Wait { due: None, ..w.clone() }, &done.told, done.aloud, undo.into_iter().collect());
+    }
+    if leaving {
+        let mut st = state();
+        st.waits.did = None;
+        keep(&mut st.waits);
+    }
+}
+
+/// Windows is still running this long after Lens shut it down: it was stopped.
+const STAYED: Duration = Duration::from_secs(5 * 60);
 
 /// How long until the next look.
 fn pause(items: &[Wait], now: i64) -> Duration {
@@ -211,6 +311,13 @@ fn settle(waits: &mut Waits, before: &[Wait], after: Vec<Wait>) {
             }
         }
     }
+}
+
+/// Leaves out the news of what was taken off, or asked again, while Lens looked. Stop has to mean stop
+/// up to the last moment.
+fn still_wanted(waits: &Waits, news: Vec<News>) -> Vec<News> {
+    let wanted = |w: &Wait| waits.items.iter().any(|n| n.id == w.id && n.asked_at == w.asked_at);
+    news.into_iter().filter(|n| matches!(n, News::Say(w, _) | News::Notice(w, _) | News::Do(w, _) if wanted(w))).collect()
 }
 
 /// Starts looking, if there is something to look for and nobody is.
@@ -258,22 +365,24 @@ fn run(app: &AppHandle) {
         let now = now_ms();
         let mut after = before.clone();
         // Without the list held: reading a window or asking a player can take a moment.
-        let say = look(&mut after, &mut pc, now, now - last);
+        let news = look(&mut after, &mut pc, now, now - last);
         last = now;
-        let fewer = after.len() < before.len();
-        {
+        let changed = after.len() < before.len() || news.iter().any(|n| matches!(n, News::Notice(..)));
+        let news = {
             let mut st = state();
+            let news = still_wanted(&st.waits, news);
             settle(&mut st.waits, &before, after);
-            if fewer || now - kept > KEEP_MS {
+            if changed || now - kept > KEEP_MS {
                 kept = now;
-                keep(&st.waits);
+                keep(&mut st.waits);
             }
-        }
-        for (w, t) in &say {
-            tell(app, w, t);
-        }
-        if fewer {
+            news
+        };
+        if changed {
             publish(app);
+        }
+        for n in news {
+            handle(app, n);
         }
     }
 }
@@ -283,7 +392,7 @@ mod tests {
     use super::*;
 
     fn wait(id: u64, asked_at: i64) -> Wait {
-        Wait { id, asked_at, aloud: false, what: For::Online { on: true, held: 0 } }
+        Wait { id, ..Wait::new(For::Online { on: true, held: 0 }, asked_at) }
     }
 
     #[test]
@@ -298,6 +407,33 @@ mod tests {
         four.what = For::Online { on: true, held: 1 };
         settle(&mut waits, &before, vec![wait(2, 10), four.clone()]);
         assert_eq!(waits.items, vec![wait(3, 99), four, wait(5, 99)]);
+    }
+
+    #[test]
+    fn a_row_says_what_it_waits_for_and_what_follows() {
+        let made = Coming { file: "blender.zip.crdownload".into(), ..Default::default() };
+        let one = For::Download { files: vec![Tracked { was: made, ..Default::default() }], games: Vec::new(), done: Vec::new(), ready: Vec::new(), stopped: 0, stalled: false, since: 0 };
+        let shutdown = vec![then::Call { tool: "power".into(), args: json!({ "do": "shutdown" }) }];
+        let mut w = Wait { then: shutdown, ..Wait::new(one, 0) };
+        let said = |w: &Wait| (row(w).label, row(w).then, row(w).soon);
+        assert_eq!(said(&w), ("blender.zip to download".into(), "shut down the PC".into(), false));
+        w.due = Some(Due { what: "blender.zip has finished downloading".into(), at: None });
+        assert!(!row(&w).soon, "a game is in front, so the minute hasn't begun");
+        w.due = Some(Due { what: "blender.zip has finished downloading".into(), at: Some(9) });
+        assert_eq!(said(&w), ("Shutting down in a minute".into(), "shut down the PC".into(), true));
+        let w = Wait { remind: "to call my mum".into(), ..wait(1, 0) };
+        assert_eq!(said(&w), ("The internet to come back".into(), "remind you to call your mum".into(), false));
+    }
+
+    #[test]
+    fn stop_means_stop_up_to_the_last_moment() {
+        let mut waits = Waits { items: vec![wait(1, 10), wait(2, 10), wait(3, 10)], ..Default::default() };
+        let news = |id| News::Do(wait(id, 10), told("Blender has closed", ""));
+        let found = vec![news(1), news(2), news(3)];
+        // While Lens looked, 1 was stopped and 3 was asked again.
+        waits.items.remove(0);
+        waits.items[1].asked_at = 99;
+        assert_eq!(still_wanted(&waits, found), vec![news(2)]);
     }
 
     #[test]

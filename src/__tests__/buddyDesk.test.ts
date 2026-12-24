@@ -195,6 +195,18 @@ describe("its life on the desktop", () => {
     expect(toldLine("Is that it?")).toBe("Is that it?");
   });
 
+  test("a minute's notice isn't kept for later, and what was done is said in whole sentences", () => {
+    const s = stand();
+    expect(s.life.told("Shutting down in a minute. An app with unsaved work asks you first.", true)).toBe("Shutting down in a minute. An app with unsaved work asks you first.");
+    s.life.pc({ ...CALM, away: true });
+    expect(s.life.told("Going to sleep in a minute.", true)).toBeNull();
+    expect(s.life.told("Blender has closed. Paused Spotify.")).toBeNull();
+    expect(s.life.pc(CALM)).toBe("Blender has closed. Paused Spotify.");
+    const long = `Notepad has closed. ${"The Dock hides itself now. ".repeat(8)}`;
+    expect(toldLine(long).length).toBeLessThanOrEqual(160);
+    expect(toldLine(long).endsWith("now.")).toBe(true);
+  });
+
   test("a new notification gets a glance that way, and nothing else does", () => {
     const s = stand();
     s.life.notices(["a"], { x: 1, y: 0.5 });

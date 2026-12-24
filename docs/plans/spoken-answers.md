@@ -64,8 +64,9 @@ who it is, not a setting for reading.
 
 - [x] Reading a sound file, cutting text into pieces, loudness, languages and the choice of a voice: Rust tests.
 - [x] Which word, loudness and stopping: played against a stand-in for the sound device.
-- [ ] On GitHub's Windows PC, which has no sound device: the voices are found, a line is made into sound with
-      its words and their times, and Lens says that there is nothing to play it on (`tests/e2e/buddy.mjs`, voice).
+- [x] On GitHub's Windows PC, which has no sound device: the voices are found (David, Zira, Mark), a line is made
+      into sound with its words and their times (4.5 s of speech in 1.6 s), and Lens says that there is nothing to
+      play it on (`tests/e2e/buddy.mjs`, voice).
 - [ ] On a real PC, by ear.
 
 ## Not now

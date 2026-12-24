@@ -8,7 +8,7 @@ mock.module("@tauri-apps/api/core", () => ({
 }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
 
-const { routeQuery, decideIntent, leads, worthReading } = await import("../ai/intent");
+const { routeQuery, decideIntent, isCommand, leads, worthReading } = await import("../ai/intent");
 const { aiPaletteItems } = await import("../ai/paletteAi");
 
 const h = { openAsk: mock(() => {}), runIntent: mock(() => {}), runQuickAction: mock(() => {}) };
@@ -36,6 +36,23 @@ describe("routeQuery", () => {
     for (const q of ["can I mute spotify?", "how do you mute spotify", "why can you do that", "will it rain today"]) {
       expect(worthReading(routeQuery(q), q), q).toBe(false);
     }
+  });
+  test("what is still to happen is asked of Lens first, though it starts like a question", () => {
+    const later = ["Tell me when the download is done", "tell me once Blender closes", "when the download is done, shut down the PC", "When Blender closes pause the music", "what are you waiting for", "What is Lens waiting for?", "notify me when it's done"];
+    for (const q of later) {
+      expect(routeQuery(q), q).toEqual({ kind: "question", prompt: q, nicely: true });
+      expect(worthReading(routeQuery(q), q), q).toBe(true);
+    }
+    // These read as something to try already.
+    for (const q of ["pause the music in 20 minutes", "at 11 shut down my pc", "once photoshop opens, mute spotify", "let me know when it's done"]) {
+      expect(worthReading(routeQuery(q), q), q).toBe(true);
+    }
+    // What isn't a command is a question like any other: Lens has to be sure.
+    const guess = { action: "open_app", args: {}, confidence: 0.6, summary: "" };
+    const reads = (q: string, i: typeof guess) => isCommand(routeQuery(q), q, i);
+    expect(reads("when did the war end", guess)).toBe(false);
+    expect(reads("tell me when the download is done", { ...guess, action: "tell_when", confidence: 0.95 })).toBe(true);
+    for (const q of ["what is a black hole", "tell a joke about cats", "whenever you like it"]) expect(routeQuery(q).kind === "question" && "nicely" in routeQuery(q), q).toBe(false);
   });
   test("short searches stay searches", () => {
     expect(routeQuery("chrome").kind).toBe("none");

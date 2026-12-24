@@ -494,6 +494,66 @@ try {
     }
   });
 
+  await part("when-do", "it does something then: at once and with Undo, or after a minute's notice with Stop", async () => {
+    const notices = await page(s, "notifications", 5000);
+    const toasts = () => notices.locator(".nt-toast").allInnerTexts();
+    const toast = (label, want, ms) => until(label, toasts, (all) => all.some((t) => want.test(t)), ms, 100);
+    const press = (name) => notices.getByRole("button", { name, exact: true }).last().evaluate((b) => b.click());
+    const settings = async () => JSON.stringify(await invoke(dock, "get_config"));
+    /** Asks for something that has a card of its own, and agrees to it there. */
+    const agreed = async (say, want) => {
+      const asking = ask(studio, say, 40000);
+      const card = await page(s, "approval", 8000);
+      await card.locator(".ap-card .ap-primary").first().waitFor({ timeout: 8000 });
+      await sleep(900);
+      const text = (await card.locator(".ap-card").first().innerText()).replace(/\s+/g, " ");
+      note(`the card: ${text.slice(0, 260)}`);
+      if (!want.test(text)) throw new Error("the card doesn't say what and when");
+      await desktop("card-later");
+      await card.locator(".ap-card .ap-primary").first().evaluate((b) => b.click());
+      const r = await asking;
+      note(`"${say}": ${r.text}`);
+    };
+    try {
+      await d("notepad normal");
+      const before = await settings();
+      const r = await ask(studio, "when Notepad closes, hide the Dock");
+      note(`${r.ms} ms: ${r.text}`);
+      if (!/^Lens will .* when Notepad closes/.test(r.text)) throw new Error("that was not taken as asked");
+      await d("notepad close");
+      const { last } = await toast("it says what it did", /Notepad has closed[\s\S]*Undo/, 12000);
+      note(`it says: ${last.join(" / ").replace(/\s+/g, " ")}`);
+      await until("the setting changes", async () => (await settings()) !== before, Boolean);
+      await press("Undo");
+      await until("Undo puts it back", async () => (await settings()) === before, Boolean);
+
+      await d("notepad normal");
+      await agreed("close Notepad in 5 seconds", /Close Notepad in 5 s.*minute's notice/i);
+      const notice = await toast("the notice", /Closing Notepad in \d+ seconds/, 15000);
+      note(`the notice: ${notice.last.join(" / ").replace(/\s+/g, " ")}`);
+      await desktop("notice");
+      await press("Stop");
+      await until("nothing is waited for", () => invoke(dock, "tellme_list"), (all) => !all.length, 3000);
+      if ((await d("notepadtext")).text === null) throw new Error("Notepad closed although it was stopped");
+
+      // And once to the end, with "stop" typed for a second one.
+      await agreed("close Notepad in 5 seconds", /Close Notepad/);
+      await toast("the notice comes again", /Closing Notepad in \d+ seconds/, 15000);
+      const t0 = Date.now();
+      await until("Notepad closes", () => d("notepadtext"), (n) => n.text === null, 75000, 400);
+      note(`Notepad closed ${Math.round((Date.now() - t0) / 1000)} s after the notice`);
+      if (Date.now() - t0 < 50000) throw new Error("that was no minute");
+      await d("notepad normal");
+      await agreed("close Notepad in 5 seconds", /Close Notepad/);
+      await toast("the third notice", /Closing Notepad in \d+ seconds/, 15000);
+      const stop = await ask(studio, "stop");
+      note(`"stop": ${stop.text}`);
+      if (!/^Lens won't close Notepad/.test(stop.text)) throw new Error('"stop" didn\'t stop it');
+    } finally {
+      await ask(studio, "stop waiting").catch(() => {});
+    }
+  });
+
   await part("desk-quiet", "it costs little while nobody is looking, and Lens stays quick", async () => {
     await invoke(dock, "hide_surface", { label: "buddy" }).catch(() => {});
     await d("move 800 80");

@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { areaOf } from "../surfaces/noticeWindow";
+import { NOTICE_MS, noticeOf, noticeTitle } from "../surfaces/NotificationOverlaySurface";
 
 const root = join(import.meta.dir, "..", "..");
 const src = readFileSync(join(root, "src", "surfaces", "NotificationOverlaySurface.tsx"), "utf8");
@@ -25,6 +26,29 @@ describe("notification toasts", () => {
     const hide = show.slice(show.indexOf("window.setTimeout("));
     expect(hide).toContain('if (!keepWindowFor(shownRef.current.length)) void hideSurface("notifications")');
     expect(show).toContain("shownRef.current = next");
+  });
+});
+
+describe("a minute's notice", () => {
+  const stop = { id: "told.stop:7", label: "Stop" };
+  test("it is known by its Stop key, and stays until it is done or stopped", () => {
+    expect(noticeOf({ actions: [stop] })).toBe(7);
+    expect(noticeOf({ actions: [{ id: "told.undo:u1", label: "Undo" }] })).toBeNull();
+    expect(noticeOf({})).toBeNull();
+    expect(src).toContain("noticeOf(n) !== null ? NOTICE_MS");
+    // Stopped by voice or in Lens Timer: it isn't on the list any more.
+    expect(src).toContain('listen<Waiting[]>("lens://tellme"');
+  });
+  test("its title says how long is left", () => {
+    const at = (left: number) => noticeTitle("Shutting down in a minute", left);
+    expect(at(NOTICE_MS)).toBe("Shutting down in a minute");
+    expect(at(44_100)).toBe("Shutting down in 45 seconds");
+    expect(at(900)).toBe("Shutting down in 1 second");
+    expect(at(-500)).toBe("Shutting down now");
+    expect(noticeTitle("Closing In a minute in a minute", 9_000)).toBe("Closing In a minute in 9 seconds");
+  });
+  test("a press on the words does what Show it does, and nothing else a button would do", () => {
+    expect(src).toContain('n.actions?.[0].label === "Show it"');
   });
 });
 

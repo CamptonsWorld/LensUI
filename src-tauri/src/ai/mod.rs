@@ -4,6 +4,7 @@
 //! Layout:
 //! * `intent` + `calc` — the offline "script" assistant's grammar (instant, no model).
 //! * `several` — several of its commands in one sentence.
+//! * `tell` + `once` — "tell me when the download is done", and what to do then.
 //! * `providers` — script / local (OpenAI-compatible on loopback) / Claude, all streaming.
 //! * `privacy` — local_only (default) / ask_each_time / allow_cloud, and endpoint rules.
 //! * `tools` — the allowlisted Lens actions an AI may call, each with a risk level.
@@ -19,6 +20,7 @@ pub mod everyday;
 pub mod intent;
 pub mod living;
 pub mod magic;
+pub mod once;
 pub mod said;
 pub mod saved_run;
 pub mod privacy;
@@ -611,6 +613,10 @@ pub struct ToolResultEvent {
 /// `ai_intent`: the script engine's reading of a command, or of several in one sentence ([`SEVERAL`]).
 /// "Timer for five minutes" works with the number in words, as it does by voice.
 pub fn intent_for(text: &str) -> Option<Intent> {
+    // "Stop", while "Shutting down in a minute" is up.
+    if let Some(stop) = crate::tellme::watch::stop_typed(&intent::normalize(text)) {
+        return Some(as_intent(stop));
+    }
     let read = |said: &str| several_now(said).or_else(|| lens_intent(said));
     read(text).or_else(|| Some(crate::voice::numbers::convert(text)).filter(|digits| digits != text).and_then(|digits| read(&digits)))
 }
@@ -623,23 +629,30 @@ fn lens_intent(text: &str) -> Option<Intent> {
     if several::half_read(text, &raw, &tools::lens::known_name) || !here {
         raw.confidence = raw.confidence.min(GUESS);
     }
-    let mut args = Map::new();
+    let mut i = as_intent(raw);
     if !here {
-        args.insert(NOT_HERE.into(), Value::Bool(true));
+        i.args[NOT_HERE] = json!(true);
     }
+    Some(i)
+}
+
+/// A command as the page gets it.
+fn as_intent(raw: intent::RawIntent) -> Intent {
+    let mut args = Map::new();
     for (k, v) in &raw.args {
         let value = match v {
             intent::ArgV::S(s) => Value::String(s.clone()),
             intent::ArgV::B(b) => Value::Bool(*b),
             intent::ArgV::N(n) if n.fract() == 0.0 && n.abs() < 1e15 => json!(*n as i64),
             intent::ArgV::N(n) => json!(n),
+            intent::ArgV::J(j) => j.clone(),
         };
         args.insert((*k).to_string(), value);
     }
     if let Some((tool, _)) = tools::tool_for_intent(&raw) {
         args.insert("_tool".into(), Value::String(tool.into()));
     }
-    Some(Intent { action: raw.action.to_string(), args: Value::Object(args), confidence: raw.confidence, summary: raw.summary })
+    Intent { action: raw.action.to_string(), args: Value::Object(args), confidence: raw.confidence, summary: raw.summary }
 }
 
 /// How sure Lens is of a command it can't be sure of. Buddy asks a model instead, and Lens search
@@ -653,6 +666,11 @@ const NOT_HERE: &str = "_not_here";
 /// Whether a command about something by name names something there is. "Start over" isn't about an
 /// app called Over.
 fn names_something(i: &intent::RawIntent, here: &dyn Fn(&str, &str) -> bool) -> bool {
+    if matches!(i.action, "when_do" | "when_ask") {
+        // So does something put off, if all of it can be.
+        let named = tools::tool_for_intent(i).and_then(|(_, args)| crate::tellme::then::names(&args));
+        return named.is_some_and(|all| all.iter().all(|(action, name)| here(action, name)));
+    }
     let by_name = matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "app_volume" | "pin_app" | "tell_when");
     i.arg_str("name").filter(|n| by_name && *n != "focused").is_none_or(|n| here(i.action, n))
 }

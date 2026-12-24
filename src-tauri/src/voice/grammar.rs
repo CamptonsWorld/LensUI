@@ -357,9 +357,26 @@ fn looks_like_question(t: &str) -> bool {
     words >= 3 && starts.iter().any(|s| t.starts_with(s))
 }
 
+/// The same for every app in something put off: "mute spot if i when Blender closes".
+fn fix_put_off(i: RawIntent, apps: &[String]) -> (RawIntent, f32) {
+    let part = |k: &str| i.args.iter().find(|(n, _)| *n == k).and_then(|(_, v)| if let ArgV::J(j) = v { Some(j.clone()) } else { None });
+    let Some((mut when, mut calls)) = part("when").zip(part("do")).filter(|_| !apps.is_empty()) else { return (i, 1.0) };
+    let mut sure = 1.0f32;
+    crate::tellme::then::rename(&mut when, &mut calls, &mut |name| {
+        let (app, score) = fuzzy::best_app(name, apps).filter(|(app, _)| *app != name)?;
+        sure = sure.min(score.clamp(0.75, 1.0));
+        Some(app.to_string())
+    });
+    let fixed = crate::ai::everyday::intent(i.action, &[("when", ArgV::J(when)), ("do", ArgV::J(calls))], i.confidence);
+    (fixed, sure)
+}
+
 /// Replaces an app name the recogniser misheard with the closest installed/running app.
 fn fix_app_name(mut i: RawIntent, apps: &[String]) -> (RawIntent, f32) {
-    if apps.is_empty() || !matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "pin_app" | "app_volume") {
+    if matches!(i.action, "when_do" | "when_ask") {
+        return fix_put_off(i, apps);
+    }
+    if apps.is_empty() || !matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "pin_app" | "app_volume" | "tell_when") {
         return (i, 1.0);
     }
     let Some(name) = i.arg_str("name").map(str::to_string) else { return (i, 1.0) };
@@ -592,6 +609,10 @@ mod tests {
         ("Tell me when Blender closes.", "tell_when", "name=blender"),
         ("Let me know when the battery reaches eighty percent.", "tell_when", "level=80"),
         ("What are you waiting for?", "waiting", "do=list"),
+        ("When the download is done, shut down my PC.", "when_do", "do=shutdown"),
+        ("Pause the music in twenty minutes.", "when_do", "when=1200"),
+        ("Mute spot if i when Blender closes.", "when_do", "do=Spotify"),
+        ("Turn on dark mode at eight tonight.", "when_do", "when=20"),
         ("Stop waiting.", "waiting", "do=stop"),
         ("Take a screenshot.", "take_screenshot", "what=any"),
         ("Record my screen.", "take_screenshot", "what=record"),
@@ -688,6 +709,7 @@ mod tests {
                     Some((_, ArgV::S(s))) => s == v,
                     Some((_, ArgV::N(n))) => crate::ai::calc::format_number(*n) == v,
                     Some((_, ArgV::B(b))) => b.to_string() == v,
+                    Some((_, ArgV::J(j))) => j.to_string().contains(v),
                     None => false,
                 }
             }

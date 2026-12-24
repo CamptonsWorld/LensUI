@@ -38,7 +38,8 @@ pub enum Kind {
 /// How a command goes into a sentence with others. `None`: it answers rather than does ("2 + 2"), or
 /// Lens is only guessing.
 pub fn kind(said: &str, i: &RawIntent, known: &dyn Fn(&str) -> bool) -> Option<Kind> {
-    if i.confidence < SURE || matches!(i.action, "calculate" | "convert") {
+    // "Shut down the PC when the download is done" holds both halves already.
+    if i.confidence < SURE || matches!(i.action, "calculate" | "convert" | "when_do" | "when_ask") {
         return None;
     }
     // "Tell me when the download is done and open the folder" isn't about opening it now.

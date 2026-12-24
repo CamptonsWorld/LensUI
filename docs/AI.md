@@ -213,6 +213,7 @@ These run only from the person's own sentence. No model and no MCP client is giv
 | `set_radio` | "turn on Bluetooth", "wifi off" |
 | `set_alarm` / `change_timer` | "wake me at 7", "alarm at 6:30 on Friday", "cancel the timer" |
 | `tell_when` / `waiting` | "tell me when the download is done", "tell me when Blender closes", "let me know when the battery is at 80%", "stop waiting", "what are you waiting for" (`ai/tell.rs`, [the plan](plans/tell-me-when.md)) |
+| `when_do` / `when_ask` | "pause the music when Blender closes", "turn on dark mode at 8", "open Slack when I'm back". `when_ask` is the same for what has a card of its own: "when the download is done, shut down the PC", "close Spotify in 10 minutes" asks first, and gives a minute's notice then (`ai/once.rs`, `tellme/then.rs`) |
 | `take_screenshot` | "take a screenshot", "snip this window", "record the screen", "stop recording" |
 | `web_search` / `open_site` | "search YouTube for cat videos", "directions to the airport", "go to wikipedia.org" |
 | `pin_app` / `desktop_icons` | "pin Spotify to the dock", "hide the desktop icons" |

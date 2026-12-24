@@ -274,6 +274,8 @@ export const SAID_TOOLS: Record<string, Risk> = {
   set_alarm: "low",
   change_timer: "low",
   tell_when: "low",
+  when_do: "low",
+  when_ask: "confirm",
   waiting: "low",
   virtual_desktop: "low",
   desk_buddy: "low",

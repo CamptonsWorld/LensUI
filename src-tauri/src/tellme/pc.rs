@@ -162,7 +162,29 @@ impl Pc for Real {
             Err(_) => Reading::Unseen,
         }
     }
+
+    fn still_ms(&mut self) -> i64 {
+        crate::win_desktop_input::idle_ms() as i64
+    }
+
+    fn covered(&mut self) -> Option<Cover> {
+        if !crate::app::game_guard::game_in_front() {
+            return None;
+        }
+        let exe = crate::pc::front().map(|w| file_name(&w.exe)).unwrap_or_default();
+        Some(if crate::pc::risk::is_browser(&exe) || PLAYERS.contains(&exe.as_str()) { Cover::Film } else { Cover::Game })
+    }
+
+    fn clock(&mut self) -> (i32, bool) {
+        (crate::coreapps::local_offset_min().unwrap_or(0), crate::config::snapshot().top_bar.clock_hours == "24")
+    }
 }
+
+/// Programs that play films. Windows draws the Store's own ones (Netflix, Films & TV) from one program.
+const PLAYERS: &[&str] = &[
+    "vlc.exe", "mpv.exe", "mpc-hc.exe", "mpc-hc64.exe", "mpc-be64.exe", "wmplayer.exe", "microsoft.media.player.exe", "video.ui.exe", "applicationframehost.exe", "potplayermini.exe", "potplayermini64.exe", "smplayer.exe",
+    "kodi.exe", "plex.exe", "plex htpc.exe",
+];
 
 /// How much of the processor something has used.
 mod work {

@@ -120,10 +120,16 @@ export const timerLine = (label: string): string => {
   return name && !/^timer$/i.test(name) ? `${name}: time's up.` : "Time's up.";
 };
 
-/** One line for something the person asked to be told: the notification's title, as a sentence. */
-export const toldLine = (title: string): string => {
-  const line = title.replace(/\s+/g, " ").trim();
-  return !line || /[.!?…]$/.test(line) ? line : `${line}.`;
+/** The most of it that goes into the bubble. */
+const TOLD_LONG = 160;
+
+/** What the person asked to be told, and what Lens did then, in whole sentences. */
+export const toldLine = (said: string): string => {
+  const all = said.replace(/\s+/g, " ").trim();
+  const line = !all || /[.!?…]$/.test(all) ? all : `${all}.`;
+  if (line.length <= TOLD_LONG) return line;
+  const end = Math.max(...[". ", "? ", "! "].map((e) => line.lastIndexOf(e, TOLD_LONG)));
+  return end > 0 ? line.slice(0, end + 1) : line;
 };
 
 /** How many of those it keeps for someone who is away. The rest are behind the bell. */
@@ -198,12 +204,15 @@ export class DeskLife {
     return timerLine(fresh[0].label);
   }
 
-  /** Something they asked to be told has happened. Gives back the line to say now, or null: while you are away it keeps it for you. */
-  told(title: string): string | null {
-    const line = toldLine(title);
+  /**
+   * Something they asked to be told has happened. Gives back the line to say now, or null: while you
+   * are away it keeps it for you, but for a minute's notice (`soon`), which is over by then.
+   */
+  told(said: string, soon = false): string | null {
+    const line = toldLine(said);
     if (!line) return null;
     if (this.now.away) {
-      this.missedTold = [...this.missedTold, line].slice(-TOLD_KEPT);
+      if (!soon) this.missedTold = [...this.missedTold, line].slice(-TOLD_KEPT);
       return null;
     }
     this.up();

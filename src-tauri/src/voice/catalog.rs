@@ -61,6 +61,7 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo { id: "set_alarm", group: "System", title: "Alarms and reminders", examples: &["set an alarm for seven", "wake me up at half past six", "remind me to call mum at five"], risk: "low" },
     CommandInfo { id: "change_timer", group: "System", title: "Stop or pause a timer", examples: &["cancel the timer", "pause the timer", "turn off the alarm"], risk: "low" },
     CommandInfo { id: "tell_when", group: "System", title: "Tell me when", examples: &["tell me when the download is done", "tell me when blender closes", "tell me when the battery reaches eighty percent"], risk: "low" },
+    CommandInfo { id: "when_do", group: "System", title: "Do something later", examples: &["when the download is done shut down my pc", "pause the music in twenty minutes", "open slack when i'm back"], risk: "confirm" },
     CommandInfo { id: "waiting", group: "System", title: "What Lens is waiting for", examples: &["what are you waiting for", "stop waiting"], risk: "low" },
     CommandInfo { id: "take_screenshot", group: "System", title: "Screenshots and recordings", examples: &["take a screenshot", "record my screen", "stop recording"], risk: "low" },
     CommandInfo { id: "open_settings_page", group: "System", title: "Open settings", examples: &["open display settings", "open dock settings"], risk: "low" },
@@ -110,6 +111,7 @@ pub fn id_for_action(action: &str) -> &str {
         "change_brightness" => "set_brightness",
         "convert" => "calculate",
         "show_taskbar" => "hide_taskbar",
+        "when_ask" => "when_do",
         other => other,
     }
 }

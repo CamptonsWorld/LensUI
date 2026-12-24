@@ -11,7 +11,7 @@ import { AppShell, isKey } from "../shell/AppShell";
 import { Button, Card, Empty, ErrorNote, Pill, Switch, Tabs, Toast, cx } from "../shell/ui";
 import { useLoad, useShape, useStored, useVisible } from "../shell/hooks";
 import { clock, countdown } from "../shell/format";
-import { DAYS, PRESETS, STOPWATCH0, askedAt, describeDays, elapsed, parseTime, progress, remainingOf, splits, stopwatch, toggleDay, tzOffsetMin, type Stopwatch } from "../models/timer";
+import { DAYS, PRESETS, STOPWATCH0, waitLine, describeDays, elapsed, parseTime, progress, remainingOf, splits, stopwatch, toggleDay, tzOffsetMin, type Stopwatch } from "../models/timer";
 import { friendlyError } from "../models/load";
 import { coreApp } from "../registry";
 import { quiet } from "../../ui/oops";
@@ -300,17 +300,25 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
                   <li key={w.id} className="ca-item">
                     <div className="ca-item-main">
                       <div className="ca-item-title">{w.label}</div>
-                      <div className="ca-item-sub">{askedAt(w.askedAt, now)}</div>
+                      <div className="ca-item-sub">{waitLine(w, now)}</div>
                     </div>
-                    <Button small variant="quiet" aria-label={`Stop waiting for ${w.label}`} onClick={() => stopWaiting(w.id)}>
-                      ✕
-                    </Button>
+                    {w.soon ? (
+                      <Button small onClick={() => stopWaiting(w.id)}>
+                        Stop
+                      </Button>
+                    ) : (
+                      <Button small variant="quiet" aria-label={`Stop waiting for ${w.label}`} onClick={() => stopWaiting(w.id)}>
+                        ✕
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
             </Card>
           ) : (
-            <p className="ca-note">Lens can also tell you when something happens. Say “Lens, tell me when the download is done”, or type it in Lens search.</p>
+            <p className="ca-note">
+              Lens can also tell you when something happens, or do something then. Say “Lens, tell me when the download is done” or “pause the music in 20 minutes”, or type it in Lens search.
+            </p>
           )}
         </>
       )}

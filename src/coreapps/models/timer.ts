@@ -97,6 +97,12 @@ export function askedAt(at: number, now: number): string {
   return d.toDateString() === new Date(now).toDateString() ? `Asked at ${time}` : `Asked on ${d.toLocaleDateString([], { weekday: "long" })} at ${time}`;
 }
 
+/** What Lens waits for, in Lens Timer's list: "Then shut down the PC · Asked at 14:20". */
+export function waitLine(w: { then: string; soon: boolean; askedAt: number }, now: number): string {
+  const asked = askedAt(w.askedAt, now);
+  return w.then && !w.soon ? `Then ${w.then} · ${asked}` : asked;
+}
+
 /** Progress 0–1 of a countdown. */
 export function progress(durationMs: number, remainingMs: number): number {
   if (durationMs <= 0) return 0;

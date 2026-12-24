@@ -20,6 +20,9 @@ struct Fake {
     online: Option<bool>,
     playing: Option<Playing>,
     reads: Option<Reading>,
+    /// Since when nobody has touched the keyboard or the mouse, by the test's clock. 0: they are at it.
+    still: i64,
+    cover: Option<Cover>,
 }
 
 impl Pc for Fake {
@@ -62,6 +65,15 @@ impl Pc for Fake {
     fn reads(&mut self, _hwnd: i64, _words: &str) -> Reading {
         self.reads.unwrap_or(Reading::Unseen)
     }
+    fn still_ms(&mut self) -> i64 {
+        self.still
+    }
+    fn covered(&mut self) -> Option<Cover> {
+        self.cover
+    }
+    fn clock(&mut self) -> (i32, bool) {
+        (0, false)
+    }
 }
 
 fn open(hwnd: i64, exe: &str, title: &str) -> Open {
@@ -85,25 +97,43 @@ impl Run {
     /// Asks, as the checked call would. Gives back what Lens says at once.
     fn ask(&mut self, args: Value) -> Result<String, String> {
         let args = validate(args.as_object().unwrap()).unwrap();
-        match begin(&args, &mut self.pc, self.now)? {
+        self.begin(&args, args["label"].as_str().unwrap_or(""), Vec::new())
+    }
+
+    /// The same with something to do then, through the card or not as it has to be.
+    fn put_off(&mut self, when: Value, calls: Value) -> Result<String, String> {
+        let args = then::validate("when_ask", json!({ "when": when, "do": calls }).as_object().unwrap())?;
+        self.begin(&args["when"], "", then::calls_in(&args).unwrap())
+    }
+
+    fn begin(&mut self, when: &Value, remind: &str, then: Vec<then::Call>) -> Result<String, String> {
+        match begin(when, &mut self.pc, self.now)? {
             Begun::Already(line) => Ok(line),
             Begun::Waits(what) => {
-                let line = what.promise(&mut self.pc);
-                self.items.push(Wait { id: self.items.len() as u64 + 1, asked_at: self.now, aloud: false, what });
+                let new = Wait { id: self.items.len() as u64 + 1, remind: remind.into(), then, ..Wait::new(what, self.now) };
+                let line = new.promise(&mut self.pc);
+                self.items.push(new);
                 Ok(line)
             }
         }
     }
 
-    /// Looks for so many seconds, until there is something to say.
+    /// One look, so long after the last.
+    fn look(&mut self, ms: i64) -> Option<News> {
+        self.now += ms;
+        look(&mut self.items, &mut self.pc, self.now, ms).into_iter().next()
+    }
+
+    /// Looks for so many seconds, until there is something to say or to do.
+    fn news(&mut self, secs: i64) -> Option<News> {
+        (0..secs / 2).find_map(|_| self.look(2_000))
+    }
+
     fn wait(&mut self, secs: i64) -> Option<Told> {
-        for _ in 0..secs / 2 {
-            self.now += 2_000;
-            if let Some((_, t)) = look(&mut self.items, &mut self.pc, self.now, 2_000).into_iter().next() {
-                return Some(t);
-            }
-        }
-        None
+        self.news(secs).map(|n| match n {
+            News::Say(_, t) => t,
+            n => panic!("only to be told: {n:?}"),
+        })
     }
 
     fn title(&mut self, secs: i64) -> String {
@@ -439,13 +469,13 @@ fn words_in_a_window() {
 fn the_list_says_what_it_holds_and_lets_go_of_what_is_meant() {
     let mut w = Waits::default();
     assert_eq!(w.words(), "Lens isn't waiting for anything. Say \"tell me when the download is done\" and it will.");
-    let closes = |app: &str| For::Closes { app: app.into(), exe: format!("{app}.exe"), hwnd: None, gone: 0 };
-    let one = w.add(closes("Blender"), false, 5).unwrap();
-    w.add(For::Battery { at: 80, up: true }, false, 5).unwrap();
-    w.add(For::Download { files: Vec::new(), games: Vec::new(), done: Vec::new(), ready: Vec::new(), stopped: 0, stalled: false, since: 5 }, false, 5).unwrap();
+    let closes = |app: &str, now: i64| Wait::new(For::Closes { app: app.into(), exe: format!("{app}.exe"), hwnd: None, gone: 0 }, now);
+    let one = w.add(closes("Blender", 5)).unwrap();
+    w.add(Wait::new(For::Battery { at: 80, up: true }, 5)).unwrap();
+    w.add(Wait::new(next_download(), 5)).unwrap();
     assert_eq!(w.words(), "Lens is waiting for Blender to close, the battery to reach 80% and the next download.");
     // The same thing again is still one, from now on.
-    assert_eq!(w.add(closes("Blender"), true, 9).unwrap(), one);
+    assert_eq!(w.add(Wait { aloud: true, ..closes("Blender", 9) }).unwrap(), one);
     assert_eq!((w.items.len(), w.items[0].asked_at, w.items[0].aloud), (3, 9, true));
     assert_eq!(w.meant("blender"), vec![one]);
     assert_eq!(w.meant("the download"), vec![3]);
@@ -454,24 +484,212 @@ fn the_list_says_what_it_holds_and_lets_go_of_what_is_meant() {
     assert_eq!(w.meant("everything").len(), 3);
     assert_eq!(w.meant("").len(), 3);
     for i in 0..MOST - 3 {
-        w.add(closes(&format!("App{i}")), false, 1).unwrap();
+        w.add(closes(&format!("App{i}"), 1)).unwrap();
     }
-    assert!(w.add(closes("One more"), false, 1).unwrap_err().starts_with("Lens is waiting for 20 things already."));
+    assert!(w.add(closes("One more", 1)).unwrap_err().starts_with("Lens is waiting for 20 things already."));
+}
+
+fn next_download() -> For {
+    For::Download { files: Vec::new(), games: Vec::new(), done: Vec::new(), ready: Vec::new(), stopped: 0, stalled: false, since: 5 }
 }
 
 #[test]
 fn it_is_kept_through_a_restart_of_lens_and_ends_with_windows() {
-    let mut w = Waits { session: "1".into(), ..Default::default() };
-    w.add(For::Done { app: "Blender".into(), exe: "b.exe".into(), work: Work { busy_ms: 9, quiet_ms: 2, level: 0.5, most: 3.0 }, gone: 0 }, true, 5).unwrap();
-    w.add(For::Says { app: "Edge".into(), hwnd: 4, words: "ready".into(), gone: false, held: 0 }, false, 5).unwrap();
+    let mut w = Waits { session: "1".into(), looked: 5, ..Default::default() };
+    let work = Work { busy_ms: 9, quiet_ms: 2, level: 0.5, most: 3.0 };
+    w.add(Wait { aloud: true, ..Wait::new(For::Done { app: "Blender".into(), exe: "b.exe".into(), work, gone: 0 }, 5) }).unwrap();
+    w.add(Wait::new(For::Says { app: "Edge".into(), hwnd: 4, words: "ready".into(), gone: false, held: 0 }, 5)).unwrap();
     let mut back: Waits = serde_json::from_str(&serde_json::to_string(&w).unwrap()).unwrap();
     assert_eq!(back, w);
-    assert_eq!(back.new_session("1"), None);
+    assert_eq!(back.resume("1", 9), None);
     assert_eq!(back.items.len(), 2);
-    let t = back.new_session("2").unwrap();
+    let t = back.resume("2", 9).unwrap();
     assert_eq!((t.title.as_str(), t.body.as_str()), ("Lens stopped waiting", "Windows was started again, so this is over: Blender to go quiet and \"ready\" in Edge."));
     assert!(back.items.is_empty());
-    assert_eq!(back.new_session("3"), None, "nothing to say about an empty list");
+    assert_eq!(back.resume("3", 9), None, "nothing to say about an empty list");
+}
+
+#[test]
+fn what_was_to_follow_ends_with_a_while_without_lens() {
+    let shutdown = || vec![then::Call { tool: "power".into(), args: json!({ "do": "shutdown" }) }];
+    let mut w = Waits { session: "1".into(), looked: T0, ..Default::default() };
+    w.add(Wait { then: shutdown(), ..Wait::new(next_download(), T0) }).unwrap();
+    w.add(Wait { then: shutdown(), due: Some(Due { what: String::new(), at: Some(T0) }), ..Wait::new(For::Time { at: T0, shown: "at 11:00 pm".into() }, T0) }).unwrap();
+    w.add(Wait::new(For::Copy { gone: 0 }, T0)).unwrap();
+    // An update takes a moment. A notice that was up begins again.
+    assert_eq!(w.resume("1", T0 + 20_000), None);
+    assert_eq!((w.items.len(), w.items[1].due.as_ref().unwrap().at), (3, None));
+    // Windows doesn't say which sign-in it is: as if it were the same.
+    let t = w.resume("", T0 + LATE_MS + 1).unwrap();
+    assert_eq!(t.body, "Lens wasn't running for a while, so this is over: the next download.");
+    assert_eq!(w.items.iter().map(|w| w.what.kind()).collect::<Vec<_>>(), ["time", "copy"]);
+}
+
+fn power_call(todo: &str) -> Value {
+    json!([{ "tool": "power", "args": { "do": todo } }])
+}
+
+#[test]
+fn something_follows_once_it_has_happened() {
+    let blender = open(1, "blender.exe", "Blender");
+    let mut r = Run::new(Fake { open: vec![blender], ..Default::default() });
+    let pause = json!([{ "tool": "control_music", "args": { "do": "pause" } }, { "tool": "set_color_mode", "args": { "mode": "dark" } }]);
+    assert_eq!(r.put_off(json!({ "what": "closes", "name": "blender" }), pause).unwrap(), "Lens will pause what's playing, then switch to dark mode, when Blender closes.");
+    assert_eq!(r.news(60), None);
+    r.pc.open.clear();
+    match r.news(6) {
+        Some(News::Do(w, t)) => {
+            assert_eq!((w.then.len(), t.title.as_str(), t.body.as_str()), (2, "Blender has closed", "You asked a minute ago."));
+        }
+        n => panic!("{n:?}"),
+    }
+    assert!(r.items.is_empty(), "done once");
+}
+
+#[test]
+fn what_has_a_card_gives_a_minutes_notice() {
+    let mut r = Run::new(Fake { copying: true, ..Default::default() });
+    assert_eq!(r.put_off(json!({ "what": "copy" }), power_call("shutdown")).unwrap(), "Lens will shut down the PC when Windows is done with your files. There is a minute's notice first.");
+    r.pc.copying = false;
+    match r.news(6) {
+        Some(News::Notice(_, t)) => assert_eq!((t.title.as_str(), t.body.as_str()), ("Shutting down in a minute", "Windows is done with your files. An app with unsaved work asks you first.")),
+        n => panic!("{n:?}"),
+    }
+    assert_eq!(r.news(56), None);
+    assert!(matches!(r.news(4), Some(News::Do(_, t)) if t.title == "Windows is done with your files"));
+    assert!(r.items.is_empty());
+    // Locking takes nothing away.
+    r.pc.copying = true;
+    assert_eq!(r.put_off(json!({ "what": "copy" }), json!([{ "tool": "lock_screen", "args": {} }])).unwrap(), "Lens will lock the PC when Windows is done with your files.");
+    r.pc.copying = false;
+    assert!(matches!(r.news(6), Some(News::Do(..))));
+}
+
+#[test]
+fn the_minute_begins_when_a_game_or_a_film_is_over() {
+    let mut r = Run::new(Fake { copying: true, cover: Some(Cover::Game), ..Default::default() });
+    r.put_off(json!({ "what": "copy" }), power_call("shutdown")).unwrap();
+    r.pc.copying = false;
+    r.pc.still = 3 * 3_600_000;
+    assert_eq!(r.news(3_600), None, "a gamepad doesn't count as the keyboard");
+    r.pc.cover = None;
+    assert!(matches!(r.news(2), Some(News::Notice(..))));
+    assert!(matches!(r.news(60), Some(News::Do(..))));
+    // They fell asleep in front of it.
+    let mut r = Run::new(Fake { copying: true, cover: Some(Cover::Film), ..Default::default() });
+    r.put_off(json!({ "what": "copy" }), power_call("sleep")).unwrap();
+    r.pc.copying = false;
+    r.pc.still = FILM_MS - 1;
+    assert_eq!(r.news(60), None);
+    r.pc.still = FILM_MS;
+    assert!(matches!(r.news(2), Some(News::Notice(..))));
+}
+
+#[test]
+fn it_never_comes_late() {
+    let at = |secs: i64| json!({ "what": "in", "secs": secs });
+    // The PC was asleep when the time came.
+    let mut r = Run::new(Fake::default());
+    r.put_off(at(3_600), power_call("shutdown")).unwrap();
+    let Some(News::Say(_, t)) = r.look(8 * 3_600_000) else { panic!("said, not done") };
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("Lens didn't shut down the PC", "The PC was asleep, or Lens wasn't running, at 9:00 am."));
+    assert!(r.items.is_empty());
+    // It went to sleep with the notice up.
+    r.put_off(at(60), power_call("restart")).unwrap();
+    assert!(matches!(r.news(60), Some(News::Notice(..))));
+    assert!(matches!(r.look(40_000), Some(News::Say(_, t)) if t.title == "Lens didn't restart the PC"));
+    assert!(r.items.is_empty());
+    // A few minutes late is still in time.
+    r.put_off(at(60), json!([{ "tool": "control_music", "args": { "do": "pause" } }])).unwrap();
+    assert!(matches!(r.look(4 * 60_000), Some(News::Do(..))));
+}
+
+#[test]
+fn at_a_time_of_day() {
+    // T0 is 8:00 in the morning.
+    let mut r = Run::new(Fake::default());
+    let sleep = || power_call("sleep");
+    let mut said = |when: Value| r.put_off(when, sleep()).map(|l| l.replace(" There is a minute's notice first.", ""));
+    assert_eq!(said(json!({ "what": "in", "secs": 1_200 })).unwrap(), "Lens will put the PC to sleep at 8:20 am.");
+    assert_eq!(said(json!({ "what": "at", "hour": 11, "minute": 0, "either": true })).unwrap(), "Lens will put the PC to sleep at 11:00 am.");
+    assert_eq!(said(json!({ "what": "at", "hour": 7, "minute": 30, "either": true })).unwrap(), "Lens will put the PC to sleep at 7:30 pm.");
+    assert_eq!(said(json!({ "what": "at", "hour": 7, "minute": 30, "either": false })).unwrap(), "Lens will put the PC to sleep at 7:30 am tomorrow.");
+    assert_eq!(said(json!({ "what": "at", "hour": 9, "minute": 0, "either": false, "day": "tomorrow" })).unwrap(), "Lens will put the PC to sleep at 9:00 am tomorrow.");
+    assert_eq!(said(json!({ "what": "at", "hour": 6, "minute": 0, "either": false, "day": "today" })).unwrap_err(), "6:00 am has gone by today.");
+    assert!(matches!(r.news(20 * 60), Some(News::Notice(_, t)) if t.title == "Going to sleep in a minute" && t.body == "Press Stop to keep the PC on."));
+    // Being told at a time is an alarm.
+    assert!(validate(json!({ "what": "in", "secs": 5 }).as_object().unwrap()).is_err());
+}
+
+#[test]
+fn they_leave_and_come_back() {
+    let mut r = Run::new(Fake::default());
+    assert_eq!(r.ask(json!({ "what": "away" })).unwrap(), "Lens will tell you when nobody has touched this PC for 5 minutes.");
+    // Asked aloud, a good while after the last touch: they are there.
+    r.pc.still = AWAY_MS;
+    assert_eq!(r.wait(200), None);
+    r.pc.cover = Some(Cover::Film);
+    assert_eq!(r.wait(200), None, "a film is watched without touching anything");
+    r.pc.cover = None;
+    assert_eq!(r.title(2), "You stepped away");
+    assert_eq!(r.ask(json!({ "what": "back", "label": "to call my mum" })).unwrap(), "Lens will remind you to call your mum when you're back.");
+    // They were there all along, and then away for five minutes.
+    r.pc.still = 0;
+    assert_eq!(r.wait(600), None);
+    r.pc.still = BACK_MS;
+    assert_eq!(r.wait(120), None);
+    r.pc.still = 1_000;
+    let t = r.wait(2).unwrap();
+    assert!(t.title == "Call my mum" && t.body.starts_with("Welcome back. You asked "), "{t:?}");
+    // The PC went to sleep meanwhile: nobody was there.
+    r.ask(json!({ "what": "back" })).unwrap();
+    r.pc.still = 0;
+    assert_eq!(r.look(3_600_000), None);
+    assert_eq!(r.title(2), "Welcome back");
+}
+
+#[test]
+fn the_list_says_what_follows_and_lets_go_of_it() {
+    let mut r = Run::new(Fake { copying: true, ..Default::default() });
+    r.put_off(json!({ "what": "copy" }), power_call("shutdown")).unwrap();
+    r.put_off(json!({ "what": "in", "secs": 600 }), json!([{ "tool": "control_music", "args": { "do": "pause" } }, { "tool": "close_app", "args": { "name": "spotify" } }])).unwrap();
+    r.ask(json!({ "what": "back", "label": "that it is my turn" })).unwrap();
+    r.ask(json!({ "what": "download" })).unwrap();
+    let mut w = Waits { items: r.items.clone(), ..Default::default() };
+    assert_eq!(
+        w.words(),
+        "Lens is waiting for the next download. Lens will shut down the PC when Windows is done with your files. Lens will pause what's playing, then close Spotify, at 8:10 am. Lens will remind you that it is your turn when you're back."
+    );
+    // "Stop" is about a notice only while one is up.
+    assert_eq!((w.stop_words(), w.meant(NOTICE)), (None, vec![]));
+    let mut soon = w.clone();
+    soon.items[0].due = Some(Due { what: String::new(), at: None });
+    assert_eq!(soon.stop_words(), None);
+    soon.items[0].due = Some(Due { what: String::new(), at: Some(T0) });
+    assert_eq!((soon.stop_words().as_deref(), soon.meant(NOTICE)), (Some("Don't shut down the PC"), vec![1]));
+    assert_eq!(soon.stop(NOTICE), "Lens won't shut down the PC when Windows is done with your files.");
+    assert_eq!(soon.items.len(), 3);
+    assert_eq!(w.meant("shutdown"), vec![1]);
+    assert_eq!(w.meant("spotify"), vec![2]);
+    assert_eq!(w.stop("the shutdown"), "Lens won't shut down the PC when Windows is done with your files.");
+    assert_eq!(w.stop("shutdown").split(". ").next(), Some("Lens isn't waiting for that"));
+    assert_eq!(w.stop(""), "Lens has stopped waiting for you to come back and the next download. Lens won't pause what's playing, then close Spotify, at 8:10 am.");
+    assert_eq!(w.stop(""), "Lens isn't waiting for anything.");
+}
+
+#[test]
+fn being_told_is_part_of_what_follows() {
+    let mut w = Waits::default();
+    let dark = vec![then::Call { tool: "set_color_mode".into(), args: json!({ "mode": "dark" }) }];
+    let one = w.add(Wait::new(For::Copy { gone: 0 }, 5)).unwrap();
+    // "And then turn on dark mode": it tells as well, so one is enough.
+    assert_eq!(w.add(Wait { then: dark.clone(), ..Wait::new(For::Copy { gone: 0 }, 9) }).unwrap(), one);
+    assert_eq!(w.items.len(), 1);
+    // Something else after the same thing is another.
+    let shutdown = vec![then::Call { tool: "power".into(), args: json!({ "do": "shutdown" }) }];
+    assert_ne!(w.add(Wait { then: shutdown, ..Wait::new(For::Copy { gone: 0 }, 9) }).unwrap(), one);
+    assert_ne!(w.add(Wait { remind: "to call mum".into(), ..Wait::new(For::Copy { gone: 0 }, 9) }).unwrap(), one);
+    assert_eq!(w.items.len(), 3);
 }
 
 #[test]

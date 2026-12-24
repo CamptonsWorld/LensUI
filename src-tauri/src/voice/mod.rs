@@ -1253,9 +1253,15 @@ fn decide(i: Interpretation, generation: u64) {
             feed(Input::Answer(yes));
         } else {
             if !yes {
-                // "Stop", with nothing to say no to: what Lens is reading out, or the list of commands.
+                // "Stop", with nothing to say no to: what Lens is about to do ("Shutting down in a
+                // minute"), what it is reading out, or the list of commands.
+                let stopped = app().and_then(|app| crate::tellme::watch::stop_notice(&app));
                 stop_speaking();
                 help(false);
+                if let Some(message) = stopped {
+                    done(heard, &cmd, i.confidence, message, None);
+                    return;
+                }
             }
             feed(Input::Cancel);
         }

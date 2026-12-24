@@ -263,8 +263,8 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       listen("lens://notifications-changed", () => void news().catch(missed)),
       listen<DeskTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
       // "Tell me when the download is done", and it is.
-      listen<{ title: string; aloud?: boolean }>("lens://told", ({ payload: news }) => {
-        const line = life.told(news.title);
+      listen<{ title: string; said: string; soon: boolean; aloud: boolean }>("lens://told", ({ payload: news }) => {
+        const line = life.told(news.said || news.title, news.soon);
         // Said aloud if it speaks its answers, unless Lens Voice was asked and says it, or it is to be quiet.
         if (line && (news.aloud || life.hushed || !talkNow.current.announce(line))) setNote(line);
       }),

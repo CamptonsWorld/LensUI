@@ -19,7 +19,7 @@ pub const MIN_CONFIDENCE: f32 = 0.85;
 
 /// Commands that end in words of the person's own, or a time with more to come ("seven… thirty"):
 /// half of one is a different command, so these wait for the whole sentence.
-const OPEN_ENDED: &[&str] = &["web_search", "open_site", "set_alarm", "tell_when"];
+const OPEN_ENDED: &[&str] = &["web_search", "open_site", "set_alarm", "tell_when", "when_do", "when_ask"];
 
 fn raw_key(i: &RawIntent) -> String {
     let mut s = i.action.to_string();
@@ -28,6 +28,7 @@ fn raw_key(i: &RawIntent) -> String {
             ArgV::S(x) => x.to_lowercase(),
             ArgV::N(n) => format!("{}", n),
             ArgV::B(b) => b.to_string(),
+            ArgV::J(j) => j.to_string(),
         };
         s.push_str(&format!("|{}={}", k, v));
     }

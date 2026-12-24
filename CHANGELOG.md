@@ -28,6 +28,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   me know when the battery is at 80%", and get on with something else. It works for apps opening, closing or
   going quiet, downloads and Steam games, copying files, the battery, the internet and the end of a song. Lens
   Timer shows what Lens is waiting for. Not yet checked on a real PC.
+- **And do something then.** "When the download is done, shut down the PC", "pause the music in 20 minutes",
+  "turn on dark mode at 8", "open Slack when I'm back", "remind me to upload it when Blender closes". Shutting
+  down, sleep and closing an app ask when you say it, and give a minute's notice with Stop when the time comes.
+  Not over a game or a film, and never late. Not yet checked on a real PC.
 - **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
 - **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 
@@ -42,6 +46,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.
 
 ### Fixed
+- **Locking the PC no longer says "Undo available".** The card that asks first did.
 - **Show me points at the setting itself.** It opens the section or tab the setting is in, scrolls to it
   and draws one ring round it. Most of the time it had only ringed the page's name in the sidebar, and
   it could draw two rings, or none the first time.

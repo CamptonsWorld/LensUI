@@ -32,6 +32,7 @@ A sentence is all it should take, and the numbers behind it are Lens's business.
 | when this song ends | what is playing | another one starts, or it stops at its end |
 | when it says "ready" | the words in the window in front | they are there |
 | when it's 5, when 10 minutes are up | Lens Timer | an alarm or a timer, as before |
+| when I'm back, when I leave (for a reminder, or something to do) | how long the keyboard and mouse have been still | input after 3 minutes without any; 5 minutes without any |
 
 - **Once, not every time.** It tells you, and it is done.
 - **Already so:** Lens says so at once ("Blender isn't open.", "You're online already.") and waits for nothing.
@@ -92,13 +93,69 @@ can say.
 
 ## Then do something about it
 
-"When the download is done, shut down the PC." The same waiting with a plain command after it:
+"When the download is done, shut down the PC." "Pause the music in 20 minutes." "Turn on the night light at 10."
+The same waiting, with a plain command after it. Started 2026-12-24, the same day.
 
-- What Lens does without a card today (music, sound, the Dock, opening an app) it does when the time comes, and says
-  so in the same notification.
-- **Sleep, restart, shut down and sign out** show the card when you ask, for exactly that. When the time comes there
-  is a minute's notice with **Stop** on it.
-- Nothing else can be put off like this: no typing in apps, no closing them, nothing with a card of its own.
+**What people say**
+
+| Say | Lens |
+| --- | --- |
+| when the download is done, shut down the PC | does it then |
+| pause the music when Blender closes | the same, said the other way round |
+| tell me when it's done and turn on the sound | the same: it always tells you as well |
+| put the PC to sleep in 20 minutes, after this song | a length of time, or something that ends |
+| turn on dark mode at 8, tonight at 10, at 7 tomorrow | a time of day |
+| when I'm back, open Slack; lock the PC when I leave | nobody at the keyboard for 5 minutes, and then somebody |
+| when Blender is done, close it, mute it | "it" is the app that was named |
+| when the download is done, show it | File Explorer opens with the file picked. Lens never opens the file itself |
+| remind me to upload it when Blender closes | tells you in your own words |
+| mute Spotify and shut down the PC when it's done | both, then. The row and the card say what happens and when before you agree |
+
+**What can be put off**
+
+- *Anything Lens does without a card* and that doesn't depend on the window in front: music, sound, Wi-Fi and
+  Bluetooth, looks and backdrops, Lens's own settings, Do Not Disturb, opening an app, a folder or a website,
+  ending a recording. When the time comes Lens does it, and says so in the same notification, with **Undo** where
+  there is one.
+- *Sleep, restart, shut down, sign out, lock and closing an app.* The card shows when you ask, for exactly that
+  sentence. When the time comes there is **a minute's notice with Stop on it**. (Locking needs none.)
+- *Nothing else.* No typing or clicking in apps, no window moves, no notes, no deleting. Asked for one of those,
+  Lens says so and offers to tell you instead.
+
+**Why closing an app is on that list after all.** The first outline left it out. "Close Spotify when this song
+ends" is what people try first, shutting down closes every app anyway, and the app itself asks about unsaved work.
+
+**The minute's notice**
+
+- "Shutting down in a minute" · The download is done. An app with unsaved work asks you first. **Stop**.
+- It stays up for the whole minute, comes through Do Not Disturb, and goes when it is stopped any other way:
+  "stop waiting", the key in Lens Timer.
+- **Not over a game or a film.** With an app in full screen in front, a notice can't be seen, and a gamepad doesn't
+  count as somebody at the keyboard. The minute starts once the full-screen app has gone from the front. A film
+  nobody has touched the PC during for 15 minutes counts as over.
+- **Never late.** If the PC slept or Lens was closed when the time came, or during the minute, Lens leaves it out and
+  says so. Nobody wants last night's shutdown at breakfast. After more than five minutes without Lens, nobody knows
+  when a download ended, so what was to follow is over, and Lens says that at its start. A time of day still comes.
+- After a shutdown Lens says at the next start when it was, and why.
+
+**Safety** ([AGENTS.md](../../AGENTS.md) §5)
+
+- Only the person's own sentence sets it up. A model, a page or another program that asks for it is told what the
+  person can say (`NOT_FOR_AI`).
+- The card's approval is for the whole sentence: what, and after what. It is used at once, to set it up. What is kept
+  on disk is a name and its details, checked again before it runs, against the same short list.
+- Whatever is waited for is on show in Lens Timer and in "what are you waiting for", with what follows.
+- Already so when asked ("You're online already."): the harmless ones are done at once. The ones with a card are
+  not: Lens says so, and you can ask for it now.
+
+**How it works**
+
+1. `src-tauri/src/ai/once.rs` reads the sentence: where the condition ends and the command starts, with the readers
+   there are already (`tell.rs`, `intent.rs`, `several.rs`). A sentence that is a command as a whole stays one.
+2. Two tools, because risk goes by the tool's name: `when_do` (runs straight away) and `when_ask` (card first).
+   Arguments are plain: `when: {what, …}` as in `tell_when`, and `do: [{tool, args}]`.
+3. `src-tauri/src/tellme/`: a `Wait` has what follows, and how far its notice is. `mod.rs` decides (tested with a
+   stand-in and a clock), `then.rs` does it, `watch.rs` keeps the list.
 
 ## Checked
 
@@ -107,5 +164,6 @@ can say.
 - [x] What was asked, stopped or asked again while Lens looked stays as the person left it
 - [x] Do Not Disturb lets it, timers and alarms through, on the way out of Lens and on the page
 - [x] Buddy hands the whole sentence over, jumps, says it aloud or shows it, and keeps it for you while you are away
+- [x] What follows: read, put off, done, undone, stopped, held back by a game, left out after sleep
 - [ ] On GitHub's Windows PC: Notepad closing, a half file turning into a whole one, a busy program going quiet
 - [ ] On a real PC: a real download in three browsers, Steam, a real render, a laptop's charger

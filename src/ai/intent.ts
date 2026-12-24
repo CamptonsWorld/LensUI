@@ -13,7 +13,8 @@ export type QueryRoute =
   | { kind: "command"; text: string }
   /**
    * Question phrasing ("why is…", "how do I…", ends with "?"): show "Ask AI" near the top.
-   * `nicely`: it may be a command put politely ("can you mute Spotify?"), so try ai_intent too.
+   * `nicely`: it may be a command that starts like a question ("can you mute Spotify?", "when the
+   * download is done, shut down the PC"), so try ai_intent too.
    */
   | { kind: "question"; prompt: string; nicely?: true }
   /** Anything else of 3+ words: "Ask AI" goes to the bottom, above web search. */
@@ -86,6 +87,8 @@ const RESERVED = /^[>?=]/;
 
 /** "Can you mute Spotify?", "hey Lens, could you please open Notepad". */
 const ASKED_NICELY = /^(?:hey\s+lens,?\s+)?(?:please\s+)?(?:can|could|would|will)\s+you\s+(?=\S)/i;
+/** "Tell me when the download is done", "when Blender closes, pause the music", "what are you waiting for". */
+const WAITS = /^(?:hey\s+lens,?\s+)?(?:please\s+)?(?:(?:tell|warn|notify|alert|ping)\s+me\s+|when\s+|what\s+(?:are\s+(?:you|we)|is\s+lens)\s+waiting)/i;
 
 export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON): QueryRoute {
   const q = raw.trim();
@@ -97,7 +100,7 @@ export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON): QueryRou
   const tokens = lower.split(/\s+/);
   const first = tokens[0].replace(/[^a-z]/g, "");
 
-  if (ASKED_NICELY.test(q)) return { kind: "question", prompt: q, nicely: true };
+  if (ASKED_NICELY.test(q) || (WAITS.test(q) && tokens.length >= 3)) return { kind: "question", prompt: q, nicely: true };
   if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3)) return { kind: "question", prompt: q };
   // Two words are enough for a command ("mute volume", "lock pc"); one word is just a search.
   if ((COMMAND_VERBS.includes(first) || (apps && APP_VERBS.includes(first))) && tokens.length >= 2) return { kind: "command", text: q };

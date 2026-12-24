@@ -30,6 +30,8 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec { name: "set_alarm", risk: Risk::Low, description: "Sets an alarm in Lens Timer." },
     ToolSpec { name: "change_timer", risk: Risk::Low, description: "Pauses, resumes or cancels a timer or an alarm." },
     ToolSpec { name: "tell_when", risk: Risk::Low, description: "Says once something has happened: an app closed, a download is done (tellme)." },
+    ToolSpec { name: "when_do", risk: Risk::Low, description: "Does something once something else has happened, or at a time (tellme::then)." },
+    ToolSpec { name: "when_ask", risk: Risk::Confirm, description: "The same for what has a card of its own: shutting down, closing an app." },
     ToolSpec { name: "waiting", risk: Risk::Low, description: "Says what Lens is waiting for, or stops waiting for it." },
     ToolSpec { name: "virtual_desktop", risk: Risk::Low, description: "Opens a new Windows desktop, or closes the one in front." },
     ToolSpec { name: "desk_buddy", risk: Risk::Low, description: "Puts Lens Buddy on the desktop, or away." },
@@ -41,6 +43,15 @@ pub const NOT_FOR_AI: &str = "Only the person can ask Lens for that, in their ow
 
 pub fn spec(name: &str) -> Option<&'static ToolSpec> {
     TOOLS.iter().find(|t| t.name == name)
+}
+
+/// What the card says under its question: what to know before agreeing.
+pub fn beforehand(tool: &str, args: &Value) -> Option<&'static str> {
+    match (tool, args["do"].as_str().unwrap_or("")) {
+        ("power", "restart" | "shutdown" | "signout") => Some("An app with unsaved work asks you first."),
+        ("when_ask", _) if crate::tellme::then::calls_in(args).is_some_and(|c| crate::tellme::then::gives_notice(&c)) => Some("When the time comes there is a minute's notice first, with Stop on it."),
+        _ => None,
+    }
 }
 
 /// The arguments each tool takes.
@@ -59,7 +70,8 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
         "open_site" => &["site"],
         "set_alarm" => &["hour", "minute", "either", "days", "day", "label"],
         "change_timer" => &["do", "what"],
-        "tell_when" => &["what", "name", "level", "way", "words"],
+        "tell_when" => &["what", "name", "level", "way", "words", "label"],
+        "when_do" | "when_ask" => &["when", "do"],
         "waiting" => &["do", "for"],
         _ => &[],
     }
@@ -278,7 +290,7 @@ pub(super) fn ask(says: &[&str], make: fn(&str) -> Option<RawIntent>) -> Ask {
     a
 }
 
-pub(super) fn intent(tool: &'static str, args: &[(&'static str, ArgV)], confidence: f32) -> RawIntent {
+pub(crate) fn intent(tool: &'static str, args: &[(&'static str, ArgV)], confidence: f32) -> RawIntent {
     let shown: Map<String, Value> = args
         .iter()
         .map(|(k, v)| {
@@ -286,6 +298,7 @@ pub(super) fn intent(tool: &'static str, args: &[(&'static str, ArgV)], confiden
                 ArgV::S(s) => json!(s),
                 ArgV::N(n) => json!(*n as i64),
                 ArgV::B(b) => json!(b),
+                ArgV::J(j) => j.clone(),
             };
             (k.to_string(), v)
         })
@@ -986,6 +999,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
         }
         "change_timer" => json!({ "do": one_of("do", &["cancel", "pause", "resume", "restart"])?, "what": one_of("what", &["timer", "alarm"])? }),
         "tell_when" => crate::tellme::validate(m)?,
+        "when_do" | "when_ask" => crate::tellme::then::validate(tool, m)?,
         "waiting" => {
             let mut out = json!({ "do": one_of("do", &["list", "stop"])? });
             let by: String = text("for").chars().filter(|c| !c.is_control()).take(80).collect();
@@ -1002,7 +1016,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
 }
 
 /// "spotify" as "Spotify"; a name with a capital already keeps its own.
-fn shown(name: &str) -> String {
+pub fn shown(name: &str) -> String {
     if name.chars().any(char::is_uppercase) {
         return name.to_string();
     }
@@ -1119,6 +1133,7 @@ pub fn describe(tool: &str, args: &Value) -> String {
             format!("{} the {what}", capital(&s("do")))
         }
         "tell_when" => crate::tellme::describe(args),
+        "when_do" | "when_ask" => crate::tellme::then::describe(args),
         "waiting" => match (s("do").as_str(), s("for").as_str()) {
             ("list", _) => "Say what Lens is waiting for".into(),
             (_, "") => "Stop waiting".into(),
@@ -1411,6 +1426,7 @@ pub mod host {
             "set_alarm" => set_alarm(app, args),
             "change_timer" => change_timer(app, &s("do"), &s("what")),
             "tell_when" => crate::tellme::watch::ask(app, args),
+            "when_do" | "when_ask" => crate::tellme::watch::put_off(app, args),
             "waiting" if s("do") == "list" => Ok(crate::tellme::watch::words()),
             "waiting" => Ok(crate::tellme::watch::stop(app, &s("for"))),
             "virtual_desktop" if s("do") == "close" => {
@@ -1817,6 +1833,10 @@ mod tests {
         ("tell me when the download is done", "tell_when", "what=download"),
         ("what are you waiting for", "waiting", "do=list"),
         ("stop waiting", "waiting", "do=stop"),
+        ("keep the pc on", "waiting", "for=shutdown"),
+        // And what follows then (ai/once.rs has the rest)
+        ("pause the music when blender closes", "when_do", ""),
+        ("when the download is done, shut down my pc", "when_ask", ""),
         ("snooze", "start_timer", "seconds=600"),
         // Power
         ("put the computer to sleep", "power", "do=sleep"),
@@ -1837,6 +1857,7 @@ mod tests {
             ArgV::S(s) => s == want,
             ArgV::N(n) => (*n as i64).to_string() == want,
             ArgV::B(b) => b.to_string() == want,
+            ArgV::J(j) => j.to_string().contains(want),
         })
     }
 

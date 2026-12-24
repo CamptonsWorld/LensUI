@@ -6707,8 +6707,12 @@ export interface VoiceStatus {
  */
 export interface Waiting {
   id: number;
-  /** "Blender to close". */
+  /** "Blender to close", or "Shutting down in a minute" once it is so far. */
   label: string;
+  /** What Lens does then: "shut down the PC". Nothing when it only tells. */
+  then: string;
+  /** It has happened, and the minute's notice is up. */
+  soon: boolean;
   /** Unix ms. */
   askedAt: number;
 }

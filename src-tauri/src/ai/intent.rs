@@ -7,12 +7,15 @@
 //! serde `Intent` of the IPC contract.
 
 use super::calc;
+use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArgV {
     S(String),
     N(f64),
     B(bool),
+    /// Something with parts of its own: what `once` puts off.
+    J(Value),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -108,6 +111,8 @@ pub const ACTIONS: &[&str] = &[
     "change_timer",
     "tell_when",
     "waiting",
+    "when_do",
+    "when_ask",
     "desk_buddy",
     "power",
 ];
@@ -454,8 +459,16 @@ pub fn parse(text: &str) -> Option<RawIntent> {
     if t.is_empty() {
         return None;
     }
-    let t = t.as_str();
+    read(&t, true)
+}
 
+/// One command to do now, from a sentence that is tidy already. `once` puts these off.
+pub(super) fn command(t: &str) -> Option<RawIntent> {
+    (!t.is_empty()).then(|| read(t, false)).flatten()
+}
+
+/// `waits`: it may also be about something still to happen.
+fn read(t: &str, waits: bool) -> Option<RawIntent> {
     // --- Lens setup (docs/SETUP.md): exact phrases only, before anything that could read "run …"
     if matches!(
         t,
@@ -470,9 +483,11 @@ pub fn parse(text: &str) -> Option<RawIntent> {
         return Some(i);
     }
 
-    // --- "tell me when the download is done", "what are you waiting for"
-    if let Some(i) = super::tell::parse(t) {
-        return Some(i);
+    // --- "tell me when the download is done", "shut down the PC when the download is done"
+    if waits {
+        if let Some(i) = super::tell::parse(t).or_else(|| super::once::parse(t)) {
+            return Some(i);
+        }
     }
 
     // --- music, one app's sound, focus mode, alarms, websites, pins, the power menu…
@@ -1263,6 +1278,7 @@ mod tests {
             Some((_, ArgV::S(s))) => s == v,
             Some((_, ArgV::N(n))) => calc::format_number(*n) == v,
             Some((_, ArgV::B(b))) => b.to_string() == v,
+            Some((_, ArgV::J(j))) => j.to_string().contains(v),
             None => false,
         }
     }

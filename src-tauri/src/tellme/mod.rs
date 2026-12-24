@@ -5,9 +5,11 @@
 //! [`Pc`] and the time as a number, so all of it is tested with a stand-in and a clock. `ai/tell.rs`
 //! reads the sentence, `pc.rs` is the real PC, and `watch.rs` owns the list and the thread.
 //!
-//! It only looks, at names, sizes and numbers, and none of it leaves the PC.
+//! It only looks, at names, sizes and numbers, and none of it leaves the PC. What follows once it has
+//! happened ("then shut down the PC") is `then.rs`.
 
 pub mod pc;
+pub mod then;
 pub mod watch;
 
 use crate::ai::tools::lens::names_app;
@@ -22,6 +24,16 @@ const GAP_MS: i64 = 15_000;
 /// Something has to be so for this many looks in a row. An app that swaps its first window for the
 /// real one, or a connection that drops for a moment, isn't gone.
 const SURE: u8 = 2;
+/// Nobody has touched the keyboard or the mouse for this long: they have left.
+const AWAY_MS: i64 = 5 * 60_000;
+/// After this long without, a touch means that somebody is back.
+const BACK_MS: i64 = 3 * 60_000;
+/// Later than this, what was to follow is left out: nobody wants last night's shutdown at breakfast.
+const LATE_MS: i64 = 5 * 60_000;
+/// How long the notice of something with a card of its own is up before it is done.
+pub const NOTICE_MS: i64 = 60_000;
+/// A film in full screen that nobody has touched the PC during for this long is over.
+const FILM_MS: i64 = 15 * 60_000;
 
 // ---------------------------------------------------------------------------------------------
 // What Lens can see of the PC
@@ -77,6 +89,15 @@ pub enum Reading {
     Unseen,
 }
 
+/// An app in full screen in front, which a notice can't be seen over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cover {
+    /// A browser or a player: it is only watched.
+    Film,
+    /// Anything else. A gamepad doesn't count as the keyboard, so nobody knows whether it is played.
+    Game,
+}
+
 /// The PC, as much of it as waiting needs. One look asks for each thing at most once per wait.
 pub trait Pc {
     fn windows(&mut self) -> Vec<Open>;
@@ -100,6 +121,11 @@ pub trait Pc {
     fn online(&mut self) -> Option<bool>;
     fn playing(&mut self) -> Option<Playing>;
     fn reads(&mut self, hwnd: i64, words: &str) -> Reading;
+    /// How long the keyboard and the mouse have been still.
+    fn still_ms(&mut self) -> i64;
+    fn covered(&mut self) -> Option<Cover>;
+    /// The time of day here: minutes east of UTC, and whether the clock shows 24 hours.
+    fn clock(&mut self) -> (i32, bool);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -180,6 +206,11 @@ pub enum For {
     Song { title: String, over: u8 },
     /// `gone`: the words are there, and it is about them going away.
     Says { app: String, hwnd: i64, words: String, gone: bool, held: u8 },
+    /// A time, for something to do then. `shown`: "at 11:00 pm".
+    Time { at: i64, shown: String },
+    /// `back`: they come back, after having been `away`. `since`: when they asked, because nobody had to
+    /// touch the keyboard to ask it aloud.
+    Here { back: bool, away: bool, since: i64 },
 }
 
 /// One thing waited for.
@@ -192,6 +223,25 @@ pub struct Wait {
     #[serde(default)]
     pub aloud: bool,
     pub what: For,
+    /// "to upload it": a reminder in their own words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub remind: String,
+    /// What Lens does once it has happened.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub then: Vec<then::Call>,
+    /// It has happened, and what follows has its minute's notice first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<Due>,
+}
+
+/// Something that has happened, and is about to be followed up.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Due {
+    /// "blender.zip has finished downloading". Nothing for a time of day.
+    pub what: String,
+    /// When the minute is up (Unix ms). `None`: an app in full screen would hide the notice, so it hasn't
+    /// begun.
+    pub at: Option<i64>,
 }
 
 /// What Lens says when it has happened.
@@ -201,6 +251,16 @@ pub struct Told {
     pub title: String,
     pub body: String,
     pub show: Option<Show>,
+}
+
+/// What a look comes to for one wait.
+#[derive(Debug, Clone, PartialEq)]
+pub enum News {
+    Say(Wait, Told),
+    /// It has a minute to be stopped.
+    Notice(Wait, Told),
+    /// Now it is done (`then::run`).
+    Do(Wait, Told),
 }
 
 /// What there is to show for it.
@@ -244,8 +304,11 @@ pub enum Begun {
 // ---------------------------------------------------------------------------------------------
 
 /// Everything `what` can be.
-pub const WHAT: &[&str] =
-    &["closes", "opens", "done", "pc_done", "download", "copy", "battery", "full", "plugged", "unplugged", "online", "offline", "song", "says", "says_no_more"];
+pub const WHAT: &[&str] = &[
+    "closes", "opens", "done", "pc_done", "download", "copy", "battery", "full", "plugged", "unplugged", "online", "offline", "song", "says", "says_no_more", "back", "away",
+];
+/// And what something can be put off to besides (`when_do`). Being told at a time is an alarm.
+const TIMES: &[&str] = &["at", "in"];
 
 /// Which of them are about an app with a name.
 fn wants_name(what: &str) -> bool {
@@ -254,7 +317,38 @@ fn wants_name(what: &str) -> bool {
 
 /// Checks a call to `tell_when` and gives back its arguments with nothing extra in them.
 pub fn validate(m: &Map<String, Value>) -> Result<Value, String> {
+    let mut out = validate_when(m)?;
+    if TIMES.contains(&out["what"].as_str().unwrap_or("")) {
+        return Err("Set an alarm or a timer for that.".into());
+    }
+    let label: String = m.get("label").and_then(Value::as_str).unwrap_or("").chars().filter(|c| !c.is_control()).take(80).collect();
+    if !label.trim().is_empty() {
+        out["label"] = json!(label.trim());
+    }
+    Ok(out)
+}
+
+/// Checks what is waited for: the arguments of `tell_when`, or a time.
+pub fn validate_when(m: &Map<String, Value>) -> Result<Value, String> {
     let text = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let int = |k: &str, max: i64| m.get(k).and_then(Value::as_i64).filter(|n| (0..=max).contains(n));
+    match text("what").as_str() {
+        "in" => {
+            let secs = int("secs", 86_400).filter(|s| *s > 0).ok_or("Lens can put something off for a day at the most.")?;
+            return Ok(json!({ "what": "in", "secs": secs }));
+        }
+        "at" => {
+            let (hour, minute) = int("hour", 23).zip(int("minute", 59)).ok_or("That isn't a time of day.")?;
+            let mut out = json!({ "what": "at", "hour": hour, "minute": minute, "either": m.get("either") == Some(&json!(true)) });
+            match text("day").as_str() {
+                "" => {}
+                d @ ("today" | "tomorrow") => out["day"] = json!(d),
+                _ => return Err("day must be today or tomorrow".into()),
+            }
+            return Ok(out);
+        }
+        _ => {}
+    }
     let what = text("what");
     if !WHAT.contains(&what.as_str()) {
         return Err(format!("what must be one of: {}", WHAT.join(", ")));
@@ -294,7 +388,39 @@ fn capital(name: &str) -> String {
 
 /// What a call comes to, in words: "Tell you when Blender closes".
 pub fn describe(args: &Value) -> String {
+    let when = when_words(args);
+    match args.get("label").and_then(Value::as_str).unwrap_or("") {
+        "" => format!("Tell you {when}"),
+        label => format!("Remind you {} {when}", to_you(label)),
+    }
+}
+
+/// "to call my mum" as Lens says it back: "to call your mum".
+fn to_you(words: &str) -> String {
+    let swap = |w: &str| match w {
+        "my" => "your",
+        "me" | "i" => "you",
+        "i'm" => "you're",
+        "i've" => "you've",
+        "mine" => "yours",
+        "myself" => "yourself",
+        w => return w.to_string(),
+    }
+    .to_string();
+    words.split(' ').map(swap).collect::<Vec<_>>().join(" ")
+}
+
+/// "when Blender closes", "in 20 min", "at 8:00 pm tomorrow".
+pub fn when_words(args: &Value) -> String {
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+    let n = |k: &str| args.get(k).and_then(Value::as_i64).unwrap_or(0);
+    if s("what") == "in" {
+        return format!("in {}", crate::ai::calc::describe_duration(n("secs").max(0) as u64));
+    }
+    if s("what") == "at" {
+        let at = if args["either"] == json!(true) { format!("{}:{:02}", n("hour"), n("minute")) } else { crate::ai::everyday::clock(n("hour"), n("minute"), false) };
+        return format!("at {at}{}", if s("day") == "tomorrow" { " tomorrow" } else { "" });
+    }
     let app = match s("name") {
         "focused" => "this app".to_string(),
         n => n.split(' ').map(capital).collect::<Vec<_>>().join(" "),
@@ -317,10 +443,12 @@ pub fn describe(args: &Value) -> String {
         "online" => "the internet is back".into(),
         "offline" => "the internet goes out".into(),
         "song" => "this is over".into(),
+        "back" => "you're back".into(),
+        "away" => "you leave".into(),
         "says" => format!("it says \"{}\"", s("words")),
         _ => format!("\"{}\" is gone", s("words")),
     };
-    format!("Tell you when {when}")
+    format!("when {when}")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -501,7 +629,42 @@ pub fn begin(args: &Value, pc: &mut dyn Pc, now: i64) -> Result<Begun, String> {
                 _ => waits(For::Says { app, hwnd: w.hwnd, words, gone, held: 0 }),
             }
         }
+        "back" | "away" => waits(For::Here { back: s("what") == "back", away: false, since: now }),
+        "in" => {
+            let at = now + args["secs"].as_i64().unwrap_or(0) * 1000;
+            let (zone, day24) = pc.clock();
+            waits(For::Time { at, shown: format!("at {}", time_words(at, zone, day24)) })
+        }
+        "at" => {
+            let (zone, day24) = pc.clock();
+            let at = time_ms(args, now, zone)?;
+            waits(For::Time { at, shown: format!("at {}{}", time_words(at, zone, day24), if day_of(at, zone) > day_of(now, zone) { " tomorrow" } else { "" }) })
+        }
         _ => Err("Lens can't wait for that.".into()),
+    }
+}
+
+/// Which day a moment is on, here.
+fn day_of(ms: i64, zone: i32) -> i64 {
+    (ms + zone as i64 * 60_000).div_euclid(DAY_MS)
+}
+
+/// "11:00 pm".
+fn time_words(ms: i64, zone: i32, day24: bool) -> String {
+    let min = (ms + zone as i64 * 60_000).rem_euclid(DAY_MS) / 60_000;
+    crate::ai::everyday::clock(min / 60, min % 60, day24)
+}
+
+/// The moment a time of day means: the next one to come, or the one on the day they said.
+fn time_ms(args: &Value, now: i64, zone: i32) -> Result<i64, String> {
+    let n = |k: &str| args.get(k).and_then(Value::as_i64).unwrap_or(0);
+    let now_min = (now + zone as i64 * 60_000).rem_euclid(DAY_MS) / 60_000;
+    let hour = if args["either"] == json!(true) { crate::ai::everyday::next_half(n("hour"), n("minute"), now_min) } else { n("hour") };
+    let on = |days: i64| (day_of(now, zone) + days) * DAY_MS + (hour * 60 + n("minute")) * 60_000 - zone as i64 * 60_000;
+    match args["day"].as_str() {
+        Some("tomorrow") => Ok(on(1)),
+        Some(_) if on(0) <= now => Err(format!("{} has gone by today.", crate::ai::everyday::clock(hour, n("minute"), false))),
+        _ => Ok(if on(0) > now { on(0) } else { on(1) }),
     }
 }
 
@@ -530,6 +693,8 @@ impl For {
             (Battery { at, up }, Battery { at: a, up: u }) => at == a && up == u,
             (Charger { on, .. }, Charger { on: n, .. }) | (Online { on, .. }, Online { on: n, .. }) => on == n,
             (Song { title, .. }, Song { title: t, .. }) => title == t,
+            (Time { at, .. }, Time { at: a, .. }) => (at - a).abs() < 60_000,
+            (Here { back, .. }, Here { back: b, .. }) => back == b,
             (Says { hwnd, words, gone, .. }, Says { hwnd: h, words: w, gone: g, .. }) => hwnd == h && gone == g && words.eq_ignore_ascii_case(w),
             _ => std::mem::discriminant(self) == std::mem::discriminant(o),
         }
@@ -559,19 +724,22 @@ impl For {
             For::Song { title, .. } => format!("{title} to end"),
             For::Says { app, words, gone: false, .. } => format!("\"{words}\" in {app}"),
             For::Says { app, words, .. } => format!("\"{words}\" to go from {app}"),
+            For::Time { shown, .. } => shown.trim_start_matches("at ").into(),
+            For::Here { back: true, .. } => "you to come back".into(),
+            For::Here { .. } => "you to leave".into(),
         }
     }
 
-    /// What Lens promises when it is asked.
-    pub fn promise(&self, pc: &mut dyn Pc) -> String {
-        let when = |what: String| format!("Lens will tell you when {what}.");
+    /// When that is, in a sentence: "when Blender closes", "at 11:00 pm".
+    pub fn moment(&self) -> String {
+        let when = |what: String| format!("when {what}");
         match self {
             For::Closes { app, .. } => when(format!("{app} closes")),
             For::Opens { app, .. } => when(format!("{app} opens")),
             For::Done { app, .. } => when(format!("{app} has worked and gone quiet")),
             For::PcDone { .. } => when("the PC has worked and gone quiet".into()),
             For::Download { files, games, .. } => match files.len() + games.len() {
-                0 => "Nothing is coming into your Downloads folder yet. Lens will tell you when the next download there is done.".into(),
+                0 => when("the next download is done".into()),
                 1 => {
                     let name = games.first().map(|g| g.name.clone()).or_else(|| files.first().and_then(|f| whole_name(&f.was.file)));
                     when(format!("{} has finished downloading", name.unwrap_or_else(|| "it".into())))
@@ -579,18 +747,32 @@ impl For {
                 n => when(format!("all {n} downloads are done")),
             },
             For::Copy { .. } => when("Windows is done with your files".into()),
-            For::Battery { at, up } => {
-                let line = when(if *up { format!("your battery is at {at}%") } else { format!("your battery is down to {at}%") });
-                if *up { charging(line, pc) } else { line }
-            }
-            For::Full { .. } => charging(when("your battery is full".into()), pc),
+            For::Battery { at, up: true } => when(format!("your battery is at {at}%")),
+            For::Battery { at, .. } => when(format!("your battery is down to {at}%")),
+            For::Full { .. } => when("your battery is full".into()),
             For::Charger { on: true, .. } => when("your PC is plugged in".into()),
             For::Charger { .. } => when("your PC is unplugged".into()),
             For::Online { on: true, .. } => when("the internet is back".into()),
             For::Online { .. } => when("the internet goes out".into()),
             For::Song { title, .. } => when(format!("{title} is over")),
-            For::Says { app, words, gone: false, .. } => format!("Lens will tell you when {app} says \"{words}\". Leave that window open: Lens can't read a minimised one."),
+            For::Says { app, words, gone: false, .. } => when(format!("{app} says \"{words}\"")),
             For::Says { app, words, .. } => when(format!("\"{words}\" is gone from {app}")),
+            For::Time { shown, .. } => shown.clone(),
+            For::Here { back: true, .. } => when("you're back".into()),
+            For::Here { .. } => when(format!("nobody has touched this PC for {} minutes", AWAY_MS / 60_000)),
+        }
+    }
+
+    /// What Lens promises when it is asked. `will`: "tell you", "shut down the PC".
+    pub fn promise(&self, will: &str, pc: &mut dyn Pc) -> String {
+        let line = format!("Lens will {}.", then::at(will, &self.moment()));
+        match self {
+            For::Download { files, games, .. } if files.is_empty() && games.is_empty() => {
+                format!("Nothing is coming into your Downloads folder yet. Lens will {}.", then::at(will, "when the next download there is done"))
+            }
+            For::Battery { up: true, .. } | For::Full { .. } => charging(line, pc),
+            For::Says { gone: false, .. } => format!("{line} Leave that window open: Lens can't read a minimised one."),
+            _ => line,
         }
     }
 
@@ -690,6 +872,22 @@ impl For {
                     }
                 }
             },
+            // Nothing has happened but the time: what is done then is all there is to say.
+            For::Time { at, .. } if now >= *at => return over(String::new()),
+            For::Time { .. } => {}
+            For::Here { back, away, since } => {
+                let still = pc.still_ms().min(now - *since);
+                if !*back {
+                    // A film is watched without touching anything, and a game can have a gamepad.
+                    if still >= AWAY_MS && pc.covered().is_none() {
+                        return over("You stepped away".into());
+                    }
+                } else if still >= BACK_MS || !joined {
+                    *away = true;
+                } else if *away && still < GAP_MS {
+                    return over("Welcome back".into());
+                }
+            }
         }
         Look::Nothing
     }
@@ -839,58 +1037,194 @@ pub fn whole_name(file: &str) -> Option<String> {
 pub struct Waits {
     /// The sign-in to Windows these belong to.
     pub session: String,
+    /// When Lens last looked, as far as it was written down (Unix ms).
+    pub looked: i64,
     pub next_id: u64,
     pub items: Vec<Wait>,
+    /// What to say at the next start: "Lens shut down the PC at 2:10 am", and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub did: Option<Did>,
+}
+
+/// Something Lens did that ended Windows, told at the next start.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Did {
+    pub title: String,
+    pub body: String,
+}
+
+/// What "stop waiting for …" is given for whatever has its minute's notice up.
+pub const NOTICE: &str = "the notice that is up";
+
+impl Wait {
+    pub fn new(what: For, now: i64) -> Wait {
+        Wait { id: 0, asked_at: now, aloud: false, what, remind: String::new(), then: Vec::new(), due: None }
+    }
+
+    /// Its minute's notice is up.
+    pub fn soon(&self) -> bool {
+        self.due.as_ref().is_some_and(|d| d.at.is_some())
+    }
+
+    /// "Lens will shut down the PC when Blender closes", "Lens is waiting for Blender to close".
+    fn words(&self) -> String {
+        match (self.then.as_slice(), self.remind.as_str()) {
+            ([], "") => format!("Lens is waiting for {}.", self.what.label()),
+            ([], remind) => format!("Lens will remind you {} {}.", to_you(remind), self.what.moment()),
+            (then, _) if self.soon() => format!("{}.", then::notice(then).0),
+            (then, _) => format!("Lens will {}.", then::at(&then::words(then), &self.what.moment())),
+        }
+    }
+
+    /// What happened, with their own words for it first.
+    fn reminding(&self, t: Told) -> Told {
+        if self.remind.is_empty() {
+            return t;
+        }
+        let words = ["to ", "that ", "about ", "of "].iter().find_map(|p| self.remind.strip_prefix(p)).unwrap_or(&self.remind);
+        Told { body: format!("{}. {}", t.title, t.body), title: capital(words), show: t.show }
+    }
+
+    /// What Lens says when it is asked.
+    pub fn promise(&self, pc: &mut dyn Pc) -> String {
+        if !self.then.is_empty() {
+            let line = self.what.promise(&then::words(&self.then), pc);
+            return if then::gives_notice(&self.then) { format!("{line} There is a minute's notice first.") } else { line };
+        }
+        match self.remind.as_str() {
+            "" => self.what.promise("tell you", pc),
+            remind => self.what.promise(&format!("remind you {}", to_you(remind)), pc),
+        }
+    }
+
+    /// It would have come too late, so it is only told.
+    fn left_out(&self, what: &str) -> Told {
+        let when = match &self.what {
+            For::Time { shown, .. } => shown.clone(),
+            _ => "when it happened".into(),
+        };
+        let what = if what.is_empty() { String::new() } else { format!("{what}. ") };
+        told(format!("Lens didn't {}", then::words(&self.then)), format!("{what}The PC was asleep, or Lens wasn't running, {when}."))
+    }
+
+    /// The minute's notice. False: it is over.
+    fn count_down(&mut self, pc: &mut dyn Pc, now: i64, ms: i64, asked: &str, news: &mut Vec<News>) -> bool {
+        let Some(due) = self.due.clone() else { return true };
+        match due.at {
+            // It slept with the notice up, or while a game held it back.
+            at if ms > if at.is_some() { GAP_MS } else { LATE_MS } => {
+                news.push(News::Say(self.clone(), self.left_out(&due.what)));
+                false
+            }
+            None if hidden(pc) => true,
+            None => {
+                self.due = Some(Due { at: Some(now + NOTICE_MS), ..due.clone() });
+                let (title, hint) = then::notice(&self.then);
+                let what = if due.what.is_empty() { String::new() } else { format!("{}. ", due.what) };
+                news.push(News::Notice(self.clone(), told(title, format!("{what}{hint}"))));
+                true
+            }
+            Some(at) if now < at => true,
+            Some(_) => {
+                news.push(News::Do(self.clone(), told(due.what, asked)));
+                false
+            }
+        }
+    }
+}
+
+/// Whether a notice couldn't be seen now: an app in full screen is in front. A film nobody has touched
+/// the PC during for a while is over.
+fn hidden(pc: &mut dyn Pc) -> bool {
+    match pc.covered() {
+        None => false,
+        Some(Cover::Film) => pc.still_ms() < FILM_MS,
+        Some(Cover::Game) => true,
+    }
 }
 
 impl Waits {
     /// Adds one, or says why not. Gives back its id.
-    pub fn add(&mut self, what: For, aloud: bool, now: i64) -> Result<u64, String> {
-        if let Some(w) = self.items.iter_mut().find(|w| w.what.same(&what)) {
-            // Asked again: from now on, and in the way it was asked now.
-            (w.what, w.asked_at, w.aloud) = (what, now, aloud);
+    pub fn add(&mut self, new: Wait) -> Result<u64, String> {
+        // Asked again: from now on, and in the way it was asked now. Something that follows is told as
+        // well, so being told about the same thing is part of it.
+        if let Some(w) = self.items.iter_mut().find(|w| w.what.same(&new.what) && w.remind == new.remind && (w.then == new.then || w.then.is_empty())) {
+            *w = Wait { id: w.id, ..new };
             return Ok(w.id);
         }
         if self.items.len() >= MOST {
             return Err(format!("Lens is waiting for {MOST} things already. Remove one in Lens Timer first."));
         }
         self.next_id += 1;
-        self.items.push(Wait { id: self.next_id, asked_at: now, aloud, what });
+        self.items.push(Wait { id: self.next_id, ..new });
         Ok(self.next_id)
     }
 
     /// The ones a person means by "stop waiting for …", or all of them.
     pub fn meant(&self, by: &str) -> Vec<u64> {
         let said = by.trim().to_lowercase();
-        let said = ["the ", "my ", "that ", "this "].iter().find_map(|p| said.strip_prefix(p)).unwrap_or(&said).to_string();
+        let said = if said == NOTICE { said } else { ["the ", "my ", "that ", "this "].iter().find_map(|p| said.strip_prefix(p)).unwrap_or(&said).to_string() };
         let all = matches!(said.as_str(), "" | "it" | "all" | "everything" | "anything" | "me");
-        self.items.iter().filter(|w| all || w.what.goes_by(&said)).map(|w| w.id).collect()
+        let meant = |w: &Wait| if said == NOTICE { w.soon() } else { all || w.what.goes_by(&said) || then::goes_by(&w.then, &said) };
+        self.items.iter().filter(|w| meant(w)).map(|w| w.id).collect()
     }
 
-    pub fn labels(&self) -> Vec<String> {
-        self.items.iter().map(|w| w.what.label()).collect()
+    /// What "stop" means while a minute's notice is up: "Don't shut down the PC".
+    pub fn stop_words(&self) -> Option<String> {
+        let soon: Vec<String> = self.items.iter().filter(|w| w.soon()).map(|w| then::words(&w.then)).collect();
+        (!soon.is_empty()).then(|| format!("Don't {}", list(&soon)))
     }
 
-    /// "Lens is waiting for Blender to close and the battery to be full."
+    /// "Lens is waiting for Blender to close and the battery to be full. Lens will shut down the PC at
+    /// 11:00 pm."
     pub fn words(&self) -> String {
         if self.items.is_empty() {
             return "Lens isn't waiting for anything. Say \"tell me when the download is done\" and it will.".into();
         }
-        format!("Lens is waiting for {}.", list(&self.labels()))
+        let plain: Vec<String> = self.items.iter().filter(|w| w.then.is_empty() && w.remind.is_empty()).map(|w| w.what.label()).collect();
+        let first = (!plain.is_empty()).then(|| format!("Lens is waiting for {}.", list(&plain)));
+        let rest = self.items.iter().filter(|w| !w.then.is_empty() || !w.remind.is_empty()).map(Wait::words);
+        first.into_iter().chain(rest).collect::<Vec<_>>().join(" ")
     }
 
-    /// Takes the ones from another sign-in to Windows off the list. Gives back what to say about it.
-    pub fn new_session(&mut self, session: &str) -> Option<Told> {
-        if self.session == session {
-            return None;
+    /// Takes the ones off that a person means, and says so.
+    pub fn stop(&mut self, by: &str) -> String {
+        if self.items.is_empty() {
+            return "Lens isn't waiting for anything.".into();
         }
-        self.session = session.to_string();
-        let left = std::mem::take(&mut self.items);
+        let ids = self.meant(by);
+        if ids.is_empty() {
+            return format!("Lens isn't waiting for that. {}", self.words());
+        }
+        let (gone, left): (Vec<Wait>, Vec<Wait>) = std::mem::take(&mut self.items).into_iter().partition(|w| ids.contains(&w.id));
+        self.items = left;
+        let plain: Vec<String> = gone.iter().filter(|w| w.then.is_empty()).map(|w| w.what.label()).collect();
+        let first = (!plain.is_empty()).then(|| format!("Lens has stopped waiting for {}.", list(&plain)));
+        let rest = gone.iter().filter(|w| !w.then.is_empty()).map(|w| format!("Lens won't {}.", then::at(&then::words(&w.then), &w.what.moment())));
+        first.into_iter().chain(rest).collect::<Vec<_>>().join(" ")
+    }
+
+    /// Lens has started again. Another sign-in to Windows ends all but a time of day: apps have closed by
+    /// then and downloads have ended. A while without Lens ends what has something to follow, because
+    /// nobody knows when it happened. Gives back what to say about it. An empty `session`: Windows
+    /// doesn't say.
+    pub fn resume(&mut self, session: &str, now: i64) -> Option<Told> {
+        let fresh = !session.is_empty() && self.session != session;
+        let long = now - self.looked > LATE_MS;
+        if !session.is_empty() {
+            self.session = session.to_string();
+        }
+        let (mut kept, left): (Vec<Wait>, Vec<Wait>) =
+            std::mem::take(&mut self.items).into_iter().partition(|w| matches!(w.what, For::Time { .. }) || !(fresh || long && !w.then.is_empty()));
+        // A notice that was up went with the Lens that showed it, so it comes again, from its start.
+        kept.iter_mut().filter_map(|w| w.due.as_mut()).for_each(|d| d.at = None);
+        self.items = kept;
         if left.is_empty() {
             return None;
         }
         let was: Vec<String> = left.iter().map(|w| w.what.label()).collect();
-        Some(told("Lens stopped waiting", format!("Windows was started again, so this is over: {}.", list(&short(&was)))))
+        let why = if fresh { "Windows was started again" } else { "Lens wasn't running for a while" };
+        Some(told("Lens stopped waiting", format!("{why}, so this is over: {}.", list(&short(&was)))))
     }
 }
 
@@ -905,31 +1239,50 @@ impl For {
             For::Online { .. } => &["internet", "wifi", "wi-fi", "connection", "network"],
             For::Song { .. } => &["song", "music", "track", "video", "episode", "podcast"],
             For::PcDone { .. } => &["pc", "computer", "laptop"],
+            For::Time { .. } => &["time"],
+            For::Here { .. } => &["me"],
             _ => &[],
         };
         kinds.contains(&said) || names_app(said, &self.label())
     }
 }
 
-/// One look at everything. Gives back what there is to say, and leaves out what is over. `ms` is how
-/// long ago the last look was.
-pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<(Wait, Told)> {
-    let mut say = Vec::new();
+/// One look at everything. Gives back what there is to say and to do, and leaves out what is over. `ms`
+/// is how long ago the last look was.
+pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<News> {
+    let mut news = Vec::new();
     items.retain_mut(|w| {
         let asked = format!("You asked {}.", ago(now - w.asked_at));
-        match w.what.look(pc, now, ms, &asked) {
-            Look::Nothing => true,
-            Look::News(t) => {
-                say.push((w.clone(), t));
-                true
+        if w.due.is_none() {
+            let t = match w.what.look(pc, now, ms, &asked) {
+                Look::Nothing => return true,
+                Look::News(t) => {
+                    news.push(News::Say(w.clone(), t));
+                    return true;
+                }
+                Look::Over(t) => w.reminding(t),
+            };
+            if w.then.is_empty() {
+                news.push(News::Say(w.clone(), t));
+                return false;
             }
-            Look::Over(t) => {
-                say.push((w.clone(), t));
-                false
+            let late = match w.what {
+                For::Time { at, .. } => now - at > LATE_MS,
+                _ => ms > LATE_MS,
+            };
+            if late {
+                news.push(News::Say(w.clone(), w.left_out(&t.title)));
+                return false;
             }
+            if !then::gives_notice(&w.then) {
+                news.push(News::Do(w.clone(), t));
+                return false;
+            }
+            w.due = Some(Due { what: t.title, at: None });
         }
+        w.count_down(pc, now, ms, &asked, &mut news)
     });
-    say
+    news
 }
 
 #[cfg(test)]

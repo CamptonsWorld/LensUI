@@ -82,6 +82,8 @@ Approving is one press. A card ignores presses in its first 0.4 seconds, and a p
 
 Approval covers **one exact step**. Lens issues a one-time step token bound to a digest of the step id, action kind, target and arguments; it expires after 10 minutes and burns on use. A step that changed after approval is asked again. A yes/no flag from a UI is never accepted as approval.
 
+Something put off is one step too: "shut down the PC when the download is done". The card shows the whole sentence when the person asks, what and after what, and the approval is used there and then to set it up. When the time comes Lens doesn't ask again. It gives a minute's notice with **Stop** on it, and leaves it out when the PC slept or Lens wasn't running. Only the person's own sentence can put something off: no AI, page or MCP client can.
+
 ## 6. Visible while acting
 
 When an agent acts on the desktop or in Lens Browser, the person can see it: the Lens presence (orb and captions, "Lens at work") shows what is happening, and **Stop** halts it at once. No silent background actions, no ambient capture: no background screenshots, no "remember everything" timeline.

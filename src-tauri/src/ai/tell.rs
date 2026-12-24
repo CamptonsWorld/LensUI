@@ -156,6 +156,27 @@ fn table() -> &'static Table {
                     ],
                     |_| tell("offline", &[]),
                 ),
+                // ── The person ──
+                one(
+                    &[
+                        "[im|i am|we are|were] [back|home|here again|back at [my|the] desk|back at {pc}|back at work|back home]",
+                        "i [come|get] back[ to {pc}| to my desk| home|]",
+                        "i return[ to {pc}| to my desk|]",
+                        "i sit [back |]down[ again|]",
+                    ],
+                    |_| tell("back", &[]),
+                ),
+                one(
+                    &[
+                        "i [leave|go away|walk away|step away|step out|get up|go out|leave {pc}|leave my desk|stop using {pc}|walk away from {pc}|step away from {pc}]",
+                        "[im|i am] [away|gone|out|not here|not there|not around|away from {pc}|away from my desk|not at {pc}|not using {pc}]",
+                        "ive [left|gone|walked away|stepped away]",
+                        "i have [left|gone|walked away|stepped away]",
+                        "nobody [is|has been] [here|there|around|at {pc}|using {pc}]",
+                        "[nobodys|no one is|no ones] [here|there|around|at {pc}|using {pc}]",
+                    ],
+                    |_| tell("away", &[]),
+                ),
                 // ── What is playing ──
                 one(&["{song} {stop}", "[the music|the video] [ends|is over|stops|finishes]", "the next [song|track|video|episode] [starts|comes on|is on|plays|begins]", "the song changes"], |_| tell("song", &[])),
                 // ── The whole PC ──
@@ -188,6 +209,24 @@ fn table() -> &'static Table {
                 one(&["[stop|quit|cancel] [waiting|watching|looking out|watching out|waiting for me][ for anything| for everything| for it| for that| for all of them|]", "[stop|cancel] all [the |my |][waits|alerts|watches]", "you can stop waiting", "no need to wait[ any more| anymore|]"], |_| {
                     Some(intent("waiting", &[("do", say("stop"))], 0.95))
                 }),
+                // "Shut down the PC when it's done" was asked before.
+                one(
+                    &[
+                        "[cancel|stop|call off|abort] {the}[shutdown|shut down|shutting down]",
+                        "[dont|do not] [shut down|shutdown|turn off|switch off] {pc}[ after all|]",
+                        "[dont|do not] shut {pc} down[ after all|]",
+                        "[dont|do not] turn {pc} off[ after all|]",
+                        "[dont|do not] shut down[ after all|]",
+                        "keep {pc} on",
+                    ],
+                    |_| Some(intent("waiting", &[("do", say("stop")), ("for", say("shutdown"))], 0.95)),
+                ),
+                one(&["[cancel|stop|call off|abort] {the}[restart|reboot]", "[dont|do not] [restart|reboot][ {pc}|][ after all|]"], |_| {
+                    Some(intent("waiting", &[("do", say("stop")), ("for", say("restart"))], 0.95))
+                }),
+                one(&["[dont|do not] [put {pc} to sleep|go to sleep|sleep {pc}][ after all|]", "keep {pc} awake after all"], |_| {
+                    Some(intent("waiting", &[("do", say("stop")), ("for", say("sleep"))], 0.95))
+                }),
                 one(&["[stop|quit|cancel] [waiting|watching|looking out|watching out] for *", "[stop|quit] watching *", "[never mind|nevermind] [about |]the *", "no need to wait for *"], |n| {
                     Some(intent("waiting", &[("do", say("stop")), ("for", say(n.trim()))], 0.95))
                 }),
@@ -207,7 +246,10 @@ fn table() -> &'static Table {
 /// Reads one sentence (already through `intent::normalize`).
 pub fn parse(t: &str) -> Option<RawIntent> {
     // Nothing else on earth is asked like this, so the rest of Lens isn't slowed down by the table.
-    if !["when", "once", "if", "soon as", "moment", "minute", "after", "wait", "watch", "never mind", "nevermind", "look out", "looking out", "going to tell"].iter().any(|w| t.contains(w)) {
+    if !["when", "once", "if", "soon as", "moment", "minute", "after", "wait", "watch", "never mind", "nevermind", "look out", "looking out", "going to tell", "cancel ", "abort ", "call off ", "don't ", "do not ", "dont ", "stop ", "keep "]
+        .iter()
+        .any(|w| t.contains(w))
+    {
         return None;
     }
     let table = table();
@@ -237,8 +279,14 @@ fn kind_word(what: &str) -> &'static str {
         "online" | "offline" => "internet",
         "song" => "song",
         "pc_done" => "pc",
+        "back" | "away" => "me",
         _ => "it",
     }
+}
+
+/// What comes after "tell me when", the shortest way to read it.
+pub(super) fn after_asking(t: &str) -> Option<&str> {
+    table().lead.iter().flat_map(|w| left(w, t)).filter(|r| !r.trim().is_empty()).min_by_key(|r| r.len())
 }
 
 fn first(asks: &[Ask], t: &str) -> Option<RawIntent> {
@@ -290,7 +338,7 @@ fn condition(t: &str) -> Option<String> {
 }
 
 /// What a condition comes to, if it is one Lens can watch.
-fn holds(c: &str) -> Option<RawIntent> {
+pub(super) fn holds(c: &str) -> Option<RawIntent> {
     let c = c.trim().trim_end_matches(" for me").trim_end_matches(" please");
     if let Some(i) = words(c) {
         return Some(i);
@@ -324,13 +372,24 @@ fn level(c: &str) -> Option<RawIntent> {
     fits(at, &shape).then(|| tell("battery", &[n])).flatten()
 }
 
+/// The time in "it's 5" and "the clock says 11:30".
+pub(super) fn time_said(c: &str) -> Option<&str> {
+    let at = ["it's ", "it is ", "its ", "the clock says ", "the time is ", "it gets to ", "it turns "].iter().find_map(|p| c.strip_prefix(p))?;
+    time_of(at).map(|_| at)
+}
+
+/// The length of time in "10 minutes are up" and "an hour has passed".
+pub(super) fn length_said(c: &str) -> Option<&str> {
+    let long = [" are up", " is up", " have passed", " has passed", " have gone by", " are over", " have gone"].iter().find_map(|e| c.strip_suffix(e))?;
+    super::calc::parse_duration_secs(long).map(|_| long)
+}
+
 /// "it's 5", "10 minutes are up": an alarm or a timer, as always.
 fn time(c: &str) -> Option<RawIntent> {
-    if let Some(at) = ["it's ", "it is ", "its ", "the clock says ", "the time is ", "it gets to ", "it turns "].iter().find_map(|p| c.strip_prefix(p)) {
-        return time_of(at).and_then(|_| super::intent::parse(&format!("set an alarm for {at}")));
+    if let Some(at) = time_said(c) {
+        return super::intent::parse(&format!("set an alarm for {at}"));
     }
-    let long = [" are up", " is up", " have passed", " has passed", " have gone by", " are over", " have gone"].iter().find_map(|e| c.strip_suffix(e))?;
-    super::calc::parse_duration_secs(long).and_then(|_| super::intent::parse(&format!("set a timer for {long}")))
+    length_said(c).and_then(|long| super::intent::parse(&format!("set a timer for {long}")))
 }
 
 /// Words in the window in front: "it says ready", "this page says in stock", "\"done\" shows up here".
@@ -389,6 +448,7 @@ mod tests {
                 ArgV::S(s) => s.clone(),
                 ArgV::N(n) => n.to_string(),
                 ArgV::B(b) => b.to_string(),
+                ArgV::J(j) => j.to_string(),
             });
         }
         out.join(" ")
@@ -567,9 +627,9 @@ mod tests {
         let several = |t: &str| crate::ai::parts_of(t, &|_| false, &|n| n.eq_ignore_ascii_case("blender")).map(|p| p.into_iter().map(|p| p.action).collect::<Vec<_>>());
         assert_eq!(several("open blender and tell me when it closes"), Some(vec!["open_app".into(), "tell_when".into()]));
         assert_eq!(several("mute spotify and tell me when the download is done"), Some(vec!["app_volume".into(), "tell_when".into()]));
-        // Now, or once it is done? Lens doesn't guess.
+        // Once it is done, not now. It is one command (`once`).
         assert_eq!(several("tell me when the download is done and open blender"), None);
-        assert_eq!(intent::parse("tell me when the download is done and open blender"), None);
+        assert_eq!(intent::parse("tell me when the download is done and open blender").map(|i| i.action), Some("when_do"));
         // One whole sentence, though it has a comma or an "and" in it.
         for t in ["When the download is done, let me know", "keep an eye on the download and tell me when it's done"] {
             let i = crate::ai::intent_for(t).unwrap();

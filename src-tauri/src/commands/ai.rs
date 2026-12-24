@@ -83,6 +83,8 @@ fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Valu
         crate::control::lens::preview(app, "internal", &ev.tool, &ev.args).unwrap_or_else(|_| {
             json!({
                 "question": format!("{}?", ev.summary.trim_end_matches(['.', '?'])),
+                "reason": ai::everyday::beforehand(&ev.tool, &ev.args),
+                "noUndoLine": matches!(ev.tool.as_str(), "power" | "lock_screen" | "when_ask"),
                 "verb": "Allow",
                 "kind": "none",
                 "details": [],
