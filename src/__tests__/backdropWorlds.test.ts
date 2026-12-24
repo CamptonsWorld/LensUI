@@ -146,7 +146,7 @@ describe("finding a world by what is in it", () => {
     expect(names("cat in the rain")[0]).toBe("Bookshop in the rain");
     expect(names("CAFE")[0]).toBe("Corner café");
     expect(names("robot dog")).toEqual(["Robot workshop"]);
-    expect(names("dinosaurs")).toEqual(["Dinosaur valley"]);
+    expect(names("dinosaurs")).toEqual(["Dinosaur valley", "Clockmaker's shop"]);
     expect(names("zzz")).toEqual([]);
   });
 
@@ -170,6 +170,8 @@ describe("finding a world by what is in it", () => {
       "deep sea": "Deep sea",
       "a wizard": "Wizard's study",
       "a big red dragon": "Dragon keep",
+      "a dragon breathing fire": "Dragon keep",
+      "a dragon at night": "Dragon dance",
       "Lens, make me a calm blue aurora backdrop": undefined,
       "ocean at night": undefined,
       "northern lights": undefined,

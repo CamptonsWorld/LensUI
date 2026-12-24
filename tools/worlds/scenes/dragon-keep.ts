@@ -7,7 +7,7 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, mix, nois
 export function dragonKeep(): Scene {
   const scene = new Scene("dragon-keep", "Dragon keep", { rock: "#5B5468", grass: "#5E7F55", wall: "#B9A99C", roof: "#4A5478", wood: "#70493A", water: "#5C8FB0", light: "#FFC65C", pine: "#2FA184", cloth: "#E0503A", bloom: "#F2A0A8", metal: "#7E8296", snow: "#F6EDE4" });
   scene.about = "A castle on a crag with a dragon wound around its tower. It breathes fire, and the drawbridge goes up and down.";
-  scene.words = "medieval knights guards mountain fantasy";
+  scene.words = "medieval knights guards mountain fantasy breathing red green wings lair";
   scene.view = { yaw: 0.42, pitch: 0.28, distance: 17, target: [0, 1.0, 0] };
   scene.light = "dusk";
   scene.key = [-0.55, 0.5, 0.67];

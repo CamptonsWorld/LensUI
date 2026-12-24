@@ -7,6 +7,7 @@ import { balloonRise } from "./balloon-rise";
 import { bambooGrove } from "./bamboo-grove";
 import { bathtub } from "./bathtub";
 import { beeGarden } from "./bee-garden";
+import { bigWave } from "./big-wave";
 import { blackHole } from "./black-hole";
 import { blossomShrine } from "./blossom-shrine";
 import { bonsai } from "./bonsai";
@@ -20,6 +21,7 @@ import { chessNight } from "./chess-night";
 import { christmasEve } from "./christmas-eve";
 import { circus } from "./circus";
 import { clawMachine } from "./claw-machine";
+import { clockShop } from "./clock-shop";
 import { clockTower } from "./clock-tower";
 import { cloudCastle } from "./cloud-castle";
 import { coralReef } from "./coral-reef";
@@ -29,6 +31,7 @@ import { deepSea } from "./deep-sea";
 import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
 import { dollsHouse } from "./dolls-house";
+import { dragonDance } from "./dragon-dance";
 import { dragonKeep } from "./dragon-keep";
 import { driveIn } from "./drive-in";
 import { fairground } from "./fairground";
@@ -36,6 +39,7 @@ import { fireStation } from "./fire-station";
 import { fishTank } from "./fish-tank";
 import { fishingHarbour } from "./fishing-harbour";
 import { foodStall } from "./food-stall";
+import { fourSeasons } from "./four-seasons";
 import { gardenPond } from "./garden-pond";
 import { gemMine } from "./gem-mine";
 import { greenhouse } from "./greenhouse";
@@ -45,6 +49,7 @@ import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
 import { iceCastle } from "./ice-castle";
 import { iceRink } from "./ice-rink";
+import { jazzClub } from "./jazz-club";
 import { jungleTemple } from "./jungle-temple";
 import { knightsTournament } from "./knights-tournament";
 import { lakeCamp } from "./lake-camp";
@@ -94,9 +99,12 @@ import { skyWhale } from "./sky-whale";
 import { snowCabin } from "./snow-cabin";
 import { snowGlobe } from "./snow-globe";
 import { spaceStation } from "./space-station";
+import { starFactory } from "./star-factory";
 import { stormShip } from "./storm-ship";
+import { submarine } from "./submarine";
 import { sushiBar } from "./sushi-bar";
 import { tailorsShop } from "./tailors-shop";
+import { tinyPlanets } from "./tiny-planets";
 import { toyTrain } from "./toy-train";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
@@ -216,4 +224,12 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "toy-train": { scene: toyTrain, cell: 0.031 },
   "tailors-shop": { scene: tailorsShop, cell: 0.031 },
   "ice-castle": { scene: iceCastle, cell: 0.031 },
+  "big-wave": { scene: bigWave, cell: 0.031 },
+  "clock-shop": { scene: clockShop, cell: 0.031 },
+  "four-seasons": { scene: fourSeasons, cell: 0.034 },
+  "jazz-club": { scene: jazzClub, cell: 0.031 },
+  "dragon-dance": { scene: dragonDance, cell: 0.031 },
+  submarine: { scene: submarine, cell: 0.031 },
+  "star-factory": { scene: starFactory, cell: 0.031 },
+  "tiny-planets": { scene: tinyPlanets, cell: 0.031 },
 };
