@@ -1,5 +1,7 @@
 /** Coral reef: the sea floor in sunlight, with a sunken chest among the corals. Two shoals circle, a turtle glides over them. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
+import { crab } from "../animals";
+import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, step, together, uneven, unit, without, type Shape, type Vec3 } from "../shapes";
@@ -75,7 +77,7 @@ export function coralReef(): Scene {
   set(fan(0.62, red), 1.15, -0.75, -0.3);
   set(fan(0.5, pink), -2.45, 1.35, 0.7);
   for (const [x, z, h] of [[-2.55, -1.6, 2.3], [-2.2, -1.75, 1.8], [-0.35, -1.75, 2.1], [0.8, -1.75, 1.5], [2.55, -1.65, 2], [2.2, -1.8, 1.4], [1.7, -1.7, 1.1]]) set(kit.weed(h, { blades: 6, wide: 1.5 }), x, z);
-  for (const [x, z, r] of [[0.1, 1.65, 0.12], [-2.5, 0.75, 0.16], [2.62, 0.62, 0.15], [1.2, 1.7, 0.1], [-0.5, 1.2, 0.08]]) set(kit.boulder(r, x * 7 + 20), x, z);
+  for (const [x, z, r] of [[-2.5, 0.75, 0.16], [2.62, 0.62, 0.15], [-0.5, 1.2, 0.08]]) set(kit.boulder(r, x * 7 + 20), x, z);
 
   // An anemone, with a clownfish living in it.
   const home: Vec3 = [-0.55, hill(-0.55, 0.62), 0.62];
@@ -147,11 +149,59 @@ export function coralReef(): Scene {
   scene.add(star, orange);
   scene.add(sphere(-1.9, hill(-1.9, 1.75) + 0.04, 1.75, 0.03), yellow);
 
+  // ── someone lives in the jar; a crab, a clam with a pearl, a diver on a long hose ──
+  const JAR: Vec3 = [-1.15, hill(-1.15, 1.6), 1.6];
+  const squid = kit.mat("octopus", { surface: "bloom", gain: 1.05, glow: 0.35, grain: 0.06 });
+  const black = kit.mat("black");
+  const octopus = scene.part({ pivot: [JAR[0], JAR[1] + 0.2, JAR[2]], axis: [0, 0, 1], shown: [0, 0.4, 0] });
+  scene.put(
+    new Thing()
+      .add(melted(0.03, ellipsoid(0, 0.12, -0.01, 0.1, 0.12, 0.095), ellipsoid(0, 0.01, 0.01, 0.075, 0.05, 0.07)), squid)
+      .add(together(sphere(-0.05, 0.075, 0.08, 0.034), sphere(0.05, 0.075, 0.08, 0.034)), kit.mat("white"), { shadow: false })
+      .add(together(sphere(-0.05, 0.075, 0.108, 0.015), sphere(0.05, 0.075, 0.108, 0.015)), black, { shadow: false })
+      .add(together(...[-1, 1].map((s) => capsule([s * 0.06, 0.02, 0.04], [s * 0.075, -0.08, 0.05], 0.024)), capsule([0, 0.02, 0.06], [0.01, -0.09, 0.07], 0.024)), { mat: squid, tone: 0.88 }),
+    [JAR[0], JAR[1] + 0.14, JAR[2]],
+    { yaw: 0.3, part: octopus }
+  );
+  const CRAB: Vec3 = [0.34, hill(0.34, 1.62) + 0.01, 1.62];
+  const claws = scene.part({ pivot: CRAB, axis: [0, 1, 0] });
+  scene.put(crab(kit, "cloth"), CRAB, { yaw: 0.35, size: 1.25, part: claws });
+
+  const CLAM: Vec3 = [1.02, hill(1.02, 1.66) + 0.02, 1.66];
+  const [ridged, flesh] = [kit.mat("clam", { surface: "pine", gain: 1.7, grain: 0.06 }), kit.mat("flesh", { surface: "bloom", gain: 1.1, glow: 0.4 })];
+  /** One half of the clam: a bowl with ridges from its hinge at the back. */
+  const half = (up: number) => shape((x, y, z) => Math.max(ellipsoid(0, 0, 0, 0.25, 0.15, 0.2).dist(x, y, z) + 0.014 * Math.cos(Math.atan2(x, z + 0.24) * 16), -y * up, y * up - 0.2), [0, 0.06 * up, 0], 0.29);
+  const ribs = (x: number, z: number) => 0.92 + 0.26 * Math.cos(Math.atan2(x, z + 0.24) * 16);
+  const jaw = scene.part({ pivot: [CLAM[0], CLAM[1] + 0.1, CLAM[2] - 0.2], axis: [1, 0, 0] });
+  scene.put(new Thing().add(half(-1), (x, y, z) => ({ mat: ridged, tone: ribs(x, z) * (y > -0.012 ? 0.7 : 1) })).add(ellipsoid(0, 0, 0, 0.2, 0.026, 0.15), flesh).add(sphere(0, 0.055, 0.02, 0.056), kit.mat("pearl", { surface: "snow", gain: 1.1, glow: 0.6, grain: 0.02 })), [CLAM[0], CLAM[1] + 0.1, CLAM[2]]);
+  scene.put(new Thing().add(half(1), (x, y, z, _nx, ny) => ({ mat: ny < -0.5 ? flesh : ridged, tone: ribs(x, z) * (y < 0.012 ? 0.7 : 1) })), [CLAM[0], CLAM[1] + 0.11, CLAM[2]], { part: jaw });
+
+  const DIVER: Vec3 = [0.16, hill(0.16, 0.16), 0.16];
+  const diver = scene.part({ pivot: DIVER, axis: [0, 0, 1] });
+  const suit = kit.mat("canvas", { surface: "wall", gain: 0.95, grain: 0.12 });
+  const deepSea = person(kit, { coat: suit, legs: suit, hat: "none", wave: true })
+    .add(together(box(-0.034, 0.025, 0.012, 0.034, 0.026, 0.05, 0.01), box(0.034, 0.025, 0.012, 0.034, 0.026, 0.05, 0.01)), iron)
+    .add(together(sphere(0, 0.385, 0, 0.09), cylinder(0, 0.3, 0, 0.085, 0.022, 0.01)), { mat: gold, tone: 0.95 })
+    .add(ellipsoid(0, 0.39, 0.074, 0.05, 0.046, 0.03), { mat: black, tone: 1.6 }, { shadow: false })
+    .add(sphere(-0.018, 0.408, 0.1, 0.012), kit.mat("white"), { shadow: false });
+  scene.put(deepSea, DIVER, { yaw: 0.2, size: 1.5, part: diver });
+  // Its air comes down from a boat nobody sees.
+  for (let i = 0; i < 74; i++) {
+    const u = i / 73;
+    scene.disc({ at: [DIVER[0] - 0.02 - 0.42 * u + 0.16 * Math.sin(u * 7), DIVER[1] + 0.7 + u * 2.35, DIVER[2] - 0.1 - 0.5 * u], faces: [0.2, 0.2, 1], r: 0.021, mat: i % 6 < 3 ? red : kit.mat("white"), moves: DISC.part + diver, tone: 0.95 });
+  }
+
   const out = scene.burst({ at: [chest[0], chest[1] + 0.32, chest[2]], count: 70, mat: [kit.mat("splash"), gold, kit.mat("splash")], r: 0.034, speed: 1.1, gravity: -1.1, seconds: 2.4, spread: 0.7, wide: 0.22 });
   const dust = scene.burst({ at: [home[0], home[1] + 0.2, home[2]], count: 26, mat: kit.mat("splash"), r: 0.026, speed: 0.7, gravity: -0.7, seconds: 1.8, spread: 0.8, wide: 0.12 });
+  const air = (at: Vec3, count: number, wide = 0.05) => scene.burst({ at, count, mat: kit.mat("splash"), r: 0.032, speed: 0.95, gravity: -0.9, seconds: 2.1, spread: 0.4, wide, light: [1, 1, 0, 0] });
+  const [breath, sigh, ink] = [air([DIVER[0], DIVER[1] + 0.72, DIVER[2]], 44), air([CLAM[0], CLAM[1] + 0.16, CLAM[2]], 30, 0.12), scene.burst({ at: [JAR[0], JAR[1] + 0.46, JAR[2]], count: 60, mat: kit.mat("ink", { surface: "pine", gain: 0.6, soft: true }), r: 0.055, speed: 0.55, gravity: -0.1, seconds: 2, spread: 0.9, wide: 0.05 })];
   scene.spot("Open the chest", [chest[0], chest[1] + 0.22, chest[2]], 0.46, act.flip(lid, 1.1, { turn: -1.25 }), act.burst(out, 0.25));
   scene.spot("Tickle the anemone", [home[0], home[1] + 0.3, home[2]], 0.34, act.spin(clown, 1.6, 1), act.burst(dust));
   scene.spot("Race the fish", [0.6, 1.5, 1.4], 0.7, act.spin(front, 4.5, 2), act.spin(back, 4.5, -2));
   scene.spot("Call the turtle", [1.6, 2.4, 1.2], 0.6, act.spin(glide, 7, 1));
+  scene.spot("Make the diver jump", [DIVER[0], DIVER[1] + 0.4, DIVER[2]], 0.36, act.burst(breath), act.hop(diver, 2.4, 0.62, { after: 0.15 }), act.burst(breath, 0.8), act.swing(diver, 2.6, { turn: 0.24, after: 0.3 }));
+  scene.spot("Wake the octopus in the jar", [JAR[0], JAR[1] + 0.3, JAR[2]], 0.3, act.go(octopus, 4, { move: [0, 0.4, 0] }), act.swing(octopus, 1.8, { turn: 0.3, after: 1.2 }), act.burst(ink, 2.5));
+  scene.spot("Open the giant clam", [CLAM[0], CLAM[1] + 0.1, CLAM[2]], 0.27, act.go(jaw, 4.4, { turn: -0.95 }), act.burst(sigh, 0.5), act.burst(sigh, 1.3));
+  scene.spot("Poke the crab", [CRAB[0], CRAB[1] + 0.1, CRAB[2]], 0.24, act.go(claws, 3.6, { move: [-0.72, 0, 0.12], turn: 0.25 }), ...[0, 0.3, 0.6, 0.9, 1.2, 2.3, 2.6, 2.9, 3.2].map((t) => act.hop(claws, 0.28, 0.045, { after: t })));
   return scene;
 }

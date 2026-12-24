@@ -3,7 +3,7 @@ import { beast, person, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, together, uneven, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, together, uneven, type Vec3 } from "../shapes";
 
 export function holidayMarket(): Scene {
   const scene = new Scene("holiday-market", "Holiday market", { rock: "#7F86A2", grass: "#4E8A6A", wall: "#F2E3C9", roof: "#B9483E", wood: "#8C5A3E", water: "#6CB7E0", light: "#FFC861", pine: "#2A6B55", cloth: "#D93C48", bloom: "#F29AAE", metal: "#9AA6BE", snow: "#F6FAFF" });
@@ -116,7 +116,7 @@ export function holidayMarket(): Scene {
   scene.put(kit.steam(26, 0.06), here(1.62, -0.92, 0.5));
 
   // ── people, a snowman, a sled, lamps ──
-  for (const [x, z, yaw, coat, hat, size] of [[-1.35, 0.75, 1.6, "cloth", "hood", 1.05], [-1.2, 0.95, 1.9, "water", "hood", 0.75], [1.2, -0.45, 2.6, "pine", "cap", 1.1], [1.55, 0.75, -1.4, "bloom", "hood", 1.05], [-1.55, -0.15, 3.6, "brass", "cap", 1.1], [0.35, 1.85, 3.1, "leaf", "hood", 0.8]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: coat, wave: size < 0.9 }), here(x, z), { yaw, size });
+  for (const [x, z, yaw, coat, hat, size] of [[-1.35, 0.75, 1.6, "cloth", "hood", 1.05], [-1.2, 0.95, 1.9, "water", "hood", 0.75], [1.2, -0.45, 2.6, "pine", "cap", 1.1], [1.55, 0.75, -1.4, "bloom", "hood", 1.05], [-1.55, -0.15, 3.6, "brass", "cap", 1.1], [0.82, 1.9, 2.6, "leaf", "hood", 0.8]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: coat, wave: size < 0.9 }), here(x, z), { yaw, size });
   const M: Vec3 = here(1.55, 1.75);
   const man = scene.part({ pivot: M, axis: [0, 0, 1] });
   scene.put(
@@ -136,9 +136,59 @@ export function holidayMarket(): Scene {
   scene.put(beast(kit, { coat: "wood", long: 0.17, wide: 0.07, deep: 0.075, legs: 0.19, neck: [0.05, 0.15], head: 0.06, snout: "cloth", tail: "short", thick: 0.02, ears: "side" }).add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.025, 0.48, 0.16], [s * 0.1, 0.62, 0.13], 0.01), capsule([s * 0.075, 0.57, 0.14], [s * 0.05, 0.65, 0.16], 0.008), capsule([s * 0.09, 0.6, 0.135], [s * 0.15, 0.64, 0.15], 0.008)])), kit.mat("trim")), here(-1.5, 1.75), { yaw: 0.9, size: 1.15, part: reindeer });
   kit.falling(300, [2.7, 2.7], ground, ["white"], { r: 0.022, height: 4.4, inside: (x, z) => flat(x, z) < 2.75 });
 
+  // ── a skater, carol singers, a large present, a sleigh ──
+  const rink: Vec3 = [-0.02, 0.04, 2.06];
+  scene.add(shape((x, y, z) => Math.max(flat((x - rink[0]) / 1.2, z - rink[2]) - 0.42, Math.abs(y - rink[1]) - 0.02) * 0.8, rink, 0.56), (x, _y, z) => ({ mat: kit.mat("ice"), tone: noise(x * 9, 1, z * 3) > 0.35 ? 1.25 : 1 }));
+  const skater = scene.part({ pivot: rink, move: [0.26, 0, 0.08], beats: 3 });
+  scene.put(person(kit, { coat: "bloom", legs: "white", hat: "hood", hatMat: "white", wave: true }), [rink[0], rink[1] + 0.02, rink[2]], { yaw: 0.6, size: 1.05, part: skater });
+  const choir = [[1.86, 1.34, "cloth"], [2.1, 1.1, "leaf"], [2.28, 0.84, "brass"]] as const;
+  const singers = choir.map(([x, z, coat], i) => {
+    const part = scene.part({ pivot: here(x, z), axis: [0, 0, 1], swing: 0.05, beats: 4, start: i * 0.2 });
+    scene.put(person(kit, { coat, legs: "iron", hat: i === 1 ? "hood" : "cap", hatMat: "cloth" }).add(box(0, 0.24, 0.1, 0.05, 0.035, 0.008), white), here(x, z), { yaw: 0.35 - i * 0.1, part });
+    return part;
+  });
+  const song = scene.burst({ at: here(2.05, 1.12, 0.5), count: 34, mat: [gold, kit.mat("glow"), red], r: 0.028, speed: 0.55, gravity: -0.32, seconds: 3.2, spread: 0.9, wide: 0.25, light: [1, 1, 0.3, 0] });
+  const G: Vec3 = here(-1.02, 1.32);
+  const gift = 0.17;
+  scene.add(box(G[0], G[1] + gift, G[2], gift, gift, gift, 0.01), (x, _y, z, nx, ny, nz) => (ny > 0.6 ? kit.mat("black") : (Math.abs(x - G[0]) < 0.034 && Math.abs(nx) < 0.5) || (Math.abs(z - G[2]) < 0.034 && Math.abs(nz) < 0.5) ? gold : { mat: red, tone: 1.1 }));
+  const lid = scene.part({ pivot: [G[0], G[1] + gift * 2 + 0.02, G[2] - gift], axis: [1, 0, 0] });
+  scene.add(box(G[0], G[1] + gift * 2 + 0.025, G[2], gift + 0.022, 0.03, gift + 0.022, 0.008), (x, _y, z) => (Math.abs(x - G[0]) < 0.034 || Math.abs(z - G[2]) < 0.034 ? gold : { mat: red, tone: 1.1 }), { part: lid });
+  scene.add(together(ellipsoid(G[0] - 0.05, G[1] + gift * 2 + 0.09, G[2], 0.055, 0.04, 0.026), ellipsoid(G[0] + 0.05, G[1] + gift * 2 + 0.09, G[2], 0.055, 0.04, 0.026)), gold, { part: lid });
+  const toy = scene.part({ pivot: [G[0], G[1] + 0.05, G[2]], axis: [0, 0, 1], shown: [0, 0.42, 0] });
+  const plush = kit.mat("ginger", { surface: "wood", gain: 1.5, glow: 0.2 });
+  scene.put(
+    new Thing()
+      .add(together(ellipsoid(0, 0.09, 0, 0.078, 0.09, 0.066), sphere(0, 0.215, 0.005, 0.066), sphere(-0.05, 0.275, 0, 0.026), sphere(0.05, 0.275, 0, 0.026), capsule([-0.07, 0.13, 0.01], [-0.12, 0.2, 0.03], 0.024), capsule([0.07, 0.13, 0.01], [0.12, 0.2, 0.03], 0.024)), plush)
+      .add(ellipsoid(0, 0.2, 0.06, 0.028, 0.022, 0.018), kit.mat("trim"))
+      .add(together(sphere(-0.024, 0.232, 0.062, 0.01), sphere(0.024, 0.232, 0.062, 0.01), sphere(0, 0.208, 0.078, 0.01)), kit.mat("black"), { shadow: false }),
+    [G[0], G[1] + 0.03, G[2]],
+    { yaw: 0.3, size: 1.05, part: toy }
+  );
+  const confetti = scene.burst({ at: [G[0], G[1] + 0.4, G[2]], count: 120, mat: [red, gold, kit.mat("water"), white, pine], r: 0.022, speed: 1.6, gravity: 1.7, seconds: 2.2, spread: 0.65, wide: 0.1 });
+  const turn = 2.85;
+  const depot: Vec3 = [T[0] + Math.sin(turn) * 1.92, 0.1, T[2] + Math.cos(turn) * 1.92];
+  const sleigh = scene.part({ pivot: [T[0], depot[1], T[2]], shown: [0, 0.6, 0] });
+  const deer = beast(kit, { coat: "wood", long: 0.15, wide: 0.06, deep: 0.065, legs: 0.15, neck: [0.05, 0.12], head: 0.055, snout: "cloth", tail: "short", thick: 0.018, ears: "side", paint: () => ({ mat: wood, tone: 1.3 }) });
+  scene.put(
+    new Thing()
+      .add(melted(0.04, box(0, 0.16, -0.28, 0.1, 0.05, 0.19, 0.03), box(0, 0.26, -0.45, 0.1, 0.12, 0.03, 0.03), box(0, 0.21, -0.1, 0.09, 0.07, 0.025, 0.03)), (_x, y) => (y > 0.33 ? gold : { mat: red, tone: 1.15 }))
+      .add(together(...[-0.09, 0.09].flatMap((x) => [capsule([x, 0.03, -0.5], [x, 0.03, -0.06], 0.014), capsule([x, 0.03, -0.06], [x, 0.12, 0.02], 0.014), pole([x, 0.03, -0.4], [x, 0.12, -0.4], 0.011), pole([x, 0.03, -0.16], [x, 0.12, -0.16], 0.011)])), gold)
+      .add(uneven(ellipsoid(0, 0.3, -0.37, 0.1, 0.12, 0.09), 0.02, 9, 4), kit.mat("trim"))
+      .with(person(kit, { coat: "cloth", legs: "cloth", hat: "hood", hatMat: "cloth", sits: true }).add(ellipsoid(0, 0.205, 0.045, 0.04, 0.045, 0.03), white), [0, 0.19, -0.2], 0, 1.05)
+      .with(deer, [0, 0, 0.3], 0)
+      .with(deer, [0, 0, 0.78], 0)
+      .add(together(pole([-0.05, 0.2, -0.08], [-0.05, 0.22, 0.75], 0.009), pole([0.05, 0.2, -0.08], [0.05, 0.22, 0.75], 0.009)), red),
+    depot,
+    { yaw: turn + Math.PI / 2, part: sleigh }
+  );
+
   const fluff = scene.burst({ at: [T[0], T[1] + 1.7, T[2]], count: 210, mat: [snow, white], r: 0.036, speed: 0.95, gravity: 1.2, seconds: 2.4, spread: 1.5, wide: 0.42, up: 0.35 });
   const spark = scene.burst({ at: [T[0], T[1] + 2.88, T[2]], count: 110, mat: [bulbs[0], kit.mat("glow")], r: 0.024, speed: 1.0, gravity: 0.6, seconds: 1.8, ball: true, wide: 0.05, light: [1, 1, 1, 0] });
   const puff = scene.burst({ at: [M[0], M[1] + 0.5, M[2]], count: 60, mat: snow, r: 0.034, speed: 1.0, gravity: 2.2, seconds: 1.2, spread: 1.0, wide: 0.12 });
+  scene.spot("Send the sleigh across the sky", [depot[0], depot[1] + 0.25, depot[2]], 0.5, act.spin(sleigh, 8.5, 1, { move: [0, 1.25, 0] }), act.go(sleigh, 8.5, { move: [0, 1.05, 0] }));
+  scene.spot("Make the skater twirl", [rink[0], rink[1] + 0.25, rink[2]], 0.34, act.spin(skater, 2.6, 6, { move: [0, 0.05, 0] }));
+  scene.spot("Start a carol", here(2.08, 1.1, 0.25), 0.36, act.burst(song), act.burst(song, 2), ...singers.flatMap((part, i) => [act.hop(part, 0.5, 0.07, { after: i * 0.25 }), act.hop(part, 0.5, 0.07, { after: 1.2 + i * 0.25 }), act.hop(part, 0.5, 0.07, { after: 2.4 + i * 0.25 })]));
+  scene.spot("Open the big present", [G[0], G[1] + 0.25, G[2]], 0.34, act.go(lid, 4.4, { turn: -2 }), act.go(toy, 3.6, { move: [0, 0.4, 0], after: 0.35 }), act.swing(toy, 2.4, { turn: 0.25, after: 1.4 }), act.burst(confetti, 0.7));
   scene.spot("Shake the snow off the tree", [T[0], T[1] + 1.25, T[2] + 0.3], 0.62, act.swing(tree, 1.3, { turn: 0.05 }), act.burst(fluff, 0.1));
   scene.spot("Tap the star", [T[0], T[1] + 2.88, T[2]], 0.32, act.burst(spark), act.lamps(0));
   scene.spot("Send the train round", [T[0] + 0.72, Y + 0.12, T[2] + 0.72], 0.42, act.spin(ride, 7, -3));

@@ -3,9 +3,11 @@
  * telescope, water falls off the edge, the chimney smokes and fireflies drift over the grass.
  */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { act, Scene, type Paint } from "../sculpt";
+import { person, streak } from "../extras";
+import { Kit } from "../kit";
+import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
-import { above, box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, hollow, noise, pole, random, ring, rough3, shape, sphere, step, turned, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { above, box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, hollow, melted, noise, pole, random, ring, rough3, shape, sphere, step, tipped, together, turned, uneven, without, type Shape, type Vec3 } from "../shapes";
 
 export function observatory(): Scene {
   const scene = new Scene("observatory", "Observatory", {
@@ -95,8 +97,10 @@ export function observatory(): Scene {
   }
 
   // Tufts and flowers, wherever nothing stands.
+  const FIRE: [number, number] = [-1.12, 1.76];
+  const GAZER: [number, number] = [0.86, 1.72];
   const bare = (x: number, z: number) =>
-    flat(x, z) < edge(x, z) - 0.15 && flat(x - 0.35, z + 0.55) > 1.25 && flat(x - pond.x, z - pond.z) > pond.r + 0.1 && !(x > -2.2 && x < -0.6 && z > -1 && z < 0.5);
+    flat(x - FIRE[0], z - FIRE[1]) > 0.46 && flat(x - GAZER[0], z - GAZER[1]) > 0.3 && flat(x, z) < edge(x, z) - 0.15 && flat(x - 0.35, z + 0.55) > 1.25 && flat(x - pond.x, z - pond.z) > pond.r + 0.1 && !(x > -2.2 && x < -0.6 && z > -1 && z < 0.5);
   for (let i = 0; i < 520; i++) {
     const x = (rnd() - 0.5) * 6.4;
     const z = (rnd() - 0.5) * 6.4;
@@ -341,10 +345,38 @@ export function observatory(): Scene {
     scene.disc({ at: [Math.cos(a) * r, 0.25 + rnd() * 1.1, Math.sin(a) * r], faces: [0, 1, 0], r: 0.03, mat: spark, moves: DISC.firefly, start: i / 22, light: [1, 1, 1, 0] });
   }
 
+  // ── a fire on the grass, somebody with a telescope of their own, and an owl on the tallest pine ──
+  const kit = new Kit(scene, 77);
+  scene.put(kit.campfire(), [FIRE[0], ground(...FIRE), FIRE[1]], { size: 0.85 });
+  const G: Vec3 = [GAZER[0], ground(...GAZER), GAZER[1]];
+  const gazer = scene.part({ pivot: G });
+  scene.put(person(kit, { coat: copper, legs: "dark", skin: "sand", hat: "cap", hatMat: "cloth" }), G, { yaw: 2.2, size: 1.05, part: gazer });
+  const eyepiece: Vec3 = [G[0] + 0.2, G[1] + 0.38, G[2] - 0.12];
+  scene.add(together(...[0, 2.1, 4.2].map((a) => pole(eyepiece, [eyepiece[0] + 0.14 * Math.sin(a), G[1], eyepiece[2] + 0.14 * Math.cos(a)], 0.018))), wood);
+  scene.add(pole([eyepiece[0] - 0.09, eyepiece[1] - 0.05, eyepiece[2] + 0.06], [eyepiece[0] + 0.23, eyepiece[1] + 0.19, eyepiece[2] - 0.17], 0.036, 0.052), brass);
+
+  const PINE: Vec3 = [-2.15, ground(-2.15, -1.55) + 2.16, -1.55];
+  const flight = scene.part({ pivot: [tower.x, 0, tower.z] });
+  const feathers = scene.material("owl", { surface: "wood", gain: 1.3, glow: 0.12, grain: 0.16 });
+  const heading = Math.atan2(PINE[0] - tower.x, PINE[2] - tower.z) + Math.PI / 2;
+  scene.put(
+    new Thing()
+      .add(melted(0.03, ellipsoid(0, 0.12, 0, 0.095, 0.13, 0.085), ellipsoid(0, 0.27, 0.01, 0.092, 0.075, 0.08), cone(-0.06, 0.35, 0, 0.03, 0.006, 0.035), cone(0.06, 0.35, 0, 0.03, 0.006, 0.035)), (_x, y, _z, _nx, _ny, nz) => (nz > 0.5 && y < 0.2 ? { mat: trim, tone: 0.95 } : feathers))
+      .add(together(...[-1, 1].map((side) => tipped(ellipsoid(side * 0.17, 0.15, -0.02, 0.13, 0.026, 0.07), [side * 0.08, 0.15, 0], [0, 0, 1], side * 0.35))), { mat: feathers, tone: 0.8 })
+      .add(together(sphere(-0.038, 0.28, 0.078, 0.032), sphere(0.038, 0.28, 0.078, 0.032)), lit, { shadow: false }),
+    PINE,
+    { yaw: heading, part: flight }
+  );
+
   // ── what a touch does ──
   const star = scene.material("star", { surface: "light", gain: 1.1, glow: 1, soft: true, grain: 0 });
   const stars = scene.burst({ at: onAxis(1.7), count: 120, mat: [star, lens], r: 0.032, speed: 2.4, gravity: 0.35, seconds: 2, spread: 0.32, way: gaze, wide: 0.08, light: [1, 1, 0, 0] });
   const splash = scene.burst({ at: [pond.x, -0.04, pond.z], count: 70, mat: [water, foam], r: 0.034, speed: 1.5, gravity: 3.4, seconds: 1.1, spread: 0.5, wide: 0.05 });
+  const wish = streak(scene, [4.1, 2.55, -3.4], [2.2, 1.45, -2.6], [star, star, lens], { seconds: 2.6, count: 130, r: 0.05 });
+  scene.spot("Call a shooting star", [G[0] + 0.1, G[1] + 0.3, G[2]], 0.3, act.burst(wish, 0.15), act.hop(gazer, 0.5, 0.12, { after: 0.6 }), act.hop(gazer, 0.5, 0.12, { after: 1.15 }));
+  scene.spot("Light or put out the campfire", [FIRE[0], ground(...FIRE) + 0.18, FIRE[1]], 0.34, act.lamps(1));
+  scene.spot("Send the owl round the tower", [PINE[0], PINE[1] + 0.16, PINE[2]], 0.3, act.spin(flight, 7, 1, { move: [0, 0.12, 0] }));
+  scene.spot("Send the floating stones round", [-3.35, -1.35, 1.3], 0.5, act.spin(drift[0], 9, 1), act.spin(drift[1], 9, 1));
   scene.spot("Look at another star", [dome[0], dome[1] + 0.6, dome[2]], 0.85, act.spin(turning, 5, 1), act.burst(stars, 2.6));
   scene.spot("Switch the lamps", [front.x, floor + 0.62, home.z + 0.5], 0.36, act.lamps(0));
   scene.spot("Call the cat", [cat.x, cat.y + 0.14, cat.z], 0.28, act.hop(pet, 0.7, 0.24, { turn: 0.2 }));

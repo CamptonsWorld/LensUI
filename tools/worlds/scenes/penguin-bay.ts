@@ -1,6 +1,7 @@
 /** Penguin bay: a cold bright day on the ice. A slide, an igloo, a whale in front, and penguins everywhere. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { flag } from "../extras";
+import { chick } from "../animals";
+import { cloud, flag } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -130,12 +131,37 @@ export function penguinBay(): Scene {
   scene.put(big, [0.95, 0.02, 2.42], { yaw: 1.85, part: whale });
   kit.surf([0.95, 2.42], 0.4, 0, 46);
 
+  // ── an egg between the seal and the slide, a snowball, a cloud over the berg ──
+  const EGG = at(0.06, 0.56);
+  const [egg, hatched] = [scene.part({ pivot: [EGG[0], EGG[1] + 0.16, EGG[2]], axis: [0, 0, 1] }), scene.part({ pivot: EGG, axis: [0, 1, 0], shown: [0, 0.2, 0] })];
+  const speckled = kit.mat("egg", { surface: "light", gain: 1.2, glow: 0.2, grain: 0.04 });
+  /** Where the shell breaks: up and down all around. */
+  const crack = (x: number, z: number) => 0.16 + 0.022 * Math.sin(Math.atan2(z, x) * 7);
+  const eggShell = ellipsoid(0, 0.16, 0, 0.125, 0.165, 0.125);
+  const spots = (x: number, y: number, z: number) => (noise(x * 16, y * 16, z * 16) > 0.42 ? beak : speckled);
+  for (let i = 0; i < 11; i++) scene.put(kit.boulder(0.055, i + 3, { mat: "stone" }), [EGG[0] + Math.cos(i * 0.571) * 0.16, EGG[1] + 0.01, EGG[2] + Math.sin(i * 0.571) * 0.15]);
+  scene.put(new Thing().add(shape((x, y, z) => Math.max(eggShell.dist(x, y, z), (y - crack(x, z)) * 0.7), eggShell.centre, eggShell.reach), spots), EGG);
+  scene.put(new Thing().add(shape((x, y, z) => Math.max(eggShell.dist(x, y, z), (crack(x, z) + 0.006 - y) * 0.7), eggShell.centre, eggShell.reach), spots), EGG, { part: egg });
+  scene.put(chick(kit, kit.mat("fluff", { surface: "metal", gain: 1.25, glow: 0.45, grain: 0.08 }), beak), [EGG[0], EGG[1] + 0.03, EGG[2]], { yaw: 0.4, size: 1.05, part: hatched });
+
+  const PILE = at(-1.1, 0.84);
+  const thrown = kit.mat("snowball", { surface: "snow", gain: 1.2, glow: 0.4, grain: 0.03 });
+  for (const [x, z] of [[-0.08, -0.05], [0.08, -0.04], [0, 0.09]]) scene.add(sphere(PILE[0] + x, PILE[1] + 0.07, PILE[2] + z, 0.085), thrown);
+  const [FROM, TO]: Vec3[] = [[PILE[0], PILE[1] + 0.19, PILE[2]], [1.3, 0.44, 0.98]];
+  const ball = scene.part({ pivot: FROM, axis: [0, 0, 1] });
+  scene.add(sphere(...FROM, 0.085), thrown, { part: ball });
+  const SKY: Vec3 = [1.72, 2.2, -0.75];
+  const overhead = scene.part({ pivot: SKY, move: [0.05, 0.03, 0], beats: 2 });
+  scene.put(cloud(kit, 0.95, 4), SKY, { part: overhead });
+
   const spout = scene.burst({ at: [1.05, 0.3, 2.4], count: 130, mat: [white, kit.mat("splash")], r: 0.045, speed: 2.3, gravity: 3.6, seconds: 1.5, spread: 0.32, wide: 0.02 });
   const crash = scene.burst({ at: [0.95, 0.05, 2.5], count: 170, mat: [white, kit.mat("splash")], r: 0.05, speed: 2.0, gravity: 3.8, seconds: 1.4, spread: 1.0, wide: 0.6 });
   const splash = scene.burst({ at: [run(2.0), 0.05, 2.25], count: 80, mat: [white, kit.mat("splash")], r: 0.04, speed: 1.5, gravity: 3.4, seconds: 1.1, spread: 0.75, wide: 0.1 });
   const plop = scene.burst({ at: [tip[0] + 0.1, 0.05, tip[2]], count: 46, mat: [white, kit.mat("splash")], r: 0.035, speed: 1.2, gravity: 3.4, seconds: 0.9, spread: 0.7, wide: 0.08 });
   const spill = scene.burst({ at: [pond[0], pond[1] + 0.06, pond[2]], count: 46, mat: [white, kit.mat("splash")], r: 0.035, speed: 1.2, gravity: 3.6, seconds: 0.9, spread: 0.8, wide: 0.14 });
   const puff = scene.burst({ at: [home[0], home[1] + 0.45, home[2]], count: 60, mat: snow, r: 0.04, speed: 1.3, gravity: 2.4, seconds: 1.2, spread: 1.1, wide: 0.12 });
+  const hit = scene.burst({ at: [TO[0] - 0.06, TO[1], TO[2] + 0.06], count: 80, mat: snow, r: 0.036, speed: 1.2, gravity: 2.6, seconds: 1.1, spread: 1.1, wide: 0.05, light: [1, 1, 0, 0] });
+  const flakes = scene.burst({ at: [SKY[0], SKY[1] + 0.02, SKY[2]], count: 240, mat: white, r: 0.027, speed: 0.55, gravity: 0.42, seconds: 2.2, spread: 0.24, wide: 0.42, way: [0, -1, 0], light: [1, 1, 0, 0] });
   // Down the slide on its belly: straight to the sea, but bent to the right and down as the slide is. Then back up the same way.
   const bends = [0, 3.25].map((after) => act.bow(rider, 1.75, [0.36, 0, 0], after)).concat([0.3, 3.63].map((after) => act.bow(rider, 1.07, [0, -0.35, 0], after)));
   scene.spot("Slide down the ice", [top[0], top[1] + 0.2, top[2]], 0.45, act.go(rider, 5, { move: [run(2.0) - top[0], -1.52, 3.25], turn: 1.35 }), ...bends, act.burst(splash, 1.55));
@@ -143,5 +169,10 @@ export function penguinBay(): Scene {
   scene.spot("Catch a fish", [tip[0], 0.3, tip[2]], 0.4, act.swing(rod, 1.4, { turn: -0.55 }), act.burst(plop), act.hop(catches, 1.2, 1.35, { turn: 2.6 }), act.burst(plop, 1.1));
   scene.spot("Say hello to the seal", [pond[0], pond[1] + 0.2, pond[2]], 0.26, act.hop(seal, 0.8, 0.34), act.burst(spill, 0.1), act.swing(seal, 1.4, { turn: 0.3, after: 0.8 }));
   scene.spot("Tap the igloo", [home[0], home[1] + 0.25, home[2]], 0.42, act.burst(puff), act.lamps(0), ...waddles.map((part, i) => act.hop(part, 0.7, 0.26, { after: i * 0.12 })));
+  const THROW = 2.6;
+  scene.spot("Throw a snowball", [FROM[0], FROM[1] - 0.04, FROM[2]], 0.26, act.swing(first, 0.9, { turn: -0.4 }), act.go(ball, THROW, { move: [TO[0] - FROM[0], TO[1] - FROM[1], TO[2] - FROM[2]], after: 0.15 }), act.bow(ball, THROW * 0.38, [0, 1.15, 0], 0.15), act.bow(ball, THROW * 0.38, [0, -0.62, 0], 0.15 + THROW * 0.62), act.burst(hit, 0.15 + THROW * 0.35), act.swing(third, 1.8, { turn: -0.75, after: 0.15 + THROW * 0.35 }));
+  scene.spot("Hatch the egg", [EGG[0], EGG[1] + 0.16, EGG[2]], 0.24, act.swing(egg, 0.9, { turn: 0.16 }), act.go(egg, 4.6, { move: [-0.02, 0.24, -0.02], turn: 0.35, after: 0.7 }), act.go(hatched, 4.6, { move: [0, 0.19, 0], after: 0.7 }), act.spin(hatched, 1.5, 1, { after: 2.3 }));
+  scene.spot("Make the penguins dance", [1.42, 0.45, 0.9], 0.34, ...waddles.flatMap((part, i) => [0, 0.7, 1.4, 2.1].map((t, k) => act.hop(part, 0.6, 0.16, { turn: k & 1 ? -0.5 : 0.5, after: t + i * 0.1 }))));
+  scene.spot("Let the cloud snow", [SKY[0], SKY[1] + 0.12, SKY[2]], 0.42, act.swing(overhead, 2.6, { move: [0.1, 0, 0] }), ...[0, 0.6, 1.2, 1.8].map((t) => act.burst(flakes, t)));
   return scene;
 }

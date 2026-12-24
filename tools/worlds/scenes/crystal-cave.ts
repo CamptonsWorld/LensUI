@@ -1,10 +1,11 @@
 /** Crystal cave: a hollow rock, open at the front, full of glowing crystals. A mine cart runs into the tunnel and back. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { crystal } from "../extras";
+import { leaper } from "../animals";
+import { crystal, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cone, ellipsoid, flat, fract, noise, pole, shape, together, uneven, without, type Vec3 } from "../shapes";
+import { box, capsule, cone, ellipsoid, facets, flat, fract, noise, pole, shape, sphere, together, uneven, without, type Vec3 } from "../shapes";
 
 export function crystalCave(): Scene {
   const scene = new Scene("crystal-cave", "Crystal cave", { rock: "#4B4666", grass: "#4A8F7A", wall: "#CDBBA4", roof: "#E0669E", wood: "#7A5240", water: "#38C6DE", light: "#FFCB7A", pine: "#7C6AF0", cloth: "#D8506A", bloom: "#E676D8", metal: "#8088A4", snow: "#EAF2FF" });
@@ -77,6 +78,44 @@ export function crystalCave(): Scene {
   scene.add(together(pole([-0.6, 0.02, 0.86], [-0.72, 0.42, 0.7], 0.014)), wood);
   scene.add(capsule([-0.84, 0.36, 0.76], [-0.6, 0.46, 0.64], 0.018), iron);
 
+  // ── a giant asleep under the floor, a fish that glows, a miner at the top of his rope ──
+  const G: Vec3 = [-0.36, 0.03, 1.06];
+  const RISES = 0.62;
+  const stony = kit.mat("giant", { surface: "rock", gain: 1.75, grain: 0.14 });
+  const rocks = (...list: [number, number, number, number, number][]) => together(...list.map(([x, y, z, r, seed]) => facets(x, y, z, r, 15, seed, 1.08)));
+  const wakes = scene.part({ pivot: G, shown: [0, RISES, 0] });
+  const eyes = kit.mat("giant's eyes", { surface: "water", gain: 1.5, glow: 1 });
+  scene.put(
+    new Thing()
+      .add(rocks([0, 0.36, 0, 0.25, 3], [0, 0.67, 0.04, 0.16, 8], [-0.29, 0.48, 0.02, 0.13, 12], [-0.36, 0.28, 0.1, 0.105, 15], [-0.33, 0.12, 0.17, 0.1, 19], [-0.13, 0.08, 0.02, 0.12, 22], [0.13, 0.08, 0.02, 0.12, 26]), (x, y, z) => ({ mat: stony, tone: 0.9 + 0.16 * noise(x * 7, y * 7, z * 7) }))
+      .add(together(sphere(-0.062, 0.69, 0.18, 0.026), sphere(0.062, 0.69, 0.18, 0.026)), eyes, { shadow: false })
+      .with(crystal(kit, 0.24, 0.06, violet, { lean: [0.1, -0.12] }), [0.02, 0.76, -0.02])
+      .with(crystal(kit, 0.17, 0.045, pink, { lean: [-0.3, -0.05] }), [-0.09, 0.74, 0])
+      .with(crystal(kit, 0.2, 0.05, violet, { lean: [-0.25, -0.2] }), [-0.27, 0.56, -0.02]),
+    [G[0], G[1] - RISES, G[2]],
+    { yaw: 0.35, size: 0.9, part: wakes }
+  );
+  const shoulder: Vec3 = [G[0] + 0.22, G[1] - RISES + 0.43, G[2] - 0.07];
+  const waves = scene.part({ pivot: shoulder, axis: [0.35, 0, 1], shown: [0, RISES, 0] });
+  scene.put(new Thing().add(rocks([0.29, 0.48, 0.02, 0.13, 31], [0.42, 0.62, 0.05, 0.1, 34], [0.5, 0.78, 0.07, 0.105, 37]), (x, y, z) => ({ mat: stony, tone: 0.9 + 0.16 * noise(x * 7, y * 7, z * 7) })), [G[0], G[1] - RISES, G[2]], { yaw: 0.35, size: 0.9, part: waves });
+
+  const glowing = kit.mat("glowing fish", { surface: "water", gain: 1.6, glow: 0.75 });
+  const leaps: Vec3 = [1.12, -0.12, 0.66];
+  const fish = leaper(scene, kit.fish(0.46, glowing, kit.mat("glowing fin", { surface: "bloom", gain: 1.3, glow: 0.8 }), { deep: 0.5 }), leaps, 0.46);
+  const splashes = [-0.42, 0.42].map((x) => scene.burst({ at: [leaps[0] + x, -0.04, leaps[2]], count: 34, mat: [kit.mat("splash"), eyes], r: 0.024, speed: 1.35, gravity: 3.6, seconds: 0.95, spread: 0.6, wide: 0.05 }));
+
+  const rope: Vec3 = [0.42, 0.04, 0.02];
+  const DROPS = 2.4;
+  scene.add(pole([rope[0], 0.2, rope[2]], [rope[0], 2.55, rope[2]], 0.014), { mat: wood, tone: 1.3 });
+  const miner = scene.part({ pivot: rope, shown: [0, -DROPS, 0] });
+  scene.put(
+    person(kit, { coat: "cloth", legs: "iron", hat: "cap", hatMat: "brass", wave: true })
+      .disc({ at: [0, 0.42, 0.075], faces: [0, 0.1, 1], r: 0.03, mat: kit.mat("glow"), light: [1, 1, 0, 0] })
+      .add(box(0, 0.24, -0.075, 0.05, 0.07, 0.03, 0.01), kit.mat("wood")),
+    [rope[0] - 0.1, rope[1] + DROPS, rope[2] + 0.05],
+    { yaw: 0.3, part: miner }
+  );
+
   // ── bats, drops, dust in the light ──
   const bats = scene.part({ pivot: [0.2, 0, -0.1], turns: 1, move: [0, 0.08, 0], beats: 4 });
   for (const [a, r, y] of [[0.2, 1.1, 1.35], [0.7, 1.3, 1.6], [2.9, 1.2, 1.45], [4.4, 1.0, 1.25]]) {
@@ -88,6 +127,9 @@ export function crystalCave(): Scene {
 
   const chime = scene.burst({ at: [-0.5, 0.95, -1.1], count: 80, mat: [pink, cyan, violet], r: 0.026, speed: 1.2, gravity: 0.7, seconds: 2.4, spread: 1, wide: 0.3, light: [1, 1, 0, 0] });
   const chime2 = scene.burst({ at: [0.8, 0.8, -1.0], count: 60, mat: [cyan, rose], r: 0.024, speed: 1.1, gravity: 0.7, seconds: 2.4, spread: 1, wide: 0.25, light: [1, 1, 0, 0] });
+  scene.spot("Wake the stone giant", [G[0], G[1] + 0.12, G[2]], 0.32, act.go(wakes, 7, { move: [0, RISES, 0] }), act.go(waves, 7, { move: [0, RISES, 0] }), act.swing(waves, 2, { turn: 0.55, after: 2.4 }));
+  scene.spot("Make the glowing fish leap", [leaps[0], 0.05, leaps[2]], 0.42, act.spin(fish, 1.7, 1), act.burst(splashes[1], 0.42), act.burst(splashes[0], 1.15));
+  scene.spot("Slide the miner down the rope", [rope[0], 1.5, rope[2]], 0.34, act.go(miner, 6, { move: [0, -DROPS, 0] }), act.swing(miner, 1.6, { turn: 0.5, after: 2.4 }));
   scene.spot("Send the cart into the tunnel", [0.45, 0.3, -0.42], 0.4, act.go(roll, 7, { move: [-3.1, 0, 0] }));
   scene.spot("Tap the crystals", [0.05, 0.65, -1.15], 0.85, act.burst(chime), act.burst(chime2, 0.35));
   scene.spot("Switch the crystals' glow", [1.95, 0.5, -0.5], 0.5, act.lamps(1));

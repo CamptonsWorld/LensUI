@@ -1,10 +1,10 @@
 /** Neon block: wet streets, signs in pink and blue, a train above the road and a taxi in the air. It always rains here. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person } from "../extras";
+import { person, roundTrip, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, cylinder, flat, fract, noise, pole, shape, sphere, together, type Vec3 } from "../shapes";
+import { box, capsule, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, together, type Vec3 } from "../shapes";
 
 export function neonBlock(): Scene {
   const scene = new Scene("neon-block", "Neon block", { rock: "#34386A", grass: "#3FA888", wall: "#8F8AD8", roof: "#E8603C", wood: "#5E4452", water: "#38D6F0", light: "#FFD98C", pine: "#8A5CFF", cloth: "#E03A5C", bloom: "#FF5CC8", metal: "#5F78C8", snow: "#EAF0FF" });
@@ -166,7 +166,46 @@ export function neonBlock(): Scene {
   for (const [x, z] of [[1.08, 0.48], [1.98, 1.52]]) scene.put(new Thing().add(pole([0, 0, 0], [0, 0.8, 0], 0.022), iron).add(box(0, 0.86, 0, 0.045, 0.1, 0.035, 0.01), iron).add(sphere(0, 0.9, 0.035, 0.026), red, { shadow: false }).add(sphere(0, 0.83, 0.035, 0.026), neon("neon green", "grass"), { shadow: false }), [x, 0.02, z]);
 
   scene.put(kit.bench(0.3), [-1.6, 0.02, 1.7], { yaw: Math.PI });
-  scene.put(kit.cat("black"), [-1.42, 0.24, 1.68], { yaw: 2.6, size: 0.9 });
+  const cat = scene.part({ pivot: [-1.42, 0.24, 1.68] });
+  scene.put(kit.cat("black"), [-1.42, 0.24, 1.68], { yaw: 2.6, size: 0.9, part: cat });
+
+  // ── a drone with a parcel, a motorbike, a robot ──
+  const pad: Vec3 = [-0.18, 2.2, -0.66];
+  const drone = scene.part({ pivot: pad, axis: [0, 0, 1], move: [0, 0.03, 0], beats: 6 });
+  const arms = [0.785, 2.356, 3.927, 5.498].map((a): Vec3 => [Math.sin(a) * 0.17, 0.12, Math.cos(a) * 0.17]);
+  scene.put(
+    new Thing()
+      .add(together(ellipsoid(0, 0.11, 0, 0.075, 0.045, 0.09), ...arms.map((at) => pole([0, 0.11, 0], at, 0.014))), white)
+      .add(together(...arms.map((at) => cylinder(at[0], 0.14, at[2], 0.075, 0.007))), cyan, { shadow: false })
+      .add(sphere(0, 0.1, 0.085, 0.022), red, { shadow: false })
+      .add(box(0, 0.025, 0, 0.065, 0.045, 0.065, 0.006), (x) => (Math.abs(x) < 0.014 ? kit.mat("cloth") : { mat: kit.mat("wood"), tone: 1.5 })),
+    pad,
+    { size: 1.2, part: drone }
+  );
+  const lane: Vec3 = [-2.32, -0.045, 1.2];
+  const racer = scene.part({ pivot: lane });
+  scene.put(
+    new Thing()
+      .add(together(...[-0.17, 0.17].map((z) => upright(0, 0.09, z, 0.09, 0.03))), (_x, y, z) => (Math.min(flat(y - 0.09, z - 0.17), flat(y - 0.09, z + 0.17)) < 0.045 ? cyan : iron))
+      .add(together(capsule([0, 0.15, -0.16], [0, 0.18, 0.12], 0.05), pole([0, 0.1, 0.18], [0, 0.28, 0.1], 0.016), capsule([-0.07, 0.28, 0.1], [0.07, 0.28, 0.1], 0.012)), kit.mat("cloth"))
+      .add(box(0, 0.085, 0, 0.035, 0.012, 0.1, 0.005), pink, { shadow: false })
+      .add(sphere(0, 0.2, 0.17, 0.028), kit.mat("glow"), { shadow: false })
+      .add(sphere(0, 0.19, -0.21, 0.024), red, { shadow: false })
+      .with(person(kit, { coat: "metal", legs: "dark", hat: "hood", hatMat: "white", sits: true }), [0, 0.14, -0.07], 0, 0.9),
+    lane,
+    { yaw: Math.PI / 2, size: 1.1, part: racer }
+  );
+  const R: Vec3 = [1.0, 0.02, 1.72];
+  const robot = scene.part({ pivot: R });
+  scene.put(
+    new Thing()
+      .add(together(box(-0.05, 0.05, 0, 0.032, 0.055, 0.04, 0.008), box(0.05, 0.05, 0, 0.032, 0.055, 0.04, 0.008), pole([0, 0.32, 0], [0, 0.4, 0], 0.02), pole([0, 0.5, 0], [0, 0.6, 0], 0.01)), iron)
+      .add(together(box(0, 0.21, 0, 0.1, 0.11, 0.07, 0.02), box(0, 0.44, 0, 0.09, 0.07, 0.07, 0.02), capsule([-0.12, 0.27, 0], [-0.2, 0.36, 0.05], 0.026), capsule([0.12, 0.27, 0], [0.19, 0.15, 0.05], 0.026)), { mat: white, tone: 0.86 })
+      .add(together(box(-0.035, 0.45, 0.066, 0.018, 0.02, 0.012), box(0.035, 0.45, 0.066, 0.018, 0.02, 0.012), sphere(0, 0.61, 0, 0.024)), cyan, { shadow: false })
+      .add(box(0, 0.22, 0.066, 0.045, 0.03, 0.012), pink, { shadow: false }),
+    R,
+    { yaw: 0.2, size: 1.05, part: robot }
+  );
   scene.put(kit.lampPost(0.95, { lit: "lit2" }), [-0.55, 0.02, 1.62]);
   scene.put(person(kit, { coat: "roof", legs: "dark", hat: "hood", hatMat: "roof" }), [0.25, 0.02, 1.66], { yaw: 2.9 });
 
@@ -179,6 +218,10 @@ export function neonBlock(): Scene {
   }
 
   const cans = scene.burst({ at: [machine[0], 0.12, machine[2] + 0.12], count: 16, mat: [pink, cyan, kit.mat("cloth")], r: 0.034, speed: 1.3, gravity: 3.6, seconds: 1.1, spread: 0.6, way: [0, 0.7, 1], light: [1, 1, 0, 0] });
+  scene.spot("Fly the drone down", [pad[0], pad[1] + 0.12, pad[2]], 0.3, act.go(drone, 7, { move: [0.42, -1.62, 2.2] }), act.swing(drone, 7, { turn: 0.12 }));
+  scene.spot("Race the motorbike", [lane[0], 0.18, lane[2]], 0.34, ...roundTrip(racer, 5.5, [4.4, 0, 0]));
+  scene.spot("Make the robot dance", [R[0], 0.28, R[2]], 0.32, act.hop(robot, 0.45, 0.12, { turn: 0.6 }), act.hop(robot, 0.45, 0.12, { turn: -0.6, after: 0.5 }), act.spin(robot, 1.1, 2, { after: 1 }), act.hop(robot, 0.45, 0.2, { after: 2.1 }));
+  scene.spot("Pet the cat", [-1.42, 0.4, 1.68], 0.24, act.hop(cat, 0.6, 0.12, { turn: 0.4 }));
   scene.spot("Switch the neon", [-0.4, 1.95, -0.5], 0.75, act.lamps(0));
   scene.spot("Switch the window lights", [-1.85, 2.55, -0.45], 0.45, act.lamps(1));
   scene.spot("Send the train through", [2.2, 1.35, 0.5], 0.6, act.go(metro, 9, { move: [0, 0, 4.6] }));

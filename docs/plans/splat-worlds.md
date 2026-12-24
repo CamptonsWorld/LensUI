@@ -81,11 +81,11 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 | Limit | Value | The 79 worlds today |
 |---|---|---|
-| Discs | 110,000 (a file may hold 150,000) | 26,454 to 106,393 |
-| File | 2 MB, about 400 KB packed | at most 1.7 MB, 361 KB packed |
+| Discs | 110,000 (a file may hold 150,000) | 27,714 to 107,415 |
+| File | 2 MB, about 400 KB packed | at most 1.7 MB, 373 KB packed |
 | Changes in one step | 6% of the picture | at most 4.6% (Rice terraces) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 4 to 10, 510 in all |
+| Things to touch | at least 3 | 6 to 10, 613 in all |
 
 ### Where it is
 

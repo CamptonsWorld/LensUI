@@ -21,7 +21,7 @@ What the files here hold:
 |---|---|
 | `shapes.ts` | Shapes as distances: boxes, spheres, poles, and ways to join, cut, melt and tip them |
 | `sculpt.ts` | The scene, its moving parts, its touches, and the tool that covers shapes in discs and bakes the light |
-| `kit.ts`, `extras.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
+| `kit.ts`, `extras.ts`, `animals.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
 | `skies.ts` | The look a world belongs in front of |
 
 Rules a world keeps:
@@ -47,4 +47,8 @@ Good to know:
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
 - A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.
+- Weather and light for one touch, in `extras.ts`: `lightning`, `streak` for a shooting star or a meteor, and `burstOf` for a burst whose discs have places of their own, such as a ring of smoke or a circle in the corn. A shape that should hold together needs a speed near 0.
+- There and back, facing the way it goes: `roundTrip` in `extras.ts`. A leap out of the water: `leaper` in `animals.ts`.
+- A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
+- Something that rises high above the scene when it is touched, such as the volcano's smoke, needs `scene.headroom`, or the picture cuts it off.
 - Something that grows or stands up can wait inside the island and rise with `act.go`, as the legs in `witch-hut.ts` do.

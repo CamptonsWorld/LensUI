@@ -1,6 +1,7 @@
 /** Ship in a storm: high waves, full sails, lightning somewhere behind, and a cannon that still works. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person } from "../extras";
+import { leaper } from "../animals";
+import { cloud, lightning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -18,7 +19,9 @@ export function stormShip(): Scene {
 
   // ── the ship. Her bow is at +z; she lies side on, a little towards the eye ──
   const COURSE = -0.86;
-  const ship = scene.part({ pivot: [0, 0.1, 0], axis: [0.5, 0, 1], swing: 0.09, move: [0, 0.07, 0], beats: 4 });
+  // What can leave her rocks with her until then: her flag and a life ring.
+  const [ship, colours, lifeRing] = [0, 1, 2].map(() => scene.part({ pivot: [0, 0.1, 0], axis: [0.5, 0, 1], swing: 0.09, move: [0, 0.07, 0], beats: 4 }));
+  const rocks = (seconds: number, turn: number) => [ship, colours, lifeRing].map((part) => act.swing(part, seconds, { turn }));
   const aboard = (x: number, y: number, z: number): Vec3 => [x * Math.cos(COURSE) + z * Math.sin(COURSE), y, z * Math.cos(COURSE) - x * Math.sin(COURSE)];
   const L = 1.5;
   const beam = (z: number) => (z > L ? 0.05 - 0.5 * (z - L) : 0.05 + 0.39 * (z > 0 ? 1 - (z / L) ** 2.6 : 1 - 0.22 * (z / L) ** 2));
@@ -30,10 +33,12 @@ export function stormShip(): Scene {
 
   // ── the sea: great slow waves in a round piece of water ──
   const wave = (x: number, z: number) => 0.3 * Math.sin(z * 1.5 + 0.5 * x + 0.4) + 0.14 * Math.sin(x * 2.4 - z * 1.1 + 1) + 0.07 * noise(x * 2.2, 3, z * 2.2);
+  const depth = (x: number, y: number, z: number, _nx = 0, ny = 0) => ny > 0.5 ? null : ({ mat: water, tone: 0.92 - 0.6 * clamp((wave(x, z) - y) / 1, 0, 1) + 0.06 * noise(x * 3, y * 8, z * 3) });
   scene.add(
-    shape((x, y, z) => Math.max((y - wave(x, z)) * 0.75, flat(x, z) - 2.95, -1.02 - 0.08 * noise(x * 2, 1, z * 2) - y), [0, -0.35, 0], 3.1),
+    shape((x, y, z) => Math.max((y - wave(x, z)) * 0.75, flat(x, z) - 2.95, (wave(x, z) - 0.32 - y) * 0.75), [0, 0, 0], 3.05),
     (x, y, z, _nx, ny) => {
-      if (ny < 0.35 && flat(x, z) > 2.85) return { mat: water, tone: 0.92 - 0.6 * clamp((wave(x, z) - y) / 1, 0, 1) + 0.06 * noise(x * 3, y * 8, z * 3) };
+      if (ny < -0.2) return null;
+      if (ny < 0.35 && flat(x, z) > 2.85) return depth(x, y, z);
       if (under(x, z)) return null;
       const h = wave(x, z);
       const crest = h + 0.12 * noise(x * 5, 7, z * 5);
@@ -42,6 +47,8 @@ export function stormShip(): Scene {
     },
     { moves: DISC.wave, shadow: false }
   );
+  // Further down it is still.
+  scene.add(shape((x, y, z) => Math.max((y - wave(x, z) + 0.22) * 0.75, flat(x, z) - 2.93, -1.02 - 0.08 * noise(x * 2, 1, z * 2) - y), [0, -0.5, 0], 3.05), depth, { shadow: false });
   scene.air.wave = 0.06;
 
   // ── hull, deck, cannons, captain ──
@@ -121,7 +128,7 @@ export function stormShip(): Scene {
   rig.add(shape((x, y, z) => Math.max(Math.abs(x) - 0.026, (y - 0.98) * 0.45 - (2.0 - z) * 0.9, 0.72 * (z - 0.9) - (y - 0.78) * 0.9, y - 2.3, 0.9 - z) * 0.6, [0, 1.5, 1.4], 0.95), { mat: sail, tone: 0.92 });
   rig.add(pole([0, 1.0, 1.98], [0, 2.52, 0.86], 0.008), dark).add(cylinder(0, 2.42, -0.05, 0.11, 0.07, 0.01), (_x, y) => ({ mat: wood, tone: fract(y / 0.05) < 0.3 ? 0.7 : 1 }));
   scene.put(rig, [0, 0.06, 0], { yaw: COURSE, part: ship });
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) for (const f of [-1, 1]) scene.disc({ at: [0.06 + i * 0.036, 3.04 - j * 0.034 - 0.02 * Math.sin(i * 0.8), 0.03 * Math.sin(i * 0.9)], faces: [-0.3 * Math.cos(i * 0.9), 0.1, f], r: 0.026, mat: kit.mat("black"), moves: DISC.part + ship, tone: 1.2 });
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) for (const f of [-1, 1]) scene.disc({ at: [0.06 + i * 0.036, 3.04 - j * 0.034 - 0.02 * Math.sin(i * 0.8), 0.03 * Math.sin(i * 0.9)], faces: [-0.3 * Math.cos(i * 0.9), 0.1, f], r: 0.026, mat: kit.mat("black"), moves: DISC.part + colours, tone: 1.2 });
 
   // ── what else is out here: rocks, a broken mast, tentacles ──
   for (const [x, z, r] of [[-2.3, 1.05, 0.3], [-1.95, 1.62, 0.19], [2.15, -1.3, 0.34]]) {
@@ -149,6 +156,25 @@ export function stormShip(): Scene {
   arm(2.25, 0.2, 0.75, -1, 0.4, false);
   const lurks = [arm(0.15, 1.75, 1.12, 1, 0, true), arm(1.05, 1.95, 0.9, -1, 0, true)];
 
+  // ── a sailor overboard, flying fish, a black cloud over the rock ──
+  const OVER: Vec3 = [-0.42, wave(-0.42, 1.62) - 0.2, 1.62];
+  const sailor = scene.part({ pivot: [OVER[0], OVER[1] + 0.2, OVER[2]], axis: [0, 0, 1], swing: 0.12, move: [0, 0.045, 0], beats: 6 });
+  scene.put(person(kit, { coat: "white", legs: "dark", hat: "none", wave: true }), OVER, { yaw: 0.3, size: 1.05, part: sailor });
+  kit.surf([OVER[0], OVER[2]], 0.12, wave(OVER[0], OVER[2]) - 0.02, 26);
+  const HUNG = aboard(beam(0.42) + 0.05, 0.5, 0.42);
+  const hoop = tipped(ring(0, 0, 0, 0.088, 0.034), [0, 0, 0], [0, 0, 1], Math.PI / 2);
+  scene.put(new Thing().add(hoop, (_x, y, z) => (Math.abs(y) > Math.abs(z) ? red : foam)), HUNG, { yaw: COURSE, size: 1.15, part: lifeRing });
+  const silver = kit.mat("flying fish", { surface: "light", gain: 1.05, grain: 0.05, glow: 0.25 });
+  const flyers = [0, 1, 2].map((i) => {
+    const [x, z] = [-0.85 + i * 0.5, 2.26 - 0.12 * i];
+    const fish = kit.fish(0.44, silver, silver).add(together(...[-1, 1].map((s) => tipped(ellipsoid(s * 0.12, 0.03, 0.02, 0.12, 0.012, 0.05), [0, 0.03, 0], [0, 0, 1], s * 0.35))), foam);
+    return leaper(scene, fish, [x, wave(x, z) - 0.06, z], 0.48);
+  });
+  const CLOUD: Vec3 = [2.0, 2.62, -1.2];
+  const thunder = scene.part({ pivot: CLOUD, move: [0.05, 0.03, 0], beats: 2 });
+  kit.mat("cloud", { surface: "metal", gain: 0.85, grain: 0.08, soft: true });
+  scene.put(cloud(kit, 1.25, 3), CLOUD, { part: thunder });
+
   // ── rain, spray ──
   for (let i = 0; i < 420; i++) {
     const [x, z] = [kit.between(-2.8, 2.8), kit.between(-2.8, 2.8)];
@@ -170,9 +196,17 @@ export function stormShip(): Scene {
   const smoke = scene.burst({ at: muzzle, count: 80, mat: kit.mat("smoke"), r: 0.085, speed: 1.05, gravity: -0.18, seconds: 2.6, spread: 0.6, way: away, wide: 0.05 });
   const hit = scene.burst({ at: [target[0], wave(target[0], target[2]), target[2]], count: 110, mat: [foam, kit.mat("splash")], r: 0.045, speed: 2.4, gravity: 3.6, seconds: 1.5, spread: 0.35, wide: 0.08 });
   const rise = scene.burst({ at: [0.6, wave(0.6, 1.85), 1.85], count: 110, mat: [foam, kit.mat("splash")], r: 0.045, speed: 1.8, gravity: 3.4, seconds: 1.4, spread: 0.8, wide: 0.3 });
-  scene.spot("Fire the cannon", muzzle, 0.5, act.burst(bang), act.burst(smoke, 0.05), act.swing(ship, 1.8, { turn: 0.09 }), act.burst(hit, 0.75));
+  scene.spot("Fire the cannon", muzzle, 0.5, act.burst(bang), act.burst(smoke, 0.05), ...rocks(1.8, 0.09), act.burst(hit, 0.75));
   scene.spot("Wake what is below", [0.6, 0.1, 1.85], 0.6, act.burst(rise), ...lurks.map((part, i) => act.go(part, 6, { move: [0, 0.98 - i * 0.2, 0], turn: 0.18, after: i * 0.3 })));
-  scene.spot("Rock the ship", [0, 1.7, 0], 0.75, act.swing(ship, 3.2, { turn: 0.24 }));
+  scene.spot("Rock the ship", [0, 1.7, 0], 0.75, ...rocks(3.2, 0.24));
   scene.spot("Switch the lanterns", aboard(0, 0.95, -1.5), 0.32, act.lamps(0));
+
+  const bolts = [[2.15, 0.35, -1.25], [1.5, 0.1, -1.7]].map((to, i) => lightning(kit, [CLOUD[0] - 0.25 * i, CLOUD[1] + 0.02, CLOUD[2] + 0.1], to as Vec3, { seed: 3 + i * 5 }));
+  const drops = scene.burst({ at: [-0.42, wave(-0.42, 2.2) + 0.02, 2.2], count: 130, mat: [foam, kit.mat("splash")], r: 0.034, speed: 1.3, gravity: 3, seconds: 1.1, spread: 0.6, wide: 0.5 });
+  const thrown = 5.2;
+  scene.spot("Call down the lightning", CLOUD, 0.55, act.swing(thunder, 1.6, { move: [0.1, 0, 0] }), act.burst(bolts[0], 0.3), act.burst(bolts[1], 1.1), act.burst(bolts[0], 2));
+  scene.spot("Throw the sailor a ring", [OVER[0], OVER[1] + 0.3, OVER[2]], 0.32, act.go(lifeRing, thrown, { move: [OVER[0] - HUNG[0], OVER[1] + 0.26 - HUNG[1], OVER[2] + 0.06 - HUNG[2]] }), act.bow(lifeRing, thrown * 0.38, [0, 0.55, 0]), act.bow(lifeRing, thrown * 0.38, [0, 0.55, 0], thrown * 0.62), act.hop(sailor, 0.7, 0.16, { after: 1.7 }), act.hop(sailor, 0.7, 0.16, { after: 2.4 }));
+  scene.spot("Make the flying fish leap", [-0.42, 0.1, 2.25], 0.42, ...flyers.flatMap((part, i) => [act.spin(part, 1.7, 1, { after: i * 0.28 }), act.spin(part, 1.7, 1, { after: 2 + i * 0.28 })]), act.burst(drops, 0.5), act.burst(drops, 1.4), act.burst(drops, 2.5), act.burst(drops, 3.4));
+  scene.spot("Raise or lower the black flag", [0.22, 2.98, 0], 0.3, act.flip(colours, 1.4, { move: [0, -0.95, 0] }));
   return scene;
 }

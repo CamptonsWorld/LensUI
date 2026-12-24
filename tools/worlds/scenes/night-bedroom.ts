@@ -1,10 +1,10 @@
 /** Night bedroom: one corner of a small room. A computer hums, a record waits, a cat owns the bed, and it is raining outside. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lathe } from "../extras";
+import { burstOf, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, tipped, together, uneven, without, type Vec3 } from "../shapes";
+import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, ring, shape, sphere, tipped, together, uneven, without, type Vec3 } from "../shapes";
 
 export function nightBedroom(): Scene {
   const scene = new Scene("night-bedroom", "Night bedroom", { rock: "#5C5A86", grass: "#5F9E78", wall: "#8C80B8", roof: "#E07A5A", wood: "#A8714C", water: "#5AD0E8", light: "#FFD08A", pine: "#3D5B9A", cloth: "#E2607A", bloom: "#F49AC8", metal: "#8088AC", snow: "#F3EEFF" });
@@ -105,7 +105,8 @@ export function nightBedroom(): Scene {
   );
   const cat = scene.part({ pivot: [bed[0] + 0.1, 0.5, bed[2] + 0.42], move: [0, 0.012, 0], beats: 3 });
   scene.put(kit.cat("ginger", { curled: true }), [bed[0] + 0.12, 0.5, bed[2] + 0.45], { yaw: 0.9, size: 1.35, part: cat });
-  const zzz = scene.burst({ at: [bed[0] + 0.2, 0.75, bed[2] + 0.5], count: 22, mat: kit.mat("heart", { surface: "bloom", gain: 1.2, glow: 0.7, soft: true }), r: 0.036, speed: 0.55, gravity: -0.12, seconds: 2, spread: 0.4, wide: 0.06, light: [1, 1, 0, 0] });
+  const heart = kit.mat("heart", { surface: "bloom", gain: 1.2, glow: 0.7, soft: true });
+  const zzz = scene.burst({ at: [bed[0] + 0.2, 0.75, bed[2] + 0.5], count: 22, mat: heart, r: 0.036, speed: 0.55, gravity: -0.12, seconds: 2, spread: 0.4, wide: 0.06, light: [1, 1, 0, 0] });
 
   // ── a rug, a record player, shelves, a floor lamp, posters ──
   scene.add(shape((x, y, z) => Math.max(flat(x - 0.35, z - 0.6) - 0.82, Math.abs(y - 0.015) - 0.018), [0.35, 0.015, 0.6], 0.85), (x, _y, z) => { const r = flat(x - 0.35, z - 0.6); return r > 0.76 ? white : { mat: fract(r / 0.3 + 0.1) < 0.5 ? kit.mat("bloom") : pink, tone: 0.84 + 0.1 * noise(x * 22, 1, z * 22) }; });
@@ -120,7 +121,7 @@ export function nightBedroom(): Scene {
   );
   scene.add(cylinder(player[0] - 0.03, 0.583, player[2], 0.2, 0.012), (x, _y, z) => { const r = flat(x - player[0] + 0.03, z - player[2]); return r < 0.065 ? (Math.atan2(z - player[2], x - player[0] + 0.03) > 0 ? pink : brass) : { mat: black, tone: fract(r / 0.03) < 0.4 || Math.abs(Math.atan2(z - player[2], x - player[0] + 0.03) - 0.8) < 0.25 ? 1.9 : 0.8 }; }, { part: record });
   const note = kit.mat("note", { surface: "light", gain: 1.1, glow: 0.9, soft: true });
-  const notes = scene.burst({ at: [player[0], 0.72, player[2]], count: 34, mat: [note, kit.mat("heart", { surface: "bloom" })], r: 0.032, speed: 0.75, gravity: -0.1, seconds: 2.2, spread: 0.7, wide: 0.1, light: [1, 1, 0, 0] });
+  const notes = scene.burst({ at: [player[0], 0.72, player[2]], count: 34, mat: [note, heart], r: 0.032, speed: 0.75, gravity: -0.1, seconds: 2.2, spread: 0.7, wide: 0.1, light: [1, 1, 0, 0] });
   // Shelves on the left wall.
   for (const [y, seed] of [[1.42, 3], [1.92, 9]]) {
     scene.add(box(-W + 0.13, y, 0.6, 0.13, 0.018, 0.62, 0.005), { mat: wood, tone: 1.1 });
@@ -143,6 +144,49 @@ export function nightBedroom(): Scene {
   scene.add(sphere(1.75, 0.13, 1.45, 0.13), (x, y) => ({ mat: kit.mat("roof"), tone: Math.abs(x - 1.75) < 0.012 || Math.abs(y - 0.13) < 0.012 || Math.abs(flat(x - 1.75, y - 0.13) - 0.09) < 0.01 ? 0.45 : 1 }), { part: ball });
   scene.add(together(ellipsoid(-0.52, 0.035, 0.95, 0.055, 0.035, 0.11), ellipsoid(-0.38, 0.035, 1.02, 0.055, 0.035, 0.11)), kit.mat("bloom"));
 
+  // ── toys: a paper plane, a cleaner that finds its own way, a jack-in-the-box, a game on the small screen ──
+  const flight: Vec3 = [0.05, 0, 0.25];
+  const plane = scene.part({ pivot: flight });
+  const folded = new Thing();
+  for (let u = 0.05; u <= 1; u += 0.056)
+    for (const side of [-1, 1]) {
+      for (let w = 0; w <= 0.19 * u; w += 0.028) for (const up of [-1, 1]) folded.disc({ at: [side * (0.008 + w), 0.08 + 0.2 * w, 0.22 - 0.46 * u], faces: [side * -0.2, up, 0], r: 0.022, mat: white, tone: (w < 0.02 ? 0.72 : 1.05) * (up > 0 ? 1 : 0.7) });
+      for (let y = 0.08 - 0.075 * u; y < 0.08; y += 0.025) folded.disc({ at: [side * 0.008, y, 0.22 - 0.46 * u], faces: [side, 0, 0], r: 0.02, mat: white, tone: 0.8 });
+    }
+  const parked: Vec3 = [flight[0] + 1.4 * Math.sin(0.25), 0, flight[2] + 1.4 * Math.cos(0.25)];
+  scene.put(folded, parked, { yaw: 0.25 + Math.PI / 2, size: 1.15, part: plane });
+  const rug: Vec3 = [0.35, 0.034, 0.6];
+  const cleaner = scene.part({ pivot: rug });
+  const waits: Vec3 = [rug[0] - 0.34, rug[1], rug[2] + 0.44];
+  scene.put(new Thing().add(cylinder(0, 0.045, 0, 0.16, 0.04, 0.014), (x, y, z) => (y < 0.07 || flat(x, z) > 0.135 ? { mat: iron, tone: 1.1 } : flat(x, z) < 0.05 ? code[1] : { mat: black, tone: 1.7 }), { shadow: false }), waits, { part: cleaner });
+
+  const J: Vec3 = [-0.3, 0, 1.62];
+  const turn = 0.35;
+  const lid = scene.part({ pivot: [J[0] - 0.16 * Math.sin(turn), 0.29, J[2] - 0.16 * Math.cos(turn)], axis: [Math.cos(turn), 0, -Math.sin(turn)] });
+  const jack = scene.part({ pivot: [J[0], 0.3, J[2]], axis: [0, 0, 1], shown: [0, 0.38, 0] });
+  const side = (u: number, y: number) => (Math.abs(u) > 0.125 || y < 0.025 || y > 0.255 ? brass : flat(u, y - 0.14) < 0.062 ? pink : { mat: kit.mat("water"), tone: 0.8 });
+  scene.put(new Thing().add(box(0, 0.14, 0, 0.15, 0.14, 0.15, 0.008), (x, y, z, nx, ny) => (ny > 0.6 ? { mat: black, tone: 0.8 } : side(Math.abs(nx) > 0.6 ? z : x, y))), J, { yaw: turn });
+  scene.put(new Thing().add(box(0, 0.3, 0, 0.162, 0.02, 0.162, 0.008), brass), J, { yaw: turn, part: lid });
+  const clown = new Thing()
+    .add(sphere(0, 0.14, 0, 0.078), kit.mat("face", { surface: "snow", gain: 1, glow: 0.3 }))
+    .add(together(cone(0, 0.27, 0, 0.066, 0.006, 0.085), sphere(0, 0.36, 0, 0.026)), (_x, y) => (fract(y / 0.07) < 0.5 || y > 0.33 ? pink : brass))
+    .add(together(sphere(0, 0.13, 0.082, 0.02), ring(0, 0.06, 0, 0.06, 0.024)), pink)
+    .add(together(sphere(-0.03, 0.165, 0.07, 0.012), sphere(0.03, 0.165, 0.07, 0.012)), black, { shadow: false })
+    .add(together(...[0, 1, 2, 3, 4, 5].map((i) => ring(0, 0.02 - i * 0.05, 0, 0.045, 0.015))), kit.mat("metal"));
+  scene.put(clown, [J[0], -0.06, J[2]], { yaw: turn, part: jack, size: 0.95 });
+  const confetti = scene.burst({ at: [J[0], 0.42, J[2]], count: 60, mat: [pink, brass, kit.mat("water"), white], r: 0.024, speed: 1.5, gravity: 1.8, seconds: 1.5, spread: 0.8, wide: 0.06 });
+
+  const pictures = ["0110110 1111111 1111111 0111110 0011100 0001000", "0001000 0011100 1111111 0111110 0110110 1100011", "0011100 0110000 1100000 1100000 0110000 0011100"];
+  const game = burstOf(
+    scene,
+    { speed: 0.04, gravity: -0.2, seconds: 3.4 },
+    pictures.flatMap((rows, k) => rows.split(" ").flatMap((row, y) => [...row].flatMap((on, x) => (on === "1" ? [{ at: [desk[0] + 0.24 + k * 0.33 + x * 0.036, T + 0.62 + 0.1 * (k % 2) - y * 0.036, desk[2] + 0.1] as Vec3, faces: [0.1, 0.15, 1] as Vec3, r: 0.023, mat: [heart, note, kit.mat("glow")][k], start: k * 0.45 }] : []))))
+  );
+
+  scene.spot("Fly the paper plane", [parked[0], 0.1, parked[2]], 0.28, act.spin(plane, 4.8, 1, { move: [0, 1.45, 0] }));
+  scene.spot("Send the vacuum cleaner round", [waits[0], 0.1, waits[2]], 0.22, act.spin(cleaner, 7, 2));
+  scene.spot("Open the jack-in-the-box", [J[0], 0.2, J[2]], 0.28, act.go(lid, 3.4, { turn: -2 }), act.go(jack, 3.2, { move: [0, 0.38, 0], after: 0.2 }), act.swing(jack, 2, { turn: 0.4, after: 0.7 }), act.burst(confetti, 0.6));
+  scene.spot("Start a game on the computer", [desk[0] + 0.56, T + 0.22, desk[2] - 0.05], 0.24, act.burst(game));
   scene.spot("Switch the lamps", [desk[0] - 0.36, T + 0.5, desk[2] - 0.1], 0.22, act.lamps(0));
   scene.spot("Switch the computer", [desk[0] + 0.05, T + 0.35, desk[2]], 0.42, act.lamps(1));
   scene.spot("Pet the cat", [bed[0] + 0.12, 0.6, bed[2] + 0.45], 0.32, act.swing(cat, 1, { move: [0, 0.06, 0.02] }), act.burst(zzz));

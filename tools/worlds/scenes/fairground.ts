@@ -1,6 +1,6 @@
 /** Fairground: a big wheel, a carousel and striped tents at night. Fireworks go up when the show tent is touched. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, person } from "../extras";
+import { beast, leaning, person, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -116,6 +116,35 @@ export function fairground(): Scene {
   scene.lamp([-1.9, 1.05, 1.7], { reach: 1.2, power: 0.7 });
   kit.tufts(260, [2.9, 1.95], hill, (x, z) => path(x, z) > 0.08 && !(z < -0.3 && x < -0.4) && flat(x - 1.25, z - 0.05) > 0.95 && flat(x - 0.25, z + 1.35) > 0.75, { flowers: ["white"], often: 0.06 });
 
+  // ── somebody in a cannon, a bell to ring with a hammer ──
+  const gun: Vec3 = [-2.3, hill(-2.3, 1.36), 1.36];
+  scene.put(
+    leaning(new Thing().add(cylinder(0, 0.32, 0, 0.17, 0.37, 0.02), (_x, y) => (y > 0.67 ? kit.mat("dark") : Math.abs(fract(y / 0.24) - 0.5) < 0.12 ? gold : red)), [0, 0, 1], -0.8)
+      .add(box(0.02, 0.09, 0, 0.17, 0.1, 0.09, 0.01), wood)
+      .add(together(upright(0.02, 0.13, 0.19, 0.13, 0.03), upright(0.02, 0.13, -0.19, 0.13, 0.03)), (x, y) => (flat(x - 0.02, y - 0.13) < 0.04 || flat(x - 0.02, y - 0.13) > 0.1 ? gold : { mat: wood, tone: 0.9 })),
+    [gun[0], gun[1] + 0.06, gun[2]]
+  );
+  const seat: Vec3 = [gun[0] + 0.1, gun[1] + 0.17, gun[2]];
+  const flyer = scene.part({ pivot: seat, axis: [0, 0, 1], shown: [1.4, 1.4, 0] });
+  scene.put(leaning(person(kit, { coat: blue, legs: "white", hat: "cap", hatMat: gold, wave: true }), [0, 0, 1], -0.8), seat, { size: 1.05, part: flyer });
+  const cushion: Vec3 = [1.14, hill(1.14, 1.55), 1.55];
+  scene.add(ellipsoid(cushion[0], cushion[1] + 0.12, cushion[2], 0.42, 0.28, 0.38), (x, _y, z) => (fract((Math.atan2(z - cushion[2], x - cushion[0]) / 6.2832) * 7) < 0.5 ? blue : white));
+  const bang = scene.burst({ at: [gun[0] + 0.42, gun[1] + 0.5, gun[2]], count: 110, mat: [kit.mat("smoke"), kit.mat("smoke"), gold], r: 0.06, speed: 1.5, gravity: 0.3, seconds: 1.5, spread: 0.5, wide: 0.05, way: [1, 1, 0] });
+  const cheer = scene.burst({ at: [cushion[0], cushion[1] + 0.3, cushion[2]], count: 120, mat: [red, gold, blue, white], r: 0.024, speed: 1.6, gravity: 1.8, seconds: 2, spread: 0.7, wide: 0.12 });
+  const tower: Vec3 = [2.42, hill(2.42, -0.8), -0.8];
+  scene.add(box(tower[0], tower[1] + 0.75, tower[2], 0.12, 0.75, 0.035, 0.01), (x, y) => (Math.abs(x - tower[0]) < 0.022 ? kit.mat("dark") : { mat: Math.floor((y - tower[1]) / 0.3) % 2 ? red : white, tone: Math.abs(fract((y - tower[1]) / 0.1) - 0.5) > 0.42 ? 0.75 : 1 }));
+  scene.add(together(sphere(tower[0], tower[1] + 1.6, tower[2], 0.1), cylinder(tower[0], tower[1] + 0.06, tower[2] + 0.14, 0.1, 0.05, 0.01)), gold);
+  const puck = scene.part({ pivot: [tower[0], tower[1] + 0.2, tower[2] + 0.06] });
+  scene.add(box(tower[0], tower[1] + 0.2, tower[2] + 0.065, 0.055, 0.04, 0.03, 0.01), { mat: kit.mat("leaf"), tone: 1.4 }, { part: puck });
+  const strong: Vec3 = [tower[0] - 0.36, tower[1], tower[2] + 0.2];
+  scene.put(person(kit, { coat: "roof", legs: "iron", hat: "none" }), strong, { yaw: 1.4, size: 1.1 });
+  const grip: Vec3 = [strong[0] + 0.06, strong[1] + 0.3, strong[2] + 0.04];
+  const hammer = scene.part({ pivot: grip, axis: [0, 0, 1] });
+  scene.add(pole(grip, [grip[0] - 0.02, grip[1] + 0.32, grip[2]], 0.016), wood, { part: hammer });
+  scene.add(box(grip[0] - 0.02, grip[1] + 0.35, grip[2], 0.075, 0.045, 0.045, 0.01), kit.mat("dark"), { part: hammer });
+  const ding = scene.burst({ at: [tower[0], tower[1] + 1.6, tower[2]], count: 70, mat: [kit.mat("glow"), gold], r: 0.026, speed: 1.2, gravity: 0.9, seconds: 1.4, ball: true, wide: 0.03, light: [1, 1, 0, 0] });
+  const popcorn = scene.burst({ at: [2.3, 0.5, 1.35], count: 110, mat: [white, white, gold], r: 0.03, speed: 1.6, gravity: 2.6, seconds: 1.8, spread: 0.65, wide: 0.2 });
+
   // ── fireworks ──
   const rockets = [[0.55, 2.75, -1.5, red, gold], [2.1, 2.45, -1.2, blue, white], [-2.75, 2.5, -0.6, kit.mat("leaf"), gold], [1.35, 3.1, -1.8, kit.mat("bloom"), gold]] as const;
   const shows = rockets.map(([x, y, z, a, b], i) => scene.burst({ at: [x, y, z], count: 150, mat: [spark(a, i), spark(b, i + 4)], r: 0.036, speed: 1.15, gravity: 0.5, seconds: 2.4, ball: true, wide: 0.01, light: [1, 1, 0, 0] }));
@@ -124,6 +153,9 @@ export function fairground(): Scene {
     return kit.mat(`spark ${n} ${m.name}`, { surface: m.surface, gain: 1.3, glow: 0.9, soft: true, grain: 0.05 });
   }
   scene.spot("Set off the fireworks", [show[0], 0.95, show[2]], 0.62, ...shows.map((s, i) => act.burst(s, i * 0.7)));
+  scene.spot("Fire the human cannonball", [gun[0] + 0.1, gun[1] + 0.28, gun[2]], 0.38, act.burst(bang, 0.05), act.go(flyer, 5, { move: [3.14, -0.13, 0.19] }), act.bow(flyer, 1.9, [0, 1.9, 0]), act.bow(flyer, 1.9, [0, -0.9, 0], 3.1), act.burst(cheer, 1.75));
+  scene.spot("Hit the strength tester", [tower[0], tower[1] + 0.7, tower[2]], 0.42, act.hop(hammer, 0.8, 0, { turn: -1.5 }), act.hop(puck, 1.3, 1.2, { after: 0.4 }), act.burst(ding, 1.05));
+  scene.spot("Pop the popcorn", [2.3, 0.5, 1.4], 0.4, act.burst(popcorn), act.burst(popcorn, 1.5));
   scene.spot("Spin the big wheel", hub, 1.1, act.spin(spin, 7, -2));
   scene.spot("Race the carousel", [mid[0], 0.8, mid[2]], 0.85, act.spin(ride, 6, 3));
   scene.spot("Let a balloon go", [hand[0], hand[1] + 0.55, hand[2]], 0.3, act.go(away[0], 9, { move: [-1.5, 2.4, 0.7] }), act.go(away[1], 9, { move: [-1.0, 2.8, 0.9], after: 0.9 }));

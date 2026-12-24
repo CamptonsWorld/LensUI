@@ -119,10 +119,55 @@ export function spaceStation(): Scene {
   // Stones that drift by, far smaller than they look.
   for (let i = 0; i < 9; i++) scene.put(kit.boulder(0.05 + 0.07 * shadeOf(i, 2), i + 3), [kit.between(-2.7, 2.7), kit.between(-1.05, -0.7), kit.between(-1.6, 1.2)]);
 
+  // ── an arm that holds a satellite, a robot that looks for loose screws, and a way out ──
+  const J: Vec3 = [1.28, 0.86, 0.08];
+  const reach = 0.55;
+  const arm = scene.part({ pivot: J });
+  scene.put(
+    new Thing()
+      .add(cylinder(0, 0.04, 0, 0.08, 0.055, 0.015), iron)
+      .add(together(sphere(0, 0.13, 0, 0.058), sphere(0, 0.44, 0.28, 0.054), sphere(0, 0.3, 0.68, 0.045)), orange)
+      .add(together(pole([0, 0.13, 0], [0, 0.44, 0.28], 0.036), pole([0, 0.44, 0.28], [0, 0.3, 0.68], 0.03)), white)
+      .add(together(capsule([-0.02, 0.3, 0.7], [-0.065, 0.26, 0.82], 0.016), capsule([0.02, 0.3, 0.7], [0.065, 0.26, 0.82], 0.016)), metal),
+    J,
+    { yaw: reach, part: arm }
+  );
+  const satellite = scene.part({ pivot: J });
+  const panels = (x: number, y: number) => ({ mat: cell, tone: fract((x + 1) / 0.066) < 0.18 || Math.abs(y - 0.26) < 0.009 ? 1.9 : 1.05 });
+  scene.put(new Thing().add(box(0, 0.26, 0.88, 0.06, 0.07, 0.06, 0.012), gold).add(together(box(-0.17, 0.26, 0.88, 0.1, 0.055, 0.014), box(0.17, 0.26, 0.88, 0.1, 0.055, 0.014)), panels).add(together(pole([0, 0.33, 0.88], [0, 0.42, 0.88], 0.012), sphere(0, 0.43, 0.88, 0.022)), red), J, { yaw: reach, part: satellite });
+
+  const R: Vec3 = [0.62, -0.35, 1.45];
+  const robot = scene.part({ pivot: hub, axis: [1, 0, 0], move: [0.03, 0.05, 0], beats: 2 });
+  const eye = kit.mat("robot eye", { surface: "water", gain: 1.25, glow: 0.8 });
+  scene.put(
+    new Thing()
+      .add(ellipsoid(0, 0, 0, 0.135, 0.125, 0.12), (_x, y) => (Math.abs(y + 0.045) < 0.02 ? orange : white))
+      .add(sphere(0, 0.02, 0.075, 0.07), iron)
+      .add(sphere(0, 0.024, 0.115, 0.042), eye, { shadow: false })
+      .add(together(capsule([-0.12, -0.02, 0.02], [-0.21, -0.09, 0.09], 0.02), capsule([0.12, -0.02, 0.02], [0.21, 0.07, 0.09], 0.02), capsule([0.21, 0.07, 0.09], [0.21, 0.17, 0.09], 0.016), capsule([0.18, 0.2, 0.09], [0.24, 0.2, 0.09], 0.016)), metal)
+      .add(pole([0, 0.11, 0], [0, 0.21, 0], 0.014), metal)
+      .add(sphere(0, 0.225, 0, 0.026), red),
+    R,
+    { yaw: 0.35, size: 1.15, part: robot }
+  );
+
+  const H: Vec3 = [1.28, 0.6, 0.27];
+  const flatOn = (r: number, z: number, half: number) => tipped(cylinder(H[0], H[1], z, r, half, 0.008), [H[0], H[1], z], [1, 0, 0], Math.PI / 2);
+  scene.add(flatOn(0.175, H[2] - 0.03, 0.05), orange);
+  scene.add(flatOn(0.14, H[2] + 0.024, 0.006), { mat: iron, tone: 0.4 }, { shadow: false });
+  const hatch = scene.part({ pivot: [H[0] - 0.15, H[1], H[2] + 0.045], axis: [0, 1, 0] });
+  scene.add(flatOn(0.145, H[2] + 0.045, 0.014), (x, y) => (Math.abs(flat(x - H[0], y - H[1]) - 0.06) < 0.02 ? red : { mat: white, tone: 1 }), { part: hatch });
+  const guest = scene.part({ pivot: [H[0], H[1], 0], axis: [0, 0, 1], shown: [-0.04, 0.24, 1.0] });
+  scene.put(suit, [H[0], H[1] - 0.2, 0], { yaw: 0.35, size: 0.98, part: guest });
+
   const jet = kit.mat("jet", { surface: "water", gain: 1.2, glow: 1, soft: true });
   const thrust = scene.burst({ at: nozzle, count: 150, mat: [jet, kit.mat("glow"), white], r: 0.04, speed: 1.7, gravity: 0, seconds: 1.3, spread: 0.24, way: [-Math.sin(-2.35), 0.02, -Math.cos(-2.35)], wide: 0.04, light: [1, 1, 0, 0] });
   const puffs = scene.burst({ at: [-1.1, -0.15, 1.0], count: 40, mat: white, r: 0.024, speed: 0.6, gravity: 0, seconds: 1.4, spread: 0.6, way: [0.3, -0.6, -0.6], wide: 0.03, light: [1, 1, 0, 0] });
   const glints = scene.burst({ at: [0, G[1] + 0.35, 0], count: 60, mat: [kit.mat("bloom"), kit.mat("leaf"), kit.mat("glow")], r: 0.022, speed: 0.5, gravity: 0, seconds: 2.4, ball: true, wide: 0.12, light: [1, 1, 0.5, 0] });
+  const air = scene.burst({ at: [H[0], H[1], H[2] + 0.08], count: 40, mat: white, r: 0.026, speed: 0.9, gravity: 0, seconds: 1.5, spread: 0.5, way: [0, 0.1, 1], wide: 0.08, light: [1, 1, 0, 0] });
+  scene.spot("Open the airlock", H, 0.2, act.go(hatch, 7.5, { turn: -2 }), act.burst(air, 0.5), act.go(guest, 6.4, { move: [-0.04, 0.24, 1.0], after: 0.6 }), act.swing(guest, 1.8, { turn: 0.3, after: 3 }));
+  scene.spot("Swing the robot arm", [J[0] + 0.2, J[1] + 0.36, J[2] + 0.34], 0.34, act.go(arm, 8, { turn: -1.15 }), act.go(satellite, 8, { turn: -1.15 }), act.bow(satellite, 1.9, [-0.1, 0.32, 0.8], 8 * 0.38));
+  scene.spot("Send the repair robot round", R, 0.3, act.spin(robot, 6.5, -1));
   scene.spot("Dock the shuttle", [2.0, -0.5, 1.15], 0.5, act.burst(thrust), act.burst(thrust, 0.7), act.go(shuttle, 8, { move: [-0.75, 0.85, -0.72] }));
   scene.spot("Wave to the astronaut", [-1.1, -0.1, 1.15], 0.4, act.spin(walker, 3.5, 1, { move: [0.1, 0.3, 0] }), act.burst(puffs, 0.1));
   scene.spot("Turn the wings to the Sun", [-2.05, 1.5, 0], 0.55, act.flip(wings, 2.6, { turn: 0.7 }));

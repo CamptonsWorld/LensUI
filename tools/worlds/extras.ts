@@ -1,8 +1,8 @@
 /** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
-import type { WorldAct } from "../../src/studio/backdrop/engine/world-file";
+import { DISC, type WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import { actAt } from "../../src/studio/backdrop/engine/world-touch";
 import type { Colour, Kit } from "./kit";
-import { Thing, type Paint, type Scene } from "./sculpt";
+import { act, Thing, type Paint, type Scene } from "./sculpt";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, unit, type Shape, type Vec3 } from "./shapes";
 
 /** A thing turned around any line through (0, 0, 0): a mast that leans, a house that stands on a round planet. */
@@ -61,6 +61,17 @@ export function person(kit: Kit, o: { coat?: Colour; legs?: Colour; skin?: Colou
   else if (o.hat === "hood") t.add(melted(0.03, sphere(0, 0.385 + up, -0.015, 0.064), cone(0, 0.45 + up, -0.02, 0.045, 0.005, 0.05)), hat);
   else if (o.hat !== "none") t.add(melted(0.02, ellipsoid(0, 0.405 + up, -0.004, 0.061, 0.035, 0.061), box(0, 0.398 + up, 0.055, 0.04, 0.007, 0.03, 0.006)), hat);
   return t;
+}
+
+/** A garden gnome with a beard and one arm up, about 0.5 tall with his hat. */
+export function gnome(kit: Kit, coat: Colour, hat: Colour = "cloth"): Thing {
+  const [jacket, cap, belt] = [kit.mat(coat), kit.mat(hat), kit.mat("iron")];
+  return new Thing()
+    .add(together(ellipsoid(-0.045, 0.03, 0.03, 0.036, 0.03, 0.055), ellipsoid(0.045, 0.03, 0.03, 0.036, 0.03, 0.055)), belt)
+    .add(melted(0.03, cone(0, 0.13, 0, 0.1, 0.06, 0.09), capsule([-0.075, 0.2, 0], [-0.13, 0.13, 0.05], 0.026), capsule([0.075, 0.2, 0], [0.14, 0.27, 0.03], 0.026)), (_x, y) => (Math.abs(y - 0.11) < 0.016 ? belt : { mat: jacket, tone: 0.85 }))
+    .add(sphere(0, 0.265, 0.01, 0.07), kit.mat("sand"))
+    .add(melted(0.02, ellipsoid(0, 0.215, 0.055, 0.058, 0.07, 0.03), sphere(0, 0.262, 0.078, 0.02)), (_x, y, z) => (y > 0.25 && z > 0.07 ? kit.mat("bloom") : kit.mat("white")))
+    .add(cone(0, 0.4, -0.005, 0.082, 0.006, 0.12), cap);
 }
 
 export interface BeastOptions {
@@ -138,6 +149,45 @@ export function cloud(kit: Kit, w: number, seed = 1): Thing {
   });
   return new Thing().add(uneven(melted(0.08, ...puffs), 0.03, 6, seed), (_x, y, _z, _nx, ny) => ({ mat, tone: 0.82 + 0.2 * ny + 0.1 * clamp(y / (w * 0.3), 0, 1) }), { shadow: false });
 }
+
+/** Lightning from one place to another with one fork, there all at once. It gives a burst for `act.burst`. */
+export function lightning(kit: Kit, from: Vec3, to: Vec3, o: { seed?: number; r?: number } = {}): number {
+  const { seed = 1, r = 0.05 } = o;
+  const { scene } = kit;
+  const mat = kit.mat("lightning", { surface: "light", gain: 1.2, glow: 1, soft: true });
+  const bolt = scene.burst({ at: from, count: 0, mat, r, speed: 0.05, gravity: 0, seconds: 0.62 });
+  const jag = (i: number) => (fract(Math.sin((i + seed) * 12.9898) * 43758.5) - 0.5) * 0.44;
+  const stroke = (a: Vec3, b: Vec3, bends: number, thick: number, first: number) => {
+    const at = (i: number): Vec3 => [mix(a[0], b[0], i / bends) + (i % bends ? jag(i + first) : 0), mix(a[1], b[1], i / bends), mix(a[2], b[2], i / bends)];
+    for (let i = 0; i < bends; i++) {
+      const [p, q] = [at(i), at(i + 1)];
+      const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / (thick * 0.55));
+      for (let k = 0; k < n; k++) scene.disc({ at: [mix(p[0], q[0], k / n), mix(p[1], q[1], k / n), mix(p[2], q[2], k / n)], faces: [0, 0, 1], r: thick * mix(1, 0.6, (i + k / n) / bends), mat, moves: DISC.burst + bolt, start: (0.3 * (i + k / n)) / bends, light: [1, 1, 0, 0] });
+    }
+    return at;
+  };
+  const main = stroke(from, to, 6, r, 0);
+  const fork = main(3);
+  stroke(fork, [fork[0] + (jag(3) > 0 ? -0.42 : 0.42), mix(fork[1], to[1], 0.6), fork[2]], 3, r * 0.6, 7);
+  return bolt;
+}
+
+/** A burst whose discs have places of their own, such as a ring of smoke or a rainbow. Each goes where it faces. */
+export function burstOf(scene: Scene, b: { speed: number; gravity: number; seconds: number }, discs: Omit<Parameters<Scene["disc"]>[0], "moves">[]): number {
+  const burst = scene.burst({ at: [0, 0, 0], count: 0, mat: 0, r: 0, ...b });
+  for (const d of discs) scene.disc({ light: [1, 0.9, 0.2, 0], ...d, moves: DISC.burst + burst });
+  return burst;
+}
+
+/** Something that crosses the sky with a glowing tail: a shooting star, a meteor. It gives a burst for `act.burst`, and is there after 0.22 of its seconds. */
+export const streak = (scene: Scene, from: Vec3, to: Vec3, mats: number[], o: { seconds?: number; count?: number; r?: number } = {}): number =>
+  burstOf(scene, { speed: 0, gravity: 0, seconds: o.seconds ?? 2.4 }, Array.from({ length: o.count ?? 110 }, (_, k) => {
+    const u = k / (o.count ?? 110);
+    return { at: [mix(from[0], to[0], u), mix(from[1], to[1], u), mix(from[2], to[2], u)] as Vec3, faces: [0, 0, 1] as Vec3, r: (o.r ?? 0.045) * mix(0.3, 1, u * u), mat: mats[k % mats.length], start: u, light: [1, 1, 0, 0] as [number, number, number, number] };
+  }));
+
+/** There and back again, facing the way it goes: it turns round out there, and once more when it is home. */
+export const roundTrip = (part: number, seconds: number, move: Vec3, after = 0): WorldAct[] => [act.go(part, seconds, { move, after }), act.go(part, seconds * 0.79, { turn: Math.PI, after: after + seconds * 0.345 })];
 
 /** A flag on a pole, blowing to +x. */
 export function flag(kit: Kit, h: number, mats: Colour[], o: { w?: number; tall?: number } = {}): Thing {

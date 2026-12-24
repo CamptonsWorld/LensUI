@@ -3,6 +3,8 @@
  * the pot steams, a vending machine hums at the side and a cat sits out of the wet.
  */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
+import { burstOf, person } from "../extras";
+import { Kit } from "../kit";
 import { act, Scene, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, random, ring, shape, sphere, step, type Vec3 } from "../shapes";
@@ -226,7 +228,53 @@ export function foodStall(): Scene {
     if (rnd() < 0.7) scene.disc({ at: [x, y + 0.02, z], faces: [0, 1, 0], r: 0.05, mat: rain, moves: DISC.ripple, start: rnd(), light: [1, 0.8, 0.2, 0] });
   }
 
+  // ── the cook, a child in the wet, a paper boat ──
+  const kit = new Kit(scene, 21);
+  const chef: Vec3 = [1.32, 0, 0.12];
+  const cook = scene.part({ pivot: chef });
+  scene.put(person(kit, { coat: pale, legs: dark, hat: "none", wave: true }).add(cylinder(0, 0.44, 0, 0.055, 0.05, 0.02), pale), chef, { size: 1.3, yaw: -0.45, part: cook });
+  const wok: Vec3 = [chef[0] - 0.22, 0.42, chef[2] + 0.3];
+  scene.add(cylinder(wok[0], 0.16, wok[2], 0.12, 0.17, 0.02), (_x, y) => (y > 0.24 && y < 0.3 ? { mat: brass, tone: 1.2 } : dark));
+  const pan = scene.part({ pivot: wok, axis: [1, 0, 0] });
+  scene.add(shape((x, y, z) => Math.max(Math.abs(Math.hypot(x - wok[0], z - wok[2], (y - wok[1] - 0.13) * 1.3) - 0.2) - 0.018, y - wok[1] - 0.05), wok, 0.24), { mat: stone, tone: 0.85 }, { part: pan });
+  scene.add(pole([wok[0] + 0.12, wok[1] + 0.02, wok[2] - 0.12], [chef[0] + 0.02, wok[1] + 0.08, chef[2] + 0.08], 0.018), wood, { part: pan });
+  const noodle = scene.material("noodle", { surface: "light", gain: 0.95, glow: 0.25, grain: 0.05 });
+  const toss = burstOf(
+    scene,
+    { speed: 1.35, gravity: 4.4, seconds: 1.05 },
+    Array.from({ length: 90 }, (_, i) => ({ at: [wok[0] + 0.12 * Math.cos(i * 0.7), wok[1] + 0.03 * Math.sin(i * 1.7), wok[2] + 0.12 * Math.sin(i * 0.7)] as Vec3, faces: [0.12 * Math.cos(i * 0.7), 1, 0.12 * Math.sin(i * 0.7) + 0.1] as Vec3, r: 0.024, mat: noodle, start: rnd() * 0.12, light: [1, 0.3, 0.6, 0] as [number, number, number, number] }))
+  );
+  const blaze = scene.material("blaze", { surface: "light", gain: 1.05, glow: 0.95, soft: true });
+  const fire = scene.burst({ at: [wok[0], wok[1] - 0.02, wok[2]], count: 90, mat: [blaze, scene.material("blaze edge", { surface: "roof", gain: 1.3, glow: 0.7, soft: true })], r: 0.05, speed: 1.15, gravity: -0.6, seconds: 1.1, spread: 0.4, wide: 0.13, light: [1, 1, 0, 0] });
+  const wetSpot: Vec3 = [-0.92, -0.13, 1.3];
+  const child = scene.part({ pivot: wetSpot });
+  const coat = scene.material("raincoat", { surface: "light", gain: 0.92, glow: 0.12, grain: 0.04 });
+  scene.put(person(kit, { coat, legs: cloth, hat: "hood", hatMat: coat, wave: true }), wetSpot, { yaw: 0.35, part: child });
+  const splash = scene.burst({ at: [wetSpot[0], -0.1, wetSpot[2]], count: 80, mat: rain, r: 0.028, speed: 1.6, gravity: 4.2, seconds: 1.1, spread: 1.1, wide: 0.16, up: 0.9, light: [1, 0.8, 0.3, 0] });
+  // The gutter runs full, so a paper boat floats in it.
+  scene.add(box(0, -0.122, 1.13, half.x - 0.02, 0.012, 0.075), { mat: water, tone: 0.72 }, { moves: DISC.glint, shadow: false });
+  const dock: Vec3 = [-1.72, -0.1, 1.13];
+  const boat = scene.part({ pivot: dock, axis: [0, 0, 1], swing: 0.09, beats: 4 });
+  const folded = scene.material("folded", { surface: "wall", gain: 1.25, glow: 0.2, grain: 0.03 });
+  scene.add(
+    shape(
+      (x, y, z) => {
+        const [u, v, w] = [x - dock[0], y - dock[1], z - dock[2]];
+        const hull = Math.max(Math.abs(u) - 0.1 - v * 0.7, Math.abs(w) - 0.05 * (1 - Math.abs(u) / 0.17) - 0.006, -v, v - 0.075);
+        const sail = Math.max(Math.abs(u) + (v - 0.07) * 0.62 - 0.075, Math.abs(w) - 0.014, 0.06 - v);
+        return Math.min(hull, sail) * 0.7;
+      },
+      [dock[0], dock[1] + 0.09, dock[2]],
+      0.22
+    ),
+    folded,
+    { part: boat }
+  );
+
   // ── what a touch does ──
+  scene.spot("Toss the noodles", [wok[0], wok[1] + 0.05, wok[2] - 0.05], 0.34, act.hop(pan, 0.5, 0.06, { turn: 0.25 }), act.burst(fire), act.burst(toss, 0.12), act.hop(pan, 0.5, 0.06, { turn: 0.25, after: 1.2 }), act.burst(toss, 1.32), act.hop(cook, 0.5, 0.05, { after: 1.2 }));
+  scene.spot("Jump in the puddle", [wetSpot[0], 0.12, wetSpot[2]], 0.3, act.hop(child, 0.7, 0.3), act.burst(splash, 0.62), act.hop(child, 0.7, 0.36, { after: 0.75 }), act.burst(splash, 1.42));
+  scene.spot("Send the paper boat off", [dock[0], 0, dock[2]], 0.24, act.go(boat, 9, { move: [3.6, 0, 0] }), act.swing(boat, 3, { turn: 0.12 }));
   const cloud = scene.burst({ at: [pot[0], 1.04, pot[2]], count: 90, mat: steam, r: 0.075, speed: 0.95, gravity: -0.3, seconds: 2.2, spread: 0.55, wide: 0.1, light: [1, 0.5, 0.6, 0] });
   scene.spot("Lift the lid", [pot[0], 0.95, pot[2]], 0.32, act.hop(boils, 0.6, 0.09, { turn: 0.12 }), act.burst(cloud), act.burst(cloud, 0.5));
   scene.spot("Order a bowl", [stall.x + 0.42, 0.85, counter + 0.03], 0.36, act.hop(bowls, 0.7, 0.16, { turn: 0.1 }));

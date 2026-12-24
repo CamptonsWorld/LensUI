@@ -98,7 +98,9 @@ export function dinoValley(): Scene {
       .add(together(sphere(-0.105, 0.46, 0.49, 0.017), sphere(0.105, 0.46, 0.49, 0.017)), kit.mat("black"), { shadow: false });
   const graze = scene.part({ pivot: [1.45, 0.3, 0.75], axis: [0, 1, 0], swing: 0.05, move: [0, 0.015, 0], beats: 3 });
   scene.put(three(), here(1.75, 0.6), { yaw: -0.95, part: graze, size: 1.1 });
-  scene.put(three(), here(1.28, 1.72), { yaw: -0.55, size: 0.6 });
+  const young = here(1.28, 1.72);
+  const calf = scene.part({ pivot: young });
+  scene.put(three(), young, { yaw: -0.55, size: 0.6, part: calf });
 
   // ── a nest: one egg is about to open ──
   const nest: Vec3 = here(-0.5, 1.5);
@@ -134,9 +136,55 @@ export function dinoValley(): Scene {
   const pterosaur = new Thing().add(together(wings(-1), wings(1)), (x, _y, z) => ({ mat: flyer, tone: 0.95 + 0.25 * Math.abs(Math.sin(x * 12)) * (z < 0 ? 1 : 0.4) })).add(melted(0.03, ellipsoid(0, 0, 0, 0.05, 0.045, 0.15), capsule([0, 0.02, 0.13], [0, 0.07, 0.25], 0.026)), flyer).add(together(tipped(cone(0, 0.08, 0.36, 0.03, 0.004, 0.11), [0, 0.08, 0.36], [1, 0, 0], 1.45), tipped(cone(0, 0.12, 0.17, 0.026, 0.004, 0.09), [0, 0.12, 0.17], [1, 0, 0], -1.15)), kit.mat("roof"));
   for (const [a, y, r, size] of [[0.9, 2.7, 1.5, 1.1], [2.9, 3.0, 1.2, 0.8]]) scene.put(pterosaur, [Math.sin(a) * r, y, -0.4 + Math.cos(a) * r], { yaw: a - Math.PI / 2, part: glide, size });
 
+  // ── somebody behind the cliff, a stone at its edge, a dragonfly as long as an arm ──
+  const RAISED = 1.26;
+  const T: Vec3 = [-1.98, TOP - 0.46, -2.66];
+  const glance = 1.32;
+  const rex = scene.part({ pivot: T, shown: [0, RAISED, 0] });
+  const hide = kit.mat("tyrannosaurus", { surface: "cloth", gain: 0.72, grain: 0.1 });
+  const stripes = (x: number, y: number, z: number) => ({ mat: hide, tone: fract(z * 4.2 + 0.4 * noise(x * 4, y * 4, z * 4)) < 0.28 && y > -0.02 ? 0.66 : 1.02 });
+  /** Its teeth, along both sides of its mouth. */
+  const teeth = (y: number, foot: number, top: number) => [-1, 1].flatMap((side) => [0, 1, 2, 3, 4].map((i) => cone(side * (0.112 - 0.006 * i), y, 0.16 + i * 0.075, foot, top, 0.036)));
+  scene.put(
+    new Thing()
+      .add(melted(0.06, ellipsoid(0, 0.06, 0, 0.15, 0.16, 0.2), ellipsoid(0, 0.05, 0.28, 0.115, 0.095, 0.25), capsule([0, -0.02, -0.12], [0, -0.42, -0.36], 0.14), ellipsoid(0, -0.8, -0.36, 0.24, 0.36, 0.28)), (x, y, z, _nx, _ny, nz) => (nz > 0.3 && y < -0.3 ? belly : stripes(x, y, z)))
+      .add(together(...[-1, 1].map((side) => melted(0.02, capsule([side * 0.19, -0.6, -0.14], [side * 0.22, -0.66, 0.04], 0.048), capsule([side * 0.22, -0.66, 0.04], [side * 0.2, -0.58, 0.14], 0.032)))), hide)
+      .add(together(...teeth(-0.045, 0.004, 0.024)), foam)
+      .add(together(sphere(-0.125, 0.15, 0.1, 0.04), sphere(0.125, 0.15, 0.1, 0.04)), kit.mat("brass"))
+      .add(together(sphere(-0.156, 0.152, 0.115, 0.018), sphere(0.156, 0.152, 0.115, 0.018), sphere(-0.05, 0.1, 0.52, 0.014), sphere(0.05, 0.1, 0.52, 0.014)), kit.mat("black"), { shadow: false }),
+    T,
+    { yaw: glance, size: 1.22, part: rex }
+  );
+  const jaw = scene.part({ pivot: [T[0], T[1] - 0.05, T[2]], axis: [Math.cos(glance), 0, -Math.sin(glance)], shown: [0, RAISED, 0] });
+  scene.put(new Thing().add(melted(0.04, ellipsoid(0, -0.09, 0.06, 0.12, 0.05, 0.16), ellipsoid(0, -0.105, 0.29, 0.1, 0.042, 0.21)), (_x, _y, _z, _nx, ny) => (ny > 0.5 ? { mat: kit.mat("bloom"), tone: 0.9 } : hide)), T, { yaw: glance, size: 1.22, part: jaw });
+
+  const ledge: Vec3 = [0.36, TOP + 0.17, edge(0.36) - 0.16];
+  const stone = scene.part({ pivot: ledge, axis: [1, 0, 0.25] });
+  scene.put(new Thing().add(facets(0, 0, 0, 0.2, 14, 23, 1), (x, y, z) => ({ mat: kit.mat("boulder", { surface: "rock", gain: 1.35, glow: 0.16, grain: 0.14 }), tone: 1 + 0.2 * noise(x * 6, y * 6, z * 6) })), ledge, { part: stone });
+  const pool: Vec3 = [1.15 - 0.55 * step(-1.2, 1.2, -0.42) + 0.28 * Math.sin(-0.42 * 1.9), -0.52, -0.42];
+  const fall: Vec3 = [pool[0] - ledge[0], pool[1] - ledge[1], pool[2] - ledge[2]];
+  const gush = scene.burst({ at: [pool[0], -0.06, pool[2]], count: 120, mat: [kit.mat("splash"), foam], r: 0.04, speed: 2.1, gravity: 3.2, seconds: 1.5, spread: 0.6, wide: 0.14 });
+
+  const D: Vec3 = [0.25, 1.02, 1.5];
+  const round: Vec3 = [0.75, 0, 0.95];
+  const dart = scene.part({ pivot: round, move: [0.02, 0.05, 0], beats: 4 });
+  const [azure, gauze] = [kit.mat("dragonfly", { surface: "water", gain: 1.15, grain: 0.05 }), kit.mat("gauze", { surface: "snow", gain: 1, glow: 0.15 })];
+  scene.put(
+    new Thing()
+      .add(melted(0.02, capsule([0, 0, 0.1], [0, 0.01, -0.02], 0.04), capsule([0, 0.01, -0.02], [0, 0.03, -0.38], 0.02)), (_x, _y, z) => ({ mat: azure, tone: z < -0.04 && fract(z / 0.07) < 0.3 ? 0.6 : 1.05 }))
+      .add(together(...[-1, 1].flatMap((s) => [0.06, -0.03].map((z, i) => tipped(ellipsoid(s * 0.2, 0.035, z, 0.19, 0.013, 0.042), [0, 0.03, z], [0, 1, 0], s * (i ? 0.22 : -0.22))))), gauze)
+      .add(together(sphere(-0.028, 0.01, 0.145, 0.032), sphere(0.028, 0.01, 0.145, 0.032)), kit.mat("cloth")),
+    D,
+    { yaw: Math.atan2(D[0] - round[0], D[2] - round[2]) + Math.PI / 2, size: 1.25, part: dart }
+  );
+
   const crumbs = scene.burst({ at: [E[0], E[1] + 0.06, E[2]], count: 40, mat: kit.mat("trim"), r: 0.034, speed: 1.3, gravity: 3.2, seconds: 0.9, spread: 0.9, wide: 0.05 });
   const leaves = scene.burst({ at: [2.35, hill(2.35, 0.35) + 1.7, 0.35], count: 40, mat: [kit.mat("leaf"), grass], r: 0.035, speed: 0.7, gravity: 1.1, seconds: 2, spread: 1.2, wide: 0.3 });
   const dust = scene.burst({ at: here(1.75, 0.6), count: 50, mat: kit.mat("sand"), r: 0.05, speed: 0.8, gravity: 0.5, seconds: 1.4, spread: 1.6, wide: 0.3, up: 0.5 });
+  scene.spot("Call the tyrannosaurus", [T[0], TOP + 0.1, -2.15], 0.42, act.go(rex, 6.5, { move: [0, RAISED, 0] }), act.go(jaw, 6.5, { move: [0, RAISED, 0] }), act.swing(jaw, 2.4, { turn: 0.5, after: 2.2 }));
+  scene.spot("Roll the boulder off the cliff", ledge, 0.3, act.go(stone, 4.2, { move: fall, turn: 5 }), act.bow(stone, 4.2 * 0.38, [0, 1, 0.1]), act.burst(gush, 1.42), act.bow(stone, 4.2 * 0.38, [0, -1.2, -1.05], 4.2 * 0.62));
+  scene.spot("Chase the giant dragonfly", D, 0.28, act.spin(dart, 5.5, 2, { move: [0, 0.7, 0] }));
+  scene.spot("Play with the baby triceratops", [young[0], young[1] + 0.22, young[2]], 0.28, act.spin(calf, 2.2, 1), ...[0, 1, 2, 3].map((i) => act.hop(calf, 0.5, 0.17, { after: i * 0.54 })));
   scene.spot("Help the egg open", [E[0], E[1] + 0.06, E[2]], 0.38, act.go(lid, 5, { turn: 2.1 }), act.burst(crumbs), act.go(baby, 4.6, { move: [0, 0.4, 0], after: 0.25 }), act.swing(baby, 2, { turn: 0.7, after: 1.3 }));
   scene.spot("Call the brachiosaurus", [big[0] + 0.95 * sin, big[1] + 2.3, big[2] + 0.95 * cos], 0.5, act.go(neck, 5, { turn: 0.95 }));
   scene.spot("Tease the triceratops", here(1.6, 0.68), 0.45, act.hop(graze, 0.7, 0.14, { turn: 0.25 }), act.burst(dust, 0.5), act.burst(leaves, 0.7));

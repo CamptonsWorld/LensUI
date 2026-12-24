@@ -1,10 +1,10 @@
 /** Night train: a small station in the hills. The train waits with its lights on, leaves through the tunnel, and comes back. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person, upright } from "../extras";
+import { beast, person, roundTrip, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, cylinder, flat, fract, noise, pole, shape, sphere, step, together, without, type Vec3 } from "../shapes";
+import { box, capsule, cylinder, flat, fract, noise, pole, shape, sphere, step, together, without, type Vec3 } from "../shapes";
 
 export function nightTrain(): Scene {
   const scene = new Scene("night-train", "Night train", { rock: "#565B74", grass: "#4B7C5E", wall: "#E9DCC3", roof: "#8C4A46", wood: "#6E4A3C", water: "#3E6FA8", light: "#FFD07A", pine: "#2C5E55", cloth: "#C93A44", bloom: "#E88AA0", metal: "#707C94", snow: "#F0F0F4" });
@@ -104,9 +104,29 @@ export function nightTrain(): Scene {
   kit.tufts(420, [3.05, 1.9], rise, (x, z) => Math.abs(z - RAIL) > 0.5 && !(z < 0.1 && z > -0.95 && x < 0.55), { flowers: ["bloom", "white"], often: 0.1 });
   kit.fireflies(9, [2.4, 0.4], [0.3, 0.8]);
 
+  // ── a deer in the meadow ──
+  const deerAt: Vec3 = [1.42, 0.02, 1.62];
+  const deer = scene.part({ pivot: deerAt });
+  const hide = kit.mat("hide", { surface: "wood", gain: 1.45, glow: 0.2, grain: 0.1 });
+  scene.put(
+    beast(kit, { coat: hide, long: 0.19, wide: 0.075, deep: 0.085, legs: 0.2, neck: [0.06, 0.15], head: 0.07, ears: "up", tail: "short", thick: 0.02, paint: (x, y, z) => ({ mat: noise(x * 30, y * 30, z * 30) > 0.42 && y > 0.3 ? white : hide, tone: 1 }) }).add(
+      together(...[-1, 1].flatMap((s) => [capsule([s * 0.025, 0.55, 0.2], [s * 0.09, 0.68, 0.17], 0.011), capsule([s * 0.065, 0.63, 0.18], [s * 0.05, 0.71, 0.22], 0.009)])),
+      kit.mat("wall")
+    ),
+    deerAt,
+    { yaw: -Math.PI / 2, part: deer }
+  );
+
+  const embers = scene.burst({ at: [0.57, 0.8, RAIL], count: 90, mat: [kit.mat("ember"), kit.mat("fire")], r: 0.026, speed: 2, gravity: 0.7, seconds: 2.1, spread: 0.42, wide: 0.04, light: [1, 1, 0, 0] });
+  const whistle = scene.burst({ at: [-0.02, 0.88, RAIL], count: 70, mat: steam, r: 0.05, speed: 1.9, gravity: 0.5, seconds: 1.1, spread: 0.16, wide: 0.02, way: [0.15, 1, 0.1], light: [1, 0.9, 0.2, 0] });
+  const lights = scene.burst({ at: [0.1, 0.2, 1.62], count: 60, mat: kit.mat("glow"), r: 0.02, speed: 0.62, gravity: -0.12, seconds: 4, spread: 1.3, wide: 0.75, light: [1, 1, 0, 0] });
   const puff = scene.burst({ at: [0.57, 0.82, RAIL], count: 60, mat: steam, r: 0.075, speed: 1.2, gravity: -0.5, seconds: 2.2, spread: 0.45 });
   const side = scene.burst({ at: [0.4, 0.16, RAIL + 0.2], count: 50, mat: steam, r: 0.055, speed: 0.95, gravity: -0.35, seconds: 1.8, spread: 0.7, way: [0, 0.2, 1] });
   scene.spot("Send the train off", [-0.4, 0.42, RAIL], 0.9, act.burst(puff), act.burst(side), act.go(train, 13, { move: [5.4, 0, 0], after: 0.7 }), act.burst(puff, 13.4));
+  scene.spot("Blow the train's whistle", [-0.05, 0.72, RAIL + 0.1], 0.26, act.burst(whistle), act.burst(whistle, 0.85), act.swing(train, 1.6, { move: [0.012, 0.006, 0] }));
+  scene.spot("Stoke the engine's fire", [0.57, 0.68, RAIL], 0.26, act.burst(embers), act.burst(puff, 0.2), act.lamps(1), act.lamps(1, 0.5));
+  scene.spot("Make the deer leap", [deerAt[0], 0.32, deerAt[2]], 0.36, ...roundTrip(deer, 6.4, [-1.85, 0, 0.06]), act.hop(deer, 1.2, 0.42), act.hop(deer, 1.2, 0.42, { after: 1.2 }), act.hop(deer, 1.2, 0.42, { after: 4 }), act.hop(deer, 1.2, 0.42, { after: 5.2 }));
+  scene.spot("Stir up the fireflies", [-0.1, 0.12, 1.68], 0.5, act.burst(lights));
   scene.spot("Change the signal", [mast[0], 0.95, mast[2]], 0.32, act.flip(arm, 0.7, { turn: 0.75 }), act.lamps(1));
   scene.spot("Switch the station's lights", [station[0], 0.6, station[2] + 0.3], 0.5, act.lamps(0));
   scene.spot("Wave to the passenger", [-2.2, 0.45, -0.2], 0.24, act.spin(waits, 1.2, 1), act.hop(waits, 0.7, 0.16));

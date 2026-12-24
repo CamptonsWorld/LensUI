@@ -1,9 +1,10 @@
 /** Haunted house: crooked, lit in green, with pumpkins, graves and somebody who has not left. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
+import { leaning, lightning, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, ellipsoid, flat, fract, noise, placed, pole, shape, sphere, step, tipped, together, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, noise, placed, pole, shape, sphere, step, tipped, together, uneven, without, type Shape, type Vec3 } from "../shapes";
 
 export function hauntedHouse(): Scene {
   const scene = new Scene("haunted-house", "Haunted house", { rock: "#5A5C74", grass: "#4F6B52", wall: "#7E7594", roof: "#3E3A5C", wood: "#4C3A48", water: "#58A89C", light: "#D6F06A", pine: "#2D4A4A", cloth: "#F07A2B", bloom: "#B08AE0", metal: "#5C6480", snow: "#E4F0E8" });
@@ -173,6 +174,56 @@ export function hauntedHouse(): Scene {
   const hand = scene.part({ pivot: [grave[0], grave[1] - 0.5, grave[2]], axis: [0, 0, 1], shown: [0, 0.56, 0] });
   scene.put(new Thing().add(together(capsule([0, 0, 0], [0, 0.16, 0], 0.03), sphere(0, 0.2, 0, 0.042), ...[-0.038, -0.013, 0.013, 0.038].map((x) => capsule([x, 0.22, 0], [x * 1.5, 0.29, 0.015], 0.011)), capsule([0.035, 0.19, 0], [0.075, 0.23, 0.01], 0.011)), kit.mat("bony", { surface: "snow", gain: 1, glow: 0.2 })), [grave[0], grave[1] - 0.66, grave[2]], { part: hand, size: 2.1 });
 
+  // ── a witch behind the house, a coffin on the lawn, a spider under the roof, and a storm that waits ──
+  const about: Vec3 = [H[0], 0, H[2]];
+  const lap = scene.part({ pivot: about, shown: [0, 0.6, 2.6] });
+  const [night, violet] = [kit.mat("witch", { surface: "bloom", gain: 0.62, grain: 0.06 }), kit.mat("witch's hat", { surface: "bloom", gain: 0.95, grain: 0.06 })];
+  const witch = new Thing()
+    .add(pole([0, 0, -0.32], [0, 0.03, 0.42], 0.02), { mat: wood, tone: 1.7 })
+    .add(shape((x, y, z) => { const u = clamp((-0.28 - z) / 0.26, 0, 1); return Math.max(flat(x, y) - 0.03 - 0.075 * u, -0.54 - z, z + 0.28); }, [0, 0, -0.41], 0.18), (x, y) => ({ mat: kit.mat("brass"), tone: 0.8 + 0.3 * Math.abs(Math.sin(Math.atan2(y, x) * 7)) }))
+    .add(together(cone(0, 0.13, -0.03, 0.11, 0.05, 0.13), capsule([0, 0.02, 0.02], [0, -0.13, 0.1], 0.035), capsule([0, 0.2, 0.02], [0, 0.06, 0.2], 0.026), ellipsoid(0, 0.12, -0.17, 0.09, 0.1, 0.12)), night)
+    .add(together(sphere(0, 0.31, 0.02, 0.062), cone(0, 0.3, 0.1, 0.014, 0.004, 0.03)), { mat: kit.mat("glow"), tone: 0.7 })
+    .add(together(cylinder(0, 0.35, 0.01, 0.13, 0.012, 0.008), cone(0, 0.46, -0.01, 0.07, 0.006, 0.12)), (_x, y) => (Math.abs(y - 0.38) < 0.016 ? kit.mat("cloth") : violet));
+  const behind = 3.55;
+  scene.put(witch, [about[0] + Math.sin(behind) * 1.42, H[1] + 1.25, about[2] + Math.cos(behind) * 1.42], { yaw: behind + Math.PI / 2, size: 1.15, part: lap });
+
+  const C = here(1.5, 0.62);
+  const turn = 0.32;
+  const coffin = (y: number, half: number, less: number) => shape((x, Y, z) => Math.max(Math.abs(x) + less - (z < -0.13 ? 0.2 - 0.28 * (-0.13 - z) : 0.2 - 0.17 * (z + 0.13)), Math.abs(z) + less - 0.38, Math.abs(Y - y) - half), [0, y, 0], 0.46);
+  const within = coffin(0.2, 0.4, 0.035);
+  scene.put(new Thing().add(coffin(0.1, 0.11, 0), (x, y, z, _nx, ny) => (ny > 0.6 && within.dist(x, 0.2, z) < 0 ? { mat: pumpkinSkin, tone: 0.42 } : { mat: wood, tone: fract(y / 0.07) < 0.2 ? 0.9 : 1.5 })), C, { yaw: turn });
+  const cover = scene.part({ pivot: C, axis: [Math.sin(turn), 0, Math.cos(turn)] });
+  scene.put(new Thing().add(coffin(0.235, 0.025, -0.015), (x, _y, z) => (Math.abs(x) < 0.02 || Math.abs(z + 0.1) < 0.02 ? kit.mat("brass") : { mat: wood, tone: 1.8 })), C, { yaw: turn, part: cover });
+  const foot: Vec3 = [C[0] + Math.sin(turn) * 0.27, C[1] + 0.12, C[2] + Math.cos(turn) * 0.27];
+  const count = scene.part({ pivot: foot, axis: [Math.cos(turn), 0, -Math.sin(turn)], shown: [0, 0.6, 0.1] });
+  const [cape, pale] = [kit.mat("cape", { surface: "metal", gain: 0.42, glow: 0.12 }), kit.mat("pale", { surface: "snow", gain: 0.95, glow: 0.3 })];
+  const vampire = person(kit, { coat: cape, legs: cape, skin: pale, hat: "none" })
+    .add(shape((x, y, z) => Math.max(ellipsoid(0, 0.18, -0.03, 0.15, 0.2, 0.06).dist(x, y, z), z), [0, 0.18, -0.03], 0.22), (_x, _y, _z, _nx, _ny, nz) => (nz > 0.2 ? { mat: kit.mat("cloth"), tone: 0.75 } : cape))
+    .add(ellipsoid(0, 0.41, -0.028, 0.06, 0.036, 0.052), cape)
+    .add(together(sphere(-0.024, 0.38, 0.058, 0.012), sphere(0.024, 0.38, 0.058, 0.012)), kit.mat("cloth"), { shadow: false });
+  scene.put(leaning(vampire, [1, 0, 0], -Math.PI / 2), foot, { yaw: turn, size: 1.18, part: count });
+  const chill = scene.burst({ at: [C[0], C[1] + 0.25, C[2]], count: 60, mat: [sheet, violet], r: 0.05, speed: 0.65, gravity: -0.12, seconds: 2.4, spread: 1.1, wide: 0.22, light: [0.9, 0.6, 0.3, 0] });
+
+  const S: Vec3 = [H[0] + 0.98, H[1] + 1.28, H[2] + 0.66];
+  scene.add(pole([S[0], S[1] - 1.05, S[2]], [S[0], S[1] + 0.32, S[2]], 0.008), { mat: sheet, tone: 0.7 }, { shadow: false });
+  const spider = scene.part({ pivot: S, move: [0, 0.03, 0], beats: 2 });
+  scene.put(
+    new Thing()
+      .add(together(ellipsoid(0, 0.02, 0, 0.1, 0.11, 0.09), sphere(0, -0.09, 0.05, 0.06)), (x, y) => (Math.abs(x) < 0.03 && y > 0 && fract(y / 0.05) < 0.5 ? pumpkinSkin : { mat: violet, tone: 0.9 }))
+      .add(together(...[-1, 1].flatMap((s) => [0, 1, 2, 3].flatMap((i) => { const [y, z] = [-0.06 + 0.035 * i, 0.06 - 0.03 * i]; const knee: Vec3 = [s * 0.17, y + 0.09 - 0.02 * i, z + 0.05]; return [capsule([s * 0.05, y, z], knee, 0.014), capsule(knee, [s * 0.25, y - 0.09 + 0.05 * i, z + 0.07], 0.011)]; }))), { mat: violet, tone: 0.75 })
+      .add(together(sphere(-0.024, -0.085, 0.105, 0.015), sphere(0.024, -0.085, 0.105, 0.015)), kit.mat("glow"), { shadow: false }),
+    S,
+    { yaw: 0.4, size: 1.05, part: spider }
+  );
+
+  const struck: Vec3 = [1.82, here(1.75, -0.15)[1] + 1.3, -0.1];
+  const bolt = lightning(kit, [2.5, 4.4, -0.5], struck, { seed: 3 });
+  const glare = scene.burst({ at: struck, count: 90, mat: [kit.mat("glow"), pumpkinSkin], r: 0.03, speed: 1.5, gravity: 2, seconds: 1.5, spread: 1.2, wide: 0.1, light: [1, 1, 0, 0] });
+
+  scene.spot("Open the coffin", [C[0], C[1] + 0.18, C[2]], 0.36, act.go(cover, 7, { turn: -0.5, move: [0.36 * Math.cos(turn), -0.05, -0.36 * Math.sin(turn)] }), act.go(count, 6, { turn: 1.52, after: 0.6 }), act.burst(chill, 0.4));
+  scene.spot("Lower the giant spider", [S[0], S[1], S[2]], 0.28, act.go(spider, 5, { move: [0, -0.98, 0] }), act.swing(spider, 1.6, { turn: 0.5, after: 1.9 }));
+  scene.spot("Send the witch round the house", [H[0] - 0.42, H[1] + 1.2, H[2] + 0.5], 0.3, act.spin(lap, 6.5, 1, { move: [0, 0.75, 0] }));
+  scene.spot("Strike the tree with lightning", [1.78, here(1.75, -0.15)[1] + 0.85, -0.12], 0.42, act.burst(bolt), act.burst(glare, 0.14), act.lamps(0, 0.16), act.lamps(0, 0.4), act.lamps(0, 0.62), act.lamps(0, 0.8));
   scene.spot("Ring the doorbell", [H[0], H[1] + 0.35, H[2] + 0.55], 0.36, act.go(door, 5, { turn: -1.5 }), act.lamps(0, 0.25), act.lamps(0, 0.7), act.go(inside, 5, { move: [0.1, 0.18, 1.05], after: 0.5 }), act.burst(boo, 0.8));
   scene.spot("Knock on the tower", [H[0] + T[0], H[1] + 2.25, H[2] + T[1] + 0.2], 0.45, act.go(upstairs, 5, { move: [0, 1.75, 0.3] }), ...bats.map((part) => act.spin(part, 4, 2, { move: [0, 0.5, 0] })));
   scene.spot("Switch the pumpkin lights", [0.95, ground(0.9, 1.5) + 0.2, 1.45], 0.42, act.lamps(1), act.hop(jack, 0.7, 0.22, { turn: 0.25 }));

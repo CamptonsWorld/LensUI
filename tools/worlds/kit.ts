@@ -197,6 +197,8 @@ export class Kit {
     this.scene.add(
       shape((x, Y, z) => Math.max(outline(x, z), Y - y - 0.05, y - edge - Y), [0, y, 0], flat(w, d) + 0.3),
       (x, Y, z, _nx, ny) => {
+        // Its lower edge would be a dark line: what lies below shows there instead.
+        if (ny < -0.2) return null;
         if (ny < 0.5) return { mat: water, tone: 1.15 };
         const near = shore(x, z) + 0.05 * noise(x * 6, 2, z * 6);
         if (near < 0.07 || (near > 0.16 && near < 0.2)) return { mat: foam, tone: 1 };
@@ -206,7 +208,7 @@ export class Kit {
     );
     this.scene.add(
       shape((x, Y, z) => Math.max(outline(x, z) + 0.02, Y - (y - 0.07), y - deep - 0.06 * noise(x * 2, 1, z * 2) - Y), [0, y - deep / 2, 0], flat(flat(w, d), deep / 2 + 0.1)),
-      (x, Y, z) => ({ mat: water, tone: 0.8 - 0.55 * clamp((y - Y) / deep, 0, 1) + 0.07 * noise(x * 3, Y * 9, z * 3) }),
+      (x, Y, z, _nx, ny) => (ny > 0.5 ? null : { mat: water, tone: 0.8 - 0.55 * clamp((y - Y) / deep, 0, 1) + 0.07 * noise(x * 3, Y * 9, z * 3) }),
       { shadow: false }
     );
   }

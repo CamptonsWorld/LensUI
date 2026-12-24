@@ -1,9 +1,10 @@
 /** Greenhouse: iron and glass in the rain, warm inside, with a lemon tree, a robot that waters and butterflies. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
+import { burstOf, gnome } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, together, uneven, type Vec3 } from "../shapes";
+import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, together, uneven, unit, type Vec3 } from "../shapes";
 
 export function greenhouse(): Scene {
   const scene = new Scene("greenhouse", "Greenhouse", { rock: "#7F8C8A", grass: "#5FA05A", wall: "#E8E2D0", roof: "#C9714A", wood: "#7E5A44", water: "#7CC9D8", light: "#FFD97A", pine: "#2F6F5E", cloth: "#E46A5E", bloom: "#F2A0C4", metal: "#5E7C78", snow: "#F4FBF6" });
@@ -120,7 +121,7 @@ export function greenhouse(): Scene {
   scene.put(kit.tree(1.0, 0.42, { mat: "pine", with: "leaf" }), here(-2.2, -0.9));
   for (const [x, z, r, dots] of [[-1.0, 1.75, 0.18, "bloom"], [0.95, 1.72, 0.2, "white"], [-2.0, 1.45, 0.17, "cloth"], [2.05, 0.75, 0.19, "bloom"], [1.75, 1.45, 0.15, "brass"]] as const) scene.put(kit.bush(r, "leaf", { dots, dotCount: 16 }), here(x, z, -0.02));
   scene.put(kit.sign(0.42, 0.17), here(0.55, 1.85), { yaw: 0.3 });
-  kit.tufts(420, [2.6, 2.6], ground, (x, z) => flat(x, z) < 2.5 && !(Math.abs(x) < W + 0.15 && Math.abs(z) < D + 0.15) && !(Math.abs(x) < 0.32 && z > 0), { mat: "leaf", flowers: ["bloom", "white"], often: 0.08 });
+  kit.tufts(420, [2.6, 2.6], ground, (x, z) => flat(x, z) < 2.5 && !(Math.abs(x) < W + 0.15 && Math.abs(z) < D + 0.15) && !(Math.abs(x) < 0.32 && z > 0) && flat(x + 0.52, z - 2.1) > 0.24 && flat(x - 1.2, z - 2.15) > 0.32, { mat: "leaf", flowers: ["bloom", "white"], often: 0.08 });
   const drop = kit.mat("rain drop", { surface: "water", gain: 1.1, soft: true, grain: 0.02 });
   for (let i = 0; i < 420; i++) {
     const [x, z] = [kit.between(-2.6, 2.6), kit.between(-2.6, 2.6)];
@@ -133,9 +134,56 @@ export function greenhouse(): Scene {
   }
   kit.butterflies(4, [0, 1.1, 0.35], 0.55, ["brass", "bloom", "white", "cloth"]);
 
+  // ── sprinklers under the ridge, a bean in a pot, a gnome and a carrot nobody has pulled yet ──
+  scene.add(together(pole([-1.5, H + P - 0.1, 0], [1.5, H + P - 0.1, 0], 0.022), ...[-1.2, -0.6, 0.3, 1.2].map((x) => sphere(x, H + P - 0.13, 0, 0.032))), brass);
+  const showers = [0, 1].map(() =>
+    burstOf(
+      scene,
+      { speed: 1, gravity: 2.6, seconds: 1.6 },
+      Array.from({ length: 200 }, (_, i) => ({ at: [kit.between(-1.45, 1.45), H + P - 0.16, 0] as Vec3, faces: unit([kit.between(-0.35, 0.35), kit.between(-0.5, 0.2), (i % 2 ? 1 : -1) * kit.between(0.15, 1)]), r: kit.between(0.016, 0.026), mat: kit.mat(i % 4 ? "splash" : "white"), start: kit.rnd() }))
+    )
+  );
+  const Q: Vec3 = [0.24, 0.02, 0.58];
+  const GROWS = 1.6;
+  const bean = scene.part({ pivot: Q, axis: [0, 0, 1], shown: [0, GROWS, 0] });
+  scene.put(new Thing().add(cylinder(0, 0.13, 0, 0.15, 0.13, 0.02), (_x, y) => (y > 0.2 ? { mat: clay, tone: 1.2 } : clay)).add(cylinder(0, 0.255, 0, 0.125, 0.012), soil), Q);
+  const vine = new Thing();
+  const bend = (y: number): Vec3 => [0.06 * Math.sin(y * 6), y, 0.06 * Math.cos(y * 6) - 0.06];
+  for (let i = 0; i < 18; i++) vine.add(capsule(bend((i / 18) * GROWS), bend(((i + 1) / 18) * GROWS), 0.034 - 0.012 * (i / 18)), { mat: leaf, tone: 0.78 + 0.2 * (i & 1) });
+  for (let i = 0; i < 9; i++) {
+    const p = bend(0.12 + (i / 9) * (GROWS - 0.1));
+    const a = i * 2.4 + 0.6;
+    const long = 0.13 - 0.004 * i;
+    vine.add(ellipsoid(p[0] + Math.sin(a) * long, p[1] + 0.03, p[2] + Math.cos(a) * long, 0.055 + 0.07 * Math.abs(Math.sin(a)), 0.02, 0.055 + 0.07 * Math.abs(Math.cos(a))), { mat: leaf, tone: 1.3 });
+  }
+  const tip = bend(GROWS);
+  vine.add(together(...[0, 1, 2, 3, 4].map((k) => ellipsoid(tip[0] + Math.sin(k * 1.257) * 0.07, tip[1] + 0.05, tip[2] + 0.02 + Math.cos(k * 1.257) * 0.07, 0.046, 0.024, 0.046))), kit.mat("cloth")).add(sphere(tip[0], tip[1] + 0.07, tip[2] + 0.02, 0.04), brass);
+  scene.put(vine, [Q[0], Q[1] + 0.27 - GROWS, Q[2]], { part: bean });
+
+  const N = here(-0.52, 2.02);
+  const dancer = scene.part({ pivot: N });
+  scene.put(gnome(kit, "water"), N, { yaw: 0.35, size: 1.15, part: dancer });
+
+  const M = here(1.2, 2.1);
+  const carrot = scene.part({ pivot: M, axis: [0, 0, 1], shown: [0, 0.68, 0] });
+  scene.add(ellipsoid(M[0], M[1] - 0.01, M[2], 0.24, 0.05, 0.18), soil);
+  const orange = kit.mat("carrot", { surface: "roof", gain: 1.35, glow: 0.22, grain: 0.05 });
+  scene.put(
+    new Thing()
+      .add(uneven(cone(0, -0.24, 0, 0.012, 0.095, 0.26), 0.012, 16, 2), (_x, y) => ({ mat: orange, tone: fract(y / 0.075) < 0.14 ? 0.78 : 1.02 }))
+      .add(together(...[0, 1, 2, 3, 4, 5].map((k) => capsule([0, 0, 0], [Math.sin(k * 1.05) * 0.12, 0.2 + 0.05 * (k % 2), Math.cos(k * 1.05) * 0.12], 0.022))), { mat: leaf, tone: 1.1 }),
+    M,
+    { size: 1.05, part: carrot }
+  );
+  const crumbs = scene.burst({ at: [M[0], M[1] + 0.04, M[2]], count: 60, mat: [soil, kit.mat("roof")], r: 0.03, speed: 1.5, gravity: 3.4, seconds: 1, spread: 0.9, wide: 0.12 });
+
   const water = scene.burst({ at: [-0.35, 0.36, 0.72], count: 90, mat: [kit.mat("splash"), kit.mat("water")], r: 0.022, speed: 1.0, gravity: 2.8, seconds: 1.0, spread: 0.3, way: [0.5, 0.45, 0.85], wide: 0.02 });
   const wings = scene.burst({ at: [0, 1.0, 0.4], count: 70, mat: [brass, kit.mat("bloom"), white], r: 0.032, speed: 0.7, gravity: -0.25, seconds: 2.6, spread: 1.2, wide: 0.35, light: [1, 0.9, 0.5, 0] });
   const petals = scene.burst({ at: [0.95, 0.6, -0.8], count: 90, mat: [kit.mat("bloom"), white, kit.mat("cloth"), brass], r: 0.026, speed: 0.75, gravity: 0.6, seconds: 2.2, spread: 0.9, wide: 0.45 });
+  scene.spot("Turn on the sprinklers", [-0.55, H + P - 0.05, 0], 0.4, act.burst(showers[0]), act.burst(showers[1], 0.8), act.burst(showers[0], 1.62), act.burst(showers[1], 2.42));
+  scene.spot("Grow the beanstalk", [Q[0], 0.25, Q[2]], 0.24, act.go(bean, 7, { move: [0, GROWS, 0] }), act.swing(bean, 1.6, { turn: 0.05, after: 2.6 }));
+  scene.spot("Make the gnome dance", [N[0], N[1] + 0.25, N[2]], 0.28, ...[0, 1, 2, 3].map((i) => act.hop(dancer, 0.5, 0.16, { after: i * 0.52 })), act.spin(dancer, 2, 2));
+  scene.spot("Pull up the giant carrot", [M[0], M[1] + 0.12, M[2]], 0.26, act.go(carrot, 3.4, { move: [0, 0.68, 0] }), act.swing(carrot, 1.8, { turn: 0.28, after: 0.9 }), act.burst(crumbs, 0.1));
   scene.spot("Pick a lemon", [0.05, 1.15, 0.15], 0.45, act.swing(lemon, 1.2, { turn: 0.06 }), act.go(fruit, 3, { move: [0.1, -0.95, 0.35] }));
   scene.spot("Ask the robot to water", [-0.6, 0.35, 0.45], 0.32, act.swing(bot, 1.6, { turn: 0.5 }), act.burst(water, 0.3), act.burst(water, 0.7));
   scene.spot("Open the door", [-0.15, 0.55, D + 0.2], 0.36, act.go(door, 5, { turn: -0.9 }), act.burst(wings, 0.6));

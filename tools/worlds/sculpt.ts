@@ -210,6 +210,8 @@ export class Scene {
   /** The colour of its lamps. */
   lampColour = "#FFB75E";
   view = { yaw: 0.42, pitch: 0.33, distance: 17, target: [0, 0, 0] as Vec3 };
+  /** Room to leave above it in the picture, for what a touch sends up there. */
+  headroom = 0;
   air: WorldAir = { fall: [0.4, 3, 9], drift: [4, 0.05, 0.4, 2], rise: [1.25, 0.62, 2, 1.4], rain: 4.4, wave: 0.03 };
 
   readonly colours: Record<Surface, string>;
@@ -352,6 +354,12 @@ function coverSkin(solids: Solid[], cell: number, rnd: () => number): Point[] {
   const e = cell * 0.35;
   const slack = cell * 0.02;
   const out: Point[] = [];
+  // A flat floor that lies right between two layers of cells belongs to both. The first one, below, keeps it.
+  const taken = new Set<number>();
+  const cellAt = (x0: number, y0: number, z0: number, axis: number, on: number) => {
+    const [i, j, k] = [x0, y0, z0].map((v, n) => Math.round((v - low[n]) / cell) + (n === axis ? on : 0));
+    return ((k * 8192 + j) * 8192 + i) * 3 + axis;
+  };
 
   const settle = (near: Solid[], x0: number, y0: number, z0: number) => {
     const at = [x0, y0, z0].map((v) => v + cell * (0.3 + 0.4 * rnd())) as Vec3;
@@ -373,7 +381,10 @@ function coverSkin(solids: Solid[], cell: number, rnd: () => number): Point[] {
     }
     // Off the skin still, or now in a neighbour's cell, which has a point of its own.
     if (Math.abs(d) > cell * 0.25) return;
-    if (at.some((v, k) => v < [x0, y0, z0][k] - slack || v > [x0, y0, z0][k] + cell + slack)) return;
+    const from = [x0, y0, z0];
+    if (at.some((v, k) => v < from[k] - slack || v > from[k] + cell + slack)) return;
+    if (at.some((v, k) => v < from[k] + slack && taken.has(cellAt(x0, y0, z0, k, 0)))) return;
+    at.forEach((v, k) => v > from[k] + cell - slack && taken.add(cellAt(x0, y0, z0, k, 1)));
     let solid = near[0];
     let best = 1e9;
     for (const s of near) {
@@ -447,8 +458,12 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
   const key = unit(scene.key);
   const casts = scene.solids.filter((s) => s.shadow);
   const stays = casts.filter((s) => s.part === undefined);
-  // What moves has a skin of its own, so nothing is missing where it stood once it has gone.
-  const points = coverSkin(scene.solids.filter((s) => s.part === undefined), cell, rnd);
+  // What moves has a skin of its own, so nothing is missing where it stood once it has gone. So have waves
+  // and the shore they wash: each goes on a little way behind the other, and no gap opens between them.
+  const waves = scene.solids.filter((s) => s.part === undefined && s.moves === DISC.wave);
+  const land = scene.solids.filter((s) => s.part === undefined && s.moves !== DISC.wave);
+  const outside = (list: Solid[], behind: number) => ({ at }: Point) => nearest(within(list, ...at, behind), ...at) > -behind;
+  const points = [...coverSkin(land, cell, rnd).filter(outside(waves, 0.1)), ...(waves.length ? coverSkin(waves, cell, rnd).filter(outside(land, 0.03)) : [])];
   scene.parts.forEach((_, part) => points.push(...coverSkin(scene.solids.filter((s) => s.part === part), cell, rnd)));
 
   // Leave out what faces away from every place the eye can be. What moves is seen from more sides: for
@@ -658,5 +673,6 @@ function frameOf(scene: Scene, discs: Disc[]): WorldHeader["frame"] {
     f[2] = Math.max(f[2], x);
     f[3] = Math.max(f[3], y);
   }
+  f[3] += scene.headroom / scene.view.distance;
   return f;
 }

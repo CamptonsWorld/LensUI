@@ -1,6 +1,6 @@
 /** Windmill: rows of tulips beside a canal on a bright day. The sails turn, sheep graze, a barge waits at the bank. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, cloud, lathe, person } from "../extras";
+import { beast, burstOf, cloud, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -109,15 +109,52 @@ export function windmill(): Scene {
   const ducks = scene.part({ pivot: [-1.7, -0.08, 1.38], move: [0.3, 0, 0.05], beats: 1 });
   for (const [x, z, size] of [[-1.95, 1.3, 1], [-1.72, 1.45, 0.62], [-1.56, 1.34, 0.62], [-1.42, 1.48, 0.62]])
     scene.put(new Thing().add(ellipsoid(0, 0.05, 0, 0.055, 0.045, 0.085), size === 1 ? white : colours[1]).add(sphere(0, 0.135, 0.06, 0.036), size === 1 ? kit.mat("leaf") : colours[1]).add(capsule([0, 0.08, 0.05], [0, 0.13, 0.06], 0.02), white).add(ellipsoid(0, 0.128, 0.105, 0.017, 0.008, 0.022), colours[4]), [x, -0.06, z], { yaw: -Math.PI / 2 - 0.2, part: ducks, size });
+  let shower = 0;
   for (const [x, y, z, w, s] of [[-2.4, 3.15, -1.2, 1.3, 1], [1.9, 2.75, -1.4, 1.6, 5]]) {
     const drift = scene.part({ pivot: [x, y, z], move: [0.32, 0.03, 0], beats: 1, start: s });
     scene.put(cloud(kit, w, s), [x, y, z], { part: drift });
+    shower = drift;
   }
+
+  // ── a child with a kite, a sack of flour on a rope ──
+  const child: Vec3 = [-2.62, hill(-2.62, 0.72), 0.72];
+  scene.put(person(kit, { coat: colours[4], legs: "metal", hat: "cap", hatMat: "leaf", wave: true }), child, { yaw: 0.35, size: 0.82 });
+  const hand: Vec3 = [child[0] + 0.11, child[1] + 0.33, child[2] + 0.02];
+  const kite = scene.part({ pivot: hand, axis: [0, 0, 1], swing: 0.07, beats: 2 });
+  const [sx, sy, sz] = [-0.32, 1.72, 0.3];
+  scene.put(
+    new Thing()
+      .add(tipped(shape((x, y, z) => Math.max(Math.abs(x) + Math.abs(y + 0.03) * (y > -0.03 ? 1 : 0.62) - 0.24, Math.abs(z) - 0.016) * 0.7, [0, -0.06, 0], 0.42), [0, 0, 0], [1, 0, 0], -0.25), (x, y) => (Math.abs(x) < 0.018 || Math.abs(y + 0.03) < 0.018 ? white : { mat: x * (y + 0.03) > 0 ? red : colours[1], tone: 1.1 })),
+    [hand[0] + sx, hand[1] + sy, hand[2] + sz],
+    { part: kite }
+  );
+  for (let i = 0; i < 100; i++) scene.disc({ at: [hand[0] + (sx * i) / 100, hand[1] + (sy * i) / 100 - 0.1 * Math.sin((i / 100) * Math.PI), hand[2] + (sz * i) / 100], faces: [0, 0.2, 1], r: 0.0095, mat: trim, moves: DISC.part + kite });
+  for (let i = 0; i < 34; i++) scene.disc({ at: [hand[0] + sx + 0.07 * Math.sin(i * 0.45), hand[1] + sy - 0.42 - i * 0.017, hand[2] + sz + 0.09], faces: [0, 0.2, 1], r: i % 6 < 2 ? 0.034 : 0.013, mat: i % 12 < 6 ? red : colours[1], moves: DISC.part + kite });
+  const hoist = (x: number, y: number, z: number): Vec3 => [mill[0] + x * Math.cos(yaw) + z * Math.sin(yaw), mill[1] + y, mill[2] - x * Math.sin(yaw) + z * Math.cos(yaw)];
+  scene.add(together(pole(hoist(0.35, 1.3, 0.02), hoist(1.02, 1.36, 0.02), 0.026), pole(hoist(0.42, 1.08, 0.02), hoist(0.8, 1.34, 0.02), 0.018)), wood);
+  const sack = scene.part({ pivot: hoist(0.98, 1.36, 0.02), axis: [0, 0, 1] });
+  scene.put(new Thing().add(together(ellipsoid(0, 0.13, 0, 0.115, 0.145, 0.1), sphere(0, 0.275, 0, 0.04)), kit.mat("flour", { surface: "snow", gain: 0.95, glow: 0.3, grain: 0.06 })), hoist(0.98, 0, 0.02), { part: sack });
+  scene.add(pole(hoist(0.98, 0.27, 0.02), hoist(0.98, 0.84, 0.02), 0.014), { mat: trim, tone: 0.8 }, { part: sack });
+  scene.add(pole(hoist(0.98, 0.82, 0.02), hoist(0.98, 1.35, 0.02), 0.014), { mat: trim, tone: 0.8 });
   kit.tufts(420, [3, 2.1], hill, (x, z) => (z > 1.8 || z < 0.95) && canal(z) > 0.1 && path(x, z) > 0.1 && !(z < 0.9 && z > -0.66 && x > -0.4) && flat(x + 1.75, z + 0.7) > 0.75 && !(Math.abs(x - 0.85) < 0.75 && z < -0.9), { flowers: ["white", "bloom"], often: 0.16 });
   kit.butterflies(6, [1, 0.5, 0.2], 0.8, ["white", "bloom", "splash"]);
 
   const petals = scene.burst({ at: [1.4, 0.2, 0.1], count: 130, mat: colours, r: 0.026, speed: 1.5, gravity: 1.1, seconds: 2.4, spread: 0.7, wide: 0.7, up: 1 });
   const splash = scene.burst({ at: [-1.7, -0.05, 1.38], count: 40, mat: kit.mat("splash"), r: 0.024, speed: 1, gravity: 3.4, seconds: 1, spread: 0.8, wide: 0.25 });
+  const rain = scene.burst({ at: [1.35, 2.2, 0.35], count: 260, mat: kit.mat("splash"), r: 0.024, speed: 0.7, gravity: 1.3, seconds: 3.1, spread: 0.05, wide: 0.72, way: [0, -1, 0] });
+  const bow = burstOf(
+    scene,
+    { speed: 0, gravity: 0, seconds: 8 },
+    [red, colours[4], colours[1], kit.mat("leaf"), water, colours[5]].flatMap((mat, band) =>
+      Array.from({ length: 130 }, (_, i) => {
+        const [a, r] = [((i + 0.5 * (band % 2)) / 130) * Math.PI, 2.3 - band * 0.062];
+        return { at: [0.8 - Math.cos(a) * r, 0.05 + Math.sin(a) * r, -2.02] as Vec3, faces: [0, 0, 1] as Vec3, r: 0.046, mat, start: (i / 130) * 0.6, tone: 1.05 };
+      })
+    )
+  );
+  scene.spot("Make the kite swoop", [hand[0] + sx, hand[1] + sy - 0.1, hand[2] + sz], 0.42, act.hop(kite, 2.4, 0, { turn: -0.8 }), act.swing(kite, 2.4, { turn: 0.22, after: 2.3 }));
+  scene.spot("Bring rain and a rainbow", [1.9, 2.75, -1.4], 0.65, act.go(shower, 7.5, { move: [-0.55, -0.3, 1.75] }), act.burst(rain, 2.5), act.burst(bow, 4.4));
+  scene.spot("Hoist a sack of flour", hoist(0.98, 0.3, 0.02), 0.32, act.go(sack, 4.2, { move: [0, 0.52, 0] }), act.swing(sack, 4.2, { turn: 0.07 }));
   scene.spot("Spin the sails", hub, 0.85, act.spin(sails, 6, -5));
   scene.spot("Toss some petals", [1.4, 0.15, 0.15], 0.85, act.burst(petals));
   scene.spot("Startle the sheep", [-1.7, 0.2, 0.3], 0.62, act.hop(flock[0], 0.6, 0.28), act.hop(flock[1], 0.6, 0.32, { after: 0.12 }), act.hop(flock[2], 0.6, 0.26, { after: 0.25 }));

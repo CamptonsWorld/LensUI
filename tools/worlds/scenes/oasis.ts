@@ -45,7 +45,8 @@ export function oasis(): Scene {
     side: (x, y, z, below) => ({ mat: below < 0.2 ? sand : kit.mat("rock"), tone: 0.8 + 0.12 * Math.sin((y + 0.05 * noise(x * 2, 0, z * 2)) * 26) + 0.08 * noise(x * 4, y * 8, z * 4) }),
   });
   kit.pool((x, z) => pool(x, z) + 0.03, -0.1, POOL, 0.95);
-  for (const [x, z, h, yaw] of [[1.95, 0.05, 1.45, 0.4], [2.1, 0.5, 1.05, -0.5], [1.1, -0.42, 1.25, 1.9], [2.25, 1.25, 0.85, -0.3]]) scene.put(kit.palm(h, { lean: 0.38 }), [x, hill(x, z) - 0.03, z], { yaw });
+  const palm = scene.part({ pivot: [1.95, hill(1.95, 0.05), 0.05], axis: [0, 0, 1] });
+  for (const [x, z, h, yaw, moves] of [[1.95, 0.05, 1.45, 0.4, 1], [2.1, 0.5, 1.05, -0.5, 0], [1.1, -0.42, 1.25, 1.9, 0], [2.25, 1.25, 0.85, -0.3, 0]] as const) scene.put(kit.palm(h, { lean: 0.38 }), [x, hill(x, z) - 0.03, z], { yaw, ...(moves ? { part: palm } : {}) });
   for (const [x, z, r] of [[0.4, 0.72, 0.1], [1.5, -0.12, 0.15], [1.8, 1.02, 0.11]]) scene.put(kit.bush(r, "leaf", { dots: "bloom", dotCount: 8 }), [x, hill(x, z) - 0.02, z]);
   kit.tufts(420, [2.2, 1.6], hill, (x, z) => pool(x, z) > 0.02 && pool(x, z) < 0.32, { mat: "leaf", tall: 1.6, flowers: ["white"], often: 0.08 });
 
@@ -122,6 +123,50 @@ export function oasis(): Scene {
   );
   for (let i = 0; i < 90; i++) scene.disc({ at: [kit.between(-2.7, 2.6), kit.between(0.5, 1.3), kit.between(-2, -0.9)], faces: [0, 1, 0], r: kit.between(0.012, 0.02), mat: kit.mat("dust", { surface: "wall", gain: 1.1, soft: true }), moves: DISC.firefly, start: kit.rnd(), light: [0.9, 0.9, 0, 0] });
 
+  // ── a carpet that flies, a snake that dances, a whirl of sand ──
+  const middle: Vec3 = [-0.2, 0, 0.6];
+  const rug: Vec3 = [-1.09, hill(-1.09, 1.87) + 0.05, 1.87];
+  const carpet = scene.part({ pivot: [middle[0], rug[1], middle[2]] });
+  scene.put(
+    new Thing()
+      .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.2, Math.abs(z) - 0.32, Math.abs(y - 0.022 * Math.sin(z * 13)) - 0.018) * 0.8, [0, 0, 0], 0.4), (x, _y, z) => {
+        const [u, v] = [Math.abs(x) / 0.2, Math.abs(z) / 0.32];
+        if (Math.max(u, v) > 0.86) return brass;
+        return Math.max(u, v) > 0.7 ? { mat: blue, tone: 1.15 } : fract(u * 1.5 + v * 2.5) < 0.5 ? { mat: red, tone: 1.15 } : white;
+      })
+      .with(person(kit, { coat: blue, legs: "white", hat: "hood", hatMat: "white", sits: true }), [0, 0.02, -0.02], 0, 1.05),
+    rug,
+    { yaw: 0.95, part: carpet }
+  );
+  const basket: Vec3 = [-1.82, hill(-1.82, 1.62) - 0.01, 1.62];
+  scene.put(new Thing().add(without(lathe([0, 0, 0], [[0, 0.09], [0.08, 0.135], [0.17, 0.11]]), lathe([0, 0, 0], [[0.03, 0.08], [0.08, 0.105], [0.2, 0.085]])), (_x, y) => ({ mat: kit.mat("wood"), tone: fract(y / 0.05) < 0.3 ? 0.9 : 1.6 })), basket);
+  scene.put(person(kit, { coat: "white", legs: "white", hat: "hood", hatMat: "cloth", sits: true }), [-2.2, hill(-2.2, 1.52) - 0.01, 1.52], { yaw: 1.3, size: 1.15 });
+  scene.add(capsule([-2.13, basket[1] + 0.27, 1.55], [-1.99, basket[1] + 0.2, 1.6], 0.018), brass);
+  const snake = scene.part({ pivot: basket, shown: [0, 0.44, 0], swing: 0.3, beats: 3 });
+  const scales = kit.mat("scales", { surface: "grass", gain: 1.25, glow: 0.3, grain: 0.06 });
+  const curl = (y: number): [number, number] => [0.045 * Math.sin(y * 17), 0.03 * Math.cos(y * 17)];
+  scene.put(
+    new Thing()
+      .add(together(...Array.from({ length: 13 }, (_, i) => sphere(curl(i * 0.03)[0], i * 0.03, curl(i * 0.03)[1], 0.031))), (_x, y) => (fract(y / 0.075) < 0.4 ? { mat: brass, tone: 1.2 } : scales))
+      .add(together(ellipsoid(0.01, 0.4, 0.02, 0.055, 0.06, 0.024), ellipsoid(0.01, 0.45, 0.045, 0.03, 0.022, 0.045)), scales)
+      .add(together(sphere(-0.01, 0.462, 0.075, 0.009), sphere(0.03, 0.462, 0.075, 0.009)), kit.mat("black"), { shadow: false }),
+    [basket[0], basket[1] - 0.44, basket[2]],
+    { yaw: 0.6, part: snake }
+  );
+  const swirl: Vec3 = [-2.25, hill(-2.25, -0.35), -0.35];
+  const devil = scene.part({ pivot: swirl, shown: [0, 1.2, 0] });
+  for (let i = 0; i < 300; i++) {
+    const [u, a] = [(i + 0.5) / 300, i * 0.41];
+    const r = (0.05 + 0.3 * u ** 1.4) * (1 + 0.12 * Math.sin(i * 1.9));
+    scene.disc({ at: [swirl[0] + Math.sin(a) * r, swirl[1] - 1.2 + u * 1.02, swirl[2] + Math.cos(a) * r], faces: [Math.sin(a), 0.15, Math.cos(a)], r: 0.03 + 0.028 * u, mat: sand, moves: DISC.part + devil, tone: 0.86 + 0.3 * fract(i * 0.37), light: [1, 0.85, 0, 0] });
+  }
+  const dust = scene.burst({ at: [swirl[0], swirl[1] + 0.02, swirl[2]], count: 80, mat: sand, r: 0.04, speed: 0.7, gravity: 0.7, seconds: 1.8, spread: 1.6, wide: 0.12, up: 0.6 });
+  const dates = scene.burst({ at: [2.1, hill(1.95, 0.05) + 1.32, 0.15], count: 30, mat: kit.mat("date", { surface: "wood", gain: 1.2, glow: 0.15 }), r: 0.034, speed: 0.4, gravity: 2.4, seconds: 1.9, spread: 1.2, wide: 0.16, up: 0.2 });
+
+  scene.spot("Fly the magic carpet", [rug[0], rug[1] + 0.15, rug[2]], 0.34, act.spin(carpet, 8, 1, { move: [0, 1.75, 0] }));
+  scene.spot("Charm the snake", [basket[0], basket[1] + 0.12, basket[2]], 0.28, act.go(snake, 6, { move: [0, 0.44, 0] }), act.swing(snake, 6, { turn: 0.9 }));
+  scene.spot("Raise a whirl of sand", [swirl[0], swirl[1] + 0.1, swirl[2]], 0.45, act.burst(dust, 0.2), act.go(devil, 7, { move: [0, 1.2, 0] }), act.go(devil, 7, { move: [0.55, 0.12, 0.35], after: 0.6 }), act.spin(devil, 7.6, 14));
+  scene.spot("Shake the dates down", [2, hill(1.95, 0.05) + 1.3, 0.1], 0.5, act.swing(palm, 1.6, { turn: 0.06 }), act.burst(dates, 0.12));
   scene.spot("Rub the lamp", [spotAt[0], spotAt[1] + 0.18, spotAt[2]], 0.34, act.swing(pot, 0.8, { turn: 0.35 }), act.burst(smoke, 0.35), act.go(genie, 7, { move: [0, UP, 0], after: 0.55 }), act.burst(glitter, 1.5));
   scene.spot("Pet the camel", [0.4, hill(0.32, -0.35) + 0.7, -0.35], 0.5, act.hop(stroll, 0.9, 0.12, { turn: 0.15 }));
   scene.spot("Stir the fire", [fire[0], fire[1] + 0.2, fire[2]], 0.3, act.burst(flare));

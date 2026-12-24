@@ -1,6 +1,6 @@
 /** Corner café: a sunny morning, tables outside, a bicycle against the wall and somebody watering the flowers. */
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, person, upright } from "../extras";
+import { beast, person, roundTrip, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -145,12 +145,34 @@ export function cornerCafe(): Scene {
     return part;
   });
 
+  // ── a show in the street, a cat on the roof, a neighbour ──
+  const J: Vec3 = [1.58, -0.05, 1.72];
+  scene.put(person(kit, { coat: "cloth", legs: "black", hat: "cap", hatMat: "cloth", wave: true }), J, { yaw: 0.35, size: 1.15 });
+  const balls = scene.part({ pivot: [J[0], J[1] + 0.8, J[2] + 0.08], axis: [0.35, 0, 1], turns: 8 });
+  [red, brass, blue, white, green].forEach((mat, i) => scene.add(sphere(J[0] + Math.sin(i * 1.2566) * 0.2, J[1] + 0.8 + Math.cos(i * 1.2566) * 0.25, J[2] + 0.08 - 0.07 * Math.sin(i * 1.2566), 0.056), mat, { part: balls }));
+  const A: Vec3 = [-0.5, -0.05, 1.68];
+  const player = scene.part({ pivot: A, axis: [0, 0, 1] });
+  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "cap", hatMat: "dark" }), A, { yaw: 0.45, size: 1.15, part: player });
+  const bellows = scene.part({ pivot: [A[0] + 0.05, A[1] + 0.26, A[2] + 0.1], axis: [0, 0, 1] });
+  scene.put(new Thing().add(box(0, 0, 0, 0.13, 0.085, 0.045, 0.01), (x) => (Math.abs(x) > 0.095 ? { mat: red, tone: 1.1 } : { mat: white, tone: fract(x / 0.032) < 0.4 ? 0.6 : 1 })), [A[0] + 0.05, A[1] + 0.26, A[2] + 0.1], { yaw: 0.45, part: bellows });
+  const notes = scene.burst({ at: [A[0] + 0.05, A[1] + 0.5, A[2] + 0.1], count: 26, mat: [kit.mat("black"), kit.mat("black"), red], r: 0.032, speed: 0.55, gravity: -0.35, seconds: 3, spread: 0.9, wide: 0.12 });
+  const ridge: Vec3 = [-1.8, 3.12, -0.1];
+  const prowler = scene.part({ pivot: ridge });
+  scene.put(beast(kit, { coat: "black", long: 0.12, wide: 0.045, deep: 0.05, legs: 0.08, neck: [0.01, 0.055], head: 0.055, ears: "up", tail: "bushy", thick: 0.015 }), ridge, { yaw: Math.PI / 2, size: 1.25, part: prowler });
+  const window: Vec3 = [X + 0.35, 1.25, Z + D - 0.22];
+  const neighbour = scene.part({ pivot: window, axis: [0, 0, 1], shown: [0, 0, 0.36] });
+  scene.put(person(kit, { coat: "bloom", legs: "bloom", hat: "none", sits: true, wave: true }), window, { size: 1.15, part: neighbour });
+
   const petals = scene.burst({ at: [X - 0.2, 1.3, Z + D + 0.12], count: 90, mat: [kit.mat("bloom"), white, red], r: 0.028, speed: 0.6, gravity: 0.75, seconds: 2.6, spread: 1.3, wide: 0.55, way: [0, 0.5, 1] });
   const puff = scene.burst({ at: [2.1, 0.06, -1.22], count: 34, mat: kit.mat("smoke"), r: 0.055, speed: 0.6, gravity: -0.2, seconds: 1.6, spread: 0.5, way: [0, 0.3, -1], wide: 0.03 });
+  scene.spot("Throw the juggling balls high", [J[0], J[1] + 0.75, J[2]], 0.34, act.hop(balls, 1.5, 0.6), act.spin(balls, 3, 3));
+  scene.spot("Play the accordion", [A[0], A[1] + 0.3, A[2]], 0.32, act.swing(bellows, 3.4, { turn: 0.3 }), act.swing(player, 3.4, { turn: 0.08 }), act.burst(notes), act.burst(notes, 1.9));
+  scene.spot("Send the cat along the roof", [ridge[0], ridge[1] + 0.12, ridge[2]], 0.3, ...roundTrip(prowler, 9, [1.6, 0, 0]));
+  scene.spot("Call the neighbour to the window", [window[0], window[1] + 0.2, Z + D], 0.24, act.go(neighbour, 5, { move: [0, 0, 0.36] }), act.swing(neighbour, 2, { turn: 0.18, after: 1.7 }), act.burst(petals, 1.9));
   scene.spot("Roll up the awnings", [X - 0.62, 0.85, Z + D + 0.25], 0.42, act.flip(awnings, 1.4, { turn: -0.95 }));
   scene.spot("Drive the car round", [2.1, 0.2, -0.72], 0.45, act.burst(puff), act.go(drive, 6, { move: [0, 0, 2.1], after: 0.15 }));
   scene.spot("Startle the birds", [0.98, 0.12, 1.22], 0.3, ...birds.map((part, i) => act.go(part, 4.5, { move: [0.5 - i * 0.6, 2.4 + i * 0.3, -0.6], after: i * 0.08 })));
-  scene.spot("Shake the window boxes", [X - 0.1, 1.3, Z + D + 0.15], 0.5, act.burst(petals));
+  scene.spot("Shake the window boxes", [X - 0.6, 1.3, Z + D + 0.15], 0.45, act.burst(petals));
   scene.spot("Ring the bicycle bell", [-1.95, 0.35, 0.65], 0.32, act.swing(bike, 0.9, { turn: 0.16 }), act.hop(dog, 0.6, 0.16, { after: 0.25 }));
   return scene;
 }
