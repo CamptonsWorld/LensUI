@@ -69,7 +69,8 @@ Settings › Updates says which branch it follows.
 
 Lens Live also turns on two features that released builds hide, so Campton can use them while they are
 being built: Lens Buddy (`LENS_BUDDY=1`) and fast PC control (`LENS_PC_CONTROL=1`), both set in
-Lens-Live.bat (interface) and `live-build.yml` (program). Set one to 0 before starting to leave its interface out. Save as routine is on through the dev server.
+Lens-Live.bat (interface) and `live-build.yml` (program). Set one to 0 before starting to leave its interface out. Save as routine and the worlds in Backdrop Lab
+([splat-worlds.md](splat-worlds.md)) are on through the dev server.
 
 ## 6. Safety
 

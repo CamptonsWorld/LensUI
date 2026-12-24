@@ -81,7 +81,7 @@ export interface WorldPart {
   /** A point on the line it turns around, and the way that line runs. */
   pivot: Vec3;
   axis: Vec3;
-  /** Whole turns in 20 seconds; below 0 the other way around. */
+  /** Turns in 20 seconds, in steps of a half; below 0 the other way around. Half a turn needs a loop of 40 seconds. */
   turns: number;
   /** How far it swings (radians) and travels each way, and how often in 20 seconds. */
   swing: number;
@@ -210,7 +210,7 @@ function headerFault(h: WorldHeader): string | null {
   if (!isList(h.parts, WORLD_LIMITS.parts)) return "its moving parts are wrong";
   for (const p of h.parts) {
     if (!p || !isVec(p.pivot, 3) || !isVec(p.axis, 3, 1.001) || !isVec(p.move, 3) || !isNum(p.swing, -7, 7) || !isNum(p.start, -10, 10)) return "a moving part is wrong";
-    if (!isNum(p.turns, -40, 40) || !Number.isInteger(p.turns) || !isCount(p.beats, 40) || ![null, "hour", "minute"].includes(p.hand)) return "a moving part is wrong";
+    if (!isNum(p.turns, -40, 40) || !Number.isInteger(p.turns * 2) || !isCount(p.beats, 40) || ![null, "hour", "minute"].includes(p.hand)) return "a moving part is wrong";
   }
   if (!isList(h.bursts, WORLD_LIMITS.bursts)) return "its bursts are wrong";
   for (const b of h.bursts) if (!b || !isNum(b.speed, 0, 40) || !isNum(b.gravity, -40, 40) || !isNum(b.seconds, 0.1, 10)) return "a burst is wrong";
@@ -310,29 +310,51 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "storm-ship", name: "Ship in a storm", kind: "Sea" },
   { id: "penguin-bay", name: "Penguin bay", kind: "Sea" },
   { id: "volcano", name: "Volcano", kind: "Sea" },
+  { id: "fishing-harbour", name: "Fishing harbour", kind: "Sea" },
+  { id: "deep-sea", name: "Deep sea", kind: "Sea" },
   { id: "windmill", name: "Windmill", kind: "Country" },
   { id: "snow-cabin", name: "Snowed-in cabin", kind: "Country" },
   { id: "blossom-shrine", name: "Blossom shrine", kind: "Country" },
   { id: "night-train", name: "Night train", kind: "Country" },
   { id: "oasis", name: "Oasis", kind: "Country" },
+  { id: "zen-garden", name: "Zen garden", kind: "Country" },
+  { id: "balloon-rise", name: "Hot-air balloons", kind: "Country" },
+  { id: "treehouse", name: "Treehouse", kind: "Country" },
+  { id: "ski-slope", name: "Ski slope", kind: "Country" },
+  { id: "desert-diner", name: "Desert diner", kind: "Country" },
+  { id: "hot-spring", name: "Hot spring", kind: "Country" },
   { id: "food-stall", name: "Food stall", kind: "Town" },
   { id: "clock-tower", name: "Clock tower", kind: "Town" },
   { id: "corner-cafe", name: "Corner café", kind: "Town" },
   { id: "neon-block", name: "Neon block", kind: "Town" },
   { id: "fairground", name: "Fairground", kind: "Town" },
   { id: "holiday-market", name: "Holiday market", kind: "Town" },
+  { id: "rooftop-court", name: "Rooftop court", kind: "Town" },
+  { id: "pool-day", name: "Pool day", kind: "Town" },
+  { id: "on-stage", name: "On stage", kind: "Town" },
+  { id: "old-arcade", name: "Old arcade", kind: "Town" },
   { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
   { id: "greenhouse", name: "Greenhouse", kind: "Home" },
   { id: "snow-globe", name: "Snow globe", kind: "Home" },
+  { id: "chess-night", name: "Chess with the cat", kind: "Home" },
+  { id: "record-player", name: "Record player", kind: "Home" },
   { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy" },
   { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy" },
   { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },
   { id: "haunted-house", name: "Haunted house", kind: "Fantasy" },
   { id: "dino-valley", name: "Dinosaur valley", kind: "Fantasy" },
+  { id: "sky-whale", name: "Sky whale", kind: "Fantasy" },
+  { id: "wizard-study", name: "Wizard's study", kind: "Fantasy" },
+  { id: "jungle-temple", name: "Jungle temple", kind: "Fantasy" },
+  { id: "candy-land", name: "Candy land", kind: "Fantasy" },
+  { id: "robot-workshop", name: "Robot workshop", kind: "Fantasy" },
   { id: "observatory", name: "Observatory", kind: "Space" },
   { id: "moon-base", name: "Moon base", kind: "Space" },
   { id: "space-station", name: "Space station", kind: "Space" },
   { id: "ufo-farm", name: "Visitors at the farm", kind: "Space" },
+  { id: "planet-drive", name: "Neon planet", kind: "Space" },
+  { id: "planet-model", name: "Planet model", kind: "Space" },
+  { id: "mars-rover", name: "Mars rover", kind: "Space" },
 ];
 export const WORLD_KINDS = ["Sea", "Country", "Town", "Home", "Fantasy", "Space"] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number];

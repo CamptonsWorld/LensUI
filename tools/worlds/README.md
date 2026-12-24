@@ -26,14 +26,20 @@ What the files here hold:
 
 Rules a world keeps:
 
-- **At least three things to touch**, each named with a verb and a thing, up to five words: "Ring the bell". Use "Switch" for anything a second click turns back. One of them should be big enough to see from across the room.
-- **It loops.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first.
-- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps, 8 bursts and 12 touches.
+- **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for anything a second click turns back. One of them should be big enough to see from across the room.
+- **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps, 8 bursts, 12 touches and 8 acts in one touch.
 - **Nothing flashes** more than 3 times a second.
 - **It is original.** No characters, brands or readable words that belong to someone else.
 
 Good to know:
 
-- A shape thinner than half a cell gets holes.
+- A shape thinner than half a cell gets holes. Draw a rope or a wire with loose discs (`scene.disc`).
+- Light is worked out once, where a thing stands at rest. A thing that rests in the shade and moves into the open needs a material of its own with some `glow` (0.4 to 0.6), or it stays dark.
+- A touch stays where it is and does not follow a moving part. A thing that travels all the time is hard to hit: let it wait near its touch until someone sends it off.
+- By day the lamps start off, so a touch can light them. `light` picks dusk, night or day.
+- `act.go` goes out, waits and comes back, all within its seconds. Two of them, the second `after` the first has arrived, make one part carry another, as the claw in `old-arcade.ts` does.
+- Letters on a wall: `written` in `extras.ts`. Letters that stand on their own: `spelt`.
+- Look at each touch at the size of a real screen before you call it done. What reads well up close can be 10 pixels wide.
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.

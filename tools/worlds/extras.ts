@@ -1,7 +1,24 @@
 /** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
 import type { Colour, Kit } from "./kit";
-import { Thing, type Paint } from "./sculpt";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, uneven, type Shape, type Vec3 } from "./shapes";
+import { Thing, type Paint, type Scene } from "./sculpt";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, type Shape, type Vec3 } from "./shapes";
+
+/** A thing turned around any line through (0, 0, 0): a mast that leans, a house that stands on a round planet. */
+export function leaning(t: Thing, axis: Vec3, angle: number): Thing {
+  const there = turning(axis, angle);
+  const back = turning(axis, -angle);
+  const out = new Thing();
+  for (const { shape: s, paint, how } of t.solids) {
+    const { sway } = how;
+    out.add(tipped(s, [0, 0, 0], axis, angle), typeof paint === "function" ? (x, y, z, nx, ny, nz) => paint(...back(x, y, z), ...back(nx, ny, nz)) : paint, {
+      ...how,
+      ...(sway ? { sway: (x: number, y: number, z: number) => sway(...back(x, y, z)) } : {}),
+    });
+  }
+  for (const d of t.discs) out.disc({ ...d, at: there(...d.at), faces: there(...d.faces) });
+  for (const [at, lamp] of t.lamps) out.lamp(there(...at), lamp);
+  return out;
+}
 
 /** A shape turned on a lathe: its radius at each height, from the bottom up. */
 export function lathe(at: Vec3, profile: [number, number][]): Shape {
@@ -17,6 +34,15 @@ export function lathe(at: Vec3, profile: [number, number][]): Shape {
 
 /** A disc standing upright, turning around x: a wheel, a clock face, a coin. */
 export const upright = (x: number, y: number, z: number, r: number, h: number): Shape => tipped(cylinder(x, y, z, r, h, Math.min(0.01, h / 2)), [x, y, z], [0, 0, 1], Math.PI / 2);
+
+/** A gear with spokes, lying flat around (0, 0, 0). */
+export const gear = (r: number, teeth: number, thick = 0.022): Shape =>
+  shape((x, y, z) => {
+    const [d, a] = [flat(x, z), Math.atan2(z, x)];
+    const rim = Math.max(d - r - 0.026 * clamp(Math.cos(a * teeth) * 2.4, -1, 1), r * 0.72 - d);
+    const spoke = Math.max(Math.abs(Math.sin(a * 2)) * d * 0.5 - 0.024, d - r * 0.8);
+    return Math.max(Math.min(rim, spoke, d - r * 0.32), Math.abs(y) - thick) * 0.7;
+  }, [0, 0, 0], r + 0.06);
 
 /** Someone small, about 0.44 tall. */
 export function person(kit: Kit, o: { coat?: Colour; legs?: Colour; skin?: Colour; hat?: "cap" | "straw" | "hood" | "none"; hatMat?: Colour; wave?: boolean; sits?: boolean } = {}): Thing {
@@ -141,4 +167,38 @@ export function tent(kit: Kit, w: number, d: number, h: number, cloth: Colour, o
 export function wheel(kit: Kit, r: number, thick: number, tyre: Colour, hub: Colour): Thing {
   const [a, b] = [kit.mat(tyre), kit.mat(hub)];
   return new Thing().add(upright(0, r, 0, r, thick), (_x, y, z) => (flat(y - r, z) > r * 0.68 ? a : { mat: b, tone: flat(y - r, z) < r * 0.25 ? 0.7 : 1.1 }));
+}
+
+/** Letters for signs, five rows high. */
+const LETTERS: Record<string, string[]> = {
+  A: [".#.", "#.#", "###", "#.#", "#.#"],
+  D: ["##.", "#.#", "#.#", "#.#", "##."],
+  E: ["###", "#..", "##.", "#..", "###"],
+  I: ["#", "#", "#", "#", "#"],
+  L: ["#..", "#..", "#..", "#..", "###"],
+  N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
+  P: ["##.", "#.#", "##.", "#..", "#.."],
+  R: ["##.", "#.#", "##.", "#.#", "#.#"],
+  T: ["###", ".#.", ".#.", ".#.", ".#."],
+  Y: ["#.#", "#.#", ".#.", ".#.", ".#."],
+};
+
+/** The squares a word is made of, counted from its lower left corner, and how many it is wide. */
+export function spelt(word: string): { cells: [number, number][]; across: number } {
+  const cells: [number, number][] = [];
+  let from = 0;
+  for (const c of word) {
+    LETTERS[c].forEach((row, j) => [...row].forEach((v, i) => v === "#" && cells.push([from + i, 4 - j])));
+    from += LETTERS[c][0].length + 1;
+  }
+  return { cells, across: from - 1 };
+}
+
+/** A word on a wall that faces +z, its squares filled with small discs so that the corners stay sharp. `at` is the middle of its lower edge. */
+export function written(scene: Scene, word: string, o: { at: Vec3; size: number; mat: number }): void {
+  const { cells, across } = spelt(word);
+  const n = Math.max(2, Math.round(o.size / 0.02));
+  const step = o.size / n;
+  for (const [i, j] of cells)
+    for (let k = 0; k < n * n; k++) scene.disc({ at: [o.at[0] + (i - across / 2) * o.size + ((k % n) + 0.5) * step, o.at[1] + j * o.size + (Math.floor(k / n) + 0.5) * step, o.at[2]], faces: [0, 0, 1], r: step * 0.74, mat: o.mat });
 }

@@ -9,7 +9,7 @@ export function coralReef(): Scene {
   scene.view = { yaw: 0.4, pitch: 0.34, distance: 16, target: [0, 0.75, 0] };
   scene.key = [-0.32, 0.82, 0.47];
   scene.light = "day";
-  scene.sky = { mode: "caustics", stops: ["#041D3A", "#074170", "#0D75A1", "#46B8CA", "#C7E6E0"], speed: 0.16, scale: 1.1 };
+  scene.sky = { mode: "caustics", stops: ["#041D3A", "#074170", "#0D75A1", "#46B8CA", "#C7E6E0"], speed: 0.16, scale: 1.1, loop: 40 };
   scene.air.rise[2] = 3;
   const kit = new Kit(scene, 23);
   const [rock, sand, wood, gold, iron] = [kit.mat("rock"), kit.mat("sand"), kit.mat("wood"), kit.mat("gold", { surface: "light", gain: 1, grain: 0.18 }), kit.mat("iron")];

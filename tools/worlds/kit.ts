@@ -184,15 +184,18 @@ export class Kit {
     );
   }
 
-  /** A square of sea: its waves on top, its depth at the sides. `shore` is how far the land is. */
-  sea(o: { w: number; d: number; y?: number; deep?: number; shore?: (x: number, z: number) => number; round?: boolean; mat?: Stock }): void {
-    const { w, d, y = 0, deep = 0.9 } = o;
+  /**
+   * A square of sea: its waves on top, its depth at the sides. `shore` is how far the land is, and
+   * `edge` how far down the sides rise and fall with the waves, so that no wave leaves a gap below it.
+   */
+  sea(o: { w: number; d: number; y?: number; deep?: number; edge?: number; shore?: (x: number, z: number) => number; round?: boolean; mat?: Stock }): void {
+    const { w, d, y = 0, deep = 0.9, edge = 0.24 } = o;
     const water = this.mat(o.mat ?? "water");
     const foam = this.mat("white");
     const outline = (x: number, z: number) => (o.round ? flat(x, z) - w : Math.max(Math.abs(x) - w, Math.abs(z) - d));
     const shore = o.shore ?? (() => 9);
     this.scene.add(
-      shape((x, Y, z) => Math.max(outline(x, z), Math.abs(Y - y + 0.04) - 0.09), [0, y, 0], flat(w, d) + 0.2),
+      shape((x, Y, z) => Math.max(outline(x, z), Y - y - 0.05, y - edge - Y), [0, y, 0], flat(w, d) + 0.3),
       (x, Y, z, _nx, ny) => {
         if (ny < 0.5) return { mat: water, tone: 1.15 };
         const near = shore(x, z) + 0.05 * noise(x * 6, 2, z * 6);

@@ -31,6 +31,7 @@ import {
   WorldTouch,
   type World,
 } from "../studio/backdrop/engine";
+import { repeats } from "../studio/backdrop/engine/world-touch";
 import { behindWorld, withWorld, withoutWorld } from "../studio/backdrop/ui/world";
 import { liveSettings } from "../studio/backdrop/apply";
 import { reactsToPointer } from "../studio/backdrop/scene";
@@ -82,6 +83,11 @@ describe("the worlds that come with Lens", () => {
       // A look's brightness would darken the world in front of it as well.
       expect(normaliseState(header.sky).brightness).toBe(1);
     }
+  });
+
+  test("what turns is back where it started by the end of the loop", () => {
+    expect([repeats(1, 20), repeats(-2, 40), repeats(0.5, 40), repeats(0.5, 20), repeats(0, 40)]).toEqual([1, -4, 1, 1, 0]);
+    for (const { header } of worlds) if (header.parts.some((p) => p.turns % 1)) expect(normaliseState(header.sky).loop).toBe(40);
   });
 
   test("writing a world and reading it again gives the same world", () => {
