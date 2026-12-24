@@ -20,7 +20,7 @@ import { NAME_MAX, nameNow, styleNow, tidyName } from "../../buddy/store";
 import { Choices } from "../../buddy/studio/Choices";
 import { MemoryList } from "../../buddy/studio/MemoryList";
 import { PlanSteps } from "../../buddy/studio/PlanSteps";
-import { DESK_COPY, LEVEL_COPY, TALK_COPY, lookLine, lookName, memoryCount, pictureLabel, statusOf } from "../../buddy/studio/model";
+import { DESK_COPY, LEVEL_COPY, SPOKEN_COPY, TALK_COPY, lookLine, lookName, memoryCount, pictureLabel, statusOf } from "../../buddy/studio/model";
 import { Swatch } from "../../buddy/studio/Swatch";
 import { useThumbs } from "../../buddy/studio/thumbs";
 import { withLook } from "../../buddy/style";
@@ -84,6 +84,9 @@ export const BuddyPage: React.FC<PageProps> = ({ section }) => {
             <Toggle label={DESK_COPY.out} checked={desk.on} onChange={desk.set} />
           </Row>
         ) : null}
+        <Row label={SPOKEN_COPY.label} desc={SPOKEN_COPY.line}>
+          <Toggle label={SPOKEN_COPY.label} checked={settings.spoken} onChange={(spoken) => patch({ spoken })} />
+        </Row>
       </Section>
 
       <Section id="look" title="Look" summary={lookName(style)} forceOpen={section === "look"}>

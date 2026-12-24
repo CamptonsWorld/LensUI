@@ -481,6 +481,29 @@
 }
 
 /* Done: a burst, then a map of where everything is. */
+/* Your Lens Buddy looks over the first card on the last page, from the waist up. Its feet would be on
+   the slide's own gap (18px), so it ends where the card begins. */
+.wiz-done-words {
+  position: relative;
+}
+.wiz-buddy.buddy-view {
+  position: absolute;
+  right: 80px;
+  bottom: -18px;
+  width: 300px;
+  height: 200px;
+}
+.wiz-done-words:has(.wiz-buddy) .wiz-sub {
+  max-width: calc(100% - 370px);
+}
+@media (max-width: 860px) {
+  .wiz-buddy.buddy-view {
+    display: none;
+  }
+  .wiz-done-words:has(.wiz-buddy) .wiz-sub {
+    max-width: none;
+  }
+}
 .wiz-burst {
   position: relative;
   width: 72px;

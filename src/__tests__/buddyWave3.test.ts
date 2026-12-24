@@ -407,7 +407,7 @@ describe("Lens Buddy in Lens setup and Lens Studio", () => {
   test("hidden stays hidden: a build without the Buddy offers it nowhere", () => {
     expect(FEATURES.some((f) => f.id === "buddy")).toBe(false);
     expect(PARTS.some((p) => p.id === "buddy")).toBe(false);
-    for (const file of ["../setup/feature/GesturesFlow.tsx", "../studio/editor/panes.tsx"]) {
+    for (const file of ["../setup/feature/GesturesFlow.tsx", "../studio/editor/panes.tsx", "../components/SetupWizard.tsx", "../surfaces/ConversationSurface.tsx"]) {
       const text = readFileSync(join(import.meta.dir, file), "utf8");
       // The Buddy's own code is only ever fetched behind the build's switch.
       expect(text).toMatch(/BUDDY_ON \? React\.lazy\(\(\) => import\("[^"]+"\)\) : null/);

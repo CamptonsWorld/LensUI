@@ -256,7 +256,7 @@ export const ALL_PAGES: PageDef[] = [
     controls: ["Your Buddy", "Look", "How lively", "Talk"],
     keywords: ["buddy", "lens buddy", "name", "companion", "character", "avatar", "persona", "talk to lens", "studio", "accessories", "outfit"],
     sections: [
-      { id: "buddy", label: "Your Buddy", keywords: ["buddy name", "rename", "open the studio", "buddy studio", "pop out"] },
+      { id: "buddy", label: "Your Buddy", keywords: ["buddy name", "rename", "open the studio", "buddy studio", "pop out", "buddy in conversation", "spoken talk"] },
       { id: "look", label: "Look", keywords: ["nebula", "obsidian", "chrome", "hologram", "cartoon", "pencil", "pixel", "buddy colours", "buddy look"] },
       { id: "level", label: "How lively", keywords: ["resting", "passive", "lively", "showtime", "buddy level", "follow the pointer", "buddy on the desktop"] },
       { id: "talk", label: "Talk", keywords: ["brain", "claude", "claude plan", "claude code", "headless", "chatgpt", "gemini", "on this pc", "say answers aloud", "buddy name", "voice"] },

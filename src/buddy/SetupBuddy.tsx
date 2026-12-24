@@ -1,6 +1,7 @@
 // Lens Buddy: the Buddy as the figure in a setup. It stands in the corner of the camera gestures
 // setup, waves when the camera page opens, copies your arms and head while the camera sees you, and
-// cheers each time you get a move right. It is the person's own Buddy, as they dressed it.
+// cheers each time you get a move right. On the last page of Lens setup it rises, waves and says
+// nothing. It is the person's own Buddy, as they dressed it.
 //
 // It gets the same points the stick figure gets and nothing more: no picture ever reaches it.
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
@@ -23,8 +24,17 @@ export interface SetupBuddyHandle {
 
 /** From the waist up, so its arms are in the picture when it copies yours. */
 export const SETUP_FRAME: Frame = { zoom: 0.62, aim: 0.26 };
+/** Closer, behind something it looks over. */
+export const HELLO_FRAME: Frame = { zoom: 0.86, aim: 0.1 };
 
-export const SetupBuddy = forwardRef<SetupBuddyHandle, { className?: string; greet?: boolean }>(({ className, greet = true }, ref) => {
+interface SetupBuddyProps {
+  className?: string;
+  greet?: boolean;
+  /** It copies the person's moves, as the camera sees them. Otherwise it only stands there, and looks at the pointer. */
+  copies?: boolean;
+}
+
+export const SetupBuddy = forwardRef<SetupBuddyHandle, SetupBuddyProps>(({ className, greet = true, copies = true }, ref) => {
   const engine = useMemo(() => new BuddyEngine(), []);
   const { settings } = useBuddySettings();
   const seen = useRef<{ body: BodyPoints | null; hand: HandPoints | null }>({ body: null, hand: null });
@@ -60,12 +70,13 @@ export const SetupBuddy = forwardRef<SetupBuddyHandle, { className?: string; gre
       engine={engine}
       style={styleNow(settings)}
       shot="full"
-      frame={SETUP_FRAME}
-      follow={false}
+      frame={copies ? SETUP_FRAME : HELLO_FRAME}
+      follow={!copies && settings.follow}
+      ownColours={settings.ownColours}
       maxFps={30}
       quiet
       className={className}
-      label={`${nameNow(settings)}, your Lens Buddy, copying your moves`}
+      label={`${nameNow(settings)}, your Lens Buddy${copies ? ", copying your moves" : ", waving hello"}`}
     />
   );
 });

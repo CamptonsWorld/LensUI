@@ -21,6 +21,10 @@ export interface ConversationProps {
   onClose: () => void;
   /** Freeze the aurora at this time (seconds) for screenshots. */
   frozenT?: number;
+  /** Someone who stands in the light of the aurora and talks with the person. */
+  figure?: React.ReactNode;
+  /** One more key, in the top corner. */
+  corner?: React.ReactNode;
 }
 
 const BARS = 56;
@@ -55,14 +59,28 @@ export function Aurora({ status, levels, reducedMotion, frozenT }: { status: Con
   );
 }
 
-export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT }: ConversationProps) {
+/** An answer longer than the panel moves along with the voice: the word being said stays in view. */
+function useWordInView(word: number, reducedMotion: boolean) {
+  const box = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = box.current, said = el?.querySelectorAll<HTMLElement>(".lc-w")[word];
+    if (!el || !said || el.scrollHeight <= el.clientHeight) return;
+    const middle = said.offsetTop - (el.clientHeight - said.offsetHeight) / 2;
+    el.scrollTo({ top: middle, behavior: reducedMotion ? "auto" : "smooth" });
+  }, [word, reducedMotion]);
+  return box;
+}
+
+export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT, figure, corner }: ConversationProps) {
   const ws = words(state.answer);
+  const answerRef = useWordInView(state.spokenWord, reducedMotion);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className={`lc lc-${view}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+    <div className={`lc lc-${view} ${figure ? "has-figure" : ""}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+      {corner}
       <div className="lc-inner">
         <div className="lc-status" role="status">
           <span className="lc-dot" aria-hidden="true" />
@@ -73,7 +91,7 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
         <div className="lc-main">
           {state.question && <p className="lc-question">{state.question}</p>}
           {state.answer ? (
-            <p className={`lc-answer ${reducedMotion ? "still" : ""}`} aria-live="polite">
+            <p ref={answerRef} className={`lc-answer ${reducedMotion ? "still" : ""}`} aria-live="polite">
               {ws.map((w, i) => (
                 <React.Fragment key={i}>
                   <span className={isSpoken(i, state.spokenWord, reducedMotion) ? "lc-w said" : "lc-w"}>{w.text}</span>
@@ -90,6 +108,7 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
         </div>
       </div>
 
+      {figure}
       <Aurora status={state.status} levels={levels} reducedMotion={reducedMotion} frozenT={frozenT} />
 
       <div className="lc-controls">

@@ -289,6 +289,14 @@ export const DESK_COPY = {
   filmLine: "In screenshots and screen sharing too. Off, only you can see it.",
 } as const;
 
+/** It stands in Lens Voice's conversation (SpokenTalk.tsx). */
+export const SPOKEN_COPY = {
+  label: "Stand in spoken talks",
+  line: "Talk with Lens out loud and your Buddy is in the panel: it listens, thinks and speaks along.",
+  /** The key in the corner of the panel itself. */
+  key: (name: string, there: boolean): string => `${there ? "Hide" : "Show"} ${name}`,
+} as const;
+
 export type DeskMenuId = "talk" | "studio" | "film" | "hour" | "away";
 /** A right click on it there. */
 export const deskMenu = (filmed: boolean): readonly { id: DeskMenuId; label: string; line?: string }[] => [

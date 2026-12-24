@@ -60,6 +60,7 @@ import { OPEN_EVENT } from "./core";
 import { emitLocal } from "../mock/event";
 import { appTalkPorts } from "./appPorts";
 import { StateTester } from "./StateTester";
+import { TalkView } from "./TalkView";
 import { sixFromAddress } from "../../../src/buddy/studio/picture";
 import { NO_CAPABILITIES, previewTalkPorts, type Capabilities, type Capability } from "./previewPorts";
 import "./harness.css";
@@ -72,7 +73,7 @@ const q = new URLSearchParams(location.search);
 if (q.get("card") !== "real") drawWithStandIns();
 const PREVIEW = APP || (typeof __BUDDY_PREVIEW__ !== "undefined" && __BUDDY_PREVIEW__ === true) || q.get("scene") === "live";
 const scene = PREVIEW ? "live" : q.get("scene") || "still";
-type View = "studio" | "settings" | "phone" | "site" | "desk";
+type View = "studio" | "settings" | "phone" | "site" | "desk" | "talk";
 /** The site's Buddy page as `bun run buddy:site` serves it, from the site's own sources (play.mjs starts it with the app). */
 const SITE_PAGE = "http://127.0.0.1:5182/buddy.html";
 
@@ -115,7 +116,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["sky", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
+  const asked = ["sky", "view", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -159,6 +160,7 @@ function seed(): void {
   next = readSettings(
     JSON.stringify({
       ...next, edition: SETTINGS_EDITION,
+      spoken: q.get("view") === "talk" ? q.get("spoken") !== "0" : next.spoken,
       shot: q.get("shot") ?? next.shot, level: q.get("level") ?? next.level, tab: q.get("tab") ?? next.tab, brain: q.get("brain") ?? next.brain,
       temper: q.get("temper") ?? next.temper,
       weather: q.has("sky") ? q.get("sky")! in SKIES : next.weather,
@@ -327,7 +329,7 @@ function App() {
       },
     };
   }, [caps]);
-  const [view, setView] = useState<View>(q.get("view") === "settings" ? "settings" : q.get("view") === "desk" ? "desk" : "studio");
+  const [view, setView] = useState<View>(((["settings", "desk", "talk"] as const).find((v) => v === q.get("view"))) ?? "studio");
   // desk=0 or desk=1 shows the switch that puts it on the desktop (core.ts answers it).
   const desk = useDesk();
   const preset = config?.theme.preset ?? "obsidian";
@@ -353,6 +355,8 @@ function App() {
       <iframe className="bh-phone" src="/play/?app=1" title="Lens Mobile's Chat, on a stand-in PC" />
     ) : view === "desk" ? (
       <DeskBuddySurface ports={ports} engine={engine} startOpen={q.has("open")} startMenu={q.has("menu")} still={scene !== "live"} />
+    ) : view === "talk" ? (
+      <TalkView live={scene === "live"} />
     ) : view === "settings" ? (
       <ControlCenterSurface />
     ) : (

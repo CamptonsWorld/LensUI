@@ -1828,6 +1828,7 @@ describe("what is remembered", () => {
     speak: false,
     voice: "airy",
     acts: false,
+    spoken: true,
     weather: true,
     wished: "2026-03-05",
     followUp: true,
@@ -1839,7 +1840,7 @@ describe("what is remembered", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], weather: false, wished: "", saved: [],
+      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], spoken: false, weather: false, wished: "", saved: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1924,7 +1925,7 @@ describe("what is remembered", () => {
   });
 
   test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "style", "tab", "temper", "voice", "weather", "wished"]);
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "spoken", "style", "tab", "temper", "voice", "weather", "wished"]);
     const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
     for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);
@@ -2416,6 +2417,9 @@ describe("the release gate", () => {
       // in Lens setup, and the Buddy part of Lens Studio (src/__tests__/buddyWave3.test.ts).
       "src/setup/feature/GesturesFlow.tsx", "src/setup/catalogue.ts",
       "src/studio/editor/parts.ts", "src/studio/editor/panes.tsx", "src/studio/editor/BuddyPane.tsx",
+      // Behind the same switch: it waves on the last page of Lens setup, and stands in Lens Voice's
+      // conversation where the person wants that (src/__tests__/buddySpoken.test.tsx).
+      "src/components/SetupWizard.tsx", "src/surfaces/ConversationSurface.tsx",
     ]);
     const found: string[] = [];
     for (const f of sourcesUnder("src")) {

@@ -68,6 +68,8 @@ export interface BuddySettings {
   acts: boolean;
   /** What the person asked it to remember, in their own words (talk/remember.ts). */
   memory: readonly string[];
+  /** Stands in the panel while the person talks with Lens out loud (SpokenTalk.tsx). */
+  spoken: boolean;
   /** Dresses for the weather, which means looking it up every half hour (useOutside.ts). Off until the person turns it on. */
   weather: boolean;
   /** The day of its last "Happy birthday" or "Happy New Year", so one window says it, once ("2027-03-05", or ""). */
@@ -95,6 +97,7 @@ export function defaultSettings(): BuddySettings {
     followUp: false,
     acts: true,
     memory: [],
+    spoken: false,
     weather: false,
     wished: "",
     saved: [],
@@ -224,6 +227,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     followUp: typeof got.followUp === "boolean" ? got.followUp : d.followUp,
     acts: typeof got.acts === "boolean" ? got.acts : d.acts,
     memory: readMemory(got.memory),
+    spoken: typeof got.spoken === "boolean" ? got.spoken : d.spoken,
     weather: typeof got.weather === "boolean" ? got.weather : d.weather,
     wished: typeof got.wished === "string" && /^\d{4}-\d{2}-\d{2}$/.test(got.wished) ? got.wished : d.wished,
     saved,
