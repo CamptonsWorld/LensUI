@@ -22,6 +22,7 @@ import {
   allPresets,
   applyReactions,
   artCanvas,
+  besideWorld,
   cssGradient,
   decodeState,
   evenStops,
@@ -33,6 +34,7 @@ import {
   playlistIndex,
   presetById,
   rgbToHex,
+  rowOf,
   turnNumber,
   withWorld,
   worldAt,
@@ -40,6 +42,7 @@ import {
   HERO_PRESET_ID,
   type BackdropState,
   type Keyframes,
+  type Desk,
   type Reactions,
   type World,
   type WorldPixels,
@@ -96,17 +99,36 @@ function parseKeyframes(text: unknown): Keyframes | null {
   }
 }
 
+/** Where a wallpaper page's screen stands (surfaces/screenNumber.ts fills it in when there are several). */
+export interface OwnDesk extends Desk {
+  /** The main screen, counted from the left. */
+  main: number;
+  /** The key a world is given to this screen by. */
+  key: string;
+}
+
+export function deskIn(o: SceneOptions): OwnDesk | null {
+  return o.desk ? (JSON.parse(String(o.desk)) as OwnDesk) : null;
+}
+
 /** The world these options bring in place of the look's own: the one whose turn it is, or the one
  *  for this screen. */
 export function worldOfNow(o: SceneOptions, now: Date, worlds = WORLDS_ON): string | null {
   if (!worlds) return null;
   const own = resolveBackdrop(o, null).world?.id;
-  const screen = (o.worldsEach && Number(o.screen)) || 0;
-  const given = screen ? WORLDS.find((w) => w.id === o.screenWorld)?.id : undefined;
   const rotates = o.worlds === "day" || o.worlds === "hour";
-  if (!rotates && !given && !(own && screen)) return null;
   const turns = rotates ? turnNumber(now, o.worlds as WorldTurn) - (Number(o.worldsSince) || 0) : 0;
-  return given ? worldAt(turns, given) : worldAt(turns, own, screen);
+  const desk = deskIn(o);
+  const beside = desk ? desk.at - desk.main : 0;
+  if (beside && o.worldsEach) {
+    const given = WORLDS.find((w) => w.id === givenWorlds(o)[desk!.key])?.id;
+    if (given) return worldAt(turns, given);
+    // The main screen counts as 0, the others from the left.
+    return own || rotates ? worldAt(turns, own, beside < 0 ? desk!.at + 1 : desk!.at) : null;
+  }
+  const main = rotates ? worldAt(turns, own) : own;
+  const here = main && besideWorld(main, beside);
+  return here && (rotates || here !== own) ? here : null;
 }
 
 /** The worlds somebody gave to a screen, by the screen's key, from the options they are saved in. */
@@ -153,10 +175,20 @@ const WORLD_SETTINGS: SettingField[] = [
   { key: "worldsSince", label: "When the first world came", type: "text", default: "", maxLength: 12 },
   { key: "worldsEach", label: "A different world on each screen", type: "toggle", default: false, hint: "Lens picks worlds for your other screens." },
   { key: "screenWorlds", label: "The worlds somebody gave to a screen", type: "text", default: "", maxLength: 1000 },
-  // Never saved: every screen's own page fills these in (surfaces/screenNumber.ts).
-  { key: "screen", label: "Which screen this is", type: "text", default: "", maxLength: 3 },
-  { key: "screenWorld", label: "The world somebody gave to this screen", type: "text", default: "", maxLength: 40 },
+  // Never saved: every screen's own page fills it in (surfaces/screenNumber.ts).
+  { key: "desk", label: "Where this screen stands", type: "text", default: "", maxLength: 300 },
 ];
+
+/** How far the screens beside the main one see a world from the side, in radians for each screen. */
+const FROM_THE_SIDE = 0.42;
+/** What the pages of several screens tell each other: something in a world was touched. */
+interface Touched {
+  world: string;
+  touch: string;
+  /** When, in milliseconds since 1970. */
+  at: number;
+}
+const TOUCHES = "lens.backdrop.touches";
 
 export const backdropScene: SceneModule = {
   id: BACKDROP_SCENE_ID,
@@ -213,6 +245,10 @@ export const backdropScene: SceneModule = {
     let fallback: CanvasRenderingContext2D | null = null;
     let base = resolveBackdrop(opts, palette);
     let keys = parseKeyframes(opts.keys);
+    // With several screens: where this one stands, unless each shows a world of its own.
+    const deskNow = () => (WORLDS_ON && !ctx.preview && !opts.worldsEach ? deskIn(opts) : null);
+    let desk = deskNow();
+    const others = WORLDS_ON && !ctx.preview ? new BroadcastChannel(TOUCHES) : null;
     let applied = "";
     let lastLive = 0;
     let pulse = 0;
@@ -340,7 +376,9 @@ export const backdropScene: SceneModule = {
         const list = [base, ...CARD_PRESETS.map((id) => presetById(id)!.state).filter((p) => p.mode !== base.mode).slice(0, 5)];
         s = list[playlistIndex(startedAt, now, Number(opts.playlist) || 15, list.length)] ?? s;
       }
-      if (guest) s = withWorld(s, guest, true);
+      // The next place on a line stands under the same sky, however that was chosen.
+      if (guest) s = rowOf(s.world?.id)?.includes(guest.header.id) ? { ...s, world: { ...s.world!, id: guest.header.id } } : withWorld(s, guest, true);
+      if (desk && s.world && !rowOf(s.world.id)) s = { ...s, world: { ...s.world, yaw: s.world.yaw + (desk.at - desk.main) * FROM_THE_SIDE } };
       if (opts.evolve) s = evolve(s, (now - startedAt) / 60000, 0.5, s.seed);
       // A world has a light of its own to follow the Sun with.
       if (opts.timeOfDay && s.world) s = { ...s, world: { ...s.world, light: "outside" } };
@@ -395,6 +433,8 @@ export const backdropScene: SceneModule = {
         else renderer.replace(s);
       } else drawFallback();
     };
+    renderer?.setDesk(desk);
+    if (desk) clock.time = (Date.now() / 1000) % base.loop;
     // When a world is on its way, the first picture waits for it.
     if (renderer && !bringWorld()) {
       try {
@@ -445,15 +485,25 @@ export const backdropScene: SceneModule = {
     }
 
     /** Hands the pointer to the world. A press that stays in place is a click; dragging a selection
-     *  over the desktop is none. */
+     *  over the desktop is none. What it touches happens on the other screens, too. */
     const touch = (input: InputState) => {
       renderer?.pointAt(input.inside ? [input.x / shown.w, input.y / shown.h] : null);
       for (const e of input.events) {
         if (e.button !== 0) continue;
-        if (e.kind === "up" && downAt && Math.hypot(e.x - downAt.x, e.y - downAt.y) < CLICK_PX) renderer?.press();
+        if (e.kind === "up" && downAt && Math.hypot(e.x - downAt.x, e.y - downAt.y) < CLICK_PX) {
+          const touched = renderer?.press();
+          const world = renderer?.current?.world?.id;
+          if (touched && world && desk) others?.postMessage({ world, touch: touched, at: Date.now() } satisfies Touched);
+        }
         downAt = e.kind === "down" ? e : null;
       }
     };
+    if (others) {
+      others.onmessage = ({ data }: MessageEvent<Touched>) => {
+        const world = renderer?.current?.world?.id;
+        if (desk && world && (world === data.world || rowOf(world)?.includes(data.world))) renderer?.play(data.touch, (Date.now() - data.at) / 1000);
+      };
+    }
 
     /** Draws the next frame, unless it would look like the one on show. */
     const draw = () => {
@@ -506,7 +556,8 @@ export const backdropScene: SceneModule = {
           }
         }
         lastStep = now;
-        clock.tick();
+        clock.tick(desk && renderer?.current?.world ? Date.now() / 1000 : undefined);
+        renderer?.live();
         // Re-evaluate the living layers every 2 s (cheap), crossfading real changes.
         if (now - lastLive > 2000) {
           lastLive = now;
@@ -543,10 +594,13 @@ export const backdropScene: SceneModule = {
         opts = normaliseOptions(backdropScene, o);
         base = resolveBackdrop(opts, palette);
         keys = parseKeyframes(opts.keys);
+        desk = deskNow();
+        renderer?.setDesk(desk);
         apply(600);
       },
       dispose() {
         disposed = true;
+        others?.close();
         clearInterval(poll);
         clearTimeout(retry);
         unsubs.forEach((u) => u.then((f) => f()));

@@ -12,7 +12,7 @@ import type { BackdropState, WorldState } from "./state";
 import { LIGHTS, PALETTE_ROWS, PALETTE_TONES, mistColour, worldPalette, type Daylight } from "./world-colours";
 import { DISC_BYTES, SURFACES, WORLD_LIMITS, type World } from "./world-file";
 import { COMPOSE_FS, ENLARGE_FS, SAMPLES, WORLD_FS, WORLD_VS } from "./world-glsl";
-import type { Pose, WorldTouch } from "./world-touch";
+import { carried, type Pose, type WorldTouch } from "./world-touch";
 import { CLIMATES, GRASS_ROW, TREE_ROW, airOf, seasonColours, weatherIn, type Air, type Weather } from "./world-weather";
 import { DRIFT, onPicture, viewWorld, type WorldView } from "./world-view";
 
@@ -64,7 +64,6 @@ export interface WorldFrame {
   /** 0 to a full turn over the loop. */
   phase: number;
   pulse: number;
-  field: { origin: [number, number]; world: [number, number] } | null;
   touch: WorldTouch;
   /** Real time in seconds, for what a touch started. */
   now: number;
@@ -221,7 +220,6 @@ export class WorldPass {
       viewWorld(header, o.place, o.width, o.height, {
         turn: drifting ? DRIFT * 0.85 * Math.sin(o.phase) + lean[0] * 0.15 : lean[0],
         tilt: lean[1],
-        field: o.field,
       });
     const power = o.place.lampPower;
     const base: [number, number] = [day.lamps[0] * power, day.lamps[1] * power];
@@ -359,7 +357,7 @@ export class WorldPass {
     const how = new Float32Array(WORLD_LIMITS.lamps * 2);
     const { lamps } = o.world.header;
     lamps.forEach((l, i) => {
-      const seen = onPicture(view, l.at);
+      const seen = onPicture(view, carried(pose.parts, l.part, l.at));
       const radius = ((l.reach * 0.75 * view.focal) / seen.far) * this.height * 0.5;
       at.set([(seen.x * 0.5 + 0.5) * this.width, (seen.y * 0.5 + 0.5) * this.height, seen.far, radius], i * 4);
       how.set([l.halo, l.group], i * 2);

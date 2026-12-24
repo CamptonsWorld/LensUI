@@ -29,6 +29,10 @@ const SETTLE_S = 1.2;
 const RING_S = 2.2;
 /** A spot answers again after this long, so clicking fast never makes a lamp flash. */
 const AGAIN_S = 0.4;
+/** What is due within this time wants every frame; until then a world's few pictures a second will do. */
+const SOON_S = 0.1;
+/** Where a part is while it isn't there: far below anything that can be seen. */
+const AWAY: Vec3 = [0, -900, 0];
 
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -44,28 +48,33 @@ export const repeats = (in20: number, loop: number) => (in20 === 0 ? 0 : Math.si
 
 /** A world as a coarse block of cells, to find what is under the pointer without asking the graphics card. */
 export class WorldGrid {
-  private static readonly SIDE = 56;
-  private readonly cells = new Uint8Array(WorldGrid.SIDE ** 3);
+  /** About this many cells, however long or tall the world is. */
+  private static readonly CELLS = 56 ** 3;
+  private readonly cells: Uint8Array;
   private readonly cell: number;
+  private readonly sides: Vec3;
 
   constructor(private readonly world: World) {
     const { header, discs } = world;
-    const side = WorldGrid.SIDE;
-    this.cell = Math.max(...header.size) / side;
+    this.cell = Math.cbrt((header.size[0] * header.size[1] * header.size[2]) / WorldGrid.CELLS);
+    this.sides = header.size.map((v) => Math.ceil(v / this.cell)) as Vec3;
+    this.cells = new Uint8Array(this.sides[0] * this.sides[1] * this.sides[2]);
     const view = new DataView(discs.buffer, discs.byteOffset, discs.byteLength);
     for (let i = 0; i < header.count; i++) {
       const o = i * DISC_BYTES;
       if (discs[o + 14] > DISC.sway && discs[o + 14] !== DISC.glint && discs[o + 14] !== DISC.wave) continue;
-      let at = 0;
-      for (let k = 2; k >= 0; k--) at = at * side + Math.min(side - 1, Math.floor(((view.getUint16(o + k * 2, true) / 65535) * header.size[k]) / this.cell));
+      const at = this.cellAt(...([0, 1, 2].map((k) => Math.min(this.sides[k] - 1, Math.floor(((view.getUint16(o + k * 2, true) / 65535) * header.size[k]) / this.cell))) as Vec3));
       this.cells[at] = SURFACES.indexOf(header.materials[discs[o + 9]].surface) + 1;
     }
+  }
+
+  private cellAt(x: number, y: number, z: number): number {
+    return (z * this.sides[1] + y) * this.sides[0] + x;
   }
 
   /** The first thing along a ray: where it is, how far, and what it is made of. */
   hit(from: Vec3, way: Vec3): { at: Vec3; far: number; surface: (typeof SURFACES)[number] } | null {
     const { low, size } = this.world.header;
-    const side = WorldGrid.SIDE;
     let near = 0;
     let far = 1e9;
     for (let k = 0; k < 3; k++) {
@@ -77,8 +86,8 @@ export class WorldGrid {
     for (let t = near; t <= far; t += this.cell * 0.5) {
       const p = add(from, way, t);
       const [x, y, z] = p.map((v, k) => Math.floor((v - low[k]) / this.cell));
-      if (x < 0 || y < 0 || z < 0 || x >= side || y >= side || z >= side) continue;
-      const found = this.cells[(z * side + y) * side + x];
+      if (x < 0 || y < 0 || z < 0 || x >= this.sides[0] || y >= this.sides[1] || z >= this.sides[2]) continue;
+      const found = this.cells[this.cellAt(x, y, z)];
       if (found) return { at: p, far: t, surface: SURFACES[found - 1] };
     }
     return null;
@@ -123,6 +132,8 @@ export function actAt(act: Running["act"], t: number): { turn: number; move: num
       return { turn: Math.sin(Math.PI * u), move: 4 * u * (1 - u) };
     case "spin":
       return { turn: smooth(u), move: Math.sin(Math.PI * u) };
+    case "pass":
+      return { turn: smooth(u), move: 2 * u - 1 };
     default: {
       // Away in the first part, back in the last.
       const out = u < 0.38 ? smooth(u / 0.38) : u > 0.62 ? 1 - smooth((u - 0.62) / 0.38) : 1;
@@ -143,6 +154,21 @@ export function turnAndMove(out: Float32Array, o: number, pivot: Vec3, axis: Vec
   out[o + 15] = 1;
 }
 
+/** Where something is now that a part carries. */
+export function carried(parts: Float32Array, part: number | undefined, at: Vec3): Vec3 {
+  if (part === undefined) return at;
+  const row = (r: number) => [0, 1, 2].reduce((sum, k) => sum + parts[part * 16 + k * 4 + r] * at[k], parts[part * 16 + 12 + r]);
+  return [row(0), row(1), row(2)];
+}
+
+/** The place of a spot that is nearest to a ray. */
+function placeOf({ at, to }: WorldSpot, from: Vec3, way: Vec3): Vec3 {
+  if (!to) return at;
+  const beside = (v: Vec3) => add(v, way, -dot(v, way));
+  const long = beside(add(to, at, -1));
+  return add(at, add(to, at, -1), clamp01(dot(beside(add(from, at, -1)), long) / (dot(long, long) || 1)));
+}
+
 export class WorldTouch {
   private grid: WorldGrid | null = null;
   private at: [number, number] | null = null;
@@ -155,6 +181,7 @@ export class WorldTouch {
   private light: Vec3 | null = null;
   private lean: [number, number] = [0, 0];
   private spot: WorldSpot | null = null;
+  private spotAt: Vec3 = [0, 0, 0];
   private running: Running[] = [];
   /** Acts that stay the way a touch left them, and since when they go there. */
   private readonly flipped = new Map<Running["act"], { to: 0 | 1; was: number; from: number }>();
@@ -167,6 +194,9 @@ export class WorldTouch {
   private readonly playedAt = new Map<WorldSpot, number>();
   private clock = 0;
   private readonly header: WorldHeader;
+  /** This world's place in a row that runs across several screens, counted from the left, and how far
+   *  it is from one screen to the next in the world's own units. */
+  row: { at: number; of: number; pitch: number } | null = null;
 
   constructor(private readonly world: World) {
     this.header = world.header;
@@ -194,7 +224,7 @@ export class WorldTouch {
     if (this.moved || this.clock - this.movedAt < SETTLE_S) return true;
     const flipping = [...this.flipped].some(([act, f]) => this.clock - f.from < act.seconds);
     const lamps = this.switched.some((v, i) => v !== null && Math.abs(v - this.lampsNow[i]) > 0.01);
-    return this.running.length > 0 || this.due.length > 0 || this.rings.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
+    return this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
   }
 
   private ray(eye: Eye): Vec3 {
@@ -202,7 +232,7 @@ export class WorldTouch {
   }
 
   /** What a click at the pointer reaches. */
-  private find(eye: Eye): { spot: WorldSpot | null; hit: ReturnType<WorldGrid["hit"]> } {
+  private find(eye: Eye): { spot: WorldSpot | null; at: Vec3; hit: ReturnType<WorldGrid["hit"]> } {
     this.grid ??= new WorldGrid(this.world);
     const long = this.ray(eye);
     const stretch = Math.hypot(...long);
@@ -211,36 +241,44 @@ export class WorldTouch {
     // Small things are given a little room, about a twentieth of the picture's height.
     const room = Math.hypot(...eye.up) / stretch / 20;
     let spot: WorldSpot | null = null;
+    let at: Vec3 = [0, 0, 0];
     let best = 1;
     for (const s of this.header.spots) {
-      const to = add(s.at, eye.at, -1);
+      const place = placeOf(s, eye.at, way);
+      const to = add(place, eye.at, -1);
       const along = dot(to, way);
       if (along <= 0 || (hit && hit.far < along - s.reach - 0.7)) continue;
       const off = Math.sqrt(Math.max(0, dot(to, to) - along * along)) / Math.max(s.reach, along * room);
-      if (off < best) [best, spot] = [off, s];
+      if (off < best) [best, spot, at] = [off, s, place];
     }
-    return { spot, hit };
+    return { spot, at, hit };
   }
 
-  /** A click at the pointer. True when something answered. */
-  press(now: number): boolean {
-    if (!this.at || !this.eye) return false;
+  /** A click at the pointer. Gives the spot that answered; water answers with a ring instead. */
+  press(now: number): WorldSpot | null {
+    if (!this.at || !this.eye) return null;
     const { spot, hit } = this.find(this.eye);
-    if (spot) {
-      this.play(spot, now);
-      return true;
-    }
-    if (hit?.surface !== "water") return false;
-    this.ring(hit.at, now);
-    return true;
+    if (spot) this.play(spot, now);
+    else if (hit?.surface === "water") this.ring(hit.at, now);
+    return spot;
   }
 
-  /** Starts what a spot does (a click on it, or its button in the Lab). */
-  play(spot: WorldSpot, now: number): void {
+  /** Starts what a spot does (a click on it, or its button in the Lab), at `from` when it began a moment ago. */
+  play(spot: WorldSpot, now: number, from = now): void {
     if (now - (this.playedAt.get(spot) ?? -9) < AGAIN_S) return;
     this.playedAt.set(spot, now);
     this.clock = Math.max(this.clock, now);
-    for (const act of spot.acts) this.due.push({ act, at: now + act.after });
+    const wait = this.waitFor(spot);
+    for (const act of spot.acts) this.due.push({ act, at: from + act.after + (act.do === "pass" || act.late ? wait : 0) });
+  }
+
+  /** How long what passes takes to get to this world from the end of the row it starts at. */
+  private waitFor({ acts }: WorldSpot): number {
+    const passes = acts.find((a): a is Running["act"] => a.do === "pass");
+    const across = passes?.move[0];
+    if (!this.row || !across) return 0;
+    const { at, of, pitch } = this.row;
+    return ((across > 0 ? at : of - 1 - at) * pitch * passes.seconds) / (2 * Math.abs(across));
   }
 
   private ring(at: Vec3, now: number): void {
@@ -256,7 +294,7 @@ export class WorldTouch {
     } else if (act.do === "flip") {
       const f = this.flipped.get(act);
       this.flipped.set(act, { to: f?.to === 1 ? 0 : 1, was: this.flipAt(act, now), from: now });
-    } else {
+    } else if (act.do !== "pass" || !this.running.some((r) => r.act === act)) {
       this.running = [...this.running.filter((r) => r.act !== act), { act, from: now }];
     }
   }
@@ -284,8 +322,8 @@ export class WorldTouch {
     const wanted: [number, number] = this.at ? [this.last[0] * LEAN[0], this.last[1] * LEAN[1]] : [0, 0];
     for (const k of [0, 1] as const) this.lean[k] += (wanted[k] - this.lean[k]) * eased(EASE.lean);
     if (this.at) {
-      const { spot, hit } = this.find(eye);
-      this.spot = spot;
+      const { spot, at, hit } = this.find(eye);
+      [this.spot, this.spotAt] = [spot, at];
       const way = this.ray(eye);
       // Beside the world the light hangs level with its middle.
       const beside = add(eye.at, way, dot(add(header.view.target, eye.at, -1), way) / dot(way, way));
@@ -296,7 +334,7 @@ export class WorldTouch {
     }
 
     for (const i of [0, 1]) this.lampsNow[i] = this.switched[i] === null ? o.lamps[i] : this.lampsNow[i] + (this.switched[i]! - this.lampsNow[i]) * eased(EASE.lamps);
-    for (const d of this.due.filter((d) => d.at <= now)) this.start(d.act, now, o.lamps);
+    for (const d of this.due.filter((d) => d.at <= now)) this.start(d.act, d.at, o.lamps);
     this.due = this.due.filter((d) => d.at > now);
     this.running = this.running.filter((r) => actAt(r.act, now - r.from));
     this.rings = this.rings.filter((r) => now - r.from < RING_S);
@@ -317,6 +355,7 @@ export class WorldTouch {
         if (a) touched(r.act, a.turn, a.move);
       }
       for (const act of this.flipped.keys()) if (act.part === i) touched(act, this.flipAt(act, now), this.flipAt(act, now));
+      if (p.away && !this.running.some((r) => r.act.part === i)) move = AWAY;
       turnAndMove(parts, i * 16, p.pivot, p.axis, angle, move);
     });
 
@@ -335,7 +374,7 @@ export class WorldTouch {
       bursts,
       rings,
       glow: [light[0], light[1], light[2], felt * 0.9],
-      hover: over ? [...over.at, over.reach * 1.25] : [0, 0, 0, 0],
+      hover: over ? [...this.spotAt, over.reach * 1.25] : [0, 0, 0, 0],
       pointer: [this.last[0], this.last[1], felt],
       lean: [this.lean[0], this.lean[1]],
       lamps: [this.lampsNow[0], this.lampsNow[1]],

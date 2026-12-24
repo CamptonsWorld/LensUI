@@ -25,6 +25,7 @@ What the files here hold:
 | `skin.ts` | Covers the shapes in discs, close enough together that nothing shows between them |
 | `kit.ts`, `extras.ts`, `animals.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
 | `skies.ts` | The look a world belongs in front of |
+| `railway.ts` | A line that runs across several screens: its tracks, its trains and the land beside it |
 
 Rules a world keeps:
 
@@ -39,6 +40,7 @@ Good to know:
 
 - A shape thinner than half a cell gets holes. Draw a rope or a wire with loose discs (`scene.disc`).
 - Light is worked out once, where a thing stands at rest. A thing that rests in the shade and moves into the open needs a material of its own with some `glow` (0.4 to 0.6), or it stays dark.
+- A lamp added to a `Thing`, or with a `part`, takes its halo along when that part moves, as the ghost light in `midnight-swamp.ts` does.
 - A touch stays where it is and does not follow a moving part. A thing that travels all the time is hard to hit: let it wait near its touch until someone sends it off.
 - By day the lamps start off, so a touch can light them. `light` picks dusk, night or day.
 - `act.go` goes out, waits and comes back, all within its seconds. Two of them, the second `after` the first has arrived, make one part carry another, as the claw in `old-arcade.ts` does.
@@ -50,6 +52,8 @@ Good to know:
 - Materials made inside a paint function count towards the 32 as well. Make them first, as constants.
 - Cut a hole or a trench with a real distance (`edge - z`), not with a number that jumps. A step as low as a kerb gets its side all the same, but a jump of more than about 3 cells leaves a gap where the sky shows through.
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
+- Something that crosses the picture once and is gone, such as a rocket or a train: `act.pass` on a part with `away: true`, which is only there while it moves. The part rests halfway along its path.
+- A touch can lie along a line: `scene.spot(name, [from, to], …)` answers anywhere between the two, as a track or a street should.
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
 - A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.
 - Weather and light for one touch, in `extras.ts`: `lightning`, `streak` for a shooting star or a meteor, and `burstOf` for a burst whose discs have places of their own, such as a ring of smoke or a circle in the corn. A shape that should hold together needs a speed near 0.
@@ -60,3 +64,13 @@ Good to know:
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
 - Something that rises high above the scene when it is touched, such as the volcano's smoke, can leave the top of the screen. `scene.headroom` draws the scene smaller to keep room for it.
 - Something that grows or stands up can wait inside the island and rise with `act.go`, as the legs in `witch-hut.ts` do.
+
+## A place on the railway
+
+A place on a line is a world of its own that fits next to any other place on it ([how it works](../../docs/plans/splat-worlds.md#across-your-screens)). `viaduct.ts` is a good one to start from.
+
+- Make the scene with `COLOURS`. A place may change `grass`, `roof` and `bloom` only, because no train wears those.
+- `railway(scene, kit)` sets the camera, the sky, the tracks and both trains. `land(scene, …)` makes the ground, flat where a place begins and ends. Then `line.calls(…)` adds the touches that send the trains, with what else happens when each comes by: `steamAt` and `expressAt` say when that is.
+- The trains take 14 materials and 2 parts, so 18 materials and 14 parts are left. Their windows are lamps of group 0, so lamps for a click are group 1.
+- Keep what stands behind the tracks below a height of 2, and leave room for the steam.
+- In `WORLDS`, give it the kind "Across screens" and `row: "railway"`.

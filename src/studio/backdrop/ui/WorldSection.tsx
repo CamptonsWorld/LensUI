@@ -28,7 +28,7 @@ export const WorldSection: React.FC<{
   open: boolean;
   onToggle: () => void;
   /** Does what a touch of one of its spots does. */
-  onPlay: (spot: number) => void;
+  onPlay: (touch: string) => void;
   onRemove: () => void;
 }> = ({ place, set, advanced, open, onToggle, onPlay, onRemove }) => {
   const world = useWorld(place.id);
@@ -62,15 +62,16 @@ export const WorldSection: React.FC<{
         <>
           <div className="bd-field-label">Click here or in the scene</div>
           <div className="bd-row wrap">
-            {world.header.spots.map((s, i) => (
-              <button data-weight="light" key={s.name} type="button" className="bd-chip" onClick={() => onPlay(i)}>
-                {s.name}
+            {world.header.spots.map(({ name }) => (
+              <button data-weight="light" key={name} type="button" className="bd-chip" onClick={() => onPlay(name)}>
+                {name}
               </button>
             ))}
           </div>
         </>
       )}
       <Toggle label="Reacts to your pointer" hint="On your desktop too. Your icons work as usual." checked={place.touch} onChange={(touch) => change({ touch }, true)} />
+      <Toggle label="Things happen by themselves" hint="Now and then, without a click." checked={place.alive} onChange={(alive) => change({ alive }, true)} />
       <div className="bd-field-label">Light</div>
       <ChipChoice label="Light" value={place.light} options={WORLD_LIGHTS} onChange={(light) => change({ light }, true)} />
       {outside && place.light === "outside" && <p className="bd-hint">Follows the Sun where you are: {outside.light} now.</p>}

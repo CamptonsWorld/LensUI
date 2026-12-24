@@ -14,6 +14,7 @@ export * from "./theme";
 export * from "./thumbs";
 export * from "./world-colours";
 export * from "./world-file";
+export * from "./world-life";
 export * from "./world-look";
 export * from "./world-touch";
 export * from "./world-view";

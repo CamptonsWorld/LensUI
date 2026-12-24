@@ -2,7 +2,7 @@
 import type { Colour, Kit } from "./kit";
 import { leaning } from "./extras";
 import { Thing, type Scene } from "./sculpt";
-import { capsule, cone, ellipsoid, melted, shape, sphere, together, type Vec3 } from "./shapes";
+import { capsule, cone, ellipsoid, melted, noise, pole, shape, sphere, together, type Vec3 } from "./shapes";
 
 /** A fin standing up, `h` high and `w` long, with its point towards the back. */
 const fin = (x: number, y: number, z: number, h: number, w: number) =>
@@ -52,4 +52,22 @@ export function chick(kit: Kit, down: Colour, beak: Colour = "brass"): Thing {
     .add(melted(0.03, ellipsoid(0, 0.06, 0, 0.07, 0.07, 0.065), sphere(0, 0.15, 0.01, 0.052)), mat)
     .add(cone(0, 0.148, 0.07, 0.016, 0.002, 0.02), kit.mat(beak))
     .add(together(sphere(-0.024, 0.165, 0.052, 0.011), sphere(0.024, 0.165, 0.052, 0.011)), kit.mat("black"), { shadow: false });
+}
+
+/** A goat, an ibex: about 0.42 tall with its horns, which bend back. */
+export function goat(kit: Kit, coat: Colour, horn: Colour = "dark"): Thing {
+  const [fur, horns] = [kit.mat(coat), kit.mat(horn)];
+  return new Thing()
+    .add(melted(0.03, ellipsoid(0, 0.17, 0, 0.055, 0.055, 0.1), capsule([0, 0.19, 0.08], [0, 0.28, 0.13], 0.032), ellipsoid(0, 0.3, 0.17, 0.028, 0.03, 0.05)), { mat: fur, tone: 0.95 })
+    .add(together(...[[-1, 0.07], [1, 0.07], [-1, -0.07], [1, -0.07]].map(([s, z]) => capsule([s * 0.03, 0.14, z], [s * 0.032, 0, z * 1.1], 0.015))), { mat: fur, tone: 0.78 })
+    .add(together(...[-1, 1].flatMap((s) => [pole([s * 0.018, 0.32, 0.14], [s * 0.03, 0.41, 0.08], 0.014, 0.012), pole([s * 0.03, 0.41, 0.08], [s * 0.036, 0.4, 0], 0.012, 0.006)])), { mat: horns, tone: 1.2 });
+}
+
+/** A frog that sits, about 0.2 high. */
+export function frog(kit: Kit, skin: Colour, belly: Colour = "white"): Thing {
+  const [green, pale] = [kit.mat(skin), kit.mat(belly)];
+  return new Thing()
+    .add(melted(0.03, ellipsoid(0, 0.085, 0, 0.098, 0.072, 0.105), ellipsoid(0, 0.125, 0.06, 0.082, 0.055, 0.066), sphere(-0.05, 0.178, 0.055, 0.034), sphere(0.05, 0.178, 0.055, 0.034), ellipsoid(-0.105, 0.05, -0.03, 0.05, 0.045, 0.08), ellipsoid(0.105, 0.05, -0.03, 0.05, 0.045, 0.08)), (x, y, z) => ({ mat: z > 0.06 && y < 0.112 && Math.abs(x) < 0.07 ? pale : green, tone: z > 0.1 && Math.abs(y - 0.12) < 0.01 ? 0.45 : noise(x * 22, y * 22, z * 22) > 0.62 && y > 0.09 ? 0.7 : 1 }))
+    .add(together(capsule([-0.06, 0.06, 0.08], [-0.085, 0.012, 0.13], 0.017), capsule([0.06, 0.06, 0.08], [0.085, 0.012, 0.13], 0.017), ellipsoid(-0.13, 0.012, 0.05, 0.03, 0.012, 0.05), ellipsoid(0.13, 0.012, 0.05, 0.03, 0.012, 0.05)), green)
+    .add(together(sphere(-0.05, 0.188, 0.08, 0.018), sphere(0.05, 0.188, 0.08, 0.018)), kit.mat("black"), { shadow: false });
 }

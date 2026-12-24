@@ -59,6 +59,23 @@ Every world has at least three things that answer: a lamp goes on, a train leave
 - **On the desktop too, without a mouse hook.** The 0.6 rule stands (`docs/plans/backdrops-0.6.md`). One thread looks where the pointer is while a world is on show (`win_desktop_input.rs`, `docs/PLAYGROUND.md`). Lens never keeps a click from Windows, a click on an icon stays the icon's, and Lens doesn't look at all during a game, a full-screen video or a presentation.
 - **Nothing flashes.** A spot answers again after 0.4 s at the earliest, so a lamp can't flash, and nothing larger than a lamp changes brightness more than 3 times a second.
 
+### Across your screens
+
+With several screens, every screen is a window onto the same place. There is nothing to set up.
+
+- **A railway runs through all of them.** Some worlds are places along one line (`row` in the list of worlds, kind **Across screens**). With one of them on the main screen, the screens beside it show the places before and after it, under one sky. A train that leaves a screen on the right comes in on the next one from the left. With one screen, the trains pass through it.
+- **Any other world is seen from its own side on each screen**: from the left on the left screen, from the right on the right one, at the same moment. What is touched on one happens on all.
+- **A different world on each screen** stays a choice of its own.
+
+How it works, all in the interface:
+
+- Each wallpaper page knows where its screen stands (`desk`, `surfaces/screenNumber.ts`, from `wallpaper_screens_cmd`). It turns the world by its place (`setDesk`). On a line, all screens share one sky: each shows it from top to bottom and its own part from left to right, and a click anywhere on a track sends its train.
+- The pages follow the PC's clock. One that was covered for a while runs a quarter faster until it is back in step, so nothing jumps.
+- A page tells the others what was touched, on this PC only (`BroadcastChannel`). In a row, something that passes waits until it gets there: `pass` in a world's file, and `late` for what goes with it, such as a barrier.
+- Every place on a line has the same height, camera and scale, and the same tracks at both ends, so any two fit together (`tools/worlds/railway.ts`).
+
+**Something happens by itself**, too: on a line a train every 45 seconds, in other worlds one of the things a touch does every two and a half minutes. All screens work it out from the clock, so they agree without asking each other. It never picks something that stays as it was left, such as a lamp. **Things happen by themselves** in the World section turns it off.
+
 ### The saved backdrop
 
 One optional field, `world`, on `BackdropState` (`engine/state.ts`): the world's id, never its discs, with its place, size, turn, light, colours, pixels, outline, camera and touch. Everything is clamped in `normaliseState`. A look without a world keeps the code it had. An older Lens skips the field and shows the sky.
@@ -80,7 +97,7 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 ### Light, weather and seasons
 
-Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 131 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
+Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 139 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
 
 - **The sky goes with the light.** Its colours turn to night, dusk or day (`skyColours` in `engine/world-colours.ts`), and rain, snow and mist take colour out of it. In the light it was made for, a world has the sky it was made for. **From the sky** does it the other way round: the look behind the world decides its light.
 
@@ -90,19 +107,19 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 - **It answers the pointer.** Rain parts around it, petals and leaves are pushed aside, fireflies come to it.
 - **Like outside** is a choice for both the light and the weather (`outside.ts`). The light follows the Sun where the person is, worked out on the PC. The weather is what the Dashboard's Weather widget says, when there is one: Lens asks no site for it that the widget doesn't ask already. Without the widget the season decides: blossom in spring, fireflies on summer evenings, autumn colours in autumn, and snow in winter where winters are cold. The choice stays when another world is picked or takes its turn. The wallpaper's **Follow the time of day** gives a world the light outside as well.
 - **No lightning.** Nothing larger than a lamp may change brightness more than 3 times a second.
-- Rooms, caves, the sea floor and space have no weather. `open` in the list of worlds (`engine/world-file.ts`) says which 77 do.
+- Rooms, caves, the sea floor and space have no weather. `open` in the list of worlds (`engine/world-file.ts`) says which 84 do.
 
 ### Limits every world must pass
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
 
-| Limit | Value | The 131 worlds today |
+| Limit | Value | The 139 worlds today |
 |---|---|---|
 | Discs | 110,000 (a file may hold 150,000) | 19,755 to 107,415 |
 | File | 2 MB, about 400 KB packed | at most 1.7 MB, 381 KB packed |
 | Changes in one step | 6% of the picture, in every weather | at most 4.8% (Fairground in the rain) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 12, 1,184 in all |
+| Things to touch | at least 3 | 6 to 12, 1,280 in all |
 
 ### Where it is
 
@@ -114,16 +131,17 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 | Kind | Worlds |
 |---|---|
+| Across screens | Snow pass, Stone viaduct, Grand station |
 | Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano, Fishing harbour, Deep sea, Pirate cove, Longship fjord, Sandcastle, Big wave, Inside the submarine, Sunken city, Castaway, Icebreaker |
-| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake, Bamboo grove, Pumpkin farm, Ant hill, Garden pond, Peacock palace, Loch monster, Hedge maze |
-| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport, Drive-in cinema, Skate park, Canal city, Claw machine, Ice rink, Tailor's shop, Clockmaker's shop, Jazz club, Dragon dance, Orchestra, Hill tram, Museum after hours |
+| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake, Bamboo grove, Pumpkin farm, Ant hill, Garden pond, Peacock palace, Loch monster, Hedge maze, Midnight swamp |
+| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport, Drive-in cinema, Skate park, Canal city, Claw machine, Ice rink, Tailor's shop, Clockmaker's shop, Jazz club, Dragon dance, Orchestra, Hill tram, Museum after hours, Grand hotel, Night of the marigolds |
 | Home | Night bedroom, Greenhouse, Snow globe, Chess with the cat, Record player, Breakfast, Fish tank, Pinball, Marble run, Toy race track, Old computer, Ship in a bottle, Handheld game, Bonsai, Music box, Bath time, Doll's house, Toy train, Pop-up book, Under the bed, Ramen baths |
-| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs, Airship dock, Mountain forge, Knights' tournament, Mouse bakery, Monster lab, Ice castle, Four seasons, Phoenix's nest, Beanstalk |
-| Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden, Black hole, Launch day, Star factory, Tiny planets, Comet village, Cheese moon |
+| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs, Airship dock, Mountain forge, Knights' tournament, Mouse bakery, Monster lab, Ice castle, Four seasons, Phoenix's nest, Beanstalk, Weather factory |
+| Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden, Black hole, Launch day, Star factory, Tiny planets, Comet village, Cheese moon, Saucer wash |
 
-Ideas for more: a weather factory, a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a river ride, a farmyard.
+Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a river ride, a farmyard, a café in space, a mammoth camp, a chocolate works. More lines that run across the screens: the seaside, a city on stilts, a long river, a race track.
 
-**What they weigh.** All 131 are 119 MB on disk and 25 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more: since the 107th the sculpting tool closes gaps along edges that the older files still have.
+**What they weigh.** All 139 are 128 MB on disk and 27 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more: the sculpting tool has since learned to close small gaps along edges and in flat floors, which the older files still have.
 
 ## Release gate
 
@@ -141,9 +159,9 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 
 ## Steps
 
-- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 131 worlds.
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 139 worlds.
 - [x] **Step 2: at home in the Lab.** Search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour, light from the real Sun, weather and seasons.
-- [ ] **Step 3: shared.** A world for each screen (done) or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
+- [ ] **Step 3: shared.** A world for each screen and one place across all of them (both done), a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
 - [ ] **Step 5: make your own.** Ask Lens for a world; import a 3D model or a phone scan. The AI answers with a list of shapes, colours and moving parts in a fixed format, never code. Lens checks it and sculpts it on this PC. Nothing is uploaded.
 

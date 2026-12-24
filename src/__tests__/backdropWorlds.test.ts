@@ -13,6 +13,7 @@ import {
   artCanvas,
   artPixel,
   behindWorld,
+  besideWorld,
   daylightFor,
   decodeState,
   defaultState,
@@ -25,6 +26,7 @@ import {
   normaliseState,
   onPicture,
   readWorld,
+  rowOf,
   turnNumber,
   viewWorld,
   withWorld,
@@ -38,7 +40,9 @@ import {
   WorldTouch,
   type World,
 } from "../studio/backdrop/engine";
-import { repeats } from "../studio/backdrop/engine/world-touch";
+import { byItself } from "../studio/backdrop/engine/world-life";
+import { carried, repeats } from "../studio/backdrop/engine/world-touch";
+import { screenWidth } from "../studio/backdrop/engine/world-view";
 import { findWorlds, worldFor, type WorldCards } from "../studio/backdrop/ui/world-search";
 import { liveSettings } from "../studio/backdrop/apply";
 import { givenWorlds, reactsToPointer, worldOfNow } from "../studio/backdrop/scene";
@@ -52,6 +56,23 @@ const worlds: World[] = WORLDS.map((w) => readWorld(Uint8Array.from(readFileSync
 const world = (id: string) => worlds.find((w) => w.header.id === id)!;
 const lighthouse = world("lighthouse");
 const cards: WorldCards = JSON.parse(read("public/worlds/index.json"));
+
+/** A world on a wallpaper, with a pointer to put on it. */
+const start = (w = lighthouse) => {
+  const touch = new WorldTouch(w);
+  const view = viewWorld(w.header, defaultWorld(w.header.id), 1600, 900);
+  const pose = (now: number) => touch.pose({ eye: view.eye, now, phase: 0, loop: 20, lamps: [1, 1] });
+  /** Puts the pointer on a place in it, or on a spot. */
+  const over = (at: number | [number, number, number]) => {
+    const p = onPicture(view, typeof at === "number" ? w.header.spots[at].at : at);
+    touch.point([(p.x + 1) / 2, (1 - p.y) / 2]);
+  };
+  return { touch, pose, over };
+};
+/** A wallpaper's options with a world in them. */
+const code = (id: string, touch = true) => encodeState(normaliseState({ ...defaultState("mesh"), world: { ...defaultWorld(id), touch } }));
+/** The options that say which of three screens a page is on. */
+const deskOf = (at: number, key = `screen-${at}`) => JSON.stringify({ at, main: 1, of: 3, key, sky: [at, 3] });
 
 describe("the worlds that come with Lens", () => {
   test("each has its file and its picture, and nothing else is in the folder", () => {
@@ -117,6 +138,7 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => (h.id = "../x"))).toThrow("name, credit or licence");
     expect(changed((h) => (h.materials = (h.materials as unknown[]).slice(0, 1)))).toThrow("material");
     expect(changed((h) => (h.parts = []))).toThrow();
+    expect(changed((h) => ((h.lamps as { part?: number }[])[0].part = 99))).toThrow("lamp");
     expect(changed((h) => ((h.view as { distance: number }).distance = Number.NaN))).toThrow("view");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "run", after: 0 }]))).toThrow("touch");
   });
@@ -145,7 +167,7 @@ describe("finding a world by what is in it", () => {
     expect(findWorlds("cat", cards)).toContainEqual({ id: "food-stall", name: "Food stall", kind: "Town", touch: "Pet the cat" });
     expect(names("cat in the rain")[0]).toBe("Bookshop in the rain");
     expect(names("CAFE")[0]).toBe("Corner café");
-    expect(names("robot dog")).toEqual(["Robot workshop"]);
+    expect(names("robot dog")).toEqual(["Robot workshop", "Saucer wash"]);
     expect(names("dinosaurs")[0]).toBe("Dinosaur valley");
     expect(names("dinosaurs")).toContain("Clockmaker's shop");
     expect(names("zzz")).toEqual([]);
@@ -268,19 +290,6 @@ describe("where a world stands", () => {
 });
 
 describe("touching a world", () => {
-  const place = defaultWorld("lighthouse");
-  const start = (w = lighthouse) => {
-    const touch = new WorldTouch(w);
-    const { eye } = viewWorld(w.header, place, 1600, 900);
-    const view = viewWorld(w.header, place, 1600, 900);
-    const pose = (now: number) => touch.pose({ eye, now, phase: 0, loop: 20, lamps: [1, 1] });
-    /** Puts the pointer on a spot. */
-    const over = (i: number) => {
-      const p = onPicture(view, w.header.spots[i].at);
-      touch.point([(p.x + 1) / 2, (1 - p.y) / 2]);
-    };
-    return { touch, pose, over };
-  };
   const lamp = lighthouse.header.spots.findIndex((s) => s.acts.some((a) => a.do === "lamps"));
 
   test("the spot under the pointer is found, and says what a click does", () => {
@@ -304,7 +313,7 @@ describe("touching a world", () => {
     let was = 1;
     for (let i = 0; i < 60; i++) {
       const now = 0.1 + i / 60;
-      if (i % 6 === 0) expect(touch.press(now)).toBe(true);
+      if (i % 6 === 0) expect(touch.press(now)?.name).toBe(lighthouse.header.spots[lamp].name);
       const is = pose(now).lamps[group] > 0.5 ? 1 : 0;
       if (is !== was) changes++;
       was = is;
@@ -323,26 +332,132 @@ describe("touching a world", () => {
     }
   });
 
+  test("a light goes along with what carries it", () => {
+    const swamp = world("midnight-swamp");
+    const round = swamp.header.spots.find((s) => s.name === "Send the ghost light round")!;
+    const lamp = swamp.header.lamps.find((l) => l.part === round.acts[0].part)!;
+    const { touch, pose } = start(swamp);
+    const from = (now: number) => Math.hypot(...carried(pose(now).parts, lamp.part, lamp.at).map((v, k) => v - lamp.at[k]));
+    expect(from(0)).toBeLessThan(0.2);
+    touch.play(round, 0);
+    expect(from(2.5)).toBeGreaterThan(1);
+    expect(from(30)).toBeLessThan(0.2);
+    expect(carried(pose(2.5).parts, undefined, lamp.at)).toEqual(lamp.at);
+  });
+
   test("a click beside the world does nothing", () => {
     const { touch, pose } = start();
     touch.point([0.01, 0.02]);
     pose(0);
-    expect(touch.press(0.1)).toBe(false);
+    expect(touch.press(0.1)).toBeNull();
+  });
+});
+
+describe("a line that runs across several screens", () => {
+  const line = rowOf("viaduct")!;
+  const places = line.map(world);
+  const trains = places[0].header.spots.filter((s) => s.acts.some((a) => a.do === "pass"));
+  const now = new Date(2026, 11, 24, 15, 30);
+
+  test("the screens beside the main one show the places before and after it", () => {
+    expect(line.length).toBeGreaterThanOrEqual(3);
+    expect(rowOf("lighthouse")).toBeNull();
+    expect(line.map((id) => besideWorld(id, 1))).toEqual([...line.slice(1), line[0]]);
+    expect(besideWorld(line[0], -1)).toBe(line[line.length - 1]);
+    const shows = (id: string, more = {}) => [0, 1, 2].map((at) => worldOfNow({ preset: "custom", code: code(id), followTheme: false, worlds: "off", desk: deskOf(at), ...more }, now, true));
+    expect(shows(line[1])).toEqual([line[0], null, line[2]]);
+    // Any other world stands on every screen, and each looks at it from its own side.
+    expect(shows("lighthouse")).toEqual([null, null, null]);
+    expect(shows(line[1], { worldsEach: true })[0]).toBe(worldAt(0, line[1], 1));
+  });
+
+  test("the same trains run through every place", () => {
+    expect(trains).toHaveLength(2);
+    for (const { header } of places) {
+      for (const { name, at, to, acts } of trains) {
+        const here = header.spots.find((s) => s.name === name)!;
+        expect([here.at, here.to]).toEqual([at, to]);
+        const pass = (list: typeof acts) => list.filter((a) => a.do === "pass").map((a) => [a.move, a.seconds]);
+        expect(pass(here.acts)).toEqual(pass(acts));
+      }
+    }
+  });
+
+  test("a click anywhere on a track sends its train", () => {
+    for (const w of places) {
+      for (const x of [-4, -2.2, 0.4, 2.6]) {
+        const { touch, pose, over } = start(w);
+        over([x, 0.12, trains[0].at[2]]);
+        pose(0);
+        expect([w.header.id, x, touch.press(0.1)?.name]).toEqual([w.header.id, x, trains[0].name]);
+      }
+    }
+  });
+
+  test("it is one train: where a screen lets it go, the next one has it", () => {
+    const pitch = screenWidth(places[0].header, defaultWorld(line[0]).size);
+    for (const { name } of trains) {
+      const screens = places.slice(0, 3).map((w, at) => {
+        const { touch, pose } = start(w);
+        touch.row = { at, of: 3, pitch };
+        const spot = w.header.spots.find((s) => s.name === name)!;
+        const train = spot.acts.find((a) => a.do === "pass")!.part;
+        touch.play(spot, 0);
+        // Where it is on the whole line, or nothing while this screen doesn't have it.
+        return (t: number) => {
+          const { parts } = pose(t);
+          return parts[train * 16 + 13] < -100 ? null : parts[train * 16 + 12] + at * pitch;
+        };
+      });
+      let together = 0;
+      const seen = new Set<number>();
+      for (let t = 0; t < 40; t += 0.1) {
+        const there = screens.map((s) => s(t));
+        there.forEach((x, i) => x !== null && seen.add(i));
+        const known = there.filter((x) => x !== null);
+        if (known.length > 1) together++;
+        for (const x of known) expect(x).toBeCloseTo(known[0], 1);
+      }
+      expect(seen.size).toBe(3);
+      expect(together).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe("things that happen by themselves", () => {
+  const long = 6000;
+  const happens = (w: World) => Array.from({ length: long }, (_, s) => byItself(w.header, 1e6 + s, 1e6 + s - 1)).filter((h) => h !== null);
+
+  test("a train every 45 seconds, both in turns, and the same on every screen", () => {
+    const [first, ...others] = rowOf("viaduct")!.map((id) => happens(world(id)));
+    expect(first.length).toBeWithin(Math.floor(long / 45), Math.ceil(long / 45) + 1);
+    expect(first.slice(1).every((h, i) => h.name !== first[i].name)).toBe(true);
+    for (const list of others) expect(list).toEqual(first);
+  });
+
+  test("elsewhere something now and then, and never what stays the way a touch left it", () => {
+    for (const w of worlds.filter(({ header }) => !rowOf(header.id))) {
+      const list = happens(w);
+      expect(list.length).toBeLessThanOrEqual(long / 150 + 1);
+      for (const { name } of list) {
+        const { acts } = w.header.spots.find((s) => s.name === name)!;
+        expect([w.header.id, name, acts.some((a) => a.do === "flip" || a.do === "lamps")]).toEqual([w.header.id, name, false]);
+      }
+    }
   });
 });
 
 describe("the wallpaper and the pointer", () => {
-  const code = (touch: boolean) => encodeState(normaliseState({ ...defaultState("mesh"), world: { ...defaultWorld("lighthouse"), touch } }));
   const custom = (c: string) => ({ preset: "custom", code: c, followTheme: false });
 
   test("Lens follows the pointer over the desktop only for a world that answers", () => {
-    expect(reactsToPointer(custom(code(true)), true)).toBe(true);
-    expect(reactsToPointer(custom(code(false)), true)).toBe(false);
+    expect(reactsToPointer(custom(code("lighthouse")), true)).toBe(true);
+    expect(reactsToPointer(custom(code("lighthouse", false)), true)).toBe(false);
     expect(reactsToPointer(custom(encodeState(defaultState("mesh"))), true)).toBe(false);
     // One of the time-of-day looks has it.
-    expect(reactsToPointer({ ...custom(encodeState(defaultState("mesh"))), keys: JSON.stringify({ night: code(true) }) }, true)).toBe(true);
+    expect(reactsToPointer({ ...custom(encodeState(defaultState("mesh"))), keys: JSON.stringify({ night: code("lighthouse") }) }, true)).toBe(true);
     // Hidden in this build: never.
-    expect(reactsToPointer(custom(code(true)))).toBe(false);
+    expect(reactsToPointer(custom(code("lighthouse")))).toBe(false);
   });
 
   test("setting a look keeps what another workspace's scene needs", () => {
@@ -353,7 +468,6 @@ describe("the wallpaper and the pointer", () => {
 });
 
 describe("a new world every day or hour", () => {
-  const code = (id: string, touch = true) => encodeState(normaliseState({ ...defaultState("mesh"), world: { ...defaultWorld(id), touch } }));
   const since = (every: "day" | "hour", when: Date) => ({ preset: "custom", code: code("windmill"), followTheme: false, worlds: every, worldsSince: String(turnNumber(when, every)) });
 
   test("each comes once before one is back, and the next is nearly always of another kind", () => {
@@ -398,28 +512,30 @@ describe("a new world every day or hour", () => {
   test("the main screen keeps the world that was chosen, the others have their own", () => {
     const now = new Date(2026, 11, 24, 15, 30);
     const each = { ...since("day", now), worlds: "off", worldsEach: true };
+    const right = { ...each, desk: deskOf(2) };
     expect(worldOfNow(each, now, true)).toBe(null);
-    expect(worldOfNow({ ...each, screen: "0" }, now, true)).toBe(null);
-    expect(worldOfNow({ ...each, screen: "2" }, now, true)).toBe(worldAt(0, "windmill", 2));
-    expect(worldOfNow({ ...each, screen: "2", worldsEach: false }, now, true)).toBe(null);
-    expect(worldOfNow({ ...each, screen: "2" }, now)).toBe(null);
+    expect(worldOfNow({ ...each, desk: deskOf(1) }, now, true)).toBe(null);
+    expect(worldOfNow({ ...each, desk: deskOf(0) }, now, true)).toBe(worldAt(0, "windmill", 1));
+    expect(worldOfNow(right, now, true)).toBe(worldAt(0, "windmill", 2));
+    expect(worldOfNow({ ...right, worldsEach: false }, now, true)).toBe(null);
+    expect(worldOfNow(right, now)).toBe(null);
     // A look without a world stays the same on every screen.
-    expect(worldOfNow({ ...each, screen: "2", code: encodeState(defaultState("mesh")) }, now, true)).toBe(null);
+    expect(worldOfNow({ ...right, code: encodeState(defaultState("mesh")) }, now, true)).toBe(null);
     // In turns, too, no two are the same.
     const tomorrow = new Date(2026, 11, 25, 9);
-    const ids = ["", "1", "2"].map((screen) => worldOfNow({ ...each, worlds: "day", screen }, tomorrow, true));
+    const ids = [1, 0, 2].map((at) => worldOfNow({ ...each, worlds: "day", desk: deskOf(at) }, tomorrow, true));
     expect(ids[0]).toBe(worldAt(1, "windmill"));
     expect(new Set(ids).size).toBe(3);
   });
 
   test("a screen shows the world somebody gave it, and goes on from there in turns", () => {
     const now = new Date(2026, 11, 24, 15, 30);
-    const given = { ...since("day", now), worlds: "off", worldsEach: true, screen: "1", screenWorld: "lighthouse" };
+    const given = { ...since("day", now), worlds: "off", worldsEach: true, desk: deskOf(0, "1920_0"), screenWorlds: JSON.stringify({ "1920_0": "lighthouse" }) };
     expect(worldOfNow(given, now, true)).toBe("lighthouse");
     expect(worldOfNow({ ...given, code: encodeState(defaultState("mesh")) }, now, true)).toBe("lighthouse");
     expect(worldOfNow({ ...given, worlds: "day" }, new Date(2026, 11, 25, 9), true)).toBe(worldAt(1, "lighthouse"));
     // One this Lens doesn't have: Lens chooses again.
-    expect(worldOfNow({ ...given, screenWorld: "gone" }, now, true)).toBe(worldAt(0, "windmill", 1));
+    expect(worldOfNow({ ...given, screenWorlds: JSON.stringify({ "1920_0": "gone" }) }, now, true)).toBe(worldAt(0, "windmill", 1));
     // Lens follows the pointer for it, also when the main screen shows a look alone.
     const plain = { preset: "custom", code: encodeState(defaultState("mesh")), followTheme: false, worldsEach: true };
     expect(reactsToPointer(plain, true)).toBe(false);

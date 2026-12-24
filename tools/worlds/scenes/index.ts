@@ -46,6 +46,8 @@ import { foodStall } from "./food-stall";
 import { fourSeasons } from "./four-seasons";
 import { gardenPond } from "./garden-pond";
 import { gemMine } from "./gem-mine";
+import { grandHotel } from "./grand-hotel";
+import { grandStation } from "./grand-station";
 import { greenhouse } from "./greenhouse";
 import { handheldGame } from "./handheld-game";
 import { hauntedHouse } from "./haunted-house";
@@ -65,8 +67,10 @@ import { littleAirport } from "./little-airport";
 import { lochMonster } from "./loch-monster";
 import { madLab } from "./mad-lab";
 import { marbleRun } from "./marble-run";
+import { marigoldNight } from "./marigold-night";
 import { marsRover } from "./mars-rover";
 import { metroStation } from "./metro-station";
+import { midnightSwamp } from "./midnight-swamp";
 import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mountainForge } from "./mountain-forge";
@@ -105,6 +109,7 @@ import { rocketPad } from "./rocket-pad";
 import { rollerCoaster } from "./roller-coaster";
 import { rooftopCourt } from "./rooftop-court";
 import { sandcastle } from "./sandcastle";
+import { saucerWash } from "./saucer-wash";
 import { savanna } from "./savanna";
 import { shipInBottle } from "./ship-in-bottle";
 import { skatePark } from "./skate-park";
@@ -112,6 +117,7 @@ import { skiSlope } from "./ski-slope";
 import { skyWhale } from "./sky-whale";
 import { snowCabin } from "./snow-cabin";
 import { snowGlobe } from "./snow-globe";
+import { snowPass } from "./snow-pass";
 import { spaceStation } from "./space-station";
 import { starFactory } from "./star-factory";
 import { stormShip } from "./storm-ship";
@@ -124,8 +130,10 @@ import { toyTrain } from "./toy-train";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
 import { underTheBed } from "./under-the-bed";
+import { viaduct } from "./viaduct";
 import { vikingFjord } from "./viking-fjord";
 import { volcano } from "./volcano";
+import { weatherFactory } from "./weather-factory";
 import { westernTown } from "./western-town";
 import { windmill } from "./windmill";
 import { witchHut } from "./witch-hut";
@@ -264,4 +272,12 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   museum: { scene: museum, cell: 0.034 },
   beanstalk: { scene: beanstalk, cell: 0.034 },
   "hedge-maze": { scene: hedgeMaze, cell: 0.034 },
+  "snow-pass": { scene: snowPass, cell: 0.036 },
+  viaduct: { scene: viaduct, cell: 0.036 },
+  "grand-station": { scene: grandStation, cell: 0.036 },
+  "weather-factory": { scene: weatherFactory, cell: 0.034 },
+  "grand-hotel": { scene: grandHotel, cell: 0.034 },
+  "midnight-swamp": { scene: midnightSwamp, cell: 0.034 },
+  "saucer-wash": { scene: saucerWash, cell: 0.034 },
+  "marigold-night": { scene: marigoldNight, cell: 0.034 },
 };

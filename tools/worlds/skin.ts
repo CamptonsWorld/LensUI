@@ -91,17 +91,27 @@ export function coverSkin(solids: Solid[], cell: number, eye: Vec3, rnd: () => n
     return { at, faces: unit(g), solid: closest(near, at) };
   };
 
+  const inside = (at: Vec3, from: Vec3) => at.every((v, k) => v > from[k] - slack && v < from[k] + cell + slack);
   const settle = (near: Solid[], x0: number, y0: number, z0: number) => {
     const from: Vec3 = [x0, y0, z0];
-    const start = from.map((v) => v + cell * (0.3 + 0.4 * rnd())) as Vec3;
-    const far = nearest(near, ...start);
-    starts.set(cellOf(start), { start, far });
-    const point = slide(near, start, far);
+    let point: Point | null = null;
+    // From inside a thin plate a point may slide to its far side: other starts find the side that lies in this cell.
+    for (let i = 0; i < 4; i++) {
+      const start = from.map((v) => v + cell * (i ? rnd() : 0.3 + 0.4 * rnd())) as Vec3;
+      const far = nearest(near, ...start);
+      if (!i) starts.set(cellOf(start), { start, far });
+      if (Math.abs(far) > cell * 1.1) break;
+      const found = slide(near, start, far);
+      point ??= found;
+      if (!found || !inside(found.at, from)) continue;
+      point = found;
+      break;
+    }
     if (!point) return;
     skinned.push({ near, from, point });
     // Now in a neighbour's cell, which has a point of its own.
     const { at } = point;
-    if (at.some((v, k) => v < from[k] - slack || v > from[k] + cell + slack)) return;
+    if (!inside(at, from)) return;
     if (at.some((v, k) => v < from[k] + slack && taken.has(cellAt(x0, y0, z0, k, 0)))) return;
     at.forEach((v, k) => v > from[k] + cell - slack && taken.add(cellAt(x0, y0, z0, k, 1)));
     keep(point);
@@ -146,7 +156,6 @@ export function coverSkin(solids: Solid[], cell: number, eye: Vec3, rnd: () => n
     }
     return false;
   };
-  const inside = (at: Vec3, from: Vec3) => at.every((v, k) => v > from[k] - slack && v < from[k] + cell + slack);
   for (const { near: wider, from, point } of skinned) {
     const { at: home, faces } = point;
     const middle = from.map((v) => v + cell / 2) as Vec3;
@@ -165,15 +174,18 @@ export function coverSkin(solids: Solid[], cell: number, eye: Vec3, rnd: () => n
       keep(more);
       by.push(more);
     };
-    for (let i = 0; i < (even ? 30 : 10); i++) {
+    if (even) {
+      // All of a flat piece is looked at, a fifth of a cell apart: seen from low down, a small gap in a floor is a dark dot.
+      const drop = dot(middle, faces) - dot(home, faces);
+      for (let u = -0.9; u < 1; u += 0.2)
+        for (let v = -0.9; v < 1; v += 0.2) {
+          const at = middle.map((m, k) => m - faces[k] * drop + (along[k] * u + across[k] * v) * cell) as Vec3;
+          if (inside(at, from) && !covered(by, at, faces, faces)) add(slide(near, at));
+        }
+      continue;
+    }
+    for (let i = 0; i < 10; i++) {
       const start: Vec3 = [from[0] + cell * rnd(), from[1] + cell * rnd(), from[2] + cell * rnd()];
-      if (even) {
-        // Dropping onto a flat piece is enough to find a place there.
-        const drop = dot(start, faces) - dot(home, faces);
-        const at: Vec3 = [start[0] - faces[0] * drop, start[1] - faces[1] * drop, start[2] - faces[2] * drop];
-        if (inside(at, from) && !covered(by, at, faces, faces)) add(slide(near, at));
-        continue;
-      }
       const place = slide(near, start);
       if (!place || !inside(place.at, from)) continue;
       const sight = unit(eye.map((v, k) => v - place.at[k]) as Vec3);

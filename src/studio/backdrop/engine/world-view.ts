@@ -24,12 +24,6 @@ export function artCanvas(width: number, height: number, pixels: WorldPixels, dp
 /** How far the slow drift and the lean to the pointer may turn a world on top of its own turn, in radians. */
 export const DRIFT = 0.12;
 
-/** Part of a larger picture: this canvas's top left corner in it, and its size. */
-interface Field {
-  origin: [number, number];
-  world: [number, number];
-}
-
 export interface WorldView {
   /** From the world to the picture (column by column). */
   matrix: Float32Array;
@@ -61,8 +55,13 @@ export function worldBox(h: WorldHeader, place: Pick<WorldState, "x" | "y" | "si
   return { x: place.x * width, y: place.y * height, w: (right - left) * half, h: (top - bottom) * half };
 }
 
+/** How much of a world a screen of the usual shape shows from side to side, in the world's own units. */
+export function screenWidth({ frame, view }: WorldHeader, size: number): number {
+  return ((16 / 9) * 2 * view.distance) / zoomOf(frame, size, 16, 9);
+}
+
 /** The view of a world placed on a `width` × `height` picture. `turn` and `tilt` come on top of its own turn. */
-export function viewWorld(h: WorldHeader, place: Pick<WorldState, "x" | "y" | "size" | "yaw">, width: number, height: number, o: { turn?: number; tilt?: number; field?: Field | null } = {}): WorldView {
+export function viewWorld(h: WorldHeader, place: Pick<WorldState, "x" | "y" | "size" | "yaw">, width: number, height: number, o: { turn?: number; tilt?: number } = {}): WorldView {
   const yaw = h.view.yaw + Math.max(-h.view.turn, Math.min(h.view.turn, place.yaw)) + Math.max(-DRIFT, Math.min(DRIFT, o.turn ?? 0));
   const pitch = h.view.pitch + (o.tilt ?? 0);
   const back: Vec3 = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
@@ -70,17 +69,11 @@ export function viewWorld(h: WorldHeader, place: Pick<WorldState, "x" | "y" | "s
   const right = unit([back[2], 0, -back[0]]);
   const up: Vec3 = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
 
-  // The picture as a whole (all screens when it spans them), then this canvas's part of it.
-  const [fw, fh] = o.field?.world ?? [width, height];
-  const [ox, oy] = o.field?.origin ?? [0, 0];
   const [left, bottom, rightEdge, top] = h.frame;
-  const zoom = zoomOf(h.frame, place.size, fw, fh);
-  const kx = fw / width;
-  const ky = fh / height;
-  const ex = (kx * zoom * fh) / fw;
-  const ey = ky * zoom;
-  const tx = kx - (2 * ox) / width - 1 - kx * (((zoom * fh) / fw) * ((left + rightEdge) / 2) - (2 * place.x - 1));
-  const ty = 1 - ky + (2 * oy) / height - ky * (zoom * ((bottom + top) / 2) - (1 - 2 * place.y));
+  const ey = zoomOf(h.frame, place.size, width, height);
+  const ex = (ey * height) / width;
+  const tx = 2 * place.x - 1 - (ex * (left + rightEdge)) / 2;
+  const ty = 1 - 2 * place.y - (ey * (bottom + top)) / 2;
 
   let near = 1e9;
   let far = -1e9;

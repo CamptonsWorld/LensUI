@@ -2,7 +2,7 @@
 import { DISC, type WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import { actAt } from "../../src/studio/backdrop/engine/world-touch";
 import type { Colour, Kit } from "./kit";
-import { act, Thing, type Paint, type Scene } from "./sculpt";
+import { act, Thing, type Paint, type Painter, type Scene } from "./sculpt";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, unit, type Shape, type Vec3 } from "./shapes";
 
 /** A thing turned around any line through (0, 0, 0): a mast that leans, a house that stands on a round planet. */
@@ -327,14 +327,17 @@ const LETTERS: Record<string, string[]> = {
   A: [".#.", "#.#", "###", "#.#", "#.#"],
   D: ["##.", "#.#", "#.#", "#.#", "##."],
   E: ["###", "#..", "##.", "#..", "###"],
+  H: ["#.#", "#.#", "###", "#.#", "#.#"],
   I: ["#", "#", "#", "#", "#"],
   J: ["..#", "..#", "..#", "#.#", ".#."],
   L: ["#..", "#..", "#..", "#..", "###"],
   N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
+  O: ["###", "#.#", "#.#", "#.#", "###"],
   P: ["##.", "#.#", "##.", "#..", "#.."],
   R: ["##.", "#.#", "##.", "#.#", "#.#"],
   S: ["###", "#..", "###", "..#", "###"],
   T: ["###", ".#.", ".#.", ".#.", ".#."],
+  W: ["#...#", "#...#", "#.#.#", "#.#.#", ".#.#."],
   Y: ["#.#", "#.#", ".#.", ".#.", ".#."],
   Z: ["###", "..#", ".#.", "#..", "###"],
 };
@@ -438,3 +441,31 @@ export function awayFrom(way: Vec3[], reach: number): (x: number, z: number) => 
     return mix(mix(at(0, 0), at(1, 0), u), mix(at(0, 1), at(1, 1), u), v);
   };
 }
+
+export interface GabledOptions {
+  /** Half its width and depth, how high its walls are, and how much higher its ridge is. */
+  w: number;
+  d: number;
+  h: number;
+  up: number;
+  walls: Painter | number;
+  roof: Painter | number;
+  /** How far the roof stands out, and how thick it is. */
+  eave?: number;
+  thick?: number;
+}
+
+/** A small house with its gable to the front. Its windows and doors are for the scene to add. */
+export function gabled({ w, d, h, up, walls, roof, eave = 0.09, thick = 0.035 }: GabledOptions): Thing {
+  const under = (x: number, y: number) => (Math.abs(x) * up + (y - h - up) * w) / flat(up, w);
+  return new Thing()
+    .add(shape((x, y, z) => Math.max(Math.abs(x) - w, Math.abs(z) - d, under(x, y), -0.2 - y), [0, h / 2, 0], flat(w, h) + d), walls)
+    .add(shape((x, y, z) => Math.max(Math.abs(under(x, y) - thick) - thick, Math.abs(x) - w - eave, Math.abs(z) - d - eave * 0.8), [0, h + up / 2, 0], flat(w, d) + 0.2), roof);
+}
+
+/** Stone or brick walls: `long` and `tall` is one stone. */
+export const courses = (mat: number, long: number, tall: number, tone = 1): Painter => (x, y, z) => {
+  const row = Math.floor(y / tall);
+  const at = (x + z) / long + (row & 1) * 0.5;
+  return { mat, tone: tone * (fract(y / tall) < 0.17 || fract(at) < 0.11 ? 0.8 : 0.98 + 0.12 * fract(Math.sin(row * 7.1 + Math.floor(at) * 3.7) * 43)) };
+};

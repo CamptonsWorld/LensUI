@@ -224,7 +224,7 @@ export class Kit {
 
   // ── stones ────────────────────────────────────────────────────────────────────────────────
 
-  boulder(r: number, seed = 1, o: { flat?: number; mat?: Stock; moss?: Stock | null } = {}): Thing {
+  boulder(r: number, seed = 1, o: { flat?: number; mat?: Colour; moss?: Colour | null } = {}): Thing {
     const mat = this.mat(o.mat ?? "rock");
     const moss = o.moss ? this.mat(o.moss) : null;
     return new Thing().add(uneven(ellipsoid(0, r * 0.3, 0, r, r * (o.flat ?? 0.75), r * 0.9), r * 0.3, 0.9 / r, seed * 5), (x, y, z, _nx, ny) =>
@@ -260,7 +260,7 @@ export class Kit {
   }
 
   /** A tree with a round crown. `mat` is its leaves, `with` what is mixed into them. */
-  tree(h: number, r: number, o: { mat?: Stock; with?: Stock; lean?: number; bark?: Stock; airy?: number } = {}): Thing {
+  tree(h: number, r: number, o: { mat?: Colour; with?: Colour; lean?: number; bark?: Colour; airy?: number } = {}): Thing {
     const t = new Thing();
     const { rnd } = this;
     const leaf = this.mat(o.mat ?? "leaf");
@@ -341,7 +341,7 @@ export class Kit {
     return t;
   }
 
-  bush(r: number, mat: Stock = "leaf", o: { dots?: Stock; dotCount?: number } = {}): Thing {
+  bush(r: number, mat: Colour = "leaf", o: { dots?: Colour; dotCount?: number } = {}): Thing {
     const m = this.mat(mat);
     const s = uneven(ellipsoid(0, r * 0.62, 0, r, r * 0.8, r), r * 0.28, 1.25 / r, this.rnd() * 20);
     const t = new Thing().add(s, (_x, _y, _z, _nx, ny) => ({ mat: m, tone: 0.9 + 0.3 * ny }), { sway: () => 0.12 });
@@ -350,7 +350,7 @@ export class Kit {
   }
 
   /** Blades of grass wherever `bare` allows them, with a flower here and there. */
-  tufts(count: number, spread: [number, number], ground: (x: number, z: number) => number, bare: (x: number, z: number) => boolean, o: { mat?: Stock; flowers?: Stock[]; often?: number; tall?: number } = {}): void {
+  tufts(count: number, spread: [number, number], ground: (x: number, z: number) => number, bare: (x: number, z: number) => boolean, o: { mat?: Colour; flowers?: Colour[]; often?: number; tall?: number } = {}): void {
     const mat = this.mat(o.mat ?? "grass");
     const flowers = (o.flowers ?? ["bloom"]).map((f) => this.mat(f));
     const { rnd } = this;
@@ -514,7 +514,7 @@ export class Kit {
     return t;
   }
 
-  fence(points: Vec3[], o: { h?: number; rails?: number[]; mat?: Stock } = {}): Thing {
+  fence(points: Vec3[], o: { h?: number; rails?: number[]; mat?: Colour } = {}): Thing {
     const t = new Thing();
     const mat = this.mat(o.mat ?? "wood");
     const h = o.h ?? 0.3;
@@ -628,7 +628,7 @@ export class Kit {
 
   // ── air ───────────────────────────────────────────────────────────────────────────────────
 
-  smoke(count: number, mat: Stock = "smoke", r = 0.06): Thing {
+  smoke(count: number, mat: Colour = "smoke", r = 0.06): Thing {
     const t = new Thing();
     for (let i = 0; i < count; i++) t.disc({ at: [this.between(-0.03, 0.03), 0, this.between(-0.03, 0.03)], faces: [0, 1, 0], r: this.between(r, r * 1.55), mat: this.mat(mat), moves: DISC.smoke, start: i / count, tone: this.between(0.8, 1.1), light: [0.95, 0.6, 0, 0] });
     return t;
@@ -651,7 +651,7 @@ export class Kit {
   }
 
   /** Snow, petals or leaves coming down, `height` far, onto the ground. */
-  falling(count: number, spread: [number, number], ground: (x: number, z: number) => number, mats: Stock[], o: { r?: number; height?: number; sway?: number; wind?: number; times?: number; inside?: (x: number, z: number) => boolean } = {}): void {
+  falling(count: number, spread: [number, number], ground: (x: number, z: number) => number, mats: Colour[], o: { r?: number; height?: number; sway?: number; wind?: number; times?: number; inside?: (x: number, z: number) => boolean } = {}): void {
     this.scene.air.drift = [o.height ?? 4.6, o.sway ?? 0.06, o.wind ?? 0.5, o.times ?? 2];
     for (let i = 0; i < count; i++) {
       const x = this.between(-spread[0], spread[0]);
@@ -662,7 +662,7 @@ export class Kit {
     }
   }
 
-  butterflies(count: number, at: Vec3, spread: number, mats: Stock[]): void {
+  butterflies(count: number, at: Vec3, spread: number, mats: Colour[]): void {
     for (let i = 0; i < count; i++) {
       const p: Vec3 = [at[0] + this.between(-spread, spread), at[1] + this.between(-0.2, 0.3), at[2] + this.between(-spread, spread)];
       const start = (i + 0.5) / count;
@@ -732,7 +732,7 @@ export class Kit {
   }
 
   /** A rowing boat, floating at y = 0 with its bow to +z. */
-  boat(long = 1.1, o: { hull?: Stock; stripe?: Stock; oars?: boolean } = {}): Thing {
+  boat(long = 1.1, o: { hull?: Colour; stripe?: Colour; oars?: boolean } = {}): Thing {
     const a = long / 2;
     const b = long * 0.23;
     const [side, stripe, wood] = [this.mat(o.hull ?? "wall"), this.mat(o.stripe ?? "cloth"), this.mat("wood")];

@@ -157,7 +157,7 @@ interface Disc {
 }
 
 /** What a touch sets off. Each of these gives one act for `Scene.spot`; `after` waits, in seconds. */
-const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip", part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }): WorldAct => ({ do: kind, part, turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0 });
+const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }): WorldAct => ({ do: kind, part, turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0 });
 export const act = {
   /** Swings out by `turn` (radians) or `move`, and settles. */
   swing: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("swing", part, seconds, o),
@@ -171,6 +171,11 @@ export const act = {
   go: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("go", part, seconds, o),
   /** Goes there and stays until the next touch. */
   flip: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("flip", part, seconds, o),
+  /** Comes in from one side, goes past the place it was made at and leaves on the other, at one pace: from
+   *  `-move` to `move`. For a part that is `away` until then. */
+  pass: (part: number, seconds: number, move: Vec3, after = 0) => moved("pass", part, seconds, { move, after }),
+  /** The same act, once what passes gets here: in a row of worlds that is later on the next screen. */
+  late: (a: WorldAct): WorldAct => ({ ...a, late: true }),
   /** Lamps of a group go on or off. */
   lamps: (group: 0 | 1, after = 0): WorldAct => ({ do: "lamps", group, after }),
   /** Throws a burst (`Scene.burst`). */
@@ -217,6 +222,11 @@ export class Scene {
   view = { yaw: 0.42, pitch: 0.33, distance: 17, target: [0, 0, 0] as Vec3 };
   /** Room to leave above it in the picture, for what a touch sends up there. */
   headroom = 0;
+  /** For land that goes on past both sides of the picture: how much of it shows, below and above the
+   *  target. Without it the picture shows all of the world. */
+  shows: { below: number; above: number } | null = null;
+  /** How far it may be turned each way, in radians, when that is less than usual. */
+  turn: number | null = null;
   air: WorldAir = { fall: [0.4, 3, 9], drift: [4, 0.05, 0.4, 2], rise: [1.25, 0.62, 2, 1.4], rain: 4.4, wave: 0.03 };
 
   readonly colours: Record<Surface, string>;
@@ -238,7 +248,7 @@ export class Scene {
   part(p: Partial<WorldPart> & { shown?: Vec3 } = {}): number {
     this.shown.push(p.shown ?? null);
     const beats = p.beats ?? (p.swing || p.move ? 1 : 0);
-    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null }) - 1;
+    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }) }) - 1;
   }
 
   /** Adds a burst: discs that wait at one place, out of sight, until a touch throws them: upwards, or along `way`. */
@@ -271,9 +281,13 @@ export class Scene {
     return n;
   }
 
-  /** Adds something to touch: what a touch does in a few words, where, how far it reaches, and its acts. */
-  spot(name: string, at: Vec3, reach: number, ...acts: WorldAct[]): void {
-    this.spots.push({ name, at, reach, acts });
+  /**
+   * Adds something to touch: what a touch does in a few words, where, how far it reaches, and its acts.
+   * A track or a river has two ends, and a touch anywhere between them counts.
+   */
+  spot(name: string, where: Vec3 | [Vec3, Vec3], reach: number, ...acts: WorldAct[]): void {
+    const [at, to] = typeof where[0] === "number" ? [where as Vec3] : (where as [Vec3, Vec3]);
+    this.spots.push({ name, at, ...(to && { to }), reach, acts });
   }
 
   /** Sets a thing down; with `part` the whole of it moves with that part. */
@@ -323,7 +337,7 @@ function stances(scene: Scene, part: number): Stance[] {
   const both = (turn: number, by: Vec3) => [1, -1].forEach((k) => reach(turn * k, by.map((v) => v * k) as Vec3));
   both(swing, move);
   if (turns || hand) reach(Math.PI * 2, [0, 0, 0]);
-  for (const act of scene.spots.flatMap((s) => s.acts)) if ("part" in act && act.part === part) (act.do === "swing" ? both : reach)(act.turn, act.move);
+  for (const act of scene.spots.flatMap((s) => s.acts)) if ("part" in act && act.part === part) (act.do === "swing" || act.do === "pass" ? both : reach)(act.turn, act.move);
   return out;
 }
 
@@ -358,10 +372,13 @@ export interface SculptOptions {
 /** Room for the slow drift on top of the furthest turn (world.ts, DRIFT). */
 const DRIFT = 0.12;
 
-export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: World; facts: Record<string, number> } {
+export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { world: World; facts: Record<string, number> } {
   const rnd = random(11);
   const key = unit(scene.key);
-  const casts = scene.solids.filter((s) => s.shadow);
+  const turn = Math.min(most, scene.turn ?? most);
+  // What only passes through throws no shadow on the world, and takes none from it: it is lit as if it stood alone.
+  const visits = (part: number | undefined) => part !== undefined && !!scene.parts[part].away;
+  const casts = scene.solids.filter((s) => s.shadow && !visits(s.part));
   const stays = casts.filter((s) => s.part === undefined);
   // What moves has a skin of its own, so nothing is missing where it stood once it has gone. So have waves
   // and the shore they wash: each goes on a little way behind the other, and no gap opens between them.
@@ -384,7 +401,7 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
         return eyes.map(([x, y, z]) => back(x - px - mx, y - py - my, z - pz - mz).map((v, k) => v + p.pivot[k]) as Vec3);
       }),
       keys: ways.map(({ turn: angle }) => turning(p.axis, -angle)(...key)),
-      casts: casts.filter((s) => s.part === part),
+      casts: scene.solids.filter((s) => s.shadow && s.part === part),
     };
   });
   const seen = points.filter(({ at, faces, solid }) => (solid.part === undefined ? eyes : seenFrom[solid.part].eyes).some((e) => (e[0] - at[0]) * faces[0] + (e[1] - at[1]) * faces[1] + (e[2] - at[2]) * faces[2] > 0));
@@ -418,8 +435,12 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
     return sum;
   };
 
+  /** What stands around a part, or around what never moves. */
+  const around = (part: number | undefined) => (visits(part) ? seenFrom[part!].casts : casts);
+  const lampsFor = (part: number | undefined) => (visits(part) ? scene.lamps.filter((l) => l.part === part) : scene.lamps);
   const discs: Disc[] = [];
   for (const { at, faces, solid } of seen) {
+    const others = around(solid.part);
     const [nx, ny, nz] = faces;
     const painted = typeof solid.paint === "function" ? solid.paint(...at, nx, ny, nz) : solid.paint;
     if (painted === null) continue;
@@ -440,8 +461,8 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
     };
     const off: Vec3 = [x + nx * cell, y + ny * cell, z + nz * cell];
     const facesKey = nx * key[0] + ny * key[1] + nz * key[2] > 0;
-    let soft = openness(casts);
-    let sun = facesKey ? lightThrough(casts, cell, off, key, 7) : 0;
+    let soft = openness(others);
+    let sun = facesKey ? lightThrough(others, cell, off, key, 7) : 0;
     // What turns away from the light at first may come round to it: it is lit as it will be there.
     if (solid.part !== undefined && !facesKey) {
       const { keys, casts: own } = seenFrom[solid.part];
@@ -457,7 +478,7 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
     const paint = typeof painted === "number" ? { mat: painted, tone: 1 } : { tone: 1, ...painted };
     const tone = paint.tone * (1 + (rnd() - 0.5) * (scene.materials[paint.mat].grain ?? 0.12));
     const rounds = solid.part !== undefined && scene.parts[solid.part].turns !== 0;
-    const lamps = lampLight(off, lit, faces, rounds ? scene.lamps.filter((l) => l.part === solid.part) : scene.lamps);
+    const lamps = lampLight(off, lit, faces, rounds ? scene.lamps.filter((l) => l.part === solid.part) : lampsFor(solid.part));
     if (rounds) passing(solid.part!, lit, faces).forEach((v, k) => (lamps[k] += v));
     discs.push({
       at,
@@ -475,10 +496,12 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
     const [x, y, z] = d.at;
     let [soft, moon, a, b] = d.light ?? [1, 1, 0, 0];
     if (!d.light) {
+      const part = d.moves >= DISC.part && d.moves < DISC.burst ? d.moves - DISC.part : undefined;
+      const others = around(part);
       const up: Vec3 = [x, y + cell, z];
-      soft = clamp(0.35 + nearest(within(casts, x, y, z, 1), x, y + 0.12, z) / 0.12, 0.25, 1);
-      moon = lightThrough(casts, cell, up, key, 7);
-      [a, b] = lampLight(up, d.at, null);
+      soft = clamp(0.35 + nearest(within(others, x, y, z, 1), x, y + 0.12, z) / 0.12, 0.25, 1);
+      moon = lightThrough(others, cell, up, key, 7);
+      [a, b] = lampLight(up, d.at, null, lampsFor(part));
     }
     discs.push({ at: d.at, faces: d.faces, r: d.r, mat: d.mat, soft: soft * d.tone, key: moon * d.tone, lamps: [a * d.tone, b * d.tone], moves: d.moves, start: d.start });
   }
@@ -487,8 +510,9 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
 
 /** The largest disc a world can hold. */
 const LARGEST = 0.16;
-/** Bits for a place along each side: about a sixth of a grid cell in a world of the usual size. */
-const BITS = 10;
+/** Bits for a place along each side: about a sixth of a grid cell in a world of the usual size, and one
+ *  more every time a world is twice as long. */
+const bitsFor = (size: Vec3) => 10 + Math.max(0, Math.ceil(Math.log2(Math.max(...size) / 8)));
 
 function pack(scene: Scene, discs: Disc[], key: Vec3, turn: number): World {
   if (discs.length > WORLD_LIMITS.discs) throw new Error(`${scene.id} has ${discs.length} discs; the limit is ${WORLD_LIMITS.discs}. Use a larger cell.`);
@@ -509,7 +533,7 @@ function pack(scene: Scene, discs: Disc[], key: Vec3, turn: number): World {
   const bytes = new Uint8Array(discs.length * DISC_BYTES);
   const view = new DataView(bytes.buffer);
   const share = (v: number) => Math.round(clamp(v, 0, 1) * 255);
-  // As fine as anyone can see at this size and no finer: `BITS` for a place, 6 bits for the way a disc
+  // As fine as anyone can see at this size and no finer: `bitsFor` for a place, 6 bits for the way a disc
   // faces, 5 for its light. What is left out makes a file almost a third smaller.
   const light = (v: number) => Math.round((Math.round(clamp(v, 0, 1) * 31) / 31) * 255);
   [...still, ...moving].forEach((d, i) => {
@@ -529,10 +553,10 @@ function pack(scene: Scene, discs: Disc[], key: Vec3, turn: number): World {
       still: still.length,
       low,
       size,
-      bits: BITS,
+      bits: bitsFor(size),
       disc: LARGEST,
       materials: scene.materials.map((m) => ({ surface: m.surface, gain: m.gain, glow: m.glow ?? 0, group: m.group ?? -1, soft: !!m.soft })),
-      lamps: scene.lamps.filter((l) => l.halo > 0).map((l) => ({ at: l.at, reach: l.reach, group: l.group, halo: l.halo })),
+      lamps: scene.lamps.filter((l) => l.halo > 0).map((l) => ({ at: l.at, reach: l.reach, group: l.group, halo: l.halo, ...(l.part !== undefined && { part: l.part }) })),
       parts: scene.parts,
       bursts: scene.bursts,
       spots: scene.spots,
@@ -560,6 +584,11 @@ function facing([x, y, z]: Vec3): [number, number] {
 
 /** What the eye sees of the world from its own side, one unit away: left, bottom, right, top. */
 function frameOf(scene: Scene, discs: Disc[]): WorldHeader["frame"] {
+  if (scene.shows) {
+    const [below, above] = [scene.shows.below, scene.shows.above].map((v) => v / scene.view.distance);
+    const side = (below + above) * 0.6;
+    return [-side, -below, side, above];
+  }
   const eye = eyeAt(scene.view, 0);
   const back = unit([eye[0] - scene.view.target[0], eye[1] - scene.view.target[1], eye[2] - scene.view.target[2]]);
   const right = unit([back[2], 0, -back[0]]);
@@ -568,7 +597,7 @@ function frameOf(scene: Scene, discs: Disc[]): WorldHeader["frame"] {
   for (const d of discs) {
     // Rain, smoke and fireflies come and go, so they don't decide how large a world looks.
     if (d.moves >= DISC.fall && d.moves < DISC.part && d.moves !== DISC.glint && d.moves !== DISC.wave && d.moves !== DISC.twinkle) continue;
-    if (d.moves >= DISC.burst) continue;
+    if (d.moves >= DISC.burst || (d.moves >= DISC.part && scene.parts[d.moves - DISC.part].away)) continue;
     const v: Vec3 = [d.at[0] - eye[0], d.at[1] - eye[1], d.at[2] - eye[2]];
     const far = -dot(v, back);
     const x = dot(v, right) / far;

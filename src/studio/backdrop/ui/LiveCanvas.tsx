@@ -30,7 +30,7 @@ interface Props {
   /** A change made on the canvas is finished (one step to undo). */
   onHandlesEnd?: () => void;
   /** Filled with a way to do what a touch of one of the world's spots does. */
-  play?: { current: ((spot: number) => void) | null };
+  play?: { current: ((touch: string) => void) | null };
   context?: boolean;
   onReadability?: (r: Readability) => void;
   image?: TexImageSource | null;
@@ -330,6 +330,7 @@ export const LiveCanvas: React.FC<Props> = ({
       }
       last = now;
       const t = on ? clock.current.tick() : clock.current.time;
+      if (on && play) rA.current?.live();
       for (const r of [rA.current, rB.current]) if (r?.needsDraw(t)) r.render(t);
       const says = pointed.current?.answers ?? null;
       if (says !== said.current) setAnswer((said.current = says));
@@ -429,9 +430,9 @@ export const LiveCanvas: React.FC<Props> = ({
   const press = useRef<{ x: number; y: number; from: WorldState; how: "move" | "turn" | null; dragged: boolean } | null>(null);
   useEffect(() => {
     if (!play) return;
-    play.current = (spot) => {
+    play.current = (touch) => {
       wake(4000);
-      rA.current?.play(spot);
+      rA.current?.play(touch);
     };
     return () => {
       play.current = null;

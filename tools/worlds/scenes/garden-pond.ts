@@ -1,3 +1,4 @@
+import { frog } from "../animals";
 import { burstOf, cloud, gnome } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -95,15 +96,11 @@ export function gardenPond(): Scene {
   const pollen = scene.burst({ at: [LILY[0], LILY[1] + 0.12, LILY[2]], count: 60, mat: [kit.mat("glow"), pink], r: 0.028, speed: 0.4, gravity: -0.12, seconds: 3.4, spread: 0.9, wide: 0.06, way: [0, 1, 0] });
 
   // ── frogs ──
-  const frog = (): Thing => new Thing()
-    .add(melted(0.03, ellipsoid(0, 0.085, 0, 0.098, 0.072, 0.105), ellipsoid(0, 0.125, 0.06, 0.082, 0.055, 0.066), sphere(-0.05, 0.178, 0.055, 0.034), sphere(0.05, 0.178, 0.055, 0.034), ellipsoid(-0.105, 0.05, -0.03, 0.05, 0.045, 0.08), ellipsoid(0.105, 0.05, -0.03, 0.05, 0.045, 0.08)), (x, y, z) => ({ mat: z > 0.06 && y < 0.112 && Math.abs(x) < 0.07 ? white : frogGreen, tone: z > 0.1 && Math.abs(y - 0.12) < 0.01 ? 0.45 : noise(x * 22, y * 22, z * 22) > 0.62 && y > 0.09 ? 0.7 : 1 }))
-    .add(together(capsule([-0.06, 0.06, 0.08], [-0.085, 0.012, 0.13], 0.017), capsule([0.06, 0.06, 0.08], [0.085, 0.012, 0.13], 0.017), ellipsoid(-0.13, 0.012, 0.05, 0.03, 0.012, 0.05), ellipsoid(0.13, 0.012, 0.05, 0.03, 0.012, 0.05)), frogGreen)
-    .add(together(sphere(-0.05, 0.188, 0.08, 0.018), sphere(0.05, 0.188, 0.08, 0.018)), black, { shadow: false });
   const CHOIR: Vec3[] = [[-1.16, LEVEL + 0.06, 0.98], [-0.72, LEVEL + 0.06, 0.62], [-0.36, LEVEL + 0.06, 1.0]];
   const choir = CHOIR.map((at, i) => {
     pad(at[0], at[2], [0.24, 0.22, 0.23][i], [2.4, -2.2, 1.2][i]);
     const part = scene.part({ pivot: at });
-    scene.put(frog(), at, { yaw: 0.5 - i * 0.25, size: [1.25, 1.05, 1.15][i], part });
+    scene.put(frog(kit, frogGreen), at, { yaw: 0.5 - i * 0.25, size: [1.25, 1.05, 1.15][i], part });
     return part;
   });
   pad(0.9, 0.34, 0.2, 0.2);
@@ -123,7 +120,7 @@ export function gardenPond(): Scene {
     .add(together(sphere(-0.034, 0.115, 0.235, 0.012), sphere(0.034, 0.115, 0.235, 0.012)), black), TURTLE, { yaw: -0.7, size: 1.15, part: turtle });
   const DIVER: Vec3 = [1.08, 0.08, 0.86];
   const diver = scene.part({ pivot: DIVER });
-  scene.put(frog(), DIVER, { yaw: -0.9, size: 1.05, part: diver });
+  scene.put(frog(kit, frogGreen), DIVER, { yaw: -0.9, size: 1.05, part: diver });
   const splash = scene.burst({ at: [0.72, LEVEL, 1.02], count: 60, mat: [glass, white], r: 0.032, speed: 1.1, gravity: 2.2, seconds: 1.2, spread: 0.6, wide: 0.08, way: [0, 1, 0] });
 
   // ── a heron in the shallows ──

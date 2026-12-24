@@ -49,6 +49,7 @@ import {
   presetById,
   promptToState,
   rng,
+  rowOf,
   shareLink,
   withWorld,
   withoutWorld,
@@ -201,7 +202,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   const [ownSky, setOwnSky] = useState(true);
   const [worldOpen, setWorldOpen] = useState(true);
   /** Sets off one of the world's spots on the canvas (LiveCanvas fills it). */
-  const playSpot = useRef<((spot: number) => void) | null>(null);
+  const playSpot = useRef<((touch: string) => void) | null>(null);
   /** The world picked last: a file that comes in late never replaces a newer pick. */
   const picked = useRef<string | null>(null);
   const latest = useRef(s);
@@ -406,8 +407,15 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
           <div className="bd-field-label">Rotate worlds</div>
           <Segmented label="Rotate worlds" small value={liveOpts.worlds} options={[{ id: "off", label: "Off" }, { id: "hour", label: "Hourly" }, { id: "day", label: "Daily" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, worlds: v }))} />
           <p className="bd-hint">Every world gets one turn, on its own sky, before any comes back.</p>
-          {screens.length > 1 && <Toggle label="A different world on each screen" hint="Lens picks worlds for your other screens." checked={liveOpts.worldsEach} onChange={(v) => setLiveOpts((o) => ({ ...o, worldsEach: v }))} />}
-          {screens.length > 1 && liveOpts.worldsEach && <ScreenWorlds screens={screens} chosen={s.world?.id} given={givenWorlds(liveOpts)} onGive={(given) => setLiveOpts((o) => ({ ...o, screenWorlds: JSON.stringify(given) }))} />}
+          {screens.length > 1 && <Toggle label="A different world on each screen" hint={`Lens picks worlds for your other screens. Off, ${rowOf(s.world?.id) ? "the line carries on across them" : "each one shows this world from its own side"}.`} checked={liveOpts.worldsEach} onChange={(v) => setLiveOpts((o) => ({ ...o, worldsEach: v }))} />}
+          {screens.length > 1 && (liveOpts.worldsEach || rowOf(s.world?.id)) && (
+            <ScreenWorlds
+              screens={screens}
+              chosen={s.world?.id}
+              given={givenWorlds(liveOpts)}
+              onGive={liveOpts.worldsEach ? (given) => setLiveOpts((o) => ({ ...o, screenWorlds: JSON.stringify(given) })) : undefined}
+            />
+          )}
         </>
       )}
       <div className="bd-field-label">Time-of-day looks</div>
@@ -685,7 +693,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
               advanced={advanced}
               open={worldOpen}
               onToggle={() => setWorldOpen((o) => !o)}
-              onPlay={(spot) => playSpot.current?.(spot)}
+              onPlay={(touch) => playSpot.current?.(touch)}
               onRemove={() => pickWorld(null)}
             />
           )

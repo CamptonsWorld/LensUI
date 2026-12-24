@@ -70,6 +70,8 @@ export interface WorldState {
   lampPower: number;
   /** It answers the pointer. */
   touch: boolean;
+  /** Now and then something happens in it by itself. */
+  alive: boolean;
 }
 
 export interface BackdropState extends LookState {
@@ -311,6 +313,7 @@ function normaliseWorld(raw: unknown): WorldState | null {
     lamp: isHex(r.lamp) ? normHex(String(r.lamp)) : null,
     lampPower: within("lampPower"),
     touch: r.touch !== false,
+    alive: r.alive !== false,
   };
 }
 

@@ -18,9 +18,11 @@ import type { BackdropState, LookState, WorldPixels } from "./state";
 import { LAYERS, MASKS, WorldPass } from "./world";
 import { daylightFor, skyColours, type Daylight } from "./world-colours";
 import { loadWorld, worldNow, type World } from "./world-file";
+import { byItself } from "./world-life";
+import { rowOf } from "./world-look";
 import { WorldTouch } from "./world-touch";
 import { CLIMATES, lightWith, weatherIn } from "./world-weather";
-import { artPixel } from "./world-view";
+import { artPixel, screenWidth } from "./world-view";
 
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
@@ -48,11 +50,13 @@ export interface RendererOptions {
   now?: () => number;
 }
 
-export interface Span {
-  /** This canvas's top-left inside the whole field, in pixels. */
-  origin: [number, number];
-  /** Size of the whole field (all monitors when spanning), in pixels. */
-  world: [number, number];
+/** Where a screen stands among the others, for a row of worlds that runs across all of them. */
+export interface Desk {
+  /** This screen, counted from the left, and how many there are. */
+  at: number;
+  of: number;
+  /** All screens side by side as one long sky, in widths of this one: where this one begins in it, and how long it is. */
+  sky: [from: number, long: number];
 }
 
 interface Target {
@@ -135,7 +139,9 @@ export class BackdropRenderer {
   private fadeMs = 0;
   private lastTime = 0;
   private frame = 0;
-  private span: Span | null = null;
+  private desk: Desk | null = null;
+  /** When something was last asked to happen by itself, in seconds since 1970. */
+  private livedAt = Date.now() / 1000;
   private cursor: [number, number, number] = [0.5, 0.5, 0];
   private pulse = 0;
   private lost = false;
@@ -401,18 +407,29 @@ export class BackdropRenderer {
     return this.touch?.is.over?.name ?? null;
   }
 
-  /** A click where the pointer is. True when something in the world answered. */
-  press(): boolean {
-    if (!this.state?.world?.touch || !this.touch) return false;
+  /** A click where the pointer is. Gives what it did, in a person's words, or null when nothing was there. */
+  press(): string | null {
+    if (!this.state?.world?.touch || !this.touch) return null;
     this.touch.is.point(this.pointer);
-    return this.touch.is.press(this.now());
+    return this.touch.is.press(this.now())?.name ?? null;
   }
 
-  /** Does what a touch of one of the world's spots does (its button in the Lab). */
-  play(spot: number): void {
+  /** Does what a touch of one of the world's spots does (its button in the Lab, or a touch on another
+   *  screen), as it looks `ago` seconds after the touch. */
+  play(name: string, ago = 0): void {
     const world = this.state && this.worldOf(this.state);
-    const wanted = world?.header.spots[spot];
-    if (wanted) this.touchOf(world!).play(wanted, this.now());
+    const spot = world?.header.spots.find((s) => s.name === name);
+    if (spot) this.touchOf(world!).play(spot, this.now(), this.now() - ago);
+  }
+
+  /** Lets something happen by itself now and then. Whoever shows a world to a person asks before each frame. */
+  live(): void {
+    const world = this.state?.world?.alive ? this.worldOf(this.state) : null;
+    if (!world) return;
+    const now = Date.now() / 1000;
+    const next = byItself(world.header, now, this.livedAt);
+    this.livedAt = now;
+    if (next) this.play(next.name, now - next.at);
   }
 
   private touchOf(world: World): WorldTouch {
@@ -424,8 +441,10 @@ export class BackdropRenderer {
     return this.opts.now?.() ?? performance.now() / 1000;
   }
 
-  setSpan(span: Span | null): void {
-    this.span = span;
+  /** Tells the renderer which of several screens it draws. Only a row of worlds makes use of it. */
+  setDesk(desk: Desk | null): void {
+    this.desk = desk;
+    this.step = -1;
   }
 
   /** Cursor in 0..1 of the field (y down); strength 0 turns the warp off. */
@@ -482,17 +501,16 @@ export class BackdropRenderer {
     else this.lutKeyB = key;
   }
 
-  private drawLook(look: LookState, loop: number, time: number, lut: WebGLTexture, target: Target, pixel: number): void {
+  private drawLook(look: LookState, loop: number, time: number, lut: WebGLTexture, target: Target, [from, long]: Desk["sky"]): void {
     const gl = this.gl;
     const p = this.preload(look.mode);
     gl.useProgram(p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb);
     gl.viewport(0, 0, target.w, target.h);
-    const field = this.fieldFor(pixel);
     const u = (n: string) => this.loc(p, n);
     gl.uniform2f(u("uRes"), target.w, target.h);
-    gl.uniform2f(u("uOrigin"), ...(field?.origin ?? ([0, 0] as const)));
-    gl.uniform2f(u("uWorld"), ...(field?.world ?? ([target.w, target.h] as const)));
+    gl.uniform2f(u("uOrigin"), from * target.w, 0);
+    gl.uniform2f(u("uWorld"), long * target.w, target.h);
     gl.uniform1f(u("uPhase"), phaseAt(time, loop));
     gl.uniform1f(u("uOrbit"), look.speed * 1.1);
     gl.uniform1f(u("uSpd"), look.speed);
@@ -518,12 +536,6 @@ export class BackdropRenderer {
     gl.uniform1f(u("uHasImage"), this.hasImage ? 1 : 0);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-
-  /** The field all screens share, in pixels of what is being drawn. */
-  private fieldFor(pixel: number): Span | null {
-    const s = this.span;
-    return s && { origin: [s.origin[0] / pixel, s.origin[1] / pixel], world: [s.world[0] / pixel, s.world[1] / pixel] };
   }
 
   /** Grades `from` (the look, or the art with its world) into `to`. */
@@ -568,15 +580,15 @@ export class BackdropRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  /** The look into A, and its second look into B. */
-  private drawLooks(s: BackdropState, time: number, w: number, h: number, pixel: number): void {
+  /** The look into A, and its second look into B: all of it, or this screen's part of it. */
+  private drawLooks(s: BackdropState, time: number, w: number, h: number, part: Desk["sky"] = [0, 1]): void {
     this.tA = this.sized(this.tA, w, h);
     this.uploadLut(this.lutA, s, "A");
-    this.drawLook(s, s.loop, time, this.lutA, this.tA, pixel);
+    this.drawLook(s, s.loop, time, this.lutA, this.tA, part);
     if (!s.layer) return;
     this.tB = this.sized(this.tB, w, h);
     this.uploadLut(this.lutB, s.layer.look, "B");
-    this.drawLook(s.layer.look, s.loop, time, this.lutB, this.tB, pixel);
+    this.drawLook(s.layer.look, s.loop, time, this.lutB, this.tB, part);
   }
 
   /** Draws a state into `to` (at its stage's size) or, with none, onto the canvas. */
@@ -584,7 +596,7 @@ export class BackdropRenderer {
     const world = this.worldOf(s);
     const { w, h, pixel } = this.stageFor(s);
     if (!world) {
-      this.drawLooks(s, time, w, h, pixel);
+      this.drawLooks(s, time, w, h);
       this.drawFinish(s, fade, this.tA!, to);
       return;
     }
@@ -592,9 +604,11 @@ export class BackdropRenderer {
     const sky = this.skyFor(s, world, light);
     const { steps } = s.world!;
     const at = stepOf(time, steps) / steps;
-    this.drawLooks(sky, at, w, h, pixel);
+    const desk = rowOf(world.header.id) ? this.desk : null;
+    this.drawLooks(sky, at, w, h, desk?.sky);
     this.art = this.sized(this.art, w, h, true);
     const touch = this.touchOf(world);
+    touch.row = desk && { at: desk.at, of: desk.of, pitch: screenWidth(world.header, s.world!.size) };
     touch.point(s.world!.touch && to === null ? this.pointer : null);
     this.worlds().draw({
       world,
@@ -608,7 +622,6 @@ export class BackdropRenderer {
       height: h,
       phase: phaseAt(at, s.loop),
       pulse: this.pulse,
-      field: this.fieldFor(pixel),
       touch,
       now: this.now(),
     });
@@ -655,7 +668,8 @@ export class BackdropRenderer {
     const [w, h] = [32, 18];
     const shown = [this.tA, this.tB];
     this.tA = this.tB = null;
-    this.drawLooks(s, s.loop * 0.3, w, h, Math.max(1, this.w / w));
+    // All of the sky, so every screen it runs across comes to the same light.
+    this.drawLooks(s, s.loop * 0.3, w, h);
     const small = this.makeTarget(w, h, true);
     this.drawFinish(s, 1, this.tA!, small, true);
     const px = new Uint8Array(w * h * 4);
