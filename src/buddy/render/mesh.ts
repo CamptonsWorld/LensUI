@@ -13,6 +13,8 @@ export interface Mesh {
   normals: Float32Array;
   /** One number per vertex: for something worn, which of its colours the part takes; for hair, 1. */
   extra: Float32Array;
+  /** How thick the tube is that a vertex is on, 0 where it is on none: a string can be thinner than a pixel (paper.ts). */
+  thin?: Float32Array;
   indices: Uint16Array;
 }
 
@@ -138,6 +140,7 @@ export class MeshBuilder {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly extra: number[] = [];
+  private readonly thin: number[] = [];
   private readonly indices: number[] = [];
   private readonly stack: Placing[] = [];
 
@@ -211,7 +214,7 @@ export class MeshBuilder {
         for (let s = 0; s <= segments; s++) {
           const a = (Math.PI * 2 * s) / segments;
           const out = add(scale(side, Math.cos(a)), scale(up, Math.sin(a)));
-          this.vertex(add(at, scale(out, rad(i % n))), out, colour);
+          this.vertex(add(at, scale(out, rad(i % n))), out, colour, rad(i % n));
         }
         rows++;
       }
@@ -376,11 +379,12 @@ export class MeshBuilder {
       positions: Float32Array.from(this.positions, (v) => v * size),
       normals: new Float32Array(this.normals),
       extra: new Float32Array(this.extra),
+      thin: new Float32Array(this.thin),
       indices: new Uint16Array(this.indices),
     };
   }
 
-  private vertex(p: V3, n: V3, extra: number): void {
+  private vertex(p: V3, n: V3, extra: number, thin = 0): void {
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const s = this.stack[i];
       p = add(spin(p, s.rot), s.at);
@@ -389,6 +393,7 @@ export class MeshBuilder {
     this.positions.push(p[0], p[1], p[2]);
     this.normals.push(n[0], n[1], n[2]);
     this.extra.push(extra);
+    this.thin.push(thin);
   }
 
   /** Two triangles per cell of a grid of vertices laid down row by row. */

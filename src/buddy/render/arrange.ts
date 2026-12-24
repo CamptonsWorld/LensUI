@@ -1,0 +1,282 @@
+// Lens Buddy: where everything is for one frame. The pose, the look and the canvas come in, and out
+// come the figure's joints, the head's place, and each thing that is worn: its mesh, its colour and
+// how it is turned. Nothing here draws. The renderer hands it to the graphics card (renderer.ts), and
+// where there is none the drawing on paper is made from the same (drawn.ts), so the two agree.
+//
+// Meshes are built the first time they are needed and kept, one of each for every view in a window.
+import { cloudAt, type CloudBlobNow, type LookPaint, type RGB } from "../looks";
+import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho, WearSlot } from "../types";
+import { wearMain, type WearItem } from "../wear";
+import { DEPTH, J, bodyRig, jointDepths, newBodyRig, type BodyRig, type Build } from "./body";
+import { LIVELY } from "./bodyWear";
+import { STANDS_UP, buildHair } from "./hair";
+import { HEAD, HEADS, HEAD_RINGS, HEAD_SEGMENTS, buildHead } from "./head";
+import { HEAD_H, fullness, layoutFor, type Frame, type Layout } from "./layout";
+import { WEAR_LOOSE, bendOf, trailOf, type Trail } from "./loose";
+import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
+import { TURN_SIDE, buildFor, headScale, turnedBuild } from "./shape";
+import { COVERS_CROWN, HEAD_WEAR, ROUND_NECK, buildBodyWear, buildWear, wearScale } from "./wearMeshes";
+
+/** Everything one frame needs. */
+export interface Scene {
+  pose: Readonly<BuddyPose>;
+  rig: Readonly<BuddyRig>;
+  /** Which body, which eyes and hair, and what it wears. */
+  style: BuddyStyle;
+  paint: LookPaint;
+  /** The theme's scheme: light themes get frosted glass, dark themes dark glass. */
+  light: boolean;
+  frame: Frame;
+  /** What is in its hand right now (wear.ts `inHand`), or null. */
+  held: WearItem | null;
+  /** How big what is in each place is drawn, while it comes or goes (changing.ts). Full size without it. */
+  sizes?: Readonly<Record<WearSlot, number>>;
+}
+
+export interface MeshData {
+  positions: Float32Array;
+  normals: Float32Array;
+  /** What each vertex is made of (a thing that is worn), or how much of the hair is there. The head has none. */
+  extra?: Float32Array;
+  /** How thick the tube is that a vertex is on (mesh.ts). */
+  thin?: Float32Array;
+  indices: Uint16Array;
+}
+
+/** Something worn, ready to draw: its mesh, its colour, and where it is. */
+export interface Worn {
+  mesh: MeshData;
+  main: RGB;
+  see: Mat4;
+  turn: Mat4;
+  /** How far off its middle is. */
+  away: number;
+  /** What parts its near half from its far one: how much x and z count, as the viewer sees them. */
+  part: readonly [number, number];
+  /** How much of it melts away below the shoulders, as the body does close in: 0 none, 1 with the body, more for sooner. */
+  melt: number;
+  /** What it bends by where it hangs loose (loose.ts `bendOf`). */
+  bend: Float32Array;
+}
+
+export interface Hair {
+  front: readonly MeshData[];
+  back: readonly MeshData[];
+}
+
+export interface Arranged {
+  /** The live knobs, with the head's size as this shape has it. */
+  rig: BuddyRig;
+  l: Layout;
+  /** 1 facing the viewer … -1 facing away. */
+  facing: number;
+  /** The body this is: the whole of it for the round one, or the flat one narrowed as it turns. */
+  build: Build;
+  at: BodyRig;
+  /** 0 a bust … 1 the whole figure. */
+  full: number;
+  /** The head: from its own space to the canvas, and to the viewer. */
+  see: Mat4;
+  turn: Mat4;
+  trailing: Trail;
+  /** Where the neck leaves the head, in block units. */
+  neckX: number;
+  neckY: number;
+  head: MeshData;
+  hair: Hair;
+  onHead: Worn[];
+  /** What is on the head and goes round the neck as well (a helmet). */
+  roundNeck: Worn[];
+  back: Worn | null;
+  atNeck: Worn | null;
+  neckAndBack: Worn[];
+  /** The same, for the half that is drawn before the body. */
+  behindBody: Worn[];
+  inHand: Worn | null;
+  /** Whether the hand that holds it is on this side of the body: under 0 it is behind. */
+  handSeen: number;
+  /** The Lens cloud: its colours, the lens it is seen through (block units), how bright it is, and how much of it dark glass keeps far from it. */
+  cloud: { blobs: readonly CloudBlobNow[]; x: number; y: number; rx: number; ry: number; bright: number; kept: number };
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/**
+ * The lens the Lens cloud is seen through: its middle and radii in block units. The orb is a circle;
+ * the Buddy is taller than wide, so its lens is an upright oval. One is laid over the bust for the
+ * closer shots and one over the whole figure for the full shot; the view glides between them.
+ *
+ * The one over the whole figure has its middle at the chest, where the colours gather, and reaches
+ * down to the soles (about 1.94) and nearly out to a hand held straight out to the side (about
+ * 0.95). `reach` spreads each colour that much further, so the cloud fills a lens that size.
+ */
+export const CLOUD_LENS = { x: 0, y: 0.07, rx: 0.64, ry: 0.92, reach: 0.8 };
+export const CLOUD_LENS_FULL = { x: 0, y: 0.48, rx: 0.9, ry: 1.5, reach: 1.2 };
+/**
+ * How much of the cloud's nearest colour dark glass keeps where the cloud itself does not reach.
+ * Close in it is a little, so a dark edge frames the face. With the whole figure showing it is
+ * more: arms and legs spend their time out at the edge of the lens, and must not vanish there.
+ */
+export const CLOUD_KEPT = 0.22;
+export const CLOUD_KEPT_FULL = 0.58;
+
+/** How far the camera stands from the head, in head heights, at each end of the "Lens" knob. */
+const CAMERA_FAR = 7.5;
+const CAMERA_NEAR = 1.85;
+/** How far off the eye is from what is on the body, in block units. The body is seen straight on, so it is far. */
+export const FAR_OFF = 40;
+
+const kept = <V>(make: (key: string) => V) => {
+  const all = new Map<string, V>();
+  return (key: string): V => {
+    let one = all.get(key);
+    if (one === undefined) all.set(key, (one = make(key)));
+    return one;
+  };
+};
+const headMesh = kept((who): MeshData => buildHead(HEAD_RINGS, HEAD_SEGMENTS, HEADS[who as BuddyWho]));
+/** The same head with a seventh of the corners, for a small picture the processor draws (paper.ts). */
+export const plainHead = kept((who): MeshData => buildHead(24, 36, HEADS[who as BuddyWho]));
+const hairMesh = kept((key): Hair => {
+  const [who, hair, tucked] = key.split(":");
+  return buildHair(hair as BuddyStyle["hair"], HEADS[who as BuddyWho], tucked === "tucked");
+});
+const wearMesh = kept((key): MeshData | null => {
+  const [who, id, over] = key.split(":");
+  return buildWear(id, HEADS[who as BuddyWho], over as BuddyStyle["hair"]);
+});
+const bodyWearMesh = kept((id): MeshData | null => buildBodyWear(id));
+
+const meshes = {
+  head: (who: BuddyWho): MeshData => headMesh(who),
+  hair: (who: BuddyWho, hair: BuddyStyle["hair"], tucked: boolean): Hair => hairMesh(`${who}:${hair}:${tucked ? "tucked" : "out"}`),
+  // Only what is on the head is fitted to the hair. What is on the face is the same under any.
+  onHead: (who: BuddyWho, id: string, hair: BuddyStyle["hair"]): MeshData | null => (id === "none" ? null : wearMesh(`${who}:${id}:${HEAD_WEAR.includes(id) ? hair : "none"}`)),
+  onBody: (id: string): MeshData | null => (id === "none" ? null : bodyWearMesh(id)),
+};
+
+/**
+ * `round`: the body has a depth of its own and is turned in space. Without it the figure is flat, and
+ * is narrowed as it turns. `joints` and `depths` are written over, so a view can use the same each frame.
+ */
+export function arrange(
+  scene: Scene, w: number, h: number, round: boolean, joints: BodyRig = newBodyRig(), depths: Float32Array = new Float32Array(16),
+): Arranged {
+  const { pose, paint, frame, style, held } = scene;
+  // The head's size is the live knob times the shape's own.
+  const rig = { ...scene.rig, size: scene.rig.size * headScale(style.shape) };
+  const l = layoutFor(w, h, frame, pose.presence, pose.grow);
+  const facing = Math.cos(pose.bodyTurn);
+  const whole = buildFor(style.who, style.shape);
+  const build = round ? whole : turnedBuild(whole, pose.bodyTurn, TURN_SIDE);
+  const at = bodyRig(pose, build, joints);
+  const full = fullness(frame);
+
+  // The head: turned about the neck, seen by a camera straight in front of it. Its chin stays on
+  // the neck whatever its size, and it rides with the body as that sways, dips or hops.
+  const headPx = HEAD_H * l.unit * rig.size;
+  const away = lerp(CAMERA_FAR, CAMERA_NEAR, rig.lens);
+  const focal = (2 * away * headPx) / h;
+  const near = Math.max(0.1, away - 1.6), far = away + 1.6;
+  const lens = new Float32Array(16);
+  lens[0] = (focal * h) / w;
+  lens[5] = focal;
+  lens[10] = (far + near) / (near - far);
+  lens[11] = -1;
+  lens[14] = (2 * far * near) / (near - far);
+  const cx = l.x + at.headX * l.unit, cy = l.y + at.headY * l.unit - 0.5 * headPx;
+  const place = translation((cx / w) * 2 - 1, 1 - (cy / h) * 2, 0);
+  const [px, py, pz] = HEAD.pivot;
+  const turn: Mat4 = chain(
+    translation(0, pose.lift, pose.lean - away),
+    translation(px, py, pz),
+    rotationY(pose.yaw),
+    rotationX(-pose.pitch),
+    rotationZ(pose.roll),
+    translation(-px, -py, -pz),
+  );
+  const see: Mat4 = chain(place, lens, turn);
+
+  // Where the neck leaves the head, so the neck can follow it.
+  const neck = project(see, HEAD.neck);
+
+  // A thing on its way on or off is drawn smaller, about the middle of what it is on.
+  const sized = (slot: WearSlot, m: Mat4): Mat4 => {
+    const k = scene.sizes?.[slot] ?? 1;
+    return k === 1 ? m : chain(m, scaling(k, k, k));
+  };
+  // A contrast theme has one colour for all of it, whatever colours the person gave each thing.
+  const mainOf = (slot: WearSlot): RGB => (paint.line > 1 ? paint.wear[0] : wearMain(style, slot, paint.wear[0]));
+  // Long hair, a cape and a balloon come after what they hang from.
+  const trailing = trailOf.head(pose, 1 / (HEAD_H * rig.size));
+  const onHead = (["head", "face"] as const).flatMap((slot): Worn[] => {
+    const id = style.wear[slot], mesh = meshes.onHead(style.who, id, style.hair);
+    return mesh
+      ? [{ mesh, main: mainOf(slot), see: sized(slot, see), turn: sized(slot, turn), away, part: [0, 1], melt: 0, bend: bendOf(WEAR_LOOSE[id], turn, trailing) }]
+      : [];
+  });
+  // What the body wears and holds, where it is a mesh of its own: seen straight on, as the body is.
+  const flat = identity();
+  flat[0] = (2 * l.unit) / w;
+  flat[5] = (2 * l.unit) / h;
+  flat[10] = -0.25;
+  flat[12] = (2 * (l.x + at.shoulderX * l.unit)) / w - 1;
+  flat[13] = 1 - (2 * (l.y + at.drop * l.unit)) / h;
+  const spun = rotationY(pose.bodyTurn);
+  const handX = at.joints[J.handL * 2] - at.shoulderX, handY = at.drop - at.joints[J.handL * 2 + 1];
+  // The flat figure's joints are already where the viewer sees them; the round one's turn with it.
+  const handZ = round ? jointDepths(build, at, depths)[J.handL] : 0;
+  const handSeen = round ? facing * handZ - Math.sin(pose.bodyTurn) * handX : 0;
+  // The body is wider than it is deep, so turned, its near half is not simply what is nearer the
+  // viewer: it is what lies on the side of it that can be seen. That side ends where the outline
+  // of an oval as wide and as deep as the chest is.
+  const across = Math.sin(pose.bodyTurn), wide = 1 / whole.slope[1] ** 2, deep = 1 / (whole.chest[1] * DEPTH.chest) ** 2;
+  const part = [across * facing * (deep - wide), across * across * wide + facing * facing * deep] as const;
+  const onBody = (slot: "neck" | "back" | "hand", id: string): Worn | null => {
+    const mesh = meshes.onBody(id);
+    if (!mesh) return null;
+    const own: Mat4[] = [spun];
+    if (slot === "hand") {
+      const hand = translation(handX, handY, handZ);
+      if (round) own.push(hand);
+      else own.unshift(hand);
+    }
+    const life = LIVELY[id];
+    if (life) {
+      const way = Math.sin(pose.cloud * life.pace) * life.far;
+      const [ax, ay, az] = life.at;
+      own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
+    }
+    const placed = sized(slot, chain(...own, scaling(...wearScale(whole, slot))));
+    const bend = bendOf(WEAR_LOOSE[id], spun, slot === "hand" ? trailOf.hand(pose) : trailOf.body(pose));
+    return { mesh, main: mainOf(slot), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full, bend };
+  };
+  const back = onBody("back", style.wear.back);
+  const atNeck = onBody("neck", style.wear.neck);
+  const neckAndBack = [atNeck, back].filter((t) => t !== null);
+  return {
+    rig, l, facing, build, at, full, see, turn, trailing,
+    neckX: ((neck[0] * 0.5 + 0.5) * w - l.x) / l.unit,
+    neckY: ((0.5 - neck[1] * 0.5) * h - l.y) / l.unit,
+    head: meshes.head(style.who),
+    // A hat sits on the hair, and a hat that covers the crown has the bun tucked under it.
+    hair: meshes.hair(style.who, style.hair, COVERS_CROWN.includes(style.wear.head) && STANDS_UP.includes(style.hair)),
+    onHead,
+    // Its far side is behind the neck.
+    roundNeck: ROUND_NECK.includes(style.wear.head) ? onHead.slice(0, 1) : [],
+    back, atNeck, neckAndBack,
+    // What hangs from the neck is gone before the body in front of it starts to melt, or it would show through.
+    behindBody: neckAndBack.map((t) => (t === atNeck ? { ...t, melt: t.melt * 7 } : t)),
+    inHand: held ? onBody("hand", held.id) : null,
+    handSeen,
+    cloud: {
+      blobs: cloudAt(pose.cloud, paint.hues).map((b) => ({ ...b, reach: b.reach * lerp(CLOUD_LENS.reach, CLOUD_LENS_FULL.reach, full) })),
+      x: CLOUD_LENS.x + pose.bodyShift * 0.5 + pose.sway * 0.6,
+      y: lerp(CLOUD_LENS.y, CLOUD_LENS_FULL.y, full),
+      rx: lerp(CLOUD_LENS.rx, CLOUD_LENS_FULL.rx, full),
+      ry: lerp(CLOUD_LENS.ry, CLOUD_LENS_FULL.ry, full),
+      bright: 0.5 + 0.58 * pose.energy,
+      kept: lerp(CLOUD_KEPT, CLOUD_KEPT_FULL, full),
+    },
+  };
+}

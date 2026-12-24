@@ -13,7 +13,7 @@ import { mp4, type Colours, type Sample } from "./mp4";
 import { J, bodyRig, newBodyRig, soleY } from "./render/body";
 import { HEADS } from "./render/head";
 import { HEAD_H, layoutFor, type Box, type Frame } from "./render/layout";
-import { BuddyRenderer } from "./render/renderer";
+import { benchFor, type Drawer } from "./render/drawer";
 import { buildFor, headScale } from "./render/shape";
 import { heldBox, riseOver, wearScale } from "./render/wearMeshes";
 import { smooth } from "./spring";
@@ -308,18 +308,22 @@ const SOLID_MS = 20_000;
 
 /** The one hidden canvas a clip is drawn with, for the preview and for the file. */
 export class ClipBench {
-  private readonly glass = document.createElement("canvas");
-  private readonly renderer: BuddyRenderer;
+  private readonly glass: HTMLCanvasElement;
+  private readonly renderer: Drawer;
   /** What is behind it, kept: it is the same in every frame. */
   private behind: { of: ClipAsk; canvas: HTMLCanvasElement } | null = null;
 
   /** Throws a BuddyRenderError where the Buddy can't be drawn at all. */
   constructor(onTrouble: () => void) {
-    this.renderer = new BuddyRenderer(this.glass, onTrouble, { keep: true, round: true });
+    ({ canvas: this.glass, drawer: this.renderer } = benchFor(2, 2, onTrouble, { keep: true, round: true }));
   }
 
   get ready(): boolean {
     return this.renderer.ready;
+  }
+  /** The most pictures a second it can play the clip at. The file has them all, however long that takes. */
+  get mostFps(): number {
+    return this.renderer.mostFps;
   }
 
   /** The solid body takes a little longer than the flat one that stands in for it. A file waits for it, but not for ever. */
@@ -341,8 +345,10 @@ export class ClipBench {
       paintBehind(back, ask, paint);
       this.behind = { of: ask, canvas: back.canvas };
     }
-    if (this.glass.width !== w * fine) this.glass.width = w * fine;
-    if (this.glass.height !== h * fine) this.glass.height = h * fine;
+    // The processor draws an outline a quarter finer than the picture and no more: twice as fine is four times the wait.
+    const by = this.renderer.byProcessor ? 1 : fine, kept = fine > 1 ? 1.25 : undefined;
+    if (this.glass.width !== w * by) this.glass.width = w * by;
+    if (this.glass.height !== h * by) this.glass.height = h * by;
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
     g.drawImage(this.behind.canvas, 0, 0);
@@ -351,7 +357,7 @@ export class ClipBench {
     const { cast } = take;
     const show = (to: CanvasRenderingContext2D) =>
       cast.forEach(({ pose, rig, share }, i) => {
-        this.renderer.draw({ pose, rig, style, paint, light, frame, held: inHand(style) });
+        this.renderer.draw({ pose, rig, style, paint, light, frame, held: inHand(style) }, kept);
         // Two at once add up to one, so nothing thins out where they are the same.
         to.globalCompositeOperation = i ? "lighter" : "source-over";
         to.globalAlpha = share;

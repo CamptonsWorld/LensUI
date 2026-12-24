@@ -170,12 +170,19 @@ export function statusOf(s: {
   return s.level === "resting" ? "Resting" : "Awake";
 }
 
-/** The one line at the foot of the stage: what the person can do with the Buddy right now. */
-export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase }): string {
+/** How long the stage says why the Buddy moves in fewer steps here, before the line goes back to what a person can do with it. */
+export const PROCESSOR_NOTE_MS = 14_000;
+
+/**
+ * The one line at the foot of the stage: what the person can do with the Buddy right now. `slow` is for
+ * the first moments on a PC whose graphics card can't draw it.
+ */
+export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase; slow?: boolean }): string {
   if (s.reel) return `Showing what it can do. Press ${REEL_KEY} to stop.`;
   if (s.talk === "listening") return "Listening. Let go to send, or tap the microphone again.";
   if (s.talk !== "idle") return "";
   if (s.asleep) return "Asleep. Click it, or press Z, to wake it.";
+  if (s.slow) return "Drawn without the graphics card, so it moves less smoothly. A driver update usually fixes that.";
   if (s.level === "resting") return "Resting. It keeps still until you call it. Click its head, or press a key.";
   if (s.follow) return "It follows your pointer. Drag to turn it, or stroke its head.";
   return "Drag to turn it, or stroke its head.";

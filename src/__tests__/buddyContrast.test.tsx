@@ -49,7 +49,7 @@ describe("in a contrast theme's colours", () => {
   test("only there is the figure solid inside its line, and what it wears one colour", () => {
     for (const look of LOOKS) for (const light of [false, true]) expect(paintFor(look, light).line).toBeLessThanOrEqual(1);
     expect(contrastPaint(THEMES.Aquatic).line).toBeGreaterThan(1);
-    expect(read("src/buddy/render/renderer.ts")).toContain("paint.line > 1 ? paint.wear[0] : wearMain(style, slot, paint.wear[0])");
+    expect(read("src/buddy/render/arrange.ts")).toContain("paint.line > 1 ? paint.wear[0] : wearMain(style, slot, paint.wear[0])");
     const shaders = read("src/buddy/render/shaders.ts");
     expect(shaders).toContain("bold = step(1.001, uMat.z)");
     // The line is measured by how far off a pixel is, the same on a finger as on the chest.

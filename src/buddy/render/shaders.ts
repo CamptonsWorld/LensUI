@@ -26,15 +26,19 @@ const n = (v: number): string => v.toFixed(4);
 /** The first two numbers of a list as a GLSL vec2. */
 const v2 = (p: readonly number[]): string => `vec2(${n(p[0])}, ${n(p[1])})`;
 
+/** Where the light comes from: the upper left, towards the viewer (+y up). Already unit length. */
+export const LIGHT_FROM = [-0.5014, 0.6217, 0.6017] as const;
+/** Halfway between the light and the viewer: where a highlight sits. */
+export const SHINE_FROM = [-0.2802, 0.3474, 0.8949] as const;
+const v3 = (p: readonly number[]): string => `vec3(${p.map(n).join(", ")})`;
+
 /** The Lens cloud: its blobs, and its colour at a place in the lens it is seen through. */
 const CLOUD = /* glsl */ `
 uniform vec3 uOrb[6];     // the Lens cloud's blobs: middle x, y (lens radii, +y down), reach
 uniform vec3 uOrbCol[6];
 
-// Upper left, towards the viewer (+y up). Already unit length.
-const vec3 LIGHT_FROM = vec3(-0.5014, 0.6217, 0.6017);
-// Halfway between the light and the viewer: where a highlight sits.
-const vec3 SHINE_FROM = vec3(-0.2802, 0.3474, 0.8949);
+const vec3 LIGHT_FROM = ${v3(LIGHT_FROM)};
+const vec3 SHINE_FROM = ${v3(SHINE_FROM)};
 const vec3 LENS_BLACK = vec3(0.0196, 0.0196, 0.0275);
 
 // The Lens cloud at a place in the lens (|u| < 1 is inside it): six soft blobs, screen-blended,
@@ -476,13 +480,19 @@ vec4 soft(vec4 acc, vec2 q, float d, float lit, vec2 slope, float fade, float ro
   // curve to show anything, so chrome turns sooner.
   float turn = clamp(-lit / mix(0.042, 0.1, uMat.x), 0.0, 1.0);
   // A mirror shows every crease, so chrome eases into its flat middle; the others keep the crisper turn.
-  float facing = mix(sqrt(turn), sin(1.5708 * turn), uMat.x);
+  float facing = mix(sqrt(turn), sin(1.5708 * turn), uMat.x), depth = 0.0;
+  if (uMat.z > 0.0) {
+    // A line goes by the outline alone, and is as wide as on the body that is turned (ROUND_PARTS).
+    float w = lineWide();
+    depth = w + (1.0 - clamp((w + d) * uBlock.z, 0.0, 1.0)) * max(0.004, 1.3 / uBlock.z);
+    facing = 1.0;
+  }
   float lean = sqrt(max(1.0 - facing * facing, 0.0)) * rounded;
   // Gentler than a true bevel, so soft light never draws a hard ledge along the shoulders.
   float tilt = mix(0.55, 0.8, uMat.x);
   vec3 n = normalize(vec3(out2.x * lean * tilt, -out2.y * lean * tilt, facing + 0.3));
   float through;
-  vec4 c = paint(q, facing, n, 0.0, max(-lit, 0.0), through);
+  vec4 c = paint(q, facing, n, 0.0, depth, through);
   float shape = c.a * cover(d) * fade;
   if (uCut > 0.5) return vec4(0.0, 0.0, 0.0, max(acc.a, shape));
   return acc * (1.0 - shape) + vec4(c.rgb, 1.0) * (shape * through);

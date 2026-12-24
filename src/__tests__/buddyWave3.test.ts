@@ -190,7 +190,7 @@ describe("colours for what it wears", () => {
   test("each worn thing is drawn in the colour its own place has, after the look's other colours", () => {
     const r = readFileSync("src/buddy/render/renderer.ts", "utf8");
     // The place's colour goes in first, once for each thing; metal, dark, glow, snow, wood and leaf are the look's.
-    expect(r).toContain("main: wearMain(style, slot, paint.wear[0])");
+    expect(readFileSync("src/buddy/render/arrange.ts", "utf8")).toContain("wearMain(style, slot, paint.wear[0])");
     expect(r).toContain("this.wearCol.set(thing.main, 0);");
     expect(WEAR_UNIFORMS).toContain("uWearCol");
     expect(WEAR_FRAGMENT).toContain("uniform vec3 uWearCol[7];");

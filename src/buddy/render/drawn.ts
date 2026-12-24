@@ -1,0 +1,105 @@
+// Lens Buddy without the graphics card: the picture the processor makes (paper.ts), shown on a plain
+// canvas. It stands in for the renderer wherever there is no WebGL 2, with the same face to the rest of
+// the Buddy, so the studio, the desktop, the small pictures and a clip ask neither which it is.
+//
+// The processor has other things to do, so it is asked for no more than it can spare. How finely the
+// figure is drawn follows how long the last pictures took: twice as fine as the canvas where that is
+// quick, which is what keeps its edges smooth, and coarser where it is not. The rest is time between
+// pictures (`mostFps`): a Buddy that moves in fewer steps, on a PC that stays quick.
+import { layoutFor, type Layout } from "./layout";
+import type { Scene } from "./arrange";
+import type { Drawer } from "./drawer";
+import { Paper } from "./paper";
+import { BuddyRenderError } from "./renderer";
+
+/** How much finer than its canvas the figure can be drawn, from the least to the most. */
+export const FINENESS = [0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 2] as const;
+/** What one picture may take, in milliseconds. */
+export const PICTURE_MS = 14;
+/** The share of its time a processor gives the Buddy at most. */
+export const PROCESSOR_SHARE = 0.22;
+/** Never fewer pictures a second than it takes to see that it moves, never more than anyone would notice here. */
+export const DRAWN_FPS = [6, 24] as const;
+/** How many pictures are timed before the next one is drawn finer or coarser. The quickest of them counts: the rest were held up. */
+const TIMED = 8;
+
+/**
+ * How finely to draw next, from how long the last pictures took. It takes a coarser step as soon as
+ * they are over, and a finer one only when that is sure to fit: it must not go back and forth.
+ */
+export function nextFineness(now: number, tookMs: number): number {
+  if (tookMs > PICTURE_MS * 1.35) return Math.max(0, now - 1);
+  const up = now + 1;
+  if (up >= FINENESS.length) return now;
+  const more = (FINENESS[up] / FINENESS[now]) ** 2;
+  return tookMs * more < PICTURE_MS * 0.8 ? up : now;
+}
+
+/** How many pictures a second a processor can spare that takes this long over one. */
+export function fpsFor(tookMs: number): number {
+  return Math.min(DRAWN_FPS[1], Math.max(DRAWN_FPS[0], (PROCESSOR_SHARE * 1000) / Math.max(tookMs, 0.5)));
+}
+
+export class DrawnBuddy implements Drawer {
+  readonly ready = true;
+  readonly turnsRound = true;
+  readonly byProcessor = true;
+  private readonly page: CanvasRenderingContext2D;
+  private readonly paper = new Paper();
+  /** Holds the picture at the size it was drawn, on its way to the canvas. */
+  private readonly sheet: CanvasRenderingContext2D;
+  private image: ImageData | null = null;
+  private fine = FINENESS.indexOf(1);
+  private readonly took: number[] = [];
+  private spare: number = DRAWN_FPS[1];
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    const page = canvas.getContext("2d"), sheet = document.createElement("canvas").getContext("2d");
+    if (!page || !sheet) throw new BuddyRenderError("There is no canvas to draw on here.");
+    this.page = page;
+    this.sheet = sheet;
+  }
+
+  get mostFps(): number {
+    return this.spare;
+  }
+
+  layout(scene: Pick<Scene, "frame" | "pose">): Layout {
+    return layoutFor(this.canvas.width, this.canvas.height, scene.frame, scene.pose.presence, scene.pose.grow);
+  }
+
+  draw(scene: Scene, fine?: number): void {
+    const { width, height } = this.canvas;
+    if (width < 2 || height < 2) return;
+    const by = fine ?? FINENESS[this.fine];
+    const w = Math.max(2, Math.round(width * by)), h = Math.max(2, Math.round(height * by));
+    const since = performance.now(), { paper, page, sheet } = this;
+    paper.draw(scene, w, h);
+    if (!this.image || this.image.data !== paper.pixels) {
+      this.image = new ImageData(paper.pixels, w, h);
+      sheet.canvas.width = w;
+      sheet.canvas.height = h;
+    }
+    sheet.putImageData(this.image, 0, 0);
+    page.clearRect(0, 0, width, height);
+    page.imageSmoothingEnabled = true;
+    page.imageSmoothingQuality = by > 1 ? "high" : "medium";
+    page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, width, height);
+    if (fine === undefined) this.time(performance.now() - since);
+  }
+
+  private time(ms: number): void {
+    const { took } = this;
+    if (took.push(ms) < TIMED) return;
+    const quickest = Math.min(...took);
+    took.length = 0;
+    this.spare = fpsFor(quickest);
+    this.fine = nextFineness(this.fine, quickest);
+  }
+
+  dispose(): void {
+    this.took.length = 0;
+    this.image = null;
+    this.sheet.canvas.width = this.sheet.canvas.height = 0;
+  }
+}

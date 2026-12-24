@@ -79,12 +79,18 @@ export const ClipMaker: React.FC<{
   const busy = done !== null;
 
   useEffect(() => {
-    try {
-      bench.current = new ClipBench(() => setDrawn(false));
-    } catch (e) {
-      logFail("Lens Buddy", "draw a clip")(e);
-      setDrawn(false);
-    }
+    // A graphics card that took the job and could not do it leaves it to the processor, on a fresh bench.
+    const open = () => {
+      bench.current?.dispose();
+      bench.current = null;
+      try {
+        bench.current = new ClipBench(open);
+      } catch (e) {
+        logFail("Lens Buddy", "draw a clip")(e);
+        setDrawn(false);
+      }
+    };
+    open();
     return () => {
       making.current?.abort();
       bench.current?.dispose();
@@ -110,7 +116,7 @@ export const ClipMaker: React.FC<{
       frame = requestAnimationFrame(show);
       const at = calm ? Math.round(take.frames * MIDDLE) : Math.max(0, Math.floor(((now - began.current) / 1000) * CLIP_FPS)) % take.frames;
       // The same picture again, now and then: the solid body may have arrived since.
-      if (!bench.current || (at === shown && now - drew < AGAIN_MS)) return;
+      if (!bench.current || (at === shown && now - drew < AGAIN_MS) || now - drew < 1000 / bench.current.mostFps - 3) return;
       shown = at;
       drew = now;
       take.seek(at);

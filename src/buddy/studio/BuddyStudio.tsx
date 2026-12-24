@@ -44,7 +44,7 @@ import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab } from "./WearTab";
-import { LENS_STATES, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
+import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
 import { TalkBox, useVoiceKey } from "./TalkBox";
 import "./studio.css";
@@ -122,6 +122,13 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const [zoom, setZoom] = useState(1);
   const [turned, setTurned] = useState(false);
   const [spinning, setSpinning] = useState(false);
+  // On a PC whose graphics card can't draw it, the stage first says why it moves in fewer steps.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!slow) return;
+    const t = window.setTimeout(() => setSlow(false), PROCESSOR_NOTE_MS);
+    return () => window.clearTimeout(t);
+  }, [slow]);
   const turnBy = (dir: 1 | -1) => {
     engine.turn = { x: engine.turn.x + dir * TURN_STEP, y: engine.turn.y };
   };
@@ -310,7 +317,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const micOn = mic === "listening" || mic === "starting";
   const listening = phase === "listening";
   const busy = phase === "thinking" || phase === "speaking";
-  const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase });
+  const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase, slow });
   const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
@@ -418,6 +425,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             turnable
             zoom={zoom}
             onZoom={setZoom}
+            onDrawer={setSlow}
           />
           {showBubble && bubble ? (
             <SpeechBubble

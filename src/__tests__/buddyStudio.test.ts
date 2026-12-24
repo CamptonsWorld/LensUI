@@ -17,7 +17,8 @@ import { EYE_SHAPES, HEAD, HEADS, LASHES, buildHead, headField, headNormal, head
 import { HEAD_H, HEAD_Y, SHOTS, SHOT_COPY, blendFrame, fullness, layoutFor, lookAt, onHead, withHeadroom } from "../buddy/render/layout";
 import { chain, identity, mul, perspective, project, rotationX, rotationY, rotationZ, scaling, translation } from "../buddy/render/mat4";
 import { MeshBuilder, SLOT, meshProblems, smoothPath, spin, type Mesh } from "../buddy/render/mesh";
-import { afterFirstFigure, BODY_UNIFORMS, CLOUD_KEPT, CLOUD_KEPT_FULL, figureShown, figureWasShown, HEAD_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
+import { CLOUD_KEPT, CLOUD_KEPT_FULL } from "../buddy/render/arrange";
+import { afterFirstFigure, BODY_UNIFORMS, figureShown, figureWasShown, HEAD_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
 import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
 import { LIVELY } from "../buddy/render/bodyWear";
 import { BODY_WEAR, COVERS_CROWN, FACE_WEAR, HEAD_WEAR, buildBodyWear, buildWear, riseOver, wearScale } from "../buddy/render/wearMeshes";
@@ -1485,8 +1486,8 @@ describe("the shaders", () => {
     expect(CLOUD_KEPT).toBeGreaterThan(0);
     expect(CLOUD_KEPT_FULL).toBeGreaterThan(CLOUD_KEPT);
     expect(CLOUD_KEPT_FULL).toBeLessThan(0.8);
-    const renderer = read("src/buddy/render/renderer.ts");
-    expect(renderer).toContain("gl.uniform3f(at.uNebula, paint.nebula, 0.5 + 0.58 * pose.energy, lerp(CLOUD_KEPT, CLOUD_KEPT_FULL, full));");
+    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform3f(at.uNebula, paint.nebula, cloud.bright, cloud.kept);");
+    expect(read("src/buddy/render/arrange.ts")).toContain("kept: lerp(CLOUD_KEPT, CLOUD_KEPT_FULL, full),");
     // Past the lens's edge it keeps at least 0.8 on dark glass and 0.85 on frosted, whatever the shot.
     expect(BODY_FRAGMENT).toContain("float beyond = smoothstep(0.8, 1.25, length(u));");
     expect(BODY_FRAGMENT).toContain("mix(uNebula.z, max(uNebula.z, 0.8), beyond)");
@@ -1557,7 +1558,7 @@ describe("the shaders", () => {
       'drawHead(hair.back, true, "inside", hangs?.back);',
       'drawHead(hair.back, true, "outside", hangs?.back);',
       'if (hair.front.length) drawHead(hair.front, true, "inside", hangs?.front);',
-      "drawHead([headShape], false);",
+      "drawHead([head], false);",
       'if (hair.front.length) drawHead(hair.front, true, "outside", hangs?.front);',
     ].map((line) => renderer.indexOf(line));
     expect(order.every((at) => at > 0)).toBe(true);
@@ -2068,6 +2069,10 @@ describe("the studio's words", () => {
     expect(hintFor({ ...base, talk: "listening" })).toContain("tap the microphone again");
     expect(hintFor({ ...base, talk: "thinking" })).toBe("");
     expect(hintFor({ ...base, talk: "speaking" })).toBe("");
+    // Where the processor draws it, it says so first, unless something else is going on.
+    const slow = "Drawn without the graphics card, so it moves less smoothly. A driver update usually fixes that.";
+    expect(hintFor({ ...base, slow: true })).toBe(slow);
+    for (const other of [{ asleep: true }, { reel: true }, { talk: "listening" as const }, { talk: "thinking" as const }]) expect(hintFor({ ...base, ...other, slow: true })).not.toBe(slow);
   });
 
   test("a look is called by its ready-made name, or by its two halves when it is the person's own mix", () => {
@@ -2186,7 +2191,7 @@ describe("the studio's words", () => {
       ...RIG_KNOBS.flatMap((k) => [k.label, k.line]),
       ...(["off", "starting", "listening", "denied", "unavailable"] as MicStatus[]).map(micLine),
       ...[true, false].flatMap((reel) => [true, false].flatMap((asleep) => BUDDY_LEVELS.flatMap((level) => talk.map((t) => hintFor({ reel, asleep, level, follow: true, talk: t }))))),
-      hintFor({ reel: false, asleep: false, level: "passive", follow: false, talk: "idle" }),
+      ...[true, false].map((slow) => hintFor({ reel: false, asleep: false, level: "passive", follow: false, talk: "idle", slow })),
       ...Object.values(SHOT_COPY),
       lookLine({ material: "line", palette: "ember" }),
     ].filter(Boolean);

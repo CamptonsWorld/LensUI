@@ -218,7 +218,7 @@ test("both the hair and what is worn are bent, and the head is not", () => {
   const src = readFileSync("src/buddy/render/renderer.ts", "utf8");
   expect(src).toContain('drawHead(hair.back, true, "outside", hangs?.back)');
   expect(src).toContain('drawHead(hair.front, true, "outside", hangs?.front)');
-  expect(src).toContain("drawHead([headShape], false);");
+  expect(src).toContain("drawHead([head], false);");
   const shaders = readFileSync("src/buddy/render/shaders.ts", "utf8");
   for (const name of ["HEAD_VERTEX", "WEAR_VERTEX"]) {
     const body = shaders.slice(shaders.indexOf(`export const ${name}`)).split("`;")[0];

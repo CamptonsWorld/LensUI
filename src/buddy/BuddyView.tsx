@@ -14,7 +14,8 @@ import { Petting } from "./petting";
 import { HEADS } from "./render/head";
 import { soleY } from "./render/body";
 import { SHOTS, fitFigure, headPoint, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
-import { BuddyRenderError, BuddyRenderer, figureShown } from "./render/renderer";
+import { drawerFor, type Drawer } from "./render/drawer";
+import { BuddyRenderError, figureShown } from "./render/renderer";
 import { TURN_UP, buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
 import { Spring } from "./spring";
@@ -50,6 +51,8 @@ export interface BuddyViewProps {
   onZoom?: (zoom: number) => void;
   /** Where the Buddy can't be drawn, show nothing in place of the message: for a small Buddy beside something else. */
   quiet?: boolean;
+  /** Hears once it is known what draws it: true where the graphics card can't and the processor does. */
+  onDrawer?: (byProcessor: boolean) => void;
   /** Keeps its look where Windows has a contrast theme on. Otherwise it is drawn in that theme's colours. */
   ownColours?: boolean;
   /** A view of its own in place of the shot's, for a place that needs one (the waist up, to watch its arms). */
@@ -71,19 +74,21 @@ const SHOT_OMEGA = 5.2;
 
 export const BuddyView: React.FC<BuddyViewProps> = ({
   engine, style, shot, label, follow = true, paused = false, maxFps, className, onFrame, turnable = false, zoom: zoomBy = 1, onZoom, frame: ownFrame, quiet = false,
-  ownColours = false,
+  ownColours = false, onDrawer,
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [trouble, setTrouble] = useState(false);
+  /** Goes up when a canvas is spent: a graphics card took it and then could not draw on it. A fresh one takes its place, for the processor. */
+  const [spent, setSpent] = useState(0);
   const seen = useLensLook();
   const theme = useMemo(() => (ownColours && seen.contrast ? { ...seen, contrast: null } : seen), [seen, ownColours]);
   const taps = useRef(0);
-  const renderer = useRef<BuddyRenderer | null>(null);
+  const renderer = useRef<Drawer | null>(null);
   const frameNow = useRef<Frame>({ ...SHOTS[shot] });
   // The loop reads these every frame. Keeping them in a ref means a new look or shot never restarts it.
-  const live = useRef({ style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame });
-  live.current = { style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame };
+  const live = useRef({ style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame, onDrawer });
+  live.current = { style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame, onDrawer };
   const drag = useRef<{ id: number; x: number; y: number; turnX: number; turnY: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
   const petting = useRef<Petting | null>(null);
@@ -93,17 +98,21 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
   useEffect(() => {
     const el = canvas.current, host = box.current;
     if (!el || !host) return;
-    let r: BuddyRenderer;
+    let r: Drawer;
     try {
-      r = new BuddyRenderer(el, () => setTrouble(true), { round: turnable });
+      r = drawerFor(el, () => setSpent((n) => n + 1), { round: turnable });
     } catch (e) {
-      // Shown in place of the Buddy below; anything that is not a drawing problem is a real bug.
+      // Anything that is not a drawing problem is a real bug.
       if (!(e instanceof BuddyRenderError)) throw e;
-      setTrouble(true);
+      // A graphics card can take a canvas and then let go of it: the processor gets a fresh one. If that
+      // can't be drawn on either, words take the Buddy's place below.
+      if (spent < 2) setSpent(spent + 1);
+      else setTrouble(true);
       return;
     }
     renderer.current = r;
     setTrouble(false);
+    live.current.onDrawer?.(r.byProcessor);
 
     const fit = () => {
       const rect = host.getBoundingClientRect();
@@ -157,7 +166,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       }
       const { style, shot, theme, paused, maxFps, onFrame } = live.current;
       const since = last ? (now - last) / 1000 : 0;
-      if (maxFps && last && since < 1 / maxFps - 0.003) return;
+      const most = Math.min(maxFps ?? Infinity, r.mostFps);
+      if (last && since < 1 / most - 0.003) return;
       // A window that was held up for a moment carries on from where it was: it never jumps ahead.
       const dt = Math.min(0.25, since);
       last = now;
@@ -223,7 +233,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       r.dispose();
       renderer.current = null;
     };
-  }, [engine]);
+  }, [engine, spent]);
 
   /** Where a pointer event is on the canvas, and where the Buddy is. */
   const at = (e: { clientX: number; clientY: number }): { l: Layout; x: number; y: number } | null => {
@@ -323,11 +333,11 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       onClick={onClick}
       onDoubleClick={onDouble}
     >
-      <canvas ref={canvas} className="buddy-view-canvas" aria-hidden="true" />
+      <canvas key={spent} ref={canvas} className="buddy-view-canvas" aria-hidden="true" />
       {trouble && !quiet ? (
         <p className="buddy-view-trouble">
           <b>The Buddy can't be drawn here.</b>
-          <span>This PC's graphics driver isn't offering WebGL 2. Updating the driver usually fixes it.</span>
+          <span>This window has nothing to draw on. Closing it and opening it again usually fixes that.</span>
         </p>
       ) : null}
     </div>

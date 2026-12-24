@@ -1,14 +1,16 @@
 // Lens Buddy studio: small pictures of the Buddy. Every look in the Look panel is shown as the Buddy
 // itself wearing it, drawn by the same renderer as the stage, so a picture can never promise a look
 // the stage doesn't deliver. One hidden canvas draws them all, one at a time, and each is kept as an
-// image: a panel of sixteen pictures costs one WebGL context, not sixteen.
+// image: a panel of sixteen pictures costs one WebGL context, not sixteen. Where there is no graphics
+// card to draw them, the processor does, as it does the stage.
 import { useEffect, useRef, useState } from "react";
 import { BuddyEngine } from "../engine";
 import { paintFor, type RGB } from "../looks";
 import { HEADS } from "../render/head";
 import { J, bodyRig, soleY } from "../render/body";
 import { SHOTS, fitFigure, frameAround, withHeadroom, type Frame } from "../render/layout";
-import { afterFirstFigure, BuddyRenderError, BuddyRenderer } from "../render/renderer";
+import { benchFor, type Drawer } from "../render/drawer";
+import { afterFirstFigure, BuddyRenderError } from "../render/renderer";
 import { buildFor, headScale, shapeKey } from "../render/shape";
 import { heldBox, riseOver, wearScale } from "../render/wearMeshes";
 import type { MoveId } from "../moves";
@@ -22,7 +24,7 @@ export const THUMB_PX = 168;
 /** No more than this many are kept: every thing, outfit and look, twice over. A theme change draws new ones. */
 const KEEP = 400;
 
-let bench: { canvas: HTMLCanvasElement; renderer: BuddyRenderer; pose: BuddyPose; rig: BuddyRig } | null = null;
+let bench: { canvas: HTMLCanvasElement; renderer: Drawer; pose: BuddyPose; rig: BuddyRig } | null = null;
 let cannot = false;
 const made = new Map<string, string>();
 
@@ -57,20 +59,14 @@ function poseFor(hold: Hold | null, temper?: BuddyTemper): { pose: BuddyPose; ri
 
 function open(): typeof bench {
   if (bench || cannot) return bench;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = THUMB_PX;
   try {
     // If the graphics driver drops the context, the next picture starts a fresh bench.
-    const renderer = new BuddyRenderer(
-      canvas,
-      () => {
-        bench = null;
-      },
-      { keep: true, round: false },
-    );
-    bench = { canvas, renderer, ...poseFor(null) };
+    const { canvas, drawer } = benchFor(THUMB_PX, THUMB_PX, () => {
+      bench = null;
+    }, { keep: true, round: false });
+    bench = { canvas, renderer: drawer, ...poseFor(null) };
   } catch (e) {
-    // No WebGL 2 here: the tiles keep their plain colour swatches. Anything else is a real bug.
+    // There is no canvas at all: the tiles keep their plain colour swatches. Anything else is a real bug.
     if (!(e instanceof BuddyRenderError)) throw e;
     cannot = true;
   }
@@ -124,7 +120,7 @@ export function thumbFor(style: BuddyStyle, light: boolean, accent: RGB, item: T
     : item
     ? ITEM_FRAMES[item]
     : withHeadroom(THUMB_FRAME, riseOver(HEADS[style.who], style.hair, style.wear.head), THUMB_PX, THUMB_PX, b.rig.size * headScale(style.shape));
-  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held });
+  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held }, 2);
   const url = b.canvas.toDataURL("image/png");
   if (made.size >= KEEP) made.delete(made.keys().next().value as string);
   made.set(key, url);
@@ -144,7 +140,7 @@ export function portraitFor(style: BuddyStyle, light: boolean, accent: RGB, shot
   const frame = withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, style.wear.head), px, px, size);
   const held = inHand(style);
   const stand = held?.hold ? poseFor(held.hold) : { pose: b.pose, rig: b.rig };
-  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held });
+  b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held }, 1.5);
   const url = b.canvas.toDataURL("image/png");
   b.canvas.width = b.canvas.height = THUMB_PX;
   return url;
