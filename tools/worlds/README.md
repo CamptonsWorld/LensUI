@@ -44,12 +44,16 @@ Good to know:
 - `kit.mat("popcorn", { … })` keeps the settings the name was first made with. Make a material once, before the shapes that use it.
 - Letters on a wall: `written` in `extras.ts`. Letters that stand on their own: `spelt`.
 - Look at each touch at the size of a real screen before you call it done. What reads well up close can be 10 pixels wide.
+- Materials made inside a paint function count towards the 32 as well. Make them first, as constants.
+- Cut a hole or a trench with a real distance (`edge - z`), not with a number that jumps. Where the distance jumps there are no discs, and the sky shows through.
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
 - A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.
 - Weather and light for one touch, in `extras.ts`: `lightning`, `streak` for a shooting star or a meteor, and `burstOf` for a burst whose discs have places of their own, such as a ring of smoke or a circle in the corn. A shape that should hold together needs a speed near 0.
 - A burst has one clock. Started again while its discs are in the air, they vanish and begin anew. Space repeats by the burst's `seconds`, or take turns with two bursts, as the shower in `bathtub.ts` does.
+- To keep a part out longer, start a second `act.go` after 0.62 of the first one's seconds: one's way back and the other's way out add up to standing still. The prize door in `claw-machine.ts` stays open this way.
+- Water that rises: a sheet of loose discs waits under the ground and comes up through the slope, so the shore moves by itself. Give the discs `light: [1, 1, 0, 0]`, or the ground above them leaves them dark. See the tide in `sandcastle.ts`.
 - There and back, facing the way it goes: `roundTrip` in `extras.ts`. A leap out of the water: `leaper` in `animals.ts`.
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
-- Something that rises high above the scene when it is touched, such as the volcano's smoke, needs `scene.headroom`, or the picture cuts it off.
+- Something that rises high above the scene when it is touched, such as the volcano's smoke, can leave the top of the screen. `scene.headroom` draws the scene smaller to keep room for it.
 - Something that grows or stands up can wait inside the island and rise with `act.go`, as the legs in `witch-hut.ts` do.

@@ -2,6 +2,7 @@
 import type { Scene } from "../sculpt";
 import { airshipDock } from "./airship-dock";
 import { alienGarden } from "./alien-garden";
+import { antHill } from "./ant-hill";
 import { balloonRise } from "./balloon-rise";
 import { bambooGrove } from "./bamboo-grove";
 import { bathtub } from "./bathtub";
@@ -13,10 +14,12 @@ import { bookshopRain } from "./bookshop-rain";
 import { bowling } from "./bowling";
 import { breakfast } from "./breakfast";
 import { buildingSite } from "./building-site";
+import { canalCity } from "./canal-city";
 import { candyLand } from "./candy-land";
 import { chessNight } from "./chess-night";
 import { christmasEve } from "./christmas-eve";
 import { circus } from "./circus";
+import { clawMachine } from "./claw-machine";
 import { clockTower } from "./clock-tower";
 import { cloudCastle } from "./cloud-castle";
 import { coralReef } from "./coral-reef";
@@ -49,6 +52,7 @@ import { metroStation } from "./metro-station";
 import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mountainForge } from "./mountain-forge";
+import { mouseBakery } from "./mouse-bakery";
 import { mushroomHollow } from "./mushroom-hollow";
 import { musicBox } from "./music-box";
 import { neonBlock } from "./neon-block";
@@ -73,8 +77,10 @@ import { raceTrack } from "./race-track";
 import { recordPlayer } from "./record-player";
 import { riceTerraces } from "./rice-terraces";
 import { robotWorkshop } from "./robot-workshop";
+import { rocketPad } from "./rocket-pad";
 import { rollerCoaster } from "./roller-coaster";
 import { rooftopCourt } from "./rooftop-court";
+import { sandcastle } from "./sandcastle";
 import { savanna } from "./savanna";
 import { shipInBottle } from "./ship-in-bottle";
 import { skatePark } from "./skate-park";
@@ -190,4 +196,10 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "bamboo-grove": { scene: bambooGrove, cell: 0.036 },
   "skate-park": { scene: skatePark, cell: 0.036 },
   "pumpkin-farm": { scene: pumpkinFarm, cell: 0.036 },
+  "ant-hill": { scene: antHill, cell: 0.036 },
+  "canal-city": { scene: canalCity, cell: 0.036 },
+  "rocket-pad": { scene: rocketPad, cell: 0.036 },
+  "claw-machine": { scene: clawMachine, cell: 0.034 },
+  sandcastle: { scene: sandcastle, cell: 0.036 },
+  "mouse-bakery": { scene: mouseBakery, cell: 0.034 },
 };
