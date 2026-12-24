@@ -35,7 +35,7 @@ await build({
 const css = readdirSync(out).filter((f) => f === "entry.css");
 // What the preview is, in plain words, for anyone (or any search) that meets the page without Lens.
 const about = preview
-  ? `<meta name="claude:search" content="A live preview of Lens Buddy: a soft figure with bright eyes that wears the Lens cloud, named by you. Give it a body, hair, sixteen looks and twenty-six things to wear, turn it all the way round, play its moves and the reel, talk to it by typing or by voice with Claude as the brain, switch between every Lens theme, and see the Lens Buddy page in Settings. It runs in a browser with Lens itself mocked.">`
+  ? `<meta name="claude:search" content="A live preview of Lens Buddy: a soft figure with bright eyes that wears the Lens cloud, named by you. Give it a body, hair, a look and over ninety things to wear, turn it all the way round, play its moves and the reel, talk to it by typing or by voice with Claude as the brain, switch between every Lens theme, and see the Lens Buddy page in Settings. It runs in a browser with Lens itself mocked.">`
   : "";
 const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lens Buddy</title>${about}<link rel="icon" href="data:,">${css.map((c) => `<link rel="stylesheet" href="${c}">`).join("")}<style>html,body,#root{height:100%;margin:0}</style>`;
 writeFileSync(

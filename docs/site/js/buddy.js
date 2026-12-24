@@ -8,11 +8,8 @@
   if (!host || !box) return;
   var B = window.LensBuddy;
   var view = B ? B.mount(box, { style: B.styleFor("ray"), shot: "full", light: false, level: "passive", turnable: false, follow: true }) : null;
-  if (view && !view.ok) {
-    document.getElementById("bd-none").hidden = false;
-    document.getElementById("bd-wait").hidden = true;
-    return;
-  }
+  // No WebGL 2, no figure to wait with: the studio draws its own Buddy without the graphics card.
+  if (view && !view.ok) view = null;
   var line = document.getElementById("bd-wait-line");
   // The guide's orb is fixed in the corner, where the studio has its Next key: while the studio is on
   // screen, the orb steps aside (the guide is still a / away).
