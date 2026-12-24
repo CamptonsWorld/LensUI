@@ -3,9 +3,12 @@ import type { Scene } from "../sculpt";
 import { airshipDock } from "./airship-dock";
 import { alienGarden } from "./alien-garden";
 import { balloonRise } from "./balloon-rise";
+import { bambooGrove } from "./bamboo-grove";
+import { bathtub } from "./bathtub";
 import { beeGarden } from "./bee-garden";
 import { blackHole } from "./black-hole";
 import { blossomShrine } from "./blossom-shrine";
+import { bonsai } from "./bonsai";
 import { bookshopRain } from "./bookshop-rain";
 import { bowling } from "./bowling";
 import { breakfast } from "./breakfast";
@@ -23,6 +26,7 @@ import { deepSea } from "./deep-sea";
 import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
 import { dragonKeep } from "./dragon-keep";
+import { driveIn } from "./drive-in";
 import { fairground } from "./fairground";
 import { fireStation } from "./fire-station";
 import { fishTank } from "./fish-tank";
@@ -46,6 +50,7 @@ import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mountainForge } from "./mountain-forge";
 import { mushroomHollow } from "./mushroom-hollow";
+import { musicBox } from "./music-box";
 import { neonBlock } from "./neon-block";
 import { nightBedroom } from "./night-bedroom";
 import { nightTrain } from "./night-train";
@@ -61,6 +66,7 @@ import { pirateCove } from "./pirate-cove";
 import { planetDrive } from "./planet-drive";
 import { planetModel } from "./planet-model";
 import { poolDay } from "./pool-day";
+import { pumpkinFarm } from "./pumpkin-farm";
 import { puppetTheatre } from "./puppet-theatre";
 import { pyramid } from "./pyramid";
 import { raceTrack } from "./race-track";
@@ -71,6 +77,7 @@ import { rollerCoaster } from "./roller-coaster";
 import { rooftopCourt } from "./rooftop-court";
 import { savanna } from "./savanna";
 import { shipInBottle } from "./ship-in-bottle";
+import { skatePark } from "./skate-park";
 import { skiSlope } from "./ski-slope";
 import { skyWhale } from "./sky-whale";
 import { snowCabin } from "./snow-cabin";
@@ -80,6 +87,7 @@ import { stormShip } from "./storm-ship";
 import { sushiBar } from "./sushi-bar";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
+import { vikingFjord } from "./viking-fjord";
 import { volcano } from "./volcano";
 import { westernTown } from "./western-town";
 import { windmill } from "./windmill";
@@ -174,4 +182,12 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "black-hole": { scene: blackHole, cell: 0.034 },
   "lake-camp": { scene: lakeCamp, cell: 0.034 },
   "little-airport": { scene: littleAirport, cell: 0.034 },
+  bonsai: { scene: bonsai, cell: 0.034 },
+  "music-box": { scene: musicBox, cell: 0.034 },
+  "viking-fjord": { scene: vikingFjord, cell: 0.036 },
+  bathtub: { scene: bathtub, cell: 0.036 },
+  "drive-in": { scene: driveIn, cell: 0.036 },
+  "bamboo-grove": { scene: bambooGrove, cell: 0.036 },
+  "skate-park": { scene: skatePark, cell: 0.036 },
+  "pumpkin-farm": { scene: pumpkinFarm, cell: 0.036 },
 };

@@ -48,6 +48,7 @@ Good to know:
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
 - A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.
 - Weather and light for one touch, in `extras.ts`: `lightning`, `streak` for a shooting star or a meteor, and `burstOf` for a burst whose discs have places of their own, such as a ring of smoke or a circle in the corn. A shape that should hold together needs a speed near 0.
+- A burst has one clock. Started again while its discs are in the air, they vanish and begin anew. Space repeats by the burst's `seconds`, or take turns with two bursts, as the shower in `bathtub.ts` does.
 - There and back, facing the way it goes: `roundTrip` in `extras.ts`. A leap out of the water: `leaper` in `animals.ts`.
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
 - Something that rises high above the scene when it is touched, such as the volcano's smoke, needs `scene.headroom`, or the picture cuts it off.
