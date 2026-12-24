@@ -55,7 +55,7 @@ const FORMS: readonly [RegExp, HowAsked["kind"]][] = [
 
 /** Whether someone asked how something works, where it is or what it is. Which thing it is comes later. */
 export function asksHow(say: string): HowAsked | null {
-  let s = say.replace(/’/g, "'").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/ (?:please|again|in lens|on lens|with lens)$/i, "").replace(LEAD, "");
+  let s = say.replace(/’/g, "'").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/,? (?:please|again|in lens|on lens|with lens)$/i, "").replace(LEAD, "");
   const pointed = /^point\b/i.test(s);
   const show = SHOW.test(s);
   s = s.replace(SHOW, "").replace(TELL, "");

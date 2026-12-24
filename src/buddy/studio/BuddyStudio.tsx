@@ -26,6 +26,7 @@ import { rollStyle } from "../share";
 import { styleFor } from "../style";
 import { bubbleOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
+import { TEMPER_HELLO } from "../temper";
 import { BUDDY_SHOTS, type BuddyRig, type BuddyShot, type BuddyStyle, type MagicState, type OwnColours } from "../types";
 import { useBuddySettings } from "../useBuddySettings";
 import { useBuddyTalk } from "../useBuddyTalk";
@@ -98,7 +99,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const box = useRef<HTMLInputElement>(null);
   const [hidden, setHidden] = useState(-1);
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
-  const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice"> | null>(null);
+  const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice" | "brain" | "temper"> | null>(null);
   const [pop, setPop] = useState<"" | "share" | "gear">("");
   const popFor = (which: "share" | "gear") => (open: boolean) => setPop(open ? which : "");
   // The panel folded to its rail, and everything hidden but the Buddy. Neither is remembered.
@@ -153,7 +154,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
 
   useEffect(() => {
     engine.level = settings.level;
-  }, [engine, settings.level]);
+    engine.temper = settings.temper;
+  }, [engine, settings.level, settings.temper]);
 
   const onRig = useCallback(
     (p: Partial<BuddyRig>) => {
@@ -300,7 +302,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
-  const keepForUndo = () => setUndo({ name, style, voice: settings.voice });
+  const keepForUndo = () => setUndo({ name, style, voice: settings.voice, brain: settings.brain, temper: settings.temper });
   const surprise = () => {
     keepForUndo();
     patch({ style: rollStyle() });
@@ -319,7 +321,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   };
   const startOver = () => {
     keepForUndo();
-    patch({ style: styleFor("ray") });
+    patch({ style: styleFor("ray"), temper: "calm" });
     engine.perform("shake");
   };
   const undoIt = () => {
@@ -535,6 +537,12 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} onOutfit={dressWhole} /> : null}
             {settings.tab === "moves" ? (
               <MovesTab
+                style={style}
+                temper={settings.temper}
+                onTemper={(temper) => {
+                  patch({ temper });
+                  engine.perform(TEMPER_HELLO[temper]);
+                }}
                 asleep={engine.asleep}
                 magic={engine.magic}
                 onMove={onMove}

@@ -148,7 +148,8 @@ describe("moves", () => {
     const groups = new Set(MOVE_GROUPS.map((g) => g.id));
     for (const m of MOVES) {
       expect(groups.has(m.group)).toBe(true);
-      expect(m.key).toMatch(/^[A-Z]$/);
+      // The letters, and the digits Lens's own states and the reel leave over.
+      expect(m.key).toMatch(/^[A-Z6-9]$/);
       // Sentence case, no full stop, no exclamation mark (VOICE_AND_STYLE §2).
       expect(m.label).toMatch(/^[A-Z][a-z]+( [a-z]+)*$/);
     }

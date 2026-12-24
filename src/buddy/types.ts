@@ -87,6 +87,10 @@ export interface BuddyStyle {
   shape: BuddyShape;
 }
 
+/** How it carries itself, whatever its look and however lively it is (src/buddy/temper.ts). */
+export type BuddyTemper = "calm" | "curious" | "sleepy" | "playful";
+export const BUDDY_TEMPERS: readonly BuddyTemper[] = ["calm", "curious", "sleepy", "playful"];
+
 /** How close the view is. */
 export type BuddyShot = "full" | "bust" | "close";
 export const BUDDY_SHOTS: readonly BuddyShot[] = ["full", "bust", "close"];
@@ -221,6 +225,8 @@ export interface PoseDelta {
   hop: number;
   sway: number;
   crouch: number;
+  /** 0…1: the mouth open. */
+  mouth: number;
   /** A place to look that wins over the pointer, by `lookWeight` (0…1). */
   look: Vec2 | null;
   lookWeight: number;
@@ -230,7 +236,7 @@ export function noDelta(): PoseDelta {
   return {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
     energy: 0, iris: 0, armL: 0, foreL: 0, armR: 0, foreR: 0, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
-    look: null, lookWeight: 0,
+    mouth: 0, look: null, lookWeight: 0,
   };
 }
 
@@ -258,6 +264,7 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.hop += b.hop;
   a.sway += b.sway;
   a.crouch = Math.max(a.crouch, b.crouch);
+  a.mouth = Math.max(a.mouth, b.mouth);
   if (b.look && b.lookWeight >= a.lookWeight) {
     a.look = b.look;
     a.lookWeight = b.lookWeight;

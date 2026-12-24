@@ -11,7 +11,8 @@ import { SHOTS, fitFigure, frameAround, withHeadroom, type Frame } from "../rend
 import { afterFirstFigure, BuddyRenderError, BuddyRenderer } from "../render/renderer";
 import { buildFor, headScale, shapeKey } from "../render/shape";
 import { heldBox, riseOver, wearScale } from "../render/wearMeshes";
-import type { BuddyPose, BuddyRig, BuddyShot, BuddyStyle, WearSlot } from "../types";
+import type { MoveId } from "../moves";
+import type { BuddyPose, BuddyRig, BuddyShot, BuddyStyle, BuddyTemper, WearSlot } from "../types";
 import { inHand, wearById, type Hold } from "../wear";
 
 /** Head and shoulders, a touch wider than the bust shot, so the colours of the chest show too. */
@@ -33,12 +34,24 @@ export function thumbKey(style: BuddyStyle, light: boolean, accent: RGB): string
   return [style.who, style.material, style.palette, style.eyes, style.hair, style.hairColour, style.lashes ? 1 : 0, style.mouth ? 1 : 0, worn, tints, shapeKey(style.shape), light ? "L" : "D", tint].join("|");
 }
 
-/** How the Buddy stands for a picture: at rest, or with its arm holding something. */
-function poseFor(hold: Hold | null): { pose: BuddyPose; rig: BuddyRig } {
+/** What shows a temper best in a still picture: a move, and how far into it. */
+const TEMPER_POSE: Record<BuddyTemper, [MoveId, number]> = { calm: ["blink", 1], curious: ["peek", 1], sleepy: ["doze", 1.15], playful: ["winkRight", 0.42] };
+
+/** How the Buddy stands for a picture: at rest, with its arm holding something, or in the manner of a temper. */
+function poseFor(hold: Hold | null, temper?: BuddyTemper): { pose: BuddyPose; rig: BuddyRig } {
   const engine = new BuddyEngine({ seed: 7 });
   engine.hold = hold;
   engine.settle();
-  for (let i = 0; i < (hold ? 120 : 36); i++) engine.step(1 / 60);
+  const run = (frames: number) => {
+    for (let i = 0; i < frames; i++) engine.step(1 / 60);
+  };
+  run(hold ? 120 : 36);
+  if (temper) {
+    engine.temper = temper;
+    run(60);
+    engine.perform(TEMPER_POSE[temper][0]);
+    run(Math.round(TEMPER_POSE[temper][1] * 60));
+  }
   return { pose: { ...engine.pose }, rig: { ...engine.rig } };
 }
 
@@ -87,22 +100,24 @@ export function heldFrame(id: string, pose: BuddyPose, style: Pick<BuddyStyle, "
   return frameAround({ x0: x + box.x0 * k, x1: x + box.x1 * k, y0: y + box.y0 * k, y1: y + box.y1 * k });
 }
 
-const holding = new Map<string, { pose: BuddyPose; rig: BuddyRig }>();
+/** Ways of standing that have been worked out: for each thing it can hold, and each temper. */
+const standing = new Map<string, { pose: BuddyPose; rig: BuddyRig }>();
+function standFor(key: string, hold: Hold | null, temper?: BuddyTemper): { pose: BuddyPose; rig: BuddyRig } {
+  const stand = standing.get(key) ?? poseFor(hold, temper);
+  standing.set(key, stand);
+  return stand;
+}
 
 /** A picture of the Buddy in a style, as a data URL, or null where the Buddy can't be drawn. */
-export function thumbFor(style: BuddyStyle, light: boolean, accent: RGB, item: ThumbItem | null = null): string | null {
-  const key = `${item ?? ""}#${thumbKey(style, light, accent)}`;
+export function thumbFor(style: BuddyStyle, light: boolean, accent: RGB, item: ThumbItem | null = null, temper?: BuddyTemper): string | null {
+  const key = `${item ?? ""}${temper ?? ""}#${thumbKey(style, light, accent)}`;
   const had = made.get(key);
   if (had) return had;
   const b = open();
   if (!b || !b.renderer.ready) return null;
   if (b.canvas.width !== THUMB_PX) b.canvas.width = b.canvas.height = THUMB_PX;
   const held = item === "hand" || item === "whole" ? wearById(style.wear.hand) : null;
-  let stand = { pose: b.pose, rig: b.rig };
-  if (held?.hold) {
-    stand = holding.get(held.id) ?? poseFor(held.hold);
-    holding.set(held.id, stand);
-  }
+  const stand = held?.hold ? standFor(held.id, held.hold) : temper ? standFor(temper, null, temper) : { pose: b.pose, rig: b.rig };
   // Room over the head for its hair and its hat, as on the stage. A picture of one thing looks straight at it.
   const frame = item === "hand"
     ? held ? heldFrame(held.id, stand.pose, style) : ITEM_FRAMES.whole
@@ -150,19 +165,19 @@ const quietly = (go: () => void): (() => void) => {
  * they arrive one by one, a quiet moment apart, so opening the panel never holds the window still.
  * Until one arrives its tile shows a plain swatch.
  */
-export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?: ThumbItem }[], light: boolean, accent: RGB): Record<string, string> {
+export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?: ThumbItem; temper?: BuddyTemper }[], light: boolean, accent: RGB): Record<string, string> {
   const [pictures, setPictures] = useState<Record<string, string>>({});
   // After the first set, a change waits for the person to stop (a slider being dragged changes the
   // style many times a second); the pictures they have keep showing meanwhile.
   const started = useRef(false);
   // The list is rebuilt on every render; what matters is whether any picture would differ.
-  const want = list.map((l) => `${l.id}=${l.item ?? ""}#${thumbKey(l.style, light, accent)}`).join(";");
+  const want = list.map((l) => `${l.id}=${l.item ?? ""}${l.temper ?? ""}#${thumbKey(l.style, light, accent)}`).join(";");
   useEffect(() => {
     let alive = true;
     let stop = () => {};
     const next = (i: number) => {
       if (!alive || i >= list.length) return;
-      const { id, style, item } = list[i];
+      const { id, style, item, temper } = list[i];
       // Its own shaders may still be compiling: it asks again in a moment.
       const b = open();
       if (b && !b.renderer.ready) {
@@ -170,7 +185,7 @@ export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?:
         stop = () => window.clearTimeout(t);
         return;
       }
-      const url = thumbFor(style, light, accent, item ?? null);
+      const url = thumbFor(style, light, accent, item ?? null, temper);
       if (url) setPictures((p) => (p[id] === url ? p : { ...p, [id]: url }));
       stop = quietly(() => next(i + 1));
     };

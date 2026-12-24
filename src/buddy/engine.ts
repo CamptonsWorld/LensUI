@@ -8,9 +8,10 @@ import { HOP_HIGH, REST_ARM, REST_FORE } from "./render/body";
 import { TURN_UP } from "./render/shape";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
 import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
+import { TEMPER_FEEL, type TemperFeel } from "./temper";
 import {
   DEFAULT_RIG, addDelta, noDelta,
-  type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
+  type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type BuddyTemper, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
 } from "./types";
 import type { Hold } from "./wear";
 
@@ -44,9 +45,6 @@ export const LEVEL_FEEL: Record<BuddyLevel, LevelFeel> = {
  *  person is looking at in its own window always gets the display's rate. */
 export const LEVEL_FPS: Record<BuddyLevel, number> = { resting: 15, passive: 30, lively: 60, showtime: 60 };
 
-/** Moves the Buddy may make by itself when it is lively, and the extra ones for Showtime. */
-const WHIMS: readonly MoveId[] = ["tilt", "lookAround", "blinkTwice", "stretch"];
-const SHOW_WHIMS: readonly MoveId[] = ["tilt", "lookAround", "blinkTwice", "smile", "nod", "hello", "stretch", "dance"];
 /** An arm that is holding something only joins in a move this much, so it keeps hold of it. */
 const HOLDING_JOINS = 0.3;
 /**
@@ -61,10 +59,14 @@ export const SWAY_MAX = 0.09;
 export const HOP_MAX = HOP_HIGH;
 /** A layer that moves an arm this much (angles and reach, added up) has taken that arm for itself. */
 const ARM_TAKEN = 0.35;
+/** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
+const LIDS_LIFT = 0.65;
 
 interface Clip {
   id: MoveId;
   start: number;
+  /** How quickly it plays: its temper's, when it began. */
+  tempo: number;
 }
 
 const startPose = (): BuddyPose => ({
@@ -88,6 +90,8 @@ export class BuddyEngine {
   calm = false;
   /** How the left arm is held while its hand has something in it (src/buddy/wear.ts), or null. */
   hold: Hold | null = null;
+  /** How it carries itself (temper.ts). Change it at any time: it eases over. */
+  temper: BuddyTemper = "calm";
   /** A brain is connecting: the Buddy shows it loading (states.ts). */
   connecting = false;
 
@@ -122,6 +126,8 @@ export class BuddyEngine {
   private nextBlink = 1.6;
   private nextDart = 0.9;
   private nextWhim = 0;
+  /** Where it is in a breath, in radians: kept, so a breath never jumps when its length changes. */
+  private breathing = 0;
   private readonly rand: () => number;
   private readonly clock: () => number;
   private readonly listeners = new Set<() => void>();
@@ -133,7 +139,7 @@ export class BuddyEngine {
     eyeScale: new Spring(1), glow: new Spring(DEFAULT_RIG.glow), energy: new Spring(0.6), iris: new Spring(),
     presence: new Spring(), turnX: new Spring(), turnY: new Spring(), face: new Spring(1), inner: new Spring(), mouth: new Spring(),
     armL: new Spring(REST_ARM), foreL: new Spring(REST_FORE), armR: new Spring(REST_ARM), foreR: new Spring(REST_FORE),
-    handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(),
+    handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(),
   };
 
   /** `seed` replays the idle life; `clock` (ms) is the wall clock a stuck "thinking" is measured against. */
@@ -210,7 +216,7 @@ export class BuddyEngine {
     }
     // Asking again for a move that is playing starts it over; it never stacks on itself.
     this.clips = this.clips.filter((c) => c.id !== id);
-    this.clips.push({ id, start: this.time });
+    this.play(id);
   }
 
   /**
@@ -344,6 +350,7 @@ export class BuddyEngine {
     this.time += dt;
     const now = this.time;
     const feel = LEVEL_FEEL[this._level];
+    const temper = TEMPER_FEEL[this.temper];
     const motion = this.calm ? Math.min(feel.motion, 0.3) : feel.motion;
 
     // A pointer that went quiet is let go. The look pad holds until the hand lifts.
@@ -361,7 +368,7 @@ export class BuddyEngine {
       this.changed();
     }
 
-    this.idleLife(now, feel, motion);
+    this.idleLife(now, feel, temper, motion);
 
     // Which state shows. An entrance someone asked to see ends in idle.
     const entering = !this.calm && now - this.enterAt < ENTER_SECONDS;
@@ -380,7 +387,8 @@ export class BuddyEngine {
     // is doing, the talk, then each move in the order it was asked for. Heads and eyes add up. An
     // arm does not: a layer that uses an arm takes it from the layers under it, so a wave during
     // "thinking" is a wave, and the hand goes back to the chin when the wave is over.
-    this.clips = this.clips.filter((c) => now - c.start < moveById(c.id).seconds);
+    const into = (c: Clip): number => (now - c.start) * c.tempo;
+    this.clips = this.clips.filter((c) => into(c) < moveById(c.id).seconds);
     const d = noDelta();
     const layer = (over: PoseDelta): void => {
       yieldArms(d, over);
@@ -406,48 +414,55 @@ export class BuddyEngine {
       layer(stateLayer(state, now - this.stateAt, this.calm));
       if (this.asked) layer(this.asked);
     }
-    for (const c of this.clips) layer(sampleMove(c.id, now - c.start));
+    for (const c of this.clips) layer(sampleMove(c.id, into(c)));
 
     // Where to look: what has its attention, or a slow wander of its own.
-    const wander = this.calm || this._asleep ? { x: 0, y: 0 } : this.wander(now, motion);
+    const wander = this.calm || this._asleep ? { x: 0, y: 0 } : this.wander(now * temper.pace, motion * temper.roam);
     let look = this.target ?? wander;
     if (d.look) look = { x: mix(look.x, d.look.x, d.lookWeight), y: mix(look.y, d.look.y, d.lookWeight) };
     if (!this._asleep && Math.hypot(look.x - this.lastLook.x, look.y - this.lastLook.y) > GAZE_JUMP) {
-      this.clips.push({ id: "blink", start: now });
+      this.play("blink");
     }
     this.lastLook = look;
 
     const darting = this.target || d.lookWeight > 0.5 ? 0.3 : 1;
     const eyeX = clamp(0.9 * look.x + this.dart.x * darting, -1, 1);
     const eyeY = clamp(0.9 * look.y + this.dart.y * darting, -1, 1);
-    const breath = Math.sin((now * Math.PI * 2) / (this._asleep ? 5.6 : 4.4)) * (this.calm ? 0 : Math.max(motion, 0.5));
+    this.breathing += (dt * Math.PI * 2) / (this._asleep ? 5.6 : temper.breath);
+    const breath = Math.sin(this.breathing) * (this.calm ? 0 : Math.max(motion, 0.5));
 
     // Eyes lead, the head follows, the shoulders trail: one target, three speeds.
+    // Its temper makes all of it quicker or slower. What it copies from the person keeps their pace.
     const s = this.s;
     const p = this._pose;
-    p.eyeX = s.eyeX.step(eyeX, dt, 17);
-    p.eyeY = s.eyeY.step(eyeY, dt, 17);
+    const quick = this.copied ? 1 : temper.quick;
+    p.eyeX = s.eyeX.step(eyeX, dt, 17 * mix(1, quick, 0.5));
+    p.eyeY = s.eyeY.step(eyeY, dt, 17 * mix(1, quick, 0.5));
     // A turn by hand is sprung by itself, so the figure follows the drag closely and still lands softly.
     // Across it turns all the way round; up and down only a little.
     if (this.spin) this.turn = { x: this.turn.x + this.spin * dt, y: this.turn.y };
     const turnX = s.turnX.step(this.turn.x, dt, 14);
     const turnY = s.turnY.step(clamp(this.turn.y, -TURN_UP, TURN_UP), dt, 14);
     p.bodyTurn = turnX;
-    p.yaw = s.yaw.step(look.x * 25 * DEG + d.yaw, dt, 6) + turnX;
-    p.pitch = s.pitch.step(look.y * 17 * DEG + d.pitch, dt, 6) + turnY;
+    p.yaw = s.yaw.step(look.x * 25 * DEG + d.yaw, dt, 6 * quick) + turnX;
+    p.pitch = s.pitch.step(look.y * 17 * DEG + d.pitch, dt, 6 * quick) + turnY;
     // The head rocks a little by itself, slowly. Not under reduced motion: nothing loops there.
-    const rock = this.calm ? 0 : Math.sin(now * 0.47) * 1.1 * DEG * motion;
-    p.roll = s.roll.step(-look.x * 3.5 * DEG + d.roll + rock, dt, 5);
-    p.lift = s.lift.step(d.lift + breath * 0.0055, dt, 7);
-    p.lean = s.lean.step(d.lean, dt, 5.5);
-    p.bodyShift = s.body.step(look.x * 0.02 + d.roll * 0.028, dt, 2.8) + Math.sin(turnX) * 0.018;
+    const rock = this.calm || this._asleep ? 0 : Math.sin(now * 0.47 * temper.pace) * temper.rock * DEG * motion;
+    p.roll = s.roll.step(-look.x * 3.5 * DEG + d.roll + rock, dt, 5 * quick);
+    p.lift = s.lift.step(d.lift + breath * 0.0055, dt, 7 * quick);
+    p.lean = s.lean.step(d.lean, dt, 5.5 * quick);
+    p.bodyShift = s.body.step(look.x * 0.02 + d.roll * 0.028, dt, 2.8 * quick) + Math.sin(turnX) * 0.018;
 
-    // Lids are not sprung: a blink has to be as quick as it was written.
-    p.blinkL = clamp(d.blinkL + this.rig.leftEye, 0, 1);
-    p.blinkR = clamp(d.blinkR + this.rig.rightEye, 0, 1);
-    p.smile = s.smile.step(clamp(d.smile + this.rig.smile, 0, 1), dt, 12);
+    // Lids are not sprung: a blink has to be as quick as it was written. How low they hang is, and
+    // they lift for someone.
+    const wanted = this.target !== null || this._talk !== "idle" || this._magic === "waiting";
+    const hang = s.lids.step(this._asleep ? 0 : temper.lids * (wanted ? 1 - LIDS_LIFT : 1), dt, 3.2);
+    p.blinkL = clamp(d.blinkL + this.rig.leftEye + hang, 0, 1);
+    p.blinkR = clamp(d.blinkR + this.rig.rightEye + hang, 0, 1);
+    const awake = this._asleep ? 0 : 1;
+    p.smile = s.smile.step(clamp(d.smile + this.rig.smile + temper.smile * awake, 0, 1), dt, 12);
     p.squint = s.squint.step(clamp(d.squint, 0, 1), dt, 12);
-    p.eyeScale = s.eyeScale.step(1 + d.wide, dt, 15);
+    p.eyeScale = s.eyeScale.step(1 + d.wide + temper.wide * awake, dt, 15);
     p.glow = s.glow.step(clamp(this.rig.glow + d.glow, 0, 1.6), dt, 8);
     p.glowWidth = this.rig.glowWidth;
     p.energy = s.energy.step(clamp(0.6 + d.energy, 0, 1.6), dt, 3);
@@ -459,7 +474,7 @@ export class BuddyEngine {
     const faceTo = state === "loading" && now - this.stateAt < 0.3 && !this.calm ? 1 : faceOf.face;
     p.face = clamp(s.face.step(faceTo, dt, faceTo < p.face ? 4 : 6), 0, 1);
     p.inner = clamp(s.inner.step(faceOf.inner, dt, 2.6), 0, 1);
-    p.mouth = clamp(s.mouth.step(this._talk === "speaking" ? mouthOpen(now - this.wordAt) : 0, dt, 28), 0, 1);
+    p.mouth = clamp(s.mouth.step(Math.max(d.mouth, this._talk === "speaking" ? mouthOpen(now - this.wordAt) : 0), dt, 28), 0, 1);
     p.breath = breath;
 
     // The body. Arms rest at the sides, or the left one holds what is in its hand; a slow shift of
@@ -469,10 +484,12 @@ export class BuddyEngine {
     const idle = this.calm || this._asleep ? 0 : Math.min(motion, 1);
     const swing = (v: number): number => clamp(v, ARM_SWING[0], ARM_SWING[1]);
     const bend = (v: number): number => clamp(v, -ELBOW_BEND, ELBOW_BEND);
-    p.armL = s.armL.step(swing((hold ? hold.arm : REST_ARM) + d.armL * joins + breath * 0.012 * idle), dt, 9);
-    p.foreL = s.foreL.step(bend((hold ? hold.fore : REST_FORE) + d.foreL * joins), dt, 10);
-    p.armR = s.armR.step(swing(REST_ARM + d.armR + breath * 0.012 * idle), dt, 9);
-    p.foreR = s.foreR.step(bend(REST_FORE + d.foreR), dt, 10);
+    // A slow Buddy is slow in its head. Its arms keep up with the move they are in.
+    const limbs = Math.max(0.85, quick);
+    p.armL = s.armL.step(swing((hold ? hold.arm : REST_ARM) + d.armL * joins + breath * 0.012 * idle), dt, 9 * limbs);
+    p.foreL = s.foreL.step(bend((hold ? hold.fore : REST_FORE) + d.foreL * joins), dt, 10 * limbs);
+    p.armR = s.armR.step(swing(REST_ARM + d.armR + breath * 0.012 * idle), dt, 9 * limbs);
+    p.foreR = s.foreR.step(bend(REST_FORE + d.foreR), dt, 10 * limbs);
     p.handL = clamp(s.handL.step(Math.max(d.handL * joins, hold ? hold.front : 0), dt, 11), 0, 1);
     p.handR = clamp(s.handR.step(d.handR, dt, 11), 0, 1);
     p.sway = s.sway.step(clamp(d.sway + look.x * 0.012 + Math.sin(now * 0.23) * 0.01 * idle, -SWAY_MAX, SWAY_MAX), dt, 5);
@@ -488,26 +505,32 @@ export class BuddyEngine {
 
   // ── Inside ───────────────────────────────────────────────────────────────────────────────────
 
-  private idleLife(now: number, feel: LevelFeel, motion: number): void {
+  /** Starts a move `after` seconds from now, at its temper's pace. */
+  private play(id: MoveId, after = 0): void {
+    this.clips.push({ id, start: this.time + after, tempo: TEMPER_FEEL[this.temper].tempo });
+  }
+
+  private idleLife(now: number, feel: LevelFeel, temper: TemperFeel, motion: number): void {
     if (this._asleep) return;
     if (now >= this.nextBlink) {
-      // Now and then a double blink, and once in a while a wink.
+      // Now and then a double blink, and once in a while a wink. A wink tips its head, so not under
+      // reduced motion.
       const r = this.rand();
-      this.clips.push({ id: r < 0.12 ? "blinkTwice" : r < 0.15 ? "winkLeft" : r < 0.18 ? "winkRight" : "blink", start: now });
-      this.nextBlink = now + this.between(feel.blink[0], feel.blink[1]);
+      this.play(r < 0.12 ? "blinkTwice" : this.calm || r >= 0.18 ? "blink" : r < 0.15 ? "winkLeft" : "winkRight");
+      this.nextBlink = now + this.between(feel.blink[0], feel.blink[1]) * temper.blink;
     }
     if (now >= this.nextDart) {
       // Tiny eye darts. None while Resting or under reduced motion: the eyes stay on you.
-      const k = this.calm || this._level === "resting" ? 0 : motion;
+      const k = this.calm || this._level === "resting" ? 0 : motion * temper.dart;
       this.dart = { x: (this.rand() - 0.5) * 0.46 * k, y: (this.rand() - 0.5) * 0.32 * k };
-      this.nextDart = now + this.between(0.7, 2.6);
+      this.nextDart = now + this.between(temper.darts[0], temper.darts[1]);
     }
     const whim = this.calm ? null : feel.whim;
     if (whim && now >= this.nextWhim) {
       const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0;
       if (free) {
-        const pool = this._level === "showtime" ? SHOW_WHIMS : WHIMS;
-        this.clips.push({ id: pool[Math.floor(this.rand() * pool.length)], start: now });
+        const pool = this._level === "showtime" ? temper.show : temper.whims;
+        this.play(pool[Math.floor(this.rand() * pool.length)]);
       }
       this.nextWhim = now + this.between(whim[0], whim[1]);
     }
@@ -532,10 +555,9 @@ export class BuddyEngine {
 
   private wake(): void {
     this._asleep = false;
-    this.clips = [
-      { id: "surprised", start: this.time },
-      { id: "blinkTwice", start: this.time + 0.12 },
-    ];
+    this.clips = [];
+    this.play("surprised");
+    this.play("blinkTwice", 0.12);
     this.nextBlink = this.time + this.between(2, 4);
     this.changed();
   }

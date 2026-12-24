@@ -27,6 +27,9 @@ export const BRAIN_COPY: Record<BuddyBrain, { label: string; line: string }> = {
 /** The AI a brain talks through, by its own name: both ways to Claude are Claude. */
 export const brainAi = (brain: BuddyBrain): string => (brain === "claude-plan" ? BRAIN_COPY.claude.label : BRAIN_COPY[brain].label);
 
+/** The line a Buddy says when another AI takes over its answers. */
+export const brainAnswers = (brain: BuddyBrain): string => (brain === "local" ? "A model on this PC answers for me." : `${brainAi(brain)} answers for me.`);
+
 export interface BrainRoute {
   provider: string;
   cloud_preset?: string;

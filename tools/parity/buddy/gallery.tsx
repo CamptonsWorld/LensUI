@@ -3,7 +3,7 @@
 // in the studio (tools/parity/buddy/shoot.mjs screenshots every sheet in a dark and a light theme).
 //
 //   ?sheet=<name>&preset=<pack>[&accent=RRGGBB][&shot=full|bust|close]
-//   sheets: bodies looks looks2 looks3 colours own hair hairs head face body hand moves moods
+//   sheets: bodies looks looks2 looks3 colours own hair hairs head face body hand moves moves2 tempers moods
 //           hats (every hat on one head: &who=ray|iris&hair=<style>&page=1..3[&wear=<look>][&turn=-1..1])
 //           things (everything for one place: &slot=head|face|neck|back|hand&page=1.. [&wear=<look>][&spin=<degrees round>])
 //           around (one Buddy from several sides: &on=<things>&spins=<degrees>,… [&who=][&hair=][&wear=<look>][&shot=])
@@ -18,7 +18,7 @@ import { BuddyView } from "../../../src/buddy/BuddyView";
 import { LOOKS, PALETTE_COPY } from "../../../src/buddy/looks";
 import type { MoveId } from "../../../src/buddy/moves";
 import { styleFor, withLook } from "../../../src/buddy/style";
-import { BUDDY_HAIR, BUDDY_PALETTES, WEAR_SLOTS, type BuddyHair, type BuddyShot, type BuddyStyle, type MagicState, type TalkPhase } from "../../../src/buddy/types";
+import { BUDDY_HAIR, BUDDY_PALETTES, WEAR_SLOTS, type BuddyHair, type BuddyShot, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase } from "../../../src/buddy/types";
 import { WEAR, inHand, putOn, wearFor } from "../../../src/buddy/wear";
 import { useLensState } from "../../../src/hooks/useLensState";
 import "./harness.css";
@@ -37,6 +37,7 @@ interface Cell {
   look?: { x: number; y: number };
   /** How far round the figure is turned, in degrees. */
   spin?: number;
+  temper?: BuddyTemper;
 }
 
 const ray = (over: Partial<BuddyStyle> = {}): BuddyStyle => ({ ...styleFor("ray"), ...over });
@@ -190,6 +191,20 @@ const SHEETS: Record<string, Cell[]> = {
     { label: "Jump", style: ray(), move: ["jump", 0.7] },
     { label: "Stretch", style: iris(), move: ["stretch", 1.5] },
   ],
+  moves2: [
+    { label: "Laugh", style: ray(), move: ["laugh", 1.05], shot: "bust" },
+    { label: "Yawn", style: iris(), move: ["yawn", 1.7], shot: "bust" },
+    { label: "Clap, apart", style: ray(), move: ["clap", 0.97] },
+    { label: "Clap, together", style: ray(), move: ["clap", 1.19] },
+    { label: "Salute", style: iris(), move: ["salute", 0.95] },
+    { label: "Peek", style: ray(), move: ["peek", 1.0] },
+    { label: "Doze off", style: iris(), move: ["doze", 2.4], shot: "bust" },
+    { label: "Doze off, awake", style: ray(), move: ["doze", 3.6], shot: "bust" },
+  ],
+  tempers: (["calm", "curious", "sleepy", "playful"] as const).flatMap((temper) => [
+    { label: temper, style: ray(), temper, shot: "bust" as const },
+    { label: `${temper}, looking at you`, style: iris(), temper, look: { x: 0.1, y: 0 }, shot: "bust" as const },
+  ]),
   moods: [
     { label: "Think", style: ray(), move: ["think", 1.4] },
     { label: "Listen", style: iris(), move: ["listen", 1.4] },
@@ -209,6 +224,7 @@ const SHEETS: Record<string, Cell[]> = {
 function posed(cell: Cell): BuddyEngine {
   const engine = new BuddyEngine({ seed: 7 });
   engine.level = "lively";
+  if (cell.temper) engine.temper = cell.temper;
   engine.hold = inHand(cell.style, cell.magic ?? "idle")?.hold ?? null;
   engine.settle();
   if (cell.spin) engine.turn = { x: (cell.spin * Math.PI) / 180, y: 0 };

@@ -113,7 +113,7 @@ describe("dressing it by saying so", () => {
 
   test("being one the person kept, by name", () => {
     const saved = [{ id: "a", name: "Pip", style: { ...now, hair: "bun" as const }, voice: "voicebox:Nova" }, { id: "b", name: "Old Max", style: now }];
-    const me = { name: "Kit", voice: "", saved };
+    const me = { name: "Kit", voice: "", brain: "lens", temper: "calm", level: "passive", saved } as const;
     const ask = (say: string) => dressAsked(say, now, me);
     expect(ask("be Pip")).toEqual({ to: { name: "Pip", style: saved[0].style, voice: "voicebox:Nova" }, line: "Hello, I'm Pip." });
     expect(ask("please switch to old max")?.to).toEqual({ name: "Old Max", style: now });
@@ -125,13 +125,13 @@ describe("dressing it by saying so", () => {
   });
 
   test("keeping this one, under its name or another", () => {
-    const me = { name: "Kit", voice: "v", saved: [] };
-    const kept = (say: string) => dressAsked(say, now, me)?.to;
-    expect(kept("keep yourself")?.saved).toMatchObject([{ name: "Kit", style: now, voice: "v" }]);
+    const me = { name: "Kit", voice: "v", brain: "gemini", temper: "curious", level: "passive", saved: [] } as const;
+    const kept = (say: string) => dressAsked(say, now, { ...me, saved: [] })?.to;
+    expect(kept("keep yourself")?.saved).toMatchObject([{ name: "Kit", style: now, voice: "v", brain: "gemini", temper: "curious" }]);
     expect(kept("keep yourself")).not.toHaveProperty("name");
     expect(kept("save this look as Party Kit")).toMatchObject({ name: "Party Kit", saved: [{ name: "Party Kit" }] });
     // "Save that as morning" is a routine.
-    for (const say of ["save that as morning", "keep this", "keep yourself busy"]) expect(dressAsked(say, now, me)).toBeNull();
+    for (const say of ["save that as morning", "keep this", "keep yourself busy"]) expect(dressAsked(say, now, { ...me, saved: [] })).toBeNull();
   });
 
   test("undo puts back the name, the look and the voice it had", async () => {

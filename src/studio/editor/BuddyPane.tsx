@@ -2,7 +2,7 @@
 // Shape and Wear panels as its own studio sit under it, so the Buddy is edited where everything
 // else about Lens is. The Buddy keeps its choices as you make them (src/buddy/store.ts), the way
 // its studio does: they are not part of the desk's draft, and Apply and Undo leave them alone.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, Palette, PersonStanding, Shirt } from "lucide-react";
 import { BuddyView } from "../../buddy/BuddyView";
@@ -31,6 +31,9 @@ export function BuddyPane() {
   const engine = useMemo(() => new BuddyEngine(), []);
   const { settings, patch, restyle } = useBuddySettings();
   usePhoneLink();
+  useEffect(() => {
+    engine.temper = settings.temper;
+  }, [engine, settings.temper]);
   const [panel, setPanel] = useState<Panel>("look");
   const style = styleNow(settings);
   const name = nameNow(settings);

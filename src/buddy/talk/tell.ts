@@ -31,7 +31,7 @@ export function tellAsked(say: string): Tell | null {
     .trim()
     .replace(/[.!?]+$/, "")
     .replace(/^(?:(?:hey|ok|okay|so|and|please)[, ]+|(?:can|could) you |do you know |tell me )+/, "")
-    .replace(/ (?:please|now|right now|at the moment)$/, "");
+    .replace(/,? (?:please|now|right now|at the moment)$/, "");
   return ASKS.find(([, form]) => form.test(s))?.[0] ?? null;
 }
 

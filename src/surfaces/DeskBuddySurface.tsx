@@ -134,7 +134,8 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
 
   useEffect(() => {
     engine.level = settings.level;
-  }, [engine, settings.level]);
+    engine.temper = settings.temper;
+  }, [engine, settings.level, settings.temper]);
   useEffect(() => {
     document.documentElement.classList.add("desk-buddy-page");
     return () => document.documentElement.classList.remove("desk-buddy-page");

@@ -5,6 +5,7 @@ import type { BuddyEngine } from "./engine";
 import { nameNow, styleNow, tidyName } from "./store";
 import type { Dressing } from "./talk/dress";
 import type { TalkPorts } from "./talk/ports";
+import { TEMPER_HELLO } from "./temper";
 import { useTalk, type Talk } from "./talk/useTalk";
 import type { BuddySettingsHandle } from "./useBuddySettings";
 import type { DeskSwitch } from "./useDesk";
@@ -20,15 +21,17 @@ export function useBuddyTalk(
   onKept: (text: string) => void,
   { desk, onDress }: { desk?: DeskSwitch | null; onDress?: () => void } = {},
 ): Talk {
-  const { brain, speak, voice, acts, followUp } = settings;
+  const { brain, speak, voice, acts, followUp, temper, level } = settings;
   const dress = ({ name, ...to }: Dressing) => {
     if (to.style) onDress?.();
     patch({ ...to, ...(name ? { name: tidyName(name) } : {}) });
-    if (to.style) engine.perform("smile");
+    // Another Buddy says hello, a new manner shows itself, and a new look gets a smile.
+    if (to.style) engine.perform(name ? "hello" : "smile");
+    else if (to.temper) engine.perform(TEMPER_HELLO[to.temper]);
   };
   return useTalk(engine, ports, {
-    name: nameNow(settings), brain, speak, voice, acts, followUp, onKept, desk,
-    dress: { now: styleNow(settings), saved: settings.saved, change: dress },
+    name: nameNow(settings), brain, speak, voice, acts, followUp, temper, onKept, desk,
+    dress: { now: styleNow(settings), saved: settings.saved, level, change: dress },
     memory: { now: settings.memory, change: (memory) => patch({ memory }) },
   });
 }

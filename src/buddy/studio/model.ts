@@ -6,7 +6,7 @@ import { outfitOn } from "../outfits";
 import type { StudioTab } from "../store";
 import {
   DEFAULT_RIG,
-  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type MagicState, type TalkPhase, type WearColour, type WearSlot,
+  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase, type WearColour, type WearSlot,
 } from "../types";
 import type { MicStatus } from "../voice";
 import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
@@ -18,7 +18,7 @@ export const TAB_COPY: Record<StudioTab, { label: string; line: string }> = {
   body: { label: "Body", line: "How it is built, from head to feet." },
   face: { label: "Face", line: "Its hair, eyes, lashes and mouth." },
   outfit: { label: "Outfit", line: "A whole outfit, or one thing in each place." },
-  moves: { label: "Moves", line: "Everything it can do, each with a key, and the reel." },
+  moves: { label: "Moves", line: "Its personality, and everything it can do, each with a key." },
   voice: { label: "Voice", line: "Who answers, and how it sounds." },
 };
 
@@ -98,6 +98,14 @@ export const LEVEL_COPY: Record<BuddyLevel, { label: string; line: string }> = {
   passive: { label: "Passive", line: "Breathes, blinks and follows your pointer." },
   lively: { label: "Lively", line: "Also looks around, tilts its head and stretches by itself." },
   showtime: { label: "Showtime", line: "The most life: it waves, smiles and dances by itself too." },
+};
+
+/** Its tempers (temper.ts). On screen the choice is called its personality. */
+export const TEMPER_COPY: Record<BuddyTemper, { label: string; line: string }> = {
+  calm: { label: "Calm", line: "Steady and quiet. This is how it comes." },
+  curious: { label: "Curious", line: "Its eyes are everywhere, and now and then it asks you something back." },
+  sleepy: { label: "Sleepy", line: "Heavy lids, slow moves and short answers." },
+  playful: { label: "Playful", line: "Quick, smiling, and fond of a small joke." },
 };
 
 // ── The moves ──────────────────────────────────────────────────────────────────────────────────

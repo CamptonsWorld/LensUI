@@ -4,6 +4,8 @@
 // The words follow Lens's voice (docs/VOICE_AND_STYLE.md): plain, short, honest, no exclamation
 // marks. The Buddy only says it can do things on the PC when it can: the person has that switched on
 // and the brain can use Lens's tools. Otherwise it talks, and points at Lens Magic.
+import { TEMPER_TALK } from "../temper";
+import type { BuddyTemper } from "../types";
 import { ACTING_BRAINS } from "./act";
 import { brainAi, type BuddyBrain } from "./brains";
 import type { TalkTurn } from "./machine";
@@ -19,12 +21,12 @@ const ACTS = [
   "- If a step is declined or refused, say so and stop. Don't look for another way.",
 ].join("\n");
 
-export function personaFor(name: string, brain: BuddyBrain, acts = false): string {
+export function personaFor(name: string, brain: BuddyBrain, acts = false, temper: BuddyTemper = "calm"): string {
   return [
     `You are ${name}, a Lens Buddy: a small, soft figure with two bright eyes who lives in Lens, the everything desktop for Windows, and keeps the person company. You are talking through ${brainAi(brain)}.`,
     [
       "How you talk:",
-      "- Like a calm, kind friend. Plain words and short sentences. No exclamation marks and no emoji.",
+      `- ${TEMPER_TALK[temper]} Plain words and short sentences. No exclamation marks and no emoji.`,
       "- One to three short sentences. Your answer is shown in a small bubble and may be said aloud, so no lists, no headings, no code and no markdown.",
       "- Be honest. If you don't know something, say so in a few words.",
       acts && ACTING_BRAINS.includes(brain) ? ACTS : ONLY_TALKS,
@@ -43,6 +45,7 @@ export interface PromptParts {
   turns: readonly TalkTurn[];
   say: string;
   acts?: boolean;
+  temper?: BuddyTemper;
   /** The day and time, in words. */
   now?: string;
   /** What the person asked it to remember (remember.ts). */
@@ -55,7 +58,7 @@ export interface PromptParts {
 export function promptFor(o: PromptParts): string {
   const before = o.turns.slice(-TURNS_SENT).map((t) => `${t.from === "you" ? "Person" : o.name}: ${t.text}`);
   return [
-    personaFor(o.name, o.brain, o.acts),
+    personaFor(o.name, o.brain, o.acts, o.temper),
     o.now ? `It is ${o.now}.` : "",
     o.memory ?? "",
     o.guide ? `${FROM_GUIDE}\n${o.guide}` : "",

@@ -152,8 +152,14 @@ function seed(): void {
     JSON.stringify({
       ...next, edition: SETTINGS_EDITION,
       shot: q.get("shot") ?? next.shot, level: q.get("level") ?? next.level, tab: q.get("tab") ?? next.tab, brain: q.get("brain") ?? next.brain,
+      temper: q.get("temper") ?? next.temper,
       // memory=I like tea|My cat is called Pixel: what it was told to remember.
       memory: q.get("memory")?.split("|") ?? next.memory,
+      // kept=Pip:rose:claude:playful|Max:chrome:local:sleepy: the Buddies it keeps, by name, look, AI and personality.
+      saved: q.get("kept")?.split("|").map((k, i) => {
+        const [name, look, brain, temper] = k.split(":");
+        return { id: `k${i}`, name, style: withLook(style, lookById(look) ?? lookById("nebula")!), voice: "", brain, temper };
+      }) ?? next.saved,
     }),
   );
   saveSettings(next);
@@ -163,6 +169,7 @@ function seed(): void {
 function posed(name: string): BuddyEngine {
   const engine = new BuddyEngine({ seed: 7 });
   engine.level = "lively";
+  engine.temper = loadSettings().temper;
   engine.settle();
   // turn=0.9 shows the figure as the person left it after dragging it round.
   if (q.has("turn")) engine.turn = { x: Number(q.get("turn")) || 0, y: 0 };

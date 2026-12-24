@@ -5,8 +5,10 @@ import React, { useId, useRef, useState } from "react";
 import { Bookmark, Camera, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Button, IconButton } from "../../ui";
 import { BUDDY_FILE_EXT, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, writeBuddyFile } from "../share";
-import { SAVED_MAX, nameNow, styleNow, withBuddy, withKept, withSaved, withoutSaved, type BuddySettings } from "../store";
+import { SAVED_MAX, nameNow, styleNow, withBuddy, withKept, withSaved, withoutSaved, type BuddySettings, type SavedBuddy } from "../store";
+import { BRAIN_COPY } from "../talk/brains";
 import { useLensLook } from "../useLensLook";
+import { TEMPER_COPY } from "./model";
 import { portraitFor, useThumbs } from "./thumbs";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -20,6 +22,10 @@ function saveAs(name: string, href: string): void {
   a.click();
   a.remove();
 }
+
+/** What comes out with a kept Buddy, in words: who answers for it, and how it is. */
+const comesWith = (b: SavedBuddy): string =>
+  [b.brain ? `${BRAIN_COPY[b.brain].label} answers` : "", b.temper ? TEMPER_COPY[b.temper].label : ""].filter(Boolean).join(". ");
 
 export const ShareTab: React.FC<{
   settings: BuddySettings;
@@ -36,7 +42,7 @@ export const ShareTab: React.FC<{
   const [said, setSaid] = useState("");
   const [pasted, setPasted] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const pictures = useThumbs(settings.saved.map((b) => ({ id: b.id, style: b.style })), theme.light, theme.accent);
+  const pictures = useThumbs(settings.saved.map((b) => ({ id: b.id, style: b.style, temper: b.temper })), theme.light, theme.accent);
 
   const change = (next: BuddySettings, words: string) => {
     onReplace(next);
@@ -98,11 +104,12 @@ export const ShareTab: React.FC<{
                   type="button"
                   className="lens-key bst-kept-key"
                   data-weight="medium"
-                  aria-label={`Bring out ${b.name}`}
-                  onClick={() => change(withKept(settings, b), `${b.name} is out.`)}
+                  aria-label={[`Bring out ${b.name}`, comesWith(b)].filter(Boolean).join(". ")}
+                  onClick={() => change(withKept(settings, b), `${b.name} is out.${b.brain && b.brain !== settings.brain ? ` ${BRAIN_COPY[b.brain].label} answers now.` : ""}`)}
                 >
                   <span className="bst-thing-pic">{pictures[b.id] ? <img src={pictures[b.id]} alt="" draggable={false} /> : null}</span>
                   <span className="bst-look-name">{b.name}</span>
+                  {b.brain ? <span className="bst-kept-ai">{BRAIN_COPY[b.brain].label}</span> : null}
                 </button>
                 <IconButton
                   size="sm"
@@ -131,7 +138,7 @@ export const ShareTab: React.FC<{
           ) : null}
         </div>
         <p className="bst-line">
-          Up to {SAVED_MAX} are kept, each with the voice it had. Keeping one under a name you used before replaces it.
+          Up to {SAVED_MAX} are kept, each with its own voice, AI and personality. Keeping one under a name you used before replaces it.
           {settings.saved.length ? ` To bring one out while you talk, say "be ${settings.saved[0].name}".` : null}
         </p>
       </section>

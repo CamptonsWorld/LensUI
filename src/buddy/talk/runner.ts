@@ -7,7 +7,7 @@
 // One thing happens at a time. Saying something new, or opening the microphone, stops whatever was
 // going on first, so the Buddy can always be talked over.
 import { logFail } from "../../failsafe/calls";
-import type { BuddyStyle, TalkPhase } from "../types";
+import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
@@ -18,7 +18,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
-import { deskAsked, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
+import { deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
 
@@ -31,8 +31,10 @@ export interface TalkOptions {
   voice: string;
   /** After a spoken answer to something spoken, listens once more by itself. */
   followUp?: boolean;
-  /** How it looks now, and how to change that, so it can be dressed by saying so. With `saved`, it can also be one of those. */
-  dress?: { now: BuddyStyle; saved?: Itself["saved"]; change: (to: Dressing) => void };
+  /** How it is (temper.ts): the manner it answers in. */
+  temper?: BuddyTemper;
+  /** How it looks now, and how to change that, so it can be dressed by saying so. With `saved`, it can also be one of those, and be told to be calmer or livelier. */
+  dress?: { now: BuddyStyle; saved?: Itself["saved"]; level?: BuddyLevel; change: (to: Dressing) => void };
   /** What the person asked it to remember, and how to change that. */
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
@@ -98,6 +100,8 @@ interface Answer {
   offer?: Offer | null;
   /** Puts back what it changed here, and says so. */
   back?: () => string;
+  /** Done once the answer has been said. */
+  after?: () => void;
 }
 
 export class TalkRunner {
@@ -194,7 +198,10 @@ export class TalkRunner {
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
         this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer });
-        if (!aloud || !ports.speak) return;
+        if (!aloud || !ports.speak) {
+          a.after?.();
+          return;
+        }
         try {
           await ports.speak(forVoice(reply), { voice, signal: stopper.signal, onWord });
         } catch (e) {
@@ -203,7 +210,8 @@ export class TalkRunner {
         } finally {
           if (live()) {
             this.dispatch({ kind: "spoken" });
-            if (spoken && this.options.followUp) this.open(true);
+            if (a.after) a.after();
+            else if (spoken && this.options.followUp) this.open(true);
           }
         }
       })
@@ -227,12 +235,13 @@ export class TalkRunner {
     const { say, word, was } = q;
     const ports = this.ports;
     const { act, guide } = ports;
-    const { name, voice, dress, memory, desk } = this.options;
+    const { name, voice, dress, memory, desk, temper = "calm" } = this.options;
     const acts = this.options.acts === true && !!act;
     const brain = brainFor(this.options.brain, ports.brains);
 
     // One of its own moves.
     const move = this.body.perform ? moveAsked(say) : null;
+    if (move?.move === "sleep") return this.bed(move.line);
     if (move) {
       this.body.perform?.(move.move);
       return { text: move.line };
@@ -253,10 +262,11 @@ export class TalkRunner {
       dress.change({ style: { ...style, palette: "own", own } });
       return { text: "Now we match.", back: () => (this.options.dress?.change({ style }), "Back to how I was.") };
     }
-    const dressing = dress ? dressAsked(say, dress.now, dress.saved && { name, voice, saved: dress.saved }) : null;
+    const me: Itself | undefined = dress?.saved && { name, voice, brain: this.options.brain, temper, level: dress.level ?? "passive", saved: dress.saved };
+    const dressing = dress ? dressAsked(say, dress.now, me) : null;
     if (dress && dressing) {
       const { to, line } = dressing;
-      const was: Dressing = { style: dress.now, name, voice, saved: dress.saved };
+      const was: Dressing = { ...me, style: dress.now, name, voice };
       const old = Object.fromEntries(Object.keys(to).map((k) => [k, was[k as keyof Dressing]])) as Dressing;
       if (!Object.keys(to).length) return { text: line };
       dress.change(to);
@@ -297,13 +307,14 @@ export class TalkRunner {
       if (plan.repeats) this.did = [...this.did, say].slice(-MAX_KEPT);
       return { text: line, noted: plan.noted, show: await place };
     }
+    if (this.body.perform && goodNight(say)) return this.bed("Good night.");
     const got = guide && how ? await guide.look(how, acts).catch(unread) : null;
     if (how && got?.found?.sure) return this.guided(how, got.found, acts);
     if (brain === "lens" && act) return got?.found ? { text: got.found.text, show: got.found.show } : { text: quickReply(say, name, acts, calledFrom(memory?.now ?? [])) };
 
     if (!q.live()) throw new Error("Stopped.");
     const notes = got?.notes ?? null;
-    const prompt = promptFor({ name, brain, turns: q.before, say, acts, now: ports.now?.(), memory: memoryFor(memory?.now ?? []), guide: notes?.text });
+    const prompt = promptFor({ name, brain, turns: q.before, say, acts, temper, now: ports.now?.(), memory: memoryFor(memory?.now ?? []), guide: notes?.text });
     const whole = await ports.ask(
       { prompt, say, name, brain, ...(acts && ACTING_BRAINS.includes(brain) ? { acts, onStep: q.onStep } : {}) },
       notes ? (soFar) => q.onText(withoutMarks(soFar)) : q.onText,
@@ -314,6 +325,9 @@ export class TalkRunner {
     if (show && how?.show && q.live()) await guide?.show(show);
     return { text, show };
   }
+
+  /** Falls asleep once it has said so: a Buddy that is talking is awake. */
+  private readonly bed = (text: string): Answer => ({ text, after: () => this.body.perform?.("sleep") });
 
   /** The Guide's own answer: shown at once when that was asked for, and offered where a command does it. */
   private async guided(how: HowAsked, found: GuideFound, acts: boolean): Promise<Answer> {

@@ -2,15 +2,15 @@
 // (looking at you, idling, following the look pad), written as a pure function of time so it can be
 // tested without a canvas. Moods are the held poses that show what Lens is doing.
 import { BUILDS, HOP_HIGH, REST_ARM, REST_FORE, reachFor } from "./render/body";
-import { DEG, lid, smooth, swell } from "./spring";
+import { DEG, clamp, lid, mix, smooth, swell } from "./spring";
 import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./types";
 
 export type MoveId =
   | "blink" | "blinkTwice" | "winkLeft" | "winkRight" | "squint" | "surprised"
-  | "smile" | "think" | "listen"
-  | "tilt" | "nod" | "shake" | "lookAround"
-  | "hello" | "point" | "shrug" | "cheer" | "dance" | "bow" | "jump" | "stretch"
-  | "sleep";
+  | "smile" | "laugh" | "think" | "listen" | "yawn"
+  | "tilt" | "nod" | "shake" | "lookAround" | "peek"
+  | "hello" | "point" | "shrug" | "cheer" | "clap" | "dance" | "bow" | "salute" | "jump" | "stretch"
+  | "doze" | "sleep";
 
 export type MoveGroup = "eyes" | "face" | "head" | "body" | "rest";
 
@@ -33,20 +33,26 @@ export const MOVES: readonly Move[] = [
   { id: "squint", label: "Squint", group: "eyes", key: "X", seconds: 1.8 },
   { id: "surprised", label: "Surprised", group: "eyes", key: "O", seconds: 1.5 },
   { id: "smile", label: "Smile", group: "face", key: "S", seconds: 2.0 },
+  { id: "laugh", label: "Laugh", group: "face", key: "F", seconds: 2.2 },
   { id: "think", label: "Think", group: "face", key: "K", seconds: 3.0 },
   { id: "listen", label: "Listen", group: "face", key: "L", seconds: 3.2 },
+  { id: "yawn", label: "Yawn", group: "face", key: "Y", seconds: 3.2 },
   { id: "tilt", label: "Tilt", group: "head", key: "T", seconds: 1.8 },
   { id: "nod", label: "Nod", group: "head", key: "N", seconds: 1.3 },
   { id: "shake", label: "Shake", group: "head", key: "H", seconds: 1.4 },
   { id: "lookAround", label: "Look around", group: "head", key: "A", seconds: 3.2 },
+  { id: "peek", label: "Peek", group: "head", key: "I", seconds: 2.4 },
   { id: "hello", label: "Wave hello", group: "body", key: "G", seconds: 2.4 },
   { id: "point", label: "Point", group: "body", key: "P", seconds: 2.2 },
   { id: "shrug", label: "Shrug", group: "body", key: "U", seconds: 1.8 },
   { id: "cheer", label: "Cheer", group: "body", key: "C", seconds: 2.2 },
+  { id: "clap", label: "Clap", group: "body", key: "M", seconds: 2.4 },
   { id: "dance", label: "Dance", group: "body", key: "D", seconds: 4.4 },
   { id: "bow", label: "Bow", group: "body", key: "W", seconds: 2.4 },
+  { id: "salute", label: "Salute", group: "body", key: "6", seconds: 1.9 },
   { id: "jump", label: "Jump", group: "body", key: "J", seconds: 1.5 },
   { id: "stretch", label: "Stretch", group: "body", key: "R", seconds: 3.0 },
+  { id: "doze", label: "Doze off", group: "rest", key: "7", seconds: 4.6 },
   { id: "sleep", label: "Sleep", group: "rest", key: "Z", seconds: Infinity },
 ];
 
@@ -90,8 +96,9 @@ const reach = (x: number, y: number, front: number, elbow: "out" | "in"): Arm =>
   return { arm: REST_ARM, fore: REST_FORE, front: 0 };
 };
 /**
- * Hand under the chin, cupped to the ear, held out over a keyboard, and laid on the chest. Each is
- * where the hand grips. The one at the chin is a little below and beside it, so the elbow tucks in
+ * Hand under the chin, cupped to the ear, held out over a keyboard, laid on the chest, over the mouth,
+ * at the brow, on the middle, and the two hands apart and together in front. Each is where the hand
+ * grips. The one at the chin is a little below and beside it, so the elbow tucks in
  * front of the chest and the fingertips come up to the chin; nearer the shoulder than that and the
  * arm would have to fold flat.
  */
@@ -99,6 +106,11 @@ const CHIN = reach(0.07, 0.11, 1, "in");
 const EAR = reach(0.21, -0.14, 0, "out");
 const KEYS = reach(0.2, 0.6, 1, "in");
 const HEART = reach(0.02, 0.39, 1, "in");
+const MOUTH = reach(0.06, 0.06, 1, "in");
+const BROW = reach(0.17, -0.2, 1, "out");
+const MIDDLE = reach(0.05, 0.54, 1, "in");
+const APART = reach(0.2, 0.34, 1, "in");
+const TOGETHER = reach(0.03, 0.34, 1, "in");
 
 /** Moves an arm from rest towards a pose by `e` (0…1). Deltas are measured from the resting arm. */
 function arm(d: PoseDelta, side: "L" | "R", to: Arm | { arm: number; fore: number; front?: number }, e: number): void {
@@ -172,6 +184,37 @@ export function sampleMove(id: MoveId, t: number): PoseDelta {
       d.roll = 3 * DEG * Math.sin(2.6 * t) * e;
       d.lift = 0.012 * e;
       d.glow = 0.12 * e;
+      break;
+    }
+
+    case "laugh": {
+      const e = swell(t, len, 0.18, 0.5);
+      // The head goes back, the shoulders shake, and a hand goes to its middle.
+      const shake = Math.sin(TURN * 4.2 * t);
+      d.smile = e;
+      d.squint = 0.35 * e;
+      d.pitch = (9 + 2 * shake) * DEG * e;
+      d.lift = (0.008 + 0.009 * shake) * e;
+      d.crouch = 0.1 * (0.5 + 0.5 * shake) * e;
+      d.mouth = (0.55 + 0.3 * shake) * e;
+      d.roll = 4 * DEG * Math.sin(2.1 * t) * e;
+      d.glow = 0.2 * e;
+      d.energy = 0.4 * e;
+      arm(d, "R", MIDDLE, swell(t, len, 0.3, 0.5));
+      break;
+    }
+
+    case "yawn": {
+      // In, a long way open, and out again; a hand comes up to cover it.
+      const e = swell(t, len, 0.9, 0.9);
+      d.mouth = swell(t - 0.35, len - 0.9, 0.7, 0.6);
+      d.squint = 0.75 * e;
+      d.blinkL = d.blinkR = 0.82 * swell(t - 0.5, len - 1.1, 0.5, 0.6);
+      d.pitch = 10 * DEG * e;
+      d.lift = 0.014 * e;
+      d.roll = -4 * DEG * e;
+      d.glow = -0.15 * e;
+      arm(d, "R", MOUTH, swell(t - 0.25, len - 0.6, 0.6, 0.6));
       break;
     }
 
@@ -250,6 +293,23 @@ export function sampleMove(id: MoveId, t: number): PoseDelta {
       break;
     }
 
+    case "clap": {
+      const e = swell(t, len, 0.22, 0.4);
+      // Two hands in front, together and apart. They are sprung (engine.ts), which rounds off a beat
+      // this quick, so they are asked to go further than they get. An elbow still only bends so far.
+      const beat = Math.cos(TURN * 2.3 * t);
+      const open = 0.3 + 1.05 * beat;
+      const hands = { arm: mix(TOGETHER.arm, APART.arm, open), fore: clamp(mix(TOGETHER.fore, APART.fore, open), -2.65, 2.65), front: 1 };
+      for (const side of ["L", "R"] as const) arm(d, side, hands, e);
+      d.smile = e;
+      d.pitch = 3 * DEG * e;
+      d.lift = -0.008 * beat * e;
+      d.roll = 3 * DEG * Math.sin(3 * t) * e;
+      d.glow = 0.2 * e;
+      d.energy = 0.4 * e;
+      break;
+    }
+
     case "dance": {
       const e = swell(t, len, 0.35, 0.6);
       // Side to side on a slow beat: the hips lead, the arms answer, the head tips the other way.
@@ -276,6 +336,17 @@ export function sampleMove(id: MoveId, t: number): PoseDelta {
       d.crouch = 0.14 * e;
       d.lean = 0.09 * e;
       d.blinkL = d.blinkR = 0.85 * smooth(0.3, 0.7, e);
+      break;
+    }
+
+    case "salute": {
+      const e = swell(t, len, 0.16, 0.4);
+      // Up straight, eyes ahead, the hand to the brow and down again.
+      arm(d, "R", BROW, swell(t, len, 0.22, 0.35));
+      d.look = { x: 0, y: 0.12 };
+      d.lookWeight = 0.9 * e;
+      d.lift = 0.02 * e;
+      d.pitch = 3 * DEG * e;
       break;
     }
 
@@ -340,6 +411,38 @@ export function sampleMove(id: MoveId, t: number): PoseDelta {
       d.look = { x: 0.85 * x, y: 0.05 };
       d.lookWeight = swell(t, len, 0.15, 0.35);
       d.blinkL = d.blinkR = lid(t, 1.3, 0.22);
+      break;
+    }
+
+    case "peek": {
+      const e = swell(t, len, 0.35, 0.5);
+      // Leans over to one side to see past something, and looks at you from there.
+      d.sway = 0.085 * e;
+      d.roll = 17 * DEG * e;
+      d.yaw = -9 * DEG * e;
+      d.lean = 0.09 * e;
+      d.lift = -0.01 * e;
+      d.crouch = 0.3 * e;
+      // An arm out behind it, for balance.
+      arm(d, "L", { arm: 0.62, fore: 0.3 }, e);
+      d.look = { x: 0, y: 0.08 };
+      d.lookWeight = 0.8 * e;
+      d.wide = 0.16 * e;
+      d.blinkL = d.blinkR = lid(t, 1.2, 0.24);
+      break;
+    }
+
+    case "doze": {
+      // The lids go, then the head. It starts awake, and looks as if nothing had happened.
+      const under = swell(t, 3.4, 1.7, 0.12);
+      const start = swell(t - 3.3, 1.2, 0.08, 0.8);
+      d.blinkL = d.blinkR = Math.max(smooth(0, 0.8, under), lid(t, 3.95, 0.2));
+      d.pitch = (-15 * smooth(0.35, 1, under) + 8 * start) * DEG;
+      d.roll = 5 * DEG * under;
+      d.lift = -0.016 * under + 0.02 * start;
+      d.wide = 0.22 * start;
+      d.glow = -0.3 * under + 0.3 * start;
+      d.energy = -0.25 * under;
       break;
     }
 

@@ -12,8 +12,8 @@ import type { BuddyBrain } from "./talk/brains";
 import { BUDDY_BRAINS } from "./talk/brains";
 import { readMemory } from "./talk/remember";
 import {
-  BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_WHO,
-  type BuddyLevel, type BuddyShot, type BuddyStyle,
+  BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_TEMPERS, BUDDY_WHO,
+  type BuddyLevel, type BuddyShot, type BuddyStyle, type BuddyTemper,
 } from "./types";
 
 /** The studio's panels, one job each. Look first: its colours are the first thing a person changes. */
@@ -23,8 +23,9 @@ export const STUDIO_TABS: readonly StudioTab[] = ["look", "body", "face", "outfi
 const OLD_TABS: Record<string, StudioTab> = { colour: "look", shape: "body", wear: "outfit", talk: "voice", share: "look", more: "look" };
 
 /**
- * A Buddy the person made and kept: its name, how it looks and the voice it had. It stays on this PC.
- * Only the name and the look ever go to someone else (share.ts).
+ * A Buddy the person made and kept: its name and how it looks, and with them the voice it had, which
+ * AI answered for it, and its temper. It stays on this PC. Only the name and the look ever go to
+ * someone else (share.ts).
  */
 export interface SavedBuddy {
   id: string;
@@ -32,6 +33,9 @@ export interface SavedBuddy {
   style: BuddyStyle;
   /** "" is the default voice. Not there on one kept before voices were: it speaks in the voice in use. */
   voice?: string;
+  /** Not there on one kept before they were: it answers, and is, the way the last one did. */
+  brain?: BuddyBrain;
+  temper?: BuddyTemper;
 }
 /** No more than this many are kept. */
 export const SAVED_MAX = 12;
@@ -42,6 +46,8 @@ export interface BuddySettings {
   /** How it looks. */
   style: BuddyStyle;
   level: BuddyLevel;
+  /** How it carries itself, and the manner it answers in (temper.ts). */
+  temper: BuddyTemper;
   shot: BuddyShot;
   /** Looks at the pointer while it is over the stage. */
   follow: boolean;
@@ -71,6 +77,7 @@ export function defaultSettings(): BuddySettings {
     name: BUDDY_NAME,
     style: styleFor("ray"),
     level: "passive",
+    temper: "calm",
     shot: "full",
     follow: true,
     tab: "look",
@@ -186,6 +193,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     name,
     style,
     level: oneOf(BUDDY_LEVELS, got.level, d.level),
+    temper: oneOf(BUDDY_TEMPERS, got.temper, d.temper),
     shot: oneOf(BUDDY_SHOTS, got.shot, d.shot),
     follow: typeof got.follow === "boolean" ? got.follow : d.follow,
     tab: oneOf(STUDIO_TABS, typeof got.tab === "string" ? (OLD_TABS[got.tab] ?? got.tab) : got.tab, d.tab),
@@ -211,7 +219,9 @@ function readSaved(value: unknown): SavedBuddy[] {
     const id = typeof v.id === "string" && /^[a-z0-9]{1,24}$/.test(v.id) ? v.id : "";
     if (!id || out.some((b) => b.id === id)) continue;
     const voice = readVoice(v.voice);
-    out.push({ id, name: tidyName(v.name), style, ...(voice === undefined ? {} : { voice }) });
+    const brain = BUDDY_BRAINS.find((b) => b === v.brain);
+    const temper = BUDDY_TEMPERS.find((t) => t === v.temper);
+    out.push({ id, name: tidyName(v.name), style, ...(voice === undefined ? {} : { voice }), ...(brain ? { brain } : {}), ...(temper ? { temper } : {}) });
   }
   return out;
 }
@@ -222,7 +232,7 @@ export function withSaved(s: BuddySettings, id: string): BuddySettings {
   const now = styleNow(s);
   const style: BuddyStyle = { ...now, wear: { ...now.wear }, wearColour: { ...now.wearColour }, shape: { ...now.shape } };
   const rest = s.saved.filter((b) => b.name.toLowerCase() !== name.toLowerCase() && b.id !== id);
-  return { ...s, saved: [{ id, name, style, voice: s.voice }, ...rest].slice(0, SAVED_MAX) };
+  return { ...s, saved: [{ id, name, style, voice: s.voice, brain: s.brain, temper: s.temper }, ...rest].slice(0, SAVED_MAX) };
 }
 
 /** Settings without one kept Buddy. */
@@ -235,9 +245,9 @@ export function withBuddy(s: BuddySettings, name: string, style: BuddyStyle): Bu
   return { ...s, name: tidyName(name), style: { ...style, wear: { ...style.wear }, wearColour: { ...style.wearColour }, shape: { ...style.shape } } };
 }
 
-/** Settings with a kept Buddy brought out, speaking in the voice it was kept with. */
+/** Settings with a kept Buddy brought out: its voice, its AI and its temper come with it. */
 export function withKept(s: BuddySettings, b: SavedBuddy): BuddySettings {
-  return { ...withBuddy(s, b.name, b.style), voice: b.voice ?? s.voice };
+  return { ...withBuddy(s, b.name, b.style), voice: b.voice ?? s.voice, brain: b.brain ?? s.brain, temper: b.temper ?? s.temper };
 }
 
 export const writeSettings = (s: BuddySettings): string => JSON.stringify({ ...s, edition: SETTINGS_EDITION });

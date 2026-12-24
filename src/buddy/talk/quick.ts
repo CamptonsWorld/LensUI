@@ -9,6 +9,14 @@ const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
   { said: /^(jump|do a jump)$/, move: "jump", line: "Up." },
   { said: /^(take a bow|bow)$/, move: "bow", line: "Thank you." },
   { said: /^cheer$/, move: "cheer", line: "Well done." },
+  { said: /^(clap|clap your hands|applaud|give (me |us )?a round of applause)$/, move: "clap", line: "Bravo." },
+  { said: /^(salute|stand to attention)$/, move: "salute", line: "At your service." },
+  { said: /^(laugh|have a laugh|giggle)$/, move: "laugh", line: "That's a good one." },
+  { said: /^yawn$/, move: "yawn", line: "Excuse me." },
+  { said: /^(peek|have a peek|take a peek)$/, move: "peek", line: "I see you." },
+  { said: /^(doze( off)?|nod off|have a nap|take a nap)$/, move: "doze", line: "I was only resting my eyes." },
+  { said: /^(sleep|(go to|get some) (sleep|bed|rest)|fall asleep|time for bed|(you can|you may) (go to )?sleep)( now)?$/, move: "sleep", line: "Good night. Talk to me when you want me." },
+  { said: /^(wake up|rise and shine|are you awake|get up)$/, move: "stretch", line: "I'm up." },
   { said: /^nod$/, move: "nod", line: "Yes." },
   { said: /^shake your head$/, move: "shake", line: "No." },
   { said: /^shrug$/, move: "shrug", line: "Who knows." },
@@ -23,7 +31,7 @@ const bare = (say: string): string =>
     .toLowerCase()
     .replace(/[.!?]+$/, "")
     .replace(/^(please|can you|could you|now)\s+/, "")
-    .replace(/\s+(for me|again|please)$/, "")
+    .replace(/,?\s+(for me|again|please)$/, "")
     .trim();
 
 /** A move the person asked it for by name, and what it says as it does it. */
@@ -32,6 +40,9 @@ export function moveAsked(say: string): { move: MoveId; line: string } | null {
   const hit = MOVES.find((m) => m.said.test(s));
   return hit ? { move: hit.move, line: hit.line } : null;
 }
+
+/** Said at the end of a day. Asked after the plain commands, so a routine of that name still runs. */
+export const goodNight = (say: string): boolean => /^(good ?night|night night|sleep (well|tight))$/.test(bare(say));
 
 const DESKTOP = "(?:(?:out |over |up )?(?:on|onto|to) (?:my|the) desktop)";
 const OUT = new RegExp(`^(?:come (?:on )?(?:out|over|here|back)(?: here| now)?|(?:come|go|get|stand|sit|live|stay|walk|hop|jump) ${DESKTOP}|come out ${DESKTOP})$`);
