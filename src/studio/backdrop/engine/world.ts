@@ -222,7 +222,7 @@ export class WorldPass {
         tilt: lean[1],
       });
     const power = o.place.lampPower;
-    const base: [number, number] = [day.lamps[0] * power, day.lamps[1] * power];
+    const base = day.lamps.map((l, group) => (o.world.header.out?.includes(group as 0 | 1) ? 0 : l * power)) as [number, number];
     const pose = o.touch.pose({ eye: see([0, 0]).eye, now: o.now, phase: o.phase, loop: o.s.loop, lamps: base });
     const view = see(pose.lean);
     this.uploadPalette(o, weather, day);
@@ -266,6 +266,8 @@ export class WorldPass {
     gl.uniform4fv(u("uMat"), materials);
     gl.uniformMatrix4fv(u("uPart"), false, pose.parts);
     gl.uniform4fv(u("uBurst"), pose.bursts);
+    gl.uniformMatrix4fv(u("uThrown"), false, pose.thrown);
+    gl.uniform1fv(u("uWhole"), Array.from({ length: WORLD_LIMITS.bursts }, (_, i) => (header.bursts[i]?.whole ? 1 : 0)));
     gl.uniform3fv(u("uKey"), header.key);
     gl.uniform2f(u("uDay"), day.key, day.soft);
     gl.uniform2fv(u("uLamps"), pose.lamps);
@@ -371,7 +373,11 @@ export class WorldPass {
     gl.uniform3f(u("uRay"), along(0), along(1), along(2));
     gl.uniform3fv(u("uRayX"), eye.across.map((v) => (v * 2) / this.width));
     gl.uniform3fv(u("uRayY"), eye.up.map((v) => (v * 2) / this.height));
-    gl.uniform4fv(u("uGlow"), pose.glow);
+    // The pointer's light is only a hint by day and on those who come to it, or it would wash out their colours.
+    const [x, y, z, strong] = pose.glow;
+    const { torch, followers } = o.world.header;
+    gl.uniform4f(u("uGlow"), x, y, z, strong * (0.35 + 0.65 * day.night) * (torch ? 0.95 : followers ? 0.4 : 1));
+    gl.uniform1f(u("uGlowReach"), torch ?? 1.7);
     gl.uniform4fv(u("uHover"), pose.hover);
     gl.uniform4fv(u("uRings"), pose.rings);
     // Mist is as light as the sky it hangs in.

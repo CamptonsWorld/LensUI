@@ -1,14 +1,13 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, pole, ring, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, pole, ring, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
 
 export function clawMachine(): Scene {
   const scene = new Scene("claw-machine", "Claw machine", { rock: "#7D6BE0", grass: "#56C96E", wall: "#FFF1D8", roof: "#FF8A34", wood: "#B46E42", water: "#33C2DC", light: "#FFDD48", pine: "#2A9C86", cloth: "#FF3B7C", bloom: "#FFA2CC", metal: "#98A4DC", snow: "#FFFFFF" });
-  scene.about = "One machine full of soft toys, as big as it looks when you are eight. The claw can win one.";
-  scene.words = "arcade crane game teddy bear plush prize gacha retro children";
+  scene.about = "Prizes behind glass, as big as they looked when you were eight. The claw follows your pointer and wins what you click.";
+  scene.words = "arcade crane game teddy bear bunny penguin plush prize gacha retro children follow";
   scene.view = { yaw: 0.36, pitch: 0.2, distance: 17.4, target: [0, 1.15, 0] };
   scene.light = "dusk";
   scene.headroom = 0.1;
@@ -103,38 +102,47 @@ export function clawMachine(): Scene {
     eyes(new Thing().add(melted(0.02, ellipsoid(0, 0.17, 0, 0.115, 0.17, 0.1), capsule([-0.1, 0.24, 0], [-0.155, 0.12, 0.02], 0.026), capsule([0.1, 0.24, 0], [0.155, 0.12, 0.02], 0.026)), (x, y, z) => ({ mat: z > 0.02 && flat(x, (y - 0.14) * 0.8) < 0.082 ? white : violet, tone: 0.85 })).add(cone(0, 0.24, 0.115, 0.024, 0.01, 0.02), orange).add(together(ellipsoid(-0.045, 0.012, 0.06, 0.04, 0.02, 0.055), ellipsoid(0.045, 0.012, 0.06, 0.04, 0.02, 0.055)), orange), 0.28, 0.085, 0.036);
   const heap: [Thing, number, number, number, number, number, number][] = [
     [bunny(white), -0.02, 0, -0.38, 0.3, 1.0, 0], [bear(rose, white), 0.4, 0, -0.42, 0.1, 1.0, 0], [octopus(cyan), 0.76, 0, -0.38, -0.2, 1.05, 0], [penguin(), -0.42, 0, -0.42, 0.5, 1.0, 0], [frog(), -0.8, 0, -0.42, 0.4, 1.05, 0],
-    [frog(), 0.76, 0, 0.42, 0.3, 1.1, 0], [duck(), 0.42, 0, 0.46, 0.7, 1.05, 1], [penguin(), 0.8, 0, 0.04, -0.1, 1.05, 2], [octopus(orange), 0.08, 0, 0.44, 0.2, 1.0, 2], [bunny(rose), 0.44, 0.02, 0.0, 0.0, 1.0, 1], [bear(violet, cream), -0.52, 0, 0.0, 0.6, 1.0, 1],
+    [frog(), 0.76, 0, 0.42, 0.3, 1.1, 0], [duck(), 0.42, 0, 0.46, 0.7, 1.05, 1], [octopus(orange), 0.08, 0, 0.44, 0.2, 1.0, 2],
   ];
   const jumpers = [scene.part(), scene.part()];
   for (const [t, x, y, z, yaw, size, who] of heap) scene.put(t, [C[0] + x, BASE + 0.005 + y, C[2] + z], { yaw: yaw + 0.2, size, ...(who ? { part: jumpers[who - 1] } : {}) });
 
-  // ── the way out for a prize, the claw on its rails, and the bear it wins ──
+  // ── the way out for a prize, the claw on its rails, and the toys it wins ──
   const HOLE: Vec3 = [C[0] - 0.62, BASE, C[2] + 0.42];
   scene.add(without(box(HOLE[0], BASE + 0.1, HOLE[2], 0.3, 0.1, 0.24, 0.008), box(HOLE[0], BASE + 0.1, HOLE[2], 0.265, 0.2, 0.205)), { mat: kit.mat("mint", { surface: "water", gain: 1.5, glow: 0.12 }), tone: 1.1 });
   scene.add(box(HOLE[0], BASE + 0.008, HOLE[2], 0.265, 0.012, 0.205), { mat: black, tone: 0.8 });
   const RAIL = GLASS - 0.09;
   for (const z of [-0.5, 0.52]) scene.add(box(C[0], RAIL, C[2] + z, CW - 0.1, 0.022, 0.022), chrome);
-  const B: Vec3 = [C[0] + 0.14, BASE + 0.14, C[2] + 0.06];
-  const HAND: Vec3 = [B[0], RAIL - 0.34, B[2]];
-  const LOW = HAND[1] - 0.12 - (B[1] + 0.42);
-  const trolley = scene.part({ pivot: HAND });
+  const HAND: Vec3 = [C[0] + 0.14, RAIL - 0.34, C[2] + 0.06];
+  // It slides along its rails after the pointer, and no further than the glass.
+  const slides = scene.follower({ home: HAND, from: [C[0] - 0.68, HAND[1], HAND[2]], to: [C[0] + 0.82, HAND[1], HAND[2]], speed: 1.7 });
+  const trolley = scene.part({ pivot: HAND, with: { who: slides } });
   scene.add(together(box(HAND[0], RAIL - 0.02, C[2], 0.05, 0.03, 0.54, 0.006), box(HAND[0], RAIL - 0.07, HAND[2], 0.13, 0.045, 0.12, 0.012)), { mat: sun, tone: 0.95 }, { part: trolley });
-  const claw = scene.part({ pivot: [HAND[0], RAIL, HAND[2]], axis: [0, 0, 1], swing: 0.03, beats: 1 });
+  const claw = scene.part({ pivot: [HAND[0], RAIL, HAND[2]], axis: [0, 0, 1], swing: 0.03, beats: 1, with: { who: slides } });
   const steel = kit.mat("steel", { surface: "metal", gain: 1.15, glow: 0.2 });
   scene.add(together(pole([HAND[0], HAND[1], HAND[2]], [HAND[0], HAND[1] + 0.8, HAND[2]], 0.015), cylinder(HAND[0], HAND[1], HAND[2], 0.085, 0.045, 0.014), cylinder(HAND[0], HAND[1] - 0.05, HAND[2], 0.05, 0.02, 0.008)), (_x, y) => (Math.abs(y - HAND[1]) < 0.02 ? { mat: pink, tone: 1 } : { mat: steel, tone: 1 }), { part: claw });
   scene.add(together(pole([HAND[0], HAND[1] - 0.05, HAND[2] + 0.04], [HAND[0], HAND[1] - 0.14, HAND[2] + 0.14], 0.02), pole([HAND[0], HAND[1] - 0.14, HAND[2] + 0.14], [HAND[0], HAND[1] - 0.27, HAND[2] + 0.07], 0.018)), steel, { part: claw });
   const fingers = [-1, 1].map((s) => {
-    const part = scene.part({ pivot: [HAND[0] + s * 0.05, HAND[1] - 0.04, HAND[2]], axis: [0, 0, 1] });
+    const part = scene.part({ pivot: [HAND[0] + s * 0.05, HAND[1] - 0.04, HAND[2]], axis: [0, 0, 1], with: { who: slides } });
     const p = (x: number, y: number): Vec3 => [HAND[0] + s * x, HAND[1] - y, HAND[2] - 0.02];
     scene.add(together(pole(p(0.05, 0.04), p(0.2, 0.12), 0.022), pole(p(0.2, 0.12), p(0.17, 0.27), 0.02), pole(p(0.17, 0.27), p(0.11, 0.3), 0.017)), steel, { part });
     return part;
   });
-  const prize = scene.part({ pivot: B, axis: [0, 1, 0] });
-  scene.put(bear(brown, cream), B, { yaw: 0.36, size: 1.02, part: prize });
-
-  // ── the door the prize comes out of, with its twin waiting behind it ──
-  const won = scene.part({ pivot: DOOR, shown: [0, 0, 0.5] });
-  scene.put(bear(brown, cream), [DOOR[0], 0.17, front - 0.24], { yaw: 0.2, size: 0.86, part: won });
+  // Each toy it can win has a twin behind the door, which is only there when it comes out.
+  const PRIZES: { name: string; toy: () => Thing; along: number; up: number; tall: number; yaw: number }[] = [
+    { name: "Win the brown bear", toy: () => bear(brown, cream), along: 0.12, up: 0.14, tall: 0.42, yaw: 0.36 },
+    { name: "Catch the pink bunny", toy: () => bunny(rose), along: 0.46, up: 0.02, tall: 0.42, yaw: 0.2 },
+    { name: "Fish out the penguin", toy: penguin, along: 0.8, up: 0.005, tall: 0.37, yaw: 0.1 },
+    { name: "Lift the purple bear out", toy: () => bear(violet, cream), along: -0.52, up: 0.005, tall: 0.42, yaw: 0.8 },
+  ];
+  const prizes = PRIZES.map(({ toy, along, up, yaw }) => {
+    const at: Vec3 = [C[0] + along, BASE + up, HAND[2]];
+    const part = scene.part({ pivot: at, axis: [0, 1, 0] });
+    scene.put(toy(), at, { yaw, size: 1.02, part });
+    const twin = scene.part({ pivot: DOOR, shown: [0, 0, 0.5], away: true });
+    scene.put(toy(), [DOOR[0], 0.17, front - 0.24], { yaw: 0.2, size: 0.86, part: twin });
+    return { at, part, twin };
+  });
   const flap = scene.part({ pivot: [DOOR[0], DOOR[1] + 0.22, front + 0.01], axis: [1, 0, 0] });
   scene.add(box(DOOR[0], DOOR[1], front + 0.012, 0.29, 0.215, 0.018, 0.006), (x, y) => (heart(x - DOOR[0], y - DOOR[1], 0.12) < 0 ? { mat: pink, tone: 1 } : { mat: cream, tone: 1.02 }), { part: flap });
 
@@ -186,22 +194,26 @@ export function clawMachine(): Scene {
   const HEART = ["01010", "11111", "11111", "01110", "00100"];
   const love = burstOf(scene, { speed: 0.02, gravity: -0.34, seconds: 3 }, [[-0.24, 0.98, 0], [0.06, 1.08, 0.4], [0.34, 0.96, 0.8]].flatMap(([x, y, start]) => HEART.flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [TED[0] + x + (i - 2) * 0.036, y - j * 0.036, TED[2] + 0.2] as Vec3, faces: [0.35, 0.1, 1] as Vec3, r: 0.025, mat: kit.mat("neon pink", { surface: "cloth", gain: 1, glow: 0.95, group: 1 }), start }] : [])))));
 
-  const [HX, HZ] = [HOLE[0] - B[0], HOLE[2] - B[2]];
-  const grip = (part: number, turn: number) => [act.go(part, 4, { move: [0, -LOW, 0] }), act.go(part, 2.6, { move: [HX, 0, HZ], after: 4 }), act.go(part, 3, { turn, after: 1.4 }), act.go(part, 3, { turn, after: 3.26 })];
-  scene.spot("Win the bear with the claw", [HAND[0], HAND[1] - 0.1, HAND[2]], 0.36,
-    act.go(claw, 4, { move: [0, -LOW, 0] }), act.go(claw, 2.6, { move: [HX, 0, HZ], after: 4 }), act.go(trolley, 2.6, { move: [HX, 0, 0], after: 4 }), ...grip(fingers[0], 0.42), ...grip(fingers[1], -0.42),
-    act.go(prize, 4, { move: [0, LOW, 0], after: 2.48 }), act.go(prize, 2.6, { move: [HX, 0, HZ], after: 4 }), act.go(prize, 2.3, { move: [0, -1.05, 0], after: 4.9 }),
-    act.go(flap, 4.4, { turn: -1.35, after: 5.6 }), act.go(flap, 4.4, { turn: -1.35, after: 8.33 }), act.go(won, 5, { move: [0.03, -0.12, 0.74], after: 6.4 }), act.bow(won, 1.1, [0, 0.12, 0], 7.1), act.burst(cheer, 6.6), act.hop(kid, 0.7, 0.26, { after: 7 }));
+  // It goes above the toy, down and up again, over to the way out, and lets go.
+  const THERE = 0.95;
+  PRIZES.forEach(({ name, tall }, k) => {
+    const { at, part, twin } = prizes[k];
+    const low = HAND[1] - 0.12 - (at[1] + tall);
+    const [hx, hz] = [HOLE[0] - at[0], HOLE[2] - at[2]];
+    const dips = (p: number) => [act.go(p, 4, { move: [0, -low, 0], after: THERE }), act.go(p, 2.6, { move: [hx, 0, hz], after: THERE + 4 })];
+    const grip = (p: number, turn: number) => [act.go(p, 3, { turn, after: THERE + 1.4 }), act.go(p, 3, { turn, after: THERE + 3.26 })];
+    scene.spot(name, [at[0], at[1] + 0.24, at[2]], 0.18,
+      act.send(slides, [at[0], HAND[1], HAND[2]], THERE + 6.6), ...dips(claw), act.go(trolley, 2.6, { move: [hx, 0, 0], after: THERE + 4 }), ...dips(fingers[0]), ...grip(fingers[0], 0.42), ...dips(fingers[1]), ...grip(fingers[1], -0.42),
+      act.go(part, 4, { move: [0, low, 0], after: THERE + 2.48 }), act.go(part, 2.6, { move: [hx, 0, hz], after: THERE + 4 }), act.go(part, 2.3, { move: [0, -1.05, 0], after: THERE + 4.9 }),
+      act.go(flap, 7, { turn: -1.35, after: THERE + 4.6 }), act.go(twin, 5, { move: [0.03, -0.12, 0.74], after: THERE + 6.2 }), act.bow(twin, 1.1, [0, 0.12, 0], THERE + 6.9), act.burst(cheer, THERE + 6.4), act.hop(kid, 0.7, 0.26, { after: THERE + 6.8 }));
+  });
   scene.spot("Push the joystick", [STICK[0], STICK[1] + 0.14, STICK[2]], 0.17, act.swing(stick, 1.8, { turn: 0.85 }), act.swing(claw, 2.6, { turn: 0.16 }), act.swing(trolley, 2.6, { move: [0.04, 0, 0] }), ...fingers.map((f) => act.swing(f, 2.6, { move: [0.06, 0, 0] })));
   scene.spot("Drop a coin in the slot", [CUP[0], 0.24, CUP[2]], 0.22, act.go(coin, 3.6, { move: [SLOT[0] - COIN[0], SLOT[1] + 0.03 - COIN[1], SLOT[2] - COIN[2] - 0.12] }), act.bow(coin, 1.37, [0, 0.8, 0.5]), act.go(coin, 3.6, { turn: 7.854 }), act.bow(coin, 1.37, [0, -0.95, 0], 2.23), act.burst(clink, 1.3));
-  scene.spot("Make the toys dance", [C[0] + 0.5, BASE + 0.3, C[2] + 0.3], 0.34, ...[0, 0.5, 1, 1.5].flatMap((t) => [act.hop(jumpers[0], 0.45, 0.2, { after: t }), act.hop(jumpers[1], 0.45, 0.24, { after: t + 0.22 })]));
+  scene.spot("Make the toys dance", [C[0] + 0.5, BASE + 0.3, C[2] + 0.3], 0.34, ...[0, 0.5, 1].flatMap((t) => [...jumpers, ...prizes.map((p) => p.part)].map((p, k) => act.hop(p, 0.45, 0.18 + 0.04 * (k % 3), { after: t + (k % 2) * 0.22 }))));
   scene.spot("Turn the capsule machine", [G[0], 0.7, G[2] + 0.2], 0.24, act.go(capsuleBall, 6, { move: [0.36, -0.475, 0.6], after: 0.7 }), act.bow(capsuleBall, 1.2, [0, 0.12, 0], 0.9), act.go(capsuleBall, 6, { turn: 6.4, after: 0.7 }));
   scene.spot("Hug the big teddy", [TED[0], 0.5, TED[2]], 0.46, act.swing(teddy, 1.8, { turn: 0.14 }), act.hop(teddy, 0.5, 0.1), act.burst(love, 0.2));
   scene.spot("Call the dog", [PUP[0], 0.24, PUP[2]], 0.24, ...[0, 0.42, 0.84, 1.26].map((t) => act.hop(pup, 0.4, 0.16, { after: t })), act.go(pup, 4.4, { move: [-0.98, 0, -0.16] }));
   scene.spot("Spin the star", CROWN, 0.3, act.spin(spinner, 2.6, 3));
-  scene.spot("Switch the lights over the toys", [C[0] + 0.55, GLASS - 0.16, front - 0.06], 0.22, act.lamps(0));
-  scene.spot("Switch the sign", [C[0] - 0.3, (GLASS + TOP) / 2, front + 0.08], 0.36, act.lamps(1));
-  void DISC;
-  void clamp;
+  scene.spot("Switch the lights of the machine", [C[0], (GLASS + TOP) / 2, front + 0.08], 0.44, act.lamps(0), act.lamps(1));
   return scene;
 }

@@ -38,11 +38,13 @@ import { crystalCave } from "./crystal-cave";
 import { deepSea } from "./deep-sea";
 import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
+import { dogPark } from "./dog-park";
 import { dollsHouse } from "./dolls-house";
 import { dragonDance } from "./dragon-dance";
 import { dragonKeep } from "./dragon-keep";
 import { driveIn } from "./drive-in";
 import { fairground } from "./fairground";
+import { farmyard } from "./farmyard";
 import { fireStation } from "./fire-station";
 import { fishTank } from "./fish-tank";
 import { fishingHarbour } from "./fishing-harbour";
@@ -67,7 +69,9 @@ import { jazzClub } from "./jazz-club";
 import { jungleTemple } from "./jungle-temple";
 import { kelpForest } from "./kelp-forest";
 import { kittenCity } from "./kitten-city";
+import { kittensAtPlay } from "./kittens-at-play";
 import { knightsTournament } from "./knights-tournament";
+import { koiPond } from "./koi-pond";
 import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
 import { littleAirport } from "./little-airport";
@@ -78,6 +82,7 @@ import { marigoldNight } from "./marigold-night";
 import { marsRover } from "./mars-rover";
 import { meerkatTown } from "./meerkat-town";
 import { metroStation } from "./metro-station";
+import { midnightKitchen } from "./midnight-kitchen";
 import { midnightSwamp } from "./midnight-swamp";
 import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
@@ -123,17 +128,21 @@ import { sandcastle } from "./sandcastle";
 import { saucerWash } from "./saucer-wash";
 import { savanna } from "./savanna";
 import { seaFloorStation } from "./sea-floor-station";
+import { sheepdog } from "./sheepdog";
 import { shipInBottle } from "./ship-in-bottle";
 import { skatePark } from "./skate-park";
 import { skiSlope } from "./ski-slope";
+import { skyDragon } from "./sky-dragon";
 import { skyWhale } from "./sky-whale";
 import { snowCabin } from "./snow-cabin";
 import { snowGlobe } from "./snow-globe";
 import { snowPass } from "./snow-pass";
 import { spaceStation } from "./space-station";
+import { starDefender } from "./star-defender";
 import { starFactory } from "./star-factory";
 import { stormShip } from "./storm-ship";
 import { submarine } from "./submarine";
+import { sunflowerField } from "./sunflower-field";
 import { sunkenCity } from "./sunken-city";
 import { sunkenGalleon } from "./sunken-galleon";
 import { sushiBar } from "./sushi-bar";
@@ -167,7 +176,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "dragon-keep": { scene: dragonKeep, cell: 0.034 },
   "night-train": { scene: nightTrain, cell: 0.034 },
   "clock-tower": { scene: clockTower, cell: 0.034 },
-  "crystal-cave": { scene: crystalCave, cell: 0.036 },
+  "crystal-cave": { scene: crystalCave, cell: 0.0325 },
   volcano: { scene: volcano, cell: 0.035 },
   fairground: { scene: fairground, cell: 0.034 },
   "neon-block": { scene: neonBlock, cell: 0.034 },
@@ -180,7 +189,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "dino-valley": { scene: dinoValley, cell: 0.034 },
   "corner-cafe": { scene: cornerCafe, cell: 0.033 },
   "space-station": { scene: spaceStation, cell: 0.033 },
-  "ufo-farm": { scene: ufoFarm, cell: 0.034 },
+  "ufo-farm": { scene: ufoFarm, cell: 0.0305 },
   "holiday-market": { scene: holidayMarket, cell: 0.034 },
   greenhouse: { scene: greenhouse, cell: 0.032 },
   "sky-whale": { scene: skyWhale, cell: 0.034 },
@@ -200,20 +209,20 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "desert-diner": { scene: desertDiner, cell: 0.033 },
   "fishing-harbour": { scene: fishingHarbour, cell: 0.034 },
   "chess-night": { scene: chessNight, cell: 0.032 },
-  "deep-sea": { scene: deepSea, cell: 0.033 },
+  "deep-sea": { scene: deepSea, cell: 0.029 },
   "old-arcade": { scene: oldArcade, cell: 0.032 },
   "hot-spring": { scene: hotSpring, cell: 0.034 },
-  "mars-rover": { scene: marsRover, cell: 0.034 },
+  "mars-rover": { scene: marsRover, cell: 0.0285 },
   "record-player": { scene: recordPlayer, cell: 0.033 },
   "christmas-eve": { scene: christmasEve, cell: 0.034 },
   pinball: { scene: pinball, cell: 0.029 },
   bowling: { scene: bowling, cell: 0.033 },
-  "fish-tank": { scene: fishTank, cell: 0.031 },
+  "fish-tank": { scene: fishTank, cell: 0.0268 },
   "marble-run": { scene: marbleRun, cell: 0.031 },
   "old-computer": { scene: oldComputer, cell: 0.031 },
   breakfast: { scene: breakfast, cell: 0.032 },
   "race-track": { scene: raceTrack, cell: 0.033 },
-  "penalty-kick": { scene: penaltyKick, cell: 0.033 },
+  "penalty-kick": { scene: penaltyKick, cell: 0.0275 },
   "mini-golf": { scene: miniGolf, cell: 0.033 },
   "building-site": { scene: buildingSite, cell: 0.034 },
   circus: { scene: circus, cell: 0.034 },
@@ -228,7 +237,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "cloud-castle": { scene: cloudCastle, cell: 0.032 },
   "bee-garden": { scene: beeGarden, cell: 0.031 },
   "alien-garden": { scene: alienGarden, cell: 0.033 },
-  "gem-mine": { scene: gemMine, cell: 0.03 },
+  "gem-mine": { scene: gemMine, cell: 0.028 },
   "puppet-theatre": { scene: puppetTheatre, cell: 0.03 },
   "metro-station": { scene: metroStation, cell: 0.031 },
   "bookshop-rain": { scene: bookshopRain, cell: 0.031 },
@@ -252,7 +261,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "ant-hill": { scene: antHill, cell: 0.036 },
   "canal-city": { scene: canalCity, cell: 0.036 },
   "rocket-pad": { scene: rocketPad, cell: 0.036 },
-  "claw-machine": { scene: clawMachine, cell: 0.034 },
+  "claw-machine": { scene: clawMachine, cell: 0.028 },
   sandcastle: { scene: sandcastle, cell: 0.036 },
   "mouse-bakery": { scene: mouseBakery, cell: 0.034 },
   "dolls-house": { scene: dollsHouse, cell: 0.031 },
@@ -281,16 +290,16 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   castaway: { scene: castaway, cell: 0.034 },
   icebreaker: { scene: icebreaker, cell: 0.034 },
   "cheese-moon": { scene: cheeseMoon, cell: 0.034 },
-  "under-the-bed": { scene: underTheBed, cell: 0.034 },
+  "under-the-bed": { scene: underTheBed, cell: 0.029 },
   "ramen-bath": { scene: ramenBath, cell: 0.034 },
-  museum: { scene: museum, cell: 0.034 },
+  museum: { scene: museum, cell: 0.0265 },
   beanstalk: { scene: beanstalk, cell: 0.034 },
   "hedge-maze": { scene: hedgeMaze, cell: 0.034 },
   "snow-pass": { scene: snowPass, cell: 0.036 },
   viaduct: { scene: viaduct, cell: 0.036 },
   "grand-station": { scene: grandStation, cell: 0.036 },
   "weather-factory": { scene: weatherFactory, cell: 0.034 },
-  "grand-hotel": { scene: grandHotel, cell: 0.034 },
+  "grand-hotel": { scene: grandHotel, cell: 0.029 },
   "midnight-swamp": { scene: midnightSwamp, cell: 0.034 },
   "saucer-wash": { scene: saucerWash, cell: 0.034 },
   "marigold-night": { scene: marigoldNight, cell: 0.034 },
@@ -308,4 +317,13 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "haunted-gallery": { scene: hauntedGallery, cell: 0.0225 },
   "kitten-city": { scene: kittenCity, cell: 0.026 },
   "meerkat-town": { scene: meerkatTown, cell: 0.0232 },
+  "dog-park": { scene: dogPark, cell: 0.0262 },
+  "kittens-at-play": { scene: kittensAtPlay, cell: 0.0245 },
+  "koi-pond": { scene: koiPond, cell: 0.0255 },
+  "sky-dragon": { scene: skyDragon, cell: 0.0325 },
+  farmyard: { scene: farmyard, cell: 0.0265 },
+  sheepdog: { scene: sheepdog, cell: 0.0278 },
+  "midnight-kitchen": { scene: midnightKitchen, cell: 0.0264 },
+  "sunflower-field": { scene: sunflowerField, cell: 0.0262 },
+  "star-defender": { scene: starDefender, cell: 0.026 },
 };

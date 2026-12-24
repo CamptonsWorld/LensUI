@@ -33,7 +33,7 @@ Rules a world keeps:
 - **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for a lamp, and name both moves of a thing that stays where the click left it: "Open or close the shop door". One of them should be big enough to see from across the room.
 - **It says what it is.** `about` is one or two sentences, at most 118 characters, that name what is in the scene. People read it under the world's name, so it doesn't repeat the name, doesn't open with "It", and makes sense without the picture. `words` are only for the search: what else is in it, the season, the weather, other names for the same thing ("subway" for a metro station).
 - **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
-- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps with a halo, 8 bursts, 12 touches and 20 acts in one touch. The build says which limit a scene breaks.
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 32 moving parts, 24 who come to the pointer, 8 lamps with a halo, 8 bursts, 12 touches and 20 acts in one touch. The build says which limit a scene breaks.
 - **Nothing flashes** more than 3 times a second.
 - **It is original.** No characters, brands or readable words that belong to someone else.
 
@@ -42,7 +42,7 @@ Good to know:
 - A shape thinner than half a cell gets holes. Draw a rope or a wire with loose discs (`scene.disc`).
 - Light is worked out once, where a thing stands at rest. A thing that rests in the shade and moves into the open needs a material of its own with some `glow` (0.4 to 0.6), or it stays dark.
 - A lamp added to a `Thing`, or with a `part`, takes its halo along when that part moves, as the ghost light in `midnight-swamp.ts` does.
-- A touch stays where it is and does not follow a moving part. A thing that travels all the time is hard to hit: let it wait near its touch until someone sends it off.
+- A touch stays where it is and does not follow a moving part, only somebody who comes to the pointer (below). A thing that travels all the time is hard to hit: let it wait near its touch until someone sends it off.
 - By day the lamps start off, so a touch can light them. `light` picks dusk, night or day.
 - `act.go` goes out, waits and comes back, all within its seconds. Two of them, the second `after` the first has arrived, make one part carry another, as the claw in `old-arcade.ts` does.
 - A thing on rails, in a lane or on a road: decide how it moves first. `pathOf` in `extras.ts` gives the way it takes, `rails` lays a track along that way, and `awayFrom` tells how far any place is from it. `roller-coaster.ts` and `marble-run.ts` do this.
@@ -65,8 +65,25 @@ Good to know:
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
 - **A head that turns to the pointer**: a part with `watch`, which says where it looks by itself and how far it can turn. For eyes that go a little ahead of the head, give the pupils a second part with the same pivot that turns further, as in `kitten-city.ts`. `watching` in `animals.ts` puts a cat from `catOf` in a scene this way.
 - A lift, or a dial with four positions: `act.flip` with `steps`. Every touch goes one further, and after the last one it goes back to the start.
+- A score or a clock with numbers: `display` in `extras.ts` writes them, and `counter` gives a drum with ten of them that goes on by one. Cut its window out of whatever stands in front of it. See `penalty-kick.ts`.
+- **A pointer that is a torch**: `scene.torch`, how far its light reaches. It only shows where it is dark, so give the materials little `glow`, and put lamps that should start switched off in `scene.out`. See `museum.ts`.
+- A lawn or a hill takes its full light from the sky. A `gain` of 0.86 to 0.9 keeps grass from looking pale.
 - Something that rises high above the scene when it is touched, such as the volcano's smoke, can leave the top of the screen. `scene.headroom` draws the scene smaller to keep room for it.
 - Something that grows or stands up can wait inside the island and rise with `act.go`, as the legs in `witch-hut.ts` do.
+
+## Somebody who comes to the pointer
+
+`scene.follower({ home, front, from, to, speed })` adds somebody with a box to stay in, and gives a number. Everything with that number goes along: `scene.part({ …, with: { who } })`, `scene.spot("Pat the dog", { who, at }, …)` and `scene.burst({ who, at, … })`. Make its parts where it is at home, looking along `front`.
+
+- **Dogs and kittens**: `dogOf` or `kittenOf`, and `running` puts one in the scene with its legs, its head and its shadow. Give each one a `beside`, or they all stop in the same place. `dog-park.ts` is a good one to start from.
+- **A row**: whoever goes after another one needs only `after: { who, gap }`. See the ducklings in `farmyard.ts` and the dragon in `sky-dragon.ts`.
+- **What never stands still**, such as a fish or a bee, needs `circles` and a `round`. See `koi-pond.ts`.
+- **What runs away**: `shy`, from the pointer (`midnight-kitchen.ts`) or from one who leads (`sheepdog.ts`).
+- **What you steer, and what never turns**: leave out `front`. Its box can be a line, as for the claw in `claw-machine.ts`, or a shaft with `stops`, as for the lift in `grand-hotel.ts`.
+- **What hovers**: put its home and its box on the ground below it. A box high up is much nearer to the eye than the ground behind the pointer, so it seems to fly off to one side.
+- Legs and wheels move as far as it goes, whatever the time: `with: { who, pace }` swings a part, `rolls` turns it (1 divided by a wheel's radius). `when` shows a part only while its follower goes or stays, or while somebody points.
+- A touch can move all of it (`act.hop({ who }, …)`) or send it to a place (`act.send`). A burst with `whole: true` keeps small pictures together, such as the hearts from `pictures`.
+- It is lit as if it stood alone, by the lamps along its whole way, and throws no shadow. `shadeOn` makes one that goes along.
 
 ## A place on a line
 
@@ -74,10 +91,10 @@ A place on a line is a world of its own that fits next to any other place on it 
 
 | `row` | Made by | A place may change | Left for a place |
 |---|---|---|---|
-| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 14 parts |
-| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 19 materials, 12 parts |
-| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 19 materials, 10 parts |
-| `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 15 materials, 12 parts |
+| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 30 parts |
+| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 19 materials, 28 parts |
+| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 19 materials, 26 parts |
+| `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 15 materials, 28 parts |
 
 - Make the scene with the line's `COLOURS`. Only the colours in the table may change, because nothing that passes wears those.
 - The line's own function sets the camera and the sky, and brings the two that pass. Call `line.calls(…)` last: it adds the touches that send them, with what else happens when each comes by. `steamAt`, `whaleAt`, `catAt` and the like say when that is.

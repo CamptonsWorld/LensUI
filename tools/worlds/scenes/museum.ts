@@ -10,8 +10,10 @@ const [W, FRONT, BACK, HIGH] = [2.2, 1.5, -1.42, 2.8];
 
 export function museum(): Scene {
   const scene = new Scene("museum", "Museum after hours", { rock: "#7A7894", grass: "#3C8A70", wall: "#F3E2BC", roof: "#D9803C", wood: "#7C4A32", water: "#3E88CC", light: "#FFD070", pine: "#28366A", cloth: "#C22F40", bloom: "#F0AFA4", metal: "#B2BDD4", snow: "#FBF8F2" });
-  scene.about = "The visitors have gone home, and the exhibits have waited all day for that. The guard has seen it all before.";
+  scene.about = "The lamps are out and your pointer is a torch. The exhibits have waited all day for the visitors to go home.";
   scene.words = "dinosaur skeleton bones mummy egypt knight armour painting art statue diamond burglar thief laser dodo guard torch history";
+  scene.torch = 2.8;
+  scene.out = [0];
   scene.view = { yaw: 0.3, pitch: 0.3, distance: 17, target: [0, 1.15, 0] };
   scene.headroom = 0.12;
   scene.light = "night";
@@ -20,9 +22,9 @@ export function museum(): Scene {
   scene.sky = skyLike("pattern-midnight-tiles", { loop: 40 });
   const kit = new Kit(scene, 1851);
   const [green, wood, white, marble, bone, black, gold, red, navy, blue, skin, steel, grey, orange, lit, laser] = [
-    kit.mat("wall green", { surface: "grass", gain: 0.9, glow: 0.3 }), kit.mat("wood", { glow: 0.32 }), kit.mat("white", { glow: 0.62 }), kit.mat("marble", { surface: "snow", gain: 0.96, glow: 0.68 }), kit.mat("bone", { surface: "wall", gain: 1.12, glow: 0.62 }), kit.mat("black"),
-    kit.mat("gold", { surface: "light", gain: 0.82, glow: 0.46 }), kit.mat("cloth", { glow: 0.36 }), kit.mat("navy", { surface: "pine", gain: 1.12, glow: 0.4 }), kit.mat("water", { glow: 0.42 }), kit.mat("skin", { surface: "bloom", gain: 0.98, glow: 0.62 }),
-    kit.mat("metal", { gain: 1.06, glow: 0.64 }), kit.mat("grey", { surface: "rock", gain: 1.2, glow: 0.52 }), kit.mat("roof", { glow: 0.42 }), kit.mat("lit"), kit.mat("laser", { surface: "cloth", gain: 1.35, glow: 1, grain: 0 }),
+    kit.mat("wall green", { surface: "grass", gain: 0.9, glow: 0.07 }), kit.mat("wood", { glow: 0.07 }), kit.mat("white", { glow: 0.14 }), kit.mat("marble", { surface: "snow", gain: 0.96, glow: 0.15 }), kit.mat("bone", { surface: "wall", gain: 1.12, glow: 0.14 }), kit.mat("black"),
+    kit.mat("gold", { surface: "light", gain: 0.82, glow: 0.10 }), kit.mat("cloth", { glow: 0.08 }), kit.mat("navy", { surface: "pine", gain: 1.12, glow: 0.09 }), kit.mat("water", { glow: 0.09 }), kit.mat("skin", { surface: "bloom", gain: 0.98, glow: 0.14 }),
+    kit.mat("metal", { gain: 1.06, glow: 0.14 }), kit.mat("grey", { surface: "rock", gain: 1.2, glow: 0.11 }), kit.mat("roof", { glow: 0.09 }), kit.mat("lit"), kit.mat("laser", { surface: "cloth", gain: 1.35, glow: 1, grain: 0 }),
   ];
 
   // ── the hall ──

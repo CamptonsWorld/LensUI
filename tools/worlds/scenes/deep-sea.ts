@@ -6,14 +6,15 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function deepSea(): Scene {
   const scene = new Scene("deep-sea", "Deep sea", { rock: "#4A5C86", grass: "#46C2A0", wall: "#C9C2D2", roof: "#F2743A", wood: "#7A5A62", water: "#4ED4FF", light: "#FFD84E", pine: "#23407A", cloth: "#D8344E", bloom: "#E878F0", metal: "#7E9AC0", snow: "#E8F8FF" });
-  scene.about = "A yellow submarine in the dark, jellyfish that glow, and something with eight arms behind a rock.";
+  scene.about = "You steer the yellow submarine and its searchlight through the dark, past jellyfish and something with eight arms.";
   scene.words = "ocean underwater abyss wreck shipwreck diving gold tentacles anglerfish";
+  scene.torch = 2.4;
   scene.view = { yaw: 0.36, pitch: 0.3, distance: 17, target: [0, 0.55, 0] };
   scene.key = [-0.2, 0.86, 0.46];
   scene.lampColour = "#FFE9A6";
   scene.sky = skyLike("look-sky-swoosh", { handles: [{ x: -0.05, y: 0.32 }, { x: 1.05, y: 0.02 }], stops: ["#010611", "#03142E", "#0A3560", "#2A7FB4", "#A8E4FF"], brightness: 0.75 });
   const kit = new Kit(scene, 2203);
-  const [yellow, iron, red, orange, wood, brass, white, black, sand, stone] = [kit.mat("sub", { surface: "light", gain: 1.0, grain: 0.03 }), kit.mat("iron"), kit.mat("cloth"), kit.mat("roof"), kit.mat("wood"), kit.mat("brass"), kit.mat("white"), kit.mat("black"), kit.mat("sand", { gain: 0.72 }), kit.mat("rock")];
+  const [yellow, iron, red, orange, wood, brass, white, black, sand, stone] = [kit.mat("sub", { surface: "light", gain: 0.84, grain: 0.03 }), kit.mat("iron"), kit.mat("cloth"), kit.mat("roof"), kit.mat("wood"), kit.mat("brass"), kit.mat("white"), kit.mat("black"), kit.mat("sand", { gain: 0.72 }), kit.mat("rock")];
   const [port, jelly, lure] = [kit.mat("lit"), kit.mat("jelly", { surface: "bloom", gain: 1.2, glow: 0.85, group: 1, grain: 0.05 }), kit.mat("lure", { surface: "water", gain: 1.3, glow: 1, group: 1, soft: true })];
   const jelly2 = kit.mat("jelly blue", { surface: "water", gain: 1.1, glow: 0.85, group: 1, grain: 0.05 });
 
@@ -24,7 +25,10 @@ export function deepSea(): Scene {
 
   // ── the submarine: a yellow boat with round windows. All of it is one part ──
   const U: Vec3 = [-0.35, 1.32, 0.35];
-  const sub = scene.part({ pivot: U, axis: [0, 0, 1], swing: 0.025, move: [0.03, 0.05, 0], beats: 1 });
+  // It follows the foot of its searchlight, which goes to the place on the bottom you point at.
+  const chest: Vec3 = [1.18, ground(1.18, 0.75), 0.75];
+  const dives = scene.follower({ home: chest, from: [-0.55, chest[1], 0.0], to: [1.75, chest[1], 1.75], speed: 1.5 });
+  const sub = scene.part({ pivot: U, axis: [0, 0, 1], swing: 0.025, move: [0.03, 0.05, 0], beats: 1, with: { who: dives } });
   const hull = shape((x, y, z) => { const taper = x < 0 ? clamp(-x / 0.95, 0, 1) ** 2 * 0.72 : clamp(x / 0.8, 0, 1) ** 2.6 * 0.6; const r = 0.4 * (1 - taper); return Math.max(flat(y * 1.02, z) - r, Math.abs(x) - 0.92) * 0.72; }, [0, 0, 0], 1.02);
   const boat = new Thing()
     .add(hull, (x, y, z) => {
@@ -44,12 +48,11 @@ export function deepSea(): Scene {
   const along = (d: number, y = 0): Vec3 => [U[0] + Math.cos(yaw) * d, U[1] + y, U[2] - Math.sin(yaw) * d];
   // Its screw turns by itself, so it goes round where the boat rocks least.
   const S = along(-1.03);
-  const screw = scene.part({ pivot: S, axis: [Math.cos(yaw), 0, -Math.sin(yaw)], turns: 4 });
+  const screw = scene.part({ pivot: S, axis: [Math.cos(yaw), 0, -Math.sin(yaw)], turns: 4, with: { who: dives } });
   scene.put(new Thing().add(together(...[0, 1, 2].map((i) => tipped(ellipsoid(0, 0.09, 0, 0.018, 0.09, 0.04), [0, 0, 0], [1, 0, 0], i * 2.094)), sphere(0, 0, 0, 0.035)), brass), S, { yaw, part: screw });
   // The searchlight, falling on the chest.
   const beam = new Thing();
   const nose = along(0.9, -0.03);
-  const chest: Vec3 = [1.18, ground(1.18, 0.75), 0.75];
   const way = unit([chest[0] - nose[0], chest[1] + 0.1 - nose[1], chest[2] - nose[2]]);
   const far = 0.6 * Math.hypot(chest[0] - nose[0], chest[1] + 0.1 - nose[1], chest[2] - nose[2]);
   const side = unit([way[2], 0, -way[0]]);
@@ -161,10 +164,10 @@ export function deepSea(): Scene {
   for (const d of kit.bubbles(26, 0.06).discs) scene.disc({ ...d, at: [S[0] + d.at[0], S[1] + 0.05, S[2] + d.at[2]] });
 
   const coins = scene.burst({ at: [chest[0], chest[1] + 0.32, chest[2]], count: 90, mat: [gold, brass], r: 0.034, speed: 1.05, gravity: 1.15, seconds: 1.7, spread: 0.6, wide: 0.14 });
-  const air = scene.burst({ at: [U[0], U[1] + 0.35, U[2]], count: 130, mat: [kit.mat("splash"), white], r: 0.036, speed: 0.9, gravity: -0.55, seconds: 1.8, spread: 1.1, wide: 0.5, light: [1, 0.9, 0, 0] });
+  const air = scene.burst({ who: dives, whole: true, at: [U[0], U[1] + 0.35, U[2]], count: 130, mat: [kit.mat("splash"), white], r: 0.036, speed: 0.9, gravity: -0.55, seconds: 1.8, spread: 1.1, wide: 0.5, light: [1, 0.9, 0, 0] });
   const ink = scene.burst({ at: [O[0] + 0.15, O[1] + 0.4, O[2] + 0.3], count: 150, mat: kit.mat("ink", { surface: "pine", gain: 0.5, soft: true }), r: 0.08, speed: 0.75, gravity: -0.05, seconds: 2.2, spread: 1.1, way: [0.35, 0.5, 1], wide: 0.12, light: [0.9, 0.7, 0, 0] });
   scene.spot("Open the treasure chest", [chest[0], chest[1] + 0.25, chest[2]], 0.38, act.flip(lid, 1.1, { turn: -1.5 }), act.burst(coins, 0.4), act.burst(coins, 0.9));
-  scene.spot("Send the submarine up", [U[0], U[1], U[2]], 0.6, act.hop(sub, 3.4, 0.42), act.burst(air), act.burst(air, 0.7), act.burst(air, 1.4), act.spin(screw, 3, 6));
+  scene.spot("Send the submarine up", { who: dives, at: U }, 0.6, act.hop(sub, 3.4, 0.42), act.burst(air), act.burst(air, 0.7), act.burst(air, 1.4), act.spin(screw, 3, 6));
   scene.spot("Wake the octopus", [O[0] + 0.1, O[1] + 0.6, O[2]], 0.5, act.hop(head, 1.4, 0.2), ...arms.map((p, i) => act.swing(p, 3, { turn: i % 2 ? 0.34 : -0.34, after: i * 0.12 })), act.burst(ink, 0.5), act.burst(ink, 1.1));
   scene.spot("Call the lantern fish", A, 0.32, act.go(angler, 6, { move: [1.15, 0.12, -0.05], turn: 0.4 }));
   scene.spot("Send the jellyfish up", [1.75, 1.72, -0.35], 0.45, ...jellies.map((p, i) => act.go(p, 6, { move: [0, 0.42 + 0.1 * i, 0], after: i * 0.25 })));

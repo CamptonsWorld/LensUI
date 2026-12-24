@@ -43,7 +43,9 @@ import {
   type WorldPart,
 } from "../studio/backdrop/engine";
 import { byItself } from "../studio/backdrop/engine/world-life";
-import { carried, repeats } from "../studio/backdrop/engine/world-touch";
+import { repeats } from "../studio/backdrop/engine/world-file";
+import { WORLD_VS } from "../studio/backdrop/engine/world-glsl";
+import { carried } from "../studio/backdrop/engine/world-touch";
 import { screenWidth } from "../studio/backdrop/engine/world-view";
 import { findWorlds, worldFor, type WorldCards } from "../studio/backdrop/ui/world-search";
 import { liveSettings } from "../studio/backdrop/apply";
@@ -149,6 +151,12 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "swing", part: 0, turn: 1, move: [0, 0, 0], seconds: 1, after: 0, steps: 3 }]))).toThrow("touch");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 5], most: 1 }))).toThrow("moving part");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 1], most: 4 }))).toThrow("moving part");
+  });
+
+  test("the shader needs no more room than every graphics card with WebGL 2 has", () => {
+    const rows = [...WORLD_VS.matchAll(/^uniform (\w+) \w+(?:\[(\d+)\])?;/gm)].map(([, type, many]) => (type === "mat4" ? 4 : 1) * Number(many ?? 1));
+    expect(rows.length).toBeGreaterThan(20);
+    expect(rows.reduce((sum, r) => sum + r, 0)).toBeLessThanOrEqual(256);
   });
 
   test("ids are short and plain, since a share code can bring one from anywhere", () => {

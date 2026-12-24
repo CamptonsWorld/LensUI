@@ -54,7 +54,7 @@ export const DISC = {
 const LAST_PLAIN_MOVE = DISC.wave;
 export const DISC_BYTES = 16;
 
-export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 16, lamps: 8, bursts: 8, spots: 12, acts: 20 } as const;
+export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 32, followers: 24, lamps: 8, bursts: 8, spots: 12, acts: 20 } as const;
 
 export interface WorldMaterial {
   surface: Surface;
@@ -97,7 +97,40 @@ export interface WorldPart {
   away?: true;
   /** It turns to the pointer, as a head does: the way it looks by itself, and how far it can turn away from that (radians). */
   watch?: { front: Vec3; most: number };
+  /** The follower that carries it (its place in the header's list), and when it is there: always, only while that
+   *  one is on its way or stays where it is, or while somebody points. With `pace` it swings with the way gone
+   *  instead of the time, this many radians a unit, as legs do; with `rolls` it turns with it, as a ball does. */
+  with?: { who: number; when?: "goes" | "stays" | "called"; pace?: number; rolls?: number };
 }
+
+/**
+ * Somebody who comes to the pointer, or runs from it: a dog on its lawn, a fish in its pond, a lift in its
+ * shaft, a mouse on the kitchen floor. Parts, spots and bursts can go along with it (world-follow.ts).
+ */
+export type WorldFollower = {
+  /** Where it stood when the world was made, and the way it looked. It turns the way it goes; without a `front` it never turns, as a lift. */
+  home: Vec3;
+  front?: Vec3;
+} & (
+  | {
+      /** Two corners of the box it stays in, and how far it goes in a second. */
+      from: Vec3;
+      to: Vec3;
+      speed: number;
+      /** Where it stops, seen from the place under the pointer, so that two don't stand in one place. */
+      beside?: Vec3;
+      /** The way it goes while nobody points: a closed line through these places, this many times in 20 seconds. */
+      round?: { through: Vec3[]; laps: number };
+      /** It never stands still, as a fish: it goes around the pointer this far away. */
+      circles?: number;
+      /** It stops at this many places only, spread evenly along its box, as a lift does. */
+      stops?: number;
+      /** It runs away once the pointer, or another one who leads, is this near. */
+      shy?: { near: number; of?: number };
+    }
+  /** It goes after another one of the list, this far behind on the same way. */
+  | { after: { who: number; gap: number } }
+);
 
 /** Discs thrown from one place when it is touched: a splash, sparks, petals, a puff of snow. */
 export interface WorldBurst {
@@ -105,17 +138,28 @@ export interface WorldBurst {
   speed: number;
   gravity: number;
   seconds: number;
+  /** Discs that start at the same time keep together, as the pixels of a heart do. */
+  whole?: true;
+  /** The follower it goes with, and where it is thrown from while that one is at home. */
+  with?: { who: number; at: Vec3 };
 }
+
+/** What a touch moves: a part, or a follower with everything that goes with it. A follower turns around an
+ *  upright line through its place, or around the line that goes through the point `through` in the direction
+ *  `along`, both given as they were when the world was made. */
+export type WorldMoves = { part: number } | { who: number; through?: Vec3; along?: Vec3 };
 
 /** One thing that happens after a touch, `after` seconds later. With `late` it also waits until what
  *  passes gets to this screen, when a row of worlds runs across several. */
 export type WorldAct = { after: number; late?: true } & (
   /** `steps` is for a flip: every touch takes it one further, and after the last one back to the start. */
-  | { do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; part: number; turn: number; move: Vec3; seconds: number; steps?: number }
+  | ({ do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; turn: number; move: Vec3; seconds: number; steps?: number } & WorldMoves)
   | { do: "lamps"; group: 0 | 1 }
   /** The lamps of a group are out for a while, and come back on by themselves. */
   | { do: "dim"; group: 0 | 1; seconds: number }
   | { do: "burst"; burst: number }
+  /** One who comes to the pointer goes to this place instead, and stays there until the time is up. */
+  | { do: "send"; who: number; to: Vec3; seconds: number }
 );
 
 /** Something in the world a person can touch. */
@@ -127,6 +171,8 @@ export interface WorldSpot {
   to?: Vec3;
   /** How near a touch has to land. */
   reach: number;
+  /** The follower it goes along with. */
+  with?: number;
   acts: WorldAct[];
 }
 
@@ -162,6 +208,7 @@ export interface WorldHeader {
   materials: WorldMaterial[];
   lamps: WorldLamp[];
   parts: WorldPart[];
+  followers?: WorldFollower[];
   bursts: WorldBurst[];
   spots: WorldSpot[];
   air: WorldAir;
@@ -172,8 +219,11 @@ export interface WorldHeader {
   /** What shows from there, one unit from the eye: left, bottom, right, top. */
   frame: [number, number, number, number];
   colours: Record<Surface, string>;
-  /** The colour of its lamps. */
+  /** The colour of its lamps, and the groups that are out until somebody switches them on. */
   lamp: string;
+  out?: (0 | 1)[];
+  /** The pointer's light is a torch here: how far it reaches. */
+  torch?: number;
   /** The look it was made in front of, as a share code's state holds one (state.ts checks it), and the light that goes with it. */
   sky: Record<string, unknown> | null;
   light: "night" | "dusk" | "day";
@@ -189,12 +239,16 @@ export interface World {
 
 const MAGIC = [0x4c, 0x57, 0x4c, 0x44]; // "LWLD"
 
+/** Whole repeats of a movement in one loop, so a film's last frame meets its first. */
+export const repeats = (in20: number, loop: number): number => (in20 === 0 ? 0 : Math.sign(in20) * Math.max(1, Math.round((Math.abs(in20) * loop) / 20)));
+
 /** True when an act takes something in at one end of a world and out at the other, as a train goes. On a
  *  line it then goes on to the next screen. What only crosses a part of the world, on a belt, stays here. */
 export const crosses = (act: WorldAct, { size }: WorldHeader): act is Extract<WorldAct, { part: number }> => act.do === "pass" && Math.abs(act.move[0]) * 2 > size[0];
 
 const isNum = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 const isVec = (v: unknown, n: number, max = 100): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => isNum(x, -max, max));
+const isPlace = (v: unknown): v is Vec3 => isVec(v, 3);
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
 const isCount = (v: unknown, max: number): v is number => isNum(v, 0, max) && Number.isInteger(v);
 const isList = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
@@ -204,8 +258,22 @@ function isAct(a: WorldAct, h: WorldHeader): boolean {
   if (a.do === "lamps") return a.group === 0 || a.group === 1;
   if (a.do === "dim") return (a.group === 0 || a.group === 1) && isNum(a.seconds, 0.05, 30);
   if (a.do === "burst") return isCount(a.burst, h.bursts.length - 1);
+  const followers = h.followers ?? [];
+  if (a.do === "send") return isCount(a.who, followers.length - 1) && !("after" in followers[a.who]) && isPlace(a.to) && isNum(a.seconds, 0.05, 30);
   if (a.steps !== undefined && !(a.do === "flip" && isCount(a.steps, 12) && a.steps > 1)) return false;
-  return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && isCount(a.part, h.parts.length - 1) && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
+  const moves = "part" in a ? isCount(a.part, h.parts.length - 1) : isCount(a.who, followers.length - 1) && a.do !== "pass" && isPlace(a.through ?? h.key) && isVec(a.along ?? h.key, 3, 1.001);
+  return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && moves && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
+}
+
+/** Whoever leads is earlier in the list than those who go after it or run from it, and what never stands still has a round to go. */
+function isFollower(f: WorldFollower, at: number, all: WorldFollower[]): boolean {
+  if (!f || !isPlace(f.home) || (f.front !== undefined && !isVec(f.front, 3, 1.001))) return false;
+  if ("after" in f) return !!f.after && isCount(f.after.who, at - 1) && !("after" in all[f.after.who]) && isNum(f.after.gap, 0, 20);
+  if (!isPlace(f.from) || !isPlace(f.to) || !isNum(f.speed, 0.05, 100) || (f.beside !== undefined && !isPlace(f.beside))) return false;
+  if (f.round !== undefined && !(isList(f.round?.through, 24) && f.round.through.length > 2 && f.round.through.every(isPlace) && isCount(f.round.laps, 20) && f.round.laps > 0)) return false;
+  if (f.stops !== undefined && !(isCount(f.stops, 24) && f.stops > 1)) return false;
+  if (f.shy !== undefined && !(isNum(f.shy?.near, 0.05, 10) && !f.circles && (f.shy.of === undefined || (isCount(f.shy.of, at - 1) && !("after" in all[f.shy.of]))))) return false;
+  return f.circles === undefined || (isNum(f.circles, 0.05, 10) && !!f.round);
 }
 
 /** World ids are short and plain, because a share code can carry one from anywhere. */
@@ -223,19 +291,23 @@ function headerFault(h: WorldHeader): string | null {
   for (const m of h.materials) {
     if (!m || !SURFACES.includes(m.surface) || !isNum(m.gain, 0, 4) || !isNum(m.glow, 0, 1) || ![-1, 0, 1].includes(m.group) || typeof m.soft !== "boolean") return "a material is wrong";
   }
+  const followers = h.followers ?? [];
+  if (!isList(followers, WORLD_LIMITS.followers) || !followers.every(isFollower)) return "who comes to the pointer is wrong";
+  const isWho = (v: unknown): v is number => isCount(v, followers.length - 1);
   if (!isList(h.parts, WORLD_LIMITS.parts)) return "its moving parts are wrong";
   for (const p of h.parts) {
     if (!p || !isVec(p.pivot, 3) || !isVec(p.axis, 3, 1.001) || !isVec(p.move, 3) || !isNum(p.swing, -7, 7) || !isNum(p.start, -10, 10)) return "a moving part is wrong";
     if (!isNum(p.turns, -40, 40) || !Number.isInteger(p.turns * 2) || !isCount(p.beats, 40) || ![null, "hour", "minute"].includes(p.hand) || ![undefined, true].includes(p.away)) return "a moving part is wrong";
     if (p.watch !== undefined && !(isVec(p.watch?.front, 3, 1.001) && isNum(p.watch.most, 0, Math.PI))) return "a moving part is wrong";
+    if (p.with !== undefined && !(isWho(p.with?.who) && [undefined, "goes", "stays", "called"].includes(p.with.when) && isNum(p.with.pace ?? 0, 0, 100) && isNum(p.with.rolls ?? 0, -100, 100))) return "a moving part is wrong";
   }
   if (!isList(h.lamps, WORLD_LIMITS.lamps)) return "its lamps are wrong";
   for (const l of h.lamps) if (!l || !isVec(l.at, 3) || !isNum(l.reach, 0, 20) || ![0, 1].includes(l.group) || !isNum(l.halo, 0, 2) || (l.part !== undefined && !isCount(l.part, h.parts.length - 1))) return "a lamp is wrong";
   if (!isList(h.bursts, WORLD_LIMITS.bursts)) return "its bursts are wrong";
-  for (const b of h.bursts) if (!b || !isNum(b.speed, 0, 40) || !isNum(b.gravity, -40, 40) || !isNum(b.seconds, 0.1, 10)) return "a burst is wrong";
+  for (const b of h.bursts) if (!b || !isNum(b.speed, 0, 40) || !isNum(b.gravity, -40, 40) || !isNum(b.seconds, 0.1, 10) || ![undefined, true].includes(b.whole) || (b.with !== undefined && !(isWho(b.with?.who) && isPlace(b.with.at)))) return "a burst is wrong";
   if (!isList(h.spots, WORLD_LIMITS.spots)) return "the things to touch are wrong";
   for (const s of h.spots) {
-    if (!s || !isText(s.name, 40) || !isVec(s.at, 3) || (s.to !== undefined && !isVec(s.to, 3)) || !isNum(s.reach, 0.01, 20) || !isList(s.acts, WORLD_LIMITS.acts) || !s.acts.length) return "something to touch is wrong";
+    if (!s || !isText(s.name, 40) || !isVec(s.at, 3) || (s.to !== undefined && !isVec(s.to, 3)) || !isNum(s.reach, 0.01, 20) || (s.with !== undefined && !isWho(s.with)) || !isList(s.acts, WORLD_LIMITS.acts) || !s.acts.length) return "something to touch is wrong";
     if (s.acts.some((a) => !isAct(a, h))) return "what a touch does is wrong";
   }
   const air = h.air;
@@ -245,7 +317,8 @@ function headerFault(h: WorldHeader): string | null {
   if (!v || !isNum(v.yaw, -7, 7) || !isNum(v.pitch, -1.5, 1.5) || !isNum(v.distance, 1, 200) || !isVec(v.target, 3) || !isNum(v.turn, 0, Math.PI)) return "its view is wrong";
   if (!isVec(h.frame, 4, 10) || h.frame[2] - h.frame[0] < 0.01 || h.frame[3] - h.frame[1] < 0.01) return "its frame is wrong";
   if (!h.colours || SURFACES.some((s) => !isHex(h.colours[s]))) return "its colours are wrong";
-  if (!isHex(h.lamp) || !["night", "dusk", "day"].includes(h.light)) return "its lamps or its light are wrong";
+  if (!isHex(h.lamp) || !["night", "dusk", "day"].includes(h.light) || !isNum(h.torch ?? 1, 0.5, 6)) return "its lamps or its light are wrong";
+  if (!isList(h.out ?? [], 2) || h.out?.some((g) => g !== 0 && g !== 1)) return "its lamps or its light are wrong";
   if (h.sky !== null && (typeof h.sky !== "object" || Array.isArray(h.sky))) return "its sky is wrong";
   return null;
 }
@@ -381,6 +454,11 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "hedge-maze", name: "Hedge maze", kind: "Country", open: true },
   { id: "midnight-swamp", name: "Midnight swamp", kind: "Country", open: true },
   { id: "meerkat-town", name: "Meerkat town", kind: "Country", open: true },
+  { id: "dog-park", name: "Dog park", kind: "Country", open: true },
+  { id: "koi-pond", name: "Koi pond", kind: "Country", open: true },
+  { id: "farmyard", name: "Farmyard", kind: "Country", open: true },
+  { id: "sheepdog", name: "Sheepdog", kind: "Country", open: true },
+  { id: "sunflower-field", name: "Sunflower field", kind: "Country", open: true },
   { id: "food-stall", name: "Food stall", kind: "Town", open: true },
   { id: "clock-tower", name: "Clock tower", kind: "Town", open: true },
   { id: "corner-cafe", name: "Corner café", kind: "Town", open: true },
@@ -440,6 +518,8 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "under-the-bed", name: "Under the bed", kind: "Home" },
   { id: "ramen-bath", name: "Ramen baths", kind: "Home" },
   { id: "cat-cafe", name: "Cat café", kind: "Home" },
+  { id: "kittens-at-play", name: "Kittens at play", kind: "Home" },
+  { id: "midnight-kitchen", name: "Midnight kitchen", kind: "Home" },
   { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy", open: true },
   { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy", open: true },
   { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },
@@ -464,6 +544,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "beanstalk", name: "Beanstalk", kind: "Fantasy", open: true },
   { id: "weather-factory", name: "Weather factory", kind: "Fantasy", open: true },
   { id: "haunted-gallery", name: "Haunted gallery", kind: "Fantasy" },
+  { id: "sky-dragon", name: "Sky dragon", kind: "Fantasy", open: true },
   { id: "observatory", name: "Observatory", kind: "Space", open: true },
   { id: "moon-base", name: "Moon base", kind: "Space" },
   { id: "space-station", name: "Space station", kind: "Space" },
@@ -479,6 +560,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "comet-village", name: "Comet village", kind: "Space" },
   { id: "cheese-moon", name: "Cheese moon", kind: "Space" },
   { id: "saucer-wash", name: "Saucer wash", kind: "Space" },
+  { id: "star-defender", name: "Star defender", kind: "Space" },
 ];
 export const WORLD_KINDS = ["Across screens", "Sea", "Country", "Town", "Home", "Fantasy", "Space"] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number];

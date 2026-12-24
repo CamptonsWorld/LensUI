@@ -8,8 +8,9 @@ import { box, capsule, cone, ellipsoid, facets, flat, fract, noise, pole, shape,
 
 export function crystalCave(): Scene {
   const scene = new Scene("crystal-cave", "Crystal cave", { rock: "#4B4666", grass: "#4A8F7A", wall: "#CDBBA4", roof: "#E0669E", wood: "#7A5240", water: "#38C6DE", light: "#FFCB7A", pine: "#7C6AF0", cloth: "#D8506A", bloom: "#E676D8", metal: "#8088A4", snow: "#EAF2FF" });
-  scene.about = "A hollow rock full of glowing crystals, with a mine cart that runs into the tunnel and back.";
+  scene.about = "A hollow rock full of crystals, where your pointer is a torch. A mine cart runs into the tunnel and back.";
   scene.words = "gems cavern mining underground golem magic";
+  scene.torch = 2.4;
   scene.view = { yaw: 0.42, pitch: 0.3, distance: 17, target: [0, 0.75, 0] };
   scene.key = [-0.2, 0.55, 0.81];
   scene.sky = skyLike("soft-lilac-hour", { stops: ["#080618", "#161035", "#2C1F5E", "#4A3A8C", "#7C5FC0"] });

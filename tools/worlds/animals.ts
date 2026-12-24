@@ -2,7 +2,7 @@
 import type { Colour, Kit } from "./kit";
 import { leaning } from "./extras";
 import { Thing, type Scene } from "./sculpt";
-import { capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, turning, type Vec3 } from "./shapes";
+import { capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, turning, uneven, type Shape, type Vec3 } from "./shapes";
 
 /** A fin standing up, `h` high and `w` long, with its point towards the back. */
 const fin = (x: number, y: number, z: number, h: number, w: number) =>
@@ -133,21 +133,19 @@ export interface CatOptions {
   eyes?: Colour;
   nose?: Colour;
   whiskers?: Colour;
-  /** `side` lies along x with its head on the left. */
+  /** `side` lies along x with its head on the left, `stands` along x with it on the right. */
   pose?: "sits" | "loaf" | "side" | "stands";
   /** Asleep: its eyes are shut. */
   asleep?: boolean;
 }
 
-/** A cat with a face, 0.72 tall when it sits. */
-export function catOf(kit: Kit, { coat, marks = coat, pattern = "plain", eyes = "lit", nose, whiskers = "white", pose = "sits", asleep = false }: CatOptions): Animal {
-  const [fur, mark, eye, black, white] = [kit.mat(coat), kit.mat(marks), kit.mat(eyes), kit.mat("black"), kit.mat(whiskers)];
-  const pink = nose === undefined ? kit.mat("nose", { surface: "bloom", gain: 0.9, glow: 0.46, grain: 0.03 }) : kit.mat(nose);
-  type Where = "head" | "body" | "paw" | "tail";
-  const painted = (where: Where) => (x: number, y: number, z: number, _nx = 0, up = 0): { mat: number; tone: number } => {
+/** What a cat's fur looks like on a part of it. */
+const furOf = (kit: Kit, { coat, marks = coat, pattern = "plain", pose = "sits" }: Pick<CatOptions, "coat" | "marks" | "pattern"> & { pose?: CatOptions["pose"] | "runs" }) => {
+  const [fur, mark] = [kit.mat(coat), kit.mat(marks)];
+  return (where: "head" | "body" | "paw" | "tail") => (x: number, y: number, z: number, _nx = 0, up = 0): { mat: number; tone: number } => {
     const plain = { mat: fur, tone: 1 + 0.12 * up };
     if (pattern === "tabby") {
-      const along = where === "head" ? Math.abs(x) * 1.5 + 0.01 : where === "tail" ? y + x : pose === "side" || pose === "stands" ? x : y * 0.8 + z * 0.4;
+      const along = where === "head" ? Math.abs(x) * 1.5 + 0.01 : where === "tail" ? y + x : pose === "runs" ? z : pose === "side" || pose === "stands" ? x : y * 0.8 + z * 0.4;
       const striped = where === "head" ? y > 0.13 || (y > 0.02 && Math.abs(x) > 0.12) : where !== "paw";
       return striped && fract(along / (where === "head" ? 0.062 : 0.085)) < 0.36 ? { mat: mark, tone: plain.tone } : plain;
     }
@@ -159,6 +157,14 @@ export function catOf(kit: Kit, { coat, marks = coat, pattern = "plain", eyes = 
     if (pattern === "points") return where === "paw" || where === "tail" || (where === "head" && z > 0.1 && flat(x, y - 0.045) < 0.085) ? { mat: mark, tone: plain.tone } : plain;
     return plain;
   };
+};
+
+/** A cat with a face, 0.72 tall when it sits. */
+export function catOf(kit: Kit, o: CatOptions): Animal {
+  const { coat, marks = coat, pattern = "plain", eyes = "lit", nose, whiskers = "white", pose = "sits", asleep = false } = o;
+  const [fur, mark, eye, black, white] = [kit.mat(coat), kit.mat(marks), kit.mat(eyes), kit.mat("black"), kit.mat(whiskers)];
+  const pink = nose === undefined ? kit.mat("nose", { surface: "bloom", gain: 0.9, glow: 0.46, grain: 0.03 }) : kit.mat(nose);
+  const painted = furOf(kit, o);
   // The head, 0.1 above the neck and a little in front of it.
   const [Y, Z] = [0.1, 0.045];
   const ear = (s: number) => tipped(shape((x, y, z) => Math.max(Math.abs(x - s * 0.1) + (y - Y - 0.09) * 0.52 - 0.066, Y + 0.04 - y, Math.abs(z - Z + 0.01) - 0.03) * 0.8, [s * 0.1, Y + 0.13, Z], 0.11), [s * 0.1, Y + 0.06, Z], [0, 0, 1], -s * 0.28);
@@ -204,4 +210,149 @@ export function catOf(kit: Kit, { coat, marks = coat, pattern = "plain", eyes = 
   for (const [x, z] of [[0.21, 0.06], [0.17, -0.06], [-0.19, 0.065], [-0.24, -0.06]]) body.add(melted(0.02, pole([x, 0.3, z], [x + 0.01, 0.05, z], 0.05, 0.034), ellipsoid(x + 0.03, 0.03, z + 0.01, 0.05, 0.03, 0.038)), (X, y, Z2, nx, ny) => (y < 0.12 ? paw(X, y, Z2, nx, ny) : skin(X, y, Z2, nx, ny)));
   body.add(long(0.032, [-0.29, 0.38, 0], [-0.38, 0.5, 0], [-0.4, 0.66, 0.01], [-0.34, 0.76, 0.02]), tail);
   return { body, head, neck: [0.27, 0.42, 0.04] };
+}
+
+/** An animal in the pieces it runs with. All of them are made where it stands; its legs turn around their hips. */
+export interface Runner extends Animal {
+  front: Thing;
+  hind: Thing;
+  hips: { front: Vec3; hind: Vec3 };
+  /** Half the width and the length of its shadow. */
+  shade: [number, number];
+}
+
+/** A cat that sits while it stays, and as it runs. */
+export function kittenOf(kit: Kit, o: Omit<CatOptions, "pose" | "asleep">): { rest: Animal; run: Runner } {
+  const rest = catOf(kit, o);
+  const fur = furOf(kit, { ...o, pose: "runs" });
+  const back = 0.24;
+  const body = new Thing()
+    .add(melted(0.06, ellipsoid(0, back, 0, 0.1, 0.095, 0.21), ellipsoid(0, back + 0.02, 0.13, 0.105, 0.11, 0.1), ellipsoid(0, back + 0.01, -0.15, 0.11, 0.11, 0.11)), fur("body"))
+    .add(melted(0.02, pole([0, back + 0.05, -0.23], [0, back + 0.13, -0.36], 0.036, 0.034), pole([0, back + 0.13, -0.36], [0, back + 0.27, -0.42], 0.034, 0.034), pole([0, back + 0.27, -0.42], [0, back + 0.39, -0.36], 0.034, 0.028)), fur("tail"));
+  const leg = (z: number, thigh: number) => new Thing().add(together(...[-1, 1].map((s) => melted(0.02, pole([s * 0.06, back - 0.02, z], [s * 0.062, 0.04, z + 0.01], thigh, 0.03), ellipsoid(s * 0.062, 0.028, z + 0.028, 0.038, 0.028, 0.046)))), (x, y, z2, nx, ny) => (y < 0.1 ? fur("paw") : fur("body"))(x, y, z2, nx, ny));
+  return { rest, run: { body, head: rest.head, neck: [0, back + 0.09, 0.2], front: leg(0.14, 0.042), hind: leg(-0.16, 0.055), hips: { front: [0, back - 0.02, 0.14], hind: [0, back - 0.02, -0.16] }, shade: [0.14, 0.26] } };
+}
+
+export interface RunsOptions {
+  yaw?: number;
+  size?: number;
+  /** Two corners of the ground it runs on, and how fast it is. */
+  from: Vec3;
+  to: Vec3;
+  speed: number;
+  /** Where it stops, seen from the pointer. */
+  beside?: Vec3;
+  /** How far it leaps in one go, for its size. */
+  leap?: number;
+  start?: number;
+  /** What its shadow looks like, when it doesn't walk on grass. */
+  shadow?: Colour;
+}
+
+/** Sets an animal down that comes running to the pointer. With `rest` it looks like that while it stays. Gives its number, for its touches, and the parts of its body and its head. */
+export function running(scene: Scene, kit: Kit, { body, head, neck, front, hind, hips, shade }: Runner, at: Vec3, o: RunsOptions & { rest?: Animal }): { who: number; body: number; head: number } {
+  const { yaw = 0, size = 1, from, to, speed, beside, leap = 0.95, start = 0, shadow } = o;
+  const there = turning([0, 1, 0], yaw);
+  const place = (p: Vec3) => there(p[0] * size, p[1] * size, p[2] * size).map((v, k) => v + at[k]) as Vec3;
+  const [ahead, side] = [there(0, 0, 1), there(1, 0, 0)];
+  const who = scene.follower({ home: at, front: ahead, from, to, speed, ...(beside && { beside }) });
+  const pace = (Math.PI * 2) / (leap * size);
+  const legs = (when?: "goes") => {
+    for (const [thing, hip, k] of [[front, hips.front, 0], [hind, hips.hind, 1]] as const) scene.put(thing, at, { yaw, size, part: scene.part({ pivot: place(hip), axis: side, swing: 0.8, start: k * 2.5, with: { who, pace, ...(when && { when }) } }) });
+  };
+  const looks = (from: Vec3, when?: "stays") => scene.part({ pivot: place(from), axis: side, swing: 0.05, beats: 3, start, watch: { front: ahead, most: 0.95 }, with: { who, ...(when && { when }) } });
+  if (o.rest) {
+    const runs = scene.part({ pivot: place(hips.hind), axis: side, swing: 0.13, start: 1.2, with: { who, when: "goes", pace } });
+    scene.put(new Thing().with(body).with(head, neck).with(shadeOn(kit, ...shade, shadow)), at, { yaw, size, part: runs });
+    legs("goes");
+    const sits = scene.part({ pivot: at, with: { who, when: "stays" } });
+    scene.put(new Thing().with(o.rest.body).with(shadeOn(kit, 0.2, 0.2, shadow)), at, { yaw, size, part: sits });
+    const turns = looks(o.rest.neck, "stays");
+    scene.put(o.rest.head, place(o.rest.neck), { yaw, size, part: turns });
+    return { who, body: sits, head: turns };
+  }
+  // It wags with its whole back, and its shadow lies under it.
+  const whole = scene.part({ pivot: place(hips.front), swing: 0.09, beats: 34 + (scene.followers.length % 3) * 3, start, with: { who } });
+  scene.put(new Thing().with(body).with(shadeOn(kit, ...shade, shadow)), at, { yaw, size, part: whole });
+  const nod = looks(neck);
+  scene.put(head, place(neck), { yaw, size, part: nod });
+  legs();
+  return { who, body: whole, head: nod };
+}
+
+/** A shadow on the ground for something that walks about: it is darker there, whatever the ground is. */
+export function shadeOn(kit: Kit, wide: number, long: number, mat: Colour = kit.mat("shade", { surface: "grass", gain: 0.42, grain: 0, soft: true })): Thing {
+  const t = new Thing();
+  const step = 0.034;
+  for (let x = -wide; x <= wide; x += step) for (let z = -long; z <= long; z += step) if (flat(x / wide, z / long) < 1) t.disc({ at: [x, 0.012, z], faces: [0, 1, 0], r: 0.026, mat: kit.mat(mat), light: [0.9, 0.7, 0.2, 0.2] });
+  return t;
+}
+
+export interface DogOptions {
+  coat: Colour;
+  /** The second colour of its fur: a white front, black spots, or a dark saddle. */
+  marks?: Colour;
+  pattern?: "plain" | "bib" | "spots" | "saddle";
+  ears?: "up" | "down";
+  tail?: "curl" | "flag" | "stub" | "puff";
+  /** How long its legs are (0.2 is usual), and how long it is itself, times the usual. */
+  legs?: number;
+  long?: number;
+  /** Curls all over, clipped as a poodle's. */
+  curls?: boolean;
+  collar?: Colour;
+}
+
+/** A dog with a face, about 0.65 tall. It stands. */
+export function dogOf(kit: Kit, o: DogOptions): Runner {
+  const { coat, marks = coat, pattern = "plain", ears = "down", tail = "flag", legs = 0.2, long = 1, curls = false, collar = "cloth" } = o;
+  const [fur, mark, black, white] = [kit.mat(coat), kit.mat(marks), kit.mat("black"), kit.mat("white")];
+  const tongue = kit.mat("nose", { surface: "bloom", gain: 0.9, glow: 0.46, grain: 0.03 });
+  const back = legs + 0.1;
+  const [chest, rump] = [0.14 * long, -0.16 * long];
+  type Where = "head" | "body" | "leg";
+  const painted = (where: Where) => (x: number, y: number, z: number, _nx = 0, up = 0): { mat: number; tone: number } => {
+    const plain = { mat: fur, tone: 1 + 0.12 * up };
+    const other = { mat: mark, tone: plain.tone };
+    if (pattern === "bib") {
+      if (where === "head") return (z > 0.1 && y < 0.1 + 0.02 * Math.cos(x * 30)) || (Math.abs(x) < 0.024 && z > 0 && y < 0.2) ? other : plain;
+      return where === "leg" ? (y < 0.1 ? other : plain) : z > chest + 0.045 || y < back - 0.05 ? other : plain;
+    }
+    if (pattern === "spots") return noise(x * 17 + 3, y * 15, z * 15 + (where === "head" ? 4 : 0)) > (where === "head" ? 0.42 : 0.3) ? other : plain;
+    if (pattern === "saddle") return where === "body" && y > back + 0.02 + 0.02 * Math.sin(z * 20) ? other : where === "head" && y > 0.14 && z < 0.12 ? other : plain;
+    return plain;
+  };
+  const curly = (s: Shape): Shape => (curls ? uneven(s, 0.022, 13) : s);
+  const face = painted("head");
+  const head = new Thing()
+    .add(curly(melted(0.03, ellipsoid(0, 0.11, 0.03, 0.142, 0.13, 0.13), ellipsoid(0, 0.066, 0.17, 0.066, 0.052, 0.088))), face)
+    .add(ellipsoid(0, 0.1, 0.262, 0.03, 0.022, 0.02), black, { shadow: false })
+    .add(ellipsoid(0, 0.008, 0.2, 0.027, 0.014, 0.042), tongue, { shadow: false });
+  for (const s of [-1, 1]) {
+    head.add(sphere(s * 0.064, 0.137, 0.143, 0.022), black, { shadow: false }).disc({ at: [s * 0.058, 0.147, 0.167], faces: [s * 0.2, 0.3, 1], r: 0.0095, mat: white, light: [1, 1, 0, 0] });
+    if (ears === "up") head.add(tipped(shape((x, y, z) => Math.max(Math.abs(x - s * 0.09) + (y - 0.2) * 0.42 - 0.066, 0.14 - y, Math.abs(z - 0.01) - 0.026) * 0.82, [s * 0.09, 0.26, 0.01], 0.14), [s * 0.09, 0.18, 0], [0, 0, 1], -s * 0.2), (x, y, z) => (z > 0.026 && y > 0.17 && Math.abs(Math.abs(x) - 0.11) < 0.03 && y < 0.32 ? { mat: tongue, tone: 0.86 } : { mat: fur, tone: 1.06 }));
+    else head.add(curls ? uneven(sphere(s * 0.165, 0.08, 0.01, 0.075), 0.022, 13) : tipped(ellipsoid(s * 0.15, 0.085, 0.015, 0.03, 0.1, 0.058), [s * 0.13, 0.17, 0], [0, 0, 1], s * 0.24), pattern === "spots" || pattern === "saddle" ? { mat: mark, tone: 1 } : { mat: fur, tone: 0.84 });
+  }
+  if (curls) head.add(uneven(sphere(0, 0.255, 0.01, 0.105), 0.024, 13), { mat: fur, tone: 1.06 });
+
+  const skin = painted("body");
+  const body = new Thing()
+    .add(curly(melted(0.06, ellipsoid(0, back, 0, 0.1, 0.1, 0.24 * long), ellipsoid(0, back + 0.02, chest, curls ? 0.15 : 0.118, curls ? 0.15 : 0.128, 0.115), ellipsoid(0, back + 0.005, rump, 0.11, 0.112, 0.11), pole([0, back + 0.05, chest + 0.03], [0, back + 0.17, chest + 0.09], 0.092, 0.075))), skin)
+    .add(tipped(ring(0, back + 0.15, chest + 0.075, 0.082, 0.02), [0, back + 0.15, chest + 0.075], [1, 0, 0], 0.5), kit.mat(collar), { shadow: false })
+    .add(sphere(0, back + 0.1, chest + 0.165, 0.022), kit.mat("brass"), { shadow: false });
+  const end = [0, back + 0.06, rump - 0.08] as Vec3;
+  const wags = { curl: [[0, 0.1, -0.05], [0, 0.2, -0.01], [0.02, 0.2, 0.08], [0.03, 0.13, 0.09]], flag: [[0, 0.08, -0.07], [0, 0.2, -0.13], [0, 0.29, -0.11]], stub: [[0, 0.05, -0.04]], puff: [[0, 0.09, -0.05], [0, 0.17, -0.07]] }[tail].map(([x, y, z]) => [x, y + end[1], z + end[2]] as Vec3);
+  const thick = tail === "curl" ? 0.04 : tail === "stub" ? 0.045 : 0.026;
+  body.add(melted(0.02, ...wags.map((to, i) => pole(i ? wags[i - 1] : end, to, thick, thick * 0.8))), (_x, y) => (pattern === "bib" && y > end[1] + 0.13 ? { mat: mark, tone: 1.05 } : pattern === "saddle" ? { mat: mark, tone: 1 } : { mat: fur, tone: 1.02 }));
+  if (tail === "puff") body.add(uneven(sphere(0, end[1] + 0.21, end[2] - 0.08, 0.075), 0.022, 13), { mat: fur, tone: 1.06 });
+
+  const leg = (z: number, thigh: number) => {
+    const t = new Thing();
+    for (const s of [-1, 1]) {
+      t.add(melted(0.025, pole([s * 0.068, back - 0.02, z], [s * 0.07, 0.045, z + 0.005], thigh, 0.032), ellipsoid(s * 0.07, 0.03, z + 0.025, 0.042, 0.03, 0.054)), painted("leg"));
+      if (curls) t.add(uneven(sphere(s * 0.07, 0.085, z, 0.06), 0.018, 14), { mat: fur, tone: 1.04 });
+    }
+    return t;
+  };
+  return { body, head, neck: [0, back + 0.17, chest + 0.09], front: leg(chest, 0.046), hind: leg(rump, 0.062), hips: { front: [0, back - 0.02, chest], hind: [0, back - 0.02, rump] }, shade: [0.14, 0.3 * long] };
 }

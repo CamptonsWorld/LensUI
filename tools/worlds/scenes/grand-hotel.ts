@@ -15,7 +15,7 @@ const floor = (n: number) => n * STOREY + 0.04;
 
 export function grandHotel(): Scene {
   const scene = new Scene("grand-hotel", "Grand hotel", { rock: "#8B80AE", grass: "#7FCFA4", wall: "#FFF1DF", roof: "#C24A74", wood: "#98603F", water: "#56AEE6", light: "#FFC85C", pine: "#1F7A78", cloth: "#E2404E", bloom: "#F9A9C0", metal: "#A9A7C6", snow: "#FCF7F3" });
-  scene.about = "A night in the big pink hotel: nobody sleeps, something lives in the wardrobe and the lift never rests.";
+  scene.about = "Nobody sleeps in the big pink hotel, something lives in the wardrobe, and the lift comes to the floor you point at.";
   scene.words = "hotel lift elevator rooms guests porter lobby bell pancake chef kitchen pillow fight bath ballroom dancers ghost burglar thief pool city night suitcase";
   scene.view = { yaw: 0.24, pitch: 0.17, distance: 18.5, target: [0, 1.15, 0] };
   scene.light = "dusk";
@@ -107,7 +107,8 @@ export function grandHotel(): Scene {
 
   // ── the lift ──
   const MID = (SHAFT_L + SHAFT_R) / 2;
-  const lift = scene.part({ pivot: [MID, 0, 0] });
+  const rides = scene.follower({ home: [MID, 0.05, 0], from: [MID, 0.05, 0], to: [MID, 0.05 + STOREY * (FLOORS - 1), 0], speed: 1.15, stops: FLOORS });
+  const lift = scene.part({ pivot: [MID, 0, 0], with: { who: rides } });
   const cage = new Thing().add(box(0, 0.02, -0.12, 0.23, 0.02, 0.2, 0.006), gold).add(box(0, 0.6, -0.12, 0.23, 0.02, 0.2, 0.006), gold).add(box(0, 0.31, -0.31, 0.22, 0.29, 0.012), { mat: berry, tone: 1.05 });
   for (const x of [-0.215, 0.215]) for (const z of [-0.3, 0.07]) cage.add(pole([x, 0.02, z], [x, 0.6, z], 0.014), gold);
   cage.add(box(0, 0.64, -0.12, 0.05, 0.03, 0.05), iron);
@@ -280,8 +281,8 @@ export function grandHotel(): Scene {
   scene.spot("Look into the wardrobe", [CASE[0], G + 0.27, CASE[2] + 0.12], 0.3, act.go(door, 3.6, { turn: -2.0 }), act.go(ghost, 2.6, { move: [0.05, 0.04, 0.44], after: 0.6 }), act.swing(ghost, 2.4, { turn: 0.22, after: 0.9 }));
   scene.spot("Startle the burglar", [BURGLAR[0] + 0.03, BURGLAR[1] + 0.2, BURGLAR[2]], 0.28, act.swing(burglar, 1.4, { turn: 0.25 }), act.go(burglar, 6.4, { move: [0, -(G - 0.04), 0], after: 0.5 }));
   scene.spot("Dive into the roof pool", [-1.15, TOP + 0.35, -0.1], 0.36, act.hop(diver, 0.35, 0.04), act.go(diver, 3.6, { turn: 2.7, move: [-0.34, -0.12, 0], after: 0.4 }), act.burst(splash, 1.35));
-  scene.spot("Listen to the lady snore", [-1.7, G + 0.24, -0.16], 0.32, act.burst(snore));
-  scene.spot("Send the lift up", [MID, 0.33, -0.05], 0.28, act.go(lift, 8.5, { move: [0, STOREY * (FLOORS - 1), 0] }));
+  scene.spot("Watch the lady snore", [-1.7, G + 0.24, -0.16], 0.32, act.burst(snore));
+  scene.spot("Ride the lift down and up", { who: rides, at: [MID, 0.33, -0.05] }, 0.28, act.send(rides, [MID, 0.05, 0], 2.1), act.send(rides, [MID, 0.05 + STOREY * (FLOORS - 1), 0], 2.6, 2));
   scene.spot("Switch the lamps in the rooms", [1.0, M + 0.6, -0.14], 0.2, act.lamps(0));
   scene.spot("Switch the sign on the roof", [SIGN[0], SIGN[1] + 0.2, SIGN[2]], 0.55, act.lamps(1));
   return scene;

@@ -712,7 +712,7 @@ export class Kit {
     return new Thing()
       .add(ellipsoid(0, 0, 0, long * 0.13, long * deep * 0.5, long * 0.4), (_x, y, z) => (stripe !== m && Math.abs(fract(z / (long * 0.3) + 0.2) - 0.5) < 0.17 ? stripe : { mat: m, tone: 1 + 0.8 * clamp(y / long, -0.2, 0.2) }))
       .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.014, Math.abs(y) - (-z - long * 0.3) * 0.75, z + long * 0.34, -z - long * 0.58), [0, 0, -long * 0.46], long * 0.24), f)
-      .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.012, y - long * deep * 0.72 + Math.abs(z + long * 0.03) * 0.8, 0.02 - y), [0, long * deep * 0.4, 0], long * 0.3), f)
+      .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.012, y - long * deep * 0.72 + Math.abs(z + long * 0.03) * 0.8, 0.02 - y, Math.abs(z + long * 0.03) - long * 0.3), [0, long * deep * 0.4, 0], long * flat(0.33, deep * 0.4)), f)
       .add(together(sphere(long * 0.1, long * 0.03, long * 0.24, 0.016 + long * 0.012), sphere(-long * 0.1, long * 0.03, long * 0.24, 0.016 + long * 0.012)), this.mat("black"), { shadow: false });
   }
 

@@ -25,7 +25,7 @@ const out = join(dirname(here), "../../public/worlds");
 /** What a scene has more of than Lens draws. Known at once, so nobody waits for discs that can't be used. */
 function tooMany(scene: Scene): string[] {
   // Only a lamp with a halo is drawn. The light of the others is already on the discs.
-  const has = { materials: scene.materials.length, parts: scene.parts.length, lamps: scene.lamps.filter((l) => l.halo > 0).length, bursts: scene.bursts.length, spots: scene.spots.length };
+  const has = { materials: scene.materials.length, parts: scene.parts.length, followers: scene.followers.length, lamps: scene.lamps.filter((l) => l.halo > 0).length, bursts: scene.bursts.length, spots: scene.spots.length };
   const over = (Object.keys(has) as (keyof typeof has)[]).filter((k) => has[k] > WORLD_LIMITS[k]).map((k) => `${has[k]} ${k} (at most ${WORLD_LIMITS[k]})`);
   const busy = scene.spots.filter((s) => s.acts.length > WORLD_LIMITS.acts).map((s) => `${s.acts.length} acts in "${s.name}" (at most ${WORLD_LIMITS.acts})`);
   if (scene.materials.length > WORLD_LIMITS.materials) over.push(`its materials are ${scene.materials.map((m) => m.name).join(", ")}`);

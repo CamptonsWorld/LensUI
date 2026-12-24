@@ -1,16 +1,14 @@
-import { person } from "../extras";
+import { counter, display, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
+import { picture } from "../street";
 import { skyLike } from "../skies";
-import { box, capsule, flat, fract, melted, noise, pole, sphere, together, type Vec3 } from "../shapes";
-
-/** The score on the board, one sign to a lamp. */
-const SCORE = ["###...#..", "..#.#.#..", "###...#..", "#...#.#..", "###...#.."];
+import { box, capsule, flat, fract, melted, noise, pole, sphere, together, without, type Vec3 } from "../shapes";
 
 export function penaltyKick(): Scene {
   const scene = new Scene("penalty-kick", "Penalty kick", { rock: "#767A8C", grass: "#4FAE5E", wall: "#EBCFA6", roof: "#F28A2E", wood: "#8A6248", water: "#3E7FE0", light: "#FFE39A", pine: "#256048", cloth: "#E0353F", bloom: "#F7A8C0", metal: "#AEB6C8", snow: "#FFFFFF" });
-  scene.about = "One ball, one keeper, a full stand and the floodlights on.";
-  scene.words = "football soccer goal stadium sport match";
+  scene.about = "The floodlights are on and the keeper goes where you point. The board counts goals on the left, saves on the right.";
+  scene.words = "football soccer goal goalkeeper stadium sport match score save shoot player referee fans game";
   scene.view = { yaw: 0.4, pitch: 0.42, distance: 17.6, target: [0, 0.62, -0.1] };
   scene.light = "night";
   scene.lampColour = "#FFF3DA";
@@ -49,26 +47,39 @@ export function penaltyKick(): Scene {
     const s = shadeOf(i, row + 2);
     scene.put(person(kit, { coat: coats[Math.floor(s * 7)], legs: "dark", hat: s > 0.6 ? "cap" : "none", hatMat: s > 0.8 ? white : red, wave: shadeOf(i + 7, row) > 0.5 }).add(sphere(0, 0.392, -0.018, 0.056), [kit.mat("dark"), kit.mat("wood"), yellow][(i * 2 + row) % 3]), [-W + 0.2 + i * 0.328 + (row % 2) * 0.08, 0.26 + 0.24 * row, BACK - 0.28 - 0.24 * row], { size: 0.96, yaw: 0.05, part: blocks[Math.min(3, Math.floor(i / 3.5))] });
   }
-  const lit = kit.mat("score", { surface: "light", gain: 1.25, glow: 1, group: 0 });
-  const Y = 2.02;
-  scene.add(together(pole([-0.62, 1.0, BACK - 1.1], [-0.62, Y, BACK - 1.1], 0.036), pole([0.62, 1.0, BACK - 1.1], [0.62, Y, BACK - 1.1], 0.036)), steel);
-  scene.add(box(0, Y, BACK - 1.1, 0.82, 0.32, 0.06, 0.02), (x, y, _z, _nx, _ny, nz) => { if (nz < 0.5 || Math.abs(x) > 0.77 || Math.abs(y - Y) > 0.27) return blue; const [i, j] = [Math.floor(x / 0.085 + 4.5), Math.floor((Y - y) / 0.085 + 2.5)]; return SCORE[j]?.[i] === "#" ? lit : { mat: black, tone: 0.9 }; });
-  scene.lamp([0, Y, BACK - 0.8], { reach: 0.8, power: 0.5, group: 0, halo: 0.4 });
+  const lit = kit.mat("score", { surface: "light", gain: 0.92, glow: 0.9, group: 0 });
+  // The board is a hut on two masts: behind its front the drums with the numbers turn.
+  const BOARD: Vec3 = [0, 2.08, BACK - 1.02];
+  const Y = BOARD[1];
+  const [goals, saves] = [-0.38, 0.38].map((x) => counter(scene, [x, Y, BOARD[2] + 0.052], 0.074, { number: lit, drum: black }));
+  scene.add(together(...[-0.7, 0.7].flatMap((x) => [0.12, 0.85].map((z) => pole([x, 0.9, BOARD[2] - z], [x, Y, BOARD[2] - z], 0.036)))), steel);
+  scene.add(without(box(0, Y, BOARD[2] - 0.45, 1.08, 0.36, 0.53, 0.02), box(0, Y, BOARD[2] - 0.47, 1.02, 0.3, 0.45), goals.gap, saves.gap), (x, y, z, _nx, _ny, nz) => {
+    if (z < BOARD[2] + 0.06 || nz < 0.5) return { mat: Math.abs(y - Y) > 0.28 ? steel : blue, tone: 1 };
+    return Math.abs(x) > 1.02 || Math.abs(y - Y) > 0.3 ? white : { mat: black, tone: 0.9 };
+  });
+  display(scene, ":", [0, Y, BOARD[2] + 0.092], 0.066, lit);
+  // A ball for the goals, a glove for the saves.
+  picture(scene, [" www ", "wkwww", "wwwkw", "wkwww", " www "], [-0.76, Y, BOARD[2] + 0.092], { w: white, k: blue }, { size: 0.056 });
+  picture(scene, ["y y y", "y y y", "yyyyy", "yyyyy", " yyy "], [0.76, Y, BOARD[2] + 0.092], { y: yellow }, { size: 0.056 });
+  scene.lamp([0, Y, BACK - 0.7], { reach: 0.8, power: 0.5, group: 0, halo: 0.4 });
 
   // ── who plays: the one who shoots, the keeper, the referee with the card ──
   const K: Vec3 = [-0.42, 0, 1.2];
   const shooter = scene.part({ pivot: [K[0], 0.4, K[2]], axis: [1, 0, 0] });
-  const player = (shirt: number, shorts: number, hair: number, sleeves = shirt): Thing => new Thing()
+  const player = (shirt: number, shorts: number, hair: number, sleeves = shirt, ready = false): Thing => new Thing()
     .add(together(capsule([-0.045, 0.03, 0.02], [-0.04, 0.17, 0], 0.03), capsule([0.045, 0.03, -0.03], [0.04, 0.17, 0], 0.03)), (_x, y) => (y < 0.045 ? black : y < 0.11 ? shirt : kit.mat("skin", { surface: "wall", gain: 0.98 })))
     .add(melted(0.03, box(0, 0.19, 0, 0.075, 0.04, 0.05, 0.02)), shorts)
     .add(melted(0.03, box(0, 0.29, 0, 0.075, 0.07, 0.045, 0.03)), (x) => (fract((x + 0.1) / 0.05) < 0.5 && sleeves !== shirt ? sleeves : { mat: shirt, tone: 1.08 }))
-    .add(together(capsule([-0.08, 0.33, 0], [-0.17, 0.25, 0.05], 0.022), capsule([0.08, 0.33, 0], [0.17, 0.27, -0.04], 0.022)), (x) => (Math.abs(x) > 0.145 ? kit.mat("skin", { surface: "wall", gain: 0.98 }) : { mat: shirt, tone: 1.05 }))
+    .add(ready ? together(...[-1, 1].map((s) => capsule([s * 0.08, 0.33, 0], [s * 0.19, 0.42, 0.04], 0.022))) : together(capsule([-0.08, 0.33, 0], [-0.17, 0.25, 0.05], 0.022), capsule([0.08, 0.33, 0], [0.17, 0.27, -0.04], 0.022)), (x) => (Math.abs(x) > 0.145 ? kit.mat("skin", { surface: "wall", gain: 0.98 }) : { mat: shirt, tone: 1.05 }))
     .add(sphere(0, 0.42, 0.005, 0.058), kit.mat("skin", { surface: "wall", gain: 0.98 }))
     .add(melted(0.02, sphere(0, 0.435, -0.02, 0.058)), hair);
   scene.put(player(red, white, kit.mat("dark"), white), K, { yaw: 2.75, size: 1.75, part: shooter });
   const G: Vec3 = [0, 0, LINE + 0.1];
-  const keeper = scene.part({ pivot: [G[0], 0.3, G[2]], axis: [0, 0, 1], move: [0.07, 0, 0], beats: 5 });
-  scene.put(player(yellow, black, kit.mat("wood")).add(together(sphere(-0.185, 0.24, 0.055, 0.036), sphere(0.185, 0.26, -0.045, 0.036)), blue), G, { yaw: 0, size: 1.75, part: keeper });
+  // The keeper goes along the line to where somebody points, on light feet.
+  const guards = scene.follower({ home: G, from: [-0.85, 0, G[2]], to: [0.85, 0, G[2]], speed: 2.6 });
+  const keeper = scene.part({ pivot: [G[0], 0.3, G[2]], axis: [0, 0, 1], swing: 0.06, move: [0, 0.025, 0], beats: 16, with: { who: guards } });
+  const jersey = kit.mat("jersey", { surface: "light", gain: 0.74, glow: 0.4 });
+  scene.put(player(jersey, black, kit.mat("wood"), jersey, true).add(together(sphere(-0.2, 0.435, 0.045, 0.036), sphere(0.2, 0.435, 0.045, 0.036)), blue), G, { yaw: 0, size: 1.75, part: keeper });
   const J: Vec3 = [1.42, 0, 0.55];
   const judge = scene.part({ pivot: J, axis: [0, 1, 0] });
   scene.put(player(black, black, kit.mat("dark"), white).add(capsule([0.08, 0.33, 0], [0.13, 0.48, 0.03], 0.022), black), J, { yaw: -0.7, size: 1.6, part: judge });
@@ -91,23 +102,26 @@ export function penaltyKick(): Scene {
     const at: Vec3 = [s * (W + 0.02), 1.72, BACK - 0.2];
     scene.add(pole([at[0], -0.1, at[2]], [at[0], at[1], at[2]], 0.04, 0.03), { mat: steel, tone: 0.85 });
     scene.put(new Thing().add(box(0, 0, 0, 0.26, 0.17, 0.035, 0.01), (x, y, _z, _nx, _ny, nz) => (nz > 0.5 && flat(fract(x / 0.17 + 0.5) - 0.5, fract(y / 0.17 + 0.5) - 0.5) < 0.36 ? kit.mat("lit2") : { mat: steel, tone: 0.8 })), [at[0], at[1] + 0.12, at[2] + 0.04], { yaw: -s * 0.5 });
-    scene.lamp([s * 1.7, 1.6, BACK + 0.55], { reach: 3.4, power: 1.6, group: 1, halo: 0.5 });
+    scene.lamp([s * 1.7, 1.6, BACK + 0.55], { reach: 3.4, power: 0.95, group: 1, halo: 0.5 });
   }
-  scene.lamp([0, 1.9, 1.5], { reach: 2.6, power: 1.0, group: 1 });
+  scene.lamp([0, 1.9, 1.5], { reach: 2.6, power: 0.55, group: 1 });
 
   const paper = [kit.mat("paper red", { surface: "cloth", gain: 1.1, glow: 0.4 }), kit.mat("paper white", { surface: "snow", gain: 1.0, glow: 0.4 }), kit.mat("paper gold", { surface: "light", gain: 1.0, glow: 0.5 })];
   const party = [-1.1, 1.0].map((x) => scene.burst({ at: [x, 1.2, BACK - 0.6], count: 170, mat: paper, r: 0.032, speed: 1.5, gravity: 0.9, seconds: 2.6, spread: 1.2, way: [0, 1, 0.55], wide: 0.6, light: [1, 1, 0, 0] }));
   const turf = scene.burst({ at: [SPOT[0], 0.05, SPOT[2] + 0.03], count: 34, mat: [grass, kit.mat("soil")], r: 0.028, speed: 0.95, gravity: 2.4, seconds: 0.8, spread: 0.9, way: [0, 0.8, 0.6], light: [1, 1, 0, 0.8] });
   const whistle = scene.burst({ at: [J[0] - 0.05, 0.74, J[2] + 0.12], count: 26, mat: kit.mat("whistle", { surface: "snow", gain: 1.2, glow: 0.9, soft: true }), r: 0.028, speed: 0.9, gravity: 0, seconds: 0.7, spread: 0.7, way: [-0.4, 0.4, 1], light: [1, 1, 0, 0] });
-  // A shot flies past where it ends and drops down the net.
-  const shot = (to: Vec3, bend: Vec3) => [act.go(ball, 4.2, { move: to, turn: -18, after: 0.55 }), act.bow(ball, 1.6, bend, 0.55)];
-  const run = [act.bow(shooter, 1.1, [0.3, 0.02, -0.42]), act.hop(shooter, 0.5, 0.03, { turn: 0.5, after: 0.4 })];
-  scene.spot("Take the penalty", [SPOT[0], 0.12, SPOT[2]], 0.34, ...run, act.burst(turf, 0.55), ...shot([0.82, 0, LINE - 0.24 - SPOT[2]], [0.3, 0.86, -0.72]), act.hop(keeper, 1.4, 0.16, { turn: 1.25, after: 0.7 }), act.bow(keeper, 1.4, [-0.62, 0, 0], 0.7), act.swing(mesh, 1.2, { move: [0, 0, -0.07], after: 1.35 }), act.burst(party[0], 1.5), act.burst(party[1], 1.6), ...blocks.map((b, i) => act.hop(b, 0.5, 0.13, { after: 1.5 + i * 0.05 })), ...blocks.map((b, i) => act.hop(b, 0.5, 0.1, { after: 2.05 + i * 0.05 })));
-  scene.spot("Save the penalty", [G[0], 0.42, G[2]], 0.4, ...run, act.burst(turf, 0.55), ...shot([-0.62, 0.0, LINE + 0.42 - SPOT[2]], [-0.2, 0.42, -0.5]), act.hop(keeper, 1.5, 0.14, { turn: 1.3, after: 0.6 }), act.bow(keeper, 1.5, [-0.5, 0, 0.05], 0.6));
+  // A shot flies past where it ends: over `bend` half way, and from there to the ground, or into a hand.
+  const shot = (to: Vec3, bend: Vec3) => [act.bow(shooter, 1.1, [0.3, 0.02, -0.42]), act.hop(shooter, 0.5, 0.03, { turn: 0.5, after: 0.4 }), act.burst(turf, 0.55), act.go(ball, 4.2, { move: to, turn: -18, after: 0.55 }), act.bow(ball, 1.6, bend, 0.55)];
+  /** The keeper stands ready there, and jumps to one side at the right moment. */
+  const dive = (x: number, side: -1 | 1) => [act.send(guards, [x, 0, G[2]], 2.7), act.hop(keeper, 1.4, 0.16, { turn: side * -1.25, after: 0.65 }), act.bow(keeper, 1.4, [side * 0.36, 0, 0], 0.65)];
+  const cheer = (after: number) => blocks.map((b, i) => act.hop(b, 0.5, 0.13, { after: after + i * 0.05 }));
+  scene.spot("Take the penalty", [SPOT[0], 0.12, SPOT[2]], 0.34, ...shot([0.82, 0, LINE - 0.24 - SPOT[2]], [0.3, 0.86, -0.72]), ...dive(-0.15, -1), act.swing(mesh, 1.2, { move: [0, 0, -0.07], after: 1.35 }), goals.goesOn(1.45), act.burst(party[0], 1.5), act.burst(party[1], 1.6), ...cheer(1.5), ...cheer(2.05));
+  for (const side of [-1, 1] as const) scene.spot(`Save a shot on the ${side < 0 ? "left" : "right"}`, [side * 0.78, 0.42, LINE + 0.05], 0.36, ...shot([side * 0.5, 0, -1.15], [side * 0.73, 0.5, -0.96]), ...dive(side * 0.2, side), saves.goesOn(1.4), ...cheer(1.45));
+  scene.spot("Tip a shot over the bar", [0, 0.84, LINE + 0.05], 0.3, ...shot([0.3, 0.4, -2.28], [-0.15, 0.92, -0.36]), act.send(guards, G, 2.7), act.hop(keeper, 1.2, 0.36, { after: 0.75 }), saves.goesOn(1.4), ...cheer(1.45));
   scene.spot("Start a wave", [0.4, 0.85, BACK - 0.6], 0.6, ...[0, 1.7].flatMap((t) => blocks.map((b, i) => act.hop(b, 0.7, 0.26, { after: t + i * 0.3 }))));
   scene.spot("Wave the big flag", [V[0] + 0.35, V[1] + 0.7, V[2]], 0.42, act.swing(banner, 3, { turn: 0.75 }));
   scene.spot("Show a red card", [J[0], 0.5, J[2]], 0.38, act.go(card, 2.6, { move: [0, 0.32, 0.02] }), act.burst(whistle), act.burst(whistle, 0.75), act.swing(judge, 1.4, { turn: 0.25 }));
-  scene.spot("Switch the scoreboard", [0, Y, BACK - 1.0], 0.45, act.lamps(0));
+  scene.spot("Switch the scoreboard", [0, Y, BOARD[2]], 0.6, act.lamps(0));
   scene.spot("Switch the floodlights", [W, 1.86, BACK - 0.2], 0.36, act.lamps(1));
   return scene;
 }

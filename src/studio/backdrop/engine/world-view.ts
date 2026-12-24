@@ -4,6 +4,7 @@
  */
 import type { Vec3 } from "./color";
 import type { WorldPixels, WorldState } from "./state";
+import { dot, unit } from "./vec";
 import type { WorldHeader } from "./world-file";
 import type { Eye } from "./world-touch";
 
@@ -36,11 +37,6 @@ export interface WorldView {
   focal: number;
 }
 
-const unit = (v: Vec3): Vec3 => {
-  const l = Math.hypot(...v) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const mixed = (...parts: [Vec3, number][]): Vec3 => [0, 1, 2].map((k) => parts.reduce((s, [v, by]) => s + v[k] * by, 0)) as Vec3;
 
 /** How large a world is drawn: one unit, seen from one unit away, as a share of half the picture's

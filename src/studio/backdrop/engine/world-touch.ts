@@ -2,12 +2,15 @@
  * Touching a world (docs/plans/splat-worlds.md, "Touch").
  *
  * The pointer carries a little light into the world, bends the grass and stirs the water, and the
- * world leans a little towards it. Heads turn to it, also when it is on another screen. The things a
- * world lists as its spots answer a click: a bell swings, a lamp goes on, a train leaves and comes
- * back. This file works out where everything is at a moment; world.ts draws it.
+ * world leans a little towards it. Heads turn to it, also when it is on another screen, and some come
+ * to it (world-follow.ts). The things a world lists as its spots answer a click: a bell swings, a lamp
+ * goes on, a train leaves and comes back. This file works out where everything is at a moment;
+ * world.ts draws it.
  */
 import type { Vec3 } from "./color";
-import { crosses, DISC, DISC_BYTES, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
+import { add, around, clamp, cross, dot, eased, smooth, unit } from "./vec";
+import { crosses, DISC, DISC_BYTES, repeats, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
+import { Followers, type Carrier } from "./world-follow";
 import { RINGS } from "./world-glsl";
 
 /** Where a world is seen from: the eye, and the ray through any place on the picture. */
@@ -31,25 +34,14 @@ const HEAD = 0.9;
 const SETTLE_S = 1.2;
 /** Rings run this long, in seconds. */
 const RING_S = 2.2;
+/** Those who came to the pointer go back once it has lain still for this long, in seconds. */
+const PATIENCE_S = 15;
 /** A spot answers again after this long, so clicking fast never makes a lamp flash. */
 const AGAIN_S = 0.4;
 /** What is due within this time wants every frame; until then a world's few pictures a second will do. */
 const SOON_S = 0.1;
 /** Where a part is while it isn't there: far below anything that can be seen. */
 const AWAY: Vec3 = [0, -900, 0];
-
-const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (v: Vec3): Vec3 => {
-  const l = Math.hypot(...v) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = (t: number) => clamp01(t) ** 2 * (3 - 2 * clamp01(t));
-
-/** Whole repeats of a movement in one loop, so a film's last frame meets its first. */
-export const repeats = (in20: number, loop: number) => (in20 === 0 ? 0 : Math.sign(in20) * Math.max(1, Math.round((Math.abs(in20) * loop) / 20)));
 
 /** A world as a coarse block of cells, to find what is under the pointer without asking the graphics card. */
 export class WorldGrid {
@@ -105,6 +97,8 @@ export interface Pose {
   parts: Float32Array;
   /** Per burst: seconds since it began (below 0: not now), speed, gravity, seconds. */
   bursts: Float32Array;
+  /** One matrix per burst: where it is thrown from, and which way, by somebody who went away with it. */
+  thrown: Float32Array;
   /** Per ring on the water: where, and seconds since it began (below 0: none). */
   rings: Float32Array;
   /** The light the pointer carries: where, and how strong. */
@@ -119,8 +113,15 @@ export interface Pose {
 }
 
 interface Running {
-  act: Extract<WorldAct, { part: number }>;
+  act: Extract<WorldAct, { turn: number }>;
   from: number;
+}
+
+/** An act that is moving something: the share of its turn and of its travel that is done. */
+interface Doing {
+  act: Running["act"];
+  turn: number;
+  by: number;
 }
 
 /** The angle and the travel of an act, `t` seconds in; null once it is over. */
@@ -156,6 +157,9 @@ interface Turn {
   angle: number;
 }
 
+const NO_TURN: Turn = { axis: [0, 1, 0], angle: 0 };
+const STILL: Vec3 = [0, 0, 0];
+
 /** Where a turn takes the three axes. */
 function turned({ axis: [x, y, z], angle }: Turn): [Vec3, Vec3, Vec3] {
   const c = Math.cos(angle);
@@ -164,15 +168,18 @@ function turned({ axis: [x, y, z], angle }: Turn): [Vec3, Vec3, Vec3] {
   return [[t * x * x + c, t * x * y + s * z, t * x * z - s * y], [t * x * y - s * z, t * y * y + c, t * y * z + s * x], [t * x * z + s * y, t * y * z - s * x, t * z * z + c]];
 }
 
-/** A turn around `pivot` and, with `look`, a second one after it, then a move, as a column-major matrix. */
-function turnAndMove(out: Float32Array, o: number, pivot: Vec3, turn: Turn, move: Vec3, look: Turn | null): void {
+/** A turn around `pivot` and, with `look`, a second one after it, then a move, and all of that with whoever
+ *  carries it, as a column-major matrix. The shaders read in its fourth number whether somebody carries it. */
+function turnAndMove(out: Float32Array, o: number, pivot: Vec3, turn: Turn, move: Vec3, look: Turn | null, by?: Carrier): void {
   let axes = turned(turn);
   if (look) {
     const [x, y, z] = turned(look);
     axes = axes.map((a) => add(add(add([0, 0, 0], x, a[0]), y, a[1]), z, a[2])) as typeof axes;
   }
-  axes.forEach((a, k) => out.set(a, o + k * 4));
-  out.set(add(pivot, move).map((v, k) => v - axes.reduce((sum, a, j) => sum + a[k] * pivot[j], 0)), o + 12);
+  const to = add(pivot, move).map((v, k) => v - axes.reduce((sum, a, j) => sum + a[k] * pivot[j], 0)) as Vec3;
+  axes.forEach((a, k) => out.set(by ? by.turn(a) : a, o + k * 4));
+  out[o + 3] = by ? 1 : 0;
+  out.set(by ? by.place(to) : to, o + 12);
   out[o + 15] = 1;
 }
 
@@ -183,12 +190,25 @@ export function carried(parts: Float32Array, part: number | undefined, at: Vec3)
   return [row(0), row(1), row(2)];
 }
 
+/** Somebody with what a touch does to them as a whole: a hop, a turn, a roll. */
+function touchedBy(by: Carrier, home: Vec3, { act, turn, by: far }: Doing): Carrier {
+  const { through = home, along = [0, 1, 0] } = "who" in act ? act : {};
+  const turned = (v: Vec3) => around(v, along, act.turn * turn);
+  return {
+    ...by,
+    place: (p) => by.place(add(add(through, turned(add(p, through, -1))), act.move, far)),
+    turn: (v) => by.turn(turned(v)),
+    back: (v) => around(by.back(v), along, -act.turn * turn),
+  };
+}
+
 /** The place of a spot that is nearest to a ray. */
-function placeOf({ at, to }: WorldSpot, from: Vec3, way: Vec3): Vec3 {
+function placeOf({ at, to }: WorldSpot, from: Vec3, way: Vec3, by?: Carrier): Vec3 {
+  if (by) return by.place(at);
   if (!to) return at;
   const beside = (v: Vec3) => add(v, way, -dot(v, way));
   const long = beside(add(to, at, -1));
-  return add(at, add(to, at, -1), clamp01(dot(beside(add(from, at, -1)), long) / (dot(long, long) || 1)));
+  return add(at, add(to, at, -1), clamp(dot(beside(add(from, at, -1)), long) / (dot(long, long) || 1), 0, 1));
 }
 
 export class WorldTouch {
@@ -203,6 +223,12 @@ export class WorldTouch {
   private eye: Eye | null = null;
   private moved = false;
   private movedAt = -9;
+  /** When the pointer last moved, here or on another screen. */
+  private stirred = false;
+  private stirredAt = -99;
+  private readonly followers: Followers;
+  /** Those who come to the pointer, as they were at the last pose. */
+  private carriers: Carrier[] = [];
   private felt = 0;
   private light: Vec3 | null = null;
   private lean: [number, number] = [0, 0];
@@ -217,6 +243,7 @@ export class WorldTouch {
   /** Groups of lamps that are out for a while, and since when. */
   private dark: { group: 0 | 1; seconds: number; from: number }[] = [];
   private readonly began = new Float64Array(WORLD_LIMITS.bursts).fill(-1);
+  private readonly thrown = new Float32Array(WORLD_LIMITS.bursts * 16);
   private rings: { at: Vec3; from: number }[] = [];
   private due: { act: WorldAct; at: number }[] = [];
   private readonly playedAt = new Map<WorldSpot, number>();
@@ -228,15 +255,18 @@ export class WorldTouch {
 
   constructor(private readonly world: World) {
     this.header = world.header;
+    this.followers = new Followers(world.header.followers ?? []);
   }
 
   /** The pointer's place on the picture (0 to 1, y down), or null when it isn't there. While it is on
    *  another screen, `beyond` says where, on the same scale: below 0 is further left. */
   point(at: [number, number] | null, beyond: [number, number] | null = null): void {
-    if (at?.[0] !== this.at?.[0] || at?.[1] !== this.at?.[1]) this.moved = true;
     const fromMiddle = ([x, y]: [number, number]): [number, number] => [x * 2 - 1, 1 - y * 2];
+    const there = beyond && fromMiddle(beyond);
+    if (at?.[0] !== this.at?.[0] || at?.[1] !== this.at?.[1]) this.moved = this.stirred = true;
+    if (there?.[0] !== this.beyond?.[0] || there?.[1] !== this.beyond?.[1]) this.stirred = true;
     this.at = at;
-    this.beyond = beyond && fromMiddle(beyond);
+    this.beyond = there;
     if (at) this.last = fromMiddle(at);
   }
 
@@ -255,11 +285,11 @@ export class WorldTouch {
     if (this.moved || this.clock - this.movedAt < SETTLE_S) return true;
     const flipping = [...this.flipped].some(([act, f]) => this.clock - f.from < act.seconds);
     const lamps = this.switched.some((v, i) => v !== null && Math.abs(v - this.lampsNow[i]) > 0.01);
-    return this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || this.dark.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
+    return this.followers.busy || this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || this.dark.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
   }
 
-  private ray(eye: Eye): Vec3 {
-    return add(add(eye.ahead, eye.across, this.last[0]), eye.up, this.last[1]);
+  private ray(eye: Eye, [x, y] = this.last): Vec3 {
+    return add(add(eye.ahead, eye.across, x), eye.up, y);
   }
 
   /** What a click at the pointer reaches. */
@@ -275,7 +305,7 @@ export class WorldTouch {
     let at: Vec3 = [0, 0, 0];
     let best = 1;
     for (const s of this.header.spots) {
-      const place = placeOf(s, eye.at, way);
+      const place = placeOf(s, eye.at, way, s.with === undefined ? undefined : this.carriers[s.with]);
       const to = add(place, eye.at, -1);
       const along = dot(to, way);
       if (along <= 0 || (hit && hit.far < along - s.reach - 0.7)) continue;
@@ -322,8 +352,14 @@ export class WorldTouch {
       this.switched[act.group] = lit ? 0 : Math.max(0.9, base[act.group]);
     } else if (act.do === "dim") {
       this.dark = [...this.dark, { group: act.group, seconds: act.seconds, from: now }];
+    } else if (act.do === "send") {
+      this.followers.send(act.who, act.to, act.seconds);
     } else if (act.do === "burst") {
       this.began[act.burst] = now;
+      const { with: by, whole } = this.header.bursts[act.burst];
+      const from = by && this.carriers[by.who];
+      // Hearts and notes stay upright, whichever way the one looks who they come from.
+      turnAndMove(this.thrown, act.burst * 16, STILL, NO_TURN, from && whole ? add(from.place(by.at), by.at, -1) : STILL, null, whole ? undefined : from);
     } else if (act.do === "flip") {
       const last = act.steps ?? 1;
       const to = ((this.flipped.get(act)?.to ?? 0) + 1) % (last + 1);
@@ -340,12 +376,22 @@ export class WorldTouch {
     return f ? f.was + (f.to - f.was) * smooth((now - f.from) / act.seconds) : 0;
   }
 
-  /** The turn that makes something at `from` look at the pointer. */
-  private look({ front, most }: NonNullable<WorldPart["watch"]>, from: Vec3, eye: Eye): Turn | null {
+  /** Everything that a touch is moving now. */
+  private doing(now: number): Doing[] {
+    const running = this.running.flatMap(({ act, from }) => {
+      const a = actAt(act, now - from);
+      return a ? [{ act, turn: a.turn, by: a.move }] : [];
+    });
+    return [...running, ...[...this.flipped.keys()].map((act) => ({ act, turn: this.flipAt(act, now), by: this.flipAt(act, now) }))];
+  }
+
+  /** The turn that makes something at `pivot` look at the pointer, wherever it was carried. */
+  private look({ front, most }: NonNullable<WorldPart["watch"]>, pivot: Vec3, eye: Eye, by?: Carrier): Turn | null {
     const [x, y, much] = this.gaze;
+    const from = by ? by.place(pivot) : pivot;
     const deep = dot(add(from, eye.at, -1), unit(cross(eye.up, eye.across)));
-    const way = add(add(eye.ahead, eye.across, x), eye.up, y);
-    const to = add(add(eye.at, way, deep * (1 - IN_FRONT * Math.hypot(...eye.up))), from, -1);
+    const there = add(add(eye.at, this.ray(eye, [x, y]), deep * (1 - IN_FRONT * Math.hypot(...eye.up))), from, -1);
+    const to = by ? by.back(there) : there;
     const axis = cross(front, to);
     const wide = Math.atan2(Math.hypot(...axis), dot(front, to));
     if (much < 0.004 || Math.hypot(...axis) < 1e-6) return null;
@@ -363,15 +409,17 @@ export class WorldTouch {
     const dt = Math.min(0.25, Math.max(0, now - this.clock));
     this.clock = Math.max(this.clock, now);
     if (this.moved) this.movedAt = now;
-    this.moved = false;
-    const eased = (rate: number) => 1 - Math.exp(-rate * dt);
+    if (this.stirred) this.stirredAt = now;
+    this.moved = this.stirred = false;
 
-    this.felt += ((this.at ? 1 : 0) - this.felt) * eased(EASE.felt);
+    this.felt += ((this.at ? 1 : 0) - this.felt) * eased(EASE.felt, dt);
     const wanted: [number, number] = this.at ? [this.last[0] * LEAN[0], this.last[1] * LEAN[1]] : [0, 0];
-    for (const k of [0, 1] as const) this.lean[k] += (wanted[k] - this.lean[k]) * eased(EASE.lean);
+    for (const k of [0, 1] as const) this.lean[k] += (wanted[k] - this.lean[k]) * eased(EASE.lean, dt);
     const seen = this.at ? this.last : this.beyond;
-    if (seen) for (const k of [0, 1] as const) this.gaze[k] += (seen[k] - this.gaze[k]) * (this.gaze[2] < 0.02 ? 1 : eased(EASE.gaze));
-    this.gaze[2] += ((seen ? 1 : 0) - this.gaze[2]) * eased(EASE.gaze);
+    if (seen) for (const k of [0, 1] as const) this.gaze[k] += (seen[k] - this.gaze[k]) * (this.gaze[2] < 0.02 ? 1 : eased(EASE.gaze, dt));
+    this.gaze[2] += ((seen ? 1 : 0) - this.gaze[2]) * eased(EASE.gaze, dt);
+    const called = seen && now - this.stirredAt < PATIENCE_S;
+    this.followers.step({ dt, phase: o.phase, loop: o.loop, pointer: called ? { eye: eye.at, way: this.ray(eye, seen) } : null });
     if (this.at) {
       const { spot, at, hit } = this.find(eye);
       [this.spot, this.spotAt] = [spot, at];
@@ -379,12 +427,12 @@ export class WorldTouch {
       // Beside the world the light hangs level with its middle.
       const beside = add(eye.at, way, dot(add(header.view.target, eye.at, -1), way) / dot(way, way));
       const to = hit ? add(hit.at, unit(way), -0.35) : beside;
-      this.light = this.light && this.felt > 0.05 ? add(this.light, add(to, this.light, -1), eased(EASE.light)) : to;
+      this.light = this.light && this.felt > 0.05 ? add(this.light, add(to, this.light, -1), eased(EASE.light, dt)) : to;
       const lastRing = this.rings[this.rings.length - 1];
       if (hit?.surface === "water" && (!lastRing || (now - lastRing.from > 0.4 && Math.hypot(...add(hit.at, lastRing.at, -1)) > 0.3))) this.ring(hit.at, now);
     }
 
-    for (const i of [0, 1]) this.lampsNow[i] = this.switched[i] === null ? o.lamps[i] : this.lampsNow[i] + (this.switched[i]! - this.lampsNow[i]) * eased(EASE.lamps);
+    for (const i of [0, 1]) this.lampsNow[i] = this.switched[i] === null ? o.lamps[i] : this.lampsNow[i] + (this.switched[i]! - this.lampsNow[i]) * eased(EASE.lamps, dt);
     for (const d of this.due.filter((d) => d.at <= now)) this.start(d.act, d.at, o.lamps);
     this.due = this.due.filter((d) => d.at > now);
     this.running = this.running.filter((r) => actAt(r.act, now - r.from));
@@ -392,24 +440,25 @@ export class WorldTouch {
     this.dark = this.dark.filter((d) => now - d.from < d.seconds);
     const lit = (group: 0 | 1) => this.dark.reduce((on, d) => (d.group === group ? on * (1 - outAt(now - d.from, d.seconds)) : on), this.lampsNow[group]);
 
+    const doing = this.doing(now);
+    this.carriers = (header.followers ?? []).map(({ home }, who) => doing.reduce((by, d) => ("who" in d.act && d.act.who === who ? touchedBy(by, home, d) : by), this.followers.carrier(who)));
     const date = o.date ?? new Date();
     const parts = new Float32Array(WORLD_LIMITS.parts * 16);
     header.parts.forEach((p, i) => {
-      const beat = p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0;
-      let angle = p.swing * beat + repeats(p.turns, o.loop) * o.phase;
+      const by = p.with && this.carriers[p.with.who];
+      const beat = by && p.with?.pace ? Math.sin(by.gone * by.fits(p.with.pace) + p.start) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0;
+      let angle = p.swing * beat + repeats(p.turns, o.loop) * o.phase + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
       if (p.hand) angle -= Math.PI * 2 * (p.hand === "hour" ? ((date.getHours() % 12) + date.getMinutes() / 60) / 12 : date.getMinutes() / 60);
       let move: Vec3 = [p.move[0] * beat, p.move[1] * beat, p.move[2] * beat];
-      const touched = (act: Running["act"], turn: number, by: number) => {
+      const touched = doing.filter(({ act }) => "part" in act && act.part === i);
+      for (const { act, turn, by: far } of touched) {
         angle += act.turn * turn;
-        move = add(move, act.move, by);
-      };
-      for (const r of this.running) {
-        const a = r.act.part === i && actAt(r.act, now - r.from);
-        if (a) touched(r.act, a.turn, a.move);
+        move = add(move, act.move, far);
       }
-      for (const act of this.flipped.keys()) if (act.part === i) touched(act, this.flipAt(act, now), this.flipAt(act, now));
-      if (p.away && !this.running.some((r) => r.act.part === i)) move = AWAY;
-      turnAndMove(parts, i * 16, p.pivot, { axis: p.axis, angle }, move, p.watch ? this.look(p.watch, add(p.pivot, move), eye) : null);
+      const when = p.with?.when;
+      const gone = when === "called" ? !this.followers.called : when && by!.goes !== (when === "goes");
+      if (gone || (p.away && !touched.length)) move = AWAY;
+      turnAndMove(parts, i * 16, p.pivot, { axis: p.axis, angle }, move, p.watch ? this.look(p.watch, add(p.pivot, move), eye, by) : null, gone ? undefined : by);
     });
 
     const bursts = new Float32Array(WORLD_LIMITS.bursts * 4).fill(-1);
@@ -425,6 +474,7 @@ export class WorldTouch {
     return {
       parts,
       bursts,
+      thrown: this.thrown,
       rings,
       glow: [light[0], light[1], light[2], felt * 0.9],
       hover: over ? [...this.spotAt, over.reach * 1.25] : [0, 0, 0, 0],

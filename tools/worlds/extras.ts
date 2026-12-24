@@ -191,11 +191,20 @@ export function lightning(kit: Kit, from: Vec3, to: Vec3, o: { seed?: number; r?
 }
 
 /** A burst whose discs have places of their own, such as a ring of smoke or a rainbow. Each goes where it faces. */
-export function burstOf(scene: Scene, b: { speed: number; gravity: number; seconds: number }, discs: Omit<Parameters<Scene["disc"]>[0], "moves">[]): number {
+export function burstOf(scene: Scene, b: { speed: number; gravity: number; seconds: number; whole?: true; /** The follower it goes with, and where that one's burst starts. */ who?: number; at?: Vec3 }, discs: Omit<Parameters<Scene["disc"]>[0], "moves">[]): number {
   const burst = scene.burst({ at: [0, 0, 0], count: 0, mat: 0, r: 0, ...b });
   for (const d of discs) scene.disc({ light: [1, 0.9, 0.2, 0], ...d, moves: DISC.burst + burst });
   return burst;
 }
+
+/** Pixel pictures for `burstOf`, such as hearts or notes: each keeps together on its way. A letter in `rows` is a pixel in one of `mats`. */
+export function pictures(rows: string[], mats: Record<string, number>, of: { at: Vec3; way: Vec3; start: number }[], size = 0.026): Omit<Parameters<Scene["disc"]>[0], "moves">[] {
+  return of.flatMap(({ at, way, start }) =>
+    rows.flatMap((row, j) => [...row].flatMap((c, i) => (c in mats ? [{ at: [at[0] + (i - (row.length - 1) / 2) * size, at[1] + (rows.length / 2 - j) * size, at[2]] as Vec3, faces: way, r: size * 0.84, mat: mats[c], start }] : [])))
+  );
+}
+export const HEART = ["xx.xx", "xxxxx", "xxxxx", ".xxx.", "..x.."];
+export const NOTE = ["..xxx", "..x.x", "..x..", "xxx..", "xxx.."];
 
 /** Something that crosses the sky with a glowing tail: a shooting star, a meteor. It gives a burst for `act.burst`, and is there after 0.22 of its seconds. */
 export const streak = (scene: Scene, from: Vec3, to: Vec3, mats: number[], o: { seconds?: number; count?: number; r?: number } = {}): number =>
@@ -360,6 +369,39 @@ export function written(scene: Scene, word: string, o: { at: Vec3; size: number;
   const step = o.size / n;
   for (const [i, j] of cells)
     for (let k = 0; k < n * n; k++) scene.disc({ at: [o.at[0] + (i - across / 2) * o.size + ((k % n) + 0.5) * step, o.at[1] + j * o.size + (Math.floor(k / n) + 0.5) * step, o.at[2]], faces: [0, 0, 1], r: step * 0.74, mat: o.mat });
+}
+
+/** The signs of a display, five points high. A space is a point that stays dark. */
+const POINTS: Record<string, string[]> = {
+  "0": ["xxx", "x x", "x x", "x x", "xxx"], "1": [" x ", "xx ", " x ", " x ", "xxx"], "2": ["xxx", "  x", "xxx", "x  ", "xxx"], "3": ["xxx", "  x", " xx", "  x", "xxx"], "4": ["x x", "x x", "xxx", "  x", "  x"],
+  "5": ["xxx", "x  ", "xxx", "  x", "xxx"], "6": ["xxx", "x  ", "xxx", "x x", "xxx"], "7": ["xxx", "  x", "  x", " x ", " x "], "8": ["xxx", "x x", "xxx", "x x", "xxx"], "9": ["xxx", "x x", "xxx", "  x", "xxx"],
+  S: ["xxx", "x  ", "xxx", "  x", "xxx"], C: ["xxx", "x  ", "x  ", "x  ", "xxx"], O: ["xxx", "x x", "x x", "x x", "xxx"], R: ["xx ", "x x", "xx ", "x x", "x x"], E: ["xxx", "x  ", "xx ", "x  ", "xxx"], ":": ["   ", " x ", "   ", " x ", "   "],
+};
+const TAU = Math.PI * 2;
+
+/** Writes on a display, four points from sign to sign, from the middle of the first one: a disc for every quarter of a point. On a drum the signs are bent around it. */
+export function display(scene: Scene, text: string, at: Vec3, size: number, mat: number, drum?: { part: number; r: number; turn: number }): void {
+  [...text].forEach((c, k) => POINTS[c]?.forEach((row, j) => [...row].forEach((x, i) => {
+    if (x === " ") return;
+    for (const a of [-0.25, 0.25]) for (const b of [-0.25, 0.25]) {
+      const [dx, dy] = [(k * 4 + i - 1 + a) * size, (2 - j + b) * size];
+      const lean = drum ? drum.turn + dx / drum.r : 0;
+      const p: Vec3 = drum ? [at[0] + Math.sin(lean) * drum.r, at[1] + dy, at[2] - drum.r + Math.cos(lean) * drum.r] : [at[0] + dx, at[1] + dy, at[2]];
+      scene.disc({ at: p, faces: [Math.sin(lean), 0, Math.cos(lean)], r: size * 0.36, mat, light: [1, 0.6, 0, 0], ...(drum && { moves: DISC.part + drum.part }) });
+    }
+  })));
+}
+
+/**
+ * A number that goes on by one, and starts again after 9: ten of them stand around a drum, and it turns behind the window (`gap`) of whatever is in front of it.
+ * `at` is the middle of the number you see. `goesOn` is the act that turns the drum.
+ */
+export function counter(scene: Scene, at: Vec3, size: number, mats: { number: number; drum: number }): { gap: Shape; goesOn: (after?: number) => WorldAct } {
+  const r = size * 6.9;
+  const part = scene.part({ pivot: [at[0], at[1], at[2] - r], axis: [0, 1, 0] });
+  scene.add(cylinder(at[0], at[1], at[2] - r, r - 0.008, size * 2.9), mats.drum, { part });
+  for (let k = 0; k < 10; k++) display(scene, String(k), at, size, mats.number, { part, r, turn: (-k * TAU) / 10 });
+  return { gap: box(at[0], at[1], at[2], size * 2.2, size * 3, r * 0.75), goesOn: (after = 0) => act.flip(part, 0.3, { turn: TAU / 10, steps: 9, after }) };
 }
 
 /**

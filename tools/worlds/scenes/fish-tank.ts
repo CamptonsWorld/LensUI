@@ -1,15 +1,16 @@
+import { catOf, watching } from "../animals";
 import { lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, uneven, without, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, uneven, without, type Shape, type Vec3 } from "../shapes";
 
 export function fishTank(): Scene {
   const scene = new Scene("fish-tank", "Fish tank", { rock: "#7D8A9C", grass: "#58B96A", wall: "#F3DDB2", roof: "#FF8A3D", wood: "#8A5A44", water: "#2C93D6", light: "#FFE08A", pine: "#1B6A6E", cloth: "#E2475C", bloom: "#FF8FB4", metal: "#A7B0C6", snow: "#F6FBFF" });
-  scene.about = "A lit aquarium with a sunken castle, a diver at a chest and a cat that has seen the fish.";
-  scene.words = "goldfish pet water underwater treasure";
-  scene.view = { yaw: 0.42, pitch: 0.24, distance: 18, target: [0, 1.02, 0] };
+  scene.about = "Point at the glass and every fish in the tank comes to look, as they do at feeding time. So does the cat.";
+  scene.words = "goldfish angelfish aquarium pet cat water underwater treasure castle diver follow";
+  scene.view = { yaw: 0.36, pitch: 0.2, distance: 16, target: [0, 1.1, 0] };
   scene.light = "night";
   scene.lampColour = "#CFE9FF";
   scene.sky = skyLike("light-cold-beam");
@@ -20,16 +21,16 @@ export function fishTank(): Scene {
 
   // ── a cabinet with two doors, and the tank on it: x and z are its walls inside ──
   const [X, Z, TOP] = [1.72, 0.72, 1.86];
-  scene.add(box(0, -0.44, 0, X + 0.44, 0.44, Z + 0.2, 0.04), (x, y, z, _nx, ny, nz) => {
+  scene.add(box(0, -0.3, 0, X + 0.44, 0.3, Z + 0.2, 0.04), (x, y, z, _nx, ny, nz) => {
     if (ny > 0.5) return { mat: wood, tone: 1.12 + 0.08 * Math.sin(z * 34 + 4 * noise(x, 1, z * 2)) };
-    if (nz > 0.5 && y < -0.1 && y > -0.8) {
+    if (nz > 0.5 && y < -0.07 && y > -0.55) {
       const u = Math.abs(Math.abs(x) - 1.0) - 0.9;
-      if (Math.abs(u) < 0.016 || Math.abs(Math.abs(y + 0.45) - 0.33) < 0.014) return { mat: wood, tone: 0.5 };
-      if (flat(Math.abs(x) - 0.2, y + 0.4) < 0.045) return gold;
+      if (Math.abs(u) < 0.016 || Math.abs(Math.abs(y + 0.31) - 0.22) < 0.014) return { mat: wood, tone: 0.5 };
+      if (flat(Math.abs(x) - 0.2, y + 0.3) < 0.045) return gold;
     }
     return { mat: wood, tone: 0.88 + 0.08 * Math.sin(y * 32 + 4 * noise(x * 1.2, y, z)) };
   });
-  scene.add(together(...[-1, 1].flatMap((a) => [-1, 1].map((b) => cylinder(a * (X + 0.24), -0.93, b * Z, 0.08, 0.06, 0.01)))), { mat: wood, tone: 0.6 });
+  scene.add(together(...[-1, 1].flatMap((a) => [-1, 1].map((b) => cylinder(a * (X + 0.24), -0.65, b * Z, 0.08, 0.06, 0.01)))), { mat: wood, tone: 0.6 });
   // Its frame, the painted back and the painted far side. The other two sides are clear.
   const edge = 0.036;
   scene.add(together(...[-1, 1].flatMap((a) => [-1, 1].map((b) => box(a * X, TOP / 2, b * Z, edge, TOP / 2, edge))), ...[0.03, TOP].flatMap((y) => [-1, 1].flatMap((s) => [box(0, y, s * Z, X, edge, edge), box(s * X, y, 0, edge, edge, Z)]))), { mat: black, tone: 1.3 }, { shadow: false });
@@ -55,9 +56,10 @@ export function fishTank(): Scene {
   // ── the castle on its rock, with an arch a fish can swim through ──
   const A: Vec3 = [-0.62, bed(-0.62, -0.24) - 0.02, -0.24];
   const brick = (x: number, y: number): Paint => ({ mat: stone, tone: fract(y / 0.09) < 0.16 || fract(x / 0.14 + (Math.floor(y / 0.09) % 2) * 0.5) < 0.12 ? 0.6 : 0.95 + 0.14 * shadeOf(Math.floor(x / 0.14), Math.floor(y / 0.09)) });
+  const slate = kit.mat("slate", { surface: "pine", gain: 1.7, glow: 0.16 });
   const tower = (x: number, z: number, r: number, h: number) => {
     scene.add(without(together(cylinder(A[0] + x, A[1] + h / 2, A[2] + z, r, h / 2), cylinder(A[0] + x, A[1] + h - 0.03, A[2] + z, r + 0.035, 0.045, 0.01)), box(A[0] + x, A[1] + h * 0.62, A[2] + z + r, 0.035, 0.075, 0.07)), (px, py, pz) => brick(Math.atan2(pz - A[2] - z, px - A[0] - x) * r, py));
-    scene.add(cone(A[0] + x, A[1] + h + 0.19, A[2] + z, r + 0.07, 0.008, 0.18), (px, py) => ({ mat: orange, tone: fract((py + px * 0.2) / 0.075) < 0.2 ? 0.7 : 1 }));
+    scene.add(cone(A[0] + x, A[1] + h + 0.19, A[2] + z, r + 0.07, 0.008, 0.18), (px, py) => ({ mat: slate, tone: fract((py + px * 0.2) / 0.075) < 0.2 ? 0.7 : 1 }));
   };
   tower(-0.36, 0, 0.17, 0.72);
   tower(0.34, 0.03, 0.15, 0.55);
@@ -85,15 +87,54 @@ export function fishTank(): Scene {
   // His air comes from the lid of the tank.
   for (let i = 0; i <= 90; i++) { const u = i / 90; const at: Vec3 = [V[0] + 0.02 + 0.34 * u * u + 0.05 * Math.sin(u * 9), V[1] + 0.5 + (TOP - V[1] - 0.55) * u, V[2] - 0.1 - 0.42 * u + 0.05 * Math.cos(u * 8)]; for (const f of [-1, 1]) scene.disc({ at, faces: [0.5, 0, f], r: 0.018, mat: red, tone: 0.9 }); }
 
-  // ── the fish: two orange ones and a tall one that go round, a shoal of small blue ones ──
-  const round = (x: number, z: number, start: number, turns = 1) => scene.part({ pivot: [x, 1.0, z], turns, start, move: [0, 0.06, 0], beats: 2 });
-  const [couple, tall] = [round(0.1, 0.02, 0), round(0.35, -0.02, 0.4, -1)];
-  scene.put(kit.fish(0.26, orange, orange, { stripes: white, deep: 1.05 }), [0.1, 0.86, 0.5], { yaw: Math.PI / 2, part: couple });
-  scene.put(kit.fish(0.2, orange, orange, { stripes: white, deep: 1.05 }), [-0.4, 0.98, -0.02], { yaw: 0, part: couple });
-  scene.put(kit.fish(0.27, gold, gold, { stripes: black, deep: 1.9 }), [0.35, 1.3, -0.42], { yaw: Math.PI / 2, part: tall });
-  const shoal = scene.part({ pivot: [-0.75, 1.3, 0.1], move: [0.32, 0.05, 0.05], beats: 1 });
-  const blue = kit.mat("neon fish", { surface: "water", gain: 1.7, glow: 0.8 });
-  for (let i = 0; i < 9; i++) scene.put(new Thing().add(ellipsoid(0, 0, 0, 0.024, 0.032, 0.085), (_x, y) => (y > 0 ? blue : red)).add(tipped(box(0, 0, -0.1, 0.012, 0.035, 0.03), [0, 0, -0.1], [1, 0, 0], 0.7), red), [-1.12 + 0.24 * (i % 4) + 0.1 * shadeOf(i, 1), 1.16 + 0.13 * Math.floor(i / 3) + 0.06 * shadeOf(i, 2), -0.12 + 0.42 * shadeOf(i, 3)], { yaw: Math.PI / 2, part: shoal });
+  // ── the fish: they swim their rounds, and come to a finger on the glass, each to its own side of it ──
+  const way: Vec3[] = [[-1.25, 0.98, 0.36], [-0.5, 0.86, 0.5], [0.3, 0.92, 0.5], [1.15, 1.1, 0.36], [1.42, 1.28, -0.06], [0.9, 1.4, -0.42], [0, 1.45, -0.46], [-0.85, 1.5, -0.4], [-1.42, 1.3, -0.04]];
+  const swims = (fish: Thing, k: number, o: { off?: Vec3; z: number; beside: Vec3; speed: number; back?: boolean }): number => {
+    const { off = [0, 0, 0] } = o;
+    const through = way.map((_, i) => way[(o.back ? way.length - i : i + k) % way.length].map((v, n) => v + off[n]) as Vec3);
+    const who = scene.follower({ home: through[0], front: [0, 0, 1], from: [-X + 0.24, 0.52, o.z], to: [X - 0.24, TOP - 0.36, o.z], speed: o.speed, beside: o.beside, round: { through, laps: 1 } });
+    scene.put(fish, through[0], { part: scene.part({ pivot: through[0], swing: 0.17, beats: 14 + (k % 3) * 2, start: k, with: { who } }) });
+    return who;
+  };
+  // Under the lamps of the tank plain colours would bleach, so theirs are darker.
+  const coat = (name: string, surface: "roof" | "snow" | "light" | "water" | "cloth", gain: number, glow: number) => kit.mat(name, { surface, gain, glow, grain: 0.04 });
+  const [amber, pearl, lemon, neon, ruby] = [coat("amber", "roof", 0.62, 0.42), coat("pearl", "snow", 0.62, 0.4), coat("lemon", "light", 0.5, 0.26), coat("neon fish", "water", 0.9, 0.7), coat("ruby", "cloth", 0.7, 0.5)];
+  /** A fin: a flat piece with straight edges, its corners given as [ahead, up]. */
+  const fin = (corners: [number, number][], x = 0): Shape => {
+    const [z, y] = [0, 1].map((k) => corners.reduce((sum, c) => sum + c[k], 0) / corners.length);
+    const edges = corners.map((a, n) => {
+      const b = corners[(n + 1) % corners.length];
+      const long = flat(b[0] - a[0], b[1] - a[1]);
+      const [nz, ny] = [(b[1] - a[1]) / long, (a[0] - b[0]) / long];
+      const side = nz * (a[0] - z) + ny * (a[1] - y) > 0 ? 1 : -1;
+      return [nz * side, ny * side, side * (nz * a[0] + ny * a[1])];
+    });
+    return shape((px, py, pz) => Math.max(Math.abs(px - x) - 0.013, ...edges.map(([nz, ny, far]) => nz * pz + ny * py - far)), [x, y, z], Math.max(...corners.map((c) => flat(c[0] - z, c[1] - y))) + 0.02);
+  };
+  const eyes = (t: Thing, x: number, y: number, z: number, r: number) => t.add(together(sphere(x, y, z, r), sphere(-x, y, z, r)), black);
+  const goldfish = (spots: number) =>
+    eyes(new Thing()
+      .add(ellipsoid(0, 0, 0, 0.08, 0.115, 0.165), (x, y, z) => ({ mat: noise(x * 7 + spots, y * 7, z * 7) > 0.18 || y < -0.075 ? pearl : amber, tone: 1 + 1.2 * y }))
+      .add(together(fin([[-0.12, 0.03], [-0.38, 0.17], [-0.3, 0]]), fin([[-0.12, -0.03], [-0.38, -0.17], [-0.3, 0]]), fin([[0.07, 0.09], [-0.02, 0.21], [-0.14, 0.15], [-0.12, 0.05]]), fin([[-0.02, -0.09], [-0.12, -0.18], [-0.1, -0.06]])), (_x, y, z) => ({ mat: amber, tone: 0.86 + 0.5 * Math.abs(Math.sin((y / (z - 0.1)) * 14)) })), 0.066, 0.035, 0.1, 0.02);
+  const angelfish = (): Thing =>
+    eyes(new Thing()
+      .add(ellipsoid(0, 0, 0, 0.046, 0.135, 0.15), (_x, _y, z) => ([0.075, -0.015, -0.1].some((c) => Math.abs(z - c) < 0.019) ? black : { mat: lemon, tone: 1 }))
+      .add(together(fin([[0.03, 0.12], [-0.2, 0.38], [-0.12, 0.07]]), fin([[0.03, -0.12], [-0.2, -0.38], [-0.12, -0.07]]), fin([[-0.12, 0], [-0.27, 0.11], [-0.27, -0.11]])), (_x, _y, z) => ({ mat: Math.abs(z + 0.1) < 0.019 ? black : lemon, tone: 0.92 }))
+      .add(together(pole([0.02, -0.1, 0.06], [0.03, -0.34, -0.02], 0.012), pole([-0.02, -0.1, 0.06], [-0.03, -0.31, -0.04], 0.012)), lemon), 0.04, 0.035, 0.105, 0.017);
+  const large = [
+    swims(goldfish(1), 0, { z: 0.52, beside: [-0.42, -0.08, 0], speed: 1.5 }),
+    swims(goldfish(4), 4, { z: 0.5, beside: [0.4, 0.06, 0], speed: 1.25 }),
+    swims(angelfish(), 6, { off: [0, -0.08, 0.04], z: 0.34, beside: [0.05, 0.38, 0], speed: 1, back: true }),
+  ];
+  const small = Array.from({ length: 8 }, (_, k) => {
+    const tetra = new Thing()
+      .add(ellipsoid(0, 0, 0, 0.03, 0.046, 0.105), (_x, y) => (y > 0.002 ? neon : ruby))
+      .add(fin([[-0.07, 0], [-0.16, 0.06], [-0.16, -0.06]]), ruby)
+      .add(together(sphere(0.026, 0.012, 0.066, 0.014), sphere(-0.026, 0.012, 0.066, 0.014)), black);
+    const a = k * 0.785 + 0.3;
+    return swims(tetra, 7, { off: [0.3 * Math.cos(k * 2.4), 0.02 + 0.1 * Math.sin(k * 1.7), 0.14 * Math.sin(k * 2.4)], z: 0.42 + 0.02 * (k % 5), beside: [(0.5 + 0.16 * (k % 2)) * Math.cos(a), (0.3 + 0.08 * (k % 3)) * Math.sin(a), 0], speed: 1.8 + 0.14 * (k % 4) });
+  });
+  const fish = [...large, ...small];
 
   // ── a snail that cleans the front glass, and lines of light where the glass is ──
   const N: Vec3 = [-1.28, 0.62, Z - 0.05];
@@ -107,14 +148,14 @@ export function fishTank(): Scene {
   for (let i = 0; i < 560; i++) { const [x, z] = [kit.between(-X + 0.06, X - 0.06), kit.between(-Z + 0.05, Z - 0.05)]; if (Math.abs(Math.sin(x * 7 + 3 * noise(x * 2, 0, z * 2)) * Math.cos(z * 9 + x * 2)) < 0.34) scene.disc({ at: [x, TOP - 0.2, z], faces: [0, 1, 0.4], r: 0.026, mat: ripple, moves: DISC.wave, start: kit.rnd(), tone: kit.between(0.7, 1.2) }); }
 
   // ── the hood with its lamp, and the cat that lies on it with one paw over the edge ──
-  scene.add(melted(0.02, box(0, TOP + 0.1, -0.28, X + 0.04, 0.075, 0.46, 0.03)), (x, y, z, _nx, ny, nz) => (ny < -0.5 ? tube : nz > 0.5 && Math.abs(y - TOP - 0.1) < 0.024 ? orange : { mat: black, tone: 1.35 + 0.1 * noise(x * 3, y, z * 3) }));
+  scene.add(melted(0.02, box(0, TOP + 0.1, -0.28, X + 0.04, 0.075, 0.46, 0.03)), (x, y, z, _nx, ny) => (ny < -0.5 ? tube : { mat: black, tone: 1.35 + 0.1 * noise(x * 3, y, z * 3) }));
   for (const x of [-1.05, 0, 1.05]) scene.lamp([x, TOP - 0.12, -0.2], { reach: 2.1, power: 1.25, group: 0 });
+  for (let x = -X; x < X; x += 0.024) for (const y of [0.09, 0.112]) scene.disc({ at: [x, TOP + y, 0.19], faces: [0, 0, 1], r: 0.017, mat: orange });
   const K: Vec3 = [-0.42, TOP + 0.17, -0.2];
   const fur = kit.mat("fur", { surface: "roof", gain: 1, glow: 0.42 });
-  const cat = scene.part({ pivot: K, move: [0, 0.012, 0], beats: 2 });
-  scene.put(kit.cat(fur), K, { yaw: 0.35, size: 1.7, part: cat });
+  const cat = watching(scene, catOf(kit, { coat: fur, marks: kit.mat("stripe", { surface: "wood", gain: 1, glow: 0.3 }), pattern: "tabby", eyes: kit.mat("eyes", { surface: "grass", gain: 1.2, glow: 0.8 }), pose: "sits" }), K, { yaw: 0.35, size: 1.35, most: 1 });
   const P: Vec3 = [-0.22, TOP + 0.2, 0.12];
-  const paw = scene.part({ pivot: P, axis: [1, 0, 0], swing: 0.12, beats: 3 });
+  const paw = scene.part({ pivot: P, axis: [1, 0, 0], away: true });
   scene.add(melted(0.02, capsule([P[0], P[1], P[2] - 0.08], [P[0], P[1] - 0.05, P[2] + 0.12], 0.042), sphere(P[0], P[1] - 0.09, P[2] + 0.15, 0.052)), (_x, _y, z) => (z > P[2] + 0.12 ? white : fur), { part: paw });
 
   // ── beside the tank: a tin of food, a net and a plant ──
@@ -130,12 +171,14 @@ export function fishTank(): Scene {
   const drops = scene.burst({ at: [P[0], TOP - 0.16, P[2] + 0.34], count: 70, mat: [kit.mat("drop", { surface: "water", gain: 1.8, glow: 0.7 }), glint], r: 0.028, speed: 1.1, gravity: 2.4, seconds: 0.9, spread: 1.0, wide: 0.06, light: [1, 1, 0, 0] });
   const knock = scene.burst({ at: [0.05, 0.75, Z + 0.07], count: 60, mat: glint, r: 0.026, speed: 0.55, gravity: 0, seconds: 0.7, spread: 9, up: 0.02, way: [0, 0, 1], wide: 0.03, light: [1, 1, 0, 0] });
   const coins = scene.burst({ at: [C[0], C[1] + 0.22, C[2]], count: 24, mat: gold, r: 0.03, speed: 0.7, gravity: 1.2, seconds: 1.1, spread: 0.8, wide: 0.08, light: [1, 1, 0.6, 0] });
-  scene.spot("Feed the fish", [F[0], 0.2, F[2]], 0.34, act.go(tin, 2.4, { turn: 1.9, move: [-0.62, TOP + 0.24, -0.16] }), act.bow(tin, 1.2, [0.75, 0.5, 0.35]), act.bow(tin, 1.2, [0.75, 0.5, 0.35], 1.2), act.burst(flakes, 0.95), act.bow(couple, 3.4, [0.1, 0.34, 0.1], 1.1), act.bow(tall, 3.0, [0, 0.22, 0.2], 1.3), act.bow(shoal, 2.6, [0.55, 0.14, 0.2], 1.4));
-  scene.spot("Tap the glass", [0.05, 0.78, Z + 0.04], 0.36, act.burst(knock), act.burst(knock, 0.35), act.bow(shoal, 1.7, [-0.32, 0.1, -0.3], 0.1), act.bow(couple, 1.7, [-0.45, 0.35, -0.12], 0.1), act.bow(tall, 1.9, [0.35, 0.05, -0.05], 0.1), act.swing(diver, 1.6, { turn: 0.5, after: 0.1 }));
+  /** Each fish to a place of its own around `at`, `wide` across. */
+  const all = (at: Vec3, wide: Vec3, seconds: number, after: number) => fish.map((who, k) => act.send(who, [at[0] + wide[0] * Math.cos(k * 2.4) * (0.4 + 0.06 * k), at[1] + wide[1] * Math.sin(k * 1.9), at[2] + wide[2] * Math.sin(k * 2.4)], seconds, after + 0.05 * (k % 4)));
+  scene.spot("Feed the fish", [F[0], 0.2, F[2]], 0.34, act.go(tin, 2.4, { turn: 1.9, move: [-0.62, TOP + 0.24, -0.16] }), act.bow(tin, 1.2, [0.75, 0.5, 0.35]), act.bow(tin, 1.2, [0.75, 0.5, 0.35], 1.2), act.burst(flakes, 0.95), ...all([0.55, 1.34, 0.42], [0.45, 0.15, 0], 3.6, 1));
+  scene.spot("Tap the glass", [0.05, 0.78, Z + 0.04], 0.36, act.burst(knock), act.burst(knock, 0.35), ...fish.map((who, k) => act.send(who, [(k % 2 ? 1.3 : -1.3) + 0.12 * Math.cos(k * 2), 0.85 + 0.07 * k, 0.4], 1.8, 0.1 + 0.02 * k)), act.swing(diver, 1.6, { turn: 0.5, after: 0.1 }));
   scene.spot("Wake the diver", [V[0], V[1] + 0.3, V[2]], 0.28, act.hop(diver, 2.2, 0.5, { turn: 0.5 }), act.burst(diverAir), act.burst(diverAir, 0.8));
   scene.spot("Open the treasure chest", [C[0], C[1] + 0.16, C[2]], 0.27, act.go(lid, 3, { turn: -1.25 }), act.burst(chestAir, 0.5), act.burst(coins, 0.6), act.burst(chestAir, 1.4));
   scene.spot("Send the snail along", [N[0] + 0.05, N[1], N[2]], 0.26, act.flip(snail, 7, { move: [0.95, 0.42, 0], turn: 0.42 }));
-  scene.spot("Let the cat fish", [K[0] + 0.05, K[1] + 0.25, K[2]], 0.38, act.go(paw, 1.9, { turn: 0.95, move: [0, -0.06, 0.08] }), act.swing(cat, 1.9, { move: [0.03, 0, 0.05] }), act.burst(drops, 0.55), act.burst(drops, 1.0), act.bow(shoal, 1.8, [0.1, -0.35, 0], 0.4), act.bow(tall, 1.8, [0.1, -0.3, 0], 0.4));
+  scene.spot("Let the cat fish", [K[0] + 0.05, K[1] + 0.25, K[2]], 0.38, act.go(paw, 1.9, { turn: 0.95, move: [0, -0.06, 0.08] }), act.bow(cat, 1.9, [0.02, -0.05, 0.08]), act.burst(drops, 0.55), act.burst(drops, 1.0), ...all([0.7, 0.72, 0.45], [0.6, 0.14, 0], 2.2, 0.5));
   scene.spot("Switch the tank light", [1.1, TOP + 0.12, -0.1], 0.32, act.lamps(0));
   return scene;
 }

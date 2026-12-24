@@ -29,6 +29,8 @@ uniform vec2 uLens;               // one unit from the eye: its share of half th
 uniform vec4 uMat[${materials}];  // surface (+16 when soft), gain, glow, lamp group
 uniform mat4 uPart[${parts}];
 uniform vec4 uBurst[${bursts}];   // seconds since it began (below 0: not now), speed, gravity, seconds it lasts
+uniform mat4 uThrown[${bursts}];  // where it is thrown from, and which way
+uniform float uWhole[${bursts}];  // 1 when discs that start together keep together
 uniform vec3 uKey;                // where the Moon or the Sun stands
 uniform vec2 uDay;                // its light, and light from all around
 uniform vec2 uLamps;              // how bright each group of lamps is
@@ -73,6 +75,7 @@ void main() {
   float feels = 0.0;         // how far the pointer pushes it (below 0: draws it closer)
   float streak = 1.0;
   bool faces = false;        // turns to the eye
+  bool warm = false;         // goes with somebody who runs, swims or flies
   float own = rand(ph * 91.7 + p.x * 3.1 + p.z * 5.3);
   vec3 place = p;            // where it is, and faces, before anything moves
   vec3 lay = n;
@@ -165,11 +168,13 @@ void main() {
     p.y += uRainWave.y * (sin(a) + 0.6 * sin(b));
     lift = 0.13 * cos(a) + 0.09 * cos(b) + 0.05 * sin(uPhase * times(5.0) + p.x * 8.0 + p.z * 6.0);
   } else if (moves >= ${DISC.burst}) {
-    vec4 b = uBurst[moves - ${DISC.burst}];
+    int which = moves - ${DISC.burst};
+    vec4 b = uBurst[which];
+    if (uWhole[which] > 0.5) own = rand(ph * 91.7);
     float t = b.x - ph * 0.22 * b.w;
     float lasts = b.w * (0.5 + 0.28 * own);
     if (b.x < 0.0 || t < 0.0 || t > lasts) r = 0.0;
-    p += n * b.y * t * (0.55 + 0.45 * rand(own * 7.0)) - vec3(0.0, 0.5 * b.z * t * t, 0.0);
+    p = (uThrown[which] * vec4(p + n * b.y * t * (0.55 + 0.45 * rand(own * 7.0)), 1.0)).xyz - vec3(0.0, 0.5 * b.z * t * t, 0.0);
     r *= 1.0 - 0.5 * t / lasts;
     // Sparks, lava and fire cool on their way.
     shine *= 1.0 - 0.8 * t / lasts;
@@ -178,6 +183,7 @@ void main() {
     mat4 part = uPart[moves - ${DISC.part}];
     p = (part * vec4(p, 1.0)).xyz;
     n = mat3(part) * n;
+    warm = part[0][3] > 0.5;
   }
 
   vWhat = vec4(0.0);
@@ -221,8 +227,9 @@ void main() {
     float which = sin(place.x * 1.9 + 1.0) + sin(place.z * 2.3 + 2.1) + 0.6 * sin(place.y * 2.1 + place.x) + 1.5 * (rand(place.x * 7.0 + place.y * 13.0 + place.z * 3.0) - 0.5);
     kind += which < -0.5 ? 0 : which < 0.75 ? 1 : 2;
   }
-  // Snow lies on what faces up and sees the sky: not on water, and not on a lit window or a neon sign.
-  if (uWeather.x > 0.0 && !faces && kind < 16 && kind != ${surface("water")} && shine < (kind == ${surface("light")} ? 0.3 : 0.9)) {
+  // Snow lies on what faces up and sees the sky: not on water, not on a lit window or a neon sign, and not on
+  // somebody who goes about.
+  if (uWeather.x > 0.0 && !faces && !warm && kind < 16 && kind != ${surface("water")} && shine < (kind == ${surface("light")} ? 0.3 : 0.9)) {
     float ragged = 0.1 * (sin(place.x * 7.0 + 2.0 * sin(place.z * 4.0)) + sin(place.z * 6.0 + place.y * 5.0));
     if (min(lay.y, n.y) * smoothstep(0.1, 0.4, open) > 1.0 - 0.5 * uWeather.x + ragged) {
       kind = ${surface("snow")};
@@ -230,6 +237,10 @@ void main() {
       shine = max(shine, 0.26);
       id = 90;
     }
+  } else if (uWeather.x > 0.0 && warm && kind > 15 && lay.y > 0.97) {
+    // The shadow that somebody takes along falls on the snow then.
+    kind = 16 + ${surface("snow")};
+    gain = 0.8;
   }
   // What tumbles or always faces the eye takes the light as if it lay in the open.
   vec3 lies = faces || moves == ${DISC.drift} ? normalize(uKey + vec3(0.0, 1.2, 0.0)) : n;
@@ -286,6 +297,7 @@ uniform vec3 uRay;
 uniform vec3 uRayX;
 uniform vec3 uRayY;
 uniform vec4 uGlow;               // light the pointer carries: where, how strong
+uniform float uGlowReach;         // how far it reaches
 uniform vec4 uHover;              // what would answer a touch: where, how far it reaches
 uniform vec4 uRings[${RINGS}];    // rings on the water: where, seconds since they began (below 0: none)
 uniform vec4 uMist;               // its colour, how thick it is
@@ -347,7 +359,7 @@ void main() {
     bool soft = kind > 15;
     vec3 place = uEye + (uRay + uRayX * gl_FragCoord.x + uRayY * gl_FragCoord.y) * d;
     if (uGlow.w > 0.0) {
-      float near = max(0.0, 1.0 - distance(place, uGlow.xyz) / 1.7);
+      float near = max(0.0, 1.0 - distance(place, uGlow.xyz) / uGlowReach);
       float glow = uGlow.w * near * near * 1.5;
       byLamp = clamp(byLamp + glow / (glow + tone * 0.7 + 0.05), 0.0, 1.0);
       tone = 1.0 - (1.0 - tone) * exp(-glow);

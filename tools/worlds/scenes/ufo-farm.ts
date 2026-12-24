@@ -7,8 +7,8 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, gable, melted, n
 
 export function ufoFarm(): Scene {
   const scene = new Scene("ufo-farm", "Visitors at the farm", { rock: "#6E6A80", grass: "#5F8F4F", wall: "#EDE3CF", roof: "#7A8199", wood: "#8E5F42", water: "#5AF0C0", light: "#FFD071", pine: "#C9A93F", cloth: "#B8403A", bloom: "#C08CF0", metal: "#93A0BC", snow: "#F4F8FF" });
-  scene.about = "A barn, a field of corn, and a light in the sky that is very interested in one cow.";
-  scene.words = "alien aliens ufo flying saucer abduction countryside chickens dog";
+  scene.about = "A saucer hovers over the farm at night, and its beam goes wherever you point. It would like to borrow a cow.";
+  scene.words = "alien aliens ufo flying saucer abduction beam countryside barn corn chickens cows tractor follow";
   scene.view = { yaw: 0.4, pitch: 0.28, distance: 17, target: [0, 1.15, 0] };
   scene.sky = skyLike("nature-violet-sea", { mode: "horizon", stops: ["#070B22", "#141B48", "#2F2F78", "#6A4C9E", "#D99AB0"], params: { a: 1.3, b: 0.35 }, brightness: 0.95 });
   const kit = new Kit(scene, 431);
@@ -86,7 +86,9 @@ export function ufoFarm(): Scene {
     here(-1.75, 1.3),
     { yaw: 1.1, size: 1.25, part: tractor }
   );
-  for (const [x, z, s] of [[-0.25, -0.35, 1], [-0.02, -0.2, 0.9], [-0.12, -0.28, 0.85]]) scene.put(new Thing().add(upright(0, 0.15, 0, 0.15, 0.13), (_x, y, z_) => ({ mat: hay, tone: 0.82 + 0.25 * Math.sin(flat(y - 0.15, z_) * 80) })), [x, ground(x, z) + (s === 0.85 ? 0.27 : 0), z], { yaw: 0.5 + s, size: s });
+  const HAY: Vec3 = [-0.12, ground(-0.12, -0.28) + 0.27, -0.28];
+  const bale = scene.part({ pivot: [HAY[0], HAY[1] + 0.15, HAY[2]], axis: [0.3, 1, 0.2] });
+  for (const [x, z, s] of [[-0.25, -0.35, 1], [-0.02, -0.2, 0.9], [-0.12, -0.28, 0.85]]) scene.put(new Thing().add(upright(0, 0.15, 0, 0.15, 0.13), (_x, y, z_) => ({ mat: hay, tone: 0.82 + 0.25 * Math.sin(flat(y - 0.15, z_) * 80) })), s === 0.85 ? HAY : [x, ground(x, z), z], { yaw: 0.5 + s, size: s, ...(s === 0.85 && { part: bale }) });
   scene.put(kit.fence([[-2.6, 0.55], [-2.35, 1.35], [-1.7, 2.0], [-0.85, 2.35], [0.1, 2.5], [1.0, 2.35]].map(([x, z]) => here(x, z)), { h: 0.26 }));
   // The farmer stands on the edge of the little circle that they run in.
   const F: Vec3 = here(-0.62, 1.55);
@@ -118,15 +120,20 @@ export function ufoFarm(): Scene {
   const patches = (x: number, y: number, z: number) => (noise(x * 7 + 3, y * 7, z * 7) > 0.12 ? { mat: iron, tone: 0.7 } : { mat: white, tone: 1 });
   const cow = (): Thing => beast(kit, { coat: "white", long: 0.24, wide: 0.12, deep: 0.115, legs: 0.17, neck: [0.06, 0.07], head: 0.09, snout: "bloom", tail: "long", thick: 0.032, ears: "side", paint: patches });
   scene.put(cow(), here(-0.35, 2.0), { yaw: 0.9, size: 1.05 });
-  scene.put(cow(), here(-1.15, 0.45), { yaw: 0.75, size: 1.05 });
   const lifted = here(0.35, 1.35);
-  const flying = scene.part({ pivot: [lifted[0], lifted[1] + 0.3, lifted[2]], axis: [0.35, 0.2, 1] });
-  scene.put(cow(), lifted, { yaw: 1.3, size: 1.12, part: flying });
+  const other = here(-1.15, 0.45);
+  const [flying, second] = [[lifted, 1.3, 1.12] as const, [other, 0.75, 1.05] as const].map(([at, yaw, size]) => {
+    const part = scene.part({ pivot: [at[0], at[1] + 0.3, at[2]], axis: [0.35, 0.2, 1] });
+    scene.put(cow(), at, { yaw, size, part });
+    return part;
+  });
 
-  // ── the visitors ──
+  // ── the visitors: the foot of their beam goes to the place you point at ──
   const U: Vec3 = [0.35, 2.85, 1.2];
-  const saucer = scene.part({ pivot: U, axis: [1, 0, 0.4], swing: 0.05, move: [0.06, 0.07, 0], beats: 2 });
-  const lights = scene.part({ pivot: U, turns: 3, move: [0.06, 0.07, 0], beats: 2 });
+  const visit = scene.follower({ home: lifted, from: [-2.2, lifted[1], -0.95], to: [2.3, lifted[1], 1.75], speed: 2.3 });
+  const saucer = scene.part({ pivot: U, axis: [1, 0, 0.4], swing: 0.05, move: [0.06, 0.07, 0], beats: 2, with: { who: visit } });
+  const lights = scene.part({ pivot: U, turns: 3, move: [0.06, 0.07, 0], beats: 2, with: { who: visit } });
+  const beam = scene.part({ pivot: lifted, turns: 1, with: { who: visit } });
   const plate = shape((x, y, z) => { const r = flat(x, z); return Math.max(flat(Math.max(0, r - 0.46), y * 2.1) - 0.3, y - 0.17) * 0.6; }, [0, 0, 0], 0.85);
   scene.put(
     new Thing()
@@ -150,10 +157,10 @@ export function ufoFarm(): Scene {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.2832 + k;
       const at: Vec3 = [U[0] + Math.cos(a) * r, U[1] - 0.2 - far * long, U[2] + Math.sin(a) * r + 0.12 * far];
-      for (const face of [-1, 1]) scene.disc({ at, faces: [Math.cos(a) * face, 0.6, Math.sin(a) * face], r: 0.017, mat: ray, light: [1, 1, 0, 1] });
+      for (const face of [-1, 1]) scene.disc({ at, faces: [Math.cos(a) * face, 0.6, Math.sin(a) * face], r: 0.017, mat: ray, moves: DISC.part + beam, light: [1, 1, 0, 1] });
     }
   }
-  scene.lamp([lifted[0], lifted[1] + 0.55, lifted[2]], { reach: 1.05, power: 1.4, group: 1 });
+  scene.lamp([lifted[0], lifted[1] + 0.55, lifted[2]], { reach: 1.05, power: 0.5, group: 1 });
 
   const grain = scene.burst({ at: [1.45, ground(1.45, 1.5) + 0.42, 1.5], count: 60, mat: [hay, kit.mat("brass")], r: 0.02, speed: 0.7, gravity: 2.4, seconds: 1.5, spread: 0.9, wide: 0.12, up: 0.2 });
   // What was pressed into the corn lights up and rises.
@@ -161,15 +168,19 @@ export function ufoFarm(): Scene {
   const mark = (x: number, z: number, start: number) => ({ at: [RING[0] + x, ground(RING[0] + x, RING[1] + z) + 0.46, RING[1] + z] as Vec3, faces: [0, 0.7, 0.7] as Vec3, r: 0.045, mat: sign, start, light: [1, 1, 0, 0] as [number, number, number, number] });
   const loop = (r: number, n: number) => Array.from({ length: n }, (_, i) => mark(Math.sin((i / n) * 6.2832) * r, Math.cos((i / n) * 6.2832) * r, i / n));
   const omen = burstOf(scene, { speed: 0.02, gravity: -0.22, seconds: 4 }, [...loop(0.62, 120), ...loop(0.2, 40), ...Array.from({ length: 34 }, (_, i) => mark(0, -0.62 + (i / 33) * 1.24, i / 34))]);
-  const whirl = scene.burst({ at: [lifted[0], lifted[1] + 0.06, lifted[2]], count: 90, mat: [hay, stalk], r: 0.026, speed: 1.6, gravity: -0.5, seconds: 2, spread: 0.55, wide: 0.35 });
-  const flash = scene.burst({ at: U, count: 90, mat: [alien, kit.mat("glow")], r: 0.035, speed: 1.5, gravity: 0, seconds: 1.1, ball: true, wide: 0.3, light: [1, 1, 0, 1] });
+  const whirl = scene.burst({ who: visit, whole: true, at: [lifted[0], lifted[1] + 0.06, lifted[2]], count: 90, mat: [hay, stalk], r: 0.026, speed: 1.6, gravity: -0.5, seconds: 2, spread: 0.55, wide: 0.35 });
+  const flash = scene.burst({ who: visit, whole: true, at: U, count: 90, mat: [alien, kit.mat("glow")], r: 0.035, speed: 1.5, gravity: 0, seconds: 1.1, ball: true, wide: 0.3, light: [1, 1, 0, 1] });
   const exhaust = scene.burst({ at: [here(-1.75, 1.3)[0] + 0.25, here(-1.75, 1.3)[1] + 0.65, 1.3], count: 40, mat: kit.mat("smoke"), r: 0.055, speed: 0.9, gravity: -0.4, seconds: 1.8, spread: 0.35, wide: 0.02 });
   scene.spot("Feed the hens", [1.45, ground(1.45, 1.5) + 0.12, 1.5], 0.4, act.burst(grain), ...[0, 1, 2, 3].flatMap((i) => [act.hop(flock[0], 0.4, 0.1, { after: 0.35 + i * 0.5 }), act.hop(flock[1], 0.4, 0.1, { after: 0.6 + i * 0.5 })]));
   scene.spot("Make the farmer run in circles", [F[0], F[1] + 0.26, F[2]], 0.26, act.spin(farmer, 4, 4), ...Array.from({ length: 9 }, (_, i) => act.hop(farmer, 0.36, 0.08, { after: 0.2 + i * 0.4 })));
   scene.spot("Spin the windpump", [P[0], P[1] + 1.5, P[2] + 0.1], 0.36, act.spin(vanes, 5, 6));
   scene.spot("Light up the crop circle", [RING[0], ground(...RING) + 0.3, RING[1]], 0.62, act.burst(omen), act.burst(omen, 4));
-  scene.spot("Lift the cow", [lifted[0], lifted[1] + 0.3, lifted[2]], 0.42, act.burst(whirl), act.go(flying, 7, { move: [0, 1.45, -0.12], turn: 1.1 }));
-  scene.spot("Scare the visitors off", U, 0.75, act.burst(flash), act.go(saucer, 6, { move: [-3.4, 1.6, -2.4], turn: 0.5 }), act.go(lights, 6, { move: [-3.4, 1.6, -2.4] }), act.lamps(1), act.lamps(1, 5.4));
+  /** The saucer comes, takes something up and puts it back. */
+  const takes = (part: number, at: Vec3, up: number, turn = 1.1) => [act.send(visit, at, 7.8), act.burst(whirl, 0.7), act.go(part, 7, { move: [0, up, -0.12], turn, after: 0.7 })];
+  scene.spot("Beam up the cow in front", [lifted[0], lifted[1] + 0.3, lifted[2]], 0.42, ...takes(flying, lifted, 1.45));
+  scene.spot("Borrow the other cow", [other[0], other[1] + 0.3, other[2]], 0.38, ...takes(second, other, 1.5));
+  scene.spot("Take a bale of hay up", [HAY[0], HAY[1] + 0.1, HAY[2]], 0.3, ...takes(bale, [HAY[0], lifted[1], HAY[2]], 1.35, 6.3));
+  scene.spot("Scare the visitors off", { who: visit, at: U }, 0.75, act.burst(flash), act.go({ who: visit }, 6, { move: [-3.4, 1.6, -5.4] }), act.lamps(1), act.lamps(1, 5.4));
   scene.spot("Open the barn", out(0, 0.4, 0.85), 0.36, act.flip(leaves[0], 1.6, { turn: -0.95 }), act.flip(leaves[1], 1.6, { turn: 0.95 }));
   scene.spot("Start the tractor", [here(-1.75, 1.3)[0], here(-1.75, 1.3)[1] + 0.35, 1.3], 0.4, act.swing(tractor, 2.4, { turn: 0.05, move: [0, 0.03, 0] }), act.burst(exhaust), act.burst(exhaust, 0.9));
   return scene;

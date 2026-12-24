@@ -6,7 +6,7 @@
  * Moon or the Sun with its shadow, and the lamps with theirs. So Lens only has to draw it.
  */
 import type { Daylight } from "../../src/studio/backdrop/engine/world-colours";
-import { DISC, DISC_BYTES, WORLD_LIMITS, type Surface, type World, type WorldAct, type WorldAir, type WorldBurst, type WorldHeader, type WorldPart, type WorldSpot } from "../../src/studio/backdrop/engine/world-file";
+import { DISC, DISC_BYTES, WORLD_LIMITS, type Surface, type World, type WorldAct, type WorldAir, type WorldBurst, type WorldFollower, type WorldHeader, type WorldMoves, type WorldPart, type WorldSpot } from "../../src/studio/backdrop/engine/world-file";
 import { clamp, length, placed, random, turning, unit, type Shape, type Vec3 } from "./shapes";
 import { coverSkin, DISC_SIZE, dot, nearest, type Point, within } from "./skin";
 
@@ -156,22 +156,25 @@ interface Disc {
   start: number;
 }
 
+/** What a touch moves: a part by its number, or a whole follower with everything that goes with it. */
+export type Moves = number | Extract<WorldMoves, { who: number }>;
+
 /** What a touch sets off. Each of these gives one act for `Scene.spot`; `after` waits, in seconds. */
-const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }): WorldAct => ({ do: kind, part, turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0, ...(o.steps && { steps: o.steps }) });
+const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }): WorldAct => ({ do: kind, ...(typeof what === "number" ? { part: what } : what), turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0, ...(o.steps && { steps: o.steps }) });
 export const act = {
   /** Swings out by `turn` (radians) or `move`, and settles. */
-  swing: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("swing", part, seconds, o),
+  swing: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("swing", what, seconds, o),
   /** Jumps `height` up and lands again, tipping by `turn` on the way. */
-  hop: (part: number, seconds: number, height: number, o: { turn?: number; after?: number } = {}) => moved("hop", part, seconds, { ...o, move: [0, height, 0] }),
+  hop: (what: Moves, seconds: number, height: number, o: { turn?: number; after?: number } = {}) => moved("hop", what, seconds, { ...o, move: [0, height, 0] }),
   /** Out along `move` and back in one curve. Together with `go` it bends the way there. */
-  bow: (part: number, seconds: number, move: Vec3, after = 0) => moved("hop", part, seconds, { move, after }),
+  bow: (what: Moves, seconds: number, move: Vec3, after = 0) => moved("hop", what, seconds, { move, after }),
   /** Turns around `turns` times, faster and then slower. */
-  spin: (part: number, seconds: number, turns: number, o: { move?: Vec3; after?: number } = {}) => moved("spin", part, seconds, { ...o, turn: Math.round(turns) * Math.PI * 2 }),
+  spin: (what: Moves, seconds: number, turns: number, o: { move?: Vec3; after?: number } = {}) => moved("spin", what, seconds, { ...o, turn: Math.round(turns) * Math.PI * 2 }),
   /** Goes there, waits a little and comes back. */
-  go: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("go", part, seconds, o),
+  go: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("go", what, seconds, o),
   /** Goes there and stays until the next touch. With `steps`, every touch goes that far again, and after the
    *  last one back to the start: a lift from floor to floor. What only turns, and comes round full circle, goes on the same way. */
-  flip: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }) => moved("flip", part, seconds, o),
+  flip: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }) => moved("flip", what, seconds, o),
   /** Comes in from one side, goes past the place it was made at and leaves on the other, at one pace: from
    *  `-move` to `move`. For a part that is `away` until then. */
   pass: (part: number, seconds: number, move: Vec3, after = 0) => moved("pass", part, seconds, { move, after }),
@@ -183,6 +186,8 @@ export const act = {
   dim: (group: 0 | 1, seconds: number, after = 0): WorldAct => ({ do: "dim", group, seconds, after }),
   /** Throws a burst (`Scene.burst`). */
   burst: (burst: number, after = 0): WorldAct => ({ do: "burst", burst, after }),
+  /** Sends one who comes to the pointer (`Scene.follower`) to a place instead. It stays there until `seconds` are up. */
+  send: (who: number, to: Vec3, seconds: number, after = 0): WorldAct => ({ do: "send", who, to, seconds, after }),
 };
 
 const PLAIN_COLOURS: Record<Surface, string> = {
@@ -212,6 +217,7 @@ export class Scene {
   parts: WorldPart[] = [];
   /** For a part that waits out of sight: how far away it is when it is seen. Its light is worked out there. */
   shown: (Vec3 | null)[] = [];
+  followers: WorldFollower[] = [];
   bursts: WorldBurst[] = [];
   spots: WorldSpot[] = [];
   /** The look it belongs in front of: any part of a backdrop's state (engine/state.ts). */
@@ -220,8 +226,11 @@ export class Scene {
   key: Vec3 = [-0.47, 0.6, 0.65];
   /** The light it is made for, used together with its own sky. */
   light: Daylight = "night";
-  /** The colour of its lamps. */
+  /** The colour of its lamps, and the groups of them that are out until somebody switches them on. */
   lampColour = "#FFB75E";
+  out: (0 | 1)[] = [];
+  /** The pointer's light is a torch, and reaches this far. */
+  torch: number | null = null;
   view = { yaw: 0.42, pitch: 0.33, distance: 17, target: [0, 0, 0] as Vec3 };
   /** Room to leave above it in the picture, for what a touch sends up there. */
   headroom = 0;
@@ -251,12 +260,20 @@ export class Scene {
   part(p: Partial<WorldPart> & { shown?: Vec3 } = {}): number {
     this.shown.push(p.shown ?? null);
     const beats = p.beats ?? (p.swing || p.move ? 1 : 0);
-    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { front: unit(p.watch.front), most: p.watch.most } }) }) - 1;
+    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { front: unit(p.watch.front), most: p.watch.most } }), ...(p.with && { with: p.with }) }) - 1;
+  }
+
+  /**
+   * Adds somebody who comes to the pointer, and gives the number its parts, spots and bursts go along with
+   * (`with`, `who`). Its parts are made where it is at home. Whoever goes after another one needs only `after`.
+   */
+  follower(f: WorldFollower): number {
+    return this.followers.push({ ...f, ...(f.front && { front: unit(f.front) }) }) - 1;
   }
 
   /** Adds a burst: discs that wait at one place, out of sight, until a touch throws them: upwards, or along `way`. */
-  burst(b: WorldBurst & { at: Vec3; count: number; mat: number | number[]; r: number; spread?: number; wide?: number; up?: number; way?: Vec3; /** Thrown to all sides, as a firework is. */ ball?: boolean; light?: LooseDisc["light"] }): number {
-    const n = this.bursts.push({ speed: b.speed, gravity: b.gravity, seconds: b.seconds }) - 1;
+  burst(b: Omit<WorldBurst, "with"> & { at: Vec3; /** The follower it goes with. */ who?: number; count: number; mat: number | number[]; r: number; spread?: number; wide?: number; up?: number; way?: Vec3; /** Thrown to all sides, as a firework is. */ ball?: boolean; light?: LooseDisc["light"] }): number {
+    const n = this.bursts.push({ speed: b.speed, gravity: b.gravity, seconds: b.seconds, ...(b.whole && { whole: true as const }), ...(b.who !== undefined && { with: { who: b.who, at: b.at } }) }) - 1;
     const rnd = random(97 + n * 13);
     const mats = [b.mat].flat();
     const wide = b.wide ?? 0.05;
@@ -286,11 +303,14 @@ export class Scene {
 
   /**
    * Adds something to touch: what a touch does in a few words, where, how far it reaches, and its acts.
-   * A track or a river has two ends, and a touch anywhere between them counts.
+   * A track or a river has two ends, and a touch anywhere between them counts. A follower takes its place along.
    */
-  spot(name: string, where: Vec3 | [Vec3, Vec3], reach: number, ...acts: WorldAct[]): void {
-    const [at, to] = typeof where[0] === "number" ? [where as Vec3] : (where as [Vec3, Vec3]);
-    this.spots.push({ name, at, ...(to && { to }), reach, acts });
+  spot(name: string, where: Vec3 | [Vec3, Vec3] | { who: number; at: Vec3 }, reach: number, ...acts: WorldAct[]): void {
+    if ("who" in where) this.spots.push({ name, at: where.at, reach, with: where.who, acts });
+    else {
+      const [at, to] = typeof where[0] === "number" ? [where as Vec3] : (where as [Vec3, Vec3]);
+      this.spots.push({ name, at, ...(to && { to }), reach, acts });
+    }
   }
 
   /** Sets a thing down; with `part` the whole of it moves with that part. */
@@ -331,7 +351,7 @@ interface Stance {
 
 /** The ways a part can stand, by itself over the loop and because of a touch, in steps of about half a radian. */
 function stances(scene: Scene, part: number): Stance[] {
-  const { axis: own, swing, move, turns, hand, watch } = scene.parts[part];
+  const { axis: own, swing, move, turns, hand, watch, with: by } = scene.parts[part];
   const out: Stance[] = [{ axis: own, turn: 0, move: [0, 0, 0] }];
   const reach = (turn: number, by: Vec3, axis = own) => {
     if (!turn && by.every((v) => !v)) return;
@@ -342,6 +362,7 @@ function stances(scene: Scene, part: number): Stance[] {
   both(swing, move);
   if (turns || hand) reach(Math.PI * 2, [0, 0, 0]);
   for (const act of scene.spots.flatMap((s) => s.acts)) {
+    if ("along" in act && act.who === by?.who && act.along) reach(act.turn, [0, 0, 0], act.along);
     if (!("part" in act) || act.part !== part) continue;
     const times = act.steps ?? 1;
     (act.do === "swing" || act.do === "pass" ? both : reach)(act.turn * times, act.move.map((v) => v * times) as Vec3);
@@ -353,8 +374,21 @@ function stances(scene: Scene, part: number): Stance[] {
     const over: Vec3 = [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]];
     for (const axis of [side, over]) for (const k of [1, -1]) reach(watch.most * k, [0, 0, 0], axis);
   }
+  if (by?.rolls) reach(Math.PI * 2, [0, 0, 0]);
+  const carrier = by && scene.followers[by.who];
+  if (carrier?.front) {
+    // It looks every way it can go: all around and, when it flies or swims, up and down as well.
+    const f = "after" in carrier ? scene.followers[carrier.after.who] : carrier;
+    const ways = "after" in f ? [] : [f.from, f.to, ...(f.round?.through ?? [])];
+    const climbs = ways.some((p) => Math.abs(p[1] - ways[0][1]) > 0.01);
+    reach(Math.PI * 2, [0, 0, 0], [0, 1, 0]);
+    if (climbs) for (const axis of [[1, 0, 0], [0, 0, 1], [0.7, 0, 0.7], [-0.7, 0, 0.7]] as Vec3[]) reach(Math.PI * 2, [0, 0, 0], unit(axis));
+  }
   return out;
 }
+
+/** Two parts of the same animal, seen at the same time. */
+const goTogether = (a: WorldPart, b: WorldPart) => !!a.with && a.with.who === b.with?.who && (!a.with.when || !b.with.when || a.with.when === b.with.when);
 
 /** How much of a light gets from a point to it: 1 all, 0 none, soft at a shadow's edge. */
 function lightThrough(solids: Solid[], cell: number, from: Vec3, to: Vec3, far: number): number {
@@ -391,8 +425,8 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
   const rnd = random(11);
   const key = unit(scene.key);
   const turn = Math.min(most, scene.turn ?? most);
-  // What only passes through throws no shadow on the world, and takes none from it: it is lit as if it stood alone.
-  const visits = (part: number | undefined) => part !== undefined && !!scene.parts[part].away;
+  // What only passes through or walks about throws no shadow on the world, and takes none from it: it is lit as if it stood alone.
+  const visits = (part: number | undefined) => part !== undefined && !!(scene.parts[part].away || scene.parts[part].with);
   const casts = scene.solids.filter((s) => s.shadow && !visits(s.part));
   const stays = casts.filter((s) => s.part === undefined);
   // What moves has a skin of its own, so nothing is missing where it stood once it has gone. So have waves
@@ -416,7 +450,7 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
         return eyes.map(([x, y, z]) => back(x - px - mx, y - py - my, z - pz - mz).map((v, k) => v + p.pivot[k]) as Vec3);
       }),
       keys: ways.map(({ axis, turn: angle }) => turning(axis, -angle)(...key)),
-      casts: scene.solids.filter((s) => s.shadow && s.part === part),
+      casts: scene.solids.filter((s) => s.shadow && s.part !== undefined && (s.part === part || goTogether(p, scene.parts[s.part]))),
     };
   });
   const seen = points.filter(({ at, faces, solid }) => (solid.part === undefined ? eyes : seenFrom[solid.part].eyes).some((e) => (e[0] - at[0]) * faces[0] + (e[1] - at[1]) * faces[1] + (e[2] - at[2]) * faces[2] > 0));
@@ -450,9 +484,25 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
     return sum;
   };
 
+  // Whoever walks about takes the light of the lamps as it is on average along the whole way, from no side in particular.
+  const everywhere = new Map<number, [number, number]>();
+  const roaming = (who: number): [number, number] => {
+    const known = everywhere.get(who);
+    if (known) return known;
+    const f = scene.followers[who];
+    const { from, to, round } = "after" in f ? (scene.followers[f.after.who] as Extract<WorldFollower, { speed: number }>) : f;
+    const ways: Vec3[] = [...[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((k): Vec3 => [from[0] + ((to[0] - from[0]) * i) / 4, (from[1] + to[1]) / 2 + 0.2, from[2] + ((to[2] - from[2]) * k) / 2])), ...(round?.through ?? [])];
+    const others = scene.lamps.filter((l) => l.part === undefined);
+    const sum: [number, number] = [0, 0];
+    for (const at of ways) lampLight(at, at, null, others, false).forEach((v, k) => (sum[k] += v / ways.length));
+    everywhere.set(who, sum);
+    return sum;
+  };
+
   /** What stands around a part, or around what never moves. */
   const around = (part: number | undefined) => (visits(part) ? seenFrom[part!].casts : casts);
-  const lampsFor = (part: number | undefined) => (visits(part) ? scene.lamps.filter((l) => l.part === part) : scene.lamps);
+  const lampsFor = (part: number | undefined) => (visits(part) ? scene.lamps.filter((l) => l.part !== undefined && (l.part === part || goTogether(scene.parts[part!], scene.parts[l.part]))) : scene.lamps);
+  const carrierOf = (part: number | undefined) => (part === undefined ? undefined : scene.parts[part].with?.who);
   const discs: Disc[] = [];
   for (const { at, faces, solid } of seen) {
     const others = around(solid.part);
@@ -465,11 +515,15 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
     // Soft light: how much stands close to the skin here, further and further out.
     const openness = (list: Solid[]) => {
       const near = within(list, x, y, z, 1);
+      const free = (d: number) => nearest(near, x + nx * d, y + ny * d, z + nz * d);
+      // Some shapes (a hill, or anything that is drawn out) give a distance that is too short. Right above the
+      // skin it shows by how much.
+      const slow = clamp((free(cell) - free(0)) / cell, 0.3, 1);
       let shut = 0;
       let weight = 1;
       for (let i = 1; i <= 5; i++) {
         const d = 0.033 * i * i + cell;
-        shut += Math.max(0, d - nearest(near, x + nx * d, y + ny * d, z + nz * d)) * weight * 1.6;
+        shut += Math.max(0, d - free(d) / slow) * weight * 1.6;
         weight *= 0.62;
       }
       return clamp(1 - shut * 1.5, 0, 1);
@@ -495,6 +549,8 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
     const rounds = solid.part !== undefined && scene.parts[solid.part].turns !== 0;
     const lamps = lampLight(off, lit, faces, rounds ? scene.lamps.filter((l) => l.part === solid.part) : lampsFor(solid.part));
     if (rounds) passing(solid.part!, lit, faces).forEach((v, k) => (lamps[k] += v));
+    const who = carrierOf(solid.part);
+    if (who !== undefined) roaming(who).forEach((v, k) => (lamps[k] += v));
     discs.push({
       at,
       faces,
@@ -517,6 +573,8 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
       soft = clamp(0.35 + nearest(within(others, x, y, z, 1), x, y + 0.12, z) / 0.12, 0.25, 1);
       moon = lightThrough(others, cell, up, key, 7);
       [a, b] = lampLight(up, d.at, null, lampsFor(part));
+      const who = carrierOf(part);
+      if (who !== undefined) [a, b] = roaming(who).map((v, k) => v + [a, b][k]);
     }
     discs.push({ at: d.at, faces: d.faces, r: d.r, mat: d.mat, soft: soft * d.tone, key: moon * d.tone, lamps: [a * d.tone, b * d.tone], moves: d.moves, start: d.start });
   }
@@ -573,6 +631,7 @@ function pack(scene: Scene, discs: Disc[], key: Vec3, turn: number): World {
       materials: scene.materials.map((m) => ({ surface: m.surface, gain: m.gain, glow: m.glow ?? 0, group: m.group ?? -1, soft: !!m.soft })),
       lamps: scene.lamps.filter((l) => l.halo > 0).map((l) => ({ at: l.at, reach: l.reach, group: l.group, halo: l.halo, ...(l.part !== undefined && { part: l.part }) })),
       parts: scene.parts,
+      ...(scene.followers.length > 0 && { followers: scene.followers }),
       bursts: scene.bursts,
       spots: scene.spots,
       air: scene.air,
@@ -581,6 +640,8 @@ function pack(scene: Scene, discs: Disc[], key: Vec3, turn: number): World {
       frame: frameOf(scene, discs),
       colours: scene.colours,
       lamp: scene.lampColour,
+      ...(scene.out.length > 0 && { out: scene.out }),
+      ...(scene.torch && { torch: scene.torch }),
       sky: scene.sky,
       light: scene.light,
     },
@@ -612,7 +673,9 @@ function frameOf(scene: Scene, discs: Disc[]): WorldHeader["frame"] {
   for (const d of discs) {
     // Rain, smoke and fireflies come and go, so they don't decide how large a world looks.
     if (d.moves >= DISC.fall && d.moves < DISC.part && d.moves !== DISC.glint && d.moves !== DISC.wave && d.moves !== DISC.twinkle) continue;
-    if (d.moves >= DISC.burst || (d.moves >= DISC.part && scene.parts[d.moves - DISC.part].away)) continue;
+    if (d.moves >= DISC.burst) continue;
+    const part = d.moves >= DISC.part ? scene.parts[d.moves - DISC.part] : null;
+    if (part && (part.away || part.with?.when === "goes" || part.with?.when === "called")) continue;
     const v: Vec3 = [d.at[0] - eye[0], d.at[1] - eye[1], d.at[2] - eye[2]];
     const far = -dot(v, back);
     const x = dot(v, right) / far;
