@@ -177,8 +177,8 @@ export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; 
   if (s.talk !== "idle") return "";
   if (s.asleep) return "Asleep. Click it, or press Z, to wake it.";
   if (s.level === "resting") return "Resting. It keeps still until you call it. Click its head, or press a key.";
-  if (s.follow) return "It follows your pointer. Drag to turn it, or click its head.";
-  return "Drag to turn it, or click its head.";
+  if (s.follow) return "It follows your pointer. Drag to turn it, or stroke its head.";
+  return "Drag to turn it, or stroke its head.";
 }
 
 /** What a screen reader hears for the picture itself. */

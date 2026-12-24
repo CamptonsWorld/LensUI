@@ -10,9 +10,10 @@ import { Wardrobe } from "./changing";
 import type { BuddyEngine } from "./engine";
 import { paintFor, samePaint, type LookPaint } from "./looks";
 import type { MoveId } from "./moves";
+import { Petting } from "./petting";
 import { HEADS } from "./render/head";
 import { soleY } from "./render/body";
-import { SHOTS, fitFigure, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
+import { SHOTS, fitFigure, headPoint, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
 import { BuddyRenderError, BuddyRenderer, figureShown } from "./render/renderer";
 import { TURN_UP, buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
@@ -81,6 +82,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
   live.current = { style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame };
   const drag = useRef<{ id: number; x: number; y: number; turnX: number; turnY: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
+  const petting = useRef<Petting | null>(null);
+  petting.current ??= new Petting();
   const [grabbing, setGrabbing] = useState(false);
 
   useEffect(() => {
@@ -248,8 +251,20 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     }
   };
   const onMove = (e: React.PointerEvent) => {
+    const p = at(e);
+    // Back and forth over the head strokes it.
+    const hand = p && headPoint(p.l, p.x, p.y, size());
+    const stroking = !!hand && petting.current!.move(hand, e.timeStamp / 1000);
+    if (hand && stroking) engine.pet(hand.x);
     const d = drag.current;
     if (d && d.id === e.pointerId) {
+      // So does rubbing it with a finger, or with the button down: what that had turned goes back.
+      if (stroking) {
+        engine.turn = { x: d.turnX, y: d.turnY };
+        d.x = e.clientX;
+        d.y = e.clientY;
+        return;
+      }
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (!d.moved && Math.hypot(dx, dy) < DRAG_PX) return;
       if (!d.moved) {
@@ -267,13 +282,11 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       };
       return;
     }
-    if (!follow) return;
-    const p = at(e);
-    if (p) engine.attend(lookAt(p.l, p.x, p.y), "pointer");
+    if (p && follow) engine.attend(lookAt(p.l, p.x, p.y), "pointer");
   };
   const onLeave = () => engine.attend(null, "pointer");
-  // A click on the head gets an answer; a click anywhere else gets a look and a blink. Every move
-  // here also has a button, so nothing is reachable by pointer alone.
+  // A click on the head gets an answer; a click anywhere else gets a look and a blink. Everything
+  // here also has a button in the studio, so nothing is reachable by pointer alone.
   const onClick = (e: React.MouseEvent) => {
     // The click that ends a drag is the end of the drag, not a tap.
     if (dragged.current) {

@@ -117,11 +117,15 @@ export function lookAt(l: Layout, px: number, py: number): Vec2 {
   return { x: (px - l.headX) / reach, y: -(py - l.headY) / reach };
 }
 
-/** Whether a point on the canvas is on the head (a little generous, so a tap near the edge counts). */
+/** A point on the canvas as a place on the head: 0 is its middle and 1 its edge (a little generous, so a tap near the edge counts), +y up. */
+export function headPoint(l: Layout, px: number, py: number, size = 1): Vec2 {
+  return { x: (px - l.headX) / (0.15 * l.unit * size), y: (l.headY - py) / (0.215 * l.unit * size) };
+}
+
+/** Whether a point on the canvas is on the head. */
 export function onHead(l: Layout, px: number, py: number, size = 1): boolean {
-  const rx = 0.15 * l.unit * size, ry = 0.215 * l.unit * size;
-  const dx = (px - l.headX) / rx, dy = (py - l.headY) / ry;
-  return dx * dx + dy * dy <= 1;
+  const p = headPoint(l, px, py, size);
+  return p.x * p.x + p.y * p.y <= 1;
 }
 
 /** Moves a frame towards another: the view's zoom eases, it never cuts. `k` is 0…1, and at either end the frame is exactly that one. */

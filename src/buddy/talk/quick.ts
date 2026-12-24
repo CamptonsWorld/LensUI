@@ -18,6 +18,8 @@ const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
   { said: /^(doze( off)?|nod off|have a nap|take a nap)$/, move: "doze", line: "I was only resting my eyes." },
   { said: /^(sleep|(go to|get some) (sleep|bed|rest)|fall asleep|time for bed|(you can|you may) (go to )?sleep)( now)?$/, move: "sleep", line: "Good night. Talk to me when you want me." },
   { said: /^(wake up|rise and shine|are you awake|get up)$/, move: "stretch", line: "I'm up." },
+  { said: /^((good|who'?s a good) (boy|girl|buddy)|(here'?s |have )?(a )?(head )?pat( pat)?( on the head)?|head pats|(can i |let me )?(pat|pet|stroke|rub) (you|your head)( on the head)?)$/, move: "pat", line: "That's nice." },
+  { said: /^((good|great|nice) (job|work|one)|(very )?well done|nicely done)$/, move: "smile", line: "Thank you." },
   { said: /^nod$/, move: "nod", line: "Yes." },
   { said: /^shake your head$/, move: "shake", line: "No." },
   { said: /^shrug$/, move: "shrug", line: "Who knows." },

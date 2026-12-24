@@ -2053,8 +2053,8 @@ describe("the studio's words", () => {
 
   test("the hint under the Buddy is true for the state it is in", () => {
     const base = { reel: false, asleep: false, level: "passive", follow: true, talk: "idle" } as const;
-    expect(hintFor(base)).toBe("It follows your pointer. Drag to turn it, or click its head.");
-    expect(hintFor({ ...base, follow: false })).toBe("Drag to turn it, or click its head.");
+    expect(hintFor(base)).toBe("It follows your pointer. Drag to turn it, or stroke its head.");
+    expect(hintFor({ ...base, follow: false })).toBe("Drag to turn it, or stroke its head.");
     // Resting never follows the pointer, whatever the switch says.
     expect(hintFor({ ...base, level: "resting" })).toContain("keeps still");
     expect(hintFor({ ...base, level: "resting" })).not.toContain("follows");

@@ -8,7 +8,7 @@ import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./type
 export type MoveId =
   | "blink" | "blinkTwice" | "winkLeft" | "winkRight" | "squint" | "surprised"
   | "smile" | "laugh" | "think" | "listen" | "yawn"
-  | "tilt" | "nod" | "shake" | "lookAround" | "peek"
+  | "tilt" | "nod" | "shake" | "lookAround" | "peek" | "pat"
   | "hello" | "point" | "shrug" | "cheer" | "clap" | "dance" | "bow" | "salute" | "jump" | "stretch"
   | "doze" | "sleep";
 
@@ -42,6 +42,7 @@ export const MOVES: readonly Move[] = [
   { id: "shake", label: "Shake", group: "head", key: "H", seconds: 1.4 },
   { id: "lookAround", label: "Look around", group: "head", key: "A", seconds: 3.2 },
   { id: "peek", label: "Peek", group: "head", key: "I", seconds: 2.4 },
+  { id: "pat", label: "Head pat", group: "head", key: "8", seconds: 3.2 },
   { id: "hello", label: "Wave hello", group: "body", key: "G", seconds: 2.4 },
   { id: "point", label: "Point", group: "body", key: "P", seconds: 2.2 },
   { id: "shrug", label: "Shrug", group: "body", key: "U", seconds: 1.8 },
@@ -432,6 +433,9 @@ export function sampleMove(id: MoveId, t: number): PoseDelta {
       break;
     }
 
+    case "pat":
+      return stroked(Math.sin(TURN * 0.6 * t), swell(t, len, 0.35, 0.7));
+
     case "doze": {
       // The lids go, then the head. It starts awake, and looks as if nothing had happened.
       const under = swell(t, 3.4, 1.7, 0.12);
@@ -450,6 +454,25 @@ export function sampleMove(id: MoveId, t: number): PoseDelta {
       // Held by the engine (sleeping), not played as a clip.
       break;
   }
+  return d;
+}
+
+/**
+ * A hand on its head: its eyes close, it smiles, and the head leans into the hand. `side` is where
+ * the hand is on it (−1…1 across), and `e` how much of this shows.
+ */
+export function stroked(side: number, e: number): PoseDelta {
+  const d = noDelta();
+  // Its eyes stay put: they don't chase a hand that goes back and forth over them.
+  d.look = { x: 0.1 * side, y: 0 };
+  d.lookWeight = e;
+  d.smile = e;
+  d.roll = -13 * DEG * side * e;
+  d.pitch = -5 * DEG * e;
+  d.lift = 0.012 * e;
+  d.sway = 0.02 * side * e;
+  d.glow = 0.3 * e;
+  d.energy = 0.35 * e;
   return d;
 }
 

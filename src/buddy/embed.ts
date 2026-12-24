@@ -7,8 +7,9 @@ import { BuddyEngine } from "./engine";
 import { paintFor, type RGB } from "./looks";
 import type { MoveId } from "./moves";
 import { soleY } from "./render/body";
+import { Petting } from "./petting";
 import { HEADS } from "./render/head";
-import { SHOTS, fitFigure, lookAt, onHead, withHeadroom, type Frame } from "./render/layout";
+import { SHOTS, fitFigure, headPoint, lookAt, onHead, withHeadroom, type Frame } from "./render/layout";
 import { BuddyRenderError, BuddyRenderer } from "./render/renderer";
 import { buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
@@ -161,7 +162,20 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
       }
     }, LONG_PRESS_MS);
   };
+  const petting = new Petting();
   const onMove = (e: PointerEvent): void => {
+    const p = at(e);
+    const l = renderer.layout({ frame, pose: engine.pose });
+    // Back and forth over the head, with a finger or a pointer, strokes it. That is no turn, and no tap.
+    const hand = headPoint(l, p.x, p.y, engine.rig.size * headScale(style.shape));
+    if (petting.move(hand, e.timeStamp / 1000)) {
+      engine.pet(hand.x);
+      if (drag) {
+        engine.turn = { x: drag.turn, y: 0 };
+        drag = { ...drag, x: e.clientX, y: e.clientY, moved: true };
+      }
+      return;
+    }
     if (drag && e.buttons) {
       const dx = e.clientX - drag.x;
       if (!drag.moved && Math.hypot(dx, e.clientY - drag.y) >= 8) window.clearTimeout(press);
@@ -171,9 +185,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
       engine.turn = { x: drag.turn + (dx / across) * Math.PI * 2, y: 0 };
       return;
     }
-    if (opts.follow === false) return;
-    const p = at(e);
-    engine.attend(lookAt(renderer.layout({ frame, pose: engine.pose }), p.x, p.y), "pointer");
+    if (opts.follow !== false) engine.attend(lookAt(l, p.x, p.y), "pointer");
   };
   const onUp = (e: PointerEvent): void => {
     const was = drag;

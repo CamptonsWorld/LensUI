@@ -3,7 +3,7 @@
 // asleep. `step(dt)` is a pure function of that state, a clock and a seeded generator, so the whole
 // behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
-import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, talking, type MoveId } from "./moves";
+import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type MoveId } from "./moves";
 import { HOP_HIGH, REST_ARM, REST_FORE } from "./render/body";
 import { TURN_UP } from "./render/shape";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
@@ -62,6 +62,10 @@ const ARM_TAKEN = 0.35;
 /** The party hat stays on for this long of being seen in it, and is not worth putting on after this long. */
 export const PARTY_S = 25;
 export const PARTY_STALE_MS = 30 * 60_000;
+/** A hand is off its head once nothing has been heard of it for this long. */
+export const PET_LAPSE_S = 0.7;
+/** Stroked for this long without a break, something may come of it (temper.ts `petted`). */
+export const PET_LONG_S = 6;
 /** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
 const LIDS_LIFT = 0.65;
 
@@ -125,6 +129,10 @@ export class BuddyEngine {
   private heard: PoseDelta | null = null;
   private copied: PoseDelta | null = null;
   private asked: PoseDelta | null = null;
+  /** A hand on its head: when it was last there, since when, and where on it (−1…1 across). */
+  private petAt = -Infinity;
+  private petSince = 0;
+  private petSide = 0;
   private dart: Vec2 = { x: 0, y: 0 };
   private nextBlink = 1.6;
   private nextDart = 0.9;
@@ -146,7 +154,7 @@ export class BuddyEngine {
     eyeScale: new Spring(1), glow: new Spring(DEFAULT_RIG.glow), energy: new Spring(0.6), iris: new Spring(),
     presence: new Spring(), turnX: new Spring(), turnY: new Spring(), face: new Spring(1), inner: new Spring(), mouth: new Spring(),
     armL: new Spring(REST_ARM), foreL: new Spring(REST_FORE), armR: new Spring(REST_ARM), foreR: new Spring(REST_FORE),
-    handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(),
+    handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(), pet: new Spring(),
   };
 
   /** `seed` replays the idle life; `clock` (ms) is the wall clock a stuck "thinking" is measured against. */
@@ -314,6 +322,20 @@ export class BuddyEngine {
     this.asked = delta;
   }
 
+  /**
+   * A hand is stroking its head, `side` of its middle (−1…1 across). Told again for as long as it
+   * goes on; it ends by itself. A sleeping Buddy sleeps on, and smiles.
+   */
+  pet(side: number): void {
+    if (!this.petted) this.petSince = this.time;
+    this.petAt = this.time;
+    this.petSide = clamp(side, -1, 1);
+  }
+  /** Whether a hand is on its head. */
+  get petted(): boolean {
+    return this.time - this.petAt < PET_LAPSE_S;
+  }
+
   /** Falls asleep, or wakes up. Doing either twice changes nothing. */
   nap(on: boolean): void {
     if (on === this._asleep) return;
@@ -422,8 +444,19 @@ export class BuddyEngine {
       this.changed();
     }
 
+    // A hand on its head shows while nothing else is going on, and makes room for a move. After a
+    // long while of it, its temper has an answer.
+    const stroking = this.petted && this._talk === "idle" && (this._magic === "idle" || this._magic === "done");
+    if (stroking && !this._asleep && now - this.petSince > PET_LONG_S) {
+      this.petSince = now;
+      if (temper.petted === "sleep") this.sleep();
+      else if (temper.petted) this.play(temper.petted);
+    }
+    const moving = this.clips.some((c) => c.id !== "blink" && c.id !== "blinkTwice");
+    const petted = this.s.pet.step(stroking ? (moving ? 0.25 : 1) : 0, dt, stroking ? 6 : 2.4);
+
     // Everything that is asking for something, layered from the quietest up: the voice, what Lens
-    // is doing, the talk, then each move in the order it was asked for. Heads and eyes add up. An
+    // is doing, the talk, a hand on its head, then each move in the order it was asked for. Heads and eyes add up. An
     // arm does not: a layer that uses an arm takes it from the layers under it, so a wave during
     // "thinking" is a wave, and the hand goes back to the chin when the wave is over.
     const into = (c: Clip): number => (now - c.start) * c.tempo;
@@ -435,6 +468,7 @@ export class BuddyEngine {
     };
     if (this._asleep) {
       layer(sleeping(now - this.asleepAt));
+      layer(stroked(this.petSide, 0.5 * petted));
     } else {
       // A Resting Buddy keeps its hands down: its eyes and head still say what is going on.
       const gesture = this._level === "resting" ? 0 : 1;
@@ -452,6 +486,7 @@ export class BuddyEngine {
       }
       layer(stateLayer(state, now - this.stateAt, this.calm));
       if (this.asked) layer(this.asked);
+      layer(stroked(this.petSide, petted));
     }
     for (const c of this.clips) layer(sampleMove(c.id, into(c)));
 
@@ -566,7 +601,7 @@ export class BuddyEngine {
     }
     const whim = this.calm ? null : feel.whim;
     if (whim && now >= this.nextWhim) {
-      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0;
+      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0 && !this.petted;
       if (free) {
         const pool = this._level === "showtime" ? temper.show : temper.whims;
         this.play(pool[Math.floor(this.rand() * pool.length)]);
