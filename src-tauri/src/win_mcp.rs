@@ -2046,15 +2046,7 @@ pub mod lens_host {
                 return;
             }
             if action.status == "pending" {
-                // "Needs your OK" slides into the corner without taking the keyboard from the app in
-                // front (docs/CLAUDE_CONTROL.md). Built on first use: build it, then show it.
-                if crate::app::setup::ensure_window(&self.app, "approval", |a| {
-                    crate::commands::surfaces::glide_show_surface(&a, "approval", false);
-                })
-                .is_some()
-                {
-                    crate::commands::surfaces::glide_show_surface(&self.app, "approval", false);
-                }
+                crate::app::notices::show_approval(&self.app);
                 // The card is the notice. The Notification Center keeps a line; no second pop-up.
                 crate::win_notifications::record_notification(
                     "An AI app is asking Lens",

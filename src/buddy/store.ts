@@ -9,8 +9,8 @@
 // it to (talk/remember.ts); each is on show in its Voice panel, where it can be taken out.
 import { BODY_COPY, BUDDY_NAME, styleFor, readStyle } from "./style";
 import { AUTO_WEAR, NO_WEAR } from "./wear";
-import type { BuddyBrain } from "./talk/brains";
-import { BUDDY_BRAINS } from "./talk/brains";
+import type { BuddyBrain, ClaudeWhich } from "./talk/brains";
+import { BUDDY_BRAINS, CLAUDE_WHICH } from "./talk/brains";
 import { readMemory } from "./talk/remember";
 import {
   BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_TEMPERS, BUDDY_WHO,
@@ -58,6 +58,8 @@ export interface BuddySettings {
   tab: StudioTab;
   /** Which AI answers when the person talks to it. */
   brain: BuddyBrain;
+  /** Which Claude answers when that is Claude on the person's Claude plan. */
+  claude: ClaudeWhich;
   /** Says its answers aloud as well as showing them. */
   speak: boolean;
   /** The voice it speaks in, where there is a choice. "" is the default voice. */
@@ -92,6 +94,7 @@ export function defaultSettings(): BuddySettings {
     ownColours: false,
     tab: "look",
     brain: "lens",
+    claude: "balanced",
     speak: true,
     voice: "",
     followUp: false,
@@ -222,6 +225,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     ownColours: typeof got.ownColours === "boolean" ? got.ownColours : d.ownColours,
     tab: oneOf(STUDIO_TABS, typeof got.tab === "string" ? (OLD_TABS[got.tab] ?? got.tab) : got.tab, d.tab),
     brain: oneOf(BUDDY_BRAINS, got.brain, d.brain),
+    claude: oneOf(CLAUDE_WHICH, got.claude, d.claude),
     speak: typeof got.speak === "boolean" ? got.speak : d.speak,
     voice: readVoice(got.voice) ?? d.voice,
     followUp: typeof got.followUp === "boolean" ? got.followUp : d.followUp,

@@ -131,13 +131,17 @@ fn detect_for(cfg: &AiConfig, t: &dyn Transport) -> Vec<Detected> {
 }
 
 /// Builds the provider for a request. Call only off the async runtime (it may probe).
-fn build_provider(cfg: &AiConfig, id: &str) -> Result<Box<dyn Provider>, String> {
+fn build_provider(cfg: &AiConfig, id: &str, talk: Option<ai::TalkPart>) -> Result<Box<dyn Provider>, String> {
+    use crate::ai::providers::claude_plan;
     let store = SecretStore::system();
     match id {
         "script" => Ok(Box::new(ScriptProvider)),
         "claude" => match crate::ai::providers::claude_app::ClaudeApp::from_via(&cfg.claude_via) {
             Some(app) => Ok(Box::new(crate::ai::providers::claude_app::ClaudeAppProvider::new(app))),
-            None if cfg.claude_via == crate::ai::providers::claude_plan::VIA => Ok(Box::new(crate::ai::providers::claude_plan::ClaudePlanProvider::new())),
+            None if cfg.claude_via == claude_plan::VIA => Ok(Box::new(match talk {
+                Some(part) => claude_plan::ClaudePlanProvider::for_talk(part.sanitized()),
+                None => claude_plan::ClaudePlanProvider::new(),
+            })),
             None => Ok(Box::new(ClaudeProvider::new(&cfg.claude_model, store.get("claude")?, transport()))),
         },
         "local" => {
@@ -289,7 +293,7 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         if living_notes {
             fields.push("living_notes");
         }
-        let (done, tools_run) = match build_provider(&cfg, &provider_id) {
+        let (done, tools_run) = match build_provider(&cfg, &provider_id, req.talk.clone()) {
             Ok(provider) => {
                 let host = LensToolHost { app: app.clone() };
                 let deps = RunDeps {
@@ -319,6 +323,31 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         ai::runtime().finish(&request_id);
     });
     Ok(id)
+}
+
+/// A talk with Claude on a Claude plan is about to begin (the person has started to type or holds
+/// the key to talk): Claude Code is started now, so the first answer comes as fast as the ones after
+/// it. Nothing is sent to Claude, and nothing starts when Lens Magic is off or keeps to this PC.
+#[tauri::command]
+pub(crate) async fn ai_talk_ready(app: AppHandle, talk: ai::TalkPart, allow_tools: bool) -> Result<(), String> {
+    let cfg = ai_config(&app);
+    if !cfg.enabled || matches!(crate::ai::privacy::gate(cfg.privacy, false, "Claude"), crate::ai::privacy::Gate::Deny(_)) {
+        return Ok(());
+    }
+    let tools = allow_tools && cfg.allow_tools;
+    tauri::async_runtime::spawn_blocking(move || {
+        let system = ai::system_prompt(tools, &system_extra(&cfg).0);
+        crate::ai::providers::claude_plan::ClaudePlanProvider::for_talk(talk.sanitized()).ready(&system, tools)
+    })
+    .await
+    .map_err(|_| "Couldn't start Claude Code.".to_string())?
+}
+
+/// A talk is over: cleared by the person, or its window is gone.
+#[tauri::command]
+pub(crate) async fn ai_talk_over(id: String) -> Result<(), String> {
+    // Off the main thread: it waits for the program to end.
+    tauri::async_runtime::spawn_blocking(move || crate::ai::providers::claude_talk::over(&id)).await.map_err(|_| "Couldn't end Claude Code.".to_string())
 }
 
 /// Runs a parsed intent (from `ai_intent`) through the tool registry with the usual risk gating —

@@ -2,6 +2,7 @@
 // answer in, and a microphone that writes down what it hears. Inside Lens they are Lens Magic and
 // Lens Voice (lensPorts.ts). In the browser preview they are stand-ins (tools/parity/buddy). The
 // talk itself (machine.ts, useTalk.ts) is the same in both, so what is tested is what ships.
+import type { AiTalkPart } from "../../ai/contract";
 import type { ActPort, ActStep } from "./act";
 import type { BuddyBrain } from "./brains";
 import type { GuideFound, GuideNotes, HowAsked, ShowPlace } from "./guide";
@@ -47,9 +48,11 @@ export interface AskRequest {
   /** What the Buddy is called. */
   name: string;
   brain: BuddyBrain;
+  /** For a brain that remembers the talk by itself (brains.ts): which talk it is, and what is new in it. */
+  talk?: AiTalkPart;
   /** The brain may use Lens's tools for this ask. Left out, it only talks. */
   acts?: boolean;
-  /** Called as each step starts, waits or ends. */
+  /** Called as each step starts, waits or ends. Sending to an AI can be one that waits. */
   onStep?: (step: ActStep) => void;
 }
 
@@ -123,6 +126,11 @@ export interface TalkPorts {
    * or rejects with an Error whose message is one plain line the person can read.
    */
   ask: (req: AskRequest, onText: (soFar: string) => void, signal: AbortSignal) => Promise<string>;
+  /**
+   * For a brain that takes a moment to start and remembers a talk by itself. `ready` starts it when
+   * something is about to be said, and tells it nothing. `over` ends it, and what it knew is gone.
+   */
+  keep?: { ready: (talk: AiTalkPart, acts: boolean) => void; over: (id: string) => void };
   /** Says a line aloud. Resolves when it has been said or stopped. null where nothing can speak. */
   speak: ((text: string, opts: SpeakOptions) => Promise<void>) | null;
   /** The voices there are to choose from. Empty where the voice is chosen elsewhere. */

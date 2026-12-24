@@ -27,6 +27,40 @@ fn risk_of(exe: &str, v: &View, s: Value) -> Risk {
     needs(&PcCall::Do { target: Target::View("v1".into()), steps: steps(s), look: true }, &Win { exe: exe.into(), ..v.win.clone() }, Some(v)).risk
 }
 
+/// An element at a place in the window of [`view_of`] (100, 200, 800 by 600).
+fn at(mut e: Elem, rect: [i32; 4], value: Option<&str>) -> Elem {
+    e.rect = rect;
+    e.value = value.map(Into::into);
+    e
+}
+
+#[test]
+fn reading_a_window_aloud_starts_with_what_the_window_is_for() {
+    let read = |elems: Vec<Elem>| model::readable(&view_of("notepad.exe", elems, None), 2_400);
+    let bar = || vec![at(el("text", "Ln 1, Col 17"), [110, 770, 90, 20], None), at(el("text", "100%"), [300, 770, 40, 20], None), at(el("text", "UTF-8"), [500, 770, 60, 20], None)];
+    let page = |kind: &'static str, words: &str| {
+        let mut v = vec![at(el(kind, "Text editor"), [100, 260, 800, 500], Some(words))];
+        v.extend(bar());
+        v
+    };
+    // A short note is what is read, not the bar under it; both kinds of box Notepad has had.
+    assert_eq!(read(page("text area", "hello from Buddy")), "hello from Buddy");
+    assert_eq!(read(page("field", " Buy milk.\r\nCall Ada. ")), "Buy milk. Call Ada.");
+    assert_eq!(read(page("text area", "  ")), "", "an empty page has nothing to read");
+    // A small box is not what the window is for: a chat is its messages.
+    let chat = vec![at(el("text", "See you at six."), [120, 300, 400, 20], None), at(el("field", "Message"), [120, 760, 700, 30], Some("on my w"))];
+    assert_eq!(read(chat), "See you at six.");
+    // A long text in a smaller box still beats the words around it.
+    let long = "One two three four five six seven eight nine ten eleven.";
+    let mail = vec![at(el("text", "Inbox"), [110, 210, 60, 20], None), at(el("text area", "Message"), [400, 300, 400, 250], Some(long))];
+    assert_eq!(read(mail), long);
+    let mut secret = at(el("field", "Password"), [100, 260, 800, 500], Some("hunter2"));
+    secret.password = true;
+    assert_eq!(read(vec![secret, at(el("text", "Sign in"), [110, 210, 60, 20], None)]), "Sign in");
+    let cut = model::readable(&view_of("notepad.exe", page("text area", &"A line of words. ".repeat(40)), None), 200);
+    assert!(cut.ends_with("words.") && cut.chars().count() <= 200, "{cut}");
+}
+
 #[test]
 fn arguments_are_read_and_junk_is_refused() {
     assert_eq!(call("lens_pc_look", json!({})).unwrap(), PcCall::Look { window: None, find: None, picture: false, since: None });

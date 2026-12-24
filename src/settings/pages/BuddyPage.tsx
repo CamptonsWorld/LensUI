@@ -149,7 +149,7 @@ export const BuddyPage: React.FC<PageProps> = ({ section }) => {
         />
         {settings.brain === "claude-plan" ? (
           <div className="bdy-plan">
-            <PlanSteps port={plan} />
+            <PlanSteps port={plan} which={settings.claude} onWhich={(claude) => patch({ claude })} />
           </div>
         ) : null}
         <Row label={TALK_COPY.acts} desc={TALK_COPY.actsLine}>

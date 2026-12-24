@@ -24,6 +24,7 @@ use model::{Elem, View, Win};
 use risk::Risk as StepRisk;
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -657,6 +658,29 @@ pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
 #[cfg(windows)]
 pub fn front() -> Option<Win> {
     win::front()
+}
+
+static ACTING: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether steps are being done in an app right now, pauses between them included.
+pub fn acting() -> bool {
+    ACTING.load(Ordering::Relaxed) > 0
+}
+
+/// Counts as acting for as long as it is held, however the steps end.
+pub struct Acting(());
+
+impl Acting {
+    pub fn start() -> Acting {
+        ACTING.fetch_add(1, Ordering::Relaxed);
+        Acting(())
+    }
+}
+
+impl Drop for Acting {
+    fn drop(&mut self) {
+        ACTING.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 #[cfg(not(windows))]

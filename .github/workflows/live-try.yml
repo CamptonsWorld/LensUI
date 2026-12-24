@@ -20,6 +20,7 @@ on:
       - "tests/e2e/buddy.mjs"
       - "tests/e2e/lens.mjs"
       - "tools/e2e/desk.ps1"
+      - "tools/e2e/claude-api.mjs"
 
 permissions:
   actions: read
@@ -82,6 +83,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download ${{ needs.program.outputs.run }} --name lens-live-${{ needs.program.outputs.key }} --dir tests/e2e/out/program
+
+      # The real one, from its maker's own installer. The try-out points it at a stand-in for Claude on
+      # this machine (tools/e2e/claude-api.mjs), so there is no sign-in and nothing is asked of Claude.
+      - name: Get Claude Code
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: pwsh
+        run: irm https://claude.ai/install.ps1 | iex
 
       - name: Try it
         shell: pwsh

@@ -43,5 +43,5 @@ export interface ActPort {
   keep: (name: string, steps: readonly string[]) => Promise<string>;
 }
 
-/** The brains that can use Lens's tools. Claude on a Claude plan answers with every tool off. */
-export const ACTING_BRAINS: readonly BuddyBrain[] = ["claude", "chatgpt", "gemini", "local"];
+/** The brains that can use Lens's tools. "lens" is no AI: it does the plain commands. */
+export const ACTING_BRAINS: readonly BuddyBrain[] = ["claude-plan", "claude", "chatgpt", "gemini", "local"];

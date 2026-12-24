@@ -893,6 +893,7 @@ impl Engine {
         let started = Instant::now();
         let mut done = 0;
         let mut stop = None;
+        let acting = super::Acting::start();
         for (i, st) in steps.iter().enumerate() {
             b.last = look && i + 1 == steps.len();
             let step = b
@@ -909,6 +910,7 @@ impl Engine {
                 }
             }
         }
+        drop(acting);
         let mut text = match &stop {
             None => format!("Done: {}.", super::steps_n(steps.len())),
             Some(why) => format!("Did {done} of {} steps. Stopped at step {}: {why}", steps.len(), done + 1),

@@ -5,11 +5,10 @@ import { Copy, Download, Trash2 } from "lucide-react";
 import { Button, Segmented } from "../../ui";
 import { copyText, saveFile } from "../save";
 import { talkAsText, talkFileName } from "../talk/asText";
-import { BRAIN_COPY, brainFor, type BuddyBrain } from "../talk/brains";
+import { BRAIN_COPY, brainFor, type BuddyBrain, type ClaudeWhich } from "../talk/brains";
 import type { TalkTurn } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
 import { voiceboxName } from "../talk/voicebox";
-import { ACTING_BRAINS } from "../talk/act";
 import type { BuddyWho } from "../types";
 import { Choices } from "./Choices";
 import { MemoryList } from "./MemoryList";
@@ -34,6 +33,7 @@ export const TalkTab: React.FC<{
   ports: TalkPorts;
   name: string;
   brain: BuddyBrain;
+  claude: ClaudeWhich;
   speak: boolean;
   voice: string;
   acts: boolean;
@@ -41,6 +41,7 @@ export const TalkTab: React.FC<{
   memory: readonly string[];
   turns: readonly TalkTurn[];
   onBrain: (brain: BuddyBrain) => void;
+  onClaude: (claude: ClaudeWhich) => void;
   onSpeak: (speak: boolean) => void;
   onVoice: (voice: string) => void;
   onActs: (acts: boolean) => void;
@@ -49,7 +50,7 @@ export const TalkTab: React.FC<{
   /** Puts something to say in the talk box. */
   onTry: (say: string) => void;
   onForget: () => void;
-}> = ({ ports, name, brain, speak, voice, acts, followUp, memory, turns, onBrain, onSpeak, onVoice, onActs, onFollowUp, onMemory, onTry, onForget }) => {
+}> = ({ ports, name, brain, claude, speak, voice, acts, followUp, memory, turns, onBrain, onClaude, onSpeak, onVoice, onActs, onFollowUp, onMemory, onTry, onForget }) => {
   const id = useId();
   const using = brainFor(brain, ports.brains);
   const line = (b: BuddyBrain): string => ports.brainLine?.(b) ?? BRAIN_COPY[b].line;
@@ -96,7 +97,7 @@ export const TalkTab: React.FC<{
             </>
           )}
         />
-        {using === "claude-plan" && ports.plan ? <PlanSteps port={ports.plan} /> : null}
+        {using === "claude-plan" && ports.plan ? <PlanSteps port={ports.plan} which={claude} onWhich={onClaude} /> : null}
       </section>
 
       {ports.act ? (
@@ -106,7 +107,7 @@ export const TalkTab: React.FC<{
           {acts ? (
             <>
               <Sayings label="Things to say" list={TRY_SAYING} onTry={onTry} />
-              <p className="bst-line">{ACTING_BRAINS.includes(using) || using === "lens" ? TALK_COPY.tryLine : TALK_COPY.actsPlan}</p>
+              <p className="bst-line">{TALK_COPY.tryLine}</p>
             </>
           ) : null}
         </section>

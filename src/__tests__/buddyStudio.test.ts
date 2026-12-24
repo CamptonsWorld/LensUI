@@ -33,7 +33,7 @@ import {
 } from "../buddy/studio/model";
 import { thumbKey } from "../buddy/studio/thumbs";
 import { BODY_COPY, BUDDY_NAME, DEFAULT_STYLE, readStyle, styleFor, withLook } from "../buddy/style";
-import { BRAIN_COPY, BUDDY_BRAINS } from "../buddy/talk/brains";
+import { BRAIN_COPY, BUDDY_BRAINS, CLAUDE_COPY, CLAUDE_WHICH } from "../buddy/talk/brains";
 import { PLAN_COPY } from "../buddy/talk/plan";
 import {
   BUDDY_EYES, BUDDY_HAIR, BUDDY_LEVELS, BUDDY_MATERIALS, BUDDY_PALETTES, BUDDY_SHOTS, BUDDY_TEMPERS, BUDDY_WHO, DEFAULT_RIG, WEAR_SLOTS,
@@ -1825,6 +1825,7 @@ describe("what is remembered", () => {
     ownColours: true,
     tab: "voice",
     brain: "claude",
+    claude: "careful",
     speak: false,
     voice: "airy",
     acts: false,
@@ -1840,7 +1841,7 @@ describe("what is remembered", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], spoken: false, weather: false, wished: "", saved: [],
+      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", claude: "balanced", speak: true, voice: "", followUp: false, acts: true, memory: [], spoken: false, weather: false, wished: "", saved: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1853,11 +1854,11 @@ describe("what is remembered", () => {
     for (const junk of [null, undefined, "", "not json", "[1,2]", "null", "7"]) expect(readSettings(junk)).toEqual(defaultSettings());
     expect(readSettings(writeSettings(custom()))).toEqual(custom());
     expect(readSettings(writeSettings(defaultSettings()))).toEqual(defaultSettings());
-    for (const level of BUDDY_LEVELS) for (const shot of BUDDY_SHOTS) for (const tab of STUDIO_TABS) for (const brain of BUDDY_BRAINS) for (const temper of BUDDY_TEMPERS) {
-      const s = { ...custom(), level, shot, tab, brain, temper };
+    for (const level of BUDDY_LEVELS) for (const shot of BUDDY_SHOTS) for (const tab of STUDIO_TABS) for (const brain of BUDDY_BRAINS) for (const temper of BUDDY_TEMPERS) for (const claude of CLAUDE_WHICH) {
+      const s = { ...custom(), level, shot, tab, brain, claude, temper };
       expect(readSettings(writeSettings(s))).toEqual(s);
     }
-    const hurt = readSettings(`{"edition":${SETTINGS_EDITION},"name":7,"level":"lively","shot":7,"follow":"yes","tab":"secrets","brain":"hal","speak":1,"voice":9,"memory":"tea","style":{"material":"plaid","hair":"crop"}}`);
+    const hurt = readSettings(`{"edition":${SETTINGS_EDITION},"name":7,"level":"lively","shot":7,"follow":"yes","tab":"secrets","brain":"hal","claude":"huge","speak":1,"voice":9,"memory":"tea","style":{"material":"plaid","hair":"crop"}}`);
     expect(hurt).toEqual({ ...defaultSettings(), level: "lively", style: { ...DEFAULT_STYLE.ray, hair: "crop" } });
   });
 
@@ -1925,7 +1926,7 @@ describe("what is remembered", () => {
   });
 
   test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "spoken", "style", "tab", "temper", "voice", "weather", "wished"]);
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "claude", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "spoken", "style", "tab", "temper", "voice", "weather", "wished"]);
     const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
     for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);
@@ -2131,7 +2132,6 @@ describe("the studio's words", () => {
 
   test("the talk says plainly what the brain can and cannot do, and that the talk is not kept", () => {
     expect(TALK_COPY.actsLine).toContain("Sending, deleting and installing wait for your OK");
-    expect(TALK_COPY.actsPlan).toContain("only talks");
     expect(TALK_COPY.kept).toContain("isn't kept");
     expect(TALK_COPY.noVoice).toContain("shown, not spoken");
     expect(sayPlaceholder("Juno")).toBe("Say something to Juno");
@@ -2190,6 +2190,7 @@ describe("the studio's words", () => {
       AUTO_COPY.hand.label, AUTO_COPY.hand.line,
       ...BUDDY_WHO.flatMap((w) => [BODY_COPY[w].name, BODY_COPY[w].line]),
       ...BUDDY_BRAINS.flatMap((b) => [BRAIN_COPY[b].label, BRAIN_COPY[b].line]),
+      ...CLAUDE_WHICH.flatMap((c) => [CLAUDE_COPY[c].label, CLAUDE_COPY[c].line]),
       ...Object.values(TALK_COPY),
       ...Object.values(PLAN_COPY),
       ...Object.values(BUBBLE_WAIT),

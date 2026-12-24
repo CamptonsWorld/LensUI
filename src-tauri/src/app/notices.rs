@@ -42,6 +42,14 @@ fn area(label: &str) -> Option<[f64; 4]> {
     AREAS.lock().unwrap_or_else(|e| e.into_inner()).get(label).copied()
 }
 
+/// "Needs your OK" slides into the corner without taking the keyboard from the app in front
+/// (docs/CLAUDE_CONTROL.md). Built on first use: build it, then show it.
+pub(crate) fn show_approval(app: &AppHandle) {
+    if crate::app::setup::ensure_window(app, APPROVAL, |a| glide_show_surface(&a, APPROVAL, false)).is_some() {
+        glide_show_surface(app, APPROVAL, false);
+    }
+}
+
 /// Pure (tested): the window rect (x, y, w, h, physical px) in the bottom-right corner of a display.
 /// `lift` is how far above the corner the window ends; it never starts above the display's top.
 fn corner_rect(pos: (i32, i32), width: i32, bottom: i32, scale: f64, size: (f64, f64), lift: i32) -> (i32, i32, u32, u32) {

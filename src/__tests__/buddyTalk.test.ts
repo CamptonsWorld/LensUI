@@ -1283,21 +1283,79 @@ describe("inside Lens: asking the brain the person picked", () => {
     // Lens Core read only half of it, so it is a guess (src-tauri/src/ai/mod.rs GUESS).
     core.answer.ai_intent = () => ({ action: "open_app", args: { name: "Spotify" }, confidence: 0.6, summary: "Open Spotify" });
     core.answer.ai_ask = () => "m1";
-    for (const [brain, tools] of [["claude", true], ["local", true], ["claude-plan", false]] as const) {
+    for (const brain of ["claude", "chatgpt", "gemini", "local", "claude-plan"] as const) {
       core.calls.length = 0;
       const { runner } = doer(brain);
       runner.send("open Spotify and find something calm");
       await settle();
       const sent = core.calls.find((c) => c.cmd === "ai_ask")!.args!.req as { allow_tools: boolean; prompt: string };
-      expect(sent.allow_tools).toBe(tools);
-      expect(sent.prompt.includes("You can do things on this PC")).toBe(tools);
+      expect(sent.allow_tools).toBe(true);
+      expect(sent.prompt).toContain("You can do things on this PC");
       fire(AI_EVENTS.toolProposal, { id: "m1", call_id: "c", tool: "launch_app", args: {}, summary: "Open Spotify", risk: "low" });
-      expect(runner.now().doing).toBe(tools ? "Open Spotify" : "");
+      expect(runner.now().doing).toBe("Open Spotify");
+      expect(runner.now().waits).toBe(false);
       fire(AI_EVENTS.done, { id: "m1", provider: "p", model: "m" });
       await settle();
       // It did as it was asked and added nothing: that is an answer, not a fault.
-      if (tools) expect(bubbleOf(runner.now())?.text).toBe("Done.");
+      expect(bubbleOf(runner.now())?.text).toBe("Done.");
     }
+    // Nothing waited for an OK, so no card was brought up.
+    expect(cmds()).not.toContain("approval_show");
+  });
+
+  test("a step that waits for an OK brings up its card, whoever answers, because no window the Buddy is in draws one", async () => {
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => null;
+    core.answer.approval_show = () => null;
+    core.answer.ai_ask = () => "w1";
+    for (const acts of [true, false]) {
+      core.calls.length = 0;
+      const { runner } = doer("claude", acts);
+      runner.send("write to Sam that I am late");
+      await settle();
+      // With the switch off, sending the talk to Claude is itself a step that can wait.
+      fire(AI_EVENTS.toolProposal, { id: "w1", call_id: "c", tool: "x", args: {}, summary: "Send 2 messages to Claude", risk: "confirm" });
+      await settle();
+      expect(cmds().filter((c) => c === "approval_show")).toHaveLength(1);
+      expect(bubbleOf(runner.now())).toEqual({ kind: "thinking", text: "Needs your OK: Send 2 messages to Claude" });
+      fire(AI_EVENTS.toolResult, { id: "w1", call_id: "c", ok: true, message: "" });
+      fire(AI_EVENTS.delta, { id: "w1", text: "Written." });
+      fire(AI_EVENTS.done, { id: "w1", provider: "claude", model: "m" });
+      await settle();
+      expect(bubbleOf(runner.now())?.text).toBe("Written.");
+    }
+  });
+
+  test("Claude on a Claude plan keeps one Claude Code open for a talk, and is told only what is new", async () => {
+    core.answer.ai_pc_intent = () => null;
+    core.answer.ai_intent = () => null;
+    core.answer.ai_talk_ready = () => null;
+    core.answer.ai_talk_over = () => null;
+    core.answer.ai_ask = () => "k1";
+    core.calls.length = 0;
+    const { runner } = doer("claude-plan");
+    const asked = () => core.calls.filter((c) => c.cmd === "ai_ask").map((c) => c.args!.req as { prompt: string; talk: { id: string; more: string; which: string } });
+    const say = async (text: string, reply: string) => {
+      runner.send(text);
+      await settle();
+      fire(AI_EVENTS.delta, { id: "k1", text: reply });
+      fire(AI_EVENTS.done, { id: "k1", provider: "claude", model: "claude-plan" });
+      await settle();
+    };
+    runner.ready();
+    await settle();
+    expect(core.calls).toEqual([{ cmd: "ai_talk_ready", args: { talk: { id: expect.any(String), more: "", which: "balanced" }, allowTools: true } }]);
+    const { id } = core.calls[0].args!.talk as { id: string };
+    await say("tell me about otters in rivers", "They hold hands.");
+    await say("and where do they sleep then", "On their backs.");
+    expect(asked().map((a) => [a.talk.id, a.talk.which])).toEqual([[id, "balanced"], [id, "balanced"]]);
+    expect(asked()[1].talk.more).toContain("Person: and where do they sleep then");
+    expect(asked()[1].talk.more).not.toContain("They hold hands.");
+    // The whole talk goes along too, for a Claude Code that had to start again.
+    expect(asked()[1].prompt).toContain("Pip: They hold hands.");
+    runner.clear();
+    await settle();
+    expect(core.calls.at(-1)).toEqual({ cmd: "ai_talk_over", args: { id } });
   });
 
   test("several things Lens can do run at once, with no brain", async () => {
@@ -1521,7 +1579,8 @@ describe("the Claude plan brain's setup", () => {
       expect({ key, ok: line.length > 0 && line.trim() === line && !/[!—]/.test(line) }).toEqual({ key, ok: true });
     }
     expect(PLAN_COPY.what).toContain("your own Claude Code");
-    expect(PLAN_COPY.what).toContain("tools off");
+    // Claude Code's own tools (files, a terminal) are never on. Lens's are, when the person lets it do things.
+    expect(PLAN_COPY.what).toContain("with Lens's tools in place of its own");
     expect(PLAN_COPY.what).toContain("Lens never sees your sign-in");
     // Keys are short verbs.
     for (const key of [PLAN_COPY.copy, PLAN_COPY.copied, PLAN_COPY.signInKey, PLAN_COPY.again]) expect(key.split(" ").length).toBeLessThanOrEqual(3);

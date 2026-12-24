@@ -924,6 +924,99 @@ fn a_single_step_is_not_a_plan() {
     assert!(rec.all("proposal")[0].get("plan").is_none());
 }
 
+// --- an answerer that stays open for a talk (providers::claude_talk) ------------------------------
+
+/// Goes on by itself after a step, has rules of its own, and remembers the asks before this one.
+struct FakeTalk {
+    cloud: FakeCloud,
+    /// Steps its own rules stop: (id, why).
+    stops: Vec<(&'static str, &'static str)>,
+    /// Someone else's text has been read, now or in an earlier ask.
+    read: AtomicBool,
+    /// How it was told each step went: (id, the words, whether that is an error).
+    told: Mutex<Vec<(String, String, bool)>>,
+}
+
+impl FakeTalk {
+    fn new(cloud: FakeCloud) -> Self {
+        FakeTalk { cloud, stops: Vec::new(), read: AtomicBool::new(false), told: Mutex::default() }
+    }
+}
+
+impl Provider for FakeTalk {
+    fn id(&self) -> &'static str {
+        self.cloud.id()
+    }
+    fn label(&self) -> String {
+        self.cloud.label()
+    }
+    fn model(&self) -> String {
+        self.cloud.model()
+    }
+    fn is_local(&self) -> bool {
+        false
+    }
+    fn complete(&self, req: &ChatRequest, on_text: &mut dyn FnMut(&str), cancel: &AtomicBool) -> Result<Output, String> {
+        self.cloud.complete(req, on_text, cancel)
+    }
+    fn may_run(&self, id: &str, _: &AtomicBool) -> Result<(), String> {
+        self.stops.iter().find(|(s, _)| *s == id).map_or(Ok(()), |(_, why)| Err(why.to_string()))
+    }
+    fn step_ended(&self, id: &str, text: &str, is_error: bool) {
+        self.told.lock().unwrap().push((id.into(), text.into(), is_error));
+    }
+    fn has_read(&self, now: bool) -> bool {
+        self.read.fetch_or(now, Ordering::Relaxed) || now
+    }
+}
+
+#[test]
+fn a_step_the_answerers_own_rules_stop_never_runs_even_approved() {
+    let talk = FakeTalk { stops: vec![("t2", "Not today.")], ..FakeTalk::new(three_step_plan()) };
+    let rec = Recorder::with(Some(true));
+    let host = Host::default();
+    let d = run(&talk, &ask("quiet down and lock up", true), PrivacyMode::AllowCloud, &rec, &host);
+    assert_eq!(d.error, None);
+    let ran: Vec<String> = host.calls.lock().unwrap().iter().map(|(t, _)| t.clone()).collect();
+    assert_eq!(ran, ["set_volume", "lock_screen"]);
+    assert_eq!((rec.all("result")[1]["ok"].as_bool(), rec.all("result")[1]["message"].as_str()), (Some(false), Some("Not today.")));
+    let told = talk.told.lock().unwrap();
+    assert_eq!(told.iter().map(|(id, _, bad)| (id.as_str(), *bad)).collect::<Vec<_>>(), [("t1", false), ("t2", true), ("t3", false)]);
+    assert_eq!(told[1].1, "Not today.");
+}
+
+#[test]
+fn a_card_for_a_step_that_was_called_off_can_no_longer_be_answered() {
+    // Nobody answers the cards here: a step still waiting would hold this up until it times out.
+    let steps = Output { tool_calls: vec![("t1".into(), "close_app".into(), json!({"name": "notepad"}))], stop: "tool_use".into(), ..Default::default() };
+    let talk = FakeTalk { stops: vec![("t1", "Not today.")], ..FakeTalk::new(FakeCloud::new(vec![steps])) };
+    let rec = Recorder::with(None);
+    run(&talk, &ask("close it", true), PrivacyMode::AllowCloud, &rec, &Host::default());
+    assert_eq!(rec.all("result")[0]["message"], "Not today.");
+    let p = &rec.all("proposal")[0];
+    assert!(rec.approvals.resolve(p["call_id"].as_str().unwrap(), true, p["approval_token"].as_str()).is_err());
+}
+
+#[test]
+fn what_an_earlier_ask_of_the_talk_read_still_makes_steps_wait() {
+    let risk = |talk: &FakeTalk| {
+        let rec = Recorder::with(Some(true));
+        run(talk, &ask("volume to max", true), PrivacyMode::AllowCloud, &rec, &Host::default());
+        rec.all("proposal")[0]["risk"].clone()
+    };
+    assert_eq!(risk(&FakeTalk::new(volume_then_done())), "low");
+    let after = FakeTalk::new(volume_then_done());
+    after.read.store(true, Ordering::Relaxed);
+    assert_eq!(risk(&after), "confirm");
+
+    // It is told when this ask has read something, so the next one knows.
+    let read = Output { tool_calls: vec![("t1".into(), "lens_browser_read".into(), json!({}))], stop: "tool_use".into(), ..Default::default() };
+    let talk = FakeTalk::new(FakeCloud::new(vec![read]));
+    let host = Host { reply: Some(("lens_browser_read", "The meeting moved to 3 pm.".into())), ..Default::default() };
+    run(&talk, &ask("what does it say", true), PrivacyMode::AllowCloud, &Recorder::with(Some(true)), &host);
+    assert!(talk.read.load(Ordering::Relaxed));
+}
+
 // --- agent safety: the gate sits inside the runner (Fable wave 1, B-04) -----------------------
 
 fn volume_then_done() -> FakeCloud {

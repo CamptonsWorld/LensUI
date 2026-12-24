@@ -13,8 +13,9 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { createConnection } from "node:net";
-import { mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
+import { serveClaude } from "../../tools/e2e/claude-api.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const outDir = join(root, "tests/e2e/out");
@@ -46,6 +47,15 @@ process.env.LENS_EXE = withPort(resolve(process.env.LENS_EXE || join(root, "src-
 process.env.LENS_SAFE_MODE_CHOICE ||= "normal";
 process.env.LENS_BUDDY = "1";
 process.env.LENS_PC_CONTROL = "1";
+
+/** What the stand-in for Claude was asked. The real Claude Code, where there is one, asks it in place of Claude. */
+const claudeAsks = [];
+const claude = await serveClaude(0, (a) => claudeAsks.push(a));
+process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${claude.port}`;
+process.env.ANTHROPIC_API_KEY = "made-up";
+process.env.CLAUDE_CONFIG_DIR = join(outDir, "claude-home");
+process.env.PATH = `${join(process.env.USERPROFILE ?? "", ".local", "bin")}${delimiter}${process.env.PATH}`;
+const claudeCode = process.env.PATH.split(delimiter).some((dir) => dir && existsSync(join(dir, "claude.exe")));
 const { startLens, surfaces, page, invoke, setConfig, quit, sleep, lensCount } = await import("./lens.mjs");
 
 // ---- the desktop ----------------------------------------------------------------------------------
@@ -303,6 +313,48 @@ try {
     if (!/Notepad/i.test(JSON.stringify(await d("notepadtext"))) && (await d("notepadtext")).text === null) throw new Error("Notepad closed anyway");
   });
 
+  await part("plan", "Claude on a Claude plan: one Claude Code for the whole talk, Lens's own tools, and a card for what needs one", async () => {
+    if (!claudeCode) return "not tried: there is no Claude Code on this PC";
+    await setConfig(s, (c) => Object.assign(c.ai, { enabled: true, privacy: "allow_cloud" }));
+    await studio.locator('.bst-rail [data-choice="voice"]').evaluate((b) => b.click());
+    await studio.locator('.bst-brains [data-choice="claude-plan"]').evaluate((b) => b.click());
+    await studio.locator('.bst-plan[data-step="ready"]').waitFor({ timeout: 30000 });
+    await sleep(600);
+    await shot(studio, "plan");
+    const say = async (what, ms) => {
+      const from = claudeAsks.length;
+      const r = await ask(studio, what, ms);
+      note(`${r.ms} ms  "${what}" (${r.kind}): ${r.text}`);
+      return { ...r, asks: claudeAsks.slice(from) };
+    };
+    const first = await say("tell me something nice about otters in the river", 60000);
+    if (first.text !== "Heard 1: tell me something nice about otters in the river") throw new Error("Claude's answer isn't in the bubble");
+    note(`it was offered ${first.asks[0].tools.length} tools, all Lens's: ${first.asks[0].tools.every((t) => t.startsWith("mcp__lens__"))}`);
+    const second = await say("and what do they eat all day long");
+    // A second Claude Code would have been told one thing, not two.
+    if (!second.text.startsWith("Heard 2:")) throw new Error("it started again instead of going on");
+    await d("notepad close").catch(() => {});
+    const open = await say('would you use launch_app {"name":"Notepad"} for me', 30000);
+    if (!/^It said: .*Notepad/.test(open.text)) throw new Error("it never heard how the step went");
+    await until("Notepad comes to the front", fg, (x) => /Notepad/i.test(x), 15000);
+    const closing = ask(studio, 'now would you use close_app {"name":"Notepad"} for me', 40000);
+    const card = await page(s, "approval", 8000).then((p) => p.locator(".ap-card").first().waitFor({ timeout: 8000 }).then(() => p)).catch((e) => e);
+    if (card instanceof Error) {
+      await invoke(dock, "presence_stop");
+      await closing.catch(() => {});
+      throw new Error("no card for a step Claude planned that needs an OK");
+    }
+    await sleep(700);
+    await desktop("plan-card");
+    await card.locator(".ap-card button").filter({ hasText: /deny|not now|don't|no\b/i }).first().evaluate((b) => b.click());
+    const no = await closing;
+    note(`${no.ms} ms, after Not now (${no.kind}): ${no.text}`);
+    if (!/Notepad/i.test(await fg())) throw new Error("Notepad closed anyway");
+    const running = await powershell("(Get-Process claude -ErrorAction SilentlyContinue | Measure-Object).Count");
+    await studio.locator('.bst-brains [data-choice="lens"]').evaluate((b) => b.click());
+    return `${running.trim()} Claude Code running for all of it`;
+  });
+
   let desk = null;
   await part("desk", "Buddy comes out on the desktop, and clicks go through beside it", async () => {
     await invoke(dock, "buddy_desk_set", { on: true });
@@ -327,7 +379,11 @@ try {
   await part("desk-talk", "a click opens its talk box, real keys go in, and the app gets the keyboard back", async () => {
     const w = await d(`win ${PAGE}`);
     const front = await fg();
-    await d(`click ${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * BODY)}`);
+    const at = `${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * BODY)}`;
+    // A person's pointer gets there before they press. Its window takes the pointer within a sixth of a second.
+    await d(`move ${at}`);
+    await until("the figure takes the pointer", () => d(`style ${PAGE}`), (x) => !x.transparent, 3000);
+    await d(`click ${at}`);
     await desk.locator(".bst-talk-box").waitFor({ timeout: 6000 });
     await until("it has the keyboard", fg, (t) => t === PAGE, 4000);
     await d("type what time is it");
@@ -437,6 +493,7 @@ try {
   console.log(`\n[buddy] ${results.filter((r) => r.ok).length} of ${results.length} hold`);
   d.close();
   sampler.close();
+  claude.stop();
   if (server) try { spawn("taskkill", ["/PID", String(server.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
   await sleep(500);
   process.exit(failed ? 1 : 0);

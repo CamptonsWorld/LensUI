@@ -7,6 +7,8 @@ import type { TalkPorts } from "../talk/ports";
 import type { Talk } from "../talk/useTalk";
 import { TALK_KEY, sayPlaceholder } from "./model";
 
+/** This much typed is more than most plain commands: an AI may have to answer it. */
+const LONG_SAY = 14;
 /** The microphone key held this long is being held, not tapped: letting go sends. */
 const MIC_HOLD_MS = 350;
 
@@ -105,7 +107,10 @@ export const TalkBox: React.FC<{
           aria-keyshortcuts={small ? undefined : TALK_KEY}
           autoComplete="off"
           maxLength={600}
-          onChange={(e) => onTyped(e.target.value)}
+          onChange={(e) => {
+            onTyped(e.target.value);
+            if (e.target.value.length >= LONG_SAY) talk.ready();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();

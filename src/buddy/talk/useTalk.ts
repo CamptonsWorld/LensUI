@@ -13,6 +13,8 @@ export interface Talk {
   state: TalkState;
   /** Says something to the Buddy, as typed. */
   send: (text: string) => void;
+  /** Something is about to be said. */
+  ready: () => void;
   /** Opens the microphone. Call it straight from a click or a key press. */
   listen: () => void;
   /** Closes the microphone and sends what was heard. */
@@ -49,6 +51,7 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
   return {
     state,
     send: runner.send,
+    ready: runner.ready,
     listen: runner.listen,
     listenDone: runner.listenDone,
     again: runner.again,

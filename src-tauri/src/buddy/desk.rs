@@ -317,9 +317,9 @@ fn run(app: &AppHandle) -> bool {
             (Some(c), Ok(p)) => {
                 let scale = win.fast_scale_factor().unwrap_or(1.0);
                 let over = over((p.x, p.y), scale, c);
-                // Held, it keeps the pointer until the button is up. While Lens works in an app its
-                // clicks go through, so it can never press the Buddy by mistake.
-                let take = (over && !crate::presence::run_active()) || (!through && down);
+                // Held, it keeps the pointer until the button is up. While Lens presses something in
+                // an app its clicks go through, so it can never press the Buddy by mistake.
+                let take = (over && !crate::presence::pressing()) || (!through && down);
                 if through == take && crate::app::place::set_click_through(&win, !take) {
                     through = !take;
                 }

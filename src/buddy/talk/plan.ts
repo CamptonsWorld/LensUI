@@ -1,7 +1,8 @@
 // Lens Buddy: the Claude plan brain's setup. Claude answers inside Lens on the person's own Claude
-// plan, headless: Lens Core runs their own signed-in Claude Code in print mode with every tool off
-// and shows what it writes (src-tauri/src/ai/providers/claude_plan.rs, docs/plans/claude-plan-chat.md).
-// Lens never sees a sign-in or a token, and the Buddy only ever asks through that one route.
+// plan, headless: Lens Core runs their own signed-in Claude Code in print mode, with none of Claude
+// Code's own tools, keeps it open for the length of a talk and shows what it writes
+// (src-tauri/src/ai/providers/claude_talk.rs, docs/plans/claude-plan-chat.md). Lens never sees a
+// sign-in or a token, and the Buddy only ever asks through that one route.
 //
 // That needs two things on the PC: Claude Code, and a sign-in. This file says which of the two is
 // missing and what to show for it, with no React in it, so it is tested as it ships. The words
@@ -131,8 +132,9 @@ export class PlanWatch {
 }
 
 export const PLAN_COPY = {
-  /** Said once, whatever the step: what this brain is and what it can't do. */
-  what: "Lens runs your own Claude Code for this, with its tools off, so it can only talk. Lens never sees your sign-in.",
+  /** Said once, whatever the step: what this brain is, and what it works with. */
+  what: "Lens runs your own Claude Code for this, with Lens's tools in place of its own. Lens never sees your sign-in.",
+  which: "Which Claude answers",
   checking: "Checking for Claude Code on this PC.",
   unknown: "Lens couldn't check for Claude Code. You can still ask: if something is missing, the answer says what.",
   get: "Get Claude Code",

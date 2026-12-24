@@ -12,7 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  AI_EVENTS, aiAsk, aiCancel, aiIntent, aiPcIntent, aiRunIntent,
+  AI_EVENTS, aiAsk, aiCancel, aiIntent, aiPcIntent, aiRunIntent, aiTalkOver, aiTalkReady,
   type AiDeltaEvent, type AiDoneEvent, type AiToolProposalEvent, type AiToolResultEvent, type Intent,
 } from "../../ai/client";
 import { logFail, quiet } from "../../failsafe/calls";
@@ -88,7 +88,12 @@ function follow(start: () => Promise<string>, onText: (soFar: string) => void, s
     ];
     if (onStep) {
       heard.push(
-        hear<AiToolProposalEvent>(AI_EVENTS.toolProposal, (p) => onStep({ line: p.summary, waits: p.risk === "confirm" })),
+        hear<AiToolProposalEvent>(AI_EVENTS.toolProposal, (p) => {
+          const waits = p.risk === "confirm";
+          // No window the Buddy is in draws the card itself.
+          if (waits) invoke<void>("approval_show").catch(logFail("Lens Buddy", "bring up Needs your OK"));
+          onStep({ line: p.summary, waits });
+        }),
         hear<AiToolResultEvent>(AI_EVENTS.toolResult, (r) => onStep({ line: "", waits: false, undo: r.undo_id })),
       );
     }
@@ -113,8 +118,14 @@ function follow(start: () => Promise<string>, onText: (soFar: string) => void, s
  * Lens's tools are offered only when the person lets the Buddy do things; each step then passes the
  * same rules and approval cards as in Lens Magic.
  */
-const ask = ({ prompt, brain, acts, onStep }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> =>
-  follow(() => aiAsk({ prompt, context: {}, ...BRAIN_ROUTE[brain], allow_tools: acts === true, handoff: false }), onText, signal, acts ? onStep : undefined);
+const ask = ({ prompt, brain, talk, acts, onStep }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> =>
+  follow(() => aiAsk({ prompt, context: {}, ...BRAIN_ROUTE[brain], allow_tools: acts === true, handoff: false, ...(talk ? { talk } : {}) }), onText, signal, onStep);
+
+/** Claude on a Claude plan stays open between the asks of a talk. If it can't start, the ask itself says why. */
+const keep: TalkPorts["keep"] = {
+  ready: (talk, acts) => void aiTalkReady(talk, acts).catch(logFail("Lens Buddy", "start Claude Code")),
+  over: (id) => void aiTalkOver(id).catch(logFail("Lens Buddy", "end Claude Code")),
+};
 
 /** Below this Lens is guessing, and the brain gets the words instead. */
 const SURE = 0.8;
@@ -365,6 +376,7 @@ export function lensTalkPorts(): TalkPorts {
     brains: BUDDY_BRAINS,
     plan: lensPlanPort(),
     ask,
+    keep,
     act,
     guide: lensGuide,
     walk: lensWalk,

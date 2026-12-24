@@ -244,7 +244,6 @@ export const TALK_COPY = {
   brain: "Who answers when you talk to it. Plain commands run at once, whichever you pick.",
   acts: "Do things on this PC",
   actsLine: "It opens apps, presses buttons, types and changes Lens for you. Sending, deleting and installing wait for your OK.",
-  actsPlan: "Claude plan only talks, so it does the plain commands and nothing longer.",
   tryLine: "Try one. It goes in the box, and you press Send.",
   aloud: "Say answers aloud",
   aloudLine: "It speaks its answers as well as showing them.",

@@ -363,13 +363,20 @@ pub fn spot(v: &View, x: i32, y: i32) -> Result<(i32, i32), String> {
     Ok((on(x, pw, l, w), on(y, ph, t, h)))
 }
 
-/// The words a person would read in a window, in order: a long document on its own when there is
-/// one, otherwise the text on show. Buttons, menus and password fields are left out. A link counts
-/// only inside a line of text, so a page's menu isn't read out. Ends at a sentence where it can.
-pub fn readable(elems: &[Elem], max: usize) -> String {
-    let doc = elems.iter().filter(|e| e.kind == "text area" && !e.password).filter_map(|e| e.value.as_deref()).map(str::trim).max_by_key(|v| v.len());
+/// The words a person would read in a window, in order: the document on its own when a text box
+/// takes up a good part of the window or holds a lot of text, otherwise the text on show. Buttons,
+/// menus and password fields are left out. A link counts only inside a line of text, so a page's
+/// menu isn't read out. Ends at a sentence where it can.
+pub fn readable(view: &View, max: usize) -> String {
+    let elems = &view.elems;
+    let area = |r: &[i32; 4]| r[2].max(0) as i64 * r[3].max(0) as i64;
+    let boxes = || elems.iter().filter(|e| matches!(e.kind, "text area" | "field") && !e.password && e.value.is_some());
+    // What the window is for, however little is in it: a page with one line on it is that line,
+    // not the words in the bar below it.
+    let page = boxes().filter(|e| area(&e.rect) * 3 >= area(&view.win.rect).max(1)).max_by_key(|e| area(&e.rect)).and_then(|e| e.value.as_deref());
+    let doc = boxes().filter(|e| e.kind == "text area").filter_map(|e| e.value.as_deref()).map(str::trim).max_by_key(|v| v.len());
     let mut out = String::new();
-    if let Some(d) = doc.filter(|d| d.chars().count() >= 40) {
+    if let Some(d) = page.or(doc.filter(|d| d.chars().count() >= 40)) {
         out.push_str(d);
     } else {
         let mut line: Option<[i32; 4]> = None;

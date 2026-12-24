@@ -169,7 +169,8 @@ by the overlay. It isn't used by the end-to-end run.
 feature behind a build flag. `live-try.yml` takes the program `live-build.yml` compiled for Lens Live,
 starts it against the dev server as the maintainer's PC does, and plays `tests/e2e/buddy.mjs` on it with
 the real pointer and keyboard: the studio, typed commands, Notepad, the approval card, Buddy on the
-desktop (clicks going through beside it, dragging, a full screen app, screenshots) and what it costs.
+desktop (clicks going through beside it, dragging, a full screen app, screenshots), what it costs, and
+the real Claude Code with a stand-in for Claude behind it (`tools/e2e/claude-api.mjs`, no sign-in).
 It runs on a push to a release branch that changes Buddy, the program or the try-out, compiles nothing
 (about 8 minutes), and Lens Live never waits for it. That program has no DevTools port, so the script
 changes wry's argument string in a copy of it. The pictures are in the log too:

@@ -24,6 +24,7 @@ import {
   type AiRequest,
   type AiRunState,
   type AiStatus,
+  type AiTalkPart,
   type AiToolProposalEvent,
   type AiToolResultEvent,
   type Intent,
@@ -42,6 +43,10 @@ export const aiClearSecret = (provider: KeyedProvider) => invoke<void>("ai_clear
 /** Starts a request and resolves with its id; output arrives as lens://ai/* events. */
 export const aiAsk = (req: AiRequest) => invoke<string>("ai_ask", { req });
 export const aiCancel = (id: string) => invoke<boolean>("ai_cancel", { id });
+/** Starts the person's Claude Code for a talk that is about to begin. Nothing is sent to Claude yet. */
+export const aiTalkReady = (talk: AiTalkPart, allowTools: boolean) => invoke<void>("ai_talk_ready", { talk, allowTools });
+/** Ends the Claude Code that a talk kept open, and with it what it knew. */
+export const aiTalkOver = (id: string) => invoke<void>("ai_talk_over", { id });
 /**
  * Answers a step that waits for you. An approval carries the step's one-time token (from the
  * proposal event); pass it, or let the one remembered for `callId` be used. Without the right

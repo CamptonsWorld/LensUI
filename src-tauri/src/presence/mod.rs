@@ -506,6 +506,12 @@ pub fn run_active() -> bool {
     stepping || (stepped && !crate::ai::runtime().live().is_empty())
 }
 
+/// Whether Lens is moving or pressing something right now: steps in an app, or one shown on screen
+/// in the last moments. A request that thinks, or waits for the person's OK, isn't.
+pub fn pressing() -> bool {
+    crate::pc::acting() || !state().lock().unwrap_or_else(|e| e.into_inner()).active_kinds(now_ms()).is_empty()
+}
+
 /// Stops whatever is running (orb click, banner Stop, Esc, a phone), also what is thinking and
 /// has no step on screen. Returns the actor kinds stopped.
 pub fn stop(app: &tauri::AppHandle) -> Vec<String> {

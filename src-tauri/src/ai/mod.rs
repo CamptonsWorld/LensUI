@@ -297,6 +297,35 @@ pub struct AiRequest {
     /// fewer than the saved setting. Lens Browser's chat asks for 8,192 so code isn't cut off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u32>,
+    /// The talk this ask belongs to (Lens Buddy). Claude on a Claude plan then stays open between
+    /// asks and may use Lens's tools (`providers::claude_talk`). Every other AI ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk: Option<TalkPart>,
+}
+
+/// One ask's place in a talk, for an answerer that remembers what was said before.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TalkPart {
+    /// The talk's own id. A new one whenever what the answerer knows should be forgotten: the talk
+    /// was cleared, or who is answering has changed.
+    pub id: String,
+    /// What is new since its last answer. `prompt` has everything, for one that doesn't know yet.
+    pub more: String,
+    /// Which Claude answers on a Claude plan: "quick" | "balanced" | "careful" | "own".
+    /// Anything else is "balanced".
+    #[serde(default)]
+    pub which: String,
+}
+
+impl TalkPart {
+    /// As a window sent it, cut to size.
+    pub fn sanitized(self) -> Self {
+        TalkPart {
+            id: self.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(64).collect(),
+            more: privacy::cap(self.more.trim(), 8000),
+            which: self.which,
+        }
+    }
 }
 
 impl AiRequest {
@@ -436,6 +465,12 @@ impl StepSafety {
         StepSafety { untrusted: false, granted: true, injection: None, cleared: false }
     }
 
+    /// From here on a step may have been planned from text someone else wrote.
+    fn now_untrusted(&mut self) {
+        self.untrusted = true;
+        self.granted = false;
+    }
+
     /// Who decided on the step, for Pause: only a step the person asked for directly goes on.
     pub fn origin(&self) -> Origin {
         if self.granted {
@@ -539,8 +574,7 @@ pub fn absorb_result(name: &str, args: &Value, text: String, safety: &mut StepSa
     if !always && !flagged {
         return (text, None);
     }
-    safety.untrusted = true;
-    safety.granted = false;
+    safety.now_untrusted();
     if !flagged {
         return (text, None);
     }
@@ -867,6 +901,11 @@ impl Approvals {
         }
     }
 
+    /// Drops one waiting call: its step won't run, whatever the card says.
+    fn drop_call(&self, call_id: &str) {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(call_id);
+    }
+
     /// Drops every pending approval of a request (counts as declined).
     pub fn cancel_request(&self, request_id: &str) {
         self.pending.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, (r, _, _)| r != request_id);
@@ -1058,6 +1097,24 @@ enum Prepared {
     Settled(bool, String),
     /// Will run, after the person's OK when `wait` is set.
     Ready { name: String, args: Value, wait: Option<Waiting> },
+}
+
+impl Prepared {
+    /// The provider's own rules stopped it: it won't run, and its card can't be answered any more.
+    fn called_off(self, deps: &RunDeps, call_id: &str, why: String) -> Self {
+        match self {
+            Prepared::Ready { wait, .. } => {
+                if let Some(w) = wait {
+                    deps.approvals.drop_call(call_id);
+                    if let Some(t) = &w.token {
+                        deps.approvals.tokens.revoke(t);
+                    }
+                }
+                Prepared::Settled(false, why)
+            }
+            settled => settled,
+        }
+    }
 }
 
 /// Validates, gates and proposes one tool call. A step that needs the person's OK is registered
@@ -1526,6 +1583,10 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             assistant.push(Block::ToolUse { id: tid.clone(), name: name.clone(), input: input.clone() });
         }
         messages.push(ChatMessage { role: Role::Assistant, content: assistant });
+        // An answerer that remembers earlier asks may have read someone else's text in one of them.
+        if p.has_read(safety.untrusted) {
+            safety.now_untrusted();
+        }
 
         // Several steps at once are a plan: all of them are checked and shown first (each
         // waiting step with its own token), then run in order. Denying one skips only that one.
@@ -1540,6 +1601,10 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             .collect();
         let mut results = Vec::new();
         for (n, (step, (tid, name, input))) in prepared.into_iter().zip(out.tool_calls.iter()).enumerate() {
+            let step = match p.may_run(tid, deps.cancel) {
+                Ok(()) => step,
+                Err(why) => step.called_off(deps, &call_id(n), why),
+            };
             let (ok, mut message) = finish_step(id, &call_id(n), step, deps, origin, &mut ran_tools);
             if ok {
                 // What the step fetched is someone else's text: scan it before the model reads
@@ -1551,8 +1616,10 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
                     deps.sink.safety(&flag);
                 }
             }
+            p.step_ended(tid, &message, !ok);
             results.push(Block::ToolResult { id: tid.clone(), content: message, is_error: !ok });
         }
+        p.has_read(safety.untrusted);
         messages.push(ChatMessage { role: Role::User, content: results });
     }
     finish(done(total, Some("Stopped after too many tool steps.".into())), ran_tools)

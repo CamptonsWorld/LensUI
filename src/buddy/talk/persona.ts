@@ -1,5 +1,6 @@
 // Lens Buddy: who it is when it talks. The persona and the talk so far travel with each ask, the way
-// a Lens Chat agent's do (src/chat/agents.ts), because every brain is memoryless between asks.
+// a Lens Chat agent's do (src/chat/agents.ts), because a brain is memoryless between asks. One that
+// remembers by itself (brains.ts, KEEPING_BRAINS) gets only what is new (`moreFor`).
 //
 // The words follow Lens's voice (docs/VOICE_AND_STYLE.md): plain, short, honest, no exclamation
 // marks. The Buddy only says it can do things on the PC when it can: the person has that switched on
@@ -29,6 +30,7 @@ export function personaFor(name: string, brain: BuddyBrain, acts = false, temper
       `- ${TEMPER_TALK[temper]} Plain words and short sentences. No exclamation marks and no emoji.`,
       "- One to three short sentences. Your answer is shown in a small bubble and may be said aloud, so no lists, no headings, no code and no markdown.",
       "- Be honest. If you don't know something, say so in a few words.",
+      "- Answer in the language the person uses.",
       acts && ACTING_BRAINS.includes(brain) ? ACTS : ONLY_TALKS,
       "- Never ask for passwords, keys or payment details.",
     ].join("\n"),
@@ -54,18 +56,28 @@ export interface PromptParts {
   guide?: string;
 }
 
+const talkOf = (turns: readonly TalkTurn[], name: string): string => turns.slice(-TURNS_SENT).map((t) => `${t.from === "you" ? "Person" : name}: ${t.text}`).join("\n");
+const paragraphs = (parts: readonly string[]): string => parts.filter(Boolean).join("\n\n");
+
 /** One ask: the persona, what it knows, the talk so far, and what the person just said. */
 export function promptFor(o: PromptParts): string {
-  const before = o.turns.slice(-TURNS_SENT).map((t) => `${t.from === "you" ? "Person" : o.name}: ${t.text}`);
-  return [
+  return paragraphs([
     personaFor(o.name, o.brain, o.acts, o.temper),
     o.now ? `It is ${o.now}.` : "",
     o.memory ?? "",
     o.guide ? `${FROM_GUIDE}\n${o.guide}` : "",
-    before.length ? `The talk so far:\n${before.join("\n")}` : "",
+    o.turns.length ? `The talk so far:\n${talkOf(o.turns, o.name)}` : "",
     `Person: ${o.say}`,
     `Answer as ${o.name}, with only the words ${o.name} says.`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  ]);
+}
+
+/** The next ask to a brain that remembers: `turns` holds only what was said since it last answered. */
+export function moreFor(o: Omit<PromptParts, "brain" | "memory" | "acts" | "temper">): string {
+  return paragraphs([
+    o.now ? `It is ${o.now}.` : "",
+    o.guide ? `${FROM_GUIDE}\n${o.guide}` : "",
+    o.turns.length ? `Said since your last answer. Lens answered these for you:\n${talkOf(o.turns, o.name)}` : "",
+    `Person: ${o.say}`,
+  ]);
 }

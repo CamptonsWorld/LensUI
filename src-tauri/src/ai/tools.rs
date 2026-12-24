@@ -761,7 +761,7 @@ pub mod lens {
             let win = crate::pc::target(&PcCall::Look { window, find: None, picture: false, since: None })?;
             let look = crate::control::lens::run_internal(&self.app, "internal", "lens_pc_look", &json!({ "window": win.hwnd }))?;
             let view = look.structured.as_ref().and_then(|s| s["view"].as_str()).and_then(crate::pc::view).ok_or("Lens couldn't read that window.")?;
-            let text = crate::pc::model::readable(&view.elems, crate::pc::READ_MAX);
+            let text = crate::pc::model::readable(&view, crate::pc::READ_MAX);
             if text.is_empty() {
                 return Err(format!("There are no words Lens can read in {}.", crate::pc::app_name(&win.exe)));
             }

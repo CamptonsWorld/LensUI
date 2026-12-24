@@ -12,15 +12,16 @@ import { daysAsked } from "../days";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
+import type { AiTalkPart } from "../../ai/contract";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { talkAsText } from "./asText";
-import { brainFor, type BuddyBrain } from "./brains";
+import { KEEPING_BRAINS, brainFor, type BuddyBrain, type ClaudeWhich } from "./brains";
 import { dressAsked, type Dressing, type Itself } from "./dress";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
-import { promptFor } from "./persona";
+import { moreFor, promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
 import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
@@ -31,6 +32,8 @@ export interface TalkOptions {
   /** What the Buddy is called. */
   name: string;
   brain: BuddyBrain;
+  /** Which Claude answers on a Claude plan. */
+  claude?: ClaudeWhich;
   /** Says answers aloud as well as showing them. */
   speak: boolean;
   voice: string;
@@ -97,6 +100,15 @@ interface Walking {
   spoken: boolean;
 }
 
+/** A talk with a brain that remembers it by itself. */
+interface Thread {
+  id: string;
+  /** Who is talking, and what they were told at the start. When any of that changes, it is another talk. */
+  of: string;
+  /** The last line it knows. */
+  knows: TalkTurn | null;
+}
+
 /** One thing said, and what is needed to answer it. */
 interface Question {
   say: string;
@@ -131,7 +143,12 @@ interface Answer {
   after?: () => void;
   /** The step of a lesson this is, or null when the lesson is over. */
   walk?: WalkShown | null;
+  /** The brain that said this remembers the talk, and knows it up to here. */
+  thread?: Thread | null;
 }
+
+/** A brain that was asked to be ready is not asked again for this long, however much is typed. */
+const READY_AGAIN_MS = 60_000;
 
 export class TalkRunner {
   private state: TalkState = INITIAL_TALK;
@@ -153,6 +170,9 @@ export class TalkRunner {
   private walk: Walking | null = null;
   /** The game under way, or the last one, to play again. Anything else that is said ends it. */
   private game: Game | null = null;
+  private thread: Thread | null = null;
+  /** When its brain was last asked to be ready. */
+  private readied = -READY_AGAIN_MS;
   /** Takes away the ring of the step it is at, and stops waiting for that to be done. */
   private unmark: (() => void) | null = null;
   private readonly watchers = new Set<() => void>();
@@ -239,6 +259,9 @@ export class TalkRunner {
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
         this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk });
+        if (a.thread) a.thread.knows = this.state.turns[this.state.turns.length - 1] ?? null;
+        // What has left the talk leaves the brain that remembers it too.
+        if (a.hush) this.forgotten();
         if (!aloud || !ports.speak) {
           a.after?.();
           return;
@@ -386,16 +409,51 @@ export class TalkRunner {
 
     if (!q.live()) throw new Error("Stopped.");
     const notes = got?.notes ?? null;
-    const prompt = promptFor({ name, brain, turns: q.before, say, acts, temper, now: ports.now?.(), memory: memoryFor(memory?.now ?? []), guide: notes?.text });
+    const now = ports.now?.();
+    const prompt = promptFor({ name, brain, turns: q.before, say, acts, temper, now, memory: memoryFor(memory?.now ?? []), guide: notes?.text });
+    const thread = this.threadFor(brain);
+    const turns = thread?.knows ? q.before.slice(q.before.lastIndexOf(thread.knows) + 1) : q.before;
+    const talk = thread && this.part(thread, moreFor({ name, turns, say, now, guide: notes?.text }));
     const whole = await ports.ask(
-      { prompt, say, name, brain, ...(acts && ACTING_BRAINS.includes(brain) ? { acts, onStep: q.onStep } : {}) },
+      { prompt, say, name, brain, onStep: q.onStep, ...(talk ? { talk } : {}), ...(acts && ACTING_BRAINS.includes(brain) ? { acts } : {}) },
       notes ? (soFar) => q.onText(withoutMarks(soFar)) : q.onText,
       q.signal,
     );
-    if (!notes) return { text: whole };
+    if (!notes) return { text: whole, thread };
     const { text, show } = cited(whole, notes);
     if (show && how?.show && q.live()) await guide?.show(show);
-    return { text, show };
+    return { text, show, thread };
+  }
+
+  /** The talk a brain that remembers is in, or null for one that doesn't. */
+  private threadFor(brain: BuddyBrain): Thread | null {
+    if (!this.ports.keep || !KEEPING_BRAINS.includes(brain)) return null;
+    const { name, temper, claude, memory } = this.options;
+    const of = JSON.stringify([brain, claude, name, temper, this.mayAct(), memory?.now]);
+    if (this.thread?.of !== of) {
+      this.forgotten();
+      this.thread = { id: crypto.randomUUID(), of, knows: null };
+    }
+    return this.thread;
+  }
+
+  private readonly part = ({ id }: Thread, more: string): AiTalkPart => ({ id, more, which: this.options.claude ?? "balanced" });
+  private readonly mayAct = (): boolean => this.options.acts === true && !!this.ports.act;
+
+  /** Something is about to be said: a brain that takes a moment to start is started now. */
+  readonly ready = (): void => {
+    const thread = this.state.phase === "thinking" ? null : this.threadFor(brainFor(this.options.brain, this.ports.brains));
+    const now = performance.now();
+    if (!thread || now - this.readied < READY_AGAIN_MS) return;
+    this.readied = now;
+    this.ports.keep?.ready(this.part(thread, ""), this.mayAct());
+  };
+
+  /** A brain that remembers the talk forgets it. */
+  private forgotten(): void {
+    if (this.thread) this.ports.keep?.over(this.thread.id);
+    this.thread = null;
+    this.readied = -READY_AGAIN_MS;
   }
 
   /** A turn of a game. Nobody knows how a coin or a die falls before it has landed. */
@@ -541,6 +599,7 @@ export class TalkRunner {
     // A half answer that was talked over is nothing to come back to.
     this.held = this.state.phase === "thinking" ? INITIAL_TALK : this.last();
     this.dispatch({ kind: "listen", follow });
+    this.ready();
     const turn = {};
     this.micTurn = turn;
     const mine = () => this.micTurn === turn;
@@ -684,6 +743,7 @@ export class TalkRunner {
     this.unmark?.();
     this.walk = null;
     this.game = null;
+    this.forgotten();
     this.tickets++;
     this.dispatch({ kind: "clear" });
   };
@@ -692,6 +752,7 @@ export class TalkRunner {
   readonly close = (): void => {
     this.stop();
     this.unmark?.();
+    this.forgotten();
     this.body.setTalk("idle");
   };
 

@@ -124,6 +124,19 @@ export interface AiRequest {
   /** Room for a longer answer on this ask: Lens uses at least this many tokens (64 to 16,000),
    *  never fewer than the saved setting. Lens Browser's chat asks for 8,192 so code isn't cut off. */
   max_tokens?: number;
+  /** The talk this ask belongs to (Lens Buddy). Only Claude on a Claude plan uses it: it stays open
+   *  between the asks of one talk (src-tauri/src/ai/providers/claude_talk.rs). */
+  talk?: AiTalkPart;
+}
+
+/** One ask's place in a talk, for an answerer that remembers what was said before. */
+export interface AiTalkPart {
+  /** The talk's own id: a new one whenever what the answerer knows should be forgotten. */
+  id: string;
+  /** What is new since its last answer. `prompt` has everything, for one that doesn't know yet. */
+  more: string;
+  /** Which Claude answers. "own" is whatever the person has set in Claude Code. */
+  which: "quick" | "balanced" | "careful" | "own";
 }
 
 export interface Intent {

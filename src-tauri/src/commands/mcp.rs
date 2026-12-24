@@ -237,6 +237,16 @@ pub(crate) fn approval_local_open(
     Ok(a)
 }
 
+/// A step asked for in a window that draws no card of its own (Lens Buddy) waits for the person:
+/// "Needs your OK" comes up in its corner. Lens Command and the other windows of Lens Magic draw
+/// the same card in place, and the pill in the Top Bar opens it from anywhere.
+#[tauri::command]
+pub(crate) fn approval_show(app: AppHandle) {
+    if win_mcp::list_actions().iter().any(|a| a.status == "pending") {
+        crate::app::notices::show_approval(&app);
+    }
+}
+
 /// The surface that opened a local request settled it (confirmed, cancelled or closed).
 #[tauri::command]
 pub(crate) fn approval_local_close(app: AppHandle, reference: String, ok: bool, message: Option<String>) -> bool {

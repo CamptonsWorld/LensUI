@@ -618,6 +618,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 ports={ports}
                 name={name}
                 brain={settings.brain}
+                claude={settings.claude}
                 speak={settings.speak}
                 voice={settings.voice}
                 acts={settings.acts}
@@ -625,6 +626,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 memory={settings.memory}
                 turns={talk.state.turns}
                 onBrain={(brain) => patch({ brain })}
+                onClaude={(claude) => patch({ claude })}
                 onSpeak={(speak) => patch({ speak })}
                 onVoice={(voice) => patch({ voice })}
                 onActs={(acts) => patch({ acts })}
