@@ -41,10 +41,10 @@ function shade(t: Thing, kit: Kit, half: number): Thing {
 }
 
 /** A lit window, dot by dot, so that its edges stay sharp. It faces +z, and (x, y) is its middle. */
-export function pane(t: Thing, kit: Kit, x: number, y: number, z: number, wide: number, high: number): void {
+export function pane(t: Thing, kit: Kit, x: number, y: number, z: number, wide: number, high: number, mat = kit.mat("lit")): void {
   const tone = 0.86 + 0.2 * fract(Math.sin(x * 57.3) * 43.7);
   const [across, up] = [Math.round(wide / 0.0185), Math.round(high / 0.0185)];
-  for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) t.disc({ at: [x + ((i + 0.5) / across - 0.5) * wide, y + ((j + 0.5) / up - 0.5) * high, z], faces: [0, 0.1, 1], r: 0.0145, mat: kit.mat("lit"), tone: tone + (j > up / 2 ? 0.08 : 0) });
+  for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) t.disc({ at: [x + ((i + 0.5) / across - 0.5) * wide, y + ((j + 0.5) / up - 0.5) * high, z], faces: [0, 0.1, 1], r: 0.0145, mat, tone: tone + (j > up / 2 ? 0.08 : 0) });
 }
 
 /** A steam engine with its tender, three coaches and a van, heading for +x. */

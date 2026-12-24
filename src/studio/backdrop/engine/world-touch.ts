@@ -2,12 +2,12 @@
  * Touching a world (docs/plans/splat-worlds.md, "Touch").
  *
  * The pointer carries a little light into the world, bends the grass and stirs the water, and the
- * world leans a little towards it. The things a world lists as its spots answer a click: a bell
- * swings, a lamp goes on, a train leaves and comes back. This file works out where everything is at
- * a moment; world.ts draws it. Nothing here runs unless a pointer is over the world.
+ * world leans a little towards it. Heads turn to it, also when it is on another screen. The things a
+ * world lists as its spots answer a click: a bell swings, a lamp goes on, a train leaves and comes
+ * back. This file works out where everything is at a moment; world.ts draws it.
  */
 import type { Vec3 } from "./color";
-import { DISC, DISC_BYTES, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldSpot } from "./world-file";
+import { crosses, DISC, DISC_BYTES, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
 import { RINGS } from "./world-glsl";
 
 /** Where a world is seen from: the eye, and the ray through any place on the picture. */
@@ -22,7 +22,11 @@ export interface Eye {
 /** How far a world leans to the pointer, in radians: to the side, and up or down. */
 const LEAN: [number, number] = [0.1, 0.05];
 /** How quickly things settle: the share left after a second is e to the minus this. */
-const EASE = { light: 11, felt: 7, lean: 4.5, lamps: 9 };
+const EASE = { light: 11, felt: 7, lean: 4.5, lamps: 9, gaze: 5 };
+/** What looks at the pointer sees it hang in front of itself, this share of half the picture's height away. */
+const IN_FRONT = 0.6;
+/** A head follows the pointer up to about this angle. What turns less far goes in proportion, as eyes do. */
+const HEAD = 0.9;
 /** After the pointer rests, the light and the lean take this long to settle, in seconds. */
 const SETTLE_S = 1.2;
 /** Rings run this long, in seconds. */
@@ -36,6 +40,7 @@ const AWAY: Vec3 = [0, -900, 0];
 
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (v: Vec3): Vec3 => {
   const l = Math.hypot(...v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -145,15 +150,29 @@ export function actAt(act: Running["act"], t: number): { turn: number; move: num
 /** How far lamps are out, `t` seconds after they went: out at once, on again a little slower. */
 const outAt = (t: number, seconds: number): number => Math.min(smooth(t / 0.3), smooth((seconds - t) / 0.6));
 
-/** A turn by `angle` around the line through `pivot`, then a move, as a column-major matrix. */
-export function turnAndMove(out: Float32Array, o: number, pivot: Vec3, axis: Vec3, angle: number, move: Vec3): void {
+/** A turn around a line through a point: which way the line runs, and how far (radians). */
+interface Turn {
+  axis: Vec3;
+  angle: number;
+}
+
+/** Where a turn takes the three axes. */
+function turned({ axis: [x, y, z], angle }: Turn): [Vec3, Vec3, Vec3] {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const [x, y, z] = axis;
   const t = 1 - c;
-  const m = [t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0];
-  out.set(m, o);
-  for (let k = 0; k < 3; k++) out[o + 12 + k] = pivot[k] + move[k] - (m[k] * pivot[0] + m[4 + k] * pivot[1] + m[8 + k] * pivot[2]);
+  return [[t * x * x + c, t * x * y + s * z, t * x * z - s * y], [t * x * y - s * z, t * y * y + c, t * y * z + s * x], [t * x * z + s * y, t * y * z - s * x, t * z * z + c]];
+}
+
+/** A turn around `pivot` and, with `look`, a second one after it, then a move, as a column-major matrix. */
+function turnAndMove(out: Float32Array, o: number, pivot: Vec3, turn: Turn, move: Vec3, look: Turn | null): void {
+  let axes = turned(turn);
+  if (look) {
+    const [x, y, z] = turned(look);
+    axes = axes.map((a) => add(add(add([0, 0, 0], x, a[0]), y, a[1]), z, a[2])) as typeof axes;
+  }
+  axes.forEach((a, k) => out.set(a, o + k * 4));
+  out.set(add(pivot, move).map((v, k) => v - axes.reduce((sum, a, j) => sum + a[k] * pivot[j], 0)), o + 12);
   out[o + 15] = 1;
 }
 
@@ -176,6 +195,10 @@ export class WorldTouch {
   private grid: WorldGrid | null = null;
   private at: [number, number] | null = null;
   private last: [number, number] = [0, 0];
+  /** The pointer while it is on another screen, on the scale of this picture. */
+  private beyond: [number, number] | null = null;
+  /** The place on the picture that heads turn to, and how much they do. */
+  private gaze: [number, number, number] = [0, 0, 0];
   /** What the last pose was seen from. */
   private eye: Eye | null = null;
   private moved = false;
@@ -187,7 +210,7 @@ export class WorldTouch {
   private spotAt: Vec3 = [0, 0, 0];
   private running: Running[] = [];
   /** Acts that stay the way a touch left them, and since when they go there. */
-  private readonly flipped = new Map<Running["act"], { to: 0 | 1; was: number; from: number }>();
+  private readonly flipped = new Map<Running["act"], { to: number; was: number; from: number }>();
   /** Lamps a person switched: how bright they should be, or null when the hour decides. */
   private readonly switched: [number | null, number | null] = [null, null];
   private readonly lampsNow: [number, number] = [0, 0];
@@ -207,11 +230,14 @@ export class WorldTouch {
     this.header = world.header;
   }
 
-  /** The pointer's place on the picture (0 to 1, y down), or null when it isn't there. */
-  point(at: [number, number] | null): void {
+  /** The pointer's place on the picture (0 to 1, y down), or null when it isn't there. While it is on
+   *  another screen, `beyond` says where, on the same scale: below 0 is further left. */
+  point(at: [number, number] | null, beyond: [number, number] | null = null): void {
     if (at?.[0] !== this.at?.[0] || at?.[1] !== this.at?.[1]) this.moved = true;
+    const fromMiddle = ([x, y]: [number, number]): [number, number] => [x * 2 - 1, 1 - y * 2];
     this.at = at;
-    if (at) this.last = [at[0] * 2 - 1, 1 - at[1] * 2];
+    this.beyond = beyond && fromMiddle(beyond);
+    if (at) this.last = fromMiddle(at);
   }
 
   /** True when the last pose was made for this pointer. */
@@ -274,14 +300,14 @@ export class WorldTouch {
     this.playedAt.set(spot, now);
     this.clock = Math.max(this.clock, now);
     const wait = this.waitFor(spot);
-    for (const act of spot.acts) this.due.push({ act, at: from + act.after + (act.do === "pass" || act.late ? wait : 0) });
+    for (const act of spot.acts) this.due.push({ act, at: from + act.after + (act.late || crosses(act, this.header) ? wait : 0) });
   }
 
   /** How long what passes takes to get to this world from the end of the row it starts at. */
   private waitFor({ acts }: WorldSpot): number {
-    const passes = acts.find((a): a is Running["act"] => a.do === "pass");
-    const across = passes?.move[0];
-    if (!this.row || !across) return 0;
+    const passes = acts.find((a) => crosses(a, this.header));
+    if (!this.row || !passes) return 0;
+    const across = passes.move[0];
     const { at, of, pitch } = this.row;
     return ((across > 0 ? at : of - 1 - at) * pitch * passes.seconds) / (2 * Math.abs(across));
   }
@@ -299,8 +325,11 @@ export class WorldTouch {
     } else if (act.do === "burst") {
       this.began[act.burst] = now;
     } else if (act.do === "flip") {
-      const f = this.flipped.get(act);
-      this.flipped.set(act, { to: f?.to === 1 ? 0 : 1, was: this.flipAt(act, now), from: now });
+      const last = act.steps ?? 1;
+      const to = ((this.flipped.get(act)?.to ?? 0) + 1) % (last + 1);
+      // What comes round full circle goes on the same way, and not all the way back.
+      const round = to === 0 && Math.abs(Math.abs(act.turn) * (last + 1) - Math.PI * 2) < 0.01 && act.move.every((v) => !v);
+      this.flipped.set(act, { to, was: this.flipAt(act, now) - (round ? last + 1 : 0), from: now });
     } else if (act.do !== "pass" || !this.running.some((r) => r.act === act)) {
       this.running = [...this.running.filter((r) => r.act !== act), { act, from: now }];
     }
@@ -309,6 +338,18 @@ export class WorldTouch {
   private flipAt(act: Running["act"], now: number): number {
     const f = this.flipped.get(act);
     return f ? f.was + (f.to - f.was) * smooth((now - f.from) / act.seconds) : 0;
+  }
+
+  /** The turn that makes something at `from` look at the pointer. */
+  private look({ front, most }: NonNullable<WorldPart["watch"]>, from: Vec3, eye: Eye): Turn | null {
+    const [x, y, much] = this.gaze;
+    const deep = dot(add(from, eye.at, -1), unit(cross(eye.up, eye.across)));
+    const way = add(add(eye.ahead, eye.across, x), eye.up, y);
+    const to = add(add(eye.at, way, deep * (1 - IN_FRONT * Math.hypot(...eye.up))), from, -1);
+    const axis = cross(front, to);
+    const wide = Math.atan2(Math.hypot(...axis), dot(front, to));
+    if (much < 0.004 || Math.hypot(...axis) < 1e-6) return null;
+    return { axis: unit(axis), angle: much * Math.min(most, wide * Math.min(1, most / HEAD)) };
   }
 
   /**
@@ -328,6 +369,9 @@ export class WorldTouch {
     this.felt += ((this.at ? 1 : 0) - this.felt) * eased(EASE.felt);
     const wanted: [number, number] = this.at ? [this.last[0] * LEAN[0], this.last[1] * LEAN[1]] : [0, 0];
     for (const k of [0, 1] as const) this.lean[k] += (wanted[k] - this.lean[k]) * eased(EASE.lean);
+    const seen = this.at ? this.last : this.beyond;
+    if (seen) for (const k of [0, 1] as const) this.gaze[k] += (seen[k] - this.gaze[k]) * (this.gaze[2] < 0.02 ? 1 : eased(EASE.gaze));
+    this.gaze[2] += ((seen ? 1 : 0) - this.gaze[2]) * eased(EASE.gaze);
     if (this.at) {
       const { spot, at, hit } = this.find(eye);
       [this.spot, this.spotAt] = [spot, at];
@@ -365,7 +409,7 @@ export class WorldTouch {
       }
       for (const act of this.flipped.keys()) if (act.part === i) touched(act, this.flipAt(act, now), this.flipAt(act, now));
       if (p.away && !this.running.some((r) => r.act.part === i)) move = AWAY;
-      turnAndMove(parts, i * 16, p.pivot, p.axis, angle, move);
+      turnAndMove(parts, i * 16, p.pivot, { axis: p.axis, angle }, move, p.watch ? this.look(p.watch, add(p.pivot, move), eye) : null);
     });
 
     const bursts = new Float32Array(WORLD_LIMITS.bursts * 4).fill(-1);

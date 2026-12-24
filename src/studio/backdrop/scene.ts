@@ -188,7 +188,14 @@ interface Touched {
   /** When, in milliseconds since 1970. */
   at: number;
 }
+/** And where the pointer is on the screen `from`, counted from the left (0..1, y down), or that it left there. */
+interface Pointed {
+  from: number;
+  pointer: [number, number] | null;
+}
 const TOUCHES = "lens.backdrop.touches";
+/** Where the pointer is they tell at most this often. Worlds draw 12 pictures a second. */
+const TELL_MS = 80;
 
 export const backdropScene: SceneModule = {
   id: BACKDROP_SCENE_ID,
@@ -245,9 +252,14 @@ export const backdropScene: SceneModule = {
     let fallback: CanvasRenderingContext2D | null = null;
     let base = resolveBackdrop(opts, palette);
     let keys = parseKeyframes(opts.keys);
-    // With several screens: where this one stands, unless each shows a world of its own.
-    const deskNow = () => (WORLDS_ON && !ctx.preview && !opts.worldsEach ? deskIn(opts) : null);
-    let desk = deskNow();
+    // With several screens: where this one stands. `desk` is null when each shows a world of its own.
+    let stands: OwnDesk | null = null;
+    let desk: OwnDesk | null = null;
+    const findDesk = () => {
+      stands = WORLDS_ON && !ctx.preview ? deskIn(opts) : null;
+      desk = opts.worldsEach ? null : stands;
+    };
+    findDesk();
     const others = WORLDS_ON && !ctx.preview ? new BroadcastChannel(TOUCHES) : null;
     let applied = "";
     let lastLive = 0;
@@ -484,22 +496,42 @@ export const backdropScene: SceneModule = {
       }, 5000);
     }
 
+    /** The pointer while another screen has it. */
+    let elsewhere: Pointed | null = null;
+    let told: Pointed["pointer"] = null;
+    let toldAt = 0;
+    /** Tells the other screens where the pointer is, so that heads turn to it there, too. */
+    const tell = (pointer: Pointed["pointer"]) => {
+      const now = performance.now();
+      if (!stands || (pointer?.[0] === told?.[0] && pointer?.[1] === told?.[1]) || (pointer && now - toldAt < TELL_MS)) return;
+      [told, toldAt] = [pointer, now];
+      others?.postMessage({ from: stands.at, pointer } satisfies Pointed);
+    };
     /** Hands the pointer to the world. A press that stays in place is a click; dragging a selection
      *  over the desktop is none. What it touches happens on the other screens, too. */
     const touch = (input: InputState) => {
-      renderer?.pointAt(input.inside ? [input.x / shown.w, input.y / shown.h] : null);
       for (const e of input.events) {
         if (e.button !== 0) continue;
         if (e.kind === "up" && downAt && Math.hypot(e.x - downAt.x, e.y - downAt.y) < CLICK_PX) {
+          // It counts where it landed: by now the pointer may be on another screen.
+          renderer?.pointAt([e.x / shown.w, e.y / shown.h]);
           const touched = renderer?.press();
           const world = renderer?.current?.world?.id;
           if (touched && world && desk) others?.postMessage({ world, touch: touched, at: Date.now() } satisfies Touched);
         }
         downAt = e.kind === "down" ? e : null;
       }
+      const at: Pointed["pointer"] = input.inside ? [input.x / shown.w, input.y / shown.h] : null;
+      renderer?.pointAt(at, elsewhere?.pointer && stands ? [elsewhere.from - stands.at + elsewhere.pointer[0], elsewhere.pointer[1]] : null);
+      tell(at);
     };
     if (others) {
-      others.onmessage = ({ data }: MessageEvent<Touched>) => {
+      others.onmessage = ({ data }: MessageEvent<Touched | Pointed>) => {
+        if ("pointer" in data) {
+          // The screen it left may say so after the one it went to has spoken.
+          if (data.pointer || elsewhere?.from === data.from) elsewhere = data;
+          return;
+        }
         const world = renderer?.current?.world?.id;
         if (desk && world && (world === data.world || rowOf(world)?.includes(data.world))) renderer?.play(data.touch, (Date.now() - data.at) / 1000);
       };
@@ -594,7 +626,7 @@ export const backdropScene: SceneModule = {
         opts = normaliseOptions(backdropScene, o);
         base = resolveBackdrop(opts, palette);
         keys = parseKeyframes(opts.keys);
-        desk = deskNow();
+        findDesk();
         renderer?.setDesk(desk);
         apply(600);
       },

@@ -95,6 +95,8 @@ export interface WorldPart {
   hand: "hour" | "minute" | null;
   /** It is only there while something moves it, as a train that passes is. */
   away?: true;
+  /** It turns to the pointer, as a head does: the way it looks by itself, and how far it can turn away from that (radians). */
+  watch?: { front: Vec3; most: number };
 }
 
 /** Discs thrown from one place when it is touched: a splash, sparks, petals, a puff of snow. */
@@ -108,7 +110,8 @@ export interface WorldBurst {
 /** One thing that happens after a touch, `after` seconds later. With `late` it also waits until what
  *  passes gets to this screen, when a row of worlds runs across several. */
 export type WorldAct = { after: number; late?: true } & (
-  | { do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; part: number; turn: number; move: Vec3; seconds: number }
+  /** `steps` is for a flip: every touch takes it one further, and after the last one back to the start. */
+  | { do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; part: number; turn: number; move: Vec3; seconds: number; steps?: number }
   | { do: "lamps"; group: 0 | 1 }
   /** The lamps of a group are out for a while, and come back on by themselves. */
   | { do: "dim"; group: 0 | 1; seconds: number }
@@ -186,6 +189,10 @@ export interface World {
 
 const MAGIC = [0x4c, 0x57, 0x4c, 0x44]; // "LWLD"
 
+/** True when an act takes something in at one end of a world and out at the other, as a train goes. On a
+ *  line it then goes on to the next screen. What only crosses a part of the world, on a belt, stays here. */
+export const crosses = (act: WorldAct, { size }: WorldHeader): act is Extract<WorldAct, { part: number }> => act.do === "pass" && Math.abs(act.move[0]) * 2 > size[0];
+
 const isNum = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 const isVec = (v: unknown, n: number, max = 100): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => isNum(x, -max, max));
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -197,6 +204,7 @@ function isAct(a: WorldAct, h: WorldHeader): boolean {
   if (a.do === "lamps") return a.group === 0 || a.group === 1;
   if (a.do === "dim") return (a.group === 0 || a.group === 1) && isNum(a.seconds, 0.05, 30);
   if (a.do === "burst") return isCount(a.burst, h.bursts.length - 1);
+  if (a.steps !== undefined && !(a.do === "flip" && isCount(a.steps, 12) && a.steps > 1)) return false;
   return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && isCount(a.part, h.parts.length - 1) && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
 }
 
@@ -219,6 +227,7 @@ function headerFault(h: WorldHeader): string | null {
   for (const p of h.parts) {
     if (!p || !isVec(p.pivot, 3) || !isVec(p.axis, 3, 1.001) || !isVec(p.move, 3) || !isNum(p.swing, -7, 7) || !isNum(p.start, -10, 10)) return "a moving part is wrong";
     if (!isNum(p.turns, -40, 40) || !Number.isInteger(p.turns * 2) || !isCount(p.beats, 40) || ![null, "hour", "minute"].includes(p.hand) || ![undefined, true].includes(p.away)) return "a moving part is wrong";
+    if (p.watch !== undefined && !(isVec(p.watch?.front, 3, 1.001) && isNum(p.watch.most, 0, Math.PI))) return "a moving part is wrong";
   }
   if (!isList(h.lamps, WORLD_LIMITS.lamps)) return "its lamps are wrong";
   for (const l of h.lamps) if (!l || !isVec(l.at, 3) || !isNum(l.reach, 0, 20) || ![0, 1].includes(l.group) || !isNum(l.halo, 0, 2) || (l.part !== undefined && !isCount(l.part, h.parts.length - 1))) return "a lamp is wrong";
@@ -326,6 +335,10 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "book-town", name: "Book town", kind: "Across screens", row: "shelf" },
   { id: "potted-jungle", name: "Potted jungle", kind: "Across screens", row: "shelf" },
   { id: "toy-shelf", name: "Toy shelf", kind: "Across screens", row: "shelf" },
+  { id: "noodle-alley", name: "Noodle alley", kind: "Across screens", open: true, row: "street" },
+  { id: "arcade-corner", name: "Arcade corner", kind: "Across screens", open: true, row: "street" },
+  { id: "capsule-hotel", name: "Capsule hotel", kind: "Across screens", open: true, row: "street" },
+  { id: "robot-garage", name: "Robot garage", kind: "Across screens", open: true, row: "street" },
   { id: "lighthouse", name: "Lighthouse", kind: "Sea", open: true },
   { id: "coral-reef", name: "Coral reef", kind: "Sea" },
   { id: "storm-ship", name: "Ship in a storm", kind: "Sea", open: true },
@@ -367,6 +380,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "loch-monster", name: "Loch monster", kind: "Country", open: true },
   { id: "hedge-maze", name: "Hedge maze", kind: "Country", open: true },
   { id: "midnight-swamp", name: "Midnight swamp", kind: "Country", open: true },
+  { id: "meerkat-town", name: "Meerkat town", kind: "Country", open: true },
   { id: "food-stall", name: "Food stall", kind: "Town", open: true },
   { id: "clock-tower", name: "Clock tower", kind: "Town", open: true },
   { id: "corner-cafe", name: "Corner café", kind: "Town", open: true },
@@ -403,6 +417,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "museum", name: "Museum after hours", kind: "Town" },
   { id: "grand-hotel", name: "Grand hotel", kind: "Town", open: true },
   { id: "marigold-night", name: "Night of the marigolds", kind: "Town", open: true },
+  { id: "kitten-city", name: "Kitten in the city", kind: "Town", open: true },
   { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
   { id: "greenhouse", name: "Greenhouse", kind: "Home" },
   { id: "snow-globe", name: "Snow globe", kind: "Home" },
@@ -424,6 +439,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "pop-up-book", name: "Pop-up book", kind: "Home" },
   { id: "under-the-bed", name: "Under the bed", kind: "Home" },
   { id: "ramen-bath", name: "Ramen baths", kind: "Home" },
+  { id: "cat-cafe", name: "Cat café", kind: "Home" },
   { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy", open: true },
   { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy", open: true },
   { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },
@@ -447,6 +463,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "phoenix-nest", name: "Phoenix's nest", kind: "Fantasy" },
   { id: "beanstalk", name: "Beanstalk", kind: "Fantasy", open: true },
   { id: "weather-factory", name: "Weather factory", kind: "Fantasy", open: true },
+  { id: "haunted-gallery", name: "Haunted gallery", kind: "Fantasy" },
   { id: "observatory", name: "Observatory", kind: "Space", open: true },
   { id: "moon-base", name: "Moon base", kind: "Space" },
   { id: "space-station", name: "Space station", kind: "Space" },

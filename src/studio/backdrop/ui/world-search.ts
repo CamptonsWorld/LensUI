@@ -107,7 +107,9 @@ function search({ sought, welcome = [], loose = false, strict = false }: Search,
     const inAbout = wordsOf(card?.about ?? "");
     const others = wordsOf(`${kind} ${card?.words ?? ""}`);
     const touches = strict || !card ? [] : card.touches.map((touch) => ({ touch, list: wordsOf(touch) }));
-    const worth = (word: string) => Math.max(10 * fits(word, inName), 3 * fits(word, inAbout), 2 * fits(word, others), ...touches.map((t) => 3 * fits(word, t.list)));
+    // A name counts most, and a short one a little more: "cat" is Cat café first, then Chess with the cat.
+    const named = 10 + 1 / inName.length;
+    const worth = (word: string) => Math.max(named * fits(word, inName), 3 * fits(word, inAbout), 2 * fits(word, others), ...touches.map((t) => 3 * fits(word, t.list)));
     const each = sought.map(worth);
     if (!each.length || !each.every(Boolean)) return [];
     // The touch that has most of the words says why a world is here, unless its name does.

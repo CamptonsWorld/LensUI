@@ -3,6 +3,7 @@ import type { Scene } from "../sculpt";
 import { airshipDock } from "./airship-dock";
 import { alienGarden } from "./alien-garden";
 import { antHill } from "./ant-hill";
+import { arcadeCorner } from "./arcade-corner";
 import { balloonRise } from "./balloon-rise";
 import { bambooGrove } from "./bamboo-grove";
 import { bathtub } from "./bathtub";
@@ -19,7 +20,9 @@ import { breakfast } from "./breakfast";
 import { buildingSite } from "./building-site";
 import { canalCity } from "./canal-city";
 import { candyLand } from "./candy-land";
+import { capsuleHotel } from "./capsule-hotel";
 import { castaway } from "./castaway";
+import { catCafe } from "./cat-cafe";
 import { cheeseMoon } from "./cheese-moon";
 import { chessNight } from "./chess-night";
 import { christmasEve } from "./christmas-eve";
@@ -51,6 +54,7 @@ import { grandHotel } from "./grand-hotel";
 import { grandStation } from "./grand-station";
 import { greenhouse } from "./greenhouse";
 import { handheldGame } from "./handheld-game";
+import { hauntedGallery } from "./haunted-gallery";
 import { hauntedHouse } from "./haunted-house";
 import { hedgeMaze } from "./hedge-maze";
 import { hillTram } from "./hill-tram";
@@ -62,6 +66,7 @@ import { icebreaker } from "./icebreaker";
 import { jazzClub } from "./jazz-club";
 import { jungleTemple } from "./jungle-temple";
 import { kelpForest } from "./kelp-forest";
+import { kittenCity } from "./kitten-city";
 import { knightsTournament } from "./knights-tournament";
 import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
@@ -71,6 +76,7 @@ import { madLab } from "./mad-lab";
 import { marbleRun } from "./marble-run";
 import { marigoldNight } from "./marigold-night";
 import { marsRover } from "./mars-rover";
+import { meerkatTown } from "./meerkat-town";
 import { metroStation } from "./metro-station";
 import { midnightSwamp } from "./midnight-swamp";
 import { miniGolf } from "./mini-golf";
@@ -83,6 +89,7 @@ import { musicBox } from "./music-box";
 import { neonBlock } from "./neon-block";
 import { nightBedroom } from "./night-bedroom";
 import { nightTrain } from "./night-train";
+import { noodleAlley } from "./noodle-alley";
 import { oasis } from "./oasis";
 import { observatory } from "./observatory";
 import { oldArcade } from "./old-arcade";
@@ -107,6 +114,7 @@ import { raceTrack } from "./race-track";
 import { ramenBath } from "./ramen-bath";
 import { recordPlayer } from "./record-player";
 import { riceTerraces } from "./rice-terraces";
+import { robotGarage } from "./robot-garage";
 import { robotWorkshop } from "./robot-workshop";
 import { rocketPad } from "./rocket-pad";
 import { rollerCoaster } from "./roller-coaster";
@@ -292,4 +300,12 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "book-town": { scene: bookTown, cell: 0.034 },
   "potted-jungle": { scene: pottedJungle, cell: 0.034 },
   "toy-shelf": { scene: toyShelf, cell: 0.034 },
+  "noodle-alley": { scene: noodleAlley, cell: 0.0368 },
+  "arcade-corner": { scene: arcadeCorner, cell: 0.0368 },
+  "capsule-hotel": { scene: capsuleHotel, cell: 0.036 },
+  "robot-garage": { scene: robotGarage, cell: 0.0368 },
+  "cat-cafe": { scene: catCafe, cell: 0.026 },
+  "haunted-gallery": { scene: hauntedGallery, cell: 0.0225 },
+  "kitten-city": { scene: kittenCity, cell: 0.026 },
+  "meerkat-town": { scene: meerkatTown, cell: 0.0232 },
 };

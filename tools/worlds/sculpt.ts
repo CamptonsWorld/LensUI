@@ -157,7 +157,7 @@ interface Disc {
 }
 
 /** What a touch sets off. Each of these gives one act for `Scene.spot`; `after` waits, in seconds. */
-const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }): WorldAct => ({ do: kind, part, turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0 });
+const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }): WorldAct => ({ do: kind, part, turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0, ...(o.steps && { steps: o.steps }) });
 export const act = {
   /** Swings out by `turn` (radians) or `move`, and settles. */
   swing: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("swing", part, seconds, o),
@@ -169,8 +169,9 @@ export const act = {
   spin: (part: number, seconds: number, turns: number, o: { move?: Vec3; after?: number } = {}) => moved("spin", part, seconds, { ...o, turn: Math.round(turns) * Math.PI * 2 }),
   /** Goes there, waits a little and comes back. */
   go: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("go", part, seconds, o),
-  /** Goes there and stays until the next touch. */
-  flip: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("flip", part, seconds, o),
+  /** Goes there and stays until the next touch. With `steps`, every touch goes that far again, and after the
+   *  last one back to the start: a lift from floor to floor. What only turns, and comes round full circle, goes on the same way. */
+  flip: (part: number, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }) => moved("flip", part, seconds, o),
   /** Comes in from one side, goes past the place it was made at and leaves on the other, at one pace: from
    *  `-move` to `move`. For a part that is `away` until then. */
   pass: (part: number, seconds: number, move: Vec3, after = 0) => moved("pass", part, seconds, { move, after }),
@@ -250,7 +251,7 @@ export class Scene {
   part(p: Partial<WorldPart> & { shown?: Vec3 } = {}): number {
     this.shown.push(p.shown ?? null);
     const beats = p.beats ?? (p.swing || p.move ? 1 : 0);
-    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }) }) - 1;
+    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { front: unit(p.watch.front), most: p.watch.most } }) }) - 1;
   }
 
   /** Adds a burst: discs that wait at one place, out of sight, until a touch throws them: upwards, or along `way`. */
@@ -321,25 +322,37 @@ function eyeAt(view: Scene["view"], turn: number): Vec3 {
   return [view.target[0] + Math.sin(yaw) * flat, view.target[1] + Math.sin(view.pitch) * view.distance, view.target[2] + Math.cos(yaw) * flat];
 }
 
-/** One way a part can stand: turned around its own line, and moved from where it was made. */
+/** One way a part can stand: turned around its own line or, when it looks at the pointer, another one, and moved from where it was made. */
 interface Stance {
+  axis: Vec3;
   turn: number;
   move: Vec3;
 }
 
 /** The ways a part can stand, by itself over the loop and because of a touch, in steps of about half a radian. */
 function stances(scene: Scene, part: number): Stance[] {
-  const { swing, move, turns, hand } = scene.parts[part];
-  const out: Stance[] = [{ turn: 0, move: [0, 0, 0] }];
-  const reach = (turn: number, by: Vec3) => {
+  const { axis: own, swing, move, turns, hand, watch } = scene.parts[part];
+  const out: Stance[] = [{ axis: own, turn: 0, move: [0, 0, 0] }];
+  const reach = (turn: number, by: Vec3, axis = own) => {
     if (!turn && by.every((v) => !v)) return;
     const steps = Math.min(12, Math.max(2, Math.ceil(Math.abs(turn) * 2)));
-    for (let i = 1; i <= steps; i++) out.push({ turn: (turn * i) / steps, move: by.map((v) => (v * i) / steps) as Vec3 });
+    for (let i = 1; i <= steps; i++) out.push({ axis, turn: (turn * i) / steps, move: by.map((v) => (v * i) / steps) as Vec3 });
   };
   const both = (turn: number, by: Vec3) => [1, -1].forEach((k) => reach(turn * k, by.map((v) => v * k) as Vec3));
   both(swing, move);
   if (turns || hand) reach(Math.PI * 2, [0, 0, 0]);
-  for (const act of scene.spots.flatMap((s) => s.acts)) if ("part" in act && act.part === part) (act.do === "swing" || act.do === "pass" ? both : reach)(act.turn, act.move);
+  for (const act of scene.spots.flatMap((s) => s.acts)) {
+    if (!("part" in act) || act.part !== part) continue;
+    const times = act.steps ?? 1;
+    (act.do === "swing" || act.do === "pass" ? both : reach)(act.turn * times, act.move.map((v) => v * times) as Vec3);
+  }
+  if (watch) {
+    // Up, down and to both sides.
+    const [x, y, z] = watch.front;
+    const side = unit(Math.abs(y) < 0.9 ? [z, 0, -x] : [1, 0, 0]);
+    const over: Vec3 = [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]];
+    for (const axis of [side, over]) for (const k of [1, -1]) reach(watch.most * k, [0, 0, 0], axis);
+  }
   return out;
 }
 
@@ -397,12 +410,12 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
   const seenFrom = scene.parts.map((p, part) => {
     const ways = stances(scene, part);
     return {
-      eyes: ways.flatMap(({ turn: angle, move: [mx, my, mz] }) => {
-        const back = turning(p.axis, -angle);
+      eyes: ways.flatMap(({ axis, turn: angle, move: [mx, my, mz] }) => {
+        const back = turning(axis, -angle);
         const [px, py, pz] = p.pivot;
         return eyes.map(([x, y, z]) => back(x - px - mx, y - py - my, z - pz - mz).map((v, k) => v + p.pivot[k]) as Vec3);
       }),
-      keys: ways.map(({ turn: angle }) => turning(p.axis, -angle)(...key)),
+      keys: ways.map(({ axis, turn: angle }) => turning(axis, -angle)(...key)),
       casts: scene.solids.filter((s) => s.shadow && s.part === part),
     };
   });

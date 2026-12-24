@@ -39,6 +39,8 @@ import {
   writeWorld,
   WorldTouch,
   type World,
+  type WorldAct,
+  type WorldPart,
 } from "../studio/backdrop/engine";
 import { byItself } from "../studio/backdrop/engine/world-life";
 import { carried, repeats } from "../studio/backdrop/engine/world-touch";
@@ -144,6 +146,9 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => ((h.view as { distance: number }).distance = Number.NaN))).toThrow("view");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "run", after: 0 }]))).toThrow("touch");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "dim", group: 2, seconds: 1, after: 0 }]))).toThrow("touch");
+    expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "swing", part: 0, turn: 1, move: [0, 0, 0], seconds: 1, after: 0, steps: 3 }]))).toThrow("touch");
+    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 5], most: 1 }))).toThrow("moving part");
+    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 1], most: 4 }))).toThrow("moving part");
   });
 
   test("ids are short and plain, since a share code can bring one from anywhere", () => {
@@ -166,11 +171,11 @@ describe("finding a world by what is in it", () => {
   });
 
   test("a search looks at names, touches and the scene, the best match first", () => {
-    expect(names("cat")[0]).toBe("Chess with the cat");
+    expect(names("cat").slice(0, 2)).toEqual(["Cat café", "Chess with the cat"]);
     expect(findWorlds("cat", cards)).toContainEqual({ id: "food-stall", name: "Food stall", kind: "Town", touch: "Pet the cat" });
     expect(names("cat in the rain")[0]).toBe("Bookshop in the rain");
     expect(names("CAFE")[0]).toBe("Corner café");
-    expect(names("robot dog")).toEqual(["Robot workshop", "Saucer wash"]);
+    expect(names("robot dog")[0]).toBe("Robot garage");
     expect(names("dinosaurs")[0]).toBe("Dinosaur valley");
     expect(names("dinosaurs")).toContain("Clockmaker's shop");
     expect(names("zzz")).toEqual([]);
@@ -184,7 +189,7 @@ describe("finding a world by what is in it", () => {
 
   test("until the index has arrived, names are enough", () => {
     expect(names("reef", null)).toEqual(["Coral reef"]);
-    expect(names("cat", null)).toEqual(["Chess with the cat"]);
+    expect(names("cat", null)).toEqual(["Cat café", "Chess with the cat"]);
   });
 
   test("a description brings a world when it asks for things, and a look when a look will do", () => {
@@ -362,6 +367,64 @@ describe("touching a world", () => {
     expect(lit(after + seconds + 0.05)).toBe(1);
   });
 
+  /** The lighthouse with one more part, at `at` in the list, and a touch that does `act` with it. */
+  const withPart = (part: Partial<WorldPart>, act: Partial<WorldAct> = {}) => {
+    const at = lighthouse.header.parts.length;
+    const parts = [...lighthouse.header.parts, { pivot: [0, 1, 0], axis: [0, 1, 0], turns: 0, swing: 0, move: [0, 0, 0], beats: 0, start: 0, hand: null, ...part } as WorldPart];
+    const spot = { name: "Try it", at: [0, 1, 0] as [number, number, number], reach: 1, acts: [{ part: at, turn: 0, move: [0, 0, 0], seconds: 1, after: 0, ...act } as WorldAct] };
+    return { at, spot, w: { ...lighthouse, header: { ...lighthouse.header, parts, spots: [spot] } } };
+  };
+
+  test("a head turns to the pointer as far as it can, on this screen or another, and back when it has gone", () => {
+    const front: [number, number, number] = [0, 0, 1];
+    const { at, w } = withPart({ watch: { front, most: 0.8 } });
+    const { right } = viewWorld(w.header, defaultWorld(w.header.id), 1600, 900);
+    const { touch, pose } = start(w);
+    /** Which way it looks once the pointer has been there for a while: to the right, and away from its front. */
+    let now = 0;
+    const looks = (here: [number, number] | null, beyond: [number, number] | null = null) => {
+      touch.point(here, beyond);
+      for (let i = 0; i < 40; i++) pose((now += 0.08));
+      const [x, y, z] = carried(pose(now).parts, at, [0, 1, 1]).map((v, k) => v - [0, 1, 0][k]);
+      return { right: x * right[0] + z * right[2] - front[2] * right[2], up: y, wide: Math.acos(Math.min(1, z)) };
+    };
+    expect(looks(null).wide).toBeLessThan(0.01);
+    const [left, there, over, screen] = [looks([0.1, 0.5]), looks([0.95, 0.5]), looks([0.6, 0.02]), looks(null, [2.5, 0.5])];
+    expect(left.right).toBeLessThan(-0.2);
+    expect(there.right).toBeGreaterThan(0.2);
+    expect(over.up).toBeGreaterThan(there.up + 0.1);
+    expect(screen.right).toBeGreaterThan(0.2);
+    expect(screen.wide).toBeCloseTo(0.8, 2);
+    for (const { wide } of [left, there, over]) expect(wide).toBeLessThan(0.81);
+    expect(looks(null).wide).toBeLessThan(0.01);
+  });
+
+  test("some touches go one step further each time, and then back to the start", () => {
+    const lift = withPart({}, { do: "flip", move: [0, 0.5, 0], steps: 3 });
+    const { touch, pose } = start(lift.w);
+    const high = (now: number) => carried(pose(now).parts, lift.at, [0, 1, 0])[1] - 1;
+    const floors = [0, 2, 4, 6, 8].map((now) => {
+      touch.play(lift.spot, now);
+      return high(now + 1.5);
+    });
+    floors.forEach((f, i) => expect(f).toBeCloseTo([0.5, 1, 1.5, 0, 0.5][i], 5));
+  });
+
+  test("what comes round full circle goes on the same way", () => {
+    const table = withPart({}, { do: "flip", turn: Math.PI / 2, steps: 3 });
+    const { touch, pose } = start(table.w);
+    const angle = (now: number) => {
+      const [x, , z] = carried(pose(now).parts, table.at, [0, 1, 1]);
+      return (Math.atan2(x, z) + Math.PI * 2 + 1e-6) % (Math.PI * 2);
+    };
+    for (const now of [0, 2, 4]) touch.play(table.spot, now), pose(now + 1.5);
+    expect(angle(5.5)).toBeCloseTo(Math.PI * 1.5, 4);
+    touch.play(table.spot, 6);
+    pose(6);
+    expect(angle(6.5)).toBeCloseTo(Math.PI * 1.75, 4);
+    expect(angle(7.5)).toBeCloseTo(0, 4);
+  });
+
   test("a click beside the world does nothing", () => {
     const { touch, pose } = start();
     touch.point([0.01, 0.02]);
@@ -380,7 +443,7 @@ describe("a line that runs across several screens", () => {
   });
 
   test("each line has three places or more, all of them in the kind that says so", () => {
-    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf"]);
+    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf", "street"]);
     for (const { ids } of lines) expect(ids.length).toBeGreaterThanOrEqual(3);
     for (const w of WORLDS) expect([w.id, w.kind === "Across screens"]).toEqual([w.id, !!w.row]);
   });
@@ -454,6 +517,16 @@ describe("a line that runs across several screens", () => {
       }
     });
   }
+
+  test("what only crosses a part of a place, as on a belt, starts at once on every screen", () => {
+    const garage = world("robot-garage");
+    const spot = garage.header.spots.find((s) => s.name === "Send scrap into the robot maker")!;
+    const { part } = spot.acts.find((a) => a.do === "pass")!;
+    const { touch, pose } = start(garage);
+    touch.row = { at: 2, of: 3, pitch: 11 };
+    touch.play(spot, 0);
+    expect(pose(0.5).parts[part * 16 + 13]).toBeGreaterThan(-100);
+  });
 });
 
 describe("things that happen by themselves", () => {

@@ -120,6 +120,7 @@ export class BackdropRenderer {
   private worldPass: WorldPass | null = null;
   private touch: { world: World; is: WorldTouch } | null = null;
   private pointer: [number, number] | null = null;
+  private beyond: [number, number] | null = null;
   private pixels: WorldPixels | null = null;
   private readonly daylight = new WeakMap<BackdropState, Daylight>();
   /** What the skies of worlds look like in their light and weather. */
@@ -397,9 +398,11 @@ export class BackdropRenderer {
 
   // ── touching a world ──────────────────────────────────────────────────────────────────────
 
-  /** Where the pointer is on the canvas (0..1, y down), or null once it left. Only worlds feel it. */
-  pointAt(at: [number, number] | null): void {
+  /** Where the pointer is on the canvas (0..1, y down), or null once it left. Only worlds feel it. While it
+   *  is on another screen, `beyond` says where, on the same scale. */
+  pointAt(at: [number, number] | null, beyond: [number, number] | null = null): void {
     this.pointer = at;
+    this.beyond = beyond;
   }
 
   /** What a click on the canvas would do, in a person's words, or null when nothing would answer. */
@@ -609,7 +612,8 @@ export class BackdropRenderer {
     this.art = this.sized(this.art, w, h, true);
     const touch = this.touchOf(world);
     touch.row = desk && { at: desk.at, of: desk.of, pitch: screenWidth(world.header, s.world!.size) };
-    touch.point(s.world!.touch && to === null ? this.pointer : null);
+    const felt = s.world!.touch && to === null;
+    touch.point(felt ? this.pointer : null, felt ? this.beyond : null);
     this.worlds().draw({
       world,
       s: sky,
