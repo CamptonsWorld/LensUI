@@ -112,7 +112,10 @@ describe("the studio, read out", () => {
     const studioFile = readFileSync("src/buddy/studio/BuddyStudio.tsx", "utf8");
     expect(studioFile).not.toContain("aria-pressed");
     expect(readFileSync("src/buddy/studio/TalkBox.tsx", "utf8")).not.toContain("aria-pressed");
-    expect(readFileSync("src/buddy/studio/MovesTab.tsx", "utf8").match(/aria-pressed/g)).toHaveLength(1);
+    // The keys that stay down: what it shows while Lens works, and Copy me. Their words stay as they are.
+    expect(readFileSync("src/buddy/studio/KeyPad.tsx", "utf8").match(/aria-pressed/g)).toHaveLength(1);
+    expect(readFileSync("src/buddy/studio/MovesTab.tsx", "utf8").match(/pressed: [^,]*/g)).toEqual(["pressed: l.holds ? magic === l.id : undefined"]);
+    expect(readFileSync("src/buddy/studio/CopyMe.tsx", "utf8").match(/aria-pressed=\{\w+\}/g)).toEqual(["aria-pressed={on}"]);
   });
 
   test("the popovers are dialogs with a name, not tabs with none", () => {

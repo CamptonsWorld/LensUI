@@ -4,8 +4,8 @@
 // never disagree, and a change in one shows in the other at once (windows of Lens share storage,
 // the way Lens Chat's do).
 //
-// Two things are never kept: the talk itself, and the microphone (it starts off every time, and only
-// the person turns it on, CAMPTON_PHILOSOPHY §7.4). About the person it keeps only the lines they told
+// Two things are never kept: the talk itself, and whether the microphone or the camera is on (they start
+// off every time, and only the person turns them on, CAMPTON_PHILOSOPHY §7.4). About the person it keeps only the lines they told
 // it to (talk/remember.ts); each is on show in its Voice panel, where it can be taken out.
 import { BODY_COPY, BUDDY_NAME, styleFor, readStyle } from "./style";
 import { AUTO_WEAR, NO_WEAR } from "./wear";
@@ -13,6 +13,7 @@ import type { BuddyBrain, ClaudeWhich } from "./talk/brains";
 import { BUDDY_BRAINS, CLAUDE_WHICH } from "./talk/brains";
 import { readMemory } from "./talk/remember";
 import { BUDDY_PITCHES, BUDDY_SPEEDS, type BuddyPitch, type BuddySound, type BuddySpeed } from "./sounds";
+import { readTaught, type TaughtMove } from "./taught";
 import {
   BUDDY_LEVELS, BUDDY_SHOTS, BUDDY_TEMPERS, BUDDY_WHO,
   type BuddyLevel, type BuddyShot, type BuddyStyle, type BuddyTemper,
@@ -84,6 +85,8 @@ export interface BuddySettings {
   wished: string;
   /** Buddies the person made and kept, newest first. */
   saved: SavedBuddy[];
+  /** Moves they taught it (taught.ts), newest first. Every Buddy of theirs knows them. */
+  taught: readonly TaughtMove[];
 }
 
 /** A name is short enough for a header and a speech bubble. */
@@ -112,6 +115,7 @@ export function defaultSettings(): BuddySettings {
     weather: false,
     wished: "",
     saved: [],
+    taught: [],
   };
 }
 
@@ -245,6 +249,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     weather: typeof got.weather === "boolean" ? got.weather : d.weather,
     wished: typeof got.wished === "string" && /^\d{4}-\d{2}-\d{2}$/.test(got.wished) ? got.wished : d.wished,
     saved,
+    taught: readTaught(got.taught),
   };
 }
 

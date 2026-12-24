@@ -294,6 +294,37 @@ try {
     await studio.locator("body").press("Escape");
   });
 
+  await part("studio-sees", "\"copy me\" opens its camera, shows that it is on and looks for someone; its chip closes it, and so does Lens when nobody can see the studio", async () => {
+    const chip = studio.locator(".bst-mic", { hasText: "Camera on" });
+    const line = () => studio.locator(".bst-hint.is-sight").innerText({ timeout: 500 }).catch(() => "");
+    // The dev server fetches the models beside itself, and answers for a file it doesn't have with the page.
+    const models = () => studio.evaluate(() => Promise.all(["face_landmarker", "pose_landmarker_lite"].map((m) => fetch(`/mediapipe/${m}.task`, { method: "HEAD" }).then((r) => Number(r.headers.get("content-length"))))));
+    await until("the models are there", models, (sizes) => sizes.every((n) => n > 3e6), 90000, 500);
+    const look = async () => {
+      const asked = await ask(studio, "copy me");
+      note(`${asked.ms} ms: ${asked.text}`);
+      // This PC's camera is Chromium's test picture, which has nobody in it.
+      const { ms, last } = await until("it looks for someone", line, (t) => t && !/^Opening/.test(t), 40000);
+      note(`${ms} ms: ${last}`);
+      if (!last.startsWith("Looking for you") || !(await chip.count())) throw new Error(`the camera did not open: ${last}`);
+    };
+    await look();
+    note(`"can you see me": ${(await ask(studio, "can you see me")).text}`);
+    // Long enough for the line in Lens's log that says how often it looks.
+    await sleep(12000);
+    await shot(studio, "studio-sees");
+    await chip.evaluate((b) => b.click());
+    await until("its chip goes", () => chip.count(), (n) => n === 0, 3000);
+    await look();
+    await invoke(dock, "hide_surface", { label: "buddy" });
+    const { last, ms } = await until("Lens ends it", line, (t) => /out of sight/.test(t), 8000);
+    note(`hidden, ${ms} ms: ${last}`);
+    if (await chip.count()) throw new Error("its chip still says that it is on");
+    await invoke(dock, "open_surface", { label: "buddy" });
+    await sleep(6000);
+    if (!(await d("style Lens Buddy")).visible) throw new Error("Lens closed the studio's window, or it did not come back");
+  });
+
   await part("words", "typed sentences are answered with no AI", async () => {
     const out = [];
     for (const say of ["what time is it", "look like a cartoon", "wear a top hat", "flip a coin", "how much disk space do I have", "what is slowing my PC", "how do I hide the Dock", "wave"]) {
@@ -530,6 +561,8 @@ try {
     } finally {
       await invoke(dock, "buddy_desk_set", { on: true });
       await until("it comes back", () => d(`style ${PAGE}`), (w) => w.found && w.visible, 30000, 200);
+      // Its window was closed meanwhile, so this is another page.
+      desk = await page(s, "deskbuddy", 20000);
     }
   });
 
@@ -593,6 +626,8 @@ try {
       if (!/closed/.test(bubble)) throw new Error("Buddy on the desktop didn't say it");
     } finally {
       try { process.kill(busy); } catch {}
+      // What it was still waiting for is no part of what comes next.
+      for (const w of await invoke(dock, "tellme_list").catch(() => [])) await invoke(dock, "tellme_stop", { id: w.id }).catch(() => {});
       await told.stop();
       await invoke(dock, "set_dnd_cmd", { enabled: false }).catch(() => {});
       for (const f of [half, half.replace(".crdownload", "")]) rmSync(f, { force: true });

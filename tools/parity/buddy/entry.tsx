@@ -60,6 +60,7 @@ import { ThemePicker } from "./ThemePicker";
 import { Chip, Segmented } from "../../../src/ui";
 import { OPEN_EVENT } from "./core";
 import { emitLocal } from "../mock/event";
+import { actedMoves, actedSight } from "./actedSight";
 import { appTalkPorts } from "./appPorts";
 import { StateTester } from "./StateTester";
 import { TalkView } from "./TalkView";
@@ -131,7 +132,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["sky", "view", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
+  const asked = ["sky", "taught", "view", "who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -186,6 +187,8 @@ function seed(): void {
         const [name, look, brain, temper] = k.split(":");
         return { id: `k${i}`, name, style: withLook(style, lookById(look) ?? lookById("nebula")!), voice: "", brain, temper };
       }) ?? next.saved,
+      // taught=The floss|Silly wave: the moves it has been taught.
+      taught: q.has("taught") ? actedMoves(q.get("taught")!) : next.taught,
     }),
   );
   saveSettings(next);
@@ -311,6 +314,9 @@ function useCapabilities(): [Capabilities, (gone: Capability) => void] {
   return [caps, (gone) => setCaps((c) => ({ ...c, [gone]: null }))];
 }
 
+/** sight=acted (nobody, none, camera): who is in front of the camera (actedSight.ts). Left out, there is none to be had. */
+const sight = actedSight(q.get("sight"));
+
 function App() {
   const { config, updateConfig } = useLensState();
   const engine = useMemo(() => {
@@ -377,7 +383,7 @@ function App() {
     ) : view === "settings" ? (
       <ControlCenterSurface />
     ) : (
-      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} desk={desk} sky={sky} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} />
+      <BuddyStudio ports={ports} engine={engine} windowButtons={buttons} desk={desk} sky={sky} still={scene !== "live"} micAllowed={!PREVIEW && scene === "live"} sight={sight} />
     );
   if (!PREVIEW) return shown;
   return (

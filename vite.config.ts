@@ -1,12 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { desktopEngine } from "./tools/dev/desktop-engine";
+import { cameraModels } from "./tools/gestures/vite";
 import { hiddenWorlds } from "./tools/worlds/vite";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), desktopEngine(), hiddenWorlds()],
+  plugins: [react(), desktopEngine(), hiddenWorlds(), cameraModels()],
   clearScreen: false,
   define: {
     // Lens Mission Control (docs/MISSION_CONTROL.md) is compiled in only for the dev server that

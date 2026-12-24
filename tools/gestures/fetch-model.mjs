@@ -1,9 +1,10 @@
 // Bundles camera gestures' hand tracking with Lens (docs/GESTURES.md), so Lens never downloads
 // anything for it at run time: copies MediaPipe's WASM runtime out of node_modules and fetches the
 // Hand Landmarker model (and the Pose Landmarker model the setup's stick figure uses) once at build
-// time, each checked against a pinned SHA-256. Both land in
-// public/mediapipe/ (git-ignored), which Vite copies into the app.
-//   node tools/gestures/fetch-model.mjs          (runs before every `bun run build`)
+// time, each checked against a pinned SHA-256. They land in public/mediapipe/ (git-ignored), which
+// Vite copies into the app. With LENS_BUDDY=1 there is a third, for the Buddy that copies you.
+//   node tools/gestures/fetch-model.mjs          (runs before every `bun run build`, and beside the
+//                                                 dev server: vite.ts)
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -29,6 +30,16 @@ const MODELS = [
     what: "body model",
     without: "the setup's stick figure shows the hand only",
   },
+  {
+    name: "face_landmarker.task",
+    // MediaPipe Face Landmarker with expressions, float16, version 1 (Apache-2.0). For the Lens
+    // Buddy studio's "Copy me" (src/buddy/sight.ts), so it is left out where Buddy is.
+    url: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+    sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    what: "face model",
+    without: "Lens Buddy can't copy a face",
+    flag: "LENS_BUDDY",
+  },
 ];
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 
@@ -44,6 +55,10 @@ for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm"]) {
 }
 for (const MODEL of MODELS) {
   const dest = path.join(out, MODEL.name);
+  if (MODEL.flag && process.env[MODEL.flag] !== "1") {
+    fs.rmSync(dest, { force: true });
+    continue;
+  }
   if (fs.existsSync(dest) && sha(fs.readFileSync(dest)) === MODEL.sha256) {
     console.log(`[gestures] ${MODEL.what} present`);
     continue;

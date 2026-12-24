@@ -9,9 +9,10 @@ import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, bodyRig, newBody
 import { TURN_UP } from "./render/shape";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
 import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthFor, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
+import { TAUGHT_SECONDS, sampleTaught, type TaughtMove } from "./taught";
 import { TEMPER_FEEL, type TemperFeel } from "./temper";
 import {
-  DEFAULT_RIG, NOTHING_AROUND, addDelta, noDelta,
+  DEFAULT_RIG, GAZE_TURN, NOTHING_AROUND, addDelta, noDelta,
   type Around, type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type BuddyTemper, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
 } from "./types";
 import { propById, type Hold } from "./wear";
@@ -80,15 +81,24 @@ const TOSS_ROUND = 4;
  * (block units and radians). A cape is only so long, however hard it is swung.
  */
 export const TRAIL_MOST = { x: 0.16, y: 0.1, turn: 0.6 } as const;
+/** How much quicker its head is while it copies a face, and its arms. Slower than this and it is always a moment behind. */
+const COPY_QUICK = 2.2;
+const COPY_LIMBS = 1.25;
 /** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
 const LIDS_LIFT = 0.65;
 
+/** One of its own moves, by its id, or one the person taught it. */
+export type Playable = MoveId | TaughtMove;
 interface Clip {
-  id: MoveId;
+  move: Playable;
   start: number;
-  /** How quickly it plays: its temper's, when it began. */
+  /** How quickly it plays: its temper's, when it began. One it was taught keeps the pace it was shown at. */
   tempo: number;
 }
+const secondsOf = (move: Playable): number => (typeof move === "string" ? moveById(move).seconds : TAUGHT_SECONDS);
+const sampleOf = (move: Playable, t: number): PoseDelta => (typeof move === "string" ? sampleMove(move, t) : sampleTaught(move, t));
+const isSame = (a: Playable, b: Playable): boolean => (typeof a === "string" || typeof b === "string" ? a === b : a.id === b.id);
+const isBlink = (move: Playable): boolean => move === "blink" || move === "blinkTwice";
 
 /** Something it has thrown is in the air, 0…1 of the way: the hand sends it up and dips as it lands, and the eyes go with it. */
 const tossing = (k: number): PoseDelta => {
@@ -151,6 +161,7 @@ export class BuddyEngine {
   private magicHeard = 0;
   private heard: PoseDelta | null = null;
   private copied: PoseDelta | null = null;
+  private copiesFace = false;
   private asked: PoseDelta | null = null;
   /** A hand on its head: when it was last there, since when, and where on it (−1…1 across). */
   private petAt = -Infinity;
@@ -242,10 +253,10 @@ export class BuddyEngine {
   get resting(): boolean {
     const quiet = this._attention === "idle" && this._talk === "idle" && this._magic === "idle" && !this._prop && !this.petted;
     const left = !this.heard && !this.copied && !this.asked && !this.spin;
-    return quiet && left && this._pose.presence > 0.999 && this.clips.every((c) => c.id === "blink" || c.id === "blinkTwice");
+    return quiet && left && this._pose.presence > 0.999 && this.clips.every((c) => isBlink(c.move));
   }
-  isPlaying(id: MoveId): boolean {
-    return this.clips.some((c) => c.id === id && this.time >= c.start);
+  isPlaying(move: Playable): boolean {
+    return this.clips.some((c) => isSame(c.move, move) && this.time >= c.start);
   }
 
   /** Tells the UI when asleep, the mood or the level changes. Returns the way to stop listening. */
@@ -268,8 +279,8 @@ export class BuddyEngine {
    * Plays a move, and any others one after the other behind it. Sleep toggles; any other move wakes a
    * sleeping Buddy instead of playing over it.
    */
-  perform(id: MoveId, ...then: readonly MoveId[]): void {
-    if (id === "sleep") {
+  perform(move: Playable, ...then: readonly Playable[]): void {
+    if (move === "sleep") {
       if (this._asleep) this.wake();
       else this.sleep();
       return;
@@ -280,11 +291,11 @@ export class BuddyEngine {
     }
     // Asking again for a move that is playing starts it over; it never stacks on itself. What was
     // still to come makes way.
-    this.clips = this.clips.filter((c) => c.id !== id && (c.start <= this.time || c.id === "blinkTwice"));
-    this.play(id);
-    let after = 0, before: MoveId = id;
+    this.clips = this.clips.filter((c) => !isSame(c.move, move) && (c.start <= this.time || c.move === "blinkTwice"));
+    this.play(move);
+    let after = 0, before: Playable = move;
     for (const next of then) {
-      after += moveById(before).seconds / TEMPER_FEEL[this.temper].tempo;
+      after += secondsOf(before) / this.tempoOf(before);
       this.play((before = next), after);
     }
   }
@@ -377,9 +388,12 @@ export class BuddyEngine {
   /**
    * What the camera sees the person doing (src/buddy/mirror.ts), or null when nobody is being copied.
    * The Buddy copies it under its own moves, so a cheer still plays and the copying picks up after it.
+   * With their `face` in it, it keeps up with them and blinks when they do, not by itself.
    */
-  mirror(delta: PoseDelta | null): void {
+  mirror(delta: PoseDelta | null, face = false): void {
+    if (delta && this._asleep) this.wake();
     this.copied = delta;
+    this.copiesFace = delta !== null && face;
   }
 
   /**
@@ -537,7 +551,9 @@ export class BuddyEngine {
       if (temper.petted === "sleep") this.sleep();
       else if (temper.petted) this.play(temper.petted);
     }
-    const moving = this.clips.some((c) => c.id !== "blink" && c.id !== "blinkTwice");
+    const moving = this.clips.some((c) => !isBlink(c.move));
+    // One it was taught is the whole of the person at that moment, so it takes the place of copying them now.
+    const taught = this.clips.some((c) => typeof c.move !== "string" && now >= c.start);
     const petted = this.s.pet.step(stroking ? (moving ? 0.25 : 1) : 0, dt, stroking ? 6 : 2.4);
 
     // Everything that is asking for something, layered from the quietest up: the voice, what Lens
@@ -545,7 +561,7 @@ export class BuddyEngine {
     // arm does not: a layer that uses an arm takes it from the layers under it, so a wave during
     // "thinking" is a wave, and the hand goes back to the chin when the wave is over.
     const into = (c: Clip): number => (now - c.start) * c.tempo;
-    this.clips = this.clips.filter((c) => into(c) < moveById(c.id).seconds);
+    this.clips = this.clips.filter((c) => into(c) < secondsOf(c.move));
     const d = noDelta();
     const layer = (over: PoseDelta): void => {
       yieldArms(d, over);
@@ -559,7 +575,7 @@ export class BuddyEngine {
       const gesture = this._level === "resting" ? 0 : 1;
       if (this.heard) layer(scaled(this.heard, motion, gesture));
       // Copying is asked for by the person, so it is never toned down by how lively the Buddy is.
-      if (this.copied) layer(this.copied);
+      if (this.copied && !taught) layer(this.copied);
       // While it thinks of an answer it shows Lens's own thinking, unless Lens is already showing
       // something. Searching, it keeps the thinking in its eyes and leaves its hands down: a hand
       // can't stay on the chin while the head looks around.
@@ -574,13 +590,13 @@ export class BuddyEngine {
       layer(stroked(this.petSide, petted));
       if (flying) layer(tossing(air));
     }
-    for (const c of this.clips) layer(sampleMove(c.id, into(c)));
+    for (const c of this.clips) layer(sampleOf(c.move, into(c)));
 
     // Where to look: what has its attention, or a slow wander of its own.
     const wander = this.calm || this._asleep ? { x: 0, y: 0 } : this.wander(now * temper.pace, motion * temper.roam);
     let look = this.target ?? wander;
     if (d.look) look = { x: mix(look.x, d.look.x, d.lookWeight), y: mix(look.y, d.look.y, d.lookWeight) };
-    if (!this._asleep && Math.hypot(look.x - this.lastLook.x, look.y - this.lastLook.y) > GAZE_JUMP) {
+    if (!this._asleep && !this.copiesFace && Math.hypot(look.x - this.lastLook.x, look.y - this.lastLook.y) > GAZE_JUMP) {
       this.play("blink");
     }
     this.lastLook = look;
@@ -595,7 +611,7 @@ export class BuddyEngine {
     // Its temper makes all of it quicker or slower. What it copies from the person keeps their pace.
     const s = this.s;
     const p = this._pose;
-    const quick = this.copied ? 1 : temper.quick;
+    const quick = this.copiesFace ? COPY_QUICK : this.copied ? 1 : temper.quick;
     p.eyeX = s.eyeX.step(eyeX, dt, 17 * mix(1, quick, 0.5));
     p.eyeY = s.eyeY.step(eyeY, dt, 17 * mix(1, quick, 0.5));
     // A turn by hand is sprung by itself, so the figure follows the drag closely and still lands softly.
@@ -604,18 +620,18 @@ export class BuddyEngine {
     const turnX = s.turnX.step(this.turn.x, dt, 14);
     const turnY = s.turnY.step(clamp(this.turn.y, -TURN_UP, TURN_UP), dt, 14);
     p.bodyTurn = turnX;
-    p.yaw = s.yaw.step(look.x * 25 * DEG + d.yaw, dt, 6 * quick) + turnX;
-    p.pitch = s.pitch.step(look.y * 17 * DEG + d.pitch, dt, 6 * quick) + turnY;
+    p.yaw = s.yaw.step(look.x * GAZE_TURN.yaw + d.yaw, dt, 6 * quick) + turnX;
+    p.pitch = s.pitch.step(look.y * GAZE_TURN.pitch + d.pitch, dt, 6 * quick) + turnY;
     // The head rocks a little by itself, slowly. Not under reduced motion: nothing loops there.
-    const rock = this.calm || this._asleep ? 0 : Math.sin(now * 0.47 * temper.pace) * temper.rock * DEG * motion;
-    p.roll = s.roll.step(-look.x * 3.5 * DEG + d.roll + rock, dt, 5 * quick);
+    const rock = this.calm || this._asleep || this.copiesFace ? 0 : Math.sin(now * 0.47 * temper.pace) * temper.rock * DEG * motion;
+    p.roll = s.roll.step(-look.x * GAZE_TURN.roll + d.roll + rock, dt, 5 * quick);
     p.lift = s.lift.step(d.lift + breath * 0.0055, dt, 7 * quick);
     p.lean = s.lean.step(d.lean, dt, 5.5 * quick);
     p.bodyShift = s.body.step(look.x * 0.02 + d.roll * 0.028, dt, 2.8 * quick) + Math.sin(turnX) * 0.018;
 
     // Lids are not sprung: a blink has to be as quick as it was written. How low they hang is, and
     // they lift for someone.
-    const wanted = this.target !== null || this._talk !== "idle" || this._magic === "waiting";
+    const wanted = this.target !== null || this._talk !== "idle" || this._magic === "waiting" || this.copied !== null;
     const hang = s.lids.step(this._asleep ? 0 : temper.lids * (wanted ? 1 - LIDS_LIFT : 1), dt, 3.2);
     p.blinkL = clamp(d.blinkL + this.rig.leftEye + hang, 0, 1);
     p.blinkR = clamp(d.blinkR + this.rig.rightEye + hang, 0, 1);
@@ -645,7 +661,7 @@ export class BuddyEngine {
     const swing = (v: number): number => clamp(v, ARM_SWING[0], ARM_SWING[1]);
     const bend = (v: number): number => clamp(v, -ELBOW_BEND, ELBOW_BEND);
     // A slow Buddy is slow in its head. Its arms keep up with the move they are in.
-    const limbs = Math.max(0.85, quick);
+    const limbs = this.copiesFace ? COPY_LIMBS : Math.max(0.85, quick);
     p.armL = s.armL.step(swing((hold ? hold.arm : REST_ARM) + d.armL * joins + breath * 0.012 * idle), dt, 9 * limbs);
     p.foreL = s.foreL.step(bend((hold ? hold.fore : REST_FORE) + d.foreL * joins), dt, 10 * limbs);
     p.armR = s.armR.step(swing(REST_ARM + d.armR + breath * 0.012 * idle), dt, 9 * limbs);
@@ -692,12 +708,17 @@ export class BuddyEngine {
   // ── Inside ───────────────────────────────────────────────────────────────────────────────────
 
   /** Starts a move `after` seconds from now, at its temper's pace. */
-  private play(id: MoveId, after = 0): void {
-    this.clips.push({ id, start: this.time + after, tempo: TEMPER_FEEL[this.temper].tempo });
+  private play(move: Playable, after = 0): void {
+    this.clips.push({ move, start: this.time + after, tempo: this.tempoOf(move) });
+  }
+  private tempoOf(move: Playable): number {
+    return typeof move === "string" ? TEMPER_FEEL[this.temper].tempo : 1;
   }
 
   private idleLife(now: number, feel: LevelFeel, temper: TemperFeel, motion: number): void {
     if (this._asleep) return;
+    // What the person does, now or in a move they taught it, has their own blinks in it.
+    if (this.copiesFace || this.clips.some((c) => typeof c.move !== "string")) this.nextBlink = Math.max(this.nextBlink, now + 1);
     if (now >= this.nextBlink) {
       // Now and then a double blink, and once in a while a wink. A wink tips its head, so not under
       // reduced motion.
@@ -713,7 +734,7 @@ export class BuddyEngine {
     }
     const whim = this.calm ? null : feel.whim;
     if (whim && now >= this.nextWhim) {
-      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0 && !this.petted;
+      const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0 && !this.petted && !this.copied;
       if (free) {
         const pool = this._level === "showtime" ? temper.show : temper.whims;
         this.play(pool[Math.floor(this.rand() * pool.length)]);

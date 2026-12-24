@@ -42,6 +42,7 @@ import {
 import type { MicStatus } from "../buddy/voice";
 import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, autoCopy, inHand, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearable, wearingWords } from "../buddy/wear";
 import { noShape } from "../buddy/render/shape";
+import { TAUGHT_PARTS, TAUGHT_RATE, TAUGHT_SECONDS } from "../buddy/taught";
 import { BUDDY_ON } from "../features";
 import { withoutHidden } from "../guide/hidden";
 import type { GuideIndex } from "../guide/types";
@@ -1837,13 +1838,14 @@ describe("what is remembered", () => {
     followUp: true,
     memory: ["Call me Sam", "I like tea"],
     saved: [{ id: "k1", name: "Kit", style: { ...DEFAULT_STYLE.ray, hair: "crop" } }],
+    taught: [{ id: "m1", name: "The floss", frames: btoa("a".repeat((TAUGHT_PARTS.length + 2) * TAUGHT_RATE * TAUGHT_SECONDS)) }],
   });
 
   test("it opens simple: one Buddy called Buddy, in Nebula, standing full length, Passive, on the Look panel, with Lens answering aloud", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", claude: "balanced", speak: true, voice: "", speed: "usual", pitch: "usual", followUp: false, acts: true, memory: [], spoken: false, weather: false, wished: "", saved: [],
+      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", claude: "balanced", speak: true, voice: "", speed: "usual", pitch: "usual", followUp: false, acts: true, memory: [], spoken: false, weather: false, wished: "", saved: [], taught: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1927,10 +1929,10 @@ describe("what is remembered", () => {
     expect(s.style.hair).toBe("long");
   });
 
-  test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "claude", "follow", "followUp", "level", "memory", "name", "ownColours", "pitch", "saved", "shot", "speak", "speed", "spoken", "style", "tab", "temper", "voice", "weather", "wished"]);
-    const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
-    for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
+  test("the microphone, the camera and the talk are never remembered", () => {
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "claude", "follow", "followUp", "level", "memory", "name", "ownColours", "pitch", "saved", "shot", "speak", "speed", "spoken", "style", "tab", "taught", "temper", "voice", "weather", "wished"]);
+    const kept = readSettings('{"mic":true,"microphone":true,"camera":true,"sight":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
+    for (const k of ["mic", "microphone", "camera", "sight", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);
   });
 
@@ -2330,7 +2332,8 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
 
   test("the loudness microphone is opened in one place, and only by the person's own switch", () => {
     const asks = sources().filter((f) => f.text.includes("getUserMedia")).map((f) => f.rel);
-    expect(asks).toEqual(["src/buddy/voice.ts"]);
+    // The other one is the camera's, which asks for no sound (below).
+    expect(asks).toEqual(["src/buddy/sight.ts", "src/buddy/voice.ts"]);
     const opens = sources().filter((f) => /\bopenMic\s*\(/.test(f.text.replace(/export async function openMic\(/, ""))).map((f) => f.rel);
     expect(opens).toEqual(["src/buddy/studio/BuddyStudio.tsx"]);
     const studio = read("src/buddy/studio/BuddyStudio.tsx");
@@ -2352,8 +2355,57 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(read("src/buddy/studio/TalkBox.tsx")).toMatch(/\{talk\.canListen \? \(/);
   });
 
-  test("the camera is not used at all", () => {
-    for (const f of sources()) expect(f.text).not.toMatch(/video\s*:|facingMode|ImageCapture/);
+  /** What the code does, not what its notes say. */
+  const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+  test("the camera is opened in one file, with no sound, and only its numbers come out", () => {
+    const CAMERA = /video\s*:|facingMode|ImageCapture|enumerateDevices|MediaStreamTrackProcessor|createElement\("video"\)/;
+    expect(sources().filter((f) => CAMERA.test(f.text)).map((f) => f.rel)).toEqual(["src/buddy/sight.ts"]);
+    const sight = code(read("src/buddy/sight.ts"));
+    expect(sight.match(/getUserMedia\(/g)!.length).toBe(1);
+    expect(sight).toContain("getUserMedia({ audio: false, video:");
+    // It has no way to draw a frame, keep it, copy it or hand it on: a frame goes into the two models and is closed.
+    expect(sight).not.toMatch(/drawImage|toDataURL|toBlob|getContext\("2d"\)|createImageBitmap|ImageData|\.clone\(|copyTo|localStorage|Blob|invoke|postMessage|console\./);
+    expect(sight).toMatch(/try \{\s*look\(frame, [^;]*\);\s*\} finally \{\s*frame\.close\(\);/);
+    // What it hands on, and what it tells Lens's log: numbers.
+    const look = sight.slice(sight.indexOf("export interface Look {"), sight.indexOf("}", sight.indexOf("export interface Look {")));
+    expect(look.replace(/\s+/g, " ")).toBe("export interface Look { dt: number; face?: FaceSeen | null; body?: BodyPoints | null; wide: number; ");
+    // The models are files that come with Lens. Neither they nor anything else is fetched from somewhere else.
+    expect(sight).toContain('const BASE = "/mediapipe"');
+    for (const f of ["src/buddy/sight.ts", "src/buddy/studio/useSight.ts"]) expect(read(f)).not.toMatch(/https?:/);
+  });
+
+  test("the camera is opened by the person alone: from the studio, after Lens has said yes, and it starts off", () => {
+    // Its code isn't even loaded before that.
+    expect(sources().filter((f) => /import\((["'])[^"']*\/sight\1\)/.test(f.text)).map((f) => f.rel)).toEqual(["src/surfaces/BuddySurface.tsx"]);
+    expect(sources().filter((f) => /^import (?!type)[^;]*from "[^"]*\/sight"/m.test(f.text)).map((f) => f.rel)).toEqual([]);
+    const hook = code(read("src/buddy/studio/useSight.ts"));
+    expect(hook).toContain('useState<SightPhase>("off")');
+    expect(hook).toMatch(/sense\?\.on\("camera"\) \?\? Promise\.resolve\(\)\)\s*\.then\(\(\) => \(live\(\) \? open\(/);
+    // Lens ends it, the studio goes away, Buddy sleeps or nobody is there: each closes it.
+    for (const ends of ["sense?.ended((because) => stop(WHY_OFF[because]))", "useEffect(() => () => stop(), [stop])", "stop(NO_SIGHT.asleep)", "stop(NO_SIGHT.alone)"]) expect(hook).toContain(ends);
+    // Nothing Lens does and no answer of a model turns it on: a key, the box, or the person's own sentence.
+    const opens = sources().filter((f) => /\b(?:sight|port)\.(?:copy\((?!CLAUDE_CODE)|teach\()/.test(f.text)).map((f) => f.rel);
+    expect(opens.sort()).toEqual(["src/buddy/studio/BuddyStudio.tsx", "src/buddy/studio/CopyMe.tsx", "src/buddy/studio/LessonCard.tsx", "src/buddy/talk/runner.ts"]);
+    // The Buddy on the desktop and the page in Settings have none: "studio" says where it is.
+    expect(read("src/surfaces/DeskBuddySurface.tsx")).toContain('copying: "studio"');
+    for (const f of ["src/surfaces/DeskBuddySurface.tsx", "src/settings/pages/BuddyPage.tsx"]) expect(read(f)).not.toMatch(/openSight|useSight|getUserMedia/);
+  });
+
+  test("while the camera is on, its chip is on show, with only the Buddy on show too, and a press closes it", () => {
+    const studio = read("src/buddy/studio/BuddyStudio.tsx");
+    expect(studio).toMatch(/\{sight && seeing \? \(\s*<Chip className="bst-mic" icon=\{<Camera [^>]*\/>\} label=\{SIGHT_COPY\.chipLabel\} onClick=\{\(\) => sight\.copy\(false\)\}>/);
+    expect(studio).toContain('const seeing = sight !== null && sight.phase !== "off";');
+    expect(studio).toContain("{bare ? null : senses}");
+    expect(studio).toMatch(/\{bare \? \(\s*<div className="bst-bare-keys">\s*\{senses\}/);
+  });
+
+  test("the models come with a build that has the Buddy, and with no other", () => {
+    const fetching = read("tools/gestures/fetch-model.mjs");
+    expect(fetching).toMatch(/face_landmarker[\s\S]{0,400}flag: "LENS_BUDDY"/);
+    expect(fetching).toContain("64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff");
+    // Neither is kept in the repository.
+    expect(read(".gitignore")).toMatch(/mediapipe/);
   });
 });
 
@@ -2362,6 +2414,13 @@ describe("the release gate", () => {
     expect(BUDDY_ON).toBe(false);
     expect(read("vite.config.ts")).toContain('__LENS_BUDDY__: JSON.stringify(process.env.LENS_BUDDY === "1")');
     expect(read("src/features.ts")).toContain("export const BUDDY_ON");
+  });
+
+  test("the demos in setup and on the website leave out what the app leaves out", () => {
+    const flags = [...read("vite.config.ts").matchAll(/^\s*__LENS_(\w+)__: JSON/gm)].map((m) => m[1]);
+    expect(flags).toContain("BUDDY");
+    const list = /fromEntries\((\[[^\]]*\])\.map\(\(f\) => \[`__LENS_\$\{f\}__`, "false"\]\)\)/.exec(read("tools/site/live/build-live.mjs"));
+    expect(JSON.parse(list![1]).sort()).toEqual(flags.sort());
   });
 
   test("the studio is compiled in only behind the flag", () => {

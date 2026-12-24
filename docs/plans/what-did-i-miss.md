@@ -40,5 +40,5 @@
 - [x] The sentences for it, and those that look like it ("what did I miss in the meeting")
 - [x] Away: a game, a film, a PC that slept, back for a minute and gone again
 - [x] A long answer in its notification, all of it there to read, light and dark (`tools/parity/notices/check.mjs`)
-- [ ] On GitHub's Windows PC: asked in Buddy's studio and in search
+- [x] On GitHub's Windows PC: asked in Buddy's studio and in search (2026-12-24, `tests/e2e/buddy.mjs`)
 - [ ] On a real PC: Slack and Outlook notifications after a break

@@ -31,7 +31,8 @@ const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
   { said: /^look around$/, move: "lookAround", line: "All clear." },
 ];
 
-const bare = (say: string): string =>
+/** A sentence without the words around it that say nothing: "please", "can you", "again". */
+export const bare = (say: string): string =>
   say
     .toLowerCase()
     .replace(/[.!?]+$/, "")

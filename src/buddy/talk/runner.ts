@@ -10,15 +10,17 @@ import { logFail } from "../../failsafe/calls";
 import type { ClipWish } from "../clip";
 import { daysAsked } from "../days";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
-import type { MoveId } from "../moves";
+import type { Playable } from "../engine";
 import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
 import { type DeskSwitch, peekFrom } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
 import type { Loudness } from "../../voice/loudness";
 import type { BuddyPitch, BuddySound, BuddySpeed } from "../sounds";
+import { TAUGHT_MAX, withTaught } from "../taught";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { talkAsText } from "./asText";
 import { KEEPING_BRAINS, brainFor, type BuddyBrain, type ClaudeWhich } from "./brains";
+import { COPY_SAYS, copyingAsked, movesAsked, taughtAsked, untaughtAsked, type CopyAsk, type CopyPort, type TaughtPort } from "./copying";
 import { dressAsked, plainAsk, type Dressing, type Itself } from "./dress";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
@@ -54,6 +56,10 @@ export interface TalkOptions {
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
   desk?: DeskSwitch | null;
+  /** Its camera, to copy the person and be taught by them. Left out where there is none to be had. */
+  copying?: CopyPort;
+  /** The moves they taught it. */
+  taught?: TaughtPort;
   /** Opens the panel that makes a clip or a picture of it, on what was asked for. Left out where there is no such panel. */
   clip?: ((wish: ClipWish) => void) | null;
   /** May do things on this PC, where the place it runs in can (ports.act). */
@@ -73,7 +79,7 @@ export interface TalkBody {
   /** How loud its voice is from now on. */
   sound?(sound: Loudness): void;
   /** Plays a move it was asked for by name, and any others behind it. */
-  perform?(id: MoveId, ...then: readonly MoveId[]): void;
+  perform?(move: Playable, ...then: readonly Playable[]): void;
   /** Holds something up (wear.ts `PROPS`), or puts it away with "". Returns how long that is in the air first, in ms. */
   holdUp?(id: string): number;
 }
@@ -273,7 +279,10 @@ export class TalkRunner {
     if (this.walk?.on && word === "stop" && quietly) step = "end";
     // "Stop" in a game ends that, and says how it stood.
     const ends = quietly && word === "stop" && this.game !== null && this.game.kind !== "again";
-    if (!step && !ends && (word === "stop" || (word === "forget" && !this.latest))) {
+    // While it copies the person, "stop" is to that.
+    const { copying } = this.options;
+    const lets = quietly && word === "stop" && !ends && !step && typeof copying === "object" && copying.on;
+    if (!step && !ends && !lets && (word === "stop" || (word === "forget" && !this.latest))) {
       this.stop();
       return;
     }
@@ -285,7 +294,7 @@ export class TalkRunner {
     // "Do it" is what it has just offered to do, read again like anything else that is said.
     const offered = word === "do" && !step ? was.offer : null;
     if (offered) word = null;
-    const say = ends && !step ? "stop" : offered?.say ?? asked;
+    const say = ends && !step ? "stop" : lets ? "stop copying me" : offered?.say ?? asked;
     const ask = ++this.tickets;
     const { turns: before } = this.state;
     this.dispatch({ kind: "say", text: offered?.say ?? typed, ask });
@@ -372,6 +381,20 @@ export class TalkRunner {
       this.body.perform?.(move.move);
       return { text: move.line };
     }
+    const { copying: camera, taught } = this.options;
+    const own = this.body.perform && taught ? taughtAsked(say, taught.now) : null;
+    if (own) {
+      this.body.perform?.(own);
+      return { text: COPY_SAYS.yours };
+    }
+    const lost = taught ? untaughtAsked(say, taught.now) : null;
+    if (taught && lost) {
+      taught.change(taught.now.filter((m) => m.id !== lost.id));
+      return { text: COPY_SAYS.forgot(lost.name), back: () => (this.options.taught?.change(withTaught(this.options.taught.now, lost)), COPY_SAYS.back(lost.name)) };
+    }
+    if (movesAsked(say)) return { text: COPY_SAYS.list(taught?.now.map((m) => m.name) ?? []) };
+    const mimic = copyingAsked(say, typeof camera === "object" && camera.on);
+    if (mimic) return this.mimics(mimic, camera, acts);
     const stand = desk ? deskAsked(say) : null;
     if (desk && stand) return this.stand(desk, stand);
     const peek = desk ? peekAsked(say) : null;
@@ -811,6 +834,28 @@ export class TalkRunner {
     return where === "out"
       ? { text: "I'm on your desktop now. Click me there to talk.", back: back(false, "I'm off your desktop.") }
       : { text: "I'm off your desktop. Say \"come out\" to have me back.", back: back(true, "Here I am.") };
+  }
+
+  /** Copies the person or stops, or is taught a move by them. The camera is the studio's, so elsewhere it says so. */
+  private mimics(what: CopyAsk, port: CopyPort | undefined, acts: boolean): Answer {
+    if (!port) return { text: COPY_SAYS.none };
+    if (what.ask === "sees") return { text: port === "studio" ? COPY_SAYS.elsewhere : !port.on ? COPY_SAYS.blind : port.sees ? COPY_SAYS.sees : COPY_SAYS.looks };
+    if (what.ask === "stop") {
+      const on = port !== "studio" && port.on;
+      if (on) port.copy(false);
+      return { text: on ? COPY_SAYS.stop : COPY_SAYS.off };
+    }
+    if (port === "studio") return { text: COPY_SAYS.studio, offer: acts ? { say: "open Lens Buddy", line: COPY_SAYS.studioKey, label: COPY_SAYS.studioKey } : null };
+    if (what.ask === "copy") {
+      if (port.on) return { text: COPY_SAYS.already };
+      port.copy(true);
+      return { text: COPY_SAYS.copy };
+    }
+    const kept = this.options.taught?.now ?? [];
+    if (kept.length >= TAUGHT_MAX) return { text: COPY_SAYS.full(kept[kept.length - 1].name) };
+    if (!what.sure) return { text: COPY_SAYS.maybe, offer: { say: `let me teach you a move${what.name && ` called ${what.name}`}`, line: COPY_SAYS.maybeLine, label: COPY_SAYS.maybeKey } };
+    port.teach(what.name);
+    return { text: COPY_SAYS.teach };
   }
 
   /** Bigger or smaller on the desktop. */

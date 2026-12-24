@@ -270,6 +270,9 @@ export interface PoseDelta {
   lookWeight: number;
 }
 
+/** How far the head goes along with where it looks, in radians for the furthest look to that side. */
+export const GAZE_TURN = { yaw: (25 * Math.PI) / 180, pitch: (17 * Math.PI) / 180, roll: (3.5 * Math.PI) / 180 } as const;
+
 export function noDelta(): PoseDelta {
   return {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,

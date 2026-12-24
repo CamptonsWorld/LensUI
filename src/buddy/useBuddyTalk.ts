@@ -9,6 +9,7 @@ import type { Dressing } from "./talk/dress";
 import type { TalkPorts } from "./talk/ports";
 import { birthdayFrom } from "./talk/remember";
 import { TEMPER_HELLO } from "./temper";
+import type { CopyPort } from "./talk/copying";
 import { useTalk, type Talk } from "./talk/useTalk";
 import type { BuddySettingsHandle } from "./useBuddySettings";
 import { wearNow } from "./wear";
@@ -19,14 +20,14 @@ const birthdayIsToday = (memory: readonly string[]): boolean => dayNow(birthdayF
 /**
  * `onKept` gets words that were not answered. `onDress` is called just before its look changes. With
  * `desk`, it stands on the desktop or goes from it by saying so. With `clip`, asking for a clip of it
- * opens the panel that makes one.
+ * opens the panel that makes one. With `copying`, "copy me" does.
  */
 export function useBuddyTalk(
   engine: BuddyEngine,
   ports: TalkPorts,
   { settings, patch }: Pick<BuddySettingsHandle, "settings" | "patch">,
   onKept: (text: string) => void,
-  { desk, onDress, clip }: { desk?: DeskSwitch | null; onDress?: () => void; clip?: (wish: ClipWish) => void } = {},
+  { desk, onDress, clip, copying }: { desk?: DeskSwitch | null; onDress?: () => void; clip?: (wish: ClipWish) => void; copying?: CopyPort } = {},
 ): Talk {
   const { brain, claude, speak, voice, speed, pitch, acts, followUp, temper, level } = settings;
   const dress = ({ name, ...to }: Dressing) => {
@@ -37,7 +38,8 @@ export function useBuddyTalk(
     else if (to.temper) engine.perform(TEMPER_HELLO[to.temper]);
   };
   return useTalk(engine, ports, {
-    name: nameNow(settings), brain, claude, speak, voice, speed, pitch, acts, followUp, temper, onKept, desk, clip,
+    name: nameNow(settings), brain, claude, speak, voice, speed, pitch, acts, followUp, temper, onKept, desk, clip, copying,
+    taught: { now: settings.taught, change: (taught) => patch({ taught }) },
     dress: { now: styleNow(settings), saved: settings.saved, level, weather: settings.weather, shown: () => wearNow(styleNow(settings), engine), change: dress },
     // Told today that it is their birthday, it has just said so: it doesn't say it again by itself.
     memory: { now: settings.memory, change: (memory) => patch({ memory, ...(birthdayIsToday(memory) && !birthdayIsToday(settings.memory) ? { wished: dateKey(new Date()) } : {}) }) },

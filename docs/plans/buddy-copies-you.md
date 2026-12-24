@@ -22,15 +22,20 @@ the microphone part learns the hush of the room.
 ## What you see
 
 1. **Copy me** is the first key in the studio's Moves, with a camera on it. "Copy me" and "stop copying me", typed or
-   said, do the same.
-2. The first press opens the camera. Until the first look, the Buddy leans in: "Looking for you."
-3. It moves as a mirror does: your left is on its left of the screen. Head, both eyes, brows, smile, open mouth, arms
-   and lean.
-4. A chip in the studio's header says **Camera on** the whole time, and pressing it is the way out. So is `Esc`.
-5. **Teach it a move** stands beside Copy me while the camera is on. 3, 2, 1, then four seconds. It does it back to you
-   at once. Keep it under a name, or do it again.
-6. A move of yours is in the Moves panel with the others, and in the talk: "do the floss". You can rename it and take it
-   away. Eight fit.
+   said, do the same. Only a sentence that can mean nothing else opens the camera.
+2. The first press opens it. Until the first look, the Buddy leans in: "Looking for you."
+3. It moves as a mirror does: what is on your left is on the left of the screen. Head, both eyes, brows, smile, open
+   mouth, arms and lean, and it jumps when you do. The view goes to a mirror's too, from the waist up with room for a
+   raised hand, until you move it by hand or the camera is off.
+4. A chip in the studio's header says **Camera on** the whole time, and pressing it is the way out. So is `Esc`. With
+   only the Buddy on show the chip stays. "Can you see me?" gets a plain yes or no.
+5. **Teach it a move** stands beside Copy me. 3, 2, 1, then four seconds. It does it back to you at once. Keep it under
+   a name, or do it over. "Let me teach you a move called the floss" starts the same count. "Let me teach you the floss"
+   might mean something else, so it asks first.
+6. A move of yours is in the Moves panel above the others, and in the talk: "do the floss", "what moves do you know",
+   "forget the floss". You can rename it and take it away, each with a way back. Eight fit.
+7. The Buddy on the desktop does your moves too. Its camera is the studio's, so "copy me" there says so and offers the
+   way in.
 
 **Without a camera** nothing is missing but this: every move has its key, and nothing else asks for a camera.
 
@@ -39,8 +44,8 @@ the microphone part learns the hush of the room.
 | Rule | Here |
 | --- | --- |
 | Off until the person turns it on, and never by an AI | Only the studio's page can ask Lens Core for it, from a press or from a sentence the person typed or said to the Buddy. No tool for an AI or an MCP client opens it. The permission WebView2 asks for is answered yes only while it is on, and is never saved |
-| Used on this PC, in memory, and dropped | A frame goes into the model and is closed. What comes out is some 25 numbers (angles, how far an eye is closed). No picture is shown, kept or sent, and a test holds the page to that |
-| What is kept | Only a move the person teaches it, and only its own joints: 16 numbers, fifteen times a second, for four seconds. A person can't be made out of that |
+| Used on this PC, in memory, and dropped | A frame goes into the model and is closed. What comes out is some 25 numbers (angles, how far an eye is closed). No picture is shown, kept or sent, and a test holds the page to that. Lens's log on this PC gets one line: how often it looks, and how long a look takes |
+| What is kept | Only a move the person teaches it, and only its own joints: 21 numbers, fifteen times a second, for four seconds. A person can't be made out of that |
 | Closes by itself | When the studio is closed, hidden or minimised, on the lock screen, when a game or anything full screen comes to the front, when a call begins, with Battery saver, and after two minutes of nobody in view. It says why, and doesn't open again by itself |
 | Always visible | The chip, and the Buddy looking at you, besides the light on the camera |
 | Can't act | It moves a figure. It can't click, type, answer a card or run a command |
@@ -52,18 +57,33 @@ closed studio.
 
 - **Lens Core** (`src-tauri/src/buddy/sense.rs`): `buddy_sense(what, on)`, the answer to WebView2, and a look around
   once a second while something is on. If the page doesn't let go of the camera within four seconds, its window goes.
-- **The page**: `src/buddy/sight.ts` is the one file that opens a camera. It reads frames as the gestures window does
-  (`MediaStreamTrackProcessor`, 640 by 480), runs the face model on each and the small body model on every second one,
-  and hands on numbers. `src/buddy/mirror.ts` turns them into the pose, `BuddyEngine.mirror` puts them on.
+- **The page**: `src/buddy/sight.ts` is the one file that opens a camera, and its code is only loaded then. The models
+  come first, so the light on the camera goes on when there is something to look with. It reads frames as the gestures
+  window does (`MediaStreamTrackProcessor`, 640 by 480), runs the face model on two in three and the small body model on
+  the third, and hands on numbers. `src/buddy/mirror.ts` turns them into the pose, `BuddyEngine.mirror` puts them on.
+  Lens allows no workers (`worker-src 'none'`), so it runs beside the drawing: a look takes half of the time at most,
+  and on a slow PC it looks less often instead of making the Buddy stutter.
+- **Nobody holds still first.** `Mirror` learns the person's open eyes, resting mouth and the way they sit while it
+  watches. A camera above or beside the screen doesn't leave the Buddy looking away. One wink is told from both eyes
+  shut, and jumping from sitting up straight. A hand held up with its elbow out of the picture, which at a desk is most
+  of them, still lifts the arm.
+- **While it copies** it blinks when the person does and starts nothing by itself. A move that is asked for goes first.
 - **The model**: MediaPipe's Face Landmarker (3.7 MB, Apache-2.0), pinned by its checksum in
-  `tools/gestures/fetch-model.mjs` like the other two.
-- **Taught moves** (`src/buddy/taught.ts`): the pose's own fields, a byte each, in the Buddy's note.
+  `tools/gestures/fetch-model.mjs` like the other two, and only in a build with `LENS_BUDDY=1`. The dev server fetches
+  the models beside itself (`tools/gestures/vite.ts`), because Lens Live runs from there and never had them.
+- **Taught moves** (`src/buddy/taught.ts`): 19 parts of the pose and where it looks, a byte each, in the Buddy's note.
+  One is 1.7 KB of text, so eight are a fifth of what the note may be.
 
 ## Checked
 
-- [ ] The numbers to the pose: each side, each eye, and a mirror's left and right, from made-up points
-- [ ] The real models on a real face (a drawn or a public-domain one) in Chrome, with a camera made of a video file
+- [x] The numbers to the pose: each side, each eye, and a mirror's left and right, from made-up points
+  (`src/__tests__/buddySight.test.ts`)
+- [x] The real models in Chrome, on a drawn face that turns, nods, winks, smiles and talks, handed over as a camera's
+  stream. Turns of 30 degrees came out as 28, a tip of 20 as 16, and every wink on its own side
+- [x] The camera with made-up devices: unplugged, taken, blocked, called off while opening, a picked one that is gone
 - [ ] It closes for each reason in the table, on GitHub's Windows PC with a stand-in camera
-- [ ] No picture leaves the page: the files that may touch a frame are counted by a test
-- [ ] A taught move: learnt, kept, played, renamed, taken away, and in a backup
+- [x] No picture leaves the page: a test counts the files that may touch a frame, and what they may do with it
+  (`src/__tests__/buddyStudio.test.ts`)
+- [x] A taught move: learnt, kept, played, renamed, taken away and put back
+- [ ] In a backup of Lens's settings, with the rest of the Buddy's note
 - [ ] On a real PC with a real camera, in a room with a window behind the person

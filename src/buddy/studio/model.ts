@@ -2,13 +2,15 @@
 // window. What is remembered between visits lives in src/buddy/store.ts.
 import type { ClipAct, ClipBehind, ClipShape } from "../clip";
 import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
-import { moveById, type MoveGroup } from "../moves";
+import { MOVES, moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
 import { skyLine } from "../outside";
 import type { Drawing } from "../render/drawing";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import type { StudioTab } from "../store";
 import type { Bubble, TalkState } from "../talk/machine";
+import { moveAsked } from "../talk/quick";
+import { TAUGHT_MAX, TAUGHT_SECONDS, type TaughtMove } from "../taught";
 import {
   DEFAULT_RIG,
   type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase, type WearColour, type WearSlot,
@@ -17,6 +19,7 @@ import type { Sky } from "../useOutside";
 import { WHY_OFF } from "../sense";
 import type { MicStatus } from "../voice";
 import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
+import type { Sight } from "./useSight";
 
 // ── The panels ─────────────────────────────────────────────────────────────────────────────────
 
@@ -163,11 +166,69 @@ export const REEL_KEY = "0";
 /** The key that jumps to the box you talk to it in, as it jumps to the search box elsewhere in Lens. */
 export const TALK_KEY = "/";
 
+// ── Moves of the person's own ──────────────────────────────────────────────────────────────────
+
+/** Copying the person, and being taught a move (CopyMe.tsx, LessonCard.tsx). */
+export const SIGHT_COPY = {
+  title: "Your moves",
+  copy: "Copy me",
+  teach: "Teach it a move",
+  line: "It does what you do with your head, face and arms. The camera's picture stays on this PC and isn't kept.",
+  full: `It knows ${TAUGHT_MAX} moves of yours, and no more fit. Take one away to teach it another.`,
+  chip: "Camera on",
+  chipLabel: "Camera on. Press to turn it off.",
+  starting: "Opening the camera.",
+  looking: "Looking for you. Sit where the camera can see your face.",
+  waits: "Looking for you. The count starts once the camera can see you.",
+  copying: "Copying you. Press Esc to stop.",
+  ready: "Get ready",
+  show: "Show it now",
+  name: "What do you call it?",
+  watch: "Watch it again",
+  keep: "Keep it",
+  again: "Do it over",
+  drop: "Don't keep it",
+  taken: "It has a move by that name already. Pick another name.",
+  replaces: "This takes the place of the one you gave that name before.",
+  kept: (name: string): string => `Kept. Press ${name} in Moves, or say "do ${name.toLowerCase()}".`,
+} as const;
+
+/** The line at the foot of the stage about the camera, or "". While a move is counted in or named, the card says it. */
+export function sightLine({ phase, lesson }: Pick<Sight, "phase" | "lesson">): string {
+  if (phase === "off" || (lesson && lesson.at !== "wait")) return "";
+  if (phase === "starting") return SIGHT_COPY.starting;
+  return lesson ? SIGHT_COPY.waits : phase === "looking" ? SIGHT_COPY.looking : SIGHT_COPY.copying;
+}
+
+/** What a screen reader is told about it, a line for each time something changes and none for each second. */
+export function sightNews({ phase, why, lesson }: Pick<Sight, "phase" | "why" | "lesson">): string {
+  if (lesson?.at === "count") return `${SIGHT_COPY.ready}.`;
+  if (lesson?.at === "show") return `${SIGHT_COPY.show}. You have ${TAUGHT_SECONDS} seconds.`;
+  if (lesson?.at === "name") return SIGHT_COPY.name;
+  return sightLine({ phase, lesson }) || why;
+}
+
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** Whether a name is one of its own moves', or one of `others`. */
+export const moveNameTaken = (name: string, others: readonly TaughtMove[]): boolean =>
+  MOVES.some((m) => same(m.label, name)) || moveAsked(name) !== null || others.some((m) => same(m.name, name));
+
+/** What a move is called when the person gives it no name: "My move", "My move 2". */
+export function freeMoveName(taught: readonly TaughtMove[]): string {
+  const name = (n: number): string => (n === 1 ? "My move" : `My move ${n}`);
+  let n = 1;
+  while (taught.some((m) => same(m.name, name(n)))) n++;
+  return name(n);
+}
+
 // ── What it is doing ───────────────────────────────────────────────────────────────────────────
 
 /** The short line in the header: the one thing the Buddy is doing now. */
 export function statusOf(s: {
   asleep: boolean; magic: MagicState; attention: AttentionSource; level: BuddyLevel; reel: boolean; talk: TalkPhase;
+  /** It is copying the person. */
+  copying?: boolean;
   /** The step the answer is on, if it is doing something. */
   doing?: string; waits?: boolean;
 }): string {
@@ -184,6 +245,7 @@ export function statusOf(s: {
     case "error": return "Hit a snag";
     case "idle": break;
   }
+  if (s.copying) return "Copying you";
   if (s.attention === "pad") return "Following the look pad";
   if (s.attention === "pointer") return "Looking at your pointer";
   return s.level === "resting" ? "Resting" : "Awake";

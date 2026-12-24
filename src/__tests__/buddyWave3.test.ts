@@ -367,7 +367,9 @@ describe("the Buddy copies you, from the points the camera gestures already read
 
   test("what the camera is not sure of stays at rest, and with nothing to copy it copies nothing", () => {
     const unsure = body();
+    // The elbow and the hand. With only the elbow lost it goes by the hand (buddySight.test.ts).
     unsure[13] = [0.1, 0.1, 0.2];
+    unsure[15] = [0.1, 0.3, 0.2];
     const d = mirrorDelta(unsure)!;
     expect(d.armL).toBe(0);
     expect(d.foreL).toBe(0);

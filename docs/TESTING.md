@@ -168,7 +168,7 @@ by the overlay. It isn't used by the end-to-end run.
 **Tried on Windows (hidden features).** The runs above build what people get, so they never reach a
 feature behind a build flag. `live-try.yml` takes the program `live-build.yml` compiled for Lens Live,
 starts it against the dev server as the maintainer's PC does, and plays `tests/e2e/buddy.mjs` on it with
-the real pointer and keyboard: the studio and its microphone, typed commands, Notepad, the approval
+the real pointer and keyboard: the studio, its microphone and its camera, typed commands, Notepad, the approval
 card, Buddy on the desktop (clicks going through beside it, dragging, peeking out from an edge, its sizes, a full
 screen app, screenshots, called by name from search), what it costs, and the real Claude Code with a stand-in for Claude behind it
 (`tools/e2e/claude-api.mjs`, no sign-in).

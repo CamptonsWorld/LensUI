@@ -13,14 +13,14 @@
 // component is the window's content (src/surfaces/BuddySurface.tsx) and the harness's
 // (tools/parity/buddy): each hands it the talk ports for where it is.
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimize2, Minus, Palette, PanelRightClose, PanelRightOpen, PersonStanding, Play, Plus, RotateCcw, Rotate3d, Settings2, Share2, Shirt, Smile, Square, Undo2, Zap } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimize2, Minus, Palette, PanelRightClose, PanelRightOpen, PersonStanding, Play, Plus, RotateCcw, Rotate3d, Settings2, Share2, Shirt, Smile, Square, Undo2, Zap } from "lucide-react";
 import { logFail } from "../../failsafe/calls";
 import { LensOrb } from "../../presence/LensOrb";
 import { Button, Chip, IconButton, KeyChip } from "../../ui";
 import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
 import type { ClipWish } from "../clip";
-import { BuddyEngine } from "../engine";
-import { moveForKey, type MoveId } from "../moves";
+import { BuddyEngine, type Playable } from "../engine";
+import { moveForKey } from "../moves";
 import { outfitOn } from "../outfits";
 import { WIDGETS_PLACE } from "../outside";
 import { REEL_SECONDS, cuesBetween, type ReelCue } from "../reel";
@@ -37,6 +37,8 @@ import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
 import type { Sky } from "../useOutside";
 import { SenseError, type SensePort } from "../sense";
+import type { OpenSight } from "../sight";
+import { withTaught } from "../taught";
 import { useWish } from "../useWish";
 import type { BuddySound } from "../sounds";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
@@ -46,15 +48,17 @@ import { NameField } from "./NameField";
 import { ColourTab, FaceTab } from "./LookTab";
 import { Pop } from "./Pop";
 import { MoreTab } from "./MoreTab";
+import { LessonCard } from "./LessonCard";
 import { MovesTab } from "./MovesTab";
 import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab, type WeatherSwitch } from "./WearTab";
-import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
+import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SIGHT_COPY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, sightLine, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
 import { TalkBox, useCalled, useVoiceKey } from "./TalkBox";
 import { TalkNews } from "./TalkNews";
+import { useSight } from "./useSight";
 import "./studio.css";
 
 export interface BuddyStudioProps {
@@ -72,8 +76,10 @@ export interface BuddyStudioProps {
   sky?: Sky;
   /** False where a microphone can't be opened just to measure loudness (a browser preview): that row is left out. */
   micAllowed?: boolean;
-  /** Who says yes to the microphone. Left out where the browser itself asks. */
+  /** Who says yes to the microphone and the camera. Left out where the browser itself asks. */
   sense?: SensePort;
+  /** Opens the camera, to copy the person and to be taught a move. Left out where there is none to be had. */
+  sight?: OpenSight;
 }
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -94,8 +100,10 @@ const TURN_STEP = Math.PI / 4;
 /** The turn key: once round in about twelve seconds. */
 const SPIN = (Math.PI * 2) / 12;
 const ZOOM_STEP = 1.25;
+/** While it copies the person they see it as they see themselves in a mirror: from the waist up. */
+const MIRROR_VIEW = { shot: "bust", zoom: 0.64 } as const;
 
-export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, sky, micAllowed = true, sense }) => {
+export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, windowButtons, still = false, desk = null, sky, micAllowed = true, sense, sight: openSight }) => {
   const own = useMemo(() => new BuddyEngine(), []);
   const engine = given ?? own;
   // Asleep, the mood, the level and the talk change rarely; the studio redraws its chrome only when they do.
@@ -155,13 +163,30 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     // The nearest way back to the front: never more than half a turn.
     const round = Math.PI * 2;
     engine.turn = { x: Math.round(engine.turn.x / round) * round, y: 0 };
-    setZoom(1);
+    zoomTo(1);
+  };
+
+  // Copying the person, and being taught a move (useSight.ts).
+  const sight = useSight(engine, openSight, sense);
+  const seeing = sight !== null && sight.phase !== "off";
+  const sightNow = useRef(sight);
+  sightNow.current = sight;
+  // The view goes to a mirror's by itself, and back when that is over. Moved by hand, it stays where it was put.
+  const [mirrored, setMirrored] = useState(false);
+  useEffect(() => setMirrored(seeing), [seeing]);
+  const view = mirrored ? MIRROR_VIEW : { shot: settings.shot, zoom };
+  const zoomTo = (next: number) => {
+    if (mirrored) patch({ shot: MIRROR_VIEW.shot });
+    setMirrored(false);
+    setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)));
   };
 
   // Words the microphone heard before something else closed it wait in the box, to send or change.
   // Words that got no answer go back in the box, unless the person has typed something new there.
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, { desk, onDress: () => keepForUndo(), clip: makeClipOf });
+  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, {
+    desk, onDress: () => keepForUndo(), clip: makeClipOf, copying: sight ? { on: seeing, sees: sight.phase === "copying", copy: sight.copy, teach: sight.teach } : undefined,
+  });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const phase = talk.state.phase;
@@ -206,7 +231,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     [engine],
   );
   const onLook = useCallback((point: { x: number; y: number } | null) => engine.attend(point, "pad"), [engine]);
-  const onMove = useCallback((id: MoveId) => engine.perform(id), [engine]);
+  const onMove = useCallback((move: Playable) => engine.perform(move), [engine]);
   const onLens = useCallback(
     (id: Exclude<MagicState, "idle">) => {
       const holds = LENS_STATES.find((s) => s.id === id)?.holds;
@@ -310,6 +335,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       if (listening) engine.hear(reactor.current.sample(listening.level(), dt));
       const next = statusOf({
         asleep: engine.asleep, magic: engine.magic, attention: glancing.current ? "idle" : engine.attention, level: engine.level, reel: reel.current !== null, talk: engine.talk,
+        copying: sightNow.current?.phase === "copying",
         doing: talkNow.current.state.doing, waits: talkNow.current.state.waits,
       });
       if (next !== statusNow.current) {
@@ -340,6 +366,13 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         talkNow.current.stop();
         return;
       }
+      // One press is one step out: of the lesson, and then the camera is off.
+      if (e.key === "Escape" && sightNow.current && (sightNow.current.lesson || sightNow.current.phase !== "off")) {
+        e.preventDefault();
+        if (sightNow.current.lesson) sightNow.current.over();
+        else sightNow.current.copy(false);
+        return;
+      }
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       const move = moveForKey(e.key);
       const lens = lensStateForKey(e.key);
@@ -355,7 +388,6 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [engine, onLens, toggleReel, toBox]);
-
 
   const micOn = mic === "listening" || mic === "starting";
   const listening = phase === "listening";
@@ -440,11 +472,33 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   useEffect(() => {
     if (!bare) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setBare(false);
+      if (e.key === "Escape" && !e.defaultPrevented) setBare(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [bare]);
+
+  // The microphone and the camera, while they are on: the chips that must never be missed.
+  const senses = (
+    <>
+      {listening ? (
+        <Chip className="bst-mic" icon={<Mic size={12} aria-hidden />} label="Microphone on. Press to stop listening." onClick={talk.stop}>
+          Listening
+        </Chip>
+      ) : micOn ? (
+        <Chip className="bst-mic" icon={<Mic size={12} aria-hidden />} label="Microphone on. Press to turn it off." onClick={() => onMic(false)}>
+          Microphone on
+        </Chip>
+      ) : null}
+      {sight && seeing ? (
+        <Chip className="bst-mic" icon={<Camera size={12} aria-hidden />} label={SIGHT_COPY.chipLabel} onClick={() => sight.copy(false)}>
+          {SIGHT_COPY.chip}
+        </Chip>
+      ) : null}
+    </>
+  );
+  // What the camera is up to, and why it has gone off where its own panel isn't there to say so.
+  const about = sight ? sightLine(sight) || (settings.tab === "moves" && !folded ? "" : sight.why) : "";
 
   return (
     <div className={`bst${bare ? " is-bare" : ""}${folded ? " is-folded" : ""}`} data-who={style.who} data-material={style.material}>
@@ -455,15 +509,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           <span data-tauri-drag-region>Lens Buddy. {status}</span>
         </div>
         <span className="bst-head-gap" data-tauri-drag-region />
-        {listening ? (
-          <Chip className="bst-mic" icon={<Mic size={12} aria-hidden />} label="Microphone on. Press to stop listening." onClick={talk.stop}>
-            Listening
-          </Chip>
-        ) : micOn ? (
-          <Chip className="bst-mic" icon={<Mic size={12} aria-hidden />} label="Microphone on. Press to turn it off." onClick={() => onMic(false)}>
-            Microphone on
-          </Chip>
-        ) : null}
+        {bare ? null : senses}
         <div className="bst-make" role="group" aria-label="Make a new one">
           <Button size="sm" icon={<Dices {...ICON} />} aria-label="Surprise me" onClick={surprise}>
             <span className="bst-head-word">Surprise me</span>
@@ -505,7 +551,10 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         {windowButtons}
       </header>
       {bare ? (
-        <IconButton className="bst-unbare" size="sm" label="Show the studio again (Esc)" icon={<Minimize2 {...ICON} />} onClick={() => setBare(false)} />
+        <div className="bst-bare-keys">
+          {senses}
+          <IconButton className="bst-unbare" size="sm" label="Show the studio again (Esc)" icon={<Minimize2 {...ICON} />} onClick={() => setBare(false)} />
+        </div>
       ) : null}
 
       <div className="bst-view" role="group" aria-label="How close, turn and zoom">
@@ -514,16 +563,19 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           keyClass="bst-shot"
           weight="light"
           label="How close"
-          value={settings.shot}
+          value={view.shot}
           options={BUDDY_SHOTS.map((s) => ({ id: s }))}
-          onChange={(shot) => patch({ shot })}
+          onChange={(shot) => {
+            setMirrored(false);
+            patch({ shot });
+          }}
           render={(o) => SHOT_COPY[o.id]}
         />
         <div className="bst-view-keys">
           <IconButton size="sm" label="Turn it to the left" icon={<ChevronLeft {...ICON} />} onClick={() => turnBy(-1)} />
           <IconButton size="sm" label="Turn it to the right" icon={<ChevronRight {...ICON} />} onClick={() => turnBy(1)} />
-          <IconButton size="sm" label="Closer" disabled={zoom >= ZOOM_MAX} icon={<Plus {...ICON} />} onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z * ZOOM_STEP))} />
-          <IconButton size="sm" label="Further back" disabled={zoom <= ZOOM_MIN} icon={<Minus {...ICON} />} onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z / ZOOM_STEP))} />
+          <IconButton size="sm" label="Closer" disabled={view.zoom >= ZOOM_MAX} icon={<Plus {...ICON} />} onClick={() => zoomTo(view.zoom * ZOOM_STEP)} />
+          <IconButton size="sm" label="Further back" disabled={view.zoom <= ZOOM_MIN} icon={<Minus {...ICON} />} onClick={() => zoomTo(view.zoom / ZOOM_STEP)} />
           <IconButton
             size="sm"
             label={spinning ? "Stop turning" : "Turn it slowly round"}
@@ -531,7 +583,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             icon={<Rotate3d {...ICON} />}
             onClick={() => spin(!spinning)}
           />
-          <IconButton size="sm" label="Face the front again" disabled={!turned && zoom === 1} icon={<RotateCcw {...ICON} />} onClick={faceFront} />
+          <IconButton size="sm" label="Face the front again" disabled={!turned && view.zoom === 1} icon={<RotateCcw {...ICON} />} onClick={faceFront} />
         </div>
       </div>
 
@@ -539,7 +591,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         className="bst-stage"
         onDoubleClick={(e) => {
           // A double click on the stage is "Just the Buddy"; on a key or the talk box it is not.
-          if ((e.target as HTMLElement).closest("button, input, .bst-bubble")) return;
+          if ((e.target as HTMLElement).closest("button, input, .bst-bubble, .bst-lesson")) return;
           setBare(!bare);
         }}
       >
@@ -547,15 +599,15 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           <BuddyView
             engine={engine}
             style={style}
-            shot={settings.shot}
+            shot={view.shot}
             follow={settings.follow}
             label={pictureLabel(name, wearNow(style, engine), status)}
             paused={still}
             onFrame={onFrame}
             ownColours={settings.ownColours}
             turnable
-            zoom={zoom}
-            onZoom={setZoom}
+            zoom={view.zoom}
+            onZoom={zoomTo}
             onDrawer={setSlow}
           />
           {showBubble && bubble ? (
@@ -567,7 +619,16 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
               onLeave={toBox}
             />
           ) : null}
-          {hint && !bare ? <p className="bst-hint">{hint}</p> : null}
+          {bare ? null : about ? <p className="bst-hint is-sight">{about}</p> : hint && !sight?.lesson ? <p className="bst-hint">{hint}</p> : null}
+          {sight ? (
+            <LessonCard
+              sight={sight}
+              taught={settings.taught}
+              onPlay={onMove}
+              onKeep={(move) => patch({ taught: withTaught(settings.taught, move) })}
+              onLeave={() => (document.getElementById("bst-teach") ?? box.current)?.focus()}
+            />
+          ) : null}
         </div>
       </main>
 
@@ -620,6 +681,9 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 magic={engine.magic}
                 onMove={onMove}
                 onLens={onLens}
+                sight={sight}
+                taught={settings.taught}
+                onTaught={(taught) => patch({ taught })}
                 reel={
                   <Button
                     className="bst-reel"

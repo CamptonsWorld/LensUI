@@ -15,6 +15,23 @@ export const WHY_OFF = {
   late: "Lens wasn't ready for it yet. Turn it on again.",
 } as const;
 export type WhyOff = keyof typeof WHY_OFF;
+/** Why the camera couldn't be opened, or was closed by the studio itself. */
+export const NO_SIGHT = {
+  none: "No camera found. Plug one in, then try again.",
+  blocked: "Windows blocked the camera for Lens. Turn it on in Windows Settings › Privacy & security › Camera.",
+  taken: "Couldn't open the camera. Close any app using it, then try again.",
+  model: "Lens is missing its face model, so it can't copy you. Try again in a minute.",
+  blind: "Lens couldn't make out the camera's picture on this PC, so it can't copy you.",
+  gone: "The camera went away. Plug it in, then try again.",
+  alone: "The camera turned itself off because nobody was in view.",
+  asleep: "The camera turned itself off because your Buddy fell asleep.",
+} as const;
+export type NoSight = keyof typeof NO_SIGHT;
+export class SightError extends Error {
+  constructor(readonly why: NoSight) {
+    super(why);
+  }
+}
 export const isWhyOff = (code: unknown): code is WhyOff => typeof code === "string" && Object.hasOwn(WHY_OFF, code);
 
 export interface SensePort {

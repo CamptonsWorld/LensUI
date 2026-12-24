@@ -422,7 +422,7 @@ describe("the panels", () => {
 
   test("Moves opens with the four, each named with what it is like, and the one in use marked", () => {
     const html = renderToStaticMarkup(
-      <MovesTab style={styleFor("ray")} temper="sleepy" onTemper={() => undefined} asleep={false} magic="idle" onMove={() => undefined} onLens={() => undefined} />,
+      <MovesTab style={styleFor("ray")} temper="sleepy" onTemper={() => undefined} asleep={false} magic="idle" onMove={() => undefined} onLens={() => undefined} sight={null} taught={[]} onTaught={() => undefined} />,
     );
     expect(html.indexOf("Personality")).toBeLessThan(html.indexOf("Wave hello"));
     for (const t of BUDDY_TEMPERS) {

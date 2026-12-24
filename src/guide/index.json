@@ -17375,7 +17375,7 @@
    "id": "doc.gestures.5",
    "kind": "doc",
    "title": "Camera gestures (preview): How it works",
-   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while no hand is in view, and every camera frame (up to 30 a second) once a hand appears, for 2 s after it leaves, and while awake. So a move made the moment a hand comes up is seen. A webcam in low light may give only 15 frames a second. - Test trace. A test build started with LENS GESTURE TRACE=1 (never a normal run) appends one line per check and per event to gesture-trace.log next to the exe: rate, cost, pose, hand size and place, awake, why a hand didn't count, each gesture, what it ran and each volume step. Numbers only; no picture. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SH",
+   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while no hand is in view, and every camera frame (up to 30 a second) once a hand appears, for 2 s after it leaves, and while awake. So a move made the moment a hand comes up is seen. A webcam in low light may give only 15 frames a second. - Test trace. A test build started with LENS GESTURE TRACE=1 (never a normal run) appends one line per check and per event to gesture-trace.log next to the exe: rate, cost, pose, hand size and place, awake, why a hand didn't count, each gesture, what it ran and each volume step. Numbers only; no picture. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time, and beside the dev server, and checks e",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -23778,7 +23778,7 @@
    "id": "doc.third-party-notices.11",
    "kind": "doc",
    "title": "Third-party notices: MediaPipe Tasks Vision — bundled (camera gestures)",
-   "text": "- Source: <https://github.com/google-ai-edge/mediapipe ( @mediapipe/tasks-vision 1.2.3 and the Hand Landmarker model hand landmarker.task ). Copyright Google LLC. - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0 ). - Use: the JavaScript and WebAssembly runtime and the model are copied into the app at build time by tools/gestures/fetch-model.mjs (model pinned by SHA-256) and run only on your PC, only while camera gestures are on. Unmodified.",
+   "text": "- Source: <https://github.com/google-ai-edge/mediapipe ( @mediapipe/tasks-vision 1.2.3, the Hand Landmarker model hand landmarker.task and the Pose Landmarker model pose landmarker lite.task ; builds with Lens Buddy also have the Face Landmarker model face landmarker.task ). Copyright Google LLC. - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0 ). - Use: the JavaScript and WebAssembly runtime and the models are copied into the app at build time by tools/gestures/fetch-model.mjs (each model pinned by SHA-256) and run only on your PC, only while camera gestures are on, or while you have asked your Buddy to copy you. Unmodified.",
    "path": [
     "Docs",
     "Third-party notices",
