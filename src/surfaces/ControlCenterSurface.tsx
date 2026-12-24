@@ -142,11 +142,16 @@ export const ControlCenterSurface: React.FC = () => {
   const [navTab, setNavTab] = useState<PageId>(tab);
   // Section a deep link asked for (`lens://settings/<page>#<section>`); cleared on manual navigation.
   const [section, setSection] = useState<string | undefined>(() => initial?.section);
+  const [asked, setAsked] = useState(0); // the same link a second time goes there again
   const navigate = (page: PageId, sec?: string) => {
     setNavTab(page);
     startTransition(() => {
       setPage(page);
       setSection(sec);
+      if (sec) {
+        setMoreToggled(null);
+        setAsked((n) => n + 1);
+      }
     });
   };
   /** Accepts page ids, legacy tab ids and `page#section`. */
@@ -188,12 +193,16 @@ export const ControlCenterSurface: React.FC = () => {
   }, [tab]);
   useEffect(() => {
     if (!section) return;
-    const t = window.setTimeout(() => {
+    // A page opened for the first time is still loading: it goes there once the section is drawn.
+    let tries = 40;
+    const go = () => {
       const el = contentRef.current?.querySelector<HTMLElement>(`#sec-${CSS.escape(section)}`);
-      el?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }, 80);
+      if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+      else if (tries-- > 0) t = window.setTimeout(go, 80);
+    };
+    let t = window.setTimeout(go, 80);
     return () => window.clearTimeout(t);
-  }, [tab, section]);
+  }, [tab, section, asked]);
   // Sticky page header gets a hairline once the page scrolls.
   const [stuck, setStuck] = useState(false);
   // Lens setup has its own full-screen window (src/setup/SetupSurface.tsx, docs/SETUP.md).
