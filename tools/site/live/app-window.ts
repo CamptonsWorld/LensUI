@@ -10,3 +10,5 @@ export function getCurrentWindow() {
     get: (_t, k) => (k === "label" ? "harness" : k === "onFocusChanged" || k === "onResized" || k === "onMoved" || k === "listen" ? async () => () => {} : typeof k === "string" && ACTIONS[k] ? toDesk(ACTIONS[k]) : noop),
   });
 }
+// No real screens behind a demo window: a surface that asks gets Tauri's own "don't know".
+export const primaryMonitor = async () => null;

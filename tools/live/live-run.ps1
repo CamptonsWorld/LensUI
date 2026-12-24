@@ -53,7 +53,9 @@ Set-Content -LiteralPath $pidFile -Value $PID
 
 $server = $null
 if (-not (DevServerUp)) {
-    $server = Start-Process -FilePath 'cmd.exe' -ArgumentList '/d', '/c', 'bun run dev > .dev\live-server.log 2>&1' -WorkingDirectory $Repo -WindowStyle Hidden -PassThru
+    # The two halves of `bun run dev`, but the second runs even when the first fails: a pushed change
+    # that breaks only the small demos in first-run setup must not keep Lens from starting.
+    $server = Start-Process -FilePath 'cmd.exe' -ArgumentList '/d', '/c', '(node tools\setup-live\build.mjs & bun x vite) > .dev\live-server.log 2>&1' -WorkingDirectory $Repo -WindowStyle Hidden -PassThru
     for ($i = 0; $i -lt 120 -and -not (DevServerUp); $i++) { Start-Sleep -Milliseconds 500 }
 }
 if (-not (DevServerUp)) { Log 'The dev server did not start (see .dev\live-server.log).'; exit 1 }
