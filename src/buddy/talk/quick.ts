@@ -98,6 +98,18 @@ export function wordFor(say: string): "undo" | "again" | "show" | "do" | "clear"
   return null;
 }
 
+const TALK = "(?:this|our|the) (?:whole )?(?:talk|chat|conversation)";
+const COPIES = new RegExp(`^copy (?:(your|that|the|the last) (?:answer|reply)|(what you (?:just )?said)|${TALK}|everything we(?:'ve)? said)(?: to (?:my|the) clipboard)?$`);
+const SAVES = new RegExp(`^(?:save|keep|download|export) ${TALK}(?: (?:as (?:text|a file|a text file)|to a file))?$`);
+
+/** "Copy this talk", "copy your answer", "save this talk". "Copy that" could be about a program, so it is left alone. */
+export function copyAsked(say: string): "talk" | "answer" | "save" | null {
+  const s = bare(say);
+  if (SAVES.test(s)) return "save";
+  const m = COPIES.exec(s);
+  return m ? (m[1] || m[2] ? "answer" : "talk") : null;
+}
+
 /** "remember that as morning": the name to keep what was just done under. `last`: only the last thing. */
 export function keepAsked(say: string): { name: string; last: boolean } | null {
   const m = /^(?:please )?(?:(?:remember|save|keep) (this|that|it|these|those|all of that|the last one)(?: as(?: a routine)?(?: called| named)?| called| named)|call (that|this|those|the last one)) (.+)$/i.exec(

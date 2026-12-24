@@ -2114,7 +2114,7 @@ describe("the studio's words", () => {
   test("the talk says plainly what the brain can and cannot do, and that the talk is not kept", () => {
     expect(TALK_COPY.actsLine).toContain("Sending, deleting and installing wait for your OK");
     expect(TALK_COPY.actsPlan).toContain("only talks");
-    expect(TALK_COPY.kept).toContain("isn't saved");
+    expect(TALK_COPY.kept).toContain("isn't kept");
     expect(TALK_COPY.noVoice).toContain("shown, not spoken");
     expect(sayPlaceholder("Juno")).toBe("Say something to Juno");
     expect(BUBBLE_WAIT).toEqual({ heard: "Listening", thinking: "Thinking" });
@@ -2273,15 +2273,23 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(surface).not.toMatch(CALLS);
   });
 
-  test("the clipboard is only ever written, and only when the person presses a Copy key", () => {
-    const writes = sources().filter((f) => /\bclipboard\b/.test(f.text.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => f.rel);
-    expect(writes.sort()).toEqual(["src/buddy/studio/ShareTab.tsx", "src/buddy/talk/planPort.ts"]);
-    // Sharing copies the Buddy's own look as text, from the person's press, and never reads the clipboard:
-    // a Buddy comes in through a box the person pastes into themselves.
-    const share = read("src/buddy/studio/ShareTab.tsx");
-    expect(share.match(/navigator\.clipboard\.writeText\(/g)!.length).toBe(1);
-    expect(share).toContain("navigator.clipboard.writeText(buddyCode(name, style))");
-    expect(share).not.toMatch(/clipboard\.read|readText/);
+  test("the clipboard is only ever written, and only when the person presses a Copy key or asks for it", () => {
+    const writes = sources().filter((f) => /\bnavigator\.clipboard\b|execCommand/.test(f.text)).map((f) => f.rel);
+    expect(writes.sort()).toEqual(["src/buddy/save.ts", "src/buddy/talk/planPort.ts"]);
+    const save = read("src/buddy/save.ts");
+    expect(save.match(/navigator\.clipboard\.writeText\(/g)!.length).toBe(1);
+    expect(save).not.toMatch(/clipboard\.read|readText/);
+    // What is copied: the Buddy's own look as text, and the talk, or its last answer, on this screen.
+    // Nothing is ever read back: a Buddy comes in through a box the person pastes into themselves.
+    expect(sources().filter((f) => /\bcopyText\b/.test(f.text)).map((f) => f.rel).sort()).toEqual([
+      "src/buddy/save.ts", "src/buddy/studio/ShareTab.tsx", "src/buddy/studio/TalkTab.tsx", "src/buddy/talk/lensPorts.ts",
+    ]);
+    const used = (rel: string, what: string) => {
+      const text = read(rel);
+      expect([rel, text.match(/\bcopyText\(/g)?.length, text.includes(`copyText(${what})`)]).toEqual([rel, 1, true]);
+    };
+    used("src/buddy/studio/ShareTab.tsx", "buddyCode(name, style)");
+    used("src/buddy/studio/TalkTab.tsx", "text()");
     const plan = read("src/buddy/talk/planPort.ts");
     expect(plan).toContain("navigator.clipboard.writeText(text)");
     expect(plan).not.toMatch(/clipboard\.read|readText/);

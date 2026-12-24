@@ -1,9 +1,10 @@
 // Lens Buddy studio: the Talk panel. Who answers when the person talks to the Buddy (the brain),
 // whether it answers aloud and in which voice, what it is called, and what has been said so far.
 import React, { useEffect, useId, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Copy, Download, Trash2 } from "lucide-react";
 import { Button, Segmented, Toggle } from "../../ui";
-import { NAME_MAX, tidyName } from "../store";
+import { copyText, saveFile } from "../save";
+import { talkAsText, talkFileName } from "../talk/asText";
 import { BRAIN_COPY, brainFor, type BuddyBrain } from "../talk/brains";
 import type { TalkTurn } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
@@ -54,6 +55,15 @@ export const TalkTab: React.FC<{
   }, [ports]);
   // A Voicebox voice chosen earlier stays chosen while Voicebox is closed; Lens Voice speaks until it is back.
   const away = voiceboxName(voice) !== null && !found.some((v) => v.id === voice);
+  // What the last press of Copy or Save as text did. A new line in the talk makes it old news.
+  const [kept, setKept] = useState({ said: "", of: turns });
+  const text = () => talkAsText(name, turns, new Date());
+  const copy = async () => setKept({ said: (await copyText(text())) ? TALK_COPY.copied : TALK_COPY.notCopied, of: turns });
+  const save = () => {
+    // Windows ends a line with two characters, and some of its programs show one long line without both.
+    saveFile(talkFileName(name, new Date()), text().replace(/\n/g, "\r\n"), "text/plain;charset=utf-8");
+    setKept({ said: TALK_COPY.saved, of: turns });
+  };
   const extra = [{ id: "", label: "Lens Voice" }, ...found, ...(away ? [{ id: voice, label: voiceboxName(voice) ?? "" }] : [])];
 
   return (
@@ -177,10 +187,20 @@ export const TalkTab: React.FC<{
         ) : (
           <p className="bst-line">{TALK_COPY.empty}</p>
         )}
-        <p className="bst-line">{TALK_COPY.kept}</p>
-        <Button className="bst-reset" icon={<Trash2 {...ICON} />} disabled={!turns.length} onClick={onForget}>
-          {TALK_COPY.forget}
-        </Button>
+        <p className="bst-line bst-talk-kept" role="status">
+          {kept.of === turns && kept.said ? kept.said : TALK_COPY.kept}
+        </p>
+        <div className="bst-keys-row">
+          <Button icon={<Copy {...ICON} />} disabled={!turns.length} onClick={() => void copy()}>
+            {TALK_COPY.copy}
+          </Button>
+          <Button icon={<Download {...ICON} />} disabled={!turns.length} onClick={save}>
+            {TALK_COPY.save}
+          </Button>
+          <Button icon={<Trash2 {...ICON} />} disabled={!turns.length} onClick={onForget}>
+            {TALK_COPY.forget}
+          </Button>
+        </div>
       </section>
     </div>
   );

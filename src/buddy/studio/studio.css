@@ -721,6 +721,10 @@ html.lens-buddy-page body {
 .bst-turns li.is-buddy b {
   color: var(--lens-accent-ui);
 }
+/* Two lines tall whatever it says, so the keys under it stay where they were pressed. */
+.bst-talk-kept {
+  min-height: 2lh;
+}
 
 /* What it remembers: the person's own lines, each with a key to take it out. */
 .bst-memory {

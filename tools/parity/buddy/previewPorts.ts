@@ -16,6 +16,7 @@
 //
 // Opened as a plain file, or in the screenshot harness, none of the three exist: the talk still runs
 // end to end on the stock lines, typed, which is what the pictures and the checks use.
+import { copyText } from "../../../src/buddy/save";
 import type { BuddyBrain } from "../../../src/buddy/talk/brains";
 import { wordAt, wordsOf } from "../../../src/buddy/talk/machine";
 import { stockReply } from "../../../src/buddy/talk/samples";
@@ -248,6 +249,7 @@ export function previewTalkPorts(caps: Capabilities, onGone: (what: Capability) 
     voices: caps.tts ? PREVIEW_VOICES : [],
     // Stand-ins for the voices a person made in Voicebox, so the picker has something to show.
     findVoices: async () => ["Aurora", "Old radio", "My own voice"].map((name) => ({ id: `voicebox:${name}`, label: name })),
+    copy: copyText,
     listen: caps.dictation ? listenWith(caps.dictation, () => onGone("dictation")) : null,
   };
 }

@@ -4,6 +4,7 @@
 import React, { useId, useRef, useState } from "react";
 import { Bookmark, Camera, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Button, IconButton } from "../../ui";
+import { copyText, saveAs, saveFile } from "../save";
 import { BUDDY_FILE_EXT, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, writeBuddyFile } from "../share";
 import { SAVED_MAX, nameNow, styleNow, withBuddy, withKept, withSaved, withoutSaved, type BuddySettings, type SavedBuddy } from "../store";
 import { BRAIN_COPY } from "../talk/brains";
@@ -12,16 +13,6 @@ import { TEMPER_COPY } from "./model";
 import { portraitFor, useThumbs } from "./thumbs";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
-
-/** Hands the browser something to save under a name. */
-function saveAs(name: string, href: string): void {
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
 
 /** What comes out with a kept Buddy, in words: who answers for it, and how it is. */
 const comesWith = (b: SavedBuddy): string =>
@@ -53,10 +44,7 @@ export const ShareTab: React.FC<{
     setSaid(`${name} is kept.`);
   };
   const toFile = () => {
-    const blob = new Blob([writeBuddyFile(name, style)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    saveAs(buddyFileName(name), url);
-    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    saveFile(buddyFileName(name), writeBuddyFile(name, style), "application/json");
     setSaid("Saved as a file. It holds the name and the look, and nothing else.");
   };
   const fromFile = async (picked: File | undefined) => {
@@ -66,12 +54,7 @@ export const ShareTab: React.FC<{
     else setSaid("That file isn't a Lens Buddy.");
   };
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(buddyCode(name, style));
-      setSaid("Copied. Paste it to someone, and they paste it here.");
-    } catch {
-      setSaid("Lens couldn't reach the clipboard. Save it as a file instead.");
-    }
+    setSaid((await copyText(buddyCode(name, style))) ? "Copied. Paste it to someone, and they paste it here." : "Lens couldn't reach the clipboard. Save it as a file instead.");
   };
   const bringIn = () => {
     const got = readBuddyCode(pasted);

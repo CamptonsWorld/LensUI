@@ -11,6 +11,7 @@ import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
+import { talkAsText } from "./asText";
 import { brainFor, type BuddyBrain } from "./brains";
 import { dressAsked, type Dressing, type Itself } from "./dress";
 import { wallpaperAsked } from "./restyle";
@@ -18,7 +19,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
-import { deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
+import { copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
 
@@ -250,6 +251,8 @@ export class TalkRunner {
     if (desk && stand) return this.stand(desk, stand);
     if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer };
     if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
+    const copying = ports.copy ? copyAsked(say) : null;
+    if (ports.copy && copying) return { text: await this.copied(ports.copy, copying, was.reply, q.before) };
     if (guide && was.show && (word === "show" || (word === "do" && brain === "lens"))) {
       await guide.show(was.show);
       return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };
@@ -324,6 +327,15 @@ export class TalkRunner {
     const { text, show } = cited(whole, notes);
     if (show && how?.show && q.live()) await guide?.show(show);
     return { text, show };
+  }
+
+  /** Puts its last answer, or the whole talk, on the clipboard. What it says about it. */
+  private async copied(copy: NonNullable<TalkPorts["copy"]>, what: "talk" | "answer" | "save", reply: string, turns: readonly TalkTurn[]): Promise<string> {
+    if (what === "save") return 'Save as text is in my Voice panel, under the talk. Or say "copy this talk".';
+    const text = what === "answer" ? reply : turns.length ? talkAsText(this.options.name, turns, new Date()) : "";
+    if (!text) return "There's nothing to copy yet.";
+    if (!(await copy(text))) return "I couldn't reach the clipboard from here. My Voice panel has a Copy key under the talk.";
+    return what === "answer" ? "Copied. Paste it where you like." : "The whole talk is copied. Paste it where you like.";
   }
 
   /** Falls asleep once it has said so: a Buddy that is talking is awake. */
