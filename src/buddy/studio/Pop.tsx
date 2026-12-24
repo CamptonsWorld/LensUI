@@ -7,7 +7,7 @@ export interface PopProps {
   open: boolean;
   onOpen: (open: boolean) => void;
   /** The key that opens it. It is given the ARIA it needs. */
-  trigger: (props: { "aria-expanded": boolean; "aria-controls": string; "aria-haspopup": "dialog"; onClick: () => void }) => React.ReactNode;
+  trigger: (props: { "aria-expanded": boolean; "aria-controls"?: string; "aria-haspopup": "dialog"; onClick: () => void }) => React.ReactNode;
   /** What it is, for a screen reader. */
   label: string;
   /** Which edge of the key it lines up with. */
@@ -46,7 +46,7 @@ export const Pop: React.FC<PopProps> = ({ open, onOpen, trigger, label, align = 
   }, [open, onOpen, id]);
   return (
     <div className={`bst-pop-at${className ? ` ${className}` : ""}`} ref={box}>
-      {trigger({ "aria-expanded": open, "aria-controls": id, "aria-haspopup": "dialog", onClick: () => onOpen(!open) })}
+      {trigger({ "aria-expanded": open, "aria-controls": open ? id : undefined, "aria-haspopup": "dialog", onClick: () => onOpen(!open) })}
       {open ? (
         <div className={`bst-pop is-${align}${up ? " is-up" : ""}`} id={id} role="dialog" aria-label={label}>
           {children}

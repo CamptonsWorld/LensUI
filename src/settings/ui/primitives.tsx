@@ -1,7 +1,7 @@
 // Settings hub building blocks. Every page is made from these so spacing, labels, values and
 // states line up everywhere: Hero → Sections (collapsible) → Rows.
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ChevronDown, ExternalLink, AlertTriangle, Info } from "lucide-react";
 // Shared Lens primitives first, so settings.css (loaded after) keeps the hub's own geometry.
@@ -127,6 +127,9 @@ export const Section: React.FC<{
   );
 };
 
+/** The id of a row's description, so the switch on that row is read out with it. */
+const RowSays = createContext<string | undefined>(undefined);
+
 /** Label (fixed column) · description · control (right-aligned). */
 export const Row: React.FC<{
   label: React.ReactNode;
@@ -135,14 +138,23 @@ export const Row: React.FC<{
   state?: React.ReactNode;
 }> = ({ label, desc, children, state }) => {
   useLocale();
+  const says = useId();
   return (
     <div className="sh-row">
       <div className="sh-row-text">
         <div className="sh-row-label">{tx(label)}</div>
-        {desc && <div className="sh-row-desc">{tx(desc)}</div>}
+        {desc && (
+          <div className="sh-row-desc" id={says}>
+            {tx(desc)}
+          </div>
+        )}
         {state}
       </div>
-      {children !== undefined && <div className="sh-row-control">{children}</div>}
+      {children !== undefined && (
+        <div className="sh-row-control">
+          <RowSays.Provider value={desc ? says : undefined}>{children}</RowSays.Provider>
+        </div>
+      )}
     </div>
   );
 };
@@ -154,9 +166,10 @@ export const Toggle: React.FC<{
   disabled?: boolean;
   onChange: (v: boolean) => unknown;
   onError?: (e: unknown) => void;
-}> = ({ checked, label, disabled, onChange, onError }) => (
-  <UIToggle checked={checked} label={tx(label)} disabled={disabled} className="cc-toggle" onChange={onChange} onError={onError} />
-);
+}> = ({ checked, label, disabled, onChange, onError }) => {
+  const says = useContext(RowSays);
+  return <UIToggle checked={checked} label={tx(label)} describedBy={says} disabled={disabled} className="cc-toggle" onChange={onChange} onError={onError} />;
+};
 
 export function Segmented<T extends string>({
   value,

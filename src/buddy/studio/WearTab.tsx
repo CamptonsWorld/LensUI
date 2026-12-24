@@ -10,7 +10,7 @@ import { dressIn, outfitById, outfitOn, outfitsFor, type Outfit } from "../outfi
 import { WEAR_SLOTS, type BuddyStyle, type WearColour, type WearSlot } from "../types";
 import { useLensLook } from "../useLensLook";
 import { AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR_COLOUR_COPY, autoCopy, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearingWords } from "../wear";
-import { Choices } from "./Choices";
+import { Choices, tabWord } from "./Choices";
 import { Dots } from "./Dots";
 import { OUTFIT_COPY, PLACE_COPY, placeName, wearLine, wornCount, type OutfitPlace } from "./model";
 import { useThumbs } from "./thumbs";
@@ -160,28 +160,34 @@ const Things: React.FC<Pick<WearTabProps, "style" | "onStyle"> & { slot: WearSlo
 };
 
 export const WearTab: React.FC<WearTabProps> = ({ style, onStyle, onOutfit = onStyle, today, at }) => {
+  const panel = useId();
   const [place, setPlace] = useState<OutfitPlace>(at ?? lastPlace);
   const go = (next: OutfitPlace) => {
     lastPlace = next;
     setPlace(next);
   };
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="Outfit">
+    <div className="bst-tab">
       <Choices
         className="bst-places"
         label={OUTFIT_COPY.places}
+        panel={panel}
         value={place}
         options={PLACES.map((p) => ({ id: p, name: placeName(p, style) }))}
         onChange={go}
         render={(o) => (
           <>
             {PLACE_ICON[o.id]}
-            <span className="bst-rail-name">{PLACE_COPY[o.id]}</span>
+            <span className="bst-rail-name" id={tabWord(panel, o.id)}>
+              {PLACE_COPY[o.id]}
+            </span>
             {o.id !== "outfits" && wearById(style.wear[o.id]) ? <i className="bst-place-worn" aria-hidden="true" /> : null}
           </>
         )}
       />
-      {place === "outfits" ? <Outfits style={style} onOutfit={onOutfit} today={today} /> : <Things key={place} slot={place} style={style} onStyle={onStyle} />}
+      <div className="bst-tab" role="tabpanel" id={panel} aria-labelledby={tabWord(panel, place)}>
+        {place === "outfits" ? <Outfits style={style} onOutfit={onOutfit} today={today} /> : <Things key={place} slot={place} style={style} onStyle={onStyle} />}
+      </div>
     </div>
   );
 };

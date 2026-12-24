@@ -89,7 +89,7 @@ export const ShareTab: React.FC<{
   if (maker === "open") return <ClipMaker name={name} style={style} temper={settings.temper} wallpaper={wallpaper} asked={clip} onBack={() => setMaker("closed")} />;
 
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="Share">
+    <div className="bst-tab">
       <section className="bst-sec" aria-labelledby={`${id}-kept`}>
         <h2 id={`${id}-kept`}>Your Buddies</h2>
         {settings.saved.length ? (
@@ -166,11 +166,9 @@ export const ShareTab: React.FC<{
           </Button>
           <input
             ref={file}
-            className="bst-file"
             type="file"
             accept={`${BUDDY_FILE_EXT},application/json`}
-            aria-label="A Lens Buddy file"
-            tabIndex={-1}
+            hidden
             onChange={(e) => {
               void fromFile(e.target.files?.[0]);
               e.target.value = "";

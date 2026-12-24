@@ -78,9 +78,7 @@ describe("keeping its look", () => {
 
   test("the switch is in the Look panel, and only while Windows has a contrast theme on", () => {
     const tab = read("src/buddy/studio/LookTab.tsx");
-    const at = tab.indexOf("{theme.contrast ? (");
-    expect(at).toBeGreaterThan(0);
-    expect(tab.slice(at, at + 500)).toContain("CONTRAST_COPY.title");
+    expect(tab).toContain("{theme.contrast ? <SwitchRow {...CONTRAST_COPY} checked={!ownColours} onChange={(on) => onOwnColours(!on)} /> : null}");
     expect(`${CONTRAST_COPY.title} ${CONTRAST_COPY.line}`).not.toMatch(/[!—]/);
   });
 

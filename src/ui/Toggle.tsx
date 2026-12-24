@@ -11,6 +11,8 @@ export const settingName = (label?: string): string =>
 type ToggleName = { label: string; labelledBy?: undefined } | { labelledBy: string; label?: undefined };
 
 export type ToggleProps = ToggleName & {
+  /** The id of the line that says what it does, read out after its name. */
+  describedBy?: string;
   checked: boolean;
   disabled?: boolean;
   /** Extra class names (e.g. "cc-toggle" to keep a surface's own geometry). */
@@ -24,7 +26,7 @@ export type ToggleProps = ToggleName & {
   onError?: (err: unknown) => void;
 };
 
-export const Toggle: React.FC<ToggleProps> = ({ checked, disabled, className, onChange, onError, ...name }) => {
+export const Toggle: React.FC<ToggleProps> = ({ checked, disabled, className, describedBy, onChange, onError, ...name }) => {
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   useEffect(() => setOptimistic(null), [checked]);
   // Pending (the change is being applied) keeps the knob pressed; this springs it back when done.
@@ -38,6 +40,7 @@ export const Toggle: React.FC<ToggleProps> = ({ checked, disabled, className, on
       aria-checked={shown}
       aria-label={name.label}
       aria-labelledby={name.labelledBy}
+      aria-describedby={describedBy}
       disabled={disabled}
       data-weight="light"
       data-pending={optimistic !== null ? "true" : undefined}

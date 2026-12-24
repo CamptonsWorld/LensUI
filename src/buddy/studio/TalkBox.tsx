@@ -2,10 +2,10 @@
 // Stop. The studio and Desk Buddy use this one.
 import React, { useEffect, useRef } from "react";
 import { ArrowUp, Mic, Square } from "lucide-react";
-import { IconButton } from "../../ui";
+import { IconButton, KeyChip } from "../../ui";
 import type { TalkPorts } from "../talk/ports";
 import type { Talk } from "../talk/useTalk";
-import { sayPlaceholder } from "./model";
+import { TALK_KEY, sayPlaceholder } from "./model";
 
 /** The microphone key held this long is being held, not tapped: letting go sends. */
 const MIC_HOLD_MS = 350;
@@ -34,7 +34,7 @@ export const TalkBox: React.FC<{
   box: React.RefObject<HTMLInputElement | null>;
   /** Something new is about to be said, by voice or by typing. */
   onStart: () => void;
-  /** Fewer words in the empty box, where there is little room. */
+  /** Fewer words in the empty box, where there is little room, and no key that jumps to it. */
   small?: boolean;
 }> = ({ talk, name, typed, onTyped, box, onStart, small = false }) => {
   const phase = talk.state.phase;
@@ -74,6 +74,10 @@ export const TalkBox: React.FC<{
   const micClick = (e: React.MouseEvent) => {
     if (e.detail === 0) toggleListening();
   };
+  // Send goes quiet once it has sent, which would leave the keyboard nowhere.
+  const back = (e: React.MouseEvent) => {
+    if (e.detail === 0) box.current?.focus();
+  };
 
   return (
     <div className="bst-talk" role="group" aria-label={`Talk to ${name}`}>
@@ -83,7 +87,6 @@ export const TalkBox: React.FC<{
           // While it listens this key is the one main action, so it wears the accent fill.
           variant={listening ? "primary" : "default"}
           label={listening ? "Stop listening and send" : `Speak to ${name}`}
-          aria-pressed={listening}
           icon={<Mic size={16} strokeWidth={2.2} aria-hidden="true" />}
           onPointerDown={micDown}
           onPointerUp={micUp}
@@ -91,30 +94,38 @@ export const TalkBox: React.FC<{
           onClick={micClick}
         />
       ) : null}
-      <input
-        ref={box}
-        className="lens-pill-input bst-talk-box"
-        type="text"
-        value={typed}
-        placeholder={listening ? "Listening" : small ? "Ask or tell" : sayPlaceholder(name)}
-        aria-label={sayPlaceholder(name)}
-        autoComplete="off"
-        maxLength={600}
-        onChange={(e) => onTyped(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            say();
-          }
-        }}
-      />
+      <span className="bst-talk-field">
+        <input
+          ref={box}
+          className="lens-pill-input bst-talk-box"
+          type="text"
+          value={typed}
+          placeholder={listening ? "Listening" : small ? "Ask or tell" : sayPlaceholder(name)}
+          aria-label={sayPlaceholder(name)}
+          aria-keyshortcuts={small ? undefined : TALK_KEY}
+          autoComplete="off"
+          maxLength={600}
+          onChange={(e) => onTyped(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              say();
+            }
+          }}
+        />
+        {small || typed || listening ? null : (
+          <span className="bst-talk-key" aria-hidden="true">
+            <KeyChip keys={TALK_KEY} />
+          </span>
+        )}
+      </span>
       {busy ? (
         <IconButton
           className="bst-talk-send"
           variant="default"
           label={phase === "speaking" ? "Stop speaking" : "Stop"}
           icon={<Square size={14} strokeWidth={2.4} aria-hidden="true" />}
-          onClick={talk.stop}
+          onClick={(e) => (talk.stop(), back(e))}
         />
       ) : (
         <IconButton
@@ -123,7 +134,7 @@ export const TalkBox: React.FC<{
           label="Send"
           disabled={!typed.trim()}
           icon={<ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
-          onClick={say}
+          onClick={(e) => (say(), back(e))}
         />
       )}
     </div>

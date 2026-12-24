@@ -16,7 +16,7 @@ const TICK = { size: 12, strokeWidth: 3, "aria-hidden": true } as const;
 
 export const PlanSteps: React.FC<{ port: PlanPort }> = ({ port }) => {
   const watch = useMemo(() => new PlanWatch(port, logFail("Lens Buddy", "check for Claude Code")), [port]);
-  const { step, state, checking } = useSyncExternalStore(watch.watch, watch.now);
+  const { step, state, checking } = useSyncExternalStore(watch.watch, watch.now, watch.now);
   const [copied, setCopied] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const shown = useRef(true);

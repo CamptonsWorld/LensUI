@@ -2,7 +2,7 @@
 // whether it answers aloud and in which voice, what it is called, and what has been said so far.
 import React, { useEffect, useId, useState } from "react";
 import { Copy, Download, Trash2 } from "lucide-react";
-import { Button, Segmented, Toggle } from "../../ui";
+import { Button, Segmented } from "../../ui";
 import { copyText, saveFile } from "../save";
 import { talkAsText, talkFileName } from "../talk/asText";
 import { BRAIN_COPY, brainFor, type BuddyBrain } from "../talk/brains";
@@ -15,6 +15,7 @@ import { Choices } from "./Choices";
 import { MemoryList } from "./MemoryList";
 import { TALK_COPY, TRY_LEARNING, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
+import { SwitchRow } from "./SwitchRow";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
 
@@ -78,7 +79,7 @@ export const TalkTab: React.FC<{
   const extra = [{ id: "", label: "Lens Voice" }, ...found, ...(away ? [{ id: voice, label: voiceboxName(voice) ?? "" }] : [])];
 
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="Talk">
+    <div className="bst-tab">
       <section className="bst-sec" aria-labelledby={`${id}-brain`}>
         <h2 id={`${id}-brain`}>Brain</h2>
         <p className="bst-line is-lead">{TALK_COPY.brain}</p>
@@ -101,13 +102,7 @@ export const TalkTab: React.FC<{
       {ports.act ? (
         <section className="bst-sec" aria-labelledby={`${id}-do`}>
           <h2 id={`${id}-do`}>Your PC</h2>
-          <div className="bst-row">
-            <span className="bst-row-words">
-              <b id={`${id}-acts`}>{TALK_COPY.acts}</b>
-              <span>{TALK_COPY.actsLine}</span>
-            </span>
-            <Toggle labelledBy={`${id}-acts`} checked={acts} onChange={onActs} />
-          </div>
+          <SwitchRow title={TALK_COPY.acts} line={TALK_COPY.actsLine} checked={acts} onChange={onActs} />
           {acts ? (
             <>
               <Sayings label="Things to say" list={TRY_SAYING} onTry={onTry} />
@@ -129,21 +124,9 @@ export const TalkTab: React.FC<{
         <h2 id={`${id}-voice`}>Voice</h2>
         {ports.speak ? (
           <>
-            <div className="bst-row">
-              <span className="bst-row-words">
-                <b id={`${id}-aloud`}>{TALK_COPY.aloud}</b>
-                <span>{TALK_COPY.aloudLine}</span>
-              </span>
-              <Toggle labelledBy={`${id}-aloud`} checked={speak} onChange={onSpeak} />
-            </div>
+            <SwitchRow title={TALK_COPY.aloud} line={TALK_COPY.aloudLine} checked={speak} onChange={onSpeak} />
             {ports.listen ? (
-              <div className="bst-row">
-                <span className="bst-row-words">
-                  <b id={`${id}-follow`}>{TALK_COPY.followUp}</b>
-                  <span>{TALK_COPY.followUpLine}</span>
-                </span>
-                <Toggle labelledBy={`${id}-follow`} checked={followUp && speak} disabled={!speak} onChange={onFollowUp} />
-              </div>
+              <SwitchRow title={TALK_COPY.followUp} line={TALK_COPY.followUpLine} checked={followUp && speak} disabled={!speak} onChange={onFollowUp} />
             ) : null}
             {ports.voices.length > 1 ? (
               <Segmented

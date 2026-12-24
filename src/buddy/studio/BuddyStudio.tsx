@@ -1,7 +1,8 @@
 // Lens Buddy: the studio. One window to make a Buddy, move it and talk to it. The Buddy's stage is the
-// whole window; everything else sits lightly over it: the name at the top left, the view keys at the
-// bottom left, the box you talk through at the bottom, and on the right one panel with a rail of
-// icons (Look, Body, Face, Outfit, Moves, Voice). The panel folds to its rail, and "Just the Buddy"
+// whole window; everything else sits lightly over it: the name at the top left, the view keys on the
+// left, the box you talk through at the bottom, and on the right one panel with a rail of tabs (Look,
+// Body, Face, Outfit, Moves, Voice). The page is written in the order it is read: the bubble comes right
+// before the box, so Shift+Tab from the box reaches its keys. The panel folds to its rail, and "Just the Buddy"
 // (or a double click on the stage) hides everything but the Buddy. Share and the studio's own
 // settings open from the header. The Buddy notices being dressed: it looks at the panel, smiles at a
 // new look, spins for Surprise me, shakes its head at Start over and nods at its name.
@@ -11,7 +12,7 @@
 // machine wherever it runs (src/buddy/talk). It needs nothing from Lens Core directly, so the same
 // component is the window's content (src/surfaces/BuddySurface.tsx) and the harness's
 // (tools/parity/buddy): each hands it the talk ports for where it is.
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimize2, Minus, Palette, PanelRightClose, PanelRightOpen, PersonStanding, Play, Plus, RotateCcw, Rotate3d, Settings2, Share2, Shirt, Smile, Square, Undo2, Zap } from "lucide-react";
 import { LensOrb } from "../../presence/LensOrb";
 import { Button, Chip, IconButton, KeyChip } from "../../ui";
@@ -34,7 +35,7 @@ import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
 import { wearNow } from "../wear";
-import { Choices } from "./Choices";
+import { Choices, tabWord } from "./Choices";
 import { NameField } from "./NameField";
 import { ColourTab, FaceTab } from "./LookTab";
 import { Pop } from "./Pop";
@@ -44,9 +45,10 @@ import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab } from "./WearTab";
-import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
+import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
 import { TalkBox, useVoiceKey } from "./TalkBox";
+import { TalkNews } from "./TalkNews";
 import "./studio.css";
 
 export interface BuddyStudioProps {
@@ -77,7 +79,6 @@ const TAB_ICON: Record<StudioTab, React.ReactNode> = {
 /** Surprise me spins it once round in this long. */
 const SPIN_MS = 750;
 const stillWanted = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** One press of a turn key goes this far round, and one press of a zoom key this much closer. */
 /** Each press of a turn key: an eighth of the way round. */
 const TURN_STEP = Math.PI / 4;
 /** The turn key: once round in about twelve seconds. */
@@ -88,7 +89,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const own = useMemo(() => new BuddyEngine(), []);
   const engine = given ?? own;
   // Asleep, the mood, the level and the talk change rarely; the studio redraws its chrome only when they do.
-  useSyncExternalStore(engine.subscribe, () => engine.version);
+  const version = () => engine.version;
+  useSyncExternalStore(engine.subscribe, version, version);
 
   const { settings, patch, restyle } = useBuddySettings();
   const style = styleNow(settings);
@@ -99,6 +101,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const [status, setStatus] = useState("Awake");
   const [typed, setTyped] = useState("");
   const box = useRef<HTMLInputElement>(null);
+  const panel = useId();
   const [hidden, setHidden] = useState(-1);
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
   const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice" | "brain" | "temper"> | null>(null);
@@ -291,6 +294,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
 
   // ── Talking to it (TalkBox.tsx) ──
   const showBubbleAgain = useCallback(() => setHidden(-1), []);
+  const toBox = useCallback(() => box.current?.focus(), []);
   useVoiceKey(ports, talkNow, showBubbleAgain);
 
   // Keys play moves anywhere in the window. Ctrl, Alt and Win belong to Windows and Lens.
@@ -308,10 +312,15 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       if (move) engine.perform(move.id);
       else if (lens) onLens(lens.id);
       else if (e.key === REEL_KEY) toggleReel();
+      else if (e.key === TALK_KEY) {
+        // Or the box would get the key as well.
+        e.preventDefault();
+        toBox();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [engine, onLens, toggleReel]);
+  }, [engine, onLens, toggleReel, toBox]);
 
 
   const micOn = mic === "listening" || mic === "starting";
@@ -404,48 +413,11 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
 
   return (
     <div className={`bst${bare ? " is-bare" : ""}${folded ? " is-folded" : ""}`} data-who={style.who} data-material={style.material}>
-      <div
-        className="bst-stage"
-        onDoubleClick={(e) => {
-          // A double click on the stage is "Just the Buddy"; on a key or the talk box it is not.
-          if ((e.target as HTMLElement).closest("button, input, .bst-bubble")) return;
-          setBare(!bare);
-        }}
-      >
-        <div className="bst-stage-view">
-          <BuddyView
-            engine={engine}
-            style={style}
-            shot={settings.shot}
-            follow={settings.follow}
-            label={pictureLabel(name, wearNow(style, engine), status)}
-            paused={still}
-            onFrame={onFrame}
-            ownColours={settings.ownColours}
-            turnable
-            zoom={zoom}
-            onZoom={setZoom}
-            onDrawer={setSlow}
-          />
-          {showBubble && bubble ? (
-            <SpeechBubble
-              bubble={bubble}
-              name={name}
-              talk={talk}
-              onHide={() => setHidden(talk.state.ask)}
-            />
-          ) : null}
-          {hint && !bare ? <p className="bst-hint">{hint}</p> : null}
-        </div>
-      </div>
-
       <header className="bst-head" data-tauri-drag-region>
         <LensOrb size={20} />
         <div className="bst-title" data-tauri-drag-region>
           <NameField name={name} onName={rename} className="bst-name-title" />
-          <span data-tauri-drag-region role="status">
-            Lens Buddy. {status}
-          </span>
+          <span data-tauri-drag-region>Lens Buddy. {status}</span>
         </div>
         <span className="bst-head-gap" data-tauri-drag-region />
         {listening ? (
@@ -501,22 +473,24 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       ) : null}
 
       <div className="bst-view" role="group" aria-label="How close, turn and zoom">
-        <div className="bst-shots" role="radiogroup" aria-label="How close">
-          {BUDDY_SHOTS.map((s) => (
-            <button key={s} type="button" data-weight="light" role="radio" aria-checked={settings.shot === s} className="bst-shot" onClick={() => patch({ shot: s })}>
-              {SHOT_COPY[s]}
-            </button>
-          ))}
-        </div>
+        <Choices
+          className="bst-shots"
+          keyClass="bst-shot"
+          weight="light"
+          label="How close"
+          value={settings.shot}
+          options={BUDDY_SHOTS.map((s) => ({ id: s }))}
+          onChange={(shot) => patch({ shot })}
+          render={(o) => SHOT_COPY[o.id]}
+        />
         <div className="bst-view-keys">
-              <IconButton size="sm" label="Turn it to the left" icon={<ChevronLeft {...ICON} />} onClick={() => turnBy(-1)} />
+          <IconButton size="sm" label="Turn it to the left" icon={<ChevronLeft {...ICON} />} onClick={() => turnBy(-1)} />
           <IconButton size="sm" label="Turn it to the right" icon={<ChevronRight {...ICON} />} onClick={() => turnBy(1)} />
           <IconButton size="sm" label="Closer" disabled={zoom >= ZOOM_MAX} icon={<Plus {...ICON} />} onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z * ZOOM_STEP))} />
           <IconButton size="sm" label="Further back" disabled={zoom <= ZOOM_MIN} icon={<Minus {...ICON} />} onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z / ZOOM_STEP))} />
           <IconButton
             size="sm"
             label={spinning ? "Stop turning" : "Turn it slowly round"}
-            aria-pressed={spinning}
             variant={spinning ? "default" : "ghost"}
             icon={<Rotate3d {...ICON} />}
             onClick={() => spin(!spinning)}
@@ -524,6 +498,42 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           <IconButton size="sm" label="Face the front again" disabled={!turned && zoom === 1} icon={<RotateCcw {...ICON} />} onClick={faceFront} />
         </div>
       </div>
+
+      <main
+        className="bst-stage"
+        onDoubleClick={(e) => {
+          // A double click on the stage is "Just the Buddy"; on a key or the talk box it is not.
+          if ((e.target as HTMLElement).closest("button, input, .bst-bubble")) return;
+          setBare(!bare);
+        }}
+      >
+        <div className="bst-stage-view">
+          <BuddyView
+            engine={engine}
+            style={style}
+            shot={settings.shot}
+            follow={settings.follow}
+            label={pictureLabel(name, wearNow(style, engine), status)}
+            paused={still}
+            onFrame={onFrame}
+            ownColours={settings.ownColours}
+            turnable
+            zoom={zoom}
+            onZoom={setZoom}
+            onDrawer={setSlow}
+          />
+          {showBubble && bubble ? (
+            <SpeechBubble
+              bubble={bubble}
+              name={name}
+              talk={talk}
+              onHide={() => setHidden(talk.state.ask)}
+              onLeave={toBox}
+            />
+          ) : null}
+          {hint && !bare ? <p className="bst-hint">{hint}</p> : null}
+        </div>
+      </main>
 
       <TalkBox talk={talk} name={name} typed={typed} onTyped={setTyped} box={box} onStart={showBubbleAgain} />
 
@@ -539,19 +549,23 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           <Choices
             className="bst-rail"
             label="Panel"
-            value={folded ? ("" as StudioTab) : settings.tab}
+            panel={panel}
+            value={folded ? "" : settings.tab}
+            rest={settings.tab}
             options={STUDIO_TABS.map((t) => ({ id: t, name: `${TAB_COPY[t].label}. ${TAB_COPY[t].line}` }))}
             onChange={openTab}
             render={(o) => (
               <>
                 {TAB_ICON[o.id]}
-                <span className="bst-rail-name">{TAB_COPY[o.id].label}</span>
+                <span className="bst-rail-name" id={tabWord(panel, o.id)}>
+                  {TAB_COPY[o.id].label}
+                </span>
               </>
             )}
           />
         </div>
         {folded ? null : (
-          <div className="bst-panel" key={settings.tab}>
+          <div className="bst-panel" key={settings.tab} role="tabpanel" id={panel} aria-labelledby={tabWord(panel, settings.tab)}>
             {settings.tab === "look" ? (
               <ColourTab style={style} onStyle={dress} onOwn={recolour} ownColours={settings.ownColours} onOwnColours={(ownColours) => patch({ ownColours })} wallpaper={ports.wallpaper} />
             ) : null}
@@ -575,7 +589,6 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                     className="bst-reel"
                     icon={reelOn ? <Square {...ICON} /> : <Play {...ICON} />}
                     aria-keyshortcuts={REEL_KEY}
-                    aria-pressed={reelOn}
                     onClick={toggleReel}
                   >
                     {reelOn ? "Stop the reel" : "Play the reel"}
@@ -613,6 +626,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           </div>
         )}
       </aside>
+      <TalkNews state={talk.state} bubble={showBubble ? bubble : null} />
     </div>
   );
 };

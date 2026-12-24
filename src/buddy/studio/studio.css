@@ -252,7 +252,7 @@ html.lens-buddy-page body {
 }
 /* Being taken through a lesson: how far, and the way out at the other end from Next. */
 .bst-bubble-at {
-  margin-left: 8px;
+  margin-left: 5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -301,12 +301,31 @@ html.lens-buddy-page body {
   align-items: center;
   gap: 8px;
 }
+.bst-talk-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
 .bst-talk-box {
   flex: 1;
   min-width: 0;
   height: 40px;
   font-size: 13.5px;
   text-overflow: ellipsis;
+}
+/* The key that jumps to the box, until the box has the keyboard. */
+.bst-talk-key {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  display: inline-flex;
+  opacity: 0.72;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.bst-talk-box:focus ~ .bst-talk-key {
+  display: none;
 }
 .bst-talk-mic,
 .bst-talk-send {
@@ -786,7 +805,7 @@ html.lens-buddy-page body {
   overflow-wrap: anywhere;
 }
 /* A held key (asleep, Lens thinking) stays sunk, and says so with the accent. */
-.bst-key[aria-pressed="true"] {
+.bst-key:is([aria-pressed="true"], .is-on) {
   background: color-mix(in srgb, rgb(0 0 0) 20%, var(--bst-on-face));
   box-shadow: 0 0 0 1px var(--lens-key-edge), inset 0 1px 2px rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1) + 0.08));
   color: var(--lens-accent-ui);
@@ -1092,14 +1111,6 @@ html.lens-buddy-page body {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
-}
-/* The file picker itself is never seen: "Open a file" presses it. */
-.bst-file {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
 }
 .bst-said:empty {
   display: none;

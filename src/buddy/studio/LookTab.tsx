@@ -6,7 +6,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Dices, Image as ImageIcon, Monitor, Palette } from "lucide-react";
 import { ColorWheel } from "../../components/ColorWheel";
-import { Toggle } from "../../ui";
 import { HAIR_COLOUR, LOOKS, MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
 import { colourWords, mixSix, ownParts, rgbOf, sixOf } from "../own";
 import { withLook } from "../style";
@@ -18,6 +17,7 @@ import { Dot, Dots } from "./Dots";
 import { CONTRAST_COPY, EYES_COPY, HAIR_COLOUR_COPY, HAIR_COPY, OWN_COPY, lookLine } from "./model";
 import { sixFromFile } from "./picture";
 import { Swatch } from "./Swatch";
+import { SwitchRow } from "./SwitchRow";
 import { useThumbs } from "./thumbs";
 
 const ICON = { size: 18, strokeWidth: 1.9, "aria-hidden": true } as const;
@@ -78,16 +78,8 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
   ];
 
   return (
-    <div className="bst-tab is-look" role="tabpanel" aria-label="Look">
-      {theme.contrast ? (
-        <div className="bst-row">
-          <span className="bst-row-words">
-            <b id={`${id}-contrast`}>{CONTRAST_COPY.title}</b>
-            <span>{CONTRAST_COPY.line}</span>
-          </span>
-          <Toggle labelledBy={`${id}-contrast`} checked={!ownColours} onChange={(on) => onOwnColours(!on)} />
-        </div>
-      ) : null}
+    <div className="bst-tab is-look">
+      {theme.contrast ? <SwitchRow {...CONTRAST_COPY} checked={!ownColours} onChange={(on) => onOwnColours(!on)} /> : null}
       <section className="bst-sec" aria-labelledby={`${id}-ready`}>
         <h2 id={`${id}-ready`}>Ready-made</h2>
         <Choices
@@ -151,11 +143,9 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
           ))}
           <input
             ref={file}
-            className="bst-file"
             type="file"
             accept="image/*"
-            aria-label={OWN_COPY.picture.name}
-            tabIndex={-1}
+            hidden
             onChange={(e) => {
               const picked = e.target.files?.[0];
               if (picked) void take(sixFromFile(picked), OWN_COPY.noPicture);
@@ -163,11 +153,9 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
             }}
           />
         </div>
-        {said ? (
-          <p className="bst-said" role="status">
-            {said}
-          </p>
-        ) : null}
+        <p className={said ? "bst-said" : "lens-sr-only"} role="status">
+          {said}
+        </p>
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-own`}>
@@ -201,7 +189,7 @@ export const FaceTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<BuddySt
   // Each hairstyle on this Buddy, with nothing on its head to hide it.
   const pictures = useThumbs(BUDDY_HAIR.map((hair) => ({ id: hair, item: "hair" as const, style: { ...style, hair, wear: noWear() } })), theme.light, theme.accent);
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="Face and hair">
+    <div className="bst-tab">
       <section className="bst-sec" aria-labelledby={`${id}-hair`}>
         <h2 id={`${id}-hair`}>Hair</h2>
         <Choices
@@ -239,22 +227,9 @@ export const FaceTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<BuddySt
             </>
           )}
         />
-        <div className="bst-row">
-          <span className="bst-row-words">
-            <b id={`${id}-lashes`}>Lashes</b>
-            <span>Three small lashes on top of each eye.</span>
-          </span>
-          <Toggle labelledBy={`${id}-lashes`} checked={style.lashes} onChange={(lashes) => onStyle({ lashes })} />
-        </div>
-        <div className="bst-row">
-          <span className="bst-row-words">
-            <b id={`${id}-mouth`}>Mouth</b>
-            <span>A small smile under the eyes, in the same light. It moves when it talks.</span>
-          </span>
-          <Toggle labelledBy={`${id}-mouth`} checked={style.mouth} onChange={(mouth) => onStyle({ mouth })} />
-        </div>
+        <SwitchRow title="Lashes" line="Three small lashes on top of each eye." checked={style.lashes} onChange={(lashes) => onStyle({ lashes })} />
+        <SwitchRow title="Mouth" line="A small smile under the eyes, in the same light. It moves when it talks." checked={style.mouth} onChange={(mouth) => onStyle({ mouth })} />
       </section>
-
     </div>
   );
 };

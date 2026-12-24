@@ -8,6 +8,8 @@ interface PillFillBarProps {
   max?: number;
   step?: number;
   unit?: string;
+  /** What the value is called, where a number and its unit don't say it. */
+  valueText?: string;
   fillColor: string;
   icon: React.ReactNode;
   disabled?: boolean;
@@ -24,6 +26,7 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
   max = 100,
   step = 2,
   unit = "%",
+  valueText = `${value}${unit}`,
   fillColor,
   icon,
   disabled = false,
@@ -68,7 +71,6 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
 
   const pct = Math.min(100, Math.max(0, ((value - min) / (max - min || 1)) * 100));
 
-  const valueText = `${value}${unit}`;
   const onKey = (e: React.KeyboardEvent) => {
     if (disabled) return;
     const to = sliderKey(e.key, value, { min, max, step });

@@ -49,7 +49,7 @@ export const MovesTab: React.FC<{
   /** The reel's key, at the top: every move in one short show. */
   reel?: React.ReactNode;
 }> = ({ style, temper, onTemper, asleep, magic, onMove, onLens, reel }) => (
-  <div className="bst-tab" role="tabpanel" aria-label="Moves">
+  <div className="bst-tab">
     <Personality style={style} temper={temper} onTemper={onTemper} />
     {reel ? <div className="bst-reel-row">{reel}</div> : null}
     {RAIL_GROUPS.map((g) => (
@@ -78,10 +78,9 @@ export const MovesTab: React.FC<{
                 <button
                   key={m.id}
                   type="button"
-                  className="lens-key bst-key"
+                  className={`lens-key bst-key${m.id === "sleep" && asleep ? " is-on" : ""}`}
                   data-weight="medium"
                   aria-keyshortcuts={m.key}
-                  aria-pressed={m.id === "sleep" ? asleep : undefined}
                   onClick={() => onMove(m.id)}
                 >
                   <span className="bst-key-label">{m.id === "sleep" && asleep ? "Wake up" : m.label}</span>

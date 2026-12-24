@@ -20,6 +20,7 @@ import { wayTo } from "../buddy/pointing";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
 import { TalkBox, useVoiceKey } from "../buddy/studio/TalkBox";
+import { TalkNews } from "../buddy/studio/TalkNews";
 import { type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
 import { bubbleOf, type Bubble } from "../buddy/talk/machine";
@@ -326,6 +327,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             name={name}
             talk={spoken ? talk : null}
             onHide={() => (spoken ? setHidden(ask) : setNote(""))}
+            onLeave={() => box.current?.focus()}
           />
         ) : null}
         {open && !menu ? (
@@ -363,6 +365,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         ) : null}
         <button type="button" className="dbd-open" data-weight="light" aria-expanded={open} aria-label={`Talk to ${name}`} onClick={(e) => e.detail === 0 && toggle(!open)} />
       </div>
+      <TalkNews state={talk.state} bubble={bubble} />
     </div>
   );
 };

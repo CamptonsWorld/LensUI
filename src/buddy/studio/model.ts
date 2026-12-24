@@ -6,6 +6,7 @@ import { moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import type { StudioTab } from "../store";
+import type { Bubble, TalkState } from "../talk/machine";
 import {
   DEFAULT_RIG,
   type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase, type WearColour, type WearSlot,
@@ -43,7 +44,7 @@ export const OWN_COPY = {
   accent: { label: "Accent", name: "Your accent colour, from Settings. It changes when that does." },
   wallpaper: { label: "Wallpaper", name: "Six colours from your wallpaper" },
   picture: { label: "Picture", name: "Six colours from a picture you pick. The picture stays on this PC." },
-  mix: { label: "Mix", name: "Six new colours that go together" },
+  mix: { label: "Mix", name: "Mix six new colours that go together" },
   each: "Colour by colour",
   noPicture: "That file has no picture in it that can be read.",
   noWallpaper: "Your wallpaper couldn't be read. Pick a picture instead.",
@@ -143,6 +144,8 @@ export const lensStateForKey = (key: string): LensStateButton | null => LENS_STA
 
 /** The key that plays or stops the reel. */
 export const REEL_KEY = "0";
+/** The key that jumps to the box you talk to it in, as it jumps to the search box elsewhere in Lens. */
+export const TALK_KEY = "/";
 
 // ── What it is doing ───────────────────────────────────────────────────────────────────────────
 
@@ -201,6 +204,25 @@ export const sayPlaceholder = (name: string): string => `Say something to ${name
 
 /** What the speech bubble says while there are no words to show yet. */
 export const BUBBLE_WAIT: Record<"heard" | "thinking", string> = { heard: "Listening", thinking: "Thinking" };
+
+/** What the bubble's keys for an answer are called. */
+export const ANSWER_KEYS = { show: "Show me", offer: "Do it for me" } as const;
+
+/**
+ * What a screen reader is told about the talk, one whole line at a time. Nothing while the microphone is
+ * open, because it would hear it. Nothing of an answer still being written. And nothing of one its own
+ * voice says (`aloud`).
+ */
+export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "walk">, aloud: boolean): string {
+  if (!bubble || bubble.kind === "heard" || (bubble.kind === "reply" && aloud)) return "";
+  if (bubble.kind === "thinking") return s.doing ? bubble.text : BUBBLE_WAIT.thinking;
+  if (bubble.kind === "trouble") return bubble.text;
+  const step = s.walk?.here ? s.walk : null;
+  // The keys under it, which are the next thing before the talk box. In a lesson they stay the same, so
+  // the first step names them.
+  const keys = [step && step.at === 0 ? step.out : "", s.show ? ANSWER_KEYS.show : "", s.offer ? (s.offer.label ?? ANSWER_KEYS.offer) : "", step && step.at === 0 ? "Next" : ""].filter(Boolean);
+  return [step ? `${step.at + 1} of ${step.of}.` : "", bubble.text, keys.length ? `Keys: ${keys.join(", ")}.` : ""].filter(Boolean).join(" ");
+}
 
 /** The lines under the talk panel's headings. */
 export const TALK_COPY = {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { sliderKey } from "../ui/sliderKeys";
 
 interface RotaryDialProps {
@@ -184,6 +184,8 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
   };
 
   const display = format ? format(localVal) : `${localVal}${unit}`;
+  // The dial says its own name and value, so the same words beside it are only for the eye.
+  const says = useId();
 
   const knobElement = (
     <div
@@ -195,6 +197,7 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
       aria-valuemax={max}
       aria-valuenow={localVal}
       aria-valuetext={display}
+      aria-describedby={description ? says : undefined}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -304,7 +307,7 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
         }}
       >
         {knobElement}
-        <div style={{ fontSize: 12, fontWeight: 500, color: "var(--lens-fg-secondary)" }}>
+        <div style={{ fontSize: 12, fontWeight: 500, color: "var(--lens-fg-secondary)" }} aria-hidden>
           {label}
         </div>
         <div
@@ -316,11 +319,12 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
             lineHeight: 1.1,
             fontVariantNumeric: "tabular-nums",
           }}
+          aria-hidden
         >
           {display}
         </div>
         {description && (
-          <div style={{ fontSize: 10.5, color: "var(--lens-fg-muted)", maxWidth: 118, lineHeight: 1.3 }}>
+          <div id={says} style={{ fontSize: 10.5, color: "var(--lens-fg-muted)", maxWidth: 118, lineHeight: 1.3 }}>
             {description}
           </div>
         )}
@@ -341,7 +345,7 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }} aria-hidden>
           <span style={{ fontWeight: 500, fontSize: 13, color: "var(--lens-fg)" }}>
             {label}
           </span>
@@ -362,7 +366,7 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
           </span>
         </div>
         {description && (
-          <span style={{ fontSize: 11.5, color: "var(--lens-fg-muted)", lineHeight: 1.35 }}>
+          <span id={says} style={{ fontSize: 11.5, color: "var(--lens-fg-muted)", lineHeight: 1.35 }}>
             {description}
           </span>
         )}

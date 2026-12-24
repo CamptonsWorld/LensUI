@@ -5,12 +5,13 @@ import React, { useId } from "react";
 import { Eye, Mic, MousePointer2, PersonStanding, RotateCcw, Smile, Sparkles, Sun, Video } from "lucide-react";
 import { PillFillBar } from "../../components/PillFillBar";
 import { RotaryDial } from "../../components/RotaryDial";
-import { Button, Segmented, Toggle } from "../../ui";
+import { Button, Segmented } from "../../ui";
 import { BUDDY_LEVELS, DEFAULT_RIG, type BuddyLevel, type BuddyRig } from "../types";
 import type { DeskSwitch } from "../useDesk";
 import type { MicStatus } from "../voice";
 import { LookPad } from "./LookPad";
 import { DESK_COPY, LEVEL_COPY, RIG_BARS, RIG_KNOBS, micLine, rigIsDefault, type RigBar } from "./model";
+import { SwitchRow } from "./SwitchRow";
 
 const ICON = { size: 15, strokeWidth: 2, "aria-hidden": true } as const;
 const BAR_ICON: Record<RigBar["key"], React.ReactNode> = {
@@ -38,7 +39,7 @@ export const MoreTab: React.FC<{
   const id = useId();
   const micOn = mic === "listening" || mic === "starting";
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="More">
+    <div className="bst-tab">
       <section className="bst-sec" aria-labelledby={`${id}-level`}>
         <h2 id={`${id}-level`}>How lively</h2>
         <Segmented
@@ -54,47 +55,15 @@ export const MoreTab: React.FC<{
       {desk ? (
         <section className="bst-sec" aria-labelledby={`${id}-desk`}>
           <h2 id={`${id}-desk`}>{DESK_COPY.title}</h2>
-          <div className="bst-row">
-            <PersonStanding {...ICON} />
-            <span className="bst-row-words">
-              <b id={`${id}-out`}>{DESK_COPY.out}</b>
-              <span>{DESK_COPY.line}</span>
-            </span>
-            <Toggle labelledBy={`${id}-out`} checked={desk.on} onChange={desk.set} />
-          </div>
-          {desk.on ? (
-            <div className="bst-row">
-              <Video {...ICON} />
-              <span className="bst-row-words">
-                <b id={`${id}-film`}>{DESK_COPY.film}</b>
-                <span>{DESK_COPY.filmLine}</span>
-              </span>
-              <Toggle labelledBy={`${id}-film`} checked={desk.filmed} onChange={desk.film} />
-            </div>
-          ) : null}
+          <SwitchRow icon={<PersonStanding {...ICON} />} title={DESK_COPY.out} line={DESK_COPY.line} checked={desk.on} onChange={desk.set} />
+          {desk.on ? <SwitchRow icon={<Video {...ICON} />} title={DESK_COPY.film} line={DESK_COPY.filmLine} checked={desk.filmed} onChange={desk.film} /> : null}
         </section>
       ) : null}
 
       <section className="bst-sec" aria-labelledby={`${id}-senses`}>
         <h2 id={`${id}-senses`}>Senses</h2>
-        <div className="bst-row">
-          <MousePointer2 {...ICON} />
-          <span className="bst-row-words">
-            <b id={`${id}-follow`}>Follow the pointer</b>
-            <span>It looks at your pointer while it is over the stage.</span>
-          </span>
-          <Toggle labelledBy={`${id}-follow`} checked={follow} onChange={onFollow} />
-        </div>
-        {micAllowed ? (
-          <div className="bst-row">
-            <Mic {...ICON} />
-            <span className="bst-row-words">
-              <b id={`${id}-voice`}>React to my voice</b>
-              <span role="status">{micLine(mic)}</span>
-            </span>
-            <Toggle labelledBy={`${id}-voice`} checked={micOn} onChange={onMic} />
-          </div>
-        ) : null}
+        <SwitchRow icon={<MousePointer2 {...ICON} />} title="Follow the pointer" line="It looks at your pointer while it is over the stage." checked={follow} onChange={onFollow} />
+        {micAllowed ? <SwitchRow icon={<Mic {...ICON} />} title="React to my voice" line={micLine(mic)} live checked={micOn} onChange={onMic} /> : null}
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-steer`}>

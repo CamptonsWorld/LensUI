@@ -26,6 +26,12 @@ export const SHAPE_COPY: Record<keyof BuddyShape, { label: string; less: string;
   hands: { label: "Hands and feet", less: "Smaller", more: "Bigger" },
 };
 
+/** What a bar says for a part: how it was drawn, or which way it has been nudged and how far. */
+export const shapeWords = (key: keyof BuddyShape, by: number): string => {
+  const far = Math.round(Math.abs(by) * 100);
+  return far ? `${by < 0 ? SHAPE_COPY[key].less : SHAPE_COPY[key].more} ${far}` : "As drawn";
+};
+
 /** Shapes that come ready. Each is a whole shape: choosing one replaces every nudge. */
 export const SHAPE_PRESETS: readonly { id: string; label: string; line: string; shape: BuddyShape }[] = [
   { id: "drawn", label: "As drawn", line: "The body this Buddy came with.", shape: noShape() },

@@ -5,7 +5,7 @@ import React, { useId } from "react";
 import { Circle, Footprints, Hand, MoveHorizontal, MoveVertical, RotateCcw, StretchHorizontal, StretchVertical } from "lucide-react";
 import { PillFillBar } from "../../components/PillFillBar";
 import { Button } from "../../ui";
-import { SHAPE_COPY, SHAPE_PRESETS, noShape, presetFor, shapeIsDrawn } from "../render/shape";
+import { SHAPE_COPY, SHAPE_PRESETS, noShape, presetFor, shapeIsDrawn, shapeWords } from "../render/shape";
 import { BODY_COPY } from "../style";
 import { BUDDY_WHO, SHAPE_KEYS, type BuddyShape, type BuddyStyle } from "../types";
 import { Choices } from "./Choices";
@@ -32,7 +32,7 @@ export const ShapeTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<BuddyS
   const shape = style.shape;
   const preset = presetFor(shape);
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="Body">
+    <div className="bst-tab">
       <section className="bst-sec" aria-labelledby={`${id}-body`}>
         <h2 id={`${id}-body`}>Build</h2>
         <Choices
@@ -70,6 +70,7 @@ export const ShapeTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<BuddyS
               key={key}
               label={SHAPE_COPY[key].label}
               value={toBar(shape[key])}
+              valueText={shapeWords(key, shape[key])}
               step={2}
               fillColor="var(--lens-accent-ui)"
               icon={PART_ICON[key]}

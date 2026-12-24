@@ -176,11 +176,11 @@ export const ClipMaker: React.FC<{
   const dpr = typeof devicePixelRatio === "number" ? Math.min(2, Math.max(1, devicePixelRatio)) : 1;
 
   return (
-    <div className="bst-tab bst-clip" role="tabpanel" aria-labelledby={`${id}-title`} ref={box}>
-      <header className="bst-clip-top">
+    <div className="bst-tab bst-clip" role="group" aria-labelledby={`${id}-title`} ref={box}>
+      <div className="bst-clip-top">
         <IconButton size="sm" label={CLIP_COPY.back} icon={<ArrowLeft {...ICON} />} onClick={onBack} />
         <h2 id={`${id}-title`}>{CLIP_COPY.make}</h2>
-      </header>
+      </div>
       <div className="bst-clip-body">
         <figure className="bst-clip-view">
           <span className="bst-clip-stage">
