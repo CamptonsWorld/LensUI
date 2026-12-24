@@ -22,6 +22,23 @@ export function leaning(t: Thing, axis: Vec3, angle: number): Thing {
   return out;
 }
 
+export const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const along = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** The turn that takes "up" to a direction `n`. */
+export const tilt = (n: Vec3): [Vec3, number] => {
+  const across = flat(n[0], n[2]);
+  return [across < 0.001 ? [1, 0, 0] : [n[2] / across, 0, -n[0] / across], Math.acos(clamp(n[1], -1, 1))];
+};
+
+/** A thing that stands on a ball: its up points away from the middle, along `n`, and `ahead`, if given, is where its front points. */
+export function standing(t: Thing, n: Vec3, o: { yaw?: number; ahead?: Vec3 } = {}): Thing {
+  const [axis, angle] = tilt(n);
+  const there = turning(axis, angle);
+  const yaw = o.ahead ? Math.atan2(along(o.ahead, there(1, 0, 0)), along(o.ahead, there(0, 0, 1))) : (o.yaw ?? 0);
+  return leaning(new Thing().with(t, [0, 0, 0], yaw), axis, angle);
+}
+
 /** A shape turned on a lathe: its radius at each height, from the bottom up. */
 export function lathe(at: Vec3, profile: [number, number][]): Shape {
   const [y0, y1] = [profile[0][0], profile[profile.length - 1][0]];

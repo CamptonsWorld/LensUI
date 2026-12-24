@@ -6,6 +6,7 @@ import { antHill } from "./ant-hill";
 import { balloonRise } from "./balloon-rise";
 import { bambooGrove } from "./bamboo-grove";
 import { bathtub } from "./bathtub";
+import { beanstalk } from "./beanstalk";
 import { beeGarden } from "./bee-garden";
 import { bigWave } from "./big-wave";
 import { blackHole } from "./black-hole";
@@ -17,6 +18,8 @@ import { breakfast } from "./breakfast";
 import { buildingSite } from "./building-site";
 import { canalCity } from "./canal-city";
 import { candyLand } from "./candy-land";
+import { castaway } from "./castaway";
+import { cheeseMoon } from "./cheese-moon";
 import { chessNight } from "./chess-night";
 import { christmasEve } from "./christmas-eve";
 import { circus } from "./circus";
@@ -46,11 +49,13 @@ import { gemMine } from "./gem-mine";
 import { greenhouse } from "./greenhouse";
 import { handheldGame } from "./handheld-game";
 import { hauntedHouse } from "./haunted-house";
+import { hedgeMaze } from "./hedge-maze";
 import { hillTram } from "./hill-tram";
 import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
 import { iceCastle } from "./ice-castle";
 import { iceRink } from "./ice-rink";
+import { icebreaker } from "./icebreaker";
 import { jazzClub } from "./jazz-club";
 import { jungleTemple } from "./jungle-temple";
 import { knightsTournament } from "./knights-tournament";
@@ -66,6 +71,7 @@ import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mountainForge } from "./mountain-forge";
 import { mouseBakery } from "./mouse-bakery";
+import { museum } from "./museum";
 import { mushroomHollow } from "./mushroom-hollow";
 import { musicBox } from "./music-box";
 import { neonBlock } from "./neon-block";
@@ -91,6 +97,7 @@ import { pumpkinFarm } from "./pumpkin-farm";
 import { puppetTheatre } from "./puppet-theatre";
 import { pyramid } from "./pyramid";
 import { raceTrack } from "./race-track";
+import { ramenBath } from "./ramen-bath";
 import { recordPlayer } from "./record-player";
 import { riceTerraces } from "./rice-terraces";
 import { robotWorkshop } from "./robot-workshop";
@@ -116,6 +123,7 @@ import { tinyPlanets } from "./tiny-planets";
 import { toyTrain } from "./toy-train";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
+import { underTheBed } from "./under-the-bed";
 import { vikingFjord } from "./viking-fjord";
 import { volcano } from "./volcano";
 import { westernTown } from "./western-town";
@@ -248,4 +256,12 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   orchestra: { scene: orchestra, cell: 0.034 },
   "hill-tram": { scene: hillTram, cell: 0.034 },
   "loch-monster": { scene: lochMonster, cell: 0.036 },
+  castaway: { scene: castaway, cell: 0.034 },
+  icebreaker: { scene: icebreaker, cell: 0.034 },
+  "cheese-moon": { scene: cheeseMoon, cell: 0.034 },
+  "under-the-bed": { scene: underTheBed, cell: 0.034 },
+  "ramen-bath": { scene: ramenBath, cell: 0.034 },
+  museum: { scene: museum, cell: 0.034 },
+  beanstalk: { scene: beanstalk, cell: 0.034 },
+  "hedge-maze": { scene: hedgeMaze, cell: 0.034 },
 };

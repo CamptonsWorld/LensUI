@@ -189,6 +189,7 @@ export function coverSkin(solids: Solid[], cell: number, eye: Vec3, rnd: () => n
       if (!two || one.far > 0 === two.far > 0) continue;
       let [inner, outer] = one.far > 0 ? [two, one] : [one, two];
       const near = within(solids, ...one.start, cell * 3);
+      if (!near.length) throw new Error(`A shape goes on past its reach, near ${one.start.map((v) => v.toFixed(2)).join(", ")}: give it a larger one.`);
       for (let i = 0; i < 6; i++) {
         const start = inner.start.map((v, k) => (v + outer.start[k]) / 2) as Vec3;
         const far = nearest(near, ...start);

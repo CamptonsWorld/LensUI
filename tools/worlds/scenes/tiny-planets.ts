@@ -1,32 +1,15 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { crystal, leaning, person, streak } from "../extras";
+import { along, cross, crystal, leaning, person, standing, streak, tilt } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, melted, noise, pole, shape, sphere, together, turning, uneven, unit, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, melted, noise, pole, shape, sphere, together, uneven, unit, type Vec3 } from "../shapes";
 
 interface Ball {
   at: Vec3;
   r: number;
   part: number;
 }
-
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const along = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-/** The turn that takes "up" to a direction `n`. */
-const tilt = (n: Vec3): [Vec3, number] => {
-  const across = flat(n[0], n[2]);
-  return [across < 0.001 ? [1, 0, 0] : [n[2] / across, 0, -n[0] / across], Math.acos(clamp(n[1], -1, 1))];
-};
-
-/** A thing that stands on a ball: its up points away from the middle, and `ahead`, if given, is where its front points. */
-const standing = (t: Thing, n: Vec3, o: { yaw?: number; ahead?: Vec3 } = {}): Thing => {
-  const [axis, angle] = tilt(n);
-  const there = turning(axis, angle);
-  const yaw = o.ahead ? Math.atan2(along(o.ahead, there(1, 0, 0)), along(o.ahead, there(0, 0, 1))) : (o.yaw ?? 0);
-  return leaning(new Thing().with(t, [0, 0, 0], yaw), axis, angle);
-};
 
 /** Places spread evenly over a ball, like the seeds of a sunflower. */
 const spread = (count: number, from = 0): Vec3[] => Array.from({ length: count }, (_, i) => {
