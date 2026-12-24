@@ -14,7 +14,7 @@ import { previewTime, readLiving, resolveLocation } from "../../playground/livin
 import { currentWeather } from "../../playground/living/weather";
 import { listen } from "@tauri-apps/api/event";
 import { WORLDS_ON } from "../../features";
-import type { InputState, Palette, PointerSample, SceneInstance, SceneModule, SceneOptions } from "../../playground/types";
+import type { InputState, Palette, PointerSample, SceneInstance, SceneModule, SceneOptions, SettingField } from "../../playground/types";
 import { normaliseOptions } from "../../playground/types";
 import {
   BackdropRenderer,
@@ -26,15 +26,22 @@ import {
   decodeState,
   evenStops,
   evolve,
+  keepOnly,
   keyframeState,
+  loadWorld,
   packPalette,
   playlistIndex,
   presetById,
   rgbToHex,
+  turnNumber,
+  withWorld,
+  worldAt,
+  worldNow,
   HERO_PRESET_ID,
   type BackdropState,
   type Keyframes,
   type Reactions,
+  type World,
   type WorldPixels,
 } from "./engine";
 
@@ -85,9 +92,19 @@ function parseKeyframes(text: unknown): Keyframes | null {
   }
 }
 
+/** The world whose turn it is, when these options change it every day or hour. */
+export function worldOfNow(o: SceneOptions, now: Date, worlds = WORLDS_ON): string | null {
+  if (!worlds || (o.worlds !== "day" && o.worlds !== "hour")) return null;
+  return worldAt(turnNumber(now, o.worlds) - (Number(o.worldsSince) || 0), resolveBackdrop(o, null).world?.id);
+}
+
 /** True when a look these options ask for has a world that answers to the pointer. */
 export function reactsToPointer(o: SceneOptions, worlds = WORLDS_ON): boolean {
-  return worlds && [resolveBackdrop(o, null), ...Object.values(parseKeyframes(o.keys) ?? {})].some((s) => !!s.world?.touch);
+  if (!worlds) return false;
+  const own = resolveBackdrop(o, null);
+  // One that comes in its turn answers, unless the look's own was told not to.
+  if (worldOfNow(o, new Date(), worlds)) return own.world?.touch !== false;
+  return [own, ...Object.values(parseKeyframes(o.keys) ?? {})].some((s) => !!s.world?.touch);
 }
 
 /** Lowest wallpaper resolution scale the adaptive step goes to (a weak GPU or software GL). */
@@ -98,6 +115,21 @@ export const KEEP_EVERY_MS = 3000;
 const RETRY_MS = 100;
 /** A press that moved further than this, in CSS pixels, is a drag over the desktop and no click. */
 const CLICK_PX = 6;
+
+const WORLD_SETTINGS: SettingField[] = [
+  {
+    key: "worlds",
+    label: "Change the world",
+    type: "choice",
+    options: [
+      { id: "off", label: "Off" },
+      { id: "hour", label: "Every hour" },
+      { id: "day", label: "Every day" },
+    ],
+    default: "off",
+  },
+  { key: "worldsSince", label: "When the first world came", type: "text", default: "", maxLength: 12 },
+];
 
 export const backdropScene: SceneModule = {
   id: BACKDROP_SCENE_ID,
@@ -131,6 +163,7 @@ export const backdropScene: SceneModule = {
       ],
       default: "off",
     },
+    ...(WORLDS_ON ? WORLD_SETTINGS : []),
     { key: "timeOfDay", label: "Follow the time of day", type: "toggle", default: false, hint: "Follows the real Sun where you are (the Living themes location): brighter by day, warmer at golden hour, dimmer at night." },
     { key: "focusCalm", label: "Calm during Do Not Disturb", type: "toggle", default: true },
     { key: "warmWhenBusy", label: "Warm slightly when the PC is busy", type: "toggle", default: false },
@@ -243,6 +276,30 @@ export const backdropScene: SceneModule = {
       fallback = ctx.canvas.getContext("2d");
     }
 
+    /** The world on show in its turn. The last one stays until the next one's file is here. */
+    let guest: World | null = null;
+    let asked = "";
+    /** Brings the world whose turn it is. True while its file is on the way and there is no last one. */
+    const bringWorld = (): boolean => {
+      const id = worldOfNow(opts, new Date());
+      const world = id ? worldNow(id) : null;
+      if (!id) guest = null;
+      else if (world && world !== guest) {
+        // The last one is still needed while the two crossfade.
+        if (!ctx.preview) keepOnly(id, guest?.header.id ?? id);
+        guest = world;
+      } else if (world === null) void loadWorld(id); // Couldn't be read. Asks again after a while.
+      else if (!world && asked !== id) {
+        asked = id;
+        void loadWorld(id).then(() => {
+          if (disposed) return;
+          apply(1200);
+          draw();
+        });
+      }
+      return world === undefined && !guest;
+    };
+
     const target = (): BackdropState => {
       let s = base;
       const now = Date.now();
@@ -254,6 +311,7 @@ export const backdropScene: SceneModule = {
         const list = [base, ...CARD_PRESETS.map((id) => presetById(id)!.state).filter((p) => p.mode !== base.mode).slice(0, 5)];
         s = list[playlistIndex(startedAt, now, Number(opts.playlist) || 15, list.length)] ?? s;
       }
+      if (guest) s = withWorld(s, guest, true);
       if (opts.evolve) s = evolve(s, (now - startedAt) / 60000, 0.5, s.seed);
       let sun: number | null = null;
       let weather: Reactions["weather"] = null;
@@ -292,6 +350,7 @@ export const backdropScene: SceneModule = {
     // Paused or still (reduced motion): changes must land in the very next (and maybe only) frame.
     const live = () => performance.now() - lastStep < 500;
     const apply = (fadeMs: number) => {
+      if (bringWorld()) return;
       if (!live()) fadeMs = 0;
       const s = target();
       const key = JSON.stringify(s);
@@ -303,7 +362,8 @@ export const backdropScene: SceneModule = {
         else renderer.replace(s);
       } else drawFallback();
     };
-    if (renderer) {
+    // When a world is on its way, the first picture waits for it.
+    if (renderer && !bringWorld()) {
       try {
         // Where looks compile in the background, the first one does too: the wallpaper appears a
         // moment later instead of the page stalling while the GPU builds it.
@@ -338,7 +398,14 @@ export const backdropScene: SceneModule = {
       poll = window.setInterval(() => {
         // Paused, covered, hidden or a still frame: step() isn't running, so nothing would use
         // the answer. Ask nothing until the wallpaper is moving again.
-        if (!live()) return;
+        if (!live()) {
+          // A picture that stands still changes its world, too.
+          if (guest && guest.header.id !== worldOfNow(opts, new Date())) {
+            apply(0);
+            draw();
+          }
+          return;
+        }
         if (opts.warmWhenBusy) invoke<{ cpuUsage: number }>("get_telemetry_cmd").then((t) => (react.cpu = (Number(t?.cpuUsage) || 0) / 100)).catch(() => {});
         if (opts.focusCalm) invoke<{ active: boolean }>("get_dnd_status_cmd").then((d) => (react.focus = !!d?.active)).catch(() => {});
       }, 5000);

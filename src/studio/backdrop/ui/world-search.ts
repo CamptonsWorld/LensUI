@@ -4,8 +4,7 @@
  */
 import { WORLDS_ON } from "../../../features";
 import { editDistance, words } from "../../../search/fuzzy";
-import { WORLDS, type WorldKind } from "../engine";
-import { sortWords } from "../engine/inspire";
+import { WORLDS, sortWords, type WorldKind } from "../engine";
 
 export interface WorldCard {
   /** What is in it, in a sentence or two for people. */

@@ -10,7 +10,7 @@ import type { WallpaperSettings, WallpaperState } from "../../surfaces/wallpaper
 import { applyThemePack } from "../../themes/packs";
 import { exportLensThemeAsCustomPack } from "../../themes/lenstheme";
 import { BACKDROP_SCENE_ID, reactsToPointer } from "./scene";
-import { backdropToPack, decodeState, encodeState, type BackdropState, type Keyframes } from "./engine";
+import { backdropToPack, decodeState, encodeState, turnNumber, type BackdropState, type Keyframes } from "./engine";
 import { renderPng } from "./exporter";
 
 async function current(): Promise<WallpaperSettings> {
@@ -24,7 +24,9 @@ async function save(next: WallpaperSettings): Promise<void> {
 
 export function liveSettings(prev: WallpaperSettings, s: BackdropState, extra: Record<string, string | number | boolean> = {}): WallpaperSettings {
   const old = (prev.sceneOptions?.[BACKDROP_SCENE_ID] ?? {}) as Record<string, string | number | boolean>;
-  const options = { ...old, preset: "custom", code: encodeState(s), ...extra };
+  const options: typeof old = { ...old, preset: "custom", code: encodeState(s), ...extra };
+  // A world that changes every day or hour starts with the one that was chosen, now.
+  if (extra.worlds === "day" || extra.worlds === "hour") options.worldsSince = String(turnNumber(new Date(), extra.worlds));
   // Lens follows the pointer over the desktop only while something there answers to it: a world in
   // this look, or a workspace's own scene.
   const others = Object.values(prev.workspaceScenes ?? {}).some((id) => id !== BACKDROP_SCENE_ID);

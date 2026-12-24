@@ -457,6 +457,11 @@ export function loadWorld(id: string): Promise<World | null> {
   return entry.asked;
 }
 
+/** Lets go of all worlds but these. One that is asked for later is loaded again. */
+export function keepOnly(...ids: string[]): void {
+  for (const id of known.keys()) if (!ids.includes(id)) known.delete(id);
+}
+
 /** Puts a world in place without a file (tests, and the tool that makes them). */
 export function keepWorld(world: World): void {
   known.set(world.header.id, { world, asked: Promise.resolve(world), failedAt: 0 });

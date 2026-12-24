@@ -49,6 +49,7 @@ Drawing memory, worked out from the code: about 45 MB for the three screens, aga
 3. On the stage: drag moves it, scrolling resizes it, the handle under it turns it. Pointing at something that answers shows what it does; a click does it.
 4. The right side has a **World** section: a sentence about the scene, what can be touched, whether it reacts, light, size and turn. Under Advanced: place, pixels, colours, outline, dots between tones, pictures a second, camera, lamps, and how bright and flat the sky behind it is.
 5. The prompt box brings a world when a description asks for things: "a dragon at sunset", "a lighthouse". When a look can show all of it ("ocean at night"), it stays a look (`worldFor` in `ui/world-search.ts`).
+6. **Change the world** (Living wallpaper): hourly or daily. It starts with the world that was chosen and shows every other one, on its own sky, before any comes back. All screens change together. Only the world on show and the one before it stay in memory (`engine/world-look.ts`, `scene.ts`).
 
 ### Touch
 
@@ -126,7 +127,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, the row in `LENS_FOR_AGENTS.md
 ## Steps
 
 - [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 100 worlds.
-- [ ] **Step 2: at home in the Lab.** Done: search by what is in a scene, worlds from the prompt box, "Surprise me". To do: a new world every day, light from the real Sun, weather and seasons in the scene.
+- [ ] **Step 2: at home in the Lab.** Done: search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour. To do: light from the real Sun, weather and seasons in the scene.
 - [ ] **Step 3: shared.** A world for each screen or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
 - [ ] **Step 5: make your own.** Ask Lens for a world; import a 3D model or a phone scan. The AI answers with a list of shapes, colours and moving parts in a fixed format, never code. Lens checks it and sculpts it on this PC. Nothing is uploaded.

@@ -12,18 +12,24 @@ import {
   WORLD_LIMITS,
   artCanvas,
   artPixel,
+  behindWorld,
   daylightFor,
   decodeState,
   defaultState,
   defaultWorld,
   encodeState,
   isWorldId,
+  keepOnly,
   keepWorld,
   loadWorld,
   normaliseState,
   onPicture,
   readWorld,
+  turnNumber,
   viewWorld,
+  withWorld,
+  withoutWorld,
+  worldAt,
   worldBox,
   worldNow,
   worldPicture,
@@ -33,10 +39,9 @@ import {
   type World,
 } from "../studio/backdrop/engine";
 import { repeats } from "../studio/backdrop/engine/world-touch";
-import { behindWorld, withWorld, withoutWorld } from "../studio/backdrop/ui/world";
 import { findWorlds, worldFor, type WorldCards } from "../studio/backdrop/ui/world-search";
 import { liveSettings } from "../studio/backdrop/apply";
-import { reactsToPointer } from "../studio/backdrop/scene";
+import { reactsToPointer, worldOfNow } from "../studio/backdrop/scene";
 import { hiddenWorlds } from "../../tools/worlds/vite";
 import type { WallpaperSettings } from "../surfaces/wallpaperTypes";
 
@@ -341,6 +346,58 @@ describe("the wallpaper and the pointer", () => {
     const settings = { sceneOptions: {}, workspaceScenes: {}, interactive: true } as unknown as WallpaperSettings;
     expect(liveSettings(settings, defaultState("mesh")).interactive).toBe(false);
     expect(liveSettings({ ...settings, workspaceScenes: { "ws-2": "constellation" } }, defaultState("mesh")).interactive).toBe(true);
+  });
+});
+
+describe("a new world every day or hour", () => {
+  const code = (id: string, touch = true) => encodeState(normaliseState({ ...defaultState("mesh"), world: { ...defaultWorld(id), touch } }));
+  const since = (every: "day" | "hour", when: Date) => ({ preset: "custom", code: code("windmill"), followTheme: false, worlds: every, worldsSince: String(turnNumber(when, every)) });
+
+  test("each comes once before one is back, and the next is nearly always of another kind", () => {
+    const ids = WORLDS.map((_, i) => worldAt(i, "windmill"));
+    expect(ids[0]).toBe("windmill");
+    expect(new Set(ids).size).toBe(WORLDS.length);
+    expect(worldAt(WORLDS.length, "windmill")).toBe("windmill");
+    expect(WORLDS.map((w) => w.id)).toContain(worldAt(-3, "windmill"));
+    const kind = (id: string) => WORLDS.find((w) => w.id === id)!.kind;
+    expect(ids.filter((id, i) => i && kind(id) === kind(ids[i - 1])).length).toBeLessThan(WORLDS.length / 5);
+  });
+
+  test("the day changes at midnight where the PC is, the hour on the hour", () => {
+    const late = new Date(2026, 11, 24, 23, 59, 59);
+    const early = new Date(2026, 11, 25, 0, 0, 1);
+    expect(turnNumber(early, "day") - turnNumber(late, "day")).toBe(1);
+    expect(turnNumber(late, "day")).toBe(turnNumber(new Date(2026, 11, 24, 0, 0, 1), "day"));
+    expect(turnNumber(early, "hour") - turnNumber(late, "hour")).toBe(1);
+  });
+
+  test("it starts with the world that was chosen", () => {
+    const now = new Date(2026, 11, 24, 15, 30);
+    const tomorrow = new Date(2026, 11, 25, 9);
+    expect(worldOfNow(since("day", now), now, true)).toBe("windmill");
+    expect(worldOfNow(since("day", now), tomorrow, true)).toBe(worldAt(1, "windmill"));
+    expect(worldOfNow(since("hour", now), new Date(2026, 11, 24, 16), true)).toBe(worldAt(1, "windmill"));
+    expect(worldOfNow({ ...since("day", now), worlds: "off" }, tomorrow, true)).toBe(null);
+    // Hidden in this build: never.
+    expect(worldOfNow(since("day", now), tomorrow)).toBe(null);
+  });
+
+  test("the Lab saves when it began, and Lens follows the pointer for the worlds to come", () => {
+    const settings = { sceneOptions: {}, workspaceScenes: {}, interactive: false } as unknown as WallpaperSettings;
+    const saved = liveSettings(settings, decodeState(code("windmill"))!, { worlds: "day" }).sceneOptions!.backdrop as Record<string, string>;
+    expect(Number(saved.worldsSince)).toBe(turnNumber(new Date(), "day"));
+    expect(liveSettings(settings, defaultState("mesh"), { worlds: "off" }).sceneOptions!.backdrop).not.toHaveProperty("worldsSince");
+    const plain = { preset: "custom", code: encodeState(defaultState("mesh")), followTheme: false, worlds: "day" };
+    expect(reactsToPointer(plain, true)).toBe(true);
+    expect(reactsToPointer({ ...plain, code: code("windmill", false) }, true)).toBe(false);
+  });
+
+  test("worlds that are over make room", () => {
+    keepWorld(world("windmill"));
+    keepWorld(lighthouse);
+    keepOnly("lighthouse");
+    expect(worldNow("windmill")).toBe(undefined);
+    expect(worldNow("lighthouse")).toBe(lighthouse);
   });
 });
 

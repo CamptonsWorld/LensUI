@@ -33,6 +33,7 @@ import {
   WORLDS,
   adjustState,
   backdropToPack,
+  behindWorld,
   decodeState,
   encodeState,
   evenStops,
@@ -48,6 +49,8 @@ import {
   promptToState,
   rng,
   shareLink,
+  withWorld,
+  withoutWorld,
   worldPicture,
   type BackdropState,
   type DayPart,
@@ -65,7 +68,6 @@ import { LooksPanel } from "./LooksPanel";
 import { LiveCanvas, type HandlesMode, type Readability } from "./LiveCanvas";
 import { ExportSheet } from "./ExportSheet";
 import { WorldSection } from "./WorldSection";
-import { behindWorld, withWorld, withoutWorld } from "./world";
 import { loadWorldCards, worldFor } from "./world-search";
 import { LabSlider, Segmented, Tip, Toggle } from "./controls";
 import "./lab.css";
@@ -124,7 +126,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
   const [keys, setKeys] = useState<Keyframes>({});
-  const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
+  const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", worlds: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
   const trial = useRef<ReturnType<typeof tryOnDesktop> | null>(null);
   const [trialLeft, setTrialLeft] = useState(0);
   // Closing Lens Studio mid-try puts the old wallpaper back, as the 10 s timer would have.
@@ -381,6 +383,13 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
       <Toggle label="Colours from what's playing" hint="Opt-in. Uses the album art Lens Music already shows." checked={liveOpts.albumColours} onChange={(v) => setLiveOpts((o) => ({ ...o, albumColours: v }))} />
       <div className="bd-field-label">Rotate looks</div>
       <Segmented label="Rotate looks" small value={liveOpts.playlist} options={[{ id: "off", label: "Off" }, { id: "15", label: "15 min" }, { id: "60", label: "Hourly" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, playlist: v }))} />
+      {WORLDS_ON && (
+        <>
+          <div className="bd-field-label">Change the world</div>
+          <Segmented label="Change the world" small value={liveOpts.worlds} options={[{ id: "off", label: "Off" }, { id: "hour", label: "Hourly" }, { id: "day", label: "Daily" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, worlds: v }))} />
+          <p className="bd-hint">You see every world once, on its own sky, before any comes back.</p>
+        </>
+      )}
       <div className="bd-field-label">Time-of-day looks</div>
       <div className="bd-keys">
         {DAY_PARTS.map((p) => (
