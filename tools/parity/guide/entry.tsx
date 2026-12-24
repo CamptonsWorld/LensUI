@@ -1,8 +1,9 @@
-// Renders Guide scenes for screenshots: ?scene=home|search|answer|lesson|coach|drawer&preset=…
+// Renders Guide scenes for screenshots: ?scene=home|search|answer|lesson|coach|step|low|drawer&preset=…
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { GuidePanel } from "../../../src/guide/GuidePanel";
 import { CoachMarkLayer } from "../../../src/guide/CoachMarkLayer";
@@ -45,18 +46,36 @@ function Panel() {
   return <Frame><GuidePanel index={GUIDE_INDEX} config={config} initialProgress={progress} context={{ tab: "system" }} onClose={() => {}} /></Frame>;
 }
 
+/** Buddy taking someone through a lesson: the same ring, with the tour's keys in its words. */
+const step = { id: "still", at: 2, of: 5, out: "Skip lesson" };
+
+/** A window no higher than the Dock's or the Top Bar's: the ring fits in it, words don't. */
+const Low = () => {
+  // Reads the pack, as every window does.
+  useLensState();
+  return (
+    <>
+      <div data-guide-id="dock" style={{ position: "fixed", inset: "14px 220px 10px", borderRadius: 20, display: "grid", placeItems: "center", background: "var(--lens-surface-solid)", border: "1px solid rgb(var(--lens-ink) / 0.14)" }}>
+        The Dock's window
+      </div>
+      <CoachMarkLayer sticky initial={{ target: { surface: "dock", anchor: "dock" }, title: "Your Dock", note: "Your apps, pinned and running.", ts: 0, walk: step }} />
+    </>
+  );
+};
+
 async function main() {
   const root = ReactDOM.createRoot(document.getElementById("root")!);
-  if (scene === "coach" || scene === "drawer") {
+  if (scene === "low") return root.render(<Low />);
+  if (scene === "coach" || scene === "step" || scene === "drawer") {
     // The real Control Center (reads ?tab=) with a Show-me highlight or the Guide drawer on top.
     const { ControlCenterSurface: ControlCenter } = await import("../../../src/surfaces/ControlCenterSurface");
     root.render(
       <>
         <ControlCenter />
-        {scene === "coach" ? (
+        {scene !== "drawer" ? (
           <CoachMarkLayer
             sticky
-            initial={{ target: { surface: "settings", tab: "system", label: "Hot Corners" }, title: "Hot Corners", note: "Give each screen corner an action, like Overview or Show desktop.", ts: 0 }}
+            initial={{ target: { surface: "settings", tab: "system", label: "Hot Corners" }, title: "Hot Corners", note: "Give each screen corner an action, like Overview or Show desktop.", ts: 0, walk: scene === "step" ? step : undefined }}
           />
         ) : (
           <GuideDrawer initiallyOpen />

@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, Check, ChevronRight, Compass, Lightbulb, Play, Sea
 import { useAiRequest } from "../ai/client";
 import { answerOffline, buildGroundedPrompt, parseCitations, whereOf, type OfflineAnswer } from "./answer";
 import { GUIDE_EVENTS, guideEvent, showEntry, showMe, type GuideAsk } from "./coach";
+import { followLesson } from "./lessonEvents";
 import { safeEvaluate } from "./conditions";
 import { oops } from "../ui/oops";
 import { currentStep, lessonPercent, loadProgress, markStep, resetLesson, skipStep, updateProgress } from "./progress";
@@ -110,8 +111,8 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
     const onOpen = (e: Event) => open((e as CustomEvent).detail);
     window.addEventListener(GUIDE_EVENTS.event, onLocal);
     window.addEventListener(GUIDE_EVENTS.open, onOpen);
+    const stop = followLesson(add);
     const uns: Promise<() => void>[] = [
-      listen<string>(GUIDE_EVENTS.event, (e) => add(String(e.payload))),
       // `page#section` is still that page.
       listen<string>("lens://settings-tab", (e) => setUiTab(String(e.payload).split("#")[0])),
       listen<GuideAsk>(GUIDE_EVENTS.open, (e) => open(e.payload)),
@@ -119,6 +120,7 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
     return () => {
       window.removeEventListener(GUIDE_EVENTS.event, onLocal);
       window.removeEventListener(GUIDE_EVENTS.open, onOpen);
+      stop();
       uns.forEach((p) => p.then((u) => u()).catch(() => {}));
     };
   }, []);

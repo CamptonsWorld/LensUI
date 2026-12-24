@@ -1552,11 +1552,11 @@ describe("the shaders", () => {
   test("hair is drawn inside first, then the head, then its outside, so a soft edge always has hair behind it", () => {
     const renderer = read("src/buddy/render/renderer.ts");
     const order = [
-      'drawHead(hair.back, true, "inside");',
-      'drawHead(hair.back, true, "outside");',
-      'if (hair.front.length) drawHead(hair.front, true, "inside");',
+      'drawHead(hair.back, true, "inside", hangs?.back);',
+      'drawHead(hair.back, true, "outside", hangs?.back);',
+      'if (hair.front.length) drawHead(hair.front, true, "inside", hangs?.front);',
       "drawHead([headShape], false);",
-      'if (hair.front.length) drawHead(hair.front, true, "outside");',
+      'if (hair.front.length) drawHead(hair.front, true, "outside", hangs?.front);',
     ].map((line) => renderer.indexOf(line));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -2230,13 +2230,15 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     const called = (text: string) => [...text.matchAll(/\binvoke\s*(?:<[^<>()]*>)?\s*\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
     expect(reaches).toEqual([
-      "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
+      "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/lensWalk.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
       "src/buddy/useLensDoing.ts", "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
     ]);
     // Small questions about right now: each of these only reads.
     expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
       "coreapp_monitor_sample", "coreapp_timers", "get_battery_cmd", "get_media_now_playing_cmd", "get_notification_center_cmd", "sys_drives_cmd",
     ]);
+    // A lesson from the Guide: how Lens is set, to see that a step is done. It never changes a setting.
+    expect(called(read("src/buddy/talk/lensWalk.ts"))).toEqual(["get_config"]);
     // Its choices, handed over to be kept and read back; the desktop switches; and on the desktop,
     // where the pointer may touch it, where it is held to drag it, and when its talk box is open.
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);

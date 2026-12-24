@@ -37,6 +37,7 @@ import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
 import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
 import { lensGuide } from "../../../src/buddy/talk/lensGuide";
+import { lensWalk } from "../../../src/buddy/talk/lensWalk";
 import { lensPlanPort } from "../../../src/buddy/talk/planPort";
 import { useDesk } from "../../../src/buddy/useDesk";
 import { SHAPE_PRESETS } from "../../../src/buddy/render/shape";
@@ -295,6 +296,7 @@ function App() {
     return {
       ...base,
       guide: lensGuide,
+      walk: lensWalk,
       wallpaper: () => sixFromAddress(drawnWallpaper()),
       wallpaperPicture: async () => drawnWallpaper(),
       act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },

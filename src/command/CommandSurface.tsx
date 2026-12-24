@@ -39,6 +39,7 @@ import { isNewOpen, pendingOpen } from "./openSeq";
 import { whereItLives } from "./teach";
 import { DO_EXAMPLES } from "./examples";
 import { Hint } from "../ui/Hint";
+import { guideEvent } from "../guide/coach";
 import { showSetting } from "../guide/showSetting";
 import "./Command.css";
 import { coreAppTemplates, isCoreAppStub, runCoreAppSlash } from "../coreapps/registry";
@@ -818,6 +819,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       return;
     }
     if (out.kind === "intent") {
+      guideEvent("command-intent");
       // "Teach me": the card also says where this setting lives, with a link.
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent.summary, detail: "Offline · no AI needed", ok: true, ts: Date.now(), where: whereItLives(out.intent.action, out.intent.args) ?? undefined } });
       if (!answersInText(out.intent)) return;

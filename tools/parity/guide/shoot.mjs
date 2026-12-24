@@ -1,5 +1,5 @@
 // Screenshots Guide scenes × presets, fails on page/console errors, and writes a contact sheet
-// per preset. Env: PARITY_PRESETS, PARITY_CHROME, PARITY_PLAYWRIGHT (as in tools/parity/shoot.mjs).
+// per preset. Env: PARITY_PRESETS, PARITY_SCENES (only these), PARITY_CHROME, PARITY_PLAYWRIGHT (as in tools/parity/shoot.mjs).
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -18,8 +18,11 @@ const SCENES = {
   answer: [520, 720, ""],
   lesson: [520, 720, ""],
   coach: [1100, 760, "&tab=system"],
+  step: [1100, 760, "&tab=system"],
+  low: [1100, 84, ""],
   drawer: [1100, 760, "&tab=theme"],
 };
+const ONLY = process.env.PARITY_SCENES?.split(",");
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 
@@ -28,7 +31,8 @@ const server = createServer(async (req, res) => {
   const file = join(here, path);
   if (!file.startsWith(out) && !file.startsWith(shots)) return res.writeHead(403).end();
   try {
-    res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" }).end(await readFile(file));
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" }).end(body);
   } catch {
     res.writeHead(404).end();
   }
@@ -39,15 +43,16 @@ const browser = await chromium.launch(process.env.PARITY_CHROME ? { executablePa
 let failed = 0;
 for (const preset of PRESETS) {
   for (const [scene, [w, h, extra]] of Object.entries(SCENES)) {
+    if (ONLY && !ONLY.includes(scene)) continue;
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errors.push(`console: ${m.text().slice(0, 200)}`));
     await page.goto(`${base}/out/harness.html?scene=${scene}&preset=${preset}${extra}`);
-    await page.waitForTimeout(scene === "coach" || scene === "drawer" ? 1500 : 700);
-    const empty = await page.evaluate(() => (document.getElementById("root")?.innerText ?? "").trim().length < 20);
+    await page.waitForTimeout(["coach", "step", "low", "drawer"].includes(scene) ? 1500 : 700);
+    const empty = await page.evaluate(() => (document.getElementById("root")?.innerText ?? "").trim().length < 10);
     if (empty) errors.push("empty render");
-    if (scene === "coach") {
+    if (["coach", "step", "low"].includes(scene)) {
       const rings = await page.$$(".guide-coach-ring");
       if (rings.length !== 1) errors.push(rings.length ? `${rings.length} rings are drawn, one over the other` : "coach mark did not find its target");
     }

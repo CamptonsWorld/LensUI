@@ -127,7 +127,7 @@ const PHASES: readonly TalkPhase[] = ["idle", "listening", "thinking", "speaking
 
 describe("a talk, step by step", () => {
   test("it starts with nobody talking and nothing to show", () => {
-    expect(INITIAL_TALK).toEqual({ phase: "idle", turns: [], heard: "", reply: "", said: 0, trouble: null, ask: 0, doing: "", waits: false, undo: [], show: null, offer: null });
+    expect(INITIAL_TALK).toEqual({ phase: "idle", turns: [], heard: "", reply: "", said: 0, trouble: null, ask: 0, doing: "", waits: false, undo: [], show: null, offer: null, walk: null });
     expect(Object.isFrozen(INITIAL_TALK)).toBe(true);
     expect(bubbleOf(INITIAL_TALK)).toBeNull();
   });
@@ -977,7 +977,7 @@ describe("a talk, run", () => {
     s.lines[1].reject(new Error("the voice went away"));
     await settle();
     expect(s.runner.now()).toMatchObject({ phase: "idle", reply: "Hello there.", said: 2, trouble: null });
-    expect(logged).toEqual(["Lens Buddy: couldn't say the answer again (the voice went away)."]);
+    expect(logged).toEqual(["Lens Buddy: couldn't say it aloud (the voice went away)."]);
   });
 
   test("forgetting the talk stops what is going on and leaves nothing behind", async () => {

@@ -17,12 +17,13 @@ import { brainFor, type BuddyBrain } from "./brains";
 import { dressAsked, type Dressing, type Itself } from "./dress";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
-import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
+import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
 import { clipAsked, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
+import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
 
 export interface TalkOptions {
   /** What the Buddy is called. */
@@ -80,10 +81,26 @@ const unread = (e: unknown): null => {
   return null;
 };
 
+/** A lesson it is taking someone through. */
+interface Walking {
+  found: WalkFound;
+  at: number;
+  /** Under way. Put down for now, "go on" picks it up. */
+  on: boolean;
+  /** The person has done what this step asks. */
+  did: boolean;
+  /** They are talking, not typing: the microphone opens again after a line of its own. */
+  spoken: boolean;
+}
+
 /** One thing said, and what is needed to answer it. */
 interface Question {
   say: string;
+  /** It came through the microphone. */
+  spoken: boolean;
   word: ReturnType<typeof wordFor>;
+  /** A word about the lesson under way. */
+  step: ReturnType<typeof walkWord>;
   /** The answer before this one. */
   was: TalkState;
   before: readonly TalkTurn[];
@@ -106,6 +123,8 @@ interface Answer {
   back?: () => string;
   /** Done once the answer has been said. */
   after?: () => void;
+  /** The step of a lesson this is, or null when the lesson is over. */
+  walk?: WalkShown | null;
 }
 
 export class TalkRunner {
@@ -125,6 +144,9 @@ export class TalkRunner {
   private back: (() => string) | null = null;
   /** The line remembered last in this talk. "Forget that" means it, or, with none, never mind. */
   private latest = "";
+  private walk: Walking | null = null;
+  /** Takes away the ring of the step it is at, and stops waiting for that to be done. */
+  private unmark: (() => void) | null = null;
   private readonly watchers = new Set<() => void>();
 
   /**
@@ -156,9 +178,14 @@ export class TalkRunner {
     if (!typed) return;
     const asked = withoutName(typed, this.options.name);
     const was = this.last();
+    const quietly = this.state.phase === "idle";
     this.halt();
     let word = wordFor(asked);
-    if (word === "stop" || (word === "forget" && !this.latest)) {
+    let step = this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
+    // "Yes" is to what it has just offered, and "stop" while it talks is to its voice. With neither, they are to the lesson.
+    if (step === "next" && word === "do" && was.offer) step = null;
+    if (this.walk?.on && word === "stop" && quietly) step = "end";
+    if (!step && (word === "stop" || (word === "forget" && !this.latest))) {
       this.stop();
       return;
     }
@@ -168,7 +195,7 @@ export class TalkRunner {
       return;
     }
     // "Do it" is what it has just offered to do, read again like anything else that is said.
-    const offered = word === "do" ? was.offer : null;
+    const offered = word === "do" && !step ? was.offer : null;
     if (offered) word = null;
     const say = offered?.say ?? asked;
     const ask = ++this.tickets;
@@ -193,7 +220,7 @@ export class TalkRunner {
       this.dispatch({ kind: "step", ask, line: step.line, waits: step.waits });
     };
     const onText = (soFar: string) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) });
-    this.answer({ say, word, was, before, live, onStep, onText, signal: stopper.signal })
+    this.answer({ say, spoken, word, step, was, before, live, onStep, onText, signal: stopper.signal })
       .then(async (a) => {
         if (!live()) return;
         // A brain may do as it was asked and add nothing.
@@ -201,7 +228,7 @@ export class TalkRunner {
         const aloud = speak && ports.speak !== null && reply !== "";
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
-        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer });
+        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, walk: a.walk });
         if (!aloud || !ports.speak) {
           a.after?.();
           return;
@@ -243,6 +270,8 @@ export class TalkRunner {
     const acts = this.options.acts === true && !!act;
     const brain = brainFor(this.options.brain, ports.brains);
 
+    if (q.step) return this.stepped(q.step, q.spoken);
+
     // One of its own moves.
     const move = this.body.perform ? moveAsked(say) : null;
     if (move?.move === "sleep") return this.bed(move.line);
@@ -252,7 +281,7 @@ export class TalkRunner {
     }
     const stand = desk ? deskAsked(say) : null;
     if (desk && stand) return this.stand(desk, stand);
-    if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer };
+    if (word === "again" && was.reply) return { text: was.reply, noted: "I said that again.", show: was.show, offer: was.offer, ...(was.walk?.here ? { walk: was.walk } : {}) };
     if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
     const copying = ports.copy ? copyAsked(say) : null;
     if (ports.copy && copying) return { text: await this.copied(ports.copy, copying, was.reply, q.before) };
@@ -261,10 +290,21 @@ export class TalkRunner {
       this.options.clip?.(clip.act);
       return { text: this.options.clip ? "Here it is. Pick what's behind me, then save it." : "Open my studio for that. It's under Your Buddies and sharing › Make a clip." };
     }
+    if (word === "show" && was.walk?.here && this.walk) {
+      const { found, at } = this.walk;
+      if (!found.walk.steps[at].place) return { text: "There's nothing to show for this one.", walk: was.walk };
+      await ports.walk?.show(found.walk.steps[at]);
+      return { text: "Here it is.", walk: was.walk };
+    }
     if (guide && was.show && (word === "show" || (word === "do" && brain === "lens"))) {
       await guide.show(was.show);
       return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };
     }
+
+    const around = ports.walk ? walkAsked(say) : null;
+    if (ports.walk && around === "all") return { text: allLine(await ports.walk.names()), noted: "What I can teach you." };
+    const lesson = ports.walk && around && around !== "all" ? await ports.walk.find(around.about).catch(unread) : null;
+    if (lesson) return this.begin(lesson, q.spoken);
 
     if (dress && ports.wallpaper && wallpaperAsked(say)) {
       const own = await ports.wallpaper();
@@ -308,7 +348,9 @@ export class TalkRunner {
     }
 
     // "What's 12 times 8" is a question a command answers. "How do I hide the Dock" is never an order.
-    const how = guide ? asksHow(say) : null;
+    // Asked to teach something there is no lesson on, the Guide may still know what it is.
+    const about = around && around !== "all" ? around.about : "";
+    const how: HowAsked | null = guide ? asksHow(say) ?? (about ? { kind: "what", about, show: true } : null) : null;
     const plan: ActPlan | null = act && (!how || (how.kind === "what" && !how.show)) ? await act.read(say, acts).catch(unread) : null;
     if (plan && (!plan.guess || brain === "lens")) {
       if (!q.live()) throw new Error("Stopped.");
@@ -346,6 +388,78 @@ export class TalkRunner {
     return what === "answer" ? "Copied. Paste it where you like." : "The whole talk is copied. Paste it where you like.";
   }
 
+  /** Starts a lesson, where the person left it. */
+  private begin(found: WalkFound, spoken: boolean): Answer {
+    if (found.blocked) return { text: found.blocked };
+    this.walk = { found, at: found.at, on: true, did: false, spoken };
+    return this.stepTo(found.at, true);
+  }
+
+  /** On to a step: it says it, the Guide marks it, and where that can be told it notices when it is done. */
+  private stepTo(at: number, first = false): Answer {
+    const { walk: port } = this.ports;
+    const going = this.walk;
+    if (!port || !going) return { text: LEFT_LINE, walk: null };
+    const { walk } = going.found;
+    const step = walk.steps[at];
+    this.unmark?.();
+    Object.assign(going, { at, on: true, did: false });
+    const off = port.mark(walk, at, (key) => this.take({ next: "Next", back: "Back", end: outOf(walk) }[key], going.spoken));
+    const stop = step.check ? port.until(step.check, () => this.didIt(going, at)) : null;
+    this.unmark = () => {
+      this.unmark = null;
+      stop?.();
+      off();
+    };
+    const text = stepLine(walk, at, first);
+    // The whole of a long step is said, and all of it stays in the talk.
+    return { text, noted: text, show: step.opens ? null : step.place, walk: { at, of: walk.steps.length, out: outOf(walk), here: true } };
+  }
+
+  /** Next, back, or that's enough. */
+  private stepped(word: NonNullable<Question["step"]>, spoken: boolean): Answer {
+    const going = this.walk;
+    const port = this.ports.walk;
+    if (!port || !going) return { text: LEFT_LINE, walk: null };
+    going.spoken = spoken;
+    const { found, at, did } = going;
+    const { steps, tour } = found.walk;
+    if (word === "resume") return this.stepTo(at, true);
+    if (word === "back") return this.stepTo(Math.max(0, at - 1));
+    if (word === "end") {
+      this.unmark?.();
+      going.on = false;
+      // A tour that was skipped was seen: the Guide doesn't offer it again.
+      if (tour) port.record(found.walk, at, false);
+      return { text: LEFT_LINE, walk: null };
+    }
+    // With no way to tell, going on is saying that it is done.
+    port.record(found.walk, at, did || !steps[at].check);
+    if (at + 1 < steps.length) return this.stepTo(at + 1);
+    this.unmark?.();
+    this.walk = null;
+    if (!tour) this.body.perform?.("cheer");
+    return { ...endLine(found), walk: null };
+  }
+
+  /** The person has done what the step asks. */
+  private didIt(going: Walking, at: number): void {
+    if (this.walk !== going || !going.on || going.at !== at) return;
+    going.did = true;
+    // In the middle of something else, Next still knows.
+    if (this.state.phase === "thinking" || this.state.phase === "listening" || !this.state.walk?.here) return;
+    this.body.perform?.("nod");
+    this.tell(didLine(going.found.walk.steps[at]), going.spoken);
+  }
+
+  /** Says something by itself. */
+  private tell(text: string, spoken: boolean): void {
+    this.halt();
+    const aloud = this.options.speak && this.ports.speak !== null;
+    this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud });
+    if (aloud) this.voice(text, () => spoken && this.options.followUp && this.open(true));
+  }
+
   /** Falls asleep once it has said so: a Buddy that is talking is awake. */
   private readonly bed = (text: string): Answer => ({ text, after: () => this.body.perform?.("sleep") });
 
@@ -355,6 +469,9 @@ export class TalkRunner {
     // Asked how to do something that is a command as it stands: "how do I turn on dark mode".
     const read = acts && act && how.kind === "how" ? await act.read(how.about, true).catch(unread) : null;
     const plan = read?.guess ? null : read;
+    // A lesson is gone through together.
+    const lesson = this.ports.walk && found.show?.target.lesson ? found.show.title : null;
+    if (lesson) return { text: found.text, offer: { say: `teach me ${lesson}`, line: `Go through ${lesson} together`, label: "Go through it" } };
     if (how.show && found.show) await guide?.show(found.show);
     return {
       text: plan && found.command ? `Say "${how.about}" and I'll do it.` : found.text,
@@ -434,12 +551,19 @@ export class TalkRunner {
     this.halt();
     this.tickets++;
     this.dispatch({ kind: "again" });
+    this.voice(reply);
+  };
+
+  /** Says a line that is on screen already aloud. `then` runs when it has been said to the end. */
+  private voice(text: string, then?: () => void): void {
+    const { speak } = this.ports;
+    if (!speak) return;
     const stopper = new AbortController();
     this.running = stopper;
     const live = () => this.running === stopper && !stopper.signal.aborted;
     let said: Promise<void>;
     try {
-      said = speak(forVoice(reply), {
+      said = speak(forVoice(text), {
         voice: this.options.voice,
         signal: stopper.signal,
         onWord: (index) => {
@@ -452,13 +576,16 @@ export class TalkRunner {
       said = Promise.reject(e);
     }
     said
-      // A voice that fails is logged; the answer is still on screen, in full.
-      .catch(logFail("Lens Buddy", "say the answer again"))
+      // A voice that fails is logged; the words are still on screen, in full.
+      .catch(logFail("Lens Buddy", "say it aloud"))
       .finally(() => {
-        if (live()) this.dispatch({ kind: "spoken" });
+        const mine = live();
         if (this.running === stopper) this.running = null;
+        if (!mine) return;
+        this.dispatch({ kind: "spoken" });
+        then?.();
       });
-  };
+  }
 
   /** Stops whatever it is doing: listening, thinking or speaking. */
   readonly stop = (): void => {
@@ -517,6 +644,8 @@ export class TalkRunner {
     this.did = [];
     this.back = null;
     this.latest = "";
+    this.unmark?.();
+    this.walk = null;
     this.tickets++;
     this.dispatch({ kind: "clear" });
   };
@@ -524,6 +653,7 @@ export class TalkRunner {
   /** The window is going: whatever is under way ends and the body rests. What was said is kept. */
   readonly close = (): void => {
     this.stop();
+    this.unmark?.();
     this.body.setTalk("idle");
   };
 

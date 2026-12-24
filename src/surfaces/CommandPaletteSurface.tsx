@@ -34,6 +34,7 @@ import { runFromSearch } from "../ai/runFromSearch";
 import { parseNaturalLanguageActions } from "../utils/nlActionRouter";
 import "./CommandPaletteSurface.css";
 import { oops } from "../ui/oops";
+import { guideEvent } from "../guide/coach";
 
 interface RecentFileItem {
   name: string;
@@ -137,9 +138,13 @@ export const CommandPaletteSurface: React.FC = () => {
       window.setTimeout(() => inputRef.current?.focus(), 25);
     };
 
-    focusNow();
+    // Built when it is first opened, and shown again after that.
+    const onFocus = () => {
+      focusNow();
+      guideEvent("palette-opened");
+    };
+    onFocus();
 
-    const onFocus = () => focusNow();
     const onBlur = () => {
       window.setTimeout(() => {
         if (!document.hasFocus()) {

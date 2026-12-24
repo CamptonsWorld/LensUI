@@ -18,6 +18,8 @@ export const GUIDE_EVENTS = {
   open: "lens://guide/open",
   /** Payload: PlaceShown. The window with the ring says where on the screen it is. */
   shown: "lens://guide/shown",
+  /** Payload: WalkKeyed. A key beside the ring was pressed, for whoever is taking someone through a lesson. */
+  walk: "lens://guide/walk",
   /** Payload: boolean. The Guide is open in front of someone, or has been closed. Said again every few minutes while it is open. */
   reading: "lens://guide/reading",
 } as const;
@@ -34,11 +36,28 @@ export interface PlaceShown {
   y: number;
 }
 
+/** A step of something someone is being taken through: the ring stays until the next one. */
+export interface WalkMark {
+  /** Whose walk it is, said back with each key. */
+  id: string;
+  at: number;
+  of: number;
+  /** What the way out is called ("Skip tour"), with Back and Next beside it. Left out, the keys are somewhere else in sight. */
+  out?: string;
+}
+
+export type WalkKey = "next" | "back" | "end";
+export interface WalkKeyed {
+  id: string;
+  key: WalkKey;
+}
+
 export interface HighlightRequest {
   target: GuideTarget;
   /** Short tooltip text, e.g. the setting's description. */
   note?: string;
   title?: string;
+  walk?: WalkMark;
   ts: number;
 }
 
@@ -71,17 +90,24 @@ async function openWindow(label: string): Promise<void> {
   }
 }
 
-export async function showMe(target: GuideTarget, note?: string, title?: string): Promise<void> {
+/** Sends a highlight to every window, or takes the one there is away. */
+async function mark(req: HighlightRequest | null): Promise<void> {
+  await emit(GUIDE_EVENTS.highlight, req).catch(() => {});
+  // Same-window fallback (parity harness, or the Guide panel living inside Settings).
+  window.dispatchEvent(new CustomEvent(GUIDE_EVENTS.highlight, { detail: req }));
+}
+
+/** Takes the ring away, wherever it is. */
+export const unmark = (): Promise<void> => mark(null);
+
+export async function showMe(target: GuideTarget, note?: string, title?: string, walk?: WalkMark): Promise<void> {
   const win = SURFACE_WINDOW[target.surface];
   if (win) await openWindow(win);
   if (target.surface === "settings" && target.tab) {
     // With its section, the page opens the fold (and Simple's More options) the control is in.
     await emit("lens://settings-tab", target.section ? `${target.tab}#${target.section}` : target.tab).catch(() => {});
   }
-  const req: HighlightRequest = { target, note, title, ts: Date.now() };
-  await emit(GUIDE_EVENTS.highlight, req).catch(() => {});
-  // Same-window fallback (parity harness, or the Guide panel living inside Settings).
-  window.dispatchEvent(new CustomEvent(GUIDE_EVENTS.highlight, { detail: req }));
+  await mark({ target, note, title, ...(walk ? { walk } : {}), ts: Date.now() });
 }
 
 /** "Show me" for one of the Guide's own entries, with what it says first beside the ring. */

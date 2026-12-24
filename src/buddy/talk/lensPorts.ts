@@ -25,6 +25,7 @@ import { magicGet, magicRunRoutine, magicSave, matchRoutine, newId, runnable } f
 import type { ActPlan, ActPort, ActStep } from "./act";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
 import { lensGuide } from "./lensGuide";
+import { lensWalk } from "./lensWalk";
 import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
@@ -366,6 +367,7 @@ export function lensTalkPorts(): TalkPorts {
     ask,
     act,
     guide: lensGuide,
+    walk: lensWalk,
     tell: lensTell,
     wallpaper: lensWallpaper,
     wallpaperPicture: lensWallpaperPicture,

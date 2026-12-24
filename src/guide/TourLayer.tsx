@@ -10,6 +10,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { endTour, goToStep, playsTour, toLocalBox, TOUR_EVENT, TOUR_LOCATE, TOUR_PING, TOUR_READY, TOUR_RECT, type TourRect, type TourState } from "./tour";
 import { quiet } from "../failsafe/calls";
+import { TourDots, TourKeys } from "./TourKeys";
 import "./guide.css";
 
 interface Box {
@@ -257,7 +258,6 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
   // Lit area with room around it, kept inside the window so the ring never clips at an edge.
   const hole = box ? clampHole({ top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }, vw, vh) : null;
   const at = placeCard(hole, vw, vh, cardH);
-  const last = tour.index === tour.steps.length - 1;
   const titleId = `guide-tour-title-${tour.index}`;
   const cardStyle: React.CSSProperties = { top: at.top, left: at.left, width: Math.min(CARD_W, vw - 24) };
   // Four click catchers around the lit area; the area itself stays clickable.
@@ -295,29 +295,12 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
         data-keys={keyed ? "" : undefined}
         style={cardStyle}
       >
-        <div className="guide-tour-count" aria-label={`Step ${tour.index + 1} of ${tour.steps.length}`}>
-          {tour.steps.map((_, i) => (
-            <span key={i} className={i === tour.index ? "on" : i < tour.index ? "done" : ""} />
-          ))}
-        </div>
+        <TourDots at={tour.index} of={tour.steps.length} />
         <div id={titleId} className="guide-tour-title">
           {step.title}
         </div>
         <div className="guide-tour-text">{step.text}</div>
-        <div className="guide-tour-actions">
-          <button type="button" data-weight="light" className="lens-raised is-small is-quiet guide-tour-skip" onClick={skip}>
-            Skip tour
-          </button>
-          <span className="guide-tour-spacer" />
-          {tour.index > 0 && (
-            <button type="button" data-weight="light" className="lens-raised is-small" onClick={back}>
-              Back
-            </button>
-          )}
-          <button ref={nextRef} type="button" className="lens-raised is-small is-primary guide-tour-next" data-weight="medium" onClick={next}>
-            {last ? "Done" : "Next"}
-          </button>
-        </div>
+        <TourKeys at={tour.index} of={tour.steps.length} out="Skip tour" onOut={skip} onBack={back} onNext={next} nextRef={nextRef} />
       </div>
     </div>
   );

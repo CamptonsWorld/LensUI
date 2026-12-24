@@ -81,7 +81,7 @@ export function quickReply(say: string, name: string, acts: boolean, person = ""
   if (/your name|who are you|what are you/.test(s)) return `I'm ${name}, your Lens Buddy.`;
   if (/what can you do|^help\b/.test(s))
     return acts
-      ? "I open apps, press buttons, type, read a window to you and change how Lens looks. Ask me how to do something in Lens and I'll show you. Say \"remember that as\" and a name, and I'll do it all again when you say the name."
+      ? "I open apps, press buttons, type, read a window to you and change how Lens looks. Ask me how to do something in Lens, or say \"show me around\" for a tour. Say \"remember that as\" and a name, and I'll do it all again when you say the name."
       : "I can wave, dance and do sums. Turn on \"Do things on this PC\" in the Voice panel and I can use your apps too.";
   return acts
     ? "I didn't catch a command in that. Try \"open Notepad\" or \"click Save\". To talk about anything, pick another brain in the Voice panel."

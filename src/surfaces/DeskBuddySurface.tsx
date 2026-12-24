@@ -155,12 +155,14 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const said = bubbleOf(talk.state);
   const spoken = said && !(phase === "idle" && hidden === ask) ? said : null;
   const bubble: Bubble | null = spoken ?? (note ? { kind: "reply", text: note } : null);
-  // Trouble waits for the person. An answer leaves by itself once it has been read or heard.
+  // Trouble waits for the person, and so does the step of a lesson. An answer leaves by itself once
+  // it has been read or heard.
+  const waits = !!talk.state.walk?.here;
   useEffect(() => {
-    if (phase !== "idle" || !said || said.kind === "trouble" || still) return;
+    if (phase !== "idle" || !said || said.kind === "trouble" || waits || still) return;
     const t = window.setTimeout(() => setHidden(ask), BUBBLE_MS);
     return () => window.clearTimeout(t);
-  }, [phase, ask, said?.kind, said?.text, still]);
+  }, [phase, ask, said?.kind, said?.text, waits, still]);
   useEffect(() => {
     if (!note) return;
     const t = window.setTimeout(() => setNote(""), BUBBLE_MS);

@@ -13,10 +13,21 @@ import { ACTING_BRAINS } from "../talk/act";
 import type { BuddyWho } from "../types";
 import { Choices } from "./Choices";
 import { MemoryList } from "./MemoryList";
-import { TALK_COPY, TRY_SAYING } from "./model";
+import { TALK_COPY, TRY_LEARNING, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
+
+/** Things to say. A press puts one in the talk box, to send or to change first. */
+const Sayings: React.FC<{ label: string; list: readonly string[]; onTry: (say: string) => void }> = ({ label, list, onTry }) => (
+  <div className="bst-try" role="group" aria-label={label}>
+    {list.map((say) => (
+      <Button key={say} size="sm" onClick={() => onTry(say)}>
+        {say}
+      </Button>
+    ))}
+  </div>
+);
 
 export const TalkTab: React.FC<{
   ports: TalkPorts;
@@ -99,16 +110,18 @@ export const TalkTab: React.FC<{
           </div>
           {acts ? (
             <>
-              <div className="bst-try" role="group" aria-label="Things to say">
-                {TRY_SAYING.map((say) => (
-                  <Button key={say} size="sm" onClick={() => onTry(say)}>
-                    {say}
-                  </Button>
-                ))}
-              </div>
+              <Sayings label="Things to say" list={TRY_SAYING} onTry={onTry} />
               <p className="bst-line">{ACTING_BRAINS.includes(using) || using === "lens" ? TALK_COPY.tryLine : TALK_COPY.actsPlan}</p>
             </>
           ) : null}
+        </section>
+      ) : null}
+
+      {ports.walk ? (
+        <section className="bst-sec" aria-labelledby={`${id}-learn`}>
+          <h2 id={`${id}-learn`}>{TALK_COPY.learn}</h2>
+          <p className="bst-line is-lead">{TALK_COPY.learnLine}</p>
+          <Sayings label="Things to say to learn Lens" list={TRY_LEARNING} onTry={onTry} />
         </section>
       ) : null}
 

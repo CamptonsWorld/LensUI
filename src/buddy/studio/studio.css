@@ -250,6 +250,15 @@ html.lens-buddy-page body {
   gap: 6px;
   margin-top: 5px;
 }
+/* Being taken through a lesson: how far, and the way out at the other end from Next. */
+.bst-bubble-at {
+  margin-left: 8px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.bst-bubble-out {
+  margin-right: auto;
+}
 /* Three dots that take turns, while there are no words yet. */
 .bst-dots {
   display: inline-flex;

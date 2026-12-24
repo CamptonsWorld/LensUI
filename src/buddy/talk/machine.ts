@@ -15,6 +15,19 @@ export interface Offer {
   say: string;
   /** What that does, in Lens's words. */
   line: string;
+  /** What its key says, where "Do it for me" would be wrong. */
+  label?: string;
+}
+
+/** The lesson someone is being taken through (walk.ts), as far as the bubble shows it. */
+export interface WalkShown {
+  /** The step, from 0, and how many there are. */
+  at: number;
+  of: number;
+  /** What the way out is called. */
+  out: string;
+  /** The bubble has the step in it. Otherwise something else was asked in between. */
+  here: boolean;
 }
 
 export interface TalkState {
@@ -41,11 +54,13 @@ export interface TalkState {
   show: ShowPlace | null;
   /** What it can do about the last answer, for "Do it for me". */
   offer: Offer | null;
+  /** The lesson under way, or null. */
+  walk: WalkShown | null;
 }
 
 export const INITIAL_TALK: TalkState = Object.freeze({
   phase: "idle", turns: Object.freeze([]) as readonly TalkTurn[], heard: "", reply: "", said: 0, trouble: null, ask: 0,
-  doing: "", waits: false, undo: Object.freeze([]) as readonly string[], show: null, offer: null,
+  doing: "", waits: false, undo: Object.freeze([]) as readonly string[], show: null, offer: null, walk: null,
 });
 
 /** The talk keeps this many turns; older ones fall away. */
@@ -75,8 +90,11 @@ export type TalkEvent =
   /**
    * The whole answer. `aloud` when it is about to be spoken. `noted` stays in the talk in its place,
    * for something that was only read out. `hush`: what the person said was private, and leaves the talk.
+   * `walk`: the step of a lesson it is, or null when that is over. Left out, the lesson waits.
    */
-  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null }
+  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null; walk?: WalkShown | null }
+  /** Something it says by itself, while nothing else is going on. */
+  | { kind: "told"; ask: number; text: string; aloud: boolean }
   | { kind: "failed"; ask: number; line: string }
   /** A word of the answer has started: `index` counts from 0. */
   | { kind: "word"; index: number }
@@ -96,6 +114,8 @@ const clip = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0,
 const keep = (turns: readonly TalkTurn[], turn: TalkTurn): readonly TalkTurn[] => [...turns, turn].slice(-MAX_TURNS);
 
 const NOTHING_DONE = { doing: "", waits: false, undo: [] as readonly string[], show: null, offer: null };
+/** Something else is in the bubble: a lesson under way waits. */
+const aside = (walk: WalkShown | null): WalkShown | null => (walk?.here ? { ...walk, here: false } : walk);
 /** What stands in the talk for something private. */
 export const HUSHED = "Something private";
 
@@ -112,7 +132,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
     case "say": {
       const text = clip(e.text);
       if (!text) return s.phase === "listening" ? { ...s, phase: "idle", heard: "" } : s;
-      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask, ...NOTHING_DONE };
+      return { ...s, phase: "thinking", turns: keep(s.turns, { from: "you", text }), heard: "", reply: "", said: 0, trouble: null, ask: e.ask, ...NOTHING_DONE, walk: aside(s.walk) };
     }
     case "delta":
       return e.ask === s.ask && s.phase === "thinking" ? { ...s, reply: e.text, doing: "", waits: false } : s;
@@ -121,7 +141,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
     case "undoable":
       return e.ask === s.ask && !s.undo.includes(e.id) ? { ...s, undo: [...s.undo, e.id] } : s;
     case "undone":
-      return s.phase === "idle" ? { ...s, reply: e.line, said: wordsOf(e.line).length, trouble: null, undo: [], show: null, offer: null } : s;
+      return s.phase === "idle" ? { ...s, reply: e.line, said: wordsOf(e.line).length, trouble: null, undo: [], show: null, offer: null, walk: aside(s.walk) } : s;
     case "answered": {
       if (e.ask !== s.ask || s.phase !== "thinking") return s;
       const text = e.text.trim();
@@ -129,8 +149,14 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       const before = e.hush && s.turns.length ? [...s.turns.slice(0, -1), { from: "you" as const, text: HUSHED }] : s.turns;
       const turns = keep(before, { from: "buddy", text: e.noted ?? text });
       const all = wordsOf(text).length;
-      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null };
+      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null, walk: e.walk === undefined ? s.walk : e.walk };
       return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: all };
+    }
+    case "told": {
+      const text = clip(e.text);
+      if (!text || (s.phase !== "idle" && s.phase !== "speaking")) return s;
+      const now = { ...s, turns: keep(s.turns, { from: "buddy", text }), reply: text, trouble: null, ask: e.ask };
+      return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: wordsOf(text).length };
     }
     case "failed": {
       // Only an answer still being thought of can fail. One already on screen is never taken back.

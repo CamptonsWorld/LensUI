@@ -8,6 +8,7 @@ import type { GuideFound, GuideNotes, HowAsked, ShowPlace } from "./guide";
 import type { Offer } from "./machine";
 import type { PlanPort } from "./plan";
 import type { Tell } from "./tell";
+import type { Walk, WalkFound, WalkStep } from "./walk";
 import type { OwnColours } from "../types";
 
 export interface SpeakOptions {
@@ -62,6 +63,22 @@ export interface GuidePort {
   show: (place: ShowPlace) => Promise<void>;
 }
 
+/** The Guide's lessons and tours, for taking someone through one (walk.ts). */
+export interface WalkPort {
+  /** The one about this, from where the person left it, or null. "" is the tour of the desktop. */
+  find: (about: string) => Promise<WalkFound | null>;
+  /** All there are, by name. */
+  names: () => Promise<readonly string[]>;
+  /** Opens a step's place and keeps a ring round it. `keyed` is called with the keys beside the ring. Returns how to take it away. */
+  mark: (walk: Walk, at: number, keyed: (key: "next" | "back" | "end") => void) => () => void;
+  /** Opens a step's place, asked for by the person. */
+  show: (step: WalkStep) => Promise<void>;
+  /** Calls `done` once, when the person has done what a step asks. Returns how to stop waiting. */
+  until: (check: string, done: () => void) => () => void;
+  /** Tells the Guide how far they are. `did`: the step is done, not skipped. */
+  record: (walk: Walk, at: number, did: boolean) => void;
+}
+
 /** The answer to a small question about right now. */
 export interface Told {
   line: string;
@@ -85,6 +102,8 @@ export interface TalkPorts {
   act?: ActPort | null;
   /** Answers about Lens itself, and showing where things are. Left out where there is no Lens. */
   guide?: GuidePort | null;
+  /** Being shown around, and lessons. Left out where there is no Lens. */
+  walk?: WalkPort | null;
   /** Small questions about right now: the time, what is playing, the timers (tell.ts). */
   tell?: ((what: Tell) => Promise<Told>) | null;
   /** Six colours from the picture on the desktop, or null when it can't be read. Left out where there is no desktop. */

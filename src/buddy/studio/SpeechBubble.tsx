@@ -11,11 +11,15 @@ export const SpeechBubble: React.FC<{ bubble: Bubble; name: string; talk?: Talk 
   const rests = talk?.state.phase === "idle";
   const show = bubble.kind === "reply" ? talk?.state.show : null;
   const offer = bubble.kind === "reply" ? talk?.state.offer : null;
+  const walk = bubble.kind === "reply" ? talk?.state.walk : null;
   const waiting = (bubble.kind === "heard" || bubble.kind === "thinking") && !bubble.text;
   const words = bubble.kind === "reply" ? wordsOf(bubble.text) : [];
   return (
     <div className={`bst-bubble is-${bubble.kind}`}>
-      <b className="bst-bubble-who">{bubble.kind === "heard" ? "You" : name}</b>
+      <b className="bst-bubble-who">
+        {bubble.kind === "heard" ? "You" : name}
+        {walk?.here ? <span className="bst-bubble-at">{`${walk.at + 1} of ${walk.of}`}</span> : null}
+      </b>
       <p role="status">
         {bubble.kind === "trouble" ? <TriangleAlert size={13} strokeWidth={2.2} aria-hidden="true" /> : null}
         {waiting ? (
@@ -46,12 +50,25 @@ export const SpeechBubble: React.FC<{ bubble: Bubble; name: string; talk?: Talk 
           <IconButton size="sm" label="Hide this" icon={<X size={12} strokeWidth={2.4} aria-hidden="true" />} onClick={onHide} />
         </span>
       ) : null}
-      {talk && (show || offer) ? (
+      {talk && (show || offer || walk) ? (
         <span className="bst-bubble-do">
+          {walk?.here ? (
+            <>
+              <Button size="sm" variant="ghost" className="bst-bubble-out" onClick={() => talk.send(walk.out)}>
+                {walk.out}
+              </Button>
+              {walk.at ? <Button size="sm" onClick={() => talk.send("Back")}>Back</Button> : null}
+            </>
+          ) : null}
           {show ? <Button size="sm" onClick={talk.show}>Show me</Button> : null}
           {offer ? (
-            <Button size="sm" data-tip={offer.line} aria-label={`Do it for me: ${offer.line}`} onClick={talk.doIt}>
-              Do it for me
+            <Button size="sm" data-tip={offer.line} aria-label={`${offer.label ?? "Do it for me"}: ${offer.line}`} onClick={talk.doIt}>
+              {offer.label ?? "Do it for me"}
+            </Button>
+          ) : null}
+          {walk ? (
+            <Button size="sm" variant={walk.here ? "primary" : "default"} onClick={() => talk.send("Next")}>
+              {walk.here ? (walk.at + 1 < walk.of ? "Next" : "Done") : "Go on"}
             </Button>
           ) : null}
         </span>

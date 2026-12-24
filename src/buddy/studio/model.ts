@@ -217,6 +217,8 @@ export const TALK_COPY = {
   saved: "Saved as text.",
   empty: "Nothing has been said yet.",
   forget: "Forget this talk",
+  learn: "Learn Lens",
+  learnLine: "One step at a time. It points at each place, and waits while you try it.",
   memory: "What it remembers",
   memoryLine: "Only what you tell it to. Say \"remember that I like tea\" or \"call me Sam\", and \"forget that\" to take it back.",
   memoryKept: "Kept on this PC. When an AI brain answers, it gets these lines too. A Buddy you share never carries them.",
@@ -250,6 +252,9 @@ export const TRY_SAYING: readonly string[] = [
   "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "hide the Dock and mute Spotify", "timer 10 minutes", "remember that as morning",
   "dress up as a wizard", "turn blue and pink",
 ];
+
+/** For a tour or a lesson. The Guide's own steps answer these, so they press nothing and need no switch. */
+export const TRY_LEARNING: readonly string[] = ["show me around", "teach me voice control", "what can you teach me"];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);
