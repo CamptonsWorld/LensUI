@@ -42,7 +42,7 @@ ring = "0.17"
 # Slow command bodies hand their async worker over while they block (crate::blocking). Already in
 # the tree through Tauri (same version and features), so nothing new is downloaded or linked.
 tokio = { version = "1", features = ["rt-multi-thread"] }
-jpeg-encoder = "0.6"
+jpeg-encoder = "0.7"
 
 [target.'cfg(windows)'.dependencies]
 # The WebView2 COM types behind Tauri's webviews (same versions Tauri links, nothing new is
