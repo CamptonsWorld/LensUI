@@ -36,6 +36,15 @@
 #                                  answer WM_NULL, and times the sampler's own gaps (a starved
 #                                  desktop). {"samples","mainMaxMs","overlayMaxMs","overlaySeen",
 #                                  "maxGapMs","hung","slowMain"}
+#   (Lens Buddy, tests/e2e/buddy.mjs)
+#   res W H                     -> the largest screen mode no larger than that {"ok","code","w","h"}
+#   type TEXT                   -> types the text with real keys
+#   style TITLE                 -> {"found","visible","transparent","noactivate","topmost","affinity"}
+#                                  (affinity 17: left out of screenshots and recordings)
+#   notepadtext                 -> {"text":".."} what the Notepad in front holds
+#   cpu SECONDS                 -> {"lens":..,"pages":..} percent of one core used meanwhile by Lens
+#                                  and by its web pages
+#   jpg QUALITY PATH            -> JPEG of the whole virtual desktop
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition @"
@@ -168,6 +177,62 @@ public static class Desk {
     return "{\"samples\":" + n + ",\"mainMaxMs\":" + mainMax + ",\"overlayMaxMs\":" + ovMax + ",\"overlaySeen\":" + (ovSeen ? "true" : "false")
       + ",\"overlayFirstSeenMs\":" + ovFirst + ",\"overlayMaxAtMs\":" + ovMaxAt + ",\"overlaySlow\":" + ovSlow
       + ",\"maxGapMs\":" + gapMax + ",\"hung\":" + hung + ",\"slowMain\":" + slow + ",\"dock\":" + (dock != IntPtr.Zero ? "true" : "false") + "}";
+  }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DEVMODE {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+    public ushort Spec, Driver, Size, Extra; public uint Fields;
+    public int X, Y; public uint Orientation, FixedOutput;
+    public short Color, Duplex, YRes, TTOption, Collate;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+    public ushort LogPixels; public uint Bits, Width, Height, Flags, Hz;
+    public uint IcmMethod, IcmIntent, Media, Dither, Reserved1, Reserved2, PanWidth, PanHeight;
+  }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string dev, int n, ref DEVMODE m);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref DEVMODE m, uint flags);
+  public static string Res(int w, int h) {
+    DEVMODE m = new DEVMODE(); m.Size = (ushort)Marshal.SizeOf(typeof(DEVMODE)); DEVMODE best = m; long area = 0;
+    for (int i = 0; EnumDisplaySettingsW(null, i, ref m); i++) {
+      long a = (long)m.Width * m.Height;
+      if (m.Width <= w && m.Height <= h && a > area) { area = a; best = m; }
+    }
+    int r = area > 0 ? ChangeDisplaySettingsW(ref best, 0) : -9;
+    return "{\"ok\":" + (r == 0 ? "true" : "false") + ",\"code\":" + r + ",\"w\":" + best.Width + ",\"h\":" + best.Height + "}";
+  }
+  [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
+  [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public KEYBDINPUT Key; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] a, int size);
+  public static void TypeText(string s) {
+    foreach (char c in s) {
+      INPUT[] a = new INPUT[2];
+      a[0].Type = 1; a[0].Key.Scan = c; a[0].Key.Flags = 4; // KEYEVENTF_UNICODE
+      a[1] = a[0]; a[1].Key.Flags = 6;                      // and up
+      SendInput(2, a, 40);
+      System.Threading.Thread.Sleep(15);
+    }
+  }
+  [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a);
+  public static string Style(string title) {
+    IntPtr h = FindWindowW(null, title);
+    if (h == IntPtr.Zero) return "{\"found\":false}";
+    int ex = GetWindowLongW(h, -20); uint aff; if (!GetWindowDisplayAffinity(h, out aff)) aff = 999;
+    return "{\"found\":true,\"visible\":" + (IsWindowVisible(h) ? "true" : "false") + ",\"transparent\":" + ((ex & 0x20) != 0 ? "true" : "false")
+      + ",\"noactivate\":" + ((ex & 0x08000000) != 0 ? "true" : "false") + ",\"topmost\":" + ((ex & 0x8) != 0 ? "true" : "false") + ",\"affinity\":" + aff + "}";
+  }
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, StringBuilder l);
+  /// The words in a Notepad window: its text box is an Edit, or RichEditD2DPT in the newer Notepad.
+  public static string TextIn(IntPtr top) {
+    IntPtr box = IntPtr.Zero;
+    EnumChildWindows(top, delegate(IntPtr h, IntPtr l) {
+      var c = new StringBuilder(64); GetClassNameW(h, c, 64);
+      if (c.ToString() != "Edit" && c.ToString() != "RichEditD2DPT") return true;
+      box = h; return false;
+    }, IntPtr.Zero);
+    if (box == IntPtr.Zero) return null;
+    var sb = new StringBuilder(4096); SendMessageW(box, 0x0D, new IntPtr(4096), sb);
+    return sb.ToString();
   }
   public static string Watch(string title, int ms) {
     IntPtr h = FindWindowW(null, title);
@@ -303,6 +368,31 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $g.Dispose(); $bmp.Dispose(); $out = '{"ok":true}'
       }
       "freeze" { $out = [Desk]::Freeze([int]$a[1]) }
+      "res" { $out = [Desk]::Res([int]$a[1], [int]$a[2]); Start-Sleep -Milliseconds 800 }
+      "type" { [Desk]::TypeText($line.Substring(5)); $out = '{"ok":true}' }
+      "style" { $out = [Desk]::Style($line.Substring(6)) }
+      "notepadtext" {
+        $g = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        $out = @{ text = $(if ($g) { [Desk]::TextIn($g.MainWindowHandle) } else { $null }) } | ConvertTo-Json -Compress
+      }
+      "cpu" {
+        $of = { param($n) $s = 0.0; foreach ($p in @(Get-Process $n -ErrorAction SilentlyContinue)) { if ($p.CPU) { $s += $p.CPU } }; $s }
+        $l0 = & $of 'lens-ui'; $p0 = & $of 'msedgewebview2'; $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        Start-Sleep -Seconds ([int]$a[1])
+        $t = $sw.Elapsed.TotalSeconds; $l1 = & $of 'lens-ui'; $p1 = & $of 'msedgewebview2'
+        $out = @{ lens = [math]::Round(100 * ($l1 - $l0) / $t, 1); pages = [math]::Round(100 * ($p1 - $p0) / $t, 1); cores = [Environment]::ProcessorCount } | ConvertTo-Json -Compress
+      }
+      "jpg" {
+        $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
+        $bmp = New-Object System.Drawing.Bitmap $v.Width, $v.Height
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen($v.X, $v.Y, 0, 0, $bmp.Size)
+        $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+        $q = New-Object System.Drawing.Imaging.EncoderParameters 1
+        $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]$a[1])
+        $bmp.Save($a[2], $enc, $q)
+        $g.Dispose(); $bmp.Dispose(); $out = '{"ok":true}'
+      }
       default { $out = "{`"ok`":false,`"error`":`"unknown command`"}" }
     }
   } catch { $out = "{`"ok`":false,`"error`":`"$($_.Exception.Message -replace '"', "'")`"}" }

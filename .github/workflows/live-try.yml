@@ -1,0 +1,102 @@
+# Lens Buddy and Lens using other apps, tried on a real Windows desktop (docs/TESTING.md › "Tried on
+# Windows"). Both are hidden, so the `ready` runs of e2e.yml, which build what people get, never
+# reach them. This takes the program live-build.yml compiled for Lens Live, starts it with the dev
+# server behind it as the maintainer's PC does, and plays tests/e2e/buddy.mjs on it with the real
+# pointer and keyboard. Nothing is compiled here. About 8 minutes.
+#
+# Nothing waits for it: Lens Live takes a program as soon as it is built. Only for pushes to a release
+# branch, and only when Buddy, the program or the try-out itself changed.
+name: live-try
+
+on:
+  push:
+    branches: ["release/**"]
+    paths:
+      - ".github/workflows/live-try.yml"
+      - "src/buddy/**"
+      - "src/surfaces/BuddySurface.tsx"
+      - "src/surfaces/DeskBuddySurface.tsx"
+      - "src-tauri/**"
+      - "tests/e2e/buddy.mjs"
+      - "tests/e2e/lens.mjs"
+      - "tools/e2e/desk.ps1"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: live-try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Finds the program this commit needs (a cheap machine does the waiting, DESIGN.md §9.6 rule 7).
+  program:
+    name: Which program?
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      key: ${{ steps.find.outputs.key }}
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=$(node tools/live/live-key.mjs HEAD)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          for i in $(seq 1 90); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=lens-live-$key&per_page=20" --jq '[.artifacts[] | select(.expired | not) | .workflow_run.id][0] // ""')
+            if [ -n "$run" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; echo "::notice::Program lens-live-$key, from run $run"; exit 0; fi
+            sleep 30
+          done
+          echo "::notice::No program for lens-live-$key yet, so there is nothing to try."
+
+  try:
+    name: Buddy on a real Windows desktop
+    needs: program
+    if: needs.program.outputs.run != ''
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      LENS_BUDDY: "1"
+      LENS_PC_CONTROL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright (attaches to Lens's own windows; no browser download)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --no-save --no-package-lock playwright@1.63.0
+
+      - name: Get the program
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ needs.program.outputs.run }} --name lens-live-${{ needs.program.outputs.key }} --dir tests/e2e/out/program
+
+      - name: Try it
+        shell: pwsh
+        env:
+          LENS_EXE: tests/e2e/out/program/lens-ui.exe
+          PICTURES: "1"
+        run: node tests/e2e/buddy.mjs
+
+      - name: Upload pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-try
+          path: |
+            tests/e2e/out/
+            !tests/e2e/out/program/
+          if-no-files-found: warn
+          retention-days: 14
