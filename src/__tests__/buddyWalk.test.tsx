@@ -311,7 +311,8 @@ describe("through the talk", () => {
     expect(await said("done")).toBe('That\'s all of it. Next there\'s "Windows like a pro".');
     expect(port.records).toEqual(["make-it-yours 0 done", "make-it-yours 1 skipped", "make-it-yours 2 skipped", "make-it-yours 3 done"]);
     expect(runner.now().offer).toEqual({ say: "teach me Windows like a pro", line: "Go on to Windows like a pro", label: "Next lesson" });
-    expect(body.moves).toEqual(["nod", "cheer"]);
+    // Its hand is up for theirs.
+    expect(body.moves).toEqual(["nod", "highFive"]);
     expect(await said("yes")).toStartWith("Windows like a pro, in 5 steps.");
   });
 

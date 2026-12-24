@@ -171,12 +171,13 @@ the dev server as the maintainer's PC does, and plays `tests/e2e/buddy.mjs` on i
 keyboard: the studio, its microphone and its camera, typed commands, a row of moves, a sticker copied to the
 clipboard, Notepad, the approval card, Buddy on the desktop (clicks going through beside it, dragging, peeking
 out from an edge, its sizes, a sign with words and one with a timer it starts, breathing in time, a reminder
-that starts a stretch, a full screen app, screenshots, called by name from search), what it costs, and the real
-Claude Code with a stand-in for Claude behind it (`tools/e2e/claude-api.mjs`, no sign-in). It runs on a push to
-a release branch that changes Buddy, the program or the try-out, compiles nothing (about 10 minutes), and Lens
-Live never waits for it. That program has no DevTools port, and GitHub's PC no camera or microphone, so the
-script changes wry's argument string in a copy of it, and Chromium plays a test picture and a beep instead. The
-pictures are in the log too: `node tools/e2e/pictures.mjs <log> <folder>` takes them out.
+that starts a stretch, sitting down, a high five by a real click and by its key, a full screen app, screenshots,
+called by name from search), what it costs, and the real Claude Code with a stand-in for Claude behind it
+(`tools/e2e/claude-api.mjs`, no sign-in). It runs on a push to a release branch that changes Buddy, the program
+or the try-out, compiles nothing (about 10 minutes), and Lens Live never waits for it. That program has no
+DevTools port, and GitHub's PC no camera or microphone, so the script changes wry's argument string in a copy of
+it, and Chromium plays a test picture and a beep instead. The pictures are in the log too:
+`node tools/e2e/pictures.mjs <log> <folder>` takes them out.
 
 | Scenario | Checks |
 |---|---|

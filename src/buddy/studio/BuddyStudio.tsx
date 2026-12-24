@@ -29,6 +29,7 @@ import { STUDIO_TABS, nameNow, styleNow, type BuddySettings, type StudioTab } fr
 import { rollStyle } from "../share";
 import { signAlong } from "../sign";
 import { styleFor } from "../style";
+import { meet } from "../talk/fives";
 import { bubbleOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
 import { TEMPER_HELLO } from "../temper";
@@ -348,7 +349,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       const next = statusOf({
         asleep: engine.asleep, magic: engine.magic, attention: glancing.current ? "idle" : engine.attention, level: engine.level, reel: reel.current !== null, talk: engine.talk,
         copying: sightNow.current?.phase === "copying", together: talkNow.current.state.together?.kind,
-        doing: talkNow.current.state.doing, waits: talkNow.current.state.waits,
+        doing: talkNow.current.state.doing, waits: talkNow.current.state.waits, offers: engine.offers, seated: engine.seated,
       });
       if (next !== statusNow.current) {
         statusNow.current = next;
@@ -409,7 +410,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const micOn = mic === "listening" || mic === "starting";
   const listening = phase === "listening";
   const busy = phase === "thinking" || phase === "speaking";
-  const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase, slow, together: together !== null });
+  const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase, slow, together: together !== null, offers: engine.offers });
   const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
@@ -626,6 +627,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             zoom={view.zoom}
             onZoom={zoomTo}
             onDrawer={setSlow}
+            onMeet={(five) => meet(five, engine, talk)}
           />
           {showBubble && bubble ? (
             <SpeechBubble
@@ -695,6 +697,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                   engine.react(TEMPER_HELLO[temper]);
                 }}
                 asleep={engine.asleep}
+                seated={engine.seated !== null}
                 magic={engine.magic}
                 onMove={onMove}
                 onLens={onLens}

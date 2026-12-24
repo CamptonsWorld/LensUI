@@ -6,11 +6,11 @@ import { Wardrobe } from "./changing";
 import { BuddyEngine } from "./engine";
 import { paintFor, type RGB } from "./looks";
 import type { MoveId } from "./moves";
-import { soleY } from "./render/body";
+import { legsOf, soleY } from "./render/body";
 import { Petting } from "./petting";
 import { HEADS } from "./render/head";
 import { turnOver } from "./render/flip";
-import { SHOTS, fitFigure, goneOver, headPoint, lookAt, onHead, withHeadroom, type Frame } from "./render/layout";
+import { SHOTS, fitFigure, goneOver, headIn, headPoint, lookAt, onHead, seatedFrame, withHeadroom, type Frame } from "./render/layout";
 import { BuddyRenderError, BuddyRenderer } from "./render/renderer";
 import { buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
@@ -103,9 +103,10 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   let paint = paintFor(style, light, accent);
   let raf = 0, last = 0, taps = 0, alive = true, paused = false;
   const frameNow = (): Frame => {
-    const size = engine.rig.size * headScale(style.shape);
-    const fitted = opts.frame && shot === (opts.shot ?? "bust") ? opts.frame : fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), inHand(wardrobe.shown)?.hold?.both);
-    return withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, wardrobe.shown.wear.head), canvas.width, canvas.height, size);
+    const size = engine.rig.size * headScale(style.shape), build = buildFor(style.who, style.shape), sole = soleY(build), lower = engine.lower * legsOf(build);
+    const own = shot === (opts.shot ?? "bust") ? opts.frame : undefined;
+    const fitted = own ?? fitFigure(shot, SHOTS[shot], sole, !!inHand(wardrobe.shown)?.hold?.both || engine.fives);
+    return withHeadroom(seatedFrame(own ? "bust" : shot, fitted, lower, sole), riseOver(HEADS[style.who], style.hair, wardrobe.shown.wear.head), canvas.width, canvas.height, size, lower);
   };
   const tick = (now: number): void => {
     if (!alive) return;
@@ -169,7 +170,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   const petting = new Petting();
   const onMove = (e: PointerEvent): void => {
     const p = at(e);
-    const l = renderer.layout({ frame, pose: engine.pose });
+    const l = headIn(renderer.layout({ frame, pose: engine.pose }), engine.pose, buildFor(style.who, style.shape));
     // Back and forth over the head, with a finger or a pointer, strokes it. That is no turn, and no tap.
     const hand = headPoint(l, p.x, p.y, engine.rig.size * headScale(style.shape));
     if (petting.move(hand, e.timeStamp / 1000)) {
@@ -211,8 +212,10 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
     lastTap = now;
     const p = at(e);
     const tap = (): void => {
-      const size = engine.rig.size * headScale(style.shape);
-      if (onHead(renderer.layout({ frame, pose: engine.pose }), p.x, p.y, size)) engine.perform(HEAD_TAPS[taps++ % HEAD_TAPS.length]);
+      const size = engine.rig.size * headScale(style.shape), { offers, pose } = engine;
+      // A hand it holds up is there to be met.
+      if (offers) engine.perform(offers);
+      else if (onHead(headIn(renderer.layout({ frame, pose }), pose, buildFor(style.who, style.shape)), p.x, p.y, size)) engine.perform(HEAD_TAPS[taps++ % HEAD_TAPS.length]);
       else engine.perform("blink");
     };
     if (opts.shots && opts.shots.length > 1) single = window.setTimeout(tap, DOUBLE_TAP_MS);

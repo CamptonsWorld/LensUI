@@ -3,7 +3,9 @@
 // tested without a canvas. Moods are the held poses that show what Lens is doing.
 import { BIG_MOVES, DISCO_S, foot, FLOSS_S, JACK_S, SQUAT_S, STRIDE_S, TWIST_S, type BigMoveId } from "./bigMoves";
 import { APART, BROW, CHIN, EAR, HANGING, HEART, KEYS, MIDDLE, MOUTH, OVER, TOGETHER, TURN, WHO_KNOWS, arm, armRound, between, handAt, through, tilt, withHand } from "./arms";
+import { FIVE_S, fivingAlone, type Five } from "./five";
 import { HOP_HIGH } from "./render/body";
+import { SIT_S, UP_S, sitting } from "./seat";
 import { DEG, lid, mix, smooth, swell } from "./spring";
 import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./types";
 
@@ -13,7 +15,8 @@ export type MoveId =
   | "blink" | "blinkTwice" | "winkLeft" | "winkRight" | "squint" | "surprised"
   | "smile" | "laugh" | "think" | "listen" | "yawn"
   | "tilt" | "nod" | "shake" | "lookAround" | "peek" | "pat"
-  | "hello" | "point" | "shrug" | "cheer" | "clap" | "dance" | "bow" | "salute" | "jump" | "stretch"
+  | "hello" | "point" | "shrug" | "cheer" | "clap" | "dance" | "bow" | "salute" | "jump" | "stretch" | "sit"
+  | Five
   | BigMoveId
   | "doze" | "sleep";
 
@@ -62,6 +65,9 @@ export const MOVES: readonly Move[] = [
   { id: "peek", label: "Peek", group: "head", key: "I", seconds: 2.4, best: 1.0, holds: true },
   { id: "pat", label: "Head pat", group: "head", key: "8", seconds: 3.2, best: 0.8, holds: true },
   { id: "hello", label: "Wave hello", group: "hands", key: "G", seconds: 2.4, best: 1.1, each: 1 / 2.1 },
+  { id: "highFive", label: "High five", group: "hands", seconds: FIVE_S, best: 0.75 },
+  { id: "fistBump", label: "Fist bump", group: "hands", seconds: FIVE_S, best: 0.75 },
+  { id: "downLow", label: "Down low", group: "hands", seconds: FIVE_S, best: 0.75 },
   { id: "thumbsUp", label: "Thumbs up", group: "hands", seconds: 1.9, best: 0.8, holds: true },
   { id: "clap", label: "Clap", group: "hands", key: "M", seconds: 2.4, best: 1.2, each: 1 / 2.3 },
   { id: "point", label: "Point", group: "hands", key: "P", seconds: 2.2, best: 0.9, holds: true },
@@ -86,6 +92,7 @@ export const MOVES: readonly Move[] = [
   { id: "float", label: "Float", group: "body", seconds: 5, best: 2.5, holds: true },
   { id: "run", label: "Run", group: "body", seconds: 3.2, best: 0.9, each: STRIDE_S },
   { id: "superhero", label: "Superhero", group: "body", seconds: 3.0, best: 1.2, holds: true },
+  { id: "sit", label: "Sit down", group: "body", seconds: 4.6, best: 2.2, holds: true },
   { id: "dance", label: "Dance", group: "dances", key: "D", seconds: 4.4, best: 1.5, each: 1 / 1.05 },
   { id: "moonwalk", label: "Moonwalk", group: "dances", seconds: 5.0, best: 1.3 },
   { id: "robot", label: "Robot", group: "dances", seconds: 3.5, best: 1.0, each: 3.08 },
@@ -355,6 +362,15 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds, ha
       d.glow = 0.15 * e;
       break;
     }
+
+    case "sit":
+      sitting(d, "floor", Math.min(1, t / SIT_S, (len - t) / UP_S), t);
+      break;
+
+    case "highFive":
+    case "fistBump":
+    case "downLow":
+      return fivingAlone(id, t);
 
     case "bow": {
       const e = swell(t, len, 0.5, 0.6);

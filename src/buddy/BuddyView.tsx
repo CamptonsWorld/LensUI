@@ -8,13 +8,14 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { reducedMotion } from "../ui/motion";
 import { Wardrobe } from "./changing";
 import type { BuddyEngine } from "./engine";
+import type { Five } from "./five";
 import { contrastPaint, paintFor, samePaint, type LookPaint } from "./looks";
 import type { MoveId } from "./moves";
 import { Petting } from "./petting";
 import { HEADS } from "./render/head";
-import { soleY } from "./render/body";
+import { legsOf, soleY } from "./render/body";
 import { turnOver } from "./render/flip";
-import { SHOTS, fitFigure, goneOver, headPoint, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
+import { SHOTS, fitFigure, goneOver, headIn, headPoint, lookAt, onHead, seatedFrame, withHeadroom, type Frame, type Layout } from "./render/layout";
 import { drawerFor, type Drawer } from "./render/drawer";
 import { drawing } from "./render/drawing";
 import { BuddyRenderError, figureShown } from "./render/renderer";
@@ -60,6 +61,10 @@ export interface BuddyViewProps {
   ownColours?: boolean;
   /** A view of its own in place of the shot's, for a place that needs one (the waist up, to watch its arms). */
   frame?: Frame;
+  /** The view stays where it is while the Buddy sits down, for one that stands on something. Otherwise it goes down with it. */
+  steady?: boolean;
+  /** The person's hand has come to the one it holds up. Left out, they meet and that is all. */
+  onMeet?: (five: Five) => void;
 }
 
 /** How close and how far the wheel can take the view, against the shot. */
@@ -85,7 +90,7 @@ const TELL_MS = 1000;
 
 export const BuddyView: React.FC<BuddyViewProps> = ({
   engine, style, shot, label, follow = true, paused = false, maxFps, className, onFrame, turnable = false, zoom: zoomBy = 1, onZoom, frame: ownFrame, quiet = false,
-  ownColours = false, onDrawer,
+  ownColours = false, onDrawer, steady = false, onMeet,
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,8 +103,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
   const renderer = useRef<Drawer | null>(null);
   const frameNow = useRef<Frame>({ ...SHOTS[shot] });
   // The loop reads these every frame. Keeping them in a ref means a new look or shot never restarts it.
-  const live = useRef({ style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame, onDrawer });
-  live.current = { style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame, onDrawer };
+  const live = useRef({ style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame, onDrawer, steady });
+  live.current = { style, shot, theme, paused, maxFps, onFrame, zoomBy, onZoom, turnable, ownFrame, onDrawer, steady };
   const drag = useRef<{ id: number; x: number; y: number; turnX: number; turnY: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
   const petting = useRef<Petting | null>(null);
@@ -140,16 +145,17 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     // Each shot, with room over the head for the hair and the hat this Buddy has on.
     let rise = 0;
     let riseOf: { who: BuddyStyle["who"]; hair: BuddyStyle["hair"]; hat: string } | null = null;
-    const frameFor = (shot: BuddyShot, style: BuddyStyle, both?: object): Frame => {
+    const frameFor = (shot: BuddyShot, style: BuddyStyle, hands = false): Frame => {
       if (!riseOf || riseOf.who !== style.who || riseOf.hair !== style.hair || riseOf.hat !== style.wear.head) {
         rise = riseOver(HEADS[style.who], style.hair, style.wear.head);
         riseOf = { who: style.who, hair: style.hair, hat: style.wear.head };
       }
       // A taller or shorter figure still stands whole in the full shot; the wheel then comes closer.
-      const fitted = live.current.ownFrame ?? fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), both);
+      const build = buildFor(style.who, style.shape), sole = soleY(build);
+      const fitted = live.current.ownFrame ?? fitFigure(shot, SHOTS[shot], sole, hands);
       const by = live.current.zoomBy;
-      const near = by === 1 ? fitted : { ...fitted, zoom: fitted.zoom * by };
-      return withHeadroom(near, rise, el.width, el.height, engine.rig.size * headScale(style.shape));
+      const near = by === 1 ? fitted : { ...fitted, zoom: fitted.zoom * by }, lower = live.current.steady ? 0 : engine.lower * legsOf(build);
+      return withHeadroom(seatedFrame(live.current.ownFrame ? "bust" : shot, near, lower, sole), rise, el.width, el.height, engine.rig.size * headScale(style.shape), lower);
     };
     // The wheel brings the figure closer or sends it back. It must be able to stop the page scrolling.
     const onWheel = (e: WheelEvent) => {
@@ -207,7 +213,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       engine.hold = thing?.hold ?? null;
       const pose = engine.step(step);
       // The view glides from one shot to the next. With motion reduced, it cuts.
-      const want = frameFor(shot, shown, thing?.hold?.both), all = want.body ?? 0;
+      const want = frameFor(shot, shown, !!thing?.hold?.both || engine.fives), all = want.body ?? 0;
       if (calm || paused) {
         zoom.set(want.zoom);
         aim.set(want.aim);
@@ -280,7 +286,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     if (!el || !r || !rect) return null;
     if (rect.width < 1 || rect.height < 1) return null;
     return {
-      l: r.layout({ frame: frameNow.current, pose: engine.pose }),
+      l: headIn(r.layout({ frame: frameNow.current, pose: engine.pose }), engine.pose, buildFor(style.who, style.shape)),
       x: ((e.clientX - rect.left) / rect.width) * el.width,
       y: ((e.clientY - rect.top) / rect.height) * el.height,
     };
@@ -337,12 +343,19 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     if (p && follow) engine.attend(lookAt(p.l, p.x, p.y), "pointer");
   };
   const onLeave = () => engine.attend(null, "pointer");
-  // A click on the head gets an answer; a click anywhere else gets a look and a blink. Everything
-  // here also has a button in the studio, so nothing is reachable by pointer alone.
+  // A click on the head gets an answer; a click anywhere else gets a look and a blink. While it holds up
+  // a hand, a click anywhere on the picture is yours. Everything here also has a button in the studio,
+  // so nothing is reachable by pointer alone.
   const onClick = (e: React.MouseEvent) => {
     // The click that ends a drag is the end of the drag, not a tap.
     if (dragged.current) {
       dragged.current = false;
+      return;
+    }
+    const { offers } = engine;
+    if (offers) {
+      if (onMeet) onMeet(offers);
+      else engine.perform(offers);
       return;
     }
     const p = at(e);

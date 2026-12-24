@@ -509,6 +509,8 @@ const CROSSED = { aside: [0.08, 0.02], on: [0.07, 0.11] } as const;
 const FOOT_WAY = [Math.atan2(FOOT.way[1], FOOT.way[0]), Math.atan2(FOOT.crossed[1], FOOT.crossed[0])] as const, FOOT_LONG = Math.hypot(...FOOT.way);
 /** How long the legs are that every move was written for. */
 const LEGS = BUILDS.ray.thigh + BUILDS.ray.shin;
+/** How long this body's legs are against those: its hips come down by so much more, or less. */
+export const legsOf = (b: Build): number => (b.thigh + b.shin) / LEGS;
 /** How far to its own side a knee bends, against forwards: on a leg that carries weight, and on one that is lifted. */
 const KNEE_OUT = [0.42, 0.22] as const;
 
@@ -545,7 +547,7 @@ const ways = new Float64Array(6), across = new Float64Array(3), hand = new Float
 export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): BodyRig {
   const sway = pose.sway, shift = pose.bodyShift, breath = pose.breath;
   // A foot goes up, and the hips go down, by as much of a leg as they do on the body the moves were written for.
-  const legs = (b.thigh + b.shin) / LEGS, sink = (pose.sink ?? 0) * legs, open = clamp(pose.knees ?? 0, 0, 1), hipsOut = pose.hips ?? 0;
+  const legs = legsOf(b), sink = (pose.sink ?? 0) * legs, open = clamp(pose.knees ?? 0, 0, 1), hipsOut = pose.hips ?? 0;
   const hipsX = sway * 0.6 + shift * 0.3 + hipsOut, reach = (b.thigh + b.shin) * STAND;
   // How much lower the hips have to be for both feet to stay on the floor: for a wide step, or a sway.
   let low = 0;

@@ -2054,8 +2054,8 @@ describe("the studio's words", () => {
     for (const m of MOVES) expect([m.id, MOVE_PARTS.filter((p) => p.groups.includes(m.group)).length]).toEqual([m.id, 1]);
     for (const p of MOVE_PARTS) {
       const holds = p.id === "lens" ? LENS_STATES.length : MOVES.filter((m) => p.groups.includes(m.group)).length;
-      // Enough to be worth a part, and no more than fit without a second look.
-      expect([p.id, holds >= 5 && holds <= 13]).toEqual([p.id, true]);
+      // Enough to be worth a part, and no more than fit without a second look: four rows of hands, five of whole figures.
+      expect([p.id, holds >= 5 && holds <= 15]).toEqual([p.id, true]);
     }
   });
 

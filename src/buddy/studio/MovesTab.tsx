@@ -82,6 +82,8 @@ const Together: React.FC<{ style: BuddyStyle; onSay: (say: string) => void }> = 
 interface Doing {
   style: BuddyStyle;
   asleep: boolean;
+  /** It sits. */
+  seated: boolean;
   /** What the Buddy is showing for Lens right now. */
   magic: MagicState;
   onMove: (move: Playable) => void;
@@ -90,14 +92,15 @@ interface Doing {
 }
 
 /** Everything it does with one part of it. */
-const Part: React.FC<Doing & { part: (typeof MOVE_PARTS)[number]; labelledBy: string }> = ({ part, labelledBy, style, asleep, magic, onMove, onLens }) => {
+const Part: React.FC<Doing & { part: (typeof MOVE_PARTS)[number]; labelledBy: string }> = ({ part, labelledBy, style, asleep, seated, magic, onMove, onLens }) => {
   const theme = useLensLook();
   const keys: Omit<PadKey, "picture">[] =
     part.id === "lens"
       ? LENS_STATES.map((l) => ({ id: l.id, label: l.label, shortcut: l.key, pressed: l.holds ? magic === l.id : undefined, onPress: () => onLens(l.id) }))
       : part.groups.flatMap((group) => MOVES.filter((m) => m.group === group)).map((m) => {
-          const up = m.id === "sleep" && asleep;
-          return { id: m.id, label: up ? "Wake up" : m.label, shortcut: m.key, lit: up, sign: SIGNS[m.id], onPress: () => onMove(m.id) };
+          // Two that stay as they are, and have a way out of that.
+          const rises = m.id === "sit" && seated, up = rises || (m.id === "sleep" && asleep);
+          return { id: m.id, label: rises ? "Stand up" : up ? "Wake up" : m.label, shortcut: m.key, lit: up, sign: SIGNS[m.id], onPress: () => onMove(rises ? "stand" : m.id) };
         });
   const pictures = useThumbs(keys.map(({ id }) => ({ id, style, act: id as (typeof MOVES)[number]["id"] })), theme.light, theme.accent);
   return (

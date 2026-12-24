@@ -125,5 +125,5 @@ is pressed and never by itself. When Lens Buddy is shown, the page gets its row 
       window closing (same test)
 - [x] In a contrast theme, with animation off, with the keyboard alone, and what a screen reader is told
 - [x] In the studio, on the desktop and in a narrow window
-- [ ] On GitHub's Windows PC (`tests/e2e/buddy.mjs`, part `together`)
+- [x] On GitHub's Windows PC (`tests/e2e/buddy.mjs`, part `together`)
 - [ ] On a real PC, with the voice on and eyes closed

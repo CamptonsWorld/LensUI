@@ -12,6 +12,8 @@ import { daysAsked } from "../days";
 import { NOTHING_AROUND, type Around, type BuddyLevel, type BuddyStyle, type BuddyTemper, type TalkPhase } from "../types";
 import type { Joined, Playable } from "../engine";
 import type { MoveId } from "../moves";
+import type { Five } from "../five";
+import type { Seat } from "../seat";
 import type { TogetherKind } from "../together";
 import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
 import { holdsSign } from "../sign";
@@ -26,6 +28,7 @@ import { KEEPING_BRAINS, brainFor, type BuddyBrain, type ClaudeWhich } from "./b
 import { CARE, needsCare } from "./care";
 import { COPY_SAYS, copyingAsked, movesAsked, untaughtAsked, type CopyAsk, type CopyPort, type TaughtPort } from "./copying";
 import { dressAsked, plainAsk, type Dressing, type Itself } from "./dress";
+import { FIVE_SAYS, handUp } from "./fives";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
@@ -96,6 +99,9 @@ export interface TalkBody {
   join?(pose: Joined | null, left?: () => void): void;
   /** What is going on around it, as far as its sign can show that. */
   readonly around?: Pick<Around, "timer">;
+  /** What it sits on, and the hand it holds up for the person's, or null. */
+  readonly seated?: Seat | null;
+  readonly offers?: Five | null;
 }
 
 /** One plain line for an answer that never came. */
@@ -459,12 +465,17 @@ export class TalkRunner {
 
     // Its moves, one or a row of them. A name the person has given to one of theirs is that one.
     const { copying: camera, taught } = this.options;
-    const moving = this.body.perform ? movingAsked(say, taught?.now, ports.chance) : null;
+    const { seated = null, offers = null } = this.body;
+    const moving = this.body.perform ? movingAsked(say, taught?.now, ports.chance, seated !== null) : null;
     if (moving) {
-      const [first, ...then] = moving.moves;
+      const [first, ...then] = moving.moves, five = handUp(moving.moves);
       if (first === "sleep") return this.bed(moving.line);
+      if (!then.length && first === "sit" && seated) return { text: "I'm sitting already." };
+      if (!then.length && first === "stand" && !seated) return { text: "I'm on my feet already." };
       this.body.perform?.(first, ...then);
-      return { text: moving.line, ...(moving.quiet ? { speak: false } : {}) };
+      // Its hand was up, and that was theirs.
+      if (offers && first === offers && !then.length) return { text: FIVE_SAYS[offers].met, offer: FIVE_SAYS[offers].next };
+      return { text: moving.line, ...(moving.quiet ? { speak: false } : {}), ...(five ? { offer: FIVE_SAYS[five].key } : {}) };
     }
     if (this.body.still && stillAsked(say)) {
       this.body.still();
@@ -725,7 +736,8 @@ export class TalkRunner {
     if (at + 1 < steps.length) return this.stepTo(at + 1);
     this.unmark?.();
     this.walk = null;
-    if (!tour) this.body.perform?.("cheer");
+    // Its hand goes up for theirs.
+    if (!tour) this.body.perform?.("highFive");
     return { ...endLine(found), walk: null };
   }
 

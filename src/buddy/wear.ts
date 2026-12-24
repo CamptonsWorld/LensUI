@@ -12,6 +12,8 @@ import type { Around, BuddyStyle, MagicState, WearColour, WearSlot } from "./typ
 export interface Hold extends ArmPose, Partial<WristPose> {
   /** 0…1: how far the hand closes round it. A handle or a string is held in a fist; a mug sits on an open hand. */
   grip: number;
+  /** What hangs from the hand would go through the floor while it sits: it is held up like this then. */
+  sitting?: ArmPose;
   /** Held in both: the other arm does the same, and the thing is between the two hands. This is as high and as low as a move takes it. */
   both?: { up: ArmPose & WristPose; down: ArmPose & WristPose };
 }
@@ -35,6 +37,8 @@ export interface WearItem {
 const RAISED: Hold = held(0.14, 2.5, 1, 1);
 /** On an open hand, in front of the chest. */
 const ON_HAND: Hold = held(0.34, -1.9, 1, 0);
+/** From a handle, low beside it, and with its arm bent while it sits. */
+const FROM_HAND: Hold = { ...held(0.34, 0.5, 0, 1), sitting: solidArm(0.5, 1.45, 0) };
 /** By its lower corners, in front of the chest, elbows at its sides: whatever is on it can be read. `y` is how high its hands are. */
 const byCorners = (y: number): ArmPose & WristPose => handAt(0.44, y, AHEAD, [1, 0.9, -0.3], [-1, 0.35, 0.1], [0, 0, -1]);
 const BY_CORNERS: Hold = { ...byCorners(0.74), grip: 1, both: { up: byCorners(0.56), down: byCorners(0.84) } };
@@ -123,7 +127,7 @@ export const WEAR: readonly WearItem[] = [
   { id: "mug", slot: "hand", label: "Mug", line: "For long work.", hold: held(0.34, -1.9, 1, 0) },
   { id: "balloon", slot: "hand", label: "Balloon", line: "It drifts a little.", hold: held(0.3, 0.34, 0, 1) },
   { id: "wand", slot: "hand", label: "Wand", line: "For Lens Magic.", hold: held(0.15, 2.3, 1, 1) },
-  { id: "lantern", slot: "hand", label: "Lantern", line: "A little light for dark themes.", hold: held(0.34, 0.5, 0, 1) },
+  { id: "lantern", slot: "hand", label: "Lantern", line: "A little light for dark themes.", hold: FROM_HAND },
   { id: "book", slot: "hand", label: "Book", line: "For the Guide.", hold: held(0.22, -0.86, 1, 0) },
   { id: "phone", slot: "hand", label: "Phone", line: "For Lens Mobile.", hold: held(0.5, 2.5, 1, 1) },
   { id: "microphone", slot: "hand", label: "Microphone", line: "For Voice.", hold: held(0.95, 2.68, 1, 1) },
@@ -138,7 +142,7 @@ export const WEAR: readonly WearItem[] = [
   { id: "icecream", slot: "hand", label: "Ice cream", line: "Two scoops.", own: "pink", hold: RAISED },
   { id: "coconut", slot: "hand", label: "Coconut", line: "With a straw and an umbrella.", hold: ON_HAND },
   { id: "umbrella", slot: "hand", label: "Umbrella", line: "For rain on the Top Bar.", hold: held(0.2, 2.65, 1, 1) },
-  { id: "pumpkin", slot: "hand", label: "Pumpkin", line: "A bucket for sweets, lit inside.", own: "orange", hold: held(0.34, 0.5, 0, 1) },
+  { id: "pumpkin", slot: "hand", label: "Pumpkin", line: "A bucket for sweets, lit inside.", own: "orange", hold: FROM_HAND },
   { id: "gift", slot: "hand", label: "Present", line: "For whoever is nearest.", own: "red", hold: ON_HAND },
   { id: "cane", slot: "hand", label: "Candy cane", line: "Peppermint.", own: "red", hold: RAISED },
   { id: "globe", slot: "hand", label: "Snow globe", line: "One tree, always snowing.", own: "red", hold: ON_HAND },
@@ -278,6 +282,8 @@ export interface Doing {
   readonly prop?: string;
   /** It is doing something together with the person, with empty hands. */
   readonly joined?: boolean;
+  /** One of its hands is up for the person's. */
+  readonly fives?: boolean;
 }
 
 /** What each place that follows Lens has on now. The first that fits wins; nothing does, most of the time. */
@@ -317,7 +323,8 @@ export function wearNow<S extends Pick<BuddyStyle, "wear" | "wearColour" | "sign
   const on = style.wear.hand === SIGN && style.sign.shows === "timer" && !now.around.timer ? putOn(style, "hand", style.sign.was) : style;
   const wear = { ...on.wear };
   for (const slot of FOLLOW_SLOTS) if (wear[slot] === AUTO_WEAR) wear[slot] = FOLLOWS[slot](now);
-  if (now.joined) wear.hand = NO_WEAR;
+  // What takes both its hands goes for a high five too.
+  if (now.joined || (now.fives && BY_ID.get(wear.hand)?.hold?.both)) wear.hand = NO_WEAR;
   const up = now.prop && !now.joined ? propById(now.prop) : null;
   if (!up) return { ...on, wear };
   // It has a colour of its own. The one picked for the hand is for what is worn there.

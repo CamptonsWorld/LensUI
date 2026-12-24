@@ -535,6 +535,13 @@ try {
     const after = await until("the app in front before has the keyboard again", fg, (t) => t === front, 5000).catch((e) => e);
     if (after instanceof Error) throw new Error(`${after.message}; before it was "${front}"`);
   };
+  /** What it says there. */
+  const line = () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent.trim() ?? "");
+  /** The real pointer on a key in its bubble. */
+  const press = async (key) => {
+    const spot = await desk.locator(`.bst-bubble [data-key="${key}"]`).evaluate((b) => ((r, px) => [(r.x + r.width / 2) * px, (r.y + r.height / 2) * px])(b.getBoundingClientRect(), devicePixelRatio));
+    await clickDesk(...spot);
+  };
 
   await part("desk-talk", "a click opens its talk box, real keys go in, and the app gets the keyboard back", async () => {
     const front = await fg();
@@ -634,12 +641,6 @@ try {
 
   await part("together", "it breathes with you in time, answers in between and goes on, stretches with you when a reminder says so, and rests your eyes to the end", async () => {
     const now = () => desk.evaluate(() => document.querySelector(".bst-now")?.textContent ?? "");
-    const line = () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent.trim() ?? "");
-    /** The real pointer on a key in its bubble. */
-    const press = async (key) => {
-      const spot = await desk.locator(`.bst-bubble [data-key="${key}"]`).evaluate((b) => ((r, px) => [(r.x + r.width / 2) * px, (r.y + r.height / 2) * px])(b.getBoundingClientRect(), devicePixelRatio));
-      await clickDesk(...spot);
-    };
     const front = await fg();
     const had = new Set((await invoke(dock, "coreapp_timers")).map((t) => t.id));
     try {
@@ -714,6 +715,47 @@ try {
       if (await now().catch(() => "")) await d("key 27");
       for (const t of await invoke(dock, "coreapp_timers").catch(() => [])) if (!had.has(t.id)) await invoke(dock, "coreapp_timer_action", { id: t.id, action: "remove" }).catch((e) => note(`the timer is still there: ${e?.message ?? e}`));
     }
+  });
+
+  await part("hands", "it sits down and its talk box comes down to it, it holds up a hand that a click or its key meets, and it gets up again", async () => {
+    const boxAt = () => desk.locator(".bst-talk-box").evaluate((b) => Math.round(b.getBoundingClientRect().y * devicePixelRatio));
+    const says = async (is, ms = 4000) => note(`"${is}" after ${(await until(`it says "${is}"`, line, (t) => t === is, ms)).ms} ms`);
+    const front = await fg();
+    await openTalk();
+    const stood = await boxAt();
+    await typeDesk("sit down");
+    await says("That's better.");
+    const { last: sat, ms } = await until("its talk box comes down to it", boxAt, (y) => y > stood + 40, 5000);
+    await sleep(900);
+    note(`its talk box went from ${stood} to ${await boxAt()} px, past ${sat} px after ${ms} ms`);
+    await desktop("sit");
+    await typeDesk("high five");
+    await says("Up top.");
+    await sleep(900);
+    await desktop("five-up");
+    // The real pointer on it is your hand. It must not shut the talk box, as a click on it does at other times.
+    const w = await d(`win ${PAGE}`);
+    await clickDesk(w.w / 2, w.h * 0.8);
+    await says("Nice one.", 2000);
+    await desktop("five-met");
+    if (!(await desk.locator(".bst-talk-box").count())) throw new Error("its hand was met, and its talk box closed");
+    await press("do"); // Down low
+    await says("Down low.");
+    await sleep(700);
+    await press("do");
+    await says("Too slow.", 2000);
+    await sleep(350);
+    await desktop("five-slow");
+    await typeDesk("fist bump");
+    await says("Right here.");
+    await sleep(900);
+    await desktop("fist");
+    await press("do");
+    await says("Boom.", 2000);
+    await typeDesk("stand up");
+    await says("Up I get.");
+    await until("its talk box goes back up with it", boxAt, (y) => Math.abs(y - stood) <= 1, 5000);
+    await closeTalk(front);
   });
 
   await part("called", "said to it by name in Lens search, it answers where it is: on the desktop, or in the studio", async () => {

@@ -4,7 +4,7 @@
 // image: a panel of sixteen pictures costs one WebGL context, not sixteen. Where there is no graphics
 // card to draw them, the processor does, as it does the stage.
 import { useEffect, useRef, useState } from "react";
-import { BuddyEngine } from "../engine";
+import { BuddyEngine, byItself } from "../engine";
 import { paintFor, type RGB } from "../looks";
 import { HEADS } from "../render/head";
 import { bodyRig, soleY } from "../render/body";
@@ -78,7 +78,7 @@ function poseFor(hold: Hold | null, temper?: BuddyTemper, act?: ThumbAct): { pos
     run(1.5);
   } else if (act && act !== "round") {
     if (forLens(act)) engine.setMagic(act);
-    else engine.perform(act);
+    else engine.perform(byItself(act));
     run(forLens(act) ? LENS_BEST[act] : moveById(act).best);
   }
   return { pose: { ...engine.pose }, rig: { ...engine.rig } };
@@ -211,7 +211,7 @@ export function portraitFor(of: BuddyStyle, light: boolean, accent: RGB, shot: B
   if (!b || !b.renderer.ready) return null;
   b.canvas.width = b.canvas.height = px;
   const style = wearNow(of, STILL), held = inHand(style), size = b.rig.size * headScale(style.shape);
-  const fitted = fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), held?.hold?.both);
+  const fitted = fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)), !!held?.hold?.both);
   const frame = withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, style.wear.head), px, px, size);
   const stand = held?.hold ? poseFor(held.hold) : { pose: b.pose, rig: b.rig };
   b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held, words: signNow(style, STILL.around) }, 1.5);

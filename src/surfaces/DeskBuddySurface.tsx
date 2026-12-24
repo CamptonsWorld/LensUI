@@ -18,12 +18,15 @@ import { nextSize, sizeOf } from "../buddy/deskSize";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
 import { useKeptNote } from "../buddy/keepNote";
 import { wayTo } from "../buddy/pointing";
+import { pxLower } from "../buddy/render/layout";
+import { buildFor } from "../buddy/render/shape";
 import { holdsSign, putDownSign, saysAway } from "../buddy/sign";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
 import { TalkBox, useCalled, useVoiceKey } from "../buddy/studio/TalkBox";
 import { TalkNews } from "../buddy/studio/TalkNews";
 import { type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
+import { meet } from "../buddy/talk/fives";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
 import { bubbleOf, isKept, makesRoom, type Bubble, type Offer } from "../buddy/talk/machine";
 import type { TalkPorts } from "../buddy/talk/ports";
@@ -80,12 +83,12 @@ interface OwnLine {
 const same = (a: DeskPc, b: DeskPc): boolean =>
   a.shown === b.shown && a.away === b.away && a.quiet === b.quiet && (a.side ?? null) === (b.side ?? null) && a.big === b.big && !a.sizing === !b.sizing;
 
-/** Where its head is on the desktop, in physical px: a little above the middle of the figure. */
-async function itsHead(figure: HTMLElement | null): Promise<{ x: number; y: number }> {
+/** Where its head is on the desktop, in physical px: a little above the middle of the figure, and `lower` (px of the page) while it sits. */
+async function itsHead(figure: HTMLElement | null, lower: number): Promise<{ x: number; y: number }> {
   const at = await getCurrentWindow().outerPosition();
   const r = figure?.getBoundingClientRect();
   const px = window.devicePixelRatio || 1;
-  return r ? { x: at.x + (r.x + r.width / 2) * px, y: at.y + (r.y + r.height * 0.35) * px } : at;
+  return r ? { x: at.x + (r.x + r.width / 2) * px, y: at.y + (r.y + lower + r.height * 0.35) * px } : at;
 }
 
 /** How far the figure is from its usual place in the window, in px of the screen. */
@@ -97,8 +100,8 @@ function offBy(figure: HTMLElement | null): [number, number] {
 }
 
 /** The way from its head to the corner notifications come up in: the bottom right of the main display. */
-async function wayToNotices(figure: HTMLElement | null): Promise<{ x: number; y: number }> {
-  const [head, screen] = await Promise.all([itsHead(figure), primaryMonitor()]);
+async function wayToNotices(figure: HTMLElement | null, lower: number): Promise<{ x: number; y: number }> {
+  const [head, screen] = await Promise.all([itsHead(figure, lower), primaryMonitor()]);
   if (!screen) return NOWHERE;
   const s = screen.scaleFactor;
   return { x: screen.position.x + screen.size.width - 200 * s - head.x, y: screen.position.y + screen.size.height - 160 * s - head.y };
@@ -338,12 +341,14 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, [toggle]);
 
   // ── Where it takes the pointer ──
+  /** How much lower its head is while it sits, in px of the page, and whether it is still on its way there. */
+  const lower = useRef({ px: 0, moves: false });
   const report = useCallback(() => {
     // In px of the screen: Windows' text size makes a page's own px bigger than the window's.
     const px = window.devicePixelRatio || 1;
     const rects = [figure.current, panel.current].flatMap((el) => {
-      const r = el?.getBoundingClientRect();
-      return r && r.width > 0 && r.height > 0 ? [{ x: r.x * px, y: r.y * px, w: r.width * px, h: r.height * px }] : [];
+      const r = el?.getBoundingClientRect(), top = el === figure.current ? lower.current.px : 0;
+      return r && r.width > 0 && r.height > top ? [{ x: r.x * px, y: (r.y + top) * px, w: r.width * px, h: (r.height - top) * px }] : [];
     });
     // The answer is how the PC is, for the moment before the first event about it.
     invoke<DeskPc | null>("buddy_desk_hit", { rects }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
@@ -380,7 +385,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   useEffect(() => {
     if (still) return;
     const news = async () => {
-      const [all, way] = await Promise.all([invoke<NotificationCenterState>("get_notification_center_cmd"), wayToNotices(figure.current)]);
+      const [all, way] = await Promise.all([invoke<NotificationCenterState>("get_notification_center_cmd"), wayToNotices(figure.current, lower.current.px)]);
       life.notices(all.items.map((n) => n.id), way);
     };
     const timers = (all: DeskTimer[] | null) => {
@@ -416,12 +421,12 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         else if (r.status === "failed") engine.react("shrug");
       }),
       listen<PresenceEvent>(EVT_STEP, async ({ payload }) => {
-        const way = wayTo(payload, await itsHead(figure.current));
+        const way = wayTo(payload, await itsHead(figure.current, lower.current.px));
         if (way) life.at(way);
       }),
       // "Show me": it points at what the ring is around, for as long as the ring is there.
       listen<PlaceShown>(GUIDE_EVENTS.shown, async ({ payload: at }) => {
-        const head = await itsHead(figure.current);
+        const head = await itsHead(figure.current, lower.current.px);
         life.at({ x: at.x - head.x, y: at.y - head.y }, SHOWN_S);
       }),
     ];
@@ -437,7 +442,23 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       for (const off of offs) void off.then((stop) => stop()).catch(quiet);
     };
   }, [engine, life, still]);
-  const onFrame = useCallback((dt: number) => void (still || life.frame(dt)), [life, still]);
+  /** For each block unit that the engine has its head lower, in px of the page. The box is deskBuddy.css's. */
+  const perUnit = useMemo(() => pxLower(150 * big, 204 * big, buildFor(style.who, style.shape)), [big, style.who, style.shape]);
+  const onFrame = useCallback(
+    (dt: number) => {
+      if (!still) life.frame(dt);
+      // Its talk box and its bubble stay over its head: they come down with it when it sits.
+      const now = lower.current, px = Math.round(engine.lower * perUnit);
+      if (px !== now.px) {
+        lower.current = { px, moves: true };
+        document.documentElement.style.setProperty("--dbd-lower", `${px}px`);
+      } else if (now.moves) {
+        now.moves = false;
+        report();
+      }
+    },
+    [engine, life, still, perUnit, report],
+  );
 
   // ── Drag it to move it (Lens Core moves the window, and says when it is let go); click it to talk ──
   const press = useRef<{ x: number; y: number } | null>(null);
@@ -461,7 +482,8 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const onUp = () => {
     if (!press.current) return;
     press.current = null;
-    toggle(!open);
+    // A click on it while its hand is up is your hand (`onMeet`).
+    if (!engine.offers) toggle(!open);
   };
 
   const pick = (id: DeskMenuId) => {
@@ -480,6 +502,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
 
   const status = statusOf({
     asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, together: together?.kind, doing: talk.state.doing, waits: talk.state.waits,
+    offers: engine.offers, seated: engine.seated,
   });
   return (
     <div className="dbd" data-side={side ?? undefined} data-out={out ? "" : undefined} data-sizing={sizing ? "" : undefined}>
@@ -532,7 +555,9 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             maxFps={Math.max(engine.joined ? WITH_YOU_FPS : 0, pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level])}
             paused={still}
             onFrame={onFrame}
+            onMeet={(five) => meet(five, engine, talk)}
             ownColours={settings.ownColours}
+            steady
             quiet
           />
         ) : null}

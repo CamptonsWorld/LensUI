@@ -1,11 +1,13 @@
 // Lens Buddy studio: the words and the choices. Pure, so a test can read every label without a
 // window. What is remembered between visits lives in src/buddy/store.ts.
 import type { ClipAct, ClipBehind, ClipKind, ClipShape } from "../clip";
+import type { Five } from "../five";
 import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
 import { MOVES, moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
 import { skyLine } from "../outside";
 import type { Drawing } from "../render/drawing";
+import type { Seat } from "../seat";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import { STICKERS, type StickerEdge, type StickerFor } from "../sticker";
 import type { StudioTab } from "../store";
@@ -247,6 +249,8 @@ export function statusOf(s: {
   copying?: boolean;
   /** What it is doing together with them. */
   together?: TogetherKind | null;
+  /** The hand it holds up for theirs, and what it sits on. */
+  offers?: Five | null; seated?: Seat | null;
   /** The step the answer is on, if it is doing something. */
   doing?: string; waits?: boolean;
 }): string {
@@ -255,6 +259,7 @@ export function statusOf(s: {
   if (s.talk === "thinking") return s.waits ? "Needs your OK" : s.doing ? "Working on it" : "Thinking of an answer";
   if (s.talk === "speaking") return "Speaking";
   if (s.together) return TOGETHER_COPY.status[s.together];
+  if (s.offers) return FIVE_COPY[s.offers].status;
   if (s.asleep) return "Asleep";
   switch (s.magic) {
     case "thinking": return "Thinking";
@@ -267,8 +272,15 @@ export function statusOf(s: {
   if (s.copying) return "Copying you";
   if (s.attention === "pad") return "Following the look pad";
   if (s.attention === "pointer") return "Looking at your pointer";
-  return s.level === "resting" ? "Resting" : "Awake";
+  return s.seated ? "Sitting" : s.level === "resting" ? "Resting" : "Awake";
 }
+
+/** While it holds up a hand: what it is doing, and what the person can do about it. */
+const FIVE_COPY: Record<Five, { status: string; hint: string }> = {
+  highFive: { status: "Holding up a hand for yours", hint: "Click it to high five." },
+  fistBump: { status: "Holding out a fist for yours", hint: "Click it to bump fists." },
+  downLow: { status: "Holding out a hand for yours", hint: "Click it, if you're quick enough." },
+};
 
 /** How long the stage says why the Buddy moves in fewer steps here, before the line goes back to what a person can do with it. */
 export const PROCESSOR_NOTE_MS = 14_000;
@@ -277,10 +289,11 @@ export const PROCESSOR_NOTE_MS = 14_000;
  * The one line at the foot of the stage: what the person can do with the Buddy right now. `slow` is for
  * the first moments on a PC whose graphics card can't draw it.
  */
-export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase; slow?: boolean; together?: boolean }): string {
+export function hintFor(s: { reel: boolean; asleep: boolean; level: BuddyLevel; follow: boolean; talk: TalkPhase; slow?: boolean; together?: boolean; offers?: Five | null }): string {
   if (s.reel) return `Showing what it can do. Press ${REEL_KEY} to stop.`;
   if (s.talk === "listening") return "Listening. Let go to send, or tap the microphone again.";
   if (s.talk !== "idle" || s.together) return "";
+  if (s.offers) return FIVE_COPY[s.offers].hint;
   if (s.asleep) return "Asleep. Click it, or press Z, to wake it.";
   if (s.slow) return "Drawn without the graphics card, so it moves less smoothly. A driver update usually fixes that.";
   if (s.level === "resting") return "Resting. It keeps still until you call it. Click its head, or press a key.";
@@ -448,7 +461,7 @@ export const TRY_LEARNING: readonly string[] = ["show me around", "teach me voic
 export const TRY_PLAYING: readonly string[] = ["rock paper scissors", "Simon says", "guess the number", "flip a coin", "roll two dice", "pick between tea and coffee"];
 
 /** Moves in a row (talk/moving.ts), which no key can play. Offered in the Moves panel. */
-export const TRY_MOVING: readonly string[] = ["do a backflip, then take a bow", "do ten jumping jacks", "dance for a minute", "hug me for ten seconds"];
+export const TRY_MOVING: readonly string[] = ["do a backflip, then take a bow", "do ten jumping jacks", "dance for a minute", "hug me for ten seconds", "sit down and give me a high five"];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);

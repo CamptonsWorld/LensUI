@@ -45,7 +45,7 @@ const ROUND_LATER_MS = 5000;
 export const HEAD_UNIFORMS = [
   ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace", "uHang", "uTrail", "uInk",
 ] as const;
-export const WEAR_UNIFORMS = ["uSee", "uTurn", "uHang", "uTrail", "uInk", "uWire", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uLine", "uUnit", "uPresence", "uCloud"] as const;
+export const WEAR_UNIFORMS = ["uSee", "uTurn", "uHang", "uTrail", "uFloor", "uInk", "uWire", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uLine", "uUnit", "uPresence", "uCloud"] as const;
 export const SQUARES_UNIFORMS = ["uPic", "uSquare", "uLine"] as const;
 export const WORDS_UNIFORMS = ["uPlace", "uWay", "uPic", "uShown"] as const;
 
@@ -369,7 +369,7 @@ export class BuddyRenderer implements Drawer {
     const round = wanted > 0 ? this.roundBody() : null;
     this.forLook = this.turning !== null && lit && round !== null;
     const {
-      rig, l, facing, build, at, hands, toes, floor, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, written, cloud,
+      rig, l, facing, build, at, hands, toes, floor, ground, full, see, turn, trailing, neckX, neckY, head, hair, onHead, roundNeck, back, neckAndBack, behindBody, inHand, handSeen, written, cloud,
     } = arrange(scene, w, h, this.joints);
     this.billow(cloud);
     // A look you can see through must never show one part of the Buddy through another, so each
@@ -486,6 +486,12 @@ export class BuddyRenderer implements Drawer {
       if (alone) gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
+      // Skis on the back of one that sits end at the floor.
+      const ends = h - ground;
+      if (ends > 0) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, Math.round(ends), w, h);
+      }
       const u = wearProgram.at;
       gl.useProgram(wearProgram.program);
       paint.wear.forEach((c: RGB, i) => this.wearCol.set(c, i * 3));
@@ -503,6 +509,7 @@ export class BuddyRenderer implements Drawer {
         gl.uniform4f(u.uPiece, half * thing.part[0], half * thing.part[1], thing.away, thing.melt);
         gl.uniform4fv(u.uHang, thing.bend, 0, 4);
         gl.uniform4fv(u.uTrail, thing.bend, 4, 4);
+        gl.uniform1f(u.uFloor, thing.floor);
         this.wearCol.set(thing.main, 0);
         gl.uniform3fv(u.uWearCol, this.wearCol);
         // In big squares a string narrower than one would come and go along its way.
@@ -527,6 +534,7 @@ export class BuddyRenderer implements Drawer {
         gl.uniform4f(u.uLine, r, g, b, paint.pencil > 0 ? 3 : paint.cel > 0 ? 2 : 0);
         gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
       }
+      gl.disable(gl.SCISSOR_TEST);
       if (alone) gl.clear(gl.DEPTH_BUFFER_BIT);
     };
 

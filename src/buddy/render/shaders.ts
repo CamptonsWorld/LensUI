@@ -19,6 +19,7 @@
 // 0.4 tall. Output is premultiplied alpha on a transparent canvas.
 import { ARMPIT, BENDS, FOOT, HAND, J } from "./body";
 import { LASHES } from "./head";
+import { LYING } from "./loose";
 import { SLOT } from "./mesh";
 import { LINE, SOFT_STEPS, STROKE, UNEVEN } from "./byHand";
 import { RIM, RIM_KEPT, RIM_LIGHTER, RIM_OWN, THROWN } from "./rim";
@@ -1293,6 +1294,7 @@ uniform mat4 uSee;
 uniform mat4 uTurn;
 uniform float uCloud;
 uniform vec4 uWire;    // how many px wide a string is at least, half of it (0: as it is); px to one unit of the mesh; two px of the canvas, across and down
+uniform float uFloor;  // how high the floor is, for cloth that lies down there (loose.ts LYING)
 ${LOOSE}
 ${INK}
 out vec3 vNormal;
@@ -1304,9 +1306,12 @@ void main() {
   vec4 at = vec4(roundBy(aPlace, uTrail.w * loose) + uTrail.xyz * loose, 1.0);
   // Steam winds as it rises.
   if (int(aSlot + 0.5) == ${SLOT.mist}) at.x += 0.007 * sin(aPlace.y * 46.0 - uCloud * 1.9 + aPlace.x * 60.0);
+  float left = max(uFloor - at.y, 0.0);
+  at.x *= 1.0 - ${n(LYING.drawnIn)} * left;
+  at.yz += vec2(left + ${n(LYING.high)} * min(left * 10.0, 1.0) * max(cos(at.x * ${n(LYING.across)}), 0.0), -${n(LYING.behind)} * left);
   vec4 seen = uTurn * at;
   vSeen = seen.xyz;
-  vNormal = mat3(uTurn) * roundBy(aNormal, uTrail.w * loose);
+  vNormal = mat3(uTurn) * mix(roundBy(aNormal, uTrail.w * loose), vec3(0.0, 1.0, 0.0), min(left * 25.0, 1.0));
   gl_Position = inkAt(uSee * at);
   if (aThin > 0.0) gl_Position.xy += normalize(vNormal).xy * max(uWire.x - aThin * uWire.y, 0.0) * uWire.zw * gl_Position.w;
 }

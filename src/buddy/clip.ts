@@ -7,7 +7,7 @@
 // Everything is made in this window (WebCodecs, mp4.ts). There is no sound: the only thing the
 // encoder is ever given is the canvas here.
 import { quiet } from "../failsafe/calls";
-import { BuddyEngine } from "./engine";
+import { BuddyEngine, byItself } from "./engine";
 import { standing } from "./group";
 import { paintFor, type HSL, type LookPaint, type RGB } from "./looks";
 import { moveById, sampleMove, type MoveId } from "./moves";
@@ -30,9 +30,9 @@ export type ClipAct = Exclude<MoveId, "sleep"> | "round";
 /** What there is to choose from when one is made. The first CLIP_FIRST of them are there from the start, the others a press away. */
 export const CLIP_ACTS = [
   "hello", "thumbsUp", "heart", "laugh", "clap", "cheer", "dance", "moonwalk", "backflip", "dab", "bow", "round",
-  "kiss", "hug", "flex", "shrug", "shush", "facepalm", "salute", "point", "winkRight", "surprised", "think", "yawn",
-  "sulk", "smile", "nod", "shake", "floss", "robot", "airGuitar", "disco", "chicken", "twist", "twirl", "kick",
-  "jump", "jacks", "squats", "balance", "float", "run", "superhero",
+  "highFive", "fistBump", "downLow", "kiss", "hug", "flex", "shrug", "shush", "facepalm", "salute", "point", "winkRight",
+  "surprised", "think", "yawn", "sulk", "smile", "nod", "shake", "floss", "robot", "airGuitar", "disco", "chicken",
+  "twist", "twirl", "kick", "jump", "jacks", "squats", "balance", "float", "run", "superhero", "sit",
 ] as const satisfies readonly ClipAct[];
 export const CLIP_FIRST = 12;
 /** What is made: a clip, one picture, or a moving sticker with nothing behind it (sticker.ts). */
@@ -163,7 +163,7 @@ class Actor {
     const { engine, ask, fps } = this;
     const frame = this.frame - this.part.late;
     if (ask.act === "round") engine.turn = { x: Math.PI * 2 * smooth(0, ROUND_S, frame / fps - BEFORE_S), y: 0 };
-    else if (frame === Math.round(BEFORE_S * fps)) engine.perform(ask.act);
+    else if (frame === Math.round(BEFORE_S * fps)) engine.perform(byItself(ask.act));
     // Twice or more for each picture: the springs are at their best at sixty a second.
     const times = Math.max(2, Math.ceil(60 / fps));
     for (let i = 0; i < times; i++) engine.step(1 / fps / times);

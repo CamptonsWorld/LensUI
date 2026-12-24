@@ -1,13 +1,15 @@
 // Lens Buddy: the words for its moves. Its own and the ones the person taught it, one of them or a row:
 // "wave", "do ten jumping jacks", "dab, then do a backflip and take a bow". A sentence is only taken
 // for moves when every part of it is one, so "play some music and dance" is left to the rest of the talk.
+import type { Playable } from "../engine";
 import { lasting, moveById, shorter, times, type LongMove, type MoveId } from "../moves";
 import { TAUGHT_SECONDS, type TaughtMove } from "../taught";
 import { bare } from "./bare";
 import { COPY_SAYS, taughtAsked } from "./copying";
+import { FIVE_SAYS } from "./fives";
 
 interface Way {
-  move: MoveId | readonly MoveId[];
+  move: MoveId | "stand" | readonly MoveId[];
   said: RegExp;
   line: string;
   /** For the screen, not said aloud. */
@@ -47,6 +49,9 @@ const WAYS: readonly Way[] = [
   { move: "blink", said: does("blink"), line: "Did you see that?" },
   { move: "lookAround", said: /^(?:look|have a look) (?:a)?round$/, line: "All clear." },
   // Hands.
+  { move: "highFive", said: does("hi(?:gh)? ?-?(?:five|5)", "(?:let's |can (?:i|we) )?(?:(?:have|get|do) )?(?:a |another )?hi(?:gh)? ?-?(?:five|5)|(?:give me|gimme|slap me) (?:(?:a |another )?(?:hi(?:gh)? ?-?)?(?:five|5))|up (?:top|high)"), line: FIVE_SAYS.highFive.up },
+  { move: "fistBump", said: does("(?:fist|knuckle) ?-?bump", "(?:let's |can we )?(?:bump fists|fist ?-?bump)|pound it|(?:give me |gimme )(?:some |your )?knuckles"), line: FIVE_SAYS.fistBump.up },
+  { move: "downLow", said: /^down low$/, line: FIVE_SAYS.downLow.up },
   { move: "thumbsUp", said: does("thumbs? ?-?up", "put your thumbs? up"), line: "You've got this." },
   { move: "heart", said: does("big heart|heart", "make (?:me |us )?a (?:big )?heart(?: with your (?:arms|hands))?|(?:i|we) (?:really )?love (?:you|u)(?: so much| too| loads)?"), line: "Right back at you." },
   { move: "kiss", said: /^(?:(?:blow|send|give) (?:me|us) )?(?:a |some )?kiss(?:es)?$|^blow (?:a )?kiss(?:es)?$|^mwah$/, line: "Did you catch it?" },
@@ -57,6 +62,8 @@ const WAYS: readonly Way[] = [
   { move: "point", said: /^(?:point|do a point|point at (?:something|me))$/, line: "Over there." },
   { move: "sulk", said: /^(?:sulk|pout|have a sulk|be (?:grumpy|moody|cross|sulky))$/, line: "I'm not talking to you." },
   // The whole body.
+  { move: "sit", said: /^(?:sit(?: (?:yourself )?down)?(?: (?:here|there|with me|on the (?:floor|ground)|cross-?legged))?|(?:take|have|grab) a seat|have a sit(?:-| )?down|take the weight off your feet)$/, line: "That's better." },
+  { move: "stand", said: /^(?:stand(?: back)? up|stand|(?:get |be )?(?:back )?on your feet|up you get|stop sitting(?: down| there)?)$/, line: "Up I get." },
   { move: "backflip", said: does("(?:back ?-?)?flip|(?:back(?:wards)? )?somersault"), line: "Stand back." },
   { move: "twirl", said: does("spin|twirl|pirouette|twizzle|360", "(?:spin|twirl|turn|whirl) (?:a)?round"), line: "Round I go." },
   { move: "kick", said: does("(?:karate |kung fu |ninja |side |high |roundhouse )?kick", "do (?:some )?(?:karate|kung fu)"), line: "Mind the furniture." },
@@ -81,7 +88,7 @@ const WAYS: readonly Way[] = [
 
 /** Something it was asked to do with its body, and what it says as it does. */
 export interface Moving {
-  moves: readonly (MoveId | LongMove | TaughtMove)[];
+  moves: readonly Playable[];
   line: string;
   quiet?: boolean;
 }
@@ -96,7 +103,8 @@ function ordered(doing: string): readonly string[] {
 /** Which of its moves that is, as an order or as something being done: "wave", "waving", "doing the robot". The first where it could be any of several. */
 export function moveNamed(words: string): MoveId | null {
   const s = bare(words), way = [s, ...ordered(s), `do ${s}`].reduce<Way | null>((got, one) => got ?? wayFor(one), null);
-  return way ? (typeof way.move === "string" ? way.move : way.move[0]) : null;
+  if (!way || way.move === "stand") return null;
+  return typeof way.move === "string" ? way.move : way.move[0];
 }
 
 const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
@@ -115,7 +123,8 @@ const ON_S = 30, BIT_S = 10;
 /** Dancing for a while is a few different dances, each for about this long. */
 const DANCE_S = 9;
 
-const secondsOf = (m: MoveId | LongMove | TaughtMove): number => (typeof m === "string" ? moveById(m).seconds : "seconds" in m ? m.seconds : TAUGHT_SECONDS);
+/** How long each takes. Getting up counts as none of it. */
+const secondsOf = (m: Playable): number => (m === "stand" ? 0 : typeof m === "string" ? moveById(m).seconds : "seconds" in m ? m.seconds : TAUGHT_SECONDS);
 const longOf = (moves: Moving["moves"]): number => moves.reduce((all, m) => all + secondsOf(m), 0);
 
 /** Any of several, by chance, and each of them once before one comes again. */
@@ -152,7 +161,7 @@ function part(s: string, taught: readonly TaughtMove[], pick: () => number): Mov
   };
   const often = (say: string, n: number): Moving | null => {
     const it = thing(say);
-    if (!it || n < 1 || ("move" in it && it.move === "sleep")) return null;
+    if (!it || n < 1 || ("move" in it && (it.move === "sleep" || it.move === "stand"))) return null;
     const most = Math.min(n, MOST_TIMES), any = "move" in it && typeof it.move !== "string" ? anyOf(it.move, pick) : null;
     const one = "own" in it ? it.own : (it.move as MoveId);
     const all = any ? Array.from({ length: most }, () => any.next().value) : typeof one === "string" ? times(one, most) : Array.from({ length: most }, () => one);
@@ -162,8 +171,9 @@ function part(s: string, taught: readonly TaughtMove[], pick: () => number): Mov
   };
   const long = (say: string, wanted: number): Moving | null => {
     const it = thing(say), seconds = Math.min(wanted, MOST_SECONDS);
-    if (!it || ("move" in it && it.move === "sleep")) return null;
+    if (!it) return null;
     if ("own" in it) return { moves: Array.from({ length: Math.max(1, Math.round(seconds / TAUGHT_SECONDS)) }, () => it.own), line: COPY_SAYS.yours };
+    if (it.move === "sleep" || it.move === "stand") return null;
     if (typeof it.move === "string") return { moves: inOneGo(lasting(it.move, seconds)), line: it.line };
     const moves: Moving["moves"][number][] = [];
     for (const move of anyOf(it.move, pick)) {
@@ -189,9 +199,9 @@ const NEXT = /,? (?:and )?then,? |,? followed by |,? (?:and )?after that,? |; |,
 /** No sentence that is a row of moves is longer than this, or has more parts. */
 const ROW_LONG = 220, ROW_PARTS = 10;
 
-/** Its moves asked for in a sentence, in order, or null where any of it is something else. */
-export function movingAsked(say: string, taught: readonly TaughtMove[] = [], pick: () => number = Math.random): Moving | null {
-  const s = bare(say).replace(/^first,? /, "");
+/** Its moves asked for in a sentence, in order, or null where any of it is something else. While it `sits`, "get up" is out of its seat. */
+export function movingAsked(say: string, taught: readonly TaughtMove[] = [], pick: () => number = Math.random, sits = false): Moving | null {
+  const all = bare(say).replace(/^first,? /, ""), s = sits ? all.replace(/\bget up\b/g, "stand up") : all;
   if (!s || s.length > ROW_LONG) return null;
   const whole = part(s, taught, pick);
   if (whole) return whole;
@@ -225,7 +235,7 @@ export function stillAsked(say: string): boolean {
 }
 
 /** One of its own moves the person asked it for by name, and what it says as it does it. */
-export function moveAsked(say: string): { move: MoveId; line: string } | null {
+export function moveAsked(say: string): { move: MoveId | "stand"; line: string } | null {
   const got = movingAsked(say, [], () => 0), only = got?.moves.length === 1 ? got.moves[0] : null;
   return got && typeof only === "string" ? { move: only, line: got.line } : null;
 }

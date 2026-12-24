@@ -17,6 +17,8 @@ export interface Loose {
   give: number;
   /** 0…1: how far it hangs straight down whatever the head does. Only for what is on the head. */
   heavy?: number;
+  /** Cloth that lies down where it comes to the floor. Anything else goes no further than that. */
+  lies?: true;
 }
 
 const DOWN: Vec3 = [0, -1, 0];
@@ -55,7 +57,7 @@ export const WEAR_LOOSE: Readonly<Record<string, Loose>> = {
   camera: { way: DOWN, from: 0.08, over: 0.26, give: 0.35 },
   garland: { way: DOWN, from: 0.08, over: 0.27, give: 0.25 },
   // On the back.
-  cape: { way: DOWN, from: 0.14, over: 1.42, give: 1.5 },
+  cape: { way: DOWN, from: 0.14, over: 1.42, give: 1.5, lies: true },
   satchel: { way: DOWN, from: 0.2, over: 0.6, give: 0.35 },
   tail: { way: [1, 0, 0], from: 0.05, over: 0.45, give: 0.8 },
   // In the hand. A balloon floats on its string, the rest hang from the hand.
@@ -64,6 +66,14 @@ export const WEAR_LOOSE: Readonly<Record<string, Loose>> = {
   pumpkin: { way: DOWN, from: 0.02, over: 0.36, give: 0.7 },
   flag: { way: [-1, 0, 0], from: 0.02, over: 0.32, give: 0.5 },
 };
+
+/** Where the floor is for a thing that never comes to it, in its own space. */
+export const NO_FLOOR = -100;
+/**
+ * Cloth lies this far over the floor (block units), and higher in its middle. What it has left lies behind
+ * it: so much of its length, and drawn in by so much, or it would show on both sides as a loose thread.
+ */
+export const LYING = { over: 0.012, high: 0.035, across: 4.2, behind: 0.7, drawnIn: 0.75 } as const;
 
 /** How far behind the loose end is, across and up in the thing's own units and round in radians. */
 export interface Trail {

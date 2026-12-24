@@ -61,6 +61,7 @@ const MISSED_S = 10 * 60;
 export function carried(t: number, pull: Vec2, k: number): PoseDelta {
   const d = noDelta();
   if (k <= 0) return d;
+  d.upright = 1;
   // It paddles, elbows and all, and the forearms come after. The arm it is pulled away from is flung higher.
   for (const [side, way] of [["L", -1], ["R", 1]] as const) {
     const paddle = way * Math.sin(t * 9), after = way * Math.sin(t * 9 - 1);
@@ -99,6 +100,7 @@ const RIM = reach(0.27, 0.045, AHEAD, "in");
 export function peeking(side: DeskSide, t: number, k: number): PoseDelta {
   const d = noDelta();
   if (k <= 0) return d;
+  d.upright = 1;
   const duck = swell((t % DUCK_EVERY_S) - (DUCK_EVERY_S - DUCK_S), DUCK_S, 0.3, 0.45);
   d.smile = 0.35 * k;
   d.wide = 0.1 * k;

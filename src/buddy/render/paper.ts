@@ -17,7 +17,7 @@ import { INK_COPIES, STROKE, UNEVEN, WIRE, beatOf, lineOut, lineSoft, lineWide }
 import { RIM_KEPT, RIM_LIGHTER, RIM_OWN, THROWN, rimAt } from "./rim";
 import { Face, innerLight } from "./face";
 import { Figure, clamp01, mix, smooth, type ArmPart } from "./figure";
-import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
+import { HAIR_LOOSE, LYING, NO_FLOOR, bendOf, type Loose } from "./loose";
 import type { Mat4 } from "./mat4";
 import { SLOT } from "./mesh";
 import { LIGHT_FROM, SHINE_FROM } from "./shaders";
@@ -177,6 +177,8 @@ export class Paper {
   /** The one thing that is about to get a line round it: how near it is at each pixel, and how solid its line is there. */
   private maskZ = new Float32Array(0);
   private maskA = new Float32Array(0);
+  /** The last row that what is worn is drawn in: it ends at the floor. */
+  private lowest = 0;
   /** How much of a string is left there once it is drawn as wide as a pixel: 1 for anything that is wide enough. */
   private vs = new Float32Array(0);
   /** The mesh being drawn, and whether it is hair. */
@@ -216,6 +218,7 @@ export class Paper {
     const { pose, paint, held, style } = scene;
     this.s = scene;
     this.a = a;
+    this.lowest = Math.min(h, Math.round(a.ground)) - 1;
     this.unit = a.l.unit;
     this.px = 1 / a.l.unit;
     this.here = smooth(0, 0.75, pose.presence);
@@ -814,7 +817,7 @@ export class Paper {
    * faces and how much of that is towards the viewer (under 0 from behind). `each` hears of every
    * corner with where it is in the viewer's space.
    */
-  private place(mesh: MeshData, see: Mat4, turn: Mat4, bend: Float32Array, each?: (i: number, x: number, y: number, z: number) => void): void {
+  private place(mesh: MeshData, see: Mat4, turn: Mat4, bend: Float32Array, each?: (i: number, x: number, y: number, z: number) => void, floor = NO_FLOOR): void {
     const p = mesh.positions, q = mesh.normals, kind = each ? mesh.extra : undefined, count = p.length / 3, { w, h } = this, away = this.nearer * NEARER;
     if (this.vx.length < count) {
       for (const k of ["vx", "vy", "vz", "vnx", "vny", "vnz", "vf", "vs"] as const) this[k] = new Float32Array(count);
@@ -841,6 +844,17 @@ export class Paper {
       }
       // Steam winds as it rises.
       if (kind && kind[i] === SLOT.mist) x += 0.007 * Math.sin(p[k + 1] * 46 - t * 1.9 + p[k] * 60);
+      // Cloth that has come to the floor lies there (WEAR_VERTEX).
+      const left = floor - y;
+      if (left > 0) {
+        const lies = Math.min(left * 25, 1);
+        x *= 1 - LYING.drawnIn * left;
+        y = floor + LYING.high * Math.min(left * 10, 1) * Math.max(Math.cos(x * LYING.across), 0);
+        z -= LYING.behind * left;
+        nx *= 1 - lies;
+        ny += (1 - ny) * lies;
+        nz *= 1 - lies;
+      }
       const over = 1 / (see[3] * x + see[7] * y + see[11] * z + see[15]);
       vx[i] = ((see[0] * x + see[4] * y + see[8] * z + see[12]) * over * 0.5 + 0.5) * w;
       vy[i] = (0.5 - (see[1] * x + see[5] * y + see[9] * z + see[13]) * over * 0.5) * h;
@@ -1031,7 +1045,7 @@ export class Paper {
     if (alone) this.nearer++;
     for (const thing of things) {
       const { mesh, part } = thing;
-      this.place(mesh, thing.see, thing.turn, thing.bend, (i, x, y, z) => this.corner(thing, i, x, y, half * (part[0] * x + part[1] * (z + thing.away))));
+      this.place(mesh, thing.see, thing.turn, thing.bend, (i, x, y, z) => this.corner(thing, i, x, y, half * (part[0] * x + part[1] * (z + thing.away))), thing.floor);
       const { vx, vy, lit } = this, index = mesh.indices;
       if (this.s.paint.inked) this.inkWorn(thing, half);
       for (let n = 0; n < index.length; n += 3) {
@@ -1140,7 +1154,7 @@ export class Paper {
     const { vx, vy, vz, lit, depth, ink, w } = this;
     const x0 = vx[i], y0 = vy[i], x1 = vx[j], y1 = vy[j], x2 = vx[k], y2 = vy[k];
     const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - 0.5)), right = Math.min(w - 1, Math.floor(Math.max(x0, x1, x2) - 0.5));
-    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - 0.5)), bottom = Math.min(this.h - 1, Math.floor(Math.max(y0, y1, y2) - 0.5));
+    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - 0.5)), bottom = Math.min(this.lowest, Math.floor(Math.max(y0, y1, y2) - 0.5));
     if (left > right || top > bottom) return;
     this.reached(left, top, right + 1, bottom + 1);
     const inv = 1 / area, ax = (y2 - y0) * inv, ay = (x0 - x2) * inv, bx = (y0 - y1) * inv, by = (x1 - x0) * inv, p = i * LIT_BY, q = j * LIT_BY, s = k * LIT_BY;
@@ -1269,7 +1283,7 @@ export class Paper {
       const dx = Math.round(Math.cos(a) * far), dy = Math.round(-Math.sin(a) * far);
       if (dx !== 0 || dy !== 0) ways.push(dx, dy);
     }
-    const out = Math.ceil(wide), x0 = Math.max(0, bx0 - out), x1 = Math.min(w - 1, bx1 + out), y0 = Math.max(0, by0 - out), y1 = Math.min(h - 1, by1 + out);
+    const out = Math.ceil(wide), x0 = Math.max(0, bx0 - out), x1 = Math.min(w - 1, bx1 + out), y0 = Math.max(0, by0 - out), y1 = Math.min(this.lowest, by1 + out);
     this.reached(x0, y0, x1 + 1, y1 + 1);
     for (let y = y0; y <= y1; y++) {
       for (let x = x0, pixel = y * w + x0; x <= x1; x++, pixel++) {

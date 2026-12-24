@@ -5,9 +5,11 @@
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
 import { loudAt, type Loudness } from "../voice/loudness";
 import { HANGING, between, type ArmTo } from "./arms";
+import { AFTER_S, GIVES_UP_S, WAITS_S, fiving, isFive, type Five } from "./five";
 import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type LongMove, type MoveId } from "./moves";
 import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, armWays, bodyRig, newBodyRig, thumbOn } from "./render/body";
 import { TURN_UP } from "./render/shape";
+import { SIT_S, UP_S, offItsFeet, seatDrop, sitting, type Seat } from "./seat";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
 import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthFor, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
 import { TAUGHT_SECONDS, sampleTaught, type TaughtMove } from "./taught";
@@ -111,8 +113,11 @@ const FULL = 4;
 /** Its pose while it does something together with the person, asked for in every step. `calm`: nothing loops. */
 export type Joined = (calm: boolean) => PoseDelta;
 
-/** One of its own moves, by its id, one that goes on for longer, or one the person taught it. */
-export type Playable = MoveId | LongMove | TaughtMove;
+/**
+ * One of its own moves, by its id, one that goes on for longer, one the person taught it, or getting up from
+ * where it sits. By its id it stays seated, and with a hand up it waits for the person's.
+ */
+export type Playable = MoveId | "stand" | LongMove | TaughtMove;
 const isLong = (move: Playable): move is LongMove => typeof move !== "string" && "move" in move;
 const isTaught = (move: Playable): move is TaughtMove => typeof move !== "string" && !isLong(move);
 /** How an arm is held before a move has it. */
@@ -132,19 +137,32 @@ interface Clip {
   ends?: number;
   /** The one it runs on from. */
   from?: Clip;
+  /** It holds up a hand, and waits: when the person's came, or when it gave up. */
+  hand?: { met?: number; over?: number };
 }
 /** Told to stop, it is standing still this much later. */
 const STILL_S = 0.35;
 /** A move in a row begins this much before the one ahead of it is over, so one runs into the next. */
 const RUNS_ON_S = 0.5;
-const secondsOf = (move: Playable): number => (typeof move === "string" ? moveById(move).seconds : isLong(move) ? move.seconds : TAUGHT_SECONDS);
+/** This far of the way up from its seat it is steady enough to go on. */
+const ON_ITS_FEET = 0.75;
+/** What a move takes in a row of them. It is down, or up, before the next one runs on from it. */
+const secondsOf = (move: Playable): number =>
+  move === "sit" ? SIT_S + RUNS_ON_S : move === "stand" ? UP_S + RUNS_ON_S : typeof move === "string" ? moveById(move).seconds : isLong(move) ? move.seconds : TAUGHT_SECONDS;
 const sampleOf = (move: Playable, t: number, handFull: boolean): PoseDelta =>
-  typeof move === "string" ? sampleMove(move, t, undefined, handFull) : isLong(move) ? sampleMove(move.move, t, move.seconds, handFull) : sampleTaught(move, t);
+  move === "stand" ? noDelta() : typeof move === "string" ? sampleMove(move, t, undefined, handFull) : isLong(move) ? sampleMove(move.move, t, move.seconds, handFull) : sampleTaught(move, t);
 const idOf = (move: Playable): string => (typeof move === "string" ? move : isLong(move) ? move.move : `taught ${move.id}`);
 const isSame = (a: Playable, b: Playable): boolean => idOf(a) === idOf(b);
 const isBlink = (move: Playable): boolean => move === "blink" || move === "blinkTwice";
 /** Moves that need all of its body, so two of them are never played at once. */
-const isWhole = (move: Playable): boolean => isTaught(move) || ["body", "dances"].includes(moveById(isLong(move) ? move.move : move).group);
+const isWhole = (move: Playable): boolean => isTaught(move) || (move !== "stand" && ["body", "dances"].includes(moveById(isLong(move) ? move.move : move).group));
+/** How it sits, and gets up: a state, not a clip (`sit`). */
+const sitsDown = (move: Playable): boolean => idOf(move) === "sit";
+/** Moves it gets up for. The rest go on top of how it sits. */
+const IN_ITS_SEAT: ReadonlySet<string> = new Set<MoveId>(["sit", "cheer", "bow", "stretch"]);
+const needsLegs = (move: Playable): boolean => isWhole(move) && !isTaught(move) && !IN_ITS_SEAT.has(idOf(move));
+/** The same move by itself, from start to end: it gets up again, and waits for nobody's hand. */
+export const byItself = (move: Playable): Playable => (typeof move === "string" && (move === "sit" || isFive(move)) ? { move, seconds: moveById(move).seconds } : move);
 /** Moves it can't make while it does something together with the person. */
 const takesAll = (move: Playable): boolean => move === "sleep" || isWhole(move);
 /** How far a layer moves an arm: its two joints added up, in radians. */
@@ -220,6 +238,12 @@ export class BuddyEngine {
   private copiesFace = false;
   private asked: PoseDelta | null = null;
   private shared: { pose: Joined; left?: () => void } | null = null;
+  /** What it was told to sit on, and until when. How it sits this moment: on what, how far down it is (0…1), and since when it has been there. */
+  private _seated: Seat | null = null;
+  private sitsTill = Infinity;
+  private readonly seat = { on: "floor" as Seat, k: 0, at: 0 };
+  /** What of a high five the last step showed (`offers`, `fives`). */
+  private five: { offers: Five | null; fives: boolean } = { offers: null, fives: false };
   /** A hand on its head: when it was last there, since when, and where on it (−1…1 across). */
   private petAt = -Infinity;
   private petSince = 0;
@@ -315,6 +339,22 @@ export class BuddyEngine {
   get joined(): boolean {
     return this.shared !== null;
   }
+  /** What it sits on, or null: it stands. For something that takes its legs it may be up for a moment all the same. */
+  get seated(): Seat | null {
+    return this._seated;
+  }
+  /** How much lower its head is for that right now, in block units. On the way down that is where it has got to. */
+  get lower(): number {
+    return Math.max(0, Math.min(seatDrop(this.seat.on, this.seat.k), this._pose.sink));
+  }
+  /** The hand it holds up for the person's to meet, or null. They meet when it is asked for the same again. */
+  get offers(): Five | null {
+    return (this.waiting?.move as Five | undefined) ?? null;
+  }
+  /** One of its hands is busy with the person's, from going up until it hangs again. */
+  get fives(): boolean {
+    return this.clips.some((c) => isFive(idOf(c.move)) && this.time >= c.start);
+  }
   /** Which state shows now: loading, idle, searching or its entrance (states.ts). */
   get state(): BuddyState {
     return this._state;
@@ -330,8 +370,8 @@ export class BuddyEngine {
   /** Nothing is going on: it breathes, blinks and looks about. Fewer pictures of that look the same. */
   get resting(): boolean {
     const quiet = this._attention === "idle" && this._talk === "idle" && this._magic === "idle" && !this._prop && !this.petted;
-    const left = !this.heard && !this.copied && !this.asked && !this.shared && !this.spin;
-    return quiet && left && this._pose.presence > 0.999 && this.clips.every((c) => isBlink(c.move));
+    const left = !this.heard && !this.copied && !this.asked && !this.shared && !this.spin, still = this.seat.k === 0 || this.seat.k === 1;
+    return quiet && left && still && this._pose.presence > 0.999 && this.clips.every((c) => isBlink(c.move));
   }
   isPlaying(move: Playable): boolean {
     return this.clips.some((c) => isSame(c.move, move) && this.time >= c.start);
@@ -357,6 +397,8 @@ export class BuddyEngine {
    * Plays a move, and any others one after the other behind it. Sleep toggles, and at the end of a row
    * it goes to sleep. Any other move wakes a sleeping Buddy instead of playing over it. One that needs
    * the whole of it ends what it was doing together with the person. It can wave in the middle of that.
+   * Sitting down it stays seated, and gets up for a move that needs its legs. A hand it holds up is the
+   * person's to meet, which the same move again does.
    */
   perform(move: Playable, ...then: readonly Playable[]): void {
     if (this.shared && [move, ...then].some(takesAll)) this.leaves();
@@ -367,6 +409,12 @@ export class BuddyEngine {
     }
     if (this._asleep) {
       this.wake();
+      return;
+    }
+    const { waiting } = this;
+    if (waiting && waiting.move === move) {
+      waiting.hand = { met: this.time };
+      this.row(then, AFTER_S - RUNS_ON_S, waiting);
       return;
     }
     // Asking again for a move that is playing starts it over; it never stacks on itself. What was
@@ -381,19 +429,41 @@ export class BuddyEngine {
       else continue;
       from = c;
     }
-    from = this.play(move, after, from);
-    for (const next of then) {
-      after += (secondsOf(from.move) - (next === "sleep" ? 0 : RUNS_ON_S)) / from.tempo;
-      from = this.play(next, after, from);
+    this.row([move, ...then], after, from);
+  }
+  /** Plays moves one after the other, from `after` seconds from now on. Only the last of them can wait for a hand. */
+  private row(moves: readonly Playable[], after: number, from?: Clip): void {
+    let sits = this._seated !== null;
+    for (const [i, next] of moves.entries()) {
+      if (from && i) after += (secondsOf(from.move) - (next === "sleep" ? 0 : RUNS_ON_S)) / from.tempo;
+      if (sits && needsLegs(next)) {
+        from = this.play("stand", after, from);
+        after += (UP_S * ON_ITS_FEET) / from.tempo;
+      }
+      const waits = i === moves.length - 1 && typeof next === "string" && isFive(next);
+      from = this.play(waits || next === "sit" ? next : byItself(next), after, from);
+      if (waits) from.hand = {};
+      sits = next === "sit" || (sits && next !== "stand" && !needsLegs(next) && !sitsDown(next));
     }
+  }
+
+  /** Sits down, for so long or until it is told to get up (null). What it was doing together with the person is over. */
+  sit(on: Seat | null, seconds = Infinity): void {
+    this.sitsTill = this.time + seconds;
+    if (on === this._seated) return;
+    if (on) this.leaves();
+    this._seated = on;
+    this.changed();
   }
 
   /**
    * A move of its own accord, to something that happens: a tap on its head, new clothes, a timer that
-   * rings. It never leaves the person for one, in the middle of something they do together.
+   * rings. It never leaves the person for one, in the middle of something they do together, and it
+   * doesn't get up for one.
    */
   react(move: Playable): void {
-    if (!this.shared || !takesAll(move)) this.perform(move);
+    if (this.shared && takesAll(move)) return;
+    this.perform(this._seated && needsLegs(move) ? (move === "jump" ? "cheer" : "smile") : move);
   }
 
   /** Stops what it is doing: what was still to come is dropped, and the move it is in eases out. One that is upside down lands first. */
@@ -694,13 +764,40 @@ export class BuddyEngine {
     // "thinking" is a wave, and the hand goes back to the chin when the wave is over.
     const into = (c: Clip): number => (now - c.start) * c.tempo;
     if (this.clips.some((c) => c.move === "sleep" && now >= c.start)) this.sleep();
-    this.clips = this.clips.filter((c) => into(c) < secondsOf(c.move) && now < (c.ends ?? Infinity));
+    // Sitting down and getting up are no clips but how it is from then on.
+    for (const { move, start, tempo } of this.clips) {
+      if (now >= start && move === "stand") this.sit(null);
+      else if (now >= start && sitsDown(move)) this.sit("floor", isLong(move) ? (move.seconds - UP_S) / tempo : Infinity);
+    }
+    if (now >= this.sitsTill) this.sit(null);
+    const isOver = (c: Clip): boolean => {
+      if (now < c.start) return false;
+      if (sitsDown(c.move) || c.move === "stand" || now >= (c.ends ?? Infinity)) return true;
+      const { hand } = c;
+      // Nobody came.
+      if (hand && !hand.met && !hand.over && now - c.start > WAITS_S) hand.over = now;
+      return hand ? now - (hand.met ?? now) >= AFTER_S || now - (hand.over ?? now) >= GIVES_UP_S : into(c) >= secondsOf(c.move);
+    };
+    this.clips = this.clips.filter((c) => !isOver(c));
+    const { offers, fives, five } = this;
+    if (offers !== five.offers || fives !== five.fives) {
+      this.five = { offers, fives };
+      this.changed();
+    }
+
+    // Down to its seat, and up for as long as it needs its legs. From another seat it gets up first.
+    const { seat } = this;
+    const wants = joined || (this.asked?.upright ?? 0) > 0.5 ? null : this._seated;
+    if (wants && seat.k === 0) Object.assign(seat, { on: wants, at: now });
+    seat.k = clamp(seat.k + (wants === seat.on ? temper.tempo * dt / SIT_S : -temper.tempo * dt / UP_S), 0, 1);
+    const sat = smooth(0, 0.35, seat.k);
     const d = noDelta();
     const lay = (under: PoseDelta, over: PoseDelta): PoseDelta => {
       yieldArms(under, over);
       return addDelta(under, over);
     };
-    const layer = (over: PoseDelta): PoseDelta => lay(d, over);
+    const layer = (over: PoseDelta): PoseDelta => lay(d, offItsFeet(over, sat));
+    sitting(d, seat.on, seat.k, now - seat.at);
     if (this._asleep) {
       layer(sleeping(now - this.asleepAt));
       layer(stroked(this.petSide, 0.5 * petted));
@@ -736,7 +833,8 @@ export class BuddyEngine {
     // Moves that run on from one another add up: its arms go straight from one to the next, and not by way of its sides.
     const rows = new Map<Clip, PoseDelta>();
     for (const c of this.clips) {
-      const all = sampleOf(c.move, into(c), this.hold !== null), one = c.ends ? eased(all, smooth(0, STILL_S, c.ends - now)) : all, row = c.from && rows.get(c.from);
+      const { hand } = c, since = (at?: number): number | null => (at === undefined ? null : now - at);
+      const all = hand ? fiving(c.move as Five, into(c), since(hand.met), since(hand.over), this.calm) : sampleOf(c.move, into(c), this.hold !== null), one = c.ends ? eased(all, smooth(0, STILL_S, c.ends - now)) : all, row = c.from && rows.get(c.from);
       rows.set(c, row ? addDelta(row, one) : one);
     }
     for (const row of new Set(rows.values())) layer(row);
@@ -769,8 +867,8 @@ export class BuddyEngine {
     if (this.spin) this.turn = { x: this.turn.x + this.spin * dt, y: this.turn.y };
     // A move that has turned it once round has it back where it began, and what hangs on it too.
     // Turning round and going over are left out with motion reduced. A stretch that shows from the side is
-    // still seen from there.
-    const round = this.calm && !joined ? 0 : d.turn, over = this.calm ? 0 : d.flip;
+    // still seen from there, and so is a fist it holds out.
+    const round = this.calm && !joined && !this.fives ? 0 : d.turn, over = this.calm ? 0 : d.flip;
     const whole = wholeTurns(s.turned.value - round);
     if (whole) for (const one of [s.turned, s.looseTurn, s.looseYaw]) one.value -= whole;
     s.over.value -= wholeTurns(s.over.value - over);
@@ -855,7 +953,7 @@ export class BuddyEngine {
       this.standsTill = now + 7 + 9 * this.shifts();
     }
     // A nod or a wink leaves it there. What moves its arms or legs starts from both feet.
-    const steps = this.asked || this.copied || joined || this.clips.some((c) => isWhole(c.move) || usesArms(c.move));
+    const steps = this.asked || this.copied || joined || seat.k > 0 || this.clips.some((c) => isWhole(c.move) || usesArms(c.move));
     const stands = s.stands.step(steps ? 0 : this.stands * idle, dt, 2.4);
     p.hips = s.hips.step(clamp(d.hips, -HIPS_MAX, HIPS_MAX), dt, 12 * beat) + STANDS.hips * stands;
     for (const [part, side] of [["shrugL", -1], ["shrugR", 1]] as const) p[part] = s[part].step(clamp(d[part], SHRUGS[0], SHRUGS[1]), dt, 12 * limbs) - STANDS.shoulder * side * stands;
@@ -897,11 +995,16 @@ export class BuddyEngine {
 
   // ── Inside ───────────────────────────────────────────────────────────────────────────────────
 
+  /** A hand it holds up that the person has yet to meet. */
+  private get waiting(): Clip | undefined {
+    return this.clips.find((c) => c.hand && !c.hand.met && !c.hand.over && !c.ends && this.time >= c.start);
+  }
+
   /** How the arm on this side is held before any move, and how much of the move it then joins in. */
   private holds(side: "L" | "R", d: PoseDelta): Holding {
     const { hold } = this, both = hold?.both;
     if (!hold || (side === "R" && !both)) return FREE;
-    if (!both) return { from: hold, joins: HOLDING_JOINS, firm: 0.7 };
+    if (!both) return { from: hold.sitting ? between(hold, hold.sitting, this.seat.k) : hold, joins: HOLDING_JOINS, firm: 0.7 };
     // What it holds in both hands goes up and down with them, and tips from one side to the other. They stay as far apart as it is wide.
     const l = Math.hypot(REST_ARM + d.armL, d.armOnL) - REST_ARM, r = Math.hypot(REST_ARM + d.armR, d.armOnR) - REST_ARM;
     const up = clamp((side === "L" ? 0.7 * l + 0.3 * r : 0.3 * l + 0.7 * r) / LIFTS_BOTH, -1, 1);
@@ -939,7 +1042,8 @@ export class BuddyEngine {
     if (whim && now >= this.nextWhim) {
       const free = this._attention === "idle" && this._magic === "idle" && this.clips.length === 0 && !this.petted && !this.copied && !this.shared;
       if (free) {
-        const pool = this._level === "showtime" ? temper.show : temper.whims;
+        // Sitting, it stays there.
+        const pool = (this._level === "showtime" ? temper.show : temper.whims).filter((m) => !this._seated || !needsLegs(m));
         this.play(pool[Math.floor(this.rand() * pool.length)]);
       }
       this.nextWhim = now + this.between(whim[0], whim[1]);

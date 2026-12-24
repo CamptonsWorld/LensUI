@@ -6,7 +6,7 @@
 // hands hang near ±0.39 and the feet stand near y = 1.94 (render/body.ts). Close in, the body melts
 // away below the shoulders; from further back the whole figure shows.
 import type { BuddyPose, BuddyShot, Vec2 } from "../types";
-import { CROUCH_DROP } from "./body";
+import { CROUCH_DROP, legsOf, soleY, type Build } from "./body";
 
 /** Head centre and height, in block units. */
 export const HEAD_Y = -0.2;
@@ -108,15 +108,16 @@ const UNDER_CHIN = 0.03;
  * hair and its hat on, in head heights (render/wearMeshes.ts `riseOver`); `size` is the head's own
  * size. Where a shot would cut that off, the view tips up just enough to keep it in the picture,
  * and never so far that the chin leaves it: in a close-up a tall hat still runs out of the top.
+ * `lower` is how far its head is down while it sits.
  */
-export function withHeadroom(frame: Frame, rise: number, w: number, h: number, size = 1): Frame {
+export function withHeadroom(frame: Frame, rise: number, w: number, h: number, size = 1, lower = 0): Frame {
   if (!(rise > 0)) return frame;
   const unit = layoutFor(w, h, frame).unit;
   /** Half the canvas, in block units. */
   const half = h / 2 / unit;
   // The chin stays on the neck whatever the head's size, so the crown is one head above it.
-  const top = -(1 + rise) * HEAD_H * size - AIR;
-  const aim = Math.max(Math.min(frame.aim, top + half), UNDER_CHIN - half);
+  const top = lower - (1 + rise) * HEAD_H * size - AIR;
+  const aim = Math.max(Math.min(frame.aim, top + half), lower + UNDER_CHIN - half);
   return aim === frame.aim ? frame : { ...frame, aim: Math.min(frame.aim, aim) };
 }
 
@@ -134,6 +135,11 @@ export function frameAround(box: Box): Frame {
   const reach = (HALF / zoom) * 0.84;
   const near = (want: number, lo: number, hi: number): number => (hi - lo > 2 * reach ? (lo + hi) / 2 : Math.min(Math.max(want, hi - reach), lo + reach));
   return { zoom, aim: near(HEAD_Y / 2, box.y0, box.y1), side: near(0, box.x0, box.x1), whole: true };
+}
+
+/** The same with its head where it is in this pose: lower while it sits or squats, higher in a jump, and over its weight. */
+export function headIn(l: Layout, pose: Pick<BuddyPose, "sway" | "sink" | "crouch" | "hop">, b: Build): Layout {
+  return { ...l, headX: l.headX + pose.sway * l.unit, headY: l.headY + (pose.sink * legsOf(b) + pose.crouch * CROUCH_DROP - pose.hop) * l.unit };
 }
 
 /** A point on the canvas as somewhere to look: −1…1 around the head, +y up. */
@@ -161,18 +167,32 @@ export function blendFrame(a: Frame, b: Frame, k: number): Frame {
 /** Where the feet of the figure the shots were framed for stand, block units. */
 const FRAMED_SOLE = 1.94;
 
-/** The bust of one that holds something up in both its hands: a step back, down to its hips. */
+/** The bust of one with something up in both its hands, or a hand out for the person's: a step back, down to its hips. */
 const TO_THE_HIPS = { zoom: 0.76, aim: 0.2 };
 
 /**
  * A shot for a figure of another height. `sole` is where its feet stand (render/body.ts `soleY`).
  * The full shot keeps the whole figure in the picture: a taller one is seen from a step further
  * back, a shorter one stays the size it is and stands in the middle. The closer shots are about
- * the head and are left alone, but for the bust of one that holds something in `both` hands.
+ * the head and are left alone, but for the bust of one whose `hands` are what there is to see.
  */
-export function fitFigure(shot: BuddyShot, frame: Frame, sole: number, both?: object): Frame {
-  if (shot === "bust" && both) return { ...frame, zoom: frame.zoom * TO_THE_HIPS.zoom, aim: TO_THE_HIPS.aim, body: 1 };
+export function fitFigure(shot: BuddyShot, frame: Frame, sole: number, hands = false): Frame {
+  if (shot === "bust" && hands) return { ...frame, zoom: frame.zoom * TO_THE_HIPS.zoom, aim: TO_THE_HIPS.aim, body: 1 };
   if (shot !== "full" || Math.abs(sole - FRAMED_SOLE) < 0.01) return frame;
   const tall = (FRAMED_SOLE + HEAD_H) / (sole + HEAD_H);
   return { zoom: frame.zoom * Math.min(1, tall), aim: frame.aim + (sole - FRAMED_SOLE) / 2 };
+}
+
+/** How many px the head comes down in a full shot `w` by `h`, for each block unit that Ray's comes down. */
+export const pxLower = (w: number, h: number, b: Build): number => layoutFor(w, h, fitFigure("full", SHOTS.full, soleY(b))).unit * legsOf(b);
+
+/**
+ * A shot of one that sits, its head `lower` by so much (block units). The close ones go down with it. The
+ * full one comes closer, as there is less of it, with the floor, at `sole`, where it was.
+ */
+export function seatedFrame(shot: BuddyShot, frame: Frame, lower: number, sole: number): Frame {
+  if (lower <= 0) return frame;
+  if (shot !== "full") return { ...frame, aim: frame.aim + lower };
+  const by = (sole + HEAD_H) / (sole + HEAD_H - lower);
+  return { ...frame, zoom: frame.zoom * by, aim: sole - (sole - frame.aim) / by, body: 1 };
 }

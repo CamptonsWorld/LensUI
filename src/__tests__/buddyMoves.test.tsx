@@ -6,7 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BIG_MOVES, type BigMoveId } from "../buddy/bigMoves";
 import { CLIP_ACTS, CLIP_FIRST, type ClipAct } from "../buddy/clip";
-import { BuddyEngine } from "../buddy/engine";
+import { BuddyEngine, byItself } from "../buddy/engine";
 import { MOVES, lasting, moveById, sampleMove, times, type LongMove, type MoveId } from "../buddy/moves";
 import { OUTFITS, entrance } from "../buddy/outfits";
 import { partsOf } from "../buddy/reach";
@@ -157,7 +157,7 @@ describe("turning round and going over", () => {
   test("whatever it does, it ends where it began: facing you, the right way up, on its own two feet", () => {
     for (const { id, seconds } of TIMED) {
       const e = standing();
-      e.perform(id);
+      e.perform(byItself(id));
       const p = run(e, seconds / 0.9 + 1.2);
       for (const k of ["bodyTurn", "flip", "glide", "hop", "sink", "stepOutL", "stepOutR", "stepUpL", "stepUpR", "stepOnL", "stepOnR", "toeL", "toeR", "knees"] as const) {
         expect({ id, k, back: Math.abs(p[k]) < 0.015 }).toEqual({ id, k, back: true });
