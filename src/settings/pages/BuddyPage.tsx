@@ -62,7 +62,7 @@ export const BuddyPage: React.FC<PageProps> = ({ section }) => {
       <Section id="buddy" title="Your Buddy" summary={`${name}, ${lookName(style)}`} forceOpen={section === "buddy"}>
         <div className="bdy-hero">
           <div className="bdy-stage">
-            <BuddyView engine={engine} style={style} shot="full" follow={settings.follow} label={pictureLabel(name, style, status)} maxFps={30} />
+            <BuddyView engine={engine} style={style} shot="full" follow={settings.follow} label={pictureLabel(name, style, status)} maxFps={30} ownColours={settings.ownColours} />
           </div>
           <div className="bdy-about">
             <NameField name={name} onName={(next) => patch({ name: next })} className="lens-pill-input bdy-name" />

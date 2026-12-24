@@ -302,12 +302,14 @@ export class BuddyRenderer {
       const k = scene.sizes?.[slot] ?? 1;
       return k === 1 ? m : chain(m, scaling(k, k, k));
     };
+    // A contrast theme has one colour for all of it, whatever colours the person gave each thing.
+    const mainOf = (slot: WearSlot) => (paint.line > 1 ? paint.wear[0] : wearMain(style, slot, paint.wear[0]));
     // Long hair, a cape and a balloon come after what they hang from.
     const trailing = trailOf.head(pose, 1 / (HEAD_H * rig.size));
     const onHead = (["head", "face"] as const).flatMap((slot): Worn[] => {
       const id = style.wear[slot], shape = this.wearOf(style.who, id, style.hair);
       return shape
-        ? [{ shape, main: wearMain(style, slot, paint.wear[0]), see: sized(slot, see), turn: sized(slot, turn), away, part: [0, 1], melt: 0, bend: bendOf(WEAR_LOOSE[id], turn, trailing) }]
+        ? [{ shape, main: mainOf(slot), see: sized(slot, see), turn: sized(slot, turn), away, part: [0, 1], melt: 0, bend: bendOf(WEAR_LOOSE[id], turn, trailing) }]
         : [];
     });
     /** What is on the head and goes round the neck as well (a helmet): its far side is behind the neck. */
@@ -346,7 +348,7 @@ export class BuddyRenderer {
       }
       const placed = sized(slot, chain(...own, scaling(...wearScale(whole, slot))));
       const bend = bendOf(WEAR_LOOSE[id], spun, slot === "hand" ? trailOf.hand(pose) : trailOf.body(pose));
-      return { shape, main: wearMain(style, slot, paint.wear[0]), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full, bend };
+      return { shape, main: mainOf(slot), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full, bend };
     };
     const back = onBody("back", style.wear.back);
     const atNeck = onBody("neck", style.wear.neck);

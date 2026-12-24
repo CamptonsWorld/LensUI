@@ -228,6 +228,12 @@ export const TALK_COPY = {
 /** How much it remembers, for the closed section's one line. */
 export const memoryCount = (n: number): string => (n ? `${n} ${n === 1 ? "thing" : "things"}` : "Nothing yet");
 
+/** Asked in the Look panel while Windows has a contrast theme on. */
+export const CONTRAST_COPY = {
+  title: "Match your contrast theme",
+  line: "Windows has a contrast theme on, so it's drawn in that theme's colours. Turn this off to see the look you picked.",
+} as const;
+
 /** The switch that puts it on the desktop: in the studio's settings and on its Settings page. */
 export const DESK_COPY = {
   title: "On the desktop",

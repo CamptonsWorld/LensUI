@@ -138,6 +138,7 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
         }}
       >
         <div
+          className="lens-pill-fill"
           style={{
             position: "absolute",
             inset: 0,

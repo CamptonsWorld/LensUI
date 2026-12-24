@@ -73,7 +73,7 @@ uniform vec4 uNebMap;     // the lens the cloud is seen through: middle x, y and
 uniform vec3 uNebula;     // how much of the cloud shows, how bright it is, how much of its colour dark glass keeps far from it
 uniform vec4 uRim;        // colour, strength
 uniform vec4 uFeel;       // light theme (0 or 1), edge softness, stars, shading
-uniform vec4 uMat;        // what it is made of: chrome, hologram, line, gloss (each 0…1)
+uniform vec4 uMat;        // what it is made of: chrome, hologram, line, gloss (each 0…1; a line over 1 is a contrast theme's)
 uniform float uPresence;  // 0 arriving and out of focus … 1 in place
 uniform float uCloud;     // seconds of billow
 uniform float uCut;       // 1: draw nothing, only clear what is behind (see-through looks). 2: only the shadow a hand in front throws
@@ -110,6 +110,12 @@ float starsAt(vec2 q) {
   float size = mix(0.0022, 0.0046, hash(cell + 3.3));
   float breathe = 0.62 + 0.38 * sin(uCloud * (0.35 + h * 2.2) + h * 40.0);
   return breathe * exp(-(r * r) / (size * size));
+}
+
+// How wide the outline of a look drawn in one line is: a couple of pixels at any size, and wider in
+// a contrast theme (uMat.z is over 1, and says how much wider).
+float lineWide() {
+  return max(0.0095, 1.7 / uBlock.z) * max(uMat.z, 1.0);
 }
 
 vec3 tintAt(float y) {
@@ -205,11 +211,11 @@ vec4 paint(vec2 q, float facing, vec3 n, float isHead, float inside, out float t
     through = mix(1.0, clamp(0.3 + 0.7 * pow(1.0 - facing, 1.6) + 0.1 * scan + 0.2 * band, 0.0, 1.0), uMat.y);
   }
   if (uMat.z > 0.0) {
-    // Only the outline, a couple of pixels wide at any size, over the faintest fill.
-    float w = max(0.0095, 1.7 / uBlock.z);
+    // Only the outline, over the faintest fill. In a contrast theme the fill is solid.
+    float drawn = min(uMat.z, 1.0), bold = step(1.001, uMat.z), w = lineWide();
     float stroke = 1.0 - smoothstep(w, w + max(0.004, 1.3 / uBlock.z), inside);
-    col = mix(col, uRim.rgb, stroke * uMat.z);
-    through = mix(through, max(stroke, 0.085), uMat.z);
+    col = mix(col, uRim.rgb, stroke * drawn);
+    through = mix(through, max(stroke, mix(0.085, 1.0, bold)), drawn);
   }
 
   // Out of focus while it arrives.
@@ -753,9 +759,22 @@ void main() {
   vec3 rd = toBody(vec3(0.0, 0.0, -1.0));
   float t = 0.0, near = 1e5, nearT = 0.0, beside = 1e5, besideT = 0.0;
   bool hit = false;
+  // A look drawn in one line is thinner by that line, which then goes round it. How far off a ray
+  // passes is how far its pixel is from the outline, so the line is as wide on a finger as on the
+  // chest: the way a surface faces can't tell that, because a thin limb turns away in less room.
+  // The nearest it came to a part it then went past, on its way to what is behind, is kept too: an
+  // arm in front of the chest has a line round it.
+  bool lined = uMat.z > 0.0;
+  float line = lined ? lineWide() : 0.0, last = 1e5, lastT = 0.0, past = 1e5, pastT = 0.0;
   for (int k = 0; k < 72 * uOne; k++) {
-    vec2 f = roundAt(ro + rd * t, 0.0, hands);
+    vec2 f = roundAt(ro + rd * t, 0.0, hands) + line;
     float d = f.x;
+    if (lined && d > last && last < past) {
+      past = last;
+      pastT = lastT;
+    }
+    last = d;
+    lastT = t;
     if (d < near) {
       near = d;
       nearT = t;
@@ -772,13 +791,17 @@ void main() {
     if (t > 2.0 * FROM) break;
   }
 
+  // How fast that distance grows from pixel to pixel. Beside a thumb it is slow, and the line's
+  // outer edge would be a blur there.
+  float grows = clamp(length(vec2(dFdx(near), dFdy(near))) / px, 0.2, 1.0);
+
   vec4 acc = vec4(0.0);
   if (!hands && uCut < 0.5 && uFloor.a > 0.0 && uFrame.w > 0.01) {
     vec2 gq = (q - uGround.xy) / vec2(uGround.z * (1.0 - 0.3 * uGround.w), 0.055 * (1.0 - 0.3 * uGround.w));
     float pool = exp(-dot(gq, gq) * 1.5) * uFloor.a * uFrame.w * (1.0 - 0.45 * uGround.w) * here;
     acc = over(acc, uFloor.rgb, pool);
   }
-  if (hit || near < 1.5 * px) {
+  if (hit || near < line + 1.5 * px) {
     float at = hit ? t : nearT;
     vec3 p = ro + rd * at;
     // The surface's slope, from four samples round it, then the point itself and three places behind
@@ -788,7 +811,7 @@ void main() {
     vec2 two = vec2(0.0);
     float behind = 1.0;
     // A look that is only light or only a line is told by its edges: only what is close behind counts.
-    float solid = 1.0 - max(uMat.y, uMat.z);
+    float solid = 1.0 - max(uMat.y, min(uMat.z, 1.0));
     for (int k = 0; k < 8 * uOne; k++) {
       vec3 e = vec3(k == 0 || k == 3 ? 1.0 : -1.0, k == 0 || k == 2 ? -1.0 : 1.0, k == 0 || k == 1 ? -1.0 : 1.0);
       vec3 at_ = k < 4 ? p + e * 0.006 : k == 4 ? p : p + rd * (0.09 + 0.17 * solid * float(k - 5));
@@ -813,13 +836,21 @@ void main() {
     // The top of the neck is behind the jaw: it fades there, unless an arm is the nearest part.
     float tucked = max(smoothstep(uBody.y + 0.02, uBody.y + 0.1, p.y), 1.0 - smoothstep(0.0, 0.03, two.y - two.x));
     if (hands) tucked = 1.0;
+    float depth = 0.0;
+    if (lined) {
+      // 1 on the line, round the figure or round a part in front of another, and 0 on what it goes round.
+      float by = hit ? past : near;
+      float on = clamp(by / px, 0.0, 1.0) * (hit ? clamp((line - by) / px + 0.5, 0.0, 1.0) * smoothstep(0.02, 0.09, at - pastT) : 1.0);
+      depth = line + (1.0 - on) * max(0.004, 1.3 * px);
+      facing = 1.0;
+    }
     float through;
-    vec4 c = paint(q, facing, nv, 0.0, 0.05 * facing * facing, through);
+    vec4 c = paint(q, facing, nv, 0.0, depth, through);
     // An arm in front of the body has the body's own colour, place for place. A soft shadow on what
     // is behind it shows where it is: a deeper colour first, and only a little darker.
-    float shadow = hands ? 0.0 : smoothstep(0.08, 0.0, beside) * smoothstep(0.04, 0.2, at - besideT) * smoothstep(0.02, 0.14, two.y);
+    float shadow = hands || lined ? 0.0 : smoothstep(0.08, 0.0, beside) * smoothstep(0.04, 0.2, at - besideT) * smoothstep(0.02, 0.14, two.y);
     c.rgb = pow(c.rgb, vec3(1.0 + 0.6 * shadow)) * (1.0 - 0.12 * shadow);
-    float shape = mix(c.a, smoothstep(0.0, 0.75, uPresence), inside) * (hit ? 1.0 : cover(near)) * fade * tucked;
+    float shape = mix(c.a, smoothstep(0.0, 0.75, uPresence), inside) * (hit ? 1.0 : lined ? cover((near - line) / grows) : cover(near)) * fade * tucked;
     // As soft() lays a part of the flat figure down: what is behind it goes first, so a see-through
     // look shows the page through the figure and never one part of the figure through another.
     if (uCut > 0.5) acc = vec4(0.0, 0.0, 0.0, shape);

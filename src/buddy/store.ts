@@ -52,6 +52,8 @@ export interface BuddySettings {
   shot: BuddyShot;
   /** Looks at the pointer while it is over the stage. */
   follow: boolean;
+  /** Keeps its look where Windows has a contrast theme on. Off, it is drawn in that theme's colours. */
+  ownColours: boolean;
   /** The panel the studio last had open. */
   tab: StudioTab;
   /** Which AI answers when the person talks to it. */
@@ -81,6 +83,7 @@ export function defaultSettings(): BuddySettings {
     temper: "calm",
     shot: "full",
     follow: true,
+    ownColours: false,
     tab: "look",
     brain: "lens",
     speak: true,
@@ -207,6 +210,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     temper: oneOf(BUDDY_TEMPERS, got.temper, d.temper),
     shot: oneOf(BUDDY_SHOTS, got.shot, d.shot),
     follow: typeof got.follow === "boolean" ? got.follow : d.follow,
+    ownColours: typeof got.ownColours === "boolean" ? got.ownColours : d.ownColours,
     tab: oneOf(STUDIO_TABS, typeof got.tab === "string" ? (OLD_TABS[got.tab] ?? got.tab) : got.tab, d.tab),
     brain: oneOf(BUDDY_BRAINS, got.brain, d.brain),
     speak: typeof got.speak === "boolean" ? got.speak : d.speak,

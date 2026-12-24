@@ -357,6 +357,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             maxFps={pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level]}
             paused={still}
             onFrame={onFrame}
+            ownColours={settings.ownColours}
             quiet
           />
         ) : null}

@@ -40,7 +40,7 @@ export function BuddyPane() {
   return (
     <div className="bst is-inline lse-buddy" data-who={style.who} data-material={style.material}>
       <div className="lse-buddy-stage">
-        <BuddyView engine={engine} style={style} shot="full" follow turnable label={`${name}, your Lens Buddy`} />
+        <BuddyView engine={engine} style={style} shot="full" follow turnable label={`${name}, your Lens Buddy`} ownColours={settings.ownColours} />
       </div>
       <div className="lse-buddy-bar">
         <NameField name={name} onName={(next) => patch({ name: next })} className="lens-pill-input is-small lse-buddy-name" />
@@ -66,7 +66,7 @@ export function BuddyPane() {
       />
       {panel === "look" ? (
         <>
-          <ColourTab style={style} onStyle={restyle} wallpaper={lensWallpaper} />
+          <ColourTab style={style} onStyle={restyle} ownColours={settings.ownColours} onOwnColours={(ownColours) => patch({ ownColours })} wallpaper={lensWallpaper} />
           <FaceTab style={style} onStyle={restyle} />
         </>
       ) : null}

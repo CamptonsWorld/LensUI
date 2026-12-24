@@ -242,7 +242,7 @@ export interface LookPaint {
   chrome: number;
   /** 0…1: see-through, with scan lines. */
   holo: number;
-  /** 0…1: only the outline is drawn. */
+  /** 0…1: only the outline is drawn. Over 1: that outline that much wider, round a solid figure (`contrastPaint`). */
   line: number;
   /** 0…1: a soft highlight where the light lands. */
   gloss: number;
@@ -436,6 +436,34 @@ export function paintFor(look: PaintedFrom, light: boolean, accent: RGB = grey(0
     rim: stroke, rimStrength: 1,
     eye: light ? stroke : WHITE, halo: stroke, haloStrength: light ? 0 : 0.75,
     edge: 0.05,
+  };
+}
+
+/** The colours a Windows contrast theme draws everything in: the page, the words on it, and what is picked. */
+export interface ContrastColours {
+  back: RGB;
+  text: RGB;
+  mark: RGB;
+}
+
+/**
+ * The figure in a contrast theme's colours, whatever look it has on: the page's colour inside a wide
+ * line in the colour of words, with its eyes and its hair in that colour too, and what it wears in
+ * the colour of things that are picked. Nothing about it is told by a glow, a tint or a soft edge.
+ */
+export function contrastPaint({ back, text, mark }: ContrastColours): LookPaint {
+  const pale = brightness(back) > 0.5;
+  return {
+    nebula: 0, hues: PALETTE_HUES.mono, stars: 0, chrome: 0, holo: 0, line: 1.6, gloss: 0, shade: 0,
+    tint: [back, back, back, back],
+    rim: text, rimStrength: 0,
+    eye: text, halo: back, haloStrength: 0,
+    edge: 0.02,
+    // The dark parts of a thing are half way between the two, so they are seen on both.
+    wear: [mark, text, lerp(back, text, 0.6), text],
+    natural: [pale ? lerp(back, text, 0.12) : text, lerp(text, back, 0.45), lerp(text, back, 0.35)],
+    hair: text, hairCover: 1,
+    floor: text, floorStrength: 0,
   };
 }
 

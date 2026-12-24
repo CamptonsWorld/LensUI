@@ -1622,6 +1622,26 @@ html.lens-buddy-page body {
     transform: none;
   }
 }
+/* A contrast theme takes shadows away and paints fills in the page's colour. What is told only by
+   one of those is told by a line, or by a system colour, instead. */
+@media (forced-colors: active) {
+  .bst-pop {
+    border: 1px solid CanvasText;
+  }
+  .bst-shot:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .bst-eyes i {
+    forced-color-adjust: none;
+  }
+  .bst-pad-knob {
+    background: Highlight;
+  }
+  .bst-swatch {
+    forced-color-adjust: none;
+  }
+}
 /* The Look panel shows everything at once: its pictures and keys say enough, so its lines go, and
    what it is made of sits in two short rows. */
 .bst-tab.is-look .bst-line {

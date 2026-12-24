@@ -414,6 +414,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             label={pictureLabel(name, wearNow(style, engine), status)}
             paused={still}
             onFrame={onFrame}
+            ownColours={settings.ownColours}
             turnable
             zoom={zoom}
             onZoom={setZoom}
@@ -543,7 +544,9 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         </div>
         {folded ? null : (
           <div className="bst-panel" key={settings.tab}>
-            {settings.tab === "look" ? <ColourTab style={style} onStyle={dress} onOwn={recolour} wallpaper={ports.wallpaper} /> : null}
+            {settings.tab === "look" ? (
+              <ColourTab style={style} onStyle={dress} onOwn={recolour} ownColours={settings.ownColours} onOwnColours={(ownColours) => patch({ ownColours })} wallpaper={ports.wallpaper} />
+            ) : null}
             {settings.tab === "body" ? <ShapeTab style={style} onStyle={restyle} /> : null}
             {settings.tab === "face" ? <FaceTab style={style} onStyle={dress} /> : null}
             {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} onOutfit={dressWhole} /> : null}

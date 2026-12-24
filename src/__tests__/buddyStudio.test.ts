@@ -538,11 +538,13 @@ describe("what it wears", () => {
   test("the body's shaders draw the body and nothing it wears, so they stay small", () => {
     // On a real graphics card in Windows the body's shaders are what a first start waits for: what it
     // wears is meshes, drawn by one short program of their own.
+    // Measured without comments, which the compiler never sees.
+    const code = (src: string) => src.replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").length;
     for (const src of [BODY_FRAGMENT, bodyFragment(true), roundFragment()]) {
       expect(src).not.toMatch(/uWear|backWear|neckWear|handWear/);
-      expect(src.length).toBeLessThan(36_000);
+      expect(code(src)).toBeLessThan(20_000);
     }
-    expect(WEAR_FRAGMENT.length).toBeLessThan(8_000);
+    expect(code(WEAR_FRAGMENT)).toBeLessThan(4_500);
   });
 
   test("a hand closes round a handle or a string, and lies open under a mug or a book", () => {
@@ -1812,6 +1814,7 @@ describe("what is remembered", () => {
     temper: "playful",
     shot: "close",
     follow: false,
+    ownColours: true,
     tab: "voice",
     brain: "claude",
     speak: false,
@@ -1826,7 +1829,7 @@ describe("what is remembered", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", temper: "calm", shot: "full", follow: true, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], saved: [],
+      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", speak: true, voice: "", followUp: false, acts: true, memory: [], saved: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
@@ -1911,7 +1914,7 @@ describe("what is remembered", () => {
   });
 
   test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "saved", "shot", "speak", "style", "tab", "temper", "voice"]);
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "follow", "followUp", "level", "memory", "name", "ownColours", "saved", "shot", "speak", "style", "tab", "temper", "voice"]);
     const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
     for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);

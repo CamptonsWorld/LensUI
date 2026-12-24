@@ -629,6 +629,27 @@ html:root .lens-glide-dock[data-shelf="right"]:not(.ov-shell):is(.is-pre-open, .
     border-color: Highlight !important;
   }
 
+  /* A knob or a level is only a fill, which a contrast theme paints in the page's own colour. */
+  :root :is(.lens-toggle, .cc-toggle) {
+    border-color: ButtonText;
+  }
+  :root :is(.lens-toggle, .cc-toggle)::after {
+    background: ButtonText;
+  }
+  :root :is(.lens-toggle, .cc-toggle).on::after {
+    background: HighlightText;
+  }
+  :root .lens-pill-fill {
+    border-right: 3px solid Highlight;
+  }
+  :root .sh-fill-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  :root .sh-fill-fill .sh-fill-content {
+    color: HighlightText;
+  }
+
   /* Window buttons keep their red / yellow / green meaning, with a system-colour edge. */
   .traffic-btn {
     forced-color-adjust: none;

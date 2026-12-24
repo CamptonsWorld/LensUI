@@ -4,11 +4,11 @@
 //
 // The view owns no behaviour. What the Buddy does is the engine's; what it looks like is the
 // renderer's. The view only passes along what the pointer does over it.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { reducedMotion } from "../ui/motion";
 import { Wardrobe } from "./changing";
 import type { BuddyEngine } from "./engine";
-import { paintFor, samePaint, type LookPaint } from "./looks";
+import { contrastPaint, paintFor, samePaint, type LookPaint } from "./looks";
 import type { MoveId } from "./moves";
 import { Petting } from "./petting";
 import { HEADS } from "./render/head";
@@ -50,6 +50,8 @@ export interface BuddyViewProps {
   onZoom?: (zoom: number) => void;
   /** Where the Buddy can't be drawn, show nothing in place of the message: for a small Buddy beside something else. */
   quiet?: boolean;
+  /** Keeps its look where Windows has a contrast theme on. Otherwise it is drawn in that theme's colours. */
+  ownColours?: boolean;
   /** A view of its own in place of the shot's, for a place that needs one (the waist up, to watch its arms). */
   frame?: Frame;
 }
@@ -69,11 +71,13 @@ const SHOT_OMEGA = 5.2;
 
 export const BuddyView: React.FC<BuddyViewProps> = ({
   engine, style, shot, label, follow = true, paused = false, maxFps, className, onFrame, turnable = false, zoom: zoomBy = 1, onZoom, frame: ownFrame, quiet = false,
+  ownColours = false,
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [trouble, setTrouble] = useState(false);
-  const theme = useLensLook();
+  const seen = useLensLook();
+  const theme = useMemo(() => (ownColours && seen.contrast ? { ...seen, contrast: null } : seen), [seen, ownColours]);
   const taps = useRef(0);
   const renderer = useRef<BuddyRenderer | null>(null);
   const frameNow = useRef<Frame>({ ...SHOTS[shot] });
@@ -179,7 +183,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       }
       frameNow.current = { zoom: zoom.value, aim: aim.value };
       if (!paint || !paintOf || paintOf.theme !== theme || !samePaint(paintOf.style, style)) {
-        paint = paintFor(style, theme.light, theme.accent);
+        paint = theme.contrast ? contrastPaint(theme.contrast) : paintFor(style, theme.light, theme.accent);
         paintOf = { style, theme };
       }
       r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held, sizes: wardrobe.size });

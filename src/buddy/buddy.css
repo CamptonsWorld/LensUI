@@ -42,15 +42,24 @@
 .buddy-view-trouble span {
   max-width: 44ch;
 }
-/* Resolves the accent the way a control sees it (src/buddy/useLensLook.ts). Never shown. */
-.buddy-accent-probe {
+/* Resolve the accent the way a control sees it, and a contrast theme's own colours
+   (src/buddy/useLensLook.ts). Never shown. */
+.buddy-probe {
   position: absolute;
   width: 0;
   height: 0;
   overflow: hidden;
   pointer-events: none;
   visibility: hidden;
+}
+.buddy-probe.is-accent {
   color: var(--lens-accent-ui);
+}
+.buddy-probe.is-contrast {
+  forced-color-adjust: none;
+  background: Canvas;
+  color: CanvasText;
+  border: 0 solid Highlight;
 }
 /* In the studio the figure can be turned by dragging: the pointer says so. */
 .buddy-view.is-turnable {

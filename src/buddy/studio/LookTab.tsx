@@ -15,7 +15,7 @@ import { useLensLook } from "../useLensLook";
 import { noWear } from "../wear";
 import { Choices } from "./Choices";
 import { Dot, Dots } from "./Dots";
-import { EYES_COPY, HAIR_COLOUR_COPY, HAIR_COPY, OWN_COPY, lookLine } from "./model";
+import { CONTRAST_COPY, EYES_COPY, HAIR_COLOUR_COPY, HAIR_COPY, OWN_COPY, lookLine } from "./model";
 import { sixFromFile } from "./picture";
 import { Swatch } from "./Swatch";
 import { useThumbs } from "./thumbs";
@@ -38,11 +38,14 @@ interface ColourTabProps {
   onStyle: (p: Partial<BuddyStyle>) => void;
   /** Six colours of the person's own. `whole`: all six are new, not one of them changed. */
   onOwn?: (own: OwnColours, whole: boolean) => void;
+  /** Whether it keeps this look where Windows has a contrast theme on. Asked only while one is. */
+  ownColours: boolean;
+  onOwnColours: (keep: boolean) => void;
   /** Six colours from the picture on the desktop. Left out where there is no desktop. */
   wallpaper?: (() => Promise<OwnColours | null>) | null;
 }
 
-export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (own) => onStyle({ palette: "own", own }), wallpaper = null }) => {
+export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (own) => onStyle({ palette: "own", own }), ownColours, onOwnColours, wallpaper = null }) => {
   const id = useId();
   const theme = useLensLook();
   const chosen = lookFor(style.material, style.palette);
@@ -76,6 +79,15 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
 
   return (
     <div className="bst-tab is-look" role="tabpanel" aria-label="Look">
+      {theme.contrast ? (
+        <div className="bst-row">
+          <span className="bst-row-words">
+            <b id={`${id}-contrast`}>{CONTRAST_COPY.title}</b>
+            <span>{CONTRAST_COPY.line}</span>
+          </span>
+          <Toggle labelledBy={`${id}-contrast`} checked={!ownColours} onChange={(on) => onOwnColours(!on)} />
+        </div>
+      ) : null}
       <section className="bst-sec" aria-labelledby={`${id}-ready`}>
         <h2 id={`${id}-ready`}>Ready-made</h2>
         <Choices

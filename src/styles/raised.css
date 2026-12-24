@@ -196,3 +196,10 @@ select.lens-pill-input option {
 .lens-key:hover:not(:disabled) {
   background: var(--lens-key-face-hover);
 }
+/* A pane key's hairline is a shadow, which a contrast theme takes away. The focus ring keeps its place. */
+@media (forced-colors: active) {
+  .lens-key:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}
