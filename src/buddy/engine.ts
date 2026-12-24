@@ -235,6 +235,12 @@ export class BuddyEngine {
   get version(): number {
     return this._version;
   }
+  /** Nothing is going on: it breathes, blinks and looks about. Fewer pictures of that look the same. */
+  get resting(): boolean {
+    const quiet = this._attention === "idle" && this._talk === "idle" && this._magic === "idle" && !this._prop && !this.petted;
+    const left = !this.heard && !this.copied && !this.asked && !this.spin;
+    return quiet && left && this._pose.presence > 0.999 && this.clips.every((c) => c.id === "blink" || c.id === "blinkTwice");
+  }
   isPlaying(id: MoveId): boolean {
     return this.clips.some((c) => c.id === id && this.time >= c.start);
   }

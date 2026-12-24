@@ -45,6 +45,13 @@ export class DrawnBuddy implements Drawer {
   readonly ready = true;
   readonly turnsRound = true;
   readonly byProcessor = true;
+  readonly card = "";
+  /** It has its own way of drawing less finely (`FINENESS`), and lays the picture out over the whole canvas. */
+  readonly sharp = 1;
+  everyMs = 0;
+  readonly readyMs = 0;
+  readonly roundMs = 0;
+  tookMs: number | null = null;
   private readonly page: CanvasRenderingContext2D;
   private readonly paper = new Paper();
   /** Holds the picture at the size it was drawn, on its way to the canvas. */
@@ -99,6 +106,7 @@ export class DrawnBuddy implements Drawer {
     if (took.push(ms) < TIMED) return;
     const quickest = Math.min(...took);
     took.length = 0;
+    this.tookMs = quickest;
     this.spare = fpsFor(quickest);
     this.fine = nextFineness(this.fine, quickest);
   }

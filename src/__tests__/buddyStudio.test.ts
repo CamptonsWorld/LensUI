@@ -2241,14 +2241,14 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(sources().filter((f) => f.text.includes("localStorage")).map((f) => f.rel)).toEqual(["src/buddy/store.ts"]);
   });
 
-  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the desktop's picture, the kept choices and the desktop", () => {
+  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the desktop's picture, the kept choices, the desktop and the log", () => {
     // A call may name what it expects back (`invoke<T>(`), so that spelling counts too.
     const CALLS = /\b(invoke|aiAsk|aiCancel|voiceSay|voiceStopSpeaking|emit)\s*(?:<[^<>()]*>)?\s*\(/;
     const called = (text: string) => [...text.matchAll(/\binvoke\s*(?:<[^<>()]*>)?\s*\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
     expect(reaches).toEqual([
       "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/lensWalk.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
-      "src/buddy/useLensDoing.ts", "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
+      "src/buddy/useDrawingLog.ts", "src/buddy/useLensDoing.ts", "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
     ]);
     // Small questions about right now: each of these only reads.
     expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
@@ -2265,6 +2265,8 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     ]);
     // What else is going on, for what follows Lens on it: whether something plays, and the timers. Both only read.
     expect(called(read("src/buddy/useLensDoing.ts")).sort()).toEqual(["coreapp_timers", "get_media_now_playing_cmd"]);
+    // One line in Lens's log on this PC about how it is drawn, once a window: no word of the talk or the person.
+    expect(called(read("src/buddy/useDrawingLog.ts"))).toEqual(["tester_log_push"]);
     // The desktop's picture, for its colours: where it is, or a copy of Windows' own. Read, never changed.
     expect(called(read("src/buddy/wallpaper.ts"))).toEqual(["get_wallpaper_state_cmd", "snapshot_windows_wallpaper_cmd"]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.

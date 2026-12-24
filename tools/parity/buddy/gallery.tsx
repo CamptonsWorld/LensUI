@@ -15,6 +15,7 @@ import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
 import { BuddyEngine } from "../../../src/buddy/engine";
 import { BuddyView } from "../../../src/buddy/BuddyView";
+import { drawWithStandIns } from "../../../src/buddy/render/drawer";
 import { LOOKS, PALETTE_COPY } from "../../../src/buddy/looks";
 import type { MoveId } from "../../../src/buddy/moves";
 import { styleFor, withLook } from "../../../src/buddy/style";
@@ -24,6 +25,7 @@ import { useLensState } from "../../../src/hooks/useLensState";
 import "./harness.css";
 
 const q = new URLSearchParams(location.search);
+drawWithStandIns();
 const sheet = q.get("sheet") || "bodies";
 const SHOT = (q.get("shot") as BuddyShot | null) ?? null;
 

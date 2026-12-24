@@ -28,6 +28,7 @@ import type { TalkPorts } from "../buddy/talk/ports";
 import { useBuddySettings } from "../buddy/useBuddySettings";
 import { useBuddyTalk } from "../buddy/useBuddyTalk";
 import { useDesk } from "../buddy/useDesk";
+import { useDrawingLog } from "../buddy/useDrawingLog";
 import { useLensDoing } from "../buddy/useLensDoing";
 import { useOutside } from "../buddy/useOutside";
 import { useWish } from "../buddy/useWish";
@@ -118,6 +119,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const name = nameNow(settings);
   const desk = useDesk();
   useKeptNote();
+  useDrawingLog("the desktop");
   const life = useMemo(() => new DeskLife(engine), [engine]);
 
   const [open, setOpen] = useState(startOpen);

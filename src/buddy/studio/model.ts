@@ -5,6 +5,7 @@ import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
 import { moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
 import { skyLine } from "../outside";
+import type { Drawing } from "../render/drawing";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import type { StudioTab } from "../store";
 import type { Bubble, TalkState } from "../talk/machine";
@@ -364,6 +365,17 @@ export const clipFileName = (name: string, act: ClipAct, { picture = false, othe
 /** Who is in it, and what they do, for anyone who can't see it: "Pip and Nova: Wave hello". */
 export const clipName = (names: readonly string[], act: ClipAct, picture = false): string =>
   `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}: ${actLabel(act, picture)}`;
+
+// ── How it is drawn ───────────────────────────────────────────────────────────────────────────
+
+/** "Drawn by NVIDIA GeForce RTX 3070 in 0.8 ms, about 60 times a second." */
+export function drawnLine({ card, byProcessor, ms, fps, sharp }: Pick<Drawing, "card" | "byProcessor" | "ms" | "fps" | "sharp">): string {
+  const by = byProcessor ? "your processor" : card || "your graphics card";
+  const took = ms === null ? "" : ` in ${ms < 9.95 ? ms.toFixed(1) : Math.round(ms)} ms`;
+  // To the nearest five, so the line holds still while it is read.
+  const often = fps > 12 ? `about ${Math.round(fps / 5) * 5}` : `${Math.max(1, Math.round(fps))}`;
+  return `Drawn by ${by}${took}, ${often} times a second.${sharp < 1 ? " A little less fine than your screen, so it keeps up." : ""}`;
+}
 
 // ── The microphone that only measures loudness ─────────────────────────────────────────────────
 

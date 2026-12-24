@@ -15,6 +15,7 @@ import { HEADS } from "./render/head";
 import { soleY } from "./render/body";
 import { SHOTS, fitFigure, headPoint, lookAt, onHead, withHeadroom, type Frame, type Layout } from "./render/layout";
 import { drawerFor, type Drawer } from "./render/drawer";
+import { drawing } from "./render/drawing";
 import { BuddyRenderError, figureShown } from "./render/renderer";
 import { TURN_UP, buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
@@ -35,7 +36,7 @@ export interface BuddyViewProps {
   follow?: boolean;
   /** Holds time still: no step, same pose. For still pictures. */
   paused?: boolean;
-  /** A cap on frames a second, for a small Buddy on the desktop. Leave out in a window the person is looking at. */
+  /** A cap on frames a second, for a small Buddy on the desktop. Left out, it moves as smoothly as the screen does while something is going on. */
   maxFps?: number;
   className?: string;
   /** Runs once a frame, before the engine steps, with the seconds that passed. */
@@ -71,6 +72,14 @@ const HEAD_TAPS: readonly MoveId[] = ["smile", "blinkTwice", "tilt", "nod"];
 const MAX_DPR = 2;
 /** How quickly the view moves from one shot to the next. */
 const SHOT_OMEGA = 5.2;
+/**
+ * How many pictures a second are enough where the screen could show more: while something goes on in a
+ * window that isn't in front, while it only breathes, and both. (62 is every picture of a screen with 75.)
+ */
+const ENOUGH_FPS = 62;
+const RESTING_BEHIND_FPS = 30;
+/** How often it says how the drawing is going. */
+const TELL_MS = 1000;
 
 export const BuddyView: React.FC<BuddyViewProps> = ({
   engine, style, shot, label, follow = true, paused = false, maxFps, className, onFrame, turnable = false, zoom: zoomBy = 1, onZoom, frame: ownFrame, quiet = false,
@@ -114,9 +123,10 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     setTrouble(false);
     live.current.onDrawer?.(r.byProcessor);
 
+    let sharp = r.sharp;
     const fit = () => {
       const rect = host.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR) * sharp;
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
       if (el.width !== w) el.width = w;
       if (el.height !== h) el.height = h;
@@ -153,7 +163,9 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     const aim = new Spring(first.aim);
     let paint: LookPaint | null = null;
     let paintOf: { style: BuddyStyle; theme: LensLook } | null = null;
-    let raf = 0, last = 0, seen = true;
+    let raf = 0, last = 0, seen = true, gliding = false;
+    // Pictures since it last said how the drawing is going, and when that was.
+    let drawn = 0, told = 0;
     // Out of focus while it makes its entrance; nothing on the canvas once it has landed.
     let blurNow = "";
 
@@ -166,12 +178,20 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       }
       const { style, shot, theme, paused, maxFps, onFrame } = live.current;
       const since = last ? (now - last) / 1000 : 0;
+      const held = drag.current?.moved === true;
+      const resting = engine.resting && !gliding && !held, behind = !document.hasFocus();
+      const smooth = resting && behind ? RESTING_BEHIND_FPS : resting || behind ? ENOUGH_FPS : Infinity;
       // A look that moves in steps follows a hand that turns it all the same.
-      const most = Math.min(maxFps ?? Infinity, r.mostFps, (!drag.current?.moved && paint?.fps) || Infinity);
+      const most = Math.min(maxFps ?? smooth, r.mostFps, (!held && paint?.fps) || Infinity);
       if (last && since < 1 / most - 0.003) return;
       // A window that was held up for a moment carries on from where it was: it never jumps ahead.
       const dt = Math.min(0.25, since);
       last = now;
+      r.everyMs = 1000 / most;
+      if (r.sharp !== sharp) {
+        sharp = r.sharp;
+        fit();
+      }
       const calm = reducedMotion();
       engine.calm = calm;
       const step = paused ? 0 : dt;
@@ -180,8 +200,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       // its hand decides how that arm is held, so the engine hears of it before it steps.
       wardrobe.step(style, engine, dt, calm || paused);
       const { shown } = wardrobe;
-      const held = inHand(shown);
-      engine.hold = held?.hold ?? null;
+      const thing = inHand(shown);
+      engine.hold = thing?.hold ?? null;
       const pose = engine.step(step);
       // The view glides from one shot to the next. With motion reduced, it cuts.
       const want = frameFor(shot, shown);
@@ -192,13 +212,21 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
         zoom.step(want.zoom, dt, SHOT_OMEGA);
         aim.step(want.aim, dt, SHOT_OMEGA);
       }
+      gliding = Math.abs(zoom.value - want.zoom) + Math.abs(aim.value - want.aim) > 0.002;
       frameNow.current = { zoom: zoom.value, aim: aim.value };
       if (!paint || !paintOf || paintOf.theme !== theme || !samePaint(paintOf.style, style)) {
         paint = theme.contrast ? contrastPaint(theme.contrast) : paintFor(style, theme.light, theme.accent);
         paintOf = { style, theme };
       }
-      r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held, sizes: wardrobe.size });
+      r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held: thing, sizes: wardrobe.size });
       figureShown();
+      drawn++;
+      if (now - told >= TELL_MS) {
+        const { card, byProcessor, tookMs: ms, readyMs, roundMs } = r;
+        if (told) drawing.tell({ card, byProcessor, ms, fps: (drawn * 1000) / (now - told), width: el.width, height: el.height, sharp, readyMs, roundMs });
+        drawn = 0;
+        told = now;
+      }
       // In big squares it fills in square by square instead.
       const blur = pose.presence < 0.985 && !calm && !paint.squares ? `blur(${((1 - pose.presence) * 7).toFixed(1)}px)` : "";
       if (blur !== blurNow) {
@@ -210,7 +238,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     const run = () => {
       const should = seen && !document.hidden;
       if (should && !raf) {
-        last = 0;
+        last = told = 0;
         raf = requestAnimationFrame(frame);
       } else if (!should && raf) {
         cancelAnimationFrame(raf);
@@ -234,6 +262,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       sized.disconnect();
       r.dispose();
       renderer.current = null;
+      drawing.tell(null);
     };
   }, [engine, spent]);
 

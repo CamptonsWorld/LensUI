@@ -14,6 +14,17 @@ export interface Drawer {
   readonly mostFps: number;
   /** Whether the processor draws it, for want of a graphics card that can. */
   readonly byProcessor: boolean;
+  /** What the graphics card is called, or "". */
+  readonly card: string;
+  /** How long a picture takes, in ms. Null while, and where, that isn't known. */
+  readonly tookMs: number | null;
+  /** How finely the canvas is worth making, against the screen's own pixels: 1 is as fine as those. */
+  readonly sharp: number;
+  /** How long there is for each picture, in ms: whoever asks for them says so. */
+  everyMs: number;
+  /** How long the graphics driver took over the shaders, and then over the round body, in ms. */
+  readonly readyMs: number;
+  readonly roundMs: number;
   /** Where the Buddy is on the canvas for a scene, in canvas pixels. */
   layout(scene: Pick<Scene, "frame" | "pose">): Layout;
   /** `fine` is for a picture that is kept: how many times finer than its canvas the processor draws it, however long that takes. */
@@ -33,13 +44,19 @@ let cardFailed = false;
 export function graphicsCardFailed(): void {
   cardFailed = true;
 }
+/** For pictures of what a graphics card draws, made where there is none: a program that stands in for one will do. */
+let standIns = false;
+export function drawWithStandIns(): void {
+  standIns = true;
+}
 
 /**
  * Something to draw a Buddy on this canvas with. `onTrouble` hears, some time later, when a graphics
  * card that took the job turns out not to manage it (its shaders would not build). That canvas is then
  * spent: it can never be drawn on in another way, and a new one gets the processor. A card that lets go
- * straight away leaves a spent canvas too, and for that a BuddyRenderError is thrown: try once more
- * with a fresh one. Thrown again, nothing can be drawn here at all.
+ * straight away leaves a spent canvas too, and so does finding out that there is no real one: for those
+ * a BuddyRenderError is thrown. Try once more with a fresh one. Thrown again, nothing can be drawn here
+ * at all.
  */
 export function drawerFor(canvas: HTMLCanvasElement, onTrouble: () => void, { keep = false, round = true }: DrawerOptions = {}): Drawer {
   if (!cardFailed) {
@@ -48,7 +65,7 @@ export function drawerFor(canvas: HTMLCanvasElement, onTrouble: () => void, { ke
       const card = new BuddyRenderer(canvas, () => {
         cardFailed = true;
         if (handedOver) onTrouble();
-      }, { keep, round });
+      }, { keep, round, real: !standIns });
       handedOver = true;
       if (!cardFailed) return card;
       card.dispose();

@@ -11,6 +11,7 @@ import type { RGB } from "../looks";
 import { FAR_OFF, arrange, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
 import { DEPTH, jointDepths, newBodyRig } from "./body";
 import { INK_COPIES, WIRE, arrived, beatOf, lineWide, squareOf } from "./byHand";
+import { CardClock, SHARPNESS, TIMED, cardName, isStandIn, nextSharpness, tidyCard, typical } from "./card";
 import type { Drawer } from "./drawer";
 import { EYE_SHAPES, HEAD } from "./head";
 import { HEAD_H, layoutFor, type Layout } from "./layout";
@@ -98,9 +99,22 @@ interface Linking {
 }
 
 export class BuddyRenderer implements Drawer {
-  /** A graphics card keeps up with any screen. */
+  /** A graphics card keeps up with any screen. One that is slow draws less finely instead (`sharp`). */
   readonly mostFps = Infinity;
   readonly byProcessor = false;
+  readonly card: string;
+  readyMs = 0;
+  roundMs = 0;
+  /** When the graphics driver was handed the shaders, and then the round body. */
+  private handedAt = 0;
+  private roundAt = 0;
+  private readonly clock: CardClock | null;
+  private timed: number[] = [];
+  private took: number | null = null;
+  /** How long the round before took, if it was drawn as finely as now. */
+  private before: number | null = null;
+  private sharpness = SHARPNESS.length - 1;
+  everyMs = 0;
   private readonly gl: WebGL2RenderingContext;
   private body: Program<(typeof BODY_UNIFORMS)[number]> | null = null;
   /** The body shader's second program: the hands that have come in front of the head (shaders.ts bodyFragment). */
@@ -141,12 +155,13 @@ export class BuddyRenderer implements Drawer {
    * graphics driver and could not be set up again. A canvas without WebGL 2 throws from the
    * constructor instead. `keep` holds each picture after it is shown, so it can be copied out of the
    * canvas (the studio's small pictures); a canvas that is only looked at goes without, which is
-   * cheaper every frame.
+   * cheaper every frame. `real` turns down a program that stands in for a graphics card (card.ts), and
+   * keeps an eye on how long the real one takes.
    */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onTrouble?: (why: BuddyRenderError) => void,
-    { keep = false, round = true }: { keep?: boolean; round?: boolean } = {},
+    { keep = false, round = true, real = false }: { keep?: boolean; round?: boolean; real?: boolean } = {},
   ) {
     const gl = canvas.getContext("webgl2", {
       alpha: true,
@@ -160,6 +175,11 @@ export class BuddyRenderer implements Drawer {
     });
     if (!gl) throw new BuddyRenderError("WebGL 2 is not available here.");
     this.gl = gl;
+    const name = cardName(gl);
+    if (real && isStandIn(name)) throw new BuddyRenderError("There is no graphics card here.");
+    this.card = tidyCard(name);
+    // Pictures that are kept are not hurried, so they are not timed either.
+    this.clock = keep || !real ? null : new CardClock(gl);
     // Only a view that can be turned needs the round body (the small pictures never are).
     this.roundFailed = !round;
     this.parallel = gl.getExtension("KHR_parallel_shader_compile");
@@ -183,10 +203,40 @@ export class BuddyRenderer implements Drawer {
     return layoutFor(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, scene.frame, scene.pose.presence, scene.pose.grow);
   }
 
+  get tookMs(): number | null {
+    return this.took;
+  }
+  get sharp(): number {
+    return SHARPNESS[this.sharpness];
+  }
+
   draw(scene: Scene): void {
     const gl = this.gl;
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     if (!this.ready || w < 2 || h < 2) return;
+    this.clock?.begin();
+    this.paint(scene, w, h);
+    this.clock?.end();
+    this.pace();
+  }
+
+  /** Hears how long the last pictures took, and settles how finely the next ones are drawn. */
+  private pace(): void {
+    const { clock, timed } = this;
+    if (!clock) return;
+    timed.push(...clock.answers());
+    if (timed.length < TIMED) return;
+    const took = typical(timed), next = nextSharpness(this.sharpness, took, this.before, this.everyMs), same = next === this.sharpness;
+    timed.length = 0;
+    this.took = took;
+    this.before = same ? took : null;
+    this.sharpness = next;
+    // What is still being timed was drawn the old way.
+    if (!same) clock.forget();
+  }
+
+  private paint(scene: Scene, w: number, h: number): void {
+    const gl = this.gl;
     const square = squareOf(scene.paint, this.layout(scene).unit);
     if (square < 2) {
       this.picture(scene, w, h);
@@ -656,6 +706,7 @@ export class BuddyRenderer implements Drawer {
    */
   private build(): void {
     const gl = this.gl;
+    this.handedAt = performance.now();
     this.linking = {
       body: this.start(BODY_VERTEX, bodyFragment(false)),
       front: this.start(BODY_VERTEX, bodyFragment(true)),
@@ -690,6 +741,8 @@ export class BuddyRenderer implements Drawer {
       return;
     }
     performance.mark?.("lens-buddy:shaders-ready");
+    this.roundAt = performance.now();
+    this.readyMs = this.roundAt - this.handedAt;
     // The round body next, away from the page: it is only needed once the figure is turned.
     if (!this.roundFailed) {
       try {
@@ -720,6 +773,7 @@ export class BuddyRenderer implements Drawer {
       return null;
     }
     performance.mark?.("lens-buddy:round-ready");
+    this.roundMs = performance.now() - this.roundAt;
     this.gl.useProgram(this.round.program);
     this.gl.uniform1i(this.round.at.uOne, 1);
     return this.round;
@@ -803,6 +857,7 @@ export class BuddyRenderer implements Drawer {
   private onRestored = (): void => {
     // Everything on the GPU went with the old context: start again, and rebuild meshes as they are needed.
     this.forget();
+    this.clock?.forget();
     this.lost = false;
     try {
       this.build();

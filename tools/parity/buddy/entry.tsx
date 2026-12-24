@@ -11,7 +11,9 @@
 //            to put on it: on=cap,glasses,scarf,cape,mug. `plan` is how Claude Code stands for the
 //            Claude plan brain: get npm signin ready other unknown (core.ts). `run` is seconds to
 //            let the Buddy stand first, so the cloud is seen further along its drift (run=4.5 has
-//            every colour near the middle of its path).
+//            every colour near the middle of its path). `card=real` draws it the way Lens decides on
+//            this PC; left out, a program that stands in for a graphics card counts as one, so a
+//            picture made on a server shows what a graphics card draws.
 //
 //   Preview  ?scene=live, or a build made with `node tools/parity/buddy/build.mjs --preview`.
 //            The Buddy runs, a strip above the window switches between every theme pack, and a
@@ -32,6 +34,7 @@ import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
 import "../../../src/styles/raised.css";
 import { BuddyEngine } from "../../../src/buddy/engine";
+import { drawWithStandIns } from "../../../src/buddy/render/drawer";
 import { lookById } from "../../../src/buddy/looks";
 import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
@@ -66,6 +69,7 @@ declare const __BUDDY_APP__: boolean | undefined;
 const APP = typeof __BUDDY_APP__ !== "undefined" && __BUDDY_APP__ === true;
 
 const q = new URLSearchParams(location.search);
+if (q.get("card") !== "real") drawWithStandIns();
 const PREVIEW = APP || (typeof __BUDDY_PREVIEW__ !== "undefined" && __BUDDY_PREVIEW__ === true) || q.get("scene") === "live";
 const scene = PREVIEW ? "live" : q.get("scene") || "still";
 type View = "studio" | "settings" | "phone" | "site" | "desk";

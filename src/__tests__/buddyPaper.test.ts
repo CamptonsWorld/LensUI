@@ -277,7 +277,7 @@ describe("who draws it", () => {
         if (card === "none") return null;
         taken = kind;
         // A driver that hands over a context and then makes nothing with it.
-        return { getExtension: () => null, createShader: () => null, createProgram: () => null, createVertexArray: () => null, deleteShader() {}, deleteProgram() {}, VERTEX_SHADER: 1, FRAGMENT_SHADER: 2 };
+        return { getExtension: () => null, getParameter: () => "", createShader: () => null, createProgram: () => null, createVertexArray: () => null, deleteShader() {}, deleteProgram() {}, VERTEX_SHADER: 1, FRAGMENT_SHADER: 2 };
       },
     };
     return c;

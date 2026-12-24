@@ -1,16 +1,17 @@
 // Lens Buddy studio: the More panel. How lively it is, what it senses, and the fine tuning of its
 // face and shape. Everything here is for the person who wants to go further; the other panels are
 // enough for everyone else (DESIGN.md P10: simple first).
-import React, { useId } from "react";
+import React, { useId, useSyncExternalStore } from "react";
 import { Eye, Mic, MousePointer2, PersonStanding, RotateCcw, Smile, Sparkles, Sun, Video } from "lucide-react";
 import { PillFillBar } from "../../components/PillFillBar";
 import { RotaryDial } from "../../components/RotaryDial";
 import { Button, Segmented } from "../../ui";
+import { drawing } from "../render/drawing";
 import { BUDDY_LEVELS, DEFAULT_RIG, type BuddyLevel, type BuddyRig } from "../types";
 import type { DeskSwitch } from "../useDesk";
 import type { MicStatus } from "../voice";
 import { LookPad } from "./LookPad";
-import { DESK_COPY, LEVEL_COPY, RIG_BARS, RIG_KNOBS, micLine, rigIsDefault, type RigBar } from "./model";
+import { DESK_COPY, LEVEL_COPY, RIG_BARS, RIG_KNOBS, drawnLine, micLine, rigIsDefault, type RigBar } from "./model";
 import { SwitchRow } from "./SwitchRow";
 
 const ICON = { size: 15, strokeWidth: 2, "aria-hidden": true } as const;
@@ -20,6 +21,12 @@ const BAR_ICON: Record<RigBar["key"], React.ReactNode> = {
   smile: <Smile {...ICON} />,
   glow: <Sun {...ICON} />,
   glowWidth: <Sparkles {...ICON} />,
+};
+
+/** How it is drawn on this PC. It has a line of its own, so nothing else here is drawn again each second. */
+const Drawn: React.FC = () => {
+  const d = useSyncExternalStore(drawing.subscribe, drawing.now, () => null);
+  return d ? <p className="bst-line">{drawnLine(d)}</p> : null;
 };
 
 export const MoreTab: React.FC<{
@@ -115,6 +122,7 @@ export const MoreTab: React.FC<{
       <Button className="bst-reset" icon={<RotateCcw {...ICON} />} disabled={rigIsDefault(rig)} onClick={() => onRig({ ...DEFAULT_RIG })}>
         Reset the face and shape
       </Button>
+      <Drawn />
     </div>
   );
 };

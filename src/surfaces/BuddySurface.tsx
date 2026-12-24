@@ -14,6 +14,7 @@ import { lensTalkPorts } from "../buddy/talk/lensPorts";
 import { useLensState } from "../hooks/useLensState";
 import { usePhoneLink } from "../buddy/phoneLink";
 import { useDesk } from "../buddy/useDesk";
+import { useDrawingLog } from "../buddy/useDrawingLog";
 import { useLensDoing } from "../buddy/useLensDoing";
 import { useOutside } from "../buddy/useOutside";
 
@@ -24,6 +25,7 @@ export const BuddySurface: React.FC = () => {
   const desk = useDesk();
   usePhoneLink();
   useKeptNote();
+  useDrawingLog("the studio");
   useLensDoing(engine);
   const sky = useOutside(engine);
 
