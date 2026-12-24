@@ -93,8 +93,10 @@ export interface SceneModule {
   name: string;
   /** One line shown in the gallery. */
   blurb: string;
-  /** Reacts to the desktop cursor: the input hook only runs for these. */
+  /** Reacts to the pointer over the bare desktop, which Lens only follows for these. */
   interactive: boolean;
+  /** For a scene that reacts with some of its settings only: true when it does with these. */
+  reacts?(o: SceneOptions): boolean;
   /** Calm scenes are slow and quiet. */
   calm?: boolean;
   /** Highest frame rate worth drawing (slow ambient scenes look the same at 30). */
@@ -105,14 +107,13 @@ export interface SceneModule {
   create(ctx: SceneContext): SceneInstance;
 }
 
-/** Payload of lens://desktop-input (win_desktop_input.rs). x/y are 0..1 of the primary monitor. */
+/** Payload of lens://desktop-input (win_desktop_input.rs). x/y are 0..1 of the window's own screen. */
 export interface DesktopInputEvent {
-  kind: "move" | "down" | "up" | "wheel" | "leave";
+  kind: "move" | "down" | "up" | "leave";
   x: number;
   y: number;
   button: number;
   buttons: number;
-  delta: number;
   alt: boolean;
   ctrl: boolean;
   shift: boolean;

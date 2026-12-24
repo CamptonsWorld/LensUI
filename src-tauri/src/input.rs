@@ -1,9 +1,9 @@
 //! The input service: Lens's only low-level keyboard and mouse hooks.
 //!
-//! Before this module, seven features (Win key / Alt+Tab, Alt+drag, the magic menu, voice
-//! hold-to-talk, the selection bubble, desktop input for living wallpapers and pointer effects)
-//! each installed their own `WH_KEYBOARD_LL` / `WH_MOUSE_LL` hook on their own thread, with their
-//! own watchdog and their own idea of "a game is running". Now there is:
+//! Before this module, six features (Win key / Alt+Tab, Alt+drag, the magic menu, voice
+//! hold-to-talk, the selection bubble and pointer effects) each installed their own
+//! `WH_KEYBOARD_LL` / `WH_MOUSE_LL` hook on their own thread, with their own watchdog and their own
+//! idea of "a game is running". Now there is:
 //!
 //! * **one thread** (`lens-input`) that owns at most one keyboard hook and one mouse hook. A hook
 //!   exists only while a feature that needs it has claimed it;
@@ -47,22 +47,20 @@ pub enum Feature {
     VoiceHold = 3,
     /// The Magic selection bar: "a selection just ended" and, while it shows, what closes it (`clip::uia`).
     ClipBubble = 4,
-    /// Clicks on the bare desktop for living wallpapers (`win_desktop_input`).
-    DesktopInput = 5,
     /// Pointer effects: ripples, trails, key chips (`win_cursor_fx`).
-    CursorFx = 6,
+    CursorFx = 5,
     /// Esc stops a running agent (`presence::esc`). Claimed only while a run is active; it
     /// observes and never swallows.
-    AgentStop = 7,
+    AgentStop = 6,
     /// Magic Mouse: hold the left button, then drag to grab a region (`magic_waves::mouse_win`).
     /// Only the button-up after an armed hold is ever swallowed; short clicks always pass.
-    MagicMouse = 8,
+    MagicMouse = 7,
     /// Clicks outside an open flyout (Search, Quick Settings, Settings on the Dock) close it
     /// (`app::outside_click`). Claimed only while one is open; it observes and never swallows.
-    FlyoutClick = 9,
+    FlyoutClick = 8,
 }
 
-pub const FEATURES: usize = 10;
+pub const FEATURES: usize = 9;
 
 impl Feature {
     pub const ALL: [Feature; FEATURES] = [
@@ -71,7 +69,6 @@ impl Feature {
         Feature::Magic,
         Feature::VoiceHold,
         Feature::ClipBubble,
-        Feature::DesktopInput,
         Feature::CursorFx,
         Feature::AgentStop,
         Feature::MagicMouse,
@@ -85,7 +82,6 @@ impl Feature {
             Feature::Magic => "Magic menu",
             Feature::VoiceHold => "Voice hold-to-talk",
             Feature::ClipBubble => "Selection bar",
-            Feature::DesktopInput => "Desktop input",
             Feature::CursorFx => "Pointer effects",
             Feature::AgentStop => "Esc stops an agent",
             Feature::MagicMouse => "Magic Mouse",
@@ -449,12 +445,11 @@ mod rt {
     ];
 
     /// Mouse dispatch order: the two features that can swallow a click first, observers after.
-    const MOUSE_TABLE: [(Feature, MouseHandler, WhenPaused); 7] = [
+    const MOUSE_TABLE: [(Feature, MouseHandler, WhenPaused); 6] = [
         (Feature::AltDrag, crate::win_altdrag::input_mouse, WhenPaused::Skip),
         (Feature::Magic, crate::magic::win::input_mouse, WhenPaused::Skip),
         (Feature::MagicMouse, crate::magic_waves::mouse_win::input_mouse, WhenPaused::Skip),
         (Feature::ClipBubble, crate::clip::uia::input_mouse, WhenPaused::Skip),
-        (Feature::DesktopInput, crate::win_desktop_input::input_mouse, WhenPaused::Skip),
         (Feature::CursorFx, crate::win_cursor_fx::input_mouse, WhenPaused::Skip),
         // Last: it only counts presses, after every feature that may swallow one has had it.
         (Feature::FlyoutClick, crate::app::outside_click::input_mouse, WhenPaused::Skip),
@@ -572,7 +567,7 @@ mod rt {
         })
     }
 
-    fn mouse_slots(now: u64) -> [Slot<MouseEvent>; 7] {
+    fn mouse_slots(now: u64) -> [Slot<MouseEvent>; 6] {
         MOUSE_TABLE.map(|(f, handler, when_paused)| Slot {
             handler: (MOUSE_CLAIMED[f as usize].load(Ordering::Relaxed) && !benched(f, now)).then_some(handler),
             when_paused,

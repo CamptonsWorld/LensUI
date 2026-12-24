@@ -47,9 +47,9 @@ pub struct WallpaperSettings {
     pub scene_options: serde_json::Value,
     /// Frame cap for Playground scenes: 30 or 60.
     pub fps: u32,
-    /// "Calm": freeze the scene into a still frame and stop the input hook. Wins over everything.
+    /// "Calm": freeze the scene into a still frame that doesn't react. Wins over everything.
     pub calm: bool,
-    /// The chosen scene reacts to the cursor on the desktop (starts the desktop input hook).
+    /// The chosen scene reacts to the pointer over the desktop (Lens follows it: win_desktop_input).
     pub interactive: bool,
     /// Ripples where you click empty desktop (drawn in the wallpaper only).
     pub ripples: bool,
@@ -1570,7 +1570,7 @@ pub fn should_attach(state: &WallpaperState) -> bool {
     s.enabled && (state.path.is_some() || !s.scene.is_empty() || !s.workspace_scenes.is_empty())
 }
 
-/// The desktop input hook is only wanted while an interactive Playground scene is showing.
+/// Lens follows the pointer over the desktop only while a scene that reacts to it is showing.
 pub fn wants_desktop_input(state: &WallpaperState) -> bool {
     should_attach(state)
         && !state.settings.calm

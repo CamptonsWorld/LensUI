@@ -8,7 +8,7 @@ import { readWorkspaces } from "./WorkspacesCard";
 import type { WallpaperSettings, WallpaperState } from "../surfaces/wallpaperTypes";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import type { RunnerStats } from "../playground/runner";
-import { DEFAULT_IDLE_SCENE, SCENES, sceneById } from "../playground/registry";
+import { DEFAULT_IDLE_SCENE, SCENES, sceneById, sceneReacts } from "../playground/registry";
 import { normaliseOptions, type SceneModule, type SceneOptions } from "../playground/types";
 
 interface Props {
@@ -261,9 +261,9 @@ export const PlaygroundCard: React.FC<Props> = ({ config }) => {
   const save = async (patch: Partial<WallpaperSettings>) => {
     if (!state) return;
     const next = { ...state.settings, ...patch };
-    // The input hook runs only when some chosen scene reacts to the cursor (or ripples are on).
+    // Lens follows the pointer only while some chosen scene reacts to it (or ripples are on).
     const ids = [next.scene, ...Object.values(next.workspaceScenes ?? {})];
-    next.interactive = ids.some((id) => sceneById(id)?.interactive);
+    next.interactive = ids.some((id) => sceneReacts(id, next.sceneOptions?.[id]));
     setState({ ...state, settings: next });
     try {
       const res = await invoke<WallpaperState>("set_wallpaper_settings_cmd", { settings: next });

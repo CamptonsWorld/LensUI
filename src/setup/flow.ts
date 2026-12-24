@@ -517,10 +517,11 @@ export interface SceneSettingsLike {
 }
 
 /** The wallpaper settings showing Backdrop Lab with `preset` (pure; the rest stay as they are). */
-/** Plays a look made in Backdrop Lab (its scene options), the same way setWallpaper does there. */
-export function withWallpaperLab<T extends SceneSettingsLike>(s: T, lab: Record<string, unknown>): T {
+/** Plays a look made in Backdrop Lab (its scene options), the same way setWallpaper does there.
+ *  `reacts`: it has something in it that answers to the pointer (registry.ts sceneReacts). */
+export function withWallpaperLab<T extends SceneSettingsLike>(s: T, lab: Record<string, unknown>, reacts = false): T {
   const all = (s.sceneOptions && typeof s.sceneOptions === "object" ? s.sceneOptions : {}) as Record<string, Record<string, unknown>>;
-  return { ...s, enabled: true, scene: BACKDROP_SCENE, calm: false, interactive: false, sceneOptions: { ...all, [BACKDROP_SCENE]: { ...(all[BACKDROP_SCENE] ?? {}), ...lab, followTheme: false } } };
+  return { ...s, enabled: true, scene: BACKDROP_SCENE, calm: false, interactive: reacts, sceneOptions: { ...all, [BACKDROP_SCENE]: { ...(all[BACKDROP_SCENE] ?? {}), ...lab, followTheme: false } } };
 }
 
 export function withWallpaperScene<T extends SceneSettingsLike>(s: T, preset: string): T {

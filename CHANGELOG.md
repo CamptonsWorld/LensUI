@@ -19,6 +19,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ### Changed
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
   whole sentence that asks for something does anything.
+- **Live wallpapers react on every screen.** Scenes that answer to your mouse, like Falling Sand, now do
+  so on each of your screens, and Lens no longer hooks the mouse for it. Scrolling over the desktop no
+  longer resizes the sand brush; its slider does. Not yet checked on a real PC.
 
 ### Fixed
 - **Show me points at the right thing.** In the Guide it now waits until Settings is open, opens the

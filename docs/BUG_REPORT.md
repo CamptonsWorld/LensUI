@@ -28,6 +28,6 @@ Sources: code review of the high-risk areas, the robustness suites' findings (do
 ## Reviewed and fine
 
 - **FFI callbacks:** no `unwrap`, `expect` or `panic!` inside any `extern "system"` hook or window procedure (scanned all of `src-tauri/src`).
-- **Hooks off by default:** cursor FX installs its hooks only when an effect is on; Alt+drag, magic, desktop input, voice push-to-talk and Win-key hooks install only when their feature is on. Panic and exit paths go through `app::integration::shutdown` / `panic_shutdown`.
+- **Hooks off by default:** cursor FX installs its hooks only when an effect is on; Alt+drag, magic, voice push-to-talk and Win-key hooks install only when their feature is on. Wallpapers that react to the pointer use no hook (`win_desktop_input`). Panic and exit paths go through `app::integration::shutdown` / `panic_shutdown`.
 - **Bridge:** `lens://settings` targets are sanitised to `[A-Za-z0-9-#_]`, at most 64 chars; the action is validated in `protocol.rs` and mirrored in the extension (test enforced).
 - **Secrets:** API keys, Spotify and Last.fm tokens and clipboard history are DPAPI-sealed; the tester export redacts them (tests).

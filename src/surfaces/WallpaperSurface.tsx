@@ -98,7 +98,7 @@ const IdleClock: React.FC = () => {
 export const WallpaperSurface: React.FC = () => {
   const { config, updateConfig } = useLensState();
   // One wallpaper window per screen. Only the main screen's window reports the accent, runs the
-  // auto-change clock, sends scene stats, saves scene state and takes desktop input.
+  // auto-change clock, sends scene stats and saves scene state.
   const label = useRef(IDLE_MODE ? "playground-idle" : ownLabel()).current;
   const isMain = IDLE_MODE || label === "wallpaper";
   const viewport = useViewport();
@@ -311,7 +311,7 @@ export const WallpaperSurface: React.FC = () => {
             sceneId={outgoing}
             options={s.sceneOptions?.[outgoing]}
             fps={s.fps}
-            desktopInput={!IDLE_MODE && isMain}
+            desktopInput={IDLE_MODE ? undefined : label}
             persist={!IDLE_MODE && isMain}
           />
         )}
@@ -324,7 +324,7 @@ export const WallpaperSurface: React.FC = () => {
           paused={!IDLE_MODE && !!paused}
           still={(s.calm || (sceneId === AMBIENT_SCENE_ID && s.sceneOptions?.[sceneId]?.motion === "still")) && !IDLE_MODE}
           ripples={s.ripples && !IDLE_MODE && isMain}
-          desktopInput={!IDLE_MODE && isMain}
+          desktopInput={IDLE_MODE ? undefined : label}
           persist={!IDLE_MODE && isMain}
           onRunner={(r) => (sceneRunner.current = r)}
           onStats={(st) => {

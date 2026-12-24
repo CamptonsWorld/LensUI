@@ -6687,9 +6687,9 @@ export interface WallpaperSettings {
   sceneOptions: unknown;
   /** Frame cap for Playground scenes: 30 or 60. */
   fps: number;
-  /** "Calm": freeze the scene into a still frame and stop the input hook. Wins over everything. */
+  /** "Calm": freeze the scene into a still frame that doesn't react. Wins over everything. */
   calm: boolean;
-  /** The chosen scene reacts to the cursor on the desktop (starts the desktop input hook). */
+  /** The chosen scene reacts to the pointer over the desktop (Lens follows it: win_desktop_input). */
   interactive: boolean;
   /** Ripples where you click empty desktop (drawn in the wallpaper only). */
   ripples: boolean;

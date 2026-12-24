@@ -16,9 +16,9 @@ export interface WallpaperSettings {
   /** Per-scene settings: { [sceneId]: { key: value } }. */
   sceneOptions: Record<string, Record<string, number | string | boolean>>;
   fps: number;
-  /** Freeze the scene into a still frame and stop the desktop input hook. */
+  /** Freeze the scene into a still frame and stop following the pointer. */
   calm: boolean;
-  /** Set by the card: some chosen scene reacts to the cursor (starts the input hook). */
+  /** Set by the card: some chosen scene reacts to the cursor, so Lens follows it over the desktop. */
   interactive: boolean;
   /** Ripples where you click empty desktop (wallpaper only). */
   ripples: boolean;

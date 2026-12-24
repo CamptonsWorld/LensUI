@@ -999,17 +999,14 @@ pub(crate) fn start_live(
     let wp = handle.clone();
     win_wallpaper::start_pause_monitor(move |reason| {
         let _ = wp.emit("lens://wallpaper-pause", reason);
-        // No desktop input hook while the wallpaper is paused (covered / on battery).
-        crate::app::integration::sync_desktop_input(
-            &wp,
-            &win_wallpaper::current_state(),
-            reason.is_some(),
-        );
+        // A paused wallpaper (covered, on battery) doesn't react to the pointer either.
+        crate::app::integration::sync_desktop_input(&wp, &win_wallpaper::current_state());
     }, {
         let wp = handle.clone();
         move |label: &str, reason: Option<&'static str>| {
             // Another screen's wallpaper pauses for what covers its own screen.
             let _ = wp.emit_to(label, "lens://wallpaper-pause-screen", reason);
+            crate::app::integration::sync_desktop_input(&wp, &win_wallpaper::current_state());
         }
     }, {
         let wp = handle.clone();

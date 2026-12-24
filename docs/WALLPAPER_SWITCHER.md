@@ -39,8 +39,8 @@ the desk, and three choices (`screens` in `wallpaper.json`):
 | One across all | One picture or video laid over the box around every screen; each screen shows its own part (`span_slice`), worked out in physical px so 175 % beside 100 % lines up. The picker says how big a picture stays sharp and warns when the picked one will look soft. Scenes and HTML play on every screen |
 | Different on each | Pick a screen on the map, then Same as main, its own picture or video (the grid below sets it), or the Windows wallpaper |
 
-Only the main screen's window reports the accent, runs the auto-change clock, saves scene state
-and takes desktop input. Detaching (Quit, Remove all, a crash) lets go of every screen's window.
+Only the main screen's window reports the accent, runs the auto-change clock and saves scene state.
+A scene that reacts to the pointer does so on every screen it shows on. Detaching (Quit, Remove all, a crash) lets go of every screen's window.
 Shots: `node tools/parity/build.mjs && node tools/parity/screens/shoot.mjs`.
 
 ## The library

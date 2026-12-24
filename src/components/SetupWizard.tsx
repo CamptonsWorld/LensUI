@@ -54,6 +54,7 @@ const SNIP_KEYS: [string, string][] = [
 ];
 import {
   applyChoices,
+  BACKDROP_SCENE,
   describeChoices,
   compareVersions,
   extrasFor,
@@ -82,6 +83,7 @@ import { BarColourPicker } from "../setup/BarColourPicker";
 import { useSetupTier } from "../setup/perfTier";
 import { TabPlaceCards, type SidebarSide, type TabRowPlace } from "../setup/TabPlaceCards";
 import { useWelcomeTilt } from "../setup/useWelcomeTilt";
+import { sceneReacts } from "../playground/registry";
 import { LiveFrame } from "../setup/LiveFrame";
 import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
@@ -452,7 +454,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       const scene = choices.wallpaper;
       const lab = choices.wallpaperLab;
       invoke<WallpaperState>("get_wallpaper_state_cmd")
-        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: lab ? withWallpaperLab(st.settings, lab) : withWallpaperScene(st.settings, scene!) }))
+        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: lab ? withWallpaperLab(st.settings, lab, sceneReacts(BACKDROP_SCENE, lab)) : withWallpaperScene(st.settings, scene!) }))
         .catch((e) => toast.error(`Couldn't turn on the live wallpaper. ${String(e)}`));
     }
     if (choices.extras.snipTool) {
