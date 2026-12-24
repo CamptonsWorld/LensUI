@@ -18,6 +18,7 @@ import { Button, Chip, IconButton, KeyChip } from "../../ui";
 import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
 import { BuddyEngine } from "../engine";
 import { moveForKey, type MoveId } from "../moves";
+import { outfitOn } from "../outfits";
 import { REEL_SECONDS, cuesBetween, type ReelCue } from "../reel";
 import { SHOT_COPY } from "../render/layout";
 import { STUDIO_TABS, nameNow, styleNow, type BuddySettings, type StudioTab } from "../store";
@@ -40,7 +41,7 @@ import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab } from "./WearTab";
-import { LENS_STATES, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf } from "./model";
+import { LENS_STATES, REEL_KEY, TAB_COPY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
 import { TalkBox, useVoiceKey } from "./TalkBox";
 import "./studio.css";
@@ -337,6 +338,12 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     restyle(p);
     if (p.material || p.palette || p.wear || p.hair) engine.perform("smile");
   };
+  // A whole outfit, or taking everything off, takes the place of all it had on, so Undo puts that
+  // back. Going from one outfit to the next keeps the first Undo: what the person had chosen themselves.
+  const dressWhole = (p: Partial<BuddyStyle>) => {
+    if (outfitOn(style) === null || !p.wear || wornCount({ wear: p.wear }) === 0) keepForUndo();
+    dress(p);
+  };
   const rename = (next: string) => {
     patch({ name: next });
     engine.perform("nod");
@@ -517,7 +524,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             {settings.tab === "look" ? <ColourTab style={style} onStyle={dress} /> : null}
             {settings.tab === "body" ? <ShapeTab style={style} onStyle={restyle} /> : null}
             {settings.tab === "face" ? <FaceTab style={style} onStyle={dress} /> : null}
-            {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} /> : null}
+            {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} onOutfit={dressWhole} /> : null}
             {settings.tab === "moves" ? (
               <MovesTab
                 asleep={engine.asleep}

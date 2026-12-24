@@ -27,7 +27,7 @@ import {
 } from "../buddy/store";
 import {
   BUBBLE_WAIT, EYES_COPY, HAIR_COPY, LENS_STATES, LEVEL_COPY, RAIL_GROUPS, REEL_KEY, RIG_BARS, RIG_KNOBS, TAB_COPY, TALK_COPY,
-  backInBox, hintFor, lensStateForKey, lookLine, lookName, micLine, padWords, pictureLabel, rigIsDefault, sayPlaceholder, statusOf, wearLine, wearingWords, wornCount,
+  backInBox, hintFor, lensStateForKey, lookLine, lookName, micLine, padWords, pictureLabel, rigIsDefault, sayPlaceholder, statusOf, wearLine, wornCount,
 } from "../buddy/studio/model";
 import { thumbKey } from "../buddy/studio/thumbs";
 import { BODY_COPY, BUDDY_NAME, DEFAULT_STYLE, readStyle, styleFor, withLook } from "../buddy/style";
@@ -38,7 +38,7 @@ import {
   type BuddyRig, type BuddyStyle, type MagicState,
 } from "../buddy/types";
 import type { MicStatus } from "../buddy/voice";
-import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, inHand, noWear, noWearColour, putOn, wearById, wearFor, wearable } from "../buddy/wear";
+import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, inHand, noWear, noWearColour, putOn, wearById, wearFor, wearable, wearingWords } from "../buddy/wear";
 import { noShape } from "../buddy/render/shape";
 import { BUDDY_ON } from "../features";
 import { withoutHidden } from "../guide/hidden";
@@ -476,7 +476,7 @@ describe("what it wears", () => {
     const got: Record<MagicState, string | null> = { idle: null, thinking: "magnifier", acting: "wand", waiting: null, done: null, error: null };
     for (const [state, want] of Object.entries(got) as [MagicState, string | null][]) expect(inHand(auto, state)?.id ?? null).toBe(want);
     // The line under the choice says the same thing.
-    expect(AUTO_COPY.line).toBe("A magnifier while Lens thinks, a wand while it works.");
+    expect(AUTO_COPY.hand.line).toBe("A magnifier while Lens thinks, a wand while it works.");
     // A thing the person picked stays in the hand whatever Lens does.
     for (const state of Object.keys(got) as MagicState[]) expect(inHand({ wear: { ...noWear(), hand: "mug" } }, state)?.id).toBe("mug");
     expect(inHand({ wear: noWear() }, "thinking")).toBeNull();
@@ -2084,9 +2084,9 @@ describe("the studio's words", () => {
     expect(wearing({ hand: AUTO_WEAR })).toBe("");
     expect(wornCount({ wear: { ...noWear(), head: "cap", hand: AUTO_WEAR } })).toBe(2);
     expect(wornCount({ wear: noWear() })).toBe(0);
-    for (const w of WEAR) expect(wearLine(w.id, AUTO_COPY.line)).toBe(w.line);
-    expect(wearLine(NO_WEAR, AUTO_COPY.line)).toBe("");
-    expect(wearLine(AUTO_WEAR, AUTO_COPY.line)).toBe(AUTO_COPY.line);
+    for (const w of WEAR) expect(wearLine(w.id, AUTO_COPY.hand.line)).toBe(w.line);
+    expect(wearLine(NO_WEAR, AUTO_COPY.hand.line)).toBe("");
+    expect(wearLine(AUTO_WEAR, AUTO_COPY.hand.line)).toBe(AUTO_COPY.hand.line);
   });
 
   test("the loudness microphone has a plain line for every state, and says what is and is not kept", () => {
@@ -2155,7 +2155,7 @@ describe("the studio's words", () => {
       ...BUDDY_HAIR.map((h) => HAIR_COPY[h]),
       ...WEAR.flatMap((w) => [w.label, w.line]),
       ...WEAR_SLOTS.flatMap((s) => [SLOT_COPY[s].label, SLOT_COPY[s].none]),
-      AUTO_COPY.label, AUTO_COPY.line,
+      AUTO_COPY.hand.label, AUTO_COPY.hand.line,
       ...BUDDY_WHO.flatMap((w) => [BODY_COPY[w].name, BODY_COPY[w].line]),
       ...BUDDY_BRAINS.flatMap((b) => [BRAIN_COPY[b].label, BRAIN_COPY[b].line]),
       ...Object.values(TALK_COPY),

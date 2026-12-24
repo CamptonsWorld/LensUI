@@ -2,13 +2,14 @@
 // window. What is remembered between visits lives in src/buddy/store.ts.
 import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
 import type { MoveGroup } from "../moves";
+import { outfitOn } from "../outfits";
 import type { StudioTab } from "../store";
 import {
   DEFAULT_RIG,
-  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type MagicState, type TalkPhase,
+  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type MagicState, type TalkPhase, type WearSlot,
 } from "../types";
 import type { MicStatus } from "../voice";
-import { NO_WEAR, WEAR, wearById } from "../wear";
+import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
 
 // ── The panels ─────────────────────────────────────────────────────────────────────────────────
 
@@ -16,7 +17,7 @@ export const TAB_COPY: Record<StudioTab, { label: string; line: string }> = {
   look: { label: "Look", line: "What it is made of, and its colours." },
   body: { label: "Body", line: "How it is built, from head to feet." },
   face: { label: "Face", line: "Its hair, eyes, lashes and mouth." },
-  outfit: { label: "Outfit", line: "One thing in each place, or nothing." },
+  outfit: { label: "Outfit", line: "A whole outfit, or one thing in each place." },
   moves: { label: "Moves", line: "Everything it can do, each with a key, and the reel." },
   voice: { label: "Voice", line: "Who answers, and how it sounds." },
 };
@@ -40,16 +41,6 @@ export function lookLine(style: Pick<BuddyStyle, "material" | "palette">): strin
   return made ? made.line : `Your own mix: ${MATERIAL_COPY[style.material].label.toLowerCase()} in ${PALETTE_COPY[style.palette].label}.`;
 }
 
-/** What it has on, in reading order, for a screen reader: "a cap, glasses and a scarf". */
-export function wearingWords(style: Pick<BuddyStyle, "wear">): string {
-  const worn = WEAR.filter((w) => style.wear[w.slot] === w.id).map((w) => {
-    const word = w.label.toLowerCase();
-    return w.many ? word : `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
-  });
-  if (!worn.length) return "";
-  return worn.length === 1 ? worn[0] : `${worn.slice(0, -1).join(", ")} and ${worn[worn.length - 1]}`;
-}
-
 /** How many things it has on. "Follows Lens" counts as one. */
 export const wornCount = (style: Pick<BuddyStyle, "wear">): number => Object.values(style.wear).filter((id) => id !== NO_WEAR).length;
 
@@ -57,6 +48,28 @@ export const wornCount = (style: Pick<BuddyStyle, "wear">): number => Object.val
 export function wearLine(id: string, auto: string): string {
   if (id === NO_WEAR) return "";
   return wearById(id)?.line ?? auto;
+}
+
+/** What the Outfit panel shows one of at a time: whole outfits, or everything there is for one place. */
+export type OutfitPlace = "outfits" | WearSlot;
+
+/** The word under each place's picture. */
+export const PLACE_COPY: Record<OutfitPlace, string> = { outfits: "Outfits", head: "Head", face: "Face", neck: "Neck", back: "Back", hand: "Hand" };
+
+/** The Outfit panel's headings. */
+export const OUTFIT_COPY = { places: "Outfits, or one place at a time", now: "For this time of year", rest: "For any day", own: "Your own mix." } as const;
+
+/** What a screen reader says for a place: its word, and what is on there now ("Head. Wearing a cap."). */
+export function placeName(place: OutfitPlace, style: Pick<BuddyStyle, "wear">): string {
+  const word = PLACE_COPY[place];
+  if (place === "outfits") {
+    const on = outfitOn(style);
+    return on ? `${word}. ${on.label} is on.` : word;
+  }
+  const id = style.wear[place];
+  if (id === AUTO_WEAR) return `${word}. ${autoCopy(place)?.label ?? ""}.`;
+  const item = wearById(id);
+  return item ? `${word}. Wearing ${aThing(item)}.` : `${word}. Nothing on.`;
 }
 
 // ── How lively ─────────────────────────────────────────────────────────────────────────────────

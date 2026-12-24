@@ -892,15 +892,73 @@ html.lens-buddy-page body {
   object-fit: cover;
   -webkit-user-drag: none;
 }
-/* The colour of the thing in one place: a row of small round keys. */
-.bst-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+/* Whole outfits stand full height, so they get wider pictures: three to a row. */
+.bst-things.is-outfits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.bst-dots .bst-choice {
-  width: 28px;
-  height: 28px;
+.bst-things.is-outfits .bst-thing-pic {
+  aspect-ratio: 4 / 5;
+}
+/* What it holds is always on the left, so the picture leaves more room there. */
+.bst-things.is-outfits .bst-thing-pic img {
+  object-position: 22% 50%;
+}
+/* Where a thing goes: whole outfits, then one key for each place, six across. */
+.bst-places {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.bst-places .bst-choice {
+  position: relative;
+  min-height: 44px;
+  padding: 6px 2px 5px;
+  gap: 3px;
+  border-radius: 12px;
+  color: var(--lens-fg-secondary);
+}
+.bst-places .bst-choice.is-on {
+  color: var(--lens-fg);
+}
+/* Something is on there. */
+.bst-place-worn {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lens-accent-ui);
+}
+/* What is on, at the foot of the panel while the pictures scroll above it. */
+.bst-tray {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 10px 10px;
+  border-radius: 12px;
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  box-shadow: 0 0 0 1px var(--lens-border);
+}
+.bst-tray-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bst-tray-top .lens-btn {
+  flex: none;
+}
+/* A colour for one thing: a row of small round keys. */
+.bst-dots-row {
+  grid-template-columns: repeat(12, minmax(0, 28px));
+  justify-content: space-between;
+  gap: 3px;
+}
+.bst-dots-row .bst-choice {
+  aspect-ratio: 1;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
@@ -984,6 +1042,8 @@ html.lens-buddy-page body {
   grid-template-rows: none;
   border: 0;
   background: none;
+  /* The other window scrolls it: a ring round a key is not cut, and the foot stays in sight. */
+  overflow: visible;
 }
 
 /* A small panel under (or over) its key. */
@@ -1206,6 +1266,14 @@ html.lens-buddy-page body {
   flex: 1;
   min-width: 0;
   padding: 12px 10px 12px 12px;
+}
+/* Here the tray is the panel's own foot, from edge to edge: it sits over the panel's padding too. */
+.bst > .bst-side .bst-tray {
+  bottom: -12px;
+  margin: 0 -10px -12px -12px;
+  padding: 10px 12px 12px;
+  border-radius: 0;
+  box-shadow: 0 -1px 0 var(--lens-border);
 }
 .bst-reel-row {
   margin-bottom: 14px;

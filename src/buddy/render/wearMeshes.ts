@@ -12,6 +12,7 @@ import { fitTo } from "./fit";
 import { hairCover } from "./hair";
 import { COVERS_CROWN, HATS, ROUND_NECK } from "./hats";
 import { HEAD, type HeadForms } from "./head";
+import type { Box } from "./layout";
 import { MeshBuilder, type Mesh } from "./mesh";
 
 export { COVERS_CROWN, ROUND_NECK };
@@ -76,6 +77,19 @@ export function wearScale(b: Build, slot: "neck" | "back" | "hand"): readonly [n
   const wide = b.chest[1] / made.chest[1];
   // The shoulders stay where they are however long the body is, so a longer body stretches only a little.
   return [wide, 1 + (b.waist[0] / made.waist[0] - 1) * 0.6, wide];
+}
+
+/** How far something held reaches from the point where the hand grips it: +x to the right, +y down. */
+export function heldBox(id: string): Box {
+  const box: Box = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  const p = buildBodyWear(id)?.positions ?? [];
+  for (let i = 0; i < p.length; i += 3) {
+    box.x0 = Math.min(box.x0, p[i]);
+    box.x1 = Math.max(box.x1, p[i]);
+    box.y0 = Math.min(box.y0, -p[i + 1]);
+    box.y1 = Math.max(box.y1, -p[i + 1]);
+  }
+  return box;
 }
 
 const RISES = new WeakMap<HeadForms, Map<string, number>>();

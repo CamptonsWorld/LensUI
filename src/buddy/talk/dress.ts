@@ -1,13 +1,14 @@
-// Lens Buddy: dressing it by saying so. "Wear a red scarf", "take off the hat", "look like chrome",
-// "call yourself Pip", and "be Pip" for one the person kept. Read here, with no AI, and only when the
-// whole sentence is about the Buddy: "change to Obsidian" could be Lens's theme, so that one is left
-// to Lens.
+// Lens Buddy: dressing it by saying so. "Wear a red scarf", "take off the hat", "dress up as a
+// wizard", "look like chrome", "call yourself Pip", and "be Pip" for one the person kept. Read here,
+// with no AI, and only when the whole sentence is about the Buddy: "change to Obsidian" could be
+// Lens's theme, so that one is left to Lens.
 import { LOOKS } from "../looks";
+import { OUTFITS, dressIn, outfitNamed, outfitOn, outfitsFor, type Outfit } from "../outfits";
 import { rollStyle } from "../share";
 import { withLook } from "../style";
 import { NAME_MAX, defaultSettings, withSaved, type SavedBuddy } from "../store";
-import { WEAR_COLOURS, type BuddyStyle, type WearColour, type WearSlot } from "../types";
-import { NO_WEAR, WEAR, noWear, wearById, type WearItem } from "../wear";
+import { WEAR_COLOURS, type BuddyStyle, type WearColour } from "../types";
+import { NO_WEAR, WEAR, noWear, noWearColour, putOn, wearById, wearingWords, type WearItem } from "../wear";
 
 export interface Dressing {
   style?: BuddyStyle;
@@ -24,17 +25,51 @@ export interface Itself {
   saved: SavedBuddy[];
 }
 
+/** What else people call each thing it can wear, besides its label. */
 const ALSO: Record<string, string> = {
-  hat: "tophat", "party hat": "party", sunglasses: "shades", specs: "glasses", spectacles: "glasses", bowtie: "bowtie", necklace: "pendant", "magnifying glass": "magnifier",
-  coffee: "mug", cup: "mug", tea: "mug", "magic wand": "wand", light: "lantern", rucksack: "backpack", cloak: "cape", headset: "headphones", "wooly hat": "beanie",
+  // On the head.
+  hat: "tophat", "wooly hat": "beanie", "woolly hat": "beanie", "winter hat": "beanie", "bobble hat": "beanie", "baseball cap": "cap", tiara: "crown", "birthday hat": "party", headset: "headphones",
+  "witch hat": "wizard", "witch's hat": "wizard", "magic hat": "wizard", "pointed hat": "wizard", "sun hat": "straw", sunhat: "straw", "chef hat": "chef", "cook's hat": "chef",
+  "builder's hat": "hardhat", "construction hat": "hardhat", "safety helmet": "hardhat", "graduation cap": "graduate", "graduation hat": "graduate", "propeller hat": "propeller",
+  "night cap": "nightcap", "sleeping cap": "nightcap", "christmas hat": "santa", "reindeer antlers": "antlers", "ear muffs": "earmuffs", sweatband: "headband", "crown of flowers": "blossoms",
+  "rabbit ears": "bunny", "kitten ears": "cat", "devil horns": "horns", "space helmet": "helmet", "astronaut helmet": "helmet",
+  // On the face.
+  sunglasses: "shades", specs: "glasses", spectacles: "glasses", "reading glasses": "glasses", "heart shaped glasses": "hearts", "star shaped glasses": "stars", "ski goggles": "goggles",
+  eyepatch: "patch", "pirate patch": "patch", "clown nose": "nose", mustache: "moustache", "cat whiskers": "whiskers", "band aid": "plaster", "band-aid": "plaster",
+  // At the neck.
+  necktie: "tie", necklace: "pendant", "pearl necklace": "pearls", lei: "garland", "flower garland": "garland", collar: "bell", neckerchief: "bandana",
+  "sheriff's badge": "badge", "sheriff badge": "badge", "name tag": "lanyard", "name badge": "lanyard",
+  // On the back.
+  cloak: "cape", rucksack: "backpack", "school bag": "backpack", bag: "satchel", "messenger bag": "satchel", briefcase: "satchel", "angel wings": "wings", "fairy wings": "butterfly",
+  "electric guitar": "guitar", "jet pack": "jetpack", "fox tail": "tail", "fox's tail": "tail", "turtle shell": "shell", "tortoise shell": "shell", "surf board": "surfboard",
+  // In the hand.
+  "magnifying glass": "magnifier", coffee: "mug", cup: "mug", tea: "mug", "cup of tea": "mug", "cup of coffee": "mug", "hot chocolate": "mug", "magic wand": "wand", light: "lantern", torch: "lantern",
+  mobile: "phone", "mobile phone": "phone", mic: "microphone", "paint brush": "brush", pen: "pencil", gamepad: "controller", "game controller": "controller",
+  bouquet: "flowers", "bunch of flowers": "flowers", roses: "flowers", bear: "teddy", "teddy bear": "teddy", "ice cream cone": "icecream", "coconut drink": "coconut", cocktail: "coconut",
+  brolly: "umbrella", parasol: "umbrella", "christmas present": "gift", snowglobe: "globe", firework: "sparkler",
 };
-const COLOUR_ALSO: Record<string, WearColour> = { black: "ink", white: "snow", yellow: "gold", golden: "gold", purple: "violet" };
+const COLOUR_ALSO: Record<string, WearColour> = { black: "ink", white: "snow", yellow: "gold", golden: "gold", purple: "violet", grey: "silver", gray: "silver" };
 
 const colourOf = (word: string): WearColour | null => COLOUR_ALSO[word] ?? WEAR_COLOURS.find((c) => c === word && c !== "look") ?? null;
 const thing = (words: string): WearItem | null => WEAR.find((w) => w.label.toLowerCase() === words || w.id === words) ?? (Object.hasOwn(ALSO, words) ? wearById(ALSO[words]) : null);
 const named = (item: WearItem): string => item.label.toLowerCase();
 
-const SLOT_WORDS: Record<string, WearSlot> = { hat: "head" };
+/** Words that fit several things: "take off your glasses" is about whichever of these is on. */
+const KINDS: Record<string, readonly string[]> = {
+  hat: WEAR.filter((w) => w.slot === "head").map((w) => w.id),
+  glasses: ["glasses", "shades", "square", "hearts", "stars", "goggles", "visor", "monocle"],
+  necklace: ["pendant", "pearls", "medal", "garland"],
+  wings: ["wings", "butterfly"],
+  ears: ["cat", "bunny"],
+  bag: ["backpack", "satchel"],
+};
+/** The thing it has on that some words name. */
+function onNow(words: string, now: BuddyStyle): WearItem | null {
+  const item = thing(words);
+  if (item && now.wear[item.slot] === item.id) return item;
+  const all = Object.hasOwn(KINDS, words) ? KINDS[words] : [];
+  return wearById(all.find((id) => Object.values(now.wear).includes(id)) ?? NO_WEAR);
+}
 
 const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0]);
 
@@ -58,8 +93,62 @@ function whoAsked(plain: string, now: BuddyStyle, me: Itself): { to: Dressing; l
   return null;
 }
 
+const OUTFIT_WORD = "(?:outfit|costume|clothes|clothing|get-up)";
+/** "Wear the winter outfit", "change into your party clothes", "put on the cook's costume". */
+const IN_OUTFIT = new RegExp(`^(?:wear|put on|try on|try|change into|get into) (?:(?:a|an|the|your|some) )?(.+?)(?:'s)? ${OUTFIT_WORD}$`);
+/** "Dress up as a wizard", "dress for the beach", "get dressed for winter". */
+const DRESS_AS = /^(?:dress|dress up|get dressed|get dressed up|dress yourself(?: up)?) (?:as|like|for) (?:(?:a|an|the|your|my|some) )?(.+?)$/;
+/** Any outfit will do: the one for this time of year first. */
+const ANY_OUTFIT = new RegExp(
+  `^(?:dress up|get dressed|get dressed up|wear something (?:else|nice|new|different|fun)|(?:change|swap) (?:your )?${OUTFIT_WORD}|(?:wear|put on|try|try on|pick) (?:an|another|a different|a new) ${OUTFIT_WORD}|(?:wear|put on) an ${OUTFIT_WORD})$`,
+);
+const THE_SEASON = /^(?:season|today|time of year|weather|day)$/;
+
+/** A whole outfit by its name, or any that suits the time of year. */
+function outfitAsked(s: string, now: BuddyStyle, today: Date): { to: Dressing; line: string } | null {
+  const wearIt = (o: Outfit) => ({ to: { style: dressIn(now, o) }, line: `${o.label}. ${o.line}` });
+  const suits = (): Outfit => {
+    const on = outfitOn(now);
+    const { now: season, rest } = outfitsFor(today);
+    const fresh = season.find((o) => o !== on);
+    // Asked again, it goes on to the ones for any day.
+    return on && season.includes(on) ? rest[Math.floor(Math.random() * rest.length)] : (fresh ?? rest[0]);
+  };
+  if (ANY_OUTFIT.test(s)) return wearIt(suits());
+  if (/^(?:what (?:can|could) you wear|what (?:do|have) you (?:have|got) to wear|(?:what|which) (?:outfits|costumes|clothes|hats) (?:do you have|have you got|are there|can you wear)|what can you dress up as)$/.test(s)) {
+    const { now: season, rest } = outfitsFor(today);
+    const [one, two] = [...season, ...rest];
+    return { to: {}, line: `${OUTFITS.length} outfits and ${WEAR.length} things. Say "dress up", "wear the ${one.label} outfit" or "wear the ${two.label} outfit".` };
+  }
+  if (/^what are you (?:wearing|dressed as)$/.test(s)) {
+    const worn = wearingWords(now), on = outfitOn(now);
+    return { to: {}, line: worn ? `${on ? `The ${on.label} outfit: ` : "I'm wearing "}${worn}.` : 'Nothing at all. Say "dress up" and I will.' };
+  }
+  const asked = IN_OUTFIT.exec(s) ?? DRESS_AS.exec(s) ?? /^wear something (.+)$/.exec(s);
+  if (!asked) return null;
+  // "Dress for cold weather" and "for Christmas day" name the same things with a word more.
+  const named = THE_SEASON.test(asked[1]) ? suits() : (outfitNamed(asked[1]) ?? outfitNamed(asked[1].replace(/ (?:day|time|weather|season)$/, "")));
+  if (named) return wearIt(named);
+  // One thing, or only a colour: "dress up as a cloud" is a cloud on its head, "something red" a red scarf.
+  const item = thing(asked[1]);
+  if (item) return dressAsked(`wear ${item.label}`, now);
+  if (colourOf(asked[1])) return dressAsked(`wear a ${asked[1]} ${now.wear.neck === NO_WEAR ? "scarf" : "cap"}`, now);
+  return { to: {}, line: 'I have no outfit for that. Try "dress up as a wizard" or "dress up as an astronaut".' };
+}
+
+/** A new colour for something it has on: "make your hat red". */
+function tinted(s: string, now: BuddyStyle): { to: Dressing; line: string } | null {
+  const said = /^(?:make|turn|paint|change|colou?r) (?:the|your) (.+?) (?:to )?([a-z]+)$/.exec(s);
+  const colour = said && colourOf(said[2]);
+  if (!said || !colour) return null;
+  // Only what it is wearing: "make the light red" may be about the room.
+  const on = onNow(said[1], now);
+  if (!on) return null;
+  return { to: { style: { ...now, wearColour: { ...now.wearColour, [on.slot]: colour } } }, line: `${on.many ? "They are" : "It is"} ${said[2]} now.` };
+}
+
 /** What the person asked it to wear, look like or be, and what it says as it changes. */
-export function dressAsked(say: string, now: BuddyStyle, me?: Itself): { to: Dressing; line: string } | null {
+export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Date = new Date()): { to: Dressing; line: string } | null {
   const plain = say.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(?:please|can you|could you|now) /i, "").replace(/ (?:please|for me)$/i, "");
   const s = plain.toLowerCase();
 
@@ -72,17 +161,18 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself): { to: Dre
     return name ? { to: { name }, line: `${name} it is.` } : null;
   }
   if (/^(surprise me|dress yourself|pick (a|your own) (new )?look)$/.test(s)) return { to: { style: rollStyle() }, line: "How is this?" };
-  if (/^(take (everything|it all) off|take off everything|wear nothing)$/.test(s)) return { to: { style: { ...now, wear: noWear() } }, line: "Back to plain me." };
+  if (/^(?:take (?:everything|it all) off|take off everything|wear nothing|take (?:the|your) (?:outfit|costume|clothes) off|take off (?:the|your) (?:outfit|costume|clothes))$/.test(s)) {
+    return { to: { style: { ...now, wear: noWear(), wearColour: noWearColour() } }, line: "Back to plain me." };
+  }
+  const outfit = outfitAsked(s, now, today) ?? tinted(s, now);
+  if (outfit) return outfit;
 
   const off = /^(?:take off|put away|drop|lose) (?:the|your|that) (.+)$/.exec(s) ?? /^take (?:the|your|that) (.+) off$/.exec(s);
   if (off) {
+    const on = onNow(off[1], now);
+    if (on) return { to: { style: putOn(now, on.slot, NO_WEAR) }, line: `The ${named(on)} ${on.many ? "are" : "is"} off.` };
     const item = thing(off[1]);
-    // "The hat" is whichever one is on.
-    const slot = SLOT_WORDS[off[1]] ?? item?.slot;
-    const on = slot ? wearById(now.wear[slot]) : null;
-    if (!slot || (item && on && on.id !== item.id && !SLOT_WORDS[off[1]])) return null;
-    if (!on) return { to: {}, line: "I'm not wearing one." };
-    return { to: { style: { ...now, wear: { ...now.wear, [slot]: NO_WEAR } } }, line: `The ${named(on)} ${on.many ? "are" : "is"} off.` };
+    return item ? { to: {}, line: `I'm not ${item.slot === "hand" ? "holding" : "wearing"} ${item.many ? "any" : "one"}.` } : null;
   }
 
   const on = /^(?:wear|put on|try on|try|hold|carry) (?:(?:a|an|the|your|some|a pair of) )?(.+)$/.exec(s);
@@ -95,9 +185,9 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself): { to: Dre
     else colour = null;
     const item = thing(words);
     if (item) {
-      const wearColour = colour ? { ...now.wearColour, [item.slot]: colour } : now.wearColour;
-      const verb = item.many ? "suit" : "suits";
-      return { to: { style: { ...now, wear: { ...now.wear, [item.slot]: item.id }, wearColour } }, line: `The ${named(item)} ${verb} me, I think.` };
+      const dressed = putOn(now, item.slot, item.id);
+      const style = colour ? { ...dressed, wearColour: { ...dressed.wearColour, [item.slot]: colour } } : dressed;
+      return { to: { style }, line: `The ${named(item)} ${item.many ? "suit" : "suits"} me, I think.` };
     }
   }
 

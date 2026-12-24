@@ -67,7 +67,7 @@ export const WEAR: readonly WearItem[] = [
   { id: "cat", slot: "head", label: "Cat ears", line: "They hear a tin from two rooms away.", many: true },
   { id: "bunny", slot: "head", label: "Bunny ears", line: "One of them never stays up.", many: true, own: "snow" },
   { id: "horns", slot: "head", label: "Horns", line: "Small ones. It stays polite.", many: true, own: "red" },
-  { id: "helmet", slot: "head", label: "Space helmet", line: "For a long way up.", own: "snow" },
+  { id: "helmet", slot: "head", label: "Helmet", line: "For a long way up, where there is no air.", own: "snow" },
   { id: "cloud", slot: "head", label: "Cloud", line: "A small one of its own.", own: "snow" },
 
   { id: "glasses", slot: "face", label: "Glasses", line: "Round frames.", many: true },
@@ -127,7 +127,7 @@ export const WEAR: readonly WearItem[] = [
   { id: "flowers", slot: "hand", label: "Flowers", line: "Picked for you.", many: true, hold: { arm: 0.3, fore: -2.14, front: 1, grip: 1 } },
   { id: "teddy", slot: "hand", label: "Teddy", line: "A small bear with a bow.", own: "brown", hold: ON_HAND },
   { id: "icecream", slot: "hand", label: "Ice cream", line: "Two scoops.", own: "pink", hold: RAISED },
-  { id: "coconut", slot: "hand", label: "Coconut drink", line: "With a straw and an umbrella.", hold: ON_HAND },
+  { id: "coconut", slot: "hand", label: "Coconut", line: "With a straw and an umbrella.", hold: ON_HAND },
   { id: "umbrella", slot: "hand", label: "Umbrella", line: "For rain on the Top Bar.", hold: { arm: 0.2, fore: 2.65, front: 1, grip: 1 } },
   { id: "pumpkin", slot: "hand", label: "Pumpkin", line: "A bucket for sweets, lit inside.", own: "orange", hold: { arm: 0.34, fore: 0.5, front: 0, grip: 1 } },
   { id: "gift", slot: "hand", label: "Present", line: "For whoever is nearest.", own: "red", hold: ON_HAND },
@@ -144,8 +144,12 @@ export const SLOT_COPY: Record<WearSlot, { label: string; none: string }> = {
   hand: { label: "In the hand", none: "Nothing" },
 };
 
-/** The line under "Follows Lens" in the hand's choices. */
-export const AUTO_COPY = { label: "Follows Lens", line: "A magnifier while Lens thinks, a wand while it works." };
+/** The places that can follow Lens, and the line under that choice in each. */
+export const AUTO_COPY = {
+  hand: { label: "Follows Lens", line: "A magnifier while Lens thinks, a wand while it works." },
+} as const satisfies Partial<Record<WearSlot, { label: string; line: string }>>;
+/** What "Follows Lens" says for a place, or null where a place can't follow it. */
+export const autoCopy = (slot: WearSlot): { label: string; line: string } | null => (slot in AUTO_COPY ? AUTO_COPY[slot as keyof typeof AUTO_COPY] : null);
 
 const BY_ID = new Map(WEAR.map((w) => [w.id, w]));
 
@@ -157,10 +161,10 @@ export function wearFor(slot: WearSlot): readonly WearItem[] {
   return WEAR.filter((w) => w.slot === slot);
 }
 
-/** Whether an id is something that place can wear (or nothing, or "follows Lens" for the hand). */
+/** Whether an id is something that place can wear (or nothing, or "follows Lens" where it can). */
 export function wearable(slot: WearSlot, id: string): boolean {
   if (id === NO_WEAR) return true;
-  if (id === AUTO_WEAR) return slot === "hand";
+  if (id === AUTO_WEAR) return autoCopy(slot) !== null;
   return BY_ID.get(id)?.slot === slot;
 }
 
@@ -207,6 +211,19 @@ export function putOn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: 
 
 export function noWear(): Record<WearSlot, string> {
   return { head: NO_WEAR, face: NO_WEAR, neck: NO_WEAR, back: NO_WEAR, hand: NO_WEAR };
+}
+
+/** One thing in a sentence: "a cap", "an antenna", "glasses". */
+export function aThing(w: WearItem): string {
+  const word = w.label.toLowerCase();
+  return w.many ? word : `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+}
+
+/** What it has on, in reading order: "a cap, glasses and a scarf". Empty with nothing on. */
+export function wearingWords(style: Pick<BuddyStyle, "wear">): string {
+  const worn = WEAR.filter((w) => style.wear[w.slot] === w.id).map(aThing);
+  if (!worn.length) return "";
+  return worn.length === 1 ? worn[0] : `${worn.slice(0, -1).join(", ")} and ${worn[worn.length - 1]}`;
 }
 
 /**

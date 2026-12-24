@@ -16,6 +16,18 @@ export interface Frame {
   zoom: number;
   /** Block y at the centre of the canvas. */
   aim: number;
+  /** Block x at the centre of the canvas, where a picture looks to one side. */
+  side?: number;
+  /** The body is all there however close the view is, instead of melting away below the shoulders. */
+  whole?: boolean;
+}
+
+/** A piece of the picture, in block units: +x to the right, +y down. */
+export interface Box {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
 }
 
 export const SHOTS: Record<BuddyShot, Frame> = {
@@ -31,6 +43,7 @@ export const SHOT_COPY: Record<BuddyShot, string> = { full: "Full body", bust: "
  * away below the shoulders, up to 1 at the full shot, where it stands on its feet.
  */
 export function fullness(frame: Frame): number {
+  if (frame.whole) return 1;
   const t = Math.min(1, Math.max(0, (SHOTS.bust.zoom - frame.zoom) / (SHOTS.bust.zoom - SHOTS.full.zoom - 0.08)));
   return t * t * (3 - 2 * t);
 }
@@ -55,7 +68,7 @@ export function layoutFor(w: number, h: number, frame: Frame, presence = 1, grow
   const base = Math.max(1, Math.min(h * 0.9, w * 1.2));
   const arrive = 1 - Math.min(1, Math.max(0, presence));
   const unit = base * frame.zoom * (1 - 0.08 * arrive) * (grow > 0 ? grow : 1);
-  const x = w / 2;
+  const x = w / 2 - (frame.side ?? 0) * unit;
   const y = h / 2 - frame.aim * unit + arrive * 0.3 * unit;
   return { unit, x, y, headX: x, headY: y + HEAD_Y * unit };
 }
@@ -79,7 +92,23 @@ export function withHeadroom(frame: Frame, rise: number, w: number, h: number, s
   // The chin stays on the neck whatever the head's size, so the crown is one head above it.
   const top = -(1 + rise) * HEAD_H * size - AIR;
   const aim = Math.max(Math.min(frame.aim, top + half), UNDER_CHIN - half);
-  return aim === frame.aim ? frame : { zoom: frame.zoom, aim: Math.min(frame.aim, aim) };
+  return aim === frame.aim ? frame : { ...frame, aim: Math.min(frame.aim, aim) };
+}
+
+/** Half the height of a square picture at zoom 1, in block units. */
+const HALF = 0.5 / 0.9;
+
+/**
+ * A square picture of one thing the Buddy holds, with as much of the Buddy in it as fits: close
+ * enough that the thing takes up about half of it, and looking at the face, or as near to it as
+ * still keeps the whole thing in the picture with some air round it.
+ */
+export function frameAround(box: Box): Frame {
+  const size = Math.max(box.x1 - box.x0, box.y1 - box.y0);
+  const zoom = Math.min(1.7, Math.max(0.55, HALF / Math.max(size, 0.01)));
+  const reach = (HALF / zoom) * 0.84;
+  const near = (want: number, lo: number, hi: number): number => (hi - lo > 2 * reach ? (lo + hi) / 2 : Math.min(Math.max(want, hi - reach), lo + reach));
+  return { zoom, aim: near(HEAD_Y / 2, box.y0, box.y1), side: near(0, box.x0, box.x1), whole: true };
 }
 
 /** A point on the canvas as somewhere to look: −1…1 around the head, +y up. */

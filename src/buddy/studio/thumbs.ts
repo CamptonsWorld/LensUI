@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { BuddyEngine } from "../engine";
 import { paintFor, type RGB } from "../looks";
 import { HEADS } from "../render/head";
-import { soleY } from "../render/body";
-import { SHOTS, fitFigure, withHeadroom, type Frame } from "../render/layout";
+import { J, bodyRig, soleY } from "../render/body";
+import { SHOTS, fitFigure, frameAround, withHeadroom, type Frame } from "../render/layout";
 import { afterFirstFigure, BuddyRenderError, BuddyRenderer } from "../render/renderer";
 import { buildFor, headScale, shapeKey } from "../render/shape";
-import { riseOver } from "../render/wearMeshes";
+import { heldBox, riseOver, wearScale } from "../render/wearMeshes";
 import type { BuddyPose, BuddyRig, BuddyShot, BuddyStyle, WearSlot } from "../types";
 import { inHand, wearById, type Hold } from "../wear";
 
@@ -18,8 +18,8 @@ import { inHand, wearById, type Hold } from "../wear";
 const THUMB_FRAME: Frame = { zoom: 1.12, aim: 0.0 };
 /** Pictures are drawn at this many device pixels square, sharp at twice the size they are shown. */
 export const THUMB_PX = 168;
-/** No more than this many are kept. A theme change draws new ones. */
-const KEEP = 260;
+/** No more than this many are kept: every thing, outfit and look, twice over. A theme change draws new ones. */
+const KEEP = 400;
 
 let bench: { canvas: HTMLCanvasElement; renderer: BuddyRenderer; pose: BuddyPose; rig: BuddyRig } | null = null;
 let cannot = false;
@@ -64,33 +64,48 @@ function open(): typeof bench {
   return bench;
 }
 
-/** Where the picture of one thing looks: close on the place it is worn. */
-export const ITEM_FRAMES: Record<WearSlot, Frame> = {
+/** What a picture is of: one place, looked at closely, or the whole figure in an outfit. */
+export type ThumbItem = WearSlot | "whole";
+
+/** Where the picture of one thing looks: close on the place it is worn. An outfit is seen from the hat to the knees. */
+export const ITEM_FRAMES: Record<Exclude<ThumbItem, "hand">, Frame> = {
+  whole: { zoom: 0.6, aim: 0.37 },
   head: { zoom: 1.5, aim: -0.34 },
   face: { zoom: 2.3, aim: -0.215 },
   neck: { zoom: 1.55, aim: 0.13 },
   back: { zoom: 0.62, aim: 0.46 },
-  hand: { zoom: 0.92, aim: 0.3 },
 };
+
+/** Where the picture of something in the hand looks: it hangs, stands or floats wherever the arm that holds it is. */
+export function heldFrame(id: string, pose: BuddyPose, style: Pick<BuddyStyle, "who" | "shape">): Frame {
+  const build = buildFor(style.who, style.shape);
+  const at = bodyRig(pose, build).joints;
+  const x = at[J.handL * 2], y = at[J.handL * 2 + 1];
+  const [k] = wearScale(build, "hand");
+  const box = heldBox(id);
+  return frameAround({ x0: x + box.x0 * k, x1: x + box.x1 * k, y0: y + box.y0 * k, y1: y + box.y1 * k });
+}
 
 const holding = new Map<string, { pose: BuddyPose; rig: BuddyRig }>();
 
 /** A picture of the Buddy in a style, as a data URL, or null where the Buddy can't be drawn. */
-export function thumbFor(style: BuddyStyle, light: boolean, accent: RGB, item: WearSlot | null = null): string | null {
+export function thumbFor(style: BuddyStyle, light: boolean, accent: RGB, item: ThumbItem | null = null): string | null {
   const key = `${item ?? ""}#${thumbKey(style, light, accent)}`;
   const had = made.get(key);
   if (had) return had;
   const b = open();
   if (!b || !b.renderer.ready) return null;
   if (b.canvas.width !== THUMB_PX) b.canvas.width = b.canvas.height = THUMB_PX;
-  const held = item === "hand" ? wearById(style.wear.hand) : null;
+  const held = item === "hand" || item === "whole" ? wearById(style.wear.hand) : null;
   let stand = { pose: b.pose, rig: b.rig };
   if (held?.hold) {
     stand = holding.get(held.id) ?? poseFor(held.hold);
     holding.set(held.id, stand);
   }
   // Room over the head for its hair and its hat, as on the stage. A picture of one thing looks straight at it.
-  const frame = item
+  const frame = item === "hand"
+    ? held ? heldFrame(held.id, stand.pose, style) : ITEM_FRAMES.whole
+    : item
     ? ITEM_FRAMES[item]
     : withHeadroom(THUMB_FRAME, riseOver(HEADS[style.who], style.hair, style.wear.head), THUMB_PX, THUMB_PX, b.rig.size * headScale(style.shape));
   b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held });
@@ -134,7 +149,7 @@ const quietly = (go: () => void): (() => void) => {
  * they arrive one by one, a quiet moment apart, so opening the panel never holds the window still.
  * Until one arrives its tile shows a plain swatch.
  */
-export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?: WearSlot }[], light: boolean, accent: RGB): Record<string, string> {
+export function useThumbs(list: readonly { id: string; style: BuddyStyle; item?: ThumbItem }[], light: boolean, accent: RGB): Record<string, string> {
   const [pictures, setPictures] = useState<Record<string, string>>({});
   // After the first set, a change waits for the person to stop (a slider being dragged changes the
   // style many times a second); the pictures they have keep showing meanwhile.

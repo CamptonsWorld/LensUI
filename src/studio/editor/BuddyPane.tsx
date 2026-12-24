@@ -36,7 +36,7 @@ export function BuddyPane() {
   return (
     <div className="bst is-inline lse-buddy" data-who={style.who} data-material={style.material}>
       <div className="lse-buddy-stage">
-        <BuddyView engine={engine} style={style} shot={panel === "wear" ? "bust" : "full"} follow turnable label={`${name}, your Lens Buddy`} />
+        <BuddyView engine={engine} style={style} shot="full" follow turnable label={`${name}, your Lens Buddy`} />
       </div>
       <div className="lse-buddy-bar">
         <NameField name={name} onName={(next) => patch({ name: next })} className="lens-pill-input is-small lse-buddy-name" />
