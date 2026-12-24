@@ -52,7 +52,13 @@ const long = (r: BodyRig, a: number, c: number): number => Math.hypot(at(r, a)[0
 const looks = (r: BodyRig, a: number, c: number): number => Math.hypot(at(r, a)[0] - at(r, c)[0], at(r, a)[1] - at(r, c)[1]);
 /** Which way a hand's thumb is: out to its own side, down, and towards the viewer. */
 const thumb = (r: BodyRig, side: "L" | "R"): [number, number, number] => (side === "L" ? [-r.palms[0], r.palms[1], r.palms[2]] : [r.palms[3], r.palms[4], r.palms[5]]);
-/** Where a hand's fingertips are: it carries straight on from the forearm, and it grips part way along. */
+/** Which way a hand's palm faces, the same three ways. */
+const palm = (r: BodyRig, side: "L" | "R"): number[] => {
+  const wrist = side === "L" ? J.wristL : J.wristR, grip = side === "L" ? J.handL : J.handR, out = side === "L" ? -1 : 1, t = thumb(r, side), k = 1 / long(r, wrist, grip);
+  const w = [(at(r, grip)[0] - at(r, wrist)[0]) * out * k, (at(r, grip)[1] - at(r, wrist)[1]) * k, (r.depths[grip] - r.depths[wrist]) * k];
+  return [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]];
+};
+/** Where a hand's fingertips are: they carry straight on from the palm, and it grips part way along. */
 const tips = (rig: { joints: Float32Array }, side: "L" | "R"): [number, number] => {
   const wrist = at(rig, side === "L" ? J.wristL : J.wristR), grip = at(rig, side === "L" ? J.handL : J.handR);
   return [wrist[0] + (grip[0] - wrist[0]) / HAND.grip, wrist[1] + (grip[1] - wrist[1]) / HAND.grip];
@@ -636,19 +642,28 @@ describe("moves of the whole body", () => {
   const during = (id: MoveId, t: number) => bodyRig(posed(sampleMove(id, t)), ray);
 
   test("a wave lifts one hand above the shoulder and moves it side to side; the other arm stays down", () => {
-    const xs: number[] = [];
-    for (let t = 0.8; t <= 1.6; t += 1 / 60) {
-      const r = during("hello", t);
+    const xs: number[] = [], tipsX: number[] = [], e = new BuddyEngine({ seed: 5 });
+    e.level = "resting";
+    e.settle();
+    e.perform("hello");
+    run(e, 0.8);
+    run(e, 0.8, (p) => {
+      const r = bodyRig(p, ray);
       expect(at(r, J.wristR)[1]).toBeLessThan(at(r, J.shoulderR)[1]);
       expect(at(r, J.wristL)[1]).toBeGreaterThan(at(r, J.shoulderL)[1]);
       // The elbow is out to the side, about level with the shoulder, and the hand is up beside the head, palm out.
       expect(at(r, J.elbowR)[0]).toBeGreaterThan(at(r, J.shoulderR)[0] + 0.25);
       expect(Math.abs(at(r, J.elbowR)[1] - at(r, J.shoulderR)[1])).toBeLessThan(0.12);
       expect(tips(r, "R")[1]).toBeLessThan(0);
-      expect(thumb(r, "R")[0]).toBeLessThan(-0.7);
+      expect(palm(r, "R")[2]).toBeGreaterThan(0.6);
+      expect(thumb(r, "R")[0]).toBeLessThan(-0.6);
       xs.push(at(r, J.wristR)[0]);
-    }
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.05);
+      tipsX.push(tips(r, "R")[0]);
+    });
+    // The hand swings on its wrist as well: the fingertips go further than the forearm takes them.
+    const swing = (of: number[]) => Math.max(...of) - Math.min(...of);
+    expect(swing(xs)).toBeGreaterThan(0.12);
+    expect(swing(tipsX)).toBeGreaterThan(swing(xs) * 1.4);
   });
 
   test("a cheer and a stretch lift both hands over the head", () => {
@@ -686,9 +701,10 @@ describe("moves of the whole body", () => {
     expect(chest.front[1]).toBeGreaterThan(0.9);
     expect(Math.abs(at(chest, J.wristR)[0])).toBeLessThan(0.12);
     expect(at(chest, J.wristR)[1]).toBeGreaterThan(at(chest, J.shoulderR)[1]);
-    const sway = peak("dance", (d) => d.sway);
-    expect(sway.max).toBeGreaterThan(0.04);
-    expect(sway.min).toBeLessThan(-0.04);
+    // From the hips, and the shoulders after them.
+    const sway = peak("dance", (d) => d.sway), hips = peak("dance", (d) => d.hips);
+    for (const { max, min } of [sway, hips]) expect(Math.min(max, -min)).toBeGreaterThan(0.035);
+    expect(hips.max).toBeGreaterThan(sway.max * 1.5);
     // The head tips against the hips.
     const mid = sampleMove("dance", 1.2);
     expect(Math.sign(mid.roll)).toBe(-Math.sign(mid.sway));
@@ -704,13 +720,16 @@ describe("moves of the whole body", () => {
     const shrug = during("shrug", 0.9);
     expect(at(shrug, J.wristR)[0]).toBeGreaterThan(at(shrug, J.elbowR)[0]);
     expect(at(shrug, J.wristL)[0]).toBeLessThan(at(shrug, J.elbowL)[0]);
-    // The elbows stay in by the waist, the forearms go out level, and the hands turn palm up.
+    // The elbows stay in by the waist, the forearms go out and up a little, and the hands turn palm up.
     for (const [elbow, wrist, hip] of [[J.elbowL, J.wristL, J.hipL], [J.elbowR, J.wristR, J.hipR]]) {
       expect(Math.abs(at(shrug, elbow)[0])).toBeLessThan(ray.shoulder[0] + 0.15);
-      expect(Math.abs(at(shrug, wrist)[1] - at(shrug, elbow)[1])).toBeLessThan(0.06);
+      expect(at(shrug, elbow)[1] - at(shrug, wrist)[1]).toBeGreaterThan(0);
+      expect(at(shrug, elbow)[1] - at(shrug, wrist)[1]).toBeLessThan(0.2);
       expect(at(shrug, wrist)[1]).toBeLessThan(at(shrug, hip)[1]);
     }
-    for (const side of ["L", "R"] as const) expect(thumb(shrug, side)[1]).toBeLessThan(-0.7);
+    for (const side of ["L", "R"] as const) expect(palm(shrug, side)[1]).toBeLessThan(-0.6);
+    // The shoulders go up with them.
+    expect([sampleMove("shrug", 0.9).shrugL, sampleMove("shrug", 0.9).shrugR].every((up) => up > 0.03)).toBe(true);
   });
 
   test("thinking brings a hand to the chin, listening to the ear, and both go in front of or beside the head", () => {
@@ -752,8 +771,10 @@ describe("moves of the whole body", () => {
       expect(at(acting, hand)[0] * side).toBeLessThan(0.28);
     }
     expect(acting.front[0]).toBeGreaterThan(0.9);
-    // The hands keep moving while it works.
-    expect(Math.abs(mood("acting", 3).foreL - mood("acting", 3.17).foreL)).toBeGreaterThan(0.01);
+    // The hands keep moving while it works, from the wrist, and not both at once.
+    const types = (t: number) => [mood("acting", t).wristOnL, mood("acting", t).wristOnR];
+    expect(Math.abs(types(3)[0] - types(3.17)[0])).toBeGreaterThan(0.05);
+    expect(Math.abs(types(3)[0] - types(3)[1])).toBeGreaterThan(0.01);
     const waiting = body("waiting", 3);
     expect(at(waiting, J.wristR)[1]).toBeLessThan(at(waiting, J.shoulderR)[1]);
     expect(at(waiting, J.wristL)[1]).toBeGreaterThan(at(waiting, J.shoulderL)[1]);

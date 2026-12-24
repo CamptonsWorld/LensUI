@@ -2,9 +2,9 @@
 // (looking at you, idling, following the look pad), written as a pure function of time so it can be
 // tested without a canvas. Moods are the held poses that show what Lens is doing.
 import { BIG_MOVES, DISCO_S, foot, FLOSS_S, JACK_S, SQUAT_S, STRIDE_S, TWIST_S, type BigMoveId } from "./bigMoves";
-import { APART, BROW, CHIN, EAR, HANGING, HEART, KEYS, MIDDLE, MOUTH, TOGETHER, TURN, arm, between, through } from "./arms";
+import { APART, BROW, CHIN, EAR, HANGING, HEART, KEYS, MIDDLE, MOUTH, TOGETHER, TURN, WHO_KNOWS, arm, armRound, between, handAt, through, tilt, withHand } from "./arms";
 import { HOP_HIGH } from "./render/body";
-import { DEG, lid, smooth, swell } from "./spring";
+import { DEG, lid, mix, smooth, swell } from "./spring";
 import { noDelta, type MagicState, type PoseDelta, type TalkPhase } from "./types";
 
 export { arm, reach } from "./arms";
@@ -76,7 +76,7 @@ export const MOVES: readonly Move[] = [
   { id: "cheer", label: "Cheer", group: "body", key: "C", seconds: 2.2, best: 0.7, holds: true },
   { id: "bow", label: "Bow", group: "body", key: "W", seconds: 2.4, best: 1.1, holds: true },
   { id: "jump", label: "Jump", group: "body", key: "J", seconds: 1.5, best: 0.72 },
-  { id: "stretch", label: "Stretch", group: "body", key: "R", seconds: 3.0, best: 1.5, holds: true },
+  { id: "stretch", label: "Stretch", group: "body", key: "R", seconds: 3.0, best: 1.15, holds: true },
   { id: "backflip", label: "Backflip", group: "body", key: "9", seconds: 2.5, best: 0.9 },
   { id: "twirl", label: "Twirl", group: "body", seconds: 2.3, best: 1.0 },
   { id: "kick", label: "Kick", group: "body", seconds: 1.7, best: 0.8 },
@@ -133,8 +133,18 @@ export function shorter({ move, seconds }: LongMove, most: number): LongMove {
   return { move, seconds: Math.min(seconds, each ? Math.max(1, Math.floor((most - EASE_S) / each)) * each + EASE_S : most) };
 }
 
-/** What `id` adds to the pose `t` seconds after it began, in a clip `len` long. Nothing before it starts or after it ends. */
-export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): PoseDelta {
+/** Arms up and out, palms to the ceiling. */
+const REACHED = withHand({ arm: 2.78, fore: 0.12 }, [0.5, -0.85, 0], [-0.2, -0.35, 0.9]);
+/** A flat hand on the side of its thigh, and off it. */
+const ON_THIGH = handAt(0.25, 0.93, 0.1, "out", [-0.1, 1, 0.15], [-0.9, 0, -0.4]), OFF_THIGH = handAt(0.4, 0.82, 0.2, "out", [0.1, 1, 0.3], [-0.9, 0, -0.4]);
+/** The same arm going over the head, for a bend to the other side, and how long a bend to each side takes. */
+const BEND_S = 2.4, OVER = withHand({ arm: 3.05, fore: 0.8 }, [-0.6, -0.8, 0], [-0.2, -0.35, 0.9]);
+
+/**
+ * What `id` adds to the pose `t` seconds after it began, in a clip `len` long. Nothing before it starts or
+ * after it ends. With something in its left hand (`handFull`), what takes two hands is done with the other.
+ */
+export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds, handFull = false): PoseDelta {
   const d = noDelta();
   if (t <= 0 || t >= len) return d;
   switch (id) {
@@ -206,6 +216,7 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       d.roll = 4 * DEG * Math.sin(2.1 * t) * e;
       d.glow = 0.2 * e;
       d.energy = 0.4 * e;
+      d.shrugL = d.shrugR = 0.014 * (1 + shake) * e;
       arm(d, "R", MIDDLE, swell(t, len, 0.3, 0.5));
       break;
     }
@@ -253,9 +264,13 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       const e = swell(t, len, 0.16, 0.5);
       // An elbow out to the side, the hand up beside the head, and the forearm waves.
       const up = swell(t, len, 0.3, 0.45);
-      arm(d, "R", { arm: 1.35, fore: 1.5 + 0.4 * Math.sin(TURN * 2.1 * t) * swell(t, len, 0.5, 0.5) }, up);
+      // The springs round off a beat this quick, so it is asked to go further than it gets.
+      arm(d, "R", { arm: 1.35, fore: 1.5 + 0.95 * Math.sin(TURN * 2.1 * t) * swell(t, len, 0.5, 0.5) }, up);
       d.roll = -5 * DEG * e;
+      // Its weight goes to the other foot, and the shoulder up with the arm.
       d.sway = -0.012 * e;
+      d.hips = -0.025 * e;
+      tilt(d, 0.016 * e);
       d.smile = smooth(0.1, 0.5, t) * e;
       d.lift = 0.02 * e;
       d.wide = 0.08 * e;
@@ -272,6 +287,7 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       d.look = { x: 0.9, y: 0.1 };
       d.lookWeight = e;
       d.sway = 0.018 * e;
+      d.hips = -0.03 * e;
       d.roll = -3 * DEG * e;
       break;
     }
@@ -279,8 +295,9 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
     case "shrug": {
       const e = swell(t, len, 0.2, 0.45);
       // Elbows in, both forearms out, palms up, and the head sinks between the shoulders.
-      for (const side of ["L", "R"] as const) arm(d, side, { arm: 0.32, fore: 1.2 }, e);
+      for (const side of ["L", "R"] as const) arm(d, side, WHO_KNOWS, e);
       d.lift = -0.022 * e;
+      d.shrugL = d.shrugR = 0.045 * e;
       d.roll = 7 * DEG * e;
       d.squint = 0.2 * e;
       d.pitch = 3 * DEG * e;
@@ -289,9 +306,10 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
 
     case "cheer": {
       const e = swell(t, len, 0.16, 0.5);
-      // Both arms up, and two small hops.
+      // Both arms up, and a small hop on each beat with a push of the hands in it.
       const beat = Math.abs(Math.sin(TURN * 1.1 * t));
-      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.62, fore: 0.22 + 0.12 * beat }, e);
+      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.2 + 0.5 * beat, fore: 1.15 - 1.05 * beat }, e);
+      d.brisk = 0.45 * e;
       d.hop = 0.07 * beat * swell(t, len, 0.2, 0.7);
       d.smile = e;
       d.pitch = 5 * DEG * e;
@@ -303,9 +321,12 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
     case "clap": {
       const e = swell(t, len, 0.22, 0.4);
       // Two hands in front, together and apart. They are sprung (engine.ts), which rounds off a beat
-      // this quick, so they are asked to go further than they get.
-      const beat = Math.cos(TURN * 2.3 * t);
-      for (const side of ["L", "R"] as const) arm(d, side, between(TOGETHER, APART, 0.3 + 1.05 * beat), e);
+      // this quick, so they are asked to go further than they get. They come up apart.
+      const beat = Math.cos(TURN * 2.3 * (t - 0.3)), claps = smooth(0.3, 0.45, t) * (1 - smooth(len - 0.45, len - 0.3, t));
+      const open = mix(1.3, 0.3 + 1.05 * beat, claps);
+      // With something in one hand, the other claps on its thigh.
+      if (handFull) arm(d, "R", between(ON_THIGH, OFF_THIGH, open), e);
+      else for (const side of ["L", "R"] as const) armRound(d, side, between(TOGETHER, APART, open), e);
       d.smile = e;
       d.pitch = 3 * DEG * e;
       d.lift = -0.008 * beat * e;
@@ -320,7 +341,9 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       // Side to side on a slow beat: the hips lead, the arms answer, the head tips the other way.
       const beat = TURN * 1.05 * t;
       const s = Math.sin(beat);
-      d.sway = 0.055 * s * e;
+      d.sway = 0.04 * s * e;
+      d.hips = 0.075 * Math.sin(beat + 0.4) * e;
+      tilt(d, -0.024 * s * e);
       d.roll = -7 * DEG * s * e;
       d.hop = 0.03 * Math.abs(Math.cos(beat)) * e;
       d.crouch = 0.22 * Math.abs(s) * e;
@@ -374,11 +397,17 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
 
     case "stretch": {
       const e = swell(t, len, 0.7, 0.8);
-      // Arms up and out, the head back, up on the toes, and a slow lean to each side.
-      for (const side of ["L", "R"] as const) arm(d, side, { arm: 2.78, fore: 0.12 }, e);
+      // Arms up and out with the palms to the ceiling, the head back, up on the toes, and a slow bend to each side:
+      // the hips go the other way, and the arm on the outside goes over the head.
+      const held = len - 0.7, bend = Math.sin((TURN * Math.max(1, Math.round(held / BEND_S)) * (t - 0.35)) / held) * e;
+      arm(d, "L", between(REACHED, OVER, Math.max(0, bend)), e);
+      arm(d, "R", between(REACHED, OVER, Math.max(0, -bend)), e);
       d.pitch = 9 * DEG * e;
+      d.roll = 12 * DEG * bend;
       d.hop = 0.025 * e;
-      d.sway = 0.03 * Math.sin((TURN * t) / len) * e;
+      d.sway = 0.085 * bend;
+      d.hips = -0.07 * bend;
+      tilt(d, -0.045 * bend);
       d.squint = 0.7 * e;
       d.smile = 0.3 * e;
       break;
@@ -425,7 +454,9 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       const e = swell(t, len, 0.35, 0.5);
       // Leans over to one side to see past something, and looks at you from there.
       d.sway = 0.085 * e;
-      d.roll = 17 * DEG * e;
+      d.hips = -0.05 * e;
+      tilt(d, -0.03 * e);
+      d.roll = -15 * DEG * e;
       d.yaw = -9 * DEG * e;
       d.lean = 0.09 * e;
       d.lift = -0.01 * e;
@@ -461,7 +492,7 @@ export function sampleMove(id: MoveId, t: number, len = moveById(id).seconds): P
       break;
 
     default:
-      BIG_MOVES[id](d, t, len);
+      BIG_MOVES[id](d, t, len, handFull);
   }
   return d;
 }
@@ -549,10 +580,10 @@ export function mood(state: MagicState, t: number): PoseDelta {
       d.iris = 0.7 * e;
       d.energy = 1.1 * e;
       d.glow = 0.1 * e;
-      // Both hands out in front, busy.
+      // Both hands out in front, busy: they type from the wrist.
       const busy = smooth(0.1, 0.6, t);
-      arm(d, "L", { ...KEYS, fore: KEYS.fore + 0.1 * Math.sin(9 * t) }, busy);
-      arm(d, "R", { ...KEYS, fore: KEYS.fore + 0.1 * Math.sin(9 * t + 2) }, busy);
+      arm(d, "L", { ...KEYS, wristOn: KEYS.wristOn + 0.3 * Math.sin(9 * t) }, busy);
+      arm(d, "R", { ...KEYS, wristOn: KEYS.wristOn + 0.3 * Math.sin(9 * t + 2) }, busy);
       break;
     }
 
@@ -596,7 +627,7 @@ export function mood(state: MagicState, t: number): PoseDelta {
       d.pitch = -3 * DEG * e;
       d.glow = -0.2 * e;
       d.energy = -0.3 * e;
-      for (const side of ["L", "R"] as const) arm(d, side, { arm: 0.42, fore: 1.0 }, e);
+      for (const side of ["L", "R"] as const) arm(d, side, WHO_KNOWS, 0.85 * e);
       break;
     }
   }

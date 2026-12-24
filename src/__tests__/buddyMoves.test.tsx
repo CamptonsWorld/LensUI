@@ -63,9 +63,11 @@ describe("hands", () => {
     expect(thumb.slice(0, 8)).toEqual(fist.slice(0, 8));
   });
 
-  test("a finger or a thumb closes the rest of the hand by itself, and every shape between is one too", () => {
+  test("a finger closes the rest of the hand by itself, a thumb also stands out from an open one, and every shape between is one too", () => {
     expect(shape(0, 1, 0)).toEqual(shape(1, 1, 0));
-    expect(shape(0, 0, 1)).toEqual(shape(1, 0, 1));
+    // Two open hands with their thumbs out make a heart.
+    expect(shape(0, 0, 1).slice(0, 8)).toEqual(shape(0, 0, 0).slice(0, 8));
+    expect(shape(0, 0, 1).slice(8, 11)).toEqual(shape(1, 0, 1).slice(8, 11));
     let last = shape(0, 0, 0);
     for (let e = 0.05; e <= 1; e += 0.05) {
       const now = shape(e, 0, 0);
@@ -240,9 +242,9 @@ describe("as often and as long as it is asked to", () => {
       if (!holds) continue;
       expect(lasting(id, 30)).toEqual([{ move: id, seconds: 30 }]);
       const own = sampleMove(id, best), long = sampleMove(id, 15, 30), last = sampleMove(id, 29.99, 30);
-      // Whichever arm it is up with is up as far. What rocks or shakes is somewhere else in that.
+      // Whichever arm it is up with is up as far. What rocks, shakes or pumps is somewhere else in that.
       for (const k of ["armL", "armR", "armOnL", "armOnR"] as const) {
-        expect({ id, k, near: Math.abs(own[k] - long[k]) < 0.45 }).toEqual({ id, k, near: true });
+        expect({ id, k, near: Math.abs(own[k] - long[k]) < 0.55 }).toEqual({ id, k, near: true });
         expect({ id, k, gone: Math.abs(last[k]) < 0.05 }).toEqual({ id, k, gone: true });
       }
     }
@@ -258,18 +260,24 @@ describe("as often and as long as it is asked to", () => {
 });
 
 describe("one after the other", () => {
-  test("each begins as the one before it ends, and it falls asleep last", () => {
+  test("each begins as the one before it comes to its end, and it falls asleep last", () => {
     const e = standing(), { seconds } = moveById("backflip");
     e.perform("backflip", "bow", "sleep");
-    run(e, seconds - 0.1);
+    run(e, seconds - 0.5);
     expect([e.isPlaying("backflip"), e.isPlaying("bow")]).toEqual([true, false]);
-    run(e, 0.2);
+    // One runs into the next: for less than half a second it is in both.
+    run(e, 0.3);
+    expect([e.isPlaying("backflip"), e.isPlaying("bow")]).toEqual([true, true]);
+    run(e, 0.3);
     expect([e.isPlaying("backflip"), e.isPlaying("bow"), e.asleep]).toEqual([false, true, false]);
-    run(e, moveById("bow").seconds + 0.1);
+    // And it finishes the last one before it goes to sleep.
+    run(e, moveById("bow").seconds - 0.6);
+    expect([e.isPlaying("bow"), e.asleep]).toEqual([true, false]);
+    run(e, 0.2);
     expect(e.asleep).toBe(true);
   });
 
-  test("a move of the whole body takes over from another, and a wave goes with either", () => {
+  test("a move of the whole body takes over from another and from a wave, and a wave goes with either", () => {
     const e = standing();
     e.perform("dance");
     run(e, 1);
@@ -278,7 +286,15 @@ describe("one after the other", () => {
     expect([e.isPlaying("dance"), e.isPlaying("hello")]).toEqual([true, true]);
     e.perform("jacks");
     run(e, 0.5);
-    expect([e.isPlaying("dance"), e.isPlaying("jacks"), e.isPlaying("hello")]).toEqual([false, true, true]);
+    expect([e.isPlaying("dance"), e.isPlaying("jacks"), e.isPlaying("hello")]).toEqual([false, true, false]);
+    e.perform("hello");
+    run(e, 0.5);
+    expect([e.isPlaying("jacks"), e.isPlaying("hello")]).toEqual([true, true]);
+    // One hand's move makes way for the next, and a nod for neither.
+    e.perform("nod");
+    e.perform("thumbsUp");
+    run(e, 0.5);
+    expect([e.isPlaying("jacks"), e.isPlaying("hello"), e.isPlaying("nod"), e.isPlaying("thumbsUp")]).toEqual([true, false, true, true]);
   });
 
   test("whatever is asked in the middle of a backflip waits until it has landed", () => {

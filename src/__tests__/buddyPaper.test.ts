@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { BuddyEngine } from "../buddy/engine";
 import { LOOKS, contrastPaint, paintFor } from "../buddy/looks";
 import type { MoveId } from "../buddy/moves";
-import { J, bodyRig, handShape, type BodyRig } from "../buddy/render/body";
+import { BUILDS, J, bodyRig, handShape, type BodyRig } from "../buddy/render/body";
 import { DRAWN_FPS, DrawnBuddy, FINENESS, PICTURE_MS, PROCESSOR_SHARE, fpsFor, nextFineness } from "../buddy/render/drawn";
 import { Figure } from "../buddy/render/figure";
 import { SHOTS, layoutFor } from "../buddy/render/layout";
@@ -57,6 +57,23 @@ const look = () => {
   for (const v of ink) if (!(v >= 0 && v < 3)) bad++;
   return { there, bad };
 };
+
+test("an arm that is up is whole: nothing shows through the middle of it", () => {
+  for (const [move, after] of [["cheer", 1], ["stretch", 1.15], ["balance", 1.6], ["disco", 1.6]] as const) {
+    for (const [w, h] of [[200, 250], [420, 520]]) {
+      const scene = sceneOf({ style: withLook(styleFor("ray"), LOOKS.find((l) => l.id === "fern")!), move, after });
+      paper.draw(scene, w, h);
+      const l = layoutFor(w, h, scene.frame, 1, 1), rig = bodyRig(scene.pose, BUILDS.ray);
+      let least = 255;
+      for (const [from, to] of [[J.elbowL, J.wristL], [J.wristL, J.handL], [J.elbowR, J.wristR], [J.wristR, J.handR]]) {
+        // Over the head only: that is where the figure fades in behind the jaw, unless an arm is in front.
+        if (rig.joints[from * 2 + 1] > 0.1) continue;
+        for (let k = 0; k <= 1; k += 0.05) least = Math.min(least, at(l.x + (rig.joints[from * 2] + (rig.joints[to * 2] - rig.joints[from * 2]) * k) * l.unit, l.y + (rig.joints[from * 2 + 1] + (rig.joints[to * 2 + 1] - rig.joints[from * 2 + 1]) * k) * l.unit)[3]);
+      }
+      expect({ move, w, least: least > 200 || least }).toEqual({ move, w, least: true });
+    }
+  }
+});
 
 describe("the picture the processor makes", () => {
   test("the Buddy stands where the layout says, with its eyes lit and nothing round it", () => {

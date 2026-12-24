@@ -396,11 +396,14 @@ describe("a throw", () => {
   test("several moves play one after the other, and a new one drops what was still to come", () => {
     const engine = awake();
     engine.perform("nod", "clap", "nod");
-    const seen: MoveId[] = [];
+    const seen: MoveId[] = [], on = new Set<MoveId>();
     const long = (["nod", "clap", "nod"] as const).reduce((sum, id) => sum + MOVES.find((m) => m.id === id)!.seconds, 0);
     for (let t = 0; t < long * 1.4; t += DT) {
       engine.step(DT);
-      for (const id of ["nod", "clap"] as const) if (engine.isPlaying(id) && seen.at(-1) !== id) seen.push(id);
+      for (const id of ["nod", "clap"] as const) {
+        if (!engine.isPlaying(id)) on.delete(id);
+        else if (!on.has(id)) seen.push(id) && on.add(id);
+      }
     }
     expect(seen).toEqual(["nod", "clap", "nod"]);
     engine.perform("nod", "clap");

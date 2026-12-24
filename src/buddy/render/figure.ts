@@ -119,8 +119,8 @@ export class Figure {
     const ux = x[el] - x[sh], uy = y[el] - y[sh];
     this.hang[i] = smooth(0.55, 0.85, uy / Math.max(length(ux, uy), 0.000001));
 
-    // The hand lies in a plane through the forearm.
-    palmSeen(b, rig, i, x[wr] - x[el], y[wr] - y[el], c, s, palm);
+    // The hand lies in a plane that runs from the wrist to where it grips.
+    palmSeen(b, rig, i, x[J.handL + i] - x[wr], y[J.handL + i] - y[wr], c, s, palm);
     const [ax, ay, cx, cy, thick] = palm;
     const put = (k: number, p: ArrayLike<number>, q: ArrayLike<number>, ra: number, rb: number): void =>
       this.limb(from + k, x[wr] + ax * p[0] + cx * p[1], y[wr] + ay * p[0] + cy * p[1], x[wr] + ax * q[0] + cx * q[1], y[wr] + ay * q[0] + cy * q[1], ra * thick, rb * thick);

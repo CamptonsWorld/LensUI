@@ -17,7 +17,7 @@
 //
 // Units: "block" space is the layout's (render/layout.ts): origin under the chin, +y down, the head
 // 0.4 tall. Output is premultiplied alpha on a transparent canvas.
-import { ARMPIT, BENDS, FOOT, HAND } from "./body";
+import { ARMPIT, BENDS, FOOT, HAND, J } from "./body";
 import { LASHES } from "./head";
 import { SLOT } from "./mesh";
 import { LINE, SOFT_STEPS, STROKE, UNEVEN } from "./byHand";
@@ -308,7 +308,7 @@ uniform float uOpacity;
 out vec4 outColour;
 
 // <flat>
-uniform vec4 uPalm[2];    // each hand as it is seen, left then right: one hand length along the forearm, one across it to the thumb (render/body.ts palmSeen)
+uniform vec4 uPalm[2];    // each hand as it is seen, left then right: one hand length along it, one across it to the thumb (render/body.ts palmSeen)
 uniform vec2 uWay;        // how far each foot is seen to point to the right, for one length of it
 float sdRound(vec2 p, vec2 size, float r) {
   vec2 d = abs(p) - size + r;
@@ -370,8 +370,8 @@ float seg(vec2 p, vec2 a, vec2 b, float ra, float rb) {
   return d - mix(ra, rb, t);
 }
 
-// A hand (0 is the left of the screen): a mitten in a plane through the forearm, where x runs along
-// the forearm from the wrist and y across it towards the thumb, both in hand lengths (render/body.ts
+// A hand (0 is the left of the screen): a mitten in a plane, where x runs along the hand from the
+// wrist and y across it towards the thumb, both in hand lengths (render/body.ts
 // HAND). uPalm lays that plane out as it is seen, so a hand that points at you is short and one that
 // turns over is edge on for a moment.
 float handAt(vec2 q, int i) {
@@ -733,13 +733,11 @@ float trunk(vec3 p) {
   return ended((length(vec2(p.x - row.x, p.z) / r) - 1.0) * min(r.x, r.y), p.y);
 }
 
-// A hand, as handAt draws it, given a little thickness: the palm, the fingers and the thumb lie in a
-// plane through the forearm.
+// A hand, as handAt draws it, given a little thickness: the palm, the fingers and the thumb lie in one
+// plane, that runs from the wrist to where it grips.
 float roundHand(vec3 p, int i) {
   int k = i * 3;
-  vec3 w = jointAt(k + 2);
-  vec3 u = w - jointAt(k + 1);
-  u /= max(length(u), 0.000001);
+  vec3 w = jointAt(k + 2), u = normalize(jointAt(${J.handL} + i) - w);
   // Thinner front to back than across: a mitten, not a ball.
   vec3 h = vec3(dot(p - w, u), dot(p - w, uAcross[i]), dot(p - w, cross(u, uAcross[i])) * ${n(HAND.flat)}) / uArm.w;
   float d = egg(h - vec3(${v2(HAND.palm)}, 0.0), vec3(${v2(HAND.palm.slice(2))}, 0.229));
@@ -900,8 +898,12 @@ void main() {
     float solid = 1.0 - max(uMat.y, min(uMat.z, 1.0));
     // Flat colour ends in one line down a limb, so that is taken from further round.
     float wide = mix(0.006, 0.022, uNebula.w);
+    // Where a leg bends towards you it is nearly a corner, and its light changed there within a few pixels, as if it
+    // wore boots. At a knee and an ankle it is taken from further round as well.
+    float knees = min(length(p - jointAt(7)), length(p - jointAt(10))), ankles = min(length(p - jointAt(8)), length(p - jointAt(11)));
+    wide = max(wide, max(0.055 * (1.0 - smoothstep(0.08, 0.24, knees)), 0.03 * (1.0 - smoothstep(0.06, 0.13, ankles))));
     for (int k = 0; k < 8 * uOne; k++) {
-      vec3 e = vec3(k == 0 || k == 3 ? 1.0 : -1.0, k == 0 || k == 2 ? -1.0 : 1.0, k == 0 || k == 1 ? -1.0 : 1.0);
+      vec3 e = vec3(k == 0 || k == 3, k != 0 && k != 2, k > 1) * 2.0 - 1.0;
       vec3 at_ = k < 4 ? p + e * wide : k == 4 ? p : p + rd * (0.09 + 0.17 * solid * float(k - 5));
       vec3 f = roundAt(at_, k < 4 ? 1.0 : 0.0, hands && (k < 5 || solid < 0.5));
       if (k < 4) g += e * f.x;

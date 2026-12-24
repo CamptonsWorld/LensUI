@@ -44,6 +44,27 @@ Three things drew it, one in each kind of look.
 - **Moves you taught it** are kept with the new arms (23 bytes a frame in place of 21). One kept before still plays, with
   elbows that bend.
 
+## Hands, a spine, and one move into the next
+
+- **Wrists** (`wrist.ts`). A hand hangs on its arm, so it comes after it: it trails as the arm swings, goes on a little past
+  the end and comes to rest. It turns over by the front, thumb towards you, in about a third of a second. A fist, a pointing
+  finger and a hand that holds something are firmer. With motion reduced a hand has no life of its own.
+- **Hands are held the way the move needs them** (`arms.ts`, `handAt`): which way the fingers point and which way the palm
+  faces, as near to that as a wrist goes. Cupped at the ear, palm to palm in a clap, flat on the chest in a bow, palms up in
+  a shrug, over the keys as it types. A wave comes from the wrist.
+- **A heart is made with two hands** in front of its chest. Its arms are too short to make one over its head.
+- **With something in one hand**, a heart is a hand on the heart, and it claps on its thigh.
+- **A spine that bends.** Hips go out to a side by themselves and a shoulder goes up by itself. So hips lead a dance, a shrug
+  is in the shoulders, a stretch bends to one side and then the other with an arm over the head, and peeking round a corner
+  bends at the waist. Just standing there, it puts its weight on one foot and then the other.
+- **One move runs into the next.** In a row, a move begins half a second before the one ahead is over, and the arms go
+  straight from one to the other. A gesture you ask for in the middle of another takes over in the same way, and a wave goes
+  with a dance. What it does for Lens fades too: the hand at its chin opens as it starts to speak.
+- **Hands don't go through each other**, in any move: two that meet come round from the sides, and of two arms that are laid
+  over each other the one underneath goes first.
+- **Knees and ankles** had a hard line of light across them when they were bent, as if it wore boots. That is gone.
+- On a PC with no graphics card for it, an arm held over the head had a row of holes down its middle. Fixed.
+
 ## How the desktop draws it
 
 Two bodies are the same body: the flat figure as it is seen from the front, cheap to draw all day, and the solid, right from
@@ -62,9 +83,8 @@ The shaders are no larger than they were: the solid still writes the figure out 
 
 ## Next
 
-- **Wrists.** A hand is stiff at the end of its forearm. A wrist that follows a wave and catches up at the end of a swing,
-  and a hand that takes a moment to turn over.
-- How one move runs into another, and how each begins and ends.
+- A bow that leans forwards from the waist. It bows its head and its shoulders now.
+- Sitting down, walking along the desktop, and a high five.
 
 ## Checked
 
@@ -75,5 +95,8 @@ The shaders are no larger than they were: the solid still writes the figure out 
       (`buddyBody.test.ts`)
 - [x] The light on the edge is under a pixel wide at half its strength at every size
 - [x] Every look shows its face in the middle of a dance, in both themes
-- [ ] On GitHub's Windows PC (`tests/e2e/buddy.mjs`)
+- [x] On GitHub's Windows PC (`tests/e2e/buddy.mjs`), the outline, the arms and legs and the turned body: 23 of 23
+- [x] Hands: never through each other or the head in any move, turned over by the front, at rest where they are asked to be
+- [x] Two moves in a row keep the arms up between them, and hips go out with the feet where they were
+- [ ] Wrists, spine and flow on GitHub's Windows PC
 - [ ] On a real PC: how a twirl looks on its own graphics card

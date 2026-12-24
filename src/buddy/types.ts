@@ -199,6 +199,16 @@ export interface BuddyPose {
   armOnR: number;
   foreR: number;
   foreOnR: number;
+  /**
+   * The wrists, by their turns too (render/body.ts `WristPose`): `wrist` tips the hand towards its thumb,
+   * `wristOn` towards its palm, and `twist` turns it round on its forearm, thumb towards palm.
+   */
+  wristL: number;
+  wristOnL: number;
+  twistL: number;
+  wristR: number;
+  wristOnR: number;
+  twistR: number;
   /** 0…1 each: a hand that is closed, one finger of it out straight, and its thumb up (render/body.ts `handShape`). */
   curlL: number;
   curlR: number;
@@ -230,6 +240,11 @@ export interface BuddyPose {
   glide: number;
   /** The upper body to one side (+ is right on screen), in block units. The feet stay put. */
   sway: number;
+  /** How far its hips go out from under it, to the right of the screen, in block units. */
+  hips: number;
+  /** How far each shoulder is up, in block units. Under 0 it is down. */
+  shrugL: number;
+  shrugR: number;
   /** 0…1: the knees bent. */
   crouch: number;
   /** Seconds of billow so far. It runs faster while Lens works, and never jumps. */
@@ -289,6 +304,12 @@ export interface PoseDelta {
   armOnR: number;
   foreR: number;
   foreOnR: number;
+  wristL: number;
+  wristOnL: number;
+  twistL: number;
+  wristR: number;
+  wristOnR: number;
+  twistR: number;
   curlL: number;
   curlR: number;
   fingerL: number;
@@ -297,6 +318,9 @@ export interface PoseDelta {
   thumbR: number;
   hop: number;
   sway: number;
+  hips: number;
+  shrugL: number;
+  shrugR: number;
   crouch: number;
   stepOutL: number;
   stepUpL: number;
@@ -314,6 +338,8 @@ export interface PoseDelta {
   glide: number;
   /** 0…1: its arms, legs and head keep up with a quick beat. Without it they are soft. */
   brisk: number;
+  /** How stiff its wrists are: 0 is a hand that swings after its arm, 1 one that is part of it. */
+  stiff: number;
   /** 0…1: the mouth open. */
   mouth: number;
   /** How fast it is carried through the air, −1…1 across and up: what hangs loose on it streams the other way. */
@@ -330,9 +356,9 @@ export const GAZE_TURN = { yaw: (25 * Math.PI) / 180, pitch: (17 * Math.PI) / 18
 export function noDelta(): PoseDelta {
   return {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
-    energy: 0, iris: 0, armL: 0, armOnL: 0, foreL: 0, foreOnL: 0, armR: 0, armOnR: 0, foreR: 0, foreOnR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
-    hop: 0, sway: 0, crouch: 0, stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0,
-    turn: 0, flip: 0, glide: 0, brisk: 0, mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
+    energy: 0, iris: 0, armL: 0, armOnL: 0, foreL: 0, foreOnL: 0, armR: 0, armOnR: 0, foreR: 0, foreOnR: 0, wristL: 0, wristOnL: 0, twistL: 0, wristR: 0, wristOnR: 0, twistR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
+    hop: 0, sway: 0, hips: 0, shrugL: 0, shrugR: 0, crouch: 0, stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0,
+    turn: 0, flip: 0, glide: 0, brisk: 0, stiff: 0, mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
   };
 }
 
@@ -359,6 +385,12 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.armOnR += b.armOnR;
   a.foreR += b.foreR;
   a.foreOnR += b.foreOnR;
+  a.wristL += b.wristL;
+  a.wristOnL += b.wristOnL;
+  a.twistL += b.twistL;
+  a.wristR += b.wristR;
+  a.wristOnR += b.wristOnR;
+  a.twistR += b.twistR;
   a.curlL = Math.max(a.curlL, b.curlL);
   a.curlR = Math.max(a.curlR, b.curlR);
   a.fingerL = Math.max(a.fingerL, b.fingerL);
@@ -367,6 +399,9 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.thumbR = Math.max(a.thumbR, b.thumbR);
   a.hop += b.hop;
   a.sway += b.sway;
+  a.hips += b.hips;
+  a.shrugL += b.shrugL;
+  a.shrugR += b.shrugR;
   a.crouch = Math.max(a.crouch, b.crouch);
   a.stepOutL += b.stepOutL;
   a.stepUpL += b.stepUpL;
@@ -382,6 +417,7 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.flip += b.flip;
   a.glide += b.glide;
   a.brisk = Math.max(a.brisk, b.brisk);
+  a.stiff = Math.max(a.stiff, b.stiff);
   a.mouth = Math.max(a.mouth, b.mouth);
   a.gustX += b.gustX;
   a.gustY += b.gustY;

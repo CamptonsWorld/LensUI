@@ -41,7 +41,7 @@ const X = 0, Y = 1, FACING = 2, NX = 3, NY = 4, NZ = 5, INSIDE = 6;
 const R = 7, G = 8, B = 9, SOLID = 10, KEEPS = 11;
 /** The cloud there, as light and as one averaged colour, and how much of the place it covers. */
 const C = 12, HUE = 15, COVERS = 18;
-/** For the figure: how far from the outline, as the light takes it, from the nearest arm, and the slope. */
+/** For the figure: how far from the outline, as the light takes it, how much further the nearest arm is, and the slope. */
 const EDGE = 19, LIT = 20, ARM = 21, DX = 22, DY = 23;
 /** For an arm in front: how far from what it lies in front of, and how far in front that is, 0 to 1. */
 const BEHIND = 24, BEFORE = 25;
@@ -620,7 +620,7 @@ export class Paper {
     } else {
       // The top of the neck is behind the jaw: it fades there, unless an arm is the nearest part. The line round it reaches further out than the arm does.
       const under = at[Y] - this.figure.neckY;
-      if (under < 0.1) shape *= Math.max(smooth(0.02, 0.1, under), 1 - smooth(0, 0.03, at[ARM] - at[EDGE] - this.lineOut));
+      if (under < 0.1) shape *= Math.max(smooth(0.02, 0.1, under), 1 - smooth(0, 0.03, at[ARM]));
     }
     if (shape <= 0.002) return;
     // A mirror and flat colour turn sooner: one to show anything, the other for a wide band of shade.
@@ -768,7 +768,7 @@ export class Paper {
   private cell(col0: number, row0: number, g: number, n: number, nw: number, right: number, bottom: number, most: number, doing: Doing): void {
     const { gEdge, gLit, gArm, gSlopeX, gSlopeY, px, lineOut } = this, { l } = this.a, m = n + nw;
     const e0 = gEdge[n], e1 = gEdge[n + 1], e2 = gEdge[m], e3 = gEdge[m + 1], l0 = gLit[n], l1 = gLit[n + 1], l2 = gLit[m], l3 = gLit[m + 1];
-    // For the body how far the nearest arm is, for an arm how far what is behind it.
+    // For the body how much further off the nearest arm is than the body is, for an arm how far what is behind it.
     const body = doing === "body", far = body ? gArm : this.gBehind, slot = body ? ARM : BEHIND, { gBefore } = this;
     const a0 = far[n], a1 = far[n + 1], a2 = far[m], a3 = far[m + 1], b0 = gBefore[n], b1 = gBefore[n + 1], b2 = gBefore[m], b3 = gBefore[m + 1];
     const x0 = gSlopeX[n], x1 = gSlopeX[n + 1], x2 = gSlopeX[m], x3 = gSlopeX[m + 1], y0 = gSlopeY[n], y1 = gSlopeY[n + 1], y2 = gSlopeY[m], y3 = gSlopeY[m + 1];
@@ -780,11 +780,11 @@ export class Paper {
       at[Y] = (row + 0.5 - l.y) * px;
       for (let col = col0; col < end; col++) {
         const fu = (col - col0 + 0.5) / g, k3 = fu * fv, k1 = fu - k3, k2 = fv - k3, k0 = 1 - fu - k2;
-        const edge = (e0 * k0 + e1 * k1 + e2 * k2 + e3 * k3) / grows - lineOut;
+        const away = e0 * k0 + e1 * k1 + e2 * k2 + e3 * k3, edge = away / grows - lineOut;
         if (edge > most) continue;
         at[X] = (col + 0.5 - l.x) * px;
         at[EDGE] = edge;
-        at[slot] = a0 * k0 + a1 * k1 + a2 * k2 + a3 * k3;
+        at[slot] = a0 * k0 + a1 * k1 + a2 * k2 + a3 * k3 - (body ? away : 0);
         if (!body) at[BEFORE] = b0 * k0 + b1 * k1 + b2 * k2 + b3 * k3;
         if (doing === "shadow") {
           this.darken(row * this.w + col);

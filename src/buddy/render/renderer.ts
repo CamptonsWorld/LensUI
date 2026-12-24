@@ -501,11 +501,11 @@ export class BuddyRenderer implements Drawer {
     // 2. The figure. Only the part of the canvas it can reach is shaded.
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    // Where the flat figure's parts are seen, and each hand: where the forearm points on the canvas, and the way across it.
+    // Where the flat figure's parts are seen, and each hand: which way it points on the canvas, and the way across it.
     const { palms } = this, seen = seenFrom(build, at, pose.bodyTurn, this.seen);
     for (const i of [0, 1]) {
-      const el = i ? J.elbowR : J.elbowL, wr = i ? J.wristR : J.wristL, j = seen.joints;
-      palmSeen(build, at, i, j[wr * 2] - j[el * 2], j[wr * 2 + 1] - j[el * 2 + 1], facing, aside, this.palm);
+      const wr = i ? J.wristR : J.wristL, grip = J.handL + i, j = seen.joints;
+      palmSeen(build, at, i, j[grip * 2] - j[wr * 2], j[grip * 2 + 1] - j[wr * 2 + 1], facing, aside, this.palm);
       palms.set(this.palm.subarray(0, 4), i * 4);
       palms[8 + i] = this.palm[4];
     }

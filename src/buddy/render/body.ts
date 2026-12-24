@@ -62,7 +62,7 @@ export const BUILDS: Record<BuddyWho, Build> = {
 
 /**
  * A hand is a mitten: a palm, the fingers as one, and a thumb. Each number is in hand lengths, in
- * the hand's own space: the first runs along the forearm from the wrist, the second across it
+ * the hand's own space: the first runs along the hand from the wrist, the second across it
  * towards the thumb, and a third is a radius. The shader draws it from these.
  */
 export const HAND = {
@@ -72,7 +72,7 @@ export const HAND = {
   fingers: [[0.476, -0.01, 0.171], [0.756, 0.052, 0.134], [0.99, 0.262, 0.08]],
   /** The thumb, from its root in the palm to its tip. */
   thumb: [[0.244, 0.232, 0.109], [0.656, 0.383, 0.063]],
-  /** Where a hand grips what it holds, along the forearm from the wrist. */
+  /** Where a hand grips what it holds, along it from the wrist. */
   grip: 0.4,
   /**
    * Closed round a handle or a string: where the fingers' two far points go, and the thumb's tip,
@@ -92,7 +92,7 @@ export const HAND = {
 /** Where a limb bends, the crease inside the bend is filled over this much: at the elbow, the knee and the ankle. */
 export const BENDS = { elbow: 0.07, knee: 0.12, ankle: 0.06 } as const;
 
-/** What a hand does, 0…1 each: closed, one finger straight, the thumb up. */
+/** What the fingers of a hand do, 0…1 each: closed, one finger straight, the thumb out (and up, on a hand that is closed). */
 export interface HandPose {
   curl: number;
   finger: number;
@@ -106,7 +106,7 @@ export interface HandPose {
  */
 export function handShape({ curl, finger, thumb }: HandPose, grip = 0, out: Float32Array = new Float32Array(12), at = 0): Float32Array {
   const free = 1 - clamp(grip, 0, 1), point = clamp(finger, 0, 1) * free, up = clamp(thumb, 0, 1) * free;
-  const shut = Math.max(clamp(grip, 0, 1), clamp(curl, 0, 1) * free, point, up);
+  const shut = Math.max(clamp(grip, 0, 1), clamp(curl, 0, 1) * free, point);
   const bend = (open: number, closed: number): number => open + (closed - open) * shut;
   for (let k = 0; k < 3; k++) {
     for (let i = 0; i < 2; i++) {
@@ -291,10 +291,11 @@ const ELBOWS: Record<"out" | "in", ElbowWay> = { out: [1, 0.35, 0], in: [0.5, 0.
  * the hand grips, part way along its palm, and `z` is how far it is towards the viewer. `elbow` is which
  * way the elbow goes: "out" keeps it out to the side (a raised hand), "in" tucks it in (a hand to the
  * chin). For a hand beside the body the arm stays in the plane the figure stands in. Null when the
- * place is out of reach.
+ * place is out of reach. `lower` is how far that is from the elbow: the forearm's own length has the
+ * wrist at the place.
  */
-export function reachFor(b: Build, side: -1 | 1, x: number, y: number, z = 0, elbow: "out" | "in" | ElbowWay = "out"): ArmPose | null {
-  const upper = b.upperArm, lower = b.foreArm + b.hand * HAND.grip, ways = new Float64Array(6);
+export function reachFor(b: Build, side: -1 | 1, x: number, y: number, z = 0, elbow: "out" | "in" | ElbowWay = "out", lower = b.foreArm + b.hand * HAND.grip): ArmPose | null {
+  const upper = b.upperArm, ways = new Float64Array(6);
   let up = 0;
   // The shoulder goes with a raised arm, and where the arm goes depends on the shoulder: a few rounds settle it.
   for (let round = 0; round < 6; round++) {
@@ -348,13 +349,81 @@ export function thumbWay(way: ArrayLike<number>, front: number, out: Float64Arra
 }
 
 /**
- * A hand (0 is the left of the screen) as it is seen, from its forearm as the viewer sees it (`dx` across
- * and `dy` down) and how the body is turned (the cosine and the sine). Five numbers: one hand length along
- * the forearm and one across it to the thumb, x and y each, and a hand length for how thick it looks. It is
- * a flat thing, so edge on that is less.
+ * How a hand is held on its forearm, in radians: tipped towards its thumb (under 0, its little finger),
+ * tipped towards its palm (under 0, its back), and turned round, its thumb towards its palm. With none of
+ * it the hand carries straight on from the forearm, with its thumb where a person has it (`thumbWay`).
+ */
+export interface WristPose {
+  wrist: number;
+  wristOn: number;
+  twist: number;
+}
+
+/** Which way a hand points, and then which way its thumb is, one long each, for a forearm that points along `way` and has its thumb along `thumb`. */
+export function handWays(way: ArrayLike<number>, thumb: ArrayLike<number>, { wrist, wristOn, twist }: WristPose, out: Float64Array = new Float64Array(6)): Float64Array {
+  const tip = Math.hypot(wrist, wristOn), ct = Math.cos(tip), st = Math.sin(tip), wt = tip > 1e-9 ? wrist / tip : 1, wp = tip > 1e-9 ? wristOn / tip : 0;
+  const cr = Math.cos(twist), sr = Math.sin(twist);
+  for (let k = 0; k < 3; k++) {
+    // The palm is square to both, on the side a person has it.
+    const a = (k + 1) % 3, b = (k + 2) % 3, palm = way[b] * thumb[a] - way[a] * thumb[b];
+    const to = wt * thumb[k] + wp * palm, moved = (ct - 1) * to - st * way[k];
+    out[k] = ct * way[k] + st * to;
+    out[3 + k] = cr * (thumb[k] + wt * moved) + sr * (palm + wp * moved);
+  }
+  return out;
+}
+
+/** The other way about: how a hand is held on its forearm that points along `hand` and has its thumb along `to` (`handWays`). */
+export function wristFor(way: ArrayLike<number>, thumb: ArrayLike<number>, hand: ArrayLike<number>, to: ArrayLike<number>, out: WristPose = { wrist: 0, wristOn: 0, twist: 0 }): WristPose {
+  let on = 0, up = 0, front = 0;
+  for (let k = 0; k < 3; k++) {
+    const a = (k + 1) % 3, b = (k + 2) % 3;
+    on += hand[k] * way[k];
+    up += hand[k] * thumb[k];
+    front += hand[k] * (way[b] * thumb[a] - way[a] * thumb[b]);
+  }
+  const far = Math.hypot(up, front), tip = Math.atan2(far, on);
+  out.wrist = far > 1e-9 ? (tip * up) / far : 0;
+  out.wristOn = far > 1e-9 ? (tip * front) / far : 0;
+  out.twist = 0;
+  handWays(way, thumb, out, bare);
+  let c = 0, s = 0;
+  for (let k = 0; k < 3; k++) {
+    const a = (k + 1) % 3, b = (k + 2) % 3;
+    c += to[k] * bare[3 + k];
+    s += to[k] * (bare[b] * bare[3 + a] - bare[a] * bare[3 + b]);
+  }
+  out.twist = Math.atan2(s, c);
+  return out;
+}
+const bare = new Float64Array(6);
+
+/** As far as a wrist goes, in radians: towards its thumb, its little finger, its palm and its back. */
+const WRIST_MOST = { thumb: 0.5, little: 0.7, palm: 1.25, back: 1.1 } as const;
+/** Brings a wrist back to as far as one goes, and says how far it was asked to go: over 1 is too far. */
+export function wristGoes(w: WristPose): number {
+  const far = Math.hypot(w.wrist / (w.wrist > 0 ? WRIST_MOST.thumb : WRIST_MOST.little), w.wristOn / (w.wristOn > 0 ? WRIST_MOST.palm : WRIST_MOST.back));
+  if (far > 1) {
+    w.wrist /= far;
+    w.wristOn /= far;
+  }
+  return far;
+}
+
+/** How far in front of the body (0…1) a hand is that is this far towards the viewer. */
+const inFrontAt = (z: number): number => smooth(FRONT[0], FRONT[1], z);
+/** Where the hand on an arm has its thumb while its wrist does nothing, for an arm whose bones point there (`armWays`). */
+export const thumbOn = (b: Build, w: Float64Array, out?: Float64Array): Float64Array =>
+  thumbWay(w.subarray(3), inFrontAt(w[2] * b.upperArm + w[5] * (b.foreArm + b.hand * HAND.grip)), out);
+
+/**
+ * A hand (0 is the left of the screen) as it is seen, from its wrist to where it grips as the viewer sees
+ * that (`dx` across and `dy` down) and how the body is turned (the cosine and the sine). Five numbers: one
+ * hand length along the hand and one across it to the thumb, x and y each, and a hand length for how thick
+ * it looks. It is a flat thing, so edge on that is less.
  */
 export function palmSeen(b: Build, rig: BodyRig, i: number, dx: number, dy: number, c: number, s: number, out: Float32Array | Float64Array, at = 0): void {
-  const ax = (dx / b.foreArm) * b.hand, ay = (dy / b.foreArm) * b.hand;
+  const ax = dx / HAND.grip, ay = dy / HAND.grip;
   const cx = (c * rig.palms[i * 3] + s * rig.palms[i * 3 + 2]) * b.hand, cy = rig.palms[i * 3 + 1] * b.hand;
   const shows = Math.min(1, Math.abs(ax * cy - ay * cx) / ((Math.hypot(ax, ay) || 1e-6) * b.hand));
   out[at] = ax;
@@ -424,7 +493,7 @@ export type BodyPose = Pick<
   BuddyPose,
   "armL" | "foreL" | "armR" | "foreR" | "hop" | "sway" | "crouch" | "bodyShift" | "breath"
 > &
-  Partial<Pick<BuddyPose, "armOnL" | "foreOnL" | "armOnR" | "foreOnR" | "stepOutL" | "stepUpL" | "stepOnL" | "toeL" | "stepOutR" | "stepUpR" | "stepOnR" | "toeR" | "knees" | "sink">>;
+  Partial<Pick<BuddyPose, "armOnL" | "foreOnL" | "armOnR" | "foreOnR" | "wristL" | "wristOnL" | "twistL" | "wristR" | "wristOnR" | "twistR" | "hips" | "shrugL" | "shrugR" | "stepOutL" | "stepUpL" | "stepOnL" | "toeL" | "stepOutR" | "stepUpR" | "stepOnR" | "toeR" | "knees" | "sink">>;
 
 /** A foot this far off the floor carries no weight. */
 const LIFTED = 0.05;
@@ -450,21 +519,21 @@ function kneeOf(dx: number, dy: number, dz: number, thigh: number, shin: number,
   return [ux * down + px * off, uy * down + py * off, uz * down + pz * off];
 }
 
-const ways = new Float64Array(6), across = new Float64Array(3);
+const ways = new Float64Array(6), across = new Float64Array(3), hand = new Float64Array(6), held: WristPose = { wrist: 0, wristOn: 0, twist: 0 };
 
 /**
  * Every joint for a pose, where the viewer sees it and how far it is towards them.
  *
  * The arms go by angles: the shoulder swings the upper arm, the elbow bends the forearm, and the
- * hand carries straight on from the forearm. The legs go the other way round: the feet stay where
+ * hand carries on from the forearm, bent at the wrist. The legs go the other way round: the feet stay where
  * they stand and the knees bend to fit, so a sway or a crouch never slides a foot. A foot that steps
  * out of its place takes the leg with it, as far as the leg goes, and the hips come down for a wide
  * stance. A hop lifts the whole figure. Every bone keeps its length, whichever way it points.
  */
 export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): BodyRig {
   const sway = pose.sway, shift = pose.bodyShift, breath = pose.breath;
-  const sink = pose.sink ?? 0, open = clamp(pose.knees ?? 0, 0, 1);
-  const hipsX = sway * 0.6 + shift * 0.3, reach = (b.thigh + b.shin) * STAND;
+  const sink = pose.sink ?? 0, open = clamp(pose.knees ?? 0, 0, 1), hipsOut = pose.hips ?? 0;
+  const hipsX = sway * 0.6 + shift * 0.3 + hipsOut, reach = (b.thigh + b.shin) * STAND;
   // How much lower the hips have to be for both feet to stay on the floor: for a wide step, or a sway.
   let low = 0;
   for (const side of [-1, 1] as const) {
@@ -480,10 +549,11 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
   out.headX = sway;
   out.headY = drop;
 
-  // The spine leans: each part lower down follows the sway a little less, and the feet not at all.
+  // The spine leans: each part lower down follows the sway a little less, and the feet not at all. And
+  // it bends, where the hips go out to a side.
   const t = out.torso;
   t.set([sway * 0.92 + shift, b.chest[0] + drop - breath * 0.003, b.chest[1] + breath * 0.003, b.chest[2] + breath * 0.004], 0);
-  t.set([sway * 0.78 + shift * 0.6, b.waist[0] + drop, b.waist[1], b.waist[2]], 4);
+  t.set([sway * 0.78 + shift * 0.6 + hipsOut * 0.6, b.waist[0] + drop, b.waist[1], b.waist[2]], 4);
   t.set([hipsX, b.hips[0] + drop, b.hips[1], b.hips[2]], 8);
 
   const j = out.joints;
@@ -499,20 +569,24 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
     // An arm, from the shoulder out.
     armWays({ arm: left ? pose.armL : pose.armR, armOn: (left ? pose.armOnL : pose.armOnR) ?? 0, fore: left ? pose.foreL : pose.foreR, foreOn: (left ? pose.foreOnL : pose.foreOnR) ?? 0 }, ways);
     const up = raisedBy(ways[1]);
-    const shx = sx + side * (b.shoulder[0] - SHOULDER_GOES.in * up), shy = b.shoulder[1] - SHOULDER_GOES.up * up + drop - breath * 0.004;
+    const shx = sx + side * (b.shoulder[0] - SHOULDER_GOES.in * up), shy = b.shoulder[1] - SHOULDER_GOES.up * up + drop - breath * 0.004 - ((left ? pose.shrugL : pose.shrugR) ?? 0);
     const ex = shx + side * ways[0] * b.upperArm, ey = shy + ways[1] * b.upperArm, ez = ways[2] * b.upperArm;
-    const reached = (long: number): [number, number, number] => [ex + side * ways[3] * long, ey + ways[4] * long, ez + ways[5] * long];
-    const hand = reached(b.foreArm + b.hand * HAND.grip);
+    // The hand, with its thumb where a person has it for that forearm, and then what the wrist does with it.
+    const grip = b.hand * HAND.grip, wx = ex + side * ways[3] * b.foreArm, wy = ey + ways[4] * b.foreArm, wz = ez + ways[5] * b.foreArm;
+    thumbOn(b, ways, across);
+    held.wrist = (left ? pose.wristL : pose.wristR) ?? 0;
+    held.wristOn = (left ? pose.wristOnL : pose.wristOnR) ?? 0;
+    held.twist = (left ? pose.twistL : pose.twistR) ?? 0;
+    handWays(ways.subarray(3), across, held, hand);
     put(left ? J.shoulderL : J.shoulderR, shx, shy, 0);
     put(left ? J.elbowL : J.elbowR, ex, ey, ez);
-    put(left ? J.wristL : J.wristR, ...reached(b.foreArm));
-    put(left ? J.handL : J.handR, ...hand);
+    put(left ? J.wristL : J.wristR, wx, wy, wz);
+    put(left ? J.handL : J.handR, wx + side * hand[0] * grip, wy + hand[1] * grip, wz + hand[2] * grip);
     out.raised[i] = up;
-    out.front[i] = smooth(FRONT[0], FRONT[1], hand[2]);
-    thumbWay(ways.subarray(3), out.front[i], across);
-    out.palms[i * 3] = side * across[0];
-    out.palms[i * 3 + 1] = across[1];
-    out.palms[i * 3 + 2] = across[2];
+    out.front[i] = inFrontAt(wz + hand[2] * grip);
+    out.palms[i * 3] = side * hand[3];
+    out.palms[i * 3 + 1] = hand[4];
+    out.palms[i * 3 + 2] = hand[5];
 
     // A leg, from the foot up.
     const hx = hipsX + side * b.hip[0], hy = b.hip[1] + drop, high = left ? pose.stepUpL ?? 0 : pose.stepUpR ?? 0;

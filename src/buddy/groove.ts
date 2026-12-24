@@ -1,7 +1,7 @@
 // Lens Buddy: how it moves to music on the desktop. Its weight goes from foot to foot and its head nods
 // on the beat. When it is lively enough its arms join in, a few bars one way and a few bars another with
 // a rest in between, so a long song isn't one thing over and over. Pure, like the moves.
-import { arm, between, reach, type ArmTo } from "./arms";
+import { arm, between, reach, tilt, type ArmTo } from "./arms";
 import { foot, turnOver } from "./bigMoves";
 import { AHEAD, REST_ARM, REST_FORE } from "./render/body";
 import { DEG, mix, smooth } from "./spring";
@@ -28,7 +28,10 @@ export function grooving(t: number, k: number): PoseDelta {
   const beat = Math.PI * 2 * BEAT * t, sway = Math.sin(beat / 2), bob = 0.5 - 0.5 * Math.cos(beat);
   d.pitch = -5 * DEG * (0.5 + 0.5 * Math.sin(beat)) * k;
   d.roll = -5 * DEG * sway * k;
-  d.sway = 0.048 * sway * k;
+  // The hips go first, and the shoulder over them comes down.
+  d.hips = 0.05 * Math.sin(beat / 2 + 0.4) * k;
+  d.sway = 0.03 * sway * k;
+  tilt(d, -0.014 * sway * k);
   d.crouch = 0.2 * bob * k;
   d.smile = 0.4 * k;
   d.energy = 0.3 * k;
