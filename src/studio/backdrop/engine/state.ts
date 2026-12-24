@@ -37,7 +37,9 @@ export interface LookState {
   handles: Handle[];
 }
 
-export type WorldLight = "auto" | "night" | "dusk" | "day";
+export type WorldLight = "auto" | "night" | "dusk" | "day" | "outside";
+/** The weather in a world: its own, one that takes the place of it, or the one outside the window. */
+export type WorldWeather = "own" | "rain" | "snow" | "mist" | "blossom" | "autumn" | "fireflies" | "outside";
 export type WorldPixels = "small" | "medium" | "large";
 export type WorldColours = "own" | "sky";
 export type WorldCamera = "still" | "drift";
@@ -52,6 +54,7 @@ export interface WorldState {
   /** How far it is turned from its own side, in radians. */
   yaw: number;
   light: WorldLight;
+  weather: WorldWeather;
   colours: WorldColours;
   pixels: WorldPixels;
   ink: number;
@@ -124,6 +127,17 @@ export const WORLD_LIGHTS: { id: WorldLight; label: string }[] = [
   { id: "night", label: "Night" },
   { id: "dusk", label: "Dusk" },
   { id: "day", label: "Day" },
+  { id: "outside", label: "Like outside" },
+];
+export const WORLD_WEATHERS: { id: WorldWeather; label: string }[] = [
+  { id: "own", label: "Its own" },
+  { id: "rain", label: "Rain" },
+  { id: "snow", label: "Snow" },
+  { id: "mist", label: "Mist" },
+  { id: "blossom", label: "Blossom" },
+  { id: "autumn", label: "Autumn" },
+  { id: "fireflies", label: "Fireflies" },
+  { id: "outside", label: "Like outside" },
 ];
 export const WORLD_PIXELS: { id: WorldPixels; label: string }[] = [
   { id: "small", label: "Small" },
@@ -285,6 +299,7 @@ function normaliseWorld(raw: unknown): WorldState | null {
     size: within("size"),
     yaw: within("yaw"),
     light: pick(r.light, WORLD_LIGHTS, "auto"),
+    weather: pick(r.weather, WORLD_WEATHERS, "own"),
     colours: pick(r.colours, WORLD_COLOURS, "own"),
     pixels: pick(r.pixels, WORLD_PIXELS, "medium"),
     ink: within("ink"),

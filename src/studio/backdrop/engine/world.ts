@@ -9,10 +9,11 @@ import { hexToRgb } from "./color";
 import { TAU } from "./clock";
 import { FULLSCREEN_VS } from "./glsl";
 import type { BackdropState, WorldState } from "./state";
-import { LIGHTS, PALETTE_ROWS, PALETTE_TONES, worldPalette, type Daylight } from "./world-colours";
+import { LIGHTS, PALETTE_ROWS, PALETTE_TONES, mistColour, worldPalette, type Daylight } from "./world-colours";
 import { DISC_BYTES, SURFACES, WORLD_LIMITS, type World } from "./world-file";
 import { COMPOSE_FS, ENLARGE_FS, SAMPLES, WORLD_FS, WORLD_VS } from "./world-glsl";
 import type { Pose, WorldTouch } from "./world-touch";
+import { CLIMATES, GRASS_ROW, TREE_ROW, airOf, seasonColours, weatherIn, type Air, type Weather } from "./world-weather";
 import { DRIFT, onPicture, viewWorld, type WorldView } from "./world-view";
 
 /** What the renderer lends: its context, and its way of building programs without making the page wait. */
@@ -32,12 +33,19 @@ interface Scan {
   depth: WebGLTexture;
 }
 
-interface Mesh {
+interface Discs {
   buffer: WebGLBuffer;
-  still: WebGLVertexArrayObject;
-  moving: WebGLVertexArrayObject;
+  vaos: WebGLVertexArrayObject[];
+}
+
+interface Mesh extends Discs {
+  /** What the weather has in the air, made the first time it is on show. */
+  air: Map<Weather, (Discs & Air) | null>;
   usedAt: number;
 }
+
+/** The light a world stands in, with its weather. */
+type Light = (typeof LIGHTS)[Daylight];
 
 /** Discs of a world nobody has looked at for this many frames are given back to the graphics card. */
 const KEEP_FRAMES = 300;
@@ -133,50 +141,67 @@ export class WorldPass {
     this.keptKey = this.lastKey = "";
   }
 
-  private mesh(world: World): Mesh {
+  /** Hands discs to the graphics card, to be drawn from each of these on. */
+  private upload(bytes: Uint8Array, ...firsts: number[]): Discs {
     const { gl } = this.gpu;
+    const buffer = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW);
+    const vaos = firsts.map((first) => {
+      const vao = gl.createVertexArray()!;
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribIPointer(0, 4, gl.UNSIGNED_INT, DISC_BYTES, first * DISC_BYTES);
+      gl.vertexAttribDivisor(0, 1);
+      return vao;
+    });
+    gl.bindVertexArray(null);
+    return { buffer, vaos };
+  }
+
+  private mesh(world: World): Mesh {
     for (const [w, m] of this.meshes) if (w !== world && this.frame - m.usedAt > KEEP_FRAMES) this.freeMesh(w, m);
     let m = this.meshes.get(world);
     if (!m) {
-      const buffer = gl.createBuffer()!;
-      const from = (first: number) => {
-        const vao = gl.createVertexArray()!;
-        gl.bindVertexArray(vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribIPointer(0, 4, gl.UNSIGNED_INT, DISC_BYTES, first * DISC_BYTES);
-        gl.vertexAttribDivisor(0, 1);
-        return vao;
-      };
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, world.discs, gl.STATIC_DRAW);
-      m = { buffer, still: from(0), moving: from(world.header.still), usedAt: this.frame };
-      gl.bindVertexArray(null);
+      m = { ...this.upload(world.discs, 0, world.header.still), air: new Map(), usedAt: 0 };
       this.meshes.set(world, m);
     }
     m.usedAt = this.frame;
     return m;
   }
 
+  private airIn(world: World, weather: Weather, { air }: Mesh): (Discs & Air) | null {
+    let a = air.get(weather);
+    if (a === undefined) {
+      const made = airOf(world, weather);
+      a = made && { ...made, ...this.upload(made.discs, 0) };
+      air.set(weather, a);
+    }
+    return a;
+  }
+
   private freeMesh(world: World, m: Mesh): void {
     const { gl } = this.gpu;
-    gl.deleteVertexArray(m.still);
-    gl.deleteVertexArray(m.moving);
-    gl.deleteBuffer(m.buffer);
+    for (const d of [m, ...m.air.values()]) {
+      if (!d) continue;
+      for (const vao of d.vaos) gl.deleteVertexArray(vao);
+      gl.deleteBuffer(d.buffer);
+    }
     this.meshes.delete(world);
   }
 
-  private uploadPalette(o: WorldFrame): void {
+  private uploadPalette(o: WorldFrame, weather: Weather, { night }: Light): void {
     const { gl } = this.gpu;
     const own = o.place.colours === "own" ? o.world.header.colours : null;
+    const season = own && seasonColours(weather, own);
     const lamp = o.place.lamp ?? o.world.header.lamp;
-    const { night } = LIGHTS[o.light];
-    const key = JSON.stringify([o.s.stops, own, lamp, night]);
+    const key = JSON.stringify([o.s.stops, own, season, lamp, night]);
     if (this.palette && key === this.paletteKey) return;
     this.paletteKey = key;
     this.palette ??= this.texture(PALETTE_TONES, PALETTE_ROWS, gl.RGBA8);
     gl.bindTexture(gl.TEXTURE_2D, this.palette);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PALETTE_TONES, PALETTE_ROWS, gl.RGBA, gl.UNSIGNED_BYTE, worldPalette({ stops: o.s.stops, own, lamp, night }));
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PALETTE_TONES, PALETTE_ROWS, gl.RGBA, gl.UNSIGNED_BYTE, worldPalette({ stops: o.s.stops, own, season, lamp, night }));
   }
 
   /** Draws the world over the look into `to`, one pixel of the art to one pixel. */
@@ -189,7 +214,8 @@ export class WorldPass {
       this.height = o.height;
     }
     const { header } = o.world;
-    const day = LIGHTS[o.light];
+    const weather = weatherIn(o.place);
+    const day = this.lightOf(o, weather);
     const drifting = o.place.camera === "drift";
     const see = (lean: [number, number]) =>
       viewWorld(header, o.place, o.width, o.height, {
@@ -201,15 +227,23 @@ export class WorldPass {
     const base: [number, number] = [day.lamps[0] * power, day.lamps[1] * power];
     const pose = o.touch.pose({ eye: see([0, 0]).eye, now: o.now, phase: o.phase, loop: o.s.loop, lamps: base });
     const view = see(pose.lean);
-    this.uploadPalette(o);
-    this.drawDiscs(o, view, pose, day);
-    this.drawArt(o, view, pose, day);
+    this.uploadPalette(o, weather, day);
+    this.drawDiscs(o, weather, view, pose, day);
+    this.drawArt(o, weather, view, pose, day);
   }
 
-  private drawDiscs(o: WorldFrame, view: WorldView, pose: Pose, day: (typeof LIGHTS)[Daylight]): void {
+  private lightOf(o: WorldFrame, weather: Weather): Light {
+    const light = LIGHTS[o.light];
+    const { key, soft, sky, lamps } = CLIMATES[weather];
+    return { ...light, key: light.key * key, soft: light.soft * soft, sky: light.sky * sky, lamps: [Math.max(light.lamps[0], lamps), Math.max(light.lamps[1], lamps)] };
+  }
+
+  private drawDiscs(o: WorldFrame, weather: Weather, view: WorldView, pose: Pose, day: Light): void {
     const { gl } = this.gpu;
     const { header } = o.world;
+    const { cover, leaves } = CLIMATES[weather];
     const mesh = this.mesh(o.world);
+    const air = this.airIn(o.world, weather, mesh);
     const scan = (this.scan ??= this.makeScan());
     const p = this.discs!;
     const u = (name: string) => this.gpu.loc(p, name);
@@ -226,7 +260,11 @@ export class WorldPass {
     gl.uniform3fv(u("uSize"), header.size);
     gl.uniform1f(u("uLargest"), header.disc);
     const materials = new Float32Array(WORLD_LIMITS.materials * 4);
-    header.materials.forEach((m, i) => materials.set([SURFACES.indexOf(m.surface) + (m.soft ? 16 : 0), m.gain, m.glow, m.group], i * 4));
+    header.materials.forEach((m, i) => {
+      // Leaves are a little lighter than the grass they stand on (tools/worlds/kit.ts).
+      const row = leaves && m.surface === "grass" ? (m.gain > 0.95 ? TREE_ROW : GRASS_ROW) : SURFACES.indexOf(m.surface);
+      materials.set([row + (m.soft ? 16 : 0), m.gain, m.glow, m.group], i * 4);
+    });
     gl.uniform4fv(u("uMat"), materials);
     gl.uniformMatrix4fv(u("uPart"), false, pose.parts);
     gl.uniform4fv(u("uBurst"), pose.bursts);
@@ -240,6 +278,7 @@ export class WorldPass {
     gl.uniform4fv(u("uRise"), header.air.rise);
     gl.uniform2f(u("uRainWave"), header.air.rain, header.air.wave);
     gl.uniform4f(u("uPointer"), ...pose.pointer, this.width / this.height);
+    gl.uniform2f(u("uWeather"), cover, weather === "own" ? 1 : 0);
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
@@ -259,10 +298,10 @@ export class WorldPass {
 
     // Kept once the view and the light have stayed the same for two frames: a world that turns all
     // the time never pays for a second picture.
-    const key = JSON.stringify([header.id, [...view.matrix], pose.lamps, o.light]);
+    const key = JSON.stringify([header.id, [...view.matrix], pose.lamps, o.light, weather]);
     if (key === this.lastKey && key !== this.keptKey) {
       into((this.kept ??= this.makeScan()));
-      discs(mesh.still, header.still);
+      discs(mesh.vaos[0], header.still);
       this.keptKey = key;
     }
     this.lastKey = key;
@@ -273,13 +312,23 @@ export class WorldPass {
       gl.bindFramebuffer(gl.FRAMEBUFFER, scan.fb);
     } else {
       into(scan);
-      discs(mesh.still, header.still);
+      discs(mesh.vaos[0], header.still);
     }
-    discs(mesh.moving, header.count - header.still);
+    discs(mesh.vaos[1], header.count - header.still);
+    if (air) {
+      gl.uniform3fv(u("uLow"), air.low);
+      gl.uniform3fv(u("uSize"), air.size);
+      gl.uniform1f(u("uLargest"), air.disc);
+      gl.uniform4fv(u("uMat"), air.materials);
+      gl.uniform4fv(u("uDrift"), air.drift);
+      gl.uniform2f(u("uRainWave"), air.rain, header.air.wave);
+      gl.uniform2f(u("uWeather"), 0, 1);
+      discs(air.vaos[0], air.count);
+    }
     gl.disable(gl.DEPTH_TEST);
   }
 
-  private drawArt(o: WorldFrame, view: WorldView, pose: Pose, day: (typeof LIGHTS)[Daylight]): void {
+  private drawArt(o: WorldFrame, weather: Weather, view: WorldView, pose: Pose, day: Light): void {
     const { gl } = this.gpu;
     const { place, s } = o;
     const p = this.compose!;
@@ -327,6 +376,12 @@ export class WorldPass {
     gl.uniform4fv(u("uGlow"), pose.glow);
     gl.uniform4fv(u("uHover"), pose.hover);
     gl.uniform4fv(u("uRings"), pose.rings);
+    // Mist is as light as the sky it hangs in.
+    const { mist } = CLIMATES[weather];
+    const pale = mist ? mistColour(s.stops, day.night) : [0, 0, 0];
+    gl.uniform4f(u("uMist"), pale[0], pale[1], pale[2], mist);
+    const { low, size } = o.world.header;
+    gl.uniform4f(u("uMistOver"), low[0] + size[0] / 2, low[2] + size[2] / 2, Math.max(size[0], size[2]) / 2, o.phase % TAU);
     gl.bindVertexArray(this.blank);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

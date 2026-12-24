@@ -44,6 +44,7 @@ import {
   modeById,
   moodPalette,
   normaliseState,
+  openToSky,
   packPalette,
   presetById,
   promptToState,
@@ -58,6 +59,7 @@ import {
   type LockKey,
   type Mood,
   type ModeId,
+  type WorldAs,
 } from "../engine";
 import { History, coachSeen, loadCurrent, loadHistory, loadMine, pushHistory, removeMine, saveCurrent, saveMine, setCoachSeen, takePendingPrompt } from "../store";
 import { makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
@@ -68,7 +70,7 @@ import { LooksPanel } from "./LooksPanel";
 import { LiveCanvas, type HandlesMode, type Readability } from "./LiveCanvas";
 import { ExportSheet } from "./ExportSheet";
 import { WorldSection } from "./WorldSection";
-import { loadWorldCards, worldFor } from "./world-search";
+import { changeOf, loadWorldCards, sayAs, worldFor } from "./world-search";
 import { LabSlider, Segmented, Tip, Toggle } from "./controls";
 import "./lab.css";
 
@@ -196,12 +198,12 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   const picked = useRef<string | null>(null);
   const latest = useRef(s);
   latest.current = s;
-  const pickWorld = async (id: string | null) => {
+  const pickWorld = async (id: string | null, as?: WorldAs) => {
     picked.current = id;
     if (!id) return replaceAll(withoutWorld(s));
     const world = await loadWorld(id);
     if (picked.current !== id) return;
-    if (world) replaceAll(withWorld(latest.current, world, ownSky));
+    if (world) replaceAll(withWorld(latest.current, world, ownSky, as));
     else say("Couldn't open that world. Try again.");
   };
 
@@ -239,10 +241,18 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
         return;
       }
     }
-    const world = WORLDS_ON && worldFor(t, await loadWorldCards());
-    if (world) {
-      setUnderstood(world.name);
-      return pickWorld(world.id);
+    if (WORLDS_ON) {
+      const { world: on } = latest.current;
+      const change = on && changeOf(t);
+      if (change && (!change.weather || openToSky(on.id))) {
+        setUnderstood(sayAs(change));
+        return set((now) => (now.world ? { ...now, world: { ...now.world, ...change } } : now), true);
+      }
+      const world = worldFor(t, await loadWorldCards());
+      if (world) {
+        setUnderstood([world.name, sayAs(world.as)].filter(Boolean).join(" · "));
+        return pickWorld(world.id, world.as);
+      }
     }
     const r = promptToState(t, latest.current, Date.now());
     replaceAll(behindWorld(latest.current, r.state));

@@ -16,9 +16,10 @@ import { modeById, type ModeId } from "./modes";
 import { phaseAt } from "./clock";
 import type { BackdropState, LookState, WorldPixels } from "./state";
 import { LAYERS, MASKS, WorldPass } from "./world";
-import { daylightFor, type Daylight } from "./world-colours";
+import { daylightFor, skyColours, type Daylight } from "./world-colours";
 import { loadWorld, worldNow, type World } from "./world-file";
 import { WorldTouch } from "./world-touch";
+import { CLIMATES, lightWith, weatherIn } from "./world-weather";
 import { artPixel } from "./world-view";
 
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -117,6 +118,8 @@ export class BackdropRenderer {
   private pointer: [number, number] | null = null;
   private pixels: WorldPixels | null = null;
   private readonly daylight = new WeakMap<BackdropState, Daylight>();
+  /** What the skies of worlds look like in their light and weather. */
+  private readonly skies = new WeakMap<BackdropState, BackdropState>();
   private sky: { look: string; light: Daylight } | null = null;
   /** The world step on show, so nothing is drawn twice. */
   private step = -1;
@@ -586,15 +589,16 @@ export class BackdropRenderer {
       return;
     }
     const light = this.lightFor(s);
+    const sky = this.skyFor(s, world, light);
     const { steps } = s.world!;
     const at = stepOf(time, steps) / steps;
-    this.drawLooks(s, at, w, h, pixel);
+    this.drawLooks(sky, at, w, h, pixel);
     this.art = this.sized(this.art, w, h, true);
     const touch = this.touchOf(world);
     touch.point(s.world!.touch && to === null ? this.pointer : null);
     this.worlds().draw({
       world,
-      s,
+      s: sky,
       place: s.world!,
       light,
       a: this.tA!.tex,
@@ -617,9 +621,28 @@ export class BackdropRenderer {
     this.worlds().enlargeArt(this.finished.tex, null, this.w, this.h, pixel);
   }
 
-  /** The light a world stands in. Left to the sky, it is read off the look once: a bright sky is day. */
+  /** The light a world stands in: the one that was chosen, or else the one of its sky. */
   private lightFor(s: BackdropState): Daylight {
-    if (s.world!.light !== "auto") return s.world!.light;
+    const { light } = s.world!;
+    return lightWith(weatherIn(s.world!), light === "auto" || light === "outside" ? this.lightOfSky(s) : light);
+  }
+
+  /** The sky behind a world, in the colours of the light and the weather the world has. */
+  private skyFor(s: BackdropState, { header }: World, light: Daylight): BackdropState {
+    const known = this.skies.get(s);
+    if (known) return known;
+    const { light: chosen } = s.world!;
+    const { haze } = CLIMATES[weatherIn(s.world!)];
+    // The sky a world was made for has the light it was made in, whatever its brightness says.
+    const own = chosen !== "auto" && s.mode === header.sky?.mode && s.seed === header.sky.seed;
+    const to = light === (own ? header.light : this.lightOfSky(s)) ? null : light;
+    const sky = to || haze ? { ...s, stops: skyColours(s.stops, to, haze), layer: s.layer && { ...s.layer, look: { ...s.layer.look, stops: skyColours(s.layer.look.stops, to, haze) } } } : s;
+    this.skies.set(s, sky);
+    return sky;
+  }
+
+  /** The light a sky would give, read off the look once: a bright sky is day. */
+  private lightOfSky(s: BackdropState): Daylight {
     const known = this.daylight.get(s);
     if (known) return known;
     // A world that is dragged makes a new state at every step, in front of the same sky.

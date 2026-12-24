@@ -17,3 +17,4 @@ export * from "./world-file";
 export * from "./world-look";
 export * from "./world-touch";
 export * from "./world-view";
+export * from "./world-weather";

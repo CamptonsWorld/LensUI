@@ -4,6 +4,7 @@
  * export of `loop` seconds plays seamlessly on repeat.
  */
 import { BackdropRenderer, exportFrameTimes, shareLink, worldReady, type BackdropState } from "./engine";
+import { likeOutside } from "./outside";
 
 export interface Size {
   id: string;
@@ -41,7 +42,7 @@ export async function renderPng(s: BackdropState, w: number, h: number, time = 4
   const c = offscreen(w, h);
   const r = new BackdropRenderer(c, { preserve: true });
   try {
-    r.replace(s);
+    r.replace(likeOutside(s));
     r.render(time);
     return c.toDataURL("image/png");
   } finally {
@@ -82,7 +83,7 @@ export async function recordVideo(
   const c = offscreen(opts.w, opts.h);
   const r = new BackdropRenderer(c, { preserve: true });
   try {
-    r.replace(s);
+    r.replace(likeOutside(s));
     r.render(0);
   } catch (e) {
     r.dispose();

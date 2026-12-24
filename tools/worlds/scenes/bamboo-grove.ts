@@ -13,7 +13,7 @@ export function bambooGrove(): Scene {
   scene.light = "day";
   scene.key = [0.42, 0.66, 0.6];
   scene.lampColour = "#FFC46A";
-  scene.sky = skyLike("soft-ink-drift", { stops: ["#86B39A", "#A0C6AC", "#BCD9BF", "#D6E9D0", "#EDF6E2"], params: { a: 0.5 } });
+  scene.sky = skyLike("soft-ink-drift", { loop: 40, stops: ["#86B39A", "#A0C6AC", "#BCD9BF", "#D6E9D0", "#EDF6E2"], params: { a: 0.5 } });
   const kit = new Kit(scene, 888);
   const [grass, stone, white, black, wood, green, red, gold, leaf, sand] = [kit.mat("grass"), kit.mat("stone", { gain: 1.15 }), kit.mat("fur", { surface: "snow", gain: 1, glow: 0.3, grain: 0.08 }), kit.mat("coal", { surface: "rock", gain: 0.36 }), kit.mat("wood"), kit.mat("cane", { surface: "pine", gain: 1.25 }), kit.mat("cloth"), kit.mat("gold", { surface: "metal", gain: 1, glow: 0.2 }), kit.mat("blade", { surface: "grass", gain: 1.12 }), kit.mat("sand")];
 

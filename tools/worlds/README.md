@@ -13,7 +13,7 @@ To add one:
 
 1. Write `scenes/<id>.ts`: a function that returns a `Scene`. Give it an `about` and `words` (below).
 2. Add it to `scenes/index.ts` with the size of its grid cell. Smaller cells mean more and finer discs.
-3. Add its id, name and kind to `WORLDS` in `src/studio/backdrop/engine/world-file.ts`.
+3. Add its id, name and kind to `WORLDS` in `src/studio/backdrop/engine/world-file.ts`, and `open: true` when rain and snow can reach it.
 4. Build it, look at it, and run `bun test src/__tests__/backdropWorlds.test.ts`.
 
 What the files here hold:

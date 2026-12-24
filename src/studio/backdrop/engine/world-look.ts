@@ -1,17 +1,22 @@
 /** Putting a world in front of a look, keeping it there when the look changes, and whose turn it is. */
-import { defaultWorld, normaliseState, type BackdropState } from "./state";
+import { defaultWorld, normaliseState, type BackdropState, type WorldState } from "./state";
 import { WORLDS, worldNow, type World } from "./world-file";
 
+/** The light and the weather somebody asked for with a world. */
+export type WorldAs = Partial<Pick<WorldState, "light" | "weather">>;
+
 /** `s` with a world in front, before the sky it was made for or the look on show. It stands where the
- *  last world stood and is drawn the same way. */
-export function withWorld(s: BackdropState, { header }: World, ownSky: boolean): BackdropState {
+ *  last world stood, is drawn the same way, and goes on doing as the light and the weather outside do. */
+export function withWorld(s: BackdropState, { header }: World, ownSky: boolean, as: WorldAs = {}): BackdropState {
   const sky = ownSky ? header.sky : null;
-  const world = { ...defaultWorld(header.id), light: sky ? header.light : ("auto" as const) };
+  const world: WorldState = { ...defaultWorld(header.id), light: sky ? header.light : "auto" };
   if (s.world) {
     const { x, y, size, pixels, ink, dither, steps, camera, touch } = s.world;
     Object.assign(world, { x, y, size, pixels, ink, dither, steps, camera, touch });
+    if (s.world.light === "outside") world.light = "outside";
+    if (s.world.weather === "outside") world.weather = "outside";
   }
-  return normaliseState({ ...(sky ?? s), world, name: header.name });
+  return normaliseState({ ...(sky ?? s), world: { ...world, ...as }, name: header.name });
 }
 
 /** `next` with the world of `s` still in front of it. The light a world came with belongs to its own

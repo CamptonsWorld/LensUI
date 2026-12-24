@@ -3,7 +3,8 @@
  * with a draggable divider, and an optional "in context" mock of the Top Bar, a window and the
  * Dock with a readability check.
  */
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { goesOutside, likeOutside, useOutside } from "../outside";
 import { vars } from "./vars";
 import { useWorld } from "./world";
 import { BackdropRenderer, LoopClock, WORLD_RANGES, artCanvas, modeById, relLuminance, rgbToHex, worldBox, type BackdropState, type Handle, type WorldPixels, type WorldState } from "../engine";
@@ -130,8 +131,8 @@ const WorldFrame: React.FC<{
 };
 
 export const LiveCanvas: React.FC<Props> = ({
-  state,
-  compare,
+  state: chosen,
+  compare: other,
   divider = 0.5,
   onDivider,
   paused,
@@ -149,6 +150,9 @@ export const LiveCanvas: React.FC<Props> = ({
   onFailed,
   playOnHover = false,
 }) => {
+  const outside = useOutside(goesOutside(chosen) || (!!other && goesOutside(other)));
+  const state = useMemo(() => (outside ? likeOutside(chosen, () => outside) : chosen), [chosen, outside]);
+  const compare = useMemo(() => (outside && other ? likeOutside(other, () => outside) : other), [other, outside]);
   const host = useRef<HTMLDivElement>(null);
   const cA = useRef<HTMLCanvasElement>(null);
   const cB = useRef<HTMLCanvasElement>(null);

@@ -163,6 +163,28 @@ export function Segmented<T extends string>({
   return <UiSegmented label={label} value={value} options={options} onChange={onChange} className={`bd-seg ${small ? "small" : ""}`} />;
 }
 
+/** Single choice from more options than a Segmented holds: chips that wrap, with arrow keys. */
+export function ChipChoice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const to = (options.findIndex((o) => o.id === value) + by + options.length) % options.length;
+    onChange(options[to].id);
+    box.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
+  };
+  return (
+    <div ref={box} className="bd-row wrap" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {options.map((o) => (
+        <button data-weight="light" key={o.id} type="button" role="radio" aria-checked={value === o.id} tabIndex={value === o.id ? 0 : -1} className={`bd-chip ${value === o.id ? "on" : ""}`} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Lab toggle row: visible label (and hint) naming the shared src/ui Toggle. */
 export const Toggle: React.FC<{ label: string; checked: boolean; hint?: string; onChange: (v: boolean) => void }> = ({ label, checked, hint, onChange }) => {
   const id = React.useId();

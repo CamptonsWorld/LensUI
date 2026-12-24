@@ -5,12 +5,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Search, Shuffle, Trash2 } from "lucide-react";
 import { WORLDS_ON } from "../../../features";
-import { FAMILIES, MODES, WORLDS, WORLD_KINDS, allPresets, defaultState, modeById, srgbToOklch, hexToRgb, worldPicture, type BackdropState, type ModeId, type Preset, type ThumbnailService } from "../engine";
+import { FAMILIES, MODES, WORLDS, WORLD_KINDS, allPresets, defaultState, modeById, srgbToOklch, hexToRgb, worldPicture, type BackdropState, type ModeId, type Preset, type ThumbnailService, type WorldAs } from "../engine";
 import { MODE_ENERGY } from "../engine/inspire";
 import { decodeState } from "../engine";
 import type { MyPreset } from "../store";
 import { useWorldCards } from "./world";
-import { findWorlds, type FoundWorld } from "./world-search";
+import { findWorlds, sayAs, type FoundWorld } from "./world-search";
 
 type Tab = "looks" | "presets" | "worlds" | "mine";
 const TABS: Tab[] = WORLDS_ON ? ["looks", "presets", "worlds", "mine"] : ["looks", "presets", "mine"];
@@ -56,7 +56,7 @@ function warmthOf(s: BackdropState): number {
 }
 
 /** The worlds by kind, with "No world" and "Surprise me" first. A search gives one list, the best match first. */
-const WorldTiles: React.FC<{ needle: string; kind: string; current: string | null; onPick: (id: string | null) => void }> = ({ needle, kind, current, onPick }) => {
+const WorldTiles: React.FC<{ needle: string; kind: string; current: string | null; onPick: (id: string | null, as?: WorldAs) => void }> = ({ needle, kind, current, onPick }) => {
   const cards = useWorldCards();
   const found = useMemo(() => (needle ? findWorlds(needle, cards) : WORLDS), [needle, cards]);
   const list: readonly FoundWorld[] = found.filter((w) => kind === "all" || w.kind === kind);
@@ -75,10 +75,10 @@ const WorldTiles: React.FC<{ needle: string; kind: string; current: string | nul
     onPick(next.id);
   };
   const tile = (w: FoundWorld) => (
-    <button data-weight="light" key={w.id} role="option" aria-selected={current === w.id} aria-description={cards?.[w.id]?.about} className={`bd-tile ${current === w.id ? "on" : ""}`} onClick={() => onPick(w.id)}>
+    <button data-weight="light" key={w.id} role="option" aria-selected={current === w.id} aria-description={cards?.[w.id]?.about} className={`bd-tile ${current === w.id ? "on" : ""}`} onClick={() => onPick(w.id, w.as)}>
       <img className="bd-thumb is-art" src={worldPicture(w.id)} alt="" loading="lazy" draggable={false} />
       <span>{w.name}</span>
-      {w.touch && <small>{w.touch}</small>}
+      {(w.as || w.touch) && <small>{sayAs(w.as) || w.touch}</small>}
     </button>
   );
   if (!list.length) return <p className="bd-empty">No worlds match.</p>;
@@ -123,7 +123,7 @@ export const LooksPanel: React.FC<{
   onPickState: (s: BackdropState, name?: string) => void;
   /** A saved look, exactly as it was saved. */
   onPickMine: (s: BackdropState, name: string) => void;
-  onPickWorld: (id: string | null) => void;
+  onPickWorld: (id: string | null, as?: WorldAs) => void;
   /** A world brings the sky it was made for, rather than standing in front of the look on show. */
   ownSky: boolean;
   onOwnSky: (on: boolean) => void;

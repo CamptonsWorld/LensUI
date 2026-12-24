@@ -47,8 +47,8 @@ Drawing memory, worked out from the code: about 45 MB for the three screens, aga
 1. The left side (`ui/LooksPanel.tsx`) has a fourth tab, **Worlds**, with saved pictures as tiles, by kind: Sea, Country, Town, Home, Fantasy, Space. "No world" and "Surprise me" come first. The search knows what is in each scene and what it does: "cat in the rain" finds Bookshop in the rain, and every result says which touch it was found by.
 2. A world comes with the sky it was made for, or stands in front of the look on show (**Its own sky** / **Keep my look**).
 3. On the stage: drag moves it, scrolling resizes it, the handle under it turns it. Pointing at something that answers shows what it does; a click does it.
-4. The right side has a **World** section: a sentence about the scene, what can be touched, whether it reacts, light, size and turn. Under Advanced: place, pixels, colours, outline, dots between tones, pictures a second, camera, lamps, and how bright and flat the sky behind it is.
-5. The prompt box brings a world when a description asks for things: "a dragon at sunset", "a lighthouse". When a look can show all of it ("ocean at night"), it stays a look (`worldFor` in `ui/world-search.ts`).
+4. The right side has a **World** section: a sentence about the scene, what can be touched, whether it reacts, light, weather, size and turn. Under Advanced: place, pixels, colours, outline, dots between tones, pictures a second, camera, lamps, and how bright and flat the sky behind it is.
+5. The prompt box brings a world when a description asks for things, in the light and the weather it names: "a lighthouse", "a windmill in the snow at night". With a world on show, "make it rain" changes that one. When a look can show all of it ("ocean at night"), it stays a look (`worldFor` and `changeOf` in `ui/world-search.ts`).
 6. **Rotate worlds** (Living wallpaper): hourly or daily. It starts with the world that was chosen and shows every other one, on its own sky, before any comes back. All screens change together. Only the world on show and the one before it stay in memory (`engine/world-look.ts`, `scene.ts`).
 
 ### Touch
@@ -77,6 +77,20 @@ A `.lensworld` file (`engine/world-file.ts`) is a list of discs, never code: a h
 
 With reduced motion it is one still picture. While the wallpaper is paused (covered, a game, on battery if you choose so), nothing is drawn.
 
+### Light, weather and seasons
+
+Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 115 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
+
+- **The sky goes with the light.** Its colours turn to night, dusk or day (`skyColours` in `engine/world-colours.ts`), and rain, snow and mist take colour out of it. In the light it was made for, a world has the sky it was made for. **From the sky** does it the other way round: the look behind the world decides its light.
+
+- **It lands where it should.** The world is looked at from above once (`engine/world-weather.ts`). A drop ends on the roof or the road under it and leaves a ring, and none falls through a roof.
+- **It changes what is there.** Snow lies on everything that faces up and sees the sky, never on water or a lit window. In autumn and in blossom, trees and grass take other colours; pines keep theirs.
+- **It takes the place of the world's own.** A scene that already rains stops raining when it snows.
+- **It answers the pointer.** Rain parts around it, petals and leaves are pushed aside, fireflies come to it.
+- **Like outside** is a choice for both the light and the weather (`outside.ts`). The light follows the Sun where the person is, worked out on the PC. The weather is what the Dashboard's Weather widget says, when there is one: Lens asks no site for it that the widget doesn't ask already. Without the widget the season decides: blossom in spring, fireflies on summer evenings, autumn colours in autumn, and snow in winter where winters are cold. The choice stays when another world is picked or takes its turn. The wallpaper's **Follow the time of day** gives a world the light outside as well.
+- **No lightning.** Nothing larger than a lamp may change brightness more than 3 times a second.
+- Rooms, caves, the sea floor and space have no weather. `open` in the list of worlds (`engine/world-file.ts`) says which 70 do.
+
 ### Limits every world must pass
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
@@ -85,7 +99,7 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 |---|---|---|
 | Discs | 110,000 (a file may hold 150,000) | 19,755 to 107,415 |
 | File | 2 MB, about 400 KB packed | at most 1.7 MB, 381 KB packed |
-| Changes in one step | 6% of the picture | at most 5.2% (Bamboo grove) |
+| Changes in one step | 6% of the picture, in every weather | at most 4.8% (Fairground in the rain) |
 | Loop | the last frame meets the first | no difference |
 | Things to touch | at least 3 | 6 to 12, 997 in all |
 
@@ -120,14 +134,14 @@ The switch comes off when all of these are true:
 2. The real worlds were timed on a real card, on battery, and on a PC with no graphics card.
 3. Campton leaves one on for a week because they like it.
 
-On that day: a section in `docs/BACKDROP_LAB.md`, the row in `LENS_FOR_AGENTS.md` loses its "hidden" note, the line about hand-marked scenes on the Playground card (`PlaygroundCard.tsx`) names worlds too, an entry in `CHANGELOG.md`, and pictures for the site.
+On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` and `PRIVACY.md` that Like outside reads the Weather widget, the row in `LENS_FOR_AGENTS.md` loses its "hidden" note, the line about hand-marked scenes on the Playground card (`PlaygroundCard.tsx`) names worlds too, an entry in `CHANGELOG.md`, and pictures for the site.
 
 0.8 freezes features. If the gate isn't met by then, worlds stay hidden until after 1.0 and nothing waits for them.
 
 ## Steps
 
 - [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 115 worlds.
-- [ ] **Step 2: at home in the Lab.** Done: search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour. To do: light from the real Sun, weather and seasons in the scene.
+- [x] **Step 2: at home in the Lab.** Search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour, light from the real Sun, weather and seasons.
 - [ ] **Step 3: shared.** A world for each screen or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
 - [ ] **Step 5: make your own.** Ask Lens for a world; import a 3D model or a phone scan. The AI answers with a list of shapes, colours and moving parts in a fixed format, never code. Lens checks it and sculpts it on this PC. Nothing is uploaded.
@@ -138,6 +152,8 @@ On that day: a section in `docs/BACKDROP_LAB.md`, the row in `LENS_FOR_AGENTS.md
 - 2026-12-23, Campton: many different scenes, each one interactive.
 - 2026-12-23: touch works on the desktop as well, by looking at the pointer and not with a hook. The first plan kept it to the Lab.
 - 2026-12-23: a Worlds tab beside Looks and Presets, and not a switch inside a look, because a world with its own sky is what most people want first.
+- 2026-12-24: weather is a choice for every outdoor world, made on the PC, and not a second file of each world.
+- 2026-12-24: the sky changes with the light. A bright world in front of a night sky looked wrong.
 - Open: photo-real scans stay for step 5, as pixel worlds.
 
 ## Not checked yet

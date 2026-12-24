@@ -2,14 +2,24 @@
 import React from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "../../../ui";
-import { WORLD_CAMERAS, WORLD_COLOURS, WORLD_LIGHTS, WORLD_PIXELS, WORLD_RANGES, WORLD_STEPS, defaultWorld, type WorldState } from "../engine";
-import { LabSlider, Section, Segmented, Toggle } from "./controls";
+import { WORLD_CAMERAS, WORLD_COLOURS, WORLD_LIGHTS, WORLD_PIXELS, WORLD_RANGES, WORLD_STEPS, WORLD_WEATHERS, defaultWorld, openToSky, type Weather, type WorldState } from "../engine";
+import { useOutside, type Outside } from "../outside";
+import { ChipChoice, LabSlider, Section, Segmented, Toggle } from "./controls";
 import type { SetFn } from "./ControlsPanel";
 import { useWorld, useWorldCards } from "./world";
 import { vars } from "./vars";
 
 const DEGREES = 180 / Math.PI;
 type Slider = Exclude<keyof typeof WORLD_RANGES, "yaw">;
+/** What each weather is called in "snow now". */
+const NOW: Record<Weather, string> = { own: "its own weather", rain: "rain", snow: "snow", mist: "mist", blossom: "blossom", autumn: "autumn leaves", fireflies: "fireflies" };
+
+/** Where the weather of a world comes from while it is "Like outside". */
+function weatherSays({ weather, told }: Outside): string {
+  if (!told) return `Goes by the season: ${NOW[weather]} now. The real weather comes from the Weather widget on your Dashboard.`;
+  if (weather === "rain" || weather === "snow" || weather === "mist") return `From the Weather widget on your Dashboard: ${NOW[weather]} now.`;
+  return `The Weather widget says it's dry, so ${weather === "own" ? "this world keeps its own weather" : `it goes by the season: ${NOW[weather]} now`}.`;
+}
 
 export const WorldSection: React.FC<{
   place: WorldState;
@@ -23,6 +33,7 @@ export const WorldSection: React.FC<{
 }> = ({ place, set, advanced, open, onToggle, onPlay, onRemove }) => {
   const world = useWorld(place.id);
   const about = useWorldCards()?.[place.id]?.about;
+  const outside = useOutside(place.light === "outside" || place.weather === "outside");
   const change = (patch: Partial<WorldState>, commit = false) => set((s) => (s.world ? { ...s, world: { ...s.world, ...patch } } : s), commit);
   const slider = (key: Slider, label: string) => {
     const [min, max, defaultValue, step] = WORLD_RANGES[key];
@@ -61,7 +72,16 @@ export const WorldSection: React.FC<{
       )}
       <Toggle label="Reacts to your pointer" hint="On your desktop too. Your icons work as usual." checked={place.touch} onChange={(touch) => change({ touch }, true)} />
       <div className="bd-field-label">Light</div>
-      <Segmented label="Light" small value={place.light} options={WORLD_LIGHTS} onChange={(light) => change({ light }, true)} />
+      <ChipChoice label="Light" value={place.light} options={WORLD_LIGHTS} onChange={(light) => change({ light }, true)} />
+      {outside && place.light === "outside" && <p className="bd-hint">Follows the Sun where you are: {outside.light} now.</p>}
+      {openToSky(place.id) && (
+        <>
+          <div className="bd-field-label">Weather</div>
+          <ChipChoice label="Weather" value={place.weather} options={WORLD_WEATHERS} onChange={(weather) => change({ weather }, true)} />
+          {outside && place.weather === "outside" && <p className="bd-hint">{weatherSays(outside)}</p>}
+          {place.weather === "fireflies" && (place.light === "outside" ? outside?.light : place.light) === "day" && <p className="bd-hint">Fireflies come out after the day, so it's dusk here.</p>}
+        </>
+      )}
       {slider("size", "Size")}
       <LabSlider label="Turn" unit="°" value={place.yaw * DEGREES} min={-turn} max={turn} step={1} defaultValue={0} onChange={(v) => change({ yaw: v / DEGREES })} onCommit={() => set({}, true)} />
       {advanced && (

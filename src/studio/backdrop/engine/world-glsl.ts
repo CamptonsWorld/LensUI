@@ -7,7 +7,9 @@
  * look. ENLARGE_FS makes the finished art larger by whole pixels, for pictures and films.
  */
 import { LAYER_GLSL } from "./glsl";
+import { LAMPLIT_ROWS } from "./world-colours";
 import { DISC, SURFACES, WORLD_LIMITS } from "./world-file";
+import { GRASS_ROW, TREE_ROW } from "./world-weather";
 
 const surface = (name: (typeof SURFACES)[number]) => SURFACES.indexOf(name);
 const { parts, bursts, materials, lamps } = WORLD_LIMITS;
@@ -39,6 +41,7 @@ uniform vec2 uRainWave;
 uniform vec4 uPointer;            // where the pointer is (-1 to 1), how much it's felt, width / height
 uniform vec3 uRight;
 uniform vec3 uUp;
+uniform vec2 uWeather;            // how much snow lies, and whether the world has its own rain and flakes
 flat out vec4 vWhat;
 out vec2 vAt;
 
@@ -71,10 +74,15 @@ void main() {
   float streak = 1.0;
   bool faces = false;        // turns to the eye
   float own = rand(ph * 91.7 + p.x * 3.1 + p.z * 5.3);
+  vec3 place = p;            // where it is, and faces, before anything moves
+  vec3 lay = n;
+  if (uWeather.y < 0.5 && (moves == ${DISC.rain} || moves == ${DISC.ripple} || moves == ${DISC.drift})) r = 0.0;
 
   if (moves == ${DISC.sway}) {
-    p.x += ph * 0.075 * sin(uPhase * times(3.0) + p.x * 1.1 + p.y * 0.6);
-    p.z += ph * 0.05 * sin(uPhase * times(2.0) + p.z * 1.3);
+    // Snow weighs down what sways.
+    float far = ph * (1.0 - 0.5 * uWeather.x);
+    p.x += far * 0.075 * sin(uPhase * times(3.0) + p.x * 1.1 + p.y * 0.6);
+    p.z += far * 0.05 * sin(uPhase * times(2.0) + p.z * 1.3);
     feels = 0.22 * ph;
   } else if (moves == ${DISC.fall}) {
     float t = run(uFall.z, ph);
@@ -109,6 +117,7 @@ void main() {
     float t = run(15.0, ph);
     p += vec3(0.125 * uRainWave.x, uRainWave.x, 0.0) * (1.0 - t);
     streak = 6.5;
+    feels = 0.45;
     faces = true;
   } else if (moves == ${DISC.ripple}) {
     float t = run(15.0, ph);
@@ -204,6 +213,24 @@ void main() {
   gl_Position = uView * vec4(p + (across * corner.x + along * corner.y) * r, 1.0);
 
   float gain = uMat[m].y;
+  int kind = int(uMat[m].x + 0.5);
+  int id = m + 1 + (moves >= ${DISC.part} ? 40 : 0);
+  // Trees take one of three colours, a few leaves of each in the next. What lies flat on the ground is grass.
+  if (kind == ${TREE_ROW} && lay.y > 0.85 && place.y < 0.35) kind = ${GRASS_ROW};
+  else if (kind == ${TREE_ROW}) {
+    float which = sin(place.x * 1.9 + 1.0) + sin(place.z * 2.3 + 2.1) + 0.6 * sin(place.y * 2.1 + place.x) + 1.5 * (rand(place.x * 7.0 + place.y * 13.0 + place.z * 3.0) - 0.5);
+    kind += which < -0.5 ? 0 : which < 0.75 ? 1 : 2;
+  }
+  // Snow lies on what faces up and sees the sky: not on water, and not on a lit window or a neon sign.
+  if (uWeather.x > 0.0 && !faces && kind < 16 && kind != ${surface("water")} && shine < (kind == ${surface("light")} ? 0.3 : 0.9)) {
+    float ragged = 0.1 * (sin(place.x * 7.0 + 2.0 * sin(place.z * 4.0)) + sin(place.z * 6.0 + place.y * 5.0));
+    if (min(lay.y, n.y) * smoothstep(0.1, 0.4, open) > 1.0 - 0.5 * uWeather.x + ragged) {
+      kind = ${surface("snow")};
+      gain = 1.4;
+      shine = max(shine, 0.26);
+      id = 90;
+    }
+  }
   // What tumbles or always faces the eye takes the light as if it lay in the open.
   vec3 lies = faces || moves == ${DISC.drift} ? normalize(uKey + vec3(0.0, 1.2, 0.0)) : n;
   float day = uDay.y * open * (0.72 + 0.28 * lies.y) + uDay.x * sun * max(0.0, dot(lies, uKey));
@@ -216,9 +243,9 @@ void main() {
   tone = mix(tone, 1.0, glows);
   float byLamp = clamp(lit / (lit + day * 0.9 + 0.02), 0.0, 1.0);
   // A lamp shines in the lamps' colour; a neon sign or a flame in its own.
-  if (group > -0.5 && abs(uMat[m].x - ${surface("light")}.0) < 0.5) byLamp = mix(byLamp, 1.0, step(0.3, glows));
+  if (group > -0.5 && kind == ${surface("light")}) byLamp = mix(byLamp, 1.0, step(0.3, glows));
   else byLamp *= 1.0 - glows;
-  vWhat = vec4(uMat[m].x, tone * 255.0, byLamp * 255.0, float(m + 1 + (moves >= ${DISC.part} ? 40 : 0))) / 255.0;
+  vWhat = vec4(float(kind), tone * 255.0, byLamp * 255.0, float(id)) / 255.0;
 }`;
 
 export const WORLD_FS = /* glsl */ `#version 300 es
@@ -261,6 +288,8 @@ uniform vec3 uRayY;
 uniform vec4 uGlow;               // light the pointer carries: where, how strong
 uniform vec4 uHover;              // what would answer a touch: where, how far it reaches
 uniform vec4 uRings[${RINGS}];    // rings on the water: where, seconds since they began (below 0: none)
+uniform vec4 uMist;               // its colour, how thick it is
+uniform vec4 uMistOver;           // the middle of the world, how far it reaches, and where the loop is (0 to TAU)
 out vec4 outColor;
 ${LAYER_GLSL}
 float away(float z) {
@@ -273,6 +302,15 @@ float behind(ivec2 at, ivec2 last) {
   vec2 b = vec2(texelFetch(uDepth, q + ivec2(0, 1), 0).r, texelFetch(uDepth, q + 1, 0).r);
   float second = max(min(a.x, a.y), min(b.x, b.y));
   return away(min(second, min(max(a.x, a.y), max(b.x, b.y))));
+}
+
+// How thick the mist is over a place on the ground: long wisps that drift by.
+float wisps(vec2 p) {
+  float t = uMistOver.w;
+  return 0.5 + 0.24 * sin(p.x * 1.2 + 1.6 * sin(p.y * 1.1 + t) + t) + 0.18 * sin(p.y * 2.7 - p.x * 1.5 - 2.0 * t) + 0.12 * sin(p.x * 3.9 + p.y * 2.2 + t);
+}
+vec3 inMist(vec3 col, float thick, float grid) {
+  return mix(col, uMist.rgb, clamp(floor(thick * uMist.w * 6.0 + grid + 0.5), 0.0, 5.0) / 6.0);
 }
 
 void main() {
@@ -341,7 +379,13 @@ void main() {
       if (uHover.w > 0.0 && distance(place, uHover.xyz) < uHover.w) { row = ${surface("light")}; tint = 7; lamplit = true; }
       else if (row != ${surface("light")}) tint = max(0, tint - int((drop > 1e3 ? 3.0 : 2.0) * uInk + 0.5));
     }
-    col = texelFetch(uPalette, ivec2(tint, row + (lamplit ? ${SURFACES.length} : 0)), 0).rgb;
+    col = texelFetch(uPalette, ivec2(tint, row + (lamplit ? ${LAMPLIT_ROWS} : 0)), 0).rgb;
+    if (uMist.w > 0.0) {
+      // It lies on the ground, spills over the edge a little, and is thicker the further away a thing is.
+      float back = clamp((d - uNearFar.x - 3.0) / max(1.0, uNearFar.y - uNearFar.x - 9.0), 0.0, 1.0);
+      float low = exp(-max(0.0, place.y) * 0.9) * smoothstep(-0.7, 0.1, place.y);
+      col = inMist(col, (0.35 + 1.1 * back) * wisps(place.xz) * low + 0.25 * back, grid);
+    }
   } else {
     vec2 uv = gl_FragCoord.xy / uRes;
     col = texture(uA, uv).rgb;
@@ -353,6 +397,13 @@ void main() {
       if (light > 0.001) col *= max(0.0, floor(light * uSkySteps + grid * 0.9 + 0.5)) / uSkySteps / light;
     }
     col *= uSkyLight;
+    if (uMist.w > 0.0) {
+      // It reaches past the edge of the world, at the height of a knee.
+      vec3 ray = uRay + uRayX * gl_FragCoord.x + uRayY * gl_FragCoord.y;
+      vec2 over = uEye.xz + ray.xz * ((0.2 - uEye.y) / min(ray.y, -0.001));
+      float past = distance(over, uMistOver.xy) / uMistOver.z;
+      col = inMist(col, 1.1 * wisps(over) * (1.0 - smoothstep(0.75, 1.35, past)), grid);
+    }
   }
 
   // Halos: flat bands of light in the air, never a soft blur.

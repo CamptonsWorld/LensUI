@@ -45,6 +45,8 @@ import {
   type WorldPixels,
 } from "./engine";
 
+import { goesOutside, likeOutside } from "./outside";
+
 export const BACKDROP_SCENE_ID = "backdrop";
 
 /** Presets offered in the wallpaper card (the Lab has the full list). */
@@ -300,6 +302,8 @@ export const backdropScene: SceneModule = {
       return world === undefined && !guest;
     };
 
+    /** Whether the light or the weather outside may change the picture, as it was last put together. */
+    let outside = false;
     const target = (): BackdropState => {
       let s = base;
       const now = Date.now();
@@ -313,9 +317,13 @@ export const backdropScene: SceneModule = {
       }
       if (guest) s = withWorld(s, guest, true);
       if (opts.evolve) s = evolve(s, (now - startedAt) / 60000, 0.5, s.seed);
+      // A world has a light of its own to follow the Sun with.
+      if (opts.timeOfDay && s.world) s = { ...s, world: { ...s.world, light: "outside" } };
+      outside = goesOutside(s);
+      s = likeOutside(s);
       let sun: number | null = null;
       let weather: Reactions["weather"] = null;
-      if (opts.timeOfDay) {
+      if (opts.timeOfDay && !s.world) {
         // The real Sun where you are, through Living Themes' public helpers (docs/LIVING_THEMES.md):
         // the same location setting and time-lapse preview as Sky. sin(altitude) is −1…1.
         const d = previewTime() ?? new Date();
@@ -399,8 +407,8 @@ export const backdropScene: SceneModule = {
         // Paused, covered, hidden or a still frame: step() isn't running, so nothing would use
         // the answer. Ask nothing until the wallpaper is moving again.
         if (!live()) {
-          // A picture that stands still changes its world, too.
-          if (guest && guest.header.id !== worldOfNow(opts, new Date())) {
+          // A picture that stands still changes its world, its light and its weather, too.
+          if (outside || (guest && guest.header.id !== worldOfNow(opts, new Date()))) {
             apply(0);
             draw();
           }

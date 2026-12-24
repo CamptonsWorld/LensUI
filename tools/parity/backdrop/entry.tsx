@@ -9,9 +9,10 @@
 //   flash      switches wallpaper looks and samples every frame for a blank / flash → window.result
 //              (&worlds=1 switches worlds too)
 //   worlds     every world on its own sky: loop seam, flicker, how much it covers → window.result
-//              (&only=<id>,<id> checks those alone)
+//              (&only=<id>,<id> checks those alone, &weather=rain all of them in the rain)
 //   theme      "Make a theme from this": the generated pack applied to Settings and the Dock
-// &world=<id> puts a world in front (lab, frame, wallpaper), on its own sky unless &id= names a look.
+// &world=<id> puts a world in front (lab, frame, wallpaper), on its own sky unless &id= names a look;
+// &light= and &weather= say how it is shown (engine/state.ts, WORLD_LIGHTS and WORLD_WEATHERS).
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -37,10 +38,10 @@ const scene = q.get("scene") || "lab";
 const root = document.getElementById("root")!;
 const W = window as any;
 
-/** A world as its tile puts it up: on its own sky, or in front of `look`. */
+/** A world as its tile puts it up: on its own sky, or in front of `look`; in the light of &light= and the weather of &weather=. */
 async function worldState(id: string, look?: BackdropState): Promise<BackdropState> {
   const { sky, light } = (await loadWorld(id))!.header;
-  return normaliseState({ ...(look ?? sky), world: look ? defaultWorld(id) : { ...defaultWorld(id), light } });
+  return normaliseState({ ...(look ?? sky), world: { ...defaultWorld(id), light: q.get("light") ?? (look ? "auto" : light), weather: q.get("weather") } });
 }
 
 async function stateFromQuery(): Promise<BackdropState> {
@@ -217,7 +218,8 @@ async function run() {
       const seam = diff(at(s, 0), at(s, s.loop));
       // What one step of the desktop's 12 a second changes. A world that crawls would tire the eye.
       const flicker = changed(at(s, 5), at(s, 5 + 1 / 12));
-      const covers = changed(at(s, 5), at({ ...s, world: null }, 5));
+      // Against the same sky with the world out of the picture.
+      const covers = changed(at(s, 5), at({ ...s, world: { ...s.world!, x: 9 } }, 5));
       worlds[id] = { seam, flicker, covers, error: gl.getError() };
     }
     W.result = { worlds };

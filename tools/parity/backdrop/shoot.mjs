@@ -135,8 +135,14 @@ for (const id of PRESETS8) (await snap(`scene=frame&id=${id}&w=1920&h=1080`, `pr
 
 // 5. Worlds, while they are built in.
 if (worldsOn) {
-  const p = await page("scene=worlds", { width: 640, height: 360 });
-  const { worlds } = await result(p);
+  // All of them in their own weather, then the busiest four in the weathers that put the most in the air.
+  const worlds = {};
+  for (const weather of ["own", "rain", "snow", "autumn"]) {
+    const p = await page(`scene=worlds&weather=${weather}${weather === "own" ? "" : "&only=bamboo-grove,fairground,storm-ship,windmill"}`, { width: 640, height: 360 });
+    const found = (await result(p)).worlds;
+    for (const [id, w] of Object.entries(found)) worlds[weather === "own" ? id : `${id} in ${weather}`] = w;
+    await p.close();
+  }
   await writeFile(join(shots, "worlds.json"), JSON.stringify(worlds, null, 2));
   for (const [id, w] of Object.entries(worlds)) {
     if (w.error) errors.push(`world ${id}: the graphics card reports error ${w.error}`);
@@ -146,7 +152,6 @@ if (worldsOn) {
   }
   const most = (key) => Object.entries(worlds).sort((a, b) => b[1][key] - a[1][key])[0];
   log(`${Object.keys(worlds).length} worlds checked; most flicker ${most("flicker")[0]} ${(most("flicker")[1].flicker * 100).toFixed(1)}%, worst seam ${most("seam")[0]} ${most("seam")[1].seam.toFixed(3)}`);
-  await p.close();
 
   const lab = await page("scene=lab&preset=obsidian&world=lighthouse", { width: 1440, height: 900 });
   await lab.waitForTimeout(2000);
