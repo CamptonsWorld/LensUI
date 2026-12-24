@@ -35,10 +35,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Reminders that come again.** "Remind me to stretch every hour" counts the time you are at the PC and waits
   until a game or a film is over. "Turn on dark mode every day at 8 pm" and "open Slack every weekday at 9" work
   too. "Stop reminding me" ends them. Not yet checked on a real PC.
+- **What did I miss?** Ask it in search or aloud when you sit down again, and Lens says how long you were away,
+  what finished, and who wrote. "What's my day like" and "what's on tomorrow" read out your Lens calendar, your
+  alarms and the weather from your widget. Not yet checked on a real PC.
 - **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
 - **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 
 ### Changed
+- **An answer you asked for in search shows during Do Not Disturb**, and stays up long enough to read.
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
   whole sentence that asks for something does anything.
 - **Lens speaks with Windows' newer voices.** It starts sooner, and in a talk the word lit up is the one

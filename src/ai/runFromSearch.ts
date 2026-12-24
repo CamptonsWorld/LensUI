@@ -13,12 +13,12 @@ import { voiceReadOut } from "../voice/contract";
 export type SearchPlace = "palette" | "dock" | "launcher";
 
 /** Commands that leave nothing on the screen to see, that say how to go back, or that are several, of which one may not have worked. */
-const TELLS = ["set_alarm", "change_timer", "start_timer", "tell_when", "when_do", "when_ask", "waiting", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "several"];
+const TELLS = ["set_alarm", "change_timer", "start_timer", "tell_when", "when_do", "when_ask", "waiting", "catch_up", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "several"];
 
 export const tells = (intent: Intent): boolean => TELLS.includes(intent.action);
 
 const notice = (text: string): Promise<unknown> =>
-  invoke("push_notification_cmd", { title: "Lens", body: text, appName: "Lens", category: "system" }).catch(quiet);
+  invoke("push_notification_cmd", { title: "Lens", body: text, appName: "Lens", category: "answer" }).catch(quiet);
 
 export async function runFromSearch(intent: Intent, from: SearchPlace): Promise<void> {
   const comeBack = async (why: string): Promise<void> => {

@@ -21,8 +21,8 @@ export function escapeIsForWindow(key: string, handled: boolean): boolean {
   return key === "Escape" && !handled;
 }
 
-/** What the person asked Lens to say when the time comes: a timer, an alarm, "tell me when…". */
-const ASKED_FOR = ["timer", "alarm", "told"];
+/** What the person asked Lens to say when the time comes (a timer, an alarm, "tell me when…"), and the answer to a question. */
+const ASKED_FOR = ["timer", "alarm", "told", "answer"];
 
 /** Pure: Do not disturb holds back everything but what the person asked for (as win_notifications::popup_allowed). */
 export function dndBlocks(dnd: boolean, category: string | undefined): boolean {

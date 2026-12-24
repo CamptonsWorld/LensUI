@@ -56,6 +56,8 @@ pub struct Waiting {
     pub often: String,
     /// It has happened, and the minute's notice is up.
     pub soon: bool,
+    /// When it comes, in Unix ms, where that is known: at a time, and every so often.
+    pub at: Option<i64>,
     /// Unix ms.
     pub asked_at: i64,
 }
@@ -72,13 +74,17 @@ fn row(w: &Wait) -> Waiting {
         _ => String::new(),
     };
     let label = w.what.label();
+    let at = match w.what {
+        For::Every { next: at, .. } | For::Time { at, .. } => Some(at),
+        _ => None,
+    };
     if let For::Every { .. } = w.what {
-        return Waiting { id: w.id, label: capital(&then), then: String::new(), often: label, soon, asked_at: w.asked_at };
+        return Waiting { id: w.id, label: capital(&then), then: String::new(), often: label, soon, at, asked_at: w.asked_at };
     }
     // A file's name stays as it is.
     let named = label.split(' ').next().is_some_and(|word| word.contains('.'));
     let label = if soon { then::notice(&w.then).0 } else if named { label } else { capital(&label) };
-    Waiting { id: w.id, label, then, often: String::new(), soon, asked_at: w.asked_at }
+    Waiting { id: w.id, label, then, often: String::new(), soon, at, asked_at: w.asked_at }
 }
 
 fn publish(app: &AppHandle) {

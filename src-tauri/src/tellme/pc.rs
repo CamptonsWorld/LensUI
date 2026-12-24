@@ -102,6 +102,15 @@ impl Pc for Real {
         crate::win_windows::list_running_windows().into_iter().map(|w| Open { hwnd: w.hwnd as i64, exe: w.exe_path, title: w.title }).collect()
     }
 
+    fn program(&mut self, name: &str) -> Option<String> {
+        // By its own name first: two programs are called PowerShell.
+        win::program(&|file| names_app(name, file.trim_end_matches(".exe"))).or_else(|| win::program(&|file| names_app(name, &app_of(file))))
+    }
+
+    fn runs(&mut self, exe: &str) -> bool {
+        win::runs(exe)
+    }
+
     fn front(&mut self) -> Option<Open> {
         let front = crate::voice::winops::resolve_window("focused").ok()? as i64;
         self.windows().into_iter().find(|w| w.hwnd == front)
@@ -302,6 +311,18 @@ mod win {
         out
     }
 
+    /// Where the first running program is whose file's name (in lower case) is wanted. One that isn't
+    /// the person's own doesn't say.
+    pub fn program(wanted: &dyn Fn(&str) -> bool) -> Option<String> {
+        let all = programs();
+        all.iter().filter(|(.., name)| wanted(&name.to_lowercase())).map(|(pid, ..)| crate::snip::win::process_exe(*pid)).find(|exe| !exe.is_empty())
+    }
+
+    pub fn runs(exe: &str) -> bool {
+        let file = exe.rsplit(['\\', '/']).next().unwrap_or(exe);
+        programs().iter().any(|(pid, _, name)| name.eq_ignore_ascii_case(file) && crate::snip::win::process_exe(*pid).eq_ignore_ascii_case(exe))
+    }
+
     /// The time now, and what the app and everything it started had used by then.
     pub fn used_by(exe: &str) -> Option<(u64, HashMap<(u32, u64), u64>)> {
         let file = exe.rsplit(['\\', '/']).next()?.to_lowercase();
@@ -375,6 +396,12 @@ mod win {
     }
     pub fn online() -> Option<bool> {
         None
+    }
+    pub fn program(_wanted: &dyn Fn(&str) -> bool) -> Option<String> {
+        None
+    }
+    pub fn runs(_exe: &str) -> bool {
+        false
     }
     pub fn used_by(_exe: &str) -> Option<(u64, HashMap<(u32, u64), u64>)> {
         None

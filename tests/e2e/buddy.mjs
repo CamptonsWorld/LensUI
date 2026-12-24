@@ -175,8 +175,6 @@ async function ask(p, say, ms = 20000) {
   const box = p.locator(".bst-talk-box");
   await box.focus({ timeout: 5000 });
   await box.fill(say);
-  const t0 = Date.now();
-  await box.press("Enter");
   const read = () =>
     p.evaluate(() => {
       const b = document.querySelector(".bst-bubble");
@@ -184,7 +182,11 @@ async function ask(p, say, ms = 20000) {
       const kind = [...b.classList].find((c) => c.startsWith("is-"))?.slice(3) ?? "";
       return { kind, text: b.querySelector("p")?.textContent?.trim() ?? "", keys: [...b.querySelectorAll("[data-key]")].map((k) => k.dataset.key) };
     });
-  await sleep(40);
+  // The bubble still holds the answer before this one until the page has drawn again.
+  const old = await read();
+  const t0 = Date.now();
+  await box.press("Enter");
+  await until("it was heard", read, (r) => r.kind !== old.kind || r.text !== old.text, 1500, 15).catch(() => {});
   const { last } = await until(`an answer to "${say}"`, read, (r) => r.kind === "reply" || r.kind === "trouble", ms, 40);
   return { ...last, ms: Date.now() - t0 };
 }
@@ -502,9 +504,18 @@ try {
     const settings = async () => JSON.stringify(await invoke(dock, "get_config"));
     /** Asks for something that has a card of its own, and agrees to it there. */
     const agreed = async (say, want) => {
-      const asking = ask(studio, say, 40000);
+      const asking = ask(studio, say, 40000).catch((e) => ({ kind: "none", text: e.message }));
       const card = await page(s, "approval", 8000);
-      await card.locator(".ap-card .ap-primary").first().waitFor({ timeout: 8000 });
+      const up = card.locator(".ap-card .ap-primary").first().waitFor({ timeout: 8000 }).then(() => null, () => "nothing came up");
+      const instead = await Promise.race([up, asking.then((r) => `it said "${r.text}" (${r.kind})`)]);
+      if (instead) {
+        const waiting = (await invoke(dock, "list_mcp_actions_cmd")).filter((a) => a.status === "pending").map((a) => a.text);
+        const bubble = await studio.locator(".bst-bubble").first().innerText().catch(() => "none");
+        const drawn = (await card.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 200);
+        note(`no card for "${say}": ${instead}; waiting: ${JSON.stringify(waiting)}; the bubble: ${bubble.replace(/\s+/g, " ")}; the card's page: "${drawn}"; its window: ${JSON.stringify(await d("style Lens: Needs your OK").catch((e) => e.message))}`);
+        await desktop("card-later-missing").catch(() => {});
+        throw new Error("no card for something put off that needs one");
+      }
       await sleep(900);
       const text = (await card.locator(".ap-card").first().innerText()).replace(/\s+/g, " ");
       note(`the card: ${text.slice(0, 260)}`);
@@ -566,6 +577,28 @@ try {
       await until("nothing is waited for", () => invoke(dock, "tellme_list"), (all) => !all.length, 3000);
     } finally {
       await ask(studio, "stop waiting").catch(() => {});
+    }
+  });
+
+  await part("day", "it says what you missed and what the day holds, in Buddy and wherever else you ask Lens", async () => {
+    const missed = await ask(studio, "what did I miss");
+    note(`${missed.ms} ms  "what did I miss": ${missed.text}`);
+    // By now a few things have finished, and Lens told about each.
+    if (missed.kind !== "reply" || !/has closed/.test(missed.text)) throw new Error("it doesn't say what came");
+    const today = await ask(studio, "what's my day like");
+    note(`${today.ms} ms  "what's my day like": ${today.text}`);
+    if (!/^It's \w+day, /.test(today.text)) throw new Error("it doesn't say which day it is");
+    // Search and Voice ask Lens Core, which asks the notification window for the words.
+    const said = await hear(dock, "lens://ai/delta");
+    try {
+      const intent = await invoke(dock, "ai_intent", { text: "what's on tomorrow" });
+      if (intent?.action !== "catch_up") throw new Error(`"what's on tomorrow" was read as ${JSON.stringify(intent)}`);
+      await invoke(dock, "ai_run_intent", { intent });
+      const { ms, last } = await until("Lens Core says it too", said.read, (all) => all.length > 0, 8000);
+      note(`${ms} ms  "what's on tomorrow": ${last.map((e) => e.payload.text).join("")}`);
+      if (!/^Tomorrow is \w+day/.test(last[0].payload.text)) throw new Error("that is no answer");
+    } finally {
+      await said.stop();
     }
   });
 

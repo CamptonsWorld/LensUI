@@ -16,6 +16,7 @@
 //! network at startup.
 
 pub mod calc;
+pub mod day;
 pub mod everyday;
 pub mod intent;
 pub mod living;

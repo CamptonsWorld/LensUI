@@ -35,9 +35,10 @@ import { quickReply, wordFor } from "../buddy/talk/quick";
 import { MEMORY_LINE, MEMORY_MAX, calledFrom, memoryFor, readMemory, rememberAsked, saidBack } from "../buddy/talk/remember";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
 import {
-  appSaid, batteryLine, diskLine, lengthOf, memoryLine, noticesLine, playingLine, slowLine, tellAsked, timersLine, todayLine, type Tell,
+  appSaid, batteryLine, diskLine, memoryLine, noticesLine, playingLine, slowLine, tellAsked, timersLine, type Tell,
 } from "../buddy/talk/tell";
 import { setCallReporter } from "../failsafe/calls";
+import { lengthOf } from "../utils/catchUp";
 import { GUIDE_EVENTS } from "../guide/coach";
 import { GUIDE_INDEX } from "../guide/indexData";
 import type { AppGroup, CoreMonitorSample, DriveInfo, TimerItem } from "../types/generated";
@@ -249,13 +250,6 @@ describe("small questions about right now", () => {
     expect(diskLine([drive("C:\\", 20, 500), drive("D:\\", 100, 200)])).toEqual({ line: "C: has 20 GB free of 500 GB and D: has 100 GB free of 200 GB. Lens Cleaner can make room.", low: true });
   });
 
-  test("what is still to come today", () => {
-    const now = new Date(2026, 11, 23, 14, 0);
-    const e = (id: string, title: string, time: string, dateKey = "2026-12-23") => ({ id, title, time, dateKey, done: false });
-    expect(todayLine([e("1", "Dentist", "09:00"), e("2", "Call Ana", "15:30"), e("3", "Buy milk", ""), e("4", "Trip", "10:00", "2026-12-24")], now)).toMatch(/^Today: Call Ana at .*3:30.* and Buy milk\.$/);
-    expect(todayLine([], now)).toBe("Nothing more on your Lens calendar today.");
-  });
-
   test("inside Lens each only reads, what is private leaves only a note, and a failure is one plain line", async () => {
     core.answer.get_notification_center_cmd = () => ({ items: [{ id: "1", title: "Ana", body: "Lunch?", appName: "Slack", tsMs: Date.now() }], windows: { status: "ok", reason: "", items: [] } });
     expect(await lensTell("notices")).toEqual({ line: "One notification. Slack: Ana, Lunch.", noted: "I read out your notifications." });
@@ -264,7 +258,12 @@ describe("small questions about right now", () => {
     expect(core.calls.map((c) => c.cmd)).toEqual(["get_notification_center_cmd", "sys_drives_cmd"]);
     expect(await lensTell("battery")).toEqual({ line: "I couldn't look that up just now." });
     expect(logged.length).toBe(1);
-    expect(await lensTell("today")).toMatchObject({ noted: "I read out today's calendar." });
+    core.answer.coreapp_timers = () => [];
+    core.answer.tellme_list = () => [];
+    core.answer.catch_up_away = () => null;
+    expect(await lensTell("tomorrow")).toMatchObject({ line: expect.stringContaining("Nothing on your Lens calendar"), noted: "I read out your day tomorrow." });
+    expect(await lensTell("today")).toMatchObject({ noted: "I read out your day." });
+    expect(await lensTell("missed")).toMatchObject({ line: expect.stringContaining("from Slack: Ana, Lunch?"), noted: "I told you what you missed." });
   });
 });
 

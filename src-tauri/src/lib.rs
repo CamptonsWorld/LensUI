@@ -84,6 +84,7 @@ mod app;
 mod apps;
 mod thumbdesk;
 mod shell_icons;
+mod catch_up;
 mod cleaner;
 mod bridge;
 mod browser;
@@ -464,6 +465,8 @@ pub fn run() {
             tellme::watch::tellme_stop,
             tellme::watch::tellme_show,
             tellme::watch::tellme_front,
+            catch_up::catch_up_away,
+            catch_up::catch_up_said,
             commands::coreapps::coreapp_calc,
             commands::coreapps::coreapp_convert,
             commands::coreapps::coreapp_currency_rates,

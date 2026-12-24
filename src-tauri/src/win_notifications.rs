@@ -242,10 +242,14 @@ fn filetime_ticks_to_unix_ms(ticks: i64) -> u64 {
     }
 }
 
+/// The answer to something the person has just asked for: it isn't kept in the history.
+pub const ANSWER: &str = "answer";
+
 /// What the person set to go off by itself comes through Do Not Disturb: a timer, an alarm, and
-/// something they asked to be told. The page has the same rule (`dndBlocks`, surfaceRules.ts).
+/// something they asked to be told. So does an answer to them. The page has the same rule
+/// (`dndBlocks`, surfaceRules.ts).
 fn popup_allowed(dnd: bool, category: &str) -> bool {
-    !dnd || matches!(category, "timer" | "alarm" | "told")
+    !dnd || matches!(category, "timer" | "alarm" | "told" | ANSWER)
 }
 
 fn now_unix_ms() -> u64 {
@@ -298,7 +302,8 @@ fn store() -> MutexGuard<'static, NotificationStore> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Records a Lens notification in the history and returns it (with its new id and timestamp).
+/// Records a Lens notification in the history and returns it (with its new id and timestamp). An
+/// [`ANSWER`] is only given its id: it was asked for and is on the screen.
 pub fn record_notification(
     title: &str,
     body: &str,
@@ -331,8 +336,10 @@ pub fn record_notification(
         ts_ms,
         source: "lens".into(),
     };
-    push_capped(&mut guard.items, item.clone(), MAX_HISTORY);
-    save_store(&guard);
+    if item.category != ANSWER {
+        push_capped(&mut guard.items, item.clone(), MAX_HISTORY);
+        save_store(&guard);
+    }
     item
 }
 

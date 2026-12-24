@@ -490,6 +490,11 @@ fn read(t: &str, waits: bool) -> Option<RawIntent> {
         }
     }
 
+    // --- "what did I miss", "what's my day like"
+    if let Some(i) = super::day::parse(t) {
+        return Some(i);
+    }
+
     // --- music, one app's sound, focus mode, alarms, websites, pins, the power menu…
     let question = asks(t);
     if !question {

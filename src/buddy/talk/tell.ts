@@ -4,14 +4,32 @@
 // for out, and the answer in words.
 import { slowHints } from "../../coreapps/models/monitor";
 import { remainingOf } from "../../coreapps/models/timer";
-import { todayOpen, type CalEvent } from "../../deskwidgets/model";
+import { clean, lengthOf, list, type CatchUpAsk } from "../../utils/catchUp";
 import type { SkyAsk } from "../outside";
 import type { BatteryStatus, CoreMonitorSample, DriveInfo, MediaNowPlaying, NotificationItem, TimerItem } from "../../types/generated";
 
-export type Tell = "time" | "date" | "today" | "playing" | "timers" | "notices" | "battery" | "memory" | "slow" | "disk" | SkyAsk;
+export type Tell = "time" | "date" | CatchUpAsk | "playing" | "timers" | "notices" | "battery" | "memory" | "slow" | "disk" | SkyAsk;
 
 const OUT = "(?: (?:outside|out(?: there)?|here|today))?(?: today)?";
 const COAT = "(?:coat|jacket|jumper|sweater|scarf|hat|gloves)";
+const GONE = " while (?:i was|we were) (?:away|gone|out|off|at lunch|on a break|in a meeting|asleep|playing|in (?:a|my|the) game)";
+const AGENDA = "(?:my|the) (?:calendar|schedule|agenda|diary|plans?|reminders)";
+/** "What's on today", "what's my day like", "do I have anything on tomorrow". `bare`: with no day named, too. */
+function dayAsked(day: string, bare: boolean): RegExp {
+  const then = ` (?:for )?${day}`, maybe = bare ? `(?:${then})?` : then, onIt = `(?: on ${AGENDA})?`;
+  const says = [
+    `(?:what(?:'s| is)|(?:is there )?anything) (?:on|planned|coming up|happening)${onIt}${then}`,
+    `what(?:'s| is) (?:on )?${AGENDA}(?: like)?${maybe}`,
+    `(?:what|how)(?:'s| is) my day(?: like| looking| looking like)?${maybe}`,
+    `(?:what|how) does my day look(?: like)?${maybe}`,
+    `(?:what|how) does ${day} look(?: like)?`,
+    `(?:what|how)(?:'s| is) ${day} (?:like|looking|looking like)`,
+    `(?:what do i have|do i have (?:anything|something|any plans|plans))(?: (?:on|planned|coming up|to do))?${onIt}${then}`,
+    `(?:(?:show|read|check|give) )?(?:me )?(?:about )?(?:${AGENDA}|my day)${maybe}`,
+    ...(bare ? ["what(?:'s| is) (?:on|next)", "(?:give me )?(?:my |the |a )?(?:morning|daily) (?:brief|briefing|rundown)", "brief me"] : []),
+  ];
+  return new RegExp(`^(?:${says.join("|")})$`);
+}
 const ASKS: readonly [Tell, RegExp][] = [
   ["sky", new RegExp(`^(?:(?:what(?:'s| is)|how(?:'s| is)|tell me|check) the (?:weather|temperature)(?: like)?${OUT}|(?:the )?(?:weather|temperature)${OUT}|what(?:'s| is) it like (?:outside|out)(?: there)?(?: today)?|how (?:hot|cold|warm) is it${OUT})$`)],
   ["wet", new RegExp(`^(?:is it (?:raining|snowing|wet)${OUT}|(?:do|will) i need (?:an|my) umbrella${OUT}|(?:should i|do i need to) (?:take|bring) (?:an|my) umbrella${OUT}|will it (?:rain|snow)${OUT}|is it going to (?:rain|snow)${OUT})$`)],
@@ -19,10 +37,12 @@ const ASKS: readonly [Tell, RegExp][] = [
   ["hot", new RegExp(`^(?:is it (?:hot|warm|sunny|nice)${OUT}|do i need (?:(?:my|some) )?(?:sunscreen|sun cream|sunglasses|shades)${OUT})$`)],
   ["time", /^(?:what time is it|what(?:'s| is) the time|the time|time)$/],
   ["date", /^(?:what day is (?:it|today)|what(?:'s| is) (?:the date|today'?s date|the date today|today)|the date|what date is it)$/],
-  ["today", /^(?:what(?:'s| is) (?:on|next)(?: (?:today|on my calendar|on my calendar today|for today))?|what do i have (?:on )?today|(?:show |read )?my (?:calendar|day|reminders)(?: today)?|what(?:'s| is) (?:on )?my (?:calendar|day|schedule)(?: today)?|do i have anything (?:on )?today)$/],
+  ["today", dayAsked("today", true)],
+  ["tomorrow", dayAsked("tomorrow", false)],
+  ["missed", new RegExp(`^(?:what (?:did|have|all did) i miss(?:ed)?(?: today| this morning|${GONE})?|(?:did|have) i miss(?:ed)? (?:anything|something|much)(?: important)?(?: today| this morning|${GONE})?|(?:what|did anything|anything) (?:happen(?:ed)?|came in|come in)${GONE}|(?:anything|what(?:'s| is)) new${GONE}|catch me up|fill me in)$`)],
   ["playing", /^(?:what(?:'s| is) (?:playing|this song|this track|the song|the name of this song|this song called)|what (?:song|track|music) is (?:this|playing|on)|who(?:'s| is) (?:this|singing|playing|this by)|who sings this(?: song)?|name (?:this|that) (?:song|tune))$/],
   ["timers", /^(?:how (?:long|much time) (?:is |do i have |have i got )?(?:left|to go)(?: on (?:my|the) .+)?|how long (?:until|till) (?:my|the) .+|(?:show |list )?(?:my|the) timers|what timers (?:are (?:on|running|set)|do i have)|how(?:'s| is) my timer)$/],
-  ["notices", /^(?:(?:do i have )?any (?:new )?notifications|do i have (?:new )?notifications|what did i miss|(?:read|show|check|tell me)(?: me)? my notifications|my notifications|what(?:'s| is) new|anything new)$/],
+  ["notices", /^(?:(?:do i have )?any (?:new )?notifications|do i have (?:new )?notifications|(?:read|show|check|tell me)(?: me)? my notifications|my notifications|what(?:'s| is) new|anything new)$/],
   ["battery", /^(?:(?:how(?:'s| is)|what(?:'s| is)) (?:the|my) battery(?: at| level)?|how much battery (?:is left|do i have(?: left)?|have i got(?: left)?)|(?:the )?battery(?: level)?|am i (?:charging|plugged in))$/],
   ["memory", /^(?:what(?:'s| is) (?:using|eating|taking)(?: up)?(?: all)?(?: of)? (?:my|the) (?:memory|ram)|how much (?:memory|ram) (?:is (?:free|left|used)|do i have(?: left| free)?|am i using)|(?:who|which app) is using (?:my|the) (?:memory|ram)|memory|ram)$/],
   ["slow", /^(?:why is (?:my|the) (?:pc|computer|laptop) (?:so )?slow|what(?:'s| is) slowing (?:my|the) (?:pc|computer|laptop)(?: down)?|what(?:'s| is) using (?:my|the) (?:cpu|processor)|(?:my|the) (?:pc|computer|laptop) is (?:so )?slow|how(?:'s| is) my (?:pc|computer|laptop)(?: doing)?)$/],
@@ -45,27 +65,11 @@ export function tellAsked(say: string): Tell | null {
 export const timeLine = (now: Date): string => `It's ${now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
 export const dateLine = (now: Date): string => `It's ${now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}.`;
 
-const clean = (s: string, max = 80): string => {
-  const one = s.replace(/\s+/g, " ").trim();
-  return one.length > max ? `${one.slice(0, max - 1).trimEnd()}…` : one;
-};
-const list = (all: readonly string[]): string => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`);
-
 export function playingLine(m: Pick<MediaNowPlaying, "hasSession" | "isPlaying" | "title" | "artist"> | null): string {
   const title = m?.hasSession ? clean(m.title) : "";
   if (!m || !title) return "Nothing is playing.";
   const what = m.artist.trim() ? `"${title}" by ${clean(m.artist, 60)}` : `"${title}"`;
   return m.isPlaying ? `This is ${what}.` : `${what} is paused.`;
-}
-
-/** "3 minutes", "1 hour 5 minutes", "40 seconds". */
-export function lengthOf(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  const n = (v: number, unit: string) => `${v} ${unit}${v === 1 ? "" : "s"}`;
-  if (s < 60) return n(s, "second");
-  const m = Math.round(s / 60);
-  if (m < 60) return n(m, "minute");
-  return m % 60 ? `${n(Math.floor(m / 60), "hour")} ${n(m % 60, "minute")}` : n(m / 60, "hour");
 }
 
 export function timersLine(all: readonly TimerItem[], now: number): string {
@@ -145,18 +149,4 @@ export function diskLine(drives: readonly DriveInfo[]): { line: string; low: boo
   const each = own.slice(0, 4).map((d) => `${d.root.replace(/\\$/, "")} has ${size(d.freeBytes)} free of ${size(d.totalBytes)}`);
   const low = own.some((d) => d.freeBytes / d.totalBytes < 0.1);
   return { line: `${list(each)}.${low ? " Lens Cleaner can make room." : ""}`, low };
-}
-
-/** Today's reminders in Lens's calendar that are still to come. */
-export function todayLine(events: readonly CalEvent[], now: Date): string {
-  const two = (n: number) => String(n).padStart(2, "0");
-  const at = `${two(now.getHours())}:${two(now.getMinutes())}`;
-  const left = todayOpen([...events], now).filter((e) => !e.time || e.time >= at);
-  if (!left.length) return "Nothing more on your Lens calendar today.";
-  const each = left.slice(0, 4).map((e) => {
-    const [h, m] = (e.time || "").split(":").map(Number);
-    const when = Number.isFinite(h) && Number.isFinite(m) ? ` at ${new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
-    return `${clean(e.title, 60)}${when}`;
-  });
-  return `Today: ${list(each)}.${left.length > 4 ? ` And ${left.length - 4} more.` : ""}`;
 }

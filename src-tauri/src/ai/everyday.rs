@@ -33,6 +33,7 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec { name: "when_do", risk: Risk::Low, description: "Does something once something else has happened, or at a time (tellme::then)." },
     ToolSpec { name: "when_ask", risk: Risk::Confirm, description: "The same for what has a card of its own: shutting down, closing an app." },
     ToolSpec { name: "waiting", risk: Risk::Low, description: "Says what Lens is waiting for, or stops waiting for it." },
+    ToolSpec { name: "catch_up", risk: Risk::Low, description: "Says what came in while the person was away, or what today or tomorrow holds." },
     ToolSpec { name: "virtual_desktop", risk: Risk::Low, description: "Opens a new Windows desktop, or closes the one in front." },
     ToolSpec { name: "desk_buddy", risk: Risk::Low, description: "Puts Lens Buddy on the desktop, or away." },
     ToolSpec { name: "power", risk: Risk::Confirm, description: "Puts the PC to sleep, restarts it, shuts it down or signs out." },
@@ -73,6 +74,7 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
         "tell_when" => &["what", "name", "level", "way", "words", "secs", "label"],
         "when_do" | "when_ask" => &["when", "do"],
         "waiting" => &["do", "for"],
+        "catch_up" => &["what"],
         _ => &[],
     }
 }
@@ -1013,6 +1015,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
             }
             out
         }
+        "catch_up" => json!({ "what": one_of("what", &["missed", "today", "tomorrow"])? }),
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
         "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed"])? }),
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
@@ -1140,6 +1143,10 @@ pub fn describe(tool: &str, args: &Value) -> String {
         }
         "tell_when" => crate::tellme::describe(args),
         "when_do" | "when_ask" => crate::tellme::then::describe(args),
+        "catch_up" => match s("what").as_str() {
+            "missed" => "Say what you missed".into(),
+            day => format!("Say what {day} looks like"),
+        },
         "waiting" => match (s("do").as_str(), s("for").as_str()) {
             ("list", _) => "Say what Lens is waiting for".into(),
             (_, "") => "Stop waiting".into(),
@@ -1435,6 +1442,7 @@ pub mod host {
             "when_do" | "when_ask" => crate::tellme::watch::put_off(app, args),
             "waiting" if s("do") == "list" => Ok(crate::tellme::watch::words()),
             "waiting" => Ok(crate::tellme::watch::stop(app, &s("for"))),
+            "catch_up" => crate::catch_up::say(app, &s("what")),
             "virtual_desktop" if s("do") == "close" => {
                 let before = crate::win_workspaces::read_virtual_desktops().map_or(1, |d| d.ids.len());
                 if before < 2 {
@@ -1839,6 +1847,10 @@ mod tests {
         ("tell me when the download is done", "tell_when", "what=download"),
         ("what are you waiting for", "waiting", "do=list"),
         ("stop waiting", "waiting", "do=stop"),
+        // What did I miss (ai/day.rs has the rest)
+        ("what did i miss while i was away", "catch_up", "what=missed"),
+        ("what's my day like", "catch_up", "what=today"),
+        ("what's on tomorrow", "catch_up", "what=tomorrow"),
         ("keep the pc on", "waiting", "for=shutdown"),
         // And what follows then (ai/once.rs has the rest)
         ("pause the music when blender closes", "when_do", ""),

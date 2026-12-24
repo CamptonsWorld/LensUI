@@ -4,7 +4,7 @@
 // nothing about later. Pure.
 import { weatherMood } from "../browser/newTabPrefs";
 import type { WeatherNow } from "../deskwidgets/model";
-import { weatherWords } from "../widgets/gallery";
+import { deg, nowWords, skyToday } from "../widgets/skyWords";
 import type { NoWeather, PlaceWeather } from "../widgets/weather";
 import type { ShowPlace } from "./talk/guide";
 import type { Around } from "./types";
@@ -39,17 +39,6 @@ export const WIDGETS_PLACE: ShowPlace = {
 /** What can be asked about it: how it is, whether something falls, whether it is cold, whether it is hot. */
 export type SkyAsk = "sky" | "wet" | "cold" | "hot";
 
-const deg = (n: number): string => `${Math.round(n)}°`;
-/** The widget says "Rain". A sentence says "it's raining". */
-const DOING: Record<string, string> = {
-  Fog: "foggy", Drizzle: "drizzling", Rain: "raining", Showers: "raining on and off", Snow: "snowing", "Snow showers": "snowing on and off", Thunderstorm: "stormy",
-};
-/** "12° and drizzling in Oslo". */
-const nowWords = (w: PlaceWeather): string => {
-  const sky = w.code >= 0 ? weatherWords(w.code) : "";
-  return `${deg(w.temp)}${sky ? ` and ${DOING[sky] ?? sky.toLowerCase()}` : ""}${w.place ? ` in ${w.place}` : ""}`;
-};
-
 /** The answer, from what the widget has. */
 export function skyLine(ask: SkyAsk, w: PlaceWeather | NoWeather | null): string {
   if (w === "none") return "I get the weather from the Dashboard's Weather widget, and there isn't one yet. Add it with your place, and ask me again.";
@@ -61,6 +50,5 @@ export function skyLine(ask: SkyAsk, w: PlaceWeather | NoWeather | null): string
   if (ask === "wet") return falling ? `Yes, ${falling === "snow" ? "wrap up" : "take an umbrella"}. It's ${now}.` : `Not right now. It's ${now}. I can't see what comes later.`;
   if (ask === "cold") return c <= COAT_C ? `Yes, wrap up. It's ${now}${low}.` : `Not really. It's ${now}${low}.`;
   if (ask === "hot") return c >= HOT_C ? `Yes. It's ${now}${high}.` : `Not really. It's ${now}${high}.`;
-  const range = w.hi !== null && w.lo !== null ? ` Between ${deg(w.lo)} and ${deg(w.hi)} today.` : "";
-  return `It's ${now}.${range}`;
+  return skyToday(w);
 }

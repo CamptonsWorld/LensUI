@@ -6,6 +6,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { Bell, Calendar, Music, Timer, Monitor, Sparkles, RotateCw, X } from "lucide-react";
 import { useLensState } from "../hooks/useLensState";
 import { useCalendarAlarms } from "../hooks/useCalendarAlarms";
+import { useCatchUp } from "../hooks/useCatchUp";
 import { PresenceList, duration } from "../ui/motion";
 import "./NotificationOverlaySurface.css";
 import { useNoticeArea } from "./noticeWindow";
@@ -63,6 +64,8 @@ export const noticeOf = (n: Pick<LensNotification, "actions">): number | null =>
 export const TOAST_MS = 5500;
 export const QUESTION_MS = 20000;
 export const NOTICE_MS = 60000;
+/** An answer stays long enough to be read: some 14 letters a second. */
+export const readingMs = (text: string): number => Math.min(QUESTION_MS, Math.max(TOAST_MS, 2000 + text.length * 70));
 
 /** "Shutting down in a minute" as time goes by: "Shutting down in 45 seconds". */
 export function noticeTitle(title: string, left: number): string {
@@ -115,6 +118,7 @@ interface Clock {
 export const NotificationOverlaySurface: React.FC = () => {
   // Calendar reminders and the Focus timer pop up from here: this window always runs.
   useCalendarAlarms();
+  useCatchUp();
   useLensState();
   const [items, setItems] = useState<LensNotification[]>([]);
   const root = useRef<HTMLDivElement>(null);
@@ -206,7 +210,7 @@ export const NotificationOverlaySurface: React.FC = () => {
       };
       const old = clocks.current.get(n.id);
       if (old?.timer != null) window.clearTimeout(old.timer);
-      const clock: Clock = { left: noticeOf(n) !== null ? NOTICE_MS : n.actions?.length ? QUESTION_MS : TOAST_MS, since: Date.now(), timer: null };
+      const clock: Clock = { left: noticeOf(n) !== null ? NOTICE_MS : n.actions?.length ? QUESTION_MS : n.category === "answer" ? readingMs(n.body) : TOAST_MS, since: Date.now(), timer: null };
       clocks.current.set(n.id, clock);
       show([...shownRef.current.filter((x) => x.id !== n.id).slice(1 - MOST), n]);
       if (!held.current) run(n.id, clock);
@@ -232,6 +236,7 @@ export const NotificationOverlaySurface: React.FC = () => {
       {(n) => (
         <div
           className="nt-toast"
+          data-answer={n.category === "answer" || undefined}
           onMouseEnter={() => hold(true)}
           onContextMenu={(e) => {
             // Right-click a notification: the magic window, with this notification as its target.
@@ -284,7 +289,7 @@ export const NotificationOverlaySurface: React.FC = () => {
               <X size={14} strokeWidth={2.4} />
             </button>
           </div>
-          <div className="nt-title lens-num">{noticeOf(n) === null ? n.title : <Notice title={n.title} from={n.at} />}</div>
+          {n.category !== "answer" && <div className="nt-title lens-num">{noticeOf(n) === null ? n.title : <Notice title={n.title} from={n.at} />}</div>}
           {n.body && <div className="nt-body">{n.body}</div>}
           {n.actions && n.actions.length > 0 && (
             <div className="nt-actions">

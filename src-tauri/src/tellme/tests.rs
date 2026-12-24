@@ -7,6 +7,8 @@ use super::*;
 struct Fake {
     open: Vec<Open>,
     front: Option<Open>,
+    /// Running programs with no window of their own.
+    programs: Vec<String>,
     /// Cores in use, or the share of the whole processor.
     used: f32,
     coming: Vec<Coming>,
@@ -28,6 +30,12 @@ struct Fake {
 impl Pc for Fake {
     fn windows(&mut self) -> Vec<Open> {
         self.open.clone()
+    }
+    fn program(&mut self, name: &str) -> Option<String> {
+        self.programs.iter().find(|p| names_app(name, &app_of(p)) || names_app(name, file_name(p).trim_end_matches(".exe"))).cloned()
+    }
+    fn runs(&mut self, exe: &str) -> bool {
+        self.programs.iter().any(|p| p == exe)
     }
     fn front(&mut self) -> Option<Open> {
         self.front.clone()
@@ -226,6 +234,31 @@ fn a_moment_of_work_isnt_work_and_a_closed_app_is_done() {
     assert_eq!(r.wait(120), None);
     r.pc.open.clear();
     assert_eq!(r.title(10), "Terminal has closed");
+}
+
+#[test]
+fn a_program_inside_terminal_is_watched_itself() {
+    let shell = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe".to_string();
+    let mut r = Run::new(Fake {
+        open: vec![open(1, "WindowsTerminal.exe", "Administrator: Windows PowerShell")],
+        programs: vec![shell.clone(), "C:\\cargo\\bin\\cargo.exe".into()],
+        ..Default::default()
+    });
+    assert_eq!(r.ask(json!({ "what": "done", "name": "powershell" })).unwrap(), "Lens will tell you when PowerShell has worked and gone quiet.");
+    assert!(matches!(&r.items[0].what, For::Done { exe, alone: true, .. } if *exe == shell));
+    r.pc.used = 1.0;
+    assert_eq!(r.wait(30), None);
+    r.pc.used = 0.0;
+    assert_eq!(r.title(40), "PowerShell looks done");
+    // One with no window at all, which ends.
+    assert_eq!(r.ask(json!({ "what": "closes", "name": "cargo" })).unwrap(), "Lens will tell you when Cargo closes.");
+    assert_eq!(r.wait(30), None);
+    r.pc.programs.pop();
+    assert_eq!(r.title(10), "Cargo has ended");
+    assert_eq!(r.ask(json!({ "what": "closes", "name": "cargo" })).unwrap_err(), "Cargo isn't open.");
+    // What was kept before there was such a thing is read as it was.
+    let old: For = serde_json::from_value(json!({ "kind": "closes", "app": "Notepad", "exe": "n.exe", "hwnd": null, "gone": 0 })).unwrap();
+    assert!(matches!(old, For::Closes { alone: false, .. }));
 }
 
 #[test]
@@ -469,7 +502,7 @@ fn words_in_a_window() {
 fn the_list_says_what_it_holds_and_lets_go_of_what_is_meant() {
     let mut w = Waits::default();
     assert_eq!(w.words(), "Lens isn't waiting for anything. Say \"tell me when the download is done\" and it will.");
-    let closes = |app: &str, now: i64| Wait::new(For::Closes { app: app.into(), exe: format!("{app}.exe"), hwnd: None, gone: 0 }, now);
+    let closes = |app: &str, now: i64| Wait::new(For::Closes { app: app.into(), exe: format!("{app}.exe"), hwnd: None, gone: 0, alone: false }, now);
     let one = w.add(closes("Blender", 5)).unwrap();
     w.add(Wait::new(For::Battery { at: 80, up: true }, 5)).unwrap();
     w.add(Wait::new(next_download(), 5)).unwrap();
@@ -497,7 +530,7 @@ fn next_download() -> For {
 fn it_is_kept_through_a_restart_of_lens_and_ends_with_windows() {
     let mut w = Waits { session: "1".into(), looked: 5, ..Default::default() };
     let work = Work { busy_ms: 9, quiet_ms: 2, level: 0.5, most: 3.0 };
-    w.add(Wait { aloud: true, ..Wait::new(For::Done { app: "Blender".into(), exe: "b.exe".into(), work, gone: 0 }, 5) }).unwrap();
+    w.add(Wait { aloud: true, ..Wait::new(For::Done { app: "Blender".into(), exe: "b.exe".into(), work, gone: 0, alone: false }, 5) }).unwrap();
     w.add(Wait::new(For::Says { app: "Edge".into(), hwnd: 4, words: "ready".into(), gone: false, held: 0 }, 5)).unwrap();
     let mut back: Waits = serde_json::from_str(&serde_json::to_string(&w).unwrap()).unwrap();
     assert_eq!(back, w);

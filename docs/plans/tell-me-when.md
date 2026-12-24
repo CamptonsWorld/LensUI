@@ -75,6 +75,9 @@ A sentence is all it should take, and the numbers behind it are Lens's business.
 - *Busy and quiet.* An app counts as working after 4 seconds above a third of a processor core. It is quiet below
   an eighth of a core, or below a twelfth of the most it used, because a big app is never quite still. The
   programs it started count (a build in Terminal is `cargo`, not Terminal).
+- *A program with no window of its own.* PowerShell, `cargo` and `ffmpeg` run inside Windows Terminal, whose title
+  may name them. When no app of that name has a window, Lens looks for a running program of that name and watches
+  that one alone, not the window around it.
 - *Downloads.* Chrome, Edge, Brave and Lens Browser write `.crdownload`, Firefox `.part`, Opera `.opdownload`, and
   the name changes when it is done. A half file left over from last week is not a download: it has to have been
   made today, or be growing. When one goes without a finished file in its place, Lens says it was stopped. One that

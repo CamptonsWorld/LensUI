@@ -175,6 +175,7 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
             if crate::commands::power::quitting() {
                 return; // Quit closes every window itself
             }
+            crate::catch_up::tick();
             for &label in REAPABLE.iter().chain(crate::app::suspend::SUSPENDABLE.iter()) {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);

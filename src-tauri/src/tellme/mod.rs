@@ -103,6 +103,10 @@ pub enum Cover {
 /// The PC, as much of it as waiting needs. One look asks for each thing at most once per wait.
 pub trait Pc {
     fn windows(&mut self) -> Vec<Open>;
+    /// Where a running program of that name is: one with no window of its own, such as cargo, or
+    /// PowerShell inside Terminal.
+    fn program(&mut self, name: &str) -> Option<String>;
+    fn runs(&mut self, exe: &str) -> bool;
     /// The app in front, or the one behind Lens's own window.
     fn front(&mut self) -> Option<Open>;
     /// How many processor cores the app and the programs it started have kept busy since the last
@@ -192,10 +196,25 @@ impl Work {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum For {
     /// `hwnd`: only that window, for an app Windows can't tell from others by its program.
-    Closes { app: String, exe: String, hwnd: Option<i64>, gone: u8 },
+    /// `alone`: a program with no window of its own, so it is the program that goes.
+    Closes {
+        app: String,
+        exe: String,
+        hwnd: Option<i64>,
+        gone: u8,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        alone: bool,
+    },
     /// `were`: the windows that were open when they asked.
     Opens { app: String, name: String, were: Vec<i64> },
-    Done { app: String, exe: String, work: Work, gone: u8 },
+    Done {
+        app: String,
+        exe: String,
+        work: Work,
+        gone: u8,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        alone: bool,
+    },
     PcDone { work: Work },
     /// `done` are files, `ready` games. `since`: when they asked, for a download that hadn't begun.
     Download { files: Vec<Tracked>, games: Vec<Game>, done: Vec<String>, ready: Vec<String>, stopped: usize, stalled: bool, since: i64 },
@@ -522,14 +541,30 @@ fn is_app(name: &str, w: &Open) -> bool {
     !w.exe.is_empty() && (names_app(name, &app_of(&w.exe)) || names_app(name, file_name(&w.exe).trim_end_matches(".exe")))
 }
 
-/// The app a call is about: what to call it, its program and, where the program could be anyone's,
-/// its window.
-fn app_for(name: &str, pc: &mut dyn Pc) -> Result<(String, String, Option<i64>), String> {
+/// The app a call is about.
+struct Its {
+    /// What to call it.
+    app: String,
+    exe: String,
+    /// Its window, where the program could be anyone's.
+    hwnd: Option<i64>,
+    /// A program with no window of its own.
+    alone: bool,
+}
+
+fn app_for(name: &str, pc: &mut dyn Pc) -> Result<Its, String> {
     let said = name.split(' ').map(capital).collect::<Vec<_>>().join(" ");
-    let (w, by_title) = match name {
-        "focused" => (pc.front().ok_or("Open the app first, then ask again.")?, false),
-        _ => find(name, &pc.windows()).ok_or_else(|| format!("{said} isn't open."))?,
+    let found = match name {
+        "focused" => Some((pc.front().ok_or("Open the app first, then ask again.")?, false)),
+        _ => find(name, &pc.windows()),
     };
+    // Terminal shows PowerShell's window, and what cargo does. The work is theirs.
+    if found.as_ref().is_none_or(|(_, by_title)| *by_title) {
+        if let Some(exe) = pc.program(name) {
+            return Ok(Its { app: app_of(&exe), exe, hwnd: None, alone: true });
+        }
+    }
+    let (w, by_title) = found.ok_or_else(|| format!("{said} isn't open."))?;
     // Windows draws every Store app from one program.
     let shared = w.exe.is_empty() || file_name(&w.exe) == "applicationframehost.exe";
     let shown = match (by_title, shared) {
@@ -537,7 +572,7 @@ fn app_for(name: &str, pc: &mut dyn Pc) -> Result<(String, String, Option<i64>),
         (_, true) => crate::win_mcp::clean_text(&w.title, 40),
         _ => app_of(&w.exe),
     };
-    Ok((shown, w.exe, shared.then_some(w.hwnd)))
+    Ok(Its { app: shown, exe: w.exe, hwnd: shared.then_some(w.hwnd), alone: false })
 }
 
 fn same_exe(a: &str, b: &str) -> bool {
@@ -588,8 +623,8 @@ pub fn begin(args: &Value, pc: &mut dyn Pc, now: i64) -> Result<Begun, String> {
     let waits = |what: For| Ok(Begun::Waits(what));
     match s("what") {
         "closes" => {
-            let (app, exe, hwnd) = app_for(s("name"), pc)?;
-            waits(For::Closes { app, exe, hwnd, gone: 0 })
+            let Its { app, exe, hwnd, alone } = app_for(s("name"), pc)?;
+            waits(For::Closes { app, exe, hwnd, gone: 0, alone })
         }
         "opens" => {
             let name = s("name");
@@ -601,13 +636,13 @@ pub fn begin(args: &Value, pc: &mut dyn Pc, now: i64) -> Result<Begun, String> {
             waits(For::Opens { app: name.split(' ').map(capital).collect::<Vec<_>>().join(" "), name: name.into(), were: open.iter().map(|w| w.hwnd).collect() })
         }
         "done" => {
-            let (app, exe, hwnd) = app_for(s("name"), pc)?;
+            let Its { app, exe, hwnd, alone } = app_for(s("name"), pc)?;
             // Its program could be anyone's, so what it uses can't be told apart.
             if hwnd.is_some() {
-                return waits(For::Closes { app, exe, hwnd, gone: 0 });
+                return waits(For::Closes { app, exe, hwnd, gone: 0, alone });
             }
             pc.work(Some(&exe));
-            waits(For::Done { app, exe, work: Work::default(), gone: 0 })
+            waits(For::Done { app, exe, work: Work::default(), gone: 0, alone })
         }
         "pc_done" => {
             pc.work(None);
@@ -842,9 +877,9 @@ impl For {
         // The PC slept in between, or Lens has just started: what is measured starts afresh.
         let joined = ms <= GAP_MS;
         match self {
-            For::Closes { app, exe, hwnd, gone } => {
-                if closed(pc, exe, *hwnd, gone) {
-                    return over(format!("{app} has closed"));
+            For::Closes { app, exe, hwnd, gone, alone } => {
+                if closed(pc, exe, *hwnd, *alone, gone) {
+                    return over(format!("{app} has {}", if *alone { "ended" } else { "closed" }));
                 }
             }
             For::Opens { app, name, were } => {
@@ -854,9 +889,9 @@ impl For {
                     return Look::Over(told(format!("{app} is open"), asked).window(Some(w.hwnd)));
                 }
             }
-            For::Done { app, exe, work, gone } => {
-                if closed(pc, exe, None, gone) {
-                    return over(format!("{app} has closed"));
+            For::Done { app, exe, work, gone, alone } => {
+                if closed(pc, exe, None, *alone, gone) {
+                    return over(format!("{app} has {}", if *alone { "ended" } else { "closed" }));
                 }
                 let used = pc.work(Some(exe)).filter(|_| joined);
                 if used.is_some_and(|u| work.look(u, ms, &APP)) {
@@ -1062,12 +1097,16 @@ fn charging(line: String, pc: &mut dyn Pc) -> String {
     }
 }
 
-/// Whether the app's last window is gone (or its one window).
-fn closed(pc: &mut dyn Pc, exe: &str, hwnd: Option<i64>, gone: &mut u8) -> bool {
-    let there = pc.windows().iter().any(|w| match hwnd {
-        Some(h) => w.hwnd == h,
-        None => same_exe(&w.exe, exe),
-    });
+/// Whether the app's last window is gone, or its one window, or the program where it has none.
+fn closed(pc: &mut dyn Pc, exe: &str, hwnd: Option<i64>, alone: bool, gone: &mut u8) -> bool {
+    let there = if alone {
+        pc.runs(exe)
+    } else {
+        pc.windows().iter().any(|w| match hwnd {
+            Some(h) => w.hwnd == h,
+            None => same_exe(&w.exe, exe),
+        })
+    };
     held(gone, !there)
 }
 

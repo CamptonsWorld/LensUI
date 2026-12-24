@@ -326,6 +326,7 @@ export const deskMenu = (filmed: boolean): readonly { id: DeskMenuId; label: str
 /** Things to say, for a first try. Lens answers all of them itself, so they work with any brain. */
 export const TRY_SAYING: readonly string[] = [
   "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "hide the Dock and mute Spotify", "tell me when the download is done",
+  "what did I miss", "what's my day like",
   "remember that as morning", "dress up as a wizard", "turn blue and pink",
 ];
 

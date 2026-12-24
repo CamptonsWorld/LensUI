@@ -5,7 +5,8 @@
 //   3. the page reports the box its cards fill, so clicks beside them go through;
 //   4. one press approves a risky step;
 //   5. "Shutting down in a minute" counts down, stays until it is stopped, and goes when it was
-//      stopped somewhere else.
+//      stopped somewhere else;
+//   6. "what did I miss", asked in search: the whole answer is there to read, also in Do Not Disturb.
 // Run after `node tools/parity/build.mjs`. Screenshots land in tools/parity/notices/shots.
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,6 +110,21 @@ async function notice(preset) {
   await page.context().close();
 }
 
+async function answer(preset) {
+  const page = await openSurface(browser, srv.base, { surface: "notifications", preset, deviceScaleFactor: 2 });
+  const all = "You were away for 1 hour 25 minutes. Blender has closed. Time to stretch. 6 notifications: 3 from Slack, 2 from Outlook and 1 from Discord. The newest, from Slack: Dana, Are you coming to the thing at the harbour on Saturday or is that the weekend you are away?";
+  for (const [name, body] of [["short", "Nothing new in the last 24 hours."], ["long", all]]) {
+    await toast(page, name, { title: "What you missed", body, category: "answer" });
+    await page.waitForTimeout(500);
+    const it = page.locator(".nt-toast").last().locator(".nt-body");
+    const [text, full, high] = await it.evaluate((el) => [el.textContent, el.scrollHeight, el.clientHeight]);
+    check(text === body && full <= high + 1, `${preset}: the ${name} answer is there in full (${full} of ${high} px)`);
+  }
+  await page.screenshot({ path: join(shots, `answer-${preset}.png`), omitBackground: true });
+  check(!page.problems.errors.length, `${preset}: answer page has no errors ${page.problems.errors.join(" | ")}`);
+  await page.context().close();
+}
+
 async function approval(preset) {
   const init = () => {
     const base = { kind: "tool", tool: "lens_set", text: "", client: "claude-desktop", createdMs: Date.now(), status: "pending", token: "t" };
@@ -131,7 +147,7 @@ async function approval(preset) {
   await page.context().close();
 }
 
-await Promise.all(["obsidian", "alabaster-daylight"].flatMap((p) => [toasts(p), notice(p), approval(p)]));
+await Promise.all(["obsidian", "alabaster-daylight"].flatMap((p) => [toasts(p), notice(p), answer(p), approval(p)]));
 await browser.close();
 srv.close();
 if (failures.length) process.exit(1);

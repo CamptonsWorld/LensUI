@@ -63,6 +63,7 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo { id: "tell_when", group: "System", title: "Tell me when", examples: &["tell me when the download is done", "tell me when blender closes", "tell me when the battery reaches eighty percent", "remind me to stretch every hour"], risk: "low" },
     CommandInfo { id: "when_do", group: "System", title: "Do something later", examples: &["when the download is done shut down my pc", "pause the music in twenty minutes", "open slack when i'm back", "turn on dark mode every day at eight pm"], risk: "confirm" },
     CommandInfo { id: "waiting", group: "System", title: "What Lens is waiting for", examples: &["what are you waiting for", "stop waiting", "stop reminding me"], risk: "low" },
+    CommandInfo { id: "catch_up", group: "System", title: "What you missed, and your day", examples: &["what did i miss", "what's my day like", "what's on tomorrow"], risk: "low" },
     CommandInfo { id: "take_screenshot", group: "System", title: "Screenshots and recordings", examples: &["take a screenshot", "record my screen", "stop recording"], risk: "low" },
     CommandInfo { id: "open_settings_page", group: "System", title: "Open settings", examples: &["open display settings", "open dock settings"], risk: "low" },
     CommandInfo { id: "lock_screen", group: "System", title: "Lock the PC", examples: &["lock the screen"], risk: "confirm" },

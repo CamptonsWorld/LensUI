@@ -80,7 +80,7 @@ describe("notification toasts under Do not disturb", () => {
   test("a held-back notification does not hide a timer toast that is showing", () => {
     expect(dndBlocks(true, "message")).toBe(true);
     expect(dndBlocks(true, undefined)).toBe(true);
-    for (const asked of ["timer", "alarm", "told"]) expect(dndBlocks(true, asked)).toBe(false);
+    for (const asked of ["timer", "alarm", "told", "answer"]) expect(dndBlocks(true, asked)).toBe(false);
     expect(dndBlocks(false, "message")).toBe(false);
     expect(keepWindowFor(1)).toBe(true);
     expect(keepWindowFor(0)).toBe(false);
