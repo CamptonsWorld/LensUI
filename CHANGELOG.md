@@ -24,6 +24,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Show me points at the right thing.** In the Guide it now waits until Settings is open, opens the
   section the control is in and draws one ring. It could draw two, or none the first time.
 - **Auto-hide shows what is picked.** On a new PC, Settings showed nothing under Auto-hide.
+- **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
 
 ## [0.7.6] - 2026-12-23
 

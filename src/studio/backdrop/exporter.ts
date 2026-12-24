@@ -104,8 +104,8 @@ export async function recordVideo(
       r.render(times[i]);
       track.requestFrame?.();
       const due = started + ((i + 1) * 1000) / opts.fps;
-      const wait = due - performance.now();
-      if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+      // Give way after every frame, late or not: the recorder only takes frames between two of them.
+      await new Promise((res) => setTimeout(res, Math.max(0, due - performance.now())));
       if (i % 5 === 0) {
         const p = (i + 1) / times.length;
         onProgress({ progress: p, etaSeconds: Math.max(0, Math.round(((performance.now() - started) / 1000 / p) * (1 - p))) });
