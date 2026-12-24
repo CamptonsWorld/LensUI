@@ -44,6 +44,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Say the next thing right away.** A command that was still finishing could cut off the one you were
   saying. None of these five has been checked on a real PC yet.
 - **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
+- **Lessons in the Guide tick themselves off.** Four steps never did: opening search, running a command
+  in it, and telling or asking Lens Voice something.
+- **Show me on the Dock and the Top Bar.** The words beside the ring no longer cover what it points at.
+- **Contrast themes in Windows.** Switches show their knob, sliders show how far they are, and keys have
+  an edge. The step you are on shows in a tour with a light theme too.
+- **Settings with a screen reader.** A switch is read out with the line beside it, and a dial says its
+  name and value once. The arrow keys take the focus along in a row of choices.
 
 ## [0.7.6] - 2026-12-23
 

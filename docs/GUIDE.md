@@ -65,6 +65,8 @@ Plan: `docs/plans/guide-and-tutorial.md`.
 | Offline answers, grounded prompts, citation checking | `src/guide/answer.ts` |
 | Lesson conditions (no `eval`) | `src/guide/conditions.ts` |
 | Show me and highlight finding | `src/guide/coach.ts`, `src/guide/CoachMarkLayer.tsx` |
+| What a lesson's `event:` checks wait for | `src/guide/lessonEvents.ts` |
+| Skip, Back and Next, in a tour's card and beside the ring of a lesson led from another window (`showMe`'s `walk`) | `src/guide/TourKeys.tsx` |
 | Which place in the Guide each setting a command can change is, for Show me after it | `src/guide/settingPlaces.ts`, `src/guide/showSetting.ts` |
 | Panel, drawer, settings card | `src/guide/GuidePanel.tsx`, `src/guide/GuideDrawer.tsx`, `src/components/GuideCard.tsx` |
 | Progress (local only) | `src/guide/progress.ts`, `src-tauri/src/guide/mod.rs`, `src-tauri/src/commands/guide.rs` |
@@ -115,8 +117,10 @@ Step text.
 ```
 
 Conditions take paths under `config.`, `ui.` (`surface`, `tab`, `focusedApp`) or `wallpaper.`.
-They support `== != > < >= <=`, `exists`, `event:<name>`, `&&` and `||`. Events come from
-`guideEvent(name)` (see the snippets below).
+They support `== != > < >= <=`, `exists`, `event:<name>`, `&&` and `||`. The names a lesson can wait
+for are in `LESSON_EVENTS` (`src/guide/lessonEvents.ts`), and a test fails on any other. The search box
+and Lens Voice tell every window what they do already, so a lesson listens to that. Anything else says
+so itself with `guideEvent(name)`.
 
 ## Snippets for shared files
 
@@ -183,15 +187,15 @@ if (/^(how (do|can) i|where (is|are|do i find))\b/i.test(text)) void openGuide({
 ```
 
 **5. Voice** (`feature/voice`). Route the "Lens, how do I …" intent to
-`openGuide({ query: transcript })`, and call `guideEvent("voice-intent")` /
-`guideEvent("voice-ask")` after a recognised command or question (lesson 7 waits for them).
+`openGuide({ query: transcript })`. `voice-intent` and `voice-ask`, which lesson 7 waits for, come from
+what Lens Voice tells every window anyway (`src/guide/lessonEvents.ts`).
 
-**6. Lesson events.** Call these one-liners where the action happens:
+**6. Lesson events.** Done in `src/guide/lessonEvents.ts`. A few things say so themselves, among them:
 
 | Event | Where |
 |---|---|
 | `guideEvent("palette-opened")` | `CommandPaletteSurface` on show |
-| `guideEvent("command-intent")` | Command, after `ai_run_intent` succeeds |
+| `guideEvent("command-intent")` | Lens Command, after a command it ran |
 
 `ui.surface == settings` needs no snippet; the drawer passes it.
 

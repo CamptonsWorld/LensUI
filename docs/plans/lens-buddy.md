@@ -167,7 +167,7 @@ Lens's route stands on the second passage. Whether a product that starts Claude 
 
 ### Platform notes
 
-- WebView2 is Chromium, so WebGL 2 is there on any PC Lens supports. The canvas asks for `powerPreference: "low-power"` so it never wakes a second graphics card, and is see-through around the Buddy (premultiplied alpha), so a frameless window can show the desktop behind it later.
+- WebView2 is Chromium, so WebGL 2 is there on nearly every PC Lens supports. Where it isn't (a virtual machine, a remote session, an old driver), the processor draws the same Buddy ([For every PC, and everyone](#for-every-pc-and-everyone)). The canvas asks for `powerPreference: "low-power"` so it never wakes a second graphics card, and is see-through around the Buddy (premultiplied alpha), so a frameless window can show the desktop behind it later.
 - A graphics driver can take a canvas away (a driver update, the PC waking). The renderer handles the loss and rebuilds when the canvas comes back.
 - `getUserMedia` in a Lens window raises WebView2's `PermissionRequested`. Lens answers it per window in Rust for the gestures camera (`src-tauri/src/gestures.rs`). The Buddy's window will need the same for the microphone; until then WebView2 shows its own prompt.
 - Speech to text is not something a Lens window can do by itself: WebView2 has no usable speech recognition. Listening has to come from Lens Voice (see [Where the Buddy lives in Lens](#where-the-buddy-lives-in-lens)).
@@ -226,7 +226,7 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 
 Rewritten around what this wave tried: a whole figure that is dressed, lives in Settings and a studio, and talks. Numbered so they can be picked by number. The waves they fall into are under [Waves](#waves).
 
-**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask). In round three of the same ask ([Made yours](#made-yours)): 6, 11, 28, 30, 32 and 42 as written; the rest of 19 but for the lantern and the locked PC; and the short loop from 33, as a clip.
+**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask). In round three of the same ask ([Made yours](#made-yours)): 6, 11, 28, 30, 32 and 42 as written; the rest of 19 but for the lantern and the locked PC; and the short loop from 33, as a clip. In round four ([For every PC, and everyone](#for-every-pc-and-everyone)): 37, 38, 40 and 41, each further than it was written.
 
 Talking, which this wave started:
 
@@ -530,6 +530,19 @@ Round three, the evening of the same day. All of it is in the window itself, so 
 
 **Not done.** None of round three has been looked at on a real graphics card or timed on one. The clip needs an H.264 encoder in WebView2, which Windows has; where there is none, the panel says so. The page Lens Mobile shows and the small figure on the site still run the bundle from before this round; `node tools/buddy/build.mjs` goes with the next push that changes the program.
 
+#### For every PC, and everyone
+
+Round four, the night of the same day. Interface only again.
+
+- **Hair, capes, scarves, tails and balloons come after it** (`render/loose.ts`). When it turns, jumps, dances or is carried across the desktop, the loose end of a thing follows late and settles once. Hair hangs straight down when the head tips over. Nothing swings with reduced motion on.
+- **A tour, and lessons, in the talk** (`talk/walk.ts`, `talk/lensWalk.ts`). "show me around", "teach me voice control", "what can you teach me". The steps, the ring and the record of what is done are the Guide's own, so a lesson begun here goes on in the Guide. One step at a time: Skip, Back and Next are in the bubble and beside the ring, "next", "back" and "skip" work in words, and a step ticks itself off when Lens says it is done. Ask something else in between and "go on" picks the lesson up.
+- **A contrast theme of Windows** (`looks.ts` `contrastPaint`, `useLensLook.ts`). It is drawn in that theme's own colours: a wide line in the colour of words round the page's colour, eyes and hair in that colour, and what it wears in the colour of picked things. **Match your contrast theme**, in the Look panel only while one is on, turns that off. The line is now as wide on a finger as on the chest, which Blueprint and Neon gained too.
+- **Drawn by the processor where no graphics card will** (`render/paper.ts`, `drawn.ts`, `drawer.ts`). The same figure from the same joints, meshes and paint, at every turn and in everything it wears: on the stage, on the desktop, in the small pictures and in clips. It takes at most about a fifth of the processor, so how finely it draws and how often follow how long a picture takes (6 to 24 a second). For the first moments the studio says why it moves less smoothly. `render/arrange.ts` says where everything goes for both ways of drawing, so a new thing to wear is made once.
+- **With a screen reader** (`studio/TalkNews.tsx`, `model.ts` `newsOf`). One line, always there and never seen, tells it about the talk: that Buddy is thinking, each step, then the whole answer with the keys under it. It is not told half an answer, one that Buddy's own voice is saying, or anything while the microphone is open, which would hear it. The panels are tabs, and the page is written in the order it is read.
+- **Without a mouse.** `/` jumps to the talk box. Shift+Tab from the box reaches the keys of the answer, and pressing Next keeps the keyboard on Next. When a bubble goes, the keyboard goes to the talk box.
+
+**Not done.** Nobody has listened to it with NVDA or Narrator on a real PC, or seen it in a real contrast theme. The site's and the phone's figure still needs WebGL 2 (`embed.ts`).
+
 **Not done, for the whole ask.** Nothing has been tried with a real microphone. Sentences are read in English only.
 
 ## Waves
@@ -550,10 +563,10 @@ Round three, the evening of the same day. All of it is in the window itself, so 
   - Hair and lashes: `render/hair.ts` (Waves, and how it lies under a hat), `render/head.ts` (three lashes), `types.ts`, `style.ts` and `studio/model.ts` (the seventh style, what the slender body starts with), `store.ts` (an older note), `studio/LookTab.tsx` (the Lashes line).
   - `tools/parity/buddy/`: Waves on the hair sheet, one more sheet of every hat over Waves, and two new URL options: any move part way through (`scene=move:jump@0.7`) and `run`, which lets the cloud drift on before the picture.
   - Tests: `src/__tests__/buddy.test.ts` (80) and `buddyStudio.test.ts` (133); `buddyTalk.test.ts` is as it was (114).
-- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 6, 8, 14 and 36 are built, and 5 but for speed and pitch; 3 is left, with 40. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
+- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 6, 8, 14 and 36 are built, 5 but for speed and pitch, and 40; 3 is left. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
 - [ ] **Wave 4: around Lens.** Suggestion 20 is built, with most of 19 and parts of 22 and 25; 15, 16 and 24 are left.
 - [ ] **Wave 5: Desk Buddy.** Suggestions 17, 21 and 23 are built; 18 is open, with 39. Done when it stands on a real desktop for a working day without getting in the way, inside the frame budget.
-- [ ] **Wave 6: make it yours.** Suggestions 10, 11, 12, 27, 28, 29, 30, 31, 32, 34 and 42 are built, with part of 33; 13 and 35 are left, with 37, 38 and 41.
+- [ ] **Wave 6: make it yours.** Suggestions 10, 11, 12, 27, 28, 29, 30, 31, 32, 34, 37, 38, 41 and 42 are built, with part of 33; 13 and 35 are left.
 - Suggestion 7 rides with the Claude plan route's own plan (`docs/plans/claude-plan-chat.md`) and is not in any wave here.
 
 ## Decisions
@@ -624,7 +637,7 @@ Not checked:
 
 ## Where it stands
 
-2026-12-24. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags, and the program that has them runs on Campton's PC as Lens Live. Round three ([Made yours](#made-yours)) went on top as an interface-only change. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
+2026-12-24. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags, and the program that has them runs on Campton's PC as Lens Live. Rounds three ([Made yours](#made-yours)) and four ([For every PC, and everyone](#for-every-pc-and-everyone)) went on top as interface-only changes. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
 
 2026-12-10. The 0.7.2 work above is on one branch for release 0.7.2, on top of waves 1 and 2 carried onto 0.7.1. Not merged. The paragraphs below are the state before it.
 
