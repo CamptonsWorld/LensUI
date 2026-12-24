@@ -62,7 +62,7 @@ flowchart TB
 | `browser` | `browser/BrowserSurface` | Lens Browser chrome; pages are separate WebView2 controllers owned by Rust. |
 | `snip`, `magic` | `snip/SnipSurface`, `magic/MagicSurface` | Capture and the magic menu. |
 | `nowplaying`, `apps`, `testerhub` | `music/`, `apps/`, `tester/` | Music, Lens Apps, Tester Hub. |
-| `voicehud`, `conversation` | `surfaces/VoiceHudSurface`, `surfaces/Conversation…` | Voice HUD and conversation mode. |
+| `voicehud`, `conversation` | `surfaces/VoiceHudSurface`, `surfaces/Conversation…` | Lens Voice's panel (hints, "Lens, help", all of voice without a Dock) and its conversation view. |
 | `focusdim`, `playground-idle` | `surfaces/FocusDimSurface`, playground | Overlays. |
 
 `PresenceTwin` is lazily mounted inside other surfaces so the presence cursor can appear in-window.

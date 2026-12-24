@@ -21,6 +21,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
   starts with Windows, and Show me takes you there. It had never heard of about 120 of them.
 - **Settings' dials and the Color Wheel take the arrow keys.** `Home` and `End` go to the ends,
   `Page Up` and `Page Down` take bigger steps.
+- **Lens Voice without the Dock.** While no Dock is on screen, a small panel shows what Lens hears,
+  what it did with Undo, and its questions.
+- **Stop what Lens reads out.** Press `Esc` in any app or the talk key, or click Stop.
 
 ### Changed
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
@@ -43,6 +46,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **"Hey Lens" listens with the desktop in front.** The desktop counted as something full screen.
 - **Say the next thing right away.** A command that was still finishing could cut off the one you were
   saying. None of these five has been checked on a real PC yet.
+- **A question asked by voice opens the conversation panel.** It never showed, and the microphone
+  stayed open. It answers, listens for your next question and ends by itself after a short silence.
+  Over a game Lens only answers aloud. Settings › Hands-free › Voice has it as a panel, full screen or
+  off.
+- **"Lens, help" shows what you can say.** The list stays until you close it. Before, nothing opened.
+- **Lens Voice does what it says.** "Open the Shelf", "add this to the Shelf", "clear the Shelf",
+  "summarise this" and "read that back" were answered with "done" and did nothing.
+- **Lens Voice says why it isn't listening.** "Voice is muted" and which key turns it back on never
+  showed.
+- **"No" closes the question in the Dock.** It stayed up until the next command.
+- **"Hey Lens" waits for the whole sentence.** Said on its own, it stopped listening for you after 6
+  seconds, also while you were talking. None of these six has been checked on a real PC yet.
+- **Links to a setting go to the setting.** The first time, Settings opened at the top of the page.
 - **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
 - **Lessons in the Guide tick themselves off.** Four steps never did: opening search, running a command
   in it, and telling or asking Lens Voice something.

@@ -226,7 +226,7 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 
 Rewritten around what this wave tried: a whole figure that is dressed, lives in Settings and a studio, and talks. Numbered so they can be picked by number. The waves they fall into are under [Waves](#waves).
 
-**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask). In round three of the same ask ([Made yours](#made-yours)): 6, 11, 28, 30, 32 and 42 as written; the rest of 19 but for the lantern and the locked PC; and the short loop from 33, as a clip. In round four ([For every PC, and everyone](#for-every-pc-and-everyone)): 37, 38, 40 and 41, each further than it was written.
+**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask). In round three of the same ask ([Made yours](#made-yours)): 6, 11, 28, 30, 32 and 42 as written; the rest of 19 but for the lantern and the locked PC; and the short loop from 33, as a clip. In round four ([For every PC, and everyone](#for-every-pc-and-everyone)): 37, 38, 40 and 41, each further than it was written. In round five ([Drawn by hand, and things to play](#drawn-by-hand-and-things-to-play)): 15, 24 and 33 as written, and 39 but for the battery.
 
 Talking, which this wave started:
 
@@ -302,8 +302,11 @@ Checked against DESIGN.md §1, §2, §4 and §5 and VOICE_AND_STYLE §2 to §6.
 | **Chrome** | Polished metal that mirrors a studio. |
 | **Hologram** | A projection in fine lines that drift. |
 | **Line** | Drawn in one glowing line, with nothing inside. |
+| **Cartoon** | Flat colour with one step of shade, in a bold line. |
+| **Pencil** | Strokes that follow the form: pencil on a light page, chalk on a dark one. |
+| **Pixel** | Large squares, a few colours, and an outline one square wide. |
 
-**Nebula** (Glass with the Lens colour set) is the default: the Lens cloud in the shape of a body, Lens's one colour moment worn by its figure, and the reason the studio around it is monochrome. Whether twenty looks sit well with "colour is earned" is an open decision; every one of them stays inside the Buddy's outline and none colours the window.
+**Nebula** (Glass with the Lens colour set) is the default: the Lens cloud in the shape of a body, Lens's one colour moment worn by its figure, and the reason the studio around it is monochrome. Whether twenty-five looks sit well with "colour is earned" is an open decision; every one of them stays inside the Buddy's outline and none colours the window.
 
 **Things to wear** are small models, drawn in the look's own colours until a colour is picked for one. A thing never changes how the Buddy moves, except that a hand holding something keeps hold of it.
 
@@ -335,12 +338,13 @@ The plan for making Lens Buddy a working part of Lens, place by place.
 | **Settings › Lens Buddy** | The everyday choices, and the way in to the studio. | Built, hidden behind the flag. |
 | **The studio**, a window of its own | Where it is dressed, moved and talked to. | Built, hidden. Opens from Settings. |
 | **Lens Magic** | The Buddy mirrors what Lens is doing, and does what it is asked through the same tools, checks and approval card ([It does things](#it-does-things-the-twelfth-ask)). | Built, not yet run on a real PC. |
-| **Lens Voice** | Its voice and its ears, and "hide Buddy" from anywhere. Next, the face of the conversation panel (15). | Speaking and listening are built. Not yet run on a real PC. |
+| **Lens Voice** | Its voice and its ears, "hide Buddy" from anywhere, and the face of the conversation panel (15). | Built. Not yet run on a real PC. |
 | **Lens Chat** | A body for an agent (16). The Buddy's brain already uses Lens Chat's picker and keys. | Planned. |
 | **The chat in Lens Browser** | Nothing of the Buddy's shows there. The two share one way onto a Claude plan (`claude_via: "plan"`) and one setup for it, so a person who has set Claude up in either has it in both. | Built. |
 | **The Guide** | It answers how to do something in Lens, with Show me and Do it for me ([more](#it-knows-lens-and-your-pc)). | Built. |
 | **The desktop** | Desk Buddy (17), with the calm-down (21) and its menu (23): [the small one on the desktop](#the-small-one-on-the-desktop). One body at a time (18) is open. | Built, off until switched on. Not yet run on a real PC. |
-| **Setup, Focus, Lens Mobile** | A hello, a nap, a face on the phone (24 to 26). | Later. |
+| **Setup** | It looks over the last page and waves, once (24). | Built. |
+| **Focus, Lens Mobile** | A mug through a Focus session (25), and in the phone's chat with Lens (26). | Built, but for the nap in a Focus session. |
 
 **How a talk runs inside Lens today.** The person types. The studio sends one request through Lens Magic's `ai_ask`, routed to the brain they picked (`src/buddy/talk/brains.ts`), with hand-off refused. A plain command runs before any of that, and the brains that can use tools have them while Do things on this PC is on. For the Claude plan brain, Lens Core starts the person's own Claude Code for that one answer and ends it on Stop. The answer streams into the bubble. If "Say answers aloud" is on, Lens Voice says it and reports each word, and the Buddy moves on each one. Stop cancels the request in Lens Core or stops the voice. Nothing about the talk is stored, but for a line the person asks it to remember.
 
@@ -528,7 +532,7 @@ Round three, the evening of the same day. All of it is in the window itself, so 
 - **Stroke its head** (`petting.ts`). A pointer that goes back and forth over the head is a hand on it: it closes its eyes, smiles and leans into the hand. For a long while, a playful one laughs, a curious one opens an eye, a sleepy one falls asleep. Head pat does the same from a key.
 - **Hands in front of the body** have a clean edge and a soft shadow. The outline of an arm was taken for the figure's own, so the stage showed through it as a dotted line (`render/shaders.ts`).
 
-**Not done.** None of round three has been looked at on a real graphics card or timed on one. The clip needs an H.264 encoder in WebView2, which Windows has; where there is none, the panel says so. The page Lens Mobile shows and the small figure on the site still run the bundle from before this round; `node tools/buddy/build.mjs` goes with the next push that changes the program.
+**Not done.** None of round three has been looked at on a real graphics card or timed on one. The clip needs an H.264 encoder in WebView2, which Windows has; where there is none, the panel says so. The page Lens Mobile shows and the small figure on the site came along in round five.
 
 #### For every PC, and everyone
 
@@ -541,7 +545,23 @@ Round four, the night of the same day. Interface only again.
 - **With a screen reader** (`studio/TalkNews.tsx`, `model.ts` `newsOf`). One line, always there and never seen, tells it about the talk: that Buddy is thinking, each step, then the whole answer with the keys under it. It is not told half an answer, one that Buddy's own voice is saying, or anything while the microphone is open, which would hear it. The panels are tabs, and the page is written in the order it is read.
 - **Without a mouse.** `/` jumps to the talk box. Shift+Tab from the box reaches the keys of the answer, and pressing Next keeps the keyboard on Next. When a bubble goes, the keyboard goes to the talk box.
 
-**Not done.** Nobody has listened to it with NVDA or Narrator on a real PC, or seen it in a real contrast theme. The site's and the phone's figure still needs WebGL 2 (`embed.ts`).
+**Not done.** Nobody has listened to it with NVDA or Narrator on a real PC, or seen it in a real contrast theme. The phone's figure still needs WebGL 2 (`embed.ts`).
+
+#### Drawn by hand, and things to play
+
+Round five, the night into 2026-12-24. Lens Core changed with it, so it goes out as a program push.
+
+- **Cartoon, Pencil and Pixel** (`render/byHand.ts`), with five ready looks: Comic, Candy, Sketch, Crayon and Retro. Pencil turns to chalk on a dark desktop. Both ways of drawing have them, and each of its own colours can go to the body, the hair or the clothes. "look like a pencil drawing".
+- **Dressed for the weather** (`outside.ts`, `useOutside.ts`). An umbrella in the rain, a scarf and a beanie in the cold, shades and a straw hat in the heat. It goes by the place and the source of the Weather widget on the Dashboard. The switch in the Outfit panel is off until it is turned on, there or with "dress for the weather", because it looks things up by itself then (`WidgetsLane.tsx`). Asked "do I need an umbrella", it looks once and answers with no AI.
+- **Birthdays** (`days.ts`, `useWish.ts`). "My birthday is 5 March" is remembered without the year. On the day, and at New Year, it puts a party hat on and says so once. "How long until Christmas" is counted, not guessed.
+- **Small games** (`talk/games.ts`, `render/props.ts`), with no AI: a coin and dice that go up, round and back into its hand before it says the answer, rock, paper, scissors, guess the number both ways, Simon says, a pick between things, counting and a few jokes. Anything else that is said ends the game.
+- **A picture, and everyone in it** (`group.ts`, `clip.ts`). The clip panel makes a picture too, twice as large each way, taken at the best moment of the move with every eye open. Up to thirteen kept Buddies stand in rows with every face in view, still or moving. "take a group picture", "take a selfie", "make a clip of everyone dancing".
+- **How fast it is drawn on this PC** (`render/card.ts`, `drawing.ts`). The graphics card times its own pictures. A slow one draws less finely instead of stuttering, a program standing in for a card gives way to the processor's drawing, and fewer pictures are made while Buddy only breathes or its window is behind another. The studio's settings say what draws it and how fast, and one line goes in the log on this PC.
+- **The face of a spoken talk** (`SpokenTalk.tsx`). In the panel Lens Voice opens for a question, it listens, thinks and moves with each word. A key in the corner of the panel, or the switch in Settings › Lens Buddy, puts the panel back to words alone. That panel had never been shown to anyone: what was wrong with it, and with seven spoken commands, is fixed for everybody and is in [VOICE.md](../VOICE.md#conversation-mode).
+- **A hello at the end of setup** (`SetupBuddy.tsx`). It looks over the first card of the last page and waves once.
+- **The phone and the site** have today's figure. On the phone it follows the page's own dark or light look and "Less motion". The site's page opens the studio in a browser without WebGL 2 too.
+
+**Not done.** None of it has run on a real PC or a real graphics card. What the drawing costs in battery is not measured (39).
 
 **Not done, for the whole ask.** Nothing has been tried with a real microphone. Sentences are read in English only.
 
@@ -563,10 +583,10 @@ Round four, the night of the same day. Interface only again.
   - Hair and lashes: `render/hair.ts` (Waves, and how it lies under a hat), `render/head.ts` (three lashes), `types.ts`, `style.ts` and `studio/model.ts` (the seventh style, what the slender body starts with), `store.ts` (an older note), `studio/LookTab.tsx` (the Lashes line).
   - `tools/parity/buddy/`: Waves on the hair sheet, one more sheet of every hat over Waves, and two new URL options: any move part way through (`scene=move:jump@0.7`) and `run`, which lets the cloud drift on before the picture.
   - Tests: `src/__tests__/buddy.test.ts` (80) and `buddyStudio.test.ts` (133); `buddyTalk.test.ts` is as it was (114).
-- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 6, 8, 14 and 36 are built, 5 but for speed and pitch, and 40; 3 is left. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
-- [ ] **Wave 4: around Lens.** Suggestion 20 is built, with most of 19 and parts of 22 and 25; 15, 16 and 24 are left.
-- [ ] **Wave 5: Desk Buddy.** Suggestions 17, 21 and 23 are built; 18 is open, with 39. Done when it stands on a real desktop for a working day without getting in the way, inside the frame budget.
-- [ ] **Wave 6: make it yours.** Suggestions 10, 11, 12, 27, 28, 29, 30, 31, 32, 34, 37, 38, 41 and 42 are built, with part of 33; 13 and 35 are left.
+- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 6, 8, 14, 36 and 40 are built, and 5 but for speed and pitch; 3 is left. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
+- [ ] **Wave 4: around Lens.** Suggestions 15, 20, 24 and 26 are built, with most of 19 and parts of 22 and 25; 16 is left.
+- [ ] **Wave 5: Desk Buddy.** Suggestions 17, 21 and 23 are built, with 39 but for the battery; 18 is open. Done when it stands on a real desktop for a working day without getting in the way, inside the frame budget.
+- [ ] **Wave 6: make it yours.** Suggestions 10, 11, 12, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38, 41 and 42 are built; 13 and 35 are left.
 - Suggestion 7 rides with the Claude plan route's own plan (`docs/plans/claude-plan-chat.md`) and is not in any wave here.
 
 ## Decisions
@@ -600,7 +620,7 @@ Decided (2026-12-09, in the owner thread unless noted):
 - **The studio's name.** "Lens Studio" now names the editor for Lens's whole look. The Buddy's window is called its studio because the ask called it that; say if it should be called something else (the Buddy room, the dressing room) so the two are never mixed up.
 - **Where it sits in Settings.** Its own page (built), or a section of a page shared with Pets, since both are bodies for Lens.
 - **Pet and Buddy together?** Suggested: one body at a time.
-- **How much colour.** Twenty looks, ten colour sets and colours of one's own stretch "colour is earned". Keep them all, or ship Nebula, Obsidian and a few.
+- **How much colour.** Twenty-five looks, ten colour sets and colours of one's own stretch "colour is earned". Keep them all, or ship Nebula, Obsidian and a few.
 - **"A female version."** The slender body is built as a second body with its own outline, hair and lashes, and either body can wear anything. Say if that is the idea, or if the two should differ more or less.
 - **The two pictures.** The figure and the hairstyle each came as a picture with no word on where it is from. Only measurements and a description were taken from them, and neither is in the repository. Say if either is someone's work that should be credited or asked about, as with broski's artist.
 - **An older note's bob.** A Buddy set up before Waves that still has the slender body's bob gets Waves once, because the note cannot say whether the bob was chosen. Lens Buddy has not shipped, so the only such notes are in previews. Say if a bob should have been kept.
@@ -637,7 +657,7 @@ Not checked:
 
 ## Where it stands
 
-2026-12-24. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags, and the program that has them runs on Campton's PC as Lens Live. Rounds three ([Made yours](#made-yours)) and four ([For every PC, and everyone](#for-every-pc-and-everyone)) went on top as interface-only changes. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
+2026-12-24. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags, and the program that has them runs on Campton's PC as Lens Live. Rounds three ([Made yours](#made-yours)) and four ([For every PC, and everyone](#for-every-pc-and-everyone)) went on top as interface-only changes, and round five ([Drawn by hand, and things to play](#drawn-by-hand-and-things-to-play)) with the program. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
 
 2026-12-10. The 0.7.2 work above is on one branch for release 0.7.2, on top of waves 1 and 2 carried onto 0.7.1. Not merged. The paragraphs below are the state before it.
 

@@ -178,6 +178,10 @@ jobs:
         if: always()
         run: node tools/robust/desktop-tab.mjs
 
+      - name: Lens Voice shows what it hears, asks and reads out, and a talk ends by itself
+        if: always()
+        run: node tools/robust/voice-panel.mjs && node tools/robust/voice-talk.mjs
+
       - name: Accessibility (axe-core)
         if: always()
         run: node tools/a11y/run.mjs

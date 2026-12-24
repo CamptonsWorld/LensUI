@@ -43,6 +43,8 @@ node tools/perf/reduced-motion.mjs      # no motion when motion is off
 node tools/visual/run.mjs               # golden images
 node tools/a11y/run.mjs                 # axe-core
 node tools/robust/theme-switch.mjs      # theme switching in Settings (--full: every pack)
+node tools/robust/voice-panel.mjs       # Lens Voice's panel: the list, the hints, all of voice without a Dock
+node tools/robust/voice-talk.mjs        # whole talks: opens, speaks, reads back, ends by itself
 SOAK_SCALE=0.2 node tools/soak/run.mjs  # quick soak + chaos (1.0 = full)
 ```
 
@@ -366,6 +368,12 @@ New crashes and errors fail it unless `tools/qa/known.json` lists them with a re
 
 `tools/robust/autocorrect.mjs` types into real Chromium text boxes with Lens Browser's autocorrect
 script (corrections, undo, the boxes it must leave alone).
+
+`tools/robust/voice-panel.mjs` and `voice-talk.mjs` play Lens Core to Lens Voice's two windows: what it
+hears, its questions, a window read out, a talk that is spoken over or that nobody answers. They check
+what is drawn, what is said once, which part of the window takes clicks, and that a talk ends by
+itself. They exist because both windows were finished and never shown (0.7.6 and before). A Rust test
+beside them (`voice/elsewhere.rs`) fails when Lens Core sends a voice event that no page listens to.
 
 ## Hyper suite (every control, every surface, the rules)
 
