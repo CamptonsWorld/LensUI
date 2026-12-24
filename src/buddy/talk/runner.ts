@@ -7,6 +7,7 @@
 // One thing happens at a time. Saying something new, or opening the microphone, stops whatever was
 // going on first, so the Buddy can always be talked over.
 import { logFail } from "../../failsafe/calls";
+import type { ClipPick } from "../clip";
 import type { BuddyLevel, BuddyStyle, BuddyTemper, TalkPhase } from "../types";
 import type { MoveId } from "../moves";
 import type { DeskSwitch } from "../useDesk";
@@ -19,7 +20,7 @@ import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type Show
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
 import type { TalkPorts } from "./ports";
-import { copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
+import { clipAsked, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, quickReply, withoutName, wordFor } from "./quick";
 import { calledFrom, memoryFor, rememberAsked } from "./remember";
 import { tellAsked } from "./tell";
 
@@ -40,6 +41,8 @@ export interface TalkOptions {
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
   desk?: DeskSwitch | null;
+  /** Opens the panel that makes a clip of it, on what it should do where that was said. Left out where there is no such panel. */
+  clip?: ((act: ClipPick | null) => void) | null;
   /** May do things on this PC, where the place it runs in can (ports.act). */
   acts?: boolean;
   /**
@@ -253,6 +256,11 @@ export class TalkRunner {
     if (word === "undo") return { text: was.undo.length ? await this.putBack(was.undo) : "There's nothing to put back." };
     const copying = ports.copy ? copyAsked(say) : null;
     if (ports.copy && copying) return { text: await this.copied(ports.copy, copying, was.reply, q.before) };
+    const clip = clipAsked(say);
+    if (clip) {
+      this.options.clip?.(clip.act);
+      return { text: this.options.clip ? "Here it is. Pick what's behind me, then save it." : "Open my studio for that. It's under Your Buddies and sharing › Make a clip." };
+    }
     if (guide && was.show && (word === "show" || (word === "do" && brain === "lens"))) {
       await guide.show(was.show);
       return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };

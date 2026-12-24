@@ -1143,6 +1143,102 @@ html.lens-buddy-page body {
   top: auto;
   bottom: calc(100% + 8px);
 }
+/* Making a clip: what plays on one side, what it is made of on the other. */
+.bst-share-pop .bst-pop:has(.bst-clip) {
+  width: min(664px, calc(100vw - 32px));
+}
+.bst-clip {
+  gap: 12px;
+}
+.bst-clip-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bst-clip-top h2 {
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--lens-fg);
+}
+.bst-clip .lens-seg {
+  justify-self: start;
+}
+.bst-clip h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lens-fg-secondary);
+}
+.bst-clip-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.bst-clip-view {
+  flex: 0 0 300px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  margin: 0;
+  text-align: center;
+}
+.bst-clip-stage {
+  display: grid;
+  place-items: center;
+  height: 300px;
+}
+.bst-clip-stage canvas {
+  display: block;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--lens-border);
+}
+.bst-clip-set {
+  flex: 1 1 270px;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.bst-clip-ground {
+  display: block;
+  width: 100%;
+  height: 18px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.16);
+}
+.bst-clip-grounds .bst-choice {
+  min-height: 48px;
+}
+.bst-clip-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.bst-clip-foot > .lens-btn.is-primary {
+  flex: 1;
+}
+.bst-clip-bar {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--lens-fg-secondary);
+}
+.bst-clip-bar .lens-meter {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--lens-ink) / 0.12);
+}
+.bst-clip-bar .lens-meter-fill {
+  display: block;
+  border-radius: 3px;
+  background: var(--lens-accent-ui);
+}
 .bst-moves-pop .bst-pop {
   width: min(460px, calc(100vw - 32px));
 }
@@ -1477,6 +1573,23 @@ html.lens-buddy-page body {
   .bst-head .bst-title {
     flex: 1;
     min-width: 0;
+  }
+  /* A popover spans the window under the header: its key is too near the middle to hang it from. */
+  .bst-head .bst-pop-at {
+    position: static;
+  }
+  .bst-head .bst-pop-at .bst-pop {
+    left: 12px;
+    right: 12px;
+    top: calc(100% + 2px);
+    width: auto;
+    max-height: calc(100vh - 82px);
+  }
+  .bst-clip-view {
+    flex-basis: 100%;
+  }
+  .bst-clip-stage {
+    height: auto;
   }
   .bst-name-title {
     width: 100%;

@@ -1,6 +1,7 @@
 // Lens Buddy: what it can answer with no AI at all. Two things: its own moves ("wave", "dance"), and
 // a few plain words when the built-in brain is the one chosen, which knows commands and sums and
 // can't hold a talk.
+import type { ClipPick } from "../clip";
 import type { MoveId } from "../moves";
 
 const MOVES: readonly { said: RegExp; move: MoveId; line: string }[] = [
@@ -108,6 +109,34 @@ export function copyAsked(say: string): "talk" | "answer" | "save" | null {
   if (SAVES.test(s)) return "save";
   const m = COPIES.exec(s);
   return m ? (m[1] || m[2] ? "answer" : "talk") : null;
+}
+
+const MAKES = "(?:make|create|record|film|take|save|export)(?: me)? (?:a|another) (?:(?:short|little|quick) )?";
+const YOU = "(?:of|with) (?:you|yourself)";
+const CLIPS = new RegExp(`^${MAKES}clip(?: (${YOU}))?(?: (.+))?$`);
+/** "A video" alone could be one of the screen. Of the Buddy, it is a clip. */
+const FILMS = new RegExp(`^(?:${MAKES}(?:video|movie|film|gif|animation) (${YOU})|(?:film|record) (yourself))(?: (.+))?$`);
+const DOING: readonly (readonly [RegExp, ClipPick])[] = [
+  [/^(wav(e|ing)( hello)?|saying (hi|hello))$/, "hello"],
+  [/^(danc(e|ing)|doing a dance)$/, "dance"],
+  [/^cheer(ing)?$/, "cheer"],
+  [/^jump(ing)?$/, "jump"],
+  [/^clap(ping)?( your hands)?$/, "clap"],
+  [/^(bow(ing)?|taking a bow)$/, "bow"],
+  [/^laugh(ing)?$/, "laugh"],
+  [/^((turn|spin)(ning|ing)?( (a)?round)?|from (every|all) sides?)$/, "round"],
+];
+
+/** "Make a clip of you dancing": what it does in it, or null where nothing was said about that. */
+export function clipAsked(say: string): { act: ClipPick | null } | null {
+  const s = bare(say);
+  const m = CLIPS.exec(s), f = m ? null : FILMS.exec(s);
+  if (!m && !f) return null;
+  const doing = m ? m[2] : f![3];
+  const act = DOING.find(([said]) => doing && said.test(doing))?.[1] ?? null;
+  // "Make a clip of the match" is about something else.
+  if (doing && !act && m && !m[1] && !/^(to|for) /.test(doing)) return null;
+  return { act };
 }
 
 /** "remember that as morning": the name to keep what was just done under. `last`: only the last thing. */

@@ -89,6 +89,8 @@ export interface TalkPorts {
   tell?: ((what: Tell) => Promise<Told>) | null;
   /** Six colours from the picture on the desktop, or null when it can't be read. Left out where there is no desktop. */
   wallpaper?: (() => Promise<OwnColours | null>) | null;
+  /** Where that picture can be opened, to stand in front of in a clip. Left out where there is no desktop. */
+  wallpaperPicture?: (() => Promise<string | null>) | null;
   /** Puts text on the clipboard. False when it couldn't. Left out where there is none. */
   copy?: ((text: string) => Promise<boolean>) | null;
   /** The day and time in words, for a brain that can't know them. */

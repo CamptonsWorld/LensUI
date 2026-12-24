@@ -296,6 +296,7 @@ function App() {
       ...base,
       guide: lensGuide,
       wallpaper: () => sixFromAddress(drawnWallpaper()),
+      wallpaperPicture: async () => drawnWallpaper(),
       act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },
       listen: (on) => {
         on.partial("open Notepad");

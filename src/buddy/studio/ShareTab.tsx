@@ -1,15 +1,17 @@
 // Lens Buddy studio: the Share panel. Keep the Buddy you made, bring a kept one back out, send one
-// to someone as a small file or a line of text, save its picture, or start over.
+// to someone as a small file or a line of text, save its picture or a clip of it, or start over.
 // A shared Buddy is a name and a look, and nothing else (src/buddy/share.ts).
-import React, { useId, useRef, useState } from "react";
-import { Bookmark, Camera, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload } from "lucide-react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Bookmark, Camera, Clapperboard, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Button, IconButton } from "../../ui";
+import type { ClipPick } from "../clip";
 import { copyText, saveAs, saveFile } from "../save";
 import { BUDDY_FILE_EXT, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, writeBuddyFile } from "../share";
 import { SAVED_MAX, nameNow, styleNow, withBuddy, withKept, withSaved, withoutSaved, type BuddySettings, type SavedBuddy } from "../store";
 import { BRAIN_COPY } from "../talk/brains";
 import { useLensLook } from "../useLensLook";
-import { TEMPER_COPY } from "./model";
+import { ClipMaker } from "./ClipMaker";
+import { CLIP_COPY, TEMPER_COPY } from "./model";
 import { portraitFor, useThumbs } from "./thumbs";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -25,7 +27,11 @@ export const ShareTab: React.FC<{
   onReplace?: (next: BuddySettings) => void;
   /** The studio's Start over, kept here with the person's other Buddies. */
   onStartOver?: () => void;
-}> = ({ settings, onSettings, onReplace = onSettings, onStartOver }) => {
+  /** Where the picture on the desktop can be opened, to put behind a clip. */
+  wallpaper?: (() => Promise<string | null>) | null;
+  /** Asked for a clip in words: it opens on that, with the move that was named. */
+  clip?: { act: ClipPick | null } | null;
+}> = ({ settings, onSettings, onReplace = onSettings, onStartOver, wallpaper = null, clip = null }) => {
   const id = useId();
   const theme = useLensLook();
   const style = styleNow(settings);
@@ -33,6 +39,11 @@ export const ShareTab: React.FC<{
   const [said, setSaid] = useState("");
   const [pasted, setPasted] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  // The panel that makes a clip takes this one's place, and hands the keyboard back to its key.
+  const [maker, setMaker] = useState<"" | "open" | "closed">(clip ? "open" : "");
+  const clipKey = useRef<HTMLButtonElement>(null);
+  useEffect(() => void (maker === "closed" && clipKey.current?.focus()), [maker]);
+  useEffect(() => void (clip && setMaker("open")), [clip]);
   const pictures = useThumbs(settings.saved.map((b) => ({ id: b.id, style: b.style, temper: b.temper })), theme.light, theme.accent);
 
   const change = (next: BuddySettings, words: string) => {
@@ -74,6 +85,8 @@ export const ShareTab: React.FC<{
     saveAs(buddyFileName(name).replace(BUDDY_FILE_EXT, ".png"), url);
     setSaid("Picture saved, with nothing behind it.");
   };
+
+  if (maker === "open") return <ClipMaker name={name} style={style} temper={settings.temper} wallpaper={wallpaper} asked={clip} onBack={() => setMaker("closed")} />;
 
   return (
     <div className="bst-tab" role="tabpanel" aria-label="Share">
@@ -137,6 +150,9 @@ export const ShareTab: React.FC<{
           </Button>
           <Button icon={<Camera {...ICON} />} onClick={picture}>
             Save a picture
+          </Button>
+          <Button ref={clipKey} icon={<Clapperboard {...ICON} />} onClick={() => setMaker("open")}>
+            {CLIP_COPY.make}
           </Button>
         </div>
         <p className="bst-line">A shared Buddy is its name and its look. Nothing about you, your chats or your AI goes with it.</p>

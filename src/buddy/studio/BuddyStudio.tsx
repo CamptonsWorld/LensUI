@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight, Dices, Maximize2, MessageCircle, Mic, Minimi
 import { LensOrb } from "../../presence/LensOrb";
 import { Button, Chip, IconButton, KeyChip } from "../../ui";
 import { BuddyView, ZOOM_MAX, ZOOM_MIN } from "../BuddyView";
+import type { ClipPick } from "../clip";
 import { BuddyEngine } from "../engine";
 import { moveForKey, type MoveId } from "../moves";
 import { outfitOn } from "../outfits";
@@ -102,7 +103,17 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Surprise me and Start over each keep what was there, so one press of Undo puts it back.
   const [undo, setUndo] = useState<Pick<BuddySettings, "name" | "style" | "voice" | "brain" | "temper"> | null>(null);
   const [pop, setPop] = useState<"" | "share" | "gear">("");
-  const popFor = (which: "share" | "gear") => (open: boolean) => setPop(open ? which : "");
+  // Asked for a clip of itself, the Share popover opens on the panel that makes one.
+  const [clip, setClip] = useState<{ act: ClipPick | null } | null>(null);
+  const popFor = (which: "share" | "gear") => (open: boolean) => {
+    setPop(open ? which : "");
+    setClip(null);
+  };
+  const makeClipOf = (act: ClipPick | null) => {
+    setBare(false);
+    setClip({ act });
+    setPop("share");
+  };
   // The panel folded to its rail, and everything hidden but the Buddy. Neither is remembered.
   const [folded, setFolded] = useState(false);
   const [bare, setBare] = useState(false);
@@ -130,7 +141,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   // Words the microphone heard before something else closed it wait in the box, to send or change.
   // Words that got no answer go back in the box, unless the person has typed something new there.
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, { desk, onDress: () => keepForUndo() });
+  const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, { desk, onDress: () => keepForUndo(), clip: makeClipOf });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const phase = talk.state.phase;
@@ -450,7 +461,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           className="bst-share-pop"
           trigger={(t) => <IconButton size="sm" label="Your Buddies and sharing" icon={<Share2 {...ICON} />} {...t} />}
         >
-          <ShareTab settings={settings} onSettings={patch} onReplace={replace} onStartOver={startOver} />
+          <ShareTab settings={settings} onSettings={patch} onReplace={replace} onStartOver={startOver} wallpaper={ports.wallpaperPicture} clip={clip} />
         </Pop>
         <Pop
           open={pop === "gear"}

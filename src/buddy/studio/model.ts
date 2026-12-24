@@ -1,8 +1,10 @@
 // Lens Buddy studio: the words and the choices. Pure, so a test can read every label without a
 // window. What is remembered between visits lives in src/buddy/store.ts.
+import type { ClipAct, ClipBehind, ClipShape } from "../clip";
 import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
-import type { MoveGroup } from "../moves";
+import { moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
+import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import type { StudioTab } from "../store";
 import {
   DEFAULT_RIG,
@@ -251,6 +253,41 @@ export const TRY_SAYING: readonly string[] = [
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);
+
+// ── A clip to post ─────────────────────────────────────────────────────────────────────────────
+
+/** The words on the panel that makes one (ClipMaker.tsx). */
+export const CLIP_COPY = {
+  make: "Make a clip",
+  back: "Back to sharing",
+  act: "What it does",
+  behind: "Behind it",
+  grounds: { colour: "Colour", dark: "Dark", light: "Light", wallpaper: "Wallpaper" } satisfies Record<ClipBehind, string>,
+  shape: "Shape",
+  shapes: { square: "Square", tall: "Tall", wide: "Wide" } satisfies Record<ClipShape, string>,
+  words: "Words over it",
+  wordsLike: "Happy birthday, Sam",
+  save: "Save the clip",
+  making: "Making it",
+  stop: "Stop",
+  stopped: "Stopped. Nothing was saved.",
+  saved: (file: string): string => `Saved as ${file}.`,
+  failed: "The clip couldn't be made this time. Try again, or save a picture instead.",
+  noEncoder: "This browser can't make an MP4. Save a picture instead.",
+  noWallpaper: "Your wallpaper couldn't be opened. Pick another one.",
+  notDrawn: "The Buddy can't be drawn here, so there is no clip to make.",
+} as const;
+
+/** What it does in a clip, on its key. */
+export const actLabel = (act: ClipAct): string => (act === "round" ? "Turn round" : moveById(act).label);
+
+/** What the file is: "3.6 seconds, 1080 × 1080, no sound. It goes round without a jump." */
+export const clipLine = (seconds: number, [w, h]: readonly [number, number]): string =>
+  `${seconds.toFixed(1)} seconds, ${w} × ${h}, no sound. It goes round without a jump.`;
+
+/** "pip-wave-hello.mp4" */
+export const clipFileName = (name: string, act: ClipAct): string =>
+  buddyFileName(name).replace(BUDDY_FILE_EXT, `-${actLabel(act).toLowerCase().replace(/ /g, "-")}.mp4`);
 
 // ── The microphone that only measures loudness ─────────────────────────────────────────────────
 

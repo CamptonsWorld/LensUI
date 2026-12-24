@@ -31,7 +31,7 @@ import { lensPlanPort } from "./planPort";
 import type { AskRequest, ListenHandlers, ListenMore, SpeakOptions, TalkPorts } from "./ports";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { copyText } from "../save";
-import { lensWallpaper } from "../wallpaper";
+import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
 
 /** How long to wait for Windows speech to report a word before showing the words by a guess. */
 export const SPEECH_WAIT_MS = 1500;
@@ -368,6 +368,7 @@ export function lensTalkPorts(): TalkPorts {
     guide: lensGuide,
     tell: lensTell,
     wallpaper: lensWallpaper,
+    wallpaperPicture: lensWallpaperPicture,
     copy: copyText,
     now: () => new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }),
     speak,
