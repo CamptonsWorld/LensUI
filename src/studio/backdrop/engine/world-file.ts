@@ -329,6 +329,8 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "savanna", name: "Savanna waterhole", kind: "Country" },
   { id: "rice-terraces", name: "Rice terraces", kind: "Country" },
   { id: "bee-garden", name: "Bee garden", kind: "Country" },
+  { id: "pyramid", name: "Pyramid", kind: "Country" },
+  { id: "lake-camp", name: "Camp by the lake", kind: "Country" },
   { id: "food-stall", name: "Food stall", kind: "Town" },
   { id: "clock-tower", name: "Clock tower", kind: "Town" },
   { id: "corner-cafe", name: "Corner café", kind: "Town" },
@@ -350,6 +352,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "metro-station", name: "Metro station", kind: "Town" },
   { id: "bookshop-rain", name: "Bookshop in the rain", kind: "Town" },
   { id: "puppet-theatre", name: "Puppet theatre", kind: "Town" },
+  { id: "little-airport", name: "Little airport", kind: "Town" },
   { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
   { id: "greenhouse", name: "Greenhouse", kind: "Home" },
   { id: "snow-globe", name: "Snow globe", kind: "Home" },
@@ -376,6 +379,9 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "cloud-castle", name: "Castle in the clouds", kind: "Fantasy" },
   { id: "gem-mine", name: "Gem mine", kind: "Fantasy" },
   { id: "witch-hut", name: "Hut on chicken legs", kind: "Fantasy" },
+  { id: "airship-dock", name: "Airship dock", kind: "Fantasy" },
+  { id: "mountain-forge", name: "Mountain forge", kind: "Fantasy" },
+  { id: "knights-tournament", name: "Knights' tournament", kind: "Fantasy" },
   { id: "observatory", name: "Observatory", kind: "Space" },
   { id: "moon-base", name: "Moon base", kind: "Space" },
   { id: "space-station", name: "Space station", kind: "Space" },
@@ -384,6 +390,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "planet-model", name: "Planet model", kind: "Space" },
   { id: "mars-rover", name: "Mars rover", kind: "Space" },
   { id: "alien-garden", name: "Alien garden", kind: "Space" },
+  { id: "black-hole", name: "Black hole", kind: "Space" },
 ];
 export const WORLD_KINDS = ["Sea", "Country", "Town", "Home", "Fantasy", "Space"] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number];

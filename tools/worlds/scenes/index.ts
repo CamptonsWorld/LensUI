@@ -1,8 +1,10 @@
 /** Every world that comes with Lens, with the size of its grid cell (smaller means more and finer discs). */
 import type { Scene } from "../sculpt";
+import { airshipDock } from "./airship-dock";
 import { alienGarden } from "./alien-garden";
 import { balloonRise } from "./balloon-rise";
 import { beeGarden } from "./bee-garden";
+import { blackHole } from "./black-hole";
 import { blossomShrine } from "./blossom-shrine";
 import { bookshopRain } from "./bookshop-rain";
 import { bowling } from "./bowling";
@@ -33,12 +35,16 @@ import { hauntedHouse } from "./haunted-house";
 import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
 import { jungleTemple } from "./jungle-temple";
+import { knightsTournament } from "./knights-tournament";
+import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
+import { littleAirport } from "./little-airport";
 import { marbleRun } from "./marble-run";
 import { marsRover } from "./mars-rover";
 import { metroStation } from "./metro-station";
 import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
+import { mountainForge } from "./mountain-forge";
 import { mushroomHollow } from "./mushroom-hollow";
 import { neonBlock } from "./neon-block";
 import { nightBedroom } from "./night-bedroom";
@@ -56,6 +62,7 @@ import { planetDrive } from "./planet-drive";
 import { planetModel } from "./planet-model";
 import { poolDay } from "./pool-day";
 import { puppetTheatre } from "./puppet-theatre";
+import { pyramid } from "./pyramid";
 import { raceTrack } from "./race-track";
 import { recordPlayer } from "./record-player";
 import { riceTerraces } from "./rice-terraces";
@@ -160,4 +167,11 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "bookshop-rain": { scene: bookshopRain, cell: 0.031 },
   "witch-hut": { scene: witchHut, cell: 0.03 },
   "handheld-game": { scene: handheldGame, cell: 0.027 },
+  "airship-dock": { scene: airshipDock, cell: 0.034 },
+  "mountain-forge": { scene: mountainForge, cell: 0.034 },
+  "knights-tournament": { scene: knightsTournament, cell: 0.034 },
+  pyramid: { scene: pyramid, cell: 0.034 },
+  "black-hole": { scene: blackHole, cell: 0.034 },
+  "lake-camp": { scene: lakeCamp, cell: 0.034 },
+  "little-airport": { scene: littleAirport, cell: 0.034 },
 };

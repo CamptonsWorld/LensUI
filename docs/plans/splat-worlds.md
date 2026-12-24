@@ -79,13 +79,13 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
 
-| Limit | Value | The 79 worlds today |
+| Limit | Value | The 86 worlds today |
 |---|---|---|
-| Discs | 110,000 (a file may hold 150,000) | 27,714 to 107,415 |
+| Discs | 110,000 (a file may hold 150,000) | 19,755 to 107,415 |
 | File | 2 MB, about 400 KB packed | at most 1.7 MB, 373 KB packed |
 | Changes in one step | 6% of the picture | at most 4.6% (Rice terraces) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 10, 613 in all |
+| Things to touch | at least 3 | 6 to 10, 682 in all |
 
 ### Where it is
 
@@ -98,15 +98,15 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 | Kind | Worlds |
 |---|---|
 | Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano, Fishing harbour, Deep sea, Pirate cove |
-| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden |
-| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre |
+| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake |
+| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport |
 | Home | Night bedroom, Greenhouse, Snow globe, Chess with the cat, Record player, Breakfast, Fish tank, Pinball, Marble run, Toy race track, Old computer, Ship in a bottle, Handheld game |
-| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs |
-| Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden |
+| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs, Airship dock, Mountain forge, Knights' tournament |
+| Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden, Black hole |
 
-Ideas for more: an airship dock, a mountain forge, a knights' tournament, a pyramid, a black hole, a camp by the lake, a little airport, a bonsai, a music box.
+Ideas for more: a bonsai, a music box, a fjord with a longship, a bathtub, a drive-in cinema, a skate park, a bamboo grove, a pumpkin farm, an ant hill, a canal city, a rocket on its pad, a claw machine, a sandcastle, a bakery, an ice rink.
 
-**What they weigh.** All 79 are 75 MB on disk and 16 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them.
+**What they weigh.** All 86 are 81 MB on disk and 17 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them.
 
 ## Release gate
 
@@ -124,7 +124,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, the row in `LENS_FOR_AGENTS.md
 
 ## Steps
 
-- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 79 worlds.
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 86 worlds.
 - [ ] **Step 2: at home in the Lab.** Light from the real Sun, weather and seasons in the scene, a world's name in the prompt box, Inspire with worlds.
 - [ ] **Step 3: shared.** A world for each screen or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
