@@ -119,7 +119,7 @@ const CLICK_PX = 6;
 const WORLD_SETTINGS: SettingField[] = [
   {
     key: "worlds",
-    label: "Change the world",
+    label: "Rotate worlds",
     type: "choice",
     options: [
       { id: "off", label: "Off" },

@@ -21,7 +21,8 @@ What the files here hold:
 | File | What |
 |---|---|
 | `shapes.ts` | Shapes as distances: boxes, spheres, poles, and ways to join, cut, melt and tip them |
-| `sculpt.ts` | The scene, its moving parts, its touches, and the tool that covers shapes in discs and bakes the light |
+| `sculpt.ts` | The scene, its moving parts, its touches, and the light that is baked into every disc |
+| `skin.ts` | Covers the shapes in discs, close enough together that nothing shows between them |
 | `kit.ts`, `extras.ts`, `animals.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
 | `skies.ts` | The look a world belongs in front of |
 
@@ -47,7 +48,7 @@ Good to know:
 - Letters on a wall: `written` in `extras.ts`. Letters that stand on their own: `spelt`.
 - Look at each touch at the size of a real screen before you call it done. What reads well up close can be 10 pixels wide.
 - Materials made inside a paint function count towards the 32 as well. Make them first, as constants.
-- Cut a hole or a trench with a real distance (`edge - z`), not with a number that jumps. Where the distance jumps there are no discs, and the sky shows through.
+- Cut a hole or a trench with a real distance (`edge - z`), not with a number that jumps. A step as low as a kerb gets its side all the same, but a jump of more than about 3 cells leaves a gap where the sky shows through.
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
 - `act.go` moves a part in a straight line; add `act.bow` to bend the way, as the slide in `penguin-bay.ts` does.
 - A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.

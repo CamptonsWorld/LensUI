@@ -385,9 +385,9 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
       <Segmented label="Rotate looks" small value={liveOpts.playlist} options={[{ id: "off", label: "Off" }, { id: "15", label: "15 min" }, { id: "60", label: "Hourly" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, playlist: v }))} />
       {WORLDS_ON && (
         <>
-          <div className="bd-field-label">Change the world</div>
-          <Segmented label="Change the world" small value={liveOpts.worlds} options={[{ id: "off", label: "Off" }, { id: "hour", label: "Hourly" }, { id: "day", label: "Daily" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, worlds: v }))} />
-          <p className="bd-hint">You see every world once, on its own sky, before any comes back.</p>
+          <div className="bd-field-label">Rotate worlds</div>
+          <Segmented label="Rotate worlds" small value={liveOpts.worlds} options={[{ id: "off", label: "Off" }, { id: "hour", label: "Hourly" }, { id: "day", label: "Daily" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, worlds: v }))} />
+          <p className="bd-hint">Every world gets one turn, on its own sky, before any comes back.</p>
         </>
       )}
       <div className="bd-field-label">Time-of-day looks</div>

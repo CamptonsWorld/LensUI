@@ -22,7 +22,7 @@ export function crystalCave(): Scene {
   const inner = (x: number, y: number, z: number) => Math.max(ellipsoid(0.1, 0.85, 0.35, 2.45, 1.62, 2.25).dist(x, y, z) + 0.2 * noise(x * 1.7, y * 1.7, z * 1.7 + 4) + 0.08 * noise(x * 4.4, y * 4.4, z * 4.4), floor(x, z) - y);
   const pool = (x: number, z: number) => flat((x - 1.15) / 1.25, z - 0.62) - 0.62 + 0.12 * noise(x * 2, 3, z * 2);
   const floor = (x: number, z: number) => 0.07 * noise(x * 1.4, 1, z * 1.4) - 0.2 * Math.max(0, Math.min(1, (0.1 - pool(x, z)) / 0.18));
-  const tunnel = (x: number, y: number, z: number) => Math.max(Math.abs(z + 0.42) - 0.36, y - 0.78 + 0.7 * Math.max(0, Math.abs(z + 0.42) - 0.2), 0.03 - y, x + 1.7, -3.4 - x);
+  const tunnel = (x: number, y: number, z: number) => Math.max(Math.abs(z + 0.42) - 0.36, y - 0.78 + 0.7 * Math.max(0, Math.abs(z + 0.42) - 0.2), 0.03 - y, x + 1.7, -2.65 - x);
   scene.add(shape((x, y, z) => Math.max(outer(x, y, z), -inner(x, y, z), cut(x, y, z), -tunnel(x, y, z)) * 0.55, [0, 0.85, -0.2], 3.4), (x, y, z, _nx, ny) => {
     if (tunnel(x, y, z) < 0.06 && x < -1.7) return { mat: rock, tone: 0.4 };
     if (cut(x, y, z) > -0.07) return { mat: kit.mat("cut", { surface: "rock", gain: 1.25, grain: 0.12 }), tone: 0.9 + 0.22 * Math.sin((outer(x, y, z) + 0.05 * noise(x * 5, y * 5, z * 5)) * 26) };

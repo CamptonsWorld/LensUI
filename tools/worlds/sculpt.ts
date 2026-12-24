@@ -8,6 +8,7 @@
 import type { Daylight } from "../../src/studio/backdrop/engine/world-colours";
 import { DISC, DISC_BYTES, WORLD_LIMITS, type Surface, type World, type WorldAct, type WorldAir, type WorldBurst, type WorldHeader, type WorldPart, type WorldSpot } from "../../src/studio/backdrop/engine/world-file";
 import { clamp, length, placed, random, turning, unit, type Shape, type Vec3 } from "./shapes";
+import { coverSkin, DISC_SIZE, dot, nearest, type Point, within } from "./skin";
 
 export interface Material {
   name: string;
@@ -112,7 +113,7 @@ function move(t: Thing, at: Vec3, yaw: number, size: number): Thing {
   return out;
 }
 
-interface Solid extends Shape {
+export interface Solid extends Shape {
   paint: Paint | Painter;
   part?: number;
   sway?: How["sway"];
@@ -326,106 +327,6 @@ function stances(scene: Scene, part: number): Stance[] {
   return out;
 }
 
-const nearest = (list: Shape[], x: number, y: number, z: number) => {
-  let m = 1e9;
-  for (const s of list) m = Math.min(m, s.dist(x, y, z));
-  return m;
-};
-const within = <T extends Shape>(list: T[], x: number, y: number, z: number, far: number) =>
-  list.filter((s) => length(x - s.centre[0], y - s.centre[1], z - s.centre[2]) - s.reach < far);
-
-interface Point {
-  at: Vec3;
-  faces: Vec3;
-  solid: Solid;
-}
-
-/** One point on the skin for every grid cell the skin passes through. */
-function coverSkin(solids: Solid[], cell: number, rnd: () => number): Point[] {
-  const low: Vec3 = [1e9, 1e9, 1e9];
-  const high: Vec3 = [-1e9, -1e9, -1e9];
-  for (const s of solids) {
-    for (let k = 0; k < 3; k++) {
-      low[k] = Math.min(low[k], s.centre[k] - s.reach);
-      high[k] = Math.max(high[k], s.centre[k] + s.reach);
-    }
-  }
-  // Blocks of 8 × 8 × 8 cells, then of 4 and of 2: one with no skin in it is skipped in one go.
-  const SIDE = 8;
-  const block = SIDE * cell;
-  const half = (block * Math.sqrt(3)) / 2;
-  const blocks = low.map((v, k) => Math.ceil((high[k] - v) / block));
-  const e = cell * 0.35;
-  const slack = cell * 0.02;
-  const out: Point[] = [];
-  // A flat floor that lies right between two layers of cells belongs to both. The first one, below, keeps it.
-  const taken = new Set<number>();
-  const cellAt = (x0: number, y0: number, z0: number, axis: number, on: number) => {
-    const [i, j, k] = [x0, y0, z0].map((v, n) => Math.round((v - low[n]) / cell) + (n === axis ? on : 0));
-    return ((k * 8192 + j) * 8192 + i) * 3 + axis;
-  };
-
-  const settle = (near: Solid[], x0: number, y0: number, z0: number) => {
-    const at = [x0, y0, z0].map((v) => v + cell * (0.3 + 0.4 * rnd())) as Vec3;
-    let d = nearest(near, ...at);
-    if (Math.abs(d) > cell * 1.1) return;
-    let g: Vec3 = [0, 1, 0];
-    // Slide the point onto the skin along the way the distance grows, measured at four corners around it.
-    for (let i = 0; i < 3; i++) {
-      const [x, y, z] = at;
-      const a = nearest(near, x + e, y - e, z - e);
-      const b = nearest(near, x - e, y - e, z + e);
-      const c = nearest(near, x - e, y + e, z - e);
-      const f = nearest(near, x + e, y + e, z + e);
-      g = [(a - b - c + f) / (4 * e), (-a - b + c + f) / (4 * e), (-a + b - c + f) / (4 * e)];
-      const steep = g[0] ** 2 + g[1] ** 2 + g[2] ** 2 || 1e-9;
-      for (let k = 0; k < 3; k++) at[k] -= (g[k] * d) / steep;
-      d = nearest(near, ...at);
-      if (Math.abs(d) < cell * 0.02) break;
-    }
-    // Off the skin still, or now in a neighbour's cell, which has a point of its own.
-    if (Math.abs(d) > cell * 0.25) return;
-    const from = [x0, y0, z0];
-    if (at.some((v, k) => v < from[k] - slack || v > from[k] + cell + slack)) return;
-    if (at.some((v, k) => v < from[k] + slack && taken.has(cellAt(x0, y0, z0, k, 0)))) return;
-    at.forEach((v, k) => v > from[k] + cell - slack && taken.add(cellAt(x0, y0, z0, k, 1)));
-    let solid = near[0];
-    let best = 1e9;
-    for (const s of near) {
-      const ds = s.dist(...at);
-      if (ds < best) [best, solid] = [ds, s];
-    }
-    out.push({ at, faces: unit(g), solid });
-  };
-
-  const split = (near: Solid[], [x, y, z]: Vec3, cells: number) => {
-    const side = cells * cell;
-    const reach = (side * Math.sqrt(3)) / 2;
-    for (let i = 0; i < 8; i++) {
-      const at: Vec3 = [x + (i & 1) * side, y + ((i >> 1) & 1) * side, z + (i >> 2) * side];
-      if (cells === 1) {
-        settle(near, ...at);
-        continue;
-      }
-      const d = nearest(near, at[0] + side / 2, at[1] + side / 2, at[2] + side / 2);
-      if (d < reach * 1.5 + cell && d > -reach * 1.6 - cell) split(near, at, cells / 2);
-    }
-  };
-
-  for (let bz = 0; bz < blocks[2]; bz++)
-    for (let by = 0; by < blocks[1]; by++)
-      for (let bx = 0; bx < blocks[0]; bx++) {
-        const corner: Vec3 = [low[0] + bx * block, low[1] + by * block, low[2] + bz * block];
-        const mid = corner.map((v) => v + block / 2) as Vec3;
-        const near = within(solids, ...mid, half + cell * 2);
-        if (!near.length) continue;
-        const d = nearest(near, ...mid);
-        if (d > half * 1.5 + cell || d < -half * 1.6) continue;
-        split(near, corner, SIDE / 2);
-      }
-  return out;
-}
-
 /** How much of a light gets from a point to it: 1 all, 0 none, soft at a shadow's edge. */
 function lightThrough(solids: Solid[], cell: number, from: Vec3, to: Vec3, far: number): number {
   const [x, y, z] = from;
@@ -467,8 +368,9 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
   const waves = scene.solids.filter((s) => s.part === undefined && s.moves === DISC.wave);
   const land = scene.solids.filter((s) => s.part === undefined && s.moves !== DISC.wave);
   const outside = (list: Solid[], behind: number) => ({ at }: Point) => nearest(within(list, ...at, behind), ...at) > -behind;
-  const points = [...coverSkin(land, cell, rnd).filter(outside(waves, 0.1)), ...(waves.length ? coverSkin(waves, cell, rnd).filter(outside(land, 0.03)) : [])];
-  scene.parts.forEach((_, part) => points.push(...coverSkin(scene.solids.filter((s) => s.part === part), cell, rnd)));
+  const eye = eyeAt(scene.view, 0);
+  const points = [...coverSkin(land, cell, eye, rnd).filter(outside(waves, 0.1)), ...(waves.length ? coverSkin(waves, cell, eye, rnd).filter(outside(land, 0.03)) : [])];
+  scene.parts.forEach((_, part) => points.push(...coverSkin(scene.solids.filter((s) => s.part === part), cell, eye, rnd)));
 
   // Leave out what faces away from every place the eye can be. What moves is seen from more sides: for
   // each way a part can stand, its eyes and its Moon or Sun are put where they are from the part.
@@ -560,7 +462,7 @@ export function sculpt(scene: Scene, { cell, turn }: SculptOptions): { world: Wo
     discs.push({
       at,
       faces,
-      r: cell * 0.86,
+      r: cell * DISC_SIZE,
       mat: paint.mat,
       soft: soft * tone,
       key: sun * tone,
@@ -662,7 +564,6 @@ function frameOf(scene: Scene, discs: Disc[]): WorldHeader["frame"] {
   const back = unit([eye[0] - scene.view.target[0], eye[1] - scene.view.target[1], eye[2] - scene.view.target[2]]);
   const right = unit([back[2], 0, -back[0]]);
   const up: Vec3 = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
-  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const f: WorldHeader["frame"] = [1e9, 1e9, -1e9, -1e9];
   for (const d of discs) {
     // Rain, smoke and fireflies come and go, so they don't decide how large a world looks.

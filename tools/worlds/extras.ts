@@ -25,13 +25,14 @@ export function leaning(t: Thing, axis: Vec3, angle: number): Thing {
 /** A shape turned on a lathe: its radius at each height, from the bottom up. */
 export function lathe(at: Vec3, profile: [number, number][]): Shape {
   const [y0, y1] = [profile[0][0], profile[profile.length - 1][0]];
-  const radius = (y: number) => {
+  const outside = (r: number, y: number) => {
     const i = Math.max(1, profile.findIndex(([up]) => up >= y));
     const [a, b] = [profile[i - 1], profile[i]];
-    return mix(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0]), 0, 1));
+    // Where the side runs almost level, the skin is much nearer than it is straight out.
+    return ((r - mix(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0]), 0, 1))) * 0.8) / Math.hypot(1, (b[1] - a[1]) / (b[0] - a[0]));
   };
   const wide = Math.max(...profile.map(([, r]) => r));
-  return shape((x, y, z) => Math.max((flat(x - at[0], z - at[2]) - radius(clamp(y - at[1], y0, y1))) * 0.8, y - at[1] - y1, at[1] + y0 - y), [at[0], at[1] + (y0 + y1) / 2, at[2]], Math.hypot(wide, (y1 - y0) / 2));
+  return shape((x, y, z) => Math.max(outside(flat(x - at[0], z - at[2]), clamp(y - at[1], y0, y1)), y - at[1] - y1, at[1] + y0 - y), [at[0], at[1] + (y0 + y1) / 2, at[2]], Math.hypot(wide, (y1 - y0) / 2));
 }
 
 /** A disc standing upright, turning around x: a wheel, a clock face, a coin. */

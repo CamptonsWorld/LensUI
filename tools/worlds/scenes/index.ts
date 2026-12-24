@@ -28,6 +28,7 @@ import { crystalCave } from "./crystal-cave";
 import { deepSea } from "./deep-sea";
 import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
+import { dollsHouse } from "./dolls-house";
 import { dragonKeep } from "./dragon-keep";
 import { driveIn } from "./drive-in";
 import { fairground } from "./fairground";
@@ -35,17 +36,21 @@ import { fireStation } from "./fire-station";
 import { fishTank } from "./fish-tank";
 import { fishingHarbour } from "./fishing-harbour";
 import { foodStall } from "./food-stall";
+import { gardenPond } from "./garden-pond";
 import { gemMine } from "./gem-mine";
 import { greenhouse } from "./greenhouse";
 import { handheldGame } from "./handheld-game";
 import { hauntedHouse } from "./haunted-house";
 import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
+import { iceCastle } from "./ice-castle";
+import { iceRink } from "./ice-rink";
 import { jungleTemple } from "./jungle-temple";
 import { knightsTournament } from "./knights-tournament";
 import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
 import { littleAirport } from "./little-airport";
+import { madLab } from "./mad-lab";
 import { marbleRun } from "./marble-run";
 import { marsRover } from "./mars-rover";
 import { metroStation } from "./metro-station";
@@ -91,6 +96,8 @@ import { snowGlobe } from "./snow-globe";
 import { spaceStation } from "./space-station";
 import { stormShip } from "./storm-ship";
 import { sushiBar } from "./sushi-bar";
+import { tailorsShop } from "./tailors-shop";
+import { toyTrain } from "./toy-train";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
 import { vikingFjord } from "./viking-fjord";
@@ -202,4 +209,11 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "claw-machine": { scene: clawMachine, cell: 0.034 },
   sandcastle: { scene: sandcastle, cell: 0.036 },
   "mouse-bakery": { scene: mouseBakery, cell: 0.034 },
+  "dolls-house": { scene: dollsHouse, cell: 0.031 },
+  "mad-lab": { scene: madLab, cell: 0.031 },
+  "ice-rink": { scene: iceRink, cell: 0.029 },
+  "garden-pond": { scene: gardenPond, cell: 0.032 },
+  "toy-train": { scene: toyTrain, cell: 0.031 },
+  "tailors-shop": { scene: tailorsShop, cell: 0.031 },
+  "ice-castle": { scene: iceCastle, cell: 0.031 },
 };

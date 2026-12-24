@@ -190,8 +190,8 @@ void main() {
   if (faces) n = v;
   else if (moves == ${DISC.drift} && dot(n, v) < 0.0) n = -n;
   if (dot(n, v) < 0.03) return;
-  // Never smaller than a pixel, so a small world has no holes.
-  r = max(r, 0.72 * mid.w / uLens.y);
+  // A little larger than it is, and never smaller than a pixel, so the sky doesn't show between neighbours.
+  r = max(r * 1.08, 0.72 * mid.w / uLens.y);
   vec3 across = normalize(cross(abs(n.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), n));
   vec3 along = cross(n, across);
   if (streak > 1.0) {
@@ -266,7 +266,14 @@ ${LAYER_GLSL}
 float away(float z) {
   return z >= 1.0 ? 1e5 : 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - (z * 2.0 - 1.0) * (uNearFar.y - uNearFar.x));
 }
-float behind(ivec2 at, ivec2 last) { return away(texelFetch(uDepth, clamp(at, ivec2(0), last) * ${SAMPLES}, 0).r); }
+// How far away a pixel is: the second nearest of its samples, so a gap one sample wide is no edge.
+float behind(ivec2 at, ivec2 last) {
+  ivec2 q = clamp(at, ivec2(0), last) * ${SAMPLES};
+  vec2 a = vec2(texelFetch(uDepth, q, 0).r, texelFetch(uDepth, q + ivec2(1, 0), 0).r);
+  vec2 b = vec2(texelFetch(uDepth, q + ivec2(0, 1), 0).r, texelFetch(uDepth, q + 1, 0).r);
+  float second = max(min(a.x, a.y), min(b.x, b.y));
+  return away(min(second, min(max(a.x, a.y), max(b.x, b.y))));
+}
 
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
