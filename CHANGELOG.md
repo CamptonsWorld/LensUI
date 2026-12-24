@@ -78,6 +78,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Lens Voice with no speakers.** A talk could wait up to ten minutes for a voice nobody heard. Lens now
   shows the words and listens again. Marks like ’ ° é are no longer misread.
 - **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
+- **Backdrop Lab keeps your living wallpaper options.** It opened with all of them off, so the next look
+  you set turned off Follow the time of day and the others. Not yet checked on a real PC.
 - **Lessons in the Guide tick themselves off.** Four steps never did: opening search, running a command
   in it, and telling or asking Lens Voice something.
 - **Show me on the Dock and the Top Bar.** The words beside the ring no longer cover what it points at.

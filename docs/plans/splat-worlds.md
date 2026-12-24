@@ -50,6 +50,7 @@ Drawing memory, worked out from the code: about 45 MB for the three screens, aga
 4. The right side has a **World** section: a sentence about the scene, what can be touched, whether it reacts, light, weather, size and turn. Under Advanced: place, pixels, colours, outline, dots between tones, pictures a second, camera, lamps, and how bright and flat the sky behind it is.
 5. The prompt box brings a world when a description asks for things, in the light and the weather it names: "a lighthouse", "a windmill in the snow at night". With a world on show, "make it rain" changes that one. When a look can show all of it ("ocean at night"), it stays a look (`worldFor` and `changeOf` in `ui/world-search.ts`).
 6. **Rotate worlds** (Living wallpaper): hourly or daily. It starts with the world that was chosen and shows every other one, on its own sky, before any comes back. All screens change together. Only the world on show and the one before it stay in memory (`engine/world-look.ts`, `scene.ts`).
+7. **A different world on each screen** (Living wallpaper, with two or more screens). The main screen keeps the world that was chosen. Lens gives each of the others its own, nearly always of another kind, and never picks the same one twice. A map of the screens shows what each starts with, and pressing one puts the world in the Lab on it. With Rotate worlds on, every screen goes on from its own (`ui/ScreenWorlds.tsx`, `surfaces/screenNumber.ts`).
 
 ### Touch
 
@@ -142,7 +143,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 
 - [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 123 worlds.
 - [x] **Step 2: at home in the Lab.** Search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour, light from the real Sun, weather and seasons.
-- [ ] **Step 3: shared.** A world for each screen or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
+- [ ] **Step 3: shared.** A world for each screen (done) or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
 - [ ] **Step 5: make your own.** Ask Lens for a world; import a 3D model or a phone scan. The AI answers with a list of shapes, colours and moving parts in a fixed format, never code. Lens checks it and sculpts it on this PC. Nothing is uploaded.
 

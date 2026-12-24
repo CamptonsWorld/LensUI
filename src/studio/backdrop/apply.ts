@@ -6,7 +6,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import type { LensConfig } from "../../types/lens";
-import type { WallpaperSettings, WallpaperState } from "../../surfaces/wallpaperTypes";
+import type { WallpaperScreen, WallpaperSettings, WallpaperState } from "../../surfaces/wallpaperTypes";
 import { applyThemePack } from "../../themes/packs";
 import { exportLensThemeAsCustomPack } from "../../themes/lenstheme";
 import { BACKDROP_SCENE_ID, reactsToPointer } from "./scene";
@@ -20,6 +20,20 @@ async function current(): Promise<WallpaperSettings> {
 
 async function save(next: WallpaperSettings): Promise<void> {
   await invoke("set_wallpaper_settings_cmd", { settings: next });
+}
+
+/** `options` with the values the look on the desktop plays with now, so opening the Lab resets none. */
+export async function asPlaying<T extends Record<string, string | boolean>>(options: T): Promise<T> {
+  const now = await current().catch((e) => console.warn("[lens] Backdrop Lab: couldn't read what plays now", e));
+  const playing = now?.enabled && now.scene === BACKDROP_SCENE_ID ? now.sceneOptions?.[BACKDROP_SCENE_ID] : null;
+  if (!playing) return options;
+  return Object.fromEntries(Object.entries(options).map(([k, v]) => [k, typeof playing[k] === typeof v ? playing[k] : v])) as T;
+}
+
+/** The screens as they stand on the desk; none when nobody can say, as on the website. */
+export async function desk(): Promise<WallpaperScreen[]> {
+  const screens = await invoke<WallpaperScreen[] | null>("wallpaper_screens_cmd").catch((e) => console.warn("[lens] Backdrop Lab: couldn't read the screens", e));
+  return Array.isArray(screens) ? screens : [];
 }
 
 export function liveSettings(prev: WallpaperSettings, s: BackdropState, extra: Record<string, string | number | boolean> = {}): WallpaperSettings {

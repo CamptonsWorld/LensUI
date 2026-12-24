@@ -116,7 +116,8 @@ so nothing is re-encoded.
   helpers `astro.sunPosition`, `settings.resolveLocation` and `weather.currentWeather`), follow theme
   colours (switching packs crossfades), soft pulse on notifications, warm slightly when the PC is busy,
   colours from what's playing, rotate looks every 15/60 minutes, and morning / noon / evening / night
-  keyframes that ease into each other.
+  keyframes that ease into each other. The Lab opens with the options that play now (`asPlaying` in
+  `apply.ts`), so setting another look keeps them.
 - **Settings › Desktop › Playground** lists **Backdrop Lab** with 12 card presets and the same options.
 - The Windows wallpaper is never changed. Turning the Lens wallpaper off (or quitting Lens, or “Remove all
   Lens changes”) shows the original wallpaper again.

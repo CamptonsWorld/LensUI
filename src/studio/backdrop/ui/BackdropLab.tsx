@@ -62,9 +62,11 @@ import {
   type WorldAs,
 } from "../engine";
 import { History, coachSeen, loadCurrent, loadHistory, loadMine, pushHistory, removeMine, saveCurrent, saveMine, setCoachSeen, takePendingPrompt } from "../store";
-import { makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
+import { asPlaying, desk, makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
 import { onStudioClose } from "../../closing";
-import type { WallpaperSettings } from "../../../surfaces/wallpaperTypes";
+import type { WallpaperScreen, WallpaperSettings } from "../../../surfaces/wallpaperTypes";
+import { givenWorlds } from "../scene";
+import { ScreenWorlds } from "./ScreenWorlds";
 import { ControlsPanel, type SetFn } from "./ControlsPanel";
 import { LooksPanel } from "./LooksPanel";
 import { LiveCanvas, type HandlesMode, type Readability } from "./LiveCanvas";
@@ -128,7 +130,13 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
   const [keys, setKeys] = useState<Keyframes>({});
-  const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", worlds: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
+  const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", worlds: "off", worldsEach: false, screenWorlds: "", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
+  const [screens, setScreens] = useState<WallpaperScreen[]>([]);
+  useEffect(() => {
+    asPlaying(liveOpts).then(setLiveOpts);
+    desk().then(setScreens);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const trial = useRef<ReturnType<typeof tryOnDesktop> | null>(null);
   const [trialLeft, setTrialLeft] = useState(0);
   // Closing Lens Studio mid-try puts the old wallpaper back, as the 10 s timer would have.
@@ -398,6 +406,8 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
           <div className="bd-field-label">Rotate worlds</div>
           <Segmented label="Rotate worlds" small value={liveOpts.worlds} options={[{ id: "off", label: "Off" }, { id: "hour", label: "Hourly" }, { id: "day", label: "Daily" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, worlds: v }))} />
           <p className="bd-hint">Every world gets one turn, on its own sky, before any comes back.</p>
+          {screens.length > 1 && <Toggle label="A different world on each screen" hint="Lens picks worlds for your other screens." checked={liveOpts.worldsEach} onChange={(v) => setLiveOpts((o) => ({ ...o, worldsEach: v }))} />}
+          {screens.length > 1 && liveOpts.worldsEach && <ScreenWorlds screens={screens} chosen={s.world?.id} given={givenWorlds(liveOpts)} onGive={(given) => setLiveOpts((o) => ({ ...o, screenWorlds: JSON.stringify(given) }))} />}
         </>
       )}
       <div className="bd-field-label">Time-of-day looks</div>

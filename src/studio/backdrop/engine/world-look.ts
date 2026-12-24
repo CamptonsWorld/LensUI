@@ -34,7 +34,7 @@ export function withoutWorld(s: BackdropState): BackdropState {
   return world && name !== worldNow(world.id)?.header.name ? { ...look, name } : look;
 }
 
-// ── a new world every day or hour ────────────────────────────────────────────────
+// ── a new world every day or hour, and another one on every screen ───────────────
 
 export type WorldTurn = "hour" | "day";
 
@@ -44,16 +44,16 @@ export function turnNumber(now: Date, every: WorldTurn): number {
 }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-/** Every world once, in an order that jumps from one kind to another. */
-const order = (() => {
-  const n = WORLDS.length;
-  let step = Math.round(n * 0.618);
-  while (gcd(step, n) > 1) step++;
-  return WORLDS.map((_, i) => WORLDS[(i * step) % n].id);
-})();
+/** The first number from `from` on that visits every world before it is back at the first. */
+const stride = (from: number): number => (gcd(from, WORLDS.length) > 1 ? stride(from + 1) : from);
+/** From turn to turn, and from screen to screen, the kind of world changes: the list goes by kind. */
+const PER_TURN = stride(Math.round(WORLDS.length * 0.618));
+const PER_SCREEN = stride(Math.round(WORLDS.length / 3));
 
-/** The world whose turn it is, `turns` after `first`. All others come before one is back. */
-export function worldAt(turns: number, first?: string): string {
-  const n = order.length;
-  return order[(((Math.max(0, order.indexOf(first ?? "")) + turns) % n) + n) % n];
+/** The world whose turn it is, `turns` after `first`. All others come before one is back. Screens
+ *  that count from 0 for the main one never show the same world at the same time. */
+export function worldAt(turns: number, first?: string, screen = 0): string {
+  const n = WORLDS.length;
+  const start = Math.max(0, WORLDS.findIndex((w) => w.id === first));
+  return WORLDS[(((start + turns * PER_TURN + screen * PER_SCREEN) % n) + n) % n].id;
 }

@@ -41,7 +41,7 @@ import {
 import { repeats } from "../studio/backdrop/engine/world-touch";
 import { findWorlds, worldFor, type WorldCards } from "../studio/backdrop/ui/world-search";
 import { liveSettings } from "../studio/backdrop/apply";
-import { reactsToPointer, worldOfNow } from "../studio/backdrop/scene";
+import { givenWorlds, reactsToPointer, worldOfNow } from "../studio/backdrop/scene";
 import { hiddenWorlds } from "../../tools/worlds/vite";
 import type { WallpaperSettings } from "../surfaces/wallpaperTypes";
 
@@ -383,6 +383,50 @@ describe("a new world every day or hour", () => {
     expect(worldOfNow({ ...since("day", now), worlds: "off" }, tomorrow, true)).toBe(null);
     // Hidden in this build: never.
     expect(worldOfNow(since("day", now), tomorrow)).toBe(null);
+  });
+
+  test("every screen shows another world, and three nearly always show three kinds", () => {
+    const kind = (id: string) => WORLDS.find((w) => w.id === id)!.kind;
+    const shown = WORLDS.map(({ id }) => [0, 1, 2, 3, 4, 5].map((screen) => worldAt(0, id, screen)));
+    for (const [i, ids] of shown.entries()) {
+      expect(ids[0]).toBe(WORLDS[i].id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    expect(shown.filter((ids) => new Set(ids.slice(0, 3).map(kind)).size === 3).length).toBeGreaterThan(WORLDS.length * 0.9);
+  });
+
+  test("the main screen keeps the world that was chosen, the others have their own", () => {
+    const now = new Date(2026, 11, 24, 15, 30);
+    const each = { ...since("day", now), worlds: "off", worldsEach: true };
+    expect(worldOfNow(each, now, true)).toBe(null);
+    expect(worldOfNow({ ...each, screen: "0" }, now, true)).toBe(null);
+    expect(worldOfNow({ ...each, screen: "2" }, now, true)).toBe(worldAt(0, "windmill", 2));
+    expect(worldOfNow({ ...each, screen: "2", worldsEach: false }, now, true)).toBe(null);
+    expect(worldOfNow({ ...each, screen: "2" }, now)).toBe(null);
+    // A look without a world stays the same on every screen.
+    expect(worldOfNow({ ...each, screen: "2", code: encodeState(defaultState("mesh")) }, now, true)).toBe(null);
+    // In turns, too, no two are the same.
+    const tomorrow = new Date(2026, 11, 25, 9);
+    const ids = ["", "1", "2"].map((screen) => worldOfNow({ ...each, worlds: "day", screen }, tomorrow, true));
+    expect(ids[0]).toBe(worldAt(1, "windmill"));
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  test("a screen shows the world somebody gave it, and goes on from there in turns", () => {
+    const now = new Date(2026, 11, 24, 15, 30);
+    const given = { ...since("day", now), worlds: "off", worldsEach: true, screen: "1", screenWorld: "lighthouse" };
+    expect(worldOfNow(given, now, true)).toBe("lighthouse");
+    expect(worldOfNow({ ...given, code: encodeState(defaultState("mesh")) }, now, true)).toBe("lighthouse");
+    expect(worldOfNow({ ...given, worlds: "day" }, new Date(2026, 11, 25, 9), true)).toBe(worldAt(1, "lighthouse"));
+    // One this Lens doesn't have: Lens chooses again.
+    expect(worldOfNow({ ...given, screenWorld: "gone" }, now, true)).toBe(worldAt(0, "windmill", 1));
+    // Lens follows the pointer for it, also when the main screen shows a look alone.
+    const plain = { preset: "custom", code: encodeState(defaultState("mesh")), followTheme: false, worldsEach: true };
+    expect(reactsToPointer(plain, true)).toBe(false);
+    expect(reactsToPointer({ ...plain, screenWorlds: JSON.stringify({ "1920_0": "lighthouse" }) }, true)).toBe(true);
+    expect(givenWorlds({ screenWorlds: JSON.stringify({ "1920_0": "lighthouse", "0_0": 3 }) })).toEqual({ "1920_0": "lighthouse" });
+    expect(givenWorlds({ screenWorlds: "not a list" })).toEqual({});
+    expect(givenWorlds({})).toEqual({});
   });
 
   test("the Lab saves when it began, and Lens follows the pointer for the worlds to come", () => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { screensBox, screenShows, spanHint } from "../wallpapers/ScreensPicker";
+import { screenNumber } from "../surfaces/screenNumber";
 import { spanBox } from "../surfaces/spanBox";
 import type { WallpaperFile, WallpaperScreen, WallpaperSettings } from "../surfaces/wallpaperTypes";
 import { pauseFor } from "../surfaces/wallpaperTypes";
@@ -23,6 +24,14 @@ describe("wallpaper on every screen", () => {
   test("the box around every screen", () => {
     expect(screensBox(screens)).toEqual({ x: -2560, y: -517, w: 8320, h: 2677 });
     expect(screensBox([])).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+  });
+
+  test("the main screen is 0, the others count from the left", () => {
+    expect(screenNumber("wallpaper", screens)).toBe(0);
+    expect(screenNumber("wallpaper-m2560_m517", screens)).toBe(1);
+    expect(screenNumber("wallpaper-1920_0", screens)).toBe(2);
+    // The clock Lens shows while nobody is there has a window of its own.
+    expect(screenNumber("playground-idle", screens)).toBe(0);
   });
 
   test("each screen says what it shows", () => {

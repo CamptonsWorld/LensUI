@@ -43,6 +43,8 @@ import {
   type Reactions,
   type World,
   type WorldPixels,
+  type WorldTurn,
+  WORLDS,
 } from "./engine";
 
 import { goesOutside, likeOutside } from "./outside";
@@ -94,18 +96,36 @@ function parseKeyframes(text: unknown): Keyframes | null {
   }
 }
 
-/** The world whose turn it is, when these options change it every day or hour. */
+/** The world these options bring in place of the look's own: the one whose turn it is, or the one
+ *  for this screen. */
 export function worldOfNow(o: SceneOptions, now: Date, worlds = WORLDS_ON): string | null {
-  if (!worlds || (o.worlds !== "day" && o.worlds !== "hour")) return null;
-  return worldAt(turnNumber(now, o.worlds) - (Number(o.worldsSince) || 0), resolveBackdrop(o, null).world?.id);
+  if (!worlds) return null;
+  const own = resolveBackdrop(o, null).world?.id;
+  const screen = (o.worldsEach && Number(o.screen)) || 0;
+  const given = screen ? WORLDS.find((w) => w.id === o.screenWorld)?.id : undefined;
+  const rotates = o.worlds === "day" || o.worlds === "hour";
+  if (!rotates && !given && !(own && screen)) return null;
+  const turns = rotates ? turnNumber(now, o.worlds as WorldTurn) - (Number(o.worldsSince) || 0) : 0;
+  return given ? worldAt(turns, given) : worldAt(turns, own, screen);
+}
+
+/** The worlds somebody gave to a screen, by the screen's key, from the options they are saved in. */
+export function givenWorlds(o: SceneOptions): Record<string, string> {
+  try {
+    const all: unknown = JSON.parse(String(o.screenWorlds || "{}"));
+    return Object.fromEntries(Object.entries(all ?? {}).filter((e): e is [string, string] => typeof e[1] === "string"));
+  } catch {
+    return {};
+  }
 }
 
 /** True when a look these options ask for has a world that answers to the pointer. */
 export function reactsToPointer(o: SceneOptions, worlds = WORLDS_ON): boolean {
   if (!worlds) return false;
   const own = resolveBackdrop(o, null);
-  // One that comes in its turn answers, unless the look's own was told not to.
-  if (worldOfNow(o, new Date(), worlds)) return own.world?.touch !== false;
+  // One that comes in its turn, or that a screen was given, answers unless the look's own was told not to.
+  const given = !!o.worldsEach && Object.keys(givenWorlds(o)).length > 0;
+  if (given || worldOfNow(o, new Date(), worlds)) return own.world?.touch !== false;
   return [own, ...Object.values(parseKeyframes(o.keys) ?? {})].some((s) => !!s.world?.touch);
 }
 
@@ -131,6 +151,11 @@ const WORLD_SETTINGS: SettingField[] = [
     default: "off",
   },
   { key: "worldsSince", label: "When the first world came", type: "text", default: "", maxLength: 12 },
+  { key: "worldsEach", label: "A different world on each screen", type: "toggle", default: false, hint: "Lens picks worlds for your other screens." },
+  { key: "screenWorlds", label: "The worlds somebody gave to a screen", type: "text", default: "", maxLength: 1000 },
+  // Never saved: every screen's own page fills these in (surfaces/screenNumber.ts).
+  { key: "screen", label: "Which screen this is", type: "text", default: "", maxLength: 3 },
+  { key: "screenWorld", label: "The world somebody gave to this screen", type: "text", default: "", maxLength: 40 },
 ];
 
 export const backdropScene: SceneModule = {

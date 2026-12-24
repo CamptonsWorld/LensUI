@@ -7,6 +7,7 @@ import { accentFromElement } from "../themes/accentFromImage";
 import type { WallpaperState } from "./wallpaperTypes";
 import { FIT_TO_OBJECT_FIT, pauseFor } from "./wallpaperTypes";
 import { spanBox } from "./spanBox";
+import { forThisScreen } from "./screenNumber";
 import "./WallpaperSurface.css";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import { DEFAULT_IDLE_SCENE, sceneById } from "../playground/registry";
@@ -118,9 +119,13 @@ export const WallpaperSurface: React.FC = () => {
   configRef.current = config;
   const lastAccentRef = useRef<string>("");
 
+  const asked = useRef(0);
   const refresh = useCallback(() => {
+    const turn = ++asked.current;
     invoke<WallpaperState>("get_wallpaper_state_cmd", IDLE_MODE ? {} : { label })
+      .then((s) => forThisScreen(s, label))
       .then((s) => {
+        if (turn !== asked.current) return; // Newer settings were asked for meanwhile.
         setState((prev) => {
           if (prev?.path !== s.path) setLoaded(false);
           return s;
