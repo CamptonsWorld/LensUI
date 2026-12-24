@@ -118,7 +118,7 @@ describe("the studio, read out", () => {
   test("the popovers are dialogs with a name, not tabs with none", () => {
     const share = renderToStaticMarkup(<ShareTab settings={defaultSettings()} onSettings={nothing} />);
     const more = renderToStaticMarkup(
-      <MoreTab level="passive" follow desk={null} onLevel={nothing} onFollow={nothing} rig={{ ...DEFAULT_RIG }} onRig={nothing} onLook={nothing} mic="off" micAllowed onMic={nothing} />,
+      <MoreTab name="Pip" level="passive" follow desk={null} onLevel={nothing} onFollow={nothing} rig={{ ...DEFAULT_RIG }} onRig={nothing} onLook={nothing} mic="off" micAllowed onMic={nothing} />,
     );
     const clip = renderToStaticMarkup(<ClipMaker name="Pip" style={styleFor("ray")} temper="calm" onBack={nothing} />);
     for (const html of [share, more, clip]) expect(html).not.toContain("tabpanel");

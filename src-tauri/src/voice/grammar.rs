@@ -415,7 +415,7 @@ pub fn interpret(transcript: &str, opts: &Options) -> Interpretation {
     // Wake phrase
     let (cased, woke) = match strip_wake(&cleaned, &opts.wake_phrases) {
         Some(rest) => (rest.to_string(), true),
-        None if opts.require_wake => return empty(cleaned, false),
+        None if opts.require_wake && !crate::buddy::called::hails(&cleaned) => return empty(cleaned, false),
         None => (cleaned.clone(), true),
     };
     if cased.is_empty() {
@@ -428,8 +428,14 @@ pub fn interpret(transcript: &str, opts: &Options) -> Interpretation {
     }
 
     // User aliases (exact phrase → what it means)
-    if let Some((_, meaning)) = opts.aliases.iter().find(|(spoken, _)| intent::normalize(spoken) == t) {
+    let alias = opts.aliases.iter().find(|(spoken, _)| intent::normalize(spoken) == t).map(|(_, meaning)| meaning);
+    if let Some(meaning) = alias {
         t = intent::normalize(meaning);
+    }
+
+    // "Hey Buddy, tell me a joke" is for Lens Buddy, where there is one.
+    if let Some(raw) = crate::ai::for_buddy(alias.unwrap_or(&cased), true) {
+        return Interpretation { confidence: raw.confidence * asr, command: Some(VoiceCommand::Intent(raw)), heard: cleaned, woke, suggestion: None };
     }
 
     if let Some((cmd, conf)) = voice_only(&t, cased.trim_end_matches(['.', '!', '?'])) {
@@ -739,6 +745,30 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    }
+
+    #[test]
+    fn hey_buddy_wakes_it_and_goes_to_buddy() {
+        let ear = Options { require_wake: true, ..opts() };
+        let said = |t: &str, o: &Options| {
+            let i = interpret(t, o);
+            let say = match &i.command {
+                Some(VoiceCommand::Intent(r)) if r.action == "ask_buddy" => r.arg_str("say").map(str::to_string),
+                _ => None,
+            };
+            (i.woke, say)
+        };
+        if !crate::buddy::available() {
+            assert_eq!(said("Hey Buddy, dance.", &ear), (false, None));
+            return;
+        }
+        assert_eq!(said("Hey Buddy, tell me a joke.", &ear), (true, Some("tell me a joke".into())));
+        assert_eq!(said("Hey Lens, ask Buddy to dance.", &ear), (true, Some("dance".into())));
+        assert_eq!(said("Hey Buddy.", &ear), (true, Some("hello".into())));
+        // People call each other that.
+        assert_eq!(said("Buddy, tell me a joke.", &ear), (false, None));
+        assert_eq!(said("Buddy tell me a joke", &opts()), (true, Some("tell me a joke".into())));
+        assert_eq!(said("Tell me a joke", &opts()).1, None);
     }
 
     #[test]

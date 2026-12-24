@@ -161,4 +161,15 @@ export interface TalkPorts {
   listen: ((on: ListenHandlers, more?: ListenMore) => { stop: () => void; drop: () => void }) | null;
   /** Follows the key Lens Voice is held with, while this window is in front. Returns the way to stop. */
   holdKey?: (on: { start: () => void; send: () => void; cancel: () => void }) => () => void;
+  /** Hears what the person said to it by name somewhere else in Lens. Returns the way to stop. */
+  called?: (on: (called: Called) => void) => () => void;
+}
+
+/** "Buddy, tell me a joke", typed in Lens search or said to Lens Voice (src-tauri/src/buddy/called.rs). */
+export interface Called {
+  say: string;
+  /** "Make Buddy …": something to do ("dance"), or something to be ("blue"). */
+  make: boolean;
+  /** Said aloud, so it is answered aloud. */
+  aloud: boolean;
 }

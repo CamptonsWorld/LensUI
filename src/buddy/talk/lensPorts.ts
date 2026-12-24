@@ -31,7 +31,7 @@ import { lensWalk } from "./lensWalk";
 import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, ListenHandlers, ListenMore, SpeakOptions, TalkPorts, VoiceChoice } from "./ports";
+import type { AskRequest, Called, ListenHandlers, ListenMore, SpeakOptions, TalkPorts, VoiceChoice } from "./ports";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { copyText } from "../save";
 import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
@@ -132,6 +132,8 @@ const keep: TalkPorts["keep"] = {
 /** Below this Lens is guessing, and the brain gets the words instead. */
 const SURE = 0.8;
 const isSum = (i: Intent): boolean => i.action === "calculate" || i.action === "convert";
+/** What Lens is waiting for, and calling it off. Asked and stopped, whatever the Buddy may do. */
+const isWait = (i: Intent): boolean => i.action === "waiting";
 
 /** What a routine came to, in one line for a bubble and a voice. Lens Core reports a line for each step. */
 export function routineLine(name: string, text: string): string {
@@ -164,13 +166,19 @@ const act: ActPort = {
     const routine = acts ? await routineAsked(say) : null;
     if (routine) return routine;
     const plan = (acts ? await aiPcIntent(say) : null) ?? (await aiIntent(say));
-    if (!plan || !(acts || isSum(plan))) return null;
+    // "Ask Buddy to dance", said to it: it would only be asked again.
+    if (!plan || plan.action === "ask_buddy" || !(acts || isSum(plan) || isWait(plan))) return null;
     const guess = plan.confidence < SURE;
     if (guess && plan.args._not_here !== true) return null;
     const run: ActPlan["run"] = (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep);
     if (plan.action === "read_app") return { summary: plan.summary, noted: `${plan.summary} to you.`, run };
     const place = EVERYDAY.includes(plan.action) ? undefined : placeOf(plan.action, plan.args);
-    return { summary: plan.summary, repeats: !guess && !isSum(plan), ...(guess ? { guess } : {}), ...(place ? { place } : {}), run };
+    return { summary: plan.summary, repeats: !guess && !isSum(plan) && !isWait(plan), ...(guess ? { guess } : {}), ...(place ? { place } : {}), run };
+  },
+  callOff: async (say) => {
+    const plan = await aiIntent(say);
+    if (!plan || !isWait(plan) || plan.args.do !== "stop") return null;
+    return follow(() => aiRunIntent(plan), () => undefined, new AbortController().signal);
   },
   undo: async (ids) => {
     return (await invoke<UndoneAll>("control_undo_all", { ids: [...ids] })).text;
@@ -388,6 +396,25 @@ function holdKey(on: { start: () => void; send: () => void; cancel: () => void }
   };
 }
 
+/**
+ * "Buddy, tell me a joke" in Lens search or to Lens Voice. Lens Core says that there is something, and
+ * the window fetches it: one that has only just opened, because it was called, finds it waiting.
+ */
+function called(on: (said: Called) => void): () => void {
+  let over = false;
+  const fetch = () => {
+    invoke<Called | null>("buddy_called")
+      .then((said) => said && !over && on(said))
+      .catch(logFail("Lens Buddy", "hear what was said to it"));
+  };
+  const off = listen("lens://buddy/called", fetch, toThisWindow());
+  off.then(fetch).catch(logFail("Lens Buddy", "hear its name"));
+  return () => {
+    over = true;
+    off.then((stop) => stop()).catch(quiet);
+  };
+}
+
 /** The talk ports for a Lens window. */
 export function lensTalkPorts(): TalkPorts {
   return {
@@ -409,5 +436,6 @@ export function lensTalkPorts(): TalkPorts {
     findVoices,
     listen: listenOnce,
     holdKey,
+    called,
   };
 }

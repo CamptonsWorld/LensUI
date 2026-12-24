@@ -31,6 +31,7 @@ const Drawn: React.FC = () => {
 };
 
 export const MoreTab: React.FC<{
+  name: string;
   level: BuddyLevel;
   follow: boolean;
   desk?: DeskSwitch | null;
@@ -43,7 +44,7 @@ export const MoreTab: React.FC<{
   /** False where a microphone can never be opened this way: the row is left out. */
   micAllowed: boolean;
   onMic: (on: boolean) => void;
-}> = ({ level, follow, desk, onLevel, onFollow, rig, onRig, onLook, mic, micAllowed, onMic }) => {
+}> = ({ name, level, follow, desk, onLevel, onFollow, rig, onRig, onLook, mic, micAllowed, onMic }) => {
   const id = useId();
   const micOn = mic === "listening" || mic === "starting";
   return (
@@ -74,6 +75,7 @@ export const MoreTab: React.FC<{
                 onChange={(id) => desk.grow(DESK_SIZES.find((s) => s.id === id)!.big)}
               />
               <SwitchRow icon={<Video {...ICON} />} title={DESK_COPY.film} line={DESK_COPY.filmLine} checked={desk.filmed} onChange={desk.film} />
+              <p className="bst-line">{DESK_COPY.call(name)}</p>
             </>
           ) : null}
         </section>

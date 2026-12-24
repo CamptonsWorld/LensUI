@@ -618,12 +618,34 @@ pub fn intent_for(text: &str) -> Option<Intent> {
     if let Some(stop) = crate::tellme::watch::stop_typed(&intent::normalize(text)) {
         return Some(as_intent(stop));
     }
+    if let Some(called) = for_buddy(text, false) {
+        return Some(as_intent(called));
+    }
     let read = |said: &str| several_now(said).or_else(|| lens_intent(said));
     read(text).or_else(|| Some(crate::voice::numbers::convert(text)).filter(|digits| digits != text).and_then(|digits| read(&digits)))
 }
 
+/// What is said to Lens Buddy by name, for the Buddy to answer (`buddy::called`). `aloud`: to Lens Voice.
+/// Putting it out, away or in another size is Lens's own: "hey Buddy, come out" finds it put away.
+pub fn for_buddy(text: &str, aloud: bool) -> Option<intent::RawIntent> {
+    let read = crate::buddy::called::heard(text, aloud)?;
+    let said = &read.called;
+    let own = intent::parse(&format!("{}buddy {}", if said.make { "make " } else { "" }, said.say)).filter(|i| i.action == "desk_buddy");
+    if own.is_some() {
+        return own;
+    }
+    if !read.sure && intent::parse(text).is_some() {
+        return None;
+    }
+    let args = [("say", intent::ArgV::S(said.say.clone())), ("make", intent::ArgV::B(said.make)), ("aloud", intent::ArgV::B(aloud))];
+    Some(everyday::intent("ask_buddy", &args, 0.95))
+}
+
 /// One command for Lens or Windows.
 fn lens_intent(text: &str) -> Option<Intent> {
+    if let Some(called) = for_buddy(text, false) {
+        return Some(as_intent(called));
+    }
     let mut raw = intent::parse(text)?;
     let here = names_something(&raw, &tools::lens::is_here);
     // "Open Notepad and write a poem": the half Lens knows isn't what was asked.
@@ -1060,8 +1082,9 @@ fn wait_for(rx: &mpsc::Receiver<Answer>, call_id: &str, origin: Origin, deps: &R
     }
 }
 
-/// Why a step that was waiting did not run.
+/// Why a step that was waiting did not run: to a model, and to the person whose own command it was.
 const DECLINED: &str = "The user declined this action.";
+const LEFT: &str = "Nothing changed.";
 const NOT_MATCHED: &str = "Lens couldn't match that approval to this exact step, so it didn't run. Ask again if you still want it.";
 
 /// A step that is on a card, waiting for the person.
@@ -1090,7 +1113,7 @@ fn settle_step(w: &Waiting, deps: &RunDeps, call_id: &str) -> Result<(), &'stati
             if let Some(t) = &w.token {
                 deps.approvals.tokens.revoke(t);
             }
-            Err(DECLINED)
+            Err(if w.origin == Origin::Person { LEFT } else { DECLINED })
         }
         Some(offered) => deps.approvals.tokens.redeem(Some(&offered), &w.binding, step_token::now_ms()).map_err(|_| NOT_MATCHED),
     }

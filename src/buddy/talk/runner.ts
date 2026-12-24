@@ -25,8 +25,8 @@ import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { moreFor, promptFor } from "./persona";
-import type { SpeakOptions, TalkPorts } from "./ports";
-import { clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
+import type { Called, SpeakOptions, TalkPorts } from "./ports";
+import { callsOff, clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, moveAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
 import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
@@ -135,6 +135,19 @@ interface Question {
   signal: AbortSignal;
 }
 
+/** Something said to it, and how things stood then. */
+interface Heard {
+  typed: string;
+  /** Without its name in front. */
+  asked: string;
+  spoken: boolean;
+  /** It is answered aloud, whatever is chosen for answers. */
+  loud: boolean;
+  was: TalkState;
+  /** Nothing was going on. */
+  quietly: boolean;
+}
+
 /** One answer, and what goes with it. */
 interface Answer {
   text: string;
@@ -219,15 +232,42 @@ export class TalkRunner {
   /** Says something to the Buddy, as typed. */
   readonly send = (text: string): void => this.take(text, false);
 
-  private take(text: string, spoken: boolean): void {
+  /** Called by name somewhere else in Lens. "Make Buddy blue" leaves out a word, "make Buddy dance" doesn't. */
+  readonly called = ({ say, make, aloud }: Called): void => {
+    const { dress } = this.options;
+    this.take(make && dress && dressAsked(`be ${say}`, dress.now, this.itself()) ? `be ${say}` : say, false, aloud);
+  };
+
+  /** What it is and has, for a sentence that changes that. */
+  private itself(): Itself | undefined {
+    const { name, brain, speak, temper = "calm", dress } = this.options;
+    return dress?.saved && { name, ...this.sound(), speak, brain, temper, level: dress.level ?? "passive", weather: dress.weather ?? false, saved: dress.saved };
+  }
+
+  /** `spoken`: it came through its own microphone. */
+  private take(text: string, spoken: boolean, loud = false): void {
     const typed = text.replace(/\s+/g, " ").trim();
     if (!typed) return;
     const asked = withoutName(typed, this.options.name);
-    const was = this.last();
-    const quietly = this.state.phase === "idle";
+    const heard = { typed, asked, spoken, loud, was: this.last(), quietly: this.state.phase === "idle" };
+    const callOff = callsOff(asked) ? this.ports.act?.callOff : undefined;
+    if (!callOff) {
+      this.reply(heard);
+      return;
+    }
+    // "Stop" is to what Lens is about to do before it is to anything of the Buddy's own. Its voice stops either way.
+    this.stop();
+    const turn = this.tickets;
+    void callOff(asked)
+      .catch(unread)
+      .then((off) => turn === this.tickets && this.reply(heard, off));
+  }
+
+  /** `off`: what to say about something that Lens won't do after all. */
+  private reply({ typed, asked, spoken, loud, was, quietly }: Heard, off: string | null = null): void {
     this.halt();
-    let word = wordFor(asked);
-    let step = this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
+    let word = off ? null : wordFor(asked);
+    let step = !off && this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
     // "Yes" is to what it has just offered, and "stop" while it talks is to its voice. With neither, they are to the lesson.
     if (step === "next" && word === "do" && was.offer) step = null;
     if (this.walk?.on && word === "stop" && quietly) step = "end";
@@ -264,12 +304,13 @@ export class TalkRunner {
       this.dispatch({ kind: "step", ask, line: step.line, waits: step.waits });
     };
     const onText = (soFar: string) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) });
-    this.answer({ say, spoken, word, step, was, before, live, onStep, onText, signal: stopper.signal })
+    const answered: Promise<Answer> = off ? Promise.resolve({ text: off }) : this.answer({ say, spoken, word, step, was, before, live, onStep, onText, signal: stopper.signal });
+    answered
       .then(async (a) => {
         if (!live()) return;
         // A brain may do as it was asked and add nothing.
         const reply = tidyReply(a.text, name, a.noted ? MAX_READ : MAX_SAY) || (steps ? "Done." : "");
-        const aloud = (a.speak ?? this.options.speak) && ports.speak !== null && reply !== "";
+        const aloud = (a.speak ?? (loud || this.options.speak)) && ports.speak !== null && reply !== "";
         this.back = a.back ?? null;
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
         this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted, hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk });
@@ -369,9 +410,7 @@ export class TalkRunner {
       dress.change({ style: { ...style, palette: "own", own } });
       return { text: "Now we match.", back: () => (this.options.dress?.change({ style }), "Back to how I was.") };
     }
-    const me: Itself | undefined = dress?.saved && {
-      name, ...this.sound(), speak: this.options.speak, brain: this.options.brain, temper, level: dress.level ?? "passive", weather: dress.weather ?? false, saved: dress.saved,
-    };
+    const me = this.itself();
     const dressing = dress ? dressAsked(say, dress.now, me, new Date(), dress.shown?.()) : null;
     if (dress && dressing) {
       const { to, line } = dressing;

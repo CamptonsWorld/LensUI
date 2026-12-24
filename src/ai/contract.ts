@@ -280,6 +280,7 @@ export const SAID_TOOLS: Record<string, Risk> = {
   catch_up: "low",
   virtual_desktop: "low",
   desk_buddy: "low",
+  ask_buddy: "low",
   power: "confirm",
 };
 

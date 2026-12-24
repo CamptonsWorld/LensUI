@@ -303,6 +303,8 @@ export const DESK_COPY = {
   out: "Stand on my desktop",
   line: "Click it to talk, drag it to move it, or drag it behind the Dock and it peeks out. It hides for games and full screen.",
   size: "Size",
+  /** It answers to its name in the whole of Lens (src-tauri/src/buddy/called.rs). */
+  call: (name: string): string => `Type "${name}, dance" in Lens search, or say it to Lens Voice, and it answers there.`,
   film: "Show it in recordings",
   filmLine: "In screenshots and screen sharing too. Off, only you can see it.",
 } as const;

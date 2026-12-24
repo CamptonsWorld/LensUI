@@ -1167,6 +1167,28 @@ describe("inside Lens: asking the brain the person picked", () => {
     expect(listeners()).toBe(0);
   });
 
+  test("called by name somewhere else in Lens, the window it is for fetches what was said, also one that has only just opened", async () => {
+    const waiting = [{ say: "dance", make: false, aloud: true }];
+    core.answer.buddy_called = () => waiting.shift() ?? null;
+    const got: unknown[] = [];
+    const off = lensTalkPorts().called!((c) => void got.push(c.say));
+    await settle();
+    expect(got).toEqual(["dance"]);
+    fire("lens://buddy/called", null);
+    await settle();
+    expect(got).toEqual(["dance"]);
+    waiting.push({ say: "wave", make: false, aloud: false });
+    fire("lens://buddy/called", null, "deskbuddy");
+    await settle();
+    expect(got).toEqual(["dance"]);
+    fire("lens://buddy/called", null);
+    await settle();
+    expect(got).toEqual(["dance", "wave"]);
+    off();
+    await settle();
+    expect(listeners()).toBe(0);
+  });
+
   test("Claude answers inside Lens: asked with the person's key, tools off and no hand-off to another app", async () => {
     core.answer.ai_ask = () => "a1";
     const texts: string[] = [];
@@ -1454,6 +1476,34 @@ describe("inside Lens: asking the brain the person picked", () => {
       expect([say, read?.args]).toMatchObject([say, { text: say }]);
       expect([say, moves]).toEqual([say, []]);
     }
+  });
+
+  test('"stop" is first of all to what Lens is about to do, whatever the Buddy may do itself', async () => {
+    const LINE = "Lens won't close Notepad when it is 14:05.";
+    const STOP = { action: "waiting", args: { do: "stop", for: "the notice that is up" }, confidence: 1, summary: "Don't close Notepad" };
+    core.answer.ai_run_intent = () => "n1";
+    for (const say of ["stop", "Stop!", "Pip, stop it", "cancel that", "no", "wait", "never mind"]) {
+      core.answer.ai_intent = () => STOP;
+      core.calls.length = 0;
+      const { runner } = doer("lens", false);
+      runner.send(say);
+      await settle();
+      expect(cmds()).toEqual(["ai_intent", "ai_run_intent"]);
+      fire(AI_EVENTS.delta, { id: "n1", text: LINE });
+      fire(AI_EVENTS.done, { id: "n1", provider: "script", model: "" });
+      await settle();
+      expect([say, runner.now().reply]).toEqual([say, LINE]);
+      expect(runner.now().turns.map((t) => t.text)).toEqual([say, LINE]);
+    }
+    // With nothing up it is to the Buddy, which is doing nothing.
+    core.answer.ai_intent = () => null;
+    core.calls.length = 0;
+    const { runner } = doer("lens", false);
+    runner.send("stop");
+    await settle();
+    expect(cmds()).toEqual(["ai_intent"]);
+    expect(runner.now()).toMatchObject({ phase: "idle", reply: "", turns: [] });
+    expect(listeners()).toBe(0);
   });
 
   test("its own moves need no brain, and the built-in brain answers a greeting instead of a help text", async () => {

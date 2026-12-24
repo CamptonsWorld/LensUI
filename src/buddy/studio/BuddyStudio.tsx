@@ -53,7 +53,7 @@ import { TalkTab } from "./TalkTab";
 import { WearTab, type WeatherSwitch } from "./WearTab";
 import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
-import { TalkBox, useVoiceKey } from "./TalkBox";
+import { TalkBox, useCalled, useVoiceKey } from "./TalkBox";
 import { TalkNews } from "./TalkNews";
 import "./studio.css";
 
@@ -329,6 +329,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const showBubbleAgain = useCallback(() => setHidden(-1), []);
   const toBox = useCallback(() => box.current?.focus(), []);
   useVoiceKey(ports, talkNow, showBubbleAgain);
+  useCalled(ports, talkNow, showBubbleAgain);
 
   // Keys play moves anywhere in the window. Ctrl, Alt and Win belong to Windows and Lens.
   useEffect(() => {
@@ -486,6 +487,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           trigger={(t) => <IconButton size="sm" label="Studio settings: how lively, following the pointer" icon={<Settings2 {...ICON} />} {...t} />}
         >
           <MoreTab
+                name={name}
                 level={settings.level}
                 desk={desk}
                 follow={settings.follow}

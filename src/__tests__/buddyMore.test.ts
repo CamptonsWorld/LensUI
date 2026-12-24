@@ -2,7 +2,7 @@
 // a talk that carries on by itself, a window read out, and routines kept by name.
 import { describe, expect, test } from "bun:test";
 import { defaultSettings } from "../buddy/store";
-import { dressAsked } from "../buddy/talk/dress";
+import { type Dressing, dressAsked } from "../buddy/talk/dress";
 import type { ActPlan, ActPort } from "../buddy/talk/act";
 import { MAX_SAY, bubbleOf } from "../buddy/talk/machine";
 import { deskAsked, keepAsked, peekAsked, sizeAsked, withoutName, wordFor } from "../buddy/talk/quick";
@@ -47,7 +47,64 @@ function stage(plans: Record<string, Partial<ActPlan> & { says: string }> = {}, 
   return { runner, say, asked, prompts, lines, mics, undone, kept };
 }
 
+describe("called by name somewhere else in Lens", () => {
+  test("asked aloud it answers aloud, whatever is chosen for answers, and doesn't open its own microphone", async () => {
+    const s = stage({}, { speak: false, followUp: true });
+    s.runner.called({ say: "tell me a thing", make: false, aloud: true });
+    await settle();
+    expect(s.lines.map((l) => l.text)).toEqual(["An answer."]);
+    s.lines[0].done();
+    await settle();
+    expect(s.mics).toHaveLength(0);
+    s.runner.called({ say: "tell me another", make: false, aloud: false });
+    await settle();
+    expect([s.lines.length, s.asked]).toEqual([1, ["tell me a thing", "tell me another"]]);
+  });
+
+  test('"make Buddy blue" is to be blue, and "make Buddy dance" is to dance', async () => {
+    const got: Dressing[] = [];
+    const s = stage({}, { dress: { now, saved: [], change: (to) => void got.push(to) } });
+    const made = async (say: string) => (s.runner.called({ say, make: true, aloud: false }), await settle());
+    await made("blue");
+    await made("a wizard");
+    expect(got[1]?.style?.wear.head).toBe("wizard");
+    await made("sleepy");
+    expect(got[2]?.temper).toBe("sleepy");
+    await made("wear a crown");
+    expect(got[3]?.style?.wear.head).toBe("crown");
+    await made("tell a story");
+    expect(s.asked).toEqual(["tell a story"]);
+  });
+
+  test("it is Buddy by any name, and asked to in its own talk, it does it", () => {
+    for (const s of ["Buddy, dance", "hey buddy dance", "ask Buddy to dance", "tell Pip to dance", "dance, buddy"]) expect(withoutName(s, "Pip")).toBe("dance");
+    for (const s of ["buddy's list", "Buddy is my cat", "ask Buddy", "open Buddyfile"]) expect(withoutName(s, "Pip")).toBe(s);
+  });
+});
+
 describe("words about the talk itself", () => {
+  test('"stop" while it talks ends its voice, and what Lens is about to do', async () => {
+    const s = stage({}, { speak: true });
+    let up: string | null = "Lens won't shut down the PC.";
+    s.runner.ports.act!.callOff = async () => up;
+    await s.say("tell me a thing");
+    expect(s.runner.now().phase).toBe("speaking");
+    s.runner.send("stop");
+    // Its voice stops at once. It doesn't wait for Lens Core.
+    expect(s.runner.now().phase).toBe("idle");
+    await settle();
+    expect(s.lines.map((l) => l.text)).toEqual(["An answer.", "Lens won't shut down the PC."]);
+    up = null;
+    await s.say("stop");
+    expect([s.runner.now().phase, s.lines.length]).toEqual(["idle", 2]);
+    // What was said since is what counts.
+    up = "Lens won't shut down the PC.";
+    s.runner.send("stop");
+    s.runner.send("tell me another");
+    await settle();
+    expect([s.lines.length, s.asked]).toEqual([3, ["tell me a thing", "tell me another"]]);
+  });
+
   test("they are only the whole sentence", () => {
     for (const s of ["undo", "Undo that.", "take that back", "please undo it"]) expect(wordFor(s)).toBe("undo");
     for (const s of ["say that again", "again", "Repeat that, please."]) expect(wordFor(s)).toBe("again");
@@ -101,6 +158,11 @@ describe("dressing it by saying so", () => {
     // Bare is how it came: the head and the hand go back to following Lens.
     expect(dressAsked("take everything off", dressed)?.to.style?.wear).toEqual(startWear());
     expect(dressAsked("take off the hat", now)).toEqual({ to: {}, line: "I'm not wearing one." });
+  });
+
+  test("it is what it is told to be, where there is an outfit for that", () => {
+    for (const say of ["be a wizard", "become the wizard", "look like a wizard", "turn into a wizard", "turn yourself into a wizard", "make yourself a wizard"]) expect([say, wear(say)?.wear.head]).toEqual([say, "wizard"]);
+    for (const say of ["be a plumber", "be cold", "be smart", "be a wizard at chess", "make a wizard"]) expect([say, dressAsked(say, now)]).toEqual([say, null]);
   });
 
   test("looks and a name", () => {

@@ -221,7 +221,7 @@ These run only from the person's own sentence. No model and no MCP client is giv
 | `show_taskbar` / `hide_taskbar` | "bring back the taskbar"; "hide the taskbar" asks first |
 | `virtual_desktop` | "new desktop", "close this desktop" |
 | `power` | "put the PC to sleep", "restart the PC", "shut down", "sign out" (each asks first) |
-| `desk_buddy` | Hidden with Lens Buddy (`LENS_BUDDY`): "hide Buddy", "show Buddy", "show Buddy in recordings" |
+| `desk_buddy` / `ask_buddy` | Hidden with Lens Buddy (`LENS_BUDDY`): "hide Buddy", "show Buddy in recordings"; "Buddy, tell me a joke" passes the sentence on to it (`buddy/called.rs`) |
 | `several` | Up to six of any of these in one sentence: "mute Spotify, hide the Dock and open Notepad" |
 
 Filler is stripped first: "hey lens", "please", "can you", "for me" and similar.

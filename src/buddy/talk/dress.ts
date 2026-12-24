@@ -146,6 +146,10 @@ function outfitAsked(s: string, now: BuddyStyle, today: Date, shown: BuddyStyle)
     const worn = wearingWords(shown), on = outfitOn(now);
     return { to: {}, line: worn ? `${on ? `The ${on.label} outfit: ` : "I'm wearing "}${worn}.` : 'Nothing at all. Say "dress up" and I will.' };
   }
+  // "Be a pirate" is only an outfit where there is one: a look and a size are asked for in the same words.
+  const become = /^(?:be|become|look like|(?:turn|change) into|(?:turn|make|change) yourself(?: into)?) ((?:a|an|the) .+)$/.exec(s);
+  const one = become && outfitNamed(become[1]);
+  if (one) return wearIt(one);
   const asked = IN_OUTFIT.exec(s) ?? DRESS_AS.exec(s) ?? /^wear something (.+)$/.exec(s);
   if (!asked) return null;
   // "Dress for cold weather" and "for Christmas day" name the same things with a word more.

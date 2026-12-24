@@ -124,6 +124,11 @@ fn resting() -> bool {
     RESTS_UNTIL.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| Instant::now() < t)
 }
 
+/// Out of sight behind something full screen, or on a locked PC.
+pub(super) fn covered() -> bool {
+    !pc_from(&env::sample(), false).shown
+}
+
 fn now() -> DeskNow {
     let k = keep::load();
     DeskNow { on: k.desk && !resting(), filmed: k.filmed, big: k.big() }

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { BuddyEngine } from "../engine";
 import type { TalkState } from "./machine";
 import type { BuddySound } from "../sounds";
-import type { TalkPorts } from "./ports";
+import type { Called, TalkPorts } from "./ports";
 import { TalkRunner, type TalkOptions } from "./runner";
 
 export type { TalkOptions } from "./runner";
@@ -14,6 +14,8 @@ export interface Talk {
   state: TalkState;
   /** Says something to the Buddy, as typed. */
   send: (text: string) => void;
+  /** Says what the person said to it by name somewhere else in Lens. */
+  called: (said: Called) => void;
   /** Something is about to be said. */
   ready: () => void;
   /** Opens the microphone. Call it straight from a click or a key press. */
@@ -56,6 +58,7 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
   return {
     state,
     send: runner.send,
+    called: runner.called,
     ready: runner.ready,
     listen: runner.listen,
     listenDone: runner.listenDone,

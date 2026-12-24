@@ -37,6 +37,8 @@ export interface ActPort {
    * when only sums and conversions are allowed (`acts` false) and it isn't one.
    */
   read: (say: string, acts: boolean) => Promise<ActPlan | null>;
+  /** "Stop", to what Lens is about to do ("Closing Notepad in a minute"). What to say then, or `null` when nothing was up. */
+  callOff?: (say: string) => Promise<string | null>;
   /** Puts back what the last answer did. Resolves with one plain line. */
   undo: (ids: readonly string[]) => Promise<string>;
   /** Keeps what was just done as one of the person's Lens Magic routines. Resolves with one plain line. */

@@ -114,6 +114,7 @@ pub const ACTIONS: &[&str] = &[
     "when_do",
     "when_ask",
     "desk_buddy",
+    "ask_buddy",
     "power",
 ];
 

@@ -1086,6 +1086,10 @@ fn for_an_app(i: &Interpretation) -> Option<crate::ai::Intent> {
     if !crate::pc::available() || !i.woke || i.heard.is_empty() || voice().machine.expects_answer() {
         return None;
     }
+    // "Buddy, open Notepad and type hello" is the Buddy's to do.
+    if matches!(&i.command, Some(VoiceCommand::Intent(r)) if r.action == "ask_buddy") {
+        return None;
+    }
     // "Open Notepad and type hello": Lens's own grammar can only have half of it.
     if let Some(row) = crate::ai::several_now(&i.heard).filter(|r| steps_of(r).contains(&crate::ai::USE_APP)) {
         return Some(row);

@@ -36,6 +36,7 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec { name: "catch_up", risk: Risk::Low, description: "Says what came in while the person was away, or what today or tomorrow holds." },
     ToolSpec { name: "virtual_desktop", risk: Risk::Low, description: "Opens a new Windows desktop, or closes the one in front." },
     ToolSpec { name: "desk_buddy", risk: Risk::Low, description: "Puts Lens Buddy on the desktop, or away." },
+    ToolSpec { name: "ask_buddy", risk: Risk::Low, description: "Passes on what the person said to Lens Buddy by name." },
     ToolSpec { name: "power", risk: Risk::Confirm, description: "Puts the PC to sleep, restarts it, shuts it down or signs out." },
 ];
 
@@ -75,6 +76,7 @@ pub fn keys(tool: &str) -> &'static [&'static str] {
         "when_do" | "when_ask" => &["when", "do"],
         "waiting" => &["do", "for"],
         "catch_up" => &["what"],
+        "ask_buddy" => &["say", "make", "aloud"],
         _ => &[],
     }
 }
@@ -1047,6 +1049,13 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
         "catch_up" => json!({ "what": one_of("what", &["missed", "today", "tomorrow"])? }),
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
         "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed", "dock", "left", "right", "bigger", "smaller", "small", "usual", "large", "huge", "giant"])? }),
+        "ask_buddy" => {
+            let say: String = text("say").chars().filter(|c| !c.is_control()).take(crate::buddy::called::MAX).collect();
+            if say.is_empty() {
+                return Err("say must not be empty".into());
+            }
+            json!({ "say": say, "make": m.get("make") == Some(&json!(true)), "aloud": m.get("aloud") == Some(&json!(true)) })
+        }
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
         _ => return Err("unknown tool".into()),
     })
@@ -1197,6 +1206,8 @@ pub fn describe(tool: &str, args: &Value) -> String {
             _ => "Put Buddy away",
         }
         .into(),
+        "ask_buddy" if args["make"] == json!(true) => format!("Make Buddy {}", super::privacy::cap(&s("say"), 60)),
+        "ask_buddy" => format!("Ask Buddy \"{}\"", super::privacy::cap(&s("say"), 60)),
         "power" => match s("do").as_str() {
             "sleep" => "Put the PC to sleep",
             "restart" => "Restart the PC",
@@ -1517,6 +1528,7 @@ pub mod host {
                 Ok("Here is a new desktop. Say \"close this desktop\" when you're done with it.".into())
             }
             "desk_buddy" => desk_buddy(app, &s("do")),
+            "ask_buddy" => crate::buddy::called::tell(app, crate::buddy::called::Called { say: s("say"), make: b("make"), aloud: b("aloud") }).map(str::to_string),
             "power" => {
                 commands::power::power_action_cmd(s("do"))?;
                 Ok(match s("do").as_str() {
@@ -1948,7 +1960,7 @@ mod tests {
             .map(|(text, tool, spec)| format!("{text:?}: wanted {tool} {spec}, got {:?}", said(text).map(|i| (i.action, i.args))))
             .collect();
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-        for t in TOOLS.iter().filter(|t| !["change_setting", "desk_buddy"].contains(&t.name)) {
+        for t in TOOLS.iter().filter(|t| !["change_setting", "desk_buddy", "ask_buddy"].contains(&t.name)) {
             assert!(SAID.iter().any(|(_, tool, _)| *tool == t.name), "nothing in SAID asks for {}", t.name);
         }
     }

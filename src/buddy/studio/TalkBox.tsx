@@ -28,6 +28,18 @@ export function useVoiceKey(ports: TalkPorts, talk: React.RefObject<Talk>, onSta
   );
 }
 
+/** What is said to it by name in Lens search or to Lens Voice is said in this window's talk. */
+export function useCalled(ports: TalkPorts, talk: React.RefObject<Talk>, onStart: () => void): void {
+  useEffect(
+    () =>
+      ports.called?.((said) => {
+        onStart();
+        talk.current?.called(said);
+      }),
+    [ports, talk, onStart],
+  );
+}
+
 export const TalkBox: React.FC<{
   talk: Talk;
   name: string;

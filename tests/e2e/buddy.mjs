@@ -475,7 +475,8 @@ try {
     await d(`drag ${a.x + Math.round(a.w / 2)} ${y} 0 ${y} 60 12`);
     await until("it is behind the left edge", side, (x) => x === "left", 4000);
     await d("move 800 80");
-    await until("it goes behind it when the pointer leaves", out, (o) => !o, 4000);
+    // The answer from before stays over its head for twelve seconds, and it stays out for that.
+    await until("it goes behind it when the pointer leaves", out, (o) => !o, 20000);
     await sleep(1200);
     const l = await d(`win ${PAGE}`);
     note(`its window: ${l.x}, ${l.y}`);
@@ -507,6 +508,28 @@ try {
       await desktop(picture);
       if (Math.abs(is.feet - usual.feet) > 2 || Math.abs(is.middle - usual.middle) > 2) throw new Error(`its feet went from ${usual.middle}, ${usual.feet} to ${is.middle}, ${is.feet}`);
       if (await desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-sizing"))) throw new Error("it is still faded out");
+    }
+  });
+
+  await part("called", "said to it by name in Lens search, it answers where it is: on the desktop, or in the studio", async () => {
+    const call = async (text, where, want) => {
+      const intent = await invoke(dock, "ai_intent", { text });
+      if (intent?.action !== "ask_buddy") throw new Error(`"${text}" was read as ${JSON.stringify(intent)}`);
+      const t0 = Date.now();
+      await invoke(dock, "ai_run_intent", { intent });
+      const { last } = await until(`its answer to "${text}"`, () => where.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent ?? ""), (t) => want.test(t), 10000);
+      note(`${Date.now() - t0} ms  "${text}": ${last}`);
+    };
+    await call("Buddy, what's 12 times 8", desk, /96/);
+    await sleep(700);
+    await desktop("called");
+    await invoke(dock, "buddy_desk_set", { on: false });
+    try {
+      await until("it leaves the desktop", () => d(`style ${PAGE}`), (w) => !w.visible, 8000, 200);
+      await call("hey Buddy, what's 7 times 8", studio, /56/);
+    } finally {
+      await invoke(dock, "buddy_desk_set", { on: true });
+      await until("it comes back", () => d(`style ${PAGE}`), (w) => w.found && w.visible, 30000, 200);
     }
   });
 
@@ -663,8 +686,9 @@ try {
   await part("day", "it says what you missed and what the day holds, in Buddy and wherever else you ask Lens", async () => {
     const missed = await ask(studio, "what did I miss");
     note(`${missed.ms} ms  "what did I miss": ${missed.text}`);
-    // By now a few things have finished, and Lens told about each.
-    if (missed.kind !== "reply" || !/has closed/.test(missed.text)) throw new Error("it doesn't say what came");
+    // By now a few things have finished, and Lens told about each. The notices before them are over.
+    if (missed.kind !== "reply" || !/has closed|Asked .* to close/.test(missed.text)) throw new Error("it doesn't say what came");
+    if (/in a minute/.test(missed.text)) throw new Error("it still names a notice that is over");
     const today = await ask(studio, "what's my day like");
     note(`${today.ms} ms  "what's my day like": ${today.text}`);
     if (!/^It's \w+day, /.test(today.text)) throw new Error("it doesn't say which day it is");

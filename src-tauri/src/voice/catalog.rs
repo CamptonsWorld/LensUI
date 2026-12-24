@@ -97,8 +97,10 @@ pub const IN_APPS: &[CommandInfo] = &[
 ];
 
 /// Lens Buddy on the desktop. Listed only where this Lens has one.
-pub const BUDDY: &[CommandInfo] =
-    &[CommandInfo { id: "desk_buddy", group: "Desktop", title: "Lens Buddy on your desktop", examples: &["show buddy", "hide buddy", "hide buddy for an hour", "make buddy peek over the dock", "make buddy bigger", "show buddy in recordings"], risk: "low" }];
+pub const BUDDY: &[CommandInfo] = &[
+    CommandInfo { id: "desk_buddy", group: "Desktop", title: "Lens Buddy on your desktop", examples: &["show buddy", "hide buddy", "hide buddy for an hour", "make buddy peek over the dock", "make buddy bigger", "show buddy in recordings"], risk: "low" },
+    CommandInfo { id: "ask_buddy", group: "Desktop", title: "Talk to Lens Buddy", examples: &["buddy tell me a joke", "hey buddy dance", "ask buddy what time it is", "make buddy blue"], risk: "low" },
+];
 
 /// Every command this Lens has.
 pub fn commands() -> impl Iterator<Item = &'static CommandInfo> {
@@ -165,7 +167,9 @@ mod tests {
     fn commands_for_other_apps_are_listed_only_where_lens_has_them() {
         let listed = commands().any(|c| c.id == crate::ai::USE_APP);
         assert_eq!(listed, crate::pc::available());
-        assert_eq!(commands().any(|c| c.id == "desk_buddy"), crate::buddy::available());
+        for id in ["desk_buddy", "ask_buddy"] {
+            assert_eq!(commands().any(|c| c.id == id), crate::buddy::available(), "{id}");
+        }
         for c in IN_APPS {
             for said in c.examples {
                 let read = crate::pc::instant::reads(said, &|_| true).is_some() || crate::pc::instant::read(said, &|_| true).is_some();

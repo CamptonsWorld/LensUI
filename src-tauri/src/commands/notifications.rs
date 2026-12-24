@@ -14,13 +14,13 @@ pub(crate) fn push_notification_cmd(
 }
 
 /// A notification of Lens's own, with up to two buttons (id, label). What a button does is up to the
-/// page (`runAction` in NotificationOverlaySurface.tsx).
-pub(crate) fn push_with(app: &AppHandle, title: &str, body: &str, app_name: &str, category: &str, buttons: Vec<(String, String)>) {
+/// page (`runAction` in NotificationOverlaySurface.tsx). Gives back its id in the Notification Center.
+pub(crate) fn push_with(app: &AppHandle, title: &str, body: &str, app_name: &str, category: &str, buttons: Vec<(String, String)>) -> String {
     // Always keep it in the Notification Center; only pop up when Do Not Disturb allows.
     let item = win_notifications::record_notification(title, body, app_name, category);
     let _ = app.emit("lens://notifications-changed", ());
     if !win_notifications::should_show_popup(category) {
-        return;
+        return item.id;
     }
     crate::app::notices::show_toasts(app);
     let buttons: Vec<_> = buttons.into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect();
@@ -35,6 +35,19 @@ pub(crate) fn push_with(app: &AppHandle, title: &str, body: &str, app_name: &str
             "actions": buttons,
         }),
     );
+    item.id
+}
+
+/// Takes notifications of Lens's own off the list: what they said is over.
+pub(crate) fn take_back(app: &AppHandle, ids: &[String]) {
+    for id in ids {
+        if let Err(e) = win_notifications::dismiss_notification(id) {
+            crate::tester::log("warn", "timers", &format!("A notification that is over stays in the list: {e}"));
+        }
+    }
+    if !ids.is_empty() {
+        let _ = app.emit("lens://notifications-changed", ());
+    }
 }
 
 // ===== Notification center =====

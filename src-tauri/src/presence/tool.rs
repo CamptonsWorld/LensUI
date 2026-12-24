@@ -100,7 +100,7 @@ pub fn step_for_tool(tool: &str, args: &Value, summary: &str) -> Step {
     let kind = match tool {
         "snap_window" | "arrange_windows" | "move_window" | "window_action" | "maximize" | "minimize" | "restore" | "pin"
         | "next_monitor" | "prev_monitor" | "show_desktop" | "workspace" | "switch_workspace" | "virtual_desktop" => StepKind::Window,
-        "launch_app" | "open_app" | "focus_app" | "switch_app" | "close_app" | "open_overview" | "open_settings_page" | "open_site" | "web_search" | "take_screenshot" | "desk_buddy" => StepKind::Click,
+        "launch_app" | "open_app" | "focus_app" | "switch_app" | "close_app" | "open_overview" | "open_settings_page" | "open_site" | "web_search" | "take_screenshot" | "desk_buddy" | "ask_buddy" => StepKind::Click,
         "create_note" => StepKind::Type,
         "control_music" | "app_volume" | "switch_sound" | "desktop_icons" | "show_taskbar" | "hide_taskbar" | "pin_app" | "power" => StepKind::Setting,
         t if t.starts_with("set_") || t.starts_with("change_") || t == "next_wallpaper" || t == "start_timer" || t == "lock_screen" => {

@@ -189,5 +189,6 @@ reminder that a timer can't do. Started 2026-12-24.
 - [x] Buddy hands the whole sentence over, jumps, says it aloud or shows it, and keeps it for you while you are away
 - [x] What follows: read, put off, done, undone, stopped, held back by a game, left out after sleep
 - [x] Again and again: the time away, a game in between, a restart, the same time every day, "stop reminding me"
-- [ ] On GitHub's Windows PC: Notepad closing, a half file turning into a whole one, a busy program going quiet
+- [x] On GitHub's Windows PC: Notepad closing, a half file turning into a whole one, a busy program going quiet
+- [x] There too: the Dock hidden and put back with Undo, and a notice that Stop ends or that runs out
 - [ ] On a real PC: a real download in three browsers, Steam, a real render, a laptop's charger

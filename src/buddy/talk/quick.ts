@@ -102,10 +102,11 @@ export function sizeAsked(say: string, big: number): DeskSize | null {
   return DESK_SIZES.find((d) => d.id === id) ?? null;
 }
 
-/** What was said to it, without calling it: "hey Pip, open Notepad" is "open Notepad". */
+/** What was said to it, without calling it: "hey Pip, open Notepad" is "open Notepad". It is Buddy by any name. */
 export function withoutName(say: string, name: string): string {
-  const called = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const called = `(?:${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|buddy)`;
   const rest = say
+    .replace(new RegExp(`^(?:ask|tell|get)\\s+${called}\\s+to\\s+`, "i"), "")
     // "Pip is my cat" is about a Pip. "Pip open Notepad", heard with no comma, is said to it.
     .replace(new RegExp(`^(?:(?:hey|hi|ok|okay|yo|hello)[, ]+)?${called}(?:[,.!:]+\\s*|\\s+(?!(?:is|was|has|had|and|or|are|were|will|would|isn't|hasn't)\\b))`, "i"), "")
     .replace(new RegExp(`,\\s*${called}([.!?]*)$`, "i"), "$1");
@@ -139,6 +140,9 @@ export function wordFor(say: string): "undo" | "again" | "show" | "do" | "clear"
   if (/^(stop|stop (it|talking|listening)|(be )?quiet|silence|hush|shush|shut up|enough|never ?mind|that'?s (all|it|enough)|that is all|nothing( else)?|bye|goodbye)$/.test(s)) return "stop";
   return null;
 }
+
+/** Whether this can be to something Lens is about to do. Lens Core has the last word (`stop_typed` in tellme/watch.rs). */
+export const callsOff = (say: string): boolean => /^(?:stop|cancel|abort|wait|no|don'?t|do not|not now|never ?mind)\b/.test(bare(say));
 
 const TALK = "(?:this|our|the) (?:whole )?(?:talk|chat|conversation)";
 const COPIES = new RegExp(`^copy (?:(your|that|the|the last) (?:answer|reply)|(what you (?:just )?said)|${TALK}|everything we(?:'ve)? said)(?: to (?:my|the) clipboard)?$`);

@@ -35,6 +35,18 @@ static ONE: Mutex<()> = Mutex::new(());
 /// The desktop switch without reading the file: 0 not read yet, 1 off, 2 on.
 static DESK: AtomicU8 = AtomicU8::new(0);
 
+/// What the person calls it, read from the note once: Lens search asks at every key.
+static NAME: Mutex<Option<String>> = Mutex::new(None);
+
+fn name_in(note: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(note).ok().and_then(|n| Some(n.get("name")?.as_str()?.trim().chars().take(40).collect())).unwrap_or_default()
+}
+
+/// What the person calls it, or "" while there is no note.
+pub fn name() -> String {
+    NAME.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| name_in(&load().note)).clone()
+}
+
 fn path() -> std::path::PathBuf {
     crate::config::config_dir().join("buddy.json")
 }
@@ -88,6 +100,7 @@ pub(crate) fn buddy_note_set(note: String) -> Result<(), String> {
     if !is_note(&note) {
         return Err("That isn't the Buddy's note.".into());
     }
+    *NAME.lock().unwrap_or_else(|e| e.into_inner()) = Some(name_in(&note));
     change(|k| k.note = note);
     Ok(())
 }
@@ -103,6 +116,7 @@ mod tests {
             assert!(!is_note(bad), "{bad:?}");
         }
         assert!(!is_note(&format!(r#"{{"name":"{}"}}"#, "a".repeat(NOTE_MAX))));
+        assert_eq!([r#"{"name":" Pip "}"#, r#"{"name":3}"#, "{}", ""].map(name_in), ["Pip", "", "", ""]);
     }
 
     #[test]

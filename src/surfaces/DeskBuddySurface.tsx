@@ -20,7 +20,7 @@ import { useKeptNote } from "../buddy/keepNote";
 import { wayTo } from "../buddy/pointing";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
-import { TalkBox, useVoiceKey } from "../buddy/studio/TalkBox";
+import { TalkBox, useCalled, useVoiceKey } from "../buddy/studio/TalkBox";
 import { TalkNews } from "../buddy/studio/TalkNews";
 import { type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
@@ -204,6 +204,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const { phase, ask } = talk.state;
   const again = useCallback(() => setHidden(-1), []);
   useVoiceKey(ports, talkNow, again);
+  useCalled(ports, talkNow, again);
 
   // A line for a birthday waits until someone is there to read it.
   useWish(engine, choices, phase === "idle" && !still && pc.shown && !pc.away && !pc.quiet, setNote);

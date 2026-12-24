@@ -206,7 +206,7 @@ fn script_confirm_tools_wait_for_approval() {
     run(&ScriptProvider, &ask("close notepad", true), PrivacyMode::LocalOnly, &rec, &host);
     assert!(host.calls.lock().unwrap().is_empty());
     assert_eq!(rec.all("result")[0]["ok"], false);
-    assert!(rec.text().contains("declined"));
+    assert!(rec.text().contains(LEFT));
 
     // Never answered: times out as declined
     let rec = Recorder::with(None);
@@ -597,7 +597,7 @@ fn run_intent_uses_the_same_gating() {
     // Confirm waits; declining means nothing runs.
     let (rec, host) = (Recorder::with(Some(false)), Host::default());
     let (d, _) = run_intent("i2", &intent_for("close notepad").unwrap(), &deps_for(&rec, &host, &cancel));
-    assert!(d.error.unwrap().contains("declined"));
+    assert!(d.error.unwrap().contains(LEFT));
     assert!(host.calls.lock().unwrap().is_empty());
     assert_eq!(rec.all("proposal")[0]["risk"], "confirm");
 
@@ -619,6 +619,34 @@ fn run_intent_uses_the_same_gating() {
     let (d, _) = run_intent("i6", &intent_for("2+2").unwrap(), &deps_for(&rec, &host, &cancel));
     assert!(d.error.is_none());
     assert_eq!(rec.text(), "2+2 = 4");
+}
+
+#[test]
+fn what_is_said_to_buddy_by_name_goes_to_it_whole() {
+    let read = |t: &str| intent_for(t).map(|i| (i.action, i.args["say"].as_str().unwrap_or("").to_string()));
+    if !crate::buddy::available() {
+        assert_eq!(read("Buddy, tell me a joke"), None);
+        return;
+    }
+    for (t, say) in [
+        ("Buddy, tell me a joke", "tell me a joke"),
+        ("hey Buddy, my name is Dana", "my name is Dana"),
+        // Its own to do, in its own talk, and not half of it here.
+        ("Buddy, open Notepad and type hello", "open Notepad and type hello"),
+        ("ask Buddy to mute Spotify", "mute Spotify"),
+        ("make Buddy blue", "blue"),
+    ] {
+        assert_eq!(read(t), Some(("ask_buddy".into(), say.into())), "{t}");
+    }
+    let i = intent_for("make Buddy blue").unwrap();
+    assert_eq!((i.summary.as_str(), &i.args["make"], &i.args["aloud"], &i.args["_tool"]), ("Make Buddy blue", &json!(true), &json!(false), &json!("ask_buddy")));
+    assert_eq!(intent_for("Buddy, what's the time?").unwrap().summary, "Ask Buddy \"what's the time?\"");
+    // Where it is and how big is Lens's own: it may be put away.
+    for (t, what) in [("Buddy, be huge", "huge"), ("hey Buddy, come out", "out"), ("make Buddy smaller", "smaller"), ("hide Buddy", "away")] {
+        let i = intent_for(t).unwrap();
+        assert_eq!((i.action.as_str(), i.args["do"].as_str()), ("desk_buddy", Some(what)), "{t}");
+    }
+    assert!(read("buddy holly").is_none_or(|(action, _)| action != "ask_buddy"));
 }
 
 #[test]
@@ -650,7 +678,7 @@ fn a_command_for_another_app_runs_as_said() {
     // One that sends waits for the person, and declining means nothing runs.
     let (rec, h) = (Recorder::with(Some(false)), host(true, "Done: 1 step."));
     let (d, _) = run_intent("p2", &intent, &deps_for(&rec, &h, &cancel));
-    assert!(d.error.unwrap().contains("declined"));
+    assert!(d.error.unwrap().contains(LEFT));
     assert_eq!(rec.all("proposal")[0]["risk"], "confirm");
     assert!(h.calls.lock().unwrap().is_empty());
 

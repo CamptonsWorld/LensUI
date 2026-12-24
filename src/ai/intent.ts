@@ -2,7 +2,7 @@
  * Pure routing for the palette and Dock "Ask" field: decide whether a query is a command (ask the backend's
  * ai_intent for a one-key "Do it"), a question (offer "Ask AI"), or neither (normal search only).
  */
-import { PC_CONTROL_ON } from "../features";
+import { BUDDY_ON, PC_CONTROL_ON } from "../features";
 import { AI_TOOLS, SAID_TOOLS } from "./contract";
 import type { AiIntent } from "./surfaceApi";
 
@@ -93,7 +93,10 @@ const WAITS = /^(?:hey\s+lens,?\s+)?(?:please\s+)?(?:(?:tell|warn|notify|alert|p
 const YOUR_DAY =
   /\b(?:miss(?:ed)?|my\s+(?:day|calendar|schedule|agenda|diary|plans?)|while\s+(?:i|we)|(?:on|have|got|doing|up|happening|planned|scheduled|plans?|schedule|agenda|calendar|anything|something)\b.*\b(?:today|tomorrow)|(?:today|tomorrow)\s+look(?:ing)?)\b/i;
 
-export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON): QueryRoute {
+/** "Buddy, what's the time?", "ask Pip to dance": may be said to Lens Buddy by name (src-tauri/src/buddy/called.rs). */
+const CALLS = /^(?:(?:hey|hi|hello|okay|ok|yo|dear),?\s+\S|(?:ask|tell)\s+\S+\s+\S|[^\s,]+(?:\s[^\s,]+)?,\s*\S)/i;
+
+export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON, buddy: boolean = BUDDY_ON): QueryRoute {
   const q = raw.trim();
   if (!q || RESERVED.test(q)) return { kind: "none" };
   const pre = q.match(ASK_PREFIX);
@@ -105,7 +108,7 @@ export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON): QueryRou
 
   const asked = q.endsWith("?") || QUESTION_WORDS.includes(first);
   if (ASKED_NICELY.test(q) || (tokens.length >= 3 && (WAITS.test(q) || (asked && YOUR_DAY.test(q))))) return { kind: "question", prompt: q, nicely: true };
-  if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3)) return { kind: "question", prompt: q };
+  if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3)) return { kind: "question", prompt: q, ...(buddy && CALLS.test(q) ? { nicely: true as const } : {}) };
   // Two words are enough for a command ("mute volume", "lock pc"); one word is just a search.
   if ((COMMAND_VERBS.includes(first) || (apps && APP_VERBS.includes(first))) && tokens.length >= 2) return { kind: "command", text: q };
   if (tokens.length >= 3) return { kind: "maybe", prompt: q };

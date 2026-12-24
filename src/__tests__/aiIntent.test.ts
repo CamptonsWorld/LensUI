@@ -37,6 +37,14 @@ describe("routeQuery", () => {
       expect(worthReading(routeQuery(q), q), q).toBe(false);
     }
   });
+  test("a sentence that calls somebody is asked of Lens first, where it may be for Lens Buddy", () => {
+    for (const q of ["Buddy, what's the time?", "hey Pip, how are you?", "ask Buddy what time it is", "tell Pip to dance", "Sir Fluff, dance", "make Buddy blue", "Buddy, dance"]) {
+      expect(worthReading(routeQuery(q, true, true), q), q).toBe(true);
+    }
+    // In a Lens without a Buddy, and for a question to nobody, nothing changes.
+    for (const q of ["Buddy, what's the time?", "tell Pip to dance"]) expect(routeQuery(q, true, false)).toEqual({ kind: "question", prompt: q });
+    for (const q of ["what is a black hole", "why is the sky blue, really?", "how do I hide the dock?"]) expect(routeQuery(q, true, true)).toEqual({ kind: "question", prompt: q });
+  });
   test("what is still to happen is asked of Lens first, though it starts like a question", () => {
     const later = ["Tell me when the download is done", "tell me once Blender closes", "when the download is done, shut down the PC", "When Blender closes pause the music", "what are you waiting for", "What is Lens waiting for?", "notify me when it's done"];
     for (const q of later) {

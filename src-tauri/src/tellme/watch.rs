@@ -25,6 +25,16 @@ pub fn now_ms() -> i64 {
 struct State {
     waits: Waits,
     running: bool,
+    /// The minute's notices in the Notification Center: whose each is, and its id there.
+    notices: Vec<(u64, String)>,
+}
+
+/// Takes out the notices of what is done or called off. "Closing Notepad in a minute" is of no use later.
+fn over(notices: &mut Vec<(u64, String)>, waits: &Waits) -> Vec<String> {
+    let up = |id: u64| waits.items.iter().any(|w| w.id == id && w.soon());
+    let (stay, go): (Vec<_>, Vec<_>) = std::mem::take(notices).into_iter().partition(|(id, _)| up(*id));
+    *notices = stay;
+    go.into_iter().map(|(_, note)| note).collect()
 }
 
 fn path() -> std::path::PathBuf {
@@ -33,7 +43,7 @@ fn path() -> std::path::PathBuf {
 
 fn state() -> MutexGuard<'static, State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(State { waits: crate::keep::load(&path()), running: false })).lock().unwrap_or_else(|e| e.into_inner())
+    S.get_or_init(|| Mutex::new(State { waits: crate::keep::load(&path()), running: false, notices: Vec::new() })).lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn keep(waits: &mut Waits) {
@@ -87,8 +97,14 @@ fn row(w: &Wait) -> Waiting {
     Waiting { id: w.id, label, then, often: String::new(), soon, at, asked_at: w.asked_at }
 }
 
+/// The list has changed.
 fn publish(app: &AppHandle) {
-    let _ = app.emit(EV_LIST, rows(&state().waits));
+    let (rows, over) = {
+        let State { waits, notices, .. } = &mut *state();
+        (rows(waits), over(notices, waits))
+    };
+    let _ = app.emit(EV_LIST, rows);
+    crate::commands::notifications::take_back(app, &over);
 }
 
 /// Lens has started. Goes on waiting for what was asked before an update or a restart of Lens, says
@@ -228,13 +244,13 @@ pub(crate) fn tellme_front(hwnd: i64) -> Result<(), String> {
     Ok(())
 }
 
-/// `more`: buttons besides Show it.
-fn notify(app: &AppHandle, t: &Told, more: Vec<(String, String)>) {
+/// `more`: buttons besides Show it. Gives back its id in the Notification Center.
+fn notify(app: &AppHandle, t: &Told, more: Vec<(String, String)>) -> String {
     let show = t.show.as_ref().map(|s| match s {
         Show::File(f) => (format!("told.file:{f}"), "Show it".to_string()),
         Show::Window(h) => (format!("told.window:{h}"), "Show it".to_string()),
     });
-    crate::commands::notifications::push_with(app, &t.title, &t.body, "Lens Timer", "told", show.into_iter().chain(more).collect());
+    crate::commands::notifications::push_with(app, &t.title, &t.body, "Lens Timer", "told", show.into_iter().chain(more).collect())
 }
 
 /// What other windows hear when something has happened (Lens Buddy, on the desktop).
@@ -252,7 +268,10 @@ struct Heard {
 /// `said`: what is said aloud, for somebody who asked aloud.
 fn tell(app: &AppHandle, w: &Wait, t: &Told, said: String, buttons: Vec<(String, String)>) {
     crate::tester::log("info", "timers", &format!("Told after {} s: {}", (now_ms() - w.asked_at) / 1000, w.what.kind()));
-    notify(app, t, buttons);
+    let note = notify(app, t, buttons);
+    if w.soon() {
+        state().notices.push((w.id, note));
+    }
     if w.aloud {
         crate::voice::tell_aloud(&said);
     }
@@ -423,6 +442,17 @@ mod tests {
         four.what = For::Online { on: true, held: 1 };
         settle(&mut waits, &before, vec![wait(2, 10), four.clone()]);
         assert_eq!(waits.items, vec![wait(3, 99), four, wait(5, 99)]);
+    }
+
+    #[test]
+    fn a_notice_goes_from_the_list_once_it_is_over() {
+        let soon = |id| Wait { due: Some(Due { what: "It is 23:00".into(), at: Some(9) }), ..wait(id, 0) };
+        let mut notices = vec![(1, "n-1".to_string()), (2, "n-2".to_string()), (3, "n-3".to_string())];
+        // 1 is still counting down, 2 was called off, and 3 comes again tomorrow.
+        let waits = Waits { items: vec![soon(1), wait(3, 0)], ..Default::default() };
+        assert_eq!(over(&mut notices, &waits), vec!["n-2".to_string(), "n-3".to_string()]);
+        assert_eq!(notices, vec![(1, "n-1".to_string())]);
+        assert!(over(&mut notices, &waits).is_empty());
     }
 
     #[test]
