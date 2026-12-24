@@ -11,6 +11,7 @@ import {
   type BuddyStyle, type BuddyWho,
 } from "./types";
 import { noShape, readShape } from "./render/shape";
+import { readOwn } from "./own";
 import { NO_WEAR, noWear, noWearColour, wearable } from "./wear";
 
 /** What the Buddy is called until the person gives it a name of their own. */
@@ -24,8 +25,8 @@ export const BODY_COPY: Record<BuddyWho, { name: string; line: string }> = {
 
 /** How each body starts out. Both begin in Nebula, the Lens look; the Buddy starts on the broad one. */
 export const DEFAULT_STYLE: Record<BuddyWho, BuddyStyle> = {
-  ray: { who: "ray", material: "glass", palette: "lens", eyes: "pill", lashes: false, mouth: true, hair: "none", wear: noWear(), wearColour: noWearColour(), shape: noShape() },
-  iris: { who: "iris", material: "glass", palette: "lens", eyes: "pill", lashes: true, mouth: true, hair: "waves", wear: noWear(), wearColour: noWearColour(), shape: noShape() },
+  ray: { who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() },
+  iris: { who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() },
 };
 
 export function styleFor(who: BuddyWho): BuddyStyle {
@@ -55,15 +56,19 @@ export function readStyle(value: unknown, fallback: BuddyWho = "ray"): BuddyStyl
   for (const slot of WEAR_SLOTS) wearColour[slot] = pick(WEAR_COLOURS, tints[slot], "look");
   // An older note of only a look's name (wave 1 stored "nebula", "obsidian" or "accent").
   const named = typeof v.look === "string" ? lookById(v.look) : null;
+  const own = readOwn(v.own);
   return {
     who,
     material: pick(BUDDY_MATERIALS, v.material, named?.material ?? base.material),
-    palette: pick(BUDDY_PALETTES, v.palette, named?.palette ?? base.palette),
+    // Its own colours only where there are some: the word alone is no colour.
+    palette: v.palette === "own" && own ? "own" : pick(BUDDY_PALETTES, v.palette, named?.palette ?? base.palette),
+    own,
     eyes: pick(BUDDY_EYES, v.eyes, named?.eyes ?? base.eyes),
     lashes: typeof v.lashes === "boolean" ? v.lashes : base.lashes,
     // Kept before there was a mouth: it has one now, like every Buddy.
     mouth: typeof v.mouth === "boolean" ? v.mouth : base.mouth,
     hair: pick(BUDDY_HAIR, v.hair, base.hair),
+    hairColour: pick(WEAR_COLOURS, v.hairColour, "look"),
     wear,
     wearColour,
     shape: readShape(v.shape),

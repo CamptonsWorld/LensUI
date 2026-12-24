@@ -8,6 +8,7 @@ import type { GuideFound, GuideNotes, HowAsked, ShowPlace } from "./guide";
 import type { Offer } from "./machine";
 import type { PlanPort } from "./plan";
 import type { Tell } from "./tell";
+import type { OwnColours } from "../types";
 
 export interface SpeakOptions {
   /** The voice to use, where there is a choice. "" is the default. */
@@ -86,6 +87,8 @@ export interface TalkPorts {
   guide?: GuidePort | null;
   /** Small questions about right now: the time, what is playing, the timers (tell.ts). */
   tell?: ((what: Tell) => Promise<Told>) | null;
+  /** Six colours from the picture on the desktop, or null when it can't be read. Left out where there is no desktop. */
+  wallpaper?: (() => Promise<OwnColours | null>) | null;
   /** The day and time in words, for a brain that can't know them. */
   now?: () => string;
   /**

@@ -469,25 +469,78 @@ html.lens-buddy-page body {
   text-overflow: ellipsis;
 }
 
-/* Colour sets: round keys, five to a row, each showing its four colours. */
+/* Colour sets: round keys, all in one row, each showing its four colours. */
 .bst-swatches {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(32px, 1fr));
   justify-items: center;
-  gap: 8px 6px;
+  gap: 6px 3px;
 }
 .bst-swatches .bst-choice {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
 }
 .bst-swatch {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.14);
+}
+
+/* A heading with what is chosen under it named at its end. */
+.bst-sec-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bst-sec-now {
+  color: var(--lens-fg-secondary);
+  font-size: 12px;
+}
+/* The other places colours come from: a key for each, with its picture and its word. */
+.bst-from {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.bst-from .bst-choice {
+  min-height: 48px;
+  padding: 6px 4px 5px;
+  gap: 3px;
+}
+/* Six colours of the person's own, one dot each. A solid body shows two, each with its word. */
+.bst-own {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.bst-own .bst-choice {
+  min-height: 40px;
+  padding: 4px;
+}
+.bst-own .bst-dot {
+  width: 24px;
+  height: 24px;
+}
+.bst-own.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bst-own.is-two .bst-choice {
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.bst-wheel {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.08);
 }
 
 /* Two eyes in each shape. */

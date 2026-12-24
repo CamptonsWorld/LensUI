@@ -6,7 +6,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   LENS_BLACK, LENS_CLOUD, LENS_CLOUD_BLOBS, LENS_CLOUD_HSL, LENS_CLOUD_LOOPS, LOOKS, MATERIAL_COPY, PALETTE_COPY,
-  brightness, cloudAt, colourfulness, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl, type RGB,
+  brightness, cloudAt, colourfulness, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl,
+  type PaintedFrom, type RGB,
 } from "../buddy/looks";
 import { MOOD_LABEL, MOVES, MOVE_GROUPS, moveById } from "../buddy/moves";
 import { REEL, REEL_SECONDS, cuesBetween, type ReelCue } from "../buddy/reel";
@@ -192,17 +193,24 @@ describe("reading colours", () => {
 });
 
 describe("looks: what it is made of, and its colours", () => {
-  const every = (run: (look: { material: (typeof BUDDY_MATERIALS)[number]; palette: (typeof BUDDY_PALETTES)[number] }, light: boolean, accent: RGB, name: string) => void) => {
+  // Colours a person might pick for themselves, as far as they go: white, black, grey, pastel and loud.
+  const OWN = { white: "#ffffff", black: "#000000", grey: "#808080", pastel: "#ffd6e8", yellow: "#ffff00", blue: "#0000ff" };
+  const every = (run: (look: PaintedFrom, light: boolean, accent: RGB, name: string) => void) => {
     for (const material of BUDDY_MATERIALS) {
-      for (const palette of BUDDY_PALETTES) {
-        for (const light of [false, true]) {
+      for (const light of [false, true]) {
+        for (const palette of BUDDY_PALETTES) {
           for (const [who, accent] of Object.entries(ACCENTS)) run({ material, palette }, light, accent, `${material}, ${palette}, ${light ? "light" : "dark"}, ${who} accent`);
+        }
+        for (const [name, one] of Object.entries(OWN)) {
+          for (const [other, two] of Object.entries(OWN)) {
+            run({ material, palette: "own", own: [one, two, one, two, one, two] }, light, ACCENTS.blue, `${material}, ${name} and ${other} of its own, ${light ? "light" : "dark"}`);
+          }
         }
       }
     }
   };
 
-  test("six materials and ten sets of colours, each with a name and one plain line", () => {
+  test("six materials and ten ready sets of colours, each with a name and one plain line", () => {
     expect([...BUDDY_MATERIALS]).toEqual(["glass", "matte", "clay", "chrome", "hologram", "line"]);
     expect(BUDDY_PALETTES.length).toBe(10);
     expect(BUDDY_PALETTES[0]).toBe("lens");
@@ -233,8 +241,8 @@ describe("looks: what it is made of, and its colours", () => {
         expect(h).toBeLessThan(360);
         expect(s).toBeGreaterThanOrEqual(0);
         expect(s).toBeLessThanOrEqual(100);
-        expect(l).toBeGreaterThan(0);
-        expect(l).toBeLessThan(100);
+        expect(l).toBeGreaterThanOrEqual(0);
+        expect(l).toBeLessThanOrEqual(100);
       }
     });
   });
@@ -325,6 +333,12 @@ describe("looks: what it is made of, and its colours", () => {
         expect(brightness(paintFor({ material: "line", palette }, true, accent).rim)).toBeLessThan(0.7);
       }
     }
+    // Whatever the person picks for it, black on a dark desktop and white on a pale one too.
+    for (const one of Object.values(OWN)) {
+      const line = { material: "line", palette: "own", own: Array<string>(6).fill(one) } as const;
+      expect(brightness(paintFor(line, false).rim)).toBeGreaterThan(0.3);
+      expect(brightness(paintFor(line, true).rim)).toBeLessThan(0.7);
+    }
   });
 
   test("a pale colour is turned down on a dark desktop, so the Buddy never glares", () => {
@@ -344,8 +358,8 @@ describe("looks: what it is made of, and its colours", () => {
     });
   });
 
-  test("sixteen ready-made looks: each has its own name and its own pair, and the first three are the ones wave 1 had", () => {
-    expect(LOOKS.length).toBe(16);
+  test("twenty ready-made looks, four full rows: each has its own name and its own pair, and the first three are the ones wave 1 had", () => {
+    expect(LOOKS.length).toBe(20);
     expect(LOOKS.slice(0, 3).map((l) => l.id)).toEqual(["nebula", "obsidian", "accent"]);
     expect(new Set(LOOKS.map((l) => l.id)).size).toBe(LOOKS.length);
     expect(new Set(LOOKS.map((l) => l.label)).size).toBe(LOOKS.length);
@@ -367,8 +381,8 @@ describe("looks: what it is made of, and its colours", () => {
 describe("a style: one Buddy's whole look", () => {
   test("both bodies start in Nebula; the slender one starts with hair and lashes, and anyone can have either", () => {
     expect([...BUDDY_WHO]).toEqual(["ray", "iris"]);
-    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", eyes: "pill", lashes: false, mouth: true, hair: "none", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
-    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", eyes: "pill", lashes: true, mouth: true, hair: "waves", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
+    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
+    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
     expect(BODY_COPY.ray.name).toBe("Broad");
     expect(BODY_COPY.iris.name).toBe("Slender");
     expect(BUDDY_NAME).toBe("Buddy");
@@ -395,7 +409,7 @@ describe("a style: one Buddy's whole look", () => {
     for (const who of BUDDY_WHO) {
       for (const junk of [null, undefined, 7, "x", [], {}]) expect(readStyle(junk, who)).toEqual(DEFAULT_STYLE[who]);
     }
-    const full: BuddyStyle = { who: "iris", material: "clay", palette: "rose", eyes: "round", lashes: false, mouth: false, hair: "pony", wear: { head: "crown", face: "glasses", neck: "scarf", back: "cape", hand: AUTO_WEAR },
+    const full: BuddyStyle = { who: "iris", material: "clay", palette: "rose", own: ["#112233", "#445566", "#778899", "#aabbcc", "#ddeeff", "#102030"], eyes: "round", lashes: false, mouth: false, hair: "pony", hairColour: "red", wear: { head: "crown", face: "glasses", neck: "scarf", back: "cape", hand: AUTO_WEAR },
       wearColour: { head: "gold", face: "look", neck: "red", back: "ink", hand: "look" },
       shape: { ...noShape(), legs: 0.5, head: -1, waist: 0.25 },
     };
@@ -725,11 +739,12 @@ describe("what it wears", () => {
     expect(key(base)).toBe(key({ ...base, wear: { ...base.wear } }));
     const changes: BuddyStyle[] = [
       { ...base, who: "ray" }, { ...base, material: "clay" }, { ...base, palette: "ember" }, { ...base, eyes: "dot" },
-      { ...base, hair: "long" }, { ...base, lashes: false }, { ...base, wear: { ...base.wear, head: "cap" } },
+      { ...base, hair: "long" }, { ...base, hairColour: "pink" }, { ...base, palette: "own", own: Array<string>(6).fill("#112233") }, { ...base, lashes: false }, { ...base, wear: { ...base.wear, head: "cap" } },
     ];
     for (const c of changes) expect(key(c)).not.toBe(key(base));
     expect(key(base, true)).not.toBe(key(base, false));
-    // The accent only matters to the colours that follow it.
+    // Colours of its own only matter while they are on, and the accent only to the colours that follow it.
+    expect(key({ ...base, own: Array<string>(6).fill("#112233") })).toBe(key(base));
     expect(key(base, false, ACCENTS.rose)).toBe(key(base, false, ACCENTS.blue));
     const accent = { ...base, palette: "accent" as const };
     expect(key(accent, false, ACCENTS.rose)).not.toBe(key(accent, false, ACCENTS.blue));
@@ -1794,7 +1809,7 @@ describe("the reel", () => {
 describe("what is remembered", () => {
   const custom = (): BuddySettings => ({
     name: "Luma",
-    style: { who: "iris", material: "clay", palette: "rose", eyes: "round", lashes: true, mouth: true, hair: "long", wear: { head: "flower", face: "none", neck: "pendant", back: "wings", hand: "auto" }, wearColour: noWearColour(), shape: { ...noShape(), legs: -1, head: 1 } },
+    style: { who: "iris", material: "clay", palette: "rose", own: null, eyes: "round", lashes: true, mouth: true, hair: "long", hairColour: "violet", wear: { head: "flower", face: "none", neck: "pendant", back: "wings", hand: "auto" }, wearColour: noWearColour(), shape: { ...noShape(), legs: -1, head: 1 } },
     level: "showtime",
     shot: "close",
     follow: false,
@@ -1858,7 +1873,7 @@ describe("what is remembered", () => {
     expect(one.level).toBe("showtime");
     // The other one was changed, so nothing of it is lost: it is kept, under its own name.
     expect(one.saved.map((b) => b.name)).toEqual(["Kit", "Sol"]);
-    expect(one.saved[1].style).toEqual(ray);
+    expect(one.saved[1].style).toEqual({ ...ray, own: null, hairColour: "look" });
     // Read again, it is the same: the kept one is not kept twice.
     expect(readSettings(writeSettings(one))).toEqual(one);
     // The names the two came with are the default now; one left as it came is not kept.
@@ -2210,14 +2225,14 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(sources().filter((f) => f.text.includes("localStorage")).map((f) => f.rel)).toEqual(["src/buddy/store.ts"]);
   });
 
-  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the kept choices and the desktop", () => {
+  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the desktop's picture, the kept choices and the desktop", () => {
     // A call may name what it expects back (`invoke<T>(`), so that spelling counts too.
     const CALLS = /\b(invoke|aiAsk|aiCancel|voiceSay|voiceStopSpeaking|emit)\s*(?:<[^<>()]*>)?\s*\(/;
     const called = (text: string) => [...text.matchAll(/\binvoke\s*(?:<[^<>()]*>)?\s*\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
     expect(reaches).toEqual([
       "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
-      "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
+      "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
     ]);
     // Small questions about right now: each of these only reads.
     expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
@@ -2230,6 +2245,8 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
       "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
     ]);
+    // The desktop's picture, for its colours: where it is, or a copy of Windows' own. Read, never changed.
+    expect(called(read("src/buddy/wallpaper.ts"))).toEqual(["get_wallpaper_state_cmd", "snapshot_windows_wallpaper_cmd"]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.
     expect(called(read("src/buddy/phoneLink.ts"))).toEqual(["buddy_share"]);
     // The page's one call opens the studio. It says nothing else to Lens Core.

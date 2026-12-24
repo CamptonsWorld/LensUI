@@ -1,7 +1,7 @@
 // Lens Buddy: dressing it by saying so. "Wear a red scarf", "take off the hat", "dress up as a
-// wizard", "look like chrome", "call yourself Pip", and "be Pip" for one the person kept. Read here,
-// with no AI, and only when the whole sentence is about the Buddy: "change to Obsidian" could be
-// Lens's theme, so that one is left to Lens.
+// wizard", "look like chrome", "call yourself Pip", and "be Pip" for one the person kept. Its colours,
+// hair and build are read in restyle.ts. Read here, with no AI, and only when the whole sentence is
+// about the Buddy: "change to Obsidian" could be Lens's theme, so that one is left to Lens.
 import { LOOKS } from "../looks";
 import { OUTFITS, dressIn, outfitNamed, outfitOn, outfitsFor, type Outfit } from "../outfits";
 import { rollStyle } from "../share";
@@ -9,6 +9,7 @@ import { withLook } from "../style";
 import { NAME_MAX, defaultSettings, withSaved, type SavedBuddy } from "../store";
 import { WEAR_COLOURS, type BuddyStyle, type WearColour } from "../types";
 import { NO_WEAR, WEAR, noWear, noWearColour, putOn, wearById, wearingWords, type WearItem } from "../wear";
+import { restyleAsked } from "./restyle";
 
 export interface Dressing {
   style?: BuddyStyle;
@@ -172,7 +173,7 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Dat
     const on = onNow(off[1], now);
     if (on) return { to: { style: putOn(now, on.slot, NO_WEAR) }, line: `The ${named(on)} ${on.many ? "are" : "is"} off.` };
     const item = thing(off[1]);
-    return item ? { to: {}, line: `I'm not ${item.slot === "hand" ? "holding" : "wearing"} ${item.many ? "any" : "one"}.` } : null;
+    if (item) return { to: {}, line: `I'm not ${item.slot === "hand" ? "holding" : "wearing"} ${item.many ? "any" : "one"}.` };
   }
 
   const on = /^(?:wear|put on|try on|try|hold|carry) (?:(?:a|an|the|your|some|a pair of) )?(.+)$/.exec(s);
@@ -194,5 +195,8 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Dat
   const look = /^(?:be|look like|wear|try|put on|change your look to|change yourself to|turn yourself|make yourself|turn into) (?:the )?(.+?)(?: look)?$/.exec(s) ?? /^(?:change|switch) to (?:the )?(.+) look$/.exec(s);
   const preset = look ? LOOKS.find((l) => l.label.toLowerCase() === look[1]) : null;
   if (preset) return { to: { style: withLook(now, preset) }, line: `${preset.label}. ${preset.line}` };
-  return null;
+
+  // Its colours, hair, face and build.
+  const other = restyleAsked(s, now);
+  return other ? { to: other.style === now ? {} : { style: other.style }, line: other.line } : null;
 }

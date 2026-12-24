@@ -53,6 +53,7 @@ import { OPEN_EVENT } from "./core";
 import { emitLocal } from "../mock/event";
 import { appTalkPorts } from "./appPorts";
 import { StateTester } from "./StateTester";
+import { sixFromAddress } from "../../../src/buddy/studio/picture";
 import { NO_CAPABILITIES, previewTalkPorts, type Capabilities, type Capability } from "./previewPorts";
 import "./harness.css";
 
@@ -106,7 +107,7 @@ function wornFrom(list: string | null): Record<string, string> {
 
 // Choices given in the address win over whatever an earlier visit stored.
 function seed(): void {
-  const asked = ["who", "wear", "material", "palette", "eyes", "hair", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
+  const asked = ["who", "wear", "material", "palette", "own", "eyes", "hair", "haircolour", "lashes", "on", "shot", "level", "tab", "brain", "shape", "tint", "turn", "memory"].some((k) => q.has(k));
   let visited = false;
   try {
     visited = PREVIEW && localStorage.getItem(SETTINGS_KEY) !== null;
@@ -132,9 +133,12 @@ function seed(): void {
       // who=iris gives it the slender body (the name the two bodies were first made under).
       who: q.get("who") ?? style.who,
       material: q.get("material") ?? style.material,
-      palette: q.get("palette") ?? style.palette,
+      // own=ff8800,… (six) puts colours of its own on; with palette=tide as well, they wait their turn.
+      own: q.get("own")?.split(",").map((c) => `#${c}`) ?? style.own,
+      palette: q.get("palette") ?? (q.has("own") ? "own" : style.palette),
       eyes: q.get("eyes") ?? style.eyes,
       hair: q.get("hair") ?? style.hair,
+      hairColour: q.get("haircolour") ?? style.hairColour,
       lashes: q.has("lashes") ? q.get("lashes") === "1" : style.lashes,
       wear: { ...style.wear, ...wornFrom(q.get("on")) },
       // shape=sturdy puts a ready shape on; tint=head:blue,neck:gold colours what is worn.
@@ -209,6 +213,27 @@ function posed(name: string): BuddyEngine {
   return engine;
 }
 
+/** A wallpaper to take colours from: a sunset over hills, drawn here so no picture has to be kept for it. */
+function drawnWallpaper(): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 180;
+  const c = canvas.getContext("2d")!;
+  const sky = c.createLinearGradient(0, 0, 0, 180);
+  for (const [at, colour] of [[0, "#22245c"], [0.4, "#8a3f8c"], [0.7, "#f27a54"], [1, "#ffd27a"]] as const) sky.addColorStop(at, colour);
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 320, 180);
+  for (const [height, colour] of [[52, "#2f6b5a"], [30, "#173b3f"]] as const) {
+    c.fillStyle = colour;
+    c.beginPath();
+    c.moveTo(0, 180);
+    for (let x = 0; x <= 320; x += 8) c.lineTo(x, 180 - height - Math.sin(x / 38 + height) * 14);
+    c.lineTo(320, 180);
+    c.fill();
+  }
+  return canvas.toDataURL("image/png");
+}
+
 /** What this page can do beyond drawing: ask Claude, speak, take dictation. Each arrives when the page's host answers, or never. */
 function useCapabilities(): [Capabilities, (gone: Capability) => void] {
   const [caps, setCaps] = useState<Capabilities>(NO_CAPABILITIES);
@@ -263,6 +288,7 @@ function App() {
     return {
       ...base,
       guide: lensGuide,
+      wallpaper: () => sixFromAddress(drawnWallpaper()),
       act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },
       listen: (on) => {
         on.partial("open Notepad");

@@ -14,6 +14,7 @@ import { ShapeTab } from "../../buddy/studio/ShapeTab";
 import { WearTab } from "../../buddy/studio/WearTab";
 import { NameField } from "../../buddy/studio/NameField";
 import { useBuddySettings } from "../../buddy/useBuddySettings";
+import { lensWallpaper } from "../../buddy/wallpaper";
 import { Button, Segmented } from "../../ui";
 import { oops } from "../../ui/oops";
 import "../../buddy/studio/studio.css";
@@ -62,7 +63,7 @@ export function BuddyPane() {
       />
       {panel === "look" ? (
         <>
-          <ColourTab style={style} onStyle={restyle} />
+          <ColourTab style={style} onStyle={restyle} wallpaper={lensWallpaper} />
           <FaceTab style={style} onStyle={restyle} />
         </>
       ) : null}

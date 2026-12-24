@@ -3,7 +3,7 @@
 // in the studio (tools/parity/buddy/shoot.mjs screenshots every sheet in a dark and a light theme).
 //
 //   ?sheet=<name>&preset=<pack>[&accent=RRGGBB][&shot=full|bust|close]
-//   sheets: bodies looks looks2 colours hair head face body hand moves moods
+//   sheets: bodies looks looks2 looks3 colours own hair hairs head face body hand moves moods
 //           hats (every hat on one head: &who=ray|iris&hair=<style>&page=1..3[&wear=<look>][&turn=-1..1])
 //           things (everything for one place: &slot=head|face|neck|back|hand&page=1.. [&wear=<look>][&spin=<degrees round>])
 //           around (one Buddy from several sides: &on=<things>&spins=<degrees>,… [&who=][&hair=][&wear=<look>][&shot=])
@@ -92,6 +92,13 @@ function around(): Cell[] {
   return (q.get("spins") ?? "0,60,120,180").split(",").map((d) => ({ label: `${d}°`, style, spin: Number(d) || 0 }));
 }
 
+const OWN = {
+  pastel: ["#ffc8dd", "#cdb4ff", "#bde0fe", "#b9fbc0", "#fff3b0", "#ffd6a5"],
+  white: Array<string>(6).fill("#ffffff"),
+  black: Array<string>(6).fill("#000000"),
+  clash: ["#ff8a3d", "#2a4bd8", "#40c080", "#40a0ff", "#c050ff", "#ffd040"],
+};
+
 const SHEETS: Record<string, Cell[]> = {
   bodies: [
     { label: "Broad", style: ray() },
@@ -105,6 +112,21 @@ const SHEETS: Record<string, Cell[]> = {
   ],
   looks: LOOKS.slice(0, 8).map((l, i) => ({ label: l.label, style: looked(i % 2 ? iris() : ray(), l.id) })),
   looks2: LOOKS.slice(8, 16).map((l, i) => ({ label: l.label, style: looked(i % 2 ? iris() : ray(), l.id) })),
+  looks3: LOOKS.slice(16, 24).map((l, i) => ({ label: l.label, style: looked(i % 2 ? iris() : ray(), l.id) })),
+  // Colours of a person's own, as far as they go: white, black, pastel, and two that clash.
+  own: (
+    [
+      ["Pastel glass", "glass", "pastel"], ["White glass", "glass", "white"], ["Black glass", "glass", "black"], ["White matte", "matte", "white"], ["Black matte", "matte", "black"],
+      ["Clash, matte", "matte", "clash"], ["Clash, chrome", "chrome", "clash"], ["Black hologram", "hologram", "black"], ["White line", "line", "white"], ["Black line", "line", "black"],
+    ] as const
+  ).map(([label, material, six], i) => ({ label, style: { ...(i % 2 ? iris() : ray({ hair: "crop" })), material, palette: "own", own: OWN[six] } })),
+  // Hair in its own colours, over different styles and materials.
+  hairs: (
+    [
+      ["Black", "waves", "ink", "nebula"], ["Grey", "bob", "silver", "tide"], ["White", "long", "snow", "dusk"], ["Brown", "waves", "brown", "petal"], ["Red", "pony", "red", "fern"],
+      ["Ginger", "waves", "orange", "tide"], ["Blonde", "long", "gold", "nebula"], ["Green", "bun", "green", "porcelain"], ["Blue", "waves", "blue", "hologram"], ["Pink", "bob", "pink", "blueprint"],
+    ] as const
+  ).map(([label, hair, hairColour, look]) => ({ label: `${label}, ${look}`, style: looked(iris({ hair, hairColour }), look), shot: "bust" as BuddyShot })),
   colours: BUDDY_PALETTES.slice(0, 8).map((p, i) => ({ label: PALETTE_COPY[p].label, style: { ...(i % 2 ? iris() : ray()), palette: p, material: i < 4 ? "glass" : "clay" } as BuddyStyle })),
   hair: [
     { label: "Crop", style: ray({ hair: "crop" }), shot: "bust" },

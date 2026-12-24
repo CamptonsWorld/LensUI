@@ -28,9 +28,9 @@ const made = new Map<string, string>();
 /** What makes one picture different from another. */
 export function thumbKey(style: BuddyStyle, light: boolean, accent: RGB): string {
   const worn = Object.values(style.wear).join(",");
-  const tint = style.palette === "accent" ? accent.map((v) => Math.round(v * 255)).join(".") : "";
+  const tint = style.palette === "accent" ? accent.map((v) => Math.round(v * 255)).join(".") : style.palette === "own" ? (style.own ?? []).join(".") : "";
   const tints = Object.values(style.wearColour).join(",");
-  return [style.who, style.material, style.palette, style.eyes, style.hair, style.lashes ? 1 : 0, style.mouth ? 1 : 0, worn, tints, shapeKey(style.shape), light ? "L" : "D", tint].join("|");
+  return [style.who, style.material, style.palette, style.eyes, style.hair, style.hairColour, style.lashes ? 1 : 0, style.mouth ? 1 : 0, worn, tints, shapeKey(style.shape), light ? "L" : "D", tint].join("|");
 }
 
 /** How the Buddy stands for a picture: at rest, or with its arm holding something. */
@@ -64,12 +64,13 @@ function open(): typeof bench {
   return bench;
 }
 
-/** What a picture is of: one place, looked at closely, or the whole figure in an outfit. */
-export type ThumbItem = WearSlot | "whole";
+/** What a picture is of: one place, looked at closely, its hair, or the whole figure in an outfit. */
+export type ThumbItem = WearSlot | "hair" | "whole";
 
 /** Where the picture of one thing looks: close on the place it is worn. An outfit is seen from the hat to the knees. */
 export const ITEM_FRAMES: Record<Exclude<ThumbItem, "hand">, Frame> = {
   whole: { zoom: 0.6, aim: 0.37 },
+  hair: { zoom: 1.28, aim: -0.14 },
   head: { zoom: 1.5, aim: -0.34 },
   face: { zoom: 2.3, aim: -0.215 },
   neck: { zoom: 1.55, aim: 0.13 },

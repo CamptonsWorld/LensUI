@@ -969,7 +969,12 @@ void main() {
     float soften = fwidth(vCover) + 0.0001;
     float there = smoothstep(0.5 - soften, 0.5 + soften, vCover);
     if (there < 0.004) discard;
-    col = mix(col, uHair.rgb * (0.84 + 0.34 * clamp(dot(n, LIGHT_FROM), -0.2, 1.0)), uHair.a);
+    vec3 hair = uHair.rgb * (0.84 + 0.34 * clamp(dot(n, LIGHT_FROM), -0.2, 1.0));
+    // A colour of its own has lighter streaks through it, thin at the crown and clearer in the lengths.
+    float at = atan(vHead.x, vHead.z + 0.05);
+    float strand = sin(at * 15.0 + 0.9 * sin(vHead.y * 6.0)) + sin(at * 37.0 - vHead.y * 3.0);
+    hair = mix(hair, hair * 1.12 + 0.1, smoothstep(0.35, 1.7, strand) * smoothstep(0.5, -0.2, vHead.y) * smoothstep(0.7, 0.9, uHair.a));
+    col = mix(col, hair, uHair.a);
     a *= there;
     if (uCut > 0.5) {
       outColour = vec4(0.0, 0.0, 0.0, a);

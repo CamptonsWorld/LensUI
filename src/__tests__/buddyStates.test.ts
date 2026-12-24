@@ -194,7 +194,7 @@ describe("the mouth", () => {
     // A look kept before there was a mouth.
     const old = { who: "iris", material: "clay", palette: "rose", eyes: "round", lashes: false, hair: "pony", wear: { head: "crown", face: "none", neck: "none", back: "none", hand: "none" }, wearColour: { head: "gold", face: "look", neck: "look", back: "look", hand: "look" }, shape: { head: 0.2, shoulders: 0, waist: 0, hips: 0, torso: 0, arms: 0, legs: 0, limbs: 0, hands: 0 } };
     const read = readStyle(old);
-    expect(read).toEqual({ ...old, mouth: true } as never);
+    expect(read).toEqual({ ...old, mouth: true, own: null, hairColour: "look" } as never);
     // Turned off, it stays off, in the note and in a shared file.
     expect(readStyle({ ...old, mouth: false }).mouth).toBe(false);
     const back = readBuddyFile(writeBuddyFile("Juno", { ...read, mouth: false }));

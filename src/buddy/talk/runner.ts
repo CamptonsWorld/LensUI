@@ -13,6 +13,7 @@ import type { DeskSwitch } from "../useDesk";
 import { ACTING_BRAINS, type ActPlan, type ActStep } from "./act";
 import { brainFor, type BuddyBrain } from "./brains";
 import { dressAsked, type Dressing, type Itself } from "./dress";
+import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
 import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, type Offer, type TalkEvent, type TalkState, type TalkTurn } from "./machine";
 import { promptFor } from "./persona";
@@ -245,6 +246,13 @@ export class TalkRunner {
       return { text: word === "show" ? "Here it is." : "I can only show you that one. Here it is.", show: was.show, offer: was.offer };
     }
 
+    if (dress && ports.wallpaper && wallpaperAsked(say)) {
+      const own = await ports.wallpaper();
+      if (!own) return { text: "I couldn't read your wallpaper." };
+      const style = dress.now;
+      dress.change({ style: { ...style, palette: "own", own } });
+      return { text: "Now we match.", back: () => (this.options.dress?.change({ style }), "Back to how I was.") };
+    }
     const dressing = dress ? dressAsked(say, dress.now, dress.saved && { name, voice, saved: dress.saved }) : null;
     if (dress && dressing) {
       const { to, line } = dressing;

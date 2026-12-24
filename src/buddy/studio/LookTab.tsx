@@ -1,18 +1,26 @@
-// Lens Buddy studio: two steps. Face and hair: its hairstyle, eyes, lashes and mouth. Colour: ready
-// looks first, each shown as the Buddy itself wearing it, then the parts a look is made of (what it
-// is made of and its colours), and one key that takes the person's own Lens colours. Neither ever
-// changes how the Buddy moves (IDENTITY §3.1).
-import React, { useId } from "react";
-import { Palette } from "lucide-react";
-import { Button, Toggle } from "../../ui";
-import { LOOKS, MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
+// Lens Buddy studio: the Look and the Face panels. Look: ready looks first, each shown as the Buddy
+// itself wearing it, then the parts a look is made of (what it is made of and its colours), and the
+// person's own six colours: taken from their accent, their wallpaper or a picture, mixed by chance, or
+// changed one by one on the Color Wheel. Face: its hairstyle and the hair's colour, its eyes, lashes
+// and mouth. Neither ever changes how the Buddy moves (IDENTITY §3.1).
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Dices, Image as ImageIcon, Monitor, Palette } from "lucide-react";
+import { ColorWheel } from "../../components/ColorWheel";
+import { Toggle } from "../../ui";
+import { HAIR_COLOUR, LOOKS, MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
+import { colourWords, mixSix, ownParts, rgbOf, sixOf } from "../own";
 import { withLook } from "../style";
-import { BUDDY_EYES, BUDDY_HAIR, BUDDY_MATERIALS, BUDDY_PALETTES, type BuddyEyes, type BuddyStyle } from "../types";
+import { BUDDY_EYES, BUDDY_HAIR, BUDDY_MATERIALS, BUDDY_PALETTES, type BuddyEyes, type BuddyPalette, type BuddyStyle, type OwnColours } from "../types";
 import { useLensLook } from "../useLensLook";
+import { noWear } from "../wear";
 import { Choices } from "./Choices";
-import { EYES_COPY, HAIR_COPY, lookLine } from "./model";
+import { Dot, Dots } from "./Dots";
+import { EYES_COPY, HAIR_COLOUR_COPY, HAIR_COPY, OWN_COPY, lookLine } from "./model";
+import { sixFromFile } from "./picture";
 import { Swatch } from "./Swatch";
 import { useThumbs } from "./thumbs";
+
+const ICON = { size: 18, strokeWidth: 1.9, "aria-hidden": true } as const;
 
 /** Two eyes in a shape, drawn small. */
 const EyesGlyph: React.FC<{ shape: BuddyEyes }> = ({ shape }) => (
@@ -22,12 +30,49 @@ const EyesGlyph: React.FC<{ shape: BuddyEyes }> = ({ shape }) => (
   </span>
 );
 
-export const ColourTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<BuddyStyle>) => void }> = ({ style, onStyle }) => {
+/** The sets the panel offers as swatches. The accent has a key of its own, with the other places colours come from. */
+const SETS: readonly BuddyPalette[] = BUDDY_PALETTES.filter((p) => p !== "accent");
+
+interface ColourTabProps {
+  style: BuddyStyle;
+  onStyle: (p: Partial<BuddyStyle>) => void;
+  /** Six colours of the person's own. `whole`: all six are new, not one of them changed. */
+  onOwn?: (own: OwnColours, whole: boolean) => void;
+  /** Six colours from the picture on the desktop. Left out where there is no desktop. */
+  wallpaper?: (() => Promise<OwnColours | null>) | null;
+}
+
+export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (own) => onStyle({ palette: "own", own }), wallpaper = null }) => {
   const id = useId();
   const theme = useLensLook();
   const chosen = lookFor(style.material, style.palette);
   // Each ready-made look on this Buddy as it is now: its own hair, lashes and what it wears.
   const pictures = useThumbs(LOOKS.map((look) => ({ id: look.id, style: withLook(style, look) })), theme.light, theme.accent);
+  const [said, setSaid] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+
+  const six = sixOf(style.palette, theme.accent, style.own);
+  const parts = ownParts(style.material);
+  // The dot whose colour is being changed. The wheel is not there until one is pressed.
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = picked !== null && picked < parts.length ? picked : null;
+  const wheel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (at !== null) wheel.current?.scrollIntoView({ block: "nearest" });
+  }, [at]);
+
+  /** Six from a picture, and what became of it in words. */
+  const take = async (six: Promise<OwnColours | null>, trouble: string) => {
+    const own = await six;
+    if (own) onOwn(own, true);
+    setSaid(own ? "" : trouble);
+  };
+  const from: readonly { id: string; label: string; name: string; icon: React.ReactNode; on?: boolean; go: () => void }[] = [
+    { ...OWN_COPY.accent, id: "accent", icon: <Palette {...ICON} />, on: style.palette === "accent", go: () => onStyle({ palette: "accent" }) },
+    ...(wallpaper ? [{ ...OWN_COPY.wallpaper, id: "wallpaper", icon: <Monitor {...ICON} />, go: () => void take(wallpaper(), OWN_COPY.noWallpaper) }] : []),
+    { ...OWN_COPY.picture, id: "picture", icon: <ImageIcon {...ICON} />, go: () => file.current?.click() },
+    { ...OWN_COPY.mix, id: "mix", icon: <Dices {...ICON} />, go: () => (onOwn(mixSix(), true), setSaid("")) },
+  ];
 
   return (
     <div className="bst-tab is-look" role="tabpanel" aria-label="Look">
@@ -73,25 +118,66 @@ export const ColourTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<Buddy
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-colours`}>
-        <h2 id={`${id}-colours`}>Colours</h2>
+        <div className="bst-sec-top">
+          <h2 id={`${id}-colours`}>Colours</h2>
+          <span className="bst-sec-now">{PALETTE_COPY[style.palette].label}</span>
+        </div>
         <Choices
           className="bst-swatches"
           labelledBy={`${id}-colours`}
-          value={style.palette}
-          options={BUDDY_PALETTES.map((p) => ({ id: p, name: `${PALETTE_COPY[p].label}. ${PALETTE_COPY[p].line}` }))}
+          value={style.palette === "accent" ? "" : style.palette}
+          options={[...SETS, ...(style.own ? (["own"] as const) : [])].map((p) => ({ id: p, name: `${PALETTE_COPY[p].label}. ${PALETTE_COPY[p].line}` }))}
           onChange={(palette) => onStyle({ palette })}
-          render={(o) => <Swatch className="bst-swatch" palette={o.id} accent={theme.accent} />}
+          render={(o) => <Swatch className="bst-swatch" palette={o.id} accent={theme.accent} own={style.own} />}
         />
-        <p className="bst-line">
-          <b>{PALETTE_COPY[style.palette].label}.</b> {PALETTE_COPY[style.palette].line}
-        </p>
+        <div className="bst-from" role="group" aria-label={OWN_COPY.from}>
+          {from.map((f) => (
+            <button key={f.id} type="button" className={`lens-key bst-choice${f.on ? " is-on" : ""}`} data-weight="medium" data-choice={`from-${f.id}`} aria-label={f.name} aria-pressed={f.on} data-tip={f.name} onClick={f.go}>
+              {f.icon}
+              <span className="bst-rail-name">{f.label}</span>
+            </button>
+          ))}
+          <input
+            ref={file}
+            className="bst-file"
+            type="file"
+            accept="image/*"
+            aria-label={OWN_COPY.picture.name}
+            tabIndex={-1}
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              if (picked) void take(sixFromFile(picked), OWN_COPY.noPicture);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {said ? (
+          <p className="bst-said" role="status">
+            {said}
+          </p>
+        ) : null}
       </section>
 
-      <section className="bst-sec">
-        <Button icon={<Palette size={15} strokeWidth={2} aria-hidden="true" />} disabled={style.palette === "accent"} onClick={() => onStyle({ palette: "accent" })}>
-          Match my Lens colours
-        </Button>
-        <p className="bst-line">Takes your accent colour from Settings, and changes when it does.</p>
+      <section className="bst-sec" aria-labelledby={`${id}-own`}>
+        <h2 id={`${id}-own`}>{OWN_COPY.each}</h2>
+        <Choices
+          className={`bst-own${parts.length === 2 ? " is-two" : ""}`}
+          labelledBy={`${id}-own`}
+          value={at === null ? "" : String(at)}
+          options={parts.map((part, i) => ({ id: String(i), name: `${part}: ${colourWords(rgbOf(six[i]))}` }))}
+          onChange={(i) => setPicked(at === Number(i) ? null : Number(i))}
+          render={(o) => (
+            <>
+              <Dot colour={rgbOf(six[Number(o.id)])} />
+              {parts.length === 2 ? <span className="bst-opt-name">{parts[Number(o.id)]}</span> : null}
+            </>
+          )}
+        />
+        {at !== null ? (
+          <div className="bst-wheel" ref={wheel}>
+            <ColorWheel value={six[at]} label={parts[at]} onSelectColor={(hex) => onOwn(six.map((c, i) => (i === at ? hex.toLowerCase() : c)), false)} />
+          </div>
+        ) : null}
       </section>
     </div>
   );
@@ -99,19 +185,32 @@ export const ColourTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<Buddy
 
 export const FaceTab: React.FC<{ style: BuddyStyle; onStyle: (p: Partial<BuddyStyle>) => void }> = ({ style, onStyle }) => {
   const id = useId();
+  const theme = useLensLook();
+  // Each hairstyle on this Buddy, with nothing on its head to hide it.
+  const pictures = useThumbs(BUDDY_HAIR.map((hair) => ({ id: hair, item: "hair" as const, style: { ...style, hair, wear: noWear() } })), theme.light, theme.accent);
   return (
     <div className="bst-tab" role="tabpanel" aria-label="Face and hair">
       <section className="bst-sec" aria-labelledby={`${id}-hair`}>
         <h2 id={`${id}-hair`}>Hair</h2>
         <Choices
-          className="bst-opts is-three"
+          className="bst-things"
           labelledBy={`${id}-hair`}
           value={style.hair}
           options={BUDDY_HAIR.map((h) => ({ id: h, name: HAIR_COPY[h] }))}
           onChange={(hair) => onStyle({ hair })}
-          render={(o) => <span className="bst-opt-name">{HAIR_COPY[o.id]}</span>}
+          render={(o) => (
+            <>
+              <span className="bst-thing-pic">{pictures[o.id] ? <img src={pictures[o.id]} alt="" draggable={false} /> : null}</span>
+              <span className="bst-look-name">{HAIR_COPY[o.id]}</span>
+            </>
+          )}
         />
-        <p className="bst-line">Hair takes its colour from the Colour step.</p>
+        {style.hair === "none" ? null : (
+          <>
+            <Dots label="Hair colour" value={style.hairColour} names={HAIR_COLOUR_COPY} colours={HAIR_COLOUR} onChange={(hairColour) => onStyle({ hairColour })} />
+            <p className="bst-line">{style.hairColour === "look" ? "The colour comes from its look." : `${HAIR_COLOUR_COPY[style.hairColour]}, whatever its look.`}</p>
+          </>
+        )}
       </section>
       <section className="bst-sec" aria-labelledby={`${id}-eyes`}>
         <h2 id={`${id}-eyes`}>Eyes and mouth</h2>

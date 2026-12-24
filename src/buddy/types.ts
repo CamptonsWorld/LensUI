@@ -19,9 +19,16 @@ export const BUDDY_WHO: readonly BuddyWho[] = ["ray", "iris"];
 export type BuddyMaterial = "glass" | "matte" | "clay" | "chrome" | "hologram" | "line";
 export const BUDDY_MATERIALS: readonly BuddyMaterial[] = ["glass", "matte", "clay", "chrome", "hologram", "line"];
 
-/** Its colours. "lens" is the Lens cloud itself; "accent" follows the person's accent. */
-export type BuddyPalette = "lens" | "aurora" | "tide" | "dusk" | "rose" | "ember" | "gold" | "moss" | "mono" | "accent";
-export const BUDDY_PALETTES: readonly BuddyPalette[] = ["lens", "aurora", "tide", "dusk", "rose", "ember", "gold", "moss", "mono", "accent"];
+/** Its colours. "lens" is the Lens cloud itself; "accent" follows the person's accent; "own" is six colours the person picked. */
+export type BuddyPalette = "lens" | "aurora" | "tide" | "dusk" | "rose" | "ember" | "gold" | "moss" | "mono" | "accent" | "own";
+/** The sets that come ready. "own" is not one of them: it is there once the person has made it. */
+export const BUDDY_PALETTES: readonly Exclude<BuddyPalette, "own">[] = ["lens", "aurora", "tide", "dusk", "rose", "ember", "gold", "moss", "mono", "accent"];
+
+/**
+ * Six colours of the person's own, each "#rrggbb". The first is the one a solid body wears and the
+ * second is its crown and its hair; glass shows all six (src/buddy/own.ts).
+ */
+export type OwnColours = readonly string[];
 
 export type BuddyEyes = "pill" | "round" | "wide" | "dot";
 export const BUDDY_EYES: readonly BuddyEyes[] = ["pill", "round", "wide", "dot"];
@@ -55,7 +62,7 @@ export interface BuddyShape {
 }
 export const SHAPE_KEYS: readonly (keyof BuddyShape)[] = ["head", "shoulders", "waist", "hips", "torso", "arms", "legs", "limbs", "hands"];
 
-/** The colour of one thing it wears. "look" takes the colour of the look, as every thing did before. */
+/** The colour of one thing it wears, or of its hair. "look" takes the colour of the look, as every thing did before. */
 export type WearColour = "look" | "ink" | "silver" | "snow" | "brown" | "red" | "orange" | "gold" | "green" | "blue" | "violet" | "pink";
 export const WEAR_COLOURS: readonly WearColour[] = ["look", "ink", "silver", "snow", "brown", "red", "orange", "gold", "green", "blue", "violet", "pink"];
 
@@ -64,11 +71,15 @@ export interface BuddyStyle {
   who: BuddyWho;
   material: BuddyMaterial;
   palette: BuddyPalette;
+  /** The person's own six colours, once they have made some. They are kept while another set is on. */
+  own: OwnColours | null;
   eyes: BuddyEyes;
   lashes: boolean;
   /** A small, thin smile under the eyes, in the same light as them. On unless it was turned off. */
   mouth: boolean;
   hair: BuddyHair;
+  /** The hair's own colour, or "look" for the look's. */
+  hairColour: WearColour;
   /** The id of what is worn in each place, or "none" (src/buddy/wear.ts). */
   wear: Record<WearSlot, string>;
   /** The colour of the thing in each place. */

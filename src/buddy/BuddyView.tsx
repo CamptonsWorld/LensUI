@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "../ui/motion";
 import type { BuddyEngine } from "./engine";
-import { paintFor, type LookPaint } from "./looks";
+import { paintFor, samePaint, type LookPaint } from "./looks";
 import type { MoveId } from "./moves";
 import { HEADS } from "./render/head";
 import { soleY } from "./render/body";
@@ -134,7 +134,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
     const zoom = new Spring(first.zoom);
     const aim = new Spring(first.aim);
     let paint: LookPaint | null = null;
-    let paintOf: { material: BuddyStyle["material"]; palette: BuddyStyle["palette"]; theme: LensLook } | null = null;
+    let paintOf: { style: BuddyStyle; theme: LensLook } | null = null;
     let raf = 0, last = 0, seen = true;
     // Out of focus while it makes its entrance; nothing on the canvas once it has landed.
     let blurNow = "";
@@ -170,9 +170,9 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
         aim.step(want.aim, dt, SHOT_OMEGA);
       }
       frameNow.current = { zoom: zoom.value, aim: aim.value };
-      if (!paint || !paintOf || paintOf.material !== style.material || paintOf.palette !== style.palette || paintOf.theme !== theme) {
+      if (!paint || !paintOf || paintOf.theme !== theme || !samePaint(paintOf.style, style)) {
         paint = paintFor(style, theme.light, theme.accent);
-        paintOf = { material: style.material, palette: style.palette, theme };
+        paintOf = { style, theme };
       }
       r.draw({ pose, rig: engine.rig, style, paint, light: theme.light, frame: frameNow.current, held });
       figureShown();

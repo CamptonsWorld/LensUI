@@ -6,7 +6,7 @@ import { outfitOn } from "../outfits";
 import type { StudioTab } from "../store";
 import {
   DEFAULT_RIG,
-  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type MagicState, type TalkPhase, type WearSlot,
+  type AttentionSource, type BuddyEyes, type BuddyHair, type BuddyLevel, type BuddyRig, type BuddyStyle, type MagicState, type TalkPhase, type WearColour, type WearSlot,
 } from "../types";
 import type { MicStatus } from "../voice";
 import { AUTO_WEAR, NO_WEAR, aThing, autoCopy, wearById, wearingWords } from "../wear";
@@ -30,6 +30,23 @@ export const HAIR_COPY: Record<BuddyHair, string> = {
   none: "None", crop: "Crop", bob: "Bob", waves: "Waves", pony: "Ponytail", bun: "Bun", long: "Long",
 };
 
+/** What each colour is called on hair. */
+export const HAIR_COLOUR_COPY: Record<WearColour, string> = {
+  look: "Its look's colour", ink: "Black", silver: "Grey", snow: "White", brown: "Brown", red: "Red", orange: "Ginger", gold: "Blonde", green: "Green", blue: "Blue", violet: "Violet", pink: "Pink",
+};
+
+/** The places colours come from besides the sets, and what the panel says about them. */
+export const OWN_COPY = {
+  from: "Take the colours from",
+  accent: { label: "Accent", name: "Your accent colour, from Settings. It changes when that does." },
+  wallpaper: { label: "Wallpaper", name: "Six colours from your wallpaper" },
+  picture: { label: "Picture", name: "Six colours from a picture you pick. The picture stays on this PC." },
+  mix: { label: "Mix", name: "Six new colours that go together" },
+  each: "Colour by colour",
+  noPicture: "That file has no picture in it that can be read.",
+  noWallpaper: "Your wallpaper couldn't be read. Pick a picture instead.",
+} as const;
+
 /** The name of a style's look: the ready-made one it matches, or its two halves. */
 export function lookName(style: Pick<BuddyStyle, "material" | "palette">): string {
   return lookFor(style.material, style.palette)?.label ?? `${MATERIAL_COPY[style.material].label}, ${PALETTE_COPY[style.palette].label}`;
@@ -38,6 +55,7 @@ export function lookName(style: Pick<BuddyStyle, "material" | "palette">): strin
 /** The line under the ready-made looks: the chosen one's own, or what a mix of the person's is made of. */
 export function lookLine(style: Pick<BuddyStyle, "material" | "palette">): string {
   const made = lookFor(style.material, style.palette);
+  if (style.palette === "own") return `Your own colours, in ${MATERIAL_COPY[style.material].label.toLowerCase()}.`;
   return made ? made.line : `Your own mix: ${MATERIAL_COPY[style.material].label.toLowerCase()} in ${PALETTE_COPY[style.palette].label}.`;
 }
 
@@ -215,7 +233,7 @@ export const deskMenu = (filmed: boolean): readonly { id: DeskMenuId; label: str
 /** Things to say, for a first try. Lens answers all of them itself, so they work with any brain. */
 export const TRY_SAYING: readonly string[] = [
   "open Notepad", "type hello in Notepad", "read this window to me", "show me how to hide the Dock", "what's using my memory", "hide the Dock and mute Spotify", "timer 10 minutes", "remember that as morning",
-  "wear a red scarf",
+  "dress up as a wizard", "turn blue and pink",
 ];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */

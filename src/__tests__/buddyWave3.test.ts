@@ -213,8 +213,13 @@ describe("keeping and sharing a Buddy", () => {
     const text = writeBuddyFile("  Juno  ", made());
     const raw = JSON.parse(text) as Record<string, unknown>;
     expect(Object.keys(raw).sort()).toEqual(["lensBuddy", "name", "style"]);
-    expect(Object.keys(raw.style as object).sort()).toEqual(["eyes", "hair", "lashes", "material", "mouth", "palette", "shape", "wear", "wearColour", "who"]);
+    expect(Object.keys(raw.style as object).sort()).toEqual(["eyes", "hair", "hairColour", "lashes", "material", "mouth", "palette", "shape", "wear", "wearColour", "who"]);
     expect(readBuddyFile(text)).toEqual({ name: "Juno", style: made() });
+    // Colours of its own travel while they are on. A set put aside stays behind.
+    const six = ["#112233", "#445566", "#778899", "#aabbcc", "#ddeeff", "#102030"];
+    const own = { ...made(), palette: "own" as const, own: six, hairColour: "red" as const };
+    expect(readBuddyFile(writeBuddyFile("Juno", own))?.style).toEqual(own);
+    expect(writeBuddyFile("Juno", { ...own, palette: "tide" })).not.toContain("#112233");
     expect(text.length).toBeLessThan(BUDDY_FILE_MAX / 2);
   });
 
@@ -231,7 +236,7 @@ describe("keeping and sharing a Buddy", () => {
     const got = readBuddyFile(hostile)!;
     expect(Object.keys(got).sort()).toEqual(["name", "style"]);
     expect(got.name.length).toBeLessThanOrEqual(20);
-    expect(Object.keys(got.style).sort()).toEqual(["eyes", "hair", "lashes", "material", "mouth", "palette", "shape", "wear", "wearColour", "who"]);
+    expect(Object.keys(got.style).sort()).toEqual(["eyes", "hair", "hairColour", "lashes", "material", "mouth", "own", "palette", "shape", "wear", "wearColour", "who"]);
     expect(got.style.material).toBe(DEFAULT_STYLE.iris.material);
     expect(got.style.wear.head).toBe("none");
     expect(got.style.wear.hand).toBe("book");

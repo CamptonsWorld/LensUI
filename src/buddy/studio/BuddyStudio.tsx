@@ -26,7 +26,7 @@ import { rollStyle } from "../share";
 import { styleFor } from "../style";
 import { bubbleOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
-import { BUDDY_SHOTS, type BuddyRig, type BuddyShot, type BuddyStyle, type MagicState } from "../types";
+import { BUDDY_SHOTS, type BuddyRig, type BuddyShot, type BuddyStyle, type MagicState, type OwnColours } from "../types";
 import { useBuddySettings } from "../useBuddySettings";
 import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
@@ -344,6 +344,14 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     if (outfitOn(style) === null || !p.wear || wornCount({ wear: p.wear }) === 0) keepForUndo();
     dress(p);
   };
+  // Colours of the person's own: six new ones at once, or the first change to a set that came ready,
+  // take the place of what was there, so Undo puts that back. After that, each turn of the wheel is part
+  // of the same change.
+  const recolour = (own: OwnColours, whole: boolean) => {
+    if (whole || style.palette !== "own") keepForUndo();
+    restyle({ palette: "own", own });
+    if (whole) engine.perform("smile");
+  };
   const rename = (next: string) => {
     patch({ name: next });
     engine.perform("nod");
@@ -521,7 +529,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
         </div>
         {folded ? null : (
           <div className="bst-panel" key={settings.tab}>
-            {settings.tab === "look" ? <ColourTab style={style} onStyle={dress} /> : null}
+            {settings.tab === "look" ? <ColourTab style={style} onStyle={dress} onOwn={recolour} wallpaper={ports.wallpaper} /> : null}
             {settings.tab === "body" ? <ShapeTab style={style} onStyle={restyle} /> : null}
             {settings.tab === "face" ? <FaceTab style={style} onStyle={dress} /> : null}
             {settings.tab === "outfit" ? <WearTab style={style} onStyle={dress} onOutfit={dressWhole} /> : null}
