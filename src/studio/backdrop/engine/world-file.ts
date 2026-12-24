@@ -54,7 +54,7 @@ export const DISC = {
 const LAST_PLAIN_MOVE = DISC.wave;
 export const DISC_BYTES = 16;
 
-export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 16, lamps: 8, bursts: 8, spots: 12, acts: 8 } as const;
+export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 16, lamps: 8, bursts: 8, spots: 12, acts: 20 } as const;
 
 export interface WorldMaterial {
   surface: Surface;
@@ -323,6 +323,8 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "ski-slope", name: "Ski slope", kind: "Country" },
   { id: "desert-diner", name: "Desert diner", kind: "Country" },
   { id: "hot-spring", name: "Hot spring", kind: "Country" },
+  { id: "christmas-eve", name: "Christmas Eve", kind: "Country" },
+  { id: "mini-golf", name: "Mini golf", kind: "Country" },
   { id: "food-stall", name: "Food stall", kind: "Town" },
   { id: "clock-tower", name: "Clock tower", kind: "Town" },
   { id: "corner-cafe", name: "Corner café", kind: "Town" },
@@ -333,11 +335,23 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind }[] = 
   { id: "pool-day", name: "Pool day", kind: "Town" },
   { id: "on-stage", name: "On stage", kind: "Town" },
   { id: "old-arcade", name: "Old arcade", kind: "Town" },
+  { id: "circus", name: "Circus", kind: "Town" },
+  { id: "roller-coaster", name: "Roller coaster", kind: "Town" },
+  { id: "sushi-bar", name: "Sushi bar", kind: "Town" },
+  { id: "bowling", name: "Bowling night", kind: "Town" },
+  { id: "penalty-kick", name: "Penalty kick", kind: "Town" },
+  { id: "building-site", name: "Building site", kind: "Town" },
   { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
   { id: "greenhouse", name: "Greenhouse", kind: "Home" },
   { id: "snow-globe", name: "Snow globe", kind: "Home" },
   { id: "chess-night", name: "Chess with the cat", kind: "Home" },
   { id: "record-player", name: "Record player", kind: "Home" },
+  { id: "breakfast", name: "Breakfast", kind: "Home" },
+  { id: "fish-tank", name: "Fish tank", kind: "Home" },
+  { id: "pinball", name: "Pinball", kind: "Home" },
+  { id: "marble-run", name: "Marble run", kind: "Home" },
+  { id: "race-track", name: "Toy race track", kind: "Home" },
+  { id: "old-computer", name: "Old computer", kind: "Home" },
   { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy" },
   { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy" },
   { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },

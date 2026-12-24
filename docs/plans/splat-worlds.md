@@ -79,13 +79,13 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
 
-| Limit | Value | The 50 worlds today |
+| Limit | Value | The 64 worlds today |
 |---|---|---|
 | Discs | 110,000 (a file may hold 150,000) | 26,454 to 106,393 |
-| File | 2 MB, about 400 KB packed | at most 1.6 MB, 361 KB packed |
+| File | 2 MB, about 400 KB packed | at most 1.7 MB, 361 KB packed |
 | Changes in one step | 6% of the picture | at most 4.1% (Neon planet) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 4 to 8, 272 in all |
+| Things to touch | at least 3 | 4 to 9, 380 in all |
 
 ### Where it is
 
@@ -98,15 +98,15 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 | Kind | Worlds |
 |---|---|
 | Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano, Fishing harbour, Deep sea |
-| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring |
-| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade |
-| Home | Night bedroom, Greenhouse, Snow globe, Chess with the cat, Record player |
+| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf |
+| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site |
+| Home | Night bedroom, Greenhouse, Snow globe, Chess with the cat, Record player, Breakfast, Fish tank, Pinball, Marble run, Toy race track, Old computer |
 | Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop |
 | Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover |
 
-Ideas for more: an old computer desk, a beach, an airship dock, a bonsai, rice terraces, a bee garden, a music box, a hut on chicken legs, a castle in the clouds, a toy race track.
+Ideas for more: a fire station, a western town, a savanna waterhole, a pirate cove, a ship in a bottle, an airship dock, a bonsai, rice terraces, a bee garden, a music box, a hut on chicken legs, a castle in the clouds.
 
-**What they weigh.** All 50 are 49 MB on disk and 10 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them.
+**What they weigh.** All 64 are 62 MB on disk and 13 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them.
 
 ## Release gate
 
@@ -124,7 +124,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, the row in `LENS_FOR_AGENTS.md
 
 ## Steps
 
-- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 50 worlds.
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 64 worlds.
 - [ ] **Step 2: at home in the Lab.** Light from the real Sun, weather and seasons in the scene, a world's name in the prompt box, Inspire with worlds.
 - [ ] **Step 3: shared.** A world for each screen or one across all, a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.

@@ -1,7 +1,9 @@
 /** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
+import type { WorldAct } from "../../src/studio/backdrop/engine/world-file";
+import { actAt } from "../../src/studio/backdrop/engine/world-touch";
 import type { Colour, Kit } from "./kit";
 import { Thing, type Paint, type Scene } from "./sculpt";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, type Shape, type Vec3 } from "./shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, unit, type Shape, type Vec3 } from "./shapes";
 
 /** A thing turned around any line through (0, 0, 0): a mast that leans, a house that stands on a round planet. */
 export function leaning(t: Thing, axis: Vec3, angle: number): Thing {
@@ -201,4 +203,84 @@ export function written(scene: Scene, word: string, o: { at: Vec3; size: number;
   const step = o.size / n;
   for (const [i, j] of cells)
     for (let k = 0; k < n * n; k++) scene.disc({ at: [o.at[0] + (i - across / 2) * o.size + ((k % n) + 0.5) * step, o.at[1] + j * o.size + (Math.floor(k / n) + 0.5) * step, o.at[2]], faces: [0, 0, 1], r: step * 0.74, mat: o.mat });
+}
+
+/**
+ * Where a point of a part is, moment by moment, while these acts run. Lay a track, a groove or a chute
+ * along it and whatever rides there never leaves it. `seconds` counts from the touch.
+ */
+export function pathOf(scene: Scene, part: number, from: Vec3, acts: WorldAct[], seconds: [number, number], count: number): Vec3[] {
+  const { pivot, axis } = scene.parts[part];
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const t = mix(seconds[0], seconds[1], i / count);
+    let angle = 0;
+    const at: Vec3 = [...pivot];
+    for (const a of acts) {
+      if (!("part" in a) || a.part !== part) continue;
+      const now = actAt(a, t - a.after);
+      if (!now) continue;
+      angle += a.turn * now.turn;
+      for (const k of [0, 1, 2] as const) at[k] += a.move[k] * now.move;
+    }
+    const off = turning(axis, angle)(from[0] - pivot[0], from[1] - pivot[1], from[2] - pivot[2]);
+    return [at[0] + off[0], at[1] + off[1], at[2] + off[2]];
+  });
+}
+
+/** Two rails along a way, `wide` apart and `under` it, with a sleeper every `apart`. `up` says which way is up at each point, for a way that loops. */
+export function rails(scene: Scene, way: Vec3[], o: { wide: number; under: number; mat: number; ties?: number; apart?: number; up?: (at: Vec3) => Vec3; r?: number }): void {
+  const { r = 0.025, apart = 0.16 } = o;
+  let since = apart;
+  for (let i = 1; i < way.length; i++) {
+    const [a, b] = [way[i - 1], way[i]];
+    const along: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const long = Math.hypot(...along);
+    if (long < 1e-6) continue;
+    const steps = Math.max(1, Math.ceil(long / (r * 0.85)));
+    for (let k = 0; k < steps; k++) {
+      const at = a.map((v, n) => v + (along[n] * k) / steps) as Vec3;
+      const up = o.up ? unit(o.up(at)) : ([0, 1, 0] as Vec3);
+      const side = unit([along[1] * up[2] - along[2] * up[1], along[2] * up[0] - along[0] * up[2], along[0] * up[1] - along[1] * up[0]]);
+      const put = (aside: number, down: number, faces: Vec3, mat: number, tone: number) => scene.disc({ at: at.map((v, n) => v + side[n] * aside - up[n] * down) as Vec3, faces, r, mat, tone });
+      for (const s of [-1, 1]) {
+        put((s * o.wide) / 2, o.under, up, o.mat, 1.05);
+        put((s * (o.wide + r)) / 2, o.under + r * 0.8, side.map((v) => v * s) as Vec3, o.mat, 0.85);
+        put((s * (o.wide - r)) / 2, o.under + r * 0.8, up.map((v) => -v) as Vec3, o.mat, 0.7);
+      }
+      since += long / steps;
+      if (o.ties === undefined || since < apart) continue;
+      since = 0;
+      for (let w = -o.wide / 2; w <= o.wide / 2; w += r * 1.2) for (const f of [1, -1]) put(w, o.under + r * 1.4, up.map((v) => v * f) as Vec3, o.ties, f > 0 ? 1 : 0.7);
+    }
+  }
+}
+
+/** How far a place on the ground is from a way: for a lane, a road or a river that follows it. Looked up in a table, so a shape can ask as often as it likes. */
+export function awayFrom(way: Vec3[], reach: number): (x: number, z: number) => number {
+  const step = 0.02;
+  const low = [0, 2].map((k) => Math.min(...way.map((p) => p[k])) - reach);
+  const [w, d] = [0, 2].map((k, n) => Math.ceil((Math.max(...way.map((p) => p[k])) + reach - low[n]) / step) + 1);
+  const table = new Float32Array(w * d).fill(reach);
+  for (let i = 1; i < way.length; i++) {
+    const [ax, az] = [way[i - 1][0], way[i - 1][2]];
+    const [ex, ez] = [way[i][0] - ax, way[i][2] - az];
+    const long = ex * ex + ez * ez || 1;
+    const from = [Math.min(ax, ax + ex) - reach, Math.min(az, az + ez) - reach].map((v, n) => Math.max(0, Math.floor((v - low[n]) / step)));
+    const to = [Math.max(ax, ax + ex) + reach, Math.max(az, az + ez) + reach].map((v, n) => Math.min([w, d][n] - 1, Math.ceil((v - low[n]) / step)));
+    for (let k = from[1]; k <= to[1]; k++)
+      for (let j = from[0]; j <= to[0]; j++) {
+        const [px, pz] = [low[0] + j * step - ax, low[1] + k * step - az];
+        const u = clamp((px * ex + pz * ez) / long, 0, 1);
+        const away = flat(px - ex * u, pz - ez * u);
+        if (away < table[k * w + j]) table[k * w + j] = away;
+      }
+  }
+  return (x, z) => {
+    const [fx, fz] = [(x - low[0]) / step, (z - low[1]) / step];
+    if (fx < 0 || fz < 0 || fx >= w - 1 || fz >= d - 1) return reach;
+    const [j, k] = [Math.floor(fx), Math.floor(fz)];
+    const [u, v] = [fx - j, fz - k];
+    const at = (a: number, b: number) => table[(k + b) * w + j + a];
+    return mix(mix(at(0, 0), at(1, 0), u), mix(at(0, 1), at(1, 1), u), v);
+  };
 }

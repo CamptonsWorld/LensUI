@@ -2,8 +2,13 @@
 import type { Scene } from "../sculpt";
 import { balloonRise } from "./balloon-rise";
 import { blossomShrine } from "./blossom-shrine";
+import { bowling } from "./bowling";
+import { breakfast } from "./breakfast";
+import { buildingSite } from "./building-site";
 import { candyLand } from "./candy-land";
 import { chessNight } from "./chess-night";
+import { christmasEve } from "./christmas-eve";
+import { circus } from "./circus";
 import { clockTower } from "./clock-tower";
 import { coralReef } from "./coral-reef";
 import { cornerCafe } from "./corner-cafe";
@@ -13,6 +18,7 @@ import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
 import { dragonKeep } from "./dragon-keep";
 import { fairground } from "./fairground";
+import { fishTank } from "./fish-tank";
 import { fishingHarbour } from "./fishing-harbour";
 import { foodStall } from "./food-stall";
 import { greenhouse } from "./greenhouse";
@@ -21,7 +27,9 @@ import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
 import { jungleTemple } from "./jungle-temple";
 import { lighthouse } from "./lighthouse";
+import { marbleRun } from "./marble-run";
 import { marsRover } from "./mars-rover";
+import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mushroomHollow } from "./mushroom-hollow";
 import { neonBlock } from "./neon-block";
@@ -30,13 +38,18 @@ import { nightTrain } from "./night-train";
 import { oasis } from "./oasis";
 import { observatory } from "./observatory";
 import { oldArcade } from "./old-arcade";
+import { oldComputer } from "./old-computer";
 import { onStage } from "./on-stage";
+import { penaltyKick } from "./penalty-kick";
 import { penguinBay } from "./penguin-bay";
+import { pinball } from "./pinball";
 import { planetDrive } from "./planet-drive";
 import { planetModel } from "./planet-model";
 import { poolDay } from "./pool-day";
+import { raceTrack } from "./race-track";
 import { recordPlayer } from "./record-player";
 import { robotWorkshop } from "./robot-workshop";
+import { rollerCoaster } from "./roller-coaster";
 import { rooftopCourt } from "./rooftop-court";
 import { skiSlope } from "./ski-slope";
 import { skyWhale } from "./sky-whale";
@@ -44,6 +57,7 @@ import { snowCabin } from "./snow-cabin";
 import { snowGlobe } from "./snow-globe";
 import { spaceStation } from "./space-station";
 import { stormShip } from "./storm-ship";
+import { sushiBar } from "./sushi-bar";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
 import { volcano } from "./volcano";
@@ -102,4 +116,18 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "hot-spring": { scene: hotSpring, cell: 0.034 },
   "mars-rover": { scene: marsRover, cell: 0.034 },
   "record-player": { scene: recordPlayer, cell: 0.033 },
+  "christmas-eve": { scene: christmasEve, cell: 0.034 },
+  pinball: { scene: pinball, cell: 0.029 },
+  bowling: { scene: bowling, cell: 0.033 },
+  "fish-tank": { scene: fishTank, cell: 0.031 },
+  "marble-run": { scene: marbleRun, cell: 0.031 },
+  "old-computer": { scene: oldComputer, cell: 0.031 },
+  breakfast: { scene: breakfast, cell: 0.032 },
+  "race-track": { scene: raceTrack, cell: 0.033 },
+  "penalty-kick": { scene: penaltyKick, cell: 0.033 },
+  "mini-golf": { scene: miniGolf, cell: 0.033 },
+  "building-site": { scene: buildingSite, cell: 0.034 },
+  circus: { scene: circus, cell: 0.034 },
+  "roller-coaster": { scene: rollerCoaster, cell: 0.034 },
+  "sushi-bar": { scene: sushiBar, cell: 0.032 },
 };

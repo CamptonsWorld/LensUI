@@ -28,7 +28,7 @@ Rules a world keeps:
 
 - **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for anything a second click turns back. One of them should be big enough to see from across the room.
 - **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
-- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps, 8 bursts, 12 touches and 8 acts in one touch.
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 16 moving parts, 8 lamps, 8 bursts, 12 touches and 20 acts in one touch.
 - **Nothing flashes** more than 3 times a second.
 - **It is original.** No characters, brands or readable words that belong to someone else.
 
@@ -39,6 +39,9 @@ Good to know:
 - A touch stays where it is and does not follow a moving part. A thing that travels all the time is hard to hit: let it wait near its touch until someone sends it off.
 - By day the lamps start off, so a touch can light them. `light` picks dusk, night or day.
 - `act.go` goes out, waits and comes back, all within its seconds. Two of them, the second `after` the first has arrived, make one part carry another, as the claw in `old-arcade.ts` does.
+- A thing on rails, in a lane or on a road: decide how it moves first. `pathOf` in `extras.ts` gives the way it takes, `rails` lays a track along that way, and `awayFrom` tells how far any place is from it. `roller-coaster.ts` and `marble-run.ts` do this.
+- A way back that nobody should see, such as a bowling ball's: end the way there in a pit, keep the thing on the floor with an upward `act.bow`, and push it under the floor on the way back with a downward one. See `bowling.ts`.
+- `kit.mat("popcorn", { … })` keeps the settings the name was first made with. Make a material once, before the shapes that use it.
 - Letters on a wall: `written` in `extras.ts`. Letters that stand on their own: `spelt`.
 - Look at each touch at the size of a real screen before you call it done. What reads well up close can be 10 pixels wide.
 - A part that waits out of sight (a ghost in the house, a fish in the sea) needs `shown`: how far away it is when it is seen, so its light is worked out there.
