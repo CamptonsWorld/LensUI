@@ -834,7 +834,9 @@ pub mod lens {
                 "focus_app" | "close_app" => {
                     let wins = crate::win_windows::list_running_windows();
                     let target = if s("name") == "focused" {
-                        wins.iter().find(|w| w.is_focused).map(|w| (w.title.clone(), w.hwnd))
+                        // The app behind Lens's own window: this was typed in one, or answered on a card.
+                        let front = crate::voice::winops::resolve_window("focused")?;
+                        Some((wins.iter().find(|w| w.hwnd == front).map_or("The window in front".to_string(), |w| w.title.clone()), front))
                     } else {
                         let cands: Vec<(String, isize)> = wins
                             .iter()
@@ -854,7 +856,7 @@ pub mod lens {
                     let (title, hwnd) = target.ok_or_else(|| format!("\"{}\" isn't open.", s("name")))?;
                     let shown = crate::win_mcp::clean_text(&title, 80);
                     if tool == "focus_app" {
-                        crate::win_windows::focus_window(hwnd);
+                        crate::win_windows::bring_forward(hwnd);
                         Ok(format!("Switched to \"{}\".", shown))
                     } else {
                         crate::win_windows::window_action(hwnd, "close");
@@ -870,9 +872,11 @@ pub mod lens {
                     let _ = self.app.emit("lens://dnd-changed", on);
                     if let (true, Some(mins)) = (on, n("minutes")) {
                         let app = self.app.clone();
+                        let asked = crate::win_notifications::dnd_sets();
                         std::thread::spawn(move || {
                             std::thread::sleep(std::time::Duration::from_secs(mins as u64 * 60));
-                            if crate::win_notifications::is_dnd() {
+                            // Set again since, for longer or by hand: that one decides.
+                            if crate::win_notifications::is_dnd() && crate::win_notifications::dnd_sets() == asked {
                                 crate::win_notifications::set_dnd(false);
                                 let _ = app.emit("lens://dnd-changed", false);
                             }

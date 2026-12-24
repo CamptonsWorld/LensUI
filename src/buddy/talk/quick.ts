@@ -37,10 +37,15 @@ const DESKTOP = "(?:(?:out |over |up )?(?:on|onto|to) (?:my|the) desktop)";
 const OUT = new RegExp(`^(?:come (?:on )?(?:out|over|here|back)(?: here| now)?|(?:come|go|get|stand|sit|live|stay|walk|hop|jump) ${DESKTOP}|come out ${DESKTOP})$`);
 const AWAY = /^(?:(?:go|move|step) away|go home|hide(?: yourself)?|put yourself away|leave(?: (?:my|the) desktop)?|(?:get|go) off (?:my|the) (?:desktop|screen))$/;
 const HOUR = /^(?:go away|hide(?: yourself)?|leave|rest) for (?:an|one|1) hour$/;
+const FILM = "(?:(?:my|the) )?(?:screen )?(?:recordings?|screenshots?|videos?)";
+const FILMED = new RegExp(`^(?:show(?: yourself| up)?|be|appear|stay) in ${FILM}$`);
+const UNFILMED = new RegExp(`^(?:(?:hide|stay|keep)(?: yourself)? (?:from|out of)|(?:dont|don't|do not) (?:show(?: up)?|be|appear) in) ${FILM}$`);
 
-/** Asked to stand on the desktop, or to go from it: for good, or for an hour. */
-export function deskAsked(say: string): "out" | "away" | "hour" | null {
+/** Asked to stand on the desktop, or to go from it (for good, or for an hour), or about recordings. */
+export function deskAsked(say: string): "out" | "away" | "hour" | "filmed" | "unfilmed" | null {
   const s = bare(say);
+  if (FILMED.test(s)) return "filmed";
+  if (UNFILMED.test(s)) return "unfilmed";
   return OUT.test(s) ? "out" : HOUR.test(s) ? "hour" : AWAY.test(s) ? "away" : null;
 }
 

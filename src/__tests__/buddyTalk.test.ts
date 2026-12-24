@@ -12,6 +12,8 @@ const core = {
   answer: {} as Record<string, (args?: Record<string, unknown>) => unknown>,
 };
 const bus = new Map<string, Set<Handler>>();
+/** The window a listener is for. One with none hears what was sent to any window, as in Tauri. */
+const forWindow = new WeakMap<Handler, string>();
 mock.module("@tauri-apps/api/core", () => ({
   invoke: async (cmd: string, args?: Record<string, unknown>) => {
     core.calls.push(args === undefined ? { cmd } : { cmd, args });
@@ -24,7 +26,8 @@ mock.module("@tauri-apps/api/core", () => ({
   isTauri: () => false,
 }));
 mock.module("@tauri-apps/api/event", () => ({
-  listen: async (name: string, handler: Handler) => {
+  listen: async (name: string, handler: Handler, options?: { target?: string }) => {
+    if (options?.target) forWindow.set(handler, options.target);
     let set = bus.get(name);
     if (!set) bus.set(name, (set = new Set()));
     set.add(handler);
@@ -97,7 +100,7 @@ const logged: string[] = [];
 let reporterBefore: ReturnType<typeof setCallReporter>;
 
 beforeAll(() => {
-  g.window = { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout };
+  g.window = { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, __TAURI_INTERNALS__: { metadata: { currentWindow: { label: "buddy" } } } };
   reporterBefore = setCallReporter((_level, error) => void logged.push(String(error)));
 });
 afterAll(() => {
@@ -113,8 +116,8 @@ afterEach(() => {
   logged.length = 0;
 });
 
-const fire = (name: string, payload: unknown) => {
-  for (const h of [...(bus.get(name) ?? [])]) h({ payload });
+const fire = (name: string, payload: unknown, to = "buddy") => {
+  for (const h of [...(bus.get(name) ?? [])]) if ((forWindow.get(h) ?? to) === to) h({ payload });
 };
 const listeners = () => [...bus.values()].reduce((n, set) => n + set.size, 0);
 const run = (events: readonly TalkEvent[], from: TalkState = INITIAL_TALK) => events.reduce(reduceTalk, from);
@@ -1092,6 +1095,8 @@ describe("inside Lens: asking the brain the person picked", () => {
     const say = (kind: string, text: string, t = turn) => fire(VOICE_EVENTS.dictation, { turn: t, kind, text, line: "" });
     say("partial", "open note");
     say("final", "somebody else", turn - 1);
+    // The Buddy on the desktop counts its own turns, so the same number can be somebody else's too.
+    fire(VOICE_EVENTS.dictation, { turn, kind: "final", text: "said to the other window", line: "" }, "deskbuddy");
     mic.stop();
     await settle();
     expect(core.calls[1].args).toEqual({ turn, step: "send" });
@@ -1138,6 +1143,7 @@ describe("inside Lens: asking the brain the person picked", () => {
     const off = lensTalkPorts().holdKey!({ start: () => void acts.push("start"), send: () => void acts.push("send"), cancel: () => void acts.push("cancel") });
     await settle();
     for (const a of ["start", "latched", "send", "cancel"]) fire(VOICE_EVENTS.key, a);
+    fire(VOICE_EVENTS.key, "start", "deskbuddy");
     expect(acts).toEqual(["start", "send", "cancel"]);
     off();
     expect(listeners()).toBe(0);

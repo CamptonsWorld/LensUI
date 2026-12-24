@@ -185,13 +185,16 @@ export const DESK_COPY = {
   title: "On the desktop",
   out: "Stand on my desktop",
   line: "Small, in a corner. Click it to talk, drag it to move it. It points at what Lens is pressing, and hides for games and full screen.",
+  film: "Show it in recordings",
+  filmLine: "In screenshots and screen sharing too. Off, only you can see it.",
 } as const;
 
-export type DeskMenuId = "talk" | "studio" | "hour" | "away";
+export type DeskMenuId = "talk" | "studio" | "film" | "hour" | "away";
 /** A right click on it there. */
-export const DESK_MENU: readonly { id: DeskMenuId; label: string; line?: string }[] = [
+export const deskMenu = (filmed: boolean): readonly { id: DeskMenuId; label: string; line?: string }[] => [
   { id: "talk", label: "Talk" },
   { id: "studio", label: "Open the studio" },
+  { id: "film", label: filmed ? "Leave out of recordings" : "Show in recordings", line: "Screenshots and screen sharing too." },
   { id: "hour", label: "Hide for an hour" },
   { id: "away", label: "Put away", line: "Bring it back in Settings › Lens Buddy." },
 ];

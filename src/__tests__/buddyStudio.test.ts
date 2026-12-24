@@ -2162,12 +2162,12 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
       "coreapp_monitor_sample", "coreapp_timers", "get_battery_cmd", "get_media_now_playing_cmd", "get_notification_center_cmd", "sys_drives_cmd",
     ]);
-    // Its choices, handed over to be kept and read back; the desktop switch; and on the desktop,
-    // where the pointer may touch it and when its talk box is open.
+    // Its choices, handed over to be kept and read back; the desktop switches; and on the desktop,
+    // where the pointer may touch it, where it is held to drag it, and when its talk box is open.
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
-    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_rest", "buddy_desk_set"]);
+    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_rest", "buddy_desk_set"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
-      "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
+      "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
     ]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.
     expect(called(read("src/buddy/phoneLink.ts"))).toEqual(["buddy_share"]);

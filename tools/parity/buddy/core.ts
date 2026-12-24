@@ -39,7 +39,7 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
   // The switch that puts it on the desktop: there is no desktop here, so only where a picture asks.
   if (cmd === "buddy_desk") {
     const desk = new URLSearchParams(location.search).get("desk");
-    return (desk === null ? null : desk === "1") as T;
+    return (desk === null ? null : { on: desk === "1", filmed: false }) as T;
   }
   if (cmd === "claude_plan_status") return planFrom(new URLSearchParams(location.search).get("plan")) as T;
   // Claude Code's sign-in is a window of its own on a PC. Here there is nothing to open.

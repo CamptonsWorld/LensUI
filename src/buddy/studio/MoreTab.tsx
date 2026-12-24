@@ -2,7 +2,7 @@
 // face and shape. Everything here is for the person who wants to go further; the other panels are
 // enough for everyone else (DESIGN.md P10: simple first).
 import React, { useId } from "react";
-import { Eye, Mic, MousePointer2, PersonStanding, RotateCcw, Smile, Sparkles, Sun } from "lucide-react";
+import { Eye, Mic, MousePointer2, PersonStanding, RotateCcw, Smile, Sparkles, Sun, Video } from "lucide-react";
 import { PillFillBar } from "../../components/PillFillBar";
 import { RotaryDial } from "../../components/RotaryDial";
 import { Button, Segmented, Toggle } from "../../ui";
@@ -62,6 +62,16 @@ export const MoreTab: React.FC<{
             </span>
             <Toggle labelledBy={`${id}-out`} checked={desk.on} onChange={desk.set} />
           </div>
+          {desk.on ? (
+            <div className="bst-row">
+              <Video {...ICON} />
+              <span className="bst-row-words">
+                <b id={`${id}-film`}>{DESK_COPY.film}</b>
+                <span>{DESK_COPY.filmLine}</span>
+              </span>
+              <Toggle labelledBy={`${id}-film`} checked={desk.filmed} onChange={desk.film} />
+            </div>
+          ) : null}
         </section>
       ) : null}
 

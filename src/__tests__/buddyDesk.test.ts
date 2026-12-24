@@ -15,7 +15,7 @@ const { DeskLife, GROOVE, carried, grooving, landing, timerLine, voicePhase } = 
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
-const { DESK_COPY, DESK_MENU } = await import("../buddy/studio/model");
+const { DESK_COPY, deskMenu } = await import("../buddy/studio/model");
 import type { PresenceEvent } from "../presence/types";
 
 const read = (rel: string) => readFileSync(join(import.meta.dir, "..", "..", rel), "utf8");
@@ -305,8 +305,10 @@ describe("the window it stands in", () => {
   });
 
   test("putting it away names the way back, and the way back is there", () => {
-    expect(DESK_MENU.find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
-    expect(DESK_MENU.map((m) => m.id)).toEqual(["talk", "studio", "hour", "away"]);
+    expect(deskMenu(false).find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
+    expect(deskMenu(false).map((m) => m.id)).toEqual(["talk", "studio", "film", "hour", "away"]);
+    // The one about recordings says what a press does.
+    expect([false, true].map((filmed) => deskMenu(filmed)[2].label)).toEqual(["Show in recordings", "Leave out of recordings"]);
     for (const place of ["src/settings/pages/BuddyPage.tsx", "src/buddy/studio/MoreTab.tsx"]) expect(read(place)).toContain("DESK_COPY");
     expect(DESK_COPY.out).toBe("Stand on my desktop");
   });

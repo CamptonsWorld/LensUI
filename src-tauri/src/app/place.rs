@@ -147,9 +147,36 @@ pub(crate) fn show_window(win: &WebviewWindow) -> bool {
 
 /// Hides `win`; on failure logs and tries once more, so a pop-out is never left on screen by one
 /// refused call (B-18). True when the window is hidden afterwards.
+///
+/// A window shown without activation goes through a raw `ShowWindow(SW_SHOWNOACTIVATE)`, which
+/// Tauri doesn't see: it still believes the window is hidden, so its own `hide()` changes nothing
+/// and the window stayed on screen (Search opened from the Top Bar never closed and held the bar
+/// up; a pet stayed over a game). So Windows is told as well.
 pub(crate) fn hide_window(win: &WebviewWindow) -> bool {
-    retry_once(win, "hide", || win.hide())
+    let asked = retry_once(win, "hide", || win.hide());
+    hide_natively(win);
+    asked
 }
+
+/// From another thread this only queues the hide, as Tauri's own call does: no worker waits on the
+/// main thread here.
+#[cfg(windows)]
+fn hide_natively(win: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, IsWindowVisible, ShowWindow, ShowWindowAsync, SW_HIDE};
+    let Ok(raw) = win.fast_hwnd() else { return };
+    let hwnd = HWND(raw.0 as *mut _);
+    unsafe {
+        if !IsWindowVisible(hwnd).as_bool() {
+            return;
+        }
+        let _ = if GetWindowThreadProcessId(hwnd, None) == GetCurrentThreadId() { ShowWindow(hwnd, SW_HIDE) } else { ShowWindowAsync(hwnd, SW_HIDE) };
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_natively(_win: &WebviewWindow) {}
 
 /// Makes `win` let clicks through (`ignore`) or take them. False when Windows refused twice: the
 /// caller must not remember the new state, so its next pass applies it again.
@@ -307,6 +334,22 @@ fn place_both(_win: &WebviewWindow, _x: i32, _y: i32, _w: u32, _h: u32) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tauri never sees a window that Windows showed without activation, so its own `hide()` leaves
+    /// that window on screen, over a game or in the way of a click.
+    #[test]
+    fn a_window_shown_without_activation_is_hidden_through_here() {
+        for (file, code) in [
+            ("app/watcher.rs", include_str!("watcher.rs")),
+            ("app/notices.rs", include_str!("notices.rs")),
+            ("buddy/desk.rs", include_str!("../buddy/desk.rs")),
+            ("commands/selection_bar.rs", include_str!("../commands/selection_bar.rs")),
+            ("commands/surfaces.rs", include_str!("../commands/surfaces.rs")),
+            ("pets/win.rs", include_str!("../pets/win.rs")),
+        ] {
+            assert!(!code.contains(".hide()"), "{file}: use place::hide_window");
+        }
+    }
 
     #[test]
     fn a_window_already_in_place_is_left_alone() {

@@ -10,6 +10,7 @@
 // mute and its key all still hold.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AI_EVENTS, aiAsk, aiCancel, aiIntent, aiPcIntent, aiRunIntent,
   type AiDeltaEvent, type AiDoneEvent, type AiToolProposalEvent, type AiToolResultEvent, type Intent,
@@ -283,6 +284,10 @@ async function speak(text: string, opts: SpeakOptions): Promise<void> {
 
 let turns = 0;
 
+/** Only what Lens Core sends to this very window. The studio and the Buddy on the desktop can both be
+ * open, and a plain `listen` hears what was sent to the other one too. */
+const toThisWindow = () => ({ target: getCurrentWindow().label });
+
 /** Opens Lens Voice's microphone for one sentence. What it hears comes here as words and runs nothing. */
 function listenOnce(on: ListenHandlers, { follow: hands = false }: ListenMore = {}): { stop: () => void; drop: () => void } {
   const turn = ++turns;
@@ -307,7 +312,7 @@ function listenOnce(on: ListenHandlers, { follow: hands = false }: ListenMore = 
     else on.trouble(NOTHING_HEARD);
   };
   // Closing waits for the opening, so a quick press can't leave the microphone open behind it.
-  const opened = listen<VoiceDictationEvent>(VOICE_EVENTS.dictation, (e) => heard(e.payload)).then((un) => {
+  const opened = listen<VoiceDictationEvent>(VOICE_EVENTS.dictation, (e) => heard(e.payload), toThisWindow()).then((un) => {
     off = un;
     if (over) un();
     else return voiceDictate(turn, hands ? "follow" : "start");
@@ -334,11 +339,12 @@ function listenOnce(on: ListenHandlers, { follow: hands = false }: ListenMore = 
 function holdKey(on: { start: () => void; send: () => void; cancel: () => void }): () => void {
   let over = false;
   let off: (() => void) | undefined;
-  listen<VoiceKeyAct>(VOICE_EVENTS.key, ({ payload }) => {
+  const heard = ({ payload }: { payload: VoiceKeyAct }) => {
     if (payload === "start") on.start();
     else if (payload === "send") on.send();
     else if (payload === "cancel") on.cancel();
-  })
+  };
+  listen<VoiceKeyAct>(VOICE_EVENTS.key, heard, toThisWindow())
     .then((un) => {
       off = un;
       if (over) un();

@@ -225,11 +225,12 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
 - **Double triggers:** the same transcript within 1.5 s is dropped.
 - **Barge-in:** speech heard while Lens is thinking is ignored (TV, its own voice). A push-to-talk press always takes over.
 - **Limits:**
-  - utterances: 15 s push-to-talk, 6 s wake
-  - thinking: 10 s
+  - utterances: 15 s push-to-talk, 6 s wake, 29 s for a sentence a window asked for (`dictate.rs`)
+  - thinking: 10 s, or 35 s for that sentence, because the recogniser may still be starting
   - unanswered confirmations: denied after 8 s
 - **Low confidence:** below 0.6 confidence (recogniser times grammar), Lens asks "Did you mean …?", and yes runs it.
-- **Silence and noise:** Whisper's silence hallucinations ("Thank you.", "[BLANK_AUDIO]") never become commands.
+- **Silence and noise:** Whisper's silence hallucinations ("Thank you.", "[BLANK_AUDIO]") never become commands. A window gets no notes about sounds, and those words only when someone was heard speaking.
+- **A command that ends late:** once the person has started the next sentence, the end of the one before changes nothing. It used to close the sentence being said.
 - **Watchdog:** a mic that stops delivering frames for 2 s is restarted, up to 3 times. After an error, Lens waits 5 s before retrying (no tight retry loop).
 - **Threads:** mic, recognition and commands each run on their own threads. UI Automation has a 150 ms limit. No lock is held across recognition or command execution.
 

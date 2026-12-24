@@ -226,7 +226,7 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 
 Rewritten around what this wave tried: a whole figure that is dressed, lives in Settings and a studio, and talks. Numbered so they can be picked by number. The waves they fall into are under [Waves](#waves).
 
-**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23 and 34 as written; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask).
+**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask).
 
 Talking, which this wave started:
 
@@ -478,7 +478,8 @@ What was in the way: every talk went out with tools off, so the Buddy could only
 - **Two ways to talk.** Hold the key Lens Voice uses (Right Ctrl to begin with) while the Buddy's window is in front, or hold the microphone key beside the talk box. Letting go sends. Tapping the microphone key listens until the next tap. Escape forgets it.
 - **It is Lens Voice's microphone.** The same switch, mute, key, recogniser and Dock indicator. With Lens Voice off, the Buddy says where to turn it on. In front of any other window the key gives Lens a command, as before.
 - **Words, not commands.** `voice_dictate` (`src-tauri/src/voice/dictate.rs`) opens the microphone for one sentence and gives the words to the Buddy's window alone. Lens Voice never reads them as a command and shows them nowhere else. What the Buddy then does with them follows the same rules as typing.
-- **Only words the person sent are sent.** After 15 seconds, or when something else takes the microphone, what was heard goes back in the talk box. The microphone closes when the window is hidden.
+- **Only words the person sent are sent.** After 29 seconds, or when something else takes the microphone, what was heard goes back in the talk box. The microphone closes when the window is hidden. The studio and the Buddy on the desktop each hear only their own.
+- **What the recogniser writes for silence is left out**: "[BLANK_AUDIO]", "(clicking)", and "Thank you." when nobody was heard speaking.
 - **Not done.** It has not run on a real PC with a real microphone.
 
 ### Everything on the list, and more (the thirteenth ask, 2026-12-23)
@@ -503,10 +504,12 @@ Asked on 2026-12-23: "build everything you suggest and plenty more".
 #### The small one on the desktop
 
 - **On** from Stand on my desktop (Settings › Lens Buddy, or the studio's settings key), or by saying "come out" to the Buddy or "show Buddy" to Lens. **Off** from the same switch, Put away in its menu, "go away" or "hide Buddy". "Hide for an hour" comes back by itself.
-- **A click** opens its talk box over its head, with the same talk, voice and keys as the studio. A right click, or the key beside the box, opens its menu. Drag it anywhere: it stays there, on that display, across restarts. It starts at the bottom left, because notifications and "Needs your OK" have the bottom right.
+- **A click** opens its talk box over its head, with the same talk, voice and keys as the studio. Closing the box gives the keyboard back to the app that had it. A right click, or the key beside the box, opens its menu.
+- **Drag it anywhere.** It stays there, on that display, across restarts, and comes back to it when the display does. Lens Core moves the window under the pointer itself: Windows' own way of moving a window that never takes the keyboard looks frozen until the button is let go. Between two displays with different scaling it changes size once and stays with the pointer (`held_at`). It starts at the bottom left, because notifications and "Needs your OK" have the bottom right.
+- **In recordings, when you ask.** Screenshots, recordings and screen sharing leave it out until Show it in recordings is on: in its own menu, in the studio's settings key, or by saying "show Buddy in recordings". "Keep Buddy out of recordings" takes it back.
 - **It points** at the control Lens is pressing in another app, and at what Show me opened. Lens's own clicks go through it.
 - **Its life.** It nods to music and wears its headphones, looks up at a notification, jumps when a Lens Timer ends and says which, sleeps after five minutes with nobody there and waves when they are back, and holds on when it is picked up. How lively sets how much of that shows. Do Not Disturb, a meeting and Battery saver keep it still.
-- **Out of the way.** Clicks pass through everywhere but the figure and its box. It hides over full screen apps, games, presentations and the locked screen, never takes the keyboard except while its box is open, and is left out of screenshots and screen sharing. It is drawn at up to 30 frames a second when Passive, and 15 when it is keeping still.
+- **Out of the way.** Clicks pass through everywhere but the figure and its box. It hides over full screen apps, games, presentations and the locked screen, and never takes the keyboard except while its box is open. It is drawn at up to 30 frames a second when Passive, and 15 when it is keeping still.
 - **Code.** `src/surfaces/DeskBuddySurface.tsx`, `src/buddy/deskLife.ts`, `src/buddy/pointing.ts`, `src/buddy/useDesk.ts`; `src-tauri/src/buddy/desk.rs`, on the pets' window code.
 
 **Not done.** None of this has run on a real PC, with a real microphone or on a real graphics card. Sentences are read in English only.

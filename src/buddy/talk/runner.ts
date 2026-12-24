@@ -425,8 +425,15 @@ export class TalkRunner {
     this.dispatch({ kind: "stop" });
   };
 
-  /** Onto the desktop, or off it. The way back is always there: said again, by Undo, or in Settings. */
+  /** Onto the desktop, or off it, or in recordings. The way back is always there: said again, by Undo, or in Settings. */
   private stand(desk: DeskSwitch, where: NonNullable<ReturnType<typeof deskAsked>>): Answer {
+    if (where === "filmed" || where === "unfilmed") {
+      const filmed = where === "filmed";
+      const line = (on: boolean) => (on ? "Recordings and screenshots show me on your desktop now." : "Recordings and screenshots leave me out now.");
+      if (desk.filmed === filmed) return { text: filmed ? "Recordings and screenshots show me already." : "Recordings and screenshots leave me out already." };
+      desk.film(filmed);
+      return { text: line(filmed), back: () => (this.options.desk?.film(!filmed), line(!filmed)) };
+    }
     const back = (on: boolean, line: string) => () => (this.options.desk?.set(on), line);
     if (where === "out" && desk.on) return { text: "I'm on your desktop already." };
     if (where !== "out" && !desk.on) return { text: "I'm not on your desktop. Say \"come out\" and I will be." };

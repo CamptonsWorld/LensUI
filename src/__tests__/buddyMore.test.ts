@@ -232,7 +232,12 @@ describe("called by its name", () => {
 describe("onto the desktop by saying so", () => {
   function out(on: boolean) {
     const said: string[] = [];
-    const desk = { on, set: (to: boolean) => void (said.push(to ? "out" : "away"), (desk.on = to)), rest: () => void (said.push("hour"), (desk.on = false)) };
+    const desk = {
+      on, filmed: false,
+      set: (to: boolean) => void (said.push(to ? "out" : "away"), (desk.on = to)),
+      rest: () => void (said.push("hour"), (desk.on = false)),
+      film: (to: boolean) => void (said.push(to ? "filmed" : "unfilmed"), (desk.filmed = to)),
+    };
     const s = stage({}, { desk });
     return { ...s, said, line: () => bubbleOf(s.runner.now())?.text };
   }
@@ -241,6 +246,8 @@ describe("onto the desktop by saying so", () => {
     for (const s of ["come out", "Come out on the desktop.", "come here", "please come back", "stand on my desktop", "can you sit on the desktop"]) expect([s, deskAsked(s)]).toEqual([s, "out"]);
     for (const s of ["go away", "hide", "put yourself away", "leave the desktop", "get off my desktop"]) expect([s, deskAsked(s)]).toEqual([s, "away"]);
     for (const s of ["go away for an hour", "hide for an hour"]) expect([s, deskAsked(s)]).toEqual([s, "hour"]);
+    for (const s of ["show yourself in my recordings", "show up in screenshots", "be in the video"]) expect([s, deskAsked(s)]).toEqual([s, "filmed"]);
+    for (const s of ["stay out of my recordings", "hide from screenshots", "Don't show up in my screen recordings."]) expect([s, deskAsked(s)]).toEqual([s, "unfilmed"]);
     for (const s of ["hide the Dock", "come up with a name", "go to my downloads", "leave a note", "show desktop", "go away message for my email"]) expect([s, deskAsked(s)]).toEqual([s, null]);
   });
 
@@ -261,6 +268,17 @@ describe("onto the desktop by saying so", () => {
     expect(s.line()).toStartWith("I'm not on your desktop.");
     expect(s.said).toEqual(["out", "away", "out", "hour"]);
     expect(s.asked).toEqual([]);
+  });
+
+  test("into recordings and out of them, with Undo", async () => {
+    const s = out(true);
+    await s.say("stay out of my recordings");
+    expect(s.line()).toBe("Recordings and screenshots leave me out already.");
+    await s.say("show up in my recordings");
+    expect(s.line()).toBe("Recordings and screenshots show me on your desktop now.");
+    s.runner.undo();
+    await settle();
+    expect(s.said).toEqual(["filmed", "unfilmed"]);
   });
 
   test("where there is no desktop to stand on, it is a question like any other", async () => {

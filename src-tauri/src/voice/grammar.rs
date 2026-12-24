@@ -142,8 +142,8 @@ fn lower(s: &str) -> String {
     s.to_lowercase()
 }
 
-/// Removes bracketed noise tags, fillers and edge punctuation; keeps the original case.
-fn clean(raw: &str) -> String {
+/// The words, without the recogniser's notes about sounds: "[BLANK_AUDIO]", "(clicking)", "♪".
+fn without_sounds(raw: &str) -> String {
     let mut s = String::with_capacity(raw.len());
     let mut depth = 0i32;
     for c in raw.chars() {
@@ -155,6 +155,23 @@ fn clean(raw: &str) -> String {
             _ => {}
         }
     }
+    s
+}
+
+/// Words for a window (`dictate.rs`), as they were said, with their punctuation. What a recogniser
+/// writes for silence counts only when someone was heard to speak (`spoke`).
+pub fn for_a_window(raw: &str, spoke: bool) -> String {
+    let said = without_sounds(raw).split_whitespace().collect::<Vec<_>>().join(" ");
+    let bare = lower(said.trim_matches(|c: char| !c.is_alphanumeric()));
+    if bare.is_empty() || !spoke && HALLUCINATIONS.contains(&bare.as_str()) {
+        return String::new();
+    }
+    said
+}
+
+/// Removes bracketed noise tags, fillers and edge punctuation; keeps the original case.
+fn clean(raw: &str) -> String {
+    let s = without_sounds(raw);
     let words: Vec<&str> = s
         .split_whitespace()
         .filter(|w| !FILLERS.contains(&lower(w.trim_matches(|c: char| !c.is_alphanumeric())).as_str()))
@@ -708,6 +725,17 @@ mod tests {
 
     #[test]
     fn silence_and_noise_are_ignored() {
+        for (raw, spoke, want) in [
+            ("[BLANK_AUDIO]", true, ""),
+            ("(keyboard clicking) Open Notepad.", true, "Open Notepad."),
+            ("♪ ♪", true, ""),
+            (" ...", true, ""),
+            ("Thank you.", false, ""),
+            ("Thank you.", true, "Thank you."),
+            ("What's  on (coughs) today, um?", false, "What's on today, um?"),
+        ] {
+            assert_eq!(for_a_window(raw, spoke), want, "{raw:?}");
+        }
         for t in ["", "   ", "Thank you.", "[BLANK_AUDIO]", "(silence)", "♪ ♪", "um", "you"] {
             assert!(interpret(t, &opts()).command.is_none(), "{:?}", t);
         }

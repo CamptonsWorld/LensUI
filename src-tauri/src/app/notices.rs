@@ -8,9 +8,10 @@
 //! through to the app underneath. Both sit in the bottom-right corner, the toasts above the card.
 
 use crate::app::fastwin::FastWin as _;
+use crate::app::keyboard::Borrowed;
 use crate::*;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const TOASTS: &str = "notifications";
 const APPROVAL: &str = "approval";
@@ -95,40 +96,19 @@ pub(crate) fn place_approval(app: &AppHandle) {
     }
 }
 
-/// The last window in front that wasn't the approval card, while the card is up (0: none).
-static KEYBOARD_FROM: AtomicIsize = AtomicIsize::new(0);
+/// Who had the keyboard before the approval card took it.
+static KEYBOARD: Borrowed = Borrowed::new();
 
 /// Notes whose keyboard it is, unless the card has it.
 pub(crate) fn remember_keyboard(card: &tauri::WebviewWindow) {
-    #[cfg(windows)]
-    {
-        // SAFETY: a plain read of the foreground window.
-        let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
-        if card.fast_hwnd().is_ok_and(|h| h.0 as isize != front) {
-            KEYBOARD_FROM.store(front, Ordering::Release);
-        }
-    }
-    #[cfg(not(windows))]
-    let _ = card;
+    KEYBOARD.note(card);
 }
 
 /// The card was answered: if it still has the keyboard, the window that had it gets it back.
 pub(crate) fn return_keyboard(app: &AppHandle) {
-    let from = KEYBOARD_FROM.swap(0, Ordering::AcqRel);
-    #[cfg(windows)]
-    if let Some(card) = app.get_webview_window(APPROVAL).and_then(|w| w.fast_hwnd().ok()) {
-        use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible, SetForegroundWindow};
-        let back = HWND(from as *mut _);
-        // SAFETY: Windows checks the handle; one that is gone is reported as not visible.
-        unsafe {
-            if from != 0 && GetForegroundWindow().0 as isize == card.0 as isize && IsWindowVisible(back).as_bool() && !IsIconic(back).as_bool() {
-                let _ = SetForegroundWindow(back);
-            }
-        }
+    if let Some(card) = app.get_webview_window(APPROVAL) {
+        KEYBOARD.give_back(&card);
     }
-    #[cfg(not(windows))]
-    let _ = (app, from);
 }
 
 /// Shows the toast window without taking the focus. Goes through the shared state machine, so a

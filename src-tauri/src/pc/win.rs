@@ -633,7 +633,7 @@ impl Batch<'_> {
         if self.fronted {
             return Err("The person switched to another window, so Lens stopped.".into());
         }
-        crate::win_windows::focus_window(self.win.hwnd as isize);
+        crate::win_windows::bring_forward(self.win.hwnd as isize);
         let started = Instant::now();
         while !self.in_front() {
             if started.elapsed() > Duration::from_millis(600) {

@@ -1,7 +1,7 @@
 //! What Lens Core keeps about the Buddy, in `buddy.json` beside Lens's other settings: every choice
 //! its pages made (their own note, as text: src/buddy/store.ts reads and checks it), whether it is
-//! out on the desktop, and where it stands. The windows' own storage holds the same note for speed;
-//! this file is what survives when that storage is cleared.
+//! out on the desktop, where it stands, and whether recordings show it. The windows' own storage
+//! holds the same note for speed; this file is what survives when that storage is cleared.
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -13,6 +13,8 @@ pub struct BuddyKeep {
     pub desk: bool,
     /// The window's corner in physical px.
     pub place: Option<[i32; 2]>,
+    /// Screenshots, recordings and screen sharing show it on the desktop.
+    pub filmed: bool,
     pub note: String,
 }
 
@@ -96,7 +98,8 @@ mod tests {
     #[test]
     fn a_file_from_any_lens_reads() {
         let k: BuddyKeep = serde_json::from_str(r#"{"desk":true,"later":1}"#).unwrap();
-        assert_eq!(k, BuddyKeep { desk: true, place: None, note: String::new() });
+        assert_eq!(k, BuddyKeep { desk: true, ..Default::default() });
         assert!(!BuddyKeep::default().desk, "it stays away until it is asked out");
+        assert!(!BuddyKeep::default().filmed, "nobody it is shared with sees it until it is asked for there");
     }
 }

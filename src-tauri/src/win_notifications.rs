@@ -13,6 +13,7 @@ use crate::config::config_dir;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -418,7 +419,16 @@ pub fn dnd_status() -> DndStatus {
     combine_dnd(manual, until, fullscreen)
 }
 
+/// How often Do Not Disturb was set, to whatever, since Lens started. "For 20 minutes" ends it only
+/// when nobody has set it again since.
+static DND_SETS: AtomicU64 = AtomicU64::new(0);
+
+pub fn dnd_sets() -> u64 {
+    DND_SETS.load(Ordering::Relaxed)
+}
+
 pub fn set_dnd(enabled: bool) {
+    DND_SETS.fetch_add(1, Ordering::Relaxed);
     let mut guard = store();
     if guard.dnd != enabled {
         guard.dnd = enabled;

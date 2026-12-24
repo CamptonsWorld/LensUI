@@ -506,13 +506,20 @@ fn table() -> &'static Vec<Ask> {
     })
 }
 
-/// "hide Buddy", "bring Buddy back": Lens Buddy on the desktop, in a Lens that has one.
+/// "hide Buddy", "bring Buddy back", "show Buddy in recordings": Lens Buddy on the desktop, in a
+/// Lens that has one.
 fn buddy(t: &str) -> Option<RawIntent> {
     static WAYS: OnceLock<Vec<Ask>> = OnceLock::new();
     let ways = WAYS.get_or_init(|| {
-        let one = |says: &[&str], make: fn(&str) -> Option<RawIntent>| ask(&says.iter().map(|s| s.replace("{b}", "[my |the |lens |desk |]buddy")).collect::<Vec<_>>().iter().map(String::as_str).collect::<Vec<_>>(), make);
+        let words = |s: &&str| {
+            s.replace("{b}", "[my |the |lens |desk |]buddy")
+                .replace("{film}", "{the}[screenshots|screenshot|recordings|recording|screen recordings|screen recording|screen captures|videos|screenshots and recordings|recordings and screenshots|screen sharing]")
+        };
+        let one = |says: &[&str], make: fn(&str) -> Option<RawIntent>| ask(&says.iter().map(words).collect::<Vec<_>>().iter().map(String::as_str).collect::<Vec<_>>(), make);
         vec![
             one(&["[hide|put away|dismiss] {b} for [an|one|1] hour", "[put|send] {b} away for [an|one|1] hour"], |_| Some(intent("desk_buddy", &[("do", say("hour"))], 0.95))),
+            one(&["[show|include|put|have] {b} in {film}", "let {film} [show|see|include] {b}", "let {b} [be|show] in {film}"], |_| Some(intent("desk_buddy", &[("do", say("filmed"))], 0.95))),
+            one(&["[hide|keep|leave|take] {b} [from|in|out of] {film}", "[dont|do not] [show|include|put] {b} in {film}", "[dont|do not] [record|film] {b}"], |_| Some(intent("desk_buddy", &[("do", say("unfilmed"))], 0.95))),
             one(&["[hide|put away|dismiss|send away] {b}", "[put|send] {b} away", "[take|get] {b} off {the}[desktop|screen]", "{b} go away", "make {b} go away"], |_| Some(intent("desk_buddy", &[("do", say("away"))], 0.95))),
             one(
                 &["[show|show me|bring out|bring back|let out|unhide|get] {b}[ back|]", "[put|show|stand] {b} on {the}desktop", "[bring|let|call] {b} [out|back|over|here]", "{b} [come|come on] [out|back|over|here]"],
@@ -969,7 +976,7 @@ pub fn validate(tool: &str, m: &Map<String, Value>) -> Result<Value, String> {
         }
         "change_timer" => json!({ "do": one_of("do", &["cancel", "pause", "resume", "restart"])?, "what": one_of("what", &["timer", "alarm"])? }),
         "virtual_desktop" => json!({ "do": one_of("do", &["new", "close"])? }),
-        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour"])? }),
+        "desk_buddy" => json!({ "do": one_of("do", &["out", "away", "hour", "filmed", "unfilmed"])? }),
         "power" => json!({ "do": one_of("do", &["sleep", "restart", "shutdown", "signout"])? }),
         _ => return Err("unknown tool".into()),
     })
@@ -1096,6 +1103,8 @@ pub fn describe(tool: &str, args: &Value) -> String {
         "desk_buddy" => match s("do").as_str() {
             "out" => "Put Buddy on your desktop",
             "hour" => "Hide Buddy for an hour",
+            "filmed" => "Show Buddy in screenshots and recordings",
+            "unfilmed" => "Keep Buddy out of screenshots and recordings",
             _ => "Put Buddy away",
         }
         .into(),
@@ -1265,11 +1274,17 @@ pub mod host {
         Ok((if hide { "The Windows taskbar is hidden while Lens runs. Say \"show the taskbar\" to have it back." } else { "The Windows taskbar is back." }.into(), undo))
     }
 
+    /// The app in front, or the one behind Lens's own window when this was typed in one.
+    fn front_app() -> Option<crate::win_windows::RunningWindow> {
+        let front = crate::voice::winops::resolve_window("focused").ok()?;
+        crate::win_windows::list_running_windows().into_iter().find(|w| w.hwnd == front)
+    }
+
     /// The app to pin: its name, and what to open. Only something Windows lists as an app, or one
     /// of Lens's own.
     fn to_pin(name: &str) -> Result<(String, String), String> {
         if name == "focused" {
-            let front = crate::win_windows::list_running_windows().into_iter().find(|w| w.is_focused && !w.exe_path.is_empty()).ok_or("Open the app first, then ask again.")?;
+            let front = front_app().filter(|w| !w.exe_path.is_empty()).ok_or("Open the app first, then ask again.")?;
             return Ok((capital(front.process_name.trim_end_matches(".exe")), front.exe_path));
         }
         if let Some(a) = crate::coreapps::voice_target(name).and_then(crate::coreapps::by_id) {
@@ -1306,8 +1321,16 @@ pub mod host {
 
     fn desk_buddy(app: &AppHandle, todo: &str) -> Result<String, String> {
         use crate::buddy::desk;
-        let out = desk::buddy_desk().ok_or("This Lens has no Buddy.")?;
-        Ok(match (todo, out) {
+        let now = desk::buddy_desk().ok_or("This Lens has no Buddy.")?;
+        Ok(match (todo, now.on) {
+            ("filmed", _) => {
+                desk::buddy_desk_film(app.clone(), true);
+                "Screenshots and recordings show Buddy now."
+            }
+            ("unfilmed", _) => {
+                desk::buddy_desk_film(app.clone(), false);
+                "Buddy is left out of screenshots and recordings now."
+            }
             ("out", true) => "Buddy is on your desktop already.",
             ("out", false) => {
                 desk::buddy_desk_set(app.clone(), true);
@@ -1454,8 +1477,7 @@ pub mod host {
 
     fn app_volume(name: &str, muted: Option<bool>, level: Option<i64>, delta: Option<i64>) -> Result<String, String> {
         let name = if name == "focused" {
-            let front = crate::win_windows::list_running_windows().into_iter().find(|w| w.is_focused).ok_or("No app is in front.")?;
-            front.process_name.trim_end_matches(".exe").to_string()
+            front_app().ok_or("No app is in front.")?.process_name.trim_end_matches(".exe").to_string()
         } else {
             name.to_string()
         };
@@ -1883,6 +1905,11 @@ mod tests {
             ("show Buddy", "out"),
             ("bring buddy back", "out"),
             ("put Lens Buddy on the desktop", "out"),
+            ("show Buddy in recordings", "filmed"),
+            ("let screenshots show my buddy", "filmed"),
+            ("keep Buddy out of my screenshots", "unfilmed"),
+            ("hide buddy from recordings", "unfilmed"),
+            ("don't record Buddy", "unfilmed"),
         ] {
             assert_eq!(to(text), if crate::buddy::available() { want } else { "" }, "{text:?}");
         }

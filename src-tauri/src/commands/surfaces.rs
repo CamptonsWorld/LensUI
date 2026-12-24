@@ -256,26 +256,7 @@ fn finish_hide(app: &AppHandle, label: &str, generation: u64) {
     use crate::app::surface_state::{self, Step};
     if surface_state::acknowledge_hidden(label, generation) == Step::HideNow {
         if let Some(w) = app.get_webview_window(label) {
-            hide_window_really(&w);
-        }
-    }
-}
-
-/// Hides a window for certain. A window shown without activation goes through a raw
-/// `ShowWindow(SW_SHOWNOACTIVATE)` (see `glide_show_surface`), which Tauri doesn't see: Tauri
-/// still believes it is hidden, so its `hide()` changes nothing and the window stayed on screen
-/// (Search opened from the Top Bar never closed, and held the bar up). Hide it natively as well.
-pub(crate) fn hide_window_really(w: &tauri::WebviewWindow) {
-    let _ = w.hide();
-    #[cfg(windows)]
-    if let Ok(raw) = w.fast_hwnd() {
-        use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, ShowWindow, SW_HIDE};
-        unsafe {
-            let h = HWND(raw.0 as *mut _);
-            if IsWindowVisible(h).as_bool() {
-                let _ = ShowWindow(h, SW_HIDE);
-            }
+            crate::app::place::hide_window(&w);
         }
     }
 }
@@ -523,7 +504,7 @@ pub(crate) fn toggle_palette_anchored(app: AppHandle, state: State<AppState>, an
     let visible = win.fast_is_visible().unwrap_or(false);
     let minimized = win.fast_is_minimized().unwrap_or(false);
     if visible && !minimized {
-        let _ = win.hide();
+        crate::app::place::hide_window(&win);
         let _ = app.emit("lens://dock-search-open", false);
         return;
     }

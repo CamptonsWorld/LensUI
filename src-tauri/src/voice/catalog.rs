@@ -94,7 +94,7 @@ pub const IN_APPS: &[CommandInfo] = &[
 
 /// Lens Buddy on the desktop. Listed only where this Lens has one.
 pub const BUDDY: &[CommandInfo] =
-    &[CommandInfo { id: "desk_buddy", group: "Desktop", title: "Lens Buddy on your desktop", examples: &["show buddy", "hide buddy", "hide buddy for an hour"], risk: "low" }];
+    &[CommandInfo { id: "desk_buddy", group: "Desktop", title: "Lens Buddy on your desktop", examples: &["show buddy", "hide buddy", "hide buddy for an hour", "show buddy in recordings"], risk: "low" }];
 
 /// Every command this Lens has.
 pub fn commands() -> impl Iterator<Item = &'static CommandInfo> {

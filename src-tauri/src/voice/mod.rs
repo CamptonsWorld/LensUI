@@ -45,8 +45,10 @@ pub const EV_RESULT: &str = "lens://voice/result";
 pub const EV_APPLY: &str = "lens://voice/apply";
 pub const EV_SPEECH: &str = "lens://voice/speech";
 
-/// Longest utterance kept in memory (15 s).
+/// Longest command kept in memory (15 s).
 const MAX_SAMPLES: usize = 16_000 * 15;
+/// Longest sentence for a window (29 s): the recogniser reads 30 s at a time.
+const MAX_WINDOW_SAMPLES: usize = 16_000 * 29;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StateEvent {
@@ -175,6 +177,19 @@ static START: OnceLock<Instant> = OnceLock::new();
 static VOICE: OnceLock<Mutex<Inner>> = OnceLock::new();
 static ENGINE: OnceLock<Mutex<Option<whisper::Server>>> = OnceLock::new();
 static TICKER: OnceLock<()> = OnceLock::new();
+
+thread_local! {
+    /// The sentence whose command this thread is carrying out (`Inner::generation`).
+    static WORK: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Carries out a command on a thread of its own.
+fn work(generation: u64, job: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        WORK.set(Some(generation));
+        job();
+    });
+}
 
 fn now() -> u64 {
     START.get_or_init(Instant::now).elapsed().as_millis() as u64
@@ -500,6 +515,10 @@ fn emit_state() {
 pub fn feed(input: Input) {
     let (effects, changed, left) = {
         let mut v = voice();
+        // A command that ends after the person has begun the next one no longer counts.
+        if matches!(input, Input::ActionDone | Input::ActionFailed) && WORK.get().is_some_and(|g| g != v.generation) {
+            return;
+        }
         let t = now();
         let given_up = dictate::gives_up(&input);
         let starts = input == Input::Dictate;
@@ -547,7 +566,8 @@ fn perform(fx: Effect) {
                     v.speech_end_at = now();
                 }
                 let for_window = v.dictation.is_some();
-                let words = v.dictation.as_ref().filter(|_| v.heard_speech).and_then(|d| d.covering(v.last_loud));
+                let recorded = v.utterance.as_ref().map_or(0, Vec::len);
+                let words = v.dictation.as_ref().filter(|_| v.heard_speech).and_then(|d| d.covering(v.last_loud, recorded));
                 // A partial that already covers everything said is as good as a final pass.
                 let ready = v
                     .partial
@@ -575,15 +595,18 @@ fn perform(fx: Effect) {
         }
         Effect::Interpret(text) => {
             let generation = voice().generation;
-            std::thread::spawn(move || handle_text(&text, generation));
+            work(generation, move || handle_text(&text, generation));
         }
         Effect::AbortWork => {
             voice().generation += 1;
         }
         Effect::Approve => {
-            let pending = voice().pending.take();
+            let (pending, generation) = {
+                let mut v = voice();
+                (v.pending.take(), v.generation)
+            };
             if let Some(p) = pending {
-                std::thread::spawn(move || run_pending(p));
+                work(generation, move || run_pending(p));
             } else {
                 feed(Input::ActionDone);
             }
@@ -664,10 +687,12 @@ fn sync_capture() {
 fn on_capture_error(stop: &Arc<AtomicBool>, e: String) {
     {
         let mut v = voice();
-        // Only clear if this is still the active capture.
-        if v.capture_stop.as_ref().map(|s| Arc::ptr_eq(s, stop)).unwrap_or(false) {
-            v.capture_stop = None;
+        // One that was closed already, or replaced by another microphone, has nothing to say about
+        // what is being heard now.
+        if !v.capture_stop.as_ref().is_some_and(|s| Arc::ptr_eq(s, stop)) {
+            return;
         }
+        v.capture_stop = None;
         v.mic_error = Some(e.clone());
         v.mic_error_at = now();
     }
@@ -689,8 +714,9 @@ fn on_frame(frame: &[i16]) {
         v.mic_error = None;
         v.mic_restarts = 0;
         let show_level = v.utterance.is_some() || v.test_mic_until > t;
+        let longest = if v.dictation.is_some() { MAX_WINDOW_SAMPLES } else { MAX_SAMPLES };
         if let Some(u) = v.utterance.as_mut() {
-            if u.len() < MAX_SAMPLES {
+            if u.len() < longest {
                 u.extend_from_slice(frame);
             }
             let len = u.len();
@@ -722,6 +748,10 @@ fn on_frame(frame: &[i16]) {
                 Some(audio::VadEvent::SpeechEnd) => inputs.push(Input::SpeechEnd),
                 None => {}
             }
+        } else if v.dictation.is_some() {
+            // Only to learn how loud the room is: with a quiet microphone nothing would count as
+            // speech, and a follow-up would close on someone who is talking.
+            v.vad.push(db);
         }
         if show_level && t.saturating_sub(v.last_level_ms) >= 50 {
             v.last_level_ms = t;
@@ -816,9 +846,10 @@ fn recognise(samples: Vec<i16>, generation: u64) {
 /// Streaming: re-recognises the utterance so far (at most the last 6 s) every ~350 ms while
 /// the user talks, shows the live words, wakes the Dock when "Lens" is heard, and lets safe
 /// commands fire the moment speech ends. Runs only when the recogniser is free.
-fn partial_transcript(samples: Vec<i16>, covered: usize, generation: u64) {
-    // A sentence for a window is shown whole; a command is short, so its last 6 s are enough.
-    let for_window = voice().dictation.is_some();
+///
+/// A sentence for a window (`for_window`) is shown whole; a command is short, so its last 6 s are
+/// enough.
+fn partial_transcript(samples: Vec<i16>, covered: usize, generation: u64, for_window: bool) {
     let window = if for_window { &samples[..] } else { &samples[samples.len().saturating_sub(16_000 * 6)..] };
     let wav = audio::wav(window, audio::SAMPLE_RATE);
     let text = {
@@ -843,6 +874,7 @@ fn partial_transcript(samples: Vec<i16>, covered: usize, generation: u64) {
             if v.generation != generation || v.utterance.is_none() {
                 return;
             }
+            let text = grammar::for_a_window(&text, v.heard_speech);
             v.dictation.as_mut().and_then(|d| d.heard(&text, covered).map(|ev| (d.clone(), ev)))
         };
         if let Some((d, ev)) = ev {
@@ -1664,7 +1696,7 @@ pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), Strin
     let mine = |v: &Inner| v.dictation.as_ref().is_some_and(|d| d.is(window, turn));
     match step {
         dictate::Step::Start | dictate::Step::Follow => {
-            {
+            let before = {
                 let mut v = voice();
                 dictate::may_start(v.cfg.enabled, v.machine.is_muted(), v.machine.expects_answer(), mic_allowed_now())?;
                 if let Some(e) = v.engine_error.clone() {
@@ -1676,10 +1708,13 @@ pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), Strin
                 }
                 v.generation += 1; // a guess still running belongs to what came before
                 v.mic_error = None; // the person pressed again: try the microphone again now
-                v.dictation = Some(match step {
+                v.dictation.replace(match step {
                     dictate::Step::Follow => dictate::Dictation::follow(window, turn, now()),
                     _ => dictate::Dictation::new(window, turn),
-                });
+                })
+            };
+            if let Some(d) = before {
+                tell(&d, d.kept()); // another window was listening: it gets back what it had
             }
             feed(Input::Dictate);
             let mut v = voice();
@@ -1750,8 +1785,12 @@ fn end_a_follow_up() {
 
 /// Hands the recognised words to the window that asked. False when this was a command.
 fn finish_dictation(r: Result<String, String>) -> bool {
-    let Some(d) = voice().dictation.take() else { return false };
-    tell(&d, d.ended(r));
+    let (d, spoke) = {
+        let mut v = voice();
+        let Some(d) = v.dictation.take() else { return false };
+        (d, v.heard_speech)
+    };
+    tell(&d, d.ended(r.map(|text| grammar::for_a_window(&text, spoke))));
     feed(Input::Dictated);
     true
 }
@@ -1766,15 +1805,20 @@ fn fail_dictation(line: &str) -> bool {
 
 /// The microphone never stays open for a window that has gone.
 fn end_dictation_of_a_closed_window() {
+    use crate::app::fastwin::FastWin as _;
     let Some((app, window)) = ({
         let v = voice();
         v.app.clone().zip(v.dictation.as_ref().map(|d| d.window.clone()))
     }) else {
         return;
     };
-    let on_screen = app.get_webview_window(&window).is_some_and(|w| w.is_visible().unwrap_or(true));
+    let on_screen = app.get_webview_window(&window).is_some_and(|w| w.fast_is_visible().unwrap_or(true));
     if !on_screen {
-        voice().dictation = None;
+        // Hidden, for a game say, it is still there to take back what it had.
+        let left = voice().dictation.take();
+        if let Some(d) = left {
+            tell(&d, d.kept());
+        }
         feed(Input::Cancel);
     }
 }
@@ -1898,14 +1942,14 @@ fn tick_loop() {
                 v.partial_busy = true;
                 v.utterance.clone().map(|u| {
                     let covered = u.len();
-                    (u, covered, v.generation)
+                    (u, covered, v.generation, v.dictation.is_some())
                 })
             } else {
                 None
             }
         };
-        if let Some((samples, covered, generation)) = partial {
-            std::thread::spawn(move || partial_transcript(samples, covered, generation));
+        if let Some((samples, covered, generation, for_window)) = partial {
+            std::thread::spawn(move || partial_transcript(samples, covered, generation, for_window));
         }
 
         // Re-sync the microphone (retries after an error back-off).

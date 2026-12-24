@@ -404,7 +404,7 @@ unsafe fn open_size_flyout(overlay: HWND) {
 /// Windows' own snap layouts (Win+Z) for `hwnd`, which must be in front first.
 pub fn open_windows_snap(hwnd: isize) {
     unsafe {
-        crate::win_windows::focus_window(hwnd);
+        crate::win_windows::bring_forward(hwnd);
         std::thread::sleep(std::time::Duration::from_millis(60));
         if GetForegroundWindow().0 as isize == hwnd {
             keybd_event(VK_LWIN_CODE, 0, KEYBD_EVENT_FLAGS(0), 0);

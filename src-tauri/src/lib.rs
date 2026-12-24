@@ -406,6 +406,8 @@ pub fn run() {
             buddy::desk::buddy_desk,
             buddy::desk::buddy_desk_set,
             buddy::desk::buddy_desk_hit,
+            buddy::desk::buddy_desk_drag,
+            buddy::desk::buddy_desk_film,
             buddy::desk::buddy_desk_rest,
             buddy::desk::buddy_desk_typing,
             commands::studio::studio_report_draft,

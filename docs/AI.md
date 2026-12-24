@@ -130,7 +130,7 @@ HTTP uses `reqwest` (blocking, rustls with ring), always on a plain OS thread an
 | Tool | Risk | Runs via |
 |---|---|---|
 | `launch_app {name}` | low | Start-menu app match only (never a path or URL) → `launch_path` |
-| `focus_app {name}` | low | open window by app name or title → `focus_window` |
+| `focus_app {name}` | low | open window by app name or title → `bring_forward`, which never minimises a window that is in front already |
 | `close_app {name \| "focused"}` | **confirm** | `WM_SYSCOMMAND SC_CLOSE` (the app can still ask to save) |
 | `set_color_mode {mode: dark\|light\|toggle}` | low | apply bridge |
 | `set_theme_pack {id}` | low | existing `lens://mcp-apply-pack` (McpBridge) |
@@ -218,7 +218,7 @@ These run only from the person's own sentence. No model and no MCP client is giv
 | `show_taskbar` / `hide_taskbar` | "bring back the taskbar"; "hide the taskbar" asks first |
 | `virtual_desktop` | "new desktop", "close this desktop" |
 | `power` | "put the PC to sleep", "restart the PC", "shut down", "sign out" (each asks first) |
-| `desk_buddy` | Hidden with Lens Buddy (`LENS_BUDDY`): "hide Buddy", "show Buddy" |
+| `desk_buddy` | Hidden with Lens Buddy (`LENS_BUDDY`): "hide Buddy", "show Buddy", "show Buddy in recordings" |
 | `several` | Up to six of any of these in one sentence: "mute Spotify, hide the Dock and open Notepad" |
 
 Filler is stripped first: "hey lens", "please", "can you", "for me" and similar.

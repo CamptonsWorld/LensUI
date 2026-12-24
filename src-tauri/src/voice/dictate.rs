@@ -48,6 +48,9 @@ pub struct Dictation {
     follow: Option<u64>,
 }
 
+/// The live guess stands for the whole sentence when at most this much came after it (0.75 s): a
+/// word said quietly at the end may not have been loud enough to count as speech.
+const TAIL: usize = 12_000;
 /// A follow-up is over once the person has been quiet this long.
 const FOLLOW_SILENCE_MS: u64 = 1_200;
 /// And closes, with nothing sent, when nobody has spoken for this long.
@@ -98,9 +101,10 @@ impl Dictation {
         Some(self.event("partial", text, ""))
     }
 
-    /// The live guess, when it already covers everything said: no second pass is needed.
-    pub fn covering(&self, last_loud: usize) -> Option<String> {
-        (!self.words.is_empty() && self.covered >= last_loud).then(|| self.words.clone())
+    /// The live guess, when it already covers everything said in the `recorded` samples: no second
+    /// pass is needed.
+    pub fn covering(&self, last_loud: usize, recorded: usize) -> Option<String> {
+        (!self.words.is_empty() && self.covered >= last_loud && self.covered + TAIL >= recorded).then(|| self.words.clone())
     }
 
     /// Something else closed the microphone. What was heard goes back, and nothing is sent.
@@ -173,11 +177,13 @@ mod tests {
     #[test]
     fn a_live_guess_is_used_only_when_it_covers_everything_said() {
         let mut d = Dictation::new("buddy", 1);
-        assert_eq!(d.covering(0), None);
+        assert_eq!(d.covering(0, 0), None);
         assert!(d.heard("   ", 500).is_none());
         d.heard("open notepad", 500);
-        assert_eq!(d.covering(500).as_deref(), Some("open notepad"));
-        assert_eq!(d.covering(501), None);
+        assert_eq!(d.covering(500, 500).as_deref(), Some("open notepad"));
+        assert_eq!(d.covering(501, 501), None);
+        assert_eq!(d.covering(500, 500 + TAIL).as_deref(), Some("open notepad"));
+        assert_eq!(d.covering(500, 501 + TAIL), None, "a quiet last word may be in there");
     }
 
     #[test]

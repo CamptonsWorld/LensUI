@@ -36,6 +36,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Show me in Lens Command goes to the setting it changed.** It only opened the page, and after a
   switch of workspace the wrong one.
 - **Auto-hide shows what is picked.** On a new PC, Settings showed nothing under Auto-hide.
+- **"Switch to Spotify" leaves Spotify open.** Asked for when it was already in front, it was minimised.
+- **"Close this window" works from Lens search.** It closes the app you were in. It used to say that
+  nothing was open.
+- **"Do Not Disturb for 20 minutes" can be set again.** The first 20 minutes used to end the second.
+- **"Hey Lens" listens with the desktop in front.** The desktop counted as something full screen.
+- **Say the next thing right away.** A command that was still finishing could cut off the one you were
+  saying. None of these five has been checked on a real PC yet.
 - **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
 
 ## [0.7.6] - 2026-12-23

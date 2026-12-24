@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
-import { Clock, Ellipsis, EyeOff, MessageCircle, Sparkles } from "lucide-react";
+import { Clock, Ellipsis, EyeOff, MessageCircle, Sparkles, Video } from "lucide-react";
 import { BuddyView } from "../buddy/BuddyView";
 import { DeskLife, voicePhase, type DeskPc, type DeskTimer } from "../buddy/deskLife";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
@@ -20,7 +20,7 @@ import { wayTo } from "../buddy/pointing";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
 import { TalkBox, useVoiceKey } from "../buddy/studio/TalkBox";
-import { DESK_MENU, type DeskMenuId, backInBox, pictureLabel, statusOf } from "../buddy/studio/model";
+import { type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
 import { bubbleOf, type Bubble } from "../buddy/talk/machine";
 import type { TalkPorts } from "../buddy/talk/ports";
@@ -71,12 +71,13 @@ async function wayToNotices(): Promise<{ x: number; y: number }> {
 const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
   talk: <MessageCircle {...ICON} />,
   studio: <Sparkles {...ICON} />,
+  film: <Video {...ICON} />,
   hour: <Clock {...ICON} />,
   away: <EyeOff {...ICON} />,
 };
 
 /** What a right click on it offers. */
-const DeskMenu: React.FC<{ name: string; open: boolean; onPick: (id: DeskMenuId) => void }> = ({ name, open, onPick }) => {
+const DeskMenu: React.FC<{ name: string; open: boolean; filmed: boolean; onPick: (id: DeskMenuId) => void }> = ({ name, open, filmed, onPick }) => {
   const list = useRef<HTMLDivElement>(null);
   const keys = () => [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
   useEffect(() => keys()[0]?.focus({ preventScroll: true }), []);
@@ -90,7 +91,7 @@ const DeskMenu: React.FC<{ name: string; open: boolean; onPick: (id: DeskMenuId)
   };
   return (
     <div className="dbd-menu" role="menu" aria-label={name} ref={list} onKeyDown={onKeyDown}>
-      {DESK_MENU.filter((m) => m.id !== "talk" || !open).map((m) => (
+      {deskMenu(filmed).filter((m) => m.id !== "talk" || !open).map((m) => (
         <button key={m.id} type="button" role="menuitem" className="dbd-menu-row" onClick={() => onPick(m.id)}>
           {MENU_ICON[m.id]}
           <span>
@@ -173,6 +174,10 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   useEffect(() => {
     invoke("buddy_desk_typing", { on: typing }).catch(logFail("Lens Buddy", "take the keyboard"));
   }, [typing]);
+  // Hidden for a game or the locked screen, it comes back as just the Buddy.
+  useEffect(() => {
+    if (!pc.shown) toggle(false);
+  }, [pc.shown, toggle]);
   useEffect(() => {
     if (open) box.current?.focus();
   }, [open]);
@@ -198,9 +203,11 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
 
   // ── Where it takes the pointer ──
   const report = useCallback(() => {
+    // In px of the screen: Windows' text size makes a page's own px bigger than the window's.
+    const px = window.devicePixelRatio || 1;
     const rects = [figure.current, panel.current].flatMap((el) => {
       const r = el?.getBoundingClientRect();
-      return r && r.width > 0 && r.height > 0 ? [{ x: r.x, y: r.y, w: r.width, h: r.height }] : [];
+      return r && r.width > 0 && r.height > 0 ? [{ x: r.x * px, y: r.y * px, w: r.width * px, h: r.height * px }] : [];
     });
     // The answer is how the PC is, for the moment before the first event about it.
     invoke<DeskPc | null>("buddy_desk_hit", { rects }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
@@ -273,7 +280,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, [engine, life, still]);
   const onFrame = useCallback((dt: number) => void (still || life.frame(dt)), [life, still]);
 
-  // ── Drag it to move it; click it to talk ──
+  // ── Drag it to move it (Lens Core moves the window, and says when it is let go); click it to talk ──
   const press = useRef<{ x: number; y: number } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 0) press.current = { x: e.clientX, y: e.clientY };
@@ -283,7 +290,11 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_PX) return;
     press.current = null;
     life.pickUp();
-    getCurrentWindow().startDragging().catch(logFail("Lens Buddy", "move it"));
+    const px = window.devicePixelRatio || 1;
+    invoke("buddy_desk_drag", { x: from.x * px, y: from.y * px }).catch((e: unknown) => {
+      life.drop();
+      logFail("Lens Buddy", "move it")(e);
+    });
   };
   const onUp = () => {
     if (!press.current) return;
@@ -295,6 +306,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     setMenu(false);
     if (id === "talk") toggle(true);
     else if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
+    else if (id === "film") desk?.film(!desk.filmed);
     else if (id === "hour") desk?.rest();
     else desk?.set(false);
   };
@@ -307,7 +319,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   return (
     <div className="dbd">
       <div className="dbd-panel" ref={panel}>
-        {menu ? <DeskMenu name={name} open={open} onPick={pick} /> : null}
+        {menu ? <DeskMenu name={name} open={open} filmed={!!desk?.filmed} onPick={pick} /> : null}
         {bubble && !menu ? (
           <SpeechBubble
             bubble={bubble}

@@ -14,6 +14,12 @@ pub struct ActiveWindowTarget {
     pub is_fullscreen: bool,
 }
 
+/// The desktop's and the taskbar's own windows (pure).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_shell_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+}
+
 /// Returns the active foreground window target, or if Lens itself (e.g. Control Center)
 /// is focused, falls back to the top-most visible non-Lens window behind it so live previews keep working!
 #[allow(dead_code)]
@@ -28,7 +34,7 @@ pub fn get_foreground_target(excluded_processes: &[String]) -> Option<ActiveWind
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
+        GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, GWL_EXSTYLE, GW_HWNDNEXT,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
@@ -47,7 +53,8 @@ pub fn get_foreground_target(excluded_processes: &[String]) -> Option<ActiveWind
         if pid == self_pid {
             let mut next = GetWindow(hwnd, GW_HWNDNEXT).unwrap_or(HWND::default());
             let mut found = HWND::default();
-            for _ in 0..40 {
+            // Hidden windows count as steps too, and a busy PC has hundreds.
+            for _ in 0..400 {
                 if next.0.is_null() {
                     break;
                 }
@@ -82,6 +89,13 @@ pub fn get_foreground_target(excluded_processes: &[String]) -> Option<ActiveWind
         }
 
         if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+            return None;
+        }
+        // The desktop and the taskbar can be in front too. They are no app, and the desktop covers
+        // its screen: it read as something full screen, so "Hey Lens" stopped listening there.
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(hwnd, &mut class).max(0) as usize;
+        if is_shell_class(&String::from_utf16_lossy(&class[..n])) {
             return None;
         }
 
@@ -182,3 +196,18 @@ pub fn get_cursor_pos() -> Option<(i32, i32)> {
     None
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_desktop_and_the_taskbar_are_no_app() {
+        for shell in ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"] {
+            assert!(is_shell_class(shell));
+        }
+        // An Explorer folder is one.
+        for app in ["CabinetWClass", "Chrome_WidgetWin_1", ""] {
+            assert!(!is_shell_class(app));
+        }
+    }
+}

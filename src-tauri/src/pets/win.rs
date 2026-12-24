@@ -345,8 +345,8 @@ pub(crate) mod platform {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindow, GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_SHOWNOACTIVATE, WINDOW_DISPLAY_AFFINITY, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, WINDOW_DISPLAY_AFFINITY, WS_EX_APPWINDOW,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
 
     const FLAGS: windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS =
@@ -413,6 +413,15 @@ pub(crate) mod platform {
         }
     }
 
+    /// Moves the window and nothing else: not its size, its layer or the keyboard.
+    pub fn move_to(w: &tauri::WebviewWindow, x: i32, y: i32) {
+        if let Some(h) = hwnd(w) {
+            unsafe {
+                let _ = SetWindowPos(h, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
+        }
+    }
+
     /// Whether a click gives the window the keyboard (Desk Buddy's talk box).
     pub fn activates(w: &tauri::WebviewWindow, on: bool) {
         if let Some(h) = hwnd(w) {
@@ -441,6 +450,7 @@ pub(crate) mod platform {
     pub fn harden(_w: &tauri::WebviewWindow) {}
     pub fn capture(_w: &tauri::WebviewWindow, _allowed: bool) {}
     pub fn activates(_w: &tauri::WebviewWindow, _on: bool) {}
+    pub fn move_to(_w: &tauri::WebviewWindow, _x: i32, _y: i32) {}
     pub fn below(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
     pub fn above(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
     pub fn to_top(_p: &tauri::WebviewWindow) {}
